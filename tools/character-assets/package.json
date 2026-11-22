@@ -4,13 +4,16 @@
   "description": "Offline pipeline: CC0 source packs -> GLBs used by the character viewer. Not part of the pnpm workspace.",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "gear:test": "node --test gear/test/*.test.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.1.1",
     "@gltf-transform/extensions": "4.1.1",
     "@gltf-transform/functions": "4.1.1",
     "gl-matrix": "3.4.3",
+    "imagetracerjs": "1.2.6",
+    "meshoptimizer": "0.22.0",
     "sharp": "0.33.5"
   }
 }

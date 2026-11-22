@@ -1,0 +1,177 @@
+{
+  "visuals": {
+    "body-dark-knight": {
+      "maleTriangles": 2646,
+      "femaleTriangles": 2572
+    },
+    "body-handpainted-knight": {
+      "maleTriangles": 3334,
+      "femaleTriangles": 3260
+    },
+    "body-peasant": {
+      "maleTriangles": 5697,
+      "femaleTriangles": 5698
+    },
+    "body-purple-mage": {
+      "maleTriangles": 976,
+      "femaleTriangles": 974
+    },
+    "body-ranger": {
+      "maleTriangles": 5693,
+      "femaleTriangles": 5694
+    },
+    "body-red-robe": {
+      "maleTriangles": 1274,
+      "femaleTriangles": 1274
+    },
+    "head-ranger-hood": {
+      "maleTriangles": 1900,
+      "femaleTriangles": 1900
+    },
+    "shoes-fire": {
+      "maleTriangles": 3212,
+      "femaleTriangles": 3250
+    },
+    "shoes-holy": {
+      "maleTriangles": 3212,
+      "femaleTriangles": 3250
+    },
+    "shoes-peasant": {
+      "maleTriangles": 3212,
+      "femaleTriangles": 3250
+    },
+    "shoes-ranger": {
+      "maleTriangles": 3400,
+      "femaleTriangles": 3378
+    },
+    "shoes-shadow": {
+      "maleTriangles": 3212,
+      "femaleTriangles": 3250
+    },
+    "shoes-water": {
+      "maleTriangles": 3212,
+      "femaleTriangles": 3250
+    },
+    "shoes-wind": {
+      "maleTriangles": 3212,
+      "femaleTriangles": 3250
+    },
+    "bow-evil": {
+      "triangles": 748
+    },
+    "bow-golden": {
+      "triangles": 752
+    },
+    "bow-wooden": {
+      "triangles": 704
+    },
+    "cape-barbarian": {
+      "triangles": 78
+    },
+    "cape-king": {
+      "triangles": 112
+    },
+    "cape-knight": {
+      "triangles": 84
+    },
+    "cape-mage": {
+      "triangles": 84
+    },
+    "cape-rogue": {
+      "triangles": 84
+    },
+    "cape-skeleton-rogue": {
+      "triangles": 84
+    },
+    "dagger-golden": {
+      "triangles": 736
+    },
+    "dagger-kaykit": {
+      "triangles": 172
+    },
+    "dagger-serrated": {
+      "triangles": 942
+    },
+    "greatsword-big": {
+      "triangles": 830
+    },
+    "greatsword-katana": {
+      "triangles": 1398
+    },
+    "greatsword-kaykit": {
+      "triangles": 412
+    },
+    "head-knight-helmet": {
+      "triangles": 480
+    },
+    "head-mage-hat": {
+      "triangles": 396
+    },
+    "head-rogue-hood": {
+      "triangles": 490
+    },
+    "head-skeleton-mage-hat": {
+      "triangles": 308
+    },
+    "head-warrior-helmet": {
+      "triangles": 830
+    },
+    "knife-medieval": {
+      "triangles": 726
+    },
+    "rod-crystal": {
+      "triangles": 1182
+    },
+    "rod-kaykit": {
+      "triangles": 150
+    },
+    "rod-orb": {
+      "triangles": 1424
+    },
+    "rune-orb": {
+      "triangles": 760
+    },
+    "rune-orb-blue": {
+      "triangles": 760
+    },
+    "rune-orb-red": {
+      "triangles": 760
+    },
+    "shield-celtic-golden": {
+      "triangles": 832
+    },
+    "shield-heater": {
+      "triangles": 1408
+    },
+    "shield-round": {
+      "triangles": 1056
+    },
+    "staff-ancient-gold": {
+      "triangles": 906
+    },
+    "staff-kaykit": {
+      "triangles": 440
+    },
+    "staff-skeleton": {
+      "triangles": 1425
+    },
+    "sword-claymore": {
+      "triangles": 1033
+    },
+    "sword-golden": {
+      "triangles": 1006
+    },
+    "sword-medieval": {
+      "triangles": 872
+    }
+  },
+  "files": {
+    "gear-male.glb": 2448220,
+    "gear-female.glb": 2567508,
+    "gear-rigid.glb": 1642448,
+    "gear-atlas.webp": 1442270,
+    "manifest.json": 30485
+  },
+  "atlas": 2048,
+  "totalBytes": 8130931
+}
