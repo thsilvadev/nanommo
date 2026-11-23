@@ -1,6 +1,47 @@
+### Traveling travando no mapa (névoa); silhueta do Body T3; capas presas nos ombros — 2026-11-23
+
+- **Travamento no traveling (perfil do Firefox do usuário, produção):** a thread principal ficava ~80% ocupada (50,9 s de CPU em 63 s), com latência de eventos p50 de 55 ms e p99 de 1,3 s; os tooltips travavam. Distribuição: 62% em recálculo de estilos, 48% em layout e ~20% em `imgLoader::LoadImage data:image/png;base64` (as duas nuvens da névoa, 463×463 e 390×390). O retrato 3D ficava só com ~7%. Causa: `applyBakedFog` gravava as nuvens como data-URIs de centenas de KB em variáveis CSS no `style` inline do `.world`, o mesmo atributo que o Angular reescreve a cada movimento de câmera ou pino. Cada restyle fazia os ~300 pseudo-elementos da névoa resolverem de novo essas URLs. Agora as nuvens são URLs `blob:` curtas (`fog-sprites.ts`) e as variáveis ficam numa folha de estilo própria (`installFogStyles`, `style#nm-fog-sprites`), injetada uma vez.
+- **Body físico T3 ("Dark Knight's Armor", visual `body-handpainted-knight`):** silhueta de tubo (sem V, barriga projetada ~5 cm, coxas finas). O retarget ganhou fator de escala por eixo (`scale: { osso: [fx, fy, fz] }`); o T3 usa `spine_03: [1.15, 1, 1]`, `spine_01: [1, 1, 0.82]` e `thigh: '1.12p'`. A casca da canela foi para 3,5 mm (antes 2 mm; o teste exige < 4 mm). Tentei subir a casca por baixo da calça (`kneeLift`, opção que ficou disponível no pipeline), mas ela atravessava a calça; não está em uso.
+- **Capas:** presas nos ombros, abaixo da nuca (KayKit `offset [0, -0.07, -0.075]`, Rei `[0, -0.04, -0.085]`). Afastei também das costas para o trapézio masculino não atravessar.
+- Novas vistas de pré-visualização: `shoot-gear.mjs silhouette|knee|lumbar|capetop`.
+
+Sem migração, nada executado em banco, nenhum deploy ou push.
+
+Validação (2026-11-23): `fog-sprites.spec.ts` atualizado (URL `blob:` curta; folha de estilo única; nada no `style` inline do `.world`) e specs do MapBoard: 33/33. `npm run gear:test` 32/32 (com casca de 6 mm falhava o teste da perneira justa; voltei para 3,5 mm). `gear-stress.mjs 200 240`: PASSA. Specs `character-viewer/*` + `town-character` + `fog-sprites`: passam. `tsc -p tsconfig.app.json` passa. Folhas de contato conferidas: silhueta, joelho, lombar e topo da capa. A queda de CPU no navegador real não foi medida: falta um novo perfil depois do deploy.
+
+### Correção: gear novo não aparecia no navegador (manifesto em cache) — 2026-11-23
+
+Depois do push de `cbdb29a`, o usuário não via as capas nem o Body T3 corrigidos. O `manifest.json` do gear era buscado sempre como `?v=1` (`GEAR_ASSET_VERSION`, que deveria ser incrementado manualmente a cada rebuild e não foi). A Vercel serve `/assets/character/*` com `max-age=86400`, então o navegador reaproveitava o manifesto antigo, e com ele as URLs versionadas dos GLBs antigos. Agora o manifesto é buscado com `cache: 'no-cache'` (sempre revalidado por ETag; os GLBs e o atlas continuam em cache pela versão de conteúdo) e `GEAR_ASSET_VERSION = 2`, para forçar quem ainda tem o manifesto `?v=1` em cache.
+
+Sem migração, nada executado em banco, nenhum deploy ou push.
+
+Validação: `tsc -p tsconfig.app.json --noEmit` passa; specs `character-viewer/*` + `town-scene/*`: 123 SUCCESS, 1 FAILED (`TownRuntime builds all five towns`, timeout de 5 s, que também falha sem esta mudança: na base falharam 2 testes do `town-runtime.spec.ts`).
+
+### Correção: grind travando com o retrato 3D vestido; capas maiores e visíveis de frente; Body físico T3 sem buracos — 2026-11-23
+
+Feedback do usuário após os equipamentos vestíveis: o grind travava a tela toda (a cidade não), e as capas não apareciam com o personagem de frente.
+
+- **Travamento (causa raiz):** o `config` do `CharacterViewerComponent` era um `computed` com igualdade por referência. No grind, cada batalha empurra snapshots de personagem/inventário com objetos novos (`appearance`, linhas de equipamento → `portraitEquipment()`), então cada snapshot disparava um `rig.apply()` completo na thread principal (deformação do corpo, composição da textura da pele em canvas + upload para a GPU, malha do gear). Agora o `config` usa igualdade estrutural (JSON com chaves ordenadas): só reconstrói quando o visual muda de verdade. Cobre o retrato e o cartão da cidade. Teste novo em `character-viewer.component.spec.ts` (5 snapshots iguais com novas referências → 0 `apply`; antes, 5). O teste "applies every option of every trait" passa a pular a combinação já mostrada (dependia do rebuild redundante).
+- **Capas:** as capas KayKit ficavam atrás do corpo e eram de face única. De frente via-se só a face interna, descartada pelo backface culling. O pipeline ganhou `doubleSided` para peças rígidas (`withBackFaces`: os triângulos de novo com a ordem invertida e as normais negadas, com o mesmo material de face única); as capas ficaram mais largas e longas (`scale [0.62, 1.3, 0.5]`, antes `[0.45, 0.9, 0.45]`; capa do Rei `[0.55, 0.75, 0.5]`, sem `doubleSided` porque já tem forro). `shoot-gear.mjs cape` agora inclui vistas de frente. Regenerado `gear-rigid.glb` (atlas idêntico).
+
+- **Body físico T3 "oco" (Hand Painted Knight):** visto de cima na cidade, mostrava o chão entre o pescoço e as costas. A armadura é uma casca aberta na gola, de face única, e o torso embaixo fica escondido. Agora usa `doubleSided` (o lado de dentro é desenhado; `withBackFaces` vale também para peças skinned e duplica `dominant`). Além disso, `dropNeckBack` remove a parte de trás do cachecol do modelo, que atravessava a pele da nuca (triângulo azul-escuro); a frente do cachecol continua. Novas vistas de pré-visualização: `shoot-gear.mjs top|nape` e `debugHide` em `preview-entry.ts`. Regenerados `gear-male.glb`/`gear-female.glb`.
+
+Sem migração, nada executado em banco, nenhum deploy ou push.
+
+Validação (2026-11-23):
+- `ng test --include=**/character-viewer.component.spec.ts`: 23/23 (o teste novo falhava antes da correção: `apply` chamado 6×).
+- `npm run gear:test` (tools/character-assets): 32 pass, 0 fail. `node preview/shoot-gear.mjs cape`: conferido visualmente (frente, costas, ataque, caminhada, sentado).
+- `node preview/gear-stress.mjs 200 240`: PASSA (+0,25 chamada/personagem, ×1,159; depois do T3 com lado de dentro, ×1,06).
+- Body T3: antes/depois com a mesma câmera (`shoot-gear.mjs nape`, diferença de pixels) mostra os vãos da gola e das ombreiras fechados e a nuca limpa; a frente (`shoot-gear.mjs head`) segue igual. `npm run gear:test` 32/32 de novo; specs `character-viewer/*` + `town-character`: 47/47.
+- `ng test --watch=false` completo: 394 SUCCESS, 6 FAILED. 5 falham igual sem estas mudanças (party em viewport restrito, reconciliação de recursos do party e storage: `CombatTimersService`/`CombatActionsStore` sem provider nos testes, vindos do merge do codex). O 6º é um timeout de 5 s do `TownRuntime builds all five towns`, só com a suíte inteira (código não tocado).
+
+### Integração da branch codex/combat-cooldowns-hud na main — 2026-11-22
+
+Merge solicitado pelo usuário. Os dois lados foram preservados nos registros e nas notas de engenharia; `PlayComponent` também interrompe o tracker de ações ao desmontar, mantendo o pré-carregamento 3D atual da `main`. Validação: builds de shared/API e frontend de produção, typecheck das specs frontend e dez scripts Node da API passaram; o build frontend exibiu avisos de orçamento. Sem migração, deploy ou push.
+
 ### Equipamentos vestíveis em 3D (50 itens, retrato + cidade), tela de carregamento, ícones novos — 2026-11-22
 
-Branch `feat/wearable-equipment-3d` (sem push, sem merge). Design `docs/superpowers/specs/2026-11-22-wearable-equipment-3d-design.md`, plano `docs/superpowers/plans/2026-11-22-wearable-equipment-3d.md`; cada slot revisado e aprovado pelo usuário por folhas de contato.
+Implementação da branch local `feat/wearable-equipment-3d` (sem push). Design `docs/superpowers/specs/2026-11-22-wearable-equipment-3d-design.md`, plano `docs/superpowers/plans/2026-11-22-wearable-equipment-3d.md`; cada slot revisado e aprovado pelo usuário por folhas de contato.
 
 - **Pipeline** `tools/character-assets/gear/` (retarget de modelos riggados, auto-skin de estáticos, peças rígidas, atlas único, redução de malha, cascas para botas/calça interna): `gear-male.glb`, `gear-female.glb`, `gear-rigid.glb`, `gear-atlas.webp`, `manifest.json`, `CREDITS.md` em `apps/frontend/public/assets/character/gear/` (7,9 MB). Fontes: Quaternius (Modular Outfits, Medieval Weapons), KayKit Adventurers/Skeletons (CC0) e 11 modelos CC-BY do Sketchfab (`gear/fetch-sources.mjs`, token em `~/.sketchfab_token`). `UNLICENSED_ASSETS_README.txt` (raiz): vazio — tudo CC0/CC-BY.
 - **Visuais** (aprovados): Body físico Ranger → cavaleiro cinza → Hand Painted Knight (T2/T3 até o joelho + calça interna); mágico Peasant → robe vermelho → mago roxo; elmos/capuzes/chapéus KayKit + capuz Ranger; capas KayKit + capa do Rei em azul; botas Ranger (traveler) e Peasant (terra e elementais recoloridas); 25 armas por item (katana, adagas, cajados, runas em esfera, escudo com losango vermelho).
@@ -25,7 +66,7 @@ Implementado acompanhamento único de equipamentos, consumíveis/comida, atribut
 
 Recuperação por reload, socket/reconexão e consulta enquanto houver trabalho pendente, com identidade idempotente preservada após resposta incerta. Gambits recuperam o rascunho enfileirado e preservam edições posteriores. Pré-validação de comida rejeita pedidos inválidos antes da fila; a validação da execução permanece. Sem estimativa artificial de batalha ou timeout local que declare sucesso.
 
-Revisão independente concluída; corrigidos com regressões RED→GREEN a recuperação de rascunho ao remontar o editor e a confirmação que reutilizava snapshot anterior. Cobertos também resposta terminal antes de listagem atrasada, atributos concorrentes e ativações conflitantes. Validação final: 108 testes Karma/Chromium; sete scripts Node do backend registrados abaixo; builds API/frontend e typecheck de specs passaram. Build mantém avisos CSS existentes. Smoke visual do build completo com API sintética em desktop/mobile passou sem erros do browser, incluindo rejeição de comida, restauração, conclusão autoritativa e rascunho posterior preservado. OpenSpec estrito e diff-check passaram. Sem integração com banco real, migração, deploy, push ou merge na main.
+Revisão independente concluída; corrigidos com regressões RED→GREEN a recuperação de rascunho ao remontar o editor e a confirmação que reutilizava snapshot anterior. Cobertos também resposta terminal antes de listagem atrasada, atributos concorrentes e ativações conflitantes. Validação final: 108 testes Karma/Chromium; sete scripts Node do backend registrados abaixo; builds API/frontend e typecheck de specs passaram. Build mantém avisos CSS existentes. Smoke visual do build completo com API sintética em desktop/mobile passou sem erros do browser, incluindo rejeição de comida, restauração, conclusão autoritativa e rascunho posterior preservado. OpenSpec estrito e diff-check passaram. Sem integração com banco real, migração, deploy ou push.
 
 ### Contrato de acompanhamento de ações pendentes — 2026-11-22
 
@@ -46,7 +87,7 @@ Correção separada da postura e da HUD, na branch `codex/combat-cooldowns-hud`.
 
 Validação: seis regressões de áudio reproduzidas com testes RED e corrigidas (volume durante crossfade, volume durante parada, promessa antiga liberando nova faixa, resumes concorrentes, cleanup de listeners e cancelamento do fade inicial). Recuperação por teclado sem abrir Settings também coberta. Suíte combinada no Chromium: 56/56 passaram (`game-audio.service.spec.ts`, `game.store.spec.ts`, `combat-timers*.spec.ts`); build de produção e `tsc -p tsconfig.spec.json --noEmit` passaram, com avisos CSS existentes. Quatro scripts da postura/timing também passaram. Revisão independente das correções sem novos achados substantivos; os testes reproduzem mecanismos concretos, sem afirmar que esgotam todos os problemas possíveis de autoplay/rede em produção.
 
-Sem migração, deploy, push ou merge na main.
+Sem migração, deploy ou push.
 
 ### Confirmação de postura Gathering/Hunting — 2026-11-22
 
@@ -54,11 +95,11 @@ Sem migração, deploy, push ou merge na main.
 
 Validação: build da API; 18 testes de `game.store.spec.ts` no Chromium, incluindo Hunting confirmado seguido por snapshot atrasado de Gathering; scripts `stance-confirmation-state.test.js` (RED→GREEN), `stance-switch-queue.test.js`, `stationary-scheduling-stance.test.js` e `encounter-search.test.js`. A fila é reiniciada sem trocar de área quando não há combate ativo; encontros iniciados continuam imutáveis. O antigo `gathering-cycle-regression.test.js` não executa com seu manager falso atual (`manager.query is not a function` na consulta de batalhas compartilhadas), sem relação com a inclusão dos metadados na resposta.
 
-Sem migração, deploy ou merge; commit separado da HUD e da correção de música.
+Sem migração, deploy ou push.
 
 ### HUD de duração e cooldown de combate — 2026-11-22
 
-Implementada no worktree `combat-cooldowns-hud`, branch `codex/combat-cooldowns-hud` criada da `main`. Checkout da feature 3D preservado. Merge na `main` depende de comando posterior do usuário; sem push, deploy ou migrações.
+Implementada no worktree `combat-cooldowns-hud`, branch `codex/combat-cooldowns-hud` criada da `main`; integrada à `main` a pedido do usuário. Checkout da feature 3D preservado; sem push, deploy ou migrações.
 
 - HUD compartilhada em Character/Status, alvo solo e compartilhado no Grind, e abaixo de HP/SP dos aliados em Group. Ícones 28 × 28 px: buffs verdes, debuffs vermelhos, habilidades brancas, itens cinza. Buffs/debuffs mostram segundos arredondados para cima, com stacks no tooltip; efeitos permanentes não ganham duração artificial.
 - Habilidades e consumíveis aparecem apenas durante o cooldown, com máscara escura que libera o ícone em sentido horário, conforme `project/cooldown_effect.gif`. Três ícones SVG próprios para as categorias poção/tônico/supertônico; ícones faltantes dos efeitos de tônicos e violent_shot_slow preenchidos com arte já existente.
@@ -73,7 +114,6 @@ Validação:
 - Scripts Node passaram: `combat-timers.test.js`, `combat-timers-public.test.js`, `party-timers-public.test.js`, `group-battle-engine.test.js`, `group-battle-parity.test.js`, `party-alchemy-manual-consumables.test.js`, `shared-public-target-stats.test.js`, `party-rewards-capacity.test.js`, `off-battle-resources-cooldowns.test.js`.
 - Smoke visual do build completo com backend fictício interceptado no navegador: Character, Group, alvo compartilhado e solo, viewport estreito; sem erros de JavaScript. Screenshots de revisão em `/tmp/nanommo-hud-{group,character,solo,mobile}.png`. Não acessa o backend real.
 - `openspec validate combat-timers-hud --strict` e `git diff --check`.
-
 ### Performance, Fase 0.5 (achados do perfil do Firefox) + sino de Sierra + Storage do Outpost — 2026-11-21
 
 Commit e push na `main` autorizados pelo usuário.

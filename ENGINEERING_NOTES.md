@@ -263,7 +263,6 @@ Three bows in `gear-rigid.glb` all have a `BowString` child; after loading they 
 
 `node tools/character-assets/gear/fetch-sources.mjs` downloads the Sketchfab models with the API token in `~/.sketchfab_token` (never in the repo). Every non-CC0/CC-BY source must be listed in `UNLICENSED_ASSETS_README.txt` (the build regenerates it).
 
-
 ## Music promise/fade ownership — 2026-11-22
 
 Do not use a shared boolean cleared by every asynchronous `audio.play()` completion: an old map's promise can release a newer track's pending guard. Compare the audio element identity before clearing it. All music fades, including stop fades, must share the same cancellable frame owner. Volume changes must stop the outgoing crossfade element too; changing only the current element allows old music or captured fade values to escape Settings. The music transition tests use manually advanced RAF frames and deferred play promises to cover these races deterministically.
@@ -274,3 +273,7 @@ Do not use a shared boolean cleared by every asynchronous `audio.play()` complet
 - Confirmation must bypass GET coalescing: a resource request started before terminal acknowledgement can return the pre-action snapshot. Compare returned character/inventory revisions with installed revisions before dismissing indicators.
 - Do not discard an applied attribute response merely because an older resource event advanced a local request generation. Server stateVersion determines ordering.
 - Cache terminal HTTP results against delayed pending-list responses. Unknown network outcomes keep the same idempotency key; absence from a bounded history is not success. All active-page changes share one conflict domain.
+
+## 3D viewer inputs must compare by value — 2026-11-23
+
+Realtime snapshots replace `character`/`inventory` objects on every battle, so anything derived from them (`appearance`, `portraitEquipment()`, hand types) is a new reference each time even when nothing changed. `CharacterViewerComponent.config` compares structurally (`sameConfig`); any new viewer input must stay JSON-serializable, or the comparison must learn about it. Otherwise each snapshot rebuilds the whole model (skin canvas, deformation, gear) and the grind freezes.
