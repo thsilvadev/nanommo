@@ -1,4 +1,16 @@
-# Evento de 28/11: parse error confirmado no client
+# Evento de 28/11: causa confirmada e correção local
+
+## Causa confirmada após a reprodução das 19h27 UTC
+
+A resposta de `town:syncRoster` era `{mapId, serverNow, entries, event: TownEventSnapshot}`. O `IoAdapter.bindMessageHandlers` instalado (Nest 10.4.22) trata qualquer resposta com `response.event` truthy como `WsResponse` e executa `socket.emit(response.event, response.data)` em vez do ack. Com evento ativo, o objeto do quebra-quebra virava o nome do evento. Socket.IO codifica um EVENT com primeiro elemento objeto; o decoder exige nome string/número e lança **`invalid payload`**.
+
+Reproduzido pelo teste `apps/api/test/town-event-gateway.test.js` usando o gateway, IoAdapter real e Encoder/Decoder instalados: RED com `['invalid payload']` e nenhum ack; após a correção, GREEN com um ack contendo o evento. Isso explica a entrada tardia: quem já estava na cidade recebe `town:event:vases`, uma emissão válida, enquanto quem chega/reconecta pede o snapshot defeituoso. A cada reconexão o snapshot repete o erro; sair da cidade ou terminar o evento elimina o objeto truthy e interrompe o ciclo. Os 429 são consequência das ressincronizações.
+
+Correção: backend retorna `townEvent`, sem colidir com a chave reservada do adaptador; frontend lê `townEvent` e aceita o campo antigo em snapshots legados. **É necessário atualizar os dois deploys e recarregar as sessões abertas**: clientes antigos não conhecem o campo novo. Sem migração ou alteração de limites HTTP/WebSocket. Não houve push/deploy pelo agente.
+
+Validação: teste real do adaptador passou; town-roster 30/30; town-event-service passou; TownStore no Chromium 22/22; builds API e frontend production passaram (avisos CSS); diff check passou. Revisão independente sem achados para versões correspondentes; ressalva de rollout acima. Ainda requer validar em produção entrada/reconexão durante evento ativo após atualizar ambos os lados.
+
+## Histórico da investigação anterior à confirmação
 
 Vídeo: `Screencast from 2026-11-28 14-31-34.webm`, 2min42s, gravação de duas telas. Logs em `debug-logs/2026-11-28_14-35-39/`, incluindo 18h31–18h34 UTC (14h31–14h34 Manaus). Commit já integrado pelo usuário: `557d216d`.
 

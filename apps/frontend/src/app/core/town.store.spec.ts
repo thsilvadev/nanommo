@@ -176,7 +176,7 @@ describe('TownStore — Smashing Spree vases', () => {
     store.start();
     selfPos = [10.5, 10];
     store.setSelfPosition(() => selfPos);
-    events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1_000_000, entries: [entry('hero')], event: { eventKey: 'ss-1', mapId: 'map_town', startsAt: 970_000, endsAt: 1_120_000, vases } });
+    events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1_000_000, entries: [entry('hero')], townEvent: { eventKey: 'ss-1', mapId: 'map_town', startsAt: 970_000, endsAt: 1_120_000, vases } });
   });
   afterEach(() => { store.stop(); jasmine.clock().uninstall(); });
 

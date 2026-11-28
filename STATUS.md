@@ -1,3 +1,9 @@
+### Causa do parse error do Quebra-Quebra confirmada — 2026-11-28
+
+A entrada tardia em Sierra durante evento ativo retornava um roster com `event` contendo o objeto do evento. O IoAdapter do Nest interpreta essa chave como instrução WsResponse, emite um nome de evento objeto e deixa de enviar o ack. O decoder Socket.IO rejeita o pacote como `invalid payload`; reconectar repete o snapshot e gera a cascata HTTP/429. Reproduzido com IoAdapter e Encoder/Decoder reais antes de corrigir.
+
+Backend agora usa `townEvent`; frontend entende o novo campo e snapshots legados. Atualizar ambos os deploys e recarregar sessões abertas: frontend antigo não entende a chave nova. Sem migração, ajuste de Throttler, push ou deploy. Validação: regressão RED→GREEN no adaptador, town-roster 30/30, town-event-service, TownStore Chromium 22/22, builds API/frontend production e diff check passaram. Revisão independente sem outros achados; validação do evento em produção ainda pendente. Detalhes em `docs/handoff/2026-11-28-evento-parse-error.md`.
+
 ### Quebra-Quebra: amplificação na reconexão e HTTP 429 — 2026-11-28
 
 Vídeo de 27/11 às 20h33 analisado: muitos 429 em histórico do chat, inventário, equipamento e batalhas, além de perda de contexto WebGL. Reproduzidas duas amplificações no client: `PlayComponent` repetia a recarga que `BattleStore` já faz ao reconectar; o chat sobrepunha quatro leituras de histórico e continuava tentando durante o bloqueio. Removida a recarga duplicada; histórico agora compartilha leitura em andamento e respeita Retry-After (fallback de 60 s). CORS expõe esse header. Motivos de desconexão registrados no client e diretamente no socket do gateway: Nest 10 descarta o motivo no lifecycle `handleDisconnect`.

@@ -5,7 +5,7 @@ import { GameSocketService } from './game.socket.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { ServerClockService } from './server-clock.service';
 
-export interface TownRosterSnapshot { mapId: string | null; serverNow: number; entries: TownRosterEntry[]; event?: TownEventSnapshot | null }
+export interface TownRosterSnapshot { mapId: string | null; serverNow: number; entries: TownRosterEntry[]; townEvent?: TownEventSnapshot | null; event?: TownEventSnapshot | null }
 type TownAck = { success: boolean; entry?: TownRosterEntry; error?: string };
 type HitVaseAck = { success: boolean; vaseId?: string; error?: string; prize?: { itemId: string; quantity: number; via: 'bag' | 'mail' | 'pending' } | null };
 export interface TownVaseEvent { eventKey: string; startsAt: number; endsAt: number; vases: TownEventVase[] }
@@ -274,7 +274,9 @@ export class TownStore {
     if ((snapshot.mapId ?? null) !== this._mapId()) this._selectedCharacterId.set(null);
     this._mapId.set(snapshot.mapId ?? null);
     this._entries.set(Array.isArray(snapshot.entries) ? snapshot.entries : []);
-    const event = snapshot.mapId && snapshot.event?.mapId === snapshot.mapId ? snapshot.event : null;
+    // Accept old pushed snapshots during rollout; new responses avoid Nest's reserved `event` key.
+    const candidate = 'townEvent' in snapshot ? snapshot.townEvent : snapshot.event;
+    const event = snapshot.mapId && candidate?.mapId === snapshot.mapId ? candidate : null;
     this.setVaseEvent(event ? { eventKey: event.eventKey, startsAt: eventStart(event), endsAt: event.endsAt, vases: event.vases ?? [] } : null);
   }
 

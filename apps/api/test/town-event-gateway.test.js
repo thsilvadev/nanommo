@@ -66,7 +66,30 @@ const stored = (redis) => JSON.parse(redis.hashes.get('town:state:map_town').get
   });
   const client = { characterId: 'c1' };
   const snap = await gw.handleTownSyncRoster(client);
-  assert.equal(snap.event.vases.length, 3);
+  assert.equal(snap.townEvent.vases.length, 3);
+  // Exercise Nest's real response routing and Socket.IO's wire decoder, not just the handler.
+  const { EventEmitter } = require('node:events');
+  const { IoAdapter } = require('../node_modules/@nestjs/platform-socket.io');
+  const rx = require(require.resolve('rxjs', { paths: [require.resolve('../node_modules/@nestjs/common')] }));
+  const parser = require(require.resolve('socket.io-parser', { paths: [require.resolve('../node_modules/socket.io')] }));
+  const incoming = new EventEmitter();
+  const wireErrors = [], acks = [];
+  const socket = {
+    on: incoming.on.bind(incoming), addListener: incoming.addListener.bind(incoming), removeListener: incoming.removeListener.bind(incoming),
+    emit: (event, data) => {
+      try {
+        const decoder = new parser.Decoder();
+        for (const packet of new parser.Encoder().encode({ type: 2, nsp: '/game', data: [event, data] })) decoder.add(packet);
+      } catch (error) { wireErrors.push(error.message); }
+    },
+  };
+  new IoAdapter().bindMessageHandlers(socket, [{ message: 'town:syncRoster', callback: () => gw.handleTownSyncRoster(client) }], result => rx.from(Promise.resolve(result)));
+  incoming.emit('town:syncRoster', response => acks.push(response));
+  await new Promise(resolve => setImmediate(resolve));
+  incoming.emit('disconnect');
+  assert.deepEqual(wireErrors, [], 'a live town event must not become an invalid Socket.IO event name');
+  assert.equal(acks.length, 1, 'roster sync must acknowledge the request');
+  assert.equal(acks[0].townEvent.vases.length, 3);
   assert.deepEqual(await gw.handleTownHitVase(client, { vaseId: 'v1' }), { success: true, vaseId: 'v1', prize: null });
   assert.deepEqual(await gw.handleTownHitVase(client, { vaseId: 42 }), { success: false, error: 'UNKNOWN_VASE' });
   const moved = await gw.handleTownMove(client, { vaseId: 'v1' });

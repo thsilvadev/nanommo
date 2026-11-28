@@ -453,7 +453,9 @@ export class NanommoGateway
       this.townRoster.snapshot(mapId, viewerId),
       this.townEvents.activeEvent(mapId).catch(() => null),
     ]);
-    return { ...snapshot, event };
+    // `event` is reserved by Nest's IoAdapter for WsResponse routing. A live event object
+    // there becomes the Socket.IO event name instead of an ack, causing "invalid payload".
+    return { ...snapshot, townEvent: event };
   }
 
   /** Smashing Spree: break a vase (server checks presence, event, cooldown, range, first hit). */
