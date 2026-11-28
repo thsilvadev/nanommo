@@ -323,6 +323,21 @@ test('gateway: stale socket disconnect does not put the character to sleep', asy
   assert.ok(calls.includes('town:c:false'));
 });
 
+test('gateway: logs the transport reason directly when a socket is disconnected', async () => {
+  const { EventEmitter } = require('node:events');
+  const client = Object.assign(new EventEmitter(), {
+    id: 'socket-rejected', characterId: 'c', conn: { transport: { name: 'websocket' } },
+    disconnect() { this.emit('disconnect', 'server namespace disconnect'); },
+  });
+  const logs = [];
+  const gw = Object.create(NanommoGateway.prototype);
+  gw.characterRepo = { findOne: async () => null };
+  gw.logger = { log: line => logs.push(line), warn: () => {}, error: error => { throw error; } };
+  await gw.handleConnection(client);
+  assert.ok(logs.some(line => line.includes('reason=server namespace disconnect') && line.includes('transport=websocket')),
+    'Nest drops disconnect arguments: the reason must be captured from the socket itself');
+});
+
 test('gateway: time:sync acks the server clock', async () => {
   const gw = Object.create(NanommoGateway.prototype);
   const ack = await gw.handleTimeSync();

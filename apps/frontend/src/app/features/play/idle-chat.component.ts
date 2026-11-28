@@ -52,6 +52,8 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   private wasAtBottom = true;
   private viewReady = false;
   private noticeSeq = 0;
+  private historyInFlight: Promise<void> | null = null;
+  private historyRetryAt = 0;
   private readonly notices = inject(ChatNoticeService);
   private readonly town = inject(TownStore);
   private readonly characters = inject(CharacterStore);
@@ -87,17 +89,39 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void { for (const subscription of this.subscriptions) subscription.unsubscribe(); }
 
-  async loadHistory(): Promise<void> {
+  loadHistory(): Promise<void> {
+    if (this.historyInFlight) return this.historyInFlight;
+    if (Date.now() < this.historyRetryAt) return Promise.resolve();
+    const pending = this.readHistory().finally(() => {
+      if (this.historyInFlight === pending) this.historyInFlight = null;
+    });
+    this.historyInFlight = pending;
+    return pending;
+  }
+
+  private historyFailure(error: any, message: string): { rows: ChatRow[]; error: string } {
+    if (error?.status === 429) {
+      const now = Date.now();
+      const retryAfter = error.headers?.get('Retry-After');
+      const seconds = retryAfter == null ? NaN : Number(retryAfter);
+      const until = Number.isFinite(seconds) ? now + Math.max(0, seconds) * 1000 : Date.parse(retryAfter ?? '');
+      // Cross-origin responses may not expose Retry-After. Match the default server window then.
+      this.historyRetryAt = Math.max(this.historyRetryAt, Number.isFinite(until) && until > now ? until : now + 60_000);
+    }
+    return { rows: [], error: message };
+  }
+
+  private async readHistory(): Promise<void> {
     const followBottom = this.wasAtBottom;
     const [globalResult, systemResult, craftResult, marketResult] = await Promise.all([
       this.api.get<ChatRow[]>('/chat/history/global?limit=40').toPromise()
         .then(rows => ({ rows: rows ?? [], error: '' }))
-        .catch(() => ({ rows: [] as ChatRow[], error: 'Unable to load Global chat history.' })),
+        .catch(error => this.historyFailure(error, 'Unable to load Global chat history.')),
       this.api.get<ChatRow[]>('/chat/history/journal?limit=40').toPromise()
         .then(rows => ({ rows: rows ?? [], error: '' }))
-        .catch(() => ({ rows: [] as ChatRow[], error: 'Unable to load System history.' })),
-      this.api.get<ChatRow[]>('/chat/history/crafts?limit=40').toPromise().then(rows => ({ rows: rows ?? [], error: '' })).catch(() => ({ rows: [] as ChatRow[], error: 'Unable to load Crafts history.' })),
-      this.api.get<ChatRow[]>('/chat/history/market?limit=40').toPromise().then(rows => ({ rows: rows ?? [], error: '' })).catch(() => ({ rows: [] as ChatRow[], error: 'Unable to load Market history.' })),
+        .catch(error => this.historyFailure(error, 'Unable to load System history.')),
+      this.api.get<ChatRow[]>('/chat/history/crafts?limit=40').toPromise().then(rows => ({ rows: rows ?? [], error: '' })).catch(error => this.historyFailure(error, 'Unable to load Crafts history.')),
+      this.api.get<ChatRow[]>('/chat/history/market?limit=40').toPromise().then(rows => ({ rows: rows ?? [], error: '' })).catch(error => this.historyFailure(error, 'Unable to load Market history.')),
     ]);
     this.merge([
       ...globalResult.rows,

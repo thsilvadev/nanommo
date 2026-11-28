@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ApiService } from '../../core/api.service';
 import { ChatNoticeService } from '../../core/chat-notice.service';
 import { GameSocketService } from '../../core/game.socket.service';
@@ -54,6 +55,44 @@ describe('IdleChatComponent slash commands', () => {
   });
 
   const errorRows = (chat: IdleChatComponent) => chat.messages().filter(r => r.channel === 'journal' && r.severity === 'error');
+
+  it('shares an in-flight history read when initialization and reconnect overlap', async () => {
+    const response = new Subject<any[]>();
+    const get = jasmine.createSpy('get').and.returnValue(response);
+    TestBed.overrideProvider(ApiService, { useValue: { get } });
+    const chat = create();
+    const loading = chat.loadHistory();
+    expect(get.calls.count()).toBe(4);
+    response.next([]); response.complete(); await loading;
+  });
+
+  it('honors Retry-After instead of retrying four histories on every reconnect', async () => {
+    let now = 1_000_000;
+    spyOn(Date, 'now').and.callFake(() => now);
+    const get = jasmine.createSpy('get').and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 429, headers: new HttpHeaders({ 'Retry-After': '15' }),
+    })));
+    TestBed.overrideProvider(ApiService, { useValue: { get } });
+    const chat = create(); await chat.loadHistory();
+    expect(get.calls.count()).toBe(4);
+    now += 14_999; await chat.loadHistory();
+    expect(get.calls.count()).toBe(4);
+    now++; get.and.returnValue(of([])); await chat.loadHistory();
+    expect(get.calls.count()).toBe(8);
+    expect(chat.error()).toBe('');
+  });
+
+  it('backs off for a minute when a 429 does not expose Retry-After', async () => {
+    let now = 1_000_000;
+    spyOn(Date, 'now').and.callFake(() => now);
+    const get = jasmine.createSpy('get').and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    TestBed.overrideProvider(ApiService, { useValue: { get } });
+    const chat = create(); await chat.loadHistory();
+    now += 59_999; await chat.loadHistory();
+    expect(get.calls.count()).toBe(4);
+    now++; get.and.returnValue(of([])); await chat.loadHistory();
+    expect(get.calls.count()).toBe(8);
+  });
 
   it('/sleep in town calls TownStore.sleep and never sends to global chat', async () => {
     town.isTown.and.returnValue(true);

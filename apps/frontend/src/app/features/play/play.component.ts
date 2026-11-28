@@ -14,7 +14,7 @@ import { LoginMusicService } from '../../shared/login-music.service';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
 import { availableMasterySkillPoints, masteryLevelForXp } from '@nanommo/shared';
 import { VendorStore } from '../../core/vendor.store';
-import { Subscription, auditTime, filter, merge } from 'rxjs';
+import { Subscription, auditTime, merge } from 'rxjs';
 import { MailArrivalNoticeComponent } from './mail-arrival-notice.component';
 import { GrindInfo } from './components';
 import { PartyPanelComponent } from './party-panel.component';
@@ -78,10 +78,10 @@ export class PlayComponent implements OnInit, OnDestroy {
       });
       this.partyResourceSubscription = merge(
         this.socket.on('party:updated'), this.socket.on('party:actionUpdated'), this.socket.on('battle:sharedUpdated'),
-        this.socket.onConnectionState().pipe(filter(state => state === 'connected')),
       ).pipe(auditTime(80)).subscribe(() => {
         void Promise.all([this.character.load(), this.inventory.load(), this.battle.load()]);
       });
+      // BattleStore owns reconnect resync; observing connections here too doubled every read.
       // Loading screen: three.js, the town catalogue, bodies, animations and every player's gear are
       // downloaded and prepared once before the game shows (a town with 200 players never waits on them).
       // The monsters of the current map and its neighbours too (then kept in step with every map change):

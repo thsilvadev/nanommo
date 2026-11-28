@@ -219,6 +219,36 @@ describe('TownRuntime (real WebGL)', () => {
   });
 
   describe('Smashing Spree vases', () => {
+    it('releases the geometry of a 500-vase event after breaks and event end', async () => {
+      const rt = await start([entry('hero'), entry('ana')], 'hero');
+      rt.setActive(false);
+      const renderer = (rt as any).renderer as THREE.WebGLRenderer;
+      const before = { ...renderer.info.memory };
+      const placed = Array.from({ length: 500 }, (_, i) => ({
+        id: `probe${i}`, x: def.spawn.x + (i % 20) * 1.5, z: def.spawn.z + Math.floor(i / 20) * 1.5,
+        rot: i * 0.3, variant: i % 3,
+      }));
+      rt.setVases(placed); rt.renderNow();
+      const during = { ...renderer.info.memory };
+      // The render batches must stay constant with 500 vases, rather than allocate a model per vase.
+      expect(during.geometries - before.geometries).toBe(3);
+      for (let i = 0; i < 20; i++) rt.breakVase(placed[i].id, i % 2 ? 'hero' : 'ana', i % 3 === 0);
+      // Render the shards first: this exercises actual GPU allocation, then disposal.
+      const originalNow = performance.now.bind(performance);
+      let now = originalNow();
+      spyOn(performance, 'now').and.callFake(() => now);
+      now += 300; (rt as any).tick(0);
+      now += 1500; (rt as any).tick(0);
+      rt.setVases(null);
+      now += 500; (rt as any).tick(0);
+      const after = { ...renderer.info.memory };
+      // One shared impact-ring geometry may remain cached for future effects.
+      expect(after.geometries).toBeLessThanOrEqual(before.geometries + 1);
+      expect((rt as any).effects.length).toBe(0);
+      expect(rt.activeCount()).toBe(2);
+      console.info('[town-event-probe]', JSON.stringify({ before, during, after }));
+    });
+
     const vases = [
       { id: 'v000', x: 0, z: 0, rot: 0, variant: 0 },
       { id: 'v001', x: 0, z: 0, rot: 1, variant: 1 },

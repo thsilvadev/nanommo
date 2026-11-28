@@ -165,6 +165,10 @@ export class NanommoGateway
   }
 
   async handleConnection(client: AuthenticatedSocket) {
+    // Nest's disconnect lifecycle drops Socket.IO's reason argument. Capture it at the source.
+    client.once('disconnect', (reason: string) => {
+      this.logger.log(`Character disconnected: ${client.characterId ?? 'unknown'} socketId=${client.id} reason=${reason} transport=${client.conn?.transport?.name ?? 'unknown'}`);
+    });
     try {
       // Get character for this user
       const character = client.characterId
@@ -256,8 +260,6 @@ export class NanommoGateway
 
         // Town scene: offline characters sleep where they stand.
         await this.townRoster.setOnline(client.characterId, false);
-
-        this.logger.log(`Character disconnected: ${client.characterId}`);
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);

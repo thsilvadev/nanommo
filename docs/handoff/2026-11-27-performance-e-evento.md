@@ -4,6 +4,8 @@
 
 Este documento preserva somente a investigação de performance e o erro do evento/party. Leia-o antes de continuar esse assunto em uma nova sessão.
 
+Investigação posterior do vídeo do Quebra-Quebra de 27/11 às 20h33: [reconexão e HTTP 429](2026-11-27-quebra-quebra-reconexao-e-429.md). Foram reproduzidas amplificações de leituras no client; a causa inicial das quedas do socket continua aberta. Não confundir as mitigações desse complemento com encerramento do incidente.
+
 ## Incidente de super lag
 
 O sintoma apareceu primeiro com poucos jogadores: quatro personagens do mesmo grupo em batalha e, pouco antes, três na cidade quebrando vasos. Isso **não demonstra** por si só que a infraestrutura ou a arquitetura tenham capacidade para apenas quatro jogadores; o gatilho era contenção/espera de locks e trabalho repetido, não um teste de carga representativo.
