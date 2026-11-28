@@ -18,6 +18,8 @@ export class GameSocketService {
       const context=details&&'context' in details?details.context:null;
       console.warn('[game-socket] disconnected',{
         at:new Date().toISOString(),reason,transport:socket.io.engine?.transport?.name,
+        errorName:details instanceof Error?details.name:undefined,
+        errorMessage:details instanceof Error?details.message:undefined,
         description:details&&'description' in details?details.description:undefined,
         closeCode:context&&typeof context==='object'&&'code' in context&&typeof context.code==='number'?context.code:undefined,
       });
