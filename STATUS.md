@@ -1,3 +1,9 @@
+### Mail: pilha enviada continuava no inventário do cliente — 2026-12-01
+
+Depois do `POST /mail/send`, `VendorStore.sendMail` recarregava só o mailbox. A pilha anexada continuava visível no inventário até dar F5, e o Sort falhava porque o servidor exige exatamente os IDs atuais. O gold anexado também ficava desatualizado. Agora o envio recarrega mailbox, inventário e personagem em paralelo, como já faz a coleta. No servidor, `MailService.sendMail` grava `sender.lastSeenAt`, o que força um `stateVersion` novo também quando só item é enviado: sem mudança de gold o save não alterava nada, e o snapshot do inventário podia ficar com revisão igual à antiga.
+
+Validação: `nest build`, `tsc` do frontend, `player-market-mailbox-contract.test.js` passando. Sem migração, sem deploy, sem teste manual.
+
 ### Mão secundária sem arma principal + duplo clique de adaga + tooltip — 2026-12-01
 
 Agora é permitido ficar só com o item secundário (Shield, Rune ou Dagger) e a mão principal vazia, e tirar a principal mantém a secundária equipada. Removidos: a primeira regra de `validateHandLoadout` (shared `equipment/hands.ts`), "Remove secondary item first" em `SharedBattleService.apply` (caminho real dos intents) e em `EquipmentService.unequipItemMutation`. Equipar secundária sem principal também passou a ser aceito: só arma de duas mãos na principal bloqueia. As regras de pareamento continuam valendo quando há as duas armas. Com mão principal vazia, o combate trata o personagem como desarmado: escudo e runa não dão ATK nem elemento, e a adaga sozinha conta metade do ATK. Skills e passivas das duas mãos continuam no snapshot.

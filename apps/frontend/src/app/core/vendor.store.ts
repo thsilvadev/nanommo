@@ -374,7 +374,8 @@ export class VendorStore {
     try{
       await this.api.post('/mail/send',{recipientName,subject,body,attachedGold,idempotencyKey:this.mailboxIdempotencyKey(), ...(selectedAttachment?{attachedItemId,attachedItemQuantity,attachedInventoryItemId:selectedAttachment.id}:{})}).toPromise();
       this.mailboxRecipient.set('');this.mailboxSubject.set('');this.mailboxBody.set('');this.mailboxGold.set('0');this.mailboxItemId.set('');this.mailboxIdempotencyKey.set('');this.mailboxSendConfirm.set(false);
-      this.mailboxMode.set('sent');await this.loadMailbox();
+      // The attached stack and gold left the sender: refresh both, as collecting does.
+      this.mailboxMode.set('sent');await Promise.all([this.loadMailbox(),this.inventory.load(),this.character.load()]);
     }catch(e:any){this.error.set(e?.error?.message??'Unable to send mail');}
     finally{this.mailboxBusy.set(false);}
   }

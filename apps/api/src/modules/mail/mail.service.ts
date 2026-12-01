@@ -128,6 +128,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       }
       if (!gold && !itemRow) throw new BadRequestException('Attach gold or an item');
       sender.gold = Number(sender.gold) - gold;
+      // Always a new revision: an item-only send changes no Character column, but the
+      // client must reconcile the inventory it just lost against this stateVersion.
+      sender.lastSeenAt = new Date();
       await manager.getRepository(Character).save(sender);
       if (itemRow) {
         itemRow.quantity -= quantity;
