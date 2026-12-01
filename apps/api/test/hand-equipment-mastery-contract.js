@@ -10,7 +10,8 @@ assert.deepEqual(validateHandLoadout(item('equip_sword_t1'), item('equip_dagger_
 assert.deepEqual(validateHandLoadout(item('equip_dagger_t1'), item('equip_dagger_t1')), []);
 assert.ok(validateHandLoadout(item('equip_sword_t1'), item('equip_sword_t1')).length > 0);
 assert.ok(validateHandLoadout(item('equip_greatsword_t1'), item('equip_shield_t1')).length > 0);
-assert.ok(validateHandLoadout(null, item('equip_shield_t1')).length > 0);
+// Empty primary + secondary is legal (Shield only; remaining Dagger after removing the primary).
+assert.deepEqual(validateHandLoadout(null, item('equip_shield_t1')), []);
 assert.deepEqual(validateHandLoadout(item('equip_rod_t1'), item('equip_rune_t1')), []);
 for (const primary of ['sword','dagger','rod']) {
   for (const secondary of ['dagger','shield','rune']) {
@@ -24,7 +25,7 @@ for (const type of ['greatsword','bow','staff']) {
 }
 assert.ok(validateHandLoadout(item('equip_sword_t1'), item('equip_sword_t1')).length, 'Sword+Sword forbidden');
 for (const secondary of ['dagger','shield','rune']) {
-  assert.ok(validateHandLoadout(null, item('equip_' + secondary + '_t1')).length, secondary + ' cannot be secondary alone');
+  assert.deepEqual(validateHandLoadout(null, item('equip_' + secondary + '_t1')), [], secondary + ' may be secondary alone');
 }
 assert.deepEqual(Object.keys(skillTrees).sort(), ['bow','dagger','greatsword','rod','rune','shield','staff','sword']);
 for (const [category, skills] of Object.entries(skillTrees)) {

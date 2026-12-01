@@ -7,7 +7,8 @@ export function validateHandLoadout(
   offHand: any | null | undefined,
 ): string[] {
   const errors: string[] = [];
-  if (!mainHand && offHand) errors.push('An off-hand item requires a one-handed primary weapon');
+  // An empty primary hand with a secondary item is legal (e.g. Shield only, or the
+  // second Dagger after the first is removed); pairing rules apply only when both exist.
   if (mainHand && (mainHand.type !== 'equipment' || mainHand.slot !== 'mainHand' || !mainHand.weaponType)) {
     errors.push('Primary hand must contain a primary weapon');
   }

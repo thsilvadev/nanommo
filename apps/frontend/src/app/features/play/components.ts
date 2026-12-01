@@ -915,10 +915,19 @@ export class InventoryGrid {
         await this.vendor.transferWarehouseRow(data.id, 'withdraw');
       }
     } catch (error: any) {
-      this.sortError.set(error?.error?.message ?? 'Unable to move inventory item');
+      // Queued combat actions (equip/unequip) reject with a plain Error carrying the server reason.
+      if (!error?.combatActionUncertain) this.sortError.set(error?.error?.message ?? error?.message ?? 'Unable to move inventory item');
     } finally {
       this.onDragEnd();
     }
+  }
+  /** Dagger-like items: empty primary first; with a compatible one-handed primary, fill an empty secondary; otherwise swap the primary. */
+  secondaryCapableSlot(definition: any): 'mainHand' | 'offHand' {
+    const equipped = this.inventory.equipment();
+    const main = equipped.find(x => x.slot === 'mainHand');
+    if (!main || equipped.some(x => x.slot === 'offHand')) return 'mainHand';
+    const mainDefinition: any = this.catalog.item(main.itemId);
+    return !mainDefinition?.twoHanded && Array.isArray(mainDefinition?.allowedOffHandTypes) && mainDefinition.allowedOffHandTypes.includes(definition.weaponType) ? 'offHand' : 'mainHand';
   }
   accessorySlot() { const equipped = this.inventory.equipment(); return equipped.some(x => x.slot === 'accessoryLeft') ? 'accessoryRight' : 'accessoryLeft' }
   async doubleClick(it: any) {
@@ -934,7 +943,7 @@ export class InventoryGrid {
       try { await this.inventory.useConsumable(it.itemId); }
       catch (error: any) { if(!error?.combatActionUncertain)this.sortError.set(error?.error?.message ?? error?.message ?? 'Unable to use item'); }
     } else if (definition?.type === 'equipment' && definition.slot) {
-      const slot = definition.slot === 'accessory' ? this.accessorySlot() : definition.slot;
+      const slot = definition.slot === 'accessory' ? this.accessorySlot() : definition.slot === 'mainHand' && definition.secondaryHand === true ? this.secondaryCapableSlot(definition) : definition.slot;
       try { await this.inventory.equip(slot, it.itemId, it.id); }
       catch (error: any) { if(!error?.combatActionUncertain)this.sortError.set(error?.error?.message ?? error?.message ?? 'Unable to equip item'); }
     }

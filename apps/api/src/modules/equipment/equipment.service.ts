@@ -447,9 +447,7 @@ export class EquipmentService {
     if (!character) throw new NotFoundException('Character not found');
     const equipped = await this.getEquippedInSlot(characterId, slot);
     if (equipped) {
-      if (slot === 'mainHand' && await this.getEquippedInSlot(characterId, 'offHand')) {
-        throw new BadRequestException('Remove the secondary item before removing the primary weapon');
-      }
+      // Removing the primary keeps any secondary item equipped (empty primary is legal).
       const active = await this.battleQueueRepo.findOne({ where: { characterId, resolved: false }, order: { sequenceIndex: 'ASC' } });
       const now = Date.now();
       if (character.status === 'grinding' && active && active.startAt.getTime() <= now && now < active.endAt.getTime()) {

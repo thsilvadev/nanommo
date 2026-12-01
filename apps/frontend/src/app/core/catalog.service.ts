@@ -63,7 +63,8 @@ export class CatalogService {
   const descriptionLine=description?{label:'',value:description}:null;
   if(d.type==='equipment'){
    const lines=this.equipmentStatLines(itemId,instanceData,equippedSlot);
-   if(String(d.weaponType??'').toLowerCase()==='bow')lines.push({label:'',value:'Bows reduce precision by a half',warning:true});
+   if(String(d.weaponType??'').toLowerCase()==='bow')lines.push({label:'',value:this.locale.t('Bows reduce precision by a half'),warning:true});
+   if(d.slot==='mainHand'&&d.secondaryHand===true)lines.push({label:'',value:this.locale.t('Can also be equipped in the off hand, where its weapon ATK is halved'),warning:true});
    if(!equippedSlot)lines.push(...this.equipmentComparisonLines(itemId,instanceData));
    return [category,...(descriptionLine?[descriptionLine]:[]),...lines];
   }

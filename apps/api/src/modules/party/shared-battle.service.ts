@@ -1,6 +1,6 @@
 import legacyRewards from './legacy-rewards.json';
 import { guardEncounterDeadline } from './party-deadline';
-import { Inject, forwardRef, BadRequestException, Injectable } from '@nestjs/common';
+import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
@@ -19,6 +19,7 @@ import { cancelStaleEncounterClocks } from './encounter-clock-reconciliation';
 
 @Injectable()
 export class SharedBattleService {
+  private readonly logger = new Logger(SharedBattleService.name);
   constructor(@InjectDataSource() private readonly db:DataSource, @Inject(forwardRef(() => BattleService)) private readonly battle:BattleService,private readonly data:DataService,private readonly inventory:InventoryService,private readonly quests:QuestService, private readonly gambits:GambitService){}
   private async event(manager:EntityManager,id:string,event:string,payload:any){await manager.query('INSERT INTO party_outbox(id,"characterId",event,payload) VALUES($1,$2,$3,$4)',[randomUUID(),id,event,JSON.stringify(payload)]);}
   private async inventoryMap(manager:EntityManager,id:string){const result:Record<string,number>={};for(const row of await manager.getRepository(InventoryItem).findBy({characterId:id,location:'inventory'}))result[row.itemId]=(result[row.itemId]??0)+Number(row.quantity);return result;}
@@ -254,7 +255,10 @@ export class SharedBattleService {
         const late=await ctx.manager.query(`SELECT 1 FROM encounter_clocks WHERE status='searching' AND "dueAt"<=to_timestamp(($2::double precision+50)/1000.0) AND (("ownerKind"='party' AND "ownerId"=$3) OR ("ownerKind"='character' AND "ownerId"=$1)) LIMIT 1`,[intent.characterId,now,ctx.party?.id??null]);
         if(late.length){await ctx.manager.query('ROLLBACK TO SAVEPOINT action_execution');break;}
         await ctx.manager.query(`UPDATE character_action_intents SET status='applied',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`,[intent.id,JSON.stringify({message:'Applied'})]);
-      }catch(e){await ctx.manager.query('ROLLBACK TO SAVEPOINT action_execution');await ctx.manager.query(`UPDATE character_action_intents SET status='failed',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`,[intent.id,JSON.stringify({message:e.message??'Action failed'})]);}
+      }catch(e){
+        // Rejections are otherwise only visible to the client; keep the reason in the minute logs.
+        this.logger.warn(`[action-intent] failed characterId=${intent.characterId} kind=${intent.kind} payload=${JSON.stringify(intent.payload)} reason=${e?.message ?? 'Action failed'}`);
+        await ctx.manager.query('ROLLBACK TO SAVEPOINT action_execution');await ctx.manager.query(`UPDATE character_action_intents SET status='failed',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`,[intent.id,JSON.stringify({message:e.message??'Action failed'})]);}
       await ctx.manager.query('RELEASE SAVEPOINT action_execution');
       // Refresh the in-memory Character after a command or rollback.
       const c=await ctx.manager.getRepository(Character).findOneBy({id:intent.characterId});ctx.characters[ctx.characters.findIndex(row=>row.id===c!.id)]=c!;
@@ -294,14 +298,13 @@ export class SharedBattleService {
       const slots=['head','body','mainHand','offHand','shoes','cape','accessoryLeft','accessoryRight'];if(!slots.includes(p.slot))throw new BadRequestException('Invalid equipment slot');
       const current=await repo.findOneBy({characterId:id,slot:p.slot});
       if(intent.kind==='unequip'){
-        if(p.slot==='mainHand'&&await repo.findOneBy({characterId:id,slot:'offHand'}))throw new BadRequestException('Remove secondary item first');
         if(current){await this.inventory.addItem(id,current.itemId,1,'inventory',current.instanceData,ctx.manager);await repo.delete(current.id);}
       }else{
         const source=await inv.findOne({where:p.inventoryItemId?{id:p.inventoryItemId,characterId:id,location:'inventory',itemId:p.itemId}:{characterId:id,location:'inventory',itemId:p.itemId},order:{slotIndex:'ASC'}});
         const def=this.data.getItemById(p.itemId);if(!source||def?.type!=='equipment'||c.level<Number(def.levelReq??1))throw new BadRequestException('Unavailable equipment');
         if(!(def.slot===p.slot||(p.slot==='offHand'&&def.secondaryHand)||(def.slot==='accessory'&&p.slot.startsWith('accessory'))))throw new BadRequestException('Incompatible slot');
         const main=await repo.findOneBy({characterId:id,slot:'mainHand'});
-        if(p.slot==='offHand'&&(!main||this.data.getItemById(main.itemId)?.twoHanded))throw new BadRequestException('Incompatible weapon combination');
+        if(p.slot==='offHand'&&main&&this.data.getItemById(main.itemId)?.twoHanded)throw new BadRequestException('Incompatible weapon combination');
         if(p.slot==='mainHand'&&def.twoHanded){const off=await repo.findOneBy({characterId:id,slot:'offHand'});if(off){await this.inventory.addItem(id,off.itemId,1,'inventory',off.instanceData,ctx.manager);await repo.delete(off.id);}}
         const off=await repo.findOneBy({characterId:id,slot:'offHand'});const errors=Shared.validateHandLoadout(p.slot==='mainHand'?def:main?this.data.getItemById(main.itemId):null,p.slot==='offHand'?def:p.slot==='mainHand'&&def.twoHanded?null:off?this.data.getItemById(off.itemId):null);if((p.slot==='mainHand'||p.slot==='offHand')&&errors.length)throw new BadRequestException(errors.join(', '));
         const incomingInstance=source.instanceData??null;
