@@ -80,15 +80,11 @@ export class InventoryController {
     const character = await this.characterService.getCharacterByUserId(userId);
     const rowId = String(body?.itemId ?? '');
     // Discarding a consumable can change what future queued battles may drink.
-    await this.battleService.runFutureCombatMutation(character.id, async () => {
-      const party = this.battleService.partyCoordinator?.();
-      if (!party) return this.inventoryService.discardStack(character.id, rowId);
-      return party.serialized([character.id], async ctx => {
-        const active = await ctx.manager.query('SELECT 1 FROM active_battle_participants WHERE "characterId"=$1', [character.id]);
-        if (active.length) throw new BadRequestException('Items are reserved during a shared battle');
-        return this.inventoryService.discardStack(character.id, rowId, ctx.manager);
-      });
-    });
+    // runFutureCombatMutation already holds the `character:<id>` advisory lock that
+    // PartyService.serialized takes, so never nest party.serialized in here: it would wait
+    // on that lock from another connection forever. discardStack checks shared battles itself.
+    await this.battleService.runFutureCombatMutation(character.id, () =>
+      this.inventoryService.discardStack(character.id, rowId));
     return this.getConsistentInventorySnapshot(character.id);
   }
 

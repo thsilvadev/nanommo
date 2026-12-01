@@ -43,7 +43,7 @@
 
 <div *ngIf="discardItem() as discard" class="split-modal-backdrop" (click)="closeDiscardModal()">
     <section class="split-modal discard-modal" role="alertdialog" aria-modal="true" aria-labelledby="discard-modal-title" aria-describedby="discard-modal-text" (click)="$event.stopPropagation()">
-        <button type="button" class="discard-close" [attr.aria-label]="locale.t('Close')" [disabled]="discarding()" (click)="closeDiscardModal()">×</button>
+        <button type="button" class="discard-close" [attr.aria-label]="locale.t('Close')" (click)="closeDiscardModal()">×</button>
         <h2 id="discard-modal-title">{{locale.t('Discard items')}}</h2>
         <div class="discard-item">
             <img class="item-icon" [src]="glyph(discard)" [alt]="itemTitle(discard)"><b *ngIf="displayQuantity(discard)>1">{{displayQuantity(discard)}}</b>
@@ -51,7 +51,7 @@
         <p class="discard-item-name">{{itemTitle(discard)}}<span *ngIf="displayQuantity(discard)>1"> ×{{displayQuantity(discard)}}</span></p>
         <p id="discard-modal-text">{{locale.t(displayQuantity(discard)>1 ? 'Are you sure you want to discard these items?' : 'Are you sure you want to discard this item?')}} <strong class="discard-warning">{{locale.t('This cannot be undone.')}}</strong></p>
         <div class="split-modal-actions">
-            <button type="button" [disabled]="discarding()" (click)="closeDiscardModal()">{{locale.t('Cancel')}}</button>
+            <button type="button" (click)="closeDiscardModal()">{{locale.t('Cancel')}}</button>
             <button type="button" class="split-confirm discard-confirm" [disabled]="discarding()" (click)="confirmDiscard()">{{locale.t('Confirm')}}</button>
         </div>
     </section>

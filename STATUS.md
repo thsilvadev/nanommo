@@ -1,3 +1,11 @@
+### Descarte de item travava para todos (deadlock de lock) — 2026-12-01
+
+Em produção, o modal de descarte ficava preso: Confirmar desabilitava os botões e `POST /inventory/discard` nunca respondia. O controller chamava `party.serialized` dentro de `runFutureCombatMutation`. O lock de fila já segura o advisory lock de sessão `character:<id>`, e `serialized` pede o mesmo lock com `pg_advisory_xact_lock` em outra conexão, então esperava para sempre. Como `partyCoordinator()` sempre retorna o serviço, isso atingia todos os personagens, não só os de party. Cada requisição presa segurava duas conexões do pool e o lock Redis da fila (renovado a cada 60 s), congelando a fila de batalha daquele personagem até reiniciar a API. Os itens não chegavam a ser destruídos, porque a transação nunca rodava.
+
+Correção: o descarte roda direto dentro de `runFutureCombatMutation`, e `discardStack` recusa batalha compartilhada consultando `active_battle_participants` na própria transação (o lock já serializa contra operações de party). O modal agora fecha ao confirmar, e Cancelar/X nunca ficam desabilitados. Armadilha registrada em `ENGINEERING_NOTES.md`.
+
+Validação: novo `inventory-discard-lock.test.js` (falha no código anterior, passa no novo); `nest build`, `tsc` e `ng build` do frontend. Sem migração. O deploy reinicia o container, o que libera as requisições e locks presos.
+
 ### Mail: pilha enviada continuava no inventário do cliente — 2026-12-01
 
 Depois do `POST /mail/send`, `VendorStore.sendMail` recarregava só o mailbox. A pilha anexada continuava visível no inventário até dar F5, e o Sort falhava porque o servidor exige exatamente os IDs atuais. O gold anexado também ficava desatualizado. Agora o envio recarrega mailbox, inventário e personagem em paralelo, como já faz a coleta. No servidor, `MailService.sendMail` grava `sender.lastSeenAt`, o que força um `stateVersion` novo também quando só item é enviado: sem mudança de gold o save não alterava nada, e o snapshot do inventário podia ficar com revisão igual à antiga.

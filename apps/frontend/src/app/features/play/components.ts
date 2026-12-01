@@ -855,16 +855,18 @@ export class InventoryGrid {
     this.groundTarget = target;
   }
 
-  closeDiscardModal() { if (!this.discarding()) this.discardItemId.set(null); }
+  closeDiscardModal() { this.discardItemId.set(null); }
   @HostListener('document:keydown.escape')
   onEscape() { if (this.discardItem()) this.closeDiscardModal(); }
   async confirmDiscard() {
     const item = this.discardItem();
     if (!item || this.discarding()) return;
+    // Close first: a slow or stuck request must never trap the player behind the modal.
+    this.discardItemId.set(null);
     this.discarding.set(true);
     try { await this.inventory.discardStack(item.id); }
     catch (error: any) { this.sortError.set(this.locale.t(error?.error?.message ?? 'Unable to discard item')); }
-    finally { this.discarding.set(false); this.discardItemId.set(null); }
+    finally { this.discarding.set(false); }
   }
 
   private slotAtPoint(x: number, y: number): number | null {

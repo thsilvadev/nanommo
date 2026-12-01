@@ -275,6 +275,8 @@ export class InventoryService {
       const characterRepo = tx.getRepository(Character);
       const character = await characterRepo.findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
       if (!character) throw new NotFoundException('Character not found');
+      const sharedBattle = await tx.query('SELECT 1 FROM active_battle_participants WHERE "characterId"=$1 LIMIT 1', [characterId]);
+      if (sharedBattle.length) throw new BadRequestException('Items are reserved during a shared battle');
       const repo = tx.getRepository(InventoryItem);
       const rows = await repo.find({ where: { characterId, location: 'inventory' }, lock: { mode: 'pessimistic_write' } });
       const source = rows.find(row => row.id === inventoryItemId);
