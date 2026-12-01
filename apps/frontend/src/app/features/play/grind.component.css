@@ -257,3 +257,9 @@
   background: #254261;
   box-shadow: 0 0 10px #c49a5038;
 }
+/* Dropping an inventory stack here ("the ground") asks to destroy it. */
+.grind-map.discard-drop-target {
+  outline: 2px dashed #e07a5f;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 40px #e07a5f55;
+}

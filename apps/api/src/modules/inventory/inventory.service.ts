@@ -265,6 +265,43 @@ export class InventoryService {
   }
 
   /**
+   * Permanently destroy one whole inventory stack (drag-to-ground discard). The row is
+   * deleted, never moved anywhere, so the items leave the game. Ownership is part of the
+   * lookup predicate (404 for foreign rows) and Cooking/Crafting reservations still hold.
+   */
+  async discardStack(characterId: string, inventoryItemId: string, manager?: EntityManager): Promise<{ items: InventoryItem[]; stateVersion: number; lastSeenAt: Date; itemId: string; quantity: number }> {
+    if (!inventoryItemId) throw new BadRequestException('Inventory stack is required');
+    const apply = async (tx: EntityManager) => {
+      const characterRepo = tx.getRepository(Character);
+      const character = await characterRepo.findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
+      if (!character) throw new NotFoundException('Character not found');
+      const repo = tx.getRepository(InventoryItem);
+      const rows = await repo.find({ where: { characterId, location: 'inventory' }, lock: { mode: 'pessimistic_write' } });
+      const source = rows.find(row => row.id === inventoryItemId);
+      if (!source) throw new NotFoundException('Inventory stack not found; reload and retry');
+      const reserved = [character.cookingSession, character.craftingSession].flatMap(session => session?.ingredients ?? []).filter((row: any) => row.itemId === source.itemId).reduce((sum: number, row: any) => sum + Number(row.quantity), 0);
+      const owned = rows.filter(row => row.itemId === source.itemId).reduce((sum, row) => sum + Number(row.quantity), 0);
+      if (reserved > 0 && owned - Number(source.quantity) < reserved) throw new BadRequestException('Items are reserved for your active Cooking session');
+      const itemId = source.itemId;
+      const quantity = Number(source.quantity);
+      await repo.remove(source);
+      character.lastSeenAt = new Date();
+      const savedCharacter = await characterRepo.save(character);
+      return {
+        items: await repo.find({ where: { characterId, location: 'inventory' }, order: { slotIndex: 'ASC' } }),
+        stateVersion: savedCharacter.stateVersion,
+        lastSeenAt: savedCharacter.lastSeenAt,
+        itemId,
+        quantity,
+      };
+    };
+    const result = manager ? await apply(manager) : await this.inventoryItemRepo.manager.transaction(apply);
+    const name = String(this.dataService.getItemById(result.itemId)?.name ?? result.itemId);
+    await this.idleJournal?.record(characterId, `Discarded ${name} x${result.quantity}`);
+    return result;
+  }
+
+  /**
    * Persist the complete inventory order supplied by the client. The submitted IDs
    * must exactly match the current inventory to prevent stale requests from losing rows.
    * Slots are staged above the 0–49 range before compact indexes are assigned.

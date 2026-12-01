@@ -70,6 +70,28 @@ export class InventoryController {
     return this.getConsistentInventorySnapshot(character.id);
   }
 
+  /** Permanently destroy one whole inventory stack (drag-to-ground discard). */
+  @Post('discard')
+  async discardStack(
+    @Request() req: any,
+    @Body() body: { itemId: string },
+  ) {
+    const userId = req.user.userId;
+    const character = await this.characterService.getCharacterByUserId(userId);
+    const rowId = String(body?.itemId ?? '');
+    // Discarding a consumable can change what future queued battles may drink.
+    await this.battleService.runFutureCombatMutation(character.id, async () => {
+      const party = this.battleService.partyCoordinator?.();
+      if (!party) return this.inventoryService.discardStack(character.id, rowId);
+      return party.serialized([character.id], async ctx => {
+        const active = await ctx.manager.query('SELECT 1 FROM active_battle_participants WHERE "characterId"=$1', [character.id]);
+        if (active.length) throw new BadRequestException('Items are reserved during a shared battle');
+        return this.inventoryService.discardStack(character.id, rowId, ctx.manager);
+      });
+    });
+    return this.getConsistentInventorySnapshot(character.id);
+  }
+
   /** Sort by item type/name and compact all items into consecutive slots. */
   @Put('sort')
   async sortInventory(

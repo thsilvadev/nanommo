@@ -781,6 +781,13 @@ export class InventoryGrid {
   readonly sortError = signal<string | null>(null);
   readonly splitItem = signal<any | null>(null);
   readonly splitQuantity = signal(1);
+  readonly locale = inject(LocaleService);
+  /** Stack awaiting the "throw it on the ground" confirmation; confirming destroys it for good. */
+  private readonly discardItemId = signal<string | null>(null);
+  /** Live row, so the modal shows the quantity that will actually be destroyed (closes if the stack vanishes). */
+  readonly discardItem = computed(() => { const id = this.discardItemId(); return id ? this.inventory.items().find(row => row.id === id) ?? null : null; });
+  readonly discarding = signal(false);
+  private groundTarget: HTMLElement | null = null;
   /** Slot → item, rebuilt only when the inventory changes (the grid asks for each of its 50 slots on every pass). */
   private readonly itemsBySlot = computed(() => new Map(this.inventory.items().map(x => [x.slotIndex, x] as const)));
   item(i: number) { return this.itemsBySlot().get(i) }
@@ -822,15 +829,42 @@ export class InventoryGrid {
   onDragEnd() {
     this.inventory.endDrag();
     this.highlightedSlot.set(null);
+    this.setGroundTarget(null);
     document.dispatchEvent(new Event('nm:drag-end'));
   }
 
   @HostListener('document:pointermove', ['$event'])
   onPointerMove(event: PointerEvent) {
-    if (!this.inventory.draggedItemId()) { this.highlightedSlot.set(null); return; }
+    if (!this.inventory.draggedItemId()) { this.highlightedSlot.set(null); this.setGroundTarget(null); return; }
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.inv-slot[data-slot-index]');
     const grid = document.getElementById('inventory-drop-list');
     this.highlightedSlot.set(target && grid?.contains(target) ? Number(target.dataset['slotIndex']) : null);
+    this.setGroundTarget(this.groundAtPoint(event.clientX, event.clientY));
+  }
+
+  /** The "ground" is the whole map/arena/town viewport on the grind screen (never another drop list). */
+  private groundAtPoint(x: number, y: number): HTMLElement | null {
+    const element = document.elementFromPoint(x, y);
+    if (!element || element.closest('.cdk-drop-list')) return null;
+    return element.closest<HTMLElement>('.grind-map');
+  }
+  private setGroundTarget(target: HTMLElement | null) {
+    if (target === this.groundTarget) return;
+    this.groundTarget?.classList.remove('discard-drop-target');
+    target?.classList.add('discard-drop-target');
+    this.groundTarget = target;
+  }
+
+  closeDiscardModal() { if (!this.discarding()) this.discardItemId.set(null); }
+  @HostListener('document:keydown.escape')
+  onEscape() { if (this.discardItem()) this.closeDiscardModal(); }
+  async confirmDiscard() {
+    const item = this.discardItem();
+    if (!item || this.discarding()) return;
+    this.discarding.set(true);
+    try { await this.inventory.discardStack(item.id); }
+    catch (error: any) { this.sortError.set(this.locale.t(error?.error?.message ?? 'Unable to discard item')); }
+    finally { this.discarding.set(false); this.discardItemId.set(null); }
   }
 
   private slotAtPoint(x: number, y: number): number | null {
@@ -869,6 +903,10 @@ export class InventoryGrid {
       if (data?.source === 'inventory') {
         const targetSlot = this.slotAtPoint(ev.dropPoint.x, ev.dropPoint.y);
         if (targetSlot !== null && data.id) await this.inventory.moveItemToSlot(data.id, targetSlot);
+        else if (targetSlot === null && data.id && this.groundAtPoint(ev.dropPoint.x, ev.dropPoint.y)) {
+          const stack = this.inventory.items().find(row => row.id === data.id);
+          if (stack && !this.actions.isItemBusy(stack.itemId, stack.id)) this.discardItemId.set(stack.id);
+        }
       } else if (data?.source === 'equipment') {
         await this.inventory.unequip(data.slot);
       } else if (data?.source === 'vendor') {

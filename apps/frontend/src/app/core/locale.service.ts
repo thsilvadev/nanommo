@@ -25,6 +25,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Turn in":"Entregar","Abandon":"Abandonar","No completed quests.":"Nenhuma missão concluída.","Deadline:":"Prazo:","Given by":"Recebida de",
     "Português (Brasil)":"Português (Brasil)","English (US)":"Inglês (EUA)","Delete account":"Excluir conta",
     "Cooking":"Culinária","Level":"Nível","XP":"XP","Close":"Fechar",
+    "Discard items":"Descartar itens","Are you sure you want to discard these items?":"Tem certeza de que deseja se desfazer destes itens?","Are you sure you want to discard this item?":"Tem certeza de que deseja se desfazer deste item?","This cannot be undone.":"Esta ação não pode ser desfeita.","Unable to discard item":"Não foi possível descartar o item","Inventory stack not found; reload and retry":"Pilha não encontrada; recarregue e tente novamente",
     "Alchemy":"Alquimia","Blacksmith":"Ferreiro","Refinement":"Refinamento","Potions":"Poções","Tonics":"Tônicos","Super Tonics":"Super Tônicos",
     "Brew a potion":"Preparar uma poção","I want to brew a potion":"Quero preparar uma poção","Craft equipment":"Fabricar equipamento","Refine equipment":"Refinar equipamento",
     "Available":"Disponível","Missing ingredients":"Faltam ingredientes","Not enough inventory space":"Espaço insuficiente no inventário",

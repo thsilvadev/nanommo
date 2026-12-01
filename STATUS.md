@@ -1,3 +1,9 @@
+### Inventário: arrastar item para o chão destrói a pilha — 2026-12-01
+
+Soltar uma pilha do inventário sobre `.grind-map` (mapa, arena ou cena da cidade da tela de grind; nunca sobre outra drop list) abre um modal com ícone, nome e quantidade: "Tem certeza de que deseja se desfazer…?" com Confirmar, Cancelar, X e Esc. Durante o arraste o mapa ganha contorno tracejado vermelho. Confirmar chama `POST /inventory/discard { itemId: <id da linha> }`: `InventoryService.discardStack()` trava o Character, busca a linha por `{id, characterId, location:'inventory'}` (404 se alheia), respeita reservas de Cozinha/Fabricação, apaga a linha inteira (o item sai do jogo, nada vai ao chão nem ao armazém), sobe `stateVersion` e registra "Discarded X xN" no Idle Journal. O controller passa por `runFutureCombatMutation()` (descartar poção muda batalhas futuras) e, com party, por `party.serialized` recusando durante batalha compartilhada, como `/inventory/remove`. A resolução da batalha ativa já tolera itens faltando (`Math.min(have, consumed)`).
+
+Validação: `tsc` do frontend, `ng build --configuration development`, `nest build`; scripts Node `npc-price-and-grant-regression`, `inventory-manual-use-queue-invalidation`, `party-inventory-reservation`, `town-storage.controller` passando. Sem migração, sem deploy, sem teste manual no navegador.
+
 ### Combate: HP máximo de equipamento ignorado e poção atrasada (Whatsapp) — 2026-12-01
 
 Logs de 01/12, 16h41–17h18 UTC (`debug-logs/2026-12-01_13-18-53/`). Whatsapp (Lv 31, VIT 8) tinha 470 de HP máximo na ficha e no padre, mas toda batalha encerrava com `hpAfter=344` no máximo (17:00:12, 17:16:15, 17:17:37). 344 = 50 + 8×18 + 30×5, ou seja, sem o HP do equipamento.

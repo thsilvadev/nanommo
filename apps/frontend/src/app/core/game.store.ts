@@ -123,6 +123,10 @@ export class InventoryStore {
  }
  async equip(slot:string,itemId:string,inventoryItemId?:string){const target={slot,slots:slot==='mainHand'&&(this.catalog.item(itemId) as any)?.twoHanded?['mainHand','offHand']:[slot],itemId,...(inventoryItemId?{inventoryItemId}:{})};const snapshot=await this.actions.run('equip',target,id=>this.api.put<EquipmentMutationResponse>('/equipment/equip',{slot,itemId,...(inventoryItemId?{inventoryItemId}:{}),clientRequestId:id}).toPromise());if(snapshot){combatIntentStatus(snapshot as any);this.applyMutationSnapshot(snapshot);}}
  async unequip(slot:string){const snapshot=await this.actions.run('unequip',{slot,slots:[slot]},id=>this.api.delete<EquipmentMutationResponse>('/equipment/slot/'+slot,{body:{clientRequestId:id}}).toPromise());if(snapshot){combatIntentStatus(snapshot as any);this.applyMutationSnapshot(snapshot);}}
+ async discardStack(itemId:string){
+  const snapshot=await this.api.post<{items:InventoryItem[];character:Character;stateVersion:number}>('/inventory/discard',{itemId}).toPromise();
+  if(snapshot)this.applyInventoryLayoutSnapshot(snapshot);
+ }
  beginDrag(itemId:string){this._draggedItemId.set(itemId)}
  endDrag(){this._draggedItemId.set(null)}
  async useConsumable(itemId:string){
