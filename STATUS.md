@@ -1,3 +1,23 @@
+### Combate: HP máximo de equipamento ignorado e poção atrasada (Whatsapp) — 2026-12-01
+
+Logs de 01/12, 16h41–17h18 UTC (`debug-logs/2026-12-01_13-18-53/`). Whatsapp (Lv 31, VIT 8) tinha 470 de HP máximo na ficha e no padre, mas toda batalha encerrava com `hpAfter=344` no máximo (17:00:12, 17:16:15, 17:17:37). 344 = 50 + 8×18 + 30×5, ou seja, sem o HP do equipamento.
+
+**HP:** `BattleService.buildCharacterSnapshot()` passava a `calculateDerivedStats()` só def/mdef/atk/matk/precisão do equipamento. HP/SP de equipamento (rolagens `hp`/`sp`), esquiva, crítico, velocidade de ataque e CTR rolados nunca entravam no combate. Agora recebe `equipmentStats` inteiro, igual à ficha. O limiar `HP < 60%` dos gambits passa a usar o máximo real (282 em vez de 206 no caso dele).
+
+**Poção:** no simulador V2 (produção), `use_item` do personagem esperava o Cast gauge de 16 ticks (8 s com DEX < 20). Cada cast de skill zerava o gauge, e a linha de poção verdadeira bloqueava a skill abaixo dela. Na batalha relatada (Caetê 2), ele ficou parado de T29 a T42 com 69 HP e morreu. Decisão do usuário: o item vira intenção imediata, como as skills. A poção sai no próximo tick livre (fora de cast e da trava de 2 ticks), limitada pelos cooldowns (Poção 10 s, Tônico 30 s). Entra por `itemRulesVersion: 1` (solo e party). Inputs persistidos sem a flag são reproduzidos como foram gerados, e o motor v1 não foi alterado. SPEC §7.2 atualizado. Super Tônicos: Sapupema (`revive_ally`) passa a reviver o aliado caído no próximo tick livre (antes esperava até 8 s), mantendo o cooldown de 60 s. Fairy in a Bottle (`revive_full_cleanse`) dispara dentro do próprio KO e não mudou.
+
+Validação: duas regressões RED→GREEN (`combat-snapshot-equipment-stats.test.js` 344→470; `potion-immediate-intent.test.js` sem poção → poção em T24, 1 tick após o golpe, cooldown preservado, input legado sem poção). Builds shared/API. 45/53 scripts Node de batalha/itens/party passaram. As 8 falhas não têm relação com a mudança: banco descartável/servidor ausente, mocks sem `getGlobalItemDrops`/`createQueryBuilder`, mail vs bag, texto de quest. Sem migração, sem deploy, nada commitado.
+
+### Party: convite aguardando batalha em Taba e recursos desatualizados — 2026-12-01
+
+Reproduzido em regressão local: convite aceito ficava aguardando indefinidamente quando sobrava uma reserva de encontro do campo após chegar à cidade. `PartyService.isBusy` agora compartilha com o processamento de ações a reconciliação de relógios obsoletos, antes da checagem do prazo. Batalhas solo/compartilhadas iniciadas e prazos válidos no campo continuam bloqueando a entrada.
+
+Regeneração de HP/SP agora grava notificações `party:updated` para os integrantes na mesma transação dos recursos. Isso cobre tanto a recuperação periódica quanto a regeneração disparada pela leitura da ficha; intervalos já processados não emitem de novo. Sem esse aviso, os colegas podiam manter números antigos mesmo com os recursos já cheios.
+
+Validação: regressões RED→GREEN de convite e notificações (incluindo leitura da ficha); builds shared/API; 30/30 scripts Node de party, combate compartilhado, regeneração e contratos relacionados; `git diff --check`; revisão independente sem pendências após corrigir a notificação no caminho de leitura. Adicionado teste PostgreSQL isolado para os relógios e destinatários; ele e a integração de corrida de prazo não foram executados (PostgreSQL temporário não autorizado). O fixture da corrida de entrada usa agora um prazo válido no campo, pois reservas de cidade são obsoletas.
+
+Logs de 01/12, 17h00–17h09 UTC (13h00–13h09 Manaus), baixados pelo script para `debug-logs/2026-12-01_13-24-07/`. Não contêm nomes/transições de convite nem erros de party; não confirmam a causa específica da tentativa relatada às 13h07. Sem migração, escrita no banco de produção, push ou deploy. Alterações simultâneas de áudio e de estatísticas de equipamento no snapshot de combate pertencem a outros trabalhos.
+
 ### Causa do parse error do Quebra-Quebra confirmada — 2026-11-28
 
 A entrada tardia em Sierra durante evento ativo retornava um roster com `event` contendo o objeto do evento. O IoAdapter do Nest interpreta essa chave como instrução WsResponse, emite um nome de evento objeto e deixa de enviar o ack. O decoder Socket.IO rejeita o pacote como `invalid payload`; reconectar repete o snapshot e gera a cascata HTTP/429. Reproduzido com IoAdapter e Encoder/Decoder reais antes de corrigir.

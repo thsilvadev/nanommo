@@ -566,17 +566,13 @@ export class BattleService {
       equipmentStats.statBonus,
       masteryPassiveAttributeBonuses(skillDefs),
     );
+    // Pass every equipment-derived stat (gear HP/SP, evasion, crit, attack speed,
+    // CTR, ...) exactly as the Character sheet does; a hand-picked subset here made
+    // combat clamp HP below the max HP the sheet and the priest heal to.
     const derived = BattleEngine.calculateDerivedStats(
       character.level,
       applyAttributeBonuses(character, attributeBonuses),
-      {
-        def: equipmentStats.def,
-        mdefPercent: equipmentStats.mdefPercent,
-        weaponFixedAtk: equipmentStats.weaponFixedAtk,
-        weaponFixedMatk: equipmentStats.weaponFixedMatk,
-        accuracyModifier: equipmentStats.accuracyModifier,
-        accuracyMultiplier: equipmentStats.accuracyMultiplier,
-      },
+      equipmentStats,
     );
 
     const foodCandidates: any[] = foodOverride === undefined

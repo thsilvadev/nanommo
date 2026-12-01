@@ -373,3 +373,9 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 ## Nest Socket.IO response key collision — 2026-11-28
 
 - Never put domain data in a truthy top-level `event` field returned by a gateway handler: `IoAdapter.bindMessageHandlers` treats it as `WsResponse` and calls `socket.emit(response.event, response.data)` instead of the acknowledgement. A TownEventSnapshot object there encodes an EVENT with an object name, which the client rejects as `invalid payload`. This caused the Smashing Spree late-arrival reconnect loop. Use `townEvent` in roster DTOs. Tests must pass replies through the installed adapter and Encoder/Decoder, not only call the handler directly.
+
+## Combat snapshot stats and item timing — 2026-12-01
+
+- `BattleService.buildCharacterSnapshot()` must hand `calculateDerivedStats()` the whole `equipmentStats`, like the Character sheet does. A hand-picked subset silently drops gear HP/SP, evasion, crit, attack speed and CTR in combat: the sheet and the priest said 470 max HP while every battle clamped HP to 344. Regression: `apps/api/test/combat-snapshot-equipment-stats.test.js`.
+- New solo encounters run on the V2 simulator (`simulateBattleV2Solo`); `BattleEngine.simulateBattle` only replays engine-v1 logs, so never change v1 rules. V2 rule changes go behind an input version (`movementRulesVersion`, `itemRulesVersion`) set in both `solo-adapter.ts` and `SharedBattleService`, so queued/persisted inputs replay as generated.
+- Before `itemRulesVersion: 1`, character items waited for the Cast gauge (16 ticks at DEX < 20). Each skill cast reset it, and a true item line blocked the skill below it, so a caster could idle for 8 s at low HP with potions in the bag. Regression: `apps/api/test/potion-immediate-intent.test.js`.

@@ -31,13 +31,14 @@ const db=new DataSource({type:'postgres',host:'127.0.0.1',port:55439,username:'p
  const pair=[];
  for(let n=0;n<2;n++){
    const user=await users.save({email:`${randomUUID()}@test.invalid`,emailVerified:true,provider:'local'});
-   pair.push(await characters.save({userId:user.id,name:`Race${randomUUID().slice(0,8)}`,hpCurrent:100,spCurrent:50,lastSeenAt:new Date(),appearance:{test:true},currentMapId:'map_town'}));
+   pair.push(await characters.save({userId:user.id,name:`Race${randomUUID().slice(0,8)}`,hpCurrent:100,spCurrent:50,lastSeenAt:new Date(),appearance:{test:true},currentMapId:'party_deadline_field'}));
  }
  const [leader,candidate]=pair;
  const invite=randomUUID();
  await db.query(`INSERT INTO party_invites(id,"inviterId","candidateId",mode,status,"expiresAt","clientRequestId") VALUES($1,$2,$3,'manual','accepted',clock_timestamp()+interval '1 minute',$1::uuid::text)`,[invite,leader.id,candidate.id]);
- await db.query(`INSERT INTO encounter_clocks("ownerKind","ownerId","mapId","searchStartedAt","dueAt",seed,status,roster) VALUES('character',$1,'map_town',clock_timestamp(),clock_timestamp()+interval '1 second','join-race','searching','[]')`,[leader.id]);
- const joinParty=new PartyService(db,{}, {getMapById:()=>({type:'town'})},shared);
+ // A real field deadline must still win. Town search clocks are obsolete and now reconciled.
+ await db.query(`INSERT INTO encounter_clocks("ownerKind","ownerId","mapId","searchStartedAt","dueAt",seed,status,roster) VALUES('character',$1,'party_deadline_field',clock_timestamp(),clock_timestamp()+interval '1 second','join-race','searching','[]')`,[leader.id]);
+ const joinParty=new PartyService(db,{}, {getMapById:()=>({type:'grind'})},shared);
  const changed=joinParty.changed.bind(joinParty);
  joinParty.changed=async ctx=>{await changed(ctx);await ctx.manager.query('SELECT pg_sleep(1.1)');};
  await joinParty.tryAccepted();

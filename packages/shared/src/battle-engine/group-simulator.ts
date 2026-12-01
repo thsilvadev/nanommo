@@ -33,6 +33,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   assertInput(input);
   const elementalRules = input.elementalRulesVersion === 1;
   const cappedMovement = input.movementRulesVersion === 1;
+  // 1: a character's legal use_item resolves on its next free tick (cooldowns limit it);
+  // absent: legacy inputs wait for the Cast gauge, replayed as generated.
+  const immediateItems = input.itemRulesVersion === 1;
   const actors=[...input.actors].sort((a,b)=>a.team===b.team?(a.id<b.id?-1:a.id>b.id?1:0):a.team==='a'?-1:1);
   const actorById=new Map(actors.map(a=>[a.id,a]));
   const states=createActorStates(input.actors);const units=actors.map(a=>states[a.id]);const events:ActorEvent[]=[];
@@ -312,7 +315,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         // A retained spell target alone must not pull a caster into melee on cooldown.
         else if(!self.movementIntent){const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=Number(self.basicAttackRange??(self.basicAttackDamageType==='ranged'?6:0));if(!inRange(self,attack.target,range))approach(self,attack.target,range);}}
       }
-      if(self.hp>0&&Number(self.castLockTicks??0)<=0){self.castGauge++;if(self.castGauge>=BattleEngine.castGaugeThreshold(self.dex)){self.castGauge=0;const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);resolveItem(self,choice.action,choice.target);}}}
+      if(self.hp>0&&Number(self.castLockTicks??0)<=0&&immediateItems&&actor.kind!=='monster'){const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);resolveItem(self,choice.action,choice.target);}}
+      else if(self.hp>0&&Number(self.castLockTicks??0)<=0){self.castGauge++;if(self.castGauge>=BattleEngine.castGaugeThreshold(self.dex)){self.castGauge=0;const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);resolveItem(self,choice.action,choice.target);}}}
     }
     for(const self of units) {
       if(self.hp>0&&(tick+Number(input.regenTickOffset??0))%20===19){const hp=self.hp,sp=self.sp;const food=(self.foodBuffs??[]).filter(buff=>buff.remainingTicks>1);self.hp=Math.min(self.maxHp,self.hp+self.hpRegenPerTenTicks+food.reduce((n,b)=>n+b.hpRegenPerTenTicks,0));self.sp=Math.min(self.maxSp,self.sp+self.spRegenPerTenTicks+food.reduce((n,b)=>n+b.spRegenPerTenTicks,0));if(self.hp!==hp||self.sp!==sp)record(self,[self],'regen',{type:'regen',hpGain:self.hp-hp,spGain:self.sp-sp});}

@@ -12,6 +12,7 @@ import { BattleService, calculateEncounterSearchDelayMs } from '../battle/battle
 import { DataService } from '../data/data.service';
 import { assertPartyJoin, nextPartyLeader, advanceTeleport, townGuardHungry } from './party-policy';
 import { SharedBattleService } from './shared-battle.service';
+import { cancelStaleEncounterClocks } from './encounter-clock-reconciliation';
 
 export interface PartyRow { id: string; kind: 'manual'|'auto'; leaderCharacterId: string; mapId: string; revision: string|number; activity: any }
 export interface PartyMemberRow { partyId: string; characterId: string; orderIndex: number; pendingLeave: boolean; reason?: string }
@@ -57,6 +58,8 @@ export class PartyService {
   async isBusy(ctx:PartyContext,ids:string[]):Promise<boolean> {
     const shared=await ctx.manager.query('SELECT 1 FROM active_battle_participants WHERE "characterId"=ANY($1::uuid[]) LIMIT 1',[ids]);
     const legacy=await ctx.manager.query(`SELECT 1 FROM battle_queue_entries WHERE "characterId"=ANY($1::uuid[]) AND NOT resolved AND "startAt" <= to_timestamp($2/1000.0) + interval '50 milliseconds' LIMIT 1`,[ids,ctx.now]);
+    if (shared.length || legacy.length) return true;
+    await cancelStaleEncounterClocks(ctx, this.data);
     const clocks=await ctx.manager.query(`SELECT 1 FROM encounter_clocks WHERE (("ownerKind"='character' AND "ownerId"=ANY($1::uuid[])) OR ("ownerKind"='party' AND "ownerId"=$3::uuid)) AND status='searching' AND "dueAt"<=to_timestamp($2/1000.0) + interval '50 milliseconds' LIMIT 1`,[ids,ctx.now,ctx.party?.id??null]);
     return !!(shared.length||legacy.length||clocks.length);
   }
@@ -66,6 +69,17 @@ export class PartyService {
   async changed(ctx:PartyContext,extraIds:string[]=[]):Promise<void> {
     if(ctx.party)await ctx.manager.query('UPDATE parties SET revision=revision+1,"updatedAt"=clock_timestamp() WHERE id=$1',[ctx.party.id]);
     for(const id of new Set([...ctx.members.map(m=>m.characterId),...extraIds])) await this.event(ctx.manager,id,'party:updated',{refresh:true,revision:Number(ctx.party?.revision??0)+1});
+  }
+  /** Regeneration changes resources without changing party composition/revision. */
+  async notifyResourcesChanged(characterIds: string[], manager?: EntityManager): Promise<void> {
+    if (!characterIds.length) return;
+    const notify = async (manager: EntityManager) => {
+      const members = await manager.query(`SELECT DISTINCT m."characterId" FROM party_members m
+        WHERE m."partyId" IN (SELECT "partyId" FROM party_members WHERE "characterId"=ANY($1::uuid[]))`, [characterIds]);
+      for (const member of members) await this.event(manager, member.characterId, 'party:updated', {refresh:true});
+    };
+    if (manager) await notify(manager);
+    else await this.db.transaction(notify);
   }
   async get(characterId:string) {
     const member=await this.member(characterId);

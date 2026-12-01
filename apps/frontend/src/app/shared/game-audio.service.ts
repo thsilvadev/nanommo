@@ -1,4 +1,5 @@
 import { battleTickAt } from './battle-timing';
+import { MusicController, MusicRegion } from './music-controller';
 import { Injectable, NgZone, inject, signal } from '@angular/core';
 
 /** Between the hit sounds of a Double Strike's two blows. */
@@ -28,8 +29,6 @@ export interface EventMusicSource { eventMusic(): { key: string; startsAt: numbe
 /** Smashing Spree (Quebra-Quebra) music: replaces the town's tracks from the start of the event to its end. */
 export const EVENT_MUSIC_TRACK = 'new_packs/7/eventMusic.mp3';
 
-interface MusicRegion { id: string; tracks: string[]; seekSeconds?: () => number }
-
 @Injectable({ providedIn: 'root' })
 export class GameAudioService {
   /** Null when constructed outside dependency injection (unit tests). */
@@ -48,25 +47,8 @@ export class GameAudioService {
   readonly effectsMuted = signal(this.readStoredBoolean(this.effectsMutedStorageKey));
   readonly musicMuted = signal(this.readStoredBoolean(this.musicMutedStorageKey));
   private readonly effects = new Map<SoundName, string>();
-  private music: HTMLAudioElement | null = null;
-  private pendingMusic: HTMLAudioElement | null = null;
-  private pendingMusicStarting: HTMLAudioElement | null = null;
-  private resumingMusic: HTMLAudioElement | null = null;
-  private pendingMusicBlocked = false;
-  private readonly musicInstances = new Set<HTMLAudioElement>();
-  private musicRegion = '';
-  private musicTracks: string[] = [];
-  /** Where the region's first track starts (the event music joins the event where it is). */
-  private musicSeek: (() => number) | null = null;
-  /** Tracks still to be seeked before they first play (dropped once playing). */
-  private readonly seekOnStart = new WeakMap<HTMLAudioElement, () => number>();
+  private musicController = new MusicController(this.base);
   private eventMusic: EventMusicSource | null = null;
-  private musicTrackIndex = -1;
-  private musicGeneration = 0;
-  private musicFadeFrame = 0;
-  private musicFadeResolve: (() => void) | null = null;
-  private musicRetryBound = false;
-  private musicRetry: (() => void) | null = null;
   private lastEnemyHit: SoundName = 'enemy_hit_2';
   private started = false;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -170,14 +152,10 @@ export class GameAudioService {
       this.musicVolume.set(next); this.musicMuted.set(next === 0);
       try { localStorage.setItem(this.musicVolumeStorageKey, String(next)); localStorage.setItem(this.musicMutedStorageKey, String(this.musicMuted())); } catch { }
       this.applyMusicVolume();
-      if (!this.musicMuted() && !this.muted() && this.music?.paused) this.tryResumeMusic();
-      if (this.pendingMusic && !this.muted() && !this.musicMuted()) { this.pendingMusicBlocked = false; this.tryStartPendingMusic(this.pendingMusic, this.musicGeneration); }
       return;
     }
     this.volume.set(next); this.muted.set(next === 0); this.persistAudioSettings();
     this.applyMusicVolume();
-    if (!this.muted() && !this.musicMuted() && this.music?.paused) this.tryResumeMusic();
-    if (this.pendingMusic && !this.muted() && !this.musicMuted()) { this.pendingMusicBlocked = false; this.tryStartPendingMusic(this.pendingMusic, this.musicGeneration); }
   }
 
   toggleMute(channel: 'general' | 'effects' | 'music' = 'general'): void {
@@ -190,31 +168,23 @@ export class GameAudioService {
       try { localStorage.setItem(key, String(nextMuted)); localStorage.setItem(channel === 'effects' ? this.effectsVolumeStorageKey : this.musicVolumeStorageKey, String(volume())); } catch { }
       if (channel === 'music') {
         this.applyMusicVolume();
-        if (!nextMuted && !this.muted() && this.music?.paused) this.tryResumeMusic();
-        if (!nextMuted && this.pendingMusic) { this.pendingMusicBlocked = false; this.tryStartPendingMusic(this.pendingMusic, this.musicGeneration); }
       }
       return;
     }
     if (this.muted()) { this.volume.set(this.volume() > 0 ? this.volume() : 0.38); this.muted.set(false); }
     else this.muted.set(true);
     this.persistAudioSettings(); this.applyMusicVolume();
-    if (!this.muted() && !this.musicMuted() && this.music?.paused) this.tryResumeMusic();
-    if (!this.muted() && !this.musicMuted() && this.pendingMusic) { this.pendingMusicBlocked = false; this.tryStartPendingMusic(this.pendingMusic, this.musicGeneration); }
   }
 
   private applyMusicVolume(): void {
-    // A settings change supersedes the fade. Stop its outgoing side as well,
-    // otherwise a cancelled crossfade leaves it playing outside the controls.
-    this.cancelMusicFade();
-    this.stopOtherMusicInstances(this.music, this.pendingMusic);
-    const value = this.muted() || this.musicMuted() ? 0 : this.volume() * this.musicVolume();
-    if (this.music) this.music.volume = value;
-    if (this.pendingMusic && this.pendingMusic !== this.music) this.pendingMusic.volume = 0;
+    this.musicController.setVolume(this.muted() || this.musicMuted() ? 0 : this.volume() * this.musicVolume());
   }
 
   start(characterStore: any, battleStore: any, inventoryStore: any, eventMusic: EventMusicSource | null = null, shared: SharedBattleAudioSource | null = null): void {
     if (this.started) return;
     this.started = true;
+    if (this.musicController.state === 'disposed') this.musicController = new MusicController(this.base);
+    this.applyMusicVolume();
     this.eventMusic = eventMusic;
     this.shared = shared;
     // start() is called before the first map poll. Do not launch a competing
@@ -239,21 +209,11 @@ export class GameAudioService {
     this.started = false;
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
-    this.musicRegion = '';
-    this.musicTracks = [];
-    this.musicSeek = null;
     this.eventMusic = null;
     this.shared = null;
     this.lastSharedBattleId = '';
     this.lastSharedEventIndex = -1;
-    this.musicTrackIndex = -1;
-    ++this.musicGeneration;
-    this.cancelMusicFade();
-    this.clearMusicRetry();
-    this.stopOtherMusicInstances();
-    this.pendingMusicStarting = null;
-    this.resumingMusic = null;
-    this.pendingMusicBlocked = false;
+    this.musicController.destroy();
   }
 
   /**
@@ -294,247 +254,8 @@ export class GameAudioService {
   }
 
   private updateMusic(mapId: string): void {
-    const region = this.musicFor(mapId);
-    const nextRegion = region?.id ?? '';
-    if (nextRegion === this.musicRegion) {
-      // Recover if a transient map update or interrupted fade left a valid region silent.
-      if (nextRegion && this.pendingMusic?.paused && !this.pendingMusicBlocked && !this.pendingMusicStarting) this.tryStartPendingMusic(this.pendingMusic, this.musicGeneration);
-      else if (nextRegion && this.musicTracks.length && !this.music && !this.pendingMusic) this.startNextTrack(this.musicGeneration);
-      else if (nextRegion && this.music?.paused && !this.musicFadeFrame) this.tryResumeMusic();
-      return;
-    }
-    this.musicRegion = nextRegion;
-    this.musicTracks = region?.tracks ?? [];
-    this.musicSeek = region?.seekSeconds ?? null;
-    this.musicTrackIndex = -1;
-    const generation = ++this.musicGeneration;
-    this.cancelMusicFade();
-    if (this.pendingMusic) this.stopMusicElement(this.pendingMusic);
-    this.pendingMusicStarting = null;
-    this.pendingMusicBlocked = false;
-    // A cancelled crossfade may leave its outgoing track in the instance set.
-    // Keep the currently audible track alive until the destination can play,
-    // but stop every older instance that no longer belongs to this transition.
-    this.stopOtherMusicInstances(this.music);
-    if (!this.musicTracks.length) {
-      void this.stopMusic(850);
-      return;
-    }
-    // A region switch can cancel the first fade before its first frame. The
-    // retained track must not remain at zero while the destination buffers or
-    // waits for user activation.
-    if (this.music) this.music.volume = this.muted() || this.musicMuted() ? 0 : this.volume() * this.musicVolume();
-    this.startNextTrack(generation);
-  }
-
-  private startNextTrack(generation: number): void {
-    if (generation !== this.musicGeneration || !this.musicTracks.length || this.pendingMusic) return;
-    this.musicTrackIndex = (this.musicTrackIndex + 1) % this.musicTracks.length;
-    const audio = new Audio(this.base + this.musicTracks[this.musicTrackIndex]);
-    // Only the region's first track joins mid-way; a track that loops starts from the top.
-    if (this.musicSeek) { this.seekOnStart.set(audio, this.musicSeek); this.musicSeek = null; }
-    this.pendingMusic = audio;
-    this.musicInstances.add(audio);
-    audio.loop = false;
-    audio.preload = 'auto';
-    audio.volume = 0;
-    audio.addEventListener('ended', () => {
-      this.musicInstances.delete(audio);
-      if (this.music === audio && generation === this.musicGeneration) {
-        this.music = null;
-        this.startNextTrack(generation);
-      }
-    });
-    this.tryStartPendingMusic(audio, generation);
-  }
-
-  private tryStartPendingMusic(audio: HTMLAudioElement, generation: number): void {
-    if (generation !== this.musicGeneration || this.pendingMusic !== audio || !this.musicRegion || this.pendingMusicStarting || this.pendingMusicBlocked) return;
-    this.pendingMusicStarting = audio;
-    this.applyStartSeek(audio);
-    void audio.play().then(() => {
-      if (this.pendingMusicStarting === audio) this.pendingMusicStarting = null;
-      this.seekOnStart.delete(audio);
-      if (generation !== this.musicGeneration || this.pendingMusic !== audio || !this.musicRegion) {
-        this.stopMusicElement(audio);
-        return;
-      }
-      this.clearMusicRetry();
-      const previous = this.music;
-      this.pendingMusic = null;
-      this.music = audio;
-      this.crossfadeMusic(previous, audio, generation);
-    }).catch(() => {
-      if (this.pendingMusicStarting === audio) this.pendingMusicStarting = null;
-      if (generation !== this.musicGeneration || this.pendingMusic !== audio || !this.musicRegion) {
-        this.stopMusicElement(audio);
-        return;
-      }
-      // Keep the previous region audible. Avoid retrying every poll; wait for
-      // a real user gesture because browsers may block autoplay until activation.
-      this.pendingMusicBlocked = true;
-      this.bindMusicRetry();
-    });
-  }
-
-  /**
-   * Seeks a track that joins mid-way, measured when it actually starts (autoplay may hold it
-   * back for a while). Before its metadata loads the seek waits for it.
-   */
-  private applyStartSeek(audio: HTMLAudioElement): void {
-    const seek = this.seekOnStart.get(audio);
-    if (!seek) return;
-    const apply = () => {
-      if (this.seekOnStart.get(audio) !== seek) return; // already playing, or replaced
-      const seconds = seek();
-      const duration = Number(audio.duration);
-      if (!(seconds > 0.25) || (Number.isFinite(duration) && seconds >= duration)) return;
-      try { audio.currentTime = seconds; } catch { /* not seekable yet */ }
-    };
-    if (audio.readyState >= 1) apply();
-    else audio.addEventListener('loadedmetadata', apply, { once: true });
-  }
-
-  private crossfadeMusic(previous: HTMLAudioElement | null, next: HTMLAudioElement, generation: number): void {
-    const previousStart = previous?.volume ?? 0;
-    const startedAt = performance.now();
-    const duration = previous ? 850 : 900;
-    const tick = (now: number) => {
-      if (generation !== this.musicGeneration || this.music !== next) return;
-      const progress = Math.min(1, (now - startedAt) / duration);
-      const target = this.muted() || this.musicMuted() ? 0 : this.volume() * this.musicVolume();
-      next.volume = target * progress;
-      if (previous) previous.volume = previousStart * (1 - progress);
-      if (progress < 1) {
-        this.musicFadeFrame = requestAnimationFrame(tick);
-      } else {
-        this.musicFadeFrame = 0;
-        if (previous) this.stopMusicElement(previous);
-      }
-    };
-    this.cancelMusicFade();
-    // A newer crossfade supersedes the previous one. Retain only the pair
-    // participating in the new fade; older outgoing tracks must not keep
-    // playing after their animation frame has been cancelled.
-    this.stopOtherMusicInstances(previous, next);
-    this.musicFadeFrame = requestAnimationFrame(tick);
-  }
-
-  private stopOtherMusicInstances(...keep: Array<HTMLAudioElement | null | undefined>): void {
-    const retained = new Set(keep.filter((audio): audio is HTMLAudioElement => !!audio));
-    for (const audio of this.musicInstances) {
-      if (!retained.has(audio)) this.stopMusicElement(audio);
-    }
-  }
-
-  private stopMusicElement(audio: HTMLAudioElement): void {
-    audio.volume = 0;
-    audio.pause();
-    try { audio.currentTime = 0; } catch { /* Some media elements cannot seek before metadata loads. */ }
-    this.musicInstances.delete(audio);
-    if (this.music === audio) this.music = null;
-    if (this.pendingMusic === audio) this.pendingMusic = null;
-  }
-
-  private clearMusicRetry(): void {
-    if (this.musicRetry) {
-      document.removeEventListener('pointerdown', this.musicRetry, true);
-      document.removeEventListener('keydown', this.musicRetry, true);
-    }
-    this.musicRetry = null;
-    this.musicRetryBound = false;
-  }
-
-  private bindMusicRetry(): void {
-    if (this.musicRetryBound) return;
-    this.musicRetryBound = true;
-    const retry = () => {
-      this.clearMusicRetry();
-      this.pendingMusicBlocked = false;
-      if (this.pendingMusic) this.tryStartPendingMusic(this.pendingMusic, this.musicGeneration);
-      else this.tryResumeMusic();
-    };
-    this.musicRetry = retry;
-    document.addEventListener('pointerdown', retry, { once: true, capture: true });
-    document.addEventListener('keydown', retry, { once: true, capture: true });
-  }
-
-  private tryResumeMusic(): void {
-    const audio = this.music;
-    const generation = this.musicGeneration;
-    if (!this.musicRegion || !audio || !audio.paused || this.resumingMusic === audio) return;
-    this.resumingMusic = audio;
-    void audio.play().then(() => {
-      if (this.resumingMusic === audio) this.resumingMusic = null;
-      if (generation !== this.musicGeneration || this.music !== audio || !this.musicRegion) {
-        // A new region may still be retaining this outgoing track until ready.
-        if (this.music !== audio) this.stopMusicElement(audio);
-        return;
-      }
-      this.clearMusicRetry();
-      this.stopOtherMusicInstances(audio, this.pendingMusic);
-      void this.fadeVolume(audio, audio.volume, this.muted() || this.musicMuted() ? 0 : this.volume() * this.musicVolume(), 900, generation);
-    }).catch(() => {
-      if (this.resumingMusic === audio) this.resumingMusic = null;
-      if (generation !== this.musicGeneration || this.music !== audio || !this.musicRegion) {
-        if (this.music !== audio) this.stopMusicElement(audio);
-      } else this.bindMusicRetry();
-    });
-  }
-
-  private async fadeCurrentMusic(duration: number, generation: number): Promise<void> {
-    const audio = this.music;
-    if (!audio) return;
-    const initial = audio.volume;
-    await this.fadeVolume(audio, initial, 0, duration, generation);
-    if (generation !== this.musicGeneration) return;
-    this.stopMusicElement(audio);
-  }
-
-  private cancelMusicFade(): void {
-    if (this.musicFadeFrame) cancelAnimationFrame(this.musicFadeFrame);
-    this.musicFadeFrame = 0;
-    const resolve = this.musicFadeResolve;
-    this.musicFadeResolve = null;
-    resolve?.();
-  }
-
-  private fadeVolume(audio: HTMLAudioElement, from: number, to: number, duration: number, generation: number): Promise<void> {
-    this.cancelMusicFade();
-    const start = performance.now();
-    return new Promise(resolve => {
-      let settled = false;
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        if (this.musicFadeResolve === finish) this.musicFadeResolve = null;
-        if (this.musicFadeFrame) cancelAnimationFrame(this.musicFadeFrame);
-        this.musicFadeFrame = 0;
-        resolve();
-      };
-      this.musicFadeResolve = finish;
-      const tick = (now: number) => {
-        if (generation !== this.musicGeneration || audio !== this.music) { finish(); return; }
-        const p = Math.min(1, (now - start) / Math.max(1, duration));
-        audio.volume = from + (to - from) * p;
-        if (p < 1) this.musicFadeFrame = requestAnimationFrame(tick);
-        else finish();
-      };
-      this.musicFadeFrame = requestAnimationFrame(tick);
-    });
-  }
-
-  private async stopMusic(duration: number): Promise<void> {
-    const generation = ++this.musicGeneration;
-    this.cancelMusicFade();
-    this.clearMusicRetry();
-    const audio = this.music;
-    this.stopOtherMusicInstances(audio);
-    if (!audio) return;
-    // Share the cancellable fade owner with crossfades/resumes. An untracked
-    // animation here could restore volume after mute or a later map change.
-    await this.fadeVolume(audio, audio.volume, 0, duration, generation);
-    if (generation === this.musicGeneration && this.music === audio) this.stopMusicElement(audio);
+    this.applyMusicVolume();
+    this.musicController.update(this.musicFor(mapId));
   }
 
   private updateBattleAudio(battleStore: any): void {

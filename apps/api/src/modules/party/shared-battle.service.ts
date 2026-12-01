@@ -15,6 +15,7 @@ import { QuestService } from '../quests/quest.service';
 import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 import type { PartyContext } from './party.service';
 import { loadArenaLooks } from './party-arena';
+import { cancelStaleEncounterClocks } from './encounter-clock-reconciliation';
 
 @Injectable()
 export class SharedBattleService {
@@ -59,7 +60,7 @@ export class SharedBattleService {
       if(!fight){await this.advanceCounters(ctx,roster);await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);return false;}
     }
     const definitions={items:Object.fromEntries(Object.values(this.data.getItems()??{}).flat().filter((x:any)=>x&&typeof x==='object'&&x.id).map((x:any)=>[x.id,x])),skills:Object.fromEntries(this.data.getMonsterSkills().map((x:any)=>[x.id,x])),statuses:Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]))};
-    const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,seed:clock.seed,tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions};
+    const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,itemRulesVersion:1,seed:clock.seed,tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions};
     // Formation is resolved by the pure engine, not by database order.
     const result=Shared.simulateBattleV2(input);
     if(!result.ended)throw new Error('Battle simulation exceeded execution limit; refusing terminal result');
@@ -240,17 +241,7 @@ export class SharedBattleService {
     const ids=ctx.characters.map(c=>c.id);
     const active=await ctx.manager.query('SELECT 1 FROM active_battle_participants WHERE "characterId"=ANY($1::uuid[]) LIMIT 1',[ids]);if(active.length)return;
     const legacy=await ctx.manager.query(`SELECT 1 FROM battle_queue_entries WHERE "characterId"=ANY($1::uuid[]) AND NOT resolved AND "startAt"<=to_timestamp($2/1000.0) + interval '50 milliseconds' LIMIT 1`,[ids,ctx.now]);if(legacy.length)return;
-    // Travel can discard a projection without consuming its search reservation.
-    // Reconcile those reservations under the same character locks before checking
-    // deadlines, so an old field search cannot strand commands in town forever.
-    const townIds=ctx.characters.filter(c=>this.data.getMapById(c.currentMapId)?.type==='town').map(c=>c.id);
-    await ctx.manager.query(`UPDATE encounter_clocks clock SET status='cancelled'
-      FROM characters c WHERE clock."ownerKind"='character' AND clock."ownerId"=c.id
-      AND c.id=ANY($1::uuid[]) AND clock.status='searching'
-      AND (clock."mapId"<>c."currentMapId" OR c.id=ANY($2::uuid[]))`,[ids,townIds]);
-    if(ctx.party)await ctx.manager.query(`UPDATE encounter_clocks SET status='cancelled'
-      WHERE "ownerKind"='party' AND "ownerId"=$1 AND status='searching'
-      AND ("mapId"<>$2 OR $3::boolean)`,[ctx.party.id,ctx.party.mapId,this.data.getMapById(ctx.party.mapId)?.type==='town']);
+    await cancelStaleEncounterClocks(ctx, this.data);
     const due=await ctx.manager.query(`SELECT 1 FROM encounter_clocks WHERE status='searching' AND "dueAt"<=to_timestamp($2/1000.0) + interval '50 milliseconds' AND (("ownerKind"='party' AND "ownerId"=$3) OR ("ownerKind"='character' AND "ownerId"=ANY($1::uuid[]))) LIMIT 1`,[ids,ctx.now,ctx.party?.id??null]);if(due.length)return;
     const pending=await ctx.manager.query(`SELECT * FROM character_action_intents WHERE "characterId"=ANY($1::uuid[]) AND status='pending' AND "createdAt" <= to_timestamp($2/1000.0) ORDER BY "characterId",sequence FOR UPDATE`,[ids,ctx.now]);
     for(const intent of pending){

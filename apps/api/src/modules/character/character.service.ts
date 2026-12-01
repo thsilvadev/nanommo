@@ -569,9 +569,11 @@ export class CharacterService {
         character.activeFoodBuff = null;
       }
       const saved = await characterRepo.save(character);
+      const resourcesChanged = Number(saved.hpCurrent) !== beforeHp || Number(saved.spCurrent) !== beforeSp;
+      if (resourcesChanged) await this.battleService.partyCoordinator?.()?.notifyResourcesChanged([characterId], manager);
       return {
         character: saved,
-        resourcesChanged: Number(saved.hpCurrent) !== beforeHp || Number(saved.spCurrent) !== beforeSp,
+        resourcesChanged,
       };
     }));
   }
