@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, Logger, NotFoundException, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Not, Repository } from 'typeorm';
 import { EquippedItem } from '../../database/entities/equipped-item.entity';
 import { InventoryItem } from '../../database/entities/inventory-item.entity';
 import { Character } from '../../database/entities/character.entity';
@@ -10,6 +10,8 @@ import { DataService } from '../data/data.service';
 import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeBonuses, applyAttributeBonuses } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { createHash } from 'crypto';
+
+const INVENTORY_SLOTS = 50;
 import { effectiveItemDefinition, refinementDirectStatGain, refinementLevel, resolveRefinementFailure, rolledStatValue } from '@nanommo/shared';
 
 export interface EquipmentStats {
@@ -341,10 +343,14 @@ export class EquipmentService {
     }
 
     const current = await this.getEquippedInSlot(characterId, slot);
-    const source = await this.inventoryItemRepo.findOne({
+    // Rows reserved by a swap staged for another slot are not available again.
+    const reservedElsewhere = new Set(Object.entries(character.pendingEquipmentChanges ?? {})
+      .filter(([pendingSlot, change]) => pendingSlot !== slot && change?.inventoryItemId)
+      .map(([, change]) => String(change!.inventoryItemId)));
+    const source = inventoryItemId && reservedElsewhere.has(inventoryItemId) ? null : await this.inventoryItemRepo.findOne({
       where: inventoryItemId
         ? { id: inventoryItemId, characterId, location: 'inventory', itemId }
-        : { characterId, location: 'inventory', itemId },
+        : { characterId, location: 'inventory', itemId, ...(reservedElsewhere.size ? { id: Not(In([...reservedElsewhere])) } : {}) },
       order: { slotIndex: 'ASC' },
     });
     if (!source) throw new BadRequestException('Equipment item must be in inventory');
@@ -371,9 +377,11 @@ export class EquipmentService {
     const grindHasScheduledBattle = character.status === 'grinding' && !!activeBattle;
 
     if (grindHasScheduledBattle) {
+      // The incoming item stays in its inventory row (reserved by id) until the battle
+      // resolves; the swap then happens in place, so it never needs a free slot.
       const pending = { ...(character.pendingEquipmentChanges ?? {}) };
       const previous = pending[slot];
-      if (previous) await this.addEquipmentToInventory(characterId, previous.itemId, previous.instanceData);
+      if (previous && !previous.inventoryItemId) await this.addEquipmentToInventory(characterId, previous.itemId, previous.instanceData);
 
       const pendingMain = pending.mainHand?.itemId
         ? this.dataService.getItemById(pending.mainHand.itemId)
@@ -383,17 +391,17 @@ export class EquipmentService {
       const conflictingSlot = this.getConflictingHandSlot(slot, itemDef, pendingMain);
       if (conflictingSlot) {
         const conflictingPending = pending[conflictingSlot];
-        if (conflictingPending) {
+        if (conflictingPending && !conflictingPending.inventoryItemId) {
           await this.addEquipmentToInventory(characterId, conflictingPending.itemId, conflictingPending.instanceData);
         }
         pending[conflictingSlot] = null;
       }
 
-      await this.inventoryItemRepo.delete(source.id);
-      pending[slot] = { itemId, instanceData: selectedInstanceData };
+      pending[slot] = { itemId, instanceData: selectedInstanceData, inventoryItemId: source.id };
+      await this.assertRoomForStagedUnequips(characterId, pending);
       character.pendingEquipmentChanges = pending;
       await this.characterRepo.save(character);
-      this.logger.debug(`Character ${characterId} staged ${itemId} for ${slot}`);
+      this.logger.debug(`Character ${characterId} staged ${itemId} (row ${source.id}) for ${slot}`);
       return current ?? this.equippedItemRepo.create({ characterId, slot, itemId: itemId, instanceData: selectedInstanceData });
     }
 
@@ -446,12 +454,26 @@ export class EquipmentService {
     const character = await this.characterRepo.findOne({ where: { id: characterId } });
     if (!character) throw new NotFoundException('Character not found');
     const equipped = await this.getEquippedInSlot(characterId, slot);
+    const stagedSwap = character.pendingEquipmentChanges?.[slot];
+    if (!equipped && stagedSwap?.inventoryItemId) {
+      // Nothing equipped yet: cancelling the staged swap leaves the reserved item where it is.
+      const { [slot]: _cancelled, ...rest } = character.pendingEquipmentChanges ?? {};
+      character.pendingEquipmentChanges = Object.keys(rest).length ? rest : null as any;
+      await this.characterRepo.save(character);
+      return;
+    }
     if (equipped) {
       // Removing the primary keeps any secondary item equipped (empty primary is legal).
       const active = await this.battleQueueRepo.findOne({ where: { characterId, resolved: false }, order: { sequenceIndex: 'ASC' } });
       const now = Date.now();
       if (character.status === 'grinding' && active && active.startAt.getTime() <= now && now < active.endAt.getTime()) {
-        character.pendingEquipmentChanges = { ...(character.pendingEquipmentChanges ?? {}), [slot]: null };
+        const pending = { ...(character.pendingEquipmentChanges ?? {}) };
+        const previous = pending[slot];
+        if (previous && !previous.inventoryItemId) await this.addEquipmentToInventory(characterId, previous.itemId, previous.instanceData);
+        pending[slot] = null;
+        // Same rule as outside battle: unequipping needs a free slot, checked now.
+        await this.assertRoomForStagedUnequips(characterId, pending);
+        character.pendingEquipmentChanges = pending;
         await this.characterRepo.save(character);
         return;
       }
@@ -474,6 +496,16 @@ export class EquipmentService {
     return null;
   }
 
+  private async tryAddEquipmentToInventory(characterId: string, itemId: string, instanceData: any, manager?: EntityManager): Promise<boolean> {
+    try {
+      await this.addEquipmentToInventory(characterId, itemId, instanceData, manager);
+      return true;
+    } catch (error) {
+      if (error instanceof BadRequestException) return false;
+      throw error;
+    }
+  }
+
   private async addEquipmentToInventory(characterId: string, itemId: string, instanceData: any, manager?: EntityManager): Promise<void> {
     const inventoryRepo = manager?.getRepository(InventoryItem) ?? this.inventoryItemRepo;
     const rows = await inventoryRepo.find({
@@ -481,7 +513,7 @@ export class EquipmentService {
       order: { slotIndex: 'ASC' },
     });
     const used = new Set(rows.map((row) => row.slotIndex));
-    for (let slotIndex = 0; slotIndex < 50; slotIndex += 1) {
+    for (let slotIndex = 0; slotIndex < INVENTORY_SLOTS; slotIndex += 1) {
       if (used.has(slotIndex)) continue;
       await inventoryRepo.save(inventoryRepo.create({
         characterId,
@@ -496,43 +528,100 @@ export class EquipmentService {
     throw new BadRequestException('Inventory is full');
   }
 
+  /**
+   * Staged unequips are applied before the battle's drops and need one free inventory slot
+   * each; staged swaps happen in place and need none. Rejecting at staging time keeps the
+   * outgoing items (already owned) ahead of any new item.
+   */
+  private async assertRoomForStagedUnequips(characterId: string, pending: Record<string, any>): Promise<void> {
+    let needed = 0;
+    for (const [slot, change] of Object.entries(pending)) {
+      const needsSlot = change === null || (change && !change.inventoryItemId);
+      if (needsSlot && await this.getEquippedInSlot(characterId, slot)) needed += 1;
+    }
+    if (!needed) return;
+    const used = await this.inventoryItemRepo.count({ where: { characterId, location: 'inventory' } });
+    if (INVENTORY_SLOTS - used < needed) throw new BadRequestException('Inventory is full');
+  }
+
+  /**
+   * Apply equipment changes staged during a battle. Runs inside battle resolution (and FLEE),
+   * so it must never throw for an expected condition: an exception rolls back the resolution
+   * on every retry and leaves the character stuck behind an unresolvable battle (2026-12-04).
+   * Unequips go first so they take free slots before any drop; a change that cannot be
+   * applied is cancelled and the item stays where it is.
+   */
   async applyPendingEquipmentChanges(characterId: string, manager?: EntityManager): Promise<boolean> {
     const characterRepo = manager?.getRepository(Character) ?? this.characterRepo;
     const equippedRepo = manager?.getRepository(EquippedItem) ?? this.equippedItemRepo;
+    const inventoryRepo = manager?.getRepository(InventoryItem) ?? this.inventoryItemRepo;
     const character = await characterRepo.findOne({ where: { id: characterId } });
     if (!character?.pendingEquipmentChanges) return false;
 
     const pending = character.pendingEquipmentChanges;
-    for (const [slot, change] of Object.entries(pending)) {
+    const entries = Object.entries(pending).sort(([, a], [, b]) => (a === null ? 0 : 1) - (b === null ? 0 : 1));
+    const kept: Record<string, any> = {};
+    let changed = false;
+    for (const [slot, change] of entries) {
       const current = await this.getEquippedInSlot(characterId, slot, manager);
 
       if (change === null) {
-        if (current) {
-          await this.addEquipmentToInventory(characterId, current.itemId, current.instanceData, manager);
-          await equippedRepo.delete(current.id);
+        if (!current) continue;
+        if (!(await this.tryAddEquipmentToInventory(characterId, current.itemId, current.instanceData, manager))) {
+          this.logger.warn(`[pending-equipment] unequip-cancelled characterId=${characterId} slot=${slot} itemId=${current.itemId} reason=inventory-full`);
+          continue;
         }
+        await equippedRepo.delete(current.id);
+        changed = true;
+        continue;
+      }
+      if (!change) continue;
+
+      if (change.inventoryItemId) {
+        const source = await inventoryRepo.findOne({ where: { id: change.inventoryItemId, characterId, location: 'inventory', itemId: change.itemId } });
+        if (!source || JSON.stringify(source.instanceData ?? null) !== JSON.stringify(change.instanceData ?? null)) {
+          this.logger.warn(`[pending-equipment] swap-cancelled characterId=${characterId} slot=${slot} itemId=${change.itemId} inventoryItemId=${change.inventoryItemId} reason=reserved-item-gone`);
+          continue;
+        }
+        if (current) {
+          // In place: the outgoing item takes the incoming item's inventory row.
+          source.itemId = current.itemId;
+          source.instanceData = current.instanceData ?? null;
+          source.quantity = 1;
+          await inventoryRepo.save(source);
+          current.itemId = change.itemId;
+          current.instanceData = change.instanceData ?? null;
+          await equippedRepo.save(current);
+        } else {
+          await inventoryRepo.delete(source.id);
+          await equippedRepo.save(equippedRepo.create({ characterId, slot, itemId: change.itemId, instanceData: change.instanceData ?? null }));
+        }
+        changed = true;
         continue;
       }
 
-      if (!change) continue;
-      if (current && (current.itemId !== change.itemId || JSON.stringify(current.instanceData ?? null) !== JSON.stringify(change.instanceData ?? null))) {
-        await this.addEquipmentToInventory(characterId, current.itemId, current.instanceData, manager);
+      // Legacy staged swap (item already taken out of the inventory before this fix).
+      const replaces = current && (current.itemId !== change.itemId || JSON.stringify(current.instanceData ?? null) !== JSON.stringify(change.instanceData ?? null));
+      if (replaces && !(await this.tryAddEquipmentToInventory(characterId, current!.itemId, current!.instanceData, manager))) {
+        // The staged item lives only in this record; keep it until a slot frees up.
+        kept[slot] = change;
+        this.logger.warn(`[pending-equipment] legacy-swap-deferred characterId=${characterId} slot=${slot} itemId=${change.itemId} reason=inventory-full`);
+        continue;
       }
       if (current) {
         current.itemId = change.itemId;
         current.instanceData = change.instanceData ?? null;
         await equippedRepo.save(current);
       } else {
-        await equippedRepo.save(equippedRepo.create({
-          characterId, slot, itemId: change.itemId, instanceData: change.instanceData ?? null,
-        }));
+        await equippedRepo.save(equippedRepo.create({ characterId, slot, itemId: change.itemId, instanceData: change.instanceData ?? null }));
       }
+      changed = true;
     }
 
-    character.pendingEquipmentChanges = null as any;
+    character.pendingEquipmentChanges = (Object.keys(kept).length ? kept : null) as any;
     await characterRepo.save(character);
-    this.logger.log(`Applied pending equipment changes for ${characterId}`);
-    return true;
+    this.logger.log(`Applied pending equipment changes for ${characterId} changed=${changed} deferred=${Object.keys(kept).length}`);
+    return changed;
   }
 
   /**

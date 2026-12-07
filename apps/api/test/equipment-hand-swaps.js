@@ -126,10 +126,13 @@ function makeHarness({ status = 'town', equipped = [], inventory = [] } = {}) {
     await service.equipItem('c1', 'offHand', items.shield.id);
     assert.equal(character.pendingEquipmentChanges.offHand.itemId, items.shield.id);
     assert.equal(equipmentRows.find((x) => x.slot === 'mainHand')?.itemId, items.sword.id);
-    assert.equal(inventoryRows.some((x) => x.itemId === items.shield.id), false);
+    // The staged item stays reserved in its inventory row until the battle resolves.
+    assert.equal(character.pendingEquipmentChanges.offHand.inventoryItemId, 'inv-shield');
+    assert.equal(inventoryRows.some((x) => x.itemId === items.shield.id), true);
 
     await service.applyPendingEquipmentChanges('c1');
     assert.equal(equipmentRows.find((x) => x.slot === 'offHand')?.itemId, items.shield.id);
+    assert.equal(inventoryRows.some((x) => x.itemId === items.shield.id), false);
   }
 
   {

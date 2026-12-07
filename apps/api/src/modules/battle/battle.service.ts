@@ -101,7 +101,7 @@ export function applyLevelXpResolution(
 export class BattleService {
   private readonly logger = new Logger(BattleService.name);
   private readonly QUEUE_DEPTH_TARGET = 5;
-  private readonly queueAuthority = new AsyncLocalStorage<{characterId: string; manager: EntityManager}>();
+  private readonly queueAuthority = new AsyncLocalStorage<{characterId: string; manager: EntityManager; deferPartyTick?: boolean}>();
 
   constructor(
     @InjectQueue('battle-queue')
@@ -197,10 +197,13 @@ export class BattleService {
     }, 60_000);
     (renewal as any).unref?.();
     let runner: ReturnType<EntityManager['connection']['createQueryRunner']> | undefined;
+    let authority: {characterId: string; manager: EntityManager; deferPartyTick?: boolean} | undefined;
+    const lockAcquiredAt = Date.now();
     try {
       runner = await this.acquireCharacterAdvisoryLock(characterId, deadline);
       if (!runner) return await operation();
-      return await this.queueAuthority.run({characterId,manager:runner.manager}, operation);
+      authority = {characterId,manager:runner.manager};
+      return await this.queueAuthority.run(authority, operation);
     } finally {
       if (runner) {
         try { await runner.query('SELECT pg_advisory_unlock(hashtextextended($1,0))', [`character:${characterId}`]); }
@@ -209,6 +212,13 @@ export class BattleService {
       clearInterval(renewal);
       try { await this.redis.eval(releaseScript, 1, lockKey, token); }
       catch (error) { this.logger.error(`Could not release encounter-chain lock for ${characterId}; TTL will expire it`, error instanceof Error ? error.stack : String(error)); }
+      this.logger.log(`[battle-queue-lock] released characterId=${characterId} heldMs=${Date.now() - lockAcquiredAt}`);
+      // A party tick takes `character:<id>` through PartyService.serialized on another
+      // connection; it may only run once this lock is gone (see queueBattles).
+      if (authority?.deferPartyTick) {
+        await this.partyCoordinator()?.queueIfMember(characterId).catch(error =>
+          this.logger.error(`Deferred party tick failed for ${characterId}: ${error instanceof Error ? error.message : String(error)}`));
+      }
     }
   }
 
@@ -666,6 +676,14 @@ export class BattleService {
     targetDepth: number = this.QUEUE_DEPTH_TARGET,
     publishQueueEvent = true,
   ): Promise<BattleQueueEntry[]> {
+    const authority = this.queueAuthority?.getStore();
+    if (authority?.characterId === characterId) {
+      // Already inside this character's queue lock (e.g. runFutureCombatMutation): calling
+      // queueIfMember here would wait on our own advisory lock forever. Defer the party tick.
+      const party = this.partyCoordinator();
+      if (party && await party.member(characterId, authority.manager)) { authority.deferPartyTick = true; return []; }
+      return this.queueBattlesLocked(characterId, targetDepth, publishQueueEvent);
+    }
     if (await this.partyCoordinator()?.queueIfMember(characterId)) return [];
     return this.withCharacterQueueLock(characterId, () => this.queueBattlesLocked(characterId, targetDepth, publishQueueEvent));
   }

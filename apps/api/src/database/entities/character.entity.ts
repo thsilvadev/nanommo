@@ -182,7 +182,7 @@ export class Character {
   autoFeed!: boolean;
 
   @Column({ type: 'jsonb', nullable: true })
-  pendingEquipmentChanges?: Record<string, { itemId: string; instanceData?: any } | null>;
+  pendingEquipmentChanges?: Record<string, { itemId: string; instanceData?: any; inventoryItemId?: string } | null>;
 
   @Column({ type: 'jsonb', default: '[]' })
   activeTempBuffs!: any[];

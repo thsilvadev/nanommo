@@ -18,3 +18,15 @@ assert.ok(discard.includes('active_battle_participants'), 'discard still refuses
 assert.ok(!/\.serialized\s*\(/.test(discard), 'discardStack must not take the party lock');
 
 console.log('inventory-discard-lock: discard runs under the queue lock only, shared-battle guard kept');
+
+// Same trap one level down: runFutureCombatMutation -> invalidateAndRebuildFutureCombatQueue ->
+// queueBattles -> party.queueIfMember -> tickParty -> serialized. Inside the lock the party
+// tick must be deferred until the lock is released.
+const battle = src('battle/battle.service.ts');
+const queueBattles = battle.slice(battle.indexOf('  async queueBattles('), battle.indexOf('  async queueTravelEncounter('));
+const insideLock = queueBattles.indexOf('authority?.characterId === characterId');
+assert.ok(insideLock > 0 && insideLock < queueBattles.indexOf('queueIfMember'), 'queueBattles checks the held lock before any party tick');
+assert.ok(queueBattles.includes('deferPartyTick = true'), 'party tick deferred while the lock is held');
+const lock = battle.slice(battle.indexOf('async withCharacterQueueLock'), battle.indexOf('  async getBattleQueue('));
+assert.ok(lock.indexOf('if (authority?.deferPartyTick)') > lock.indexOf('pg_advisory_unlock'), 'deferred tick runs only after the advisory lock is released');
+console.log('inventory-discard-lock: party tick deferred out of the queue lock');
