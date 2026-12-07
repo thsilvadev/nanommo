@@ -13,6 +13,19 @@ import { TownRosterService } from '../presence/town-roster.service';
 /** How long a solo queue recovery that added no battle waits before trying that character again. */
 export const EMPTY_QUEUE_RETRY_MS=10_000;
 
+/**
+ * Events that can change the recipient's own Character/Inventory carry its authoritative snapshot,
+ * so clients apply it instead of re-reading GET /characters + /inventory over HTTP on every party
+ * event (which fed the per-route throttler). Regeneration notices (reason 'resources') are sent to
+ * every member every 10 s and stay light: the regenerated character gets its own snapshot through
+ * battle:queueUpdated, and teammates only need the party roster.
+ */
+const HYDRATED_PARTY_EVENTS=new Set(['party:actionUpdated','battle:sharedUpdated','party:updated']);
+export function shouldHydratePartyEvent(event:{event:string;payload:any}):boolean{
+  if(event.payload?.hydrate)return true;
+  return HYDRATED_PARTY_EVENTS.has(event.event)&&event.payload?.reason!=='resources';
+}
+
 /** DB deadlines and the outbox are authority. This recoverable pulse only wakes processing. */
 @Injectable()
 export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestroy {
@@ -61,7 +74,7 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
         catch(error){this.logger.error(`Solo queue recovery failed for ${c.id}`,error instanceof Error?error.stack:String(error));}
       }
       const events=await this.db.query('SELECT * FROM party_outbox WHERE "publishedAt" IS NULL ORDER BY "createdAt",id LIMIT 200');
-      for(const event of events){if(event.payload.hydrate){const c=await this.characters.getCharacterDtoById(event.characterId);event.payload={...event.payload,hydrate:undefined,stateRevision:c?.stateVersion,characterAfter:c,inventoryAfter:await this.inventory.getInventory(event.characterId)};}await this.redis.publish(`gateway:${event.event}:${event.characterId}`,JSON.stringify(event.payload));await this.db.query('UPDATE party_outbox SET "publishedAt"=clock_timestamp() WHERE id=$1 AND "publishedAt" IS NULL',[event.id]);
+      for(const event of events){if(shouldHydratePartyEvent(event)){const c=await this.characters.getCharacterDtoById(event.characterId);event.payload={...event.payload,hydrate:undefined,stateRevision:c?.stateVersion,characterAfter:c,inventoryAfter:await this.inventory.getInventory(event.characterId)};}await this.redis.publish(`gateway:${event.event}:${event.characterId}`,JSON.stringify(event.payload));await this.db.query('UPDATE party_outbox SET "publishedAt"=clock_timestamp() WHERE id=$1 AND "publishedAt" IS NULL',[event.id]);
         // Town scene: party trips/moves/arrivals change who stands in a town; published events are post-commit.
         try{await this.townRoster.syncCharacter(event.characterId,event.event==='map:changed'?(event.payload?.previousMapId??null):undefined);}catch(error){this.logger.warn(`Town roster sync failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`);}
       }

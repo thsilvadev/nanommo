@@ -3,7 +3,8 @@ import { BullModule } from '@nestjs/bull';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PassportModule } from '@nestjs/passport';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { UserThrottlerGuard } from './modules/auth/user-throttler.guard';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppearanceRequiredInterceptor } from './modules/character/appearance-required.interceptor';
 import { AuthModule } from './modules/auth/auth.module';
@@ -42,10 +43,13 @@ import { getBattleRuntimeConfig } from './config/battle-runtime.config';
         return env;
       },
     }),
+    // Per route, per player (UserThrottlerGuard). Once exceeded, the route stays blocked for one
+    // whole window (blockDuration defaults to ttl), so the window is short: a burst costs at most
+    // 10 s, never the 60 s lockout players used to hit. Auth routes keep their own 60 s @Throttle.
     ThrottlerModule.forRoot([
       {
-        ttl: parseInt(process.env.THROTTLE_TTL || '60000', 10),
-        limit: parseInt(process.env.THROTTLE_LIMIT || '60', 10),
+        ttl: parseInt(process.env.THROTTLE_TTL || '10000', 10),
+        limit: parseInt(process.env.THROTTLE_LIMIT || '20', 10),
       },
     ]),
     BullModule.forRoot({
@@ -97,7 +101,7 @@ import { getBattleRuntimeConfig } from './config/battle-runtime.config';
   providers: [
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: UserThrottlerGuard,
     },
     {
       // Deny-by-default: a character without a 3D appearance cannot perform game actions.

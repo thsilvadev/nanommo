@@ -3,6 +3,7 @@ import { Subject, of } from 'rxjs';
 import { ApiService } from './api.service';
 import { GameSocketService } from './game.socket.service';
 import { PartyStore, PartyState } from './party.store';
+import { CharacterStore } from './game.store';
 
 describe('PartyStore authority', () => {
   let api: jasmine.SpyObj<ApiService>;
@@ -47,6 +48,13 @@ describe('PartyStore authority', () => {
     expect(api.get).toHaveBeenCalledWith('/party');
     api.get.calls.reset(); events.get('party:actionUpdated')!.next({ revision: 2 }); await Promise.resolve();
     expect(api.get).toHaveBeenCalledWith('/party');
+  });
+  it('leaves the personal state read to the snapshot-aware PlayComponent consumer', async () => {
+    const character = TestBed.inject(CharacterStore); const load = spyOn(character, 'load').and.resolveTo();
+    store.start(); await Promise.resolve();
+    events.get('party:actionUpdated')!.next({ refresh: true, stateRevision: 3, characterAfter: { id: 'hero' }, inventoryAfter: [] });
+    await Promise.resolve();
+    expect(load).not.toHaveBeenCalled();
   });
   it('surfaces rejected requests without optimistic membership changes', async () => {
     store.applySnapshot(state(5));

@@ -251,7 +251,8 @@ export class MapBoard implements OnDestroy, AfterViewInit {
         this.api.get<any[]>('/quests/available').subscribe({next:quests=>this.vendor.availableQuestNotifications.set(quests??[])});
       }
       this.centerOnCurrentMap();
-      this.reconcileDestinationPreview(c);
+      // Travel arrival normally lands here first: the server pushes the Character over the socket.
+      this.reconcileAndHandleArrival(c);
     }, { allowSignalWrites: true });
     effect(()=>{
       const mapId=this.character.character()?.currentMapId;
@@ -654,34 +655,44 @@ export class MapBoard implements OnDestroy, AfterViewInit {
       error:e=>{if(requestSequence===this.latestMapRequestSequence){const message=String(e?.error?.message??'Map entry rejected by server');this.error.set(message.startsWith('Town Guard:')?'':message);this.finishDestinationPreview();if(gmTeleport&&e?.status===403)void this.gmTeleport.refreshFor(current.id);}}
     });
   }
+  /**
+   * Fallback only. The server pushes the Character (battle:queueUpdated) on every travel segment
+   * commit, arrival, cancel and encounter; the character effect above reconciles those. Polling
+   * GET /characters every second used to consume the whole per-route throttler budget (60/min)
+   * during a long route and lock the client out for 60 s.
+   */
+  private static readonly TRANSITION_FALLBACK_POLL_MS=15_000;
   private startTransitionPoll(){
     if(this.transitionPoll!==null)return;
     this.transitionPoll=setInterval(()=>{
       // Hidden tab: nothing to show; the server keeps travelling, the next visible tick catches up.
       if(this.transitionPollBusy||document.hidden)return;
       this.transitionPollBusy=true;
-      const previousTarget=this.destinationMapId();
-      const previousOrigin=this.routeOriginMapId();
-      void this.character.load().then(async()=>{
+      void this.character.load().then(()=>{
         const c=this.character.character();
-        if(!c)return;
-
-        // Use the exact same, type-agnostic reconciliation as socket/HTTP updates.
-        // "Town" is not a special arrival signal: only currentMapId determines arrival.
-        this.reconcileDestinationPreview(c);
-        const transitionFinished=!!previousTarget&&this.destinationMapId()===null;
-        if(!transitionFinished)return;
-
-        const arrivedMap=this.maps.find(m=>m.id===c.currentMapId);
-        if(c.currentMapId!==previousOrigin){
-          this.battle.beginGrindSession();
-          if(arrivedMap?.type==='grind') try{await this.socket.emit('map:syncPresence',{mapId:c.currentMapId})}catch{}
-        }
-        await this.battle.load();
-        this.rebuildDiscovery();
-        this.centerOnCurrentMap();
+        if(c)this.reconcileAndHandleArrival(c);
       }).finally(()=>{this.transitionPollBusy=false});
-    },1000);
+    },MapBoard.TRANSITION_FALLBACK_POLL_MS);
+  }
+  /** Reconciles the drawn route and, when that finishes the transition, runs the arrival work once. */
+  private reconcileAndHandleArrival(c:any){
+    const previousTarget=this.destinationMapId();
+    const previousOrigin=this.routeOriginMapId();
+    // Use the exact same, type-agnostic reconciliation as socket/HTTP updates.
+    // "Town" is not a special arrival signal: only currentMapId determines arrival.
+    this.reconcileDestinationPreview(c);
+    if(!previousTarget||this.destinationMapId()!==null)return;
+    untracked(()=>void this.afterTransitionFinished(c,previousOrigin));
+  }
+  private async afterTransitionFinished(c:any,previousOrigin:string|null){
+    const arrivedMap=this.maps.find(m=>m.id===c.currentMapId);
+    if(c.currentMapId!==previousOrigin){
+      this.battle.beginGrindSession();
+      if(arrivedMap?.type==='grind') try{await this.socket.emit('map:syncPresence',{mapId:c.currentMapId})}catch{}
+    }
+    await this.battle.load();
+    this.rebuildDiscovery();
+    this.centerOnCurrentMap();
   }
   private clearDestinationPreview(){this.destinationMapId.set(null);this.routeOriginMapId.set(null)}
   private stopTransitionPoll(){if(this.transitionPoll!==null){clearInterval(this.transitionPoll);this.transitionPoll=null}}

@@ -744,6 +744,8 @@ export class MapService {
           await this.characterRepo.update({ id: characterId }, { travelIntent: intent, encounterCycle: cycle });
           await this.enqueueTravelSchedule(characterId, intent, Math.max(500, battle.endAt.getTime() - Date.now() + 250));
           await this.bullQueue.add('attempt-flee', { characterId, battleId: battle.id, generation: Number(intent.generation) }, { jobId: `flee-${battle.id}-g${Number(intent.generation)}-1-${Math.floor(Date.now()/1000)}`, delay: Math.max(0, Number(fresh?.fleeNextAttemptAt ? new Date(fresh.fleeNextAttemptAt).getTime() - Date.now() : 10_000)), removeOnComplete: true, attempts: 5, backoff: { type: 'exponential', delay: 1000 } });
+          // queueTravelEncounter published before waitingForBattle was persisted; resend the paused route.
+          await this.publishTravelSnapshot(characterId);
         }
       } else {
         await this.advanceTravel(characterId, Number(result.intent.generation));
@@ -770,12 +772,30 @@ export class MapService {
       try { await this.mapPresenceService.syncCharacter(characterId, result.previousMapId); }
       catch (error) { this.logger.warn(`Map presence sync failed during travel for ${characterId}: ${error instanceof Error ? error.message : String(error)}`); }
     }
-    if (result.kind === 'committed' && result.continue && result.intent) { await this.advanceTravel(characterId, Number(result.intent.generation)); return; }
+    if (result.kind === 'committed' && result.continue && result.intent) {
+      await this.publishTravelSnapshot(characterId);
+      await this.advanceTravel(characterId, Number(result.intent.generation));
+      return;
+    }
     if (result.kind === 'committed' && result.finished && result.status === 'grinding') await this.scheduleStationaryActivity(characterId);
     if ((result.kind === 'finished' || (result.kind === 'committed' && result.finished)) && result.status === 'grinding') {
       await this.battleService.queueBattles(characterId, 5);
       await this.scheduleStationaryActivity(characterId);
     }
+    if (result.kind === 'committed' || result.kind === 'finished' || result.kind === 'cancelled') await this.publishTravelSnapshot(characterId);
+  }
+
+  /**
+   * Push the authoritative Character (battle:queueUpdated with characterAfter) after a travel
+   * state change the client cannot extrapolate: segment commit, arrival, cancel, encounter pause.
+   * The client used to learn these by polling GET /characters every second, which tripped the
+   * per-route throttler and locked it out for a full minute. In-progress ticks are not pushed:
+   * the client extrapolates progress from lastAccruedAt/lastDurationSeconds. Best effort: the
+   * step is already committed, so a failure must not throw into Bull and retry it.
+   */
+  private async publishTravelSnapshot(characterId: string): Promise<void> {
+    try { await this.battleService.publishQueueUpdated(characterId); }
+    catch (error) { this.logger.warn(`[travel-job] travel snapshot publication failed characterId=${characterId} error=${error instanceof Error ? error.message : String(error)}`); }
   }
 
   /** Restart durable travel/Gathering work when Redis jobs were lost or legacy transitions were migrated. */

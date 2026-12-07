@@ -18,7 +18,7 @@ const { Character, BattleQueueEntry } = require('../dist/apps/api/src/database/e
     throw Error(sql);
   } }) };
   await party.notifyResourcesChanged(['a', 'b', 'solo']);
-  assert.deepEqual(notified, ['a', 'b', 'c'].map((characterId) => ({ characterId, event: 'party:updated', payload: { refresh: true } })), 'all teammates reload resources');
+  assert.deepEqual(notified, ['a', 'b', 'c'].map((characterId) => ({ characterId, event: 'party:updated', payload: { refresh: true, reason: 'resources' } })), 'all teammates reload resources (tagged so clients skip the state read)');
   party.db.transaction = async () => { throw Error('empty regeneration must not query parties'); };
   await party.notifyResourcesChanged([]);
   // A sheet read can consume the final regeneration tick before the recovery pulse.

@@ -14,7 +14,7 @@ import { LoginMusicService } from '../../shared/login-music.service';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
 import { availableMasterySkillPoints, masteryLevelForXp } from '@nanommo/shared';
 import { VendorStore } from '../../core/vendor.store';
-import { Subscription, auditTime, merge } from 'rxjs';
+import { Subscription, auditTime, filter, merge, tap } from 'rxjs';
 import { MailArrivalNoticeComponent } from './mail-arrival-notice.component';
 import { GrindInfo } from './components';
 import { PartyPanelComponent } from './party-panel.component';
@@ -30,6 +30,18 @@ import { NotificationMessagesComponent } from './notification-messages.component
 import { ItemObtainedToastComponent } from './item-obtained-toast.component';
 import { ConnectionTipComponent } from './connection-tip.component';
 import { ConnectionTipsService, ConnectionTip } from '../../core/connection-tips.service';
+/**
+ * What a party socket event still requires over HTTP. Hydrated events (outbox attaches the
+ * recipient's Character/Inventory) need only the battle queue; teammate regeneration notices
+ * need nothing (the regenerated character gets battle:queueUpdated, the roster comes from GET
+ * /party in PartyStore); bare events keep the full read.
+ */
+export function partyEventReads(payload: any): { snapshot: boolean; state: boolean; queue: boolean } {
+  if (payload?.reason === 'resources') return { snapshot: false, state: false, queue: false };
+  const snapshot = !!payload?.characterAfter && Array.isArray(payload?.inventoryAfter) && typeof payload?.stateRevision === 'number';
+  return { snapshot, state: !snapshot, queue: true };
+}
+
 @Component({
     selector: 'app-play', standalone: true, imports: [CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, LoginMusicControlComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, ConnectionTipComponent],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
@@ -46,7 +58,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     private tipConnectionSubscription?: Subscription;
     readonly hideFutureMailArrivalNotices = signal(this.readMailArrivalPreference());
     private mailArrivalSubscription?: Subscription;
-    private partyResourceSubscription?: Subscription;
+    private partyResourceSubscription?: Subscription; private pendingPartyStateRead = false; private pendingPartyQueueRead = false;
     private readonly townScene = inject(TOWN_SCENE_ENV);
     readonly gamePreload = inject(GamePreloadService);
     private readonly characterFace = inject(CharacterFaceService);
@@ -76,10 +88,27 @@ export class PlayComponent implements OnInit, OnDestroy {
         if (this.character.character()?.status === 'town') void this.vendor.refreshMailboxInbox();
         if (!this.hideFutureMailArrivalNotices()) this.mailArrivalNotice.set(payload);
       });
+      // Party events carry the recipient's authoritative snapshot (outbox hydration): apply it at once
+      // instead of re-reading GET /characters + /inventory, which fed the per-route throttler.
+      // Only events without a snapshot still read state; teammate regeneration notices read nothing.
+      // Needs accumulate across the 80 ms burst so a light event never cancels a heavier one.
       this.partyResourceSubscription = merge(
-        this.socket.on('party:updated'), this.socket.on('party:actionUpdated'), this.socket.on('battle:sharedUpdated'),
-      ).pipe(auditTime(80)).subscribe(() => {
-        void Promise.all([this.character.load(), this.inventory.load(), this.battle.load()]);
+        this.socket.on<any>('party:updated'), this.socket.on<any>('party:actionUpdated'), this.socket.on<any>('battle:sharedUpdated'),
+      ).pipe(
+        tap(payload => {
+          const need = partyEventReads(payload);
+          if (need.snapshot) {
+            this.character.applyRealtimeSnapshot(payload.characterAfter, payload.stateRevision);
+            this.inventory.applyRealtimeSnapshot(payload.inventoryAfter, payload.stateRevision);
+          }
+          this.pendingPartyStateRead ||= need.state; this.pendingPartyQueueRead ||= need.queue;
+        }),
+        filter(() => this.pendingPartyStateRead || this.pendingPartyQueueRead),
+        auditTime(80),
+      ).subscribe(() => {
+        const state = this.pendingPartyStateRead, queue = this.pendingPartyQueueRead;
+        this.pendingPartyStateRead = false; this.pendingPartyQueueRead = false;
+        void Promise.all([...(state ? [this.character.load(), this.inventory.load()] : []), ...(queue ? [this.battle.load()] : [])]);
       });
       // BattleStore owns reconnect resync; observing connections here too doubled every read.
       // Loading screen: three.js, the town catalogue, bodies, animations and every player's gear are

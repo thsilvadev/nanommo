@@ -37,4 +37,41 @@ describe('party resource notification reconciliation',()=>{
     play.ngOnDestroy();events.get('party:actionUpdated')?.next({refresh:true});tick(100);flushMicrotasks();
     expect(character.load).toHaveBeenCalledTimes(1);
   }));
+  describe('party events that carry the authoritative snapshot',()=>{
+    function setup(){
+      const events=new Map<string,Subject<any>>();const connection=new Subject<string>();
+      const character={load:jasmine.createSpy('character.load').and.resolveTo(),applyRealtimeSnapshot:jasmine.createSpy('character.applyRealtimeSnapshot')};
+      const inventory={load:jasmine.createSpy('inventory.load').and.resolveTo(),applyRealtimeSnapshot:jasmine.createSpy('inventory.applyRealtimeSnapshot')};
+      const battle={load:jasmine.createSpy('battle.load').and.resolveTo(),bindEvents:()=>{}};
+      const play:any=Object.create(PlayComponent.prototype);
+      Object.assign(play,{actions:{start:()=>{},stop:()=>{}},character,inventory,battle,loginMusic:{fadeOut:()=>Promise.resolve()},browserNotifications:{syncExistingSubscription:()=>{}},socket:{connect:()=>{},onConnectionState:()=>connection,on:(event:string)=>{let subject=events.get(event);if(!subject){subject=new Subject();events.set(event,subject);}return subject;}},town:{start:()=>{},stop:()=>{}},party:{start:()=>{},stop:()=>{}},gameAudio:{start:()=>{},destroy:()=>{}},catalog:{load:()=>Promise.resolve()},loadActiveGambitTitle:()=>Promise.resolve(),gamePreload:{start:()=>{}},townScene:{}});
+      play.ngOnInit();flushMicrotasks();character.load.calls.reset();inventory.load.calls.reset();battle.load.calls.reset();
+      return {play,events,character,inventory,battle};
+    }
+    const hydrated={refresh:true,stateRevision:9,characterAfter:{id:'hero'},inventoryAfter:[{id:'row'}]};
+
+    it('applies the pushed snapshot instead of re-reading /characters and /inventory',fakeAsync(()=>{
+      const {play,events,character,inventory,battle}=setup();
+      events.get('party:actionUpdated')!.next(hydrated);events.get('battle:sharedUpdated')!.next(hydrated);tick(100);flushMicrotasks();
+      expect(character.applyRealtimeSnapshot).toHaveBeenCalledWith(hydrated.characterAfter,9);
+      expect(inventory.applyRealtimeSnapshot).toHaveBeenCalledWith(hydrated.inventoryAfter,9);
+      expect(character.load).not.toHaveBeenCalled();expect(inventory.load).not.toHaveBeenCalled();
+      expect(battle.load).toHaveBeenCalledTimes(1);
+      play.ngOnDestroy();
+    }));
+
+    it('reads nothing for teammate regeneration notices (sent every 10 s)',fakeAsync(()=>{
+      const {play,events,character,inventory,battle}=setup();
+      events.get('party:updated')!.next({refresh:true,reason:'resources'});tick(100);flushMicrotasks();
+      expect(character.load).not.toHaveBeenCalled();expect(inventory.load).not.toHaveBeenCalled();expect(battle.load).not.toHaveBeenCalled();
+      play.ngOnDestroy();
+    }));
+
+    it('a regeneration notice in the same burst does not cancel the read a bare event still needs',fakeAsync(()=>{
+      const {play,events,character,inventory,battle}=setup();
+      events.get('party:updated')!.next({refresh:true});events.get('party:updated')!.next({refresh:true,reason:'resources'});tick(100);flushMicrotasks();
+      expect(character.load).toHaveBeenCalledTimes(1);expect(inventory.load).toHaveBeenCalledTimes(1);expect(battle.load).toHaveBeenCalledTimes(1);
+      play.ngOnDestroy();
+    }));
+  });
 });

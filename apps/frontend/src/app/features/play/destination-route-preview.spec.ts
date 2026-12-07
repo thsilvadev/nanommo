@@ -40,6 +40,75 @@ describe('world map destination-route reconciliation', () => {
     expect(board.stopTransitionPoll).toHaveBeenCalled();
   });
 
+  describe('arrival pushed over the socket (no 1 s GET /characters poll)', () => {
+    function arrivalHarness() {
+      const board = harness();
+      board.reconcileAndHandleArrival = (MapBoard.prototype as any).reconcileAndHandleArrival.bind(board);
+      board.afterTransitionFinished = (MapBoard.prototype as any).afterTransitionFinished.bind(board);
+      board.battle = { load: jasmine.createSpy('battleLoad').and.resolveTo(undefined), beginGrindSession: jasmine.createSpy('beginGrindSession') };
+      board.socket = { emit: jasmine.createSpy('emit').and.resolveTo(undefined) };
+      board.maps = [
+        { id: 'grind_a', type: 'grind', coordinates: { x: 0, y: 0 } },
+        { id: 'grind_b', type: 'grind', coordinates: { x: 1, y: 0 } },
+      ];
+      board.rebuildDiscovery = jasmine.createSpy('rebuildDiscovery');
+      board.centerOnCurrentMap = jasmine.createSpy('centerOnCurrentMap');
+      board.destinationMapId.set('grind_b');
+      board.routeOriginMapId.set('grind_a');
+      return board;
+    }
+
+    it('runs the arrival work once when the socket snapshot finishes the route, even if the fallback poll sees it again', async () => {
+      const board = arrivalHarness();
+      const arrived = { currentMapId: 'grind_b', status: 'grinding', travelIntent: null, pendingMapTransition: null };
+
+      board.reconcileAndHandleArrival(arrived);
+      await Promise.resolve(); await Promise.resolve();
+      board.reconcileAndHandleArrival(arrived);
+      await Promise.resolve(); await Promise.resolve();
+
+      expect(board.destinationMapId()).toBeNull();
+      expect(board.battle.beginGrindSession).toHaveBeenCalledTimes(1);
+      expect(board.socket.emit).toHaveBeenCalledOnceWith('map:syncPresence', { mapId: 'grind_b' });
+      expect(board.battle.load).toHaveBeenCalledTimes(1);
+      expect(board.rebuildDiscovery).toHaveBeenCalled();
+    });
+
+    it('does not run arrival work for an intermediate segment of a longer route', async () => {
+      const board = arrivalHarness();
+      board.destinationMapId.set('grind_c');
+      board.maps.push({ id: 'grind_c', type: 'grind', coordinates: { x: 2, y: 0 } });
+
+      board.reconcileAndHandleArrival({
+        currentMapId: 'grind_b', status: 'grinding', pendingMapTransition: null,
+        travelIntent: { kind: 'route', destinationMapId: 'grind_c', routeMapIds: ['grind_a', 'grind_b', 'grind_c'], segmentIndex: 1 },
+      });
+      await Promise.resolve();
+
+      expect(board.destinationMapId()).toBe('grind_c');
+      expect(board.battle.beginGrindSession).not.toHaveBeenCalled();
+      expect(board.battle.load).not.toHaveBeenCalled();
+    });
+
+    it('polls GET /characters only as a slow fallback while a transition is pending', () => {
+      jasmine.clock().install();
+      try {
+        const board = arrivalHarness();
+        board.startTransitionPoll = (MapBoard.prototype as any).startTransitionPoll.bind(board);
+        board.character = { load: jasmine.createSpy('load').and.resolveTo(undefined), character: () => null };
+        board.startTransitionPoll();
+
+        jasmine.clock().tick(14_000);
+        expect(board.character.load).not.toHaveBeenCalled();
+        jasmine.clock().tick(1_000);
+        expect(board.character.load).toHaveBeenCalledTimes(1);
+        clearInterval(board.transitionPoll);
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+  });
+
   it('does not recreate a Grind route from the same stale pending intent after arrival', () => {
     const board = harness();
     board.destinationMapId.set('map_grind_a');

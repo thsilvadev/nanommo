@@ -76,7 +76,7 @@ export class PartyService {
     const notify = async (manager: EntityManager) => {
       const members = await manager.query(`SELECT DISTINCT m."characterId" FROM party_members m
         WHERE m."partyId" IN (SELECT "partyId" FROM party_members WHERE "characterId"=ANY($1::uuid[]))`, [characterIds]);
-      for (const member of members) await this.event(manager, member.characterId, 'party:updated', {refresh:true});
+      for (const member of members) await this.event(manager, member.characterId, 'party:updated', {refresh:true, reason:'resources'});
     };
     if (manager) await notify(manager);
     else await this.db.transaction(notify);
