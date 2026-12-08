@@ -33,7 +33,7 @@ git push -u origin minha-feature
 Depois, no GitHub:
 
 1. Abra a PR para `main`. O GitHub mostra um botão "Compare & pull request" logo após o push.
-2. **Na descrição, conte o que mudou para o jogador.** Pode ser informal e em português: "agora dá pra vender em lote no NPC, clica com direito… drop de X subiu de 5% pra 8%". A IA usa só isso e não inventa nada. Detalhes técnicos podem ficar; ela filtra.
+2. **A descrição é opcional.** A IA lê o título, a descrição (se houver) e as mensagens de todos os commits da PR, e escreve o post sozinha. Os commits do jeito que você já escreve hoje bastam. Se quiser destacar algo ("como usar", números de balanceamento), escreva na descrição. A IA nunca inventa: o que não estiver nem nos commits nem na descrição não aparece.
 3. Se for um marco, coloque a label `marco` antes do merge.
 4. Dê **Merge**. Em 1 a 2 minutos o workflow "Patch Notes" (aba Actions):
    - cria a tag `v0.2.46`;

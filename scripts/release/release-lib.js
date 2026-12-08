@@ -85,4 +85,32 @@ function upsertEntry(entries, entry) {
   return [entry, ...rest].sort((a, b) => compareVersions(b.version, a.version));
 }
 
-module.exports = { latestVersion, nextVersion, resolveVersion, parseAiOutput, upsertEntry, compareVersions };
+const MAX_SOURCE_CHARS = 20000;
+const TRAILER_RE = /^(co-authored-by|signed-off-by):/i;
+
+/**
+ * Source material for the AI: PR title, description (if any) and the
+ * message of every non-merge commit, so an empty PR description still works.
+ * `pr` is the shape of `gh pr view --json title,body,commits`.
+ */
+function prSourceText(pr) {
+  const parts = [`# ${String(pr.title || '').trim()}`];
+  const body = String(pr.body || '').trim();
+  if (body) parts.push(`## Description\n\n${body}`);
+  const commits = (pr.commits || [])
+    .filter((c) => !/^Merge (branch|pull request|remote-tracking)/i.test(c.messageHeadline || ''))
+    .map((c) => {
+      const lines = String(c.messageBody || '')
+        .split('\n')
+        .filter((line) => !TRAILER_RE.test(line.trim()))
+        .join('\n')
+        .trim();
+      const indented = lines ? '\n' + lines.split('\n').map((l) => (l ? `  ${l}` : '')).join('\n') : '';
+      return `- ${String(c.messageHeadline || '').trim()}${indented}`;
+    });
+  if (commits.length) parts.push(`## Commits\n\n${commits.join('\n')}`);
+  const text = parts.join('\n\n') + '\n';
+  return text.length > MAX_SOURCE_CHARS ? `${text.slice(0, MAX_SOURCE_CHARS)}\n[…truncated]\n` : text;
+}
+
+module.exports = { latestVersion, nextVersion, resolveVersion, parseAiOutput, upsertEntry, compareVersions, prSourceText };

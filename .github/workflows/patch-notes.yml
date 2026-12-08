@@ -47,11 +47,12 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         run: |
           mkdir -p .release
-          gh pr view "$PR_NUMBER" --json number,title,body,labels,mergeCommit > .release/pr.json
+          gh pr view "$PR_NUMBER" --json number,title,body,labels,mergeCommit,commits > .release/pr.json
           node -e '
             const pr = require("./.release/pr.json");
             const fs = require("fs");
-            fs.writeFileSync(".release/pr.md", `# ${pr.title}\n\n${pr.body || ""}\n`);
+            const { prSourceText } = require("./scripts/release/release-lib");
+            fs.writeFileSync(".release/pr.md", prSourceText(pr));
             const out = [
               `number=${pr.number}`,
               `labels=${pr.labels.map((l) => l.name).join(",")}`,

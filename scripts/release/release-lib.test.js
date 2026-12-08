@@ -1,6 +1,31 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { latestVersion, nextVersion, resolveVersion, parseAiOutput, upsertEntry } = require('./release-lib');
+const { latestVersion, nextVersion, resolveVersion, parseAiOutput, upsertEntry, prSourceText } = require('./release-lib');
+
+test('prSourceText joins title, description and commit messages without merges or trailers', () => {
+  const text = prSourceText({
+    title: 'Venda em lote',
+    body: '',
+    commits: [
+      { messageHeadline: 'feat: venda em lote no NPC', messageBody: 'Clique direito → vender.\n\nCo-Authored-By: Claude <noreply@anthropic.com>' },
+      { messageHeadline: "Merge branch 'main' into venda", messageBody: '' },
+      { messageHeadline: 'fix: drop do slime 5% -> 8%', messageBody: '' },
+    ],
+  });
+  assert.match(text, /^# Venda em lote/);
+  assert.match(text, /## Commits/);
+  assert.match(text, /- feat: venda em lote no NPC\n {2}Clique direito → vender\./);
+  assert.match(text, /- fix: drop do slime 5% -> 8%/);
+  assert.doesNotMatch(text, /Merge branch/);
+  assert.doesNotMatch(text, /Co-Authored-By/);
+  assert.doesNotMatch(text, /## Description/);
+});
+
+test('prSourceText caps very long input', () => {
+  const long = 'x'.repeat(50000);
+  const text = prSourceText({ title: 't', body: long, commits: [{ messageHeadline: 'c', messageBody: long }] });
+  assert.ok(text.length <= 20000 + 100, `length ${text.length}`);
+});
 
 test('latestVersion picks the highest semver tag numerically and ignores junk', () => {
   assert.equal(latestVersion(['v0.2.9', 'v0.2.10', 'v0.1.99', 'release-1', 'v0.3']), '0.2.10');
