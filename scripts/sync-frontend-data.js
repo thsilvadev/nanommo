@@ -26,6 +26,7 @@ const dataFiles = [
   'global_item_drops.json',
   'appearance_catalog.json',
   'town_scenes.json',
+  'patch-notes.json',
 ];
 
 const rootDir = path.join(__dirname, '..');

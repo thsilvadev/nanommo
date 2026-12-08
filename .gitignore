@@ -46,3 +46,6 @@ tools/character-assets/preview/screenshots/
 # monster-assets: shared deps link and the big candidate review pages
 tools/monster-assets/node_modules
 tools/monster-assets/preview/candidates*.html
+
+# patch-notes workflow scratch
+.release/

@@ -1,0 +1,118 @@
+name: Patch Notes
+
+# Every PR merged into main by the repository owner gets a vX.Y.Z tag and an
+# AI-written, player-facing patch note in patch-notes.json (see
+# docs/patch-notes-release.md). The AI step can never block anything: if it
+# fails, the version is still tagged and the entry is written with notes:null.
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'PR number to (re)generate notes for'
+        required: true
+
+concurrency:
+  group: patch-notes
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       github.event.pull_request.merged_by.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Collect PR data
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          mkdir -p .release
+          gh pr view "$PR_NUMBER" --json number,title,body,labels,mergeCommit > .release/pr.json
+          node -e '
+            const pr = require("./.release/pr.json");
+            const fs = require("fs");
+            fs.writeFileSync(".release/pr.md", `# ${pr.title}\n\n${pr.body || ""}\n`);
+            const out = [
+              `number=${pr.number}`,
+              `labels=${pr.labels.map((l) => l.name).join(",")}`,
+              `sha=${pr.mergeCommit ? pr.mergeCommit.oid : ""}`,
+            ].join("\n");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, out + "\n");
+          '
+
+      - name: Compute version
+        id: ver
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+          LABELS: ${{ steps.pr.outputs.labels }}
+        run: node scripts/release/cli.js version --pr "$PR" --labels "$LABELS" >> "$GITHUB_OUTPUT"
+
+      - name: Tag the merge commit
+        if: steps.ver.outputs.existing == 'false'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          git tag "v$VERSION" "$SHA"
+          git push origin "v$VERSION"
+
+      - name: Write patch note with Claude
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          # Claude Pro/Max subscription token from `claude setup-token`.
+          # Plan B (pay-per-use): replace with ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          { cat .github/patch-notes-prompt.md; printf '\n=== PULL REQUEST ===\n'; cat .release/pr.md; } > .release/prompt.txt
+          npx --yes @anthropic-ai/claude-code -p --output-format text < .release/prompt.txt > .release/ai.json
+
+      - name: Update patch-notes.json
+        id: notes
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          PR: ${{ steps.pr.outputs.number }}
+        run: |
+          node scripts/release/cli.js append --version "$VERSION" --pr "$PR" --ai .release/ai.json | tee -a "$GITHUB_OUTPUT"
+          node scripts/sync-frontend-data.js
+
+      - name: Warn when the AI failed
+        if: steps.notes.outputs.notes == 'failed'
+        run: echo "::warning::Patch note for v${{ steps.ver.outputs.version }} was not generated (AI step failed or returned invalid JSON). Re-run this workflow or edit patch-notes.json by hand."
+
+      - name: Commit and push
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add patch-notes.json apps/frontend/public/data/patch-notes.json
+          if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
+          git commit -m "chore(release): v$VERSION patch notes"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            echo "Push rejected (attempt $attempt); rebasing on the latest main."
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push the patch notes commit after 3 attempts."
+          exit 1
