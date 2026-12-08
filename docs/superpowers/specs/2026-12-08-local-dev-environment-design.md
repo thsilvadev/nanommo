@@ -23,7 +23,7 @@ Hoje o Thiago testa tudo em produção. Ele quer subir o jogo inteiro localmente
 ## O que o comando faz: `pnpm dev:local [--reset] [--refresh-schema]`
 
 1. Carrega `.env.development` (versionado; só valores de dev, sem segredos) no ambiente do processo. A variável `NANOMMO_ENV_FILE=.env.development` faz os três leitores de `.env` (`app.module.ts`, `database/data-source.ts`, `config/battle-runtime.config.ts`) lerem esse arquivo em vez do `.env` da raiz. Isso impede que as chaves de SMTP e Google do `.env` real vazem para o ambiente local.
-2. `docker compose -f docker-compose.dev.yml up -d --wait`: Postgres 16 em `localhost:5433` e Redis 7 em `localhost:6380` (portas diferentes, para não colidir com nada local), com volume próprio e sem a rede externa da produção.
+2. `docker compose -f docker-compose.dev.yml up -d --wait`: Postgres 16 em `localhost:5434` e Redis 7 em `localhost:6380` (portas diferentes, para não colidir com nada local), com volume próprio e sem a rede externa da produção.
 3. Se `apps/api/src/database/dev-schema.sql` não existe ou se foi passado `--refresh-schema`: executa `scripts/dev/fetch-prod-schema.sh`.
 4. Se o banco local não tem a tabela `users` ou se foi passado `--reset`:
    - recria o schema `public` e restaura a foto;

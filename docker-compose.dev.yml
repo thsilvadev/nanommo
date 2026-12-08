@@ -1,6 +1,6 @@
 # Local development databases for `pnpm dev:local` (see docs/local-dev.md).
 # Independent from the production docker-compose.yml: own project name, own
-# volume, no external network, non-default host ports (5433 / 6380).
+# volume, no external network, non-default host ports (5434 / 6380).
 name: nanommo-dev
 
 services:
@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: nanommo_dev_password
       POSTGRES_DB: nanommo_dev
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
       - nanommo-dev-pg:/var/lib/postgresql/data
     healthcheck:

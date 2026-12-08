@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Postgres local em `localhost:5433`, Redis em `localhost:6380`; banco `nanommo_dev`, usuário `nanommo`, senha `nanommo_dev_password`.
+- Postgres local em `localhost:5434`, Redis em `localhost:6380`; banco `nanommo_dev`, usuário `nanommo`, senha `nanommo_dev_password`.
 - Contas: `gm@dev.test`/`GameMaster` (gm) e `p1..p4@dev.test`/`Player1..Player4` (player), senha `dev12345`.
 - Reset, restore e seed abortam se `DB_HOST` não for `localhost` nem `127.0.0.1`.
 - O dump é `--schema-only --no-owner --no-privileges`, mais `--data-only --table=migrations`. Nunca outros dados.
@@ -61,13 +61,13 @@
 - [ ] `node --test scripts/dev/*.test.js` → FAIL; implementar; → PASS.
 - [ ] `.env.development`:
   - `NODE_ENV=development`, `PORT=3000`;
-  - `DB_HOST=localhost`, `DB_PORT=5433`, `DB_USER`/`DB_PASSWORD`/`DB_NAME` conforme as constraints, `POSTGRES_*` iguais;
+  - `DB_HOST=localhost`, `DB_PORT=5434`, `DB_USER`/`DB_PASSWORD`/`DB_NAME` conforme as constraints, `POSTGRES_*` iguais;
   - `REDIS_HOST=localhost`, `REDIS_PORT=6380`;
   - `JWT_SECRET=dev-only-not-secret`;
   - `BATTLE_TICK_DURATION_MS=500`, `BATTLE_RESOLVE_CONCURRENCY=4`, `BATTLE_QUEUE_CONCURRENCY=2`, `WORLD_ACTIVITY_CONCURRENCY=1`, `BATTLE_TICKRATE_500MS_CUTOVER_COMPLETE=true`, `CHARACTER_3D_CUTOVER_COMPLETE=true`;
   - `CORS_ORIGIN=http://localhost:4200`, `FRONTEND_URL=http://localhost:4200`, `API_URL=http://localhost:3000`;
   - comentário no topo: "sem SMTP/Google/VAPID de propósito".
-- [ ] `docker-compose.dev.yml`: `name: nanommo-dev`; `db` postgres:16-alpine `5433:5432` com healthcheck `pg_isready` e volume `nanommo-dev-pg`; `redis` redis:7-alpine `6380:6379` com healthcheck `redis-cli ping`. Sem senha no Redis e sem rede externa.
+- [ ] `docker-compose.dev.yml`: `name: nanommo-dev`; `db` postgres:16-alpine `5434:5432` com healthcheck `pg_isready` e volume `nanommo-dev-pg`; `redis` redis:7-alpine `6380:6379` com healthcheck `redis-cli ping`. Sem senha no Redis e sem rede externa.
 - [ ] Commit `feat(dev): env de desenvolvimento, compose local e helpers`.
 
 ### Task 3: coleta do esquema, orquestrador e seed

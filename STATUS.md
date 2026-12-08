@@ -1,3 +1,22 @@
+### Ambiente dev local em um comando (`pnpm dev:local`) — 2026-12-08
+
+- `pnpm dev:local` faz tudo em sequência:
+  - sobe Postgres (`:5434`) e Redis (`:6380`) via `docker-compose.dev.yml`;
+  - restaura a foto do esquema de produção em `apps/api/src/database/dev-schema.sql`, gerada só com a estrutura e a tabela `migrations` por `scripts/dev/fetch-prod-schema.sh` via `ssh idlelords`;
+  - aplica as migrations novas, sobe API e frontend juntos e cria 5 contas pela API real (`gm@dev.test` GM e `p1..p4@dev.test`, senha `dev12345`).
+  - Flags: `--reset` e `--refresh-schema`. Guia em `docs/local-dev.md`.
+- A foto do esquema existe porque as migrations nunca criaram as tabelas base (`users`, `characters`…), que nasceram com `synchronize: true`. Um banco vazio não subia só com as migrations.
+- `NANOMMO_ENV_FILE` (lido em `app.module.ts`, `data-source.ts` e `battle-runtime.config.ts`) aponta a API para `.env.development`, que é versionado e sem segredos. Assim o `.env` real, com SMTP e Google, não vaza para o ambiente local.
+- Correção: `apps/api/nest-cli.json` ganhou `entryFile: apps/api/src/main`. O `pnpm --filter @nanommo/api dev` procurava `dist/main`, que não existe. O Docker de produção roda o `main.js` direto e não é afetado.
+
+Validação local:
+- `node --test scripts/dev/dev-lib.test.js` (4/4) e `node apps/api/test/dev-env-file.test.js`;
+- build da API;
+- `pnpm dev:local --reset` de ponta a ponta: login do GM 201, 5 usuários com email verificado (GM com `role=gm`), 5 personagens e frontend respondendo 200;
+- reexecução sem `--reset` não restaura nem duplica nada.
+
+Migrations: nenhuma. Produção: apenas `pg_dump --schema-only` (só leitura). Nada foi deployado.
+
 ### Patch Notes automáticos e badge "Alpha vX.Y.Z" — 2026-12-08
 
 - Cada PR mergeada em `main` pelo dono do repositório dispara `.github/workflows/patch-notes.yml`. O workflow cria a tag `vX.Y.Z`: patch +1, label `marco` → minor, label `major` → major. Também pede ao Claude Code (`claude -p`, token da assinatura em `CLAUDE_CODE_OAUTH_TOKEN`) um post para o jogador em pt/en a partir do título, da descrição (opcional) e das mensagens dos commits da PR e grava a entrada em `patch-notes.json`, espelhado em `apps/frontend/public/data/`. Falha da IA gera `notes: null` e só um aviso.
