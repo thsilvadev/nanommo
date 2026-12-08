@@ -8,7 +8,7 @@ require(require.resolve('reflect-metadata', { paths: [path.dirname(require.resol
 // Both ts-node CLI and compiled maintenance commands load the same repo-root .env.
 const fs = require('fs');
 const dotenv = require(require.resolve('dotenv', { paths: [path.dirname(require.resolve('@nestjs/config'))] }));
-const envCandidates = [
+const envCandidates = process.env.NANOMMO_ENV_FILE ? [path.resolve(process.cwd(), process.env.NANOMMO_ENV_FILE)] : [
   path.resolve(process.cwd(), '.env'),
   path.resolve(process.cwd(), '../../.env'),
   path.resolve(__dirname, '../../../../.env'),

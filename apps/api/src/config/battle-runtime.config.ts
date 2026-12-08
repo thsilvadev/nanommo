@@ -23,7 +23,7 @@ const RUNTIME_KEYS = [
  */
 function runtimeEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   if (env !== process.env) return env;
-  const candidates = [
+  const candidates = process.env.NANOMMO_ENV_FILE ? [resolve(process.cwd(), process.env.NANOMMO_ENV_FILE)] : [
     resolve(process.cwd(), '.env'),
     resolve(process.cwd(), '../.env'),
     resolve(process.cwd(), '../../.env'),

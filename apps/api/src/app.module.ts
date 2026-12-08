@@ -34,7 +34,8 @@ import { getBattleRuntimeConfig } from './config/battle-runtime.config';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '../../.env',
+      // `pnpm dev:local` sets NANOMMO_ENV_FILE to .env.development (see docs/local-dev.md).
+      envFilePath: process.env.NANOMMO_ENV_FILE || '../../.env',
       validate: (env) => {
         getMasteryXpPolicy(env);
         getBattleRuntimeConfig(env);
