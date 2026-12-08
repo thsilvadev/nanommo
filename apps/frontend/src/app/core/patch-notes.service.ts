@@ -1,0 +1,38 @@
+import { Injectable, computed, signal } from '@angular/core';
+
+/** One entry of /data/patch-notes.json (written by .github/workflows/patch-notes.yml). */
+export type PatchNoteEntry = {
+  version: string;
+  date: string;
+  pr: number | null;
+  notes: { title: Record<'pt' | 'en', string>; body: Record<'pt' | 'en', string> } | null;
+};
+
+const MAX_POSTS = 50;
+
+@Injectable({ providedIn: 'root' })
+export class PatchNotesService {
+  private readonly data = signal<PatchNoteEntry[]>([]);
+  private loading: Promise<void> | null = null;
+
+  /** Every version, newest first. */
+  readonly entries = this.data.asReadonly();
+  /** Version shown in the navbar badge; null hides it. */
+  readonly currentVersion = computed(() => this.data()[0]?.version ?? null);
+  /** Versions that have a player-facing note, newest first. */
+  readonly posts = computed(() => this.data().filter((entry) => entry.notes).slice(0, MAX_POSTS));
+
+  load(): Promise<void> {
+    this.loading ??= (async () => {
+      try {
+        const response = await fetch('/data/patch-notes.json', { cache: 'no-cache' });
+        if (!response.ok) return;
+        const json = await response.json();
+        if (Array.isArray(json)) this.data.set(json);
+      } catch {
+        // Patch notes are optional: the badge and page just stay empty.
+      }
+    })();
+    return this.loading;
+  }
+}
