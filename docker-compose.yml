@@ -44,6 +44,9 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     container_name: nanommo-backend
+    # A crash (e.g. startup recovery timing out on an orphaned character lock after a deploy)
+    # must not leave the API down until someone runs `docker compose up` by hand.
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
