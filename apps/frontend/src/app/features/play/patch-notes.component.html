@@ -1,0 +1,29 @@
+<section class="patch-notes-page">
+  <div class="patch-notes-panel">
+    <header class="patch-notes-header">
+      <span class="eyebrow">ALPHA</span>
+      <h1>{{ locale.t('Patch Notes') }}</h1>
+    </header>
+    <div class="patch-notes-list">
+      @for (post of posts(); track post.version) {
+        <article>
+          <div class="post-meta">v{{ post.version }} · {{ post.date }}</div>
+          <h2>{{ post.title }}</h2>
+          @for (block of post.blocks; track $index) {
+            @if (block.kind === 'p') {
+              <p>@for (part of block.parts; track $index) {@if (part.bold) {<strong>{{ part.text }}</strong>} @else {{{ part.text }}}}</p>
+            } @else {
+              <ul>
+                @for (item of block.items; track $index) {
+                  <li>@for (part of item; track $index) {@if (part.bold) {<strong>{{ part.text }}</strong>} @else {{{ part.text }}}}</li>
+                }
+              </ul>
+            }
+          }
+        </article>
+      } @empty {
+        <p class="empty">{{ locale.t('No patch notes yet.') }}</p>
+      }
+    </div>
+  </div>
+</section>

@@ -1,3 +1,11 @@
+### Patch Notes automáticos e badge "Alpha vX.Y.Z" — 2026-12-08
+
+- Cada PR mergeada em `main` pelo dono do repositório dispara `.github/workflows/patch-notes.yml`. O workflow cria a tag `vX.Y.Z`: patch +1, label `marco` → minor, label `major` → major. Também pede ao Claude Code (`claude -p`, token da assinatura em `CLAUDE_CODE_OAUTH_TOKEN`) um post para o jogador em pt/en a partir da descrição da PR e grava a entrada em `patch-notes.json`, espelhado em `apps/frontend/public/data/`. Falha da IA gera `notes: null` e só um aviso.
+- O frontend ganha `/play/patch-notes` (posts mais novos no topo, as 50 últimas) e um badge "Alpha vX.Y.Z" ao lado da logo. O markdown restrito é renderizado por blocos, sem `innerHTML`.
+- Seed: `v0.2.45` sem post. Passos manuais (branch padrão, labels, secret, tag inicial) estão em `docs/patch-notes-release.md`.
+
+Validação local: `node --test scripts/release/*.test.js` (9/9), specs de `markdown-lite`, `patch-notes.service` e `patch-notes.component` no Chromium Headless (9/9), build production do frontend OK e schema do workflow validado com `@action-validator/cli`. O workflow não foi executado no GitHub. Migrations: nenhuma. Nada foi deployado.
+
 ### Inventário, venda em lote e itens exclusivos de missão — 2026-12-08
 
 - O vídeo mostra o drop chegando ao slot certo e o servidor trocando as pilhas. A Cozinha passou a gravar origem em `db36a949` (27/11). Lotes anteriores podiam ter `instanceData=null` de origem. O teste real de anúncio, venda parcial, expiração/cancelamento e coleta no correio preservou o conteúdo persistido. Comida agora usa o preço de catálogo, incluindo pão a 2 G. O empilhamento explícito consolida pilhas compatíveis até o cap, usa o menor preço quando houver diferença e deixa o excedente no slot de origem.

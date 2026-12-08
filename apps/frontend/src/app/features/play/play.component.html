@@ -2,6 +2,7 @@
 <div class="game-app">
   <header class="game-topbar">
     <div class="brand-logo"><img src="/assets/lords-transparent.png" alt="Lords"></div>
+  <button *ngIf="patchNotes.currentVersion() as version" type="button" class="version-badge" [class.active]="is('/play/patch-notes')" (click)="go('/play/patch-notes')" [title]="localeService.t('Patch Notes')">Alpha v{{version}}</button>
     <nav class="main-tabs" aria-label="Game navigation">
       <button [class.active]="is('/play/grind')||is('/play')" (click)="go('/play/grind')">Play</button>
       <button [class.active]="is('/play/character')" (click)="goCharacter()">Character <img *ngIf="hasAttributePoints()||hasMasteryPoints()||hasGambitDiscoveries()" class="nav-notification-dot" src="/assets/ui/notification_dot.png" alt="New available progression"></button>

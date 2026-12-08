@@ -4,6 +4,7 @@ export type GameLocale = 'pt-BR' | 'en-US';
 
 const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
   'pt-BR': {
+    'Patch Notes': 'Notas de atualização', 'No patch notes yet.': 'Nenhuma nota de atualização ainda.',
     'Buy': 'Comprar', 'Unit price': 'Preço unitário', 'Confirm purchase?': 'Confirmar compra?',
     'Quantity': 'Quantidade', 'Total': 'Total', 'All': 'Tudo', 'Processing…': 'Processando…',
     'Inventory': 'Inventário', 'Warehouse is full': 'O armazém está cheio.',

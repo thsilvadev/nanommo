@@ -21,6 +21,7 @@ export const routes: Routes = [
       { path: 'character', loadComponent: () => import('./features/character/character-page.component').then((m) => m.CharacterPageComponent) },
       { path: 'gambits', loadComponent: () => import('./features/character/character-page.component').then((m) => m.CharacterPageComponent), data: { defaultTab: 'gambits' } },
       { path: 'battle-logs', loadComponent: () => import('./features/play/battle-logs.component').then((m) => m.BattleLogsComponent) },
+      { path: 'patch-notes', loadComponent: () => import('./features/play/patch-notes.component').then((m) => m.PatchNotesComponent) },
     ],
   },
   { path: '**', redirectTo: '/login' },

@@ -9,6 +9,7 @@ import { ApiService } from '../../core/api.service';
 import { LoginMusicControlComponent } from '../../shared/login-music-control.component';
 import { GameSocketService } from '../../core/game.socket.service';
 import { LocaleService } from '../../core/locale.service';
+import { PatchNotesService } from '../../core/patch-notes.service';
 import { GameAudioService } from '../../shared/game-audio.service';
 import { LoginMusicService } from '../../shared/login-music.service';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
@@ -61,6 +62,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     private partyResourceSubscription?: Subscription; private pendingPartyStateRead = false; private pendingPartyQueueRead = false;
     private readonly townScene = inject(TOWN_SCENE_ENV);
     readonly gamePreload = inject(GamePreloadService);
+    readonly patchNotes = inject(PatchNotesService);
     private readonly characterFace = inject(CharacterFaceService);
     private readonly monsterWarmup = inject(ArenaMonsterWarmup);
     private readonly seenMailIds = new Set<string>();
@@ -68,7 +70,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     dismissMailArrivalNotice() { try { if (this.hideFutureMailArrivalNotices()) localStorage.setItem('nanommo:hide-mail-arrival-notice', 'true'); else localStorage.removeItem('nanommo:hide-mail-arrival-notice'); } catch { } this.mailArrivalNotice.set(null); }
     ngOnInit() {
       document.addEventListener('click', this.closeSettingsFromOutside, true);
-      void this.loginMusic.fadeOut(500); void this.browserNotifications.syncExistingSubscription();
+      void this.loginMusic.fadeOut(500); void this.browserNotifications.syncExistingSubscription(); void this.patchNotes.load();
       this.socket.connect();
       this.tipConnectionSubscription = this.socket.onConnectionState().subscribe(state => {
         if (state !== 'connected' || this.firstConnectionSeen) return;
