@@ -195,7 +195,7 @@
       ],
       "stackable": true,
       "maxStack": 20,
-      "sellPriceToVendor": 208,
+      "sellPriceToVendor": 209,
       "usableFor": [
         "market_trade",
         "future_crafting",
