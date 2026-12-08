@@ -43,4 +43,19 @@ const SEED_ACCOUNTS = [
   { email: 'p4@dev.test', password: PASSWORD, name: 'Player4', role: 'player', sex: 'male' },
 ];
 
-module.exports = { parseFlags, parseEnvFile, assertLocalDb, SEED_ACCOUNTS };
+/** Ports (from `ports`) that something on this machine is already listening on. */
+async function busyPorts(ports) {
+  const net = require('node:net');
+  const busy = [];
+  for (const port of ports) {
+    const inUse = await new Promise((resolve) => {
+      const socket = net.connect({ port, host: '127.0.0.1' });
+      socket.once('connect', () => { socket.destroy(); resolve(true); });
+      socket.once('error', () => resolve(false));
+    });
+    if (inUse) busy.push(port);
+  }
+  return busy;
+}
+
+module.exports = { parseFlags, parseEnvFile, assertLocalDb, SEED_ACCOUNTS, busyPorts };

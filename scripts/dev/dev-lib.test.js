@@ -1,6 +1,20 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseFlags, parseEnvFile, assertLocalDb, SEED_ACCOUNTS } = require('./dev-lib');
+const net = require('node:net');
+const { parseFlags, parseEnvFile, assertLocalDb, SEED_ACCOUNTS, busyPorts } = require('./dev-lib');
+
+test('busyPorts reports a port that is already listening', async () => {
+  const server = net.createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const taken = server.address().port;
+  try {
+    assert.deepEqual(await busyPorts([taken]), [taken]);
+  } finally {
+    server.close();
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.deepEqual(await busyPorts([taken]), []);
+});
 
 test('parseFlags reads both flags and rejects unknown ones', () => {
   assert.deepEqual(parseFlags(['--reset', '--refresh-schema']), { reset: true, refreshSchema: true });

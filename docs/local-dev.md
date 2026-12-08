@@ -28,7 +28,7 @@ Para testar party, mercado ou chat entre contas, use uma janela anônima ou outr
 4. Se o banco está vazio, restaura a foto.
 5. Aplica as migrations mais novas que a foto, com o mesmo runner da produção.
 6. Sobe a API (`:3000`, com watch) e o frontend (`:4200`) com logs `[api]` / `[web]`.
-7. Se a conta GM não existe, cria as 5 contas pela API real.
+7. Confere as 5 contas: cria as que faltam e conserta as que ficaram pela metade (sem personagem, papel ou email confirmado), sempre pela API real.
 
 ## Flags
 
@@ -41,7 +41,7 @@ Crie a migration normalmente em `apps/api/src/database/migrations/`. O próximo 
 
 ## Problemas comuns
 
-- **"port is already allocated":** algo já usa 5434, 6380, 3000 ou 4200. Feche o outro processo, ou mude a porta em `docker-compose.dev.yml` e em `.env.development`.
+- **"Port(s) 3000 already in use" / "port is already allocated":** algo já usa 3000, 4200, 5434 ou 6380 (por exemplo, uma API antiga ainda rodando). Feche o outro processo, ou mude a porta em `docker-compose.dev.yml` e em `.env.development`.
 - **Falha no SSH na primeira execução:** confira `ssh idlelords` e rode `scripts/dev/fetch-prod-schema.sh` à mão.
 - **Quero o banco do zero:** `pnpm dev:local --reset`.
 - **Parar os bancos:** `docker compose -f docker-compose.dev.yml down`. Para apagar os dados também, acrescente `-v`.
