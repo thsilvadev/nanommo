@@ -31,6 +31,14 @@ describe('PatchNotesService', () => {
     expect(service.posts().length).toBe(2);
   });
 
+  it('drops malformed entries from a hand-edited file instead of breaking', async () => {
+    const data = [null, { version: '0.2.48', notes: { title: { pt: 'x' } } }, { version: '0.2.47', date: '2026-12-10T00:00:00.000Z', pr: 3, notes: notes('c') }, 'junk'];
+    spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify(data), { status: 200 }));
+    await service.load();
+    expect(service.currentVersion()).toBe('0.2.48');
+    expect(service.posts().map((e) => e.version)).toEqual(['0.2.47']);
+  });
+
   it('survives a network error', async () => {
     spyOn(window, 'fetch').and.rejectWith(new TypeError('offline'));
     await service.load();

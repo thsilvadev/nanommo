@@ -65,7 +65,8 @@ jobs:
         env:
           PR: ${{ steps.pr.outputs.number }}
           LABELS: ${{ steps.pr.outputs.labels }}
-        run: node scripts/release/cli.js version --pr "$PR" --labels "$LABELS" >> "$GITHUB_OUTPUT"
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: node scripts/release/cli.js version --pr "$PR" --labels "$LABELS" --sha "$SHA" >> "$GITHUB_OUTPUT"
 
       - name: Tag the merge commit
         if: steps.ver.outputs.existing == 'false'
@@ -85,7 +86,12 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           { cat .github/patch-notes-prompt.md; printf '\n=== PULL REQUEST ===\n'; cat .release/pr.md; } > .release/prompt.txt
-          npx --yes @anthropic-ai/claude-code -p --output-format text < .release/prompt.txt > .release/ai.json
+          # Run outside the checkout with no tools: the model sees only the
+          # prompt and the PR text (no CLAUDE.md, no source code to leak).
+          SANDBOX="$(mktemp -d)"
+          (cd "$SANDBOX" && npx --yes @anthropic-ai/claude-code@2.1.337 -p \
+            --output-format text --tools "" --setting-sources "" --strict-mcp-config) \
+            < .release/prompt.txt > .release/ai.json
 
       - name: Update patch-notes.json
         id: notes

@@ -47,6 +47,8 @@ Depois, no GitHub:
 - **O workflow avisou "Patch note … was not generated"** (aviso amarelo, a versão subiu, mas sem post). Normalmente é token expirado ou limite de uso da assinatura.
   - Gere um token novo (`claude setup-token`) e atualize o secret.
   - Depois vá em Actions → Patch Notes → "Run workflow" e informe o número da PR. Ele reaproveita a mesma versão e só preenche o post.
+- **Mergeei 3 ou mais PRs em menos de 2 minutos e uma ficou sem versão:** o GitHub só mantém uma execução na fila por vez e descarta as do meio. Rode Actions → Patch Notes → "Run workflow" com o número da PR que faltou.
+- **O job falhou no meio e eu cliquei "Re-run":** pode re-rodar. Ele reaproveita a tag que já estiver no commit e não apaga um post já publicado.
 - **A PR não tinha nada para o jogador** (refactor, deploy): normal. A versão sobe e nenhum post aparece.
 - **Quero trocar de marco sem label:** `git tag v0.3.0 && git push origin v0.3.0` no commit desejado. A próxima PR vira `v0.3.1`. O badge só muda na próxima PR mergeada.
 - **Plano B, se a assinatura não funcionar no Actions:** crie uma chave em console.anthropic.com e salve como secret `ANTHROPIC_API_KEY`. Em `.github/workflows/patch-notes.yml`, troque a linha `CLAUDE_CODE_OAUTH_TOKEN: …` por `ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}`. Custa centavos por PR.

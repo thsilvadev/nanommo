@@ -4,7 +4,7 @@
 /**
  * Patch-notes release CLI, used by .github/workflows/patch-notes.yml.
  *
- *   node scripts/release/cli.js version --pr <n> --labels <csv> [--tags <csv>] [--file <path>]
+ *   node scripts/release/cli.js version --pr <n> --labels <csv> [--sha <merge sha>] [--tags <csv>] [--at-tags <csv>] [--file <path>]
  *     → prints `version=X.Y.Z` and `existing=true|false` (GITHUB_OUTPUT format)
  *   node scripts/release/cli.js append --version X.Y.Z --pr <n> --ai <path> [--file <path>]
  *     → upserts the entry in patch-notes.json, prints `notes=ok|empty|failed`
@@ -33,8 +33,9 @@ function readEntries(file) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
 }
 
-function gitTags() {
-  return execFileSync('git', ['tag', '--list', 'v*'], { encoding: 'utf8' }).split('\n');
+function gitTags(pointsAt) {
+  const extra = pointsAt ? ['--points-at', pointsAt] : [];
+  return execFileSync('git', ['tag', '--list', ...extra, 'v*'], { encoding: 'utf8' }).split('\n');
 }
 
 function main() {
@@ -45,7 +46,8 @@ function main() {
 
   if (command === 'version') {
     const tags = opts.tags !== undefined ? csv(opts.tags) : gitTags();
-    const { version, existing } = resolveVersion({ tags, labels: csv(opts.labels), entries: readEntries(file), pr });
+    const tagsAtCommit = opts['at-tags'] !== undefined ? csv(opts['at-tags']) : opts.sha ? gitTags(opts.sha) : [];
+    const { version, existing } = resolveVersion({ tags, tagsAtCommit, labels: csv(opts.labels), entries: readEntries(file), pr });
     process.stdout.write(`version=${version}\nexisting=${existing}\n`);
     return;
   }
@@ -56,7 +58,9 @@ function main() {
     const { ok, notes } = parseAiOutput(text);
     const entries = readEntries(file);
     const previous = entries.find((e) => e.version === opts.version);
-    const entry = { version: opts.version, date: previous?.date ?? new Date().toISOString(), pr, notes };
+    // A failed AI run never erases a note that was already published.
+    const kept = ok ? notes : previous?.notes ?? null;
+    const entry = { version: opts.version, date: previous?.date ?? new Date().toISOString(), pr, notes: kept };
     fs.writeFileSync(file, JSON.stringify(upsertEntry(entries, entry), null, 2) + '\n');
     process.stdout.write(`notes=${!ok ? 'failed' : notes ? 'ok' : 'empty'}\n`);
     return;

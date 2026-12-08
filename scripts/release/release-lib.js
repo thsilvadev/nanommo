@@ -37,9 +37,12 @@ function nextVersion(current, labels) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-function resolveVersion({ tags, labels, entries, pr }) {
+function resolveVersion({ tags, tagsAtCommit, labels, entries, pr }) {
   const existing = (entries || []).find((entry) => pr != null && entry.pr === pr);
   if (existing) return { version: existing.version, existing: true };
+  // A previous run may have pushed the tag and then failed before committing the entry.
+  const tagged = latestVersion(tagsAtCommit);
+  if (tagged) return { version: tagged, existing: true };
   const current = latestVersion(tags);
   if (!current) {
     throw new Error('No vX.Y.Z tag found — create the bootstrap tag first (e.g. v0.2.45)');

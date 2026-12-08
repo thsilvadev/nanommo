@@ -25,6 +25,13 @@ test('resolveVersion reuses the entry of a re-run PR and fails without tags', ()
   assert.throws(() => resolveVersion({ tags: [], labels: [], entries: [], pr: 1 }), /bootstrap tag/);
 });
 
+test('resolveVersion reuses a tag already on the merge commit (re-run after a failed commit step)', () => {
+  assert.deepEqual(
+    resolveVersion({ tags: ['v0.2.45', 'v0.2.46'], tagsAtCommit: ['v0.2.46'], labels: [], entries: [], pr: 9 }),
+    { version: '0.2.46', existing: true },
+  );
+});
+
 test('parseAiOutput accepts fenced json, rejects partial or invalid output', () => {
   assert.deepEqual(parseAiOutput('```json\n{"player_facing":false}\n```'), { ok: true, notes: null });
   assert.equal(parseAiOutput('{"player_facing":true,"title":{"pt":"a"},"body":{"pt":"b","en":"c"}}').ok, false);

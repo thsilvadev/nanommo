@@ -49,6 +49,23 @@ test('append twice on the same version keeps a single entry and its date', () =>
   assert.equal(data[0].date, firstDate);
 });
 
+test('a failed re-run keeps the notes that were already published', () => {
+  const { dir, file } = tmp();
+  const ai = path.join(dir, 'ai.json');
+  fs.writeFileSync(ai, JSON.stringify({ player_facing: true, title: { pt: 'Novo', en: 'New' }, body: { pt: 'a', en: 'b' } }));
+  append(file, ai);
+  fs.writeFileSync(ai, 'Sorry, I hit a limit.');
+  assert.match(append(file, ai), /notes=failed/);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8'))[0].notes.title.pt, 'Novo');
+});
+
+test('version reuses the tag at the merge commit via --at-tags', () => {
+  const { file } = tmp();
+  const out = execFileSync('node', [CLI, 'version', '--pr', '4', '--labels', '', '--file', file, '--tags', 'v0.2.45,v0.2.46', '--at-tags', 'v0.2.46'], { encoding: 'utf8' });
+  assert.match(out, /version=0\.2\.46/);
+  assert.match(out, /existing=true/);
+});
+
 test('version reuses the PR entry and computes next from the given tags', () => {
   const { file } = tmp();
   const out = execFileSync('node', [CLI, 'version', '--pr', '3', '--labels', 'marco', '--file', file, '--tags', 'v0.2.45,v0.2.44'], { encoding: 'utf8' });

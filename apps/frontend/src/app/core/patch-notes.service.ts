@@ -10,6 +10,20 @@ export type PatchNoteEntry = {
 
 const MAX_POSTS = 50;
 
+const pair = (value: any) => typeof value?.pt === 'string' && typeof value?.en === 'string';
+
+/** Keeps only well-formed entries; a malformed note becomes notes:null (the file may be hand-edited). */
+function sanitize(raw: unknown[]): PatchNoteEntry[] {
+  return raw
+    .filter((entry: any) => entry && typeof entry === 'object' && typeof entry.version === 'string')
+    .map((entry: any) => ({
+      version: entry.version,
+      date: String(entry.date ?? ''),
+      pr: typeof entry.pr === 'number' ? entry.pr : null,
+      notes: pair(entry.notes?.title) && pair(entry.notes?.body) ? entry.notes : null,
+    }));
+}
+
 @Injectable({ providedIn: 'root' })
 export class PatchNotesService {
   private readonly data = signal<PatchNoteEntry[]>([]);
@@ -28,7 +42,7 @@ export class PatchNotesService {
         const response = await fetch('/data/patch-notes.json', { cache: 'no-cache' });
         if (!response.ok) return;
         const json = await response.json();
-        if (Array.isArray(json)) this.data.set(json);
+        if (Array.isArray(json)) this.data.set(sanitize(json));
       } catch {
         // Patch notes are optional: the badge and page just stay empty.
       }
