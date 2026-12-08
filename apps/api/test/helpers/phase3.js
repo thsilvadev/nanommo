@@ -995,9 +995,9 @@ function applyXpWithLevelUps(xp, level, gain) {
  * `dropKillIndex` is the per-monster kill count `queueBattles()` passes to
  * `resolveRewards()` (`projectedPerMonster[monsterId] ?? 0`,
  * battle.service.ts:300). `resolveDrops()` derives its stream from
- * `${monsterId}:${killIndex}:${entryIndex}` only — the battle seed is not part of
- * it — so a caller can choose a kill count that yields a drop and seed it with
- * `setKillCounter()` to get a drop-bearing entry deterministically.
+ * `${seed}:${monsterId}:${killIndex}:${entryIndex}` — the battle seed is part of
+ * it (2026-12-07), so a drop-bearing entry depends on the character, epoch and
+ * kill count together, not on the kill count alone.
  */
 function simulateQueueStepAt({
   charId, mapId, epoch, killIndex, level, attributes, chainHp, chainSp,

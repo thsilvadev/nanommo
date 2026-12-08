@@ -122,14 +122,21 @@ export function rollEquipmentInstance(item: any, rng: Mulberry32): Record<string
  * multiple items) - roll against `drop.chance`.
  *
  * Each entry gets its own deterministic sub-stream derived from
- * `${monsterId}:${killIndex}:${entryIndex}` so the rolls are independent of each
- * other while staying replayable.
+ * `${streamSeed}:${monsterId}:${killIndex}:${entryIndex}` so the rolls are
+ * independent of each other while staying replayable.
+ *
+ * `streamSeed` must be the battle seed (characterId + mapId + epoch + ...).
+ * Without it the stream depends only on the per-monster kill count, which every
+ * character shares and which `resetEncounterSequence()` zeroes on every map
+ * exit/death - so the same low kill counts kept dropping the same items with
+ * the same rolled stat for everyone. An empty seed keeps the legacy key.
  */
 export function resolveDrops(
   monster: any,
   mapId: string,
   items: ItemsCatalog,
   killIndex: number,
+  streamSeed = '',
 ): ResolvedDrop[] {
   // Existing queued battles keep their immutable legacy mapId. Resolve only the
   // reward pool to the monster's new level band without rewriting that snapshot.
@@ -140,19 +147,20 @@ export function resolveDrops(
   const drops: ResolvedDrop[] = [];
   const entries: any[] = Array.isArray(monster?.drops) ? monster.drops : [];
   const monsterId = monster?.id ?? 'unknown_monster';
+  const streamPrefix = streamSeed ? `${streamSeed}:` : '';
 
   entries.forEach((entry, entryIndex) => {
     const chance = Number(entry?.chance);
     if (!Number.isFinite(chance) || chance <= 0) return;
 
-    const rng = rngForIndex(`${monsterId}:${killIndex}:${entryIndex}`, 0);
+    const rng = rngForIndex(`${streamPrefix}${monsterId}:${killIndex}:${entryIndex}`, 0);
     if (!rng.chance(chance)) return;
 
     const itemId: string = entry?.itemId;
     if (!itemId) return;
 
     if (itemId === CONSUMABLE_POOL_SENTINEL) {
-      const pickRng = rngForIndex(`${monsterId}:${killIndex}:${entryIndex}:consumable`, 0);
+      const pickRng = rngForIndex(`${streamPrefix}${monsterId}:${killIndex}:${entryIndex}:consumable`, 0);
       const resolved = resolveConsumablePool(items, pickRng);
       if (resolved) drops.push({ itemId: resolved, quantity: 1 });
       return;
@@ -161,7 +169,7 @@ export function resolveDrops(
     if (itemId.startsWith(EQUIPMENT_POOL_SENTINEL_PREFIX) && itemId.endsWith(EQUIPMENT_POOL_SENTINEL_SUFFIX)) {
       // Legacy sentinel support for already queued/catalogued data. New equipment
       // drops are concrete item IDs declared per monster in monsters.json.
-      const pickRng = rngForIndex(`${monsterId}:${killIndex}:${entryIndex}:equipment`, 0);
+      const pickRng = rngForIndex(`${streamPrefix}${monsterId}:${killIndex}:${entryIndex}:equipment`, 0);
       const equip = resolveEquipmentPool(items, effectiveMapId, pickRng);
       if (!equip) return;
       const instanceData = rollEquipmentInstance(equip, pickRng);
@@ -177,7 +185,7 @@ export function resolveDrops(
     // pool-resolved equipment; ordinary materials/monster parts stay unchanged.
     const equipment = (items?.equipment ?? []).find((item: any) => item?.id === itemId);
     if (equipment) {
-      const equipmentRng = rngForIndex(`${monsterId}:${killIndex}:${entryIndex}:equipment-instance`, 0);
+      const equipmentRng = rngForIndex(`${streamPrefix}${monsterId}:${killIndex}:${entryIndex}:equipment-instance`, 0);
       const instanceData = rollEquipmentInstance(equipment, equipmentRng);
       drops.push({ itemId, quantity: 1, ...(instanceData ? { instanceData } : {}) });
       return;
@@ -195,7 +203,7 @@ export function resolveDrops(
  * here, and each item uses its own stream so adding a global item never shifts
  * any existing monster-drop result.
  */
-export function resolveGlobalItemDrops(monster: any, definitions: any[], killIndex: number): ResolvedDrop[] {
+export function resolveGlobalItemDrops(monster: any, definitions: any[], killIndex: number, streamSeed = ''): ResolvedDrop[] {
   const level = Math.max(1, Math.floor(Number(monster?.level ?? 1)));
   const monsterId = String(monster?.id ?? 'unknown_monster');
   const out: ResolvedDrop[] = [];
@@ -207,7 +215,7 @@ export function resolveGlobalItemDrops(monster: any, definitions: any[], killInd
     const baseLevel = Math.max(1, Math.floor(Number(rule.baseMonsterLevel ?? 1)));
     const cap = Math.max(base, Number(rule.maxChancePercent ?? base));
     const chancePercent = Math.min(cap, base + Math.max(0, level - baseLevel) * perLevel);
-    const rng = rngForIndex(`${monsterId}:${killIndex}:${itemId}:global-item-drop`, 0);
+    const rng = rngForIndex(`${streamSeed ? `${streamSeed}:` : ''}${monsterId}:${killIndex}:${itemId}:global-item-drop`, 0);
     if (rng.chance(chancePercent / 100)) out.push({ itemId, quantity: 1 });
   }
   return out;
@@ -234,8 +242,8 @@ export function resolveRewards(params: {
     xpGain: resolveXpGain(monster, outcome, characterLevel ?? Number(monster?.level ?? 1)),
     goldGain: 0,
     drops: [
-      ...resolveDrops(monster, mapId, items, killIndex),
-      ...resolveGlobalItemDrops(monster, globalItemDrops ?? [], killIndex),
+      ...resolveDrops(monster, mapId, items, killIndex, seed),
+      ...resolveGlobalItemDrops(monster, globalItemDrops ?? [], killIndex, seed),
     ],
   };
 }
