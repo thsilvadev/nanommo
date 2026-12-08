@@ -19,3 +19,4 @@ export * from './elements';
 export const WAREHOUSE_SLOTS = 15 as const;
 export * from './death-penalty';
 export * from './profession-progression';
+export * from './npc-price-policy';

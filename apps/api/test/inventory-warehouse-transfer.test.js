@@ -19,7 +19,7 @@ function harness(initialRows=[], character={id:'c1',currentMapId:'map_town',stat
     remove:async row=>{const i=rows.findIndex(old=>old.id===row.id);if(i>=0)rows.splice(i,1);return row;},
     create:row=>({...row,id:row.id??`new-${rows.length}`}),
   };
-  const manager={getRepository:entity=>entity===Character?charRepo:repo};
+  const manager={getRepository:entity=>entity===Character?charRepo:repo,query:async()=>[]};
   let transactionTail=Promise.resolve();
   repo.manager={transaction:async fn=>{const prior=transactionTail;let release;transactionTail=new Promise(resolve=>release=resolve);await prior;try{return await fn(manager)}finally{release()}}};
   const data={getMapById:id=>id==='map_town'?{id,type:'town'}:{id,type:'grind'},getItemById:id=>definitions[id]??null};
@@ -28,10 +28,16 @@ function harness(initialRows=[], character={id:'c1',currentMapId:'map_town',stat
 const row=(id,location,slotIndex,itemId='potion',quantity=5,characterId='c1',instanceData=null)=>({id,characterId,location,slotIndex,itemId,quantity,instanceData});
 async function run(){
   let h=harness([row('quest-only','inventory',0,'quest_spring_flask',3)]);
-  const questMoved=await h.service.transferInventoryRow('c1','quest-only','inventory','warehouse');
-  assert.equal(questMoved.location,'warehouse','quest-only items can be stored');
+  await assert.rejects(()=>h.service.transferInventoryRow('c1','quest-only','inventory','warehouse'),/Quest-only items/);
+  await assert.rejects(()=>h.service.transferToWarehouse('c1','quest_spring_flask',3),/Quest-only items/);
+  await assert.rejects(()=>h.service.splitStack('c1','quest-only',1),/Quest-only items/);
+  await assert.rejects(()=>h.service.discardStack('c1','quest-only'),/Quest-only items/);
+  await assert.rejects(()=>h.service.removeItem('c1','quest_spring_flask',1),/Quest-only items/);
+  assert.equal(h.rows[0].quantity,3);
+  assert.equal(h.rows[0].location,'inventory');
+  h=harness([row('quest-only','warehouse',0,'quest_spring_flask',3)]);
   await h.service.transferInventoryRow('c1','quest-only','warehouse','inventory');
-  assert.equal(h.rows[0].location,'inventory','quest-only items can be withdrawn from Storage');
+  assert.equal(h.rows[0].location,'inventory','legacy quest-only stacks can be recovered');
 
   h=harness([row('quest-reward','inventory',0,'quest_ring',1,'c1',{questReward:{questId:'quest-a',marketTradable:false}})]);
   const rewardMoved=await h.service.transferInventoryRow('c1','quest-reward','inventory','warehouse');
@@ -125,6 +131,25 @@ async function run(){
   assert.equal(race.filter(x=>x.status==='rejected').length,1);
   assert.equal(h.rows.reduce((sum,x)=>sum+x.quantity,0),20,'concurrent transfer cannot duplicate or lose quantity');
   assert.equal(h.rows.length,1); assert.equal(h.rows[0].location,'warehouse');
+
+  h=harness([row('source','inventory',4,'potion',6,'c1',{origin:'original'})]);
+  const intent=await h.service.validateQueuedSplit('c1','source',2,h.manager);
+  assert.deepEqual(intent,{inventoryItemId:'source',itemId:'potion',quantity:2});
+  assert.equal(h.rows.length,1,'submit validation leaves the stack intact');
+  const apply=()=>h.service.splitStack('c1',intent.inventoryItemId,intent.quantity,h.manager,intent.itemId);
+  h.rows.push(...Array.from({length:49},(_,index)=>row(`drop-${index}`,'inventory',index<4?index:index+1,'sword',1)));
+  await assert.rejects(apply,/Inventory is full/);
+  assert.equal(h.rows.find(x=>x.id==='source').quantity,6,'a drop that fills the last slot wins over the split');
+  h.rows.splice(1);
+  h.rows[0].itemId='sword';
+  h.rows.push(row('other-stack','inventory',0));
+  await assert.rejects(apply,/Inventory stack not found/);
+  assert.equal(h.rows[1].quantity,5,'a different row of the right type cannot substitute for the source');
+  h.rows[0].itemId='potion';
+  h.rows[0].quantity=8;
+  await apply();
+  assert.equal(h.rows[0].quantity,6,'the same source can receive battle loot before applying');
+  assert.deepEqual(h.rows.find(x=>x.slotIndex===1).instanceData,{origin:'original'});
 
   const capacity = async (rows, quantity, itemId='potion') => h.service.canFitInventoryDrop('c1',itemId,quantity,{getRepository:()=>({find:async({where})=>rows.filter(row=>Object.entries(where??{}).every(([key,value])=>row[key]===value))})});
   assert.equal(await capacity([row('merge','inventory',0,'potion',15)],5),true,'compatible stack can take the entire drop');

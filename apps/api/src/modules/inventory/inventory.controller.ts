@@ -58,15 +58,15 @@ export class InventoryController {
     return this.getConsistentInventorySnapshot(character.id);
   }
 
-  /** Split one stack into a new inventory slot; the service validates and mutates atomically. */
+  /** Split a stack after any active battle via the durable combat action interceptor. */
   @Put('split')
   async splitStack(
     @Request() req: any,
-    @Body() body: { itemId: string; quantity: number },
+    @Body() body: { itemId: string; quantity: number; clientRequestId?: string },
   ) {
     const userId = req.user.userId;
     const character = await this.characterService.getCharacterByUserId(userId);
-    await this.inventoryService.splitStack(character.id, String(body.itemId ?? ''), Number(body.quantity));
+    await this.inventoryService.splitStack(character.id, body?.itemId, body?.quantity);
     return this.getConsistentInventorySnapshot(character.id);
   }
 
@@ -141,14 +141,14 @@ export class InventoryController {
   }
 
   @Post('use')
-  async useConsumable(@Request() req: any, @Body() body: { itemId: string }) {
+  async useConsumable(@Request() req: any, @Body() body: { itemId: string; inventoryItemId?: string }) {
     const userId = req.user.userId;
     const character = await this.characterService.getCharacterByUserId(userId);
     // Settle the latest completed non-battle regen tick before applying the item.
     // An active battle is detected by the service and leaves its immutable state alone.
     await this.characterService.applyOffBattleRegeneration(character.id);
     await this.battleService.runFutureCombatMutation(character.id, () =>
-      this.inventoryService.useConsumable(character.id, body.itemId),
+      this.inventoryService.useConsumable(character.id, body.itemId, undefined, undefined, body.inventoryItemId),
     );
     const characterAfter = await this.characterService.getCharacterDtoById(character.id);
     if (!characterAfter) throw new BadRequestException('Character not found');

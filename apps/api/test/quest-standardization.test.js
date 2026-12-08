@@ -141,9 +141,16 @@ async function run() {
   assert.strictEqual(forestReadyAction.actions[0].interaction.action, 'turn_in');
   assert.strictEqual(forestReadyAction.actions[0].interaction.instanceId, forestInstance.id);
   forest.data.getXpToNextLevel = () => 1000000;
+  tears[0].quantity = 8;
+  forest.invRows.push({ ...tears[0], id: 'legacy-stored-tears', slotIndex: 0, location: 'warehouse', quantity: 2 });
+  forest.invRows.push(...Array.from({ length: 49 }, (_, slot) => ({
+    id: `forest-filler-${slot}`, characterId: forestCharacter.id, location: 'inventory', slotIndex: slot + 1,
+    itemId: 'pot_hp_small', quantity: 1, instanceData: null,
+  })));
   const completedQuestResult = await forest.service.turnIn(forestCharacter.id, forestInstance.id);
-  assert.strictEqual(completedQuestResult.interaction.npcText.locales['pt-BR'], 'Você honrou a floresta. Fique com estas botas; que elas guiem seus passos em segurança.');
-  assert.strictEqual(completedQuestResult.interaction.buttonText.locales['pt-BR'], 'Obrigado, Pajé.');
+  const forestQuest = questCatalogue.quests.find(quest => quest.id === forestQuestId);
+  assert.deepStrictEqual(completedQuestResult.interaction.npcText, forestQuest.completionDialogue.npcText);
+  assert.deepStrictEqual(completedQuestResult.interaction.buttonText, forestQuest.completionDialogue.buttonText);
   assert.strictEqual(forestInstance.status, 'completed');
   assert.strictEqual(Number(forestCharacter.xp), 31630, 'Quest reward must grant the exact fixed Character XP');
   assert.strictEqual(forest.invRows.some(row => row.itemId === 'part_flamingtreant_common'), false);
@@ -162,7 +169,7 @@ async function run() {
   assert.strictEqual(itemById('quest_spring_flask').questOnly, true);
   assert.strictEqual(itemById('quest_field_sample').questOnly, true);
   for (const questItem of allItems.filter(item => item.questOnly === true)) {
-    assert.ok(Number(questItem.sellPriceToVendor) > 0, `Quest item ${questItem.id} must have a positive NPC sale value`);
+    assert.strictEqual(questItem.sellPriceToVendor, undefined, `Quest item ${questItem.id} must have no NPC sale value`);
   }
   for (const id of ['quest_spring_flask', 'quest_field_sample']) {
     assert.ok(fs.existsSync(path.join(root, 'apps/frontend/assets/ui/items/svg/materials', `${id}.svg`)));
@@ -282,12 +289,14 @@ async function run() {
   const abandonInstance = { id: 'instance-owned', characterId: 'char-q1', questId: abandonQuest.id, status: 'active', progress: {}, acceptedAt: new Date(), expiresAt: null, completedAt: null };
   const owned = { id: 'owned', characterId: 'char-q1', location: 'inventory', slotIndex: 0, itemId: 'quest_spring_flask', quantity: 2, instanceData: { questInstanceId: abandonInstance.id } };
   const other = { id: 'other', characterId: 'char-q1', location: 'inventory', slotIndex: 1, itemId: 'quest_spring_flask', quantity: 3, instanceData: { questInstanceId: 'different-instance' } };
+  const stored = { ...owned, id: 'stored-legacy-stack', location: 'warehouse' };
+  const nonQuest = { ...owned, id: 'ordinary-item', itemId: 'part_slime_common', slotIndex: 2 };
   const cleanupData = { ...harness().data, getQuests: () => ({ quests: [abandonQuest] }) };
-  const cleanup = harness({ data: cleanupData, instances: [abandonInstance], inventory: [owned, other] });
+  const cleanup = harness({ data: cleanupData, instances: [abandonInstance], inventory: [owned, other, stored, nonQuest] });
   cleanup.character.level = 3;
   await cleanup.service.abandon(cleanup.character.id, abandonInstance.id);
   assert.strictEqual(cleanup.instanceRows[0].status, 'abandoned');
-  assert.deepStrictEqual(cleanup.invRows.map(row => row.id), ['other']);
+  assert.deepStrictEqual(cleanup.invRows.map(row => row.id), ['other', 'ordinary-item']);
   const questState = await cleanup.service.getState(cleanup.character.id);
   assert.deepStrictEqual(questState.active, []);
   assert.deepStrictEqual(questState.completed, []);
@@ -299,7 +308,7 @@ async function run() {
   const fullInventory = Array.from({ length: 50 }, (_, i) => ({ id: `slot-${i}`, characterId: 'char-q1', location: 'inventory', slotIndex: i, itemId: 'pot_hp_small', quantity: 1, instanceData: null }));
   const capacityData = { ...harness().data, getQuests: () => ({ quests: [capacityQuest] }) };
   const capacity = harness({ data: capacityData, instances: [capacityInstance], inventory: fullInventory });
-  await assert.rejects(() => capacity.service.turnIn(capacity.character.id, capacityInstance.id), /Not enough Inventory space/);
+  await assert.rejects(() => capacity.service.turnIn(capacity.character.id, capacityInstance.id), error => error.getResponse().code === 'QUEST_REWARD_NO_SPACE');
   assert.strictEqual(capacity.instanceRows[0].status, 'active');
   assert.strictEqual(capacity.character.gold, 0);
   assert.strictEqual(capacity.invRows.length, 50);
@@ -308,7 +317,7 @@ async function run() {
   const deliveryFull = Array.from({ length: 49 }, (_, i) => ({ id: `delivery-slot-${i}`, characterId: 'char-q1', location: 'inventory', slotIndex: i, itemId: 'pot_hp_small', quantity: 1, instanceData: null }));
   deliveryFull.push({ id: 'required-slime', characterId: 'char-q1', location: 'inventory', slotIndex: 49, itemId: 'part_slime_common', quantity: 1, instanceData: null });
   const deliveryRollback = harness({ data: { ...harness().data, getQuests: () => ({ quests: [deliveryCapacityQuest] }) }, instances: [deliveryCapacityInstance], inventory: deliveryFull });
-  await assert.rejects(() => deliveryRollback.service.turnIn(deliveryRollback.character.id, deliveryCapacityInstance.id), /Not enough Inventory space/);
+  await assert.rejects(() => deliveryRollback.service.turnIn(deliveryRollback.character.id, deliveryCapacityInstance.id), error => error.getResponse().code === 'QUEST_REWARD_NO_SPACE');
   assert.strictEqual(deliveryRollback.invRows.find(row => row.id === 'required-slime').quantity, 1);
   assert.strictEqual(deliveryRollback.instanceRows[0].status, 'active');
 
@@ -341,13 +350,31 @@ async function run() {
   assert.strictEqual(combat.instanceRows[0].progress.quest_drop, 1);
   assert.strictEqual(combat.invRows[0].itemId, 'quest_spring_flask');
   assert.strictEqual(combat.invRows[0].instanceData.questInstanceId, combatInstance.id);
+  for (const sharedDropRoll of [false, true]) {
+    const cappedQuest = { ...combatQuest, objectives: [{ ...combatQuest.objectives[1], itemQuantity: 2 }] };
+    const cappedInstance = { ...combatInstance, progress: { quest_drop: 2 } };
+    const inventoryStack = { ...combat.invRows[0] };
+    const warehouseStack = { ...inventoryStack, id: 'warehouse-stack', location: 'warehouse', quantity: 2 };
+    const capped = harness({
+      data: { ...combatData, getQuests: () => ({ quests: [cappedQuest] }) },
+      instances: [cappedInstance], inventory: [inventoryStack, warehouseStack],
+    });
+    for (let victory = 0; victory < 3; victory++) {
+      await capped.service.recordBattleVictory(capped.manager, capped.character, {
+        id: `capped-victory-${victory}`, monsterId: 'mon_slime', mapId: 'map_green_grounds_0', endAt: new Date(),
+      }, sharedDropRoll);
+    }
+    assert.strictEqual(inventoryStack.quantity, 2, 'Solo and shared combat rolls grant only missing items');
+    assert.strictEqual(warehouseStack.quantity, 2, 'Legacy stored items count toward the grant cap');
+    assert.strictEqual(cappedInstance.progress.quest_drop, 2);
+  }
 
   // Losses never invoke the victory hook, and battle resolution's existing row lock/guard is the retry boundary.
   const battleSource = fs.readFileSync(path.join(root, 'apps/api/src/modules/battle/battle.service.ts'), 'utf8');
   const lossBranch = battleSource.indexOf("if (battle.outcome === 'loss')");
   const victoryHook = battleSource.indexOf('await this.questService.recordBattleVictory(manager, character, battle)');
   assert.ok(lossBranch >= 0 && victoryHook > lossBranch);
-  assert.ok(battleSource.slice(lossBranch, victoryHook).includes("kind: 'death' as const"));
+  assert.ok(battleSource.slice(lossBranch, victoryHook).includes("kind: 'survived-loss' as const"));
   assert.ok(battleSource.indexOf('if (battle.resolved) return { alreadyResolved: true as const }') < victoryHook);
 
   // NPC actions are server checked against the NPC/objective pair and update persisted progress.
@@ -368,6 +395,10 @@ async function run() {
   await gathering.service.applyGatheringBonuses(gathering.manager, gathering.character, 'map_green_grounds_0', 4);
   assert.strictEqual(gathering.instanceRows[0].progress.field_bonus, 1);
   assert.strictEqual(gathering.invRows[0].instanceData.questInstanceId, gatheringInstance.id);
+  gatheringQuest.objectives[0].itemQuantity = 2;
+  await gathering.service.applyGatheringBonuses(gathering.manager, gathering.character, 'map_green_grounds_0', 5);
+  await gathering.service.applyGatheringBonuses(gathering.manager, gathering.character, 'map_green_grounds_0', 6);
+  assert.strictEqual(gathering.invRows[0].quantity, 2, 'A Gathering bonus batch is limited to the remaining objective quantity');
   const noBonusQuest = { ...gatheringQuest, id: 'test_gathering_zero_chance', objectives: [{ ...gatheringQuest.objectives[0], chancePercent: 0 }] };
   const noBonusInstance = { id: 'gather-zero-instance', characterId: 'char-q1', questId: noBonusQuest.id, status: 'active', progress: {}, acceptedAt: new Date(Date.now() - 1000), expiresAt: null, completedAt: null };
   const noBonus = harness({ data: { ...harness().data, getQuests: () => ({ quests: [noBonusQuest] }) }, instances: [noBonusInstance] });
@@ -399,8 +430,7 @@ async function run() {
   repeats.character.level = 3;
   assert.strictEqual((await repeats.service.getAvailable(repeats.character.id)).some(row => row.id === repeatable.id), true);
 
-  // Quest-only items and quest-reward equipment remain non-tradable between players,
-  // but vendor sales and personal Storage are allowed (covered by focused service tests).
+  // Quest-only items and quest-reward equipment remain non-tradable between players.
   const runtimeData = { getNpcVendor: () => require('../../../npc_vendor.json'), getNpcCatalog: () => npcs, getMapById: id => (maps.maps || []).find(map => map.id === id), getItemById: itemById };
   const townCharacter = { id: 'char-q1', userId: 'user-q1', name: 'Quest Tester', status: 'town', currentMapId: 'map_town', pendingMapTransition: null, travelIntent: null, gold: 100 };
 
@@ -438,7 +468,6 @@ async function run() {
 
   // Backend trade paths guard definitions/provenance; UI repeats the restrictions for usability.
   const textOf = rel => fs.readFileSync(path.join(root, rel), 'utf8');
-  assert.doesNotMatch(textOf('apps/api/src/modules/town/town.service.ts'), /item\.questOnly === true|marketTradable === false/, 'NPC vendors may buy quest items and quest-reward equipment');
   const questServiceSource = textOf('apps/api/src/modules/quests/quest.service.ts');
   assert.doesNotMatch(questServiceSource, /Continue.*candidate\.quest\.title/, 'quest titles are not used as active NPC action labels');
   assert.match(questServiceSource, /What can you do\?/);
@@ -449,11 +478,9 @@ async function run() {
   assert.match(textOf('apps/api/src/modules/mail/mail.service.ts'), /definition\.questOnly === true/);
   assert.match(textOf('apps/api/src/modules/mail/mail.service.ts'), /Quest-only item attachments cannot be collected from Mail/);
   assert.match(textOf('apps/api/src/modules/mail/mail.service.ts'), /questReward\?\.marketTradable === false/);
-  assert.doesNotMatch(textOf('apps/api/src/modules/inventory/inventory.service.ts'), /questOnly === true|marketTradable === false/, 'Storage permits quest items and quest-reward equipment');
   assert.match(textOf('apps/frontend/src/app/features/play/market.component.ts'), /Quest-reward equipment cannot be listed on the Market/);
   assert.match(textOf('apps/frontend/src/app/core/vendor.store.ts'), /Quest-only items cannot be attached to Mail/);
   assert.match(textOf('apps/frontend/src/app/core/vendor.store.ts'), /Quest-reward items cannot be attached to Mail/);
-  assert.doesNotMatch(textOf('apps/frontend/src/app/core/vendor.store.ts'), /Quest-only items cannot be transferred to or from Storage|Quest-only items cannot be sold to vendors/);
   const vendorTemplate = textOf('apps/frontend/src/app/features/play/vendor-panel.html');
   const vendorStyles = textOf('apps/frontend/src/app/features/play/vendor-panel.css');
   const globalStyles = textOf('apps/frontend/src/styles.css');

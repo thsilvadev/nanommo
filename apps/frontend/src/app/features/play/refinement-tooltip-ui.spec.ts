@@ -19,7 +19,7 @@ describe('Refined equipment floating tooltip presentation', () => {
           { id: 'drop', itemId: 'equip_body_phys_t2', quantity: 1, slotIndex: 1, instanceData: { refinementLevel: 10, rolledStat: 'defense', rolledStatValue: 19, refinementBaseRolledStatValue: 3 } },
         ]), equipment: signal([]), draggedItemId: signal(null) } },
         { provide: BattleStore, useValue: { active: signal(null) } },
-        { provide: VendorStore, useValue: { selectedNpcId: signal('') } },
+        { provide: VendorStore, useValue: { selectedNpcId: signal(''), isStaged: () => false, settledTown: () => false } },
       ],
     });
     TestBed.inject(CatalogService).items.set([{ id: 'equip_body_phys_t2', name: 'Armor', type: 'equipment', tier: 4, slot: 'body', fixedStats: { def: 4 } }] as any);

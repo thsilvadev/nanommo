@@ -235,3 +235,24 @@
 .discard-modal .split-modal-actions { justify-content: center; }
 .split-modal-actions .discard-confirm { border-color: #8b3b2f; color: #f0a08a; }
 .split-modal-actions .discard-confirm:hover { border-color: #e07a5f; }
+
+.staged-item { opacity: .8; }
+.item[role="button"]:focus-visible { outline: 2px solid #d0a552; outline-offset: -2px; }
+.item-action-menu {
+  display: grid;
+  min-width: 130px;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  background: #17100c;
+  border: 1px solid #8b6a3b;
+  box-shadow: 0 6px 24px #000b;
+}
+.item-action-menu button {
+  border: 0;
+  padding: 8px 12px;
+  color: #e8dcc8;
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+}
+.item-action-menu button:hover, .item-action-menu button:focus-visible { background: #352617; color: #ffdda0; }

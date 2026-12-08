@@ -243,7 +243,7 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /** Server announcements are localized from their key; everything else shows as sent. */
   rowText(row: ChatRow): string {
-    if (!row.key) return row.message;
+    if (!row.key) return row.channel === 'journal' ? this.locale.journalText(row.message) : row.message;
     const mapName = (id: string) => this.catalog.mapList()?.find((m: any) => m?.id === id)?.name ?? id;
     return formatServerAnnounce(row, this.locale.locale(), (id) => this.catalog.itemName(id), mapName);
   }

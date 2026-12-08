@@ -1,3 +1,4 @@
+import { firstValueFrom, timeout } from 'rxjs';
 import { CombatActionsStore } from './combat-actions.store';
 
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
@@ -110,7 +111,9 @@ export class InventoryStore {
   this.character.applyRealtimeSnapshot(snapshot.character,snapshot.stateVersion);
  }
  async moveItemToSlot(itemId:string,targetSlotIndex:number){
-  const snapshot=await this.api.put<{items:InventoryItem[];character:Character;stateVersion:number}>('/inventory/slot',{itemId,targetSlotIndex}).toPromise();
+  const snapshot = await firstValueFrom(this.api.put<{ items: InventoryItem[]; character: Character; stateVersion: number }>(
+    '/inventory/slot', { itemId, targetSlotIndex },
+  ).pipe(timeout(8000)));
   if(snapshot)this.applyInventoryLayoutSnapshot(snapshot);
  }
  async sortInventory(itemIds:string[]){
@@ -118,8 +121,11 @@ export class InventoryStore {
   if(snapshot)this.applyInventoryLayoutSnapshot(snapshot);
  }
  async splitStack(itemId:string,quantity:number){
-  const snapshot=await this.api.put<{items:InventoryItem[];character:Character;stateVersion:number}>('/inventory/split',{itemId,quantity}).toPromise();
-  if(snapshot)this.applyInventoryLayoutSnapshot(snapshot);
+  const row = this.items().find(item => item.id === itemId);
+  if (!row) return;
+  const snapshot = await this.actions.run('split_stack', { itemId: row.itemId, inventoryItemId: row.id }, clientRequestId =>
+    firstValueFrom(this.api.put<EquipmentMutationResponse>('/inventory/split', { itemId, quantity, clientRequestId }).pipe(timeout(8000))));
+  if (typeof snapshot?.stateVersion === 'number') this.applyMutationSnapshot(snapshot);
  }
  async equip(slot:string,itemId:string,inventoryItemId?:string){const target={slot,slots:slot==='mainHand'&&(this.catalog.item(itemId) as any)?.twoHanded?['mainHand','offHand']:[slot],itemId,...(inventoryItemId?{inventoryItemId}:{})};const snapshot=await this.actions.run('equip',target,id=>this.api.put<EquipmentMutationResponse>('/equipment/equip',{slot,itemId,...(inventoryItemId?{inventoryItemId}:{}),clientRequestId:id}).toPromise());if(snapshot){combatIntentStatus(snapshot as any);this.applyMutationSnapshot(snapshot);}}
  async unequip(slot:string){const snapshot=await this.actions.run('unequip',{slot,slots:[slot]},id=>this.api.delete<EquipmentMutationResponse>('/equipment/slot/'+slot,{body:{clientRequestId:id}}).toPromise());if(snapshot){combatIntentStatus(snapshot as any);this.applyMutationSnapshot(snapshot);}}
@@ -129,8 +135,12 @@ export class InventoryStore {
  }
  beginDrag(itemId:string){this._draggedItemId.set(itemId)}
  endDrag(){this._draggedItemId.set(null)}
- async useConsumable(itemId:string){
-  const snapshot=await this.actions.run('use_item',{itemId},id=>this.api.post<{character:Character;inventory:InventoryItem[];stateVersion:number}>('/inventory/use',{itemId,clientRequestId:id}).toPromise());
+ async useConsumable(itemId: string, inventoryItemId?: string) {
+  const target = { itemId, ...(inventoryItemId ? { inventoryItemId } : {}) };
+  const snapshot = await this.actions.run('use_item', target, clientRequestId =>
+    firstValueFrom(this.api.post<{ character: Character; inventory: InventoryItem[]; stateVersion: number }>(
+      '/inventory/use', { ...target, clientRequestId },
+    ).pipe(timeout(8000))));
   if(!snapshot)return;
   const status=combatIntentStatus(snapshot as any);
   if(status==='applied')this.playConsumableSound(itemId);

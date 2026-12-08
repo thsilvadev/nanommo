@@ -7,6 +7,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { Character } from '../../database/entities/character.entity';
+import { EquippedItem } from '../../database/entities/equipped-item.entity';
 import { InventoryItem } from '../../database/entities/inventory-item.entity';
 import { DataService } from '../data/data.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -15,6 +16,7 @@ import { TOWN_MAP_ID, WAREHOUSE_SLOTS } from '@nanommo/shared';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { createHash, randomUUID } from 'crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { BattleService } from '../battle/battle.service';
 
 const GOLD_CAP = 1_000_000_000_000;
@@ -76,6 +78,7 @@ export class TownService {
   private sellPrice(vendor: Vendor, itemId: string): number {
     if (!vendor.buysAnyItem) throw new BadRequestException('Vendor does not buy items');
     const item = this.item(itemId);
+    if (item.questOnly === true) throw new BadRequestException('Quest-only items cannot be sold');
     const base = Number(item.marketBasePrice ?? item.sellPriceToVendor ?? 0);
     const rawCatalog = this.dataService.getNpcCatalog();
     const vendors = [this.dataService.getNpcVendor(), ...(rawCatalog?.npcs ?? []).map((npc: any) => npc.vendor)].filter(Boolean);
@@ -213,7 +216,7 @@ export class TownService {
       vendorId: v.id,
       itemId,
       buyPrice: buyEntry ? this.buyPrice(v, itemId) : null,
-      sellPrice: v.buysAnyItem ? this.instanceSellPrice(v, itemId, source?.instanceData) : null,
+      sellPrice: v.buysAnyItem && item.questOnly !== true ? this.instanceSellPrice(v, itemId, source?.instanceData) : null,
       stackable: Boolean(item.stackable),
       maxStack: Number(item.maxStack ?? 1),
     };
@@ -247,6 +250,7 @@ export class TownService {
     this.assertPositiveInteger(quantity);
     const v = this.vendor(vendorId);
     const item = this.item(itemId);
+    if (item.questOnly === true) throw new BadRequestException('Quest-only items cannot be sold');
     if (!item.stackable && quantity !== 1) throw new BadRequestException('Non-stackable items can only be sold one at a time');
     return this.characterRepo.manager.transaction(async manager => {
       const character = await this.characterForTown(manager, characterId);
@@ -268,6 +272,66 @@ export class TownService {
       character.gold = Math.min(Number(character.gold) + total, GOLD_CAP);
       await manager.getRepository(Character).save(character);
       return { goldReceived: total, unitPrice, quantity, itemId };
+    });
+  }
+
+  async sellStacks(characterId: string, vendorId: string, stacks: unknown, expectedGold: unknown) {
+    const validStack = (value: any): value is { id: string; itemId: string; quantity: number; instanceData?: unknown } =>
+      typeof value?.id === 'string' && typeof value.itemId === 'string' && Number.isSafeInteger(value.quantity) && value.quantity > 0;
+    if (!Array.isArray(stacks) || stacks.length < 1 || stacks.length > 15 ||
+        !stacks.every(validStack) || new Set(stacks.map(stack => stack.id)).size !== stacks.length) {
+      throw new BadRequestException('Select between 1 and 15 different stacks');
+    }
+    const vendor = this.vendor(vendorId);
+    if (!vendor.buysAnyItem) throw new BadRequestException('Vendor does not buy items');
+    return this.characterRepo.manager.transaction(async manager => {
+      const character = await this.characterForTown(manager, characterId);
+      const map = this.dataService.getMapById(character.currentMapId);
+      if (!map?.npcIds?.includes(vendor.id)) throw new BadRequestException('Vendor is unavailable in this town');
+      const repo = manager.getRepository(InventoryItem);
+      const rows = await repo.find({ where: { characterId, location: 'inventory' }, lock: { mode: 'pessimistic_write' } });
+      const selected = stacks.map(stack => {
+        const row = rows.find(candidate => candidate.id === stack.id);
+        if (!row || row.itemId !== stack.itemId || Number(row.quantity) !== stack.quantity ||
+            !isDeepStrictEqual(row.instanceData ?? null, stack.instanceData ?? null)) throw new BadRequestException('A selected stack changed. Review the sale and try again.');
+        if (this.item(row.itemId).questOnly === true) throw new BadRequestException('Quest-only items cannot be sold');
+        return row;
+      });
+      const selectedIds = new Set(selected.map(row => row.id));
+      const remaining = rows.filter(row => !selectedIds.has(row.id));
+      const reserved = [...(character.cookingSession?.ingredients ?? []), ...(character.craftingSession?.ingredients ?? [])];
+      const reservedTotals = new Map<string, number>();
+      for (const ingredient of reserved) {
+        reservedTotals.set(ingredient.itemId, (reservedTotals.get(ingredient.itemId) ?? 0) + Number(ingredient.quantity));
+      }
+      for (const [itemId, quantity] of reservedTotals) {
+        if (!selected.some(row => row.itemId === itemId)) continue;
+        const available = remaining.filter(row => row.itemId === itemId).reduce((total, row) => total + Number(row.quantity), 0);
+        if (available < quantity) throw new BadRequestException('Items are reserved for your active crafting session');
+      }
+      const total = selected.reduce((sum, row) => {
+        const price = this.instanceSellPrice(vendor, row.itemId, row.instanceData);
+        if (price <= 0) throw new BadRequestException('This vendor cannot buy this item');
+        return sum + price * Number(row.quantity);
+      }, 0);
+      const goldReceived = Math.min(total, GOLD_CAP - Number(character.gold));
+      if (!Number.isSafeInteger(total) || goldReceived !== expectedGold || goldReceived <= 0) {
+        throw new BadRequestException('The sale total changed. Review the sale and try again.');
+      }
+      await repo.remove(selected);
+      character.gold = Number(character.gold) + goldReceived;
+      await manager.getRepository(Character).save(character);
+      return { goldReceived };
+    });
+  }
+
+  readSaleSnapshot(characterId: string) {
+    return this.characterService.readConsistentSnapshot(characterId, async () => {
+      const [inventory, equipment] = await Promise.all([
+        this.inventoryService.getInventory(characterId),
+        this.characterRepo.manager.getRepository(EquippedItem).findBy({ characterId }),
+      ]);
+      return { inventory, equipment };
     });
   }
 

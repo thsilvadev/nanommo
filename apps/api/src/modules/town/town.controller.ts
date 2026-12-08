@@ -36,6 +36,14 @@ export class TownController {
     return this.townService.sellToVendor(await this.characterId(req), vendorId, body.itemId, body.quantity, body.sourceInventoryItemId);
   }
 
+  @Post('vendor/:vendorId/sell-stacks')
+  async sellStacks(@Request() req: any, @Param('vendorId') vendorId: string, @Body() body: { stacks?: unknown; expectedGold?: unknown }) {
+    const characterId = await this.characterId(req);
+    const sale = await this.townService.sellStacks(characterId, vendorId, body?.stacks, body?.expectedGold);
+    const snapshot = await this.townService.readSaleSnapshot(characterId).catch(() => undefined);
+    return { goldReceived: sale.goldReceived, snapshot };
+  }
+
   @Get('warehouse/contents')
   async getWarehouse(@Request() req: any) { return this.townService.getWarehouse(await this.characterId(req)); }
   @Get('warehouse/capacity')

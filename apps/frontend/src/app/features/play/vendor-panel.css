@@ -174,3 +174,30 @@
 @media(max-width:900px) { .cooking-modal { width:100%; min-width:0; padding:12px; } .cooking-recipe { gap:8px; padding:8px; } .cooking-item-icon,.cooking-food-icon { width:44px; height:44px; flex-basis:44px; } .cooking-recipe-info>strong { font-size:18px; } .cooking-button { min-width:62px; padding:8px; } }
 
 .craft-item-name{position:relative;cursor:help}.craft-item-name:focus-visible,.cooking-item-icon:focus-visible,.cooking-ingredient-item:focus-visible{outline:1px solid #b28b4f;outline-offset:3px;border-radius:2px}
+
+.vendor-section-label { margin: 8px 0 5px; color: #d0ae71; font: 600 12px Arial, sans-serif; }
+.vendor-sale-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  border: 0;
+  cursor: pointer;
+  background: transparent;
+  color: #f3dab3;
+}
+.vendor-sale-item img { width: 100%; height: 100%; object-fit: contain; }
+.vendor-sale-item b { position: absolute; bottom: 1px; right: 2px; text-shadow: 0 1px 3px #000; }
+.vendor-sale-remove { position: absolute; top: -1px; right: 2px; font-size: 14px; }
+.vendor-sale-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; color: #e5ca92; }
+.vendor-sale-actions button {
+  border: 1px solid #a6844d;
+  padding: 6px 9px;
+  background: #392916;
+  color: #fae1af;
+  cursor: pointer;
+}
+.vendor-sale-actions button:disabled, .vendor-sale-item:disabled { opacity: .6; cursor: wait; }
+.vendor-sale-actions button:focus-visible, .vendor-sale-item:focus-visible { outline: 2px solid #d0a552; }

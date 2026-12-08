@@ -12,6 +12,8 @@ const TIPS: Record<'pt-BR' | 'en-US', ConnectionTip[]> = {
     { id: 'quests', text: 'Confira as missões disponíveis: elas podem oferecer objetivos e recompensas úteis para sua jornada.' },
     { id: 'party', text: 'Em grupo, o líder controla a postura e as viagens; coordenem a rota antes de partir.' },
     { id: 'battle-fate', text: 'Não é possível mudar o destino de uma luta já iniciada: consumo de comida e mudanças em gambits e equipamentos valem a partir da próxima batalha. Poções, só via gambit!' },
+    { id: 'discard-items', text: 'Você pode se desfazer de itens do inventário a qualquer momento. Basta arrastar o item para o chão, seja na cidade ou no grind. Mas cuidado: itens destruídos não podem ser recuperados!' },
+    { id: 'split-stack', text: 'Ctrl + clique em uma pilha de itens abre o modal de separação. Você também pode clicar na pilha e escolher Separar pilha no Menu de Ações.' },
   ],
   'en-US': [
     { id: 'market', text: 'Take a look at the Market now and then — it may have exactly what you need.' },
@@ -22,6 +24,8 @@ const TIPS: Record<'pt-BR' | 'en-US', ConnectionTip[]> = {
     { id: 'quests', text: 'Check available quests for useful goals and rewards on your journey.' },
     { id: 'party', text: 'In a group, the leader controls stance and travel; coordinate your route before setting out.' },
     { id: 'battle-fate', text: 'A fight already underway cannot be changed: food, Gambit and equipment changes apply from the next battle on. Potions only work through Gambits!' },
+    { id: 'discard-items', text: 'To discard an inventory item at any time, drag it onto the ground in town or while grinding. Destroyed items cannot be recovered!' },
+    { id: 'split-stack', text: 'Ctrl + click an item stack to open the split dialog. You can also click the stack and choose Split stack from the Action Menu.' },
   ],
 };
 

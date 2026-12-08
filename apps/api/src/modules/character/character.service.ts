@@ -437,6 +437,19 @@ export class CharacterService {
     return this.toDto(settled?.character ?? character);
   }
 
+  async readConsistentSnapshot<T extends object>(characterId: string, read: () => Promise<T>) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const character = await this.getCharacterDtoById(characterId);
+      if (!character) return undefined;
+      const state = await read();
+      const persisted = await this.getCharacterById(characterId);
+      if (persisted?.stateVersion === character.stateVersion) {
+        return { ...state, character, stateVersion: character.stateVersion };
+      }
+    }
+    return undefined;
+  }
+
   async getCharacterDtoById(characterId: string): Promise<CharacterDto | null> {
     const character = await this.getCharacterById(characterId);
     if (!character) return null;

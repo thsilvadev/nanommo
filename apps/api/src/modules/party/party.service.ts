@@ -448,6 +448,10 @@ export class PartyService {
     await this.serialized([characterId],async ctx=>{const p=this.leader(ctx,characterId);if(p.activity)return;const busy=await this.isBusy(ctx,ctx.members.map(m=>m.characterId));const leader=ctx.characters.find(c=>c.id===characterId)!;const destination=this.data.getMapById(leader.savedTownMapId??TOWN_MAP_ID);if(destination?.type!=='town')this.error('INVALID_SAVEPOINT');p.activity={kind:'teleport',destinationMapId:destination.id,startedAt:new Date(ctx.now).toISOString(),elapsedMs:0,lastAccruedAt:ctx.now,paused:busy,generation:randomUUID(),participantIds:p.kind==='auto'?[characterId]:ctx.members.map(m=>m.characterId)};await ctx.manager.query('UPDATE parties SET activity=$2 WHERE id=$1',[p.id,JSON.stringify(p.activity)]);await this.changed(ctx);});return this.get(characterId);
   }
   async flee(characterId:string){await this.serialized([characterId],async ctx=>{this.leader(ctx,characterId);await this.shared.flee(ctx,characterId,(id,reason)=>this.remove(ctx,id,reason));await this.changed(ctx);});return this.get(characterId);}
+  async applySoloBattleEndSplits(manager: EntityManager, characterId: string, at: Date): Promise<void> {
+    // Solo settlement already holds the same Character advisory and row locks.
+    await this.shared.applyBattleEndSplits(manager, [characterId], at.getTime());
+  }
   async enqueueDrain(characterId:string){await this.serialized([characterId],ctx=>this.shared.drain(ctx));}
   async enqueue(characterId:string,requestId:string,kind:string,payload:any){
     await this.serialized([characterId],async ctx=>{await this.shared.enqueue(ctx,characterId,requestId,kind,payload);ctx.now=Number((await ctx.manager.query('SELECT extract(epoch FROM clock_timestamp())*1000 AS now'))[0].now);await this.shared.drain(ctx);await this.event(ctx.manager,characterId,'party:actionUpdated',{refresh:true});});

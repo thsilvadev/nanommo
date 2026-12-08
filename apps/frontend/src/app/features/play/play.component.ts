@@ -1,6 +1,6 @@
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthStore } from '../../core/auth.store';
 import { BattleStore, CharacterStore, InventoryStore } from '../../core/game.store';
@@ -67,6 +67,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     private readMailArrivalPreference(): boolean { try { return localStorage.getItem('nanommo:hide-mail-arrival-notice') === 'true'; } catch { return false; } }
     dismissMailArrivalNotice() { try { if (this.hideFutureMailArrivalNotices()) localStorage.setItem('nanommo:hide-mail-arrival-notice', 'true'); else localStorage.removeItem('nanommo:hide-mail-arrival-notice'); } catch { } this.mailArrivalNotice.set(null); }
     ngOnInit() {
+      document.addEventListener('click', this.closeSettingsFromOutside, true);
       void this.loginMusic.fadeOut(500); void this.browserNotifications.syncExistingSubscription();
       this.socket.connect();
       this.tipConnectionSubscription = this.socket.onConnectionState().subscribe(state => {
@@ -123,7 +124,7 @@ export class PlayComponent implements OnInit, OnDestroy {
       });
       void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { this.tryShowConnectionTip(); void this.loadActiveGambitTitle(); });
     }
-    ngOnDestroy() { this.tipConnectionSubscription?.unsubscribe(); this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
+    ngOnDestroy() { document.removeEventListener('click', this.closeSettingsFromOutside, true); this.tipConnectionSubscription?.unsubscribe(); this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
     private tryShowConnectionTip() {
       if (!this.firstConnectionSeen || this.connectionTip() || this.tipCharacterId) return;
       const characterId = this.character.character()?.id;
@@ -139,6 +140,13 @@ export class PlayComponent implements OnInit, OnDestroy {
     activeGambitTitle() { return this.gambitTitle() } openUnavailableGambits(event: MouseEvent) { event.stopPropagation(); void this.router.navigate(['/play/character'], { queryParams: { tab: 'gambits' } }); }
     enableBrowserNotifications() { void this.browserNotifications.enable(); }
     changeLocale(locale: 'pt-BR' | 'en-US') { this.localeService.setLocale(locale); void this.browserNotifications.syncExistingSubscription(); }
+    @ViewChild('settingsWrap') private settingsWrap?: ElementRef<HTMLElement>;
+    private readonly closeSettingsFromOutside = (event: MouseEvent) => {
+        if (this.settingsOpen() && !this.settingsWrap?.nativeElement.contains(event.target as Node)) this.settingsOpen.set(false);
+    };
+    @HostListener('document:keydown.escape')
+    closeSettingsOnEscape() { this.settingsOpen.set(false); this.vendor.closeSaleConfirmation(); }
+
     openDeleteAccount() { this.settingsOpen.set(false); this.deleteConfirm.set(''); this.deleteAccountError.set(null); this.deleteAccountOpen.set(true) }
     cancelDeleteAccount() { this.deleteAccountOpen.set(false); this.deleteConfirm.set(''); this.deleteAccountError.set(null) }
     confirmDeleteAccount() { if (this.deleteConfirm() !== 'DELETE') return; this.deleteAccountError.set(null); this.auth.deleteAccount().subscribe({ next: () => { this.cancelDeleteAccount(); this.auth.logout() }, error: (err) => this.deleteAccountError.set(err.error?.message || 'Unable to delete account') }) }

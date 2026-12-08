@@ -46,6 +46,9 @@ import { arenaChoiceAfter, worldViewMode, type ArenaChoice, type ArenaPlace } fr
 import { WorldViewState } from './arena/world-view-state.service';
 import { isWebglAvailable } from '../../shared/character-viewer/character-viewer.component';
 import type { TownRosterEntry } from '@nanommo/shared';
+import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { ChatNoticeService } from '../../core/chat-notice.service';
 import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkDragPreview, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
 
 @Component({ selector: 'app-character-summary', standalone: true, imports: [CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
@@ -778,7 +781,7 @@ export class MapBoard implements OnDestroy, AfterViewInit {
   ngOnDestroy(){this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
 }
 
-@Component({ selector: 'app-inventory-grid', standalone: true, imports: [CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
+@Component({ selector: 'app-inventory-grid', standalone: true, imports: [CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
 export class InventoryGrid {
   readonly actions=inject(CombatActionsStore);
   readonly inventory = inject(InventoryStore); readonly catalog = inject(CatalogService); readonly battle = inject(BattleStore); readonly vendor = inject(VendorStore);
@@ -790,7 +793,10 @@ export class InventoryGrid {
   readonly highlightedSlot = signal<number | null>(null);
   readonly sorting = signal(false);
   readonly sortError = signal<string | null>(null);
-  readonly splitItem = signal<any | null>(null);
+  private readonly notices = inject(ChatNoticeService);
+  readonly menuItemId = signal<string | null>(null);
+  private readonly splitItemId = signal<string | null>(null);
+  readonly splitItem = computed(() => this.inventory.items().find(item => item.id === this.splitItemId()) ?? null);
   readonly splitQuantity = signal(1);
   readonly locale = inject(LocaleService);
   /** Stack awaiting the "throw it on the ground" confirmation; confirming destroys it for good. */
@@ -810,29 +816,98 @@ export class InventoryGrid {
   glyph(i: any) { return this.catalog.itemIcon(i.itemId) }
   elapsedTick() { const b = this.battle.active(); return b ? (battleTickAt(b, this.now()) ?? -1) : -1 }
   displayQuantity(it: any) { return Number(it.quantity ?? 0) }
+  canUse(item: any) {
+    return ['consumable', 'food'].includes(this.itemDefinition(item)?.type ?? '');
+  }
+  canSplit(item: any) {
+    const definition = this.itemDefinition(item);
+    return definition?.questOnly !== true && definition?.stackable === true && Number(item.quantity) > 1;
+  }
+  canEquip(item: any) {
+    const definition = this.itemDefinition(item);
+    return definition?.type === 'equipment' && !!definition.slot;
+  }
+  townItemActions(item: any) {
+    return this.itemDefinition(item)?.questOnly !== true && this.vendor.settledTown();
+  }
+  canOpenMenu(item: any) {
+    return !this.itemUnavailable(item) && (this.canUse(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
+  }
+  itemUnavailable(item: any) {
+    return this.actions.isItemBusy(item.itemId, item.id) || this.vendor.isStaged(item.id);
+  }
   onItemClick(event: MouseEvent, item: any) {
-    if (!event.ctrlKey) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const definition: any = this.catalog.item(item.itemId);
-    if (Number(item.quantity) <= 1 || definition?.stackable !== true || Number(definition?.maxStack ?? 1) <= 1) return;
-    this.splitItem.set(item);
-    this.splitQuantity.set(1);
+    if (this.itemUnavailable(item)) return;
+    if (event.ctrlKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openSplitModal(item);
+    } else {
+      this.toggleItemMenu(item);
+    }
+  }
+  toggleItemMenu(item: any) {
+    if (this.canOpenMenu(item)) this.menuItemId.update(id => id === item.id ? null : item.id);
+  }
+  closeMenuFromOutside(event: MouseEvent, origin: HTMLElement) {
+    if (!origin.contains(event.target as Node)) this.menuItemId.set(null);
+  }
+  openSplitModal(item: any) {
+    this.menuItemId.set(null);
+    if (!this.canSplit(item) || this.itemUnavailable(item)) return;
+    if (this.inventory.items().length >= this.slots.length) {
+      this.notices.error(this.locale.t('Inventory is full; free a slot before splitting a stack'));
+      return;
+    }
+    this.splitItemId.set(item.id);
+    this.splitQuantity.set(Math.floor(Number(item.quantity) / 2));
   }
   setSplitQuantity(event: Event) {
     const value = Number((event.target as HTMLInputElement).value);
-    this.splitQuantity.set(Number.isFinite(value) ? Math.trunc(value) : 0);
+    this.splitQuantity.set(Number.isInteger(value) ? value : 0);
   }
-  closeSplitModal() { this.splitItem.set(null); }
+  closeSplitModal() { this.splitItemId.set(null); }
   async confirmSplit() {
     const item = this.splitItem();
-    if (!item) return;
     const quantity = this.splitQuantity();
-    this.splitItem.set(null);
+    if (!item || quantity < 1 || quantity >= Number(item.quantity)) return;
+    this.closeSplitModal();
     try { await this.inventory.splitStack(item.id, quantity); }
-    catch { /* The API records validation failures in the red System Journal. */ }
+    catch (error: any) {
+      if (error?.combatActionUncertain) this.notices.error(this.locale.t('Could not complete the operation due to a connection error.'));
+    }
+  }
+  sellFromMenu(item: any) {
+    this.menuItemId.set(null);
+    const vendor = this.vendor.firstVendor();
+    if (vendor) this.vendor.stageSale(item.id, vendor.id);
+  }
+  storeFromMenu(item: any) {
+    this.menuItemId.set(null);
+    void this.vendor.storeFromInventory(item.id);
+  }
+  async useFromMenu(item: any) {
+    this.menuItemId.set(null);
+    try { await this.inventory.useConsumable(item.itemId, item.id); }
+    catch (error: any) { this.itemActionError(error, 'Unable to use item'); }
+  }
+  async equipFromMenu(item: any) {
+    this.menuItemId.set(null);
+    const definition: any = this.itemDefinition(item);
+    if (!definition?.slot) return;
+    const slot = definition.slot === 'accessory' ? this.accessorySlot()
+      : definition.slot === 'mainHand' && definition.secondaryHand ? this.secondaryCapableSlot(definition) : definition.slot;
+    try { await this.inventory.equip(slot, item.itemId, item.id); }
+    catch (error: any) { this.itemActionError(error, 'Unable to equip item'); }
+  }
+  private itemActionError(error: any, fallback: string) {
+    const message = error?.combatActionUncertain || error?.name === 'TimeoutError' || error?.status === 0
+      ? 'Could not complete the operation due to a connection error.'
+      : error?.error?.message ?? error?.message ?? fallback;
+    this.notices.error(this.locale.t(message));
   }
   onDragStart(ev: CdkDragStart<any>) {
+    this.menuItemId.set(null);
     this.inventory.beginDrag(ev.source.data.itemId);
     this.sortError.set(null);
     document.dispatchEvent(new Event('nm:drag-start'));
@@ -868,7 +943,11 @@ export class InventoryGrid {
 
   closeDiscardModal() { this.discardItemId.set(null); }
   @HostListener('document:keydown.escape')
-  onEscape() { if (this.discardItem()) this.closeDiscardModal(); }
+  onEscape() {
+    this.menuItemId.set(null);
+    this.closeSplitModal();
+    if (this.discardItem()) this.closeDiscardModal();
+  }
   async confirmDiscard() {
     const item = this.discardItem();
     if (!item || this.discarding()) return;
@@ -915,10 +994,20 @@ export class InventoryGrid {
     try {
       if (data?.source === 'inventory') {
         const targetSlot = this.slotAtPoint(ev.dropPoint.x, ev.dropPoint.y);
-        if (targetSlot !== null && data.id) await this.inventory.moveItemToSlot(data.id, targetSlot);
+        if (targetSlot !== null && data.id) {
+          const target = this.item(targetSlot);
+          if (target && this.vendor.isStaged(target.id)) {
+            this.notices.error(this.locale.t('Remove this stack from the sale before moving it.'));
+            return;
+          }
+          await this.inventory.moveItemToSlot(data.id, targetSlot);
+        }
         else if (targetSlot === null && data.id && this.groundAtPoint(ev.dropPoint.x, ev.dropPoint.y)) {
           const stack = this.inventory.items().find(row => row.id === data.id);
-          if (stack && !this.actions.isItemBusy(stack.itemId, stack.id)) this.discardItemId.set(stack.id);
+          if (stack && !this.itemUnavailable(stack)) {
+            if (this.itemDefinition(stack)?.questOnly) this.notices.error(this.locale.t('Quest-only items cannot be discarded'));
+            else this.discardItemId.set(stack.id);
+          }
         }
       } else if (data?.source === 'equipment') {
         await this.inventory.unequip(data.slot);
@@ -929,7 +1018,8 @@ export class InventoryGrid {
       }
     } catch (error: any) {
       // Queued combat actions (equip/unequip) reject with a plain Error carrying the server reason.
-      if (!error?.combatActionUncertain) this.sortError.set(error?.error?.message ?? error?.message ?? 'Unable to move inventory item');
+      if (error?.name === 'TimeoutError' || error?.status === 0) this.itemActionError(error, 'Unable to move inventory item');
+      else if (!error?.combatActionUncertain) this.sortError.set(this.locale.t(error?.error?.message ?? error?.message ?? 'Unable to move inventory item'));
     } finally {
       this.onDragEnd();
     }
@@ -944,22 +1034,16 @@ export class InventoryGrid {
   }
   accessorySlot() { const equipped = this.inventory.equipment(); return equipped.some(x => x.slot === 'accessoryLeft') ? 'accessoryRight' : 'accessoryLeft' }
   async doubleClick(it: any) {
-    if(this.actions.isItemBusy(it.itemId,it.id))return;
+    this.menuItemId.set(null);
+    if(this.itemUnavailable(it))return;
     this.sortError.set(null);
     if (this.vendor.selectedNpc()?.types.includes('storage')) {
       try { await this.vendor.transferWarehouseRow(it.id, 'deposit'); }
       catch (error: any) { this.sortError.set(error?.error?.message ?? 'Unable to transfer item'); }
       return;
     }
-    const definition: any = this.catalog.item(it.itemId);
-    if (definition?.type === 'consumable' || definition?.type === 'food') {
-      try { await this.inventory.useConsumable(it.itemId); }
-      catch (error: any) { if(!error?.combatActionUncertain)this.sortError.set(error?.error?.message ?? error?.message ?? 'Unable to use item'); }
-    } else if (definition?.type === 'equipment' && definition.slot) {
-      const slot = definition.slot === 'accessory' ? this.accessorySlot() : definition.slot === 'mainHand' && definition.secondaryHand === true ? this.secondaryCapableSlot(definition) : definition.slot;
-      try { await this.inventory.equip(slot, it.itemId, it.id); }
-      catch (error: any) { if(!error?.combatActionUncertain)this.sortError.set(error?.error?.message ?? error?.message ?? 'Unable to equip item'); }
-    }
+    if (this.canUse(it)) await this.useFromMenu(it);
+    else if (this.canEquip(it)) await this.equipFromMenu(it);
   }
   dragData(it: any) { return { source: 'inventory', ...it } }
 }
@@ -1041,6 +1125,7 @@ export class VendorPanel implements OnDestroy {
   }
 
   readonly vendor = inject(VendorStore); readonly inventory = inject(InventoryStore); readonly catalog = inject(CatalogService); readonly character = inject(CharacterStore); readonly storageSlots = Array.from({ length: 15 }, (_, i) => i); readonly slots = Array.from({ length: 10 }, (_, i) => i);
+  readonly saleSlots = Array.from({ length: 15 }, (_, i) => i);
   readonly storageDropListIds = ['storage-drop-list'];
   private lastTownMapId: string|null = null;
   constructor() {
@@ -1141,9 +1226,14 @@ export class VendorPanel implements OnDestroy {
     this.inventory.endDrag();
     document.dispatchEvent(new Event('nm:drag-end'));
   }
+  dropSale(ev: CdkDragDrop<any>) {
+    const data = ev.item.data;
+    if (data?.source === 'inventory' && data.id) this.vendor.stageSale(data.id);
+    this.onVendorDragEnd();
+  }
   drop(ev: CdkDragDrop<any>) {
     const data = ev.item.data;
-    if (data?.source === 'inventory') { if (this.vendor.selectedNpc()?.types.includes('storage') && data.id) void this.vendor.transferWarehouseRow(data.id,'deposit'); else if (this.vendor.selectedNpc()?.types.includes('vendor')) void this.vendor.openSell(data.itemId, Number(data.quantity), String(data.id ?? '')); }
+    if (data?.source === 'inventory') { if (this.vendor.selectedNpc()?.types.includes('storage') && data.id) void this.vendor.transferWarehouseRow(data.id,'deposit');  }
     this.inventory.endDrag();
     document.dispatchEvent(new Event('nm:drag-end'));
   }
@@ -1152,7 +1242,7 @@ export class VendorPanel implements OnDestroy {
 @Component({ selector: 'app-battle-progress', standalone: true, imports: [CommonModule], templateUrl: './battle-progress.html', styleUrl: './battle-progress.css' })
 export class BattleProgress { @Input() entry!: any; readonly now = inject(UiClockService).now; progress() { const s = Date.parse(this.entry.startAt), e = Date.parse(this.entry.endAt); return Math.max(0, Math.min(100, (this.now() - s) / Math.max(1, e - s) * 100)) } remaining() { const sec = Math.max(0, Math.ceil((Date.parse(this.entry.endAt) - this.now()) / 1000)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') } }
 
-@Component({ selector: 'app-grind-info', standalone: true, imports: [CommonModule, CombatTimersComponent, BattleProgress, VendorPanel, TooltipPositionDirective, BattleHitFeedbackDirective, SharedBattlePanelComponent, FollowLogDirective, CombatantPortraitComponent, CombatantDetailsComponent, MonsterViewerComponent, CharacterViewerComponent], templateUrl: './grind-info.html', styleUrl: './grind-info.css', styles:[`.foe-mana{height:8px;background:#10131c;border:1px solid #294c70;margin-top:3px}.foe-mana i{display:block;height:100%;background:#3e91df}.mana-label{margin-top:5px}.status-icons,.skill-icons{display:flex;gap:5px;flex-wrap:wrap}.status-icon,.monster-skill-icon{position:relative;width:34px;height:34px;display:grid;place-items:center}.status-icon img,.monster-skill-icon img{width:30px;height:30px;object-fit:contain}.status-icon .status-tooltip,.monster-skill-icon .skill-tooltip{display:none;position:absolute;z-index:100;bottom:calc(100% + 7px);left:0;min-width:180px;max-width:260px;padding:8px;background:#120d09;border:1px solid #80613a;box-shadow:0 4px 14px #000;color:#c9b79a;white-space:normal;pointer-events:none;text-align:left}.monster-skill-icon:hover .skill-tooltip,.monster-skill-icon:focus .skill-tooltip,.monster-skill-icon:focus-within .skill-tooltip{display:flex;flex-direction:column;gap:4px}.status-tooltip strong,.skill-tooltip b{color:#e1cfad;font:15px Georgia}.status-tooltip small,.skill-tooltip small{font:12px Arial;line-height:1.3}.status-icon b{position:absolute;right:-3px;bottom:-3px;font-size:10px}`] })
+@Component({ selector: 'app-grind-info', standalone: true, imports: [CommonModule, CdkTrapFocus, CombatTimersComponent, BattleProgress, VendorPanel, TooltipPositionDirective, BattleHitFeedbackDirective, SharedBattlePanelComponent, FollowLogDirective, CombatantPortraitComponent, CombatantDetailsComponent, MonsterViewerComponent, CharacterViewerComponent], templateUrl: './grind-info.html', styleUrl: './grind-info.css', styles:[`.foe-mana{height:8px;background:#10131c;border:1px solid #294c70;margin-top:3px}.foe-mana i{display:block;height:100%;background:#3e91df}.mana-label{margin-top:5px}.status-icons,.skill-icons{display:flex;gap:5px;flex-wrap:wrap}.status-icon,.monster-skill-icon{position:relative;width:34px;height:34px;display:grid;place-items:center}.status-icon img,.monster-skill-icon img{width:30px;height:30px;object-fit:contain}.status-icon .status-tooltip,.monster-skill-icon .skill-tooltip{display:none;position:absolute;z-index:100;bottom:calc(100% + 7px);left:0;min-width:180px;max-width:260px;padding:8px;background:#120d09;border:1px solid #80613a;box-shadow:0 4px 14px #000;color:#c9b79a;white-space:normal;pointer-events:none;text-align:left}.monster-skill-icon:hover .skill-tooltip,.monster-skill-icon:focus .skill-tooltip,.monster-skill-icon:focus-within .skill-tooltip{display:flex;flex-direction:column;gap:4px}.status-tooltip strong,.skill-tooltip b{color:#e1cfad;font:15px Georgia}.status-tooltip small,.skill-tooltip small{font:12px Arial;line-height:1.3}.status-icon b{position:absolute;right:-3px;bottom:-3px;font-size:10px}`] })
 export class GrindInfo {
   readonly timers = inject(CombatTimersService);
   readonly party = inject(PartyStore);

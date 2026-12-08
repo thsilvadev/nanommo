@@ -3,7 +3,7 @@ import { Subscription, firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import type { GameSocketService } from './game.socket.service';
 
-export type CombatActionKind='equip'|'unequip'|'use_item'|'attributes'|'gambit_update'|'gambit_activate';
+export type CombatActionKind='equip'|'unequip'|'split_stack'|'use_item'|'attributes'|'gambit_update'|'gambit_activate';
 export interface CombatActionTarget {
   slot?:string; slots?:string[]; itemId?:string; inventoryItemId?:string; pageId?:string;
   attributes?:Record<string,number>; draft?:{title?:string;lines?:any[]};
@@ -22,6 +22,7 @@ function overlaps(a:{kind:string;target:CombatActionTarget},b:{kind:string;targe
   if(equipment(a.kind)&&equipment(b.kind))return slots(a.target).some(slot=>slots(b.target).includes(slot));
   if(a.kind!==b.kind)return false;
   if(a.kind==='gambit_activate')return true;
+  if(a.kind==='split_stack')return a.target.inventoryItemId===b.target.inventoryItemId;
   if(a.kind==='use_item')return a.target.itemId===b.target.itemId;
   if(a.kind.startsWith('gambit_'))return a.target.pageId===b.target.pageId;
   return a.kind==='attributes';
@@ -109,11 +110,11 @@ export class CombatActionsStore {
       return response;
     }catch(error:any){
       if(generation===this.generation){
-        const uncertain=error?.status===0||Number(error?.status)>=500;
+        const uncertain=error?.name==='TimeoutError'||error?.status===0||Number(error?.status)>=500;
         this.update(requestId,{phase:uncertain?'confirming':'failed',message:uncertain?undefined:this.message(error)});
         if(!uncertain)this.requests.delete(requestId);
       }
-      if(error?.status===0||Number(error?.status)>=500)throw Object.assign(error,{combatActionUncertain:true});
+      if(error?.name==='TimeoutError'||error?.status===0||Number(error?.status)>=500)throw Object.assign(error,{combatActionUncertain:true});
       throw error;
     }finally{this.inFlight.delete(requestId);}
   }

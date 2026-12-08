@@ -67,19 +67,30 @@
 <div class="trade-modal-backdrop" *ngIf="vendor.modal() as modal" (click)="vendor.cancel()">
   <section class="trade-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
     <div class="trade-modal-title">
-      <span>{{modal.mode==='buy'?'BUY':'SELL'}}</span><strong>{{vendor.itemName(modal.itemId,modal.instanceData??modal.itemInstanceData)}}</strong></div>
-    <div class="trade-summary"><span>UNIT PRICE <b>{{modal.unitPrice}} G</b></span><span>QUANTITY
-        <b>{{modal.quantity}}</b></span><span>TOTAL <b>{{vendor.total()}} G</b></span></div>
+      <span>{{vendor.t('Buy')}}</span><strong>{{vendor.itemName(modal.itemId)}}</strong></div>
+    <div class="trade-summary"><span>{{vendor.t('Unit price')}} <b>{{modal.unitPrice}} G</b></span><span>{{vendor.t('Quantity')}}
+        <b>{{modal.quantity}}</b></span><span>{{vendor.t('Total')}} <b>{{vendor.total()}} G</b></span></div>
     <div class="quantity-row" *ngIf="modal.maxQuantity>1"><button
         (click)="vendor.setQuantity(modal.quantity-1)">−</button><input type="number" min="1" [max]="modal.maxQuantity"
         [value]="modal.quantity" (input)="vendor.setQuantity($any($event.target).value)"><button
-        (click)="vendor.setQuantity(modal.quantity+1)">+</button><button class="all" (click)="vendor.all()">All</button>
+        (click)="vendor.setQuantity(modal.quantity+1)">+</button><button class="all" (click)="vendor.all()">{{vendor.t('All')}}</button>
     </div>
-    <div class="trade-modal-note">{{modal.mode==='buy'?'Confirm purchase?':'Confirm sale?'}} Current server state will
-      be revalidated.</div>
+    <div class="trade-modal-note">{{vendor.t('Confirm purchase?')}}</div>
     <div class="trade-modal-error" *ngIf="vendor.error()">{{vendor.error()}}</div>
     <div class="trade-actions"><button class="cancel" [disabled]="vendor.busy()"
-        (click)="vendor.cancel()">Cancel</button><button class="confirm" [disabled]="vendor.busy()"
-        (click)="vendor.confirm()">{{vendor.busy()?'Processing…':'Confirm'}}</button></div>
+        (click)="vendor.cancel()">{{vendor.t('Cancel')}}</button><button class="confirm" [disabled]="vendor.busy()"
+        (click)="vendor.confirm()">{{vendor.t(vendor.busy() ? 'Processing…' : 'Confirm')}}</button></div>
+  </section>
+</div>
+<div class="trade-modal-backdrop" *ngIf="vendor.saleConfirmation() as sale" (click)="vendor.closeSaleConfirmation()">
+  <section class="trade-modal" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="alertdialog" aria-modal="true" aria-labelledby="confirm-sale-title"
+    (click)="$event.stopPropagation()" (keydown.escape)="vendor.closeSaleConfirmation()">
+    <div class="trade-modal-title"><strong id="confirm-sale-title">{{vendor.t('Confirm sale')}}</strong></div>
+    <p class="trade-modal-note">{{vendor.t('Sold items cannot be recovered.')}}</p>
+    <div class="trade-summary"><span>{{vendor.t('Gold to receive')}} <b>{{sale.expectedGold | number}} G</b></span></div>
+    <div class="trade-actions">
+      <button type="button" class="cancel" (click)="vendor.closeSaleConfirmation()">{{vendor.t('Cancel')}}</button>
+      <button type="button" class="confirm" (click)="vendor.confirmSale()">{{vendor.t('Confirm')}}</button>
+    </div>
   </section>
 </div>

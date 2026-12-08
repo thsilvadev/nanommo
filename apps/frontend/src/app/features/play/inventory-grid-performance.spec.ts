@@ -6,6 +6,8 @@ import { BattleStore, InventoryStore } from '../../core/game.store';
 import { VendorStore } from '../../core/vendor.store';
 import { CatalogService } from '../../core/catalog.service';
 import { InventoryGrid } from './components';
+import { LocaleService } from '../../core/locale.service';
+import { ChatNoticeService } from '../../core/chat-notice.service';
 
 /**
  * The inventory is on screen while the town and battles animate, so it is
@@ -25,7 +27,7 @@ describe('InventoryGrid change detection cost', () => {
         provideHttpClient(), provideHttpClientTesting(),
         { provide: InventoryStore, useValue: { items: signal(items), equipment: signal([]), draggedItemId: signal(null) } },
         { provide: BattleStore, useValue: { active: signal(null) } },
-        { provide: VendorStore, useValue: { selectedNpcId: signal('') } },
+        { provide: VendorStore, useValue: { selectedNpcId: signal(''), isStaged: () => false, settledTown: () => false } },
       ],
     });
     const catalog = TestBed.inject(CatalogService);
@@ -43,5 +45,53 @@ describe('InventoryGrid change detection cost', () => {
     observer.disconnect();
     expect(mutations).toBe(0);
     expect(fixture.nativeElement.querySelectorAll('.item-tooltip span').length).toBe(lines);
+  });
+});
+
+
+describe('Inventory Grid item actions', () => {
+  const bread = { id: 'food_bread', name: 'Bread', type: 'food', stackable: true, maxStack: 20 };
+  const stack = { id: 'bread-row', itemId: bread.id, quantity: 9, slotIndex: 0 };
+
+  function setup(items = [stack]) {
+    TestBed.configureTestingModule({
+      imports: [InventoryGrid],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: InventoryStore, useValue: { items: signal(items), equipment: signal([]), draggedItemId: signal(null) } },
+        { provide: BattleStore, useValue: { active: signal(null) } },
+        { provide: VendorStore, useValue: { isStaged: () => false, settledTown: () => false } },
+      ],
+    });
+    TestBed.inject(CatalogService).items.set([bread]);
+    TestBed.inject(LocaleService).setLocale('en-US');
+    const fixture = TestBed.createComponent(InventoryGrid);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('opens a menu on click, closes it outside, and defaults Ctrl+click to half rounded down', () => {
+    const fixture = setup();
+    const item: HTMLElement = fixture.nativeElement.querySelector('.inv-slot .item');
+    item.click();
+    fixture.detectChanges();
+    expect(document.querySelector('.item-action-menu')?.textContent).toContain('Split stack');
+    document.body.click();
+    fixture.detectChanges();
+    expect(document.querySelector('.item-action-menu')).toBeNull();
+    item.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    fixture.detectChanges();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('#split-quantity');
+    expect(input.value).toBe('4');
+  });
+
+  it('shows a System error instead of opening a split modal if the inventory is full', () => {
+    const items = Array.from({ length: 50 }, (_, i) => ({ ...stack, id: 'row-' + i, slotIndex: i }));
+    const fixture = setup(items);
+    const errors: string[] = [];
+    TestBed.inject(ChatNoticeService).notices$.subscribe(notice => errors.push(notice.message));
+    fixture.componentInstance.openSplitModal(items[0]);
+    expect(fixture.componentInstance.splitItem()).toBeNull();
+    expect(errors).toEqual(['Inventory is full; free a slot before splitting a stack']);
   });
 });

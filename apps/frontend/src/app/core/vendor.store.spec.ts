@@ -1,25 +1,14 @@
 import { computed, signal } from '@angular/core';
-import { VendorStore, sellModalMaxQuantity } from './vendor.store';
-
-describe('Vendor sell modal stack-scoped quantity', () => {
-  it('limits All to the dragged stack instead of aggregating matching stacks', () => {
-    // 80 potions are owned across four stacks of 20; only one row was dragged.
-    expect(sellModalMaxQuantity(80, 20, true)).toBe(20);
-  });
-
-  it('caps the dragged quantity by the current owned total', () => {
-    expect(sellModalMaxQuantity(12, 20, true)).toBe(12);
-  });
-
-  it('keeps non-stackable items limited to one', () => {
-    expect(sellModalMaxQuantity(8, 8, false)).toBe(1);
-  });
-
-  it('preserves aggregate maximum when no selected stack quantity is supplied', () => {
-    expect(sellModalMaxQuantity(80, undefined, true)).toBe(80);
-  });
-});
-
+import { VendorStore } from './vendor.store';
+import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { ApiService } from './api.service';
+import { BrowserNotificationsService } from './browser-notifications.service';
+import { CatalogService } from './catalog.service';
+import { CharacterStore, InventoryStore } from './game.store';
+import { ChatNoticeService } from './chat-notice.service';
+import { TownStore } from './town.store';
+import { GameAudioService } from '../shared/game-audio.service';
 
 describe('Town NPC selection state', () => {
   // load() now awaits the canonical catalogue before it requests /town/npcs.
@@ -65,6 +54,8 @@ describe('Town NPC selection state', () => {
     store.questInteractionRequestSequence = 0;
     store.selectedNpcId = signal('');
     store.stock = signal<any[]>([]);
+    store.sales = signal({});
+    store.saleConfirmation = signal(null);
     store.warehouse = signal<any[]>([]);
     store.modal = signal<any>(null);
     store.error = signal<any>(null);
@@ -265,5 +256,80 @@ describe('Quest turn-in with a full bag', () => {
     store.questInteraction.set({ kind: 'active', action: 'turn_in', instanceId: 'instance-1' });
     await store.chooseQuestInteraction();
     expect(store.notices.error).toHaveBeenCalledWith('t(QUEST_REWARD_NO_SPACE)');
+  });
+});
+
+
+describe('Whole-stack Vendor sales', () => {
+  const potion = { id: 'pot_hp_small', type: 'consumable', stackable: true, marketBasePrice: 5 };
+  const william = { id: 'william', types: ['vendor'], buysAnyItem: true, buyRatePercent: 40 };
+  const stacks = Array.from({ length: 16 }, (_, i) => ({ id: 'stack-' + i, quantity: i + 1, itemId: potion.id }));
+  let store: VendorStore;
+  let post: jasmine.Spy;
+  let inventorySnapshot: jasmine.Spy;
+  let notices: string[];
+  let rows: import('@angular/core').WritableSignal<typeof stacks>;
+
+  beforeEach(() => {
+    notices = [];
+    post = jasmine.createSpy('post');
+    inventorySnapshot = jasmine.createSpy('applyMutationSnapshot');
+    rows = signal(stacks);
+    TestBed.configureTestingModule({ providers: [
+      { provide: ApiService, useValue: { post } },
+      { provide: CatalogService, useValue: {
+        item: () => potion,
+        npcPriceData: { getNpcVendor: () => william, getNpcCatalog: () => ({ npcs: [] }), getItemById: () => potion },
+      }},
+      { provide: CharacterStore, useValue: { character: signal({ currentMapId: 'map_town', status: 'town', gold: 25 }), load: async () => {}, applyPatch: () => {} } },
+      { provide: InventoryStore, useValue: { items: rows, load: async () => {}, applyMutationSnapshot: inventorySnapshot } },
+      { provide: GameAudioService, useValue: { play: () => {} } },
+      { provide: TownStore, useValue: {} },
+      { provide: BrowserNotificationsService, useValue: {} },
+    ] });
+    TestBed.inject(ChatNoticeService).notices$.subscribe(notice => notices.push(notice.message));
+    store = TestBed.inject(VendorStore);
+    store.npcs.set([william as any]);
+    store.selectedNpcId.set(william.id);
+  });
+
+  it('stages 15 whole stacks and opens the confirmation without a request', () => {
+    stacks.forEach(stack => store.stageSale(stack.id));
+    expect(store.saleRows().length).toBe(15);
+    expect(store.isStaged(stacks[0].id)).toBeTrue();
+    expect(store.isStaged(stacks[15].id)).toBeFalse();
+    expect(store.saleTotal()).toBe(240);
+    store.reviewSale();
+    expect(store.saleConfirmation()?.expectedGold).toBe(240);
+    store.closeSaleConfirmation();
+    expect(store.saleRows().length).toBe(15);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('submits one confirmed sale and applies its authoritative inventory', async () => {
+    const remaining = stacks.slice(2);
+    const snapshot = { inventory: remaining, equipment: [], character: { gold: 31 }, stateVersion: 7 };
+    post.and.returnValue(of({ snapshot }));
+    store.stageSale(stacks[0].id);
+    store.stageSale(stacks[1].id);
+    store.reviewSale();
+    await store.confirmSale();
+    expect(post).toHaveBeenCalledOnceWith('/town/vendor/william/sell-stacks', {
+      stacks: stacks.slice(0, 2).map(row => ({ ...row, instanceData: undefined })), expectedGold: 6,
+    });
+    expect(inventorySnapshot).toHaveBeenCalledOnceWith(snapshot);
+    expect(store.saleRows()).toEqual([]);
+  });
+
+  it('reports connection failures and keeps unchanged stacks staged for review', async () => {
+    post.and.returnValue(throwError(() => ({ status: 0 })));
+    store.stageSale(stacks[0].id);
+    store.reviewSale();
+    await store.confirmSale();
+    expect(notices.length).toBe(1);
+    expect(store.isStaged(stacks[0].id)).toBeTrue();
+    expect(inventorySnapshot).not.toHaveBeenCalled();
+    rows.set(stacks.slice(1));
+    expect(store.isStaged(stacks[0].id)).toBeFalse();
   });
 });

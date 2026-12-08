@@ -1,4 +1,4 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor, NotFoundException } from '@nestjs/common';
+import { CallHandler, ExecutionContext, HttpException, Injectable, NestInterceptor, NotFoundException } from '@nestjs/common';
 // Resolve Nest's declared Observable peer in this pnpm workspace.
 const { from } = require(require.resolve('rxjs', { paths: [require.resolve('@nestjs/common')] }));
 import { randomUUID } from 'crypto';
@@ -20,6 +20,7 @@ export class PartyActionInterceptor implements NestInterceptor {
    case 'EquipmentController.equipItem':kind='equip';payload=body;break;
    case 'EquipmentController.unequipItem':kind='unequip';payload={slot:req.params.slot};break;
    case 'InventoryController.useConsumable':kind='use_item';payload=body;break;
+   case 'InventoryController.splitStack':kind='split_stack';payload={inventoryItemId:body.itemId,quantity:body.quantity};break;
    case 'GambitController.updateGambitPage':if(body.lines===undefined)return next.handle();kind='gambit_update';payload={pageId:req.params.pageId,...body};break;
    case 'GambitController.activateGambitPage':kind='gambit_activate';payload={pageId:req.params.pageId};break;
    case 'CharacterController.spendAttributes':kind='attributes';payload=body.attributes??body;break;
@@ -29,10 +30,24 @@ export class PartyActionInterceptor implements NestInterceptor {
    const c=await this.characters.getCharacterByUserId(req.user.userId);if(!c)throw new NotFoundException('Character not found');
    const requestId=String(body.clientRequestId??req.headers['idempotency-key']??randomUUID());
    if(kind==='gambit_update')delete payload.clientRequestId;
-   const state=await this.party.enqueue(c.id,requestId,kind,payload);
-   const character=await this.characters.getCharacterDtoById(c.id);
+   const state=await this.party.enqueue(c.id,requestId,kind,payload).catch(async (error: unknown)=>{
+    if(kind==='split_stack' && error instanceof HttpException){
+     await this.inventory.recordSplitFailure(c.id,error.message,`split-submit:${requestId}`);
+    }
+    throw error;
+   });
    const action=state.intent ?? state.actions.find((item:any)=>item.clientRequestId===requestId);
-   return {...(route==='CharacterController.spendAttributes'?character:{}),...state,intent:action,character,equipment:await this.equipment.getEquipment(c.id),inventory:await this.inventory.getInventory(c.id),stateVersion:character?.stateVersion};
+   if(kind==='split_stack'){
+     const snapshot=await this.characters.readConsistentSnapshot(c.id, async()=>({
+       equipment:await this.equipment.getEquipment(c.id),
+       inventory:await this.inventory.getInventory(c.id),
+     }));
+     return {...state,intent:action,...snapshot,items:snapshot?.inventory};
+   }
+   const character=await this.characters.getCharacterDtoById(c.id);
+   const equipment=await this.equipment.getEquipment(c.id);
+   const inventory=await this.inventory.getInventory(c.id);
+   return {...(route==='CharacterController.spendAttributes'?character:{}),...state,intent:action,character,equipment,inventory,stateVersion:character?.stateVersion};
   })());
  }
 }

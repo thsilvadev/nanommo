@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { InventoryGrid, VendorPanel } from './components';
-import { sellModalMaxQuantity } from '../../core/vendor.store';
 
 describe('Town Storage drag/drop and double-click handlers', () => {
   const makeNpc = (type: 'storage' | 'vendor') => ({
@@ -16,7 +15,8 @@ describe('Town Storage drag/drop and double-click handlers', () => {
       selectedNpc: () => selectedNpc(), selectedNpcId: () => selectedNpc()?.id ?? '',
       selectedNpcSignal: selectedNpc,
       transferWarehouseRow: jasmine.createSpy('transferWarehouseRow').and.resolveTo(undefined),
-      openSell: jasmine.createSpy('openSell').and.resolveTo(undefined),
+      stageSale: jasmine.createSpy('stageSale'),
+      isStaged: () => false,
       openBuy: jasmine.createSpy('openBuy'),
       load: jasmine.createSpy('load'),
       modal: signal<any>(null),
@@ -42,7 +42,7 @@ describe('Town Storage drag/drop and double-click handlers', () => {
     Object.assign(panel, { vendor, inventory, catalog, slots: Array.from({ length: 10 }, (_, i) => i), storageDropListIds: ['storage-drop-list'] });
     const grid: any = Object.create(InventoryGrid.prototype);
     Object.assign(grid, {
-      actions: { isItemBusy: () => false }, inventory, vendor, catalog, now: signal(Date.now()),
+      actions: { isItemBusy: () => false }, inventory, vendor, catalog, now: signal(Date.now()), menuItemId: signal(null),
       highlightedSlot: signal<number | null>(null), sortError: signal<string | null>(null), sorting: signal(false),
     });
     return { selectedNpc, vendor, inventory, catalog, panel, grid };
@@ -52,7 +52,7 @@ describe('Town Storage drag/drop and double-click handlers', () => {
     const { panel, vendor, inventory } = setup('storage');
     panel.drop({ item: { data: { source: 'inventory', id: 'inventory-row-2', itemId: 'potion', quantity: 20 } } });
     expect(vendor.transferWarehouseRow).toHaveBeenCalledOnceWith('inventory-row-2', 'deposit');
-    expect(vendor.openSell).not.toHaveBeenCalled();
+    expect(vendor.stageSale).not.toHaveBeenCalled();
     expect(inventory.endDrag).toHaveBeenCalled();
   });
 
@@ -73,26 +73,22 @@ describe('Town Storage drag/drop and double-click handlers', () => {
     expect(inventory.useConsumable).not.toHaveBeenCalled();
     selectedNpc.set(makeNpc('vendor'));
     await grid.doubleClick({ id: 'inventory-row-1', itemId: 'potion', quantity: 20 });
-    expect(inventory.useConsumable).toHaveBeenCalledOnceWith('potion');
+    expect(inventory.useConsumable).toHaveBeenCalledOnceWith('potion', 'inventory-row-1');
     expect(vendor.transferWarehouseRow).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps Vendor sell quantity scoped to the dragged stack and does not withdraw from Warehouse when Vendor is selected', async () => {
+  it('stages the exact Vendor sale row and does not withdraw from Warehouse when Vendor is selected', async () => {
     const { grid, panel, vendor } = setup('vendor');
-    panel.drop({ item: { data: { source: 'inventory', id: 'stack-row', itemId: 'potion', quantity: 20 } } });
-    expect(vendor.openSell).toHaveBeenCalledOnceWith('potion', 20, 'stack-row');
+    panel.dropSale({ item: { data: { source: 'inventory', id: 'stack-row', itemId: 'potion', quantity: 20 } } });
+    expect(vendor.stageSale).toHaveBeenCalledOnceWith('stack-row');
     await grid.dropInventory({ item: { data: { source: 'warehouse', id: 'warehouse-row', itemId: 'potion', quantity: 20 } }, dropPoint: { x: 0, y: 0 } } as any);
     expect(vendor.transferWarehouseRow).not.toHaveBeenCalled();
   });
 
-  it('All remains bound to each modal maximum for both buy and stack-scoped sell', () => {
+  it('All remains bound to the buy modal maximum', () => {
     const { vendor } = setup('vendor');
     vendor.modal.set({ mode: 'buy', itemId: 'potion', quantity: 1, maxQuantity: 7, unitPrice: 10 });
     vendor.all();
     expect(vendor.modal().quantity).toBe(7);
-    expect(sellModalMaxQuantity(80, 20, true)).toBe(20);
-    vendor.modal.set({ mode: 'sell', itemId: 'potion', quantity: 1, maxQuantity: sellModalMaxQuantity(80, 20, true), unitPrice: 2 });
-    vendor.all();
-    expect(vendor.modal().quantity).toBe(20);
   });
 });

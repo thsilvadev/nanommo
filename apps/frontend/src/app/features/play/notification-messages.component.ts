@@ -61,7 +61,7 @@ export class NotificationMessagesComponent implements OnInit, OnDestroy {
       if (!this.announceActive && (row?.channel === 'crafts' || row?.channel === 'market')) this.pushUpper(String(row.id ?? `upper-${++this.sequence}`), row.message);
     }));
     this.subscriptions.push(this.socket.on<any>('chat:journal').subscribe(row => {
-      if (row?.severity === 'error') this.pushLower(String(row.id ?? `lower-${++this.sequence}`), row.message);
+      if (row?.severity === 'error' && typeof row.message === 'string') this.pushLower(String(row.id ?? `lower-${++this.sequence}`), this.locale.journalText(row.message));
     }));
     this.subscriptions.push(this.chatNotices.notices$.subscribe(notice => this.pushLower(`local-${++this.sequence}`, notice.message)));
   }

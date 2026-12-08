@@ -11,7 +11,7 @@ const baseline=require('../../../docs/handoffs/2026-11-27-balance-baseline.json'
 const monsters=require('../../../monsters.json').monsters;
 for(const old of baseline.original_common_part_prices){
  const item=once.monsterParts.find(i=>i.id===old.id);
- if(old.questOnly){assert.equal(item.sellPriceToVendor,old.sellPriceToVendor);continue;}
+ if(old.questOnly){assert.equal(item.sellPriceToVendor,undefined);continue;}
  const level=monsters.find(m=>m.id===old.droppedBy[0]).level;
  const payment=Math.floor((old.marketBasePrice??old.sellPriceToVendor)*.4)+2*Math.floor(level/10);
  assert.equal(Math.floor(item.marketBasePrice*.4),payment,old.id);

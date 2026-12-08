@@ -2,6 +2,11 @@ const assert = require('node:assert/strict');
 const { InventoryService } = require('../dist/apps/api/src/modules/inventory/inventory.service.js');
 const { InventoryItem } = require('../dist/apps/api/src/database/entities/inventory-item.entity.js');
 const { Character } = require('../dist/apps/api/src/database/entities/character.entity.js');
+const items = require('../../../items.json');
+
+const bread = items.consumables.find((item) => item.id === 'food_bread');
+const ore = items.materials.find((item) => item.id === 'mat_bronze_ingot');
+const definitions = Object.values(items).filter(Array.isArray).flat();
 
 function harness(initialRows) {
   const character = {
@@ -23,6 +28,7 @@ function harness(initialRows) {
       return result;
     },
     save: async (value) => value,
+    remove: async (row) => rows.splice(rows.indexOf(row), 1),
   };
   const characterRepo = {
     findOne: async () => character,
@@ -41,13 +47,55 @@ function harness(initialRows) {
     }),
   };
 
-  const service = Object.create(InventoryService.prototype);
-  service.inventoryItemRepo = inventoryRepo;
-  service.characterRepo = characterRepo;
+  const service = new InventoryService(inventoryRepo, characterRepo, {
+    getItemById: (id) => definitions.find(item => item.id === id),
+    getNpcVendor: () => require('../../../npc_vendor.json'),
+    getNpcCatalog: () => require('../../../npc_catalog.json'),
+    getCookingRecipes: () => require('../../../cooking_recipes.json'),
+    getBlacksmithRecipes: () => require('../../../blacksmith_recipes.json'),
+  });
   return { service, rows, character };
 }
 
 describe('inventory layout persistence', () => {
+  it('merges matching crafted bread regardless of JSON key order', async () => {
+    const { service, character } = harness([
+      { id: 'source', itemId: bread.id, slotIndex: 7, quantity: 7, instanceData: { origin: 'crafted', craftedRecipeId: 'bread', npcSellValueAtCraft: 0 } },
+      { id: 'target', itemId: bread.id, slotIndex: 16, quantity: 10, instanceData: { npcSellValueAtCraft: 0, craftedRecipeId: 'bread', origin: 'crafted' } },
+    ]);
+
+    const result = await service.moveItemToSlot(character.id, 'source', 16);
+
+    assert.deepEqual(result.items.map((row) => [row.id, row.slotIndex, row.quantity]), [['target', 16, 17]]);
+  });
+
+  it('merges crafted and legacy bread up to 20 without changing the overflow row', async () => {
+    const origin = { origin: 'crafted', craftedRecipeId: 'bread', npcSellValueAtCraft: 0 };
+    const { service, character } = harness([
+      { id: 'source', itemId: bread.id, slotIndex: 7, quantity: 7, instanceData: origin },
+      { id: 'target', itemId: bread.id, slotIndex: 16, quantity: 16, instanceData: null },
+    ]);
+
+    const result = await service.moveItemToSlot(character.id, 'source', 16);
+    assert.deepEqual(result.items.map(row => [row.id, row.slotIndex, row.quantity]), [['source', 7, 3], ['target', 16, 20]]);
+    assert.deepEqual(result.items[0].instanceData, origin);
+  });
+
+  it('uses the smaller NPC price for a merged stack with different price history', async () => {
+    const { service, character } = harness([
+      { id: 'source', itemId: ore.id, slotIndex: 7, quantity: 7, instanceData: { origin: 'crafted', craftedRecipeId: 'bronze_ingot', npcSellValueAtCraft: 27 } },
+      { id: 'target', itemId: ore.id, slotIndex: 16, quantity: 10, instanceData: null },
+    ]);
+    const { instanceNpcPayment } = require('../dist/apps/api/src/modules/town/npc-price-policy.js');
+    const lowPrice = instanceNpcPayment(service.dataService, ore.id, { origin: 'crafted', craftedRecipeId: 'bronze_ingot', npcSellValueAtCraft: 27 });
+    const highPrice = instanceNpcPayment(service.dataService, ore.id, null);
+    assert.ok(highPrice > lowPrice);
+    const result = await service.moveItemToSlot(character.id, 'source', 16);
+    assert.equal(result.items[0].quantity, 17);
+    assert.equal(result.items[0].instanceData.npcSellValueCap, lowPrice);
+    assert.equal(instanceNpcPayment(service.dataService, ore.id, result.items[0].instanceData), lowPrice);
+  });
+
   it('swaps inventory rows when the destination slot is occupied', async () => {
     const { service, rows, character } = harness([
       { id: 'item-a', itemId: 'food_bread', slotIndex: 2 },

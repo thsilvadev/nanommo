@@ -1320,7 +1320,8 @@ export class BattleService {
         const death = await this.handleCharacterDeath(character, battle, manager);
         battle.resolved = true;
         await battleRepo.save(battle);
-      await this.encounterClocks?.consumeProjection(battle, manager);
+        await this.encounterClocks?.consumeProjection(battle, manager);
+        await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, character.id, battle.endAt);
         return {
           alreadyResolved: false as const,
           kind: 'death' as const,
@@ -1351,6 +1352,7 @@ export class BattleService {
         battle.resolved = true;
         await battleRepo.save(battle);
         await this.encounterClocks?.consumeProjection(battle, manager);
+        await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, character.id, battle.endAt);
         return { alreadyResolved: false as const, kind: 'survived-loss' as const, battle, character,
           previousMapId: battle.mapId, discardedBattleIds, committedConsumptions };
       }
@@ -1484,6 +1486,7 @@ export class BattleService {
         discardedBattleIds = unresolved.map((entry) => entry.id);
         if (discardedBattleIds.length) await queueRepo.delete({ id: In(discardedBattleIds) });
       }
+      await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, character.id, battle.endAt);
 
       return {
         alreadyResolved: false as const,
@@ -1822,6 +1825,7 @@ export class BattleService {
       character.travelIntent = intent;
       const equipmentChanged = await this.equipmentService.applyPendingEquipmentChanges(character.id, manager);
       await characterRepo.save(character);
+      await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, characterId, new Date(timestamp));
       const journalEvents = (Array.isArray(battle.log?.events) ? battle.log.events : []).filter((event: any) => Number(event?.tick ?? 0) <= Number(checkpoint.tick));
       return { kind: 'cancelled' as const, battleId: battle.id, character, previousMapId: character.currentMapId, obsolete, intent, equipmentChanged, previousTravelJobId, committedConsumptions, journalEvents, battleForJournal: { ...battle, log: { events: journalEvents } } };
     }));

@@ -4,6 +4,47 @@ export type GameLocale = 'pt-BR' | 'en-US';
 
 const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
   'pt-BR': {
+    'Buy': 'Comprar', 'Unit price': 'Preço unitário', 'Confirm purchase?': 'Confirmar compra?',
+    'Quantity': 'Quantidade', 'Total': 'Total', 'All': 'Tudo', 'Processing…': 'Processando…',
+    'Inventory': 'Inventário', 'Warehouse is full': 'O armazém está cheio.',
+    'Inventory is full': 'O inventário está cheio.',
+    'Notifications': 'Notificações', 'Browser notifications enabled': 'Notificações do navegador ativadas',
+    'Enable browser notifications': 'Ativar notificações do navegador',
+    'Permission denied in browser settings.': 'Permissão negada nas configurações do navegador.',
+    'Browser notifications are not configured on this server.': 'As notificações do navegador não estão configuradas neste servidor.',
+    'This browser does not support push notifications.': 'Este navegador não oferece suporte a notificações push.',
+    'Item actions': 'Menu de Ações', 'Use item': 'Usar item', 'Equip': 'Equipar',
+    'Split stack': 'Separar pilha', 'Split {item}': 'Separar {item}', 'Split': 'Separar',
+    'Quantity to split': 'Quantidade a separar',
+    'Current stack: {count}. Choose how many items to move into a new stack.': 'Pilha atual: {count}. Escolha quantos itens vão para uma nova pilha.',
+    'Sell': 'Vender', 'Store': 'Armazenar', 'Items for sale': 'À venda pelo mercador',
+    'Items to sell': 'Itens para vender', 'Gold to receive': 'Ouro a receber',
+    'Confirm sale': 'Confirmar venda', 'Sold items cannot be recovered.': 'Itens vendidos não podem ser recuperados.',
+    'Remove this stack from the sale before moving it.': 'Retire esta pilha da venda antes de movê-la.',
+    'Remove {item} from sale': 'Retirar {item} da venda', 'Settings': 'Configurações', 'split_stack': 'Separar pilha',
+    'Inventory is full; free a slot before splitting a stack': 'O inventário está cheio. Libere um espaço para separar a pilha.',
+    'Inventory space is reserved for your active crafting session': 'O espaço no inventário está reservado para a fabricação em andamento.',
+    'Items are reserved for your active crafting session': 'Alguns itens estão reservados para a fabricação em andamento.',
+    'This item cannot be split': 'Não é possível separar este item.',
+    'Quest-only items cannot be sold': 'Itens de missão não podem ser vendidos.',
+    'Quest-only items cannot be discarded': 'Itens de missão não podem ser descartados.',
+    'Quest-only items cannot be split': 'Itens de missão não podem ser separados.',
+    'Quest-only items cannot be stored in the Warehouse': 'Itens de missão não podem ser armazenados.',
+    'Could not complete the operation due to a connection error.': 'Não foi possível realizar operação por erro de conexão',
+    'You can sell up to 15 stacks at once.': 'Você pode vender até 15 pilhas de uma vez.',
+    'This vendor cannot buy this item': 'Este mercador não pode comprar este item.',
+    'Vendor does not buy items': 'Este mercador não compra itens.',
+    'Vendor is unavailable in this town': 'O mercador não está disponível nesta cidade.',
+    'Vendor transaction rejected': 'A venda foi rejeitada.',
+    'Town transactions are only available in Town': 'Você precisa estar na cidade para negociar.',
+    'A selected stack changed. Review the sale and try again.': 'Uma pilha selecionada mudou. Revise a venda e tente novamente.',
+    'The sale total changed. Review the sale and try again.': 'O total da venda mudou. Revise a venda e tente novamente.',
+    'You have reached the gold limit.': 'Você atingiu o limite de ouro.',
+    'Select between 1 and 15 different stacks': 'Selecione de 1 a 15 pilhas diferentes.',
+    'Storage transfer rejected': 'A transferência para o armazém foi rejeitada.',
+    'Unable to move inventory item': 'Não foi possível mover o item no inventário.',
+    'Unable to use item': 'Não foi possível usar o item.',
+    'Unable to equip item': 'Não foi possível equipar o item.',
     'A word for the road':'Uma palavra para a jornada', 'Traveler’s tip':'Dica de viajante',
     'Change cancelled':'Alteração cancelada', 'Sending':'Enviando', 'Queued':'Na fila', 'Not applied':'Não aplicado', 'Confirming':'Confirmando', 'Sending change':'Enviando alteração', 'Change rejected':'Alteração rejeitada',
     'Waiting for a window outside combat. The current battle is unchanged.':'Aguardando uma janela fora de combate. A batalha atual não muda.',
@@ -77,6 +118,15 @@ export class LocaleService {
   t(text: string | null | undefined): string {
     if (!text) return '';
     return TRANSLATIONS[this.locale()]?.[text] ?? text;
+  }
+
+  journalText(message: string): string {
+    const splitPrefix = 'Inventory split failed: ';
+    if (this.locale() === 'en-US' || !message.startsWith(splitPrefix)) return message;
+    const reason = message.slice(splitPrefix.length);
+    const range = reason.match(/^Split quantity must be between 1 and (\d+)$/);
+    return 'Não foi possível separar a pilha. ' +
+      (range ? `Escolha uma quantidade entre 1 e ${range[1]}.` : this.t(reason));
   }
 
   localized(record: any, field: string, fallback?: string): string {

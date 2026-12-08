@@ -144,6 +144,12 @@ export class SharedBattleService {
     await this.advanceCounters(ctx,locked.result?.roster??[],locked.mapId);
     await ctx.manager.query('DELETE FROM active_battle_participants WHERE "battleId"=$1',[locked.id]);
     await ctx.manager.query('UPDATE shared_battles SET state=$2,revision=revision+1,result=$3 WHERE id=$1',[locked.id,fled?'fled':'resolved',JSON.stringify({awards,checkpoint:fled?checkpoint:null,fledAt:fled?new Date(ctx.now).toISOString():null,roster:locked.result?.roster??[]})]);
+    const at = fled ? ctx.now : new Date(locked.endAt).getTime();
+    const splitOwners = await this.applyBattleEndSplits(ctx.manager, participants.map(actor => actor.id), at);
+    for (const id of splitOwners) {
+      const character = await ctx.manager.getRepository(Character).findOneByOrFail({ id });
+      ctx.characters[ctx.characters.findIndex(row => row.id === id)] = character;
+    }
     return true;
   }
   async publicBattle(characterId:string){
@@ -230,14 +236,39 @@ export class SharedBattleService {
     return success;
   }
   async enqueue(ctx:PartyContext,id:string,requestId:string,kind:string,payload:any){
-    if(!['equip','unequip','use_item','gambit_update','gambit_activate','attributes'].includes(kind))throw new BadRequestException('Unsupported action');
+    if(!['equip','unequip','use_item','split_stack','gambit_update','gambit_activate','attributes'].includes(kind))throw new BadRequestException('Unsupported action');
     if(!requestId||requestId.length>100||!payload||typeof payload!=='object'||Array.isArray(payload))throw new BadRequestException('Invalid action');
     const exists=await ctx.manager.query('SELECT id FROM character_action_intents WHERE "characterId"=$1 AND "clientRequestId"=$2',[id,requestId]);if(exists.length)return;
-    if(kind==='use_item')await this.inventory.validateQueuedConsumable(id,String(payload.itemId??''),ctx.manager,ctx.now);
+    if(kind==='use_item'){
+      if (payload.inventoryItemId !== undefined && (typeof payload.inventoryItemId !== 'string' || !payload.inventoryItemId)) {
+        throw new BadRequestException('Inventory stack is required');
+      }
+      await this.inventory.validateQueuedConsumable(id,String(payload.itemId??''),ctx.manager,ctx.now,payload.inventoryItemId);
+    }
+    if(kind==='split_stack')payload=await this.inventory.validateQueuedSplit(id,payload.inventoryItemId,payload.quantity,ctx.manager);
     const count=Number((await ctx.manager.query(`SELECT count(*) AS n FROM character_action_intents WHERE "characterId"=$1 AND status='pending'`,[id]))[0].n);if(count>=32)throw new BadRequestException({code:'ACTION_QUEUE_FULL',message:'Too many pending actions'});
     const sequence=Number((await ctx.manager.query('SELECT coalesce(max(sequence),0)+1 AS n FROM character_action_intents WHERE "characterId"=$1',[id]))[0].n);
     await ctx.manager.query(`INSERT INTO character_action_intents(id,"characterId","clientRequestId",sequence,kind,payload,status) VALUES($1,$2,$3,$4,$5,$6,'pending')`,[randomUUID(),id,requestId,sequence,kind,JSON.stringify(payload)]);
   }
+
+  /** Stack splits preserve combat item totals, so they can settle after payout without rebuilding the next battle. */
+  async applyBattleEndSplits(manager: EntityManager, ids: string[], at: number): Promise<Set<string>> {
+    const pending = await manager.query(`SELECT * FROM character_action_intents
+      WHERE "characterId"=ANY($1::uuid[]) AND status='pending' AND kind='split_stack'
+      AND "createdAt"<=to_timestamp($2/1000.0) ORDER BY "characterId",sequence FOR UPDATE`, [ids, at]);
+    const refreshed = new Set<string>();
+    for (const intent of pending) {
+      await this.executeIntent(manager, intent, () => this.applySplit(manager, intent));
+      refreshed.add(intent.characterId);
+    }
+    return refreshed;
+  }
+
+  private async applySplit(manager: EntityManager, intent: any): Promise<void> {
+    const { inventoryItemId, quantity, itemId } = intent.payload;
+    await this.inventory.splitStack(intent.characterId, inventoryItemId, quantity, manager, itemId);
+  }
+
   async drain(ctx:PartyContext){
     const ids=ctx.characters.map(c=>c.id);
     const active=await ctx.manager.query('SELECT 1 FROM active_battle_participants WHERE "characterId"=ANY($1::uuid[]) LIMIT 1',[ids]);if(active.length)return;
@@ -246,29 +277,44 @@ export class SharedBattleService {
     const due=await ctx.manager.query(`SELECT 1 FROM encounter_clocks WHERE status='searching' AND "dueAt"<=to_timestamp($2/1000.0) + interval '50 milliseconds' AND (("ownerKind"='party' AND "ownerId"=$3) OR ("ownerKind"='character' AND "ownerId"=ANY($1::uuid[]))) LIMIT 1`,[ids,ctx.now,ctx.party?.id??null]);if(due.length)return;
     const pending=await ctx.manager.query(`SELECT * FROM character_action_intents WHERE "characterId"=ANY($1::uuid[]) AND status='pending' AND "createdAt" <= to_timestamp($2/1000.0) ORDER BY "characterId",sequence FOR UPDATE`,[ids,ctx.now]);
     for(const intent of pending){
-      // Savepoint contains both command mutation and its status; a rejected command cannot poison the next.
-      await ctx.manager.query('SAVEPOINT action_execution');
-      try{
+      const executed = await this.executeIntent(ctx.manager, intent, async () => {
         await guardEncounterDeadline(ctx.manager, [intent.characterId], ctx.party?.id ?? null);
-        await this.apply(ctx,intent);
+        if (intent.kind === 'split_stack') await this.applySplit(ctx.manager, intent);
+        else await this.apply(ctx,intent);
         const now=Number((await ctx.manager.query('SELECT extract(epoch FROM clock_timestamp())*1000 AS now'))[0].now);
         const late=await ctx.manager.query(`SELECT 1 FROM encounter_clocks WHERE status='searching' AND "dueAt"<=to_timestamp(($2::double precision+50)/1000.0) AND (("ownerKind"='party' AND "ownerId"=$3) OR ("ownerKind"='character' AND "ownerId"=$1)) LIMIT 1`,[intent.characterId,now,ctx.party?.id??null]);
-        if(late.length){await ctx.manager.query('ROLLBACK TO SAVEPOINT action_execution');break;}
-        await ctx.manager.query(`UPDATE character_action_intents SET status='applied',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`,[intent.id,JSON.stringify({message:'Applied'})]);
-      }catch(e){
-        // Rejections are otherwise only visible to the client; keep the reason in the minute logs.
-        this.logger.warn(`[action-intent] failed characterId=${intent.characterId} kind=${intent.kind} payload=${JSON.stringify(intent.payload)} reason=${e?.message ?? 'Action failed'}`);
-        await ctx.manager.query('ROLLBACK TO SAVEPOINT action_execution');await ctx.manager.query(`UPDATE character_action_intents SET status='failed',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`,[intent.id,JSON.stringify({message:e.message??'Action failed'})]);}
-      await ctx.manager.query('RELEASE SAVEPOINT action_execution');
+        return !late.length;
+      });
+      if (!executed) break;
       // Refresh the in-memory Character after a command or rollback.
       const c=await ctx.manager.getRepository(Character).findOneBy({id:intent.characterId});ctx.characters[ctx.characters.findIndex(row=>row.id===c!.id)]=c!;
-      if(!ctx.party)await ctx.manager.query('DELETE FROM battle_queue_entries WHERE \"characterId\"=$1 AND NOT resolved AND \"startAt\">clock_timestamp()',[intent.characterId]);
-      await this.event(ctx.manager,intent.characterId,'party:actionUpdated',{refresh:true,id:intent.id});
+      if(!ctx.party && intent.kind !== 'split_stack')await ctx.manager.query('DELETE FROM battle_queue_entries WHERE \"characterId\"=$1 AND NOT resolved AND \"startAt\">clock_timestamp()',[intent.characterId]);
     }
+  }
+
+  private async executeIntent(manager: EntityManager, intent: any, apply: () => Promise<boolean | void>): Promise<boolean> {
+    // The savepoint isolates command mutations from the battle payout and subsequent commands.
+    await manager.query('SAVEPOINT action_execution');
+    let executed = true;
+    let splitFailure: string | undefined;
+    try {
+      executed = await apply() !== false;
+      if (executed) await manager.query(`UPDATE character_action_intents SET status='applied',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`, [intent.id, JSON.stringify({message:'Applied'})]);
+      else await manager.query('ROLLBACK TO SAVEPOINT action_execution');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Action failed';
+      this.logger.warn(`[action-intent] failed characterId=${intent.characterId} kind=${intent.kind} payload=${JSON.stringify(intent.payload)} reason=${message}`);
+      await manager.query('ROLLBACK TO SAVEPOINT action_execution');
+      await manager.query(`UPDATE character_action_intents SET status='failed',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`, [intent.id, JSON.stringify({message})]);
+      if (intent.kind === 'split_stack') splitFailure = message;
+    }
+    await manager.query('RELEASE SAVEPOINT action_execution');
+    if (executed) await this.event(manager, intent.characterId, 'party:actionUpdated', { refresh:true, id:intent.id, splitFailure });
+    return executed;
   }
   private async apply(ctx:PartyContext,intent:any){
     const id=intent.characterId,p=intent.payload,c=await ctx.manager.getRepository(Character).findOneBy({id});if(!c)throw new BadRequestException('Character missing');
-    if(intent.kind==='use_item'){await this.inventory.useConsumable(id,String(p.itemId??''),ctx.manager,ctx.now);return;}
+    if(intent.kind==='use_item'){await this.inventory.useConsumable(id,String(p.itemId??''),ctx.manager,ctx.now,p.inventoryItemId);return;}
     if(intent.kind==='gambit_activate'||intent.kind==='gambit_update'){
       const page=await ctx.manager.getRepository(GambitPage).findOneBy({id:String(p.pageId??''),characterId:id});if(!page)throw new BadRequestException('Gambit page not found');
       if(intent.kind==='gambit_activate')c.activeGambitPageId=page.id;

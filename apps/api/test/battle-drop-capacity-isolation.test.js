@@ -38,6 +38,9 @@ const { BattleService } = require('../dist/apps/api/src/modules/battle/battle.se
   const resolvedMarker=source.indexOf('battle.resolved = true;',dropGrant);
   const resolvedSave=source.indexOf('await battleRepo.save(battle);',resolvedMarker);
   assert.ok(xpPayout>=0&&dropGrant>xpPayout&&resolvedMarker>dropGrant&&resolvedSave>resolvedMarker,'drop granting remains isolated inside the victory transaction before the resolved marker and commit; one failed drop cannot abort the rest of this method');
+  const splitBoundary=source.indexOf('applySoloBattleEndSplits?.(manager, character.id, battle.endAt)',resolvedSave);
+  const commitBoundary=source.indexOf('if (result.alreadyResolved)',resolvedSave);
+  assert.ok(splitBoundary>resolvedSave&&splitBoundary<commitBoundary,'solo split revalidation uses the post-drop inventory inside the settlement transaction');
   const grantMethod=source.slice(source.indexOf('private async grantBattleDropsBestEffort'),source.indexOf('private async applyMasteryRewards'));
   assert.match(grantMethod,/catch \(error\)/,'each individual drop exception is caught and logged');
   assert.match(grantMethod,/continue;/,'capacity rejection continues to the next drop without partial mutation');

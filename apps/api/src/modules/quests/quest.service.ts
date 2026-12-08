@@ -47,10 +47,13 @@ export class QuestService {
     return character;
   }
   private activeRows(characterId: string, manager?: EntityManager) { return (manager?.getRepository(QuestInstance) ?? this.instances).find({ where: { characterId, status: 'active' } }); }
+  private ownsQuestItem(row: Pick<InventoryItem, 'itemId' | 'instanceData'>, instanceId: string): boolean {
+    return row.instanceData?.questInstanceId === instanceId && this.isQuestOnlyItem(row.itemId);
+  }
   private async removeOwnedQuestItems(manager: EntityManager, instance: QuestInstance): Promise<void> {
     const repo = manager.getRepository(InventoryItem);
     const rows = await repo.find({ where: { characterId: instance.characterId } });
-    for (const row of rows) if (row.instanceData?.questInstanceId === instance.id && this.isQuestOnlyItem(row.itemId)) await repo.remove(row);
+    for (const row of rows) if (this.ownsQuestItem(row, instance.id)) await repo.remove(row);
   }
   private async expire(manager: EntityManager, characterId: string, now = Date.now()): Promise<void> {
     const repo = manager.getRepository(QuestInstance);
@@ -203,7 +206,12 @@ export class QuestService {
     return { active: rows.filter(r => r.status === 'active').map(questView), completed: rows.filter(r => r.status === 'completed').map(r => ({ id: r.id, questId: r.questId, title: this.definition(r.questId).title, titleLocales: this.definition(r.questId).titleLocales ?? null, giverNpcName: this.npcName(this.definition(r.questId).giverNpcId), giverNpcNameLocales: (this.data.getNpcCatalog()?.npcs ?? []).find((n:any)=>n.id===this.definition(r.questId).giverNpcId)?.locales ? Object.fromEntries(Object.entries((this.data.getNpcCatalog()?.npcs ?? []).find((n:any)=>n.id===this.definition(r.questId).giverNpcId).locales).map(([locale,values]:any)=>[locale,values.name])) : null, status: 'completed' })), available: await this.getAvailable(characterId) };
   }
   private npcName(id: string): string { const row = (this.data.getNpcCatalog()?.npcs ?? []).find((n: any) => n.id === id); const vendor = this.data.getNpcVendor(); return row?.name ?? (vendor?.id === id ? vendor.name : id); }
-  private async withExpiry(characterId: string): Promise<void> { await this.instances.manager.transaction(async manager => this.expire(manager, characterId)); }
+  private async withExpiry(characterId: string): Promise<void> {
+    await this.instances.manager.transaction(async manager => {
+      await manager.getRepository(Character).findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
+      await this.expire(manager, characterId);
+    });
+  }
 
   async getOffer(characterId: string, questId: string): Promise<any> {
     await this.withExpiry(characterId);
@@ -357,7 +365,7 @@ export class QuestService {
       let remaining = Number(req.quantity); const def = this.data.getItemById(req.itemId);
       for (const row of copy.filter(r => r.itemId === req.itemId && (!def?.questOnly || r.instanceData?.questInstanceId === instanceId))) { const n = Math.min(remaining, row.quantity); row.quantity -= n; remaining -= n; if (!remaining) break; }
     }
-    return copy.filter(r => r.quantity > 0);
+    return copy.filter(row => row.quantity > 0 && !this.ownsQuestItem(row, instanceId));
   }
   private canFitRewards(rows: any[], rewards: Array<{ itemId: string; quantity: number; instanceData: any }>): boolean {
     const projected = rows.map(r => ({ ...r }));
@@ -397,7 +405,7 @@ export class QuestService {
       await this.expire(manager, characterId);
       const fresh = await repo.findOne({ where: { id: instanceId, characterId }, lock: { mode: 'pessimistic_write' } }); if (!fresh || fresh.status !== 'active') throw new BadRequestException('Quest has expired');
       for (const objective of quest.objectives) {
-        if (objective.type === 'deliver_items') continue;
+        if (objective.type === 'deliver_items' || objective.type === 'monster_drop') continue;
         if (Number(fresh.progress?.[objective.id] ?? 0) < Number(objective.quantity ?? 1)) throw new BadRequestException(`Objective incomplete: ${objective.id}`);
       }
       const requirements = this.deliveryRequirements(quest);
@@ -405,6 +413,7 @@ export class QuestService {
       const rewardRows = this.rewardInstances(quest, fresh.id);
       if (!this.canFitRewards(afterConsume, rewardRows)) throw new BadRequestException({ code: 'QUEST_REWARD_NO_SPACE', message: 'Free up space to receive your reward.' });
       await this.consumeRequirements(manager, characterId, fresh.id, requirements);
+      await this.removeOwnedQuestItems(manager, fresh);
       for (const reward of rewardRows) await this.grantItem(manager, character, reward);
       granted = rewardRows.map((reward) => ({ itemId: reward.itemId, quantity: Number(reward.quantity) }));
       const rewards = quest.rewards ?? {};
@@ -439,6 +448,22 @@ export class QuestService {
       }
     }
   }
+  private async grantQuestDrop(
+    manager: EntityManager, character: Character, instanceId: string,
+    itemId: string, required: number, batchSize: number, previousProgress = 0,
+  ): Promise<number | null> {
+    const rows = await manager.getRepository(InventoryItem).find({ where: { characterId: character.id } });
+    const owned = rows.filter(row => row.itemId === itemId && this.ownsQuestItem(row, instanceId))
+      .reduce((sum, row) => sum + Number(row.quantity), 0);
+    const collected = Math.max(owned, previousProgress);
+    const quantity = Math.min(batchSize, required - collected);
+    if (quantity <= 0) return null;
+    const reward = { itemId, quantity, instanceData: { questInstanceId: instanceId } };
+    const inventory = rows.filter(row => row.location === 'inventory');
+    if (!this.canFitRewards(inventory, [reward])) return null;
+    await this.grantItem(manager, character, reward);
+    return collected + quantity;
+  }
   async recordBattleVictory(manager: EntityManager, character: Character, battle: { id: string; monsterId: string; mapId: string; endAt: Date }, sharedDropRoll = false): Promise<void> {
     // The enclosing battle-resolution transaction is the event idempotency boundary;
     // use its authoritative end timestamp for expiry, so stale quests receive no progress.
@@ -457,11 +482,12 @@ export class QuestService {
           const rollBytes = createHash('sha256').update(`${battle.id}:${sharedDropRoll ? row.questId : row.id}:${objective.id}`).digest();
           const roll = rollBytes.readUInt32BE(0) % 10000; const chance = Math.floor(Number(objective.chancePercent ?? 0) * 100);
           if (roll < chance) {
-            const item = this.data.getItemById(objective.itemId); const def = item?.questOnly ? { questInstanceId: row.id } : null;
-            const quantity = Number(objective.itemQuantity ?? 1); const reward = { itemId: objective.itemId, quantity, instanceData: def };
-            const invRows = await manager.getRepository(InventoryItem).find({ where: { characterId: character.id, location: 'inventory' } });
-            if (this.canFitRewards(invRows.map(r => ({ itemId: r.itemId, quantity: Number(r.quantity), instanceData: r.instanceData ?? null })), [reward])) {
-              await this.grantItem(manager, character, reward); progress[objective.id] = Math.min(Number(objective.quantity ?? 1), Number(progress[objective.id] ?? 0) + quantity); changed = true;
+            const batchSize = Number(objective.itemQuantity ?? 1);
+            const required = Number(objective.quantity ?? 1) * batchSize;
+            const collected = await this.grantQuestDrop(manager, character, row.id, objective.itemId, required, batchSize);
+            if (collected !== null) {
+              progress[objective.id] = Math.floor(collected / batchSize);
+              changed = true;
             }
           }
         }
@@ -481,10 +507,11 @@ export class QuestService {
       for (const objective of quest.objectives) if (objective.type === 'gathering_bonus' && objective.mapIds?.includes(mapId) && Number(progress[objective.id] ?? 0) < Number(objective.quantity ?? 1)) {
         const rollBytes = createHash('sha256').update(`${character.id}:${mapId}:${cycleIndex}:${row.id}:${objective.id}:gather`).digest();
         if ((rollBytes.readUInt32BE(0) % 10000) >= Math.floor(Number(objective.chancePercent ?? 0) * 100)) continue;
-        const quantity = Math.max(1, Number(objective.itemQuantity ?? 1)); const reward = { itemId: objective.containerItem, quantity, instanceData: { questInstanceId: row.id } };
-        const invRows = await manager.getRepository(InventoryItem).find({ where: { characterId: character.id, location: 'inventory' } });
-        if (!this.canFitRewards(invRows.map(r => ({ itemId: r.itemId, quantity: Number(r.quantity), instanceData: r.instanceData ?? null })), [reward])) continue;
-        await this.grantItem(manager, character, reward); progress[objective.id] = Math.min(Number(objective.quantity ?? 1), Number(progress[objective.id] ?? 0) + quantity); changed = true;
+        const collected = await this.grantQuestDrop(manager, character, row.id, objective.containerItem,
+          Number(objective.quantity ?? 1), Number(objective.itemQuantity ?? 1), Number(progress[objective.id] ?? 0));
+        if (collected === null) continue;
+        progress[objective.id] = collected;
+        changed = true;
       }
       if (changed) { row.progress = progress; await manager.getRepository(QuestInstance).save(row); }
     }

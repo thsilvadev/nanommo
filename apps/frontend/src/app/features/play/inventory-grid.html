@@ -1,6 +1,6 @@
 <section class="panel inventory">
     <div class="panel-title">
-        <span>Inventory</span>
+        <span>{{locale.t('Inventory')}}</span>
         <button type="button" class="inventory-sort-button" aria-label="Sort inventory by type and name"
             title="Sort inventory" [disabled]="sorting()" (click)="sortInventory()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 11h7M4 16h4M18 4v15m-4-4 4 4 4-4" /></svg>
@@ -12,8 +12,13 @@
         (cdkDropListDropped)="dropInventory($event)" class="inv-grid">
         <div *ngFor="let i of slots" class="inv-slot" [attr.data-slot-index]="i"
             [class.drop-target]="highlightedSlot() === i">
-            <div *ngIf="item(i) as it" cdkDrag [cdkDragDisabled]="actions.isItemBusy(it.itemId,it.id)" [cdkDragData]="dragData(it)" (cdkDragStarted)="onDragStart($event)"
-                (cdkDragEnded)="onDragEnd()" class="item" [ngClass]="itemTierClass(it)" (click)="onItemClick($event,it)" (dblclick)="doubleClick(it)">
+            <div *ngIf="item(i) as it" cdkDrag [cdkDragDisabled]="itemUnavailable(it)" [cdkDragData]="dragData(it)" (cdkDragStarted)="onDragStart($event)"
+                (cdkDragEnded)="onDragEnd()" class="item" [ngClass]="itemTierClass(it)" [class.staged-item]="vendor.isStaged(it.id)"
+                cdkOverlayOrigin #itemOrigin="cdkOverlayOrigin" [attr.role]="canOpenMenu(it) ? 'button' : null"
+                [attr.tabindex]="canOpenMenu(it) ? 0 : null" [attr.aria-expanded]="canOpenMenu(it) ? menuItemId() === it.id : null"
+                [attr.aria-label]="itemTitle(it)"
+                (click)="onItemClick($event,it)" (dblclick)="doubleClick(it)"
+                (keydown.enter)="toggleItemMenu(it)" (keydown.space)="$event.preventDefault(); toggleItemMenu(it)">
                 <app-action-state class="corner" [state]="actions.item(it.itemId,it.id)" [detail]="itemTitle(it)" />
                 <img class="item-icon" [src]="glyph(it)" [alt]="itemTitle(it)"><b
                     *ngIf="displayQuantity(it)>1">{{displayQuantity(it)}}</b>
@@ -22,21 +27,33 @@
                 <ng-template cdkDragPreview><img class="drag-preview-icon" [src]="glyph(it)"
                         [alt]="itemTitle(it)"></ng-template><ng-template cdkDragPlaceholder><span
                         class="item-drag-placeholder"></span></ng-template>
+                <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="itemOrigin"
+                    [cdkConnectedOverlayOpen]="menuItemId() === it.id && canOpenMenu(it)"
+                    [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="8"
+                    (overlayOutsideClick)="closeMenuFromOutside($event, itemOrigin.elementRef.nativeElement)">
+                    <div class="item-action-menu" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="group" [attr.aria-label]="locale.t('Item actions')">
+                        <button type="button" *ngIf="canUse(it)" (click)="useFromMenu(it)">{{locale.t('Use item')}}</button>
+                        <button type="button" *ngIf="canEquip(it)" (click)="equipFromMenu(it)">{{locale.t('Equip')}}</button>
+                        <button type="button" *ngIf="canSplit(it)" (click)="openSplitModal(it)">{{locale.t('Split stack')}}</button>
+                        <button type="button" *ngIf="townItemActions(it) && vendor.firstVendor()" (click)="sellFromMenu(it)">{{locale.t('Sell')}}</button>
+                        <button type="button" *ngIf="townItemActions(it) && vendor.storageNpc()" (click)="storeFromMenu(it)">{{locale.t('Store')}}</button>
+                    </div>
+                </ng-template>
             </div>
         </div>
     </div>
 </section>
 
 <div *ngIf="splitItem() as split" class="split-modal-backdrop" (click)="closeSplitModal()">
-    <section class="split-modal" role="dialog" aria-modal="true" aria-labelledby="split-modal-title" (click)="$event.stopPropagation()">
-        <h2 id="split-modal-title">Split {{itemTitle(split)}}</h2>
-        <p>Current stack: {{split.quantity}}. Choose how many items to move into a new stack.</p>
-        <label for="split-quantity">Quantity to split</label>
-        <input id="split-quantity" type="number" min="1" [max]="split.quantity - 1" step="1"
+    <section class="split-modal" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="split-modal-title" (click)="$event.stopPropagation()">
+        <h2 id="split-modal-title">{{locale.t('Split {item}').replace('{item}', itemTitle(split))}}</h2>
+        <p>{{locale.t('Current stack: {count}. Choose how many items to move into a new stack.').replace('{count}', '' + split.quantity)}}</p>
+        <label for="split-quantity">{{locale.t('Quantity to split')}}</label>
+        <input id="split-quantity" cdkFocusInitial type="number" min="1" [max]="split.quantity - 1" step="1"
             [value]="splitQuantity()" (input)="setSplitQuantity($event)" />
         <div class="split-modal-actions">
-            <button type="button" (click)="closeSplitModal()">Cancel</button>
-            <button type="button" class="split-confirm" (click)="confirmSplit()">Split</button>
+            <button type="button" (click)="closeSplitModal()">{{locale.t('Cancel')}}</button>
+            <button type="button" class="split-confirm" [disabled]="splitQuantity() < 1 || splitQuantity() >= split.quantity" (click)="confirmSplit()">{{locale.t('Split')}}</button>
         </div>
     </section>
 </div>

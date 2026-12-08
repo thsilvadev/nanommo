@@ -1,5 +1,6 @@
 import { pendingCraftsFit, projectedGrant } from './crafting-reservation';
-import { WAREHOUSE_SLOTS } from '@nanommo/shared';
+import { isDeepStrictEqual } from 'node:util';
+import { instanceNpcPayment, WAREHOUSE_SLOTS } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, Logger, Optional } from '@nestjs/common';
 import { IdleJournalService } from '../chat/chat-history.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,6 +13,14 @@ import { effectiveFoodStatValue } from '@nanommo/shared';
 
 export type DietEntry = { itemId: string; consumedAt: string; digestUntil: string; dietLevel: number };
 export type DietLevelState = Record<string, { level: number; lastDigestUntil: string }>;
+
+// A deliberate drag-merge may consolidate price history. Equipment stats, quest
+// ownership and other instance-specific properties must still match exactly.
+const NPC_PRICE_METADATA = new Set(['origin', 'craftedRecipeId', 'craftedByProfession', 'npcSellValueAtCraft', 'npcSellValueCap']);
+
+function nonPriceMetadata(metadata: Record<string, unknown> | null | undefined) {
+  return Object.fromEntries(Object.entries(metadata ?? {}).filter(([key]) => !NPC_PRICE_METADATA.has(key)));
+}
 
 /** Canonicalize legacy duplicate entries without changing inventory or digestion eligibility. */
 export function normalizeDietState(
@@ -129,9 +138,8 @@ export class InventoryService {
   }
 
   /**
-   * Move one persisted inventory row into a visual slot. Occupied targets swap;
-   * empty targets leave the source slot empty. Character is locked first so this
-   * layout revision is causally ordered with battle-resolution snapshots.
+   * Move one persisted inventory row into a visual slot, merging compatible stacks.
+   * Character is locked first so this layout revision is ordered with battle snapshots.
    */
   async moveItemToSlot(
     characterId: string,
@@ -162,40 +170,53 @@ export class InventoryService {
       if (source.slotIndex !== targetSlotIndex) {
         const sourceSlotIndex = source.slotIndex;
         const target = rows.find((row) => row.slotIndex === targetSlotIndex);
-        let merged = false;
-        if (target && target.id !== source.id && target.itemId === source.itemId
-          && JSON.stringify(target.instanceData ?? null) === JSON.stringify(source.instanceData ?? null)) {
-          const definition = this.dataService.getItemById(source.itemId);
-          const maxStack = Math.max(1, Math.floor(Number(definition?.maxStack ?? 1)));
-          if (definition?.stackable === true && maxStack > 1) {
-            const room = Math.max(0, maxStack - Number(target.quantity));
+        if (!target) {
+          source.slotIndex = targetSlotIndex;
+          await repo.save(source);
+        } else {
+          const definition = target.itemId === source.itemId ? this.dataService.getItemById(source.itemId) : null;
+          const maxStack = Number(definition?.maxStack ?? 1);
+          const sameStackableItem = definition?.stackable === true && maxStack > 1;
+          const sameInstance = target.itemId === source.itemId && isDeepStrictEqual(target.instanceData ?? null, source.instanceData ?? null);
+          const sameProperties = sameStackableItem && !definition.questOnly &&
+            isDeepStrictEqual(nonPriceMetadata(target.instanceData), nonPriceMetadata(source.instanceData));
+          if (sameStackableItem && (sameInstance || sameProperties)) {
+            const room = Math.max(0, Math.floor(maxStack) - Number(target.quantity));
             const transfer = Math.min(room, Number(source.quantity));
             if (transfer > 0) {
+              if (!sameInstance) {
+                const sourcePrice = instanceNpcPayment(this.dataService, source.itemId, source.instanceData);
+                const targetPrice = instanceNpcPayment(this.dataService, target.itemId, target.instanceData);
+                const price = Math.min(sourcePrice, targetPrice);
+                const metadata = sourcePrice < targetPrice || (target.instanceData == null && source.instanceData != null)
+                  ? source.instanceData : target.instanceData;
+                const mergedData = sourcePrice === targetPrice ? metadata ?? null
+                  : { ...(metadata ?? {}), npcSellValueCap: price };
+                const projected = rows.map(row => {
+                  if (row.id === target.id) return { ...row, instanceData: mergedData, quantity: row.quantity + transfer };
+                  if (row.id === source.id) return { ...row, quantity: row.quantity - transfer };
+                  return row;
+                }).filter(row => row.quantity > 0);
+                if (!pendingCraftsFit(this.dataService, projected, character)) {
+                  throw new BadRequestException('Inventory space is reserved for your active crafting session');
+                }
+                target.instanceData = mergedData;
+              }
               target.quantity = Number(target.quantity) + transfer;
               source.quantity = Number(source.quantity) - transfer;
               await repo.save(target);
               if (source.quantity === 0) await repo.remove(source);
-              else await repo.save(source); // Overflow stays in the original source slot.
-              merged = true;
+              else await repo.save(source);
             }
+          } else {
+            // Use a guaranteed-free transient index to respect the unique slot constraint.
+            source.slotIndex = Math.max(50, ...rows.map((row) => row.slotIndex + 1));
+            await repo.save(source);
+            target.slotIndex = sourceSlotIndex;
+            await repo.save(target);
+            source.slotIndex = targetSlotIndex;
+            await repo.save(source);
           }
-        }
-        const sourceDefinition = this.dataService.getItemById(source.itemId);
-        if (!merged && target && target.itemId === source.itemId
-          && JSON.stringify(target.instanceData ?? null) === JSON.stringify(source.instanceData ?? null)
-          && sourceDefinition?.stackable === true && Number(sourceDefinition.maxStack ?? 1) > 1) {
-          // Same compatible stack with no room: leave both rows in place, don't swap them.
-        } else if (!merged && target) {
-          // Use a guaranteed-free transient index to respect the unique slot constraint.
-          source.slotIndex = Math.max(50, ...rows.map((row) => row.slotIndex + 1));
-          await repo.save(source);
-          target.slotIndex = sourceSlotIndex;
-          await repo.save(target);
-          source.slotIndex = targetSlotIndex;
-          await repo.save(source);
-        } else if (!merged) {
-          source.slotIndex = targetSlotIndex;
-          await repo.save(source);
         }
         character.lastSeenAt = new Date();
         const savedCharacter = await characterRepo.save(character);
@@ -214,52 +235,66 @@ export class InventoryService {
     });
   }
 
-  /** Split a stack into a new free inventory slot. All validation and both row mutations are atomic. */
-  async splitStack(characterId: string, inventoryItemId: string, splitQuantity: number): Promise<{ items: InventoryItem[]; stateVersion: number; lastSeenAt: Date }> {
+  private async loadStackSplit(characterId: string, inventoryItemId: string, quantity: number, manager: EntityManager, expectedItemId?: string) {
+    if (typeof inventoryItemId !== 'string' || !inventoryItemId) throw new BadRequestException('Inventory stack is required');
+    if (!Number.isSafeInteger(quantity) || quantity < 1) throw new BadRequestException('Split quantity must be a positive integer');
+    const characterRepo = manager.getRepository(Character);
+    const character = await characterRepo.findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
+    if (!character) throw new NotFoundException('Character not found');
+    const repo = manager.getRepository(InventoryItem);
+    const rows = await repo.find({ where: { characterId, location: 'inventory' }, order: { slotIndex: 'ASC' }, lock: { mode: 'pessimistic_write' } });
+    const source = rows.find(row => row.id === inventoryItemId);
+    if (!source || (expectedItemId !== undefined && source.itemId !== expectedItemId)) {
+      throw new NotFoundException('Inventory stack not found; reload and retry');
+    }
+    const definition = this.dataService.getItemById(source.itemId);
+    if (definition?.questOnly === true) throw new BadRequestException('Quest-only items cannot be split');
+    if (definition?.stackable !== true || Number(definition.maxStack ?? 1) <= 1 || Number(source.quantity) <= 1) {
+      throw new BadRequestException('This item cannot be split');
+    }
+    if (quantity >= Number(source.quantity)) throw new BadRequestException(`Split quantity must be between 1 and ${Number(source.quantity) - 1}`);
+    const used = new Set(rows.map(row => Number(row.slotIndex)));
+    const freeSlot = Array.from({ length: 50 }, (_, index) => index).find(index => !used.has(index));
+    if (rows.length >= 50 || freeSlot === undefined) throw new BadRequestException('Inventory is full; free a slot before splitting a stack');
+
+    const projected = rows.map(row => ({ ...row, quantity: row.id === source.id ? row.quantity - quantity : row.quantity }));
+    projected.push({ ...source, id: 'split-projection', quantity, slotIndex: freeSlot });
+    if (!pendingCraftsFit(this.dataService, projected, character)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
+    return { characterRepo, character, repo, source, freeSlot };
+  }
+
+  async validateQueuedSplit(characterId: string, inventoryItemId: string, quantity: number, manager: EntityManager) {
+    const { source } = await this.loadStackSplit(characterId, inventoryItemId, quantity, manager);
+    return { inventoryItemId: source.id, itemId: source.itemId, quantity };
+  }
+
+  async recordSplitFailure(characterId: string, reason: string, dedupeKey?: string): Promise<void> {
+    await this.idleJournal?.record(characterId, `Inventory split failed: ${reason}`, dedupeKey, 'error');
+  }
+
+  /** Split a stack into a new free inventory slot inside the current action transaction. */
+  async splitStack(characterId: string, inventoryItemId: string, quantity: number, manager?: EntityManager, expectedItemId?: string): Promise<{ items: InventoryItem[]; stateVersion: number; lastSeenAt: Date }> {
+    const apply = async (tx: EntityManager) => {
+      const { characterRepo, character, repo, source, freeSlot } = await this.loadStackSplit(characterId, inventoryItemId, quantity, tx, expectedItemId);
+      source.quantity = Number(source.quantity) - quantity;
+      await repo.save(source);
+      await repo.save(repo.create({
+        characterId, location: 'inventory', slotIndex: freeSlot, itemId: source.itemId, quantity,
+        ...(source.instanceData == null ? {} : { instanceData: source.instanceData }),
+      }));
+      character.lastSeenAt = new Date();
+      const savedCharacter = await characterRepo.save(character);
+      return {
+        items: await repo.find({ where: { characterId, location: 'inventory' }, order: { slotIndex: 'ASC' } }),
+        stateVersion: savedCharacter.stateVersion,
+        lastSeenAt: savedCharacter.lastSeenAt,
+      };
+    };
+    if (manager) return apply(manager);
     try {
-      return await this.inventoryItemRepo.manager.transaction(async (manager) => {
-        const characterRepo = manager.getRepository(Character);
-        const character = await characterRepo.findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
-        if (!character) throw new NotFoundException('Character not found');
-        const repo = manager.getRepository(InventoryItem);
-        const rows = await repo.find({ where: { characterId, location: 'inventory' }, order: { slotIndex: 'ASC' }, lock: { mode: 'pessimistic_write' } });
-        const source = rows.find(row => row.id === inventoryItemId);
-        if (!source) throw new NotFoundException('Inventory stack not found; reload and retry');
-        const definition = this.dataService.getItemById(source.itemId);
-        if (definition?.stackable !== true || Number(definition.maxStack ?? 1) <= 1 || Number(source.quantity) <= 1) {
-          throw new BadRequestException('This item cannot be split');
-        }
-        if (!Number.isInteger(splitQuantity) || splitQuantity < 1 || splitQuantity >= Number(source.quantity)) {
-          throw new BadRequestException(`Split quantity must be between 1 and ${Number(source.quantity) - 1}`);
-        }
-        if (rows.length >= 50) throw new BadRequestException('Inventory is full; free a slot before splitting a stack');
-        const used = new Set(rows.map(row => Number(row.slotIndex)));
-        const freeSlot = Array.from({ length: 50 }, (_, index) => index).find(index => !used.has(index));
-        if (freeSlot === undefined) throw new BadRequestException('Inventory is full; free a slot before splitting a stack');
-
-        const projected = rows.map(row => ({ ...row, quantity: row.id === source.id ? row.quantity - splitQuantity : row.quantity }));
-        projected.push({ ...source, id: 'split-projection', quantity: splitQuantity, slotIndex: freeSlot });
-        if (!pendingCraftsFit(this.dataService, projected, character)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
-
-        source.quantity = Number(source.quantity) - splitQuantity;
-        await repo.save(source);
-        const split = repo.create({
-          characterId, location: 'inventory', slotIndex: freeSlot,
-          itemId: source.itemId, quantity: splitQuantity,
-          ...(source.instanceData == null ? {} : { instanceData: source.instanceData }),
-        });
-        await repo.save(split);
-        character.lastSeenAt = new Date();
-        const savedCharacter = await characterRepo.save(character);
-        return {
-          items: await repo.find({ where: { characterId, location: 'inventory' }, order: { slotIndex: 'ASC' } }),
-          stateVersion: savedCharacter.stateVersion,
-          lastSeenAt: savedCharacter.lastSeenAt,
-        };
-      });
+      return await this.inventoryItemRepo.manager.transaction(apply);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : 'Unknown validation error';
-      await this.idleJournal?.record(characterId, `Inventory split failed: ${reason}`, undefined, 'error');
+      await this.recordSplitFailure(characterId, error instanceof Error ? error.message : 'Unknown validation error');
       throw error;
     }
   }
@@ -281,6 +316,7 @@ export class InventoryService {
       const rows = await repo.find({ where: { characterId, location: 'inventory' }, lock: { mode: 'pessimistic_write' } });
       const source = rows.find(row => row.id === inventoryItemId);
       if (!source) throw new NotFoundException('Inventory stack not found; reload and retry');
+      if (this.dataService.getItemById(source.itemId)?.questOnly === true) throw new BadRequestException('Quest-only items cannot be discarded');
       const reserved = [character.cookingSession, character.craftingSession].flatMap(session => session?.ingredients ?? []).filter((row: any) => row.itemId === source.itemId).reduce((sum: number, row: any) => sum + Number(row.quantity), 0);
       const owned = rows.filter(row => row.itemId === source.itemId).reduce((sum, row) => sum + Number(row.quantity), 0);
       if (reserved > 0 && owned - Number(source.quantity) < reserved) throw new BadRequestException('Items are reserved for your active Cooking session');
@@ -556,8 +592,10 @@ export class InventoryService {
     quantity: number,
     manager?: EntityManager,
     allowCookingReservation = false,
+    inventoryItemId?: string,
   ): Promise<void> {
     if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new BadRequestException('Quantity must be a positive integer');
+    if (this.dataService.getItemById(itemId)?.questOnly === true) throw new BadRequestException('Quest-only items cannot be removed');
     const inventoryRepo = manager?.getRepository(InventoryItem) ?? this.inventoryItemRepo;
     if (!allowCookingReservation) {
       const character = await (manager?.getRepository(Character) ?? this.characterRepo).findOne({ where: { id: characterId }, lock: manager ? { mode: 'pessimistic_write' } : undefined });
@@ -569,7 +607,7 @@ export class InventoryService {
 
     // Find and remove from stacks
     const items = await inventoryRepo.find({
-      where: { characterId, itemId, location: 'inventory' },
+      where: { characterId, itemId, location: 'inventory', ...(inventoryItemId ? { id: inventoryItemId } : {}) },
       order: { slotIndex: 'ASC' },
     });
 
@@ -644,6 +682,7 @@ export class InventoryService {
     const repo = manager.getRepository(InventoryItem);
     const item = this.dataService.getItemById(source.itemId);
     if (!item) throw new NotFoundException('Item definition not found');
+    if (item.questOnly === true && toLocation === 'warehouse') throw new BadRequestException('Quest-only items cannot be stored in the Warehouse');
     const stackable = item.stackable === true && Number(item.maxStack ?? 1) > 1;
     const maxStack = Math.max(1, Math.floor(Number(item.maxStack ?? 1)));
     if (!Number.isInteger(Number(source.quantity)) || Number(source.quantity) < 1 || (!stackable && Number(source.quantity) !== 1) || (stackable && Number(source.quantity) > maxStack)) {
@@ -686,7 +725,7 @@ export class InventoryService {
     return this.transferItem(characterId, itemId, quantity, 'warehouse', 'inventory');
   }
 
-  async consumeFood(characterId: string, itemId: string, manager?: EntityManager, consumeInventory = true, journal = true, nowMs?: number): Promise<Character> {
+  async consumeFood(characterId: string, itemId: string, manager?: EntityManager, consumeInventory = true, journal = true, nowMs?: number, inventoryItemId?: string): Promise<Character> {
     const item = this.dataService.getItemById(itemId);
     if (!item || item.type !== 'food' || item.effect?.type !== 'food_buff') {
       throw new BadRequestException('Item is not a food');
@@ -701,7 +740,7 @@ export class InventoryService {
       let stack: InventoryItem | undefined;
       if (consumeInventory) {
         const stacks = await inventoryRepo.find({
-          where: { characterId, itemId, location: 'inventory' },
+          where: { characterId, itemId, location: 'inventory', ...(inventoryItemId ? { id: inventoryItemId } : {}) },
           order: { slotIndex: 'ASC' },
           lock: { mode: 'pessimistic_write' },
         });
@@ -760,12 +799,17 @@ export class InventoryService {
   }
 
   /** Read-only request-time checks. Eligibility is checked again when the intent executes. */
-  async validateQueuedConsumable(characterId: string, itemId: string, manager: EntityManager, now: number): Promise<void> {
+  async validateQueuedConsumable(characterId: string, itemId: string, manager: EntityManager, now: number, inventoryItemId?: string): Promise<void> {
     const item = this.dataService.getItemById(itemId);
     if (!item || !['consumable','food'].includes(item.type)) throw new BadRequestException('Item is not a usable item');
     const character = await manager.getRepository(Character).findOne({where:{id:characterId}});
     if (!character) throw new NotFoundException('Character not found');
-    if (await this.getItemCount(characterId,itemId,manager)<=0) throw new BadRequestException('Insufficient item quantity');
+    if (inventoryItemId) {
+      const row = await manager.getRepository(InventoryItem).findOneBy({ id: inventoryItemId, characterId, itemId, location: 'inventory' });
+      if (!row || row.quantity <= 0) throw new BadRequestException('Inventory stack not found; reload and retry');
+    } else if (await this.getItemCount(characterId, itemId, manager) <= 0) {
+      throw new BadRequestException('Insufficient item quantity');
+    }
     const effect = item.effect ?? {};
     if (item.type==='food' && effect.type==='food_buff') {
       const levels = normalizeDietState(character.diet,character.dietLevels).dietLevels;
@@ -781,7 +825,7 @@ export class InventoryService {
     if (Date.parse(String(character.consumableCooldowns?.[key]??''))>now) throw new BadRequestException('Item is on cooldown');
   }
 
-  async useConsumable(characterId: string, itemId: string, manager?: EntityManager, nowMs?: number): Promise<{ character: Character; itemId: string }> {
+  async useConsumable(characterId: string, itemId: string, manager?: EntityManager, nowMs?: number, inventoryItemId?: string): Promise<{ character: Character; itemId: string }> {
     const item = this.dataService.getItemById(itemId);
     if (!item || !['consumable', 'food'].includes(item.type)) {
       throw new BadRequestException('Item is not a usable item');
@@ -809,7 +853,7 @@ export class InventoryService {
       if (item.type === 'food' && effect.type === 'food_buff') {
         // Keep all existing diet/digestion/streak/reservation validation in the
         // canonical consumeFood transaction; do not add a second food cooldown.
-        const updated = await this.consumeFood(characterId, itemId, tx, true, false, now);
+        const updated = await this.consumeFood(characterId, itemId, tx, true, false, now, inventoryItemId);
         return { character: updated, itemId, usedFood: true };
       }
 
@@ -862,7 +906,7 @@ export class InventoryService {
         character.consumableCooldowns = cooldowns;
       }
 
-      await this.removeItem(characterId, itemId, 1, tx);
+      await this.removeItem(characterId, itemId, 1, tx, false, inventoryItemId);
       const saved = await characterRepo.save(character);
       return { character: saved, itemId, usedFood: false };
     };

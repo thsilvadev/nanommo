@@ -1,26 +1,27 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { ApiService } from './api.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { CatalogService } from './catalog.service';
-import { TownNpc, VendorStockItem, VendorQuote, NpcDialogueState } from '@nanommo/shared';
+import { TownNpc, VendorStockItem, NpcDialogueState, instanceNpcPayment } from '@nanommo/shared';
 import { LocaleService } from './locale.service';
 import { GameAudioService } from '../shared/game-audio.service';
 import { BrowserNotificationsService } from './browser-notifications.service';
 import { ChatNoticeService } from './chat-notice.service';
 import { TownStore } from './town.store';
+import { firstValueFrom, timeout, TimeoutError } from 'rxjs';
+import type { InventoryItem } from './game.models';
 
-export interface VendorModal { mode:'buy'|'sell'; itemId:string; quantity:number; maxQuantity:number; unitPrice:number; sourceInventoryItemId?:string; instanceData?:any; itemInstanceData?:any; }
+export interface VendorModal { itemId:string; quantity:number; maxQuantity:number; unitPrice:number; }
+interface SaleStack {
+  id: string;
+  itemId: string;
+  quantity: number;
+  instanceData?: InventoryItem['instanceData'];
+  unitPrice: number;
+}
+interface VendorSale { vendorId: string; stacks: SaleStack[]; expectedGold: number; }
 export interface CookingState { progress:{level:number;xp:number;xpIntoLevel:number;xpToNextLevel:number;nextLevelXp:number}; recipes:any[]; session:any|null; otherSessionActive?: boolean; }
 export interface ProfessionState { progress:any; recipes:any[]; session:any|null; profession:'alchemy'|'blacksmith'; otherSessionActive?:boolean; }
-
-/** Maximum amount selectable when selling the Inventory row that was dragged. */
-export function sellModalMaxQuantity(ownedQuantity:number, selectedStackQuantity:number|undefined, stackable:boolean):number {
-  if (!stackable) return 1;
-  const owned = Math.max(0, Math.trunc(Number(ownedQuantity) || 0));
-  const selected = Number.isFinite(Number(selectedStackQuantity)) && Number(selectedStackQuantity) > 0
-    ? Math.trunc(Number(selectedStackQuantity)) : owned;
-  return Math.max(0, Math.min(owned, selected));
-}
 
 @Injectable({providedIn:'root'})
 export class VendorStore {
@@ -43,6 +44,33 @@ export class VendorStore {
   readonly questBusy=signal(false);
   readonly selectedNpcId=signal('');
   readonly stock=signal<VendorStockItem[]>([]);
+  private readonly sales = signal<Record<string, SaleStack[]>>({});
+  readonly saleConfirmation = signal<VendorSale | null>(null);
+  readonly selling = signal(false);
+  readonly settledTown = computed(() => {
+    const character = this.character.character();
+    return character?.status === 'town' && !character.pendingMapTransition && !character.travelIntent;
+  });
+  readonly firstVendor = computed(() => this.npcs().find(npc => npc.types.includes('vendor')));
+  readonly storageNpc = computed(() => this.npcs().find(npc => npc.types.includes('storage')));
+  private readonly liveSales = computed(() => {
+    const inventory = new Map(this.inventory.items().map(row => [row.id, row]));
+    return Object.fromEntries(Object.entries(this.sales()).map(([vendorId, stacks]) => [
+      vendorId, stacks.filter(stack => {
+        const row = inventory.get(stack.id);
+        return row?.itemId === stack.itemId && Number(row.quantity) === stack.quantity
+          && JSON.stringify(row.instanceData ?? null) === JSON.stringify(stack.instanceData ?? null);
+      }),
+    ]));
+  });
+  readonly saleRows = computed(() => this.liveSales()[this.selectedNpcId()] ?? []);
+  readonly saleTotal = computed(() => Math.max(0, Math.min(
+    1_000_000_000_000 - Number(this.character.character()?.gold ?? 0),
+    this.saleRows().reduce((sum, row) => sum + row.quantity * row.unitPrice, 0),
+  )));
+  private readonly stagedIds = computed(() => new Set(Object.values(this.liveSales()).flat().map(row => row.id)));
+  isStaged(id: string) { return this.settledTown() && this.stagedIds().has(id); }
+
   readonly warehouse=signal<import('./game.models').InventoryItem[]>([]);
   readonly modal=signal<VendorModal|null>(null);
   readonly cookingModal=signal(false);
@@ -84,13 +112,28 @@ export class VendorStore {
   readonly respecConfirm=signal(false);
   readonly selectedNpc=computed(()=>this.npcs().find(n=>n.id===this.selectedNpcId())??null);
   private npcLoadSequence=0;
+  private warehouseLoadSequence=0;
   private questInteractionRequestSequence=0;
+
+  constructor() {
+    let previousTown: string | null = null;
+    effect(() => {
+      const character = this.character.character();
+      const town = this.settledTown() ? character?.currentMapId ?? null : null;
+      if (previousTown !== null && town !== previousTown) {
+        this.sales.set({});
+        this.saleConfirmation.set(null);
+      }
+      previousTown = town;
+    }, { allowSignalWrites: true });
+  }
 
   /** Reset transient Town interaction state whenever the Town panel is entered. */
   resetForTownEntry(clearNpcCatalogue = true){
     // Invalidate any NPC catalogue request started for the previous Town.
     this.npcLoadSequence++;
-    if(clearNpcCatalogue) this.npcs.set([]);
+    if(clearNpcCatalogue) { this.npcs.set([]); this.sales.set({}); }
+    this.saleConfirmation.set(null);
     this.selectedNpcId.set('');
     this.stock.set([]);
     this.warehouse.set([]);
@@ -403,16 +446,22 @@ export class VendorStore {
     }catch(e:any){if(this.selectedNpcId()===id)this.error.set(e?.error?.message??'Unable to load vendor stock');}
   }
   async loadWarehouse(id=this.selectedNpcId()){
+    const sequence = ++this.warehouseLoadSequence;
     if(!id || !this.npcs().find(n=>n.id===id)?.types.includes('storage')) { this.warehouse.set([]); return; }
     try {
       const rows=await this.api.get<import('./game.models').InventoryItem[]>('/town/warehouse/contents').toPromise() ?? [];
-      if(this.selectedNpcId()===id) this.warehouse.set(rows);
-    }catch(e:any){if(this.selectedNpcId()===id)this.error.set(e?.error?.message??'Unable to load Storage');}
+      if(sequence === this.warehouseLoadSequence && this.selectedNpcId()===id) this.warehouse.set(rows);
+    }catch(e:any){if(sequence === this.warehouseLoadSequence && this.selectedNpcId()===id)this.error.set(e?.error?.message??'Unable to load Storage');}
   }
   async transferWarehouseRow(rowId:string, direction:'deposit'|'withdraw'){
     if(this.busy()) return; this.busy.set(true); this.error.set(null);
-    try { await this.api.post('/town/warehouse/transfer',{rowId,direction}).toPromise(); this.audio.play(direction==='deposit'?'putInStorage':'takeFromStorage'); await Promise.all([this.inventory.load(),this.loadWarehouse(),this.character.load()]); }
-    catch(e:any) { this.error.set(e?.error?.message ?? 'Storage transfer rejected'); await Promise.all([this.inventory.load(),this.loadWarehouse()]); }
+    try { await firstValueFrom(this.api.post('/town/warehouse/transfer',{rowId,direction}).pipe(timeout(8000))); this.audio.play(direction==='deposit'?'putInStorage':'takeFromStorage'); void Promise.allSettled([this.inventory.load(),this.loadWarehouse(),this.character.load()]); }
+    catch(e:any) {
+      this.notices.error(this.t(e instanceof TimeoutError || e?.status === 0 || e?.status >= 500
+        ? 'Could not complete the operation due to a connection error.'
+        : e?.error?.message ?? 'Storage transfer rejected'));
+      void Promise.allSettled([this.inventory.load(),this.loadWarehouse()]);
+    }
     finally { this.busy.set(false); }
   }
   async loadDialogue(id=this.selectedNpcId()){
@@ -437,6 +486,7 @@ export class VendorStore {
     if(!id){this.resetForTownEntry(false);return;}
     // Choosing an NPC replaces a selected player (one blue ring at a time).
     this.town.selectCharacter(null);
+    this.saleConfirmation.set(null);
     this.selectedNpcId.set(id);
     void this.notifications.acknowledge(this.npcDiscoveryKey(id));
     this.stock.set([]);
@@ -546,7 +596,7 @@ export class VendorStore {
   t(text:string){return this.locale.t(text);}
   localized(record:any,field:string,fallback?:string){return this.locale.localized(record,field,fallback);}
   localizedInteraction(interaction:any,field:string){return this.locale.localized(interaction,field);}
-  totalOwned(itemId:string){return this.inventory.items().filter(x=>x.itemId===itemId).reduce((n,x)=>n+Number(x.quantity??0),0);}
+  totalOwned(itemId: string) { return this.inventory.items().filter(row => row.itemId === itemId).reduce((sum, row) => sum + row.quantity, 0); }
   inventoryCapacity(itemId:string){
     const def=this.item(itemId); if(!def)return 0;
     const items=this.inventory.items();
@@ -556,20 +606,70 @@ export class VendorStore {
     for(const row of items.filter(x=>x.itemId===itemId)) room+=Math.max(0,Number(def.maxStack??1)-row.quantity);
     return room;
   }
-  async openSell(itemId:string, selectedStackQuantity?:number, sourceInventoryItemId?:string){
-    this.error.set(null);
-    const owned=this.totalOwned(itemId);
-    if(owned<=0)return;
-    try{
-      const q=await this.api.get<VendorQuote>('/town/vendor/'+this.selectedNpcId()+'/quote/'+itemId+(sourceInventoryItemId ? '?sourceInventoryItemId='+encodeURIComponent(sourceInventoryItemId) : '')).toPromise();
-      const unit=Number(q?.sellPrice??0);
-      if(unit<=0){this.error.set('This vendor cannot buy this item');return;}
-      // Selling from a dragged stack scopes the modal to that stack, not the
-      // sum of every matching item across the whole Inventory.
-      const max=sellModalMaxQuantity(owned,selectedStackQuantity,!!q?.stackable);
-      const sourceRow=sourceInventoryItemId?this.inventory.items().find((row:any)=>row.id===sourceInventoryItemId):undefined;
-      this.modal.set({mode:'sell',itemId,quantity:1,maxQuantity:max,unitPrice:unit,...(sourceInventoryItemId?{sourceInventoryItemId}:{}),...(sourceRow?.instanceData?{instanceData:sourceRow.instanceData}:{})});
-    }catch(e:any){this.error.set(e?.error?.message??'Unable to price item');}
+  stageSale(rowId: string, vendorId = this.selectedNpcId()) {
+    if (!this.settledTown() || this.selling() || this.isStaged(rowId)) return;
+    const row = this.inventory.items().find(item => item.id === rowId);
+    if (!row || !this.npcs().some(npc => npc.id === vendorId && npc.types.includes('vendor'))) return;
+    const data = this.catalog.npcPriceData;
+    const william = data.getNpcVendor();
+    const vendor = william?.id === vendorId ? william : data.getNpcCatalog().npcs.find(npc => npc.id === vendorId)?.vendor;
+    const unitPrice = vendor?.buysAnyItem ? instanceNpcPayment(data, row.itemId, row.instanceData, Number(vendor.buyRatePercent ?? 0)) : 0;
+    if (unitPrice <= 0) {
+      this.notices.error(this.t(this.item(row.itemId)?.questOnly ? 'Quest-only items cannot be sold' : 'This vendor cannot buy this item'));
+      return;
+    }
+    const stacks = this.liveSales()[vendorId] ?? [];
+    if (stacks.length >= 15) {
+      this.notices.error(this.t('You can sell up to 15 stacks at once.'));
+      return;
+    }
+    if (this.selectedNpcId() !== vendorId) this.selectNpc(vendorId);
+    const { id, itemId, quantity, instanceData } = row;
+    this.sales.set({ ...this.liveSales(), [vendorId]: [...stacks, { id, itemId, quantity, instanceData, unitPrice }] });
+  }
+  unstageSale(id: string) {
+    const vendorId = this.selectedNpcId();
+    if (!this.selling()) this.sales.update(sales => ({ ...sales, [vendorId]: (sales[vendorId] ?? []).filter(row => row.id !== id) }));
+  }
+  reviewSale() {
+    if (this.selling() || !this.settledTown() || !this.saleRows().length) return;
+    if (this.saleTotal() <= 0) {
+      this.notices.error(this.t('You have reached the gold limit.'));
+      return;
+    }
+    this.saleConfirmation.set({ vendorId: this.selectedNpcId(), stacks: this.saleRows(), expectedGold: this.saleTotal() });
+  }
+  closeSaleConfirmation() {
+    if (!this.selling()) this.saleConfirmation.set(null);
+  }
+  async confirmSale() {
+    const sale = this.saleConfirmation();
+    if (!sale || this.selling() || !this.settledTown()) return;
+    this.saleConfirmation.set(null);
+    this.selling.set(true);
+    try {
+      const result = await firstValueFrom(this.api.post<{ snapshot?: Parameters<InventoryStore['applyMutationSnapshot']>[0] }>('/town/vendor/' + sale.vendorId + '/sell-stacks', {
+        stacks: sale.stacks.map(({ id, itemId, quantity, instanceData }) => ({ id, itemId, quantity, instanceData })),
+        expectedGold: sale.expectedGold,
+      }).pipe(timeout(8000)));
+      if (result.snapshot) this.inventory.applyMutationSnapshot(result.snapshot);
+      else void Promise.allSettled([this.character.load(), this.inventory.load()]);
+      this.sales.update(sales => ({ ...sales, [sale.vendorId]: [] }));
+      this.audio.play('soldItemToNpc');
+    } catch (error: any) {
+      this.notices.error(this.t(error instanceof TimeoutError || error?.status === 0 || error?.status >= 500
+        ? 'Could not complete the operation due to a connection error.'
+        : error?.error?.message ?? 'Vendor transaction rejected'));
+      void Promise.allSettled([this.character.load(), this.inventory.load()]);
+    } finally {
+      this.selling.set(false);
+    }
+  }
+  async storeFromInventory(rowId: string) {
+    const storage = this.storageNpc();
+    if (!this.settledTown() || !storage) return;
+    if (this.selectedNpcId() !== storage.id) this.selectNpc(storage.id);
+    await this.transferWarehouseRow(rowId, 'deposit');
   }
   openBuy(entry:VendorStockItem){
     this.error.set(null);
@@ -581,7 +681,7 @@ export class VendorStore {
     const stockLimit=entry.infiniteStock||entry.quantity===null?Number.MAX_SAFE_INTEGER:Number(entry.quantity);
     const max=Math.min(affordable,stockLimit,entry.item?.['stackable']?capacity:1);
     if(max<1){this.error.set('Unable to buy this item');return;}
-    this.modal.set({mode:'buy',itemId:entry.itemId,quantity:1,maxQuantity:max,unitPrice:entry.buyPrice});
+    this.modal.set({itemId:entry.itemId,quantity:1,maxQuantity:max,unitPrice:entry.buyPrice});
   }
   setQuantity(value:number){
     const m=this.modal(); if(!m)return;
@@ -594,9 +694,8 @@ export class VendorStore {
     const m=this.modal(); if(!m||this.busy())return;
     this.busy.set(true);this.error.set(null);
     try{
-      const path=m.mode==='buy'?'/town/vendor/'+this.selectedNpcId()+'/buy':'/town/vendor/'+this.selectedNpcId()+'/sell';
-      await this.api.post(path,{itemId:m.itemId,quantity:m.quantity,...(m.mode==='sell'&&m.sourceInventoryItemId?{sourceInventoryItemId:m.sourceInventoryItemId}:{})}).toPromise();
-      this.audio.play(m.mode==='buy'?'boughtItemFromNpc':'soldItemToNpc');
+      await this.api.post('/town/vendor/' + this.selectedNpcId() + '/buy', { itemId: m.itemId, quantity: m.quantity }).toPromise();
+      this.audio.play('boughtItemFromNpc');
       this.modal.set(null);
       await Promise.all([this.character.load(),this.inventory.load(),this.loadStock()]);
     }catch(e:any){this.error.set(e?.error?.message??'Vendor transaction rejected');}

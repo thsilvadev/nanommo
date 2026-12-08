@@ -10,7 +10,8 @@ const origin={origin:'crafted',craftedRecipeId:'bronze_ingot',npcSellValueAtCraf
 const characters=['seller','buyer'].map(id=>({id,name:id,status:'town',currentMapId:'map_town',pendingMapTransition:null,gold:10000,knownItemIds:[]}));
 const bags=[{id:'made',characterId:'seller',itemId:'mat_bronze_ingot',location:'inventory',slotIndex:0,quantity:8,instanceData:origin},{id:'drop',characterId:'buyer',itemId:'mat_bronze_ingot',location:'inventory',slotIndex:0,quantity:10,instanceData:null}];
 const stores={Character:characters,InventoryItem:bags,MarketOrder:[],MarketDeal:[],MailMessage:[]};let serial=0;
-const matches=(row,where)=>Object.entries(where??{}).every(([key,value])=>row[key]===value);
+const matches = (row, where) => Object.entries(where ?? {}).every(([key, value]) =>
+  value?.type === 'lessThan' ? row[key] < value.value : row[key] === value);
 const repos=Object.fromEntries(Object.entries(stores).map(([name,rows])=>[name,{
  find:async({where,order}={})=>rows.filter(r=>matches(r,where)).sort((a,b)=>order?.slotIndex?a.slotIndex-b.slotIndex:0),
  findOne:async({where}={})=>rows.find(r=>matches(r,where))??null,
@@ -41,6 +42,39 @@ const gateway={publishItemsObtained:async()=>{},publishMailNewItem:async()=>{}};
  const town=new TownService(repos.Character,repos.InventoryItem,data,inv,{},battle,{});
  const payout=await town.sellToVendor('buyer','william','mat_bronze_ingot',3,collected.id);assert.equal(payout.goldReceived,81);
 
+ const breadOrigin = { origin: 'crafted', craftedRecipeId: 'bread', npcSellValueAtCraft: 0 };
+ const bread = { id: 'crafted-bread', characterId: 'seller', location: 'inventory', itemId: 'food_bread', quantity: 10, slotIndex: 7, instanceData: breadOrigin };
+ bags.push(bread);
+ const { order: breadListing } = await market.placeSellOrder('seller', bread.itemId, bread.quantity, 100, undefined, bread.id);
+ await market.purchaseOrder('buyer', breadListing.id, 3);
+ breadListing.expiresAt = new Date(0);
+ assert.equal(await market.expireOrders(), 1);
+ assert.equal(breadListing.status, 'expired');
+ assert.equal(breadListing.escrowedItemQuantity, 0);
+ const expiredBread = stores.MailMessage.find(m => m.sourceKey === `market-order-return:${breadListing.id}`);
+ assert.equal(expiredBread.subject, 'Market listing expired');
+ assert.equal(expiredBread.quantity, 7);
+ assert.deepEqual(expiredBread.itemInstanceData, breadOrigin);
+ await mail.collectAttachments('seller', expiredBread.id);
+ const [returnedBread] = bags.filter(row => row.characterId === 'seller' && row.itemId === bread.itemId);
+ assert.equal(returnedBread.quantity, 7);
+ assert.deepEqual(returnedBread.instanceData, breadOrigin);
+ assert.equal(await market.expireOrders(), 0, 'expiration retries must not mail the remainder again');
+
+ const legacyBread = { ...bread, id: 'legacy-bread', instanceData: null };
+ bags.push(legacyBread);
+ const { order: legacyListing } = await market.placeSellOrder('seller', legacyBread.itemId, legacyBread.quantity, 100, undefined, legacyBread.id);
+ await market.cancelOrder(legacyListing.id, 'seller');
+ const cancelledBread = stores.MailMessage.find(m => m.sourceKey === `market-order-return:${legacyListing.id}`);
+ assert.equal(cancelledBread.subject, 'Market listing cancelled');
+ assert.equal(cancelledBread.quantity, 10);
+ assert.equal(cancelledBread.itemInstanceData, null);
+ await mail.collectAttachments('seller', cancelledBread.id);
+ const sellerBread = bags.filter(row => row.characterId === 'seller' && row.itemId === bread.itemId);
+ assert.deepEqual(sellerBread.map(row => [row.quantity, row.instanceData]), [[7, breadOrigin], [10, null]]);
+ await inv.consumeFood('seller', bread.itemId, manager, true, false, Date.now(), sellerBread[1].id);
+ assert.deepEqual(sellerBread.map(row => row.quantity), [7, 9], 'using Bread consumes the selected stack and keeps the other stack intact');
+
  const recipe=require('../../../blacksmith_recipes.json').recipes.find(r=>r.id==='bronze_ingot');
  const {recipeVersion}=require('../dist/apps/api/src/modules/town/recipe-version');
  characters.find(c=>c.id==='buyer').craftingSession={id:'batch',profession:'blacksmith',recipeId:recipe.id,recipeVersion:recipeVersion(recipe),quantity:1,outputItemId:recipe.outputItemId,ingredients:recipe.ingredients};
@@ -49,5 +83,8 @@ const gateway={publishItemsObtained:async()=>{},publishMailNewItem:async()=>{}};
  const compatibleMail=await mail.sendSystemMail('buyer','Merge', '', undefined,{itemId:'mat_bronze_ingot',quantity:1,itemInstanceData:origin});
  await mail.collectAttachments('buyer',compatibleMail.id);
  assert.equal(bags.filter(r=>r.characterId==='buyer').length,50,'full inventory accepts a compatible attachment when the remaining craft still fits');
- console.log('Real split -> Storage -> Market -> Mail -> NPC flow preserved crafted origin and 27g unit value');
+ const pricing = require('../dist/apps/api/src/modules/town/npc-price-policy');
+ assert.equal(pricing.instanceNpcPayment(data, 'food_bread', breadOrigin), 2, 'cooked Bread keeps the catalogue price');
+ assert.equal(pricing.instanceNpcPayment(data, 'food_bread', null), 2, 'legacy lots use the same price');
+ console.log('Market purchase, expiry and cancellation preserved stack quantity and origin through Mail collection');
 })().catch(e=>{console.error(e);process.exitCode=1});

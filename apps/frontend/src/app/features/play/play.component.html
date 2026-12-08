@@ -16,10 +16,10 @@
       <div class="resource soul-token" [title]="localeService.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{c.soulTokens | number}}</div>
     </div>
     <div class="top-actions">
-      <div class="settings-wrap"><button aria-label="Settings" (click)="settingsOpen.set(!settingsOpen())"><img
+      <div #settingsWrap class="settings-wrap"><button type="button" [attr.aria-label]="localeService.t('Settings')" [attr.aria-expanded]="settingsOpen()" (click)="settingsOpen.set(!settingsOpen())"><img
             src="/assets/ui/settings.svg" alt=""></button>
         <div class="settings-menu" *ngIf="settingsOpen()">
-          <small class="settings-section-title">Sound</small>
+          <small class="settings-section-title">{{localeService.t('Sound')}}</small>
           <app-login-music-control variant="header" />
           <div class="settings-divider"></div>
           <small class="settings-section-title">{{localeService.t('Language')}}</small>
@@ -28,13 +28,13 @@
             <button type="button" [class.active]="localeService.locale()==='en-US'" (click)="changeLocale('en-US')">English (US)</button>
           </div>
           <div class="settings-divider"></div>
-          <small class="settings-section-title">Notifications</small>
-          <button type="button" (click)="enableBrowserNotifications()" [disabled]="browserNotifications.status()==='enabled'">{{browserNotifications.status()==='enabled' ? 'Browser notifications enabled' : 'Enable browser notifications'}}</button>
-          <small *ngIf="browserNotifications.status()==='denied'">Permission denied in browser settings.</small>
-          <small *ngIf="browserNotifications.status()==='unavailable'">Browser notifications are not configured on this server.</small>
-          <small *ngIf="browserNotifications.status()==='unsupported'">This browser does not support push notifications.</small>
+          <small class="settings-section-title">{{localeService.t('Notifications')}}</small>
+          <button type="button" (click)="enableBrowserNotifications()" [disabled]="browserNotifications.status()==='enabled'">{{localeService.t(browserNotifications.status()==='enabled' ? 'Browser notifications enabled' : 'Enable browser notifications')}}</button>
+          <small *ngIf="browserNotifications.status()==='denied'">{{localeService.t('Permission denied in browser settings.')}}</small>
+          <small *ngIf="browserNotifications.status()==='unavailable'">{{localeService.t('Browser notifications are not configured on this server.')}}</small>
+          <small *ngIf="browserNotifications.status()==='unsupported'">{{localeService.t('This browser does not support push notifications.')}}</small>
           <div class="settings-divider"></div>
-          <button class="delete-account-setting" (click)="openDeleteAccount()">Delete account</button>
+          <button class="delete-account-setting" (click)="openDeleteAccount()">{{localeService.t('Delete account')}}</button>
         </div>
       </div><button (click)="auth.logout()">EXIT</button>
     </div>
