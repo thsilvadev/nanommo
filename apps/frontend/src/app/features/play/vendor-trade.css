@@ -1,17 +1,17 @@
-.vendor-trade,
-.vendor-sale-actions {
-  max-inline-size: 380px;
-  margin-inline: auto;
-}
-
 .vendor-trade {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  --vendor-slot-gap: 4px;
+  --vendor-slot-limit: clamp(36px, 4.8dvh, 46px);
+  container: vendor-trade / inline-size;
+  display: flex;
+  gap: 8px;
   margin-block-start: 8px;
 }
 
 .vendor-trade-section {
+  --vendor-columns: 4;
+  /* Account for the gaps before sharing the remaining width by column count. */
+  flex: var(--vendor-columns) 1 calc((var(--vendor-columns) - 1) * var(--vendor-slot-gap));
+  box-sizing: content-box;
   min-inline-size: 0;
   padding: 5px;
   border: 1px solid #493521;
@@ -19,6 +19,7 @@
 }
 
 .vendor-trade-sale {
+  --vendor-columns: 5;
   border-color: #705532;
   background: #231a11;
 }
@@ -26,12 +27,24 @@
 .vendor-section-label {
   margin: 0 0 5px;
   color: #e6c88f;
-  font: 600 12px/1.2 Arial, sans-serif;
+  font: 600 13px/1.2 Arial, sans-serif;
 }
 
 .vendor-trade .vendor-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 3px;
+  grid-template-columns: repeat(var(--vendor-columns), minmax(0, var(--vendor-slot-limit)));
+  gap: var(--vendor-slot-gap);
+}
+
+@container vendor-trade (max-width: 365px) {
+  .vendor-trade-section {
+    --vendor-columns: 5;
+    padding: 4px;
+  }
+
+  .vendor-section-label {
+    margin-block-end: 4px;
+    font-size: 12px;
+  }
 }
 
 .vendor-trade .vendor-grid.drop-target-active {
@@ -47,6 +60,11 @@
   padding: 1px;
 }
 
+.vendor-trade .vendor-item,
+.vendor-sale-item {
+  overflow: clip;
+}
+
 .vendor-trade .vendor-icon,
 .vendor-sale-item img {
   display: block;
@@ -55,6 +73,7 @@
   min-width: 0;
   min-height: 0;
   object-fit: contain;
+  transform: scale(1.16);
 }
 
 .vendor-trade .vendor-item b,
@@ -62,6 +81,7 @@
 .vendor-sale-item b,
 .vendor-sale-remove {
   position: absolute;
+  z-index: 1;
   padding: 0 2px;
   background: #18110de8;
   font: 700 10px/1.05 Arial, sans-serif;
@@ -77,7 +97,7 @@
 .vendor-trade .vendor-item small {
   bottom: 0;
   left: 0;
-  font-size: 9px;
+  font-size: 10px;
   white-space: nowrap;
 }
 
@@ -127,20 +147,20 @@
   gap: 1px;
   min-inline-size: 0;
   color: #e0c59d;
-  font: 11px/1.2 Arial, sans-serif;
+  font: 12px/1.2 Arial, sans-serif;
 }
 
 .vendor-sale-total strong {
   color: #ffe1a0;
-  font-size: 14px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
 .vendor-sale-actions button {
   flex: 0 0 auto;
-  min-block-size: 34px;
-  padding: 4px 10px;
+  min-block-size: 36px;
+  padding: 4px 12px;
   border: 1px solid #e4bd72;
   background: linear-gradient(#d9ae5a, #af782f);
   color: #211509;
