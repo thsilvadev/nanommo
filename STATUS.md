@@ -1,3 +1,9 @@
+### Staff/Rod balance and Rod-only reset — 2026-12-09
+
+Implemented approved cast/damage/cost/cooldown values and reversed Rod prerequisites. New Light Wisp coefficients live in skill snapshots, preserving old replay defaults. Added a forward-only Rod-only respec migration plus unstarted affected solo chain invalidation; existing recovery reconciles jobs. Shared battles begin with frozen inputs and are preserved. Saved unlearned Gambit actions are retained and warned.
+
+Validation: shared/API/frontend production builds passed (existing Angular CSS budget warnings); rod-staff-balance.test.js and group-battle-engine.test.js passed. Migration SQL verified with an isolated QueryRunner recorder; no database used. No migration executed, no push/deploy, no browser visual check. Detailed rollout in docs/deployment/2026-12-09-rod-balance.md.
+
 ### Ambiente dev local em um comando (`pnpm dev:local`) — 2026-12-08
 
 - `pnpm dev:local` faz tudo em sequência:

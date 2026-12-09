@@ -17,7 +17,7 @@
     </div>
     <div *ngIf="page() as p" cdkDropList class="line-list" (cdkDropListDropped)="reorder($event)">
         <article *ngFor="let line of p.lines;let i=index" cdkDrag class="gambit-line"
-            [class.disabled]="line.enabled===false" [class.missing-equipment]="skillEquipmentMissing(line)" [class.scope-self]="conditionScope(line)==='Self'" [class.scope-ally]="conditionScope(line)==='Ally'" [class.scope-foe]="conditionScope(line)==='Foe'">
+            [class.disabled]="line.enabled===false" [class.missing-equipment]="(skillUnavailable(line) || skillEquipmentMissing(line))" [class.scope-self]="conditionScope(line)==='Self'" [class.scope-ally]="conditionScope(line)==='Ally'" [class.scope-foe]="conditionScope(line)==='Foe'">
             <div class="priority">{{i+1}}</div>
             <div class="line-main">
                 <div class="node-block condition-block"><select class="condition-select" [ngModel]="line.conditions[0].id"
@@ -74,7 +74,7 @@
                     </div>
                 </div>
             </div>
-            <div class="line-tools"><span *ngIf="skillEquipmentMissing(line)" class="gambit-warning" [attr.title]="equipmentWarningText()" [attr.aria-label]="equipmentWarningText()">⚠️</span><button class="remove" (click)="remove(i)">×</button><label class="switch"
+            <div class="line-tools"><span *ngIf="(skillUnavailable(line) || skillEquipmentMissing(line))" class="gambit-warning" [attr.title]="skillWarningText(line)" [attr.aria-label]="skillWarningText(line)">⚠️</span><button class="remove" (click)="remove(i)">×</button><label class="switch"
                     title="Enable Gambit line"><input type="checkbox" [checked]="line.enabled!==false"
                         (change)="setEnabled(line,$any($event.target).checked)"><span aria-hidden="true"></span></label>
             </div>
