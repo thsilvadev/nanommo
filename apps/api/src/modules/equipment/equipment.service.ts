@@ -550,12 +550,17 @@ export class EquipmentService {
    * on every retry and leaves the character stuck behind an unresolvable battle (2026-12-04).
    * Unequips go first so they take free slots before any drop; a change that cannot be
    * applied is cancelled and the item stays where it is.
+   *
+   * A caller that saves its own Character afterwards MUST pass it as `owner`: the cleared
+   * pendingEquipmentChanges is written on that instance. Clearing a separate copy let the
+   * caller's later save write the staged change back, so it was re-applied after every
+   * battle and a legacy staged item was created again each time (item dupe, 2026-12-09).
    */
-  async applyPendingEquipmentChanges(characterId: string, manager?: EntityManager): Promise<boolean> {
+  async applyPendingEquipmentChanges(characterId: string, manager?: EntityManager, owner?: Character): Promise<boolean> {
     const characterRepo = manager?.getRepository(Character) ?? this.characterRepo;
     const equippedRepo = manager?.getRepository(EquippedItem) ?? this.equippedItemRepo;
     const inventoryRepo = manager?.getRepository(InventoryItem) ?? this.inventoryItemRepo;
-    const character = await characterRepo.findOne({ where: { id: characterId } });
+    const character = owner ?? await characterRepo.findOne({ where: { id: characterId } });
     if (!character?.pendingEquipmentChanges) return false;
 
     const pending = character.pendingEquipmentChanges;
