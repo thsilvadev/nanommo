@@ -34,7 +34,7 @@ Shared order:
 
 Use natural language, not code or `floor()` notation. Examples:
 - Light Wisp: “Deals Holy magic damage equal to half your Magic Attack, plus 20 / 40 / 60 / 80 / 100.”
-- Light of Heaven: “Restores 50 / 100 / 150 / 200 / 250 HP, plus 1% of the target's maximum HP for every complete 20 Magic Attack you have.” Follow with the Shadow rule.
+- Light of Heaven: “Restores 50 / 100 / 150 / 200 / 250 HP, plus 1% of the target's maximum HP for every complete 20 Magic Attack you have.” State that healing is limited to missing HP; omit the Shadow interaction from displayed tooltip copy.
 
 Use human-readable names such as Magic Attack rather than internal field names. Separate effect explanations from resource metadata; avoid repeating SP/cast/cooldown in prose. Compare rank-dependent proc chances, durations and costs as appropriate for every player skill. Tooltips describe deterministic base effects, not predicted target-specific final damage. Apply existing English/Portuguese localization conventions.
 
