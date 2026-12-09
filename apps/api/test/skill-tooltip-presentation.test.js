@@ -17,3 +17,13 @@ const overload=require('../../../skill_trees.json').monsterSkills.find(s=>s.id==
 assert.equal(model(overload).description,overload.description,'preserve monster-specific 3x MATK description');
 assert.deepEqual(model(skills.find(s=>s.id==='blinkstrike')).metrics.find(m=>m.icon==='range')?.values,['Any']);
 assert.deepEqual(model(skills.find(s=>s.id==='power_strike')).metrics.find(m=>m.icon==='range')?.values,[1]);
+for(const pt of [false,true]){
+ const heal=model(skills.find(s=>s.id==='light_of_heaven'),pt);
+ assert.equal(heal.note,pt?'A cura é limitada ao HP que falta.':'Healing is limited to missing HP.');
+ assert(!/shadow|sombra/i.test(heal.description+' '+heal.note),'hide the Shadow interaction in healing tooltip copy');
+}
+
+for(const field of ['description','effectDescription']){
+ const copy=skills.find(s=>s.id==='light_of_heaven')[field];
+ assert(!/shadow|sombra/i.test(copy));assert(copy.includes('Healing is limited to missing HP.'));
+}

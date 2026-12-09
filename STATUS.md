@@ -1,3 +1,9 @@
+### Tooltip switching without overlap and healing copy — 2026-12-09
+
+Fixed tooltip ghosting introduced by the pointer-handoff delay: opening a tooltip now immediately closes the previous overlay across item, skill, crafting and status anchors. Hiding cancels pending positioning frames and refresh timers; destruction releases the active owner. The small handoff window still permits moving into the scrollable tooltip, without keeping multiple overlays visible. Removed the Shadow-damage disclosure from English/Portuguese healing tooltip copy and Light of Heaven catalogue descriptions; retained the missing-HP limit. Combat logic is unchanged.
+
+Validation: two new switching tests failed before the fix and passed afterwards. Seven focused ChromeHeadless tests passed, covering rapid switching, stale animation frames, keyboard/focus departure, pointer handoff and healing card presentation. Pure tooltip presentation/copy regression passed, including both locales and catalogue descriptions. Frontend production build and diff hygiene checked. No database change, migration execution, push or deployment.
+
 ### Selectable Gambit skill ranks and final review — 2026-12-09
 
 Use Skill now lists combined skill/level choices up to the learned rank, saves explicit skillRank and preserves unavailable saved choices with a warning after reset. Action-specific shared resolution uses the chosen cost/effect without mutating learned definitions/passives. Mana legality, pending casts, cooldown sharing and solo/shared history agree on the rank. Old unranked actions preserve maximum-learned behavior. Server page writes and queued intent acceptance/application validate owner mastery; existing JSON stores the new param without schema changes.

@@ -14,7 +14,7 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 20) * r); break;
     case 'self_heal': case 'heal':
       description = t(`Restores the HP below, plus 1% of the target’s maximum HP for every complete ${e.matkScaleDenominator ?? 20} Magic Attack you have.`, `Restaura o HP abaixo, mais 1% do HP máximo do alvo para cada ${e.matkScaleDenominator ?? 20} pontos completos do seu Ataque Mágico.`);
-      note = t('Shadow targets take this amount as pure damage instead. Healing is limited to missing HP.', 'Alvos de Sombra recebem essa quantidade como dano puro. A cura é limitada ao HP que falta.');
+      note = t('Healing is limited to missing HP.', 'A cura é limitada ao HP que falta.');
       row(t('Healing','Cura'), r => Number(e.flatPerRank ?? 50) * r, ' HP'); break;
     case 'magic_damage':
       description = t('Deals magic damage equal to your Magic Attack, plus the bonus below.', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo.');

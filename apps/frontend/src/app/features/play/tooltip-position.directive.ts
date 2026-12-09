@@ -5,6 +5,8 @@ import { AfterViewInit, Directive, ElementRef, NgZone, OnDestroy, inject } from 
   standalone: true,
 })
 export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
+  // Pointer and keyboard navigation share one overlay owner across all anchors.
+  private static active: TooltipPositionDirective | null = null;
   private anchor!: HTMLElement;
   private readonly host: HTMLElement;
   private readonly zone = inject(NgZone);
@@ -87,6 +89,10 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
       tooltip = this.host;
     }
     if (!tooltip) return;
+    if (TooltipPositionDirective.active !== this) {
+      TooltipPositionDirective.active?.hide();
+      TooltipPositionDirective.active = this;
+    }
     if (!this.floating) {
       const isStatusTooltip = tooltip.classList.contains('status-tooltip');
       this.floating = tooltip.cloneNode(true) as HTMLElement;
@@ -115,11 +121,11 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
   }
 
   private position() {
-    if (!this.floating) return;
+    if (!this.floating || TooltipPositionDirective.active !== this) return;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
-      if (!this.floating) return;
+      if (!this.floating || TooltipPositionDirective.active !== this) return;
       const el = this.floating, margin = 10, gap = 14;
       el.style.left = '0px'; el.style.top = '0px';
       const rect = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
@@ -136,6 +142,8 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
 
   private hide() {
     this.cancelHide();
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+    if (TooltipPositionDirective.active === this) TooltipPositionDirective.active = null;
     if (this.liveContentTimer) {
       clearInterval(this.liveContentTimer);
       this.liveContentTimer = null;
@@ -147,6 +155,7 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.hide();
     this.anchor?.removeEventListener('pointerenter', this.onEnter);
     this.anchor?.removeEventListener('pointermove', this.onMove);
     this.anchor?.removeEventListener('pointerleave', this.onLeave);
