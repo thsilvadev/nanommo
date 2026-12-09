@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.50",
+    "date": "2026-12-09T23:12:57.218Z",
+    "pr": 5,
+    "notes": {
+      "title": {
+        "pt": "Venda de itens para NPCs melhorada",
+        "en": "Improved selling items to NPCs"
+      },
+      "body": {
+        "pt": "A tela de venda de itens para os NPCs foi melhorada.",
+        "en": "The screen for selling items to NPCs has been improved."
+      }
+    }
+  },
+  {
     "version": "0.2.49",
     "date": "2026-12-09T10:10:38.443Z",
     "pr": 4,
