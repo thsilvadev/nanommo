@@ -90,7 +90,9 @@ jobs:
           # Run outside the checkout with no tools: the model sees only the
           # prompt and the PR text (no CLAUDE.md, no source code to leak).
           SANDBOX="$(mktemp -d)"
+          # Cheapest model + low effort: rewriting a short PR text needs nothing more.
           (cd "$SANDBOX" && npx --yes @anthropic-ai/claude-code@2.1.337 -p \
+            --model haiku --effort low \
             --output-format text --tools "" --setting-sources "" --strict-mcp-config) \
             < .release/prompt.txt > .release/ai.json
 
