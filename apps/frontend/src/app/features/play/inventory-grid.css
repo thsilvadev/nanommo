@@ -236,7 +236,7 @@
 .split-modal-actions .discard-confirm { border-color: #8b3b2f; color: #f0a08a; }
 .split-modal-actions .discard-confirm:hover { border-color: #e07a5f; }
 
-.staged-item { opacity: .8; }
+.staged-item { opacity: .2; }
 .item[role="button"]:focus-visible { outline: 2px solid #d0a552; outline-offset: -2px; }
 .item-action-menu {
   display: grid;

@@ -19,3 +19,69 @@ describe('Balance Storage template', () => {
     expect(fixture.nativeElement.textContent).toContain('15 slots');
   });
 });
+
+describe('Vendor trade layout', () => {
+  it('fits both grids with equal slots and keeps confirmation visible in a short panel', () => {
+    const saleRows = signal(Array.from({ length: 15 }, (_, index) => ({
+      id: 'row-' + index, itemId: 'food_bread', quantity: 20,
+    })));
+    const reviewSale = jasmine.createSpy('reviewSale');
+    const sell = {
+      selectedNpc: signal({
+        id: 'william', name: 'William', types: ['vendor'],
+        greeting: 'Welcome, traveler! Take a look at my wares.',
+      }),
+      stock: signal(Array.from({ length: 10 }, (_, index) => ({
+        slotIndex: index, itemId: 'food_bread', buyPrice: 15, infiniteStock: true,
+      }))),
+      saleRows, reviewSale, saleTotal: signal(600), selling: signal(false),
+      selectedNpcId: signal('william'), npcs: signal([]),
+      localized: (_row: unknown, _field: string, fallback: unknown) => fallback ?? '',
+      t: (text: string) => text,
+      itemName: () => 'Bread',
+      catalog: { itemIcon: () => '/assets/ui/items/svg-noframe/consumables/food_bread.svg', itemTitleClass: () => '' },
+      questSpeechOverride: signal(null), questInteraction: signal(null),
+      dialogue: signal(null), error: signal(null),
+      cookingModal: signal(false), professionModal: signal(false), refinementModal: signal(false),
+    };
+    TestBed.configureTestingModule({
+      imports: [VendorPanel],
+      providers: [
+        { provide: TownStore, useValue: { selectedCharacter: signal(null) } },
+        { provide: VendorStore, useValue: sell },
+        { provide: InventoryStore, useValue: { items: signal([]), draggedItemId: signal(null) } },
+        { provide: CharacterStore, useValue: { character: signal({ gold: 0 }) } },
+        { provide: CatalogService, useValue: { itemTooltipLines: () => [] } },
+      ],
+    });
+    const fixture = TestBed.createComponent(VendorPanel);
+    const panel: HTMLElement = fixture.nativeElement;
+    Object.assign(panel.style, {
+      display: 'block', width: '360px', height: '620px', overflow: 'auto', padding: '9px',
+    });
+    fixture.detectChanges();
+
+    const stock = panel.querySelectorAll('#vendor-stock-list .vendor-slot');
+    const sale = panel.querySelectorAll('#vendor-drop-list .vendor-slot');
+    const button = panel.querySelector<HTMLButtonElement>('.vendor-sale-actions button')!;
+    expect(stock.length).toBe(10);
+    expect(sale.length).toBe(15);
+    expect(stock[0].getBoundingClientRect().right).toBeLessThan(sale[0].getBoundingClientRect().left);
+    for (const slot of [...Array.from(stock), ...Array.from(sale)]) {
+      const { width, height } = slot.getBoundingClientRect();
+      expect(width).toBeGreaterThanOrEqual(26);
+      expect(width).toBeLessThanOrEqual(34);
+      expect(Math.abs(width - height)).toBeLessThan(1);
+    }
+    expect(Math.abs(stock[0].getBoundingClientRect().width - sale[0].getBoundingClientRect().width)).toBeLessThan(1);
+    expect(sale[14].getBoundingClientRect().bottom).toBeLessThan(button.getBoundingClientRect().top);
+    expect(button.getBoundingClientRect().bottom).toBeLessThan(panel.getBoundingClientRect().bottom);
+    expect(panel.scrollTop).toBe(0);
+
+    panel.style.height = '435px';
+    expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
+    expect(panel.scrollTop).toBe(0);
+    button.click();
+    expect(reviewSale).toHaveBeenCalledTimes(1);
+  });
+});

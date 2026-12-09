@@ -61,41 +61,50 @@
     </ng-container>
 
     <ng-container *ngIf="npc.types.includes('vendor')">
-      <h3 class="vendor-section-label">{{vendor.t('Items for sale')}}</h3>
-      <div id="vendor-stock-list" cdkDropList [cdkDropListConnectedTo]="['inventory-drop-list']"
-        cdkDropListSortingDisabled class="vendor-grid">
-        <div *ngFor="let slot of slots" class="vendor-slot" [class.filled]="stockAt(slot)">
-          <div *ngIf="stockAt(slot) as item" cdkDrag [cdkDragData]="dragData(item)"
-            (cdkDragStarted)="onVendorDragStart(item)" (cdkDragEnded)="onVendorDragEnd()" class="vendor-item">
-            <img [src]="vendor.catalog.itemIcon(item.itemId)" [alt]="vendor.itemName(item.itemId)" class="vendor-icon">
-            <b>∞</b>
-            <div class="item-tooltip"><strong
-                [class]="vendor.catalog.itemTitleClass(item.itemId)">{{vendor.itemName(item.itemId)}}</strong><span
-                *ngFor="let line of catalog.itemTooltipLines(item.itemId)"
-                [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
-            </div><small>{{item.buyPrice}} G</small>
-            <ng-template cdkDragPreview><img class="vendor-drag-preview" [src]="vendor.catalog.itemIcon(item.itemId)"
-                [alt]="vendor.itemName(item.itemId)"></ng-template>
-            <ng-template cdkDragPlaceholder><span class="vendor-placeholder"></span></ng-template>
+      <div class="vendor-trade">
+        <section class="vendor-trade-section" aria-labelledby="vendor-stock-heading">
+          <h3 id="vendor-stock-heading" class="vendor-section-label">{{vendor.t('Items for sale')}}</h3>
+          <div id="vendor-stock-list" cdkDropList [cdkDropListConnectedTo]="['inventory-drop-list']"
+            cdkDropListSortingDisabled class="vendor-grid">
+            <div *ngFor="let slot of slots" class="vendor-slot" [class.filled]="stockAt(slot)">
+              <div *ngIf="stockAt(slot) as item" cdkDrag [cdkDragData]="dragData(item)"
+                (cdkDragStarted)="onVendorDragStart(item)" (cdkDragEnded)="onVendorDragEnd()" class="vendor-item">
+                <img [src]="vendor.catalog.itemIcon(item.itemId)" [alt]="vendor.itemName(item.itemId)" class="vendor-icon">
+                <b *ngIf="item.infiniteStock" aria-hidden="true">∞</b>
+                <div class="item-tooltip"><strong
+                    [class]="vendor.catalog.itemTitleClass(item.itemId)">{{vendor.itemName(item.itemId)}}</strong><span
+                    *ngFor="let line of catalog.itemTooltipLines(item.itemId)"
+                    [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
+                </div><small>{{item.buyPrice}} G</small>
+                <ng-template cdkDragPreview><img class="vendor-drag-preview" [src]="vendor.catalog.itemIcon(item.itemId)"
+                    [alt]="vendor.itemName(item.itemId)"></ng-template>
+                <ng-template cdkDragPlaceholder><span class="vendor-placeholder"></span></ng-template>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-      <h3 class="vendor-section-label">{{vendor.t('Items to sell')}}</h3>
-      <div id="vendor-drop-list" cdkDropList cdkDropListSortingDisabled
-        (cdkDropListDropped)="dropSale($event)" class="vendor-grid" [class.drop-target-active]="shouldHighlightDropTarget()">
-        <div *ngFor="let slot of saleSlots" class="vendor-slot" [class.filled]="vendor.saleRows()[slot]">
-          <button type="button" class="vendor-sale-item" *ngIf="vendor.saleRows()[slot] as item"
-            [disabled]="vendor.selling()" (click)="vendor.unstageSale(item.id)"
-            [attr.aria-label]="vendor.t('Remove {item} from sale').replace('{item}', vendor.itemName(item.itemId, item.instanceData))"
-            [title]="vendor.itemName(item.itemId, item.instanceData)">
-            <img [src]="vendor.catalog.itemIcon(item.itemId)" alt="">
-            <span class="vendor-sale-remove" aria-hidden="true">×</span>
-            <b *ngIf="item.quantity > 1">{{item.quantity}}</b>
-          </button>
-        </div>
+        </section>
+        <section class="vendor-trade-section vendor-trade-sale" aria-labelledby="vendor-sale-heading">
+          <h3 id="vendor-sale-heading" class="vendor-section-label">{{vendor.t('Items to sell')}}</h3>
+          <div id="vendor-drop-list" cdkDropList cdkDropListSortingDisabled
+            (cdkDropListDropped)="dropSale($event)" class="vendor-grid" [class.drop-target-active]="shouldHighlightDropTarget()">
+            <div *ngFor="let slot of saleSlots" class="vendor-slot" [class.filled]="vendor.saleRows()[slot]">
+              <button type="button" class="vendor-sale-item" *ngIf="vendor.saleRows()[slot] as item"
+                [disabled]="vendor.selling()" (click)="vendor.unstageSale(item.id)"
+                [attr.aria-label]="vendor.t('Remove {item} from sale').replace('{item}', vendor.itemName(item.itemId, item.instanceData))"
+                [title]="vendor.itemName(item.itemId, item.instanceData)">
+                <img [src]="vendor.catalog.itemIcon(item.itemId)" alt="">
+                <span class="vendor-sale-remove" aria-hidden="true">×</span>
+                <b *ngIf="item.quantity > 1">{{item.quantity}}</b>
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
       <div class="vendor-sale-actions" *ngIf="vendor.saleRows().length">
-        <strong>{{vendor.t('Gold to receive')}} · {{vendor.saleTotal() | number}} G</strong>
+        <div class="vendor-sale-total" aria-live="polite">
+          <span>{{vendor.t('Gold to receive')}}</span>
+          <strong>{{vendor.saleTotal() | number}} G</strong>
+        </div>
         <button type="button" [disabled]="vendor.selling()" (click)="vendor.reviewSale()">{{vendor.t('Confirm sale')}}</button>
       </div>
     </ng-container>
