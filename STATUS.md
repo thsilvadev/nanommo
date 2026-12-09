@@ -1,3 +1,9 @@
+### Comparative skill tooltips — 2026-12-09
+
+Added a reusable skill card and presentation model with natural English/Portuguese effect explanations, rank comparisons and selected/pending rank highlights. All player skill families now have explicit effect rows, including Light of Heaven healing. Standardized SP/clock/base-cast/range metrics with small accessible icons and zero cooldown visibility. Mastery and monster skill tooltips reuse the card. Floating item, craft, status and skill tooltips share a responsive width cap and scrollable viewport limit.
+
+Validation: pure presentation regression passed across all player skills; 3 Angular component tests passed in ChromeHeadless; frontend production build passed with existing CSS warnings. Inspected a desktop preview generated from the actual presentation model/shared CSS; this is not a logged-in game session. No database mutation, migration execution or deployment.
+
 ### Staff/Rod balance and Rod-only reset — 2026-12-09
 
 Implemented approved cast/damage/cost/cooldown values and reversed Rod prerequisites. New Light Wisp coefficients live in skill snapshots, preserving old replay defaults. Added a forward-only Rod-only respec migration plus unstarted affected solo chain invalidation; existing recovery reconciles jobs. Shared battles begin with frozen inputs and are preserved. Saved unlearned Gambit actions are retained and warned.

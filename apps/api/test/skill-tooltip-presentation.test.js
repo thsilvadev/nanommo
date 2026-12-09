@@ -1,0 +1,19 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const path=require('node:path').resolve(__dirname,'../../frontend/src/app/core/skill-tooltip.ts');
+const mod={exports:{}};
+if(fs.existsSync(path))new Function('module','exports',ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod,mod.exports);
+assert.equal(typeof mod.exports.skillTooltipModel,'function','structured tooltip model exists');
+const model=mod.exports.skillTooltipModel;
+const skills=Object.values(require('../../../skill_trees.json').trees).flat();
+const h=model(skills.find(s=>s.id==='light_of_heaven'));
+assert(h.description.includes('maximum HP'));assert(h.description.includes('complete 20'));
+assert.deepEqual(h.effects[0].values,[50,100,150,200,250]);
+assert.deepEqual(h.metrics.find(m=>m.icon==='mana').values,[30,60,90,120,150]);
+assert.deepEqual(h.metrics.find(m=>m.icon==='cooldown').values,[0,0,0,0,0]);
+for(const skill of skills){const m=model(skill);assert(m.description.length>10);assert(!/floor\(|MATK|ATK\s*[+*/]|\bint\b/.test(m.description),skill.id);assert(m.effects.length>0,skill.id);}
+assert(model(skills.find(s=>s.id==='wisp_flow'),true).description.includes('metade'));
+console.log('skill-tooltip-presentation: passed');
+const overload=require('../../../skill_trees.json').monsterSkills.find(s=>s.id==='monster_skill_psychic_overload');
+assert.equal(model(overload).description,overload.description,'preserve monster-specific 3x MATK description');
+assert.deepEqual(model(skills.find(s=>s.id==='blinkstrike')).metrics.find(m=>m.icon==='range')?.values,['Any']);
+assert.deepEqual(model(skills.find(s=>s.id==='power_strike')).metrics.find(m=>m.icon==='range')?.values,[1]);

@@ -27,9 +27,7 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
   };
   private readonly cancelHide = () => { if(this.hideTimer){clearTimeout(this.hideTimer);this.hideTimer=null;} };
   private readonly onLeave = () => {
-    if (this.host.classList.contains('craft-item-tooltip')) {
-      this.cancelHide();this.hideTimer=setTimeout(()=>this.hide(),140);
-    } else this.hide();
+    this.cancelHide(); this.hideTimer=setTimeout(()=>this.hide(),140);
   };
   private readonly onFloatingLeave = () => this.hide();
   private readonly onKeyDown = (event: KeyboardEvent) => { if(event.key==='Escape')this.hide(); };
@@ -42,7 +40,7 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
   };
   private readonly onFocusOut = (e: FocusEvent) => {
     const next = e.relatedTarget;
-    if (next instanceof Node && this.anchor.contains(next)) return;
+    if (next instanceof Node && (this.anchor.contains(next) || this.floating?.contains(next))) return;
     this.hide();
   };
   private readonly onDragStart = () => {
@@ -96,10 +94,11 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
       this.floating.classList.add('nm-floating-tooltip');
       if (isStatusTooltip) this.floating.classList.add('nm-status-tooltip');
       this.floating.removeAttribute('style');
-      if (tooltip.classList.contains('craft-item-tooltip')) {
-        this.floating.addEventListener('pointerenter',this.cancelHide);
-        this.floating.addEventListener('pointerleave',this.onFloatingLeave);
-      }
+      this.floating.addEventListener('pointerenter',this.cancelHide);
+      this.floating.addEventListener('pointerleave',this.onFloatingLeave);
+      this.floating.addEventListener('keydown',this.onKeyDown);
+      this.floating.addEventListener('focusout',this.onFocusOut);
+      this.floating.tabIndex = 0;
       document.body.appendChild(this.floating);
     }
     this.floating.innerHTML = tooltip.innerHTML;

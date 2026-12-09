@@ -4,6 +4,7 @@ export type GameLocale = 'pt-BR' | 'en-US';
 
 const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
   'pt-BR': {
+    'Base cast time':'Conjuração base', 'Physical damage':'Dano físico', 'Magic damage':'Dano mágico', 'Requires':'Requer', 'Rank':'Rank', 'Active':'Ativa', 'Passive':'Passiva', 'Self':'Você', 'Ally':'Aliado', 'Foe':'Inimigo', 'Self, ally or foe':'Você, aliado ou inimigo',
     'Patch Notes': 'Notas de atualização', 'No patch notes yet.': 'Nenhuma nota de atualização ainda.',
     'Buy': 'Comprar', 'Unit price': 'Preço unitário', 'Confirm purchase?': 'Confirmar compra?',
     'Quantity': 'Quantidade', 'Total': 'Total', 'All': 'Tudo', 'Processing…': 'Processando…',

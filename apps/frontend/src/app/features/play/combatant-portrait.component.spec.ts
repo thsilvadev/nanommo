@@ -20,11 +20,16 @@ describe('combatant portrait details',()=>{
     const tooltip=document.querySelector<HTMLElement>('.combatant-details.nm-floating-tooltip')!;
     expect(tooltip).not.toBeNull();expect(tooltip.textContent).toContain('Ancient Bark · 12.5%');
     expect(tooltip.parentElement).toBe(document.body);expect(tooltip.style.visibility).toBe('visible');
-    trigger.dispatchEvent(new PointerEvent('pointerleave'));expect(tooltip.style.display).toBe('none');
+    trigger.dispatchEvent(new PointerEvent('pointerleave'));
+    expect(tooltip.style.display).toBe('grid'); // allow moving into the scrollable tooltip
+    tooltip.dispatchEvent(new PointerEvent('pointerenter'));
+    await new Promise(resolve=>setTimeout(resolve,160));expect(tooltip.style.display).toBe('grid');
+    tooltip.dispatchEvent(new PointerEvent('pointerleave'));expect(tooltip.style.display).toBe('none');
     fixture.componentInstance.content='PvP rating: 1500';fixture.detectChanges();
     trigger.dispatchEvent(new FocusEvent('focusin',{bubbles:true}));await frame();
     expect(tooltip.textContent).toContain('PvP rating: 1500');expect(tooltip.textContent).not.toContain('Ancient Bark');
-    trigger.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));expect(tooltip.style.display).toBe('none');
+    trigger.dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:tooltip}));expect(tooltip.style.display).toBe('grid');
+    tooltip.dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:document.body}));expect(tooltip.style.display).toBe('none');
     fixture.destroy();expect(document.body.contains(tooltip)).toBeFalse();
   });
   it('keeps floating details inside the viewport near the bottom-right corner',async()=>{
