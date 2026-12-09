@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.48",
+    "date": "2026-12-09T09:24:48.087Z",
+    "pr": 3,
+    "notes": {
+      "title": {
+        "pt": "Rebalanceamento de Staff/Rod e Gambit por nível",
+        "en": "Staff and Rod rebalance, Gambit skill levels"
+      },
+      "body": {
+        "pt": "- **Fire Ball** agora conjura em 5 segundos e **Fire Blast** em 8 segundos.\n- **Light Wisp** conjura em 6 segundos e causa metade do MATK + 20 por nível, sem o bônus antigo de SP atual.\n- **Light of Heaven** foi movida para o primeiro nó do Rod e exige o nível 5 para aprender Light Wisp. Conjuração de 4 segundos, sem recarga em nenhum nível, custo de 30 SP por nível e cura mantida.\n- **Reset de maestria de Rod:** os níveis de Rod foram zerados e os pontos devolvidos para você redistribuir. Níveis e XP foram mantidos.\n\n**Gambit:** agora você pode escolher o nível de cada skill em uma ação. Se uma skill salva ficar indisponível após o reset, um aviso aparece.\n\n- Tooltips de skills reorganizados, com tempos em segundos e ícones de custo, tempo e alcance.",
+        "en": "- **Fire Ball** now casts in 5 seconds and **Fire Blast** in 8 seconds.\n- **Light Wisp** casts in 6 seconds and deals half MATK + 20 per rank, without the old current-SP bonus.\n- **Light of Heaven** moved to Rod's first node and requires rank 5 before you can learn Light Wisp. It casts in 4 seconds, has no cooldown at any rank, costs 30 SP per rank, and keeps its healing.\n- **Rod mastery reset:** Rod skill ranks were cleared and the points refunded so you can spend them again. Levels and XP were kept.\n\n**Gambit:** you can now choose the skill level for each action. If a saved skill becomes unavailable after the reset, a warning appears.\n\n- Skill tooltips reorganized, with times shown in seconds and icons for cost, cast time, and range."
+      }
+    }
+  },
+  {
     "version": "0.2.47",
     "date": "2026-12-09T06:52:17.802Z",
     "pr": 2,
