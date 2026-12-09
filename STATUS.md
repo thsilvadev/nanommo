@@ -1,3 +1,15 @@
+### Alinhamento e legibilidade do lojista — 2026-12-09
+
+As bordas das grades e da confirmação agora acompanham a largura da conversa. O estoque usa quatro colunas em painéis largos e cinco nos estreitos, enquanto a venda usa cinco. Os 25 slots medem 37 × 37 px em 393 px de largura útil, com ícones ampliados. A confirmação continua visível na borda inferior do painel.
+
+Validação: 21 testes focados no Chromium, incluindo alinhamento, dimensões iguais, ausência de overflow em painéis de 414 × 670 px e 360 × 620 px e confirmação visível em altura de 435 px. Prévia conferida com os ícones do jogo.
+
+### Dupe de item por troca de equipamento pendente ressuscitada — 2026-12-09
+
+Corrigido o dupe reportado em vídeo (adaga duplicada após trocar arma durante a batalha e recarregar). `resolveBattle()` e o FLEE carregam o Character, chamam `applyPendingEquipmentChanges()` e depois salvam esse Character. O apply carregava a própria cópia, zerava `pendingEquipmentChanges` nela e salvava. O `save()` posterior do chamador, com a cópia antiga, regravava a troca pendente, porque o TypeORM compara com a linha do banco e não com o que o chamador leu. A troca então era reaplicada no fim de toda batalha. Numa troca legada (item guardado só no registro, sem `inventoryItemId`), cada reaplicação mandava a arma atual para um slot novo e recolocava o item na mão sem consumir nada. Se o jogador re-equipasse a outra arma, ganhava uma cópia por batalha. O staging também devolvia ao inventário um `previous` legado ressuscitado. O defeito existe desde a resolução transacional (outubro); trocas no formato novo (7/12) conservam itens, mas também ficavam presas. Agora o apply recebe o Character do chamador (`owner`) e zera o campo nessa instância; os dois chamadores em `battle.service.ts` passam `character`.
+
+Validação: o novo `apps/api/test/equipment-pending-resurrection.test.js` (repositório no estilo TypeORM: cópia na leitura, entidade inteira no save) falhou antes da correção. Uma variante sem a asserção do campo mostrou a Bronzebound recolocada na mão após re-equipar a Gilded. Depois da correção passa, assim como `equipment-pending-full-inventory`, `equipment-hand-swaps`, `solo-fairy-flee-cooldown` e `inventory-discard-lock`. `map-presence-cleanup` e `hand-equipment-mastery-contract` falham pelos mocks desatualizados (`queueRepo.createQueryBuilder`, `redis.set`), em código não alterado. Builds de shared e API ok. Entradas ressuscitadas já gravadas em produção são aplicadas mais uma vez no fim da próxima batalha após o deploy e então somem. Nenhuma migration, alteração de banco, push ou deploy.
+
 ### Painel compacto de comércio — 2026-12-09
 
 As duas grades de comércio ficam lado a lado, com 10 slots de estoque e 15 de venda no mesmo tamanho. O valor a receber e o botão de confirmação formam uma barra visível na borda inferior do painel quando há pilhas selecionadas. As pilhas selecionadas ficam a 20% de opacidade no inventário. A alteração de layout começa abaixo da conversa do NPC.

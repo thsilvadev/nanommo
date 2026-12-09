@@ -1408,7 +1408,7 @@ export class BattleService {
 
       this.applyResolvedFoodState(character, battle);
       this.advanceResourceRegenCheckpoint(character, battle.endAt);
-      const equipmentChanged = await this.equipmentService.applyPendingEquipmentChanges(character.id, manager);
+      const equipmentChanged = await this.equipmentService.applyPendingEquipmentChanges(character.id, manager, character);
       await characterRepo.save(character);
 
       // A failed capacity check discards only that drop; independent loot and
@@ -1823,7 +1823,7 @@ export class BattleService {
       intent.scheduleVersion = Math.max(0, Number(intent.scheduleVersion ?? 0)) + 1;
       intent.scheduledJobId = `travel-${characterId}-${Number(intent.generation ?? 0)}-${intent.scheduleVersion}`;
       character.travelIntent = intent;
-      const equipmentChanged = await this.equipmentService.applyPendingEquipmentChanges(character.id, manager);
+      const equipmentChanged = await this.equipmentService.applyPendingEquipmentChanges(character.id, manager, character);
       await characterRepo.save(character);
       await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, characterId, new Date(timestamp));
       const journalEvents = (Array.isArray(battle.log?.events) ? battle.log.events : []).filter((event: any) => Number(event?.tick ?? 0) <= Number(checkpoint.tick));

@@ -398,3 +398,7 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 ## Drop RNG streams must include the battle seed — 2026-12-07
 
 - Never key a reward/drop stream on `monsterId` + per-monster kill count alone. That count is shared by every character and reset by `resetEncounterSequence()` on every map exit/death, so the same kill numbers replay the same drops and the same equipment rolls for everyone. `resolveRewards()` threads the battle `seed` into `resolveDrops()`/`resolveGlobalItemDrops()`; any new reward roll must also derive from it.
+
+## Never save a Character after a helper loaded and saved its own copy — 2026-12-09
+
+- TypeORM has no identity map: two `findOne` calls return two objects, and `save()` writes every column that differs from the database row. If a helper loads its own Character, changes a column and saves, a caller that saves its earlier copy afterwards writes the old value back. That resurrected `pendingEquipmentChanges` after every battle and caused an item dupe. Helpers that run inside a flow which saves the Character afterwards must take that Character as a parameter and change it (see `applyPendingEquipmentChanges(…, owner)`). Test fakes that return the same object from every `findOne` hide this.

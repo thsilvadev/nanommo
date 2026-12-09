@@ -21,7 +21,7 @@ describe('Balance Storage template', () => {
 });
 
 describe('Vendor trade layout', () => {
-  it('fits both grids with equal slots and keeps confirmation visible in a short panel', () => {
+  it('aligns the trade grids to the conversation, fits 25 equal slots and keeps confirmation visible', () => {
     const saleRows = signal(Array.from({ length: 15 }, (_, index) => ({
       id: 'row-' + index, itemId: 'food_bread', quantity: 20,
     })));
@@ -57,26 +57,37 @@ describe('Vendor trade layout', () => {
     const fixture = TestBed.createComponent(VendorPanel);
     const panel: HTMLElement = fixture.nativeElement;
     Object.assign(panel.style, {
-      display: 'block', width: '360px', height: '620px', overflow: 'auto', padding: '9px',
+      display: 'block', width: '414px', height: '670px', overflow: 'auto', padding: '9px',
     });
     fixture.detectChanges();
 
     const stock = panel.querySelectorAll('#vendor-stock-list .vendor-slot');
     const sale = panel.querySelectorAll('#vendor-drop-list .vendor-slot');
     const button = panel.querySelector<HTMLButtonElement>('.vendor-sale-actions button')!;
+    const conversation = panel.querySelector('.npc-conversation')!.getBoundingClientRect();
+    for (const selector of ['.vendor-trade', '.vendor-sale-actions']) {
+      const bounds = panel.querySelector(selector)!.getBoundingClientRect();
+      expect(bounds.left).toBeCloseTo(conversation.left, 0);
+      expect(bounds.right).toBeCloseTo(conversation.right, 0);
+    }
     expect(stock.length).toBe(10);
     expect(sale.length).toBe(15);
     expect(stock[0].getBoundingClientRect().right).toBeLessThan(sale[0].getBoundingClientRect().left);
     for (const slot of [...Array.from(stock), ...Array.from(sale)]) {
       const { width, height } = slot.getBoundingClientRect();
-      expect(width).toBeGreaterThanOrEqual(26);
-      expect(width).toBeLessThanOrEqual(34);
+      expect(width).toBeGreaterThanOrEqual(36);
       expect(Math.abs(width - height)).toBeLessThan(1);
     }
     expect(Math.abs(stock[0].getBoundingClientRect().width - sale[0].getBoundingClientRect().width)).toBeLessThan(1);
     expect(sale[14].getBoundingClientRect().bottom).toBeLessThan(button.getBoundingClientRect().top);
     expect(button.getBoundingClientRect().bottom).toBeLessThan(panel.getBoundingClientRect().bottom);
-    expect(panel.scrollTop).toBe(0);
+    expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+
+    panel.style.width = '360px';
+    panel.style.height = '620px';
+    expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
 
     panel.style.height = '435px';
     expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
