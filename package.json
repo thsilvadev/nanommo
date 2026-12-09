@@ -18,7 +18,8 @@
     "lint": "pnpm -r lint",
     "db:migrate": "cd apps/api && pnpm db:migrate",
     "db:drop": "cd apps/api && pnpm db:drop",
-    "start": "docker-compose up"
+    "start": "docker-compose up",
+    "dev:local": "node scripts/dev/dev-local.js"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
