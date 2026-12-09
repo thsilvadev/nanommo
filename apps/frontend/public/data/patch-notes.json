@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.49",
+    "date": "2026-12-09T10:10:38.443Z",
+    "pr": 4,
+    "notes": {
+      "title": {
+        "pt": "Correção: dicas sobrepostas e textos de cura",
+        "en": "Fixed overlapping tooltips and healing text"
+      },
+      "body": {
+        "pt": "**Corrigido:** as dicas (tooltips) não se sobrepõem mais quando você troca rapidamente entre itens, habilidades, criação ou ícones de status. Ao abrir uma nova, a anterior fecha.\n\n**Descrições de cura** mais claras:\n- A observação sobre dano em alvos Sombra saiu do card de cura.\n- A descrição de Light of Heaven também não a menciona mais.\n\nOs efeitos de cura e de combate não mudaram.",
+        "en": "**Fixed:** tooltips no longer pile on top of each other when you quickly switch between items, skills, crafting or status icons. Opening a new one now closes the previous one.\n\n**Healing descriptions** are clearer:\n- The Shadow-target damage note is gone from the healing card.\n- The Light of Heaven description no longer mentions it.\n\nHealing and combat effects are unchanged."
+      }
+    }
+  },
+  {
     "version": "0.2.48",
     "date": "2026-12-09T09:24:48.087Z",
     "pr": 3,
