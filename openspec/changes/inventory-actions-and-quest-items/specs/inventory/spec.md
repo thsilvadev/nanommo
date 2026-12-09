@@ -5,7 +5,7 @@ The game SHALL stage up to 15 whole inventory stacks per selected vendor and com
 
 #### Scenario: Stage an inventory stack
 - **WHEN** the player drags a valid pile into the sale grid or selects Sell from Item Actions
-- **THEN** the pile appears immediately in the sale grid and remains at 80% opacity in Inventory until deselected or sold
+- **THEN** the pile appears immediately in the sale grid and remains at 20% opacity in Inventory until deselected or sold
 - **AND** opening confirmation shows the total without a network request
 
 #### Scenario: A selected stack changes before confirmation

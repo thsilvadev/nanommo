@@ -1,3 +1,9 @@
+### Painel compacto de comércio — 2026-12-09
+
+As duas grades de comércio ficam lado a lado, com 10 slots de estoque e 15 de venda no mesmo tamanho. O valor a receber e o botão de confirmação formam uma barra visível na borda inferior do painel quando há pilhas selecionadas. As pilhas selecionadas ficam a 20% de opacidade no inventário. A alteração de layout começa abaixo da conversa do NPC.
+
+Validação local: build de produção do frontend, teste de dimensões e visibilidade no Chromium Headless e inspeção de uma prévia com os ícones do jogo. O build mantém os avisos de tamanho do bundle inicial e de outros componentes CSS.
+
 ### Tooltip switching without overlap and healing copy — 2026-12-09
 
 Fixed tooltip ghosting introduced by the pointer-handoff delay: opening a tooltip now immediately closes the previous overlay across item, skill, crafting and status anchors. Hiding cancels pending positioning frames and refresh timers; destruction releases the active owner. The small handoff window still permits moving into the scrollable tooltip, without keeping multiple overlays visible. Removed the Shadow-damage disclosure from English/Portuguese healing tooltip copy and Light of Heaven catalogue descriptions; retained the missing-HP limit. Combat logic is unchanged.
