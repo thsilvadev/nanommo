@@ -392,8 +392,8 @@ export class BattleEngine {
     const accuracyBeforeWeaponPenalty = 79 + Math.floor(dex / 3) + Number(equipment?.accuracyModifier ?? 0);
     const accuracyMultiplier = Math.max(0, Number(equipment?.accuracyMultiplier ?? 1));
     const accuracy = Math.floor(accuracyBeforeWeaponPenalty * accuracyMultiplier);
-    const hpRegenPerTenTicks = 1 + Math.floor(vit / 2);
-    const spRegenPerTenTicks = 1 + Math.floor(int / 2);
+    const hpRegenPerTenTicks = 1 + Math.floor(vit / 20);
+    const spRegenPerTenTicks = 1 + Math.floor(int / 20);
     const critChance = 1 + Math.floor(luk * 0.3 * 10) / 10 + Number(equipment?.criticalChanceModifier ?? 0);
     return { maxHp, maxSp, atk, matk, def, mdefPercent, accuracy, evasion, critChance,
       attackSpeed, castTimeReduction, hpRegenPerTenTicks, spRegenPerTenTicks, agi, dex, luk, level: characterLevel };
