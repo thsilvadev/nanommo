@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.51",
+    "date": "2026-12-09T23:39:01.359Z",
+    "pr": 6,
+    "notes": {
+      "title": {
+        "pt": "Ajustes na loja e correção de equipamentos",
+        "en": "Merchant layout and equipment fixes"
+      },
+      "body": {
+        "pt": "**Lojista:** a grade de itens agora usa toda a largura da conversa com o NPC, os ícones ficaram maiores e os 25 espaços e a confirmação continuam fáceis de alcançar, mesmo em telas estreitas.\n\n- Corrigido: trocar equipamento antes de uma batalha podia fazer um item aparecer duplicado depois dela.",
+        "en": "**Merchant:** the item grid now uses the full width of the NPC conversation, the icons are bigger, and all 25 slots and the confirmation stay easy to reach on narrow screens.\n\n- Fixed: swapping equipment before a battle could make an item appear duplicated after it."
+      }
+    }
+  },
+  {
     "version": "0.2.50",
     "date": "2026-12-09T23:12:57.218Z",
     "pr": 5,
