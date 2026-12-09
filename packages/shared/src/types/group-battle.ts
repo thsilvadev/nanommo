@@ -6,7 +6,7 @@ export type TeamId = 'a' | 'b';
 export type BattleActorKind = 'character' | 'monster' | 'pet';
 export interface GridPosition { row: number; column: number }
 export interface GroupGambitCondition { id?: string; type?: string; params?: Record<string, string | number>; [key: string]: string | number | Record<string, string | number> | undefined }
-export interface GroupGambitAction { id?: string; type?: string; params?: Record<string, string | number>; skillId?: string; itemId?: string }
+export interface GroupGambitAction { id?: string; type?: string; params?: Record<string, string | number>; skillId?: string; skillRank?: number; itemId?: string }
 export interface GroupGambitLine { priority?: number; conditions?: GroupGambitCondition[]; condition?: GroupGambitCondition; action: GroupGambitAction }
 export type GroupGambitPage = { lines: GroupGambitLine[] } | GroupGambitLine[] | null;
 /** Catalog effects are data only; no executable callbacks can enter a snapshot. */
@@ -49,9 +49,9 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
 export type ActorEventPayload =
   | { type:'target'; previousTargetId?: ActorId }
   | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive' }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean }
-  | { type:'cast'; skillId:string; resolvesAtTick:number }
+  | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number }
   | { type:'regen'; hpGain:number; spGain:number }
   | { type:'lifecycle'; reason:'damage'|'status'|'revive'|'stalemate' };
 export interface BattleActorProjection { hp:number; sp:number; position:GridPosition; statusEffects:NonNullable<CombatantSnapshot['statusEffects']>; targetId?:ActorId }

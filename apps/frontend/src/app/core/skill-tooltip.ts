@@ -1,0 +1,65 @@
+/** Presentation only: describes base effects without predicting combat outcomes. */
+export interface SkillTooltipRow { label: string; values: (number | string)[]; unit?: string; icon?: string }
+export interface SkillTooltipModel { description: string; note: string; effects: SkillTooltipRow[]; metrics: SkillTooltipRow[] }
+export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
+  const t = (en: string, br: string) => pt ? br : en;
+  const e = skill.effect ?? {}, count = Number(skill.maxRank ?? 1);
+  const ranks = Array.from({length: count}, (_, i) => i + 1);
+  const effects: SkillTooltipRow[] = [], metrics: SkillTooltipRow[] = [];
+  const row = (label: string, fn: (rank: number) => number, unit = '') => effects.push({label, values: ranks.map(fn), unit});
+  let description = '', note = '';
+  switch (e.type) {
+    case 'magic_damage_light_wisp':
+      description = t('Deals Holy magic damage equal to half your Magic Attack, plus the bonus below.', 'Causa dano mágico Sagrado igual à metade do seu Ataque Mágico, mais o bônus abaixo.');
+      row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 20) * r); break;
+    case 'self_heal': case 'heal':
+      description = t(`Restores the HP below, plus 1% of the target’s maximum HP for every complete ${e.matkScaleDenominator ?? 20} Magic Attack you have.`, `Restaura o HP abaixo, mais 1% do HP máximo do alvo para cada ${e.matkScaleDenominator ?? 20} pontos completos do seu Ataque Mágico.`);
+      note = t('Shadow targets take this amount as pure damage instead. Healing is limited to missing HP.', 'Alvos de Sombra recebem essa quantidade como dano puro. A cura é limitada ao HP que falta.');
+      row(t('Healing','Cura'), r => Number(e.flatPerRank ?? 50) * r, ' HP'); break;
+    case 'magic_damage':
+      description = t('Deals magic damage equal to your Magic Attack, plus the bonus below.', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo.');
+      row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
+      if(e.burnChance) { row(t('Burn chance','Chance de Queimadura'), () => Number(e.burnChance) * 100, '%'); note = t('Burn follows the elemental status rules.', 'A Queimadura segue as regras de status elementais.'); } break;
+    case 'physical_damage':
+      description = Number(e.atkMultiplier ?? 1) === 1.1
+        ? t('Deals physical damage equal to 110% of your Attack, plus the bonus below, to the target and nearby foes.', 'Causa dano físico igual a 110% do seu Ataque, mais o bônus abaixo, ao alvo e inimigos próximos.')
+        : t('Deals physical damage equal to your Attack, plus the bonus below.', 'Causa dano físico igual ao seu Ataque, mais o bônus abaixo.');
+      row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
+      if(e.applyStatus === 'disarm') row(t('Disarm duration','Duração de Desarmar'), r => Number(e.statusDurationTicksByRank?.[r-1] ?? e.statusDurationTicks ?? 0) / 2, ' s'); break;
+    case 'blinkstrike':
+      description = t('Moves in front of the target and deals guaranteed physical damage equal to your Attack.', 'Move você para a frente do alvo e causa dano físico garantido igual ao seu Ataque.');
+      row(t('Attack damage','Dano do Ataque'), () => 100, '%'); break;
+    case 'physical_push':
+      description = t('Deals physical damage and pushes the target to the farthest reachable end of its row.', 'Causa dano físico e empurra o alvo até a extremidade alcançável mais distante da linha.');
+      row(t('Damage','Dano'), r => Number(e.damagePerRank ?? 25)*r);
+      note=t(`Reduces target Move Speed by ${Math.round((1-Number(e.targetMoveSpeedMultiplier??1))*100)}% for ${Number(e.targetDebuffDurationTicks??0)/2} seconds.`, `Reduz a Velocidade de Movimento do alvo em ${Math.round((1-Number(e.targetMoveSpeedMultiplier??1))*100)}% por ${Number(e.targetDebuffDurationTicks??0)/2} segundos.`); break;
+    case 'bleed_passive':
+      description=t('Successful basic attacks may apply Bleed.', 'Ataques básicos bem-sucedidos podem causar Sangramento.');
+      row(t('Bleed chance','Chance de Sangramento'), r=>Number(e.chancePerRank)*r*100,'%');
+      note=t(`Up to ${e.maxStacks} stacks; each stack deals ${e.damagePerStack} damage every ${Number(e.intervalTicks)/2} seconds.`, `Até ${e.maxStacks} acúmulos; cada um causa ${e.damagePerStack} de dano a cada ${Number(e.intervalTicks)/2} segundos.`); break;
+    case 'brutality_passive': description=t('Permanently increases Strength while this mastery is active.', 'Aumenta a Força enquanto esta maestria estiver ativa.'); row(t('Strength','Força'),r=>Number(e.strPerRank)*r); break;
+    case 'double_strike_passive': description=t('Each equipped Dagger can add one extra hit to a basic attack.', 'Cada Adaga equipada pode adicionar um golpe extra ao ataque básico.'); row(t('Chance per Dagger','Chance por Adaga'),r=>Number(e.chancePerRank)*r*100,'%'); break;
+    case 'fearless_focus_passive': description=t('Bow basic attacks gain Accuracy and Attack, with an additional bonus for each empty space to the target.', 'Ataques básicos com Arco ganham Precisão e Ataque, com um bônus adicional por espaço vazio até o alvo.'); row(t('Accuracy and Attack','Precisão e Ataque'),r=>Number(e.atkPerRank)*r); note=t(`Each empty space adds ${e.atkPerSpace} Attack and ${e.accuracyPerSpace} Accuracy.`, `Cada espaço vazio adiciona ${e.atkPerSpace} de Ataque e ${e.accuracyPerSpace} de Precisão.`); break;
+    case 'shield_bash_passive': description=t('An incoming basic attack that lands at melee distance may stun the attacker.', 'Um ataque básico recebido à distância corpo a corpo pode atordoar o atacante.'); row(t('Stun chance','Chance de Atordoamento'),r=>Number(e.chancePerRank)*r*100,'%'); note=t(`Stun lasts ${Number(e.stunDurationTicks)/2} seconds.`, `O Atordoamento dura ${Number(e.stunDurationTicks)/2} segundos.`); break;
+    case 'defense_buff': description=t('Temporarily increases Defense.', 'Aumenta temporariamente a Defesa.'); row(t('Defense bonus','Bônus de Defesa'),r=>Number(e.defBonusPerRank)*r); note=t(`Lasts ${Number(e.durationTicks)/2} seconds.`, `Dura ${Number(e.durationTicks)/2} segundos.`); break;
+    case 'arcane_dynamo_passive': description=t('Restores SP after each successful basic attack or active skill.', 'Restaura SP após cada ataque básico bem-sucedido ou skill ativa.'); row(t('SP restored','SP restaurado'),r=>Number(e.spRefundPerRank)*r); break;
+    case 'magic_barrier': description=t('Creates a barrier that absorbs magic damage.', 'Cria uma barreira que absorve dano mágico.'); row(t('Damage absorbed','Dano absorvido'),r=>Number(e.absorbPerRank)*r); note=t(`Lasts up to ${Number(e.durationTicks)/2} seconds.`, `Dura até ${Number(e.durationTicks)/2} segundos.`); break;
+    default: description=String(skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
+  }
+  if (!skill.maxRank) {
+    // Monster definitions have their own multipliers and descriptive contracts.
+    effects.length = 0; note = '';
+    const attack = skill.damageType === 'physical' ? t('Attack','Ataque') : t('Magic Attack','Ataque Mágico');
+    description = String(skill.description ?? skill.effectDescription ?? (e.dmgMult !== undefined
+      ? t(`Deals damage equal to ${e.dmgMult} times the caster's ${attack}.`, `Causa dano igual a ${e.dmgMult} vezes o ${attack} do conjurador.`)
+      : t('Uses a special ability.', 'Usa uma habilidade especial.')));
+  }
+  if(skill.kind !== 'passive') {
+    metrics.push({label:'SP', icon:'mana',values:ranks.map(r=>Number(skill.spCostByRank?.[r-1] ?? (skill.spCostPerRank !== undefined ? skill.spCostPerRank*r : skill.spCost ?? 0)))});
+    metrics.push({label:t('Cooldown','Recarga'),icon:'cooldown',unit:' s',values:ranks.map(r=>Number(skill.cooldownTicksByRank?.[r-1] ?? skill.cooldownTicks ?? 0)/2)});
+    metrics.push({label:t('Base cast time','Conjuração base'),icon:'cast',unit:' s',values:[Number(skill.baseCastTicks ?? 0)/2]});
+    const range = e.type === 'blinkstrike' ? t('Any','Qualquer') : skill.target === 'self' && skill.maxRange === undefined ? t('Self','Você') : Number(skill.maxRange ?? (skill.ranged ? 7 : 1));
+    metrics.push({label:t('Range','Alcance'),icon:'range',values:[range]});
+  }
+  return {description,note,effects,metrics};
+}

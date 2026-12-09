@@ -1,3 +1,23 @@
+### Selectable Gambit skill ranks and final review — 2026-12-09
+
+Use Skill now lists combined skill/level choices up to the learned rank, saves explicit skillRank and preserves unavailable saved choices with a warning after reset. Action-specific shared resolution uses the chosen cost/effect without mutating learned definitions/passives. Mana legality, pending casts, cooldown sharing and solo/shared history agree on the rank. Old unranked actions preserve maximum-learned behavior. Server page writes and queued intent acceptance/application validate owner mastery; existing JSON stores the new param without schema changes.
+
+Fresh review fixes were incorporated into their owning commits: action selector placement, monster-specific tooltip descriptions, solo casting-event rank projection, and tooltip keyboard departure. The second commit also includes the pointer-handoff regression test.
+
+Validation: shared/API/frontend builds passed with existing Angular CSS warnings. New combat/API/presentation tests and nine focused ChromeHeadless tests passed; strict OpenSpec validation and diff hygiene passed. Full frontend run: 816/822 passed; five unchanged party-resource-refresh mock failures and one strict arena timing failure (0.155 vs <0.15), with the latter passing in the focused rerun. Old gambit-sp-below legacy-alias test also fails in unchanged evaluateCondition code. Full details and exact failing scenarios in docs/validation/2026-12-09-skills-tooltips-ranks.md. No migration executed, database changes applied, merge, push or deploy. All three commits stay local.
+
+### Comparative skill tooltips — 2026-12-09
+
+Added a reusable skill card and presentation model with natural English/Portuguese effect explanations, rank comparisons and selected/pending rank highlights. All player skill families now have explicit effect rows, including Light of Heaven healing. Standardized SP/clock/base-cast/range metrics with small accessible icons and zero cooldown visibility. Mastery and monster skill tooltips reuse the card. Floating item, craft, status and skill tooltips share a responsive width cap and scrollable viewport limit.
+
+Validation: pure presentation regression passed across all player skills; 3 Angular component tests passed in ChromeHeadless; frontend production build passed with existing CSS warnings. Inspected a desktop preview generated from the actual presentation model/shared CSS; this is not a logged-in game session. No database mutation, migration execution or deployment.
+
+### Staff/Rod balance and Rod-only reset — 2026-12-09
+
+Implemented approved cast/damage/cost/cooldown values and reversed Rod prerequisites. New Light Wisp coefficients live in skill snapshots, preserving old replay defaults. Added a forward-only Rod-only respec migration plus unstarted affected solo chain invalidation; existing recovery reconciles jobs. Shared battles begin with frozen inputs and are preserved. Saved unlearned Gambit actions are retained and warned.
+
+Validation: shared/API/frontend production builds passed (existing Angular CSS budget warnings); rod-staff-balance.test.js and group-battle-engine.test.js passed. Migration SQL verified with an isolated QueryRunner recorder; no database used. No migration executed, no push/deploy, no browser visual check. Detailed rollout in docs/deployment/2026-12-09-rod-balance.md.
+
 ### Ambiente dev local em um comando (`pnpm dev:local`) — 2026-12-08
 
 - `pnpm dev:local` faz tudo em sequência:

@@ -641,6 +641,13 @@
         {
           "name": "skillId",
           "type": "skillRef"
+        },
+        {
+          "name": "skillRank",
+          "type": "number",
+          "min": 1,
+          "max": 5,
+          "optional": true
         }
       ],
       "requires": "skill unlocked in equipped weapon's tree, weapon equipped, off cooldown, enough SP"

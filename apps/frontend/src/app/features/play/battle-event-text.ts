@@ -1,7 +1,7 @@
 /** One readable vocabulary for live solo, shared and historical battle logs. */
 export function battleEventText(event: any, actor: string, target: string, name: (id: string, kind: string) => string): string {
   const e = { ...event, ...(event.payload ?? {}) };
-  const skill = e.skillId ? name(String(e.skillId), 'skill') : 'a skill';
+  const skill = (e.skillId ? name(String(e.skillId), 'skill') : 'a skill') + (e.skillRank !== undefined ? ` lv ${e.skillRank}` : '');
   const statusId = e.statusId ?? e.status ?? e.statusApplied;
   const status = statusId ? name(String(statusId), 'status') : 'an effect';
   switch (e.action) {

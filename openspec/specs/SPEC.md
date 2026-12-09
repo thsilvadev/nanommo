@@ -390,8 +390,8 @@ attackSpeed = 100 + floor(AGI * 2)
 castTimeReduction = floor(DEX * 2)
 evasion = 99 + floor(AGI / 3)
 accuracy = 79 + floor(DEX / 3) + equipmentAccuracyModifier + passiveAccuracyModifier
-hpRegenPerTenTicks = 1 + floor(VIT / 2)
-spRegenPerTenTicks = 1 + floor(INT / 2)
+hpRegenPerTenTicks = 1 + floor(VIT / 20)
+spRegenPerTenTicks = 1 + floor(INT / 20)
 critChance% = floor(LUK * 0.3 * 10) / 10
 
 Attack Speed is displayed as a rating where higher is faster. Attack Speed affects only the character's basic Attack gauge: active status penalties are subtracted from the rating, then the effective value is clamped to 0–800 and converted to the preparation curve in §7.2 (16 ticks at AS 0 down to zero at AS 800, plus a fixed two-tick lock). Cast Time Reduction is derived as floor(DEX × 2), with no +100 baseline; 100 CTR removes one tick from a character skill's base cast duration. Battle regeneration is recovered every 20 ticks (10 seconds); off-battle regeneration remains on globally aligned 10-second wall-clock boundaries.
@@ -1640,3 +1640,13 @@ Burn is defined in `status_effects.json`: `element: fire`, `damageType: magical`
 Flaming Treant is Earth. Its `monster_skill_flaming_pound` passive, Flaming Pound, has a 20% seeded chance after each landed basic attack against a surviving target to apply canonical Burn. It cannot proc on a miss, active skill or periodic tick; it does not consume an action, cast or Gambit. The physical/Earth basic strike and magical/Fire Burn remain distinct. Register the passive through `passiveSkills`, with its established skill icon/tooltip presentation and source attribution in status events.
 
 New immutable encounter inputs carry `elementalRulesVersion: 1`. Replays of stored V2 inputs without this marker retain pre-change elemental rules. Solo FLEE uses the stored `v2Input` where available instead of rebuilding an encounter from current catalogues.
+
+### Staff/Rod rebalance — 2026-12-09
+
+Current skill catalogue supersedes earlier Light Wisp formulas: Fire Ball/Fire Blast base casts are 5/8 seconds. Rod starts with Light of Heaven (rank 5 prerequisite for Light Wisp). Light Wisp deals half Magic Attack plus 20 per rank with a 6-second base cast and no SP-derived damage bonus. Light of Heaven has a 4-second base cast, zero cooldown at every rank, and costs 30 SP per rank. Its healing remains 50 per rank plus 1% of the target maximum HP per complete 20 caster MATK. CTR reduces effective cast duration. The one-time Rod-only allocation reset preserves all mastery levels and XP, refunds spent Rod points, and keeps saved Gambits with a missing-skill warning. Historical snapshots retain their original Light Wisp coefficients. See docs/deployment/2026-12-09-rod-balance.md for the stopped-consumer rollout.
+
+### Comparative tooltips and Gambit skill levels — 2026-12-09
+
+Skill cards describe effects in natural English/Portuguese, compare ranks with selected/pending highlights, and consistently show labelled SP, cooldown (including zero), base cast time and range. All floating item/status/crafting/skill overlays share responsive width and viewport height limits. Monster skills retain their own effect descriptions.
+
+Use Skill offers `Skill name lv X` for each learned active rank. New actions persist integer `params.skillRank`; server writes and deferred intent application validate the owner mastery. Combat resolves cost and rank-dependent effects per action without changing learned passives; cooldown remains shared by skill ID. New cast/action events retain the used rank. Explicit unavailable ranks remain visible and warned, and combat skips them. Legacy actions without a selected rank keep their learned-rank behavior. Gambit JSON needs no schema migration. See docs/validation/2026-12-09-skills-tooltips-ranks.md for verification and existing test limitations.
