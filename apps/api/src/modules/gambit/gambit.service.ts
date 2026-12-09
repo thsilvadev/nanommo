@@ -2,7 +2,8 @@ import { normalizeElement, GAMBIT_ITEM_TARGETS, itemTargetError, legacyItemTarge
 import { Injectable, BadRequestException, NotFoundException, forwardRef, Inject } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Repository, EntityManager } from 'typeorm';
+import { WeaponProficiency } from '../../database/entities/weapon-proficiency.entity';
 import { GambitPage } from '../../database/entities/gambit-page.entity';
 import { Character } from '../../database/entities/character.entity';
 import { DataService } from '../data/data.service';
@@ -109,6 +110,7 @@ export class GambitService {
     for (const spec of catalog.params ?? []) {
       const value = params[spec.name];
 
+      if (value === undefined && spec.optional) continue;
       if (value === undefined || value === null || value === '') {
         errors.push({
           path: `${path}.${spec.name}`,
@@ -281,10 +283,19 @@ export class GambitService {
    * line fails validation - never silently drop invalid lines."
    * Throws before any repository write happens.
    */
-  async assertValidGambitPage(lines: any): Promise<void> {
+  async assertValidGambitPage(lines: any, characterId?: string, manager?: EntityManager): Promise<void> {
     const result = await this.validateGambitPage(lines);
 
-    if (!result.valid) {
+    const explicit = Array.isArray(lines) ? lines.map((line: any, index: number) => ({line,index,params:GambitService.readParams(line?.action)})).filter((entry: any) => entry.line?.action?.id === 'use_skill' && entry.params.skillRank !== undefined) : [];
+    const rows = explicit.length && characterId ? await (manager ?? this.characterRepo.manager).getRepository(WeaponProficiency).findBy({characterId}) : [];
+    for (const {params,index} of explicit) {
+      const skill = Object.values(this.dataService.getSkillTrees()?.trees ?? {}).flat().find((s: any) => s.id === params.skillId) as any;
+      const learned = Number(rows.find(row => row.weaponType === skill?.category)?.skillRanks?.[params.skillId] ?? 0);
+      if (typeof params.skillRank !== 'number' || !Number.isInteger(params.skillRank) || params.skillRank < 1 || params.skillRank > learned || skill?.kind !== 'active') {
+        result.errors.push({path:`lines[${index}].action.skillRank`,message:'Skill rank must be a learned active rank for this character'});
+      }
+    }
+    if (result.errors.length) {
       throw new BadRequestException({
         statusCode: 400,
         error: 'Bad Request',
@@ -365,7 +376,7 @@ export class GambitService {
     }
 
     const lines = pageData.lines ?? [];
-    await this.assertValidGambitPage(lines);
+    await this.assertValidGambitPage(lines, characterId);
     const canonicalLines = this.canonicalizeLines(lines);
 
     // If slotIndex is provided, upsert (update or create)
@@ -465,7 +476,7 @@ export class GambitService {
     }
 
     if (pageData.lines !== undefined) {
-      await this.assertValidGambitPage(pageData.lines);
+      await this.assertValidGambitPage(pageData.lines, characterId);
       page.lines = this.canonicalizeLines(pageData.lines);
     }
 

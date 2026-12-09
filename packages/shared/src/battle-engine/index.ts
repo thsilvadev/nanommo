@@ -1,3 +1,5 @@
+import { actionSkillDefinition } from './action-skill';
+export { actionSkillDefinition } from './action-skill';
 import { elementalMultiplier, normalizeElement, basicAttackElementMultiplier, type BasicAttackElement } from '../elements';
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
 import { Mulberry32 } from './prng';
@@ -226,7 +228,9 @@ export class GambitEvaluator {
         // off cooldown
         if ((cooldowns[`skill:${skillId}`] ?? 0) > 0) return false;
         // enough SP
-        const spCost = Number(self.skillDefs?.[skillId]?.spCost ?? 0);
+        const definition = actionSkillDefinition(self, action);
+        if (!definition && params.skillRank !== undefined) return false;
+        const spCost = Number(definition?.spCost ?? 0);
         if (self.sp < spCost) return false;
         return true;
       }
@@ -636,7 +640,7 @@ export class BattleEngine {
     let castGauge = 0;
     let monsterAttackGauge = 0;
     let pendingMonsterCast: { skillId: string; castStartedAtTick: number; resolutionTick: number } | null = null;
-    let pendingCharacterCast: { skillId: string; castStartedAtTick: number; resolutionTick: number } | null = null;
+    let pendingCharacterCast: { skillId: string; skillRank?: number; castStartedAtTick: number; resolutionTick: number } | null = null;
     let tick = 0;
     let stoppedAtCheckpoint = false;
 
@@ -955,8 +959,9 @@ export class BattleEngine {
 
 
     // Shared character-skill effect resolver. It runs only when an accepted cast reaches its resolution tick.
-    const resolveCharacterSkill = (skillId: string): void => {
-              const def = self.skillDefs?.[skillId] ?? {};
+    const resolveCharacterSkill = (skillId: string, skillRank?: number): void => {
+              const def = actionSkillDefinition(self, {skillId, skillRank});
+              if (!def) return;
               const rank = Math.max(1, Number(def.masteryRank ?? 1));
               const effect = def.effect ?? {};
               const spCost = Math.max(0, Number(def.spCost ?? 0));
@@ -1211,7 +1216,7 @@ export class BattleEngine {
           pendingCharacterCast = null;
           resolvingCastStartedAtTick = pending.castStartedAtTick;
           try {
-            resolveCharacterSkill(pending.skillId);
+            resolveCharacterSkill(pending.skillId, pending.skillRank);
           } finally {
             resolvingCastStartedAtTick = null;
           }
@@ -1225,7 +1230,7 @@ export class BattleEngine {
         );
         if (characterCastChoice?.action?.id === 'use_skill' && (self.castLockTicks ?? 0) <= 0) {
           const skillId = String(characterCastChoice.action.skillId ?? characterCastChoice.action.params?.skillId ?? '');
-          const skillDef: any = self.skillDefs?.[skillId] ?? {};
+          const skillDef: any = actionSkillDefinition(self, characterCastChoice.action) ?? {};
           const effectType = String(skillDef.effect?.type ?? '');
           const selfTargetSkill = skillDef.target === 'self'
             || ['self_heal', 'defense_buff', 'magic_barrier', 'arcane_dynamo_passive'].includes(effectType);
@@ -1245,10 +1250,11 @@ export class BattleEngine {
             castGauge = 0;
             characterSkillActsThisTick = true;
             if (effectiveTicks === 0) {
-              resolveCharacterSkill(skillId);
+              resolveCharacterSkill(skillId, (characterCastChoice.action.params?.skillRank ?? characterCastChoice.action.skillRank));
             } else {
               pendingCharacterCast = {
                 skillId,
+                skillRank: (characterCastChoice.action.params?.skillRank ?? characterCastChoice.action.skillRank),
                 castStartedAtTick: tick,
                 resolutionTick: tick + effectiveTicks,
               };

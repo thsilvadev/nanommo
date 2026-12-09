@@ -1,6 +1,6 @@
 # Skills, tooltips and selectable Gambit ranks
 
-Status: proposed design for review; no product implementation yet.
+Status: approved by the user and implemented in three ordered commits; see docs/validation/2026-12-09-skills-tooltips-ranks.md.
 
 ## Intent and delivery
 

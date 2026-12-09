@@ -62,12 +62,11 @@
                                         <option value="">Select item...</option>
                                         <option *ngFor="let item of itemOptionsForLine(line)" [value]="item.id">{{item.name}}{{!notifications.hasAcknowledged(itemDiscoveryKey(item.id)) ? ' •' : ''}}
                                         </option>
-                                    </select><select *ngSwitchCase="'skillRef'"
-                                        [ngModel]="paramValue(line.action,spec.name)"
-                                        (ngModelChange)="setParam(line.action,spec.name,$event);selectDiscoveredOption('skill',$event)">
+                                    </select><select *ngSwitchCase="'skillRef'" class="skill-rank-selector"
+                                        [value]="skillChoiceValue(line)"
+                                        (change)="selectSkillChoice(line,$any($event.target).value)">
                                         <option value="">Select skill...</option>
-                                        <option *ngFor="let skill of skillOptions(line)" [value]="skill.id">{{skill.name}}{{!notifications.hasAcknowledged(skillDiscoveryKey(skill.id)) ? ' •' : ''}}
-                                        </option>
+                                        <option *ngFor="let choice of skillChoicesForLine(line); trackBy:skillChoiceKey" [value]="choice.key" [selected]="choice.key === skillChoiceValue(line)">{{choice.label}}{{!notifications.hasAcknowledged(skillDiscoveryKey(choice.skillId)) ? ' •' : ''}}</option>
                                     </select><input *ngSwitchDefault [type]="spec.type==='number'?'number':'text'" [attr.min]="spec.min??null"
                                         [ngModel]="paramValue(line.action,spec.name)"
                                         (ngModelChange)="setParam(line.action,spec.name,valueForInput(spec,$event))"></ng-container></label></ng-container>

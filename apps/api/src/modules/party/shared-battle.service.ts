@@ -245,6 +245,7 @@ export class SharedBattleService {
       }
       await this.inventory.validateQueuedConsumable(id,String(payload.itemId??''),ctx.manager,ctx.now,payload.inventoryItemId);
     }
+    if(kind==='gambit_update' && payload.lines!==undefined)await this.gambits.assertValidGambitPage(payload.lines,id,ctx.manager);
     if(kind==='split_stack')payload=await this.inventory.validateQueuedSplit(id,payload.inventoryItemId,payload.quantity,ctx.manager);
     const count=Number((await ctx.manager.query(`SELECT count(*) AS n FROM character_action_intents WHERE "characterId"=$1 AND status='pending'`,[id]))[0].n);if(count>=32)throw new BadRequestException({code:'ACTION_QUEUE_FULL',message:'Too many pending actions'});
     const sequence=Number((await ctx.manager.query('SELECT coalesce(max(sequence),0)+1 AS n FROM character_action_intents WHERE "characterId"=$1',[id]))[0].n);
@@ -331,7 +332,7 @@ export class SharedBattleService {
         }
         if (p.lines !== undefined) {
           if (!Array.isArray(p.lines) || p.lines.length > 20) throw new BadRequestException('Invalid Gambit lines');
-          await this.gambits.assertValidGambitPage(p.lines);
+          await this.gambits.assertValidGambitPage(p.lines, id, ctx.manager);
           page.lines = this.gambits.canonicalizeLines(p.lines);
         }
         await ctx.manager.getRepository(GambitPage).save(page);

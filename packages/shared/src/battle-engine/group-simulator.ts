@@ -1,3 +1,4 @@
+import { actionSkillDefinition } from './action-skill';
 import { consumableCooldownKey } from './combat-timers';
 import { elementalMultiplier, basicAttackElementMultiplier, normalizeElement } from '../elements';
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
@@ -127,7 +128,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(Number(e.burnChance??0)>0&&target.hp>0&&stream(self,`burn:${skillId}:${target.id}`).chance(Number(e.burnChance)))applyStatus(self,target,'burn',elementalRules?undefined:Number(e.burnDurationTicks??50),{sourceSkillId:skillId,...(elementalRules?{}:{damagePerTick:Math.floor(self.matk/5),damageIntervalTicks:Number(e.burnIntervalTicks??10),nextDamageAtTick:tick+Number(e.burnIntervalTicks??10)})});
   };
   const resolveSkill=(self:BattleActorState,action:GroupGambitAction,target:BattleActorState)=>{
-    const skillId=String(actionParams(action).skillId);const def:CombatSkillDefinition=self.skillDefs?.[skillId]??definitions.skills?.[skillId]??{};const e=def.effect??{type:''};const rank=Math.max(1,Number(def.masteryRank??1));
+    const skillId=String(actionParams(action).skillId);const def:CombatSkillDefinition|null=actionSkillDefinition(self,action)??(self.kind==='monster'?definitions.skills?.[skillId]??null:null);if(!def)return;const e=def.effect??{type:''};const rank=Math.max(1,Number(def.masteryRank??1));const rankEvent=actionParams(action).skillRank!==undefined?{skillRank:rank}:{};
     const baseCost=Number(def.spCost??0);const dynamoRank=Number(self.skillDefs?.arcane_dynamo?.masteryRank??0);const spCost=Math.max(0,baseCost);if(self.sp<spCost)return;
     const spBefore=self.sp;self.sp-=spCost;self.cooldowns![`skill:${skillId}`]=Math.max(0,Number(def.cooldownTicks??0))+(Number(def.cooldownTicks??0)>0?1:0);
     const hpBefore=target.hp;let dealt=0;let holyBurn=false;const type=String(e.type??'');
@@ -179,7 +180,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         if(gridKey(from)!==gridKey(target.position)){record(self,[target],'move',{type:'move',from,to:{...target.position},reason:'push'});if(e.targetDebuffOnSuccessfulPush)applyStatus(self,target,String(e.targetDebuffOnSuccessfulPush),Number(e.targetDebuffDurationTicks??12),{sourceSkillId:skillId,moveSpeedMultiplier:Number(e.targetMoveSpeedMultiplier??0.2)});}
       }
     }
-    record(self,[target],'use_skill',{type:'action',skillId,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
+    record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
     if(target.team!==self.team&&target.hp>0){const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
     if(target.hp<=0)death(target);if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
@@ -300,11 +301,11 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       // Replay old immutable inputs with their passive definition; new encounters use the active Gambit skill.
       if(actor.definitionId==='mon_arcanewisp'&&self.skillDefs?.monster_skill_magic_reflection?.kind==='passive'&&self.sp<Number(self.skillDefs?.monster_skill_arcane_surge?.spCost??60)&&!hasStatus(self,'silence')&&!hasStatus(self,'magic_reflection'))applyStatus(self,self,'magic_reflection',30,{reflectPercent:30,sourceSkillId:'monster_skill_magic_reflection'});
       if(cast?.action.id==='use_skill'&&Number(self.castLockTicks??0)<=0) {
-        const skillId=String(actionParams(cast.action).skillId);const def:CombatSkillDefinition=self.skillDefs?.[skillId]??definitions.skills?.[skillId]??{};const range=Math.max(0,Number(def.maxRange??(def.ranged?7:1))-1);
+        const skillId=String(actionParams(cast.action).skillId);const def:CombatSkillDefinition=actionSkillDefinition(self,cast.action)??definitions.skills?.[skillId]??{};const range=Math.max(0,Number(def.maxRange??(def.ranged?7:1))-1);
         setTarget(self,cast.target);
         if(!inRange(self,cast.target,range)&&def.effect?.type!=='blinkstrike')approach(self,cast.target,range);
         else {const ticks=actor.kind==='monster'?Math.max(0,Number(def.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS)):effectiveSkillCastTicks(def.baseCastTicks,Number(self.castTimeReduction??self.dex*2)*multiplyStatus(self,'castTimeReductionMultiplier'));self.attackGauge=0;self.castGauge=0;
-          if(ticks===0)resolveSkill(self,cast.action,cast.target);else {self.pendingCast={action:JSON.parse(JSON.stringify(cast.action)),targetId:cast.target.id,resolvesAtTick:tick+ticks,startedAtTick:tick};record(self,[cast.target],'cast_start',{type:'cast',skillId,resolvesAtTick:tick+ticks});}continue;}
+          if(ticks===0)resolveSkill(self,cast.action,cast.target);else {self.pendingCast={action:JSON.parse(JSON.stringify(cast.action)),targetId:cast.target.id,resolvesAtTick:tick+ticks,startedAtTick:tick};record(self,[cast.target],'cast_start',{type:'cast',skillId,...(actionParams(cast.action).skillRank!==undefined?{skillRank:Number(actionParams(cast.action).skillRank)}:{}),resolvesAtTick:tick+ticks});}continue;}
       }
       if(Number(self.attackLockTicks??0)<=0) {
         let penalty=0;for(const s of self.statusEffects??[]){const def=definitions.statuses?.[statusId(s)]??{};penalty+=Number(def.attackSpeedPenaltyPerStack??def.attackSpeedPenalty??s.attackSpeedPenalty??0);}
