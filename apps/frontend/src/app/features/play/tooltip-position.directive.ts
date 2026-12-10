@@ -13,7 +13,7 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
   private floating: HTMLElement | null = null;
   private raf = 0;
   private pointer = { x: 0, y: 0 };
-  private liveContentTimer: ReturnType<typeof setInterval> | null = null;
+  private contentObserver: MutationObserver | null = null;
   private enabled = true;
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -110,24 +110,25 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
     this.floating.innerHTML = tooltip.innerHTML;
     this.floating.style.display = 'grid';
     this.floating.style.visibility = 'hidden';
-    if (!this.liveContentTimer) {
-      this.liveContentTimer = setInterval(() => {
-        if (!this.floating || this.floating.style.display === 'none') return;
-        this.floating.innerHTML = tooltip?.innerHTML || '';
-        this.position();
-      }, 250);
-    }
+    this.contentObserver?.disconnect();
+    this.contentObserver = new MutationObserver(() => {
+      if (!this.floating || TooltipPositionDirective.active !== this) return;
+      const previousScroll = this.floating.scrollTop;
+      this.floating.innerHTML = tooltip.innerHTML;
+      this.floating.scrollTop = previousScroll;
+      this.position();
+    });
+    this.contentObserver.observe(tooltip, { subtree: true, childList: true, characterData: true, attributes: true });
     this.position();
   }
 
   private position() {
     if (!this.floating || TooltipPositionDirective.active !== this) return;
-    if (this.raf) cancelAnimationFrame(this.raf);
+    if (this.raf) return;
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
       if (!this.floating || TooltipPositionDirective.active !== this) return;
       const el = this.floating, margin = 10, gap = 14;
-      el.style.left = '0px'; el.style.top = '0px';
       const rect = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       const x = this.pointer.x, y = this.pointer.y;
       const right = x + gap, left = x - rect.width - gap;
@@ -144,10 +145,8 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
     this.cancelHide();
     if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
     if (TooltipPositionDirective.active === this) TooltipPositionDirective.active = null;
-    if (this.liveContentTimer) {
-      clearInterval(this.liveContentTimer);
-      this.liveContentTimer = null;
-    }
+    this.contentObserver?.disconnect();
+    this.contentObserver = null;
     if (this.floating) {
       this.floating.style.display = 'none';
       this.floating.style.visibility = 'hidden';
@@ -166,7 +165,6 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
     document.removeEventListener('nm:drag-start', this.onDragStart);
     document.removeEventListener('nm:drag-end', this.onDragEnd);
     if (this.raf) cancelAnimationFrame(this.raf);
-    if (this.liveContentTimer) clearInterval(this.liveContentTimer);
     this.floating?.remove();
   }
 }

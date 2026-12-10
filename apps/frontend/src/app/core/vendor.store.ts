@@ -2,7 +2,7 @@ import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { ApiService } from './api.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { CatalogService } from './catalog.service';
-import { TownNpc, VendorStockItem, NpcDialogueState, instanceNpcPayment } from '@nanommo/shared';
+import { TownNpc, VendorStockItem, NpcDialogueState, instanceNpcPayment, VENDOR_TRADE_SLOTS } from '@nanommo/shared';
 import { LocaleService } from './locale.service';
 import { GameAudioService } from '../shared/game-audio.service';
 import { BrowserNotificationsService } from './browser-notifications.service';
@@ -619,8 +619,8 @@ export class VendorStore {
       return;
     }
     const stacks = this.liveSales()[vendorId] ?? [];
-    if (stacks.length >= 15) {
-      this.notices.error(this.t('You can sell up to 15 stacks at once.'));
+    if (stacks.length >= VENDOR_TRADE_SLOTS) {
+      this.notices.error(this.t(`You can sell up to ${VENDOR_TRADE_SLOTS} stacks at once.`));
       return;
     }
     if (this.selectedNpcId() !== vendorId) this.selectNpc(vendorId);

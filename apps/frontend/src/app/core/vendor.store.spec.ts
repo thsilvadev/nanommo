@@ -293,16 +293,16 @@ describe('Whole-stack Vendor sales', () => {
     store.selectedNpcId.set(william.id);
   });
 
-  it('stages 15 whole stacks and opens the confirmation without a request', () => {
+  it('stages 12 whole stacks and opens the confirmation without a request', () => {
     stacks.forEach(stack => store.stageSale(stack.id));
-    expect(store.saleRows().length).toBe(15);
+    expect(store.saleRows().length).toBe(12);
     expect(store.isStaged(stacks[0].id)).toBeTrue();
-    expect(store.isStaged(stacks[15].id)).toBeFalse();
-    expect(store.saleTotal()).toBe(240);
+    expect(store.isStaged(stacks[12].id)).toBeFalse();
+    expect(store.saleTotal()).toBe(156);
     store.reviewSale();
-    expect(store.saleConfirmation()?.expectedGold).toBe(240);
+    expect(store.saleConfirmation()?.expectedGold).toBe(156);
     store.closeSaleConfirmation();
-    expect(store.saleRows().length).toBe(15);
+    expect(store.saleRows().length).toBe(12);
     expect(post).not.toHaveBeenCalled();
   });
 

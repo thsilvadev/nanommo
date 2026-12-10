@@ -7,7 +7,7 @@ import { InventoryStore, CharacterStore } from '../../core/game.store';
 import { CatalogService } from '../../core/catalog.service';
 
 describe('Balance Storage template', () => {
-  it('renders fifteen Storage slots and keeps vendor stock at ten', () => {
+  it('renders fifteen Storage slots and keeps vendor stock at twelve', () => {
     const vendor: any = new Proxy({ localized:(_row:any,_field:string,fallback:any)=>fallback ?? '', questSpeechOverride:signal(null),questInteraction:signal(null), selectedNpc: signal({id:'storage',name:'Storage',types:['storage']}), warehouse:signal([]), modal:signal(null), error:signal(null), busy:signal(false), t:(x:string)=>x, itemName:()=>'', stock:signal([]), loading:signal(false), selectedNpcId:signal('storage'), dialogue:signal(null), cookingState:signal(null), professionState:signal(null), refinementState:signal(null), npcs:signal([]), character:{character:signal({gold:0})} },{get:(target:any,key)=>key in target ? target[key] : ()=>null});
     TestBed.configureTestingModule({imports:[VendorPanel],providers:[
       {provide:TownStore,useValue:{isNpcNearby:()=>true, selectedNpcId:signal('storage')}},{provide:VendorStore,useValue:vendor},{provide:InventoryStore,useValue:{items:signal([]),draggedItemId:signal(null)}},
@@ -15,14 +15,14 @@ describe('Balance Storage template', () => {
     ]});
     const fixture=TestBed.createComponent(VendorPanel);fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.storage-grid .vendor-slot').length).toBe(15);
-    expect(fixture.componentInstance.slots.length).toBe(10);
+    expect(fixture.componentInstance.slots.length).toBe(12);
     expect(fixture.nativeElement.textContent).toContain('15 slots');
   });
 });
 
 describe('Vendor trade layout', () => {
-  it('aligns the trade grids to the conversation, fits 25 equal slots and keeps confirmation visible', () => {
-    const saleRows = signal(Array.from({ length: 15 }, (_, index) => ({
+  it('aligns the trade grids to the conversation, fits 24 equal slots and keeps confirmation visible', () => {
+    const saleRows = signal(Array.from({ length: 12 }, (_, index) => ({
       id: 'row-' + index, itemId: 'food_bread', quantity: 20,
     })));
     const reviewSale = jasmine.createSpy('reviewSale');
@@ -31,7 +31,7 @@ describe('Vendor trade layout', () => {
         id: 'william', name: 'William', types: ['vendor'],
         greeting: 'Welcome, traveler! Take a look at my wares.',
       }),
-      stock: signal(Array.from({ length: 10 }, (_, index) => ({
+      stock: signal(Array.from({ length: 12 }, (_, index) => ({
         slotIndex: index, itemId: 'food_bread', buyPrice: 15, infiniteStock: true,
       }))),
       saleRows, reviewSale, saleTotal: signal(600), selling: signal(false),
@@ -70,16 +70,18 @@ describe('Vendor trade layout', () => {
       expect(bounds.left).toBeCloseTo(conversation.left, 0);
       expect(bounds.right).toBeCloseTo(conversation.right, 0);
     }
-    expect(stock.length).toBe(10);
-    expect(sale.length).toBe(15);
+    expect(stock.length).toBe(12);
+    expect(sale.length).toBe(12);
     expect(stock[0].getBoundingClientRect().right).toBeLessThan(sale[0].getBoundingClientRect().left);
     for (const slot of [...Array.from(stock), ...Array.from(sale)]) {
       const { width, height } = slot.getBoundingClientRect();
       expect(width).toBeGreaterThanOrEqual(36);
       expect(Math.abs(width - height)).toBeLessThan(1);
     }
+    expect(stock[4].getBoundingClientRect().top).toBeGreaterThan(stock[0].getBoundingClientRect().top);
+    expect(sale[4].getBoundingClientRect().top).toBeGreaterThan(sale[0].getBoundingClientRect().top);
     expect(Math.abs(stock[0].getBoundingClientRect().width - sale[0].getBoundingClientRect().width)).toBeLessThan(1);
-    expect(sale[14].getBoundingClientRect().bottom).toBeLessThan(button.getBoundingClientRect().top);
+    expect(sale[11].getBoundingClientRect().bottom).toBeLessThan(button.getBoundingClientRect().top);
     expect(button.getBoundingClientRect().bottom).toBeLessThan(panel.getBoundingClientRect().bottom);
     expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
     expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
@@ -94,5 +96,12 @@ describe('Vendor trade layout', () => {
     expect(panel.scrollTop).toBe(0);
     button.click();
     expect(reviewSale).toHaveBeenCalledTimes(1);
+
+    panel.style.height = '790px';
+    saleRows.set([]);
+    fixture.detectChanges();
+    expect(button.disabled).toBeTrue();
+    const footer = button.parentElement!.getBoundingClientRect();
+    expect(panel.getBoundingClientRect().bottom - footer.bottom).toBeCloseTo(9, 0);
   });
 });

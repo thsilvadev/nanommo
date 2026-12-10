@@ -1,3 +1,9 @@
+### Lojista 4 × 3 e custo de eventos no frontend — 2026-12-10
+
+Estoque e seleção de venda agora têm 12 slots cada, em quatro colunas de três, com barra de confirmação ancorada ao rodapé e botão desativado com a seleção vazia. A API e o frontend usam o mesmo limite de venda.
+
+O inventário só escuta movimentos do ponteiro durante um arraste e registra esse listener fora da zona do Angular. A tooltip copia seu conteúdo quando a origem muda, sem recriar o DOM por intervalo fixo. Os dois caminhos precediam as alterações recentes de venda. As regressões medem os eventos e as substituições de nós no Chromium local. FPS em produção ainda não foi medido.
+
 ### Alinhamento e legibilidade do lojista — 2026-12-09
 
 As bordas das grades e da confirmação agora acompanham a largura da conversa. O estoque usa quatro colunas em painéis largos e cinco nos estreitos, enquanto a venda usa cinco. Os 25 slots medem 37 × 37 px em 393 px de largura útil, com ícones ampliados. A confirmação continua visível na borda inferior do painel.
