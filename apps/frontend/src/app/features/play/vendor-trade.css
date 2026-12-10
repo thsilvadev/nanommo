@@ -1,17 +1,28 @@
-.vendor-trade {
-  --vendor-slot-gap: 4px;
-  --vendor-slot-limit: clamp(36px, 4.8dvh, 46px);
+:host(.has-vendor-trade) {
+  display: flex;
+  flex: 1 0 auto;
+}
+
+:host(.has-vendor-trade) .vendor-panel {
   container: vendor-trade / inline-size;
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+
+:host(.has-vendor-trade) .vendor-panel > * {
+  flex-shrink: 0;
+}
+
+.vendor-trade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-block-start: 8px;
+  margin-block: 8px 6px;
 }
 
 .vendor-trade-section {
-  --vendor-columns: 4;
-  /* Account for the gaps before sharing the remaining width by column count. */
-  flex: var(--vendor-columns) 1 calc((var(--vendor-columns) - 1) * var(--vendor-slot-gap));
-  box-sizing: content-box;
   min-inline-size: 0;
   padding: 5px;
   border: 1px solid #493521;
@@ -19,7 +30,6 @@
 }
 
 .vendor-trade-sale {
-  --vendor-columns: 5;
   border-color: #705532;
   background: #231a11;
 }
@@ -31,19 +41,27 @@
 }
 
 .vendor-trade .vendor-grid {
-  grid-template-columns: repeat(var(--vendor-columns), minmax(0, var(--vendor-slot-limit)));
-  gap: var(--vendor-slot-gap);
+  grid-template-columns: repeat(4, minmax(0, clamp(36px, calc((100dvh - 590px) / 3), 54px)));
+  gap: 4px;
 }
 
 @container vendor-trade (max-width: 365px) {
+  .vendor-trade {
+    margin-block: 4px;
+  }
+
   .vendor-trade-section {
-    --vendor-columns: 5;
     padding: 4px;
   }
 
   .vendor-section-label {
-    margin-block-end: 4px;
+    margin-block-end: 3px;
     font-size: 12px;
+  }
+
+  .vendor-trade .vendor-grid {
+    grid-template-columns: repeat(4, minmax(0, 28px));
+    row-gap: 3px;
   }
 }
 
@@ -135,7 +153,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-top: 6px;
+  margin-block: auto 0;
   padding: 5px 6px;
   border: 1px solid #8f6a36;
   background: #2e2114;
@@ -172,7 +190,27 @@
   background: #ecc47a;
 }
 
-.vendor-sale-actions button:disabled,
+@container vendor-trade (max-width: 365px) {
+  .vendor-sale-actions {
+    padding-block: 3px;
+  }
+
+  .vendor-sale-total strong {
+    font-size: 14px;
+  }
+
+  .vendor-sale-actions button {
+    min-block-size: 30px;
+  }
+}
+
+.vendor-sale-actions button:disabled {
+  border-color: #605449;
+  background: #403830;
+  color: #b7a99b;
+  cursor: default;
+}
+
 .vendor-sale-item:disabled {
   opacity: .6;
   cursor: wait;

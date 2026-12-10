@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TooltipPositionDirective } from './tooltip-position.directive';
 
 @Component({standalone:true,imports:[TooltipPositionDirective],template:`
-  <button class="item-anchor">Item<span class="item-tooltip">Item details</span></button>
+  <button class="item-anchor">Item<span class="item-tooltip"><strong>Item details</strong></span></button>
   <button class="skill-anchor">Skill<span class="item-tooltip mastery-tooltip">Skill details</span></button>
   <button class="other-skill-anchor">Other skill<span class="item-tooltip mastery-tooltip">Other skill details</span></button>`})
 class TooltipHost {}
@@ -28,6 +28,22 @@ describe('Floating tooltip switching',()=>{
     await new Promise(resolve=>setTimeout(resolve,160));
     expect(visible().map(el=>el.textContent)).toEqual(['Other skill details']);
     f.destroy();expect(visible().length).toBe(0);
+  });
+
+  it('keeps unchanged tooltip nodes and updates the overlay on a source mutation', async () => {
+    const fixture = TestBed.createComponent(TooltipHost);
+    fixture.detectChanges();
+    const anchor: HTMLElement = fixture.nativeElement.querySelector('.item-anchor');
+    anchor.dispatchEvent(new PointerEvent('pointerenter', { clientX: 20, clientY: 20 }));
+    await frame();
+    const overlay = visible()[0];
+    const original = overlay.firstElementChild;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(overlay.firstElementChild).toBe(original);
+
+    anchor.querySelector('strong')!.textContent = 'Updated details';
+    await frame();
+    expect(overlay.textContent).toBe('Updated details');
   });
 
   it('cancels stale positioning frames and replaces keyboard-focused tooltips',async()=>{

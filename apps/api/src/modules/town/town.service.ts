@@ -12,7 +12,7 @@ import { InventoryItem } from '../../database/entities/inventory-item.entity';
 import { DataService } from '../data/data.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { CharacterService } from '../character/character.service';
-import { TOWN_MAP_ID, WAREHOUSE_SLOTS } from '@nanommo/shared';
+import { TOWN_MAP_ID, WAREHOUSE_SLOTS, VENDOR_TRADE_SLOTS } from '@nanommo/shared';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { createHash, randomUUID } from 'crypto';
@@ -278,9 +278,9 @@ export class TownService {
   async sellStacks(characterId: string, vendorId: string, stacks: unknown, expectedGold: unknown) {
     const validStack = (value: any): value is { id: string; itemId: string; quantity: number; instanceData?: unknown } =>
       typeof value?.id === 'string' && typeof value.itemId === 'string' && Number.isSafeInteger(value.quantity) && value.quantity > 0;
-    if (!Array.isArray(stacks) || stacks.length < 1 || stacks.length > 15 ||
+    if (!Array.isArray(stacks) || stacks.length < 1 || stacks.length > VENDOR_TRADE_SLOTS ||
         !stacks.every(validStack) || new Set(stacks.map(stack => stack.id)).size !== stacks.length) {
-      throw new BadRequestException('Select between 1 and 15 different stacks');
+      throw new BadRequestException(`Select between 1 and ${VENDOR_TRADE_SLOTS} different stacks`);
     }
     const vendor = this.vendor(vendorId);
     if (!vendor.buysAnyItem) throw new BadRequestException('Vendor does not buy items');

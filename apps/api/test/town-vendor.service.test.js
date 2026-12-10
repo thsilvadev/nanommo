@@ -90,6 +90,7 @@ async function run(){
   const sword = { id:'blade', characterId:'bulk', location:'inventory', slotIndex:1, itemId:'sword', quantity:1, instanceData:{ refineLevel:1 } };
   ({service,state}=harness(saleCharacter,[potion,sword,{...potion,id:'same-kind',slotIndex:2,quantity:3}]));
   await assert.rejects(() => service.sellStacks('bulk','william',[potion,{...sword,instanceData:{refineLevel:0}}],60), /stack changed/);
+  await assert.rejects(() => service.sellStacks('bulk','william',Array.from({length:13},(_,i)=>({...potion,id:'row-'+i})),60), /1 and 12/);
   await assert.rejects(() => service.sellStacks('bulk','william',[potion,potion],40), /different stacks/);
   await assert.rejects(() => service.sellStacks('bulk','william',[potion,sword],62), /total changed/);
   state.character.cookingSession = { ingredients:[{itemId:'pot_hp_small',quantity:4}] };

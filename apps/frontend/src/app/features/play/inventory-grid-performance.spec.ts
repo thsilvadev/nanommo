@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { NgZone, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BattleStore, InventoryStore } from '../../core/game.store';
@@ -69,6 +69,21 @@ describe('Inventory Grid item actions', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  it('ignores town pointer movement and tracks drag movement outside Angular', () => {
+    const fixture = setup();
+    const tracked = spyOn(fixture.componentInstance, 'onPointerMove').and.callFake(() => {
+      expect(NgZone.isInAngularZone()).toBeFalse();
+    });
+    const move = () => document.dispatchEvent(new PointerEvent('pointermove'));
+    for (let i = 0; i < 120; i++) move();
+    expect(tracked).not.toHaveBeenCalled();
+    document.dispatchEvent(new Event('nm:drag-start'));
+    move();
+    document.dispatchEvent(new Event('nm:drag-end'));
+    move();
+    expect(tracked).toHaveBeenCalledTimes(1);
+  });
 
   it('opens a menu on click, closes it outside, and defaults Ctrl+click to half rounded down', () => {
     const fixture = setup();

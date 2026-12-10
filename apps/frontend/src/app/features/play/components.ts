@@ -16,7 +16,7 @@ import { NpcPortraitComponent } from './town-scene/npc-portrait.component';
 import { monsterAnimationState, monsterAsCharacterState } from '../../shared/monster-viewer/monster-animation-state';
 import { battleTickAt, battleTickDurationMs, battleTickExpiryRemainingSeconds } from '../../shared/battle-timing';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, OnDestroy, HostListener, computed, effect, inject, signal, untracked, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
+import { Component, EventEmitter, Input, Output, NgZone, OnDestroy, HostListener, computed, effect, inject, signal, untracked, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CharacterStore, BattleStore, InventoryStore } from '../../core/game.store';
 import { CatalogService } from '../../core/catalog.service';
@@ -26,7 +26,7 @@ import { MAP_ART_URL } from './map-art';
 import { installFogStyles } from './fog-sprites';
 import { VendorStore } from '../../core/vendor.store';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
-import { VendorStockItem, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline } from '@nanommo/shared';
+import { VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline } from '@nanommo/shared';
 import { GameSocketService } from '../../core/game.socket.service';
 import { ApiService } from '../../core/api.service';
 import { TooltipPositionDirective } from './tooltip-position.directive';
@@ -783,7 +783,8 @@ export class MapBoard implements OnDestroy, AfterViewInit {
 }
 
 @Component({ selector: 'app-inventory-grid', standalone: true, imports: [CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
-export class InventoryGrid {
+export class InventoryGrid implements OnDestroy {
+  private readonly dragZone = inject(NgZone);
   readonly actions=inject(CombatActionsStore);
   readonly inventory = inject(InventoryStore); readonly catalog = inject(CatalogService); readonly battle = inject(BattleStore); readonly vendor = inject(VendorStore);
   slots = Array.from({ length: 50 }, (_, i) => i);
@@ -920,7 +921,22 @@ export class InventoryGrid {
     document.dispatchEvent(new Event('nm:drag-end'));
   }
 
-  @HostListener('document:pointermove', ['$event'])
+  @HostListener('document:nm:drag-start')
+  startDragTracking() {
+    this.dragZone.runOutsideAngular(() => document.addEventListener('pointermove', this.trackDragPointer));
+  }
+
+  @HostListener('document:nm:drag-end')
+  stopDragTracking() {
+    document.removeEventListener('pointermove', this.trackDragPointer);
+    this.highlightedSlot.set(null);
+    this.setGroundTarget(null);
+  }
+
+  ngOnDestroy() { this.stopDragTracking(); }
+
+  private readonly trackDragPointer = (event: PointerEvent) => this.onPointerMove(event);
+
   onPointerMove(event: PointerEvent) {
     if (!this.inventory.draggedItemId()) { this.highlightedSlot.set(null); this.setGroundTarget(null); return; }
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.inv-slot[data-slot-index]');
@@ -1049,7 +1065,7 @@ export class InventoryGrid {
   dragData(it: any) { return { source: 'inventory', ...it } }
 }
 
-@Component({ selector: 'app-vendor-panel', standalone: true, imports: [CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
+@Component({ selector: 'app-vendor-panel', standalone: true, imports: [CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
 `/* Refinement workbench: a proper RPG inventory + selected-item forge. */
 .refinement-modal { width:min(900px,94vw); min-width:0; padding:22px; background:radial-gradient(ellipse at top,#292016 0,#17100b 52%,#100b08 100%); border-color:#a47a3d; }
 .refinement-workbench { display:grid; grid-template-columns:minmax(230px, .85fr) minmax(300px, 1.25fr); gap:18px; align-items:start; }
@@ -1125,8 +1141,7 @@ export class VendorPanel implements OnDestroy {
     if(!this.vendor.error()){this.openedMail.set(null);this.mailboxDeleteConfirm.set(false)}
   }
 
-  readonly vendor = inject(VendorStore); readonly inventory = inject(InventoryStore); readonly catalog = inject(CatalogService); readonly character = inject(CharacterStore); readonly storageSlots = Array.from({ length: 15 }, (_, i) => i); readonly slots = Array.from({ length: 10 }, (_, i) => i);
-  readonly saleSlots = Array.from({ length: 15 }, (_, i) => i);
+  readonly vendor = inject(VendorStore); readonly inventory = inject(InventoryStore); readonly catalog = inject(CatalogService); readonly character = inject(CharacterStore); readonly storageSlots = Array.from({ length: 15 }, (_, i) => i); readonly slots = Array.from({ length: VENDOR_TRADE_SLOTS }, (_, i) => i);
   readonly storageDropListIds = ['storage-drop-list'];
   private lastTownMapId: string|null = null;
   constructor() {

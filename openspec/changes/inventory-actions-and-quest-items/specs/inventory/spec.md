@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Vendor sale staging
-The game SHALL stage up to 15 whole inventory stacks per selected vendor and commit the sale atomically after confirmation.
+The game SHALL stage up to 12 whole inventory stacks per selected vendor and commit the sale atomically after confirmation. Stock and sale selection each occupy four columns and three rows. The confirmation bar remains visible and its button is disabled when the selection is empty.
 
 #### Scenario: Stage an inventory stack
 - **WHEN** the player drags a valid pile into the sale grid or selects Sell from Item Actions
