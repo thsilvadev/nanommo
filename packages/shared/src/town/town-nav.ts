@@ -15,6 +15,7 @@ const DEFAULT_RADIUS: Partial<Record<TownObstacle['kind'], number>> = {
   campfire: 1.2,
   altar: 4.5,
   well: 1.4,
+  table_set: 1.3,
 };
 
 /** A balcony's stairs reach this far out from the platform edge on their side. */

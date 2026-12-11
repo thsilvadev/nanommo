@@ -7,7 +7,7 @@ const path = require('node:path');
 const repo = path.join(__dirname, '../../..');
 const {
   TownNav, validateTownScenes, townScreenToWorld, townWorldToScreen,
-  TOWN_SCREEN_ALIGNED_ROT, TOWN_WANDERER_NPC_IDS, TOWN_DECOR_KINDS,
+  TOWN_SCREEN_ALIGNED_ROT, TOWN_WANDERER_NPC_IDS, TOWN_DECOR_KINDS, obstacleRadius,
 } = require(path.join(repo, 'packages/shared/dist'));
 
 const read = rel => JSON.parse(fs.readFileSync(path.join(repo, rel), 'utf8'));
@@ -119,6 +119,75 @@ test('validator rejects bad zones and bad ground', () => {
   assert.match(msg(zone({ shape: { poly: [[36, 36], [-10, -30], [-10, -10]] } })), /inside/);
   const badGround = withDecor(decorOf({ skirt: { ...decorOf().skirt, ground: { base: '#000', accent: '#000', pattern: 'lava' } } }));
   assert.ok(badGround.some(e => e.includes('ground')), badGround.join('\n'));
+});
+
+const withObstacles = (extra, patch) => {
+  const copy = clone();
+  const town = copy.towns.find(t => t.mapId === 'map_town');
+  town.obstacles.push(...extra);
+  if (patch) patch(town);
+  return validateTownScenes(copy, maps);
+};
+
+test('Sierra obstacle kinds are accepted', () => {
+  const errors = withObstacles([
+    { kind: 'table_set', x: 3, z: 3, variant: 'tavern' },
+    { kind: 'table_set', x: 6, z: 3, r: 1.5, variant: 'bistro' },
+    { kind: 'bench', x: 9, z: 3, w: 2, d: 0.7 },
+    { kind: 'garden_bed', x: 12, z: 3, w: 3, d: 1.5 },
+    { kind: 'shed', x: 15, z: 3, w: 4, d: 3 },
+    { kind: 'water', x: 18, z: 3, w: 3, d: 6 },
+  ]);
+  assert.deepStrictEqual(errors, []);
+});
+
+test('house accepts roofColor, front and flowerBoxes', () => {
+  const errors = withObstacles([{ kind: 'house', x: 3, z: 3, w: 4, d: 4, roofColor: '#e8cf7a', front: 'n', flowerBoxes: true }]);
+  assert.deepStrictEqual(errors, []);
+});
+
+test('validator rejects bad variant, roofColor and front', () => {
+  assert.match(withObstacles([{ kind: 'table_set', x: 3, z: 3, variant: 'lava' }]).join('\n'), /invalid obstacle/);
+  assert.match(withObstacles([{ kind: 'table_set', x: 3, z: 3, variant: 1 }]).join('\n'), /invalid obstacle/);
+  assert.match(withObstacles([{ kind: 'giant_tree', x: 3, z: 3, variant: 'tavern' }]).join('\n'), /invalid obstacle/);
+  assert.match(withObstacles([{ kind: 'house', x: 3, z: 3, w: 4, d: 4, roofColor: 'pink' }]).join('\n'), /invalid obstacle/);
+  assert.match(withObstacles([{ kind: 'house', x: 3, z: 3, w: 4, d: 4, front: 'x' }]).join('\n'), /invalid obstacle/);
+  assert.match(withObstacles([{ kind: 'house', x: 3, z: 3, w: 4, d: 4, flowerBoxes: 'yes' }]).join('\n'), /invalid obstacle/);
+});
+
+test('ground.square and ground.paths are validated; meadow pattern allowed', () => {
+  const square = (o = {}) => ({ cx: 36, cz: 36, side: 26, rot: 45, pattern: 'herringbone', tones: ['#efe3c8', '#e6d6b4', '#d9c7a1'], ...o });
+  const withGround = g => withObstacles([], town => { Object.assign(town.ground, g); });
+  assert.deepStrictEqual(withGround({ square: square(), paths: [{ points: [[36, 36], [36, 0]], width: 2, color: '#a88' }] }), []);
+  assert.deepStrictEqual(withGround({ pattern: 'meadow' }), []);
+  assert.match(withGround({ square: square({ side: 0 }) }).join('\n'), /square/);
+  assert.match(withGround({ square: square({ cx: 200 }) }).join('\n'), /square/);
+  assert.match(withGround({ square: square({ pattern: 'checker' }) }).join('\n'), /square/);
+  assert.match(withGround({ square: square({ tones: ['#fff'] }) }).join('\n'), /square/);
+  assert.match(withGround({ paths: [{ points: [[1, 1]], width: 2, color: '#a88' }] }).join('\n'), /paths/);
+  assert.match(withGround({ paths: [{ points: [[1, 1], [2, 2]], width: 0, color: '#a88' }] }).join('\n'), /paths/);
+});
+
+test('Sierra decor kinds exist and bunting/clothesline/bridge may sit inside the square', () => {
+  for (const k of ['windmill', 'wheat', 'coop', 'bridge', 'bunting', 'clothesline']) assert.ok(TOWN_DECOR_KINDS.includes(k), k);
+  const inside = withDecor(decorOf({ props: [{ kind: 'bunting', x: 36, z: 36 }, { kind: 'clothesline', x: 30, z: 30 }, { kind: 'bridge', x: 40, z: 40 }] }));
+  assert.deepStrictEqual(inside, []);
+  const wind = withDecor(decorOf({ props: [{ kind: 'windmill', x: 36, z: 36 }] }));
+  assert.ok(wind.some(e => e.includes('windmill') && e.includes('inside')), wind.join('\n'));
+});
+
+test('table_set blocks its default circle and water blocks its rect in TownNav', () => {
+  assert.equal(obstacleRadius({ kind: 'table_set', x: 10, z: 10 }), 1.3);
+  const nav = new TownNav({
+    size: { w: 72, h: 72 },
+    obstacles: [{ kind: 'table_set', x: 10.5, z: 10.5 }, { kind: 'water', x: 40, z: 40, w: 6, d: 4 }],
+  });
+  assert.equal(nav.blocked(10, 10), true);
+  assert.equal(nav.blocked(11, 10), true);
+  assert.equal(nav.blocked(14, 10), false);
+  assert.equal(nav.blocked(40, 40), true);
+  assert.equal(nav.blocked(42, 41), true);
+  assert.equal(nav.blocked(46, 40), false);
 });
 
 let failed = 0;

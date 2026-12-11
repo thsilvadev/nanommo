@@ -1,7 +1,7 @@
 import { TownNav, balconyContains, balconyStairsFoot } from './town-nav';
 import { buildingContains, buildingDoorFacesCamera, buildingOf } from './town-building';
 import {
-  TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
+  TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GIANT_TREE_VARIANTS, TOWN_TABLE_SET_VARIANTS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
   type TownDecor, type TownSceneDef,
 } from './town-scene.types';
 
@@ -12,6 +12,7 @@ export const TOWN_NPC_POI_MAX_DIST = 3;
 
 interface MapsCatalogLike { maps?: { id: string; type?: string; npcIds?: string[] }[] }
 
+const isHex = (v: unknown): v is string => typeof v === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /**
@@ -48,7 +49,11 @@ export function validateTownScenes(
       continue;
     }
     const badObstacle = (def.obstacles ?? []).find(o => !TOWN_OBSTACLE_KINDS.includes(o?.kind) || !isNum(o.x) || !isNum(o.z)
-      || (o.kind === 'giant_tree' && o.variant !== undefined && ![0, 1, 2].includes(o.variant as number))
+      || (o.kind === 'giant_tree' && o.variant !== undefined && !(TOWN_GIANT_TREE_VARIANTS as readonly unknown[]).includes(o.variant))
+      || (o.kind === 'table_set' && o.variant !== undefined && !(TOWN_TABLE_SET_VARIANTS as readonly unknown[]).includes(o.variant))
+      || (o.roofColor !== undefined && !isHex(o.roofColor))
+      || (o.front !== undefined && !['n', 's', 'e', 'w'].includes(o.front))
+      || (o.flowerBoxes !== undefined && typeof o.flowerBoxes !== 'boolean')
       || (o.kind === 'balcony' && (!isNum(o.w) || !isNum(o.d) || !isNum(o.height) || !['n', 's', 'e', 'w'].includes(o.stairs as string))));
     if (!Array.isArray(def.obstacles) || badObstacle) { errors.push(`${at}: invalid obstacle ${JSON.stringify(badObstacle)}`); continue; }
     const groundErrors = (ground: TownSceneDef['ground'] | undefined, label: string) => {
@@ -57,6 +62,25 @@ export function validateTownScenes(
         errors.push(`${at}: ${label}.mix needs color, accent and a coverage in 0..1`);
       }
       if (ground?.edge != null && typeof ground.edge !== 'string') errors.push(`${at}: ${label}.edge must be a colour`);
+      const sq = ground?.square;
+      if (sq != null) {
+        const half = isNum(sq.side) ? sq.side / 2 : 0;
+        // Rotated square: its bounding half-extent (|cos|+|sin|) * half must stay inside the town.
+        const rad = isNum(sq.rot) ? (sq.rot * Math.PI) / 180 : 0;
+        const reach = half * (Math.abs(Math.cos(rad)) + Math.abs(Math.sin(rad)));
+        if (!isNum(sq.cx) || !isNum(sq.cz) || !isNum(sq.side) || sq.side <= 0 || !isNum(sq.rot) || sq.pattern !== 'herringbone'
+          || !Array.isArray(sq.tones) || sq.tones.length !== 3 || !sq.tones.every(isHex)) {
+          errors.push(`${at}: ${label}.square needs cx, cz, side > 0, rot, pattern herringbone and 3 hex tones`);
+        } else if (sq.cx - reach < 0 || sq.cx + reach > def.size.w || sq.cz - reach < 0 || sq.cz + reach > def.size.h) {
+          errors.push(`${at}: ${label}.square must lie inside the town`);
+        }
+      }
+      for (const path of ground?.paths ?? []) {
+        if (!Array.isArray(path?.points) || path.points.length < 2 || !path.points.every(p => Array.isArray(p) && isNum(p[0]))
+          || !path.points.every(p => isNum(p[1])) || !isNum(path.width) || path.width <= 0 || !isHex(path.color)) {
+          errors.push(`${at}: ${label}.paths needs >= 2 numeric points, a width > 0 and a hex color`);
+        }
+      }
     };
     const buildingErrors = validateBuildings(def, at);
     if (buildingErrors.length) { errors.push(...buildingErrors); continue; }

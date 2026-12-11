@@ -3,6 +3,8 @@ import type { CharacterAppearance, Sex } from '../appearance';
 export const TOWN_OBSTACLE_KINDS = [
   'tree', 'tall_tree', 'fountain', 'house', 'hut', 'tent', 'pillar', 'pyramid_wall', 'lamp', 'rock', 'fence',
   'balcony', 'tower', 'campfire', 'altar', 'well', 'building', 'giant_tree',
+  // Sierra: table + chairs (circle), bench / garden bed / forge shed / water (rects).
+  'table_set', 'bench', 'garden_bed', 'shed', 'water',
 ] as const;
 export type ObstacleKind = typeof TOWN_OBSTACLE_KINDS[number];
 
@@ -18,8 +20,11 @@ export interface TownObstacle {
   /** Rectangle rotation in degrees around Y. */
   rot?: number;
   height?: number;
-  /** `giant_tree` only: crown shape 0..2 (default 0). Its `r` is the trunk plus buttresses (default 1.6). */
-  variant?: number;
+  /**
+   * `giant_tree`: crown shape 0..2 (default 0); its `r` is the trunk plus buttresses (default 1.6).
+   * `table_set`: 'tavern' (default) or 'bistro' (round table, checkered cloth); `r` defaults to 1.3.
+   */
+  variant?: number | string;
   /**
    * `balcony` only: side of the stairs in the obstacle's local frame (before
    * `rot`): 'e' = +x, 'w' = -x, 's' = +z, 'n' = -z.
@@ -36,8 +41,16 @@ export interface TownObstacle {
   /** `building` only: outward direction in world xz, degrees, 0 = +z, 90 = +x (npcSpots.facing convention). */
   door?: { angleDeg: number; width: number };
   style?: 'tower' | 'church' | 'tavern' | 'oca' | 'house';
+  /** `building` / `house`: hex roof colour. */
   roofColor?: string;
+  /** `house`: local side carrying the door and windows (same convention as `stairs`). */
+  front?: TownStairsSide;
+  /** `house`: flower boxes under the windows. */
+  flowerBoxes?: boolean;
 }
+
+export const TOWN_TABLE_SET_VARIANTS = ['tavern', 'bistro'] as const;
+export const TOWN_GIANT_TREE_VARIANTS = [0, 1, 2] as const;
 
 export type TownStairsSide = 'n' | 's' | 'e' | 'w';
 
@@ -50,7 +63,7 @@ export interface TownPoi {
   lookAt?: [number, number];
 }
 
-export const TOWN_GROUND_PATTERNS = ['cobblestone', 'dirt', 'grass', 'stone'] as const;
+export const TOWN_GROUND_PATTERNS = ['cobblestone', 'dirt', 'grass', 'stone', 'meadow'] as const;
 export type TownGroundPattern = typeof TOWN_GROUND_PATTERNS[number];
 export type TownLightingPreset = 'day' | 'night' | 'dusk' | 'sunshaft';
 
@@ -65,10 +78,12 @@ export const TOWN_DECOR_KINDS: readonly string[] = [
   'sapopema',
   // Camp props (Outpost): tall, so outside the walkable square only.
   'palisade', 'tent', 'cart',
+  // Sierra: farm and village props.
+  'windmill', 'wheat', 'coop', 'bridge', 'bunting', 'clothesline',
 ];
 export type TownDecorKind = string;
 /** Low kinds that may sit inside the walkable square without hiding the town. */
-export const TOWN_DECOR_LOW_KINDS: readonly string[] = ['sprout', 'tuft', 'flowers', 'fern', 'puddle', 'snow'];
+export const TOWN_DECOR_LOW_KINDS: readonly string[] = ['sprout', 'tuft', 'flowers', 'fern', 'puddle', 'snow', 'bunting', 'clothesline', 'bridge'];
 
 export interface TownDecorScatter { kind: string; density: number /* per m² */; scale: [number, number]; minGap: number; tint?: string }
 /** `ring`: a band measured outward from the square's edge, in metres (inner 0 = the border). */
@@ -96,6 +111,10 @@ export interface TownSceneDef {
     mix?: { color: string; accent: string; coverage: number };
     /** The square's ground darkens to this colour towards its border (Kwaiouá: into the skirt's own colour, seamless). */
     edge?: string;
+    /** A paved square (screen-aligned when `rot` is 45) over the ground. */
+    square?: { cx: number; cz: number; side: number; rot: number; pattern: 'herringbone'; tones: [string, string, string] };
+    /** Dirt paths drawn over the ground. */
+    paths?: { points: [number, number][]; width: number; color: string }[];
   };
   lighting: {
     preset: TownLightingPreset;
