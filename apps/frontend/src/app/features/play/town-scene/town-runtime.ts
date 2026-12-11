@@ -13,6 +13,7 @@ import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
 import { TownCharacter, TownCharacterFactory, townLod, type TownPickInfo } from './town-character';
 import { buildTownWorld, type TownWorld } from './town-world';
 import { TownFader } from './town-fade';
+import { TownInteriors } from './town-interiors';
 import { NPC_VISUALS, NPC_PROPS_ASSET, buildNpcVisual, npcAppearance, npcOutfitAsset } from './npc-visuals';
 import { VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle, type TownSceneRuntimeInit } from './town-scene.types';
 import { TownVases, buildShards } from './town-vases';
@@ -135,6 +136,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly world: TownWorld;
   /** Dims the obstacles between the camera and your own character (close-up hiding still applies on top). */
   private readonly fader: TownFader;
+  /** Roof / front-wall reveal near a building's door, and the pick rules for what stands inside. */
+  private readonly interiors: TownInteriors;
   private readonly cam: TownCamera;
   private readonly nav: TownNav;
   private readonly characters = new Map<string, TownCharacter>();
@@ -192,6 +195,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
     this.world = buildTownWorld(init.def);
     this.fader = new TownFader(this.world.fadeables);
+    const faderIndex = new Map<string, number>();
+    this.world.fadeables.forEach((e, i) => { if (e.buildingId) faderIndex.set(e.buildingId, i); });
+    this.interiors = new TownInteriors(init.def, this.world.group, (id) => { const i = faderIndex.get(id); return i === undefined ? 1 : this.fader.fadeOf(i); });
     void loadBubbleFont();
     this.scene.add(this.world.group);
     this.scene.fog = this.world.fog;
@@ -384,6 +390,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
   pan(dxPx: number, dyPx: number): void { this.cam.pan(dxPx, dyPx); }
   centerOn(x: number, z: number): void { this.cam.centerOn(x, z); }
+
+  /** Tests/print harness: keeps a building open (its interior NPCs pickable) whatever the player does. */
+  forceOpenBuilding(buildingId: string | null): void { this.interiors.forceOpen(buildingId); }
   zoom(factor: number, atPx?: [number, number]): void { this.cam.zoomBy(factor, atPx); }
 
   /** Shop signs first (they float above heads); then NPCs; then the nearest of a vase and a player; empty ground picks nothing. */
@@ -395,7 +404,15 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const sign = signs.length ? this.raycaster.intersectObjects(signs, false)[0] : undefined;
     if (sign) return sign.object.userData['pick'] as TownPickInfo;
     const targets = [...this.npcs.values(), ...shown].map((c) => c.hitObject);
-    const hits = this.raycaster.intersectObjects(targets, false);
+    // A closed building's shell stops the ray: nothing behind its first hit can be picked.
+    const shellHit = this.raycaster.intersectObjects(this.interiors.shellTargets(), false)
+      .find((hit) => !this.interiors.isRevealed(this.interiors.buildingOfMesh(hit.object) ?? ''));
+    const hits = this.raycaster.intersectObjects(targets, false).filter((hit) => {
+      if (shellHit && hit.distance > shellHit.distance) return false;
+      const info = hit.object.userData['pick'] as TownPickInfo;
+      const interior = info.kind === 'npc' ? this.init.def.npcSpots[info.id]?.interior : undefined;
+      return !interior || this.interiors.isRevealed(interior);
+    });
     const infos = hits.map((hit) => hit.object.userData['pick'] as TownPickInfo);
     const npc = infos.find((p) => p.kind === 'npc');
     if (npc) return npc;
@@ -760,6 +777,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     }
     const self = this.selfPosition();
     this.fader.update(camera.position, self ? { x: self[0], z: self[1] } : null, dtMs);
+    // After the fader: the reveal composes with the occlusion fade (min) and writes the final uFade.
+    this.interiors.update(self ? { x: self[0], z: self[1] } : null, dtMs);
     this.world.update(now);
     this.updateEffects();
     this.renderNow();

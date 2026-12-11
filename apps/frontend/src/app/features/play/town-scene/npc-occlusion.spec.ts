@@ -10,7 +10,9 @@ describe('No NPC is hidden by the town', () => {
       const meshes = occluders(world.group);
       for (const [npcId, spot] of Object.entries(def.npcSpots)) {
         if ((TOWN_WANDERER_NPC_IDS as readonly string[]).includes(npcId)) continue; // William walks: no fixed place to check
-        expect(hiddenFraction(meshes, spot.x, spot.z, spot.y ?? 0)).withContext(`${def.mapId} ${npcId}`).toBe(0);
+        // An NPC standing inside a building is only on show with that building open: its own shell does not count.
+        const own = spot.interior ? meshes.filter((m) => m.userData['buildingId'] !== spot.interior) : meshes;
+        expect(hiddenFraction(own, spot.x, spot.z, spot.y ?? 0)).withContext(`${def.mapId} ${npcId}`).toBe(0);
       }
       world.dispose();
     }

@@ -131,6 +131,25 @@ describe('TownRuntime (real WebGL)', () => {
     expect(rt.pick(2, 2)).toBeNull();
   });
 
+  it('an NPC inside a closed building is not pickable until the building opens; others are unaffected', async () => {
+    const spot = def.npcSpots['blacksmith_loren'];
+    const other = Object.keys(def.npcSpots).find((id) => id !== 'blacksmith_loren' && id !== 'william' && Math.hypot(def.npcSpots[id].x - spot.x, def.npcSpots[id].z - spot.z) > 12)!;
+    def = {
+      ...def,
+      obstacles: [...def.obstacles, { kind: 'building', id: 'smithy', shape: 'round', style: 'tower', x: spot.x, z: spot.z, r: 3, wallHeight: 6, door: { angleDeg: 45, width: 2 } }],
+      npcSpots: { ...def.npcSpots, blacksmith_loren: { ...spot, interior: 'smithy' } },
+    };
+    const rt = await start([], null);
+    const lorenAt = rt.screenPositionOf('npc', 'blacksmith_loren')!;
+    const otherAt = rt.screenPositionOf('npc', other)!;
+    expect(rt.pick(lorenAt[0], lorenAt[1])).withContext('closed').toBeNull();
+    expect(rt.pick(otherAt[0], otherAt[1])).toEqual({ kind: 'npc', id: other });
+    rt.forceOpenBuilding('smithy');
+    expect(rt.pick(lorenAt[0], lorenAt[1])).withContext('open').toEqual({ kind: 'npc', id: 'blacksmith_loren' });
+    rt.forceOpenBuilding(null);
+    expect(rt.pick(lorenAt[0], lorenAt[1])).withContext('closed again').toBeNull();
+  });
+
   it('sleeper of 60 s is lying on the first frame', async () => {
     const rt = await start([entry('zzz', { online: false, sleeping: { at: NOW - 60_000 } })], null);
     expect(rt.animationOf('zzz')).toBe('Dead');
