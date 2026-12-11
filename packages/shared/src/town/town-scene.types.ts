@@ -83,7 +83,7 @@ export const TOWN_DECOR_KINDS: readonly string[] = [
 ];
 export type TownDecorKind = string;
 /** Low kinds that may sit inside the walkable square without hiding the town. */
-export const TOWN_DECOR_LOW_KINDS: readonly string[] = ['sprout', 'tuft', 'flowers', 'fern', 'puddle', 'snow', 'bunting', 'clothesline', 'bridge'];
+export const TOWN_DECOR_LOW_KINDS: readonly string[] = ['sprout', 'tuft', 'flowers', 'fern', 'puddle', 'snow', 'bunting', 'clothesline', 'bridge', 'water'];
 
 export interface TownDecorScatter { kind: string; density: number /* per m² */; scale: [number, number]; minGap: number; tint?: string }
 /** `ring`: a band measured outward from the square's edge, in metres (inner 0 = the border). */

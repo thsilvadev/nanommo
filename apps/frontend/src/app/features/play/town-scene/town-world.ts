@@ -42,6 +42,8 @@ export interface TownWorld {
 const SHADOW_MAP_SIZE = 1024;
 /** Obstacle kinds that dim when they stand between the camera and your character (spec §5.2). */
 const FADEABLE_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'giant_tree', 'building', 'shed']);
+/** A shed's roof overhangs its (blocking) footprint by this much at the front: the smith stands under it. */
+export const SHED_OVERHANG_M = 1.8;
 /** How far past the walkable square the shadow box reaches when a town has decor. */
 const DECOR_SHADOW_MARGIN_M = 8;
 /** Point lights sit this high; a campfire's own light sits lower, among the flames. */
@@ -174,6 +176,8 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
       return clone;
     };
     const object = buildObstacle(obstacle, palette, obstacleMat, geo, own, animators);
+    // Fewer draw calls: the obstacle's static meshes merge per material (and building part).
+    if (MERGED_KINDS.has(obstacle.kind)) mergeStaticMeshes(object, geo);
     object.position.set(obstacle.x, 0, obstacle.z);
     // TownNav maps world offsets to local with R(+rot); three's rotation.y = +rot is the inverse map, so mesh and grid agree.
     object.rotation.y = ((obstacle.rot ?? 0) * Math.PI) / 180;
@@ -477,27 +481,44 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
       break;
     }
     case 'shed': {
-      // An open forge roof: 4 posts and a sloped plank roof (high side at local -z).
-      const h = o.height ?? 2.8;
+      // An open forge roof: 4 posts on the footprint's corners and a plank roof sloping down to the front (local +z),
+      // overhanging it by SHED_OVERHANG_M so the smith stands under it on a free cell; a brick hearth at the back.
+      const h = o.height ?? 3;
+      const z0 = -d / 2 - 0.25, z1 = d / 2 + SHED_OVERHANG_M;
+      const y0 = h, y1 = h - 0.45;
+      // Post height under the roof line at local z.
+      const front = y0 + ((y1 - y0) * (d / 2 - 0.15 - z0)) / (z1 - z0);
       const post = geo(new THREE.BoxGeometry(0.16, 1, 0.16));
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const ph = sz < 0 ? h : h - 0.5;
+        const ph = sz < 0 ? y0 + ((y1 - y0) * (-d / 2 + 0.15 - z0)) / (z1 - z0) : front;
         const m = mesh(post, mat(p.wood), ph / 2);
         m.scale.y = ph;
         m.position.set(sx * (w / 2 - 0.15), ph / 2, sz * (d / 2 - 0.15));
         g.add(m);
       }
-      const slope = Math.atan2(0.5, d);
-      const roof = mesh(geo(new THREE.BoxGeometry(w + 0.5, 0.1, Math.hypot(d, 0.5) + 0.5)), mat(o.roofColor ?? '#7a5a3c'), h - 0.2);
+      const slope = Math.atan2(y0 - y1, z1 - z0);
+      const roofLen = Math.hypot(z1 - z0, y0 - y1);
+      const roof = mesh(geo(new THREE.BoxGeometry(w + 0.5, 0.1, roofLen)), mat(o.roofColor ?? '#7a5a3c'), (y0 + y1) / 2 + 0.05);
+      roof.position.z = (z0 + z1) / 2;
       roof.rotation.x = slope;
       roof.name = 'roof';
       g.add(roof);
       for (let i = -2; i <= 2; i++) {
-        const plank = mesh(geo(new THREE.BoxGeometry(0.04, 0.02, Math.hypot(d, 0.5) + 0.5)), mat('#5a3e28'), h - 0.14);
+        const plank = mesh(geo(new THREE.BoxGeometry(0.04, 0.02, roofLen)), mat('#5a3e28'), (y0 + y1) / 2 + 0.11);
+        plank.position.set((i * (w + 0.5)) / 5, (y0 + y1) / 2 + 0.11, (z0 + z1) / 2);
         plank.rotation.x = slope;
-        plank.position.x = (i * (w + 0.5)) / 5;
         g.add(plank);
       }
+      const hearth = mesh(geo(new THREE.BoxGeometry(Math.min(2, w * 0.5), 0.9, Math.min(1.2, d * 0.45))), mat('#9a5a44'), 0.45);
+      hearth.position.z = -d / 2 + 0.75;
+      g.add(hearth);
+      const coals = mesh(geo(new THREE.BoxGeometry(Math.min(1.6, w * 0.4), 0.08, Math.min(0.8, d * 0.3))), mat('#ff5a1a', { emissive: '#ff4a10', emissiveIntensity: 1.3 }), 0.93);
+      coals.position.z = -d / 2 + 0.75;
+      coals.userData['noShadow'] = true;
+      g.add(coals);
+      const chimney = mesh(geo(new THREE.CylinderGeometry(0.16, 0.2, h + 0.4 - 0.9, 6)), mat('#4a4a4e', { metalness: 0.4 }), 0.9 + (h + 0.4 - 0.9) / 2);
+      chimney.position.z = -d / 2 + 0.6;
+      g.add(chimney);
       break;
     }
     case 'water': {
@@ -798,6 +819,47 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
     }
   }
   return g;
+}
+
+/** Kinds whose static meshes merge per material (no animator holds one of their meshes). */
+const MERGED_KINDS: ReadonlySet<string> = new Set(['house', 'table_set', 'bench', 'garden_bed', 'shed', 'building']);
+/** Named objects that stay their own meshes: animated (flames, bell, water), looked up by name, or tested. */
+const KEEP_SEPARATE: ReadonlySet<string> = new Set(['well-bell', 'well-bell-clapper', 'fountain-water', 'fountain-ripple', 'flame', 'water-surface', 'door', 'roof', 'checkered-cloth', BUILDING_BRAZIER_LIGHT]);
+
+/**
+ * Merges an obstacle's static meshes that share a material (and, in a building, a part) into one mesh each,
+ * in the obstacle's own frame (call it before placing the obstacle). Subtrees named in KEEP_SEPARATE stay.
+ */
+function mergeStaticMeshes(root: THREE.Object3D, geo: GeoFn): void {
+  root.updateMatrixWorld(true);
+  const kept = (o: THREE.Object3D) => { for (let a: THREE.Object3D | null = o; a && a !== root; a = a.parent) if (KEEP_SEPARATE.has(a.name)) return true; return false; };
+  const buckets = new Map<string, Array<{ mesh: THREE.Mesh; geometry: THREE.BufferGeometry }>>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material) || kept(m)) return;
+    let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    g.applyMatrix4(m.matrixWorld);
+    const material = m.material as THREE.MeshStandardMaterial;
+    if (!material.map && !material.alphaMap && g.getAttribute('uv')) g.deleteAttribute('uv');
+    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name);
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    g = g as THREE.BufferGeometry;
+    const key = `${material.uuid}|${m.userData['part'] ?? ''}|${m.userData['noShadow'] ? 1 : 0}|${Object.keys(g.attributes).sort().join(',')}`;
+    const list = buckets.get(key);
+    if (list) list.push({ mesh: m, geometry: g }); else buckets.set(key, [{ mesh: m, geometry: g }]);
+  });
+  for (const list of buckets.values()) {
+    if (list.length < 2) { list[0].geometry.dispose(); continue; }
+    const merged = mergeGeometries(list.map((e) => e.geometry));
+    for (const e of list) e.geometry.dispose();
+    if (!merged) continue;
+    const first = list[0].mesh;
+    const mesh = new THREE.Mesh(geo(merged), first.material);
+    mesh.name = 'merged';
+    mesh.userData = { ...first.userData };
+    for (const e of list) e.mesh.removeFromParent();
+    root.add(mesh);
+  }
 }
 
 /** Local frame of a house side ('s' = +z, 'n' = -z, 'e' = +x, 'w' = -x, as `stairs`): outward normal and along-wall axis. */

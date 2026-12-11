@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const repo = path.join(__dirname, '../../..');
-const { TownNav, validateTownScenes, TOWN_WANDERER_NPC_IDS, balconyContains, balconyStairsFoot, obstacleRadius } = require(path.join(repo, 'packages/shared/dist'));
+const { TownNav, validateTownScenes, TOWN_WANDERER_NPC_IDS, balconyContains, balconyStairsFoot, obstacleRadius, buildingDoorCenter } = require(path.join(repo, 'packages/shared/dist'));
 
 const read = rel => JSON.parse(fs.readFileSync(path.join(repo, rel), 'utf8'));
 const tests = [];
@@ -67,8 +67,9 @@ test('art direction per town', () => {
   assert.ok(caelum.obstacles.filter(o => o.kind === 'lamp').length >= 8, 'Caelum >= 8 lamps (unlit by day)');
   const sierra = by.map_town;
   assert.equal(sierra.lighting.preset, 'day');
-  assert.equal(sierra.ground.pattern, 'dirt');
-  assert.ok(sierra.ground.mix && sierra.ground.mix.coverage > 0.3, 'Sierra: green mixed over the clay');
+  // S8: the Green Grounds meadow round a paved square (scripts/town-layouts/sierra.mjs; town-sierra-layout.test.js).
+  assert.equal(sierra.ground.pattern, 'meadow');
+  assert.equal(sierra.ground.square?.pattern, 'herringbone', 'Sierra: a paved herringbone square');
   assert.ok(sierra.lighting.sun, 'Sierra has a sun');
   const taba = by.map_kwaioua_taba;
   assert.equal(taba.lighting.preset, 'night', 'Taba under the moon');
@@ -143,8 +144,15 @@ test('Caelum at noon, with half the houses and two balconies', () => {
 
 test('Father Marcelus stands in the middle of every town, on the ground, next to its landmark', () => {
   const landmarks = {
-    map_emperial_capital_caelum: 'fountain', map_kwaioua_taba: 'campfire', map_aramaia_city: 'altar', map_outpost: 'building', map_town: 'well',
+    map_emperial_capital_caelum: 'fountain', map_kwaioua_taba: 'campfire', map_aramaia_city: 'altar', map_outpost: 'building',
   };
+  // Sierra (S8): the well stays in the middle, Father Marcelus stands on the church steps instead.
+  const sierra = root.towns.find(t => t.mapId === 'map_town');
+  assert.ok(sierra.obstacles.find(o => o.kind === 'well' && o.x === 36 && o.z === 36), 'map_town: well in the middle');
+  const church = sierra.obstacles.find(o => o.kind === 'building' && o.style === 'church');
+  const marcelus = sierra.npcSpots.father_marcelus;
+  assert.ok(church && !(marcelus.y > 0) && marcelus.interior === undefined, 'map_town: Father Marcelus outside the church, on the ground');
+  assert.ok(Math.hypot(marcelus.x - buildingDoorCenter(church).x, marcelus.z - buildingDoorCenter(church).z) <= 3.5, 'map_town: Father Marcelus by the church door');
   for (const [mapId, kind] of Object.entries(landmarks)) {
     const def = root.towns.find(t => t.mapId === mapId);
     const landmark = def.obstacles.find(o => o.kind === kind && o.x === 36 && o.z === 36);

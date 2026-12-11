@@ -823,23 +823,23 @@ function windmillSailsGeometry(): THREE.BufferGeometry {
   return mergedParts(parts);
 }
 
-/** A tuft of ripe wheat (about 0.9 m tall): eight leaning stalks, each one triangle under a two-triangle ear (24 triangles). */
+/** A clump of ripe wheat (about 0.9 m tall, 0.9 m across): thirteen leaning stalks, each one triangle under a two-triangle ear (39 triangles). */
 function wheatGeometry(): THREE.BufferGeometry {
   const v: number[] = [], c: number[] = [];
-  const stalk: [number, number, number] = [0.78, 0.66, 0.32], ear: [number, number, number] = [0.92, 0.74, 0.34];
-  for (let k = 0; k < 8; k++) {
-    const a = k * 2.399 + 0.4, r = 0.06 + 0.12 * ((k * 37) % 7) / 7;
+  const stalk: [number, number, number] = [0.8, 0.62, 0.26], ear: [number, number, number] = [0.95, 0.72, 0.28];
+  for (let k = 0; k < 13; k++) {
+    const a = k * 2.399 + 0.4, r = 0.05 + 0.3 * Math.sqrt((k + 0.5) / 13);
     const bx = Math.cos(a) * r, bz = Math.sin(a) * r;
-    const h = 0.75 + 0.15 * Math.sin(k * 1.9);
-    const tx = bx * 2.2, tz = bz * 2.2;
+    const h = 0.72 + 0.16 * Math.sin(k * 1.9);
+    const tx = bx * 1.5, tz = bz * 1.5;
     // Stalk: a thin blade from the ground to the ear.
-    const sx = -Math.sin(a) * 0.025, sz = Math.cos(a) * 0.025;
+    const sx = -Math.sin(a) * 0.05, sz = Math.cos(a) * 0.05;
     v.push(bx - sx, 0, bz - sz, bx + sx, 0, bz + sz, tx, h, tz);
     for (let i = 0; i < 3; i++) c.push(...stalk.map((x) => x * (i < 2 ? 0.75 : 1)));
     // Ear: a narrow diamond above the stalk.
-    const ex = -Math.sin(a) * 0.05, ez = Math.cos(a) * 0.05;
-    const mid = h + 0.1, top = h + 0.22;
-    v.push(tx - ex, mid, tz - ez, tx + ex, mid, tz + ez, tx * 1.05, top, tz * 1.05);
+    const ex = -Math.sin(a) * 0.08, ez = Math.cos(a) * 0.08;
+    const mid = h + 0.12, top = h + 0.28;
+    v.push(tx - ex, mid, tz - ez, tx + ex, mid, tz + ez, tx * 1.04, top, tz * 1.04);
     v.push(tx + ex, mid, tz + ez, tx - ex, mid, tz - ez, tx, h, tz);
     for (let i = 0; i < 6; i++) c.push(...ear.map((x) => x * (i % 3 === 2 ? 1.08 : 0.92)));
   }
@@ -946,7 +946,7 @@ function waterGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const water = new THREE.PlaneGeometry(2.6, 4.2, 4, 6);
   water.rotateX(-Math.PI / 2); water.translate(0, 0.03, 0);
-  parts.push(shadeRgb(water, (p) => { const streak = 0.5 + 0.5 * Math.sin(p.z * 3.1 + p.x * 1.3); return [0.33 + 0.1 * streak, 0.58 + 0.08 * streak, 0.78 + 0.06 * streak]; }));
+  parts.push(shadeRgb(water, (p) => { const streak = 0.5 + 0.5 * Math.sin(p.z * 3.1 + p.x * 1.3); return [0.2 + 0.08 * streak, 0.42 + 0.08 * streak, 0.66 + 0.06 * streak]; }));
   for (const side of [-1, 1]) {
     const bank = new THREE.PlaneGeometry(0.5, 4.2, 1, 6);
     bank.rotateX(-Math.PI / 2); bank.translate(side * 1.5, 0.025, 0);

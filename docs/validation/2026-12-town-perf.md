@@ -157,3 +157,25 @@ outros agentes). A mesma cena repetida deu 22,0, 13,2, 11,6 e 20,7 fps. Compara�
 trocando o catálogo (zoom máx, 200): **antes (catálogo do develop)** 17,3 / 17,1 / 20,4 fps, **depois** 19,4 / 11,5 / 14,1.
 Na terceira rodada o cpu ms foi igual (41,3 vs 41,4). Não dá para afirmar regressão nem ausência dela: refazer a medição
 com a máquina livre (antes da S7 a tabela da S5 dava 34,3 / 30,6 fps).
+
+## Sierra com praça (S8, 2026-12-11)
+
+Mesmo harness (`shoot-town.mjs --gpu --perf`, Intel UHD iGPU via ANGLE/GL, 1600×900), **não** o `?townPerf=1` do app.
+Medido com 0 e 100 personagens (o `TOWN_RENDER_CAP` de produção fica em 100), duas rodadas com 100.
+Cena nova: praça em espinha de peixe, 9 casas com janelas e floreiras, igreja e bar mobiliados, 11 mesas, canteiros,
+bancos, telheiro da forja, riacho com ponte, bandeirinhas, saia de campina com 3 campos de trigo, moinho, galinheiro e
+árvores. Logs: `debug-logs/cidades-vivas/s08/perf*` (não versionados).
+
+| Cidade | Personagens | Zoom | fps | cpu ms | render ms | calls | tris | sombra calls / tris | desenhados |
+|---|---|---|---|---|---|---|---|---|---|
+| Sierra (S8) | 0 | padrão | 59.9 | 3.8 | 3.5 | 250 | 437k | 300 / 95k | 1/1 |
+| Sierra (S8) | 0 | máx (canto sul) | 59.9 | 2.9 | 2.8 | 121 | 423k | 270 / 30k | 1/1 |
+| Sierra (S8) | 100 | padrão | 36.1 / 38.4 | 17.7 / 15.5 | 15.0 / 13.1 | 726 | 2.12M | 486 / 829k | 101/101 |
+| Sierra (S8) | 100 | máx (canto sul) | 46.9 / 48.4 | 12.6 / 13.0 | 11.4 / 11.7 | 553 | 2.11M | 270 / 30k | 101/101 |
+
+Triângulos sem personagens: 437k, dos quais ~100k são o próprio personagem e os NPCs, então o cenário fica em ~340k,
+dentro dos ~400k. A primeira versão passava de 630k (tufos a 0,05/m² e flores a 0,02/m² no anel de perto, árvores a
+0,005/m² no anel de fora) e foi cortada. Draw calls no zoom padrão: 250 contra 155 da Sierra antiga, acima dos ~150 da
+spec §2.5, mesmo depois de mesclar as malhas estáticas de cada casa, mesa, banco, canteiro, telheiro e construção por
+material (antes da mescla eram 438). Uma mescla entre obstáculos (todas as mesas num mesh) cortaria mais, mas quebra o
+esconder por obstáculo do close-up; ficou de fora.

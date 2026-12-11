@@ -133,7 +133,8 @@ describe('TownRuntime (real WebGL)', () => {
 
   it('an NPC inside a closed building is not pickable until the building opens; others are unaffected', async () => {
     const spot = def.npcSpots['blacksmith_loren'];
-    const other = Object.keys(def.npcSpots).find((id) => id !== 'blacksmith_loren' && id !== 'william' && Math.hypot(def.npcSpots[id].x - spot.x, def.npcSpots[id].z - spot.z) > 12)!;
+    // Another NPC standing outside (Sierra's Cecília is inside the closed bar, never pickable here).
+    const other = Object.keys(def.npcSpots).find((id) => id !== 'blacksmith_loren' && id !== 'william' && !def.npcSpots[id].interior && Math.hypot(def.npcSpots[id].x - spot.x, def.npcSpots[id].z - spot.z) > 12)!;
     def = {
       ...def,
       obstacles: [...def.obstacles, { kind: 'building', id: 'smithy', shape: 'round', style: 'tower', x: spot.x, z: spot.z, r: 3, wallHeight: 6, door: { angleDeg: 45, width: 2 } }],
@@ -331,7 +332,8 @@ describe('TownRuntime (real WebGL)', () => {
     it('is picked as the NPC william where he stands now, wears his costume and has no ground props', async () => {
       let clock = NOW;
       const rt = await start([], null, { now: () => clock, npcIds: sierraNpcIds });
-      clock = NOW + 3 * TOWN_LEG_MS + 5_000;
+      // Four legs in he stands on the square (three legs in, he visits Cecília inside the closed bar: not pickable).
+      clock = NOW + 4 * TOWN_LEG_MS + 5_000;
       (rt as any).tick(16);
       const [x, z] = rt.worldPositionOf('npc', 'william')!;
       rt.centerOn(x, z);
@@ -610,10 +612,13 @@ describe('TownWorld houses and ground', () => {
     expect(looks.size).toBeGreaterThan(10);
   });
 
-  it('Sierra mixes green over the clay ground; other towns do not', async () => {
+  it('Sierra lays a paved square and dirt paths over its meadow; other towns do not', async () => {
     for (const def of await towns()) {
       const world = buildTownWorld(def);
-      expect(!!world.group.getObjectByName('ground-mix')).withContext(def.mapId).toBe(def.mapId === 'map_town');
+      const sierra = def.mapId === 'map_town';
+      expect(!!world.group.getObjectByName('town-square')).withContext(def.mapId).toBe(sierra);
+      expect(!!world.group.getObjectByName('town-paths')).withContext(def.mapId).toBe(sierra);
+      if (sierra) expect(((world.group.getObjectByName('ground') as THREE.Mesh).material as THREE.Material).customProgramCacheKey()).toContain('meadow');
       world.dispose();
     }
   });

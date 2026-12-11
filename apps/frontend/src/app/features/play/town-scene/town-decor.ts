@@ -411,7 +411,10 @@ export function groundCanvasTexture(def: TownSceneDef): THREE.CanvasTexture {
   texture.anisotropy = 4;
   // A meadow shows the base colour until the Green Grounds grass tile is in (a missing file keeps it plain).
   if (def.ground.pattern === 'meadow') {
-    new THREE.ImageLoader().load(MEADOW_GROUND_URL, (image) => { texture.image = image; texture.needsUpdate = true; }, undefined, () => undefined);
+    new THREE.ImageLoader().load(MEADOW_GROUND_URL, (image) => {
+      // A new size: free the GL texture (its storage was allocated for the placeholder canvas) before the re-upload.
+      texture.image = image; texture.dispose(); texture.needsUpdate = true;
+    }, undefined, () => undefined);
   }
   return texture;
 }
