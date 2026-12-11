@@ -152,3 +152,25 @@ export function assignToCells(blobs, grid = 4, cellPx = 512) {
   }
   return cells;
 }
+
+// Some generators fake transparency with a faint veil: most of the "empty" sheet sits at alpha
+// 1-127 (stray colour, a white band), while the drawings are near-opaque. The veil links every
+// drawing into one blob. A sheet is hazy when over 15% of its pixels are semi-transparent.
+export const HAZE_LO = 104, HAZE_HI = 216;
+export function looksHazy(rgba, w, h) {
+  let semi = 0;
+  for (let i = 0; i < w * h; i++) {
+    const a = rgba[i * 4 + 3];
+    if (a > 0 && a < 128) semi++;
+  }
+  return semi / (w * h) > 0.15;
+}
+// Remaps alpha [HAZE_LO, HAZE_HI] to [0, 255]: the veil goes, drawings keep a soft edge.
+export function clearHaze(rgba, w, h) {
+  const span = HAZE_HI - HAZE_LO;
+  for (let i = 0; i < w * h; i++) {
+    const k = i * 4 + 3;
+    const a = rgba[k];
+    rgba[k] = a <= HAZE_LO ? 0 : a >= HAZE_HI ? 255 : Math.round(((a - HAZE_LO) * 255) / span);
+  }
+}

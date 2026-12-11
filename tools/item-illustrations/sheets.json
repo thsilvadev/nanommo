@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "grid": 4,
   "sheets": [
     {
@@ -9,97 +9,113 @@
           "index": 0,
           "row": 0,
           "col": 0,
-          "itemId": "equip_sword_t1"
+          "itemId": "equip_sword_t1",
+          "replacedBy": 13
         },
         {
           "index": 1,
           "row": 0,
           "col": 1,
-          "itemId": "equip_sword_t2"
+          "itemId": "equip_sword_t2",
+          "replacedBy": 13
         },
         {
           "index": 2,
           "row": 0,
           "col": 2,
-          "itemId": "equip_sword_t3"
+          "itemId": "equip_sword_t3",
+          "replacedBy": 13
         },
         {
           "index": 3,
           "row": 0,
           "col": 3,
-          "itemId": "equip_sword_t4"
+          "itemId": "equip_sword_t4",
+          "replacedBy": 13
         },
         {
           "index": 4,
           "row": 1,
           "col": 0,
-          "itemId": "equip_greatsword_t1"
+          "itemId": "equip_greatsword_t1",
+          "replacedBy": 13
         },
         {
           "index": 5,
           "row": 1,
           "col": 1,
-          "itemId": "equip_greatsword_t2"
+          "itemId": "equip_greatsword_t2",
+          "replacedBy": 13
         },
         {
           "index": 6,
           "row": 1,
           "col": 2,
-          "itemId": "equip_greatsword_t3"
+          "itemId": "equip_greatsword_t3",
+          "replacedBy": 13
         },
         {
           "index": 7,
           "row": 1,
           "col": 3,
-          "itemId": "equip_greatsword_t4"
+          "itemId": "equip_greatsword_t4",
+          "replacedBy": 13
         },
         {
           "index": 8,
           "row": 2,
           "col": 0,
-          "itemId": "equip_dagger_t1"
+          "itemId": "equip_dagger_t1",
+          "replacedBy": 13
         },
         {
           "index": 9,
           "row": 2,
           "col": 1,
-          "itemId": "equip_dagger_t2"
+          "itemId": "equip_dagger_t2",
+          "replacedBy": 13
         },
         {
           "index": 10,
           "row": 2,
           "col": 2,
-          "itemId": "equip_dagger_t3"
+          "itemId": "equip_dagger_t3",
+          "replacedBy": 13
         },
         {
           "index": 11,
           "row": 2,
           "col": 3,
-          "itemId": "equip_dagger_t4"
+          "itemId": "equip_dagger_t4",
+          "replacedBy": 13
         },
         {
           "index": 12,
           "row": 3,
           "col": 0,
-          "itemId": "equip_knife"
+          "itemId": "equip_knife",
+          "replacedBy": 13
         },
         {
           "index": 13,
           "row": 3,
           "col": 1,
-          "itemId": "equip_bow_t1"
+          "itemId": "equip_bow_t1",
+          "replacedBy": 13
         },
         {
           "index": 14,
           "row": 3,
           "col": 2,
-          "itemId": "equip_bow_t2"
+          "itemId": "equip_bow_t2",
+          "replacedBy": 13
         },
         {
           "index": 15,
           "row": 3,
           "col": 3,
-          "itemId": "equip_bow_t3"
+          "itemId": "equip_bow_t3",
+          "replacedBy": 13
         }
       ]
     },
@@ -110,97 +126,113 @@
           "index": 0,
           "row": 0,
           "col": 0,
-          "itemId": "equip_bow_t4"
+          "itemId": "equip_bow_t4",
+          "replacedBy": 14
         },
         {
           "index": 1,
           "row": 0,
           "col": 1,
-          "itemId": "equip_staff_t1"
+          "itemId": "equip_staff_t1",
+          "replacedBy": 14
         },
         {
           "index": 2,
           "row": 0,
           "col": 2,
-          "itemId": "equip_staff_t2"
+          "itemId": "equip_staff_t2",
+          "replacedBy": 14
         },
         {
           "index": 3,
           "row": 0,
           "col": 3,
-          "itemId": "equip_staff_t3"
+          "itemId": "equip_staff_t3",
+          "replacedBy": 14
         },
         {
           "index": 4,
           "row": 1,
           "col": 0,
-          "itemId": "equip_staff_t4"
+          "itemId": "equip_staff_t4",
+          "replacedBy": 14
         },
         {
           "index": 5,
           "row": 1,
           "col": 1,
-          "itemId": "equip_rod_t1"
+          "itemId": "equip_rod_t1",
+          "replacedBy": 14
         },
         {
           "index": 6,
           "row": 1,
           "col": 2,
-          "itemId": "equip_rod_t2"
+          "itemId": "equip_rod_t2",
+          "replacedBy": 14
         },
         {
           "index": 7,
           "row": 1,
           "col": 3,
-          "itemId": "equip_rod_t3"
+          "itemId": "equip_rod_t3",
+          "replacedBy": 14
         },
         {
           "index": 8,
           "row": 2,
           "col": 0,
-          "itemId": "equip_rod_t4"
+          "itemId": "equip_rod_t4",
+          "replacedBy": 14
         },
         {
           "index": 9,
           "row": 2,
           "col": 1,
-          "itemId": "equip_shield_t1"
+          "itemId": "equip_shield_t1",
+          "replacedBy": 14
         },
         {
           "index": 10,
           "row": 2,
           "col": 2,
-          "itemId": "equip_shield_t2"
+          "itemId": "equip_shield_t2",
+          "replacedBy": 14
         },
         {
           "index": 11,
           "row": 2,
           "col": 3,
-          "itemId": "equip_shield_t3"
+          "itemId": "equip_shield_t3",
+          "replacedBy": 14
         },
         {
           "index": 12,
           "row": 3,
           "col": 0,
-          "itemId": "equip_shield_t4"
+          "itemId": "equip_shield_t4",
+          "replacedBy": 14
         },
         {
           "index": 13,
           "row": 3,
           "col": 1,
-          "itemId": "equip_rune_t1"
+          "itemId": "equip_rune_t1",
+          "replacedBy": 14
         },
         {
           "index": 14,
           "row": 3,
           "col": 2,
-          "itemId": "equip_rune_t2"
+          "itemId": "equip_rune_t2",
+          "replacedBy": 14
         },
         {
           "index": 15,
           "row": 3,
           "col": 3,
-          "itemId": "equip_rune_t3"
+          "itemId": "equip_rune_t3",
+          "replacedBy": 14
         }
       ]
     },
@@ -211,97 +243,113 @@
           "index": 0,
           "row": 0,
           "col": 0,
-          "itemId": "equip_rune_t4"
+          "itemId": "equip_rune_t4",
+          "replacedBy": 15
         },
         {
           "index": 1,
           "row": 0,
           "col": 1,
-          "itemId": "equip_head_magic_t1"
+          "itemId": "equip_head_magic_t1",
+          "replacedBy": 15
         },
         {
           "index": 2,
           "row": 0,
           "col": 2,
-          "itemId": "equip_head_magic_t2"
+          "itemId": "equip_head_magic_t2",
+          "replacedBy": 15
         },
         {
           "index": 3,
           "row": 0,
           "col": 3,
-          "itemId": "equip_head_magic_t3"
+          "itemId": "equip_head_magic_t3",
+          "replacedBy": 15
         },
         {
           "index": 4,
           "row": 1,
           "col": 0,
-          "itemId": "equip_head_magic_t4"
+          "itemId": "equip_head_magic_t4",
+          "replacedBy": 15
         },
         {
           "index": 5,
           "row": 1,
           "col": 1,
-          "itemId": "equip_head_phys_t1"
+          "itemId": "equip_head_phys_t1",
+          "replacedBy": 15
         },
         {
           "index": 6,
           "row": 1,
           "col": 2,
-          "itemId": "equip_head_phys_t2"
+          "itemId": "equip_head_phys_t2",
+          "replacedBy": 15
         },
         {
           "index": 7,
           "row": 1,
           "col": 3,
-          "itemId": "equip_head_phys_t3"
+          "itemId": "equip_head_phys_t3",
+          "replacedBy": 15
         },
         {
           "index": 8,
           "row": 2,
           "col": 0,
-          "itemId": "equip_head_phys_t4"
+          "itemId": "equip_head_phys_t4",
+          "replacedBy": 15
         },
         {
           "index": 9,
           "row": 2,
           "col": 1,
-          "itemId": "equip_body_magic_t1"
+          "itemId": "equip_body_magic_t1",
+          "replacedBy": 15
         },
         {
           "index": 10,
           "row": 2,
           "col": 2,
-          "itemId": "equip_body_magic_t2"
+          "itemId": "equip_body_magic_t2",
+          "replacedBy": 15
         },
         {
           "index": 11,
           "row": 2,
           "col": 3,
-          "itemId": "equip_body_magic_t3"
+          "itemId": "equip_body_magic_t3",
+          "replacedBy": 15
         },
         {
           "index": 12,
           "row": 3,
           "col": 0,
-          "itemId": "equip_body_magic_t4"
+          "itemId": "equip_body_magic_t4",
+          "replacedBy": 15
         },
         {
           "index": 13,
           "row": 3,
           "col": 1,
-          "itemId": "equip_body_phys_t1"
+          "itemId": "equip_body_phys_t1",
+          "replacedBy": 15
         },
         {
           "index": 14,
           "row": 3,
           "col": 2,
-          "itemId": "equip_body_phys_t2"
+          "itemId": "equip_body_phys_t2",
+          "replacedBy": 15
         },
         {
           "index": 15,
           "row": 3,
           "col": 3,
-          "itemId": "equip_body_phys_t3"
+          "itemId": "equip_body_phys_t3",
+          "replacedBy": 15
         }
       ]
     },
@@ -312,97 +360,113 @@
           "index": 0,
           "row": 0,
           "col": 0,
-          "itemId": "equip_body_phys_t4"
+          "itemId": "equip_body_phys_t4",
+          "replacedBy": 16
         },
         {
           "index": 1,
           "row": 0,
           "col": 1,
-          "itemId": "equip_cape_magic_t1"
+          "itemId": "equip_cape_magic_t1",
+          "replacedBy": 16
         },
         {
           "index": 2,
           "row": 0,
           "col": 2,
-          "itemId": "equip_cape_magic_t2"
+          "itemId": "equip_cape_magic_t2",
+          "replacedBy": 16
         },
         {
           "index": 3,
           "row": 0,
           "col": 3,
-          "itemId": "equip_cape_magic_t3"
+          "itemId": "equip_cape_magic_t3",
+          "replacedBy": 16
         },
         {
           "index": 4,
           "row": 1,
           "col": 0,
-          "itemId": "equip_cape_magic_t4"
+          "itemId": "equip_cape_magic_t4",
+          "replacedBy": 16
         },
         {
           "index": 5,
           "row": 1,
           "col": 1,
-          "itemId": "equip_cape_phys_t1"
+          "itemId": "equip_cape_phys_t1",
+          "replacedBy": 16
         },
         {
           "index": 6,
           "row": 1,
           "col": 2,
-          "itemId": "equip_cape_phys_t2"
+          "itemId": "equip_cape_phys_t2",
+          "replacedBy": 16
         },
         {
           "index": 7,
           "row": 1,
           "col": 3,
-          "itemId": "equip_cape_phys_t3"
+          "itemId": "equip_cape_phys_t3",
+          "replacedBy": 16
         },
         {
           "index": 8,
           "row": 2,
           "col": 0,
-          "itemId": "equip_cape_phys_t4"
+          "itemId": "equip_cape_phys_t4",
+          "replacedBy": 16
         },
         {
           "index": 9,
           "row": 2,
           "col": 1,
-          "itemId": "equip_shoes_earth_t2"
+          "itemId": "equip_shoes_earth_t2",
+          "replacedBy": 16
         },
         {
           "index": 10,
           "row": 2,
           "col": 2,
-          "itemId": "equip_shoes_fire_t3"
+          "itemId": "equip_shoes_fire_t3",
+          "replacedBy": 16
         },
         {
           "index": 11,
           "row": 2,
           "col": 3,
-          "itemId": "equip_shoes_holy_t4"
+          "itemId": "equip_shoes_holy_t4",
+          "replacedBy": 16
         },
         {
           "index": 12,
           "row": 3,
           "col": 0,
-          "itemId": "equip_shoes_shadow_t3"
+          "itemId": "equip_shoes_shadow_t3",
+          "replacedBy": 16
         },
         {
           "index": 13,
           "row": 3,
           "col": 1,
-          "itemId": "equip_shoes_traveler_t1"
+          "itemId": "equip_shoes_traveler_t1",
+          "replacedBy": 16
         },
         {
           "index": 14,
           "row": 3,
           "col": 2,
-          "itemId": "equip_shoes_water_t2"
+          "itemId": "equip_shoes_water_t2",
+          "replacedBy": 16
         },
         {
           "index": 15,
           "row": 3,
           "col": 3,
-          "itemId": "equip_shoes_wind_t4"
+          "itemId": "equip_shoes_wind_t4",
+          "replacedBy": 16
         }
       ]
     },
@@ -491,13 +555,15 @@
           "index": 13,
           "row": 3,
           "col": 1,
-          "itemId": "elixir"
+          "itemId": "elixir",
+          "replacedBy": 17
         },
         {
           "index": 14,
           "row": 3,
           "col": 2,
-          "itemId": "elixir_greater"
+          "itemId": "elixir_greater",
+          "replacedBy": 17
         },
         {
           "index": 15,
@@ -514,19 +580,22 @@
           "index": 0,
           "row": 0,
           "col": 0,
-          "itemId": "greater_elixir"
+          "itemId": "greater_elixir",
+          "replacedBy": 17
         },
         {
           "index": 1,
           "row": 0,
           "col": 1,
-          "itemId": "mega_elixir"
+          "itemId": "mega_elixir",
+          "replacedBy": 17
         },
         {
           "index": 2,
           "row": 0,
           "col": 2,
-          "itemId": "super_tonic_sapupema_tea"
+          "itemId": "super_tonic_sapupema_tea",
+          "replacedBy": 17
         },
         {
           "index": 3,
@@ -1181,6 +1250,454 @@
           "row": 2,
           "col": 2,
           "itemId": "part_wraith_rare"
+        }
+      ]
+    },
+    {
+      "sheet": 13,
+      "kind": "equipment-3d",
+      "reference": "reference/sheet-13-3d.jpg",
+      "cells": [
+        {
+          "index": 0,
+          "row": 0,
+          "col": 0,
+          "itemId": "equip_sword_t1"
+        },
+        {
+          "index": 1,
+          "row": 0,
+          "col": 1,
+          "itemId": "equip_sword_t2"
+        },
+        {
+          "index": 2,
+          "row": 0,
+          "col": 2,
+          "itemId": "equip_sword_t3"
+        },
+        {
+          "index": 3,
+          "row": 0,
+          "col": 3,
+          "itemId": "equip_sword_t4"
+        },
+        {
+          "index": 4,
+          "row": 1,
+          "col": 0,
+          "itemId": "equip_greatsword_t1"
+        },
+        {
+          "index": 5,
+          "row": 1,
+          "col": 1,
+          "itemId": "equip_greatsword_t2"
+        },
+        {
+          "index": 6,
+          "row": 1,
+          "col": 2,
+          "itemId": "equip_greatsword_t3"
+        },
+        {
+          "index": 7,
+          "row": 1,
+          "col": 3,
+          "itemId": "equip_greatsword_t4"
+        },
+        {
+          "index": 8,
+          "row": 2,
+          "col": 0,
+          "itemId": "equip_dagger_t1"
+        },
+        {
+          "index": 9,
+          "row": 2,
+          "col": 1,
+          "itemId": "equip_dagger_t2"
+        },
+        {
+          "index": 10,
+          "row": 2,
+          "col": 2,
+          "itemId": "equip_dagger_t3"
+        },
+        {
+          "index": 11,
+          "row": 2,
+          "col": 3,
+          "itemId": "equip_dagger_t4"
+        },
+        {
+          "index": 12,
+          "row": 3,
+          "col": 0,
+          "itemId": "equip_knife"
+        },
+        {
+          "index": 13,
+          "row": 3,
+          "col": 1,
+          "itemId": "equip_bow_t1"
+        },
+        {
+          "index": 14,
+          "row": 3,
+          "col": 2,
+          "itemId": "equip_bow_t2"
+        },
+        {
+          "index": 15,
+          "row": 3,
+          "col": 3,
+          "itemId": "equip_bow_t3"
+        }
+      ]
+    },
+    {
+      "sheet": 14,
+      "kind": "equipment-3d",
+      "reference": "reference/sheet-14-3d.jpg",
+      "cells": [
+        {
+          "index": 0,
+          "row": 0,
+          "col": 0,
+          "itemId": "equip_bow_t4"
+        },
+        {
+          "index": 1,
+          "row": 0,
+          "col": 1,
+          "itemId": "equip_staff_t1"
+        },
+        {
+          "index": 2,
+          "row": 0,
+          "col": 2,
+          "itemId": "equip_staff_t2"
+        },
+        {
+          "index": 3,
+          "row": 0,
+          "col": 3,
+          "itemId": "equip_staff_t3"
+        },
+        {
+          "index": 4,
+          "row": 1,
+          "col": 0,
+          "itemId": "equip_staff_t4"
+        },
+        {
+          "index": 5,
+          "row": 1,
+          "col": 1,
+          "itemId": "equip_rod_t1"
+        },
+        {
+          "index": 6,
+          "row": 1,
+          "col": 2,
+          "itemId": "equip_rod_t2"
+        },
+        {
+          "index": 7,
+          "row": 1,
+          "col": 3,
+          "itemId": "equip_rod_t3"
+        },
+        {
+          "index": 8,
+          "row": 2,
+          "col": 0,
+          "itemId": "equip_rod_t4"
+        },
+        {
+          "index": 9,
+          "row": 2,
+          "col": 1,
+          "itemId": "equip_shield_t1"
+        },
+        {
+          "index": 10,
+          "row": 2,
+          "col": 2,
+          "itemId": "equip_shield_t2"
+        },
+        {
+          "index": 11,
+          "row": 2,
+          "col": 3,
+          "itemId": "equip_shield_t3"
+        },
+        {
+          "index": 12,
+          "row": 3,
+          "col": 0,
+          "itemId": "equip_shield_t4"
+        },
+        {
+          "index": 13,
+          "row": 3,
+          "col": 1,
+          "itemId": "equip_rune_t1"
+        },
+        {
+          "index": 14,
+          "row": 3,
+          "col": 2,
+          "itemId": "equip_rune_t2"
+        },
+        {
+          "index": 15,
+          "row": 3,
+          "col": 3,
+          "itemId": "equip_rune_t3"
+        }
+      ]
+    },
+    {
+      "sheet": 15,
+      "kind": "equipment-3d",
+      "reference": "reference/sheet-15-3d.jpg",
+      "cells": [
+        {
+          "index": 0,
+          "row": 0,
+          "col": 0,
+          "itemId": "equip_rune_t4"
+        },
+        {
+          "index": 1,
+          "row": 0,
+          "col": 1,
+          "itemId": "equip_head_magic_t1"
+        },
+        {
+          "index": 2,
+          "row": 0,
+          "col": 2,
+          "itemId": "equip_head_magic_t2"
+        },
+        {
+          "index": 3,
+          "row": 0,
+          "col": 3,
+          "itemId": "equip_head_magic_t3"
+        },
+        {
+          "index": 4,
+          "row": 1,
+          "col": 0,
+          "itemId": "equip_head_magic_t4"
+        },
+        {
+          "index": 5,
+          "row": 1,
+          "col": 1,
+          "itemId": "equip_head_phys_t1"
+        },
+        {
+          "index": 6,
+          "row": 1,
+          "col": 2,
+          "itemId": "equip_head_phys_t2"
+        },
+        {
+          "index": 7,
+          "row": 1,
+          "col": 3,
+          "itemId": "equip_head_phys_t3"
+        },
+        {
+          "index": 8,
+          "row": 2,
+          "col": 0,
+          "itemId": "equip_head_phys_t4"
+        },
+        {
+          "index": 9,
+          "row": 2,
+          "col": 1,
+          "itemId": "equip_body_magic_t1"
+        },
+        {
+          "index": 10,
+          "row": 2,
+          "col": 2,
+          "itemId": "equip_body_magic_t2"
+        },
+        {
+          "index": 11,
+          "row": 2,
+          "col": 3,
+          "itemId": "equip_body_magic_t3"
+        },
+        {
+          "index": 12,
+          "row": 3,
+          "col": 0,
+          "itemId": "equip_body_magic_t4"
+        },
+        {
+          "index": 13,
+          "row": 3,
+          "col": 1,
+          "itemId": "equip_body_phys_t1"
+        },
+        {
+          "index": 14,
+          "row": 3,
+          "col": 2,
+          "itemId": "equip_body_phys_t2"
+        },
+        {
+          "index": 15,
+          "row": 3,
+          "col": 3,
+          "itemId": "equip_body_phys_t3"
+        }
+      ]
+    },
+    {
+      "sheet": 16,
+      "kind": "equipment-3d",
+      "reference": "reference/sheet-16-3d.jpg",
+      "cells": [
+        {
+          "index": 0,
+          "row": 0,
+          "col": 0,
+          "itemId": "equip_body_phys_t4"
+        },
+        {
+          "index": 1,
+          "row": 0,
+          "col": 1,
+          "itemId": "equip_cape_magic_t1"
+        },
+        {
+          "index": 2,
+          "row": 0,
+          "col": 2,
+          "itemId": "equip_cape_magic_t2"
+        },
+        {
+          "index": 3,
+          "row": 0,
+          "col": 3,
+          "itemId": "equip_cape_magic_t3"
+        },
+        {
+          "index": 4,
+          "row": 1,
+          "col": 0,
+          "itemId": "equip_cape_magic_t4"
+        },
+        {
+          "index": 5,
+          "row": 1,
+          "col": 1,
+          "itemId": "equip_cape_phys_t1"
+        },
+        {
+          "index": 6,
+          "row": 1,
+          "col": 2,
+          "itemId": "equip_cape_phys_t2"
+        },
+        {
+          "index": 7,
+          "row": 1,
+          "col": 3,
+          "itemId": "equip_cape_phys_t3"
+        },
+        {
+          "index": 8,
+          "row": 2,
+          "col": 0,
+          "itemId": "equip_cape_phys_t4"
+        },
+        {
+          "index": 9,
+          "row": 2,
+          "col": 1,
+          "itemId": "equip_shoes_earth_t2"
+        },
+        {
+          "index": 10,
+          "row": 2,
+          "col": 2,
+          "itemId": "equip_shoes_fire_t3"
+        },
+        {
+          "index": 11,
+          "row": 2,
+          "col": 3,
+          "itemId": "equip_shoes_holy_t4"
+        },
+        {
+          "index": 12,
+          "row": 3,
+          "col": 0,
+          "itemId": "equip_shoes_shadow_t3"
+        },
+        {
+          "index": 13,
+          "row": 3,
+          "col": 1,
+          "itemId": "equip_shoes_traveler_t1"
+        },
+        {
+          "index": 14,
+          "row": 3,
+          "col": 2,
+          "itemId": "equip_shoes_water_t2"
+        },
+        {
+          "index": 15,
+          "row": 3,
+          "col": 3,
+          "itemId": "equip_shoes_wind_t4"
+        }
+      ]
+    },
+    {
+      "sheet": 17,
+      "kind": "directed",
+      "cells": [
+        {
+          "index": 0,
+          "row": 0,
+          "col": 0,
+          "itemId": "elixir"
+        },
+        {
+          "index": 1,
+          "row": 0,
+          "col": 1,
+          "itemId": "elixir_greater"
+        },
+        {
+          "index": 2,
+          "row": 0,
+          "col": 2,
+          "itemId": "greater_elixir"
+        },
+        {
+          "index": 3,
+          "row": 0,
+          "col": 3,
+          "itemId": "mega_elixir"
+        },
+        {
+          "index": 4,
+          "row": 1,
+          "col": 0,
+          "itemId": "super_tonic_sapupema_tea"
         }
       ]
     }
