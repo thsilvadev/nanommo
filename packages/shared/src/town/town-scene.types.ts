@@ -61,6 +61,8 @@ export const TOWN_WANDERER_NPC_IDS = ['william'] as const;
 export const TOWN_DECOR_KINDS: readonly string[] = [
   'tree', 'trunk', 'bigleaf', 'sprout', 'bush', 'fern', 'shrub', 'tuft', 'flowers', 'stump', 'deadtree', 'mossrock',
   'rock', 'crag', 'fence', 'snow', 'puddle', 'peak', 'hill', 'knoll', 'column', 'wall', 'arch',
+  // A giant rainforest trunk under its canopy (Kwaiouá).
+  'sapopema',
   // Camp props (Outpost): tall, so outside the walkable square only.
   'palisade', 'tent', 'cart',
 ];
@@ -92,6 +94,8 @@ export interface TownSceneDef {
     pattern: TownGroundPattern;
     /** Patches of grass blended over the base ground (Sierra: green over clay). */
     mix?: { color: string; accent: string; coverage: number };
+    /** The square's ground darkens to this colour towards its border (Kwaiouá: into the skirt's own colour, seamless). */
+    edge?: string;
   };
   lighting: {
     preset: TownLightingPreset;

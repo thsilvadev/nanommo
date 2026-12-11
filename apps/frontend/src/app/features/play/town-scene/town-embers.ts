@@ -26,7 +26,8 @@ function emberPhase(nowMs: number, i: number): number {
 }
 
 /** Positions (x,y,z per ember, relative to the fire's centre) at `nowMs`: pure. */
-export function emberPositions(nowMs: number, count: number, r: number, out = new Float32Array(count * 3)): Float32Array {
+export function emberPositions(nowMs: number, count: number, r: number, into?: Float32Array): Float32Array {
+  const out = into ?? new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     const phase = emberPhase(nowMs, i);
     // Born over the flames (inner ~half of the ring), drifting outward as they climb, never past r.

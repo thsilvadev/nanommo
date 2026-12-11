@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import { buildingDoorCenter, type TownObstacle } from '@nanommo/shared';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeFadeable } from './town-fade';
 
 /**
@@ -401,7 +402,8 @@ function buildRound(g: THREE.Group, kit: Kit): void {
   } else {
     const floor = kit.add(g, 'floor', kit.geo(new THREE.CylinderGeometry(r - t, r - t, 0.06, 16)), kit.mat(floorColor(kit)));
     floor.position.y = 0.03;
-    const roofH = o.style === 'oca' ? r * 1.4 : o.style === 'church' ? r * 1.2 : r * 0.7;
+    if (o.style === 'oca') { buildOca(kit, g, r, t, h, front, o.door ? { angle: delta, gap: gapOuter } : null); return; }
+    const roofH = o.style === 'church' ? r * 1.2 : r * 0.7;
     const roof = kit.add(g, 'roof', kit.geo(new THREE.ConeGeometry(r + 0.5, roofH, 16)), kit.partMat('roof', roofColor(kit), DOUBLE));
     roof.position.y = h - 0.12 + roofH / 2;
   }
@@ -510,4 +512,137 @@ function buildTowerInterior(kit: Kit, g: THREE.Group, ri: number, front: Arc): v
   light.castShadow = false;
   light.position.set(bx, 1.6, bz);
   g.add(light);
+}
+
+// ---------------------------------------------------------------- oca
+
+/** Merges parts (UVs dropped, all non-indexed) into one geometry and frees the parts. */
+function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const flat = parts.map(p => { const g = p.index ? p.toNonIndexed() : p; g.deleteAttribute('uv'); return g; });
+  const out = mergeGeometries(flat)!;
+  for (const p of [...parts, ...flat]) if (p !== out) p.dispose();
+  return out;
+}
+
+/** Bakes a per-vertex colour (base colour times `shade(position)`). */
+function tinted(g: THREE.BufferGeometry, color: string, shade: (p: THREE.Vector3) => number): THREE.BufferGeometry {
+  const flat = g.index ? g.toNonIndexed() : g;
+  if (flat !== g) g.dispose();
+  const pos = flat.getAttribute('position');
+  const base = new THREE.Color(color);
+  const colors = new Float32Array(pos.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const l = shade(v.fromBufferAttribute(pos, i));
+    colors.set([base.r * l, base.g * l, base.b * l], i * 3);
+  }
+  flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return flat;
+}
+
+/**
+ * The Pajé's oca (round, `style: 'oca'`): a layered thatch dome over a low wall ringed by vertical poles, leaf
+ * bundles hanging under the eaves, and a few things of daily life inside (hammock, baskets, clay pots, a mat).
+ * The Pajé's own table, gourds and herbs come with his NPC visual (npc-visuals), standing at the back facing
+ * the door, so the furniture here keeps clear of that corner and of the walk-in strip from the door.
+ */
+function buildOca(kit: Kit, g: THREE.Group, r: number, t: number, h: number, front: Arc, door: { angle: number; gap: number } | null): void {
+  const { p } = kit;
+  const ri = r - t;
+  const doorAngle = door?.angle ?? Math.PI / 4;
+  const at = (angle: number, radius: number): [number, number] => [Math.sin(angle) * radius, Math.cos(angle) * radius];
+  const inFront = (a: number) => {
+    const u = (((a - front.a0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    return u < front.a1 - front.a0;
+  };
+  const interior = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string) => {
+    const m = kit.add(g, 'interior', kit.geo(geometry), material, name);
+    m.userData['noShadow'] = true;
+    return m;
+  };
+  const vertexColored = { vertexColors: true } as const;
+
+  // Thatch dome: a squashed half sphere from just under the wall top, banded like layered palm thatch, a knot on top.
+  const domeR = r + 0.55;
+  const domeH = r * 0.95;
+  const shell = new THREE.SphereGeometry(domeR, 18, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+  shell.scale(1, domeH / domeR, 1);
+  shell.translate(0, h - 0.3, 0);
+  const knot = new THREE.ConeGeometry(0.5, 0.9, 7);
+  knot.translate(0, h - 0.3 + domeH + 0.3, 0);
+  const dome = tinted(merged([shell, knot]), p.thatch, (v) => {
+    const band = Math.floor((v.y - h) / 0.55);
+    return (band % 2 ? 0.82 : 1) * (0.78 + 0.22 * Math.min(1, Math.max(0, (v.y - h) / domeH))) + 0.04 * Math.sin(Math.atan2(v.x, v.z) * 23);
+  });
+  kit.add(g, 'roof', kit.geo(dome), kit.partMat('roof', '#ffffff', { ...vertexColored, side: THREE.DoubleSide }), 'oca-dome');
+
+  // Vertical poles round the wall, split like the shell (camera side dissolves on reveal), none across the door.
+  const poles: Record<'wall-front' | 'wall-back', THREE.BufferGeometry[]> = { 'wall-front': [], 'wall-back': [] };
+  const count = Math.round((2 * Math.PI * r) / 0.55);
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * Math.PI * 2;
+    if (door && Math.abs(Math.atan2(Math.sin(a - door.angle), Math.cos(a - door.angle))) < door.gap + 0.12) continue;
+    const ph = h + 0.15 + 0.12 * Math.sin(k * 2.7);
+    const pole = new THREE.CylinderGeometry(0.07, 0.09, ph, 5);
+    const [x, z] = at(a, r + 0.04);
+    pole.translate(x, ph / 2, z);
+    poles[inFront(a) ? 'wall-front' : 'wall-back'].push(pole);
+  }
+  for (const part of ['wall-front', 'wall-back'] as const) {
+    if (poles[part].length) kit.add(g, part, kit.geo(merged(poles[part])), kit.partMat(part, kit.p.wood), 'oca-poles');
+  }
+
+  // Leaf bundles hanging under the eaves, all round inside the wall.
+  const bundles: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 9; k++) {
+    const a = doorAngle + 0.5 + (k / 9) * (2 * Math.PI - 1);
+    const [x, z] = at(a, ri - 0.35);
+    const cone = new THREE.ConeGeometry(0.22, 0.75, 5);
+    cone.rotateX(Math.PI);
+    cone.translate(x, h - 0.45, z);
+    bundles.push(tinted(cone, '#5c7a3a', (v) => 0.7 + 0.3 * Math.min(1, Math.max(0, (v.y - (h - 0.85)) / 0.75)) + 0.08 * (k % 3)));
+  }
+  interior(merged(bundles), kit.mat('#ffffff', vertexColored), 'oca-leaf-bundles');
+
+  // Hammock across one side wall: two posts and a sagging cloth.
+  const side = doorAngle + Math.PI / 2;
+  const [hx, hz] = at(side, ri - 1);
+  const across = side + Math.PI / 2;
+  const posts: THREE.BufferGeometry[] = [];
+  for (const s of [-1, 1]) {
+    const post = new THREE.CylinderGeometry(0.08, 0.1, 1.5, 5);
+    post.translate(hx + Math.sin(across) * 1.25 * s, 0.75, hz + Math.cos(across) * 1.25 * s);
+    posts.push(post);
+  }
+  interior(merged(posts), kit.mat(p.wood), 'oca-hammock-posts');
+  const cloth = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+  cloth.scale(1.2, 0.35, 0.42);
+  cloth.rotateY(across - Math.PI / 2);
+  cloth.translate(hx, 1.05, hz);
+  interior(cloth, kit.mat('#b0603a', { side: THREE.DoubleSide }), 'oca-hammock');
+
+  // Baskets and clay pots by the other side wall; a woven mat on the floor by the hammock.
+  const other = doorAngle - Math.PI / 2;
+  const baskets: THREE.BufferGeometry[] = [];
+  for (const [da, rad, s] of [[-0.35, ri - 0.6, 1], [-0.1, ri - 0.55, 0.8], [-0.55, ri - 0.9, 0.7]] as const) {
+    const b = new THREE.CylinderGeometry(0.32 * s, 0.24 * s, 0.42 * s, 8, 1, true);
+    const [x, z] = at(other + da, rad);
+    b.translate(x, 0.21 * s, z);
+    baskets.push(b);
+  }
+  interior(merged(baskets), kit.mat('#a07a44', { side: THREE.DoubleSide }), 'oca-baskets');
+  const pots: THREE.BufferGeometry[] = [];
+  for (const [da, rad, s] of [[0.3, ri - 0.55, 1], [0.5, ri - 0.6, 0.75]] as const) {
+    const pot = new THREE.SphereGeometry(0.3 * s, 8, 6);
+    pot.scale(1, 1.15, 1);
+    const [x, z] = at(other + da, rad);
+    pot.translate(x, 0.32 * s, z);
+    pots.push(pot);
+  }
+  interior(merged(pots), kit.mat('#9a5236'), 'oca-pots');
+  const mat = new THREE.CylinderGeometry(0.85, 0.85, 0.03, 12);
+  const [mx, mz] = at(doorAngle + 0.95, 1.7);
+  mat.scale(1, 1, 0.65);
+  mat.translate(mx, 0.075, mz);
+  interior(mat, kit.mat('#c8a464'), 'oca-mat');
 }

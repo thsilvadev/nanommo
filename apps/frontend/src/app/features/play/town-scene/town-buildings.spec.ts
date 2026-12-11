@@ -142,6 +142,34 @@ describe('buildBuilding', () => {
     } finally { dispose(); }
   });
 
+  it('a round oca is dressed: thatch dome, pole walls on both halves, leaf bundles and furniture inside, few draw calls', () => {
+    const { ctx, dispose } = context();
+    try {
+      const oca: TownObstacle = { kind: 'building', id: 'oca_paje', style: 'oca', shape: 'round', x: 29.88, z: 21.22, r: 4.2, wallHeight: 2.2, door: { angleDeg: 45, width: 2 } };
+      const g = place(oca, ctx);
+      const all = meshes(g);
+      const named = (name: string) => all.filter(m => m.name === name);
+      expect(named('oca-dome').length).withContext('dome').toBe(1);
+      expect(named('oca-dome')[0].userData['part']).toBe('roof');
+      const poles = named('oca-poles');
+      expect(new Set(poles.map(m => m.userData['part']))).toEqual(new Set(['wall-front', 'wall-back']));
+      expect(named('oca-leaf-bundles').length).toBeGreaterThan(0);
+      const inside = all.filter(m => m.userData['part'] === 'interior');
+      expect(inside.length).toBeGreaterThanOrEqual(3);
+      // Furniture stays inside the walls, clear of the door's walk-in strip and of the Pajé's corner.
+      const center = new THREE.Vector3(oca.x, 0, oca.z);
+      for (const m of inside) {
+        const p = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
+        expect(Math.hypot(p.x - center.x, p.z - center.z)).withContext(m.name).toBeLessThan(4.2 - 0.5);
+      }
+      // The dome rises over the walls, as a dome (wider than tall at its base).
+      const dome = new THREE.Box3().setFromObject(named('oca-dome')[0]);
+      expect(dome.min.y).toBeLessThan(2.2);
+      expect(dome.max.x - dome.min.x).toBeGreaterThan(dome.max.y - dome.min.y);
+      expect(all.length).toBeLessThan(30);
+    } finally { dispose(); }
+  });
+
   it('the tower brazier is one shadowless warm point light, and the tower stays modest in triangles', () => {
     const { ctx, dispose } = context();
     try {

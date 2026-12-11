@@ -131,3 +131,29 @@ O cenário passou de 86–89k para ~245k triângulos (dentro dos ~400k da spec �
 tocos 41 × 1178, árvores secas 27 × 1486, um `InstancedMesh` por kind, desenhado inteiro mesmo fora da tela) e o
 resto a torre maior. Uma primeira versão com tufos a 0,03/m² num anel de 60 m passava de 480k e foi reduzida antes
 desta medição. Com 200 personagens o Outpost caiu de 36,7 / 33,0 fps (S5) para 32,0 / 30,5, ainda ≥ 30 nessa iGPU.
+
+## Kwaiouá ao luar (S7, 2026-12-11)
+
+Mesmo harness (`shoot-town.mjs --gpu --perf`, Intel UHD iGPU via ANGLE/GL, 1600×900), **não** o `?townPerf=1` do app.
+Cena nova: fogueira r 4,8 com brasas, 14 `giant_tree`, `oca_paje`, `ground.edge` e `decor` (saia de 64 m; sub-bosque
+0–10 m: bigleaf, fern, sprout, flowers, tuft; mata 6–40 m: sapopema, tree, bush, shrub, mossrock, stump, bigleaf
+grande; silhuetas 36–64 m: sapopema e tree; 6 árvores-poleiro). Logs: `debug-logs/cidades-vivas/s07-perf/` (não versionados).
+
+| Cidade | Personagens | Zoom | fps | cpu ms | render ms | calls | tris | sombra calls / tris | desenhados |
+|---|---|---|---|---|---|---|---|---|---|
+| Kwaiouá (S7) | 0 | padrão | 60.0 | 2.1 | 1.9 | 126 | 490k | 119 / 89k | 1/1 |
+| Kwaiouá (S7) | 0 | máx | 59.6 | 2.6 | 2.4 | 166 | 499k | 138 / 121k | 1/1 |
+| Kwaiouá (S7) | 200 | padrão | 29.2 | 25.9 | 21.2 | 1090 | 3.79M | 527 / 1.67M | 200/201 |
+| Kwaiouá (S7) | 200 | máx | 22.0 | 44.5 | 38.5 | 1206 | 3.80M | 872 / 2.92M | 200/201 |
+
+Triângulos sem personagens: 490k contra 120k antes; tirando o próprio personagem e os 5 NPCs (~100k), o cenário fica em
+~390k, no limite dos ~400k da spec §2.5. O decor medido por kind (Karma, `InstancedMesh.count` × triângulos, antes do
+corte final de shrub/fern e da troca `trunk` → `sapopema`): bigleaf 44k, fern 47k, shrub 66k, tree 56k (48 × 1176),
+bush 35k, flowers 26k, trunk 23k, tuft 21k, stump 21k, mossrock 17k; a primeira versão (árvores 0,004/m², arbustos
+0,008) passava de 550k e foi cortada.
+
+**A medição com 200 personagens não é confiável nesta sessão:** a máquina estava dividida (VM do Docker e navegadores de
+outros agentes). A mesma cena repetida deu 22,0, 13,2, 11,6 e 20,7 fps. Comparação A/B intercalada, mesmo código, só
+trocando o catálogo (zoom máx, 200): **antes (catálogo do develop)** 17,3 / 17,1 / 20,4 fps, **depois** 19,4 / 11,5 / 14,1.
+Na terceira rodada o cpu ms foi igual (41,3 vs 41,4). Não dá para afirmar regressão nem ausência dela: refazer a medição
+com a máquina livre (antes da S7 a tabela da S5 dava 34,3 / 30,6 fps).

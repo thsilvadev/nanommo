@@ -44,7 +44,7 @@ const DEFAULT_TINT: Record<string, string> = {
   trunk: '#6b5a48', bigleaf: '#4a7a3e', sprout: '#5f8f44', bush: '#2e4a20', fern: '#5f8f4f', shrub: '#5a7a4c',
   tuft: '#6f8f5a', flowers: '#ffffff', stump: '#9a8a7a', deadtree: '#a08c78', mossrock: '#9aa090', rock: '#8c7c62',
   crag: '#8c6a4c', snow: '#c8ced6', puddle: '#101218', peak: '#e8eaee', hill: '#8c6040', knoll: '#84aa42',
-  column: '#d8d0c0', wall: '#c8bca8', arch: '#d8d0c0', tree: '#ffffff', fence: '#ffffff',
+  column: '#d8d0c0', wall: '#c8bca8', arch: '#d8d0c0', tree: '#ffffff', fence: '#ffffff', sapopema: '#ffffff',
 };
 
 const isLow = (kind: string) => TOWN_DECOR_LOW_KINDS.includes(kind);

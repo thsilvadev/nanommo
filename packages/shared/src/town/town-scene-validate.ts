@@ -56,6 +56,7 @@ export function validateTownScenes(
       if (mix != null && (typeof mix.color !== 'string' || typeof mix.accent !== 'string' || !isNum(mix.coverage) || mix.coverage < 0 || mix.coverage > 1)) {
         errors.push(`${at}: ${label}.mix needs color, accent and a coverage in 0..1`);
       }
+      if (ground?.edge != null && typeof ground.edge !== 'string') errors.push(`${at}: ${label}.edge must be a colour`);
     };
     const buildingErrors = validateBuildings(def, at);
     if (buildingErrors.length) { errors.push(...buildingErrors); continue; }

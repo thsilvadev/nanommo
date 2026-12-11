@@ -43,6 +43,10 @@ const DECOR_SHADOW_MARGIN_M = 8;
 /** Point lights sit this high; a campfire's own light sits lower, among the flames. */
 const POINT_LIGHT_HEIGHT = 3;
 const CAMPFIRE_LIGHT_HEIGHT = 1.2;
+/** A campfire light's distance decay: softer than other point lights, so a big fire's warmth reaches far without burning the middle. */
+const CAMPFIRE_LIGHT_DECAY = 1;
+/** From this radius a campfire is a bonfire: its light sits high (2 × r) to cover the clearing. */
+const BONFIRE_MIN_R = 3;
 /** A campfire's default radius (TownNav); flames, stones, logs and the light's height scale by r / this. */
 const DEFAULT_CAMPFIRE_R = 1.2;
 
@@ -105,6 +109,24 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     overlay.userData['noShadow'] = true;
     overlay.name = 'ground-mix';
     group.add(overlay);
+  }
+
+  // The ground darkening towards the square's border (Kwaiouá), lit like the ground, one texture for the whole square.
+  const edgeTexture = groundEdgeTexture(def);
+  if (edgeTexture) {
+    owned.push(edgeTexture);
+    const edgeMaterial = new THREE.MeshStandardMaterial({
+      map: edgeTexture, transparent: true, roughness: 1, metalness: 0, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    owned.push(edgeMaterial);
+    const edge = new THREE.Mesh(geo(new THREE.PlaneGeometry(def.size.w, def.size.h)), edgeMaterial);
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.set(def.size.w / 2, 0.015, def.size.h / 2);
+    edge.receiveShadow = true;
+    edge.userData['noShadow'] = true;
+    edge.name = 'ground-edge';
+    group.add(edge);
   }
 
   // Decor (visual only): the skirt of ground beyond the square and the scenery round it. Towns without it are unchanged.
@@ -179,11 +201,13 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   const campfires = def.obstacles.filter(o => o.kind === 'campfire');
   const flickering: Array<{ light: THREE.PointLight; base: number }> = [];
   for (const p of l.points) {
-    const point = new THREE.PointLight(p.color, p.intensity * 25, p.range, 1.6);
     const fire = campfires.find(o => Math.hypot(o.x - p.x, o.z - p.z) <= (obstacleRadius(o) ?? 1));
-    // A bigger fire's light sits higher among its taller flames (and spreads more evenly over the square).
-    const fireScale = fire ? Math.max(1, ((obstacleRadius(fire) ?? DEFAULT_CAMPFIRE_R) / DEFAULT_CAMPFIRE_R) * 0.6) : 1;
-    point.position.set(p.x, fire ? CAMPFIRE_LIGHT_HEIGHT * fireScale : POINT_LIGHT_HEIGHT, p.z);
+    // A campfire's light falls off softly (spec §6: the bonfire lights most of the town), other point lights as before.
+    const point = new THREE.PointLight(p.color, p.intensity * 25, p.range, fire ? CAMPFIRE_LIGHT_DECAY : 1.6);
+    // A bonfire's light sits high over its tall flames (2 × its radius): from low down it would only graze the
+    // ground and never reach the square's edge; from up there it falls on the whole clearing.
+    const fireR = fire ? (obstacleRadius(fire) ?? DEFAULT_CAMPFIRE_R) : 0;
+    point.position.set(p.x, fire ? Math.max(CAMPFIRE_LIGHT_HEIGHT, fireR >= BONFIRE_MIN_R ? fireR * 2 : CAMPFIRE_LIGHT_HEIGHT) : POINT_LIGHT_HEIGHT, p.z);
     // Only the main light (sun/moon/sunshaft) casts shadows; a campfire's light never does.
     point.castShadow = false;
     if (fire) { point.name = 'campfire-light'; flickering.push({ light: point, base: point.intensity }); }
@@ -492,12 +516,14 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
       // Everything scales with the fire's radius (the catalogue's default campfire is r = 1.2).
       const k = r / DEFAULT_CAMPFIRE_R;
       // The stone ring is one merged mesh (one draw call however many stones).
-      const stoneCount = Math.max(9, Math.round(9 * k * 0.6));
+      const stoneCount = Math.max(9, Math.round(9 * k * 0.9));
       const stones = Array.from({ length: stoneCount }, (_, i) => {
         const a = (i / stoneCount) * Math.PI * 2;
-        const stone = new THREE.DodecahedronGeometry(0.22 * (k > 1 ? k * 0.8 : 1), 0);
+        const size = 0.22 * Math.max(1, k * 0.6) * (1 + 0.18 * Math.sin(i * 2.3));
+        const stone = new THREE.DodecahedronGeometry(size, 0);
+        stone.scale(1, 0.7, 1);
         stone.rotateY(a * 3.1);
-        stone.translate(Math.cos(a) * r * 0.85, 0.12 * Math.max(1, k * 0.8), Math.sin(a) * r * 0.85);
+        stone.translate(Math.cos(a) * r * 0.85, size * 0.55, Math.sin(a) * r * 0.85);
         return stone;
       });
       const ring = mesh(geo(mergeGeometries(stones)!), mat(p.stone));
@@ -683,6 +709,8 @@ function giantTree(o: TownObstacle, mat: MatFn, geo: GeoFn): THREE.Group {
   // The trunk geometry is shared and cached by the scenery module: never handed to `geo` (which disposes).
   const trunk = mesh(sceneryGeometry('trunk'), mat(GIANT_BARK, { vertexColors: true }));
   trunk.name = 'giant_tree:trunk';
+  // The trunk stops inside the crown (its cut top would show through the lumps otherwise).
+  trunk.scale.y = 0.9;
   body.add(trunk);
   const H = ARENA_TRUNK_HEIGHT_M;
   // Lumps as [x, y, z, radius, squash] in the 30 m frame; every crown top stays at or under H.
@@ -690,16 +718,17 @@ function giantTree(o: TownObstacle, mat: MatFn, geo: GeoFn): THREE.Group {
   const variant = o.variant ?? 0;
   if (variant === 1) {
     // Layered: three tiers narrowing upwards.
-    lumps.push([0, H - 9, 0, 8, 0.38], [between(-1, 1), H - 5.2, between(-1, 1), 6, 0.42], [between(-1, 1), H - 2.4, between(-1, 1), 3.8, 0.5]);
+    lumps.push([0, H - 8.5, 0, 8, 0.38], [between(-1, 1), H - 4.6, between(-1, 1), 6, 0.42], [between(-0.4, 0.4), H - 1.2, between(-0.4, 0.4), 3.8, 0.5]);
   } else if (variant === 2) {
     // Umbrella: one wide flat canopy with lobes round its rim.
-    lumps.push([0, H - 3.6, 0, 9, 0.3]);
-    for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + between(0, 1.5); lumps.push([Math.cos(a) * 6.5, H - 4.6, Math.sin(a) * 6.5, between(4, 5.2), 0.34]); }
+    lumps.push([0, H - 1.8, 0, 9, 0.3]);
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + between(0, 1.2); lumps.push([Math.cos(a) * 6.8, H - 3.4, Math.sin(a) * 6.8, between(4, 5.2), 0.34]); }
   } else {
     // Round: a big middle lump with smaller ones round it.
-    lumps.push([0, H - 4.6, 0, 7.2, 0.5]);
-    const n = 3 + Math.floor(rng.next() * 2);
-    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + between(0, 1.2); lumps.push([Math.cos(a) * 5.4, H - 6.4 + between(-0.8, 0.8), Math.sin(a) * 5.4, between(4.2, 5.6), 0.5]); }
+    lumps.push([0, H - 3, 0, 7.2, 0.5]);
+    const n = 4 + Math.floor(rng.next() * 3);
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + between(0, 1.2); lumps.push([Math.cos(a) * 5.6, H - 5.6 + between(-0.8, 0.8), Math.sin(a) * 5.6, between(3.8, 5.2), 0.5]); }
+    for (let k = 0; k < 2; k++) { const a = between(0, Math.PI * 2); lumps.push([Math.cos(a) * 2.6, H - 1.2, Math.sin(a) * 2.6, between(3, 3.8), 0.55]); }
   }
   const parts = lumps.map(([x, y, z, r, squash], k) => {
     const g = new THREE.IcosahedronGeometry(r, 1);
@@ -815,6 +844,36 @@ export function gableEndGeometry(w: number, d: number, roofW: number, roofD: num
  * Grass patches over the whole town (not tiled, so no repeating pattern): an
  * alpha mask from smooth value noise, with grass strokes inside the patches.
  */
+/**
+ * `ground.edge` over the square: clear in the middle, opaque at the border (so the square meets a skirt of
+ * that colour without a seam), rising between, a blend of the square's and the circle's distance (soft corners).
+ */
+export function groundEdgeTexture(def: TownSceneDef): THREE.CanvasTexture | null {
+  const color = def.ground.edge;
+  if (!color) return null;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(size, size);
+  const c = new THREE.Color(color);
+  const [r, g, b] = [c.r, c.g, c.b].map((v) => Math.round(v * 255));
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    // Pixel centres, but the outermost row/column reaches the border itself (u, v = ±1).
+    const u = Math.max(-1, Math.min(1, ((i + 0.5) / size) * 2 - 1)) * (size / (size - 1));
+    const v = Math.max(-1, Math.min(1, ((j + 0.5) / size) * 2 - 1)) * (size / (size - 1));
+    const d = 0.7 * Math.max(Math.abs(u), Math.abs(v)) + 0.3 * Math.min(1, Math.hypot(u, v));
+    const t = Math.max(0, Math.min(1, (d - 0.42) / 0.56));
+    const k = (j * size + i) * 4;
+    image.data[k] = r; image.data[k + 1] = g; image.data[k + 2] = b;
+    image.data[k + 3] = Math.round(Math.pow(t, 1.4) * 255);
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function groundMixTexture(def: TownSceneDef): THREE.CanvasTexture | null {
   const mix = def.ground.mix;
   if (!mix) return null;

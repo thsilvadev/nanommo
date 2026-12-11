@@ -106,3 +106,28 @@ describe('buildTownWorld: campfire size', () => {
     } finally { world.dispose(); }
   });
 });
+
+describe('buildTownWorld: ground darkening to the edge', () => {
+  it('ground.edge adds one overlay, clear in the middle and opaque at the border (seamless with the skirt)', () => {
+    const d = def([]);
+    d.ground = { ...d.ground, edge: '#22401c' };
+    const world = buildTownWorld(d);
+    try {
+      const overlay = world.group.getObjectByName('ground-edge') as THREE.Mesh;
+      expect(overlay).toBeDefined();
+      const canvas = ((overlay.material as THREE.MeshStandardMaterial).map!.image) as HTMLCanvasElement;
+      const ctx = canvas.getContext('2d')!;
+      const alpha = (u: number, v: number) => ctx.getImageData(Math.min(canvas.width - 1, Math.floor(u * canvas.width)), Math.min(canvas.height - 1, Math.floor(v * canvas.height)), 1, 1).data[3];
+      expect(alpha(0.5, 0.5)).toBe(0);
+      expect(alpha(0.65, 0.5)).toBeLessThan(40);
+      expect(alpha(0.999, 0.5)).toBeGreaterThan(245);
+      expect(alpha(0, 0)).toBeGreaterThan(245);
+      expect(alpha(0.85, 0.5)).toBeGreaterThan(alpha(0.75, 0.5));
+    } finally { world.dispose(); }
+  });
+
+  it('no ground.edge, no overlay', () => {
+    const world = buildTownWorld(def([]));
+    try { expect(world.group.getObjectByName('ground-edge')).toBeUndefined(); } finally { world.dispose(); }
+  });
+});

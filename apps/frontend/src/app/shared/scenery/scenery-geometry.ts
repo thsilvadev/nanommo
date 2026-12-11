@@ -12,7 +12,7 @@ import { ARENA_TRUNK_HEIGHT_M } from '../../features/play/arena/arena-prop-layou
 /** Procedural kinds (built here) and modelled kinds (loaded from props.glb). */
 export type SceneryKind = 'rock' | 'block' | 'bush' | 'log' | 'twig' | 'leaf' | 'pebble' | 'palm' | 'post'
   | 'fern' | 'shrub' | 'tuft' | 'flowers' | 'stump' | 'deadtree' | 'mossrock' | 'trunk' | 'bigleaf' | 'sprout' | 'column' | 'slab' | 'hill' | 'blossom' | 'crag' | 'peak' | 'snow' | 'shell' | 'starfish' | 'arch' | 'wall' | 'drum' | 'frostrock' | 'shard' | 'puddle' | 'tree' | 'fence' | 'knoll'
-  | 'palisade' | 'tent' | 'cart';
+  | 'palisade' | 'tent' | 'cart' | 'sapopema';
 
 /** The modelled kinds' geometries (one download, shared by every region; never disposed). */
 let modelGeometries: Promise<Map<SceneryKind, THREE.BufferGeometry>> | null = null;
@@ -107,6 +107,8 @@ function geometryOf(kind: SceneryKind): THREE.BufferGeometry {
       return palmGeometry();
     case 'trunk':
       return trunkGeometry();
+    case 'sapopema':
+      return sapopemaGeometry();
     case 'bigleaf':
       return bigleafGeometry();
     case 'sprout':
@@ -551,6 +553,33 @@ function trunkGeometry(): THREE.BufferGeometry {
   for (const p of parts) p.deleteAttribute('uv');
   const g = mergeGeometries(parts)!;
   return shade(g, (p) => 0.78 + 0.22 * Math.min(1, p.y / 8) + 0.06 * Math.sin(Math.atan2(p.z, p.x) * 9));
+}
+
+/**
+ * The giant trunk under a dark rainforest canopy (towns, whose camera looks down on the trees: a bare `trunk`
+ * would show its cut top). Same 30 m frame as `trunk`; bark and leaves baked (instance tint white keeps them).
+ */
+function sapopemaGeometry(): THREE.BufferGeometry {
+  const H = ARENA_TRUNK_HEIGHT_M;
+  // The trunk stops well inside the canopy (its top would otherwise show through the lumps' jitter).
+  const bark = trunkGeometry().clone();
+  bark.scale(1, 0.9, 1);
+  const grey = bark.getAttribute('color');
+  for (let i = 0; i < grey.count; i++) { const l = grey.getX(i); grey.setXYZ(i, 0.42 * l, 0.33 * l, 0.25 * l); }
+  // Dark, slightly yellow greens: under the moon's blue light the canopy tops still read as leaves, not teal.
+  const greens: Array<[number, number, number]> = [[0.07, 0.13, 0.06], [0.08, 0.15, 0.065], [0.095, 0.165, 0.07], [0.1, 0.16, 0.08]];
+  const clumps: Array<[number, number, number, number, number]> = [[0, H - 3, 0, 7, 0.5]];
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.4; clumps.push([Math.cos(a) * 5.4, H - 5.4 + 0.7 * Math.sin(k * 2.1), Math.sin(a) * 5.4, 4 + 0.8 * Math.abs(Math.sin(k * 1.7)), 0.5]); }
+  for (let k = 0; k < 2; k++) { const a = k * Math.PI + 0.9; clumps.push([Math.cos(a) * 2.4, H - 1.4, Math.sin(a) * 2.4, 3.4, 0.55]); }
+  const leaves = clumps.map(([x, y, z, r, squash], k) => {
+    const g = lumpy(r, 1, squash, k * 1.3 + 0.7); g.translate(x, y, z); g.deleteAttribute('uv');
+    const [cr, cg, cb] = greens[k % greens.length];
+    return shadeRgb(g, (p) => { const l = 0.62 + 0.55 * Math.max(0, Math.min(1, (p.y - (y - r * squash)) / (2 * r * squash))); return [cr * l, cg * l, cb * l]; });
+  });
+  const parts = [bark, ...leaves].map((p) => { if (p.getAttribute('normal')) p.deleteAttribute('normal'); return p; });
+  const g = mergeGeometries(parts)!;
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Unit tree: height of the crown's middle above the ground, and its radius (metres, before the instance size). */

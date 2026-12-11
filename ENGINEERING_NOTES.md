@@ -414,3 +414,9 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 - Old saved town poses can fall inside a new wall band (e.g. after the Outpost tower grew from r 4 to 6.5): `TownNav.path` then walks them out once in a straight segment, through the wall. Expected for one move; do not "fix" it by snapping saved poses.
 - The interior reveal (and the occlusion fade) only patches the colour material; the shadow pass still draws the dissolved shell. A tall building keeps its interior in the sun's shadow even while open, so an interior has to be readable from its own shadowless light plus the hemisphere ambient (the Outpost brazier: 40, range 11). Never give an interior light a shadow to compensate (a point-light shadow costs six passes).
 - Decor triangles count in full even off-screen: each kind is one `InstancedMesh`, culled as a whole. `prop_tuft` is 330 triangles, `prop_stump` 1178, `prop_deadtree` 1486, so a 0.03/m² tuft ring 60 m wide alone is ~280k. Check `renderer.info` (the harness prints it per shot) against the ~400k scene budget after changing any density or ring.
+
+## Town lights and trees seen from above — 2026-12-11
+
+- A point light low over a wide clearing barely lights it: irradiance scales with the cosine of the incidence angle, so at 1.2 m high a light 20 m away hits the ground at ~3° and contributes almost nothing, whatever its intensity. Raising the intensity only burns the middle. Kwaiouá's bonfire light sits at 2 × r (9.6 m) with decay 1.
+- The town camera looks down on trees from 30–57 m. The arena's `trunk` kind (a bare 30 m trunk) shows its flat cut top there; use `sapopema` (trunk under a canopy) or a `giant_tree`, whose trunks stop inside the crown (scaled to 0.9 in height inside the 30 m frame).
+- The harness `--perf` numbers move by 2× when other processes share the GPU (Docker VM, browsers of other agents): measure A/B interleaved in the same session, never against an older table only.
