@@ -1,7 +1,7 @@
 /**
  * The town scene itself: one WebGLRenderer, one scene, the world, the camera,
- * NPCs and up to 100 characters animated from the shared deterministic
- * `positionAt` and the server clock. Loaded on demand (three.js stays out of
+ * NPCs and up to 200 characters animated from the shared deterministic
+ * `positionAt` and the server clock (fewer drawn on a phone: town-draw-cap). Loaded on demand (three.js stays out of
  * the initial bundle).
  */
 import * as THREE from 'three';
@@ -10,17 +10,18 @@ import { TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, type TownEv
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
-import { TownCharacter, TownCharacterFactory, type TownPickInfo } from './town-character';
+import { TownCharacter, TownCharacterFactory, townLod, type TownPickInfo } from './town-character';
 import { buildTownWorld, type TownWorld } from './town-world';
 import { TownFader } from './town-fade';
 import { NPC_VISUALS, NPC_PROPS_ASSET, buildNpcVisual, npcAppearance, npcOutfitAsset } from './npc-visuals';
 import { VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle, type TownSceneRuntimeInit } from './town-scene.types';
 import { TownVases, buildShards } from './town-vases';
 import { loadBubbleFont } from './town-speech-bubble';
+import { TOWN_DRAW_CAP, drawnCharacterIds, townDeviceTier } from './town-draw-cap';
+import { loadTownStress, townStressCount } from './town-stress';
+import { TownPerfMeter, townPerfEnabled } from './town-perf';
 
 const MAX_PIXEL_RATIO = 1.5;
-/** Farther than this from the camera target, a character animates at 10 Hz and hides its name. */
-const LOD_DISTANCE = 45;
 /** Below this camera pitch, obstacles between the camera and the characters it looks at are hidden. */
 const CLOSE_UP_PITCH_DEG = 40;
 /** Spawn / vanish aura around a character entering or leaving the town. */
@@ -34,6 +35,8 @@ const SHATTER_MS = 950;
 /** Vases fade out this fast when the event ends. */
 const VASE_FADE_MS = 400;
 const GRAVITY = 9.8;
+/** The drawn set (town-draw-cap) is re-evaluated at most this often, not every frame. */
+const DRAW_CAP_REFRESH_MS = 1000;
 
 let dustTexture: THREE.CanvasTexture | null = null;
 let sparkTexture: THREE.CanvasTexture | null = null;
@@ -160,6 +163,18 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private active = true;
   /** The render loop waits for the world's shaders (warmUp). */
   private started = false;
+  /** Most characters drawn at once (self, party, then nearest); the rest are hidden, not disposed. */
+  private drawCap = TOWN_DRAW_CAP[townDeviceTier()];
+  /** Ids drawn now (null: not evaluated yet); refreshed every DRAW_CAP_REFRESH_MS or when the roster changes. */
+  private drawn: Set<string> | null = null;
+  private drawnAt = -Infinity;
+  private partyIds: Set<string> | undefined;
+  /** The roster as last given (without the dev stress entries), to re-apply when the stress feed arrives. */
+  private roster: { entries: TownRosterEntry[]; selfId: string | null } | null = null;
+  /** Dev only (`?townStress=<n>`): synthetic entries appended to the roster. */
+  private stress: TownRosterEntry[] = [];
+  /** Dev only (`?townPerf=1`, or set by the harness): fps / calls / triangles readout. */
+  private perf: TownPerfMeter | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly init: TownSceneRuntimeInit, private readonly factory: TownCharacterFactory) {
     this.selfId = init.selfId;
@@ -228,6 +243,21 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const visibility = () => (document.hidden || !this.active ? this.stopLoop() : this.startLoop());
     document.addEventListener('visibilitychange', visibility);
     this.cleanups.push(() => document.removeEventListener('visibilitychange', visibility));
+
+    // Dev-only tools (both read the URL only outside production builds).
+    if (townPerfEnabled()) {
+      const perf = new TownPerfMeter();
+      perf.attach(host);
+      this.perf = perf;
+      this.cleanups.push(() => perf.dispose());
+    }
+    if (townStressCount()) {
+      void loadTownStress(init.now(), factory.catalog).then((stress) => {
+        if (this.disposed || !stress.length) return;
+        this.stress = stress;
+        if (this.roster) this.setCharacters(this.roster.entries, this.roster.selfId, this.partyIds);
+      });
+    }
   }
 
   /** An NPC's body: its catalogue look (seeded by id) dressed in its visual's outfit. */
@@ -251,9 +281,13 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
   // ---- roster ---------------------------------------------------------------
 
-  setCharacters(entries: TownRosterEntry[], selfId: string | null): void {
+  setCharacters(entries: TownRosterEntry[], selfId: string | null, partyIds?: Set<string>): void {
     if (this.disposed) return;
+    this.roster = { entries, selfId };
+    this.partyIds = partyIds;
+    if (this.stress.length && entries.length) entries = [...entries, ...this.stress];
     this.selfId = selfId;
+    this.drawn = null; // re-evaluated on the next frame
     const wanted = new Set(entries.map((e) => e.characterId));
     // Everyone gone at once is the scene closing (left town), not people leaving: no auras then.
     const leaving = entries.length > 0;
@@ -349,10 +383,11 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   pick(x: number, y: number): TownPick | null {
     const { w, h } = this.size();
     this.raycaster.setFromCamera(new THREE.Vector2((x / w) * 2 - 1, -(y / h) * 2 + 1), this.cam.camera);
-    const signs = [...this.characters.values()].map((c) => c.shopPickObject()).filter((o): o is THREE.Object3D => !!o);
+    const shown = [...this.characters.values()].filter((c) => c.object3d.visible);
+    const signs = shown.map((c) => c.shopPickObject()).filter((o): o is THREE.Object3D => !!o);
     const sign = signs.length ? this.raycaster.intersectObjects(signs, false)[0] : undefined;
     if (sign) return sign.object.userData['pick'] as TownPickInfo;
-    const targets = [...this.npcs.values(), ...this.characters.values()].map((c) => c.hitObject);
+    const targets = [...this.npcs.values(), ...shown].map((c) => c.hitObject);
     const hits = this.raycaster.intersectObjects(targets, false);
     const infos = hits.map((hit) => hit.object.userData['pick'] as TownPickInfo);
     const npc = infos.find((p) => p.kind === 'npc');
@@ -700,12 +735,15 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     this.applyCloseUp();
     const target = this.cam.target;
-    const lodOf = (x: number, z: number) => {
-      const near = Math.hypot(x - target.x, z - target.z) <= LOD_DISTANCE;
-      return near && this.frustum.containsPoint(new THREE.Vector3(x, 1, z)) ? 'full' : 'low';
-    };
+    const point = new THREE.Vector3();
+    const lodOf = (x: number, z: number) => townLod(Math.hypot(x - target.x, z - target.z), this.frustum.containsPoint(point.set(x, 1, z)));
     const now = this.init.now();
-    for (const character of this.characters.values()) {
+    const drawn = this.drawnSet(now);
+    for (const [id, character] of this.characters) {
+      // Over the cap: hidden (no pose, no mixer), kept loaded so it comes back at once.
+      const show = drawn.has(id);
+      character.object3d.visible = show;
+      if (!show) continue;
       const pose = positionAt(this.init.def, this.nav, character.entry, now);
       character.update(pose, dtMs, lodOf(pose.x, pose.z), now);
     }
@@ -718,6 +756,32 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.world.update(now);
     this.updateEffects();
     this.renderNow();
+  }
+
+  /** Characters drawn this frame: everyone under the cap; over it, re-ranked at most once a second. */
+  private drawnSet(now: number): Set<string> {
+    const at = performance.now();
+    if (this.drawn && (this.characters.size <= this.drawCap || at - this.drawnAt < DRAW_CAP_REFRESH_MS)) return this.drawn;
+    if (this.characters.size <= this.drawCap) {
+      this.drawn = new Set(this.characters.keys());
+    } else {
+      const positions = new Map<string, { x: number; z: number }>();
+      for (const [id, character] of this.characters) {
+        const pose = positionAt(this.init.def, this.nav, character.entry, now);
+        positions.set(id, { x: pose.x, z: pose.z });
+      }
+      const entries = [...this.characters.values()].map((c) => c.entry);
+      this.drawn = drawnCharacterIds(entries, this.selfId, positions, this.cam.target, this.drawCap, this.partyIds);
+    }
+    this.drawnAt = at;
+    return this.drawn;
+  }
+
+  /** Characters drawn now and in the scene (tests, perf readout). */
+  drawnCount(): number {
+    let n = 0;
+    for (const character of this.characters.values()) if (character.object3d.visible) n++;
+    return n;
   }
 
   /**
@@ -764,7 +828,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       this.frame = requestAnimationFrame(step);
       const dt = this.lastFrameAt === null ? 0 : Math.min(250, at - this.lastFrameAt);
       this.lastFrameAt = at;
+      const started = this.perf ? performance.now() : 0;
       this.tick(dt);
+      this.perf?.frame(at, performance.now() - started, this.renderer.info.render, this.drawnCount(), this.characters.size);
     };
     this.frame = requestAnimationFrame(step);
   }

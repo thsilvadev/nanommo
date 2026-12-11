@@ -85,7 +85,20 @@ export const PLATE_SPRITE_HEIGHT = 0.64;
 /** Centre height (m) of a name plate drawn at `scale` (1: the usual zoom; smaller in close-up). The chat bubble sits on top of it. */
 export function townPlateY(scale: number): number { return PLATE_CLOSE_HEIGHT + (PLATE_HEIGHT - PLATE_CLOSE_HEIGHT) * scale; }
 
-export type TownLod = 'full' | 'low';
+/**
+ * full: animated every frame, name plate, casts a shadow. low (out of view or past
+ * TOWN_LOD_DISTANCE): animated at 10 Hz, no plate, no shadow. frozen (past twice that):
+ * holds its pose (the mixer stops), no plate, no shadow.
+ */
+export type TownLod = 'full' | 'low' | 'frozen';
+/** Farther than this from the camera target, a character animates at 10 Hz and hides its name. */
+export const TOWN_LOD_DISTANCE = 45;
+
+/** A character's level of detail from its distance to the camera target and whether the camera sees it. */
+export function townLod(distance: number, inView: boolean): TownLod {
+  if (distance > 2 * TOWN_LOD_DISTANCE) return 'frozen';
+  return distance <= TOWN_LOD_DISTANCE && inView ? 'full' : 'low';
+}
 export interface TownPickInfo { kind: 'npc' | 'character' | 'shop'; id: string }
 
 let hitGeometry: THREE.BoxGeometry | null = null;
@@ -393,6 +406,9 @@ export class TownCharacter {
   /** Clock of the first update this character received (null until then). */
   private firstSeenAt: number | null = null;
   private lowAccumMs = 0;
+  /** Whether the model's meshes cast shadows now (off below the full LOD); dirty when meshes were added since. */
+  private castsShadow = TOWN_CHARACTER_SHADOWS;
+  private shadowDirty = false;
   private readonly owned: Array<{ dispose(): void }> = [];
   private disposed = false;
   entry: TownRosterEntry;
@@ -437,7 +453,8 @@ export class TownCharacter {
     }
     this.updatePlate();
     this.updateShop();
-    this.ready = this.build();
+    // Meshes built while the LOD had already switched shadows off pick that up on the next update.
+    this.ready = this.build().then(() => { this.shadowDirty = true; });
   }
 
   get hitObject(): THREE.Object3D { return this.hitbox; }
@@ -532,6 +549,7 @@ export class TownCharacter {
       if (o.name === 'town:beard') o.visible = !plan?.hidesBeard;
     });
     this.dressedKey = key;
+    this.shadowDirty = true;
   }
 
   /**
@@ -610,6 +628,7 @@ export class TownCharacter {
     this.object3d.position.set(pose.x, this.elevation, pose.z);
     this.model.rotation.y = this.oneShot ? Math.atan2(this.oneShot.face[0] - pose.x, this.oneShot.face[1] - pose.z) : pose.facing;
     if (this.plate) this.plate.visible = lod === 'full';
+    this.setShadowCast(lod === 'full');
     if (this.bubble && !this.bubble.step(performance.now(), this.bubbleScale, this.plateY() + 0.32 * this.plateScale)) {
       this.bubble.dispose();
       this.bubble = null;
@@ -637,7 +656,7 @@ export class TownCharacter {
     }
     const sitDown = this.actions.get('SitDown');
     if (this.current === 'SitDown' && sitDown && sitDown.time >= sitDown.getClip().duration - 1e-3) this.play('Sit');
-    if (this.frozen) return;
+    if (this.frozen || lod === 'frozen') return;
     let step = dtMs;
     if (lod === 'low') {
       this.lowAccumMs += dtMs;
@@ -650,6 +669,18 @@ export class TownCharacter {
     const dead = this.actions.get('Dead');
     if (this.current === 'Dead' && dead && dead.time >= dead.getClip().duration - 1e-3 && dead.getEffectiveWeight() >= 0.999) this.frozen = true;
   }
+
+  /** Turns the model's shadow on or off (a no-op when unchanged and no mesh was added since). */
+  setShadowCast(on: boolean): void {
+    const cast = on && TOWN_CHARACTER_SHADOWS;
+    if (cast === this.castsShadow && !this.shadowDirty) return;
+    this.castsShadow = cast;
+    this.shadowDirty = false;
+    this.model.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = cast; });
+  }
+
+  /** Whether the model casts shadows now (tests). */
+  castsShadowNow(): boolean { return this.castsShadow; }
 
   dispose(): void {
     if (this.disposed) return;
@@ -707,7 +738,7 @@ export class TownCharacter {
   }
 
   private setStool(visible: boolean): void {
-    if (visible && !this.stool) { this.stool = buildStool(); this.model.add(this.stool); }
+    if (visible && !this.stool) { this.stool = buildStool(); this.model.add(this.stool); this.shadowDirty = true; }
     if (this.stool) this.stool.visible = visible;
   }
 

@@ -76,10 +76,8 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   readonly hovering = signal(false);
   private readonly runtime = signal<TownSceneRuntimeHandle | null>(null);
   private readonly selfId = computed(() => this.characters.character()?.id ?? null);
-  private readonly rendered = computed(() => {
-    const partyIds = new Set((this.party.members() ?? []).map((m: { characterId: string }) => m.characterId));
-    return rankForRender(this.town.entries(), this.selfId(), partyIds);
-  });
+  private readonly partyIds = computed(() => new Set((this.party.members() ?? []).map((m: { characterId: string }) => m.characterId)));
+  private readonly rendered = computed(() => rankForRender(this.town.entries(), this.selfId(), this.partyIds()));
   private generation = 0;
   private destroyed = false;
   private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -95,8 +93,9 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       const runtime = this.runtime();
       const rendered = this.rendered();
       const selfId = this.selfId();
+      const partyIds = this.partyIds();
       // Character models load asynchronously: keep their promise chains out of the Angular zone.
-      if (runtime) this.zone.runOutsideAngular(() => runtime.setCharacters(rendered, selfId));
+      if (runtime) this.zone.runOutsideAngular(() => runtime.setCharacters(rendered, selfId, partyIds));
     });
     effect(() => {
       const runtime = this.runtime();

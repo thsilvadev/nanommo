@@ -24,7 +24,8 @@ export interface TownSceneRuntimeInit {
 }
 
 export interface TownSceneRuntimeHandle {
-  setCharacters(entries: TownRosterEntry[], selfId: string | null): void;
+  /** `partyIds`: drawn before strangers when the device's draw cap (town-draw-cap) applies. */
+  setCharacters(entries: TownRosterEntry[], selfId: string | null, partyIds?: Set<string>): void;
   /** Pixel coordinates relative to the scene element. */
   pick(x: number, y: number): TownPick | null;
   /** World (x, z) of the ground under a pixel, or null off the town. */

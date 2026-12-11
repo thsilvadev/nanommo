@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Development aid: reproducible screenshots of a town scene with the real runtime and catalogue.
-//   node tools/town-assets/preview/shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=<epoch ms>] [--gpu]
-// Shots: default, max_n, max_s, max_e, max_w, close, self:<x>,<z> (default: the first six).
+//   node tools/town-assets/preview/shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=<epoch ms>] [--gpu] [--perf] [--cap=N]
+// Shots: default, max, max_n, max_s, max_e, max_w, close, self:<x>,<z> (default: default + max_* + close).
+// --perf: after each shot, ~2 s warm-up then ~5 s of the real render loop on a live clock: average fps.
 // Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium) and a built @nanommo/shared.
 // The catalogues come from the repo root (town_scenes.json, maps.json), not the frontend mirror.
 import fs from 'node:fs';
@@ -18,9 +19,10 @@ const { chromium } = createRequire(path.join(repo, 'package.json'))('playwright'
 
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? 'true']; }));
 const [outDir, mapId, ...only] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu]'); process.exit(2); }
+if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu] [--perf] [--cap=N]'); process.exit(2); }
 const shots = only.length ? only : ['default', 'max_n', 'max_s', 'max_e', 'max_w', 'close'];
 const stress = Number(flags.stress ?? 0);
+const cap = flags.cap ? Number(flags.cap) : undefined;
 const now = Number(flags.now ?? 1_765_000_000_000);
 const aspect = flags.aspect ?? '16:9';
 const sizes = { '16:9': [1600, 900], '21:9': [2100, 900] };
@@ -50,8 +52,9 @@ const server = http.createServer((req, res) => {
 }).listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
 
-// --gpu: the real GPU (perf readings); default: SwiftShader (same pixels on any machine).
-const args = flags.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-features=Vulkan'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+// --gpu: the real GPU over ANGLE/GL (perf readings; on the dev laptop that is the Intel iGPU, Vulkan gives no
+// WebGL and the NVIDIA offload is out of reach of snap Chromium); default: SwiftShader (same pixels on any machine).
+const args = flags.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/snap/bin/chromium', args });
 const page = await browser.newPage({ viewport: { width, height } });
 const errors = [];
@@ -59,14 +62,20 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => typeof window.setup === 'function', null, { timeout: 60000 }).catch((e) => { console.error(errors.join('\n')); throw e; });
-const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress }).catch((e) => { console.error(errors.join('\n')); throw e; });
+const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap }).catch((e) => { console.error(errors.join('\n')); throw e; });
 console.log('setup', JSON.stringify(setup));
+if (flags.perf) console.log('gpu', await page.evaluate(() => {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl ? gl.getParameter(gl.RENDERER) : 'no webgl2';
+}));
 const suffix = aspect === '16:9' ? '' : `-${aspect.replace(':', 'x')}`;
 for (const name of shots) {
   const info = await page.evaluate((n) => window.shoot(n), name);
   const file = `${name.replace(/[^\w.-]+/g, '_')}${stress ? `-stress${stress}` : ''}${suffix}.png`;
   await page.screenshot({ path: path.join(outDir, file), clip: { x: 0, y: 0, width, height }, timeout: 120000 });
   console.log(file, JSON.stringify(info));
+  if (flags.perf) console.log(`perf ${mapId} ${name} stress=${stress}${cap ? ` cap=${cap}` : ''}`, JSON.stringify(await page.evaluate(() => window.perf())));
 }
 await browser.close();
 server.close();

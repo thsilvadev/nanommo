@@ -1,9 +1,12 @@
 // Town screenshot harness (bundled by shoot-town.mjs): the real TownRuntime, the real
-// town_scenes.json and a synthetic roster (the self plus `stress` wanderers), on a fixed clock.
-import { defaultAppearance, Mulberry32, mulberry32Seed, type TownRosterEntry, type TownSceneDef } from '@nanommo/shared';
+// town_scenes.json and a synthetic roster (the self plus `stress` wanderers from the dev stress
+// feed, town-stress.ts), on a fixed clock. `perf()` runs the real render loop on a live clock.
+import { defaultAppearance, Mulberry32, mulberry32Seed, type AppearanceCatalog, type TownRosterEntry, type TownSceneDef } from '@nanommo/shared';
 import { createTownRuntime, type TownRuntime } from '../../../apps/frontend/src/app/features/play/town-scene/town-runtime';
+import { townStressEntries } from '../../../apps/frontend/src/app/features/play/town-scene/town-stress';
+import { TownPerfMeter } from '../../../apps/frontend/src/app/features/play/town-scene/town-perf';
 
-interface Setup { mapId: string; now: number; stress: number }
+interface Setup { mapId: string; now: number; stress: number; cap?: number }
 
 const SELF_ID = 'self';
 /** Gear the synthetic characters wear (a few looks, so a crowd isn't one uniform). */
@@ -17,7 +20,9 @@ const OUTFITS: Array<TownRosterEntry['equipment']> = [
 let runtime: TownRuntime | null = null;
 let def: TownSceneDef | null = null;
 let clock = 0;
-let stress = 0;
+/** Set while `perf()` runs: the clock then advances in real time from `clock`. */
+let liveSince: number | null = null;
+let walkers: TownRosterEntry[] = [];
 
 function entry(id: string, name: string, seedKey: string): TownRosterEntry {
   const prng = new Mulberry32(mulberry32Seed(seedKey));
@@ -39,23 +44,25 @@ function selfAt(x: number, z: number): TownRosterEntry {
 
 (window as any).setup = async (opts: Setup) => {
   clock = opts.now;
-  stress = opts.stress;
-  const [scenes, maps, npcs] = await Promise.all(['town_scenes.json', 'maps.json', 'npc_catalog.json'].map((f) => fetch(`/data/${f}`).then((r) => r.json())));
+  const [scenes, maps, npcs, catalog, items] = await Promise.all(['town_scenes.json', 'maps.json', 'npc_catalog.json', 'appearance_catalog.json', 'items.json'].map((f) => fetch(`/data/${f}`).then((r) => r.json())));
+  walkers = townStressEntries(opts.stress, clock, catalog as AppearanceCatalog, items.equipment ?? []);
   def = (scenes.towns as TownSceneDef[]).find((t) => t.mapId === opts.mapId) ?? null;
   if (!def) throw new Error(`No town scene for ${opts.mapId}`);
   const npcNames: Record<string, string> = {};
   for (const npc of npcs.npcs ?? []) if (npc?.id) npcNames[npc.id] = npc.name ?? npc.id;
   const npcIds: string[] = (maps.maps ?? []).find((m: { id: string }) => m.id === opts.mapId)?.npcIds ?? [];
   runtime = await createTownRuntime(document.getElementById('host')!, {
-    def, now: () => clock, assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', npcNames, npcIds, selfId: SELF_ID,
+    def, now: () => (liveSince === null ? clock : clock + performance.now() - liveSince), assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', npcNames, npcIds, selfId: SELF_ID,
   });
   // Frames are driven by `shoot`, never by requestAnimationFrame: shots are reproducible.
   (runtime as any).stopLoop();
-  return { npcIds };
+  // --cap=N: the draw cap of another device tier (60 = mobile).
+  if (opts.cap) (runtime as any).drawCap = opts.cap;
+  return { npcIds, drawCap: (runtime as any).drawCap };
 };
 
 /**
- * Shots: default (spawn, distance 40), max_n/s/e/w (distance 70, target at that
+ * Shots: default (spawn, distance 40), max (spawn, distance 70), max_n/s/e/w (distance 70, target at that
  * screen corner of the square), close (close-up level 1 at the spawn),
  * self:<x>,<z> (self standing there, distance 40, camera on it).
  */
@@ -67,7 +74,7 @@ function selfAt(x: number, z: number): TownRosterEntry {
   let self: [number, number] = [d.spawn.x, d.spawn.z];
   const m = /^self:(-?[\d.]+),(-?[\d.]+)$/.exec(name);
   if (m) self = [Number(m[1]), Number(m[2])];
-  const roster = [selfAt(self[0], self[1]), ...Array.from({ length: stress }, (_, i) => entry(`stress-${i}`, `Walker ${i + 1}`, `harness:${i}`))];
+  const roster = [selfAt(self[0], self[1]), ...walkers];
   // Same ids every shot: entries update in place (no spawn aura after the first roster).
   rt.setCharacters(roster, SELF_ID);
   await rt.settled();
@@ -77,7 +84,7 @@ function selfAt(x: number, z: number): TownRosterEntry {
     cam.centerOn(d.spawn.x, d.spawn.z);
     cam._level = 1;
   } else {
-    cam.goalDistance = name in corners ? 70 : 40;
+    cam.goalDistance = name in corners || name === 'max' ? 70 : 40;
     const [tx, tz] = corners[name] ?? self;
     cam.centerOn(tx, tz);
   }
@@ -87,4 +94,50 @@ function selfAt(x: number, z: number): TownRosterEntry {
   const info = (rt as any).renderer.info.render;
   const p = cam.camera.position;
   return { calls: info.calls, triangles: info.triangles, camera: [p.x, p.y, p.z].map((v: number) => +v.toFixed(1)), target: [+cam.target.x.toFixed(1), +cam.target.z.toFixed(1)], distance: +cam.viewDistance.toFixed(1) };
+};
+
+/**
+ * Live measurement of the shot just set up: the clock runs in real time, the
+ * runtime's own requestAnimationFrame loop draws for `warmMs` (discarded), then
+ * `measureMs` is averaged (town-perf's meter). The fixed clock is restored after.
+ */
+(window as any).perf = async (warmMs = 2000, measureMs = 5000) => {
+  const rt = runtime as any;
+  const meter = new TownPerfMeter();
+  rt.perf = meter;
+  // Split of the tick: time inside renderer.render (draw submission, shadow pass included), and the
+  // shadow pass's own calls / triangles (renderer.info resets after it: its numbers are the main pass only).
+  const info = rt.renderer.info.render;
+  const shadowMap = rt.renderer.shadowMap;
+  const render = rt.renderNow, shadowRender = shadowMap.render;
+  let renderMs = 0, renders = 0, shadowCalls = 0, shadowTriangles = 0;
+  rt.renderNow = () => {
+    const t = performance.now();
+    render.call(rt);
+    renderMs += performance.now() - t;
+    renders++;
+  };
+  shadowMap.render = (...args: unknown[]) => {
+    const calls = info.calls, triangles = info.triangles;
+    shadowRender.apply(shadowMap, args);
+    shadowCalls = info.calls - calls;
+    shadowTriangles = info.triangles - triangles;
+  };
+  liveSince = performance.now();
+  rt.startLoop();
+  await new Promise((r) => setTimeout(r, warmMs));
+  meter.reset();
+  renderMs = 0; renders = 0;
+  await new Promise((r) => setTimeout(r, measureMs));
+  const sample = meter.sample();
+  rt.stopLoop();
+  rt.perf = null;
+  rt.renderNow = render;
+  shadowMap.render = shadowRender;
+  liveSince = null;
+  return {
+    fps: +sample.fps.toFixed(1), cpuMs: +sample.cpuMs.toFixed(2), renderMs: +(renderMs / Math.max(1, renders)).toFixed(2),
+    calls: sample.calls, triangles: sample.triangles, shadowCalls, shadowTriangles,
+    drawn: sample.drawn, total: sample.total, frames: sample.frames,
+  };
 };

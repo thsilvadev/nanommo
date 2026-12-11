@@ -4,7 +4,7 @@ import { defaultAppearance, type TownRosterEntry, type VisibleEquipment } from '
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
-import { TownCharacter, TownCharacterFactory } from './town-character';
+import { TOWN_LOD_DISTANCE, TownCharacter, TownCharacterFactory, townLod } from './town-character';
 
 describe('TownCharacter gear', () => {
   let factory: TownCharacterFactory;
@@ -145,5 +145,57 @@ describe('TownCharacter gear', () => {
     const npc = character({ ...factory.npcEntry('storage', 'Storage'), equipment: FULL }, { npc: true });
     await settle(npc);
     expect(gears(npc).length).toBe(0);
+  });
+
+  const casters = (c: TownCharacter) => { const out: boolean[] = []; c.object3d.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== c.hitObject) out.push((o as THREE.Mesh).castShadow); }); return out; };
+
+  it('low LOD stops casting shadows, full LOD casts again (gear included)', async () => {
+    const c = character(entry('s', FULL));
+    await settle(c);
+    const pose = { x: 0, z: 0, facing: 0, state: 'idle' as const };
+    c.update(pose, 16, 'full', 0);
+    expect(c.castsShadowNow()).toBeTrue();
+    expect(casters(c).length).toBeGreaterThan(0);
+    expect(casters(c).every(Boolean)).toBeTrue();
+    c.update(pose, 16, 'low', 16);
+    expect(c.castsShadowNow()).toBeFalse();
+    expect(casters(c).some(Boolean)).toBeFalse();
+    c.update(pose, 16, 'full', 32);
+    expect(casters(c).every(Boolean)).toBeTrue();
+  });
+
+  it('gear dressed while the LOD is low does not cast a shadow', async () => {
+    const c = character(entry('t'));
+    await settle(c);
+    const pose = { x: 0, z: 0, facing: 0, state: 'idle' as const };
+    c.update(pose, 16, 'low', 0);
+    c.setEntry(entry('t', FULL));
+    await c.gearReady();
+    c.update(pose, 16, 'low', 16);
+    expect(gears(c).length).toBe(1);
+    expect(gears(c)[0].castShadow).toBeFalse();
+  });
+
+  it('frozen LOD holds the pose: the mixer does not advance', async () => {
+    const c = character(entry('f'));
+    await settle(c);
+    const walk = { x: 0, z: 0, facing: 0, state: 'walk' as const };
+    c.update(walk, 16, 'full', 0);
+    const bone = (() => { let b: THREE.Object3D | null = null; c.object3d.traverse((o) => { if (!b && (o as THREE.Bone).isBone && /thigh|upperleg|leg/i.test(o.name)) b = o; }); return b as THREE.Object3D | null; })();
+    expect(bone).not.toBeNull();
+    for (let i = 0; i < 10; i++) c.update(walk, 50, 'full', 16 + i * 50);
+    const held = bone!.quaternion.clone();
+    for (let i = 0; i < 10; i++) c.update(walk, 50, 'frozen', 600 + i * 50);
+    expect(bone!.quaternion.equals(held)).toBeTrue();
+  });
+});
+
+describe('townLod', () => {
+  it('full near and in view; low out of view or past the LOD distance; frozen past twice the distance', () => {
+    expect(townLod(10, true)).toBe('full');
+    expect(townLod(10, false)).toBe('low');
+    expect(townLod(TOWN_LOD_DISTANCE + 1, true)).toBe('low');
+    expect(townLod(2 * TOWN_LOD_DISTANCE + 1, true)).toBe('frozen');
+    expect(townLod(2 * TOWN_LOD_DISTANCE + 1, false)).toBe('frozen');
   });
 });

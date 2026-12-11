@@ -1,0 +1,111 @@
+# Desempenho das cidades — 200 personagens (S5, 2026-12-11)
+
+Meta do spec (§2.5): 60 fps sem personagens e ≥ 30 fps com 200 num desktop médio; em celular / GPU fraca,
+limite automático de personagens desenhados.
+
+## Método
+
+- **Não é a página Angular do app.** Abrir o app exigiria uma conta posicionada em cada cidade (sem login como
+  GM, sem mexer em banco). As medições usam o harness de prints (`tools/town-assets/preview/shoot-town.mjs`), que
+  empacota o `TownRuntime` de verdade com esbuild e o roda numa página mínima (sem Angular, sem socket, sem HUD).
+- `--gpu --perf`, viewport 1600×900, pixel ratio 1. Depois de montar o shot, o relógio passa a andar em tempo real
+  (agora fixo + tempo decorrido: os andarilhos andam), o loop de `requestAnimationFrame` do próprio runtime roda ~2 s
+  de aquecimento (descartados) e ~5 s medidos com o `TownPerfMeter` (`town-perf.ts`, o mesmo do overlay
+  `?townPerf=1`).
+- **GPU:** Intel UHD Graphics (TGL GT1) via ANGLE/OpenGL ES 3.2 (Mesa), Chromium do snap em headless
+  (`--enable-gpu --ignore-gpu-blocklist --use-angle=gl`). É a iGPU do notebook de dev: um substituto
+  **conservador** do "desktop médio" (a NVIDIA do notebook não é alcançável pelo Chromium do snap; Vulkan fica sem
+  WebGL). O rAF do headless é limitado a 60 Hz, então 60 é o teto.
+- **Personagens:** o seu personagem parado no spawn + N andarilhos do gerador do `?townStress=` (`town-stress.ts`):
+  aparência sorteada dentro do catálogo e equipamento aleatório do `items.json` (slots visíveis), com semente por
+  índice. Todos online, andando.
+- **Shots:** `default` = câmera no spawn, distância 40 (zoom padrão); `max` = câmera no spawn, distância 70 (zoom
+  máximo). Escolhi `max` centrado em vez de um `max_*` de canto: é o zoom máximo com o maior número de personagens
+  na tela.
+- **Colunas:** `fps` médio; `cpu` = tempo médio do tick no thread principal (poses, mixers, render); `render` = só a
+  chamada `renderer.render` (com o passe de sombra); `calls` / `tris` = passe principal (`renderer.info.render`,
+  o que o overlay mostra — o three zera o `info` depois do passe de sombra); `sombra` = calls / triângulos do passe
+  de sombra; `desenhados` = personagens desenhados / total (inclui o seu).
+- Logs brutos: `debug-logs/cidades-vivas/s05/perf/{before,after,final}.log` (não versionados).
+
+## Resultado final (com o LOD estendido)
+
+| Cidade | Personagens | Zoom | fps | cpu ms | render ms | calls | tris | sombra calls / tris | desenhados |
+|---|---|---|---|---|---|---|---|---|---|
+| Sierra (`map_town`) | 0 | padrão | 59.9 | 2.7 | 2.5 | 155 | 201k | 266 / 134k | 1/1 |
+| Sierra | 0 | máx | 60.0 | 3.1 | 2.8 | 248 | 215k | 311 / 216k | 1/1 |
+| Sierra | 200 | padrão | **29.9** | 32.9 | 27.9 | 1177 | 3.49M | 924 / 2.62M | 200/201 |
+| Sierra | 200 | máx | **29.1** | 33.8 | 28.6 | 1300 | 3.51M | 1107 / 3.23M | 200/201 |
+| Caelum (`map_emperial_capital_caelum`) | 0 | padrão | 59.8 | 2.3 | 2.2 | 117 | 137k | 313 / 48k | 1/1 |
+| Caelum | 0 | máx | 60.0 | 2.8 | 2.7 | 251 | 146k | 362 / 131k | 1/1 |
+| Caelum | 200 | padrão | 38.1 | 22.7 | 19.3 | 1043 | 3.43M | 549 / 959k | 200/201 |
+| Caelum | 200 | máx | 32.3 | 30.3 | 25.7 | 1263 | 3.44M | 975 / 2.49M | 200/201 |
+| Kwaiouá (`map_kwaioua_taba`) | 0 | padrão | 59.9 | 2.1 | 1.9 | 133 | 120k | 152 / 78k | 1/1 |
+| Kwaiouá | 0 | máx | 59.9 | 2.3 | 2.2 | 179 | 127k | 198 / 128k | 1/1 |
+| Kwaiouá | 200 | padrão | 34.3 | 24.6 | 20.4 | 1100 | 3.42M | 572 / 1.69M | 200/201 |
+| Kwaiouá | 200 | máx | 30.6 | 32.0 | 26.8 | 1228 | 3.43M | 973 / 3.07M | 200/201 |
+| Aramaia (`map_aramaia_city`) | 0 | padrão | 60.0 | 1.9 | 1.7 | 120 | 118k | 127 / 64k | 1/1 |
+| Aramaia | 0 | máx | 59.8 | 2.0 | 1.9 | 158 | 126k | 146 / 96k | 1/1 |
+| Aramaia | 200 | padrão | 37.1 | 22.8 | 19.1 | 1062 | 3.41M | 437 / 1.25M | 200/201 |
+| Aramaia | 200 | máx | 32.3 | 30.4 | 25.4 | 1191 | 3.42M | 855 / 2.80M | 200/201 |
+| Outpost (`map_outpost`) | 0 | padrão | 60.0 | 1.7 | 1.5 | 100 | 86k | 204 / 59k | 1/1 |
+| Outpost | 0 | máx | 59.9 | 1.8 | 1.6 | 143 | 89k | 218 / 90k | 1/1 |
+| Outpost | 200 | padrão | 36.7 | 23.5 | 19.3 | 1060 | 3.38M | 594 / 1.49M | 200/201 |
+| Outpost | 200 | máx | 33.0 | 29.7 | 24.8 | 1181 | 3.38M | 950 / 2.83M | 200/201 |
+
+**Limite do celular** (forçado com `--cap=60`, Sierra, 200 no roster):
+
+| Cidade | Personagens | Zoom | fps | cpu ms | render ms | calls | tris | sombra calls / tris | desenhados |
+|---|---|---|---|---|---|---|---|---|---|
+| Sierra | 200 (limite 60) | padrão | 54.2 | 13.3 | 11.1 | 472 | 1.20M | 524 / 1.14M | 60/201 |
+| Sierra | 200 (limite 60) | máx | 55.0 | 13.8 | 11.7 | 563 | 1.21M | 567 / 1.22M | 60/201 |
+
+O cenário sozinho fica dentro do orçamento em todas as cidades (≤ 215k triângulos, ≤ 251 calls no zoom máximo
+contando instâncias e o chão contínuo; ≤ 155 no zoom padrão) e a 60 fps.
+
+## Antes e depois do LOD estendido (passo 6)
+
+Com 200, Sierra ficou abaixo de 30 fps na primeira medição, então o LOD foi estendido como o plano manda:
+personagens em LOD baixo (fora do frustum ou a mais de `TOWN_LOD_DISTANCE` = 45 m do alvo da câmera) **deixam de
+projetar sombra**, e além de 2 × 45 = 90 m **congelam o pose** (o mixer para). A primeira medição não tinha a
+divisão render / sombra (só fps, cpu, calls e tris do passe principal, que não mudam com o LOD: o passe principal
+desenha todos os personagens porque as malhas skinned usam `frustumCulled = false`).
+
+| Cidade | Zoom | fps antes | fps depois | cpu ms antes → depois |
+|---|---|---|---|---|
+| Sierra | padrão | 28.4 | 29.9 | 34.6 → 32.9 |
+| Sierra | máx | 29.1 | 29.1 | 33.7 → 33.8 |
+| Caelum | padrão | 31.7 | 38.1 | 30.9 → 22.7 |
+| Caelum | máx | 31.1 | 32.3 | 31.5 → 30.3 |
+| Kwaiouá | padrão | 30.8 | 34.3 | 31.8 → 24.6 |
+| Kwaiouá | máx | 31.3 | 30.6 | 31.2 → 32.0 |
+| Aramaia | padrão | 31.6 | 37.1 | 31.0 → 22.8 |
+| Aramaia | máx | 31.9 | 32.3 | 30.7 → 30.4 |
+| Outpost | padrão | 32.3 | 36.7 | 30.3 → 23.5 |
+| Outpost | máx | 32.9 | 33.0 | 29.9 → 29.7 |
+| Sierra, limite 60 | padrão / máx | 54.6 / 56.1 | 54.2 / 55.0 | ≈ 13 → 13 |
+
+("Depois" é a rodada `final`; uma rodada intermediária idêntica no código deu 29.8 / 29.2 em Sierra.)
+
+## Análise: Sierra com 200 ainda fica em ~29–30 fps nessa iGPU
+
+Registrado como está, sem mais remendos nesta sessão:
+
+- **É o envio do render, não a lógica do jogo.** De ~33 ms de tick, ~28 ms são `renderer.render`; poses, mixers e
+  efeitos somam ~5 ms. O fps acompanha `1000 / cpu` em todas as linhas: o thread principal fica preso no envio de
+  ~1200 calls do passe principal + ~900–1100 do passe de sombra (ANGLE sobre GL, uma iGPU que também bloqueia o envio
+  quando está cheia).
+- **Os triângulos são dos personagens.** O cenário tem 86–215k; cada personagem ~17k (corpo + equipamento fundido),
+  então 200 dão ~3.3M no passe principal e até ~3M na sombra: ~6M por quadro numa GT1. Com 60 personagens (limite do
+  celular) são 1.2M + 1.1M e o fps vai a ~55.
+- **Por que Sierra e o zoom máximo ganham menos com o LOD:** no zoom máximo quase todos estão a < 45 m e dentro do
+  frustum (LOD cheio: animam a cada quadro e projetam sombra); ninguém passa de 90 m numa cidade de 72 m, então o pose
+  congelado quase nunca entra. O spawn de Sierra fica no meio da praça: mesmo no zoom padrão, 924 calls de sombra
+  contra 437–594 nas outras cidades.
+- **O que falta é o passe principal desenhar quem está fora da tela.** As malhas skinned têm
+  `frustumCulled = false` (padrão para skinned: a caixa de culling não acompanha a animação), então os ~200 personagens entram no passe
+  principal mesmo fora do quadro. Próximos passos sugeridos, em ordem de ganho esperado: (1) esconder do passe
+  principal quem o `lodOf` já sabe que está fora do frustum (com margem), mantendo a sombra; (2) uma malha de menos
+  triângulos para o LOD baixo; (3) desligar a sombra dos personagens quando o roster passa de ~120 (o
+  `TOWN_CHARACTER_SHADOWS` já existe). Num desktop com GPU dedicada a meta deve fechar; não foi possível medir aqui.
+- Nas outras quatro cidades, 200 personagens ficam em 30.6–38.1 fps no pior caso de cada uma.
