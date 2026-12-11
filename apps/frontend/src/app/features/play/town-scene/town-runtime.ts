@@ -406,7 +406,12 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const targets = [...this.npcs.values(), ...shown].map((c) => c.hitObject);
     // A closed building's shell stops the ray: nothing behind its first hit can be picked.
     const shellHit = this.raycaster.intersectObjects(this.interiors.shellTargets(), false)
-      .find((hit) => !this.interiors.isRevealed(this.interiors.buildingOfMesh(hit.object) ?? ''));
+      .find((hit) => {
+        const id = this.interiors.buildingOfMesh(hit.object) ?? '';
+        // Raycaster ignores `visible`: a shell hidden by the close-up camera, or faded see-through, must not stop the click.
+        for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (!o.visible) return false;
+        return !this.interiors.isRevealed(id) && !this.interiors.isSeeThrough(id);
+      });
     const hits = this.raycaster.intersectObjects(targets, false).filter((hit) => {
       if (shellHit && hit.distance > shellHit.distance) return false;
       const info = hit.object.userData['pick'] as TownPickInfo;

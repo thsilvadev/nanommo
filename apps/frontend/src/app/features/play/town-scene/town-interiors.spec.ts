@@ -46,6 +46,30 @@ describe('TownInteriors', () => {
     expect(interiors.isRevealed('tower')).toBeFalse();
   });
 
+  it('doorway: approaching from outside, 3.9 m opens, 4.3 m stays open, 4.6 m closes', () => {
+    interiors.update(fromDoor(3.9), 16);
+    expect(interiors.isRevealed('tower')).toBeTrue();
+    interiors.update(fromDoor(4.3), 16);
+    expect(interiors.isRevealed('tower')).toBeTrue();
+    interiors.update(fromDoor(4.6), 16);
+    expect(interiors.isRevealed('tower')).toBeFalse();
+  });
+
+  it('a null update does not consume the first-frame snap', () => {
+    interiors.update(null, 16);
+    interiors.update({ x: 30, z: 30 }, 16);
+    expect(interiors.isRevealed('tower')).toBeTrue();
+    for (const v of uniforms()) expect(v).toBeCloseTo(0.15, 5);
+  });
+
+  it('a closed building is see-through only while its occlusion fade is below 0.5', () => {
+    const faded = new TownInteriors(def(), world.group, () => 0.25);
+    faded.update(null, 16);
+    expect(faded.isSeeThrough('tower')).toBeTrue();
+    interiors.update(null, 16);
+    expect(interiors.isSeeThrough('tower')).toBeFalse();
+  });
+
   it('being inside the interior reveals, even far from the door', () => {
     interiors.update({ x: 30 - 3, z: 30 - 3 }, 16);
     expect(interiors.isRevealed('tower')).toBeTrue();

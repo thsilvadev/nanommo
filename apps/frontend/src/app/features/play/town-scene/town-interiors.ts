@@ -55,7 +55,8 @@ export class TownInteriors {
 
   /** Self pose (own character only) or null; moves the reveal state and eases/writes each building's uFade. */
   update(self: { x: number; z: number } | null, dtMs: number): void {
-    const k = this.first ? 1 : 1 - Math.exp(-Math.max(0, dtMs) / FADE_TIME_CONSTANT_MS);
+    // The first update that knows where you are snaps (a reload inside a building starts open); null self does not count.
+    const k = this.first && self ? 1 : 1 - Math.exp(-Math.max(0, dtMs) / FADE_TIME_CONSTANT_MS);
     for (const [id, e] of this.entries) {
       e.revealed = self ? this.reveal(e, self) : false;
       const goal = this.isRevealed(id) ? INTERIOR_REVEAL_FADE : 1;
@@ -63,7 +64,7 @@ export class TownInteriors {
       const value = Math.min(e.fade, this.occlusionOf(id));
       for (const u of e.uniforms) u.value = value;
     }
-    this.first = false;
+    if (self) this.first = false;
   }
 
   private reveal(e: Entry, self: { x: number; z: number }): boolean {
@@ -78,6 +79,12 @@ export class TownInteriors {
 
   /** Tests/print harness: keeps one building open whatever the player does. */
   forceOpen(buildingId: string | null): void { this.forced = buildingId; }
+
+  /** Closed and currently see-through (occlusion fade below 0.5): clicks pass through its shell. */
+  isSeeThrough(buildingId: string): boolean {
+    const e = this.entries.get(buildingId);
+    return !!e && !this.isRevealed(buildingId) && Math.min(e.fade, this.occlusionOf(buildingId)) < 0.5;
+  }
 
   /** Building meshes (walls, roof, door) to intersect before characters/NPCs when picking. */
   shellTargets(): THREE.Mesh[] {

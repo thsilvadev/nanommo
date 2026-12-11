@@ -150,6 +150,21 @@ describe('TownRuntime (real WebGL)', () => {
     expect(rt.pick(lorenAt[0], lorenAt[1])).withContext('closed again').toBeNull();
   });
 
+  it('a hidden or see-through closed building does not stop clicks on what is behind it', async () => {
+    const spot = def.npcSpots['blacksmith_loren'];
+    const other = Object.keys(def.npcSpots).find((id) => id !== 'william' && id !== 'blacksmith_loren')!;
+    const o = def.npcSpots[other];
+    // A closed building standing right on a non-interior NPC: its shell is in the ray, in front of the NPC.
+    def = { ...def, obstacles: [...def.obstacles, { kind: 'building', id: 'wall', shape: 'round', style: 'tower', x: o.x, z: o.z, r: 3, wallHeight: 6, door: { angleDeg: 45, width: 2 } }] };
+    void spot;
+    const rt = await start([], null);
+    const at = rt.screenPositionOf('npc', other)!;
+    expect(rt.pick(at[0], at[1])).withContext('shell closed').toBeNull();
+    const building = (rt as any).world.group.children.find((c: THREE.Object3D) => c.userData['buildingId'] === 'wall') as THREE.Object3D;
+    building.visible = false;
+    expect(rt.pick(at[0], at[1])).withContext('shell hidden').toEqual({ kind: 'npc', id: other });
+  });
+
   it('sleeper of 60 s is lying on the first frame', async () => {
     const rt = await start([entry('zzz', { online: false, sleeping: { at: NOW - 60_000 } })], null);
     expect(rt.animationOf('zzz')).toBe('Dead');
