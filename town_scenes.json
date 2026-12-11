@@ -56,7 +56,6 @@
       ],
       "npcSpots": {
         "storage": { "x": 29.89, "z": 29.89, "facing": 45 },
-        "william": { "x": 43.38, "z": 28.62, "facing": -45 },
         "mailbox": { "x": 28.62, "z": 43.38, "facing": 135 },
         "father_marcelus": { "x": 36, "z": 40.1, "facing": 0 },
         "whitesmith_spitz": { "x": 29.51, "z": 13, "facing": 90 },
@@ -76,7 +75,6 @@
         { "id": "courtyard_2", "x": 18.5, "z": 53.5, "radius": 2.5, "weight": 2 },
         { "id": "courtyard_3", "x": 53.5, "z": 53.5, "radius": 2.5, "weight": 2 },
         { "id": "npc_storage", "x": 31.16, "z": 31.16, "radius": 1.6, "weight": 3, "lookAt": [29.89, 29.89] },
-        { "id": "npc_william", "x": 42.11, "z": 29.89, "radius": 1.6, "weight": 3, "lookAt": [43.38, 28.62] },
         { "id": "npc_mailbox", "x": 29.89, "z": 42.11, "radius": 1.6, "weight": 3, "lookAt": [28.62, 43.38] },
         { "id": "npc_father_marcelus", "x": 36, "z": 41.9, "radius": 1.6, "weight": 3, "lookAt": [36, 40.1] },
         { "id": "npc_whitesmith_spitz", "x": 31.31, "z": 13, "radius": 1.6, "weight": 3, "lookAt": [29.51, 13] },
@@ -158,7 +156,6 @@
       ],
       "npcSpots": {
         "storage": { "x": 26.32, "z": 26.32, "facing": 45 },
-        "william": { "x": 46.39, "z": 25.61, "facing": -45 },
         "blacksmith_loren": { "x": 25.54, "z": 46.46, "facing": 135 },
         "cecilia": { "x": 44.46, "z": 44.21, "facing": -135 },
         "uncle_phillip": { "x": 36, "z": 19, "facing": 0 },
@@ -168,7 +165,6 @@
       },
       "pointsOfInterest": [
         { "id": "npc_storage", "x": 27.59, "z": 27.59, "radius": 1.6, "weight": 3, "lookAt": [26.32, 26.32] },
-        { "id": "npc_william", "x": 45.12, "z": 26.88, "radius": 1.6, "weight": 3, "lookAt": [46.39, 25.61] },
         { "id": "npc_blacksmith_loren", "x": 26.81, "z": 45.19, "radius": 1.6, "weight": 3, "lookAt": [25.54, 46.46] },
         { "id": "npc_cecilia", "x": 43.19, "z": 42.94, "radius": 1.6, "weight": 3, "lookAt": [44.46, 44.21] },
         { "id": "npc_uncle_phillip", "x": 36, "z": 20.8, "radius": 1.6, "weight": 3, "lookAt": [36, 19] },
@@ -327,14 +323,12 @@
       ],
       "npcSpots": {
         "storage": { "x": 23.01, "z": 25.51, "facing": 45 },
-        "william": { "x": 43.49, "z": 25.51, "facing": -45 },
         "mailbox": { "x": 25.51, "z": 43.49, "facing": 135 },
         "father_marcelus": { "x": 33.96, "z": 41.32, "facing": -21 },
         "oracle": { "x": 35.5, "z": 26.01, "facing": 0 }
       },
       "pointsOfInterest": [
         { "id": "npc_storage", "x": 24.28, "z": 26.78, "radius": 1.6, "weight": 3, "lookAt": [23.01, 25.51] },
-        { "id": "npc_william", "x": 42.22, "z": 26.78, "radius": 1.6, "weight": 3, "lookAt": [43.49, 25.51] },
         { "id": "npc_mailbox", "x": 26.78, "z": 42.22, "radius": 1.6, "weight": 3, "lookAt": [25.51, 43.49] },
         { "id": "npc_father_marcelus", "x": 33.31, "z": 43, "radius": 1.6, "weight": 3, "lookAt": [33.96, 41.32] },
         { "id": "npc_oracle", "x": 35.5, "z": 27.81, "radius": 1.6, "weight": 3, "lookAt": [35.5, 26.01] },
@@ -399,13 +393,11 @@
       ],
       "npcSpots": {
         "storage": { "x": 26.8, "z": 36.8, "facing": 45 },
-        "william": { "x": 40.95, "z": 31.05, "facing": 135 },
         "mailbox": { "x": 31.05, "z": 40.95, "facing": -45 },
         "father_marcelus": { "x": 36, "z": 41.2, "facing": 0 }
       },
       "pointsOfInterest": [
         { "id": "npc_storage", "x": 28.64, "z": 38.64, "radius": 1.4, "weight": 3, "lookAt": [26.8, 36.8] },
-        { "id": "npc_william", "x": 42.79, "z": 29.21, "radius": 1.4, "weight": 3, "lookAt": [40.95, 31.05] },
         { "id": "npc_mailbox", "x": 29.21, "z": 42.79, "radius": 1.4, "weight": 3, "lookAt": [31.05, 40.95] },
         { "id": "npc_father_marcelus", "x": 36, "z": 43, "radius": 1.4, "weight": 3, "lookAt": [36, 41.2] },
         { "id": "gate_n_inside", "x": 36, "z": 14, "radius": 1.8, "weight": 1, "lookAt": [36, 9] },

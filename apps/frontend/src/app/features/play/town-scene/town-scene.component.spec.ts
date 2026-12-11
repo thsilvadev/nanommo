@@ -52,7 +52,7 @@ describe('TownSceneComponent', () => {
     speech = new Subject();
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['playAt', 'play']);
     init = null;
-    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setActive', 'pick', 'groundPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say']);
+    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setActive', 'pick', 'groundPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf']);
     moveTo = jasmine.createSpy('moveTo').and.resolveTo();
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
@@ -71,7 +71,7 @@ describe('TownSceneComponent', () => {
         { provide: CharacterStore, useValue: { character: signal({ id: 'hero' }) } },
         { provide: PartyStore, useValue: { members: signal([]) } },
         { provide: ServerClockService, useValue: { now: () => 123 } },
-        { provide: CatalogService, useValue: { npcCatalog: signal([{ id: 'blacksmith_loren', name: 'Loren' }]) } },
+        { provide: CatalogService, useValue: { npcCatalog: signal([{ id: 'blacksmith_loren', name: 'Loren' }, { id: 'william', name: 'William' }]), maps: signal([{ id: 'map_town', npcIds: ['william', 'blacksmith_loren'] }, { id: 'map_kwaioua_taba', npcIds: ['paje_piata'] }]) } },
       ],
     });
   });
@@ -133,6 +133,30 @@ describe('TownSceneComponent', () => {
     host.dispatchEvent(new PointerEvent('pointerup', { clientX: 102, clientY: 101, pointerId: 1, bubbles: true }));
     expect(picked).toEqual(['blacksmith_loren']);
     expect(moveTo).toHaveBeenCalledOnceWith({ npcId: 'blacksmith_loren' });
+  });
+
+  it("hands the runtime the current map's npcIds (who is in this town, wanderers included)", async () => {
+    await create();
+    expect(init!.npcIds).toEqual(['william', 'blacksmith_loren']);
+  });
+
+  it('a click on William (walking) emits npcSelected at once and walks to 1.6 short of where he is now', async () => {
+    const fixture = await create();
+    runtime.pick.and.returnValue({ kind: 'npc', id: 'william' });
+    runtime.worldPositionOf.and.returnValue([40, 30]);
+    runtime.selfPosition.and.returnValue([30, 30]);
+    const picked: string[] = [];
+    fixture.componentInstance.npcSelected.subscribe(id => picked.push(id));
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    expect(picked).toEqual(['william']);
+    expect(runtime.worldPositionOf).toHaveBeenCalledWith('npc', 'william');
+    expect(moveTo).toHaveBeenCalledTimes(1);
+    const target = moveTo.calls.mostRecent().args[0];
+    expect(target.npcId).toBeUndefined();
+    expect(target.x).toBeCloseTo(38.4, 6);
+    expect(target.z).toBeCloseTo(30, 6);
   });
 
   it('a click on empty ground marks the point and asks the server to walk there', async () => {

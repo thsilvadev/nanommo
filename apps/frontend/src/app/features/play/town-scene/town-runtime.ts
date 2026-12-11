@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { TownNav, positionAt, type TownEventVase, type TownPose, type TownRosterEntry } from '@nanommo/shared';
+import { TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, type TownEventVase, type TownPose, type TownRosterEntry } from '@nanommo/shared';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
@@ -137,6 +137,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly characters = new Map<string, TownCharacter>();
   private readonly npcs = new Map<string, TownCharacter>();
   private readonly npcPoses = new Map<string, TownPose>();
+  /** NPCs that walk like players (William): posed each frame from positionAt with their own seed. */
+  private readonly wanderers = new Set<string>();
   private readonly npcProps: Promise<void>[] = [];
   private readonly raycaster = new THREE.Raycaster();
   private readonly frustum = new THREE.Frustum();
@@ -191,13 +193,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
     for (const [npcId, spot] of Object.entries(init.def.npcSpots)) {
       const visual = NPC_VISUALS[npcId];
-      const entry = factory.npcEntry(npcId, init.npcNames[npcId] ?? npcId);
-      if (visual?.figure.kind === 'body') {
-        entry.sex = visual.figure.sex;
-        entry.heightCm = visual.figure.heightCm;
-        entry.appearance = npcAppearance(factory.npcEntry(npcId, '').appearance!, visual.figure);
-      }
-      const npc = new TownCharacter(factory, entry, { npc: true, visual: visual?.figure });
+      const npc = this.buildNpc(npcId);
       npc.elevation = spot.y ?? 0;
       if (visual) {
         this.npcProps.push(buildNpcVisual(visual, { factory }).then(async (props) => {
@@ -213,6 +209,18 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       this.npcPoses.set(npcId, { x: spot.x, z: spot.z, facing: (spot.facing * Math.PI) / 180, state: 'idle' });
       this.scene.add(npc.object3d);
     }
+    // Wanderers (William) walk like players, from a seed fixed per town: no spot and no ground
+    // props (his body costume, the backpack, stays on him). Only in towns whose map lists him.
+    for (const npcId of TOWN_WANDERER_NPC_IDS) {
+      if (!init.npcIds?.includes(npcId)) continue;
+      const npc = this.buildNpc(npcId);
+      npc.entry.seed = mulberry32Seed(`npc:${npcId}:${init.def.mapId}`);
+      const pose = this.pose(npc.entry);
+      npc.object3d.position.set(pose.x, 0, pose.z);
+      this.npcs.set(npcId, npc);
+      this.wanderers.add(npcId);
+      this.scene.add(npc.object3d);
+    }
 
     const resize = new ResizeObserver(() => this.resize());
     resize.observe(host);
@@ -220,6 +228,18 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const visibility = () => (document.hidden || !this.active ? this.stopLoop() : this.startLoop());
     document.addEventListener('visibilitychange', visibility);
     this.cleanups.push(() => document.removeEventListener('visibilitychange', visibility));
+  }
+
+  /** An NPC's body: its catalogue look (seeded by id) dressed in its visual's outfit. */
+  private buildNpc(npcId: string): TownCharacter {
+    const visual = NPC_VISUALS[npcId];
+    const entry = this.factory.npcEntry(npcId, this.init.npcNames[npcId] ?? npcId);
+    if (visual?.figure.kind === 'body') {
+      entry.sex = visual.figure.sex;
+      entry.heightCm = visual.figure.heightCm;
+      entry.appearance = npcAppearance(this.factory.npcEntry(npcId, '').appearance!, visual.figure);
+    }
+    return new TownCharacter(this.factory, entry, { npc: true, visual: visual?.figure });
   }
 
   /** Compiles the town's own shaders, then starts the render loop (first frame without a stall). */
@@ -690,7 +710,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       character.update(pose, dtMs, lodOf(pose.x, pose.z), now);
     }
     for (const [id, npc] of this.npcs) {
-      const pose = this.npcPoses.get(id)!;
+      const pose = this.wanderers.has(id) ? positionAt(this.init.def, this.nav, npc.entry, now) : this.npcPoses.get(id)!;
       npc.update(pose, dtMs, lodOf(pose.x, pose.z), now);
     }
     const self = this.selfPosition();

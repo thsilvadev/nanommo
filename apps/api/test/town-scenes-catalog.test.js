@@ -84,6 +84,15 @@ test('art direction per town', () => {
   assert.ok(aramaia.obstacles.some(o => o.kind === 'pyramid_wall') && aramaia.obstacles.some(o => o.kind === 'pillar'));
 });
 
+test('William walks in every town: no npcSpot and no npc_william POI anywhere', () => {
+  for (const def of root.towns) {
+    for (const npcId of TOWN_WANDERER_NPC_IDS) {
+      assert.equal(def.npcSpots[npcId], undefined, `${def.mapId} still has a ${npcId} spot`);
+      assert.ok(!def.pointsOfInterest.some(p => p.id === `npc_${npcId}`), `${def.mapId} still has npc_${npcId}`);
+    }
+  }
+});
+
 test('validateTownScenes accepts the catalogue and rejects broken entries', () => {
   assert.deepStrictEqual(validateTownScenes(root, maps), []);
   const bad = JSON.parse(JSON.stringify(root));
@@ -145,7 +154,7 @@ test('Outpost has a tower whose top the camera never sees, with its NPCs around 
   assert.ok(tower, 'Outpost tower');
   const maxCameraHeight = 70 * Math.sin((55 * Math.PI) / 180);
   assert.ok(tower.height >= 80 && 80 > maxCameraHeight, `tower height ${tower.height} vs camera ${maxCameraHeight}`);
-  for (const npcId of ['storage', 'mailbox', 'william', 'father_marcelus']) {
+  for (const npcId of ['storage', 'mailbox', 'father_marcelus']) { // William walks: no spot
     const spot = outpost.npcSpots[npcId];
     assert.ok(spot && Math.hypot(spot.x - tower.x, spot.z - tower.z) <= 10, `${npcId} within 10u of the tower`);
   }

@@ -74,8 +74,11 @@ export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLik
     const npcIds = new Set(map.npcIds ?? []);
     const spots = def.npcSpots ?? {};
     for (const npcId of npcIds) {
-      // Wanderers walk (town-wander) and need no spot; rejecting a spot for them comes with the catalogue edit.
-      if ((TOWN_WANDERER_NPC_IDS as readonly string[]).includes(npcId)) continue;
+      // Wanderers walk (town-wander): a spot would draw a second, standing copy of them.
+      if ((TOWN_WANDERER_NPC_IDS as readonly string[]).includes(npcId)) {
+        if (spots[npcId]) errors.push(`${at}: NPC ${npcId} wanders (town-wander) and must have no npcSpot`);
+        continue;
+      }
       const spot = spots[npcId];
       if (!spot || !isNum(spot.x) || !isNum(spot.z) || !isNum(spot.facing)) { errors.push(`${at}: NPC ${npcId} has no npcSpot`); continue; }
       if (spot.y != null && (!isNum(spot.y) || spot.y < 0)) { errors.push(`${at}: NPC ${npcId} spot y must be a number >= 0`); continue; }

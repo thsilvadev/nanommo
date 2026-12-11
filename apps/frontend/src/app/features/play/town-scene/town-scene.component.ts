@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
-import { mulberry32Seed, type TownRosterEntry } from '@nanommo/shared';
+import { TOWN_WANDERER_NPC_IDS, mulberry32Seed, type TownRosterEntry } from '@nanommo/shared';
 import { GameAudioService } from '../../../shared/game-audio.service';
 import { CatalogService } from '../../../core/catalog.service';
 import { CharacterStore } from '../../../core/game.store';
@@ -17,6 +17,24 @@ import { TOWN_SCENE_ENV, VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHa
 /** A shattering vase this far away (world units) is at the quietest. */
 const SHATTER_HEARING_RANGE = 20;
 const SHATTER_MIN_VOLUME = 0.15;
+
+/** A click on a walking NPC (William) walks you this far short of where he is now. */
+export const TOWN_WANDERER_APPROACH_DISTANCE = 1.6;
+
+/**
+ * Where to walk to meet someone at `target`: `distance` short of it on the line
+ * from `self` (the target itself when self is unknown; null when already that close).
+ * The server's `town:move` takes a ground point from the client (it has no client
+ * `approach`, and a wanderer has no npcSpot for `{ npcId }`); it snaps the point.
+ */
+export function approachPoint(self: [number, number] | null, target: [number, number], distance: number): { x: number; z: number } | null {
+  if (!self) return { x: target[0], z: target[1] };
+  const dx = target[0] - self[0], dz = target[1] - self[1];
+  const length = Math.hypot(dx, dz);
+  if (length <= distance) return null;
+  const k = (length - distance) / length;
+  return { x: self[0] + dx * k, z: self[1] + dz * k };
+}
 
 /** A pointer that moved more than this between down and up is a drag, never a click. */
 export const TOWN_CLICK_TOLERANCE_PX = 5;
@@ -231,6 +249,13 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     }
     if (hit.kind === 'npc') {
       this.npcSelected.emit(hit.id);
+      if ((TOWN_WANDERER_NPC_IDS as readonly string[]).includes(hit.id)) {
+        // He walks: head for where he is now (he has no spot the server could walk you to).
+        const at = runtime!.worldPositionOf('npc', hit.id);
+        const point = at ? approachPoint(runtime!.selfPosition(), at, TOWN_WANDERER_APPROACH_DISTANCE) : null;
+        if (point) void this.town.moveTo(point).catch(() => undefined);
+        return;
+      }
       void this.town.moveTo({ npcId: hit.id }).catch(() => undefined);
       return;
     }
@@ -250,6 +275,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       const def = await this.env.loadScene(mapId);
       if (!def) throw new Error(`No town scene for ${mapId}`);
       if (generation !== this.generation || this.destroyed) return;
+      const npcIds: string[] = this.catalog.maps?.().find((m: { id?: string }) => m?.id === mapId)?.npcIds ?? [];
       const npcNames: Record<string, string> = {};
       for (const npc of this.catalog.npcCatalog?.() ?? []) {
         if (npc?.id) npcNames[npc.id] = this.locale.localized(npc, 'name', npc.name) || npc.id;
@@ -257,7 +283,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       // The render loop (requestAnimationFrame), its ResizeObserver and model loads run outside
       // the Angular zone: inside it, every frame triggered change detection of the whole app.
       const runtime = await this.zone.runOutsideAngular(() => this.env.createRuntime(this.hostRef.nativeElement, {
-        def, now: () => this.clock.now(), assetBase: this.env.assetBase ?? '/assets/character/', npcNames, selfId: this.selfId(),
+        def, now: () => this.clock.now(), assetBase: this.env.assetBase ?? '/assets/character/', npcNames, npcIds, selfId: this.selfId(),
       }));
       if (generation !== this.generation || this.destroyed) { runtime.dispose(); return; }
       this.runtime.set(runtime);

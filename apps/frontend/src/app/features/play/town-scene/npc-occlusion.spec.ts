@@ -1,4 +1,4 @@
-import type { TownSceneDef } from '@nanommo/shared';
+import { TOWN_WANDERER_NPC_IDS, type TownSceneDef } from '@nanommo/shared';
 import { buildTownWorld } from './town-world';
 import { hiddenFraction, occluders } from './npc-occlusion';
 
@@ -9,6 +9,7 @@ describe('No NPC is hidden by the town', () => {
       const world = buildTownWorld(def);
       const meshes = occluders(world.group);
       for (const [npcId, spot] of Object.entries(def.npcSpots)) {
+        if ((TOWN_WANDERER_NPC_IDS as readonly string[]).includes(npcId)) continue; // William walks: no fixed place to check
         expect(hiddenFraction(meshes, spot.x, spot.z, spot.y ?? 0)).withContext(`${def.mapId} ${npcId}`).toBe(0);
       }
       world.dispose();

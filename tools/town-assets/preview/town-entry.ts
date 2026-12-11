@@ -47,9 +47,7 @@ function selfAt(x: number, z: number): TownRosterEntry {
   for (const npc of npcs.npcs ?? []) if (npc?.id) npcNames[npc.id] = npc.name ?? npc.id;
   const npcIds: string[] = (maps.maps ?? []).find((m: { id: string }) => m.id === opts.mapId)?.npcIds ?? [];
   runtime = await createTownRuntime(document.getElementById('host')!, {
-    def, now: () => clock, assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', npcNames, selfId: SELF_ID,
-    // Later runtimes read the town's NPC ids (wanderers); older ones ignore the extra field.
-    ...({ npcIds } as object),
+    def, now: () => clock, assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', npcNames, npcIds, selfId: SELF_ID,
   });
   // Frames are driven by `shoot`, never by requestAnimationFrame: shots are reproducible.
   (runtime as any).stopLoop();

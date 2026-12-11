@@ -76,6 +76,14 @@ test('validator accepts a wanderer in npcIds with no spot', () => {
   assert.deepStrictEqual(validateTownScenes(copy, maps), []);
 });
 
+test('validator rejects a wanderer with an npcSpot (he walks; a spot would be a second William)', () => {
+  const copy = clone();
+  const town = copy.towns.find(t => t.mapId === 'map_town');
+  town.npcSpots.william = { x: 36, z: 40, facing: 0 };
+  const errors = validateTownScenes(copy, maps);
+  assert.ok(errors.some(e => e.includes('william') && e.includes('wander')), errors.join('\n'));
+});
+
 test('validator accepts a valid decor', () => {
   const errors = withDecor(decorOf({
     zones: [{ id: 'z', shape: { poly: [[-30, -30], [-10, -30], [-10, -10]] }, seed: 's', scatter: [{ kind: 'tree', density: 0.05, scale: [0.8, 1.2], minGap: 1 }] }],

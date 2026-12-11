@@ -1,9 +1,10 @@
 import type { TownRosterEntry, TownSceneDef } from '@nanommo/shared';
-import { TownNav, positionAt } from '@nanommo/shared';
+import { TOWN_LEG_MS, TownNav, mulberry32Seed, positionAt } from '@nanommo/shared';
 import { isWebglAvailable } from '../../../shared/character-viewer/character-viewer.component';
 import * as THREE from 'three';
 import { createTownRuntime, type TownRuntime } from './town-runtime';
 import { WELL_BELL_AMPLITUDE, WELL_BELL_PERIOD_MS, buildTownWorld } from './town-world';
+import type { TownSceneRuntimeInit } from './town-scene.types';
 
 const appearance = { v: 1, hair: 1, hairColor: 2, skin: 3, face: 0, nose: 0, mouth: 0, mouthDetails: 0, chest: 0, facialHair: 0, piercing: 0, tattoo: 0 } as const;
 const entry = (characterId: string, extra: Partial<TownRosterEntry> = {}): TownRosterEntry => ({
@@ -34,11 +35,11 @@ describe('TownRuntime (real WebGL)', () => {
     host.remove();
   });
 
-  async function start(entries: TownRosterEntry[], selfId: string | null) {
+  async function start(entries: TownRosterEntry[], selfId: string | null, extra: Partial<TownSceneRuntimeInit> = {}) {
     if (!isWebglAvailable()) pending('WebGL is not available in this browser');
     runtime = await createTownRuntime(host, {
       def, now: () => NOW, assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json',
-      npcNames: { blacksmith_loren: 'Loren' }, selfId,
+      npcNames: { blacksmith_loren: 'Loren' }, selfId, ...extra,
     });
     runtime.setCharacters(entries, selfId);
     await runtime.settled();
@@ -198,6 +199,59 @@ describe('TownRuntime (real WebGL)', () => {
       runtime = null;
     }
   }, 30_000);
+
+  describe('William walks (wanderer NPC)', () => {
+    const williamSeed = (mapId: string) => mulberry32Seed(`npc:william:${mapId}`);
+    const wanderPose = (at: number) => positionAt(def, new TownNav(def), { seed: williamSeed(def.mapId), sleeping: null, wakeFrom: null }, at);
+    const sierraNpcIds = ['william', 'blacksmith_loren', 'storage', 'mailbox', 'father_marcelus'];
+
+    it('is drawn where positionAt puts his seed, and moves after a leg', async () => {
+      let clock = NOW;
+      const rt = await start([], null, { now: () => clock, npcIds: sierraNpcIds, npcNames: { william: 'William' } });
+      (rt as any).tick(0);
+      const before = rt.worldPositionOf('npc', 'william')!;
+      expect(before).not.toBeNull();
+      const pose = wanderPose(NOW);
+      expect(Math.hypot(before[0] - pose.x, before[1] - pose.z)).toBeLessThan(1e-6);
+      clock = NOW + TOWN_LEG_MS;
+      (rt as any).tick(16);
+      const after = rt.worldPositionOf('npc', 'william')!;
+      expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeGreaterThan(0.5);
+    });
+
+    it('two runtimes with the same town and clock put him in the same place', async () => {
+      const rt = await start([], null, { now: () => NOW + 7_777, npcIds: sierraNpcIds });
+      (rt as any).tick(0);
+      const first = rt.worldPositionOf('npc', 'william')!;
+      rt.dispose();
+      runtime = null;
+      const again = await start([], null, { now: () => NOW + 7_777, npcIds: sierraNpcIds });
+      (again as any).tick(0);
+      expect(again.worldPositionOf('npc', 'william')).toEqual(first);
+    });
+
+    it('is picked as the NPC william where he stands now, wears his costume and has no ground props', async () => {
+      let clock = NOW;
+      const rt = await start([], null, { now: () => clock, npcIds: sierraNpcIds });
+      clock = NOW + 3 * TOWN_LEG_MS + 5_000;
+      (rt as any).tick(16);
+      const [x, z] = rt.worldPositionOf('npc', 'william')!;
+      rt.centerOn(x, z);
+      (rt as any).tick(0);
+      const at = rt.screenPositionOf('npc', 'william')!;
+      expect(rt.pick(at[0], at[1])).toEqual({ kind: 'npc', id: 'william' });
+      expect(rt.npcDressed('william')).toBeTrue();
+      expect(rt.npcSpreadOf('william')!).toBeLessThan(1.5); // the giant backpack stays on him
+      // Props are only placed for NPCs that stand on a spot.
+      expect((rt as any).npcProps.length).toBe(Object.keys(def.npcSpots).length);
+    });
+
+    it('is absent from a town whose map does not list him', async () => {
+      const rt = await start([], null, { npcIds: ['blacksmith_loren'] });
+      expect(rt.worldPositionOf('npc', 'william')).toBeNull();
+      expect(rt.npcCount()).toBe(Object.keys(def.npcSpots).length);
+    });
+  });
 
   it('elevated NPC is pickable', async () => {
     def = (await fetch('/data/town_scenes.json').then(r => r.json())).towns.find((t: TownSceneDef) => t.mapId === 'map_emperial_capital_caelum');

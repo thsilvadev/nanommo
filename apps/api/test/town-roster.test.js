@@ -402,6 +402,8 @@ test('town:move snaps an unreachable point and rejects garbage; NPC clicks face 
   await settle();
   await assert.rejects(() => w.service.move('a', { x: Number.NaN, z: 3 }), err => err.message === 'INVALID_TARGET');
   await assert.rejects(() => w.service.move('a', { npcId: 'nobody' }), err => err.message === 'UNKNOWN_NPC');
+  // William walks (town-wander): he has no npcSpot, so the client must never send { npcId: 'william' }.
+  await assert.rejects(() => w.service.move('a', { npcId: 'william' }), err => err.message === 'UNKNOWN_NPC');
   const [npcId, spot] = Object.entries(sierra.npcSpots)[0];
   const toNpc = await w.service.move('a', { npcId });
   assert.deepStrictEqual(toNpc.move.lookAt, [spot.x, spot.z]);
@@ -516,6 +518,16 @@ test('market source: every listing change republishes the seller town entry', ()
   assert.match(body('purchaseOrder'), /refreshTownEntry\(delivery\.sellerId\)/);
   assert.match(body('cancelOrder'), /refreshTownEntry\(characterId\)/);
   assert.match(body('expireOrders'), /refreshTownEntry\(/);
+});
+
+test('gateway: town:move takes { x, z } from the client and has no client `approach` (a click on William walks to a point)', async () => {
+  const calls = [];
+  const gw = Object.create(NanommoGateway.prototype);
+  gw.townRoster = { move: async (id, target) => { calls.push(target); if (!Number.isFinite(target.x)) throw new Error('INVALID_TARGET'); return { characterId: id }; } };
+  assert.deepStrictEqual(await gw.handleTownMove({ characterId: 'c' }, { x: 38.4, z: 30 }), { success: true, entry: { characterId: 'c' } });
+  const approach = await gw.handleTownMove({ characterId: 'c' }, { approach: { x: 40, z: 30, distance: 1.6 } });
+  assert.equal(approach.success, false, 'an `approach` body from the client is not a move target');
+  assert.deepStrictEqual(calls[0], { x: 38.4, z: 30 });
 });
 
 test('gateway source: town:move and town:emote are wired', () => {

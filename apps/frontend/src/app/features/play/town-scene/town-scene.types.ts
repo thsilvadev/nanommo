@@ -18,6 +18,8 @@ export interface TownSceneRuntimeInit {
   assetBase: string;
   catalogUrl?: string;
   npcNames: Record<string, string>;
+  /** NPCs of this town (the map's `npcIds` in maps.json). A wanderer (William) is drawn only when listed here. */
+  npcIds?: string[];
   selfId: string | null;
 }
 
@@ -42,6 +44,8 @@ export interface TownSceneRuntimeHandle {
   /** Hidden scene (map view): stop the render loop; showing it again resumes it. */
   setActive(active: boolean): void;
   screenPositionOf(kind: 'npc' | 'character', id: string): [number, number] | null;
+  /** World (x, z) where an NPC or character stands now (a wanderer's live position), or null. */
+  worldPositionOf(kind: 'npc' | 'character', id: string): [number, number] | null;
   pan(dxPx: number, dyPx: number): void;
   zoom(factor: number, atPx?: [number, number]): void;
   resize(): void;
