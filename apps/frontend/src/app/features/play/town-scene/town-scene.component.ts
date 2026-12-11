@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, ElementRef, EventEmitter, NgZone, OnDestroy, OnInit, Output, ViewChild, computed, effect, inject, input, signal, untracked,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import type { Subscription } from 'rxjs';
 import { mulberry32Seed, type TownRosterEntry } from '@nanommo/shared';
 import { GameAudioService } from '../../../shared/game-audio.service';
@@ -45,6 +46,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   private readonly catalog = inject(CatalogService);
   private readonly zone = inject(NgZone);
   private readonly audio = inject(GameAudioService);
+  private readonly router = inject(Router);
   private readonly listeners: Array<() => void> = [];
   private breakSubscription: Subscription | null = null;
   private speechSubscription: Subscription | null = null;
@@ -219,6 +221,12 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     }
     if (hit.kind === 'vase') {
       void this.town.breakVase(hit.id).catch(() => undefined);
+      return;
+    }
+    if (hit.kind === 'shop') {
+      // A shop sign opens the Market showing only that seller's listings.
+      const name = this.town.entries().find((e) => e.characterId === hit.id)?.name ?? '';
+      this.zone.run(() => void this.router.navigate(['/play/market'], { queryParams: { seller: hit.id, sellerName: name } }));
       return;
     }
     if (hit.kind === 'npc') {

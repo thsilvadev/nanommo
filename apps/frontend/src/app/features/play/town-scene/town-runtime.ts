@@ -321,10 +321,13 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   centerOn(x: number, z: number): void { this.cam.centerOn(x, z); }
   zoom(factor: number, atPx?: [number, number]): void { this.cam.zoomBy(factor, atPx); }
 
-  /** NPCs win; then the nearest of a vase and a player; empty ground picks nothing. */
+  /** Shop signs first (they float above heads); then NPCs; then the nearest of a vase and a player; empty ground picks nothing. */
   pick(x: number, y: number): TownPick | null {
     const { w, h } = this.size();
     this.raycaster.setFromCamera(new THREE.Vector2((x / w) * 2 - 1, -(y / h) * 2 + 1), this.cam.camera);
+    const signs = [...this.characters.values()].map((c) => c.shopPickObject()).filter((o): o is THREE.Object3D => !!o);
+    const sign = signs.length ? this.raycaster.intersectObjects(signs, false)[0] : undefined;
+    if (sign) return sign.object.userData['pick'] as TownPickInfo;
     const targets = [...this.npcs.values(), ...this.characters.values()].map((c) => c.hitObject);
     const hits = this.raycaster.intersectObjects(targets, false);
     const infos = hits.map((hit) => hit.object.userData['pick'] as TownPickInfo);
@@ -359,6 +362,21 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
   /** Text of the speech bubble over a character, or null (tests). */
   speechOf(characterId: string): string | null { return this.characters.get(characterId)?.speech() ?? null; }
+
+  /** The character's shop sign shows (tests). */
+  shopShownOf(characterId: string): boolean { return !!this.characters.get(characterId)?.shopPickObject(); }
+
+  /** Screen point (px) at the middle of a character's shop sign, or null when it does not show (tests). */
+  shopScreenPositionOf(characterId: string): [number, number] | null {
+    const sprite = this.characters.get(characterId)?.shopPickObject();
+    if (!sprite) return null;
+    sprite.updateMatrixWorld(true);
+    const point = sprite.getWorldPosition(new THREE.Vector3());
+    point.y += sprite.scale.y / 2;
+    point.project(this.cam.camera);
+    const { w, h } = this.size();
+    return [((point.x + 1) / 2) * w, ((1 - point.y) / 2) * h];
+  }
 
   /** On-screen height (px) of a character's speech bubble, or null (tests). */
   speechScreenHeightOf(characterId: string): number | null {

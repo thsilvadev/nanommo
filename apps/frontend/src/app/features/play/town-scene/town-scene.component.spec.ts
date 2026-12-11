@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { NgZone, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { GameAudioService } from '../../../shared/game-audio.service';
@@ -35,6 +36,7 @@ describe('TownSceneComponent', () => {
   let init: TownSceneRuntimeInit | null;
   let entries: ReturnType<typeof signal<TownRosterEntry[]>>;
   let moveTo: jasmine.Spy;
+  let navigate: jasmine.Spy;
   let breakVase: jasmine.Spy;
   let setSelfPosition: jasmine.Spy;
   let vaseEvent: ReturnType<typeof signal<any>>;
@@ -52,6 +54,7 @@ describe('TownSceneComponent', () => {
     init = null;
     runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setActive', 'pick', 'groundPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say']);
     moveTo = jasmine.createSpy('moveTo').and.resolveTo();
+    navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
     const def = { mapId: 'map_town', size: { w: 72, h: 72 }, npcSpots: { blacksmith_loren: { x: 1, z: 1, facing: 0 } } } as unknown as TownSceneDef;
     TestBed.configureTestingModule({
@@ -64,6 +67,7 @@ describe('TownSceneComponent', () => {
         } },
         { provide: TownStore, useValue: { entries, mapId: signal('map_town'), moveTo, breakVase, setSelfPosition, vaseEvent, vaseBreaks, speech } },
         { provide: GameAudioService, useValue: audio },
+        { provide: Router, useValue: { navigate } },
         { provide: CharacterStore, useValue: { character: signal({ id: 'hero' }) } },
         { provide: PartyStore, useValue: { members: signal([]) } },
         { provide: ServerClockService, useValue: { now: () => 123 } },
@@ -165,6 +169,23 @@ describe('TownSceneComponent', () => {
     expect(picked.length).toBe(1);
     expect(picked[0].entry.characterId).toBe('ana');
     expect(picked[0].screen).toEqual([50, 40]);
+  });
+
+  it('a click on a shop bubble opens the Market filtered by that seller', async () => {
+    entries.set([entry('ana', { online: true, name: 'Ana', shop: { title: 'Poções', until: 9e15 } })]);
+    const fixture = await create();
+    runtime.pick.and.returnValue({ kind: 'shop', id: 'ana' });
+    const picked: any[] = [];
+    fixture.componentInstance.characterSelected.subscribe(e => picked.push(e));
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    const box = host.getBoundingClientRect();
+    host.dispatchEvent(new PointerEvent('pointermove', { clientX: box.left + 50, clientY: box.top + 40, pointerId: 1, bubbles: true }));
+    expect(fixture.componentInstance.hovering()).toBeTrue();
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: box.left + 50, clientY: box.top + 40, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: box.left + 50, clientY: box.top + 40, pointerId: 1, bubbles: true }));
+    expect(navigate).toHaveBeenCalledWith(['/play/market'], { queryParams: { seller: 'ana', sellerName: 'Ana' } });
+    expect(picked).toEqual([]);
+    expect(moveTo).not.toHaveBeenCalled();
   });
 
   it('a 20 px drag that ends over a character pans and never selects it', async () => {

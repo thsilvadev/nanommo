@@ -67,6 +67,37 @@ describe('TownRuntime (real WebGL)', () => {
     expect(rt.speechOf('ana')).toBe('de novo');
   });
 
+  it('runtime pick returns the shop before the character under it', async () => {
+    const rt = await start([entry('hero'), entry('ana', { shop: { title: 'Poções da Ana', until: NOW + 3_600_000 } })], 'hero');
+    (rt as any).tick(0);
+    rt.renderNow();
+    expect(rt.shopShownOf('ana')).toBeTrue();
+    const at = rt.shopScreenPositionOf('ana')!;
+    expect(at).not.toBeNull();
+    expect(rt.pick(at[0], at[1])).toEqual({ kind: 'shop', id: 'ana' });
+    // Both share a seed (same spot): the body under the sign still picks a character.
+    const anaAt = rt.screenPositionOf('character', 'ana')!;
+    expect(rt.pick(anaAt[0], anaAt[1])?.kind).toBe('character');
+  });
+
+  it('the shop bubble hides at until without a roster push, and an entry without shop has none', async () => {
+    const rt = await start([entry('hero'), entry('ana', { shop: { title: 'Velha', until: NOW } }), entry('old')], 'hero');
+    (rt as any).tick(0);
+    expect(rt.shopShownOf('ana')).toBeFalse();
+    expect(rt.shopShownOf('old')).toBeFalse();
+    expect(rt.shopScreenPositionOf('old')).toBeNull();
+  });
+
+  it('the shop bubble hides while a chat bubble is up', async () => {
+    const rt = await start([entry('hero'), entry('ana', { shop: { title: 'Poções', until: NOW + 60_000 } })], 'hero');
+    (rt as any).tick(0);
+    expect(rt.shopShownOf('ana')).toBeTrue();
+    rt.say('ana', 'oi');
+    await (await import('./town-speech-bubble')).loadBubbleFont();
+    (rt as any).tick(0);
+    expect(rt.shopShownOf('ana')).toBeFalse();
+  });
+
   it('a speech bubble keeps its size on screen when the camera zooms out', async () => {
     const rt = await start([entry('hero'), entry('ana')], 'hero');
     rt.say('ana', 'Olá, Sierra!');

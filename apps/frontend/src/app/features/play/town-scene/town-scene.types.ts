@@ -6,7 +6,7 @@ import { InjectionToken } from '@angular/core';
 import type { TownEventVase, TownRosterEntry, TownSceneDef } from '@nanommo/shared';
 import { isWebglAvailable } from '../../../shared/character-viewer/character-viewer.component';
 
-export interface TownPick { kind: 'npc' | 'character' | 'vase'; id: string }
+export interface TownPick { kind: 'npc' | 'character' | 'vase' | 'shop'; id: string }
 
 /** Time from the start of the attack swing to its contact frame: the vase shatters (and sounds) then. */
 export const VASE_CONTACT_MS = 280;

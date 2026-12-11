@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { SpeechBubble } from './town-speech-bubble';
+import { ShopBubble } from './town-shop-bubble';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Mulberry32, mulberry32Seed } from '@nanommo/shared';
 import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, RefineGlint, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
@@ -85,7 +86,7 @@ export const PLATE_SPRITE_HEIGHT = 0.64;
 export function townPlateY(scale: number): number { return PLATE_CLOSE_HEIGHT + (PLATE_HEIGHT - PLATE_CLOSE_HEIGHT) * scale; }
 
 export type TownLod = 'full' | 'low';
-export interface TownPickInfo { kind: 'npc' | 'character'; id: string }
+export interface TownPickInfo { kind: 'npc' | 'character' | 'shop'; id: string }
 
 let hitGeometry: THREE.BoxGeometry | null = null;
 let hitMaterial: THREE.MeshBasicMaterial | null = null;
@@ -381,6 +382,8 @@ export class TownCharacter {
   /** Speech bubble size relative to its top-down size: grows with the camera distance so it keeps its size on screen. */
   private bubbleScale = 1;
   private bubble: SpeechBubble | null = null;
+  /** Player shop sign over the head, while the entry carries `shop` (see town-shop-bubble.ts). */
+  private shopBubble: ShopBubble | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   /** A one-off clip (Smashing Spree swing) that takes over until it ends, facing `face`. */
   private oneShot: { clip: TownClip; face: [number, number] } | null = null;
@@ -433,6 +436,7 @@ export class TownCharacter {
       this.object3d.add(ring);
     }
     this.updatePlate();
+    this.updateShop();
     this.ready = this.build();
   }
 
@@ -476,6 +480,7 @@ export class TownCharacter {
   setEntry(entry: TownRosterEntry): void {
     this.entry = entry;
     this.updatePlate();
+    this.updateShop();
     if (this.gearBody) this.gearPending = this.dress();
   }
 
@@ -609,6 +614,10 @@ export class TownCharacter {
       this.bubble.dispose();
       this.bubble = null;
     }
+    // The shop sign steps aside while a chat bubble is up, and hides by itself once `until` passes.
+    if (this.shopBubble?.visible(nowMs, this.entry.shop, !!this.bubble)) {
+      this.shopBubble.step(this.bubbleScale, this.plateY() + 0.32 * this.plateScale);
+    }
     this.firstSeenAt ??= nowMs;
     for (const animate of this.costumeAnimators) animate(nowMs);
     if (!this.mixer) return;
@@ -648,6 +657,8 @@ export class TownCharacter {
     this.mixer?.stopAllAction();
     this.bubble?.dispose();
     this.bubble = null;
+    this.shopBubble?.dispose();
+    this.shopBubble = null;
     this.object3d.removeFromParent();
     for (const item of this.owned) item.dispose();
   }
@@ -894,6 +905,11 @@ export class TownCharacter {
     this.object3d.add(this.bubble.sprite);
   }
 
+  /** The shop sign when it shows (the runtime's pick tests it before the characters), else null. */
+  shopPickObject(): THREE.Object3D | null {
+    return this.shopBubble?.sprite.visible && this.shopBubble.sprite.parent ? this.shopBubble.sprite : null;
+  }
+
   /** Text of the speech bubble still up, or null (tests). */
   speech(): string | null { return this.bubble?.text ?? null; }
 
@@ -909,6 +925,19 @@ export class TownCharacter {
   setBubbleScale(scale: number): void { this.bubbleScale = scale; }
 
   private plateY(): number { return townPlateY(this.plateScale); }
+
+  /** Creates, replaces or removes the shop sign to follow the entry's shop title (players only). */
+  private updateShop(): void {
+    if (this.opts.npc || this.opts.arena || this.opts.portrait || this.disposed) return;
+    const title = this.entry.shop?.title?.trim() || null;
+    if (this.shopBubble?.title === title) return;
+    this.shopBubble?.dispose();
+    this.shopBubble = null;
+    if (!title) return;
+    this.shopBubble = new ShopBubble(title, this.entry.characterId);
+    this.shopBubble.sprite.visible = false; // the next update decides
+    this.object3d.add(this.shopBubble.sprite);
+  }
 
   private updatePlate(): void {
     if (this.opts.arena || this.opts.portrait) return; // names are drawn in HTML
