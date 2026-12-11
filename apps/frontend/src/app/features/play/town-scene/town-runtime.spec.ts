@@ -312,6 +312,20 @@ describe('TownRuntime (real WebGL)', () => {
       const pose = positionAt(def, new TownNav(def), hero, NOW);
       expect(rt.selfPosition()).toEqual([pose.x, pose.z]);
     });
+
+    it('the occlusion fader follows only your own character (others never fade a house)', async () => {
+      const hero = entry('hero');
+      const rt = await start([hero, entry('ana', { seed: 7 })], 'hero');
+      const update = spyOn((rt as any).fader, 'update').and.callThrough();
+      (rt as any).tick(16);
+      const pose = positionAt(def, new TownNav(def), hero, NOW);
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(update.calls.mostRecent().args[1]).toEqual({ x: pose.x, z: pose.z });
+      // Without a self (spectating), nothing fades.
+      rt.setCharacters([hero, entry('ana', { seed: 7 })], null);
+      (rt as any).tick(16);
+      expect(update.calls.mostRecent().args[1]).toBeNull();
+    });
   });
 });
 

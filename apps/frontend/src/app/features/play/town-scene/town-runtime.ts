@@ -12,6 +12,7 @@ import { loadAppearanceCatalog } from '../../../shared/character-viewer/characte
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
 import { TownCharacter, TownCharacterFactory, type TownPickInfo } from './town-character';
 import { buildTownWorld, type TownWorld } from './town-world';
+import { TownFader } from './town-fade';
 import { NPC_VISUALS, NPC_PROPS_ASSET, buildNpcVisual, npcAppearance, npcOutfitAsset } from './npc-visuals';
 import { VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle, type TownSceneRuntimeInit } from './town-scene.types';
 import { TownVases, buildShards } from './town-vases';
@@ -129,6 +130,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly world: TownWorld;
+  /** Dims the obstacles between the camera and your own character (close-up hiding still applies on top). */
+  private readonly fader: TownFader;
   private readonly cam: TownCamera;
   private readonly nav: TownNav;
   private readonly characters = new Map<string, TownCharacter>();
@@ -171,6 +174,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     host.appendChild(canvas);
 
     this.world = buildTownWorld(init.def);
+    this.fader = new TownFader(this.world.fadeables);
     void loadBubbleFont();
     this.scene.add(this.world.group);
     this.scene.fog = this.world.fog;
@@ -689,6 +693,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const pose = this.npcPoses.get(id)!;
       npc.update(pose, dtMs, lodOf(pose.x, pose.z), now);
     }
+    const self = this.selfPosition();
+    this.fader.update(camera.position, self ? { x: self[0], z: self[1] } : null, dtMs);
     this.world.update(now);
     this.updateEffects();
     this.renderNow();

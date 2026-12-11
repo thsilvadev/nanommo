@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { buildTownDecor, groundCanvasTexture } from './town-decor';
+import { makeFadeable } from './town-fade';
 
 /** Sierra's well bell: a pendulum of constant amplitude (radians) and period. */
 export const WELL_BELL_AMPLITUDE = 0.3;
@@ -18,12 +19,16 @@ export interface TownWorld {
   mainLight: THREE.DirectionalLight | THREE.SpotLight | null;
   fog: THREE.Fog;
   background: THREE.Color;
+  /** Tall obstacles that dim when they hide your character (town-fade), each with its world box and own materials. */
+  fadeables: Array<{ box: THREE.Box3; materials: THREE.Material[] }>;
   /** Animates what moves on its own (campfire flames), from the shared clock. */
   update(nowMs: number): void;
   dispose(): void;
 }
 
 const SHADOW_MAP_SIZE = 1024;
+/** Obstacle kinds that dim when they stand between the camera and your character (spec §5.2). */
+const FADEABLE_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'building']);
 /** How far past the walkable square the shadow box reaches when a town has decor. */
 const DECOR_SHADOW_MARGIN_M = 8;
 /** Point lights sit this high; a campfire's own light sits lower, among the flames. */
@@ -99,13 +104,27 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
 
   const animators: Animator[] = [];
   const own = <T extends { dispose(): void }>(item: T) => { owned.push(item); return item; };
+  const fadeables: TownWorld['fadeables'] = [];
   for (const obstacle of def.obstacles) {
-    const object = buildObstacle(obstacle, palette, mat, geo, own, animators);
+    // A fadeable obstacle draws with its own clones of the cached materials, so fading one house never fades its look-alikes.
+    const fadeable = FADEABLE_KINDS.has(obstacle.kind);
+    const clones = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+    const obstacleMat: MatFn = !fadeable ? mat : (color, extra) => {
+      const shared = mat(color, extra);
+      let clone = clones.get(shared);
+      if (!clone) { clone = own(shared.clone()); makeFadeable(clone); clones.set(shared, clone); }
+      return clone;
+    };
+    const object = buildObstacle(obstacle, palette, obstacleMat, geo, own, animators);
     object.position.set(obstacle.x, 0, obstacle.z);
     // TownNav maps world offsets to local with R(+rot); three's rotation.y = +rot is the inverse map, so mesh and grid agree.
     object.rotation.y = ((obstacle.rot ?? 0) * Math.PI) / 180;
     object.traverse(child => { if ((child as THREE.Mesh).isMesh && !child.userData['noShadow']) { child.castShadow = true; child.receiveShadow = true; } });
     group.add(object);
+    if (fadeable) {
+      object.updateMatrixWorld(true);
+      fadeables.push({ box: new THREE.Box3().setFromObject(object), materials: [...clones.values()] });
+    }
   }
 
   // Lights.
@@ -161,7 +180,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   const fog = new THREE.Fog(def.fog.color, def.fog.near, def.fog.far);
   const background = new THREE.Color(def.fog.color);
   return {
-    group, lights, mainLight, fog, background,
+    group, lights, mainLight, fog, background, fadeables,
     update: (nowMs: number) => {
       const k = campfireFlicker(nowMs);
       for (const f of flickering) f.light.intensity = f.base * k;
