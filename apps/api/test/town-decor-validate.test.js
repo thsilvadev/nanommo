@@ -1,0 +1,121 @@
+// Direct-execution Node test: `node apps/api/test/town-decor-validate.test.js`
+// (after `pnpm --filter @nanommo/shared build`).
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const repo = path.join(__dirname, '../../..');
+const {
+  TownNav, validateTownScenes, townScreenToWorld, townWorldToScreen,
+  TOWN_SCREEN_ALIGNED_ROT, TOWN_WANDERER_NPC_IDS, TOWN_DECOR_KINDS,
+} = require(path.join(repo, 'packages/shared/dist'));
+
+const read = rel => JSON.parse(fs.readFileSync(path.join(repo, rel), 'utf8'));
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+const maps = read('maps.json');
+const root = read('town_scenes.json');
+const def = { size: { w: 72, h: 72 } };
+const clone = () => JSON.parse(JSON.stringify(root));
+const decorOf = (extra = {}) => ({
+  skirt: { extent: 64, ground: { base: '#334433', accent: '#223322', pattern: 'grass' }, fadeTo: '#112211' },
+  ...extra,
+});
+const withDecor = decor => {
+  const copy = clone();
+  copy.towns.find(t => t.mapId === 'map_town').decor = decor;
+  return validateTownScenes(copy, maps);
+};
+
+test('wanderer ids and decor kinds are exported', () => {
+  assert.deepStrictEqual([...TOWN_WANDERER_NPC_IDS], ['william']);
+  assert.ok(TOWN_DECOR_KINDS.includes('trunk') && TOWN_DECOR_KINDS.includes('arch'));
+  assert.equal(TOWN_SCREEN_ALIGNED_ROT, 45);
+});
+
+test('screen <-> world round-trips', () => {
+  for (const [sx, sy] of [[0, 0], [10, -4], [-7.5, 22], [30, 30]]) {
+    const w = townScreenToWorld(def, sx, sy);
+    const s = townWorldToScreen(def, w.x, w.z);
+    assert.ok(Math.abs(s.sx - sx) < 1e-9 && Math.abs(s.sy - sy) < 1e-9, `${sx},${sy}`);
+  }
+  const c = townScreenToWorld(def, 0, 0);
+  assert.deepStrictEqual(c, { x: 36, z: 36 });
+});
+
+test('screen top goes toward world (0,0), right toward (72,0)', () => {
+  const top = townScreenToWorld(def, 0, -20);
+  assert.ok(top.x < 36 && top.z < 36);
+  const right = townScreenToWorld(def, 20, 0);
+  assert.ok(right.x > 36 && right.z < 36);
+  const south = townScreenToWorld(def, 0, 20);
+  assert.ok(south.x > 36 && south.z > 36);
+  const west = townScreenToWorld(def, -20, 0);
+  assert.ok(west.x < 36 && west.z > 36);
+});
+
+test('a rect with TOWN_SCREEN_ALIGNED_ROT blocks along the screen horizontal', () => {
+  const nav = new TownNav({
+    size: { w: 72, h: 72 },
+    obstacles: [{ kind: 'fence', x: 36, z: 36, w: 10, d: 2, rot: TOWN_SCREEN_ALIGNED_ROT }],
+  });
+  const blockedAt = (sx, sy) => {
+    const p = townScreenToWorld(def, sx, sy);
+    return nav.blocked(Math.floor(p.x), Math.floor(p.z));
+  };
+  for (const sx of [-4, -2, 0, 2, 4]) assert.equal(blockedAt(sx, 0), true, `sx=${sx} blocked`);
+  for (const sy of [-3, 3]) assert.equal(blockedAt(0, sy), false, `sy=${sy} free`);
+  assert.equal(blockedAt(7, 0), false);
+});
+
+test('validator accepts a wanderer in npcIds with no spot', () => {
+  const copy = clone();
+  const town = copy.towns.find(t => (maps.maps.find(m => m.id === t.mapId).npcIds || []).includes('william'));
+  assert.ok(town, 'some town has william');
+  delete town.npcSpots.william;
+  assert.deepStrictEqual(validateTownScenes(copy, maps), []);
+});
+
+test('validator accepts a valid decor', () => {
+  const errors = withDecor(decorOf({
+    zones: [{ id: 'z', shape: { poly: [[-30, -30], [-10, -30], [-10, -10]] }, seed: 's', scatter: [{ kind: 'tree', density: 0.05, scale: [0.8, 1.2], minGap: 1 }] }],
+    props: [{ kind: 'trunk', x: -5, z: -5 }, { kind: 'tuft', x: 36, z: 36 }],
+  }));
+  assert.deepStrictEqual(errors, []);
+});
+
+test('validator rejects skirt extent 40', () => {
+  const errors = withDecor(decorOf({ skirt: { ...decorOf().skirt, extent: 40 } }));
+  assert.ok(errors.some(e => e.includes('extent')), errors.join('\n'));
+});
+
+test('validator rejects an unknown decor kind', () => {
+  const errors = withDecor(decorOf({ props: [{ kind: 'dragon', x: -5, z: -5 }] }));
+  assert.ok(errors.some(e => e.includes('dragon')), errors.join('\n'));
+});
+
+test('validator rejects a trunk prop inside the square', () => {
+  const errors = withDecor(decorOf({ props: [{ kind: 'trunk', x: 36, z: 36 }] }));
+  assert.ok(errors.some(e => e.includes('trunk') && e.includes('inside')), errors.join('\n'));
+});
+
+test('validator rejects bad zones and bad ground', () => {
+  const scatter = (o = {}) => ({ kind: 'tree', density: 0.05, scale: [1, 1], minGap: 1, ...o });
+  const zone = (o = {}) => ({ id: 'z', shape: { poly: [[-30, -30], [-10, -30], [-10, -10]] }, seed: 's', scatter: [scatter()], ...o });
+  const msg = (z, extra) => withDecor(decorOf({ zones: [z], ...extra })).join('\n');
+  assert.match(msg(zone({ shape: { poly: [[-30, -30], [-10, -30]] } })), /3 points/);
+  assert.match(msg(zone({ scatter: [scatter({ density: 0 })] })), /density/);
+  assert.match(msg(zone({ scatter: [scatter({ density: 0.3 })] })), /density/);
+  assert.match(msg(zone({ scatter: [scatter({ scale: [2, 1] })] })), /scale/);
+  assert.match(msg(zone({ scatter: [scatter({ kind: 'dragon' })] })), /dragon/);
+  assert.match(msg(zone({ shape: { poly: [[36, 36], [-10, -30], [-10, -10]] } })), /inside/);
+  const badGround = withDecor(decorOf({ skirt: { ...decorOf().skirt, ground: { base: '#000', accent: '#000', pattern: 'lava' } } }));
+  assert.ok(badGround.some(e => e.includes('ground')), badGround.join('\n'));
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try { fn(); console.log(`ok - ${name}`); } catch (e) { failed++; console.error(`FAIL - ${name}\n${e.stack}`); }
+}
+if (failed) process.exit(1);
+console.log(`${tests.length} tests passed`);

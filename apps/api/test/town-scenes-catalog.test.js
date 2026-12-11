@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const repo = path.join(__dirname, '../../..');
-const { TownNav, validateTownScenes, balconyContains, balconyStairsFoot, obstacleRadius } = require(path.join(repo, 'packages/shared/dist'));
+const { TownNav, validateTownScenes, TOWN_WANDERER_NPC_IDS, balconyContains, balconyStairsFoot, obstacleRadius } = require(path.join(repo, 'packages/shared/dist'));
 
 const read = rel => JSON.parse(fs.readFileSync(path.join(repo, rel), 'utf8'));
 const tests = [];
@@ -39,6 +39,7 @@ for (const def of root.towns) {
     const reach = nav.reachableFrom(def.spawn.x, def.spawn.z);
     const cell = (x, z) => Math.floor(z) * def.size.w + Math.floor(x);
     for (const npcId of mapById.get(def.mapId).npcIds) {
+      if (TOWN_WANDERER_NPC_IDS.includes(npcId)) continue; // wanderers walk; no spot required
       const spot = def.npcSpots[npcId];
       assert.ok(spot, `${npcId} has no npcSpot`);
       let ground = spot;

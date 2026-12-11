@@ -1,5 +1,8 @@
 import { TownNav, balconyContains, balconyStairsFoot } from './town-nav';
-import { TOWN_OBSTACLE_KINDS, type TownSceneDef } from './town-scene.types';
+import {
+  TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
+  type TownDecor, type TownSceneDef,
+} from './town-scene.types';
 
 export const TOWN_MIN_FREE_CELLS = 2500;
 export const TOWN_MIN_POIS = 16;
@@ -37,10 +40,14 @@ export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLik
     const badObstacle = (def.obstacles ?? []).find(o => !TOWN_OBSTACLE_KINDS.includes(o?.kind) || !isNum(o.x) || !isNum(o.z)
       || (o.kind === 'balcony' && (!isNum(o.w) || !isNum(o.d) || !isNum(o.height) || !['n', 's', 'e', 'w'].includes(o.stairs as string))));
     if (!Array.isArray(def.obstacles) || badObstacle) { errors.push(`${at}: invalid obstacle ${JSON.stringify(badObstacle)}`); continue; }
-    const mix = def.ground?.mix;
-    if (mix != null && (typeof mix.color !== 'string' || typeof mix.accent !== 'string' || !isNum(mix.coverage) || mix.coverage < 0 || mix.coverage > 1)) {
-      errors.push(`${at}: ground.mix needs color, accent and a coverage in 0..1`);
-    }
+    const groundErrors = (ground: TownSceneDef['ground'] | undefined, label: string) => {
+      const mix = ground?.mix;
+      if (mix != null && (typeof mix.color !== 'string' || typeof mix.accent !== 'string' || !isNum(mix.coverage) || mix.coverage < 0 || mix.coverage > 1)) {
+        errors.push(`${at}: ${label}.mix needs color, accent and a coverage in 0..1`);
+      }
+    };
+    groundErrors(def.ground, 'ground');
+    if (def.decor != null) validateDecor(def.decor, def.size, at, errors, groundErrors);
     if (!isNum(def.spawn?.x) || !isNum(def.spawn?.z)) { errors.push(`${at}: spawn must have x/z`); continue; }
 
     const nav = new TownNav(def);
@@ -67,6 +74,8 @@ export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLik
     const npcIds = new Set(map.npcIds ?? []);
     const spots = def.npcSpots ?? {};
     for (const npcId of npcIds) {
+      // Wanderers walk (town-wander) and need no spot; rejecting a spot for them comes with the catalogue edit.
+      if ((TOWN_WANDERER_NPC_IDS as readonly string[]).includes(npcId)) continue;
       const spot = spots[npcId];
       if (!spot || !isNum(spot.x) || !isNum(spot.z) || !isNum(spot.facing)) { errors.push(`${at}: NPC ${npcId} has no npcSpot`); continue; }
       if (spot.y != null && (!isNum(spot.y) || spot.y < 0)) { errors.push(`${at}: NPC ${npcId} spot y must be a number >= 0`); continue; }
@@ -91,4 +100,64 @@ export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLik
     for (const npcId of Object.keys(spots)) if (!npcIds.has(npcId)) errors.push(`${at}: npcSpot ${npcId} is not an NPC of this town`);
   }
   return errors;
+}
+
+function validateDecor(
+  decor: TownDecor,
+  size: { w: number; h: number },
+  at: string,
+  errors: string[],
+  groundErrors: (ground: TownSceneDef['ground'] | undefined, label: string) => void,
+): void {
+  const skirt = decor.skirt;
+  if (!isNum(skirt?.extent) || skirt.extent < 64) errors.push(`${at}: decor.skirt.extent must be >= 64`);
+  if (typeof skirt?.fadeTo !== 'string') errors.push(`${at}: decor.skirt.fadeTo must be a colour`);
+  if (!skirt?.ground || typeof skirt.ground.base !== 'string' || typeof skirt.ground.accent !== 'string'
+    || !(TOWN_GROUND_PATTERNS as readonly string[]).includes(skirt.ground.pattern)) {
+    errors.push(`${at}: decor.skirt.ground needs base, accent and a valid pattern`);
+  } else groundErrors(skirt.ground, 'decor.skirt.ground');
+
+  const inside = (x: number, z: number) => x >= 0 && x <= size.w && z >= 0 && z <= size.h;
+  const lowOnly = (kind: string) => TOWN_DECOR_LOW_KINDS.includes(kind);
+  const knownKind = (kind: string, where: string) => {
+    if (!TOWN_DECOR_KINDS.includes(kind)) errors.push(`${at}: ${where} has unknown decor kind ${kind}`);
+  };
+
+  for (const zone of decor.zones ?? []) {
+    const where = `decor zone ${zone?.id}`;
+    const shape = zone?.shape as { poly?: [number, number][]; ring?: { inner: number; outer: number } } | undefined;
+    const scatter = Array.isArray(zone?.scatter) ? zone.scatter : [];
+    if (shape?.poly) {
+      if (!Array.isArray(shape.poly) || shape.poly.length < 3) errors.push(`${at}: ${where} poly needs at least 3 points`);
+      else {
+        const bad = shape.poly.find(p => !Array.isArray(p) || !isNum(p[0]) || !isNum(p[1]));
+        if (bad) errors.push(`${at}: ${where} has an invalid poly point`);
+        else {
+          const hit = shape.poly.find(p => inside(p[0], p[1]));
+          if (hit && scatter.some(sc => !lowOnly(sc.kind))) {
+            errors.push(`${at}: ${where} has a point inside the square (${hit[0]},${hit[1]}) but scatters non-low kinds`);
+          }
+        }
+      }
+    } else if (shape?.ring) {
+      if (!isNum(shape.ring.inner) || !isNum(shape.ring.outer) || shape.ring.inner < 0 || shape.ring.outer <= shape.ring.inner) {
+        errors.push(`${at}: ${where} ring needs 0 <= inner < outer`);
+      }
+    } else errors.push(`${at}: ${where} needs a poly or ring shape`);
+    for (const sc of scatter) {
+      knownKind(sc?.kind, where);
+      if (!isNum(sc?.density) || sc.density <= 0 || sc.density > 0.2) errors.push(`${at}: ${where} density must be in (0, 0.2]`);
+      if (!Array.isArray(sc?.scale) || !isNum(sc.scale[0]) || !isNum(sc.scale[1]) || sc.scale[0] > sc.scale[1]) {
+        errors.push(`${at}: ${where} scale must be [min, max] with min <= max`);
+      }
+    }
+  }
+  for (const prop of decor.props ?? []) {
+    const where = `decor prop ${prop?.kind}`;
+    knownKind(prop?.kind, where);
+    if (!isNum(prop?.x) || !isNum(prop?.z)) errors.push(`${at}: ${where} needs numeric x/z`);
+    else if (inside(prop.x, prop.z) && !lowOnly(prop.kind)) {
+      errors.push(`${at}: ${where} at (${prop.x},${prop.z}) is inside the square (only low kinds allowed)`);
+    }
+  }
 }

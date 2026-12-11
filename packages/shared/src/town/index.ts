@@ -3,3 +3,4 @@ export * from './town-nav';
 export * from './town-wander';
 export * from './town-scene-validate';
 export * from './town-event.types';
+export * from './town-screen';

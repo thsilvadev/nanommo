@@ -36,8 +36,36 @@ export interface TownPoi {
   lookAt?: [number, number];
 }
 
-export type TownGroundPattern = 'cobblestone' | 'dirt' | 'grass' | 'stone';
+export const TOWN_GROUND_PATTERNS = ['cobblestone', 'dirt', 'grass', 'stone'] as const;
+export type TownGroundPattern = typeof TOWN_GROUND_PATTERNS[number];
 export type TownLightingPreset = 'day' | 'night' | 'dusk' | 'sunshaft';
+
+/** NPCs that walk around the town (town-wander) instead of standing on an `npcSpot`. */
+export const TOWN_WANDERER_NPC_IDS = ['william'] as const;
+
+/** Visual-only scenery kinds (frontend-owned list, mirrored here for validation). */
+export const TOWN_DECOR_KINDS: readonly string[] = [
+  'tree', 'trunk', 'bigleaf', 'sprout', 'bush', 'fern', 'shrub', 'tuft', 'flowers', 'stump', 'deadtree', 'mossrock',
+  'rock', 'crag', 'fence', 'snow', 'puddle', 'peak', 'hill', 'knoll', 'column', 'wall', 'arch',
+];
+export type TownDecorKind = string;
+/** Low kinds that may sit inside the walkable square without hiding the town. */
+export const TOWN_DECOR_LOW_KINDS: readonly string[] = ['sprout', 'tuft', 'flowers', 'fern', 'puddle', 'snow'];
+
+export interface TownDecorScatter { kind: string; density: number /* per m² */; scale: [number, number]; minGap: number; tint?: string }
+/** `ring`: a band measured outward from the square's edge, in metres (inner 0 = the border). */
+export interface TownDecorZone {
+  id: string;
+  shape: { poly: [number, number][] } | { ring: { inner: number; outer: number } };
+  seed: string;
+  scatter: TownDecorScatter[];
+}
+export interface TownDecorProp { kind: string; x: number; z: number; rot?: number; scale?: number; tint?: string }
+export interface TownDecor {
+  skirt: { extent: number; ground: TownSceneDef['ground']; fadeTo: string };
+  zones?: TownDecorZone[];
+  props?: TownDecorProp[];
+}
 
 export interface TownSceneDef {
   mapId: string;
@@ -68,6 +96,8 @@ export interface TownSceneDef {
   npcSpots: Record<string, { x: number; z: number; facing: number; y?: number }>;
   pointsOfInterest: TownPoi[];
   spawn: { x: number; z: number };
+  /** Visual-only scenery around the square; never in TownNav, POIs or the API. */
+  decor?: TownDecor;
 }
 
 export interface TownSleep { at: number /* epoch ms */ }
