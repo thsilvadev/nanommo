@@ -676,7 +676,14 @@ export class TownCharacter {
     if (cast === this.castsShadow && !this.shadowDirty) return;
     this.castsShadow = cast;
     this.shadowDirty = false;
-    this.model.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = cast; });
+    // Only meshes built casting a shadow are switched: the first time a mesh is seen, its own
+    // flag is kept (the pipe smoke and any other non-caster never start casting).
+    this.model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.userData['townCastsShadow'] ??= mesh.castShadow;
+      mesh.castShadow = cast && mesh.userData['townCastsShadow'] === true;
+    });
   }
 
   /** Whether the model casts shadows now (tests). */

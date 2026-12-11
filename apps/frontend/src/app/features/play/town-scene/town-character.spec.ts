@@ -5,6 +5,7 @@ import { CharacterAssetCache } from '../../../shared/character-viewer/character-
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
 import { TOWN_LOD_DISTANCE, TownCharacter, TownCharacterFactory, townLod } from './town-character';
+import { NPC_VISUALS } from './npc-visuals';
 
 describe('TownCharacter gear', () => {
   let factory: TownCharacterFactory;
@@ -174,6 +175,23 @@ describe('TownCharacter gear', () => {
     c.update(pose, 16, 'low', 16);
     expect(gears(c).length).toBe(1);
     expect(gears(c)[0].castShadow).toBeFalse();
+  });
+
+  it('the LOD never turns on a shadow a mesh was built without (the shaman\'s pipe smoke)', async () => {
+    const shaman = character(factory.npcEntry('paje_piata', 'Piatã'), { npc: true, visual: NPC_VISUALS['paje_piata'].figure });
+    await shaman.ready;
+    const built = new Map<THREE.Object3D, boolean>();
+    shaman.object3d.traverse((o) => { if ((o as THREE.Mesh).isMesh) built.set(o, (o as THREE.Mesh).castShadow); });
+    const puffs: THREE.Mesh[] = [];
+    shaman.object3d.traverse((o) => { if (o.name === 'pipe-smoke') puffs.push(o as THREE.Mesh); });
+    expect(puffs.length).toBeGreaterThan(0);
+    expect([...built.values()].some(Boolean)).toBeTrue();
+    const pose = { x: 0, z: 0, facing: 0, state: 'idle' as const };
+    for (const [i, lod] of (['full', 'low', 'full', 'frozen', 'full'] as const).entries()) {
+      shaman.update(pose, 16, lod, i * 16);
+      for (const puff of puffs) expect(puff.castShadow).withContext(lod).toBeFalse();
+      if (lod === 'full') for (const [mesh, cast] of built) expect((mesh as THREE.Mesh).castShadow).withContext(`${lod} ${mesh.name}`).toBe(cast);
+    }
   });
 
   it('frozen LOD holds the pose: the mixer does not advance', async () => {
