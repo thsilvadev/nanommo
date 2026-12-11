@@ -16,6 +16,20 @@ export function keyOutMagenta(rgba, w, h, tolerance = 60) {
       keyed[i] = 1;
     }
   }
+  // Drop shadows drawn as a darker key (R ≈ B, G ≈ 0) and touching the keyed area go too.
+  const darkKey = (o) => rgba[o + 1] < 40 && Math.abs(rgba[o] - rgba[o + 2]) < 30 && Math.min(rgba[o], rgba[o + 2]) > 60;
+  const queue = [];
+  for (let i = 0; i < n; i++) if (keyed[i]) queue.push(i);
+  while (queue.length > 0) {
+    const i = queue.pop();
+    const x = i % w;
+    for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+      if (j < 0 || j >= n || keyed[j] || !darkKey(j * 4)) continue;
+      keyed[j] = 1;
+      rgba[j * 4 + 3] = 0;
+      queue.push(j);
+    }
+  }
   // Anti-aliased rims are often 2-3 px wide: peel near-key edge pixels for up to 3 passes,
   // then take the spill out of whatever edge remains.
   const edgeOf = (x, y, i) => (x > 0 && keyed[i - 1]) || (x < w - 1 && keyed[i + 1])
@@ -48,10 +62,26 @@ export function keyOutMagenta(rgba, w, h, tolerance = 60) {
   return rgba;
 }
 
-// True when the sheet looks like a flat magenta key (opaque magenta in the corners).
+function borderSamples(w, h, step = 4) {
+  const out = [];
+  for (let x = 0; x < w; x += step) out.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y += step) out.push(y * w, y * w + w - 1);
+  return out;
+}
+
+// True when most of the sheet border is opaque magenta (a drawing touching a corner or edge
+// does not stop the keying).
 export function looksKeyed(rgba, w, h, tolerance = 60) {
-  const corners = [0, w - 1, (h - 1) * w, h * w - 1];
-  return corners.every((i) => rgba[i * 4 + 3] > 200 && keyDistance(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]) <= tolerance);
+  const samples = borderSamples(w, h);
+  const hits = samples.filter((i) => rgba[i * 4 + 3] > 200 && keyDistance(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]) <= tolerance).length;
+  return hits >= samples.length * 0.5;
+}
+
+// True when the border is mostly opaque after keying: the background was neither transparent
+// nor the magenta key (white, grey, paper…), so the whole sheet would read as one drawing.
+export function hasOpaqueBackground(rgba, w, h) {
+  const samples = borderSamples(w, h);
+  return samples.filter((i) => rgba[i * 4 + 3] > 200).length >= samples.length * 0.5;
 }
 
 // 8-connected regions of alpha > threshold. Returns blobs with bbox, pixel centroid and area;
@@ -98,15 +128,18 @@ export function findBlobs(alpha, w, h, minArea = 400, threshold = 16) {
 
 // Each blob goes to the cell whose centre is nearest to the blob's centroid (on a regular grid
 // that is the cell containing the centroid). Blobs in the same cell are merged into one bbox.
+// `cellPx` is a number for square cells or { w, h } for sheets that are not square.
 export function assignToCells(blobs, grid = 4, cellPx = 512) {
+  const cellW = typeof cellPx === 'number' ? cellPx : cellPx.w;
+  const cellH = typeof cellPx === 'number' ? cellPx : cellPx.h;
   const cells = new Map();
   for (const blob of blobs) {
-    const col = Math.min(grid - 1, Math.max(0, Math.floor(blob.cx / cellPx)));
-    const row = Math.min(grid - 1, Math.max(0, Math.floor(blob.cy / cellPx)));
+    const col = Math.min(grid - 1, Math.max(0, Math.floor(blob.cx / cellW)));
+    const row = Math.min(grid - 1, Math.max(0, Math.floor(blob.cy / cellH)));
     const index = row * grid + col;
     const cur = cells.get(index);
     if (!cur) {
-      cells.set(index, { minX: blob.minX, minY: blob.minY, maxX: blob.maxX, maxY: blob.maxY, area: blob.area, labels: [blob.label] });
+      cells.set(index, { minX: blob.minX, minY: blob.minY, maxX: blob.maxX, maxY: blob.maxY, area: blob.area, labels: [blob.label], blobs: 1 });
     } else {
       cur.minX = Math.min(cur.minX, blob.minX);
       cur.minY = Math.min(cur.minY, blob.minY);
@@ -114,6 +147,7 @@ export function assignToCells(blobs, grid = 4, cellPx = 512) {
       cur.maxY = Math.max(cur.maxY, blob.maxY);
       cur.area += blob.area;
       cur.labels.push(blob.label);
+      cur.blobs++;
     }
   }
   return cells;

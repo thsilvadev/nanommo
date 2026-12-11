@@ -5,10 +5,12 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { assignToCells, findBlobs, keyOutMagenta, looksKeyed } from './lib/blobs.mjs';
+import { assignToCells, findBlobs, hasOpaqueBackground, keyOutMagenta, looksKeyed } from './lib/blobs.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const OUT_PX = 256, QUALITY = 82, MARGIN = 0.08;
+// A region wider or taller than this many cells is a background or two drawings touching.
+export const MAX_REGION_CELLS = 1.1;
 
 const nn = (n) => String(n).padStart(2, '0');
 
@@ -77,7 +79,7 @@ export async function runImport({
   const layout = JSON.parse(readFileSync(layoutPath, 'utf8'));
   const grid = layout.grid || 4;
   const knownIds = new Set(layout.sheets.flatMap((s) => s.cells.map((c) => c.itemId)));
-  const report = { missingSheets: [], empty: [], extra: [], overridesUsed: [], unknownOverrides: [], written: 0 };
+  const report = { missingSheets: [], opaqueBackground: [], empty: [], oversized: [], merged: [], extra: [], overridesUsed: [], unknownOverrides: [], written: 0 };
   mkdirSync(outDir, { recursive: true });
 
   const overrideDir = join(sheetsDir, 'override');
@@ -99,9 +101,15 @@ export async function runImport({
       continue;
     }
     const { rgba, w, h } = await loadRgba(file);
-    const cellPx = Math.round(Math.min(w, h) / grid); // tolerate 1024/1536 px outputs
-    const blobs = findBlobs(alphaOf(rgba, w, h), w, h);
-    const cells = assignToCells(blobs, grid, cellPx);
+    if (hasOpaqueBackground(rgba, w, h)) {
+      report.opaqueBackground.push(sheet.sheet);
+      log(`warning: sheet-${nn(sheet.sheet)}.png has an opaque background that is not #ff00ff; regenerate it transparent or on flat magenta`);
+    }
+    // Tolerate 1024/1536 px and non-square outputs: each axis has its own cell size.
+    const cellW = w / grid, cellH = h / grid;
+    const minArea = Math.max(40, Math.round(400 * (cellW * cellH) / (512 * 512)));
+    const blobs = findBlobs(alphaOf(rgba, w, h), w, h, minArea);
+    const cells = assignToCells(blobs, grid, { w: cellW, h: cellH });
     for (const cell of sheet.cells) {
       if (overrides.has(cell.itemId)) continue;
       const region = cells.get(cell.index);
@@ -109,6 +117,13 @@ export async function runImport({
         report.empty.push({ sheet: sheet.sheet, index: cell.index, itemId: cell.itemId });
         continue;
       }
+      const rw = region.maxX - region.minX + 1, rh = region.maxY - region.minY + 1;
+      if (rw > cellW * MAX_REGION_CELLS || rh > cellH * MAX_REGION_CELLS) {
+        report.oversized.push({ sheet: sheet.sheet, index: cell.index, itemId: cell.itemId, width: rw, height: rh });
+        log(`warning: sheet-${nn(sheet.sheet)} cell ${cell.index + 1} (${cell.itemId}) is ${rw}×${rh} px, larger than a cell: background left or drawings touching; not written`);
+        continue;
+      }
+      if (region.blobs > 1) report.merged.push({ sheet: sheet.sheet, index: cell.index, itemId: cell.itemId, blobs: region.blobs });
       await writeItem(rgba, w, region, blobs.labels, join(outDir, `${cell.itemId}.webp`));
       report.written++;
     }
