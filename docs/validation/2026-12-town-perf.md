@@ -112,3 +112,22 @@ Registrado como está, sem mais remendos nesta sessão:
   triângulos para o LOD baixo; (3) desligar a sombra dos personagens quando o roster passa de ~120 (o
   `TOWN_CHARACTER_SHADOWS` já existe). Num desktop com GPU dedicada a meta deve fechar; não foi possível medir aqui.
 - Nas outras quatro cidades, 200 personagens ficam em 30.6–38.1 fps no pior caso de cada uma.
+
+## Outpost reconstruído (S6, 2026-12-11)
+
+Mesmo método e mesma máquina (harness `shoot-town.mjs --gpu --perf`, Intel UHD Graphics TGL GT1 via ANGLE/GL, 1600×900,
+rAF limitado a 60), **não** a página do app com `?townPerf=1`. Torre `building` (r 6,5, casca oca, interior com
+braseiro) e `decor` (saia de 64 m, tufos, pedras, tocos, árvores secas, paliçada, 2 barracas, carroça).
+Logs brutos: `debug-logs/cidades-vivas/s06-perf/{stress0,stress200}.log` (não versionados).
+
+| Cidade | Personagens | Zoom | fps | cpu ms | render ms | calls | tris | sombra calls / tris | desenhados |
+|---|---|---|---|---|---|---|---|---|---|
+| Outpost (S6) | 0 | padrão | 59.9 | 2.2 | 1.9 | 145 | 245k | 257 / 90k | 1/1 |
+| Outpost (S6) | 0 | máx | 60.0 | 2.1 | 1.9 | 205 | 246k | 257 / 90k | 1/1 |
+| Outpost (S6) | 200 | padrão | 32.0 | 27.2 | 22.6 | 1108 | 3.54M | 660 / 1.59M | 200/201 |
+| Outpost (S6) | 200 | máx | 30.5 | 32.2 | 27.1 | 1239 | 3.54M | 971 / 2.80M | 200/201 |
+
+O cenário passou de 86–89k para ~245k triângulos (dentro dos ~400k da spec §2.5): ~150k são o decor (tufos 172 × 330,
+tocos 41 × 1178, árvores secas 27 × 1486, um `InstancedMesh` por kind, desenhado inteiro mesmo fora da tela) e o
+resto a torre maior. Uma primeira versão com tufos a 0,03/m² num anel de 60 m passava de 480k e foi reduzida antes
+desta medição. Com 200 personagens o Outpost caiu de 36,7 / 33,0 fps (S5) para 32,0 / 30,5, ainda ≥ 30 nessa iGPU.

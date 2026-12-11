@@ -501,7 +501,7 @@ function buildTowerInterior(kit: Kit, g: THREE.Group, ri: number, front: Arc): v
     const flame = interior(flameGeo, kit.mat(color, { emissive: color, emissiveIntensity: 0.9, roughness: 1, toneMapped: false }), 'flame');
     flame.position.set(bx + fx, 1.1, bz + fz);
   }
-  const light = new THREE.PointLight('#ffb060', 30, 8, 1.6);
+  const light = new THREE.PointLight('#ffb060', 40, 11, 1.6);
   light.name = BUILDING_BRAZIER_LIGHT;
   light.castShadow = false;
   light.position.set(bx, 1.6, bz);

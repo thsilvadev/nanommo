@@ -146,7 +146,7 @@ describe('buildBuilding', () => {
       expect(lights.length).toBe(1);
       expect(lights[0].name).toBe(BUILDING_BRAZIER_LIGHT);
       expect(lights[0].color.getHexString()).toBe('ffb060');
-      expect(lights[0].distance).toBe(8);
+      expect(lights[0].distance).toBe(11);
       expect(lights[0].castShadow).toBeFalse();
       let tris = 0;
       for (const m of meshes(g)) {

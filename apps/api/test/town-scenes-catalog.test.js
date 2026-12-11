@@ -123,7 +123,7 @@ test('Caelum at noon, with half the houses and two balconies', () => {
 
 test('Father Marcelus stands in the middle of every town, on the ground, next to its landmark', () => {
   const landmarks = {
-    map_emperial_capital_caelum: 'fountain', map_kwaioua_taba: 'campfire', map_aramaia_city: 'altar', map_outpost: 'tower', map_town: 'well',
+    map_emperial_capital_caelum: 'fountain', map_kwaioua_taba: 'campfire', map_aramaia_city: 'altar', map_outpost: 'building', map_town: 'well',
   };
   for (const [mapId, kind] of Object.entries(landmarks)) {
     const def = root.towns.find(t => t.mapId === mapId);
@@ -147,17 +147,26 @@ test('Kwaioua Taba has a campfire in the middle', () => {
   assert.ok(!taba.pointsOfInterest.some(p => p.id === 'patio'), 'patio POI replaced');
 });
 
-test('Outpost has a tower whose top the camera never sees, with its NPCs around it', () => {
+test('Outpost has a wide tower with an interior whose top the camera never sees, its NPCs outside by the door', () => {
   const outpost = root.towns.find(t => t.mapId === 'map_outpost');
   assert.ok(outpost, 'Outpost scene');
-  const tower = outpost.obstacles.find(o => o.kind === 'tower');
+  const tower = outpost.obstacles.find(o => o.kind === 'building' && o.style === 'tower');
   assert.ok(tower, 'Outpost tower');
+  assert.equal(tower.id, 'outpost_tower');
+  assert.equal(tower.shape, 'round');
+  assert.equal(tower.r, 6.5, 'diameter 13 (spec 7)');
   const maxCameraHeight = 70 * Math.sin((55 * Math.PI) / 180);
-  assert.ok(tower.height >= 80 && 80 > maxCameraHeight, `tower height ${tower.height} vs camera ${maxCameraHeight}`);
+  assert.ok(tower.wallHeight >= 80 && 80 > maxCameraHeight, `tower height ${tower.wallHeight} vs camera ${maxCameraHeight}`);
+  const door = { x: tower.x + Math.sin((tower.door.angleDeg * Math.PI) / 180) * tower.r, z: tower.z + Math.cos((tower.door.angleDeg * Math.PI) / 180) * tower.r };
   for (const npcId of ['storage', 'mailbox', 'father_marcelus']) { // William walks: no spot
     const spot = outpost.npcSpots[npcId];
-    assert.ok(spot && Math.hypot(spot.x - tower.x, spot.z - tower.z) <= 10, `${npcId} within 10u of the tower`);
+    assert.ok(spot && spot.interior == null && Math.hypot(spot.x - tower.x, spot.z - tower.z) > tower.r, `${npcId} outside the tower`);
+    assert.ok(Math.hypot(spot.x - door.x, spot.z - door.z) <= 5, `${npcId} near the door`);
   }
+  assert.ok(!Object.values(outpost.npcSpots).some(s => s.interior), 'no NPC inside the tower (the Outpost has no quest giver)');
+  const inside = outpost.pointsOfInterest.filter(p => Math.hypot(p.x - tower.x, p.z - tower.z) < tower.r - (tower.wallThickness ?? 0.5));
+  assert.ok(inside.length >= 2 && inside.length <= 3, `2-3 wander POIs inside the tower, got ${inside.length}`);
+  assert.ok(inside.every(p => p.weight < 1), 'interior POIs weigh less than any outdoor POI');
 });
 
 for (const [mapId, kind, replaced] of [['map_aramaia_city', 'altar', 'sunshaft'], ['map_town', 'well', 'square']]) {
