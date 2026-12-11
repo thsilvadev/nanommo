@@ -11,7 +11,7 @@
           <div cdkDrag [cdkDragDisabled]="actions.isSlotBusy(slot.key)" [cdkDragData]="equipDragData(slot.key,eq)" (cdkDragStarted)="onEquipmentDragStart(eq.itemId)"
             (cdkDragEnded)="onEquipmentDragEnd()" (dblclick)="unequip(slot.key)" class="equip-drag"><img
               [src]="catalog.itemIcon(eq.itemId)" [alt]="catalog.item(eq.itemId)?.name||eq.itemId">
-            <div class="item-tooltip"><strong [class]="catalog.itemTitleClass(eq.itemId,eq.instanceData)">{{itemName(slot.key)}}</strong><span
+            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="eq.itemId" /><strong [class]="catalog.itemTitleClass(eq.itemId,eq.instanceData)">{{itemName(slot.key)}}</strong><span
                 *ngFor="let line of itemTooltipLines(slot.key)" [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative"><ng-container *ngIf="line.originalValue !== undefined; else normalEquipLine">{{line.label}}: <del>{{line.originalValue}}</del> {{line.value}}</ng-container><ng-template #normalEquipLine>{{line.label ? line.label + ': ' : ''}}{{line.value}}</ng-template></span></div><ng-template
               cdkDragPreview><img class="drag-preview-icon" [src]="catalog.itemIcon(eq.itemId)"
                 [alt]="catalog.item(eq.itemId)?.name||eq.itemId"></ng-template><ng-template cdkDragPlaceholder><span
@@ -46,7 +46,7 @@
           <div cdkDrag [cdkDragDisabled]="actions.isSlotBusy(slot.key)" [cdkDragData]="equipDragData(slot.key,eq)" (cdkDragStarted)="onEquipmentDragStart(eq.itemId)"
             (cdkDragEnded)="onEquipmentDragEnd()" (dblclick)="unequip(slot.key)" class="equip-drag"><img
               [src]="catalog.itemIcon(eq.itemId)" [alt]="catalog.item(eq.itemId)?.name||eq.itemId">
-            <div class="item-tooltip"><strong [class]="catalog.itemTitleClass(eq.itemId,eq.instanceData)">{{itemName(slot.key)}}</strong><span
+            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="eq.itemId" /><strong [class]="catalog.itemTitleClass(eq.itemId,eq.instanceData)">{{itemName(slot.key)}}</strong><span
                 *ngFor="let line of itemTooltipLines(slot.key)" [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative"><ng-container *ngIf="line.originalValue !== undefined; else normalEquipLine">{{line.label}}: <del>{{line.originalValue}}</del> {{line.value}}</ng-container><ng-template #normalEquipLine>{{line.label ? line.label + ': ' : ''}}{{line.value}}</ng-template></span></div><ng-template
               cdkDragPreview><img class="drag-preview-icon" [src]="catalog.itemIcon(eq.itemId)"
                 [alt]="catalog.item(eq.itemId)?.name||eq.itemId"></ng-template><ng-template cdkDragPlaceholder><span
@@ -84,7 +84,7 @@
             [style.opacity]="dietRemainingSeconds(index)<=0 ? 0.28 : 1">
           <div class="diet-stars">{{dietStars(index)}}</div>
           <div class="diet-timer">{{dietTimerLabel(index)}}</div>
-          <div class="item-tooltip diet-tooltip"><strong>{{dietName(index)}}</strong><span
+          <div class="item-tooltip diet-tooltip has-illustration"><app-item-illustration [itemId]="food.itemId" /><strong>{{dietName(index)}}</strong><span
               *ngFor="let line of dietTooltipLines(index); trackBy: trackIndex"><b>{{line.label}}</b> {{line.value}}</span></div>
         </ng-container><ng-template #emptyFood><img src="/assets/ui/character-slots/food.png" alt="Empty food slot"></ng-template></div>
     </div>

@@ -51,7 +51,7 @@ describe('Vendor trade layout', () => {
         { provide: VendorStore, useValue: sell },
         { provide: InventoryStore, useValue: { items: signal([]), draggedItemId: signal(null) } },
         { provide: CharacterStore, useValue: { character: signal({ gold: 0 }) } },
-        { provide: CatalogService, useValue: { itemTooltipLines: () => [] } },
+        { provide: CatalogService, useValue: { itemTooltipLines: () => [], itemIllustration: () => null, itemIcon: () => '/assets/ui/items/svg-noframe/consumables/food_bread.svg' } },
       ],
     });
     const fixture = TestBed.createComponent(VendorPanel);
