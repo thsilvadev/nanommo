@@ -318,3 +318,45 @@ describe('town decor: Sierra kinds', () => {
     } finally { built.dispose(); }
   });
 });
+
+describe('town decor: Caelum outskirts', () => {
+  const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+
+  it('pine, shack and mudpond are non-empty, vertex-coloured and low-poly', () => {
+    for (const [kind, max] of [['pine', 200], ['shack', 400], ['mudpond', 60]] as const) {
+      const g = sceneryGeometry(kind as SceneryKind);
+      expect(g.getAttribute('position').count).withContext(kind).toBeGreaterThan(0);
+      expect(g.getAttribute('color')).withContext(kind).toBeDefined();
+      expect(tris(g)).withContext(kind).toBeLessThanOrEqual(max);
+    }
+    const pond = sceneryGeometry('mudpond' as SceneryKind);
+    pond.computeBoundingBox();
+    expect(pond.boundingBox!.max.y).toBeLessThan(0.1);
+  });
+
+  it('a pine carries snow: its top vertices are near white', () => {
+    const g = sceneryGeometry('pine' as SceneryKind);
+    const pos = g.getAttribute('position'), color = g.getAttribute('color');
+    let top = 0;
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > pos.getY(top)) top = i;
+    expect(Math.min(color.getX(top), color.getY(top), color.getZ(top))).toBeGreaterThan(0.85);
+  });
+
+  it('skirt regions paint their polygon: one extra vertex attribute, the skirt still one draw call', () => {
+    const def = baseDef({ skirt: { ...skirt, regions: [{ poly: [[0, 72], [72, 72], [72, 140], [0, 140]], color: '#eef2f6' }] } });
+    const built = buildTownDecor(def);
+    try {
+      const mesh = built.group.getObjectByName('decor-skirt') as THREE.Mesh;
+      const region = mesh.geometry.getAttribute('skirtRegion');
+      expect(region).toBeDefined();
+      const pos = mesh.geometry.getAttribute('position');
+      let inside = -1, outside = -1;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getZ(i) > 100 && pos.getX(i) > 20 && pos.getX(i) < 50) inside = i;
+        if (pos.getZ(i) < -20) outside = i;
+      }
+      expect(region.getW(inside)).toBeCloseTo(1, 2);
+      expect(region.getW(outside)).toBe(0);
+    } finally { built.dispose(); }
+  });
+});

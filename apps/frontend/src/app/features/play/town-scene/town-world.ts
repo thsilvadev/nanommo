@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { TOWN_MEADOW, buildTownDecor, groundCanvasTexture } from './town-decor';
 import { applyMeadow } from '../../../shared/scenery/meadow-shader';
-import { buildPaths, buildSquare } from './town-paving';
+import { buildPaths, buildPaved, buildSquare } from './town-paving';
 import { makeFadeable } from './town-fade';
 import { EMBER_EMITTER_MIN_R, TownEmbers } from './town-embers';
 import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials } from './town-buildings';
@@ -143,6 +143,12 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     owned.push(paths.geometry, paths.material as THREE.Material);
     group.add(paths);
   }
+  if (def.ground.paved?.length) {
+    const paved = buildPaved(def.ground.paved);
+    owned.push(paved);
+    anisotropic.push(...paved.textures);
+    group.add(paved.group);
+  }
   if (def.ground.square) {
     const square = buildSquare(def.ground.square);
     const squareMap = (square.material as THREE.MeshStandardMaterial).map!;
@@ -175,7 +181,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
       if (!clone) { clone = own(shared.clone()); makeFadeable(clone); clones.set(shared, clone); }
       return clone;
     };
-    const object = buildObstacle(obstacle, palette, obstacleMat, geo, own, animators);
+    const object = buildObstacle(obstacle, palette, obstacleMat, geo, own, animators, { x: def.size.w / 2, z: def.size.h / 2 });
     // Fewer draw calls: the obstacle's static meshes merge per material (and building part).
     if (MERGED_KINDS.has(obstacle.kind)) mergeStaticMeshes(object, geo);
     object.position.set(obstacle.x, 0, obstacle.z);
@@ -326,7 +332,7 @@ function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, y = 0): 
 }
 
 /** Low-poly primitive per obstacle kind (footprint = the one TownNav blocks). */
-function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own: OwnFn, animators: Animator[]): THREE.Object3D {
+function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own: OwnFn, animators: Animator[], centre: { x: number; z: number } = { x: 36, z: 36 }): THREE.Object3D {
   // A building is its own model (walls, door gap, roof, interior); `mat` is the shared cache here (no generic clones).
   if (o.kind === 'building') return buildBuilding(o, { mat, geo, own, palette: p });
   const g = new THREE.Group();
@@ -351,60 +357,33 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
       break;
     }
     case 'fountain': {
-      // Basin with a stone rim and water on top, a column, a bowl that overflows in a falling curtain.
-      const top = (o.height ?? 2) + 0.4;
-      const surface = 0.5;
-      g.add(mesh(geo(new THREE.CylinderGeometry(r, r * 1.05, 0.45, 24)), mat(p.stone), 0.225));
-      const rim = mesh(geo(new THREE.TorusGeometry(r * 0.93, Math.max(0.12, r * 0.07), 8, 32)), mat(p.stone), surface);
-      rim.rotation.x = Math.PI / 2;
-      g.add(rim);
-      const basinMap = own(waterTexture(p.water));
-      basinMap.repeat.set(3, 3);
-      const basinMat = own(new THREE.MeshStandardMaterial({ color: '#ffffff', map: basinMap, roughness: 0.15, emissive: p.water, emissiveIntensity: 0.2, transparent: true, opacity: 0.88 }));
-      const basin = mesh(geo(new THREE.CircleGeometry(r * 0.9, 32)), basinMat, surface + 0.02);
-      basin.rotation.x = -Math.PI / 2;
-      basin.userData['noShadow'] = true;
-      g.add(basin);
-      g.add(mesh(geo(new THREE.CylinderGeometry(r * 0.16, r * 0.22, top - surface, 8)), mat(p.stone), surface + (top - surface) / 2));
-      g.add(mesh(geo(new THREE.CylinderGeometry(r * 0.45, r * 0.3, 0.25, 16)), mat(p.stone), top));
-      const bowlWater = mesh(geo(new THREE.CircleGeometry(r * 0.4, 24)), basinMat, top + 0.13);
-      bowlWater.rotation.x = -Math.PI / 2;
-      bowlWater.userData['noShadow'] = true;
-      g.add(bowlWater);
-      const curtainMap = own(waterTexture(null));
-      curtainMap.repeat.set(3, 1.5);
-      const curtainMat = own(new THREE.MeshStandardMaterial({ color: '#ffffff', map: curtainMap, emissive: p.water, emissiveIntensity: 0.3, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-      const curtain = mesh(geo(new THREE.CylinderGeometry(r * 0.45, r * 0.62, top - surface, 24, 1, true)), curtainMat, surface + (top - surface) / 2);
-      curtain.name = 'fountain-water';
-      curtain.userData['noShadow'] = true;
-      g.add(curtain);
-      const ringGeo = geo(new THREE.RingGeometry(0.92, 1, 40));
-      const ripples = [0, 1, 2].map(() => {
-        const ring = mesh(ringGeo, own(new THREE.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, depthWrite: false })), surface + 0.04);
-        ring.rotation.x = -Math.PI / 2;
-        ring.name = 'fountain-ripple';
-        ring.userData['noShadow'] = true;
-        g.add(ring);
-        return ring;
-      });
-      animators.push((now) => {
-        curtainMap.offset.y = frac(now * 0.0007);
-        basinMap.offset.set(frac(now * 0.00004), frac(now * 0.00006));
-        ripples.forEach((ring, i) => {
-          const phase = frac(now / 2600 + i / ripples.length);
-          const radius = r * (0.62 + phase * 0.26);
-          ring.scale.set(radius, radius, 1);
-          (ring.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - phase);
-        });
-      });
+      nobleFountain(g, r, p, mat, geo, own, animators);
+      break;
+    }
+    case 'city_wall': {
+      cityWall(g, o, w, d, centre, mat, geo);
+      break;
+    }
+    case 'parapet': {
+      // A low, wide wall with a lighter capstone overhanging both faces: its top reads from the camera.
+      const h = Math.min(o.height ?? 1.2, 1.5);
+      const capH = 0.16;
+      g.add(mesh(geo(new THREE.BoxGeometry(w, h - capH, d)), mat('#c9bea8'), (h - capH) / 2));
+      g.add(mesh(geo(new THREE.BoxGeometry(w + 0.3, capH, d + 0.3)), mat('#e4dccb'), h - capH / 2));
+      break;
+    }
+    case 'banner': {
+      banner(g, o, mat, geo, animators);
       break;
     }
     case 'house': {
       // Small per-house variations (wall height, roof shape/height/overhang, colours), fixed by its position.
       const v = houseVariation(o);
+      const stone = o.variant === 'stone' || o.variant === 'stone_turret';
+      const wallBase = stone ? STONE_HOUSE_WALL : p.wall;
       const h = (o.height ?? 5) * v.height;
       const wallH = h * 0.6;
-      g.add(mesh(geo(new THREE.BoxGeometry(w, wallH, d)), mat(v.wall(p.wall)), wallH / 2));
+      g.add(mesh(geo(new THREE.BoxGeometry(w, wallH, d)), mat(v.wall(wallBase)), wallH / 2));
       // The roof overhangs every wall and starts a little below their top, so no wall corner pokes out.
       const roofH = (h - wallH) * v.roofHeight;
       const roofW = w + 2 * v.overhang * v.stretchX;
@@ -414,20 +393,22 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
       const overhangMin = v.overhang * Math.min(v.stretchX, v.stretchZ);
       const eaveDrop = Math.min(ROOF_EAVE_DROP, (0.5 * roofH * overhangMin) / (Math.min(roofW, roofD) / 2));
       const roofBase = wallH - eaveDrop;
-      const roof = mesh(roofGeo, mat(o.roofColor ?? v.roof(p.roof), { side: THREE.DoubleSide }), roofBase);
+      const roofColor = o.roofColor ?? v.roof(stone ? STONE_HOUSE_ROOF : p.roof);
+      const roof = mesh(roofGeo, mat(roofColor, { side: THREE.DoubleSide }), roofBase);
       roof.name = 'roof';
       g.add(roof);
       if (v.gable) {
         // Close the gable ends with wall under the roof slopes.
         const end = geo(gableEndGeometry(w, d, roofW, roofD, roofH, eaveDrop));
         for (const side of [-1, 1]) {
-          const gableEnd = mesh(end, mat(v.wall(p.wall), { side: THREE.DoubleSide }), roofBase);
+          const gableEnd = mesh(end, mat(v.wall(wallBase), { side: THREE.DoubleSide }), roofBase);
           if (w >= d) { gableEnd.rotation.y = Math.PI / 2; gableEnd.position.x = side * w / 2; }
           else gableEnd.position.z = side * d / 2;
           g.add(gableEnd);
         }
       }
       houseFront(g, o, w, d, wallH, p, mat, geo);
+      if (stone) stoneHouseDetails(g, o, w, d, wallH, h, roofColor, mat, geo);
       break;
     }
     case 'table_set': {
@@ -560,7 +541,7 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
     case 'tent': {
       const v = houseVariation(o);
       const h = (o.height ?? 3) * v.height;
-      g.add(mesh(geo(new THREE.ConeGeometry(r * 1.1, h, 4)), mat(v.roof(p.cloth)), h / 2));
+      g.add(mesh(geo(new THREE.ConeGeometry(r * 1.1, h, 4)), mat(o.roofColor ?? v.roof(p.cloth)), h / 2));
       break;
     }
     case 'pillar': {
@@ -984,6 +965,311 @@ function bistroTable(g: THREE.Group, o: TownObstacle, r: number, mat: MatFn, geo
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) chair.add(mesh(geo(new THREE.BoxGeometry(0.04, 0.45, 0.04)), iron, 0.225)).children.at(-1)!.position.set(sx * 0.17, 0.225, sz * 0.17);
     g.add(chair);
   }
+}
+
+
+/** Caelum's stone houses: cream stone walls under slate roofs (unless the catalogue gives a roofColor). */
+const STONE_HOUSE_WALL = '#ece3cf';
+const STONE_HOUSE_ROOF = '#5f7a99';
+
+/** Front steps and, for `stone_turret`, a round turret with a conical slate roof on the front-left corner. */
+function stoneHouseDetails(g: THREE.Group, o: TownObstacle, w: number, d: number, wallH: number, h: number, roofColor: string, mat: MatFn, geo: GeoFn): void {
+  const f = sideFrame(o.front ?? 's', w, d);
+  // Two shallow steps before the door, inside the footprint's clearance.
+  for (const [i, depth] of [0.38, 0.2].entries()) {
+    const step = mesh(geo(new THREE.BoxGeometry(Math.min(2, f.width * 0.4), 0.14, depth)), mat('#cfc4ab'), 0.07 + i * 0.14);
+    step.position.copy(f.out.clone().multiplyScalar(f.offset + depth / 2)).setY(0.07 + i * 0.14);
+    step.rotation.y = f.yaw;
+    g.add(step);
+  }
+  // Corner stones up both front corners.
+  const quoin = geo(new THREE.BoxGeometry(0.34, 0.3, 0.34));
+  for (const side of [-1, 1]) for (let y = 0.3; y < wallH - 0.2; y += 0.6) {
+    const q = mesh(quoin, mat('#d6cbb3'), y);
+    q.position.copy(f.out.clone().multiplyScalar(f.offset - 0.12).addScaledVector(f.along, side * (f.width / 2 - 0.12))).setY(y);
+    g.add(q);
+  }
+  if (o.variant !== 'stone_turret') return;
+  const tr = Math.min(1.1, f.width * 0.18);
+  const turretH = Math.max(wallH + 1.2, h * 0.95);
+  const corner = f.out.clone().multiplyScalar(f.offset - tr * 0.35).addScaledVector(f.along, -(f.width / 2 - tr * 0.35));
+  const body = mesh(geo(new THREE.CylinderGeometry(tr, tr * 1.05, turretH, 12)), mat('#e2d8c1'), turretH / 2);
+  body.position.set(corner.x, turretH / 2, corner.z);
+  g.add(body);
+  const cone = mesh(geo(new THREE.ConeGeometry(tr * 1.3, tr * 2.6, 12)), mat(roofColor, { side: THREE.DoubleSide }), turretH + tr * 1.3);
+  cone.position.set(corner.x, turretH + tr * 1.3 - 0.05, corner.z);
+  cone.name = 'turret-roof';
+  g.add(cone);
+  const slit = mesh(geo(new THREE.BoxGeometry(0.16, 0.6, 0.06)), mat('#3a4652', { roughness: 0.3 }), turretH * 0.72);
+  slit.position.copy(corner.clone().addScaledVector(f.out, tr * 0.98)).setY(turretH * 0.72);
+  slit.rotation.y = f.yaw;
+  g.add(slit);
+}
+
+/** Box geometry centred at (x, y, z) (merge-ready: indexed, with uv). */
+function boxAt(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  const b = new THREE.BoxGeometry(w, h, d);
+  b.translate(x, y, z);
+  return b;
+}
+
+/** Merges throw-away part geometries into one mesh (disposing the parts). */
+function mergedMesh(parts: THREE.BufferGeometry[], material: THREE.Material, geo: GeoFn, name: string): THREE.Mesh {
+  const merged = mergeGeometries(parts.map(p => (p.index ? p.toNonIndexed() : p)))!;
+  for (const p of parts) p.dispose();
+  const m = new THREE.Mesh(geo(merged), material);
+  m.name = name;
+  return m;
+}
+
+/** City wall stone colours (cream-grey, a darker plinth and walkway). */
+const WALL_STONE = '#d3c8b2';
+const WALL_PLINTH = '#b3a68e';
+const WALL_WALK = '#bdb19b';
+const WALL_SLATE = '#56708f';
+/** Merlons every this many metres along a city wall's outer edge. */
+const MERLON_STEP_M = 1.6;
+
+/**
+ * A high city wall on a `w × d` rect: its thin axis is the thickness, its long axis the length. A battered
+ * plinth, the stone body, a walkway slab on top (`wall-top`, S10 raycasts it), crenellations on the outer edge
+ * (the side away from the town centre), a low lip on the inner edge, arrow slits, round towers with slate cones
+ * at both ends (`towers`), and a gate in the inner face (`variant: 'gate'`). Each part is one merged mesh.
+ */
+function cityWall(g: THREE.Group, o: TownObstacle, w: number, d: number, centre: { x: number; z: number }, mat: MatFn, geo: GeoFn): void {
+  const H = o.height ?? 14;
+  const alongX = w >= d;
+  const L = alongX ? w : d, T = alongX ? d : w;
+  // Local thin axis in world: x → (cos rot, -sin rot), z → (sin rot, cos rot) (three's rotation.y = +rot).
+  const rad = ((o.rot ?? 0) * Math.PI) / 180;
+  const thin = alongX ? [Math.sin(rad), Math.cos(rad)] : [Math.cos(rad), -Math.sin(rad)];
+  const outer = (o.x - centre.x) * thin[0] + (o.z - centre.z) * thin[1] >= 0 ? 1 : -1;
+  // Part at (along l, across t) with size (sizeL × h × sizeT), in the wall's local frame.
+  const part = (sizeL: number, h: number, sizeT: number, l: number, y: number, t: number) =>
+    alongX ? boxAt(sizeL, h, sizeT, l, y, t) : boxAt(sizeT, h, sizeL, t, y, l);
+  const plinthH = 2.2, slabH = 0.3;
+  g.add(mergedMesh([
+    part(L, H - slabH, T, 0, (H - slabH) / 2, 0),
+    // String courses on both faces.
+    part(L, 0.25, T + 0.24, 0, H * 0.55, 0),
+    part(L, 0.3, T + 0.3, 0, H - slabH - 0.15, 0),
+  ], mat(WALL_STONE), geo, 'wall-body'));
+  g.add(mergedMesh([part(L, plinthH, T + 0.9, 0, plinthH / 2, 0), part(L, 0.4, T + 1.2, 0, 0.2, 0)], mat(WALL_PLINTH), geo, 'wall-plinth'));
+  const top = mesh(geo(alongX ? new THREE.BoxGeometry(L, slabH, T) : new THREE.BoxGeometry(T, slabH, L)), mat(WALL_WALK), H - slabH / 2);
+  top.name = 'wall-top';
+  g.add(top);
+  // Crenellations on the outer edge: a breastwork and merlons on it; a low lip on the inner edge.
+  const merlons: THREE.BufferGeometry[] = [part(L, 0.7, 0.7, 0, H + 0.35, outer * (T / 2 - 0.35))];
+  const count = Math.floor(L / MERLON_STEP_M);
+  for (let i = 0; i < count; i++) {
+    const l = -L / 2 + (L - (count - 1) * MERLON_STEP_M) / 2 + i * MERLON_STEP_M;
+    merlons.push(part(0.9, 0.9, 0.7, l, H + 0.7 + 0.45, outer * (T / 2 - 0.35)));
+  }
+  g.add(mergedMesh(merlons, mat(WALL_STONE), geo, 'wall-merlons'));
+  g.add(mergedMesh([part(L, 0.5, 0.35, 0, H + 0.25, -outer * (T / 2 - 0.175))], mat(WALL_STONE), geo, 'wall-lip'));
+  // Arrow slits on both faces every ~7 m (dark).
+  const slits: THREE.BufferGeometry[] = [];
+  for (let l = -L / 2 + 5; l < L / 2 - 4; l += 7) for (const side of [-1, 1]) slits.push(part(0.22, 1.3, 0.1, l, H * 0.72, side * (T / 2 + 0.02)));
+  if (slits.length) g.add(mergedMesh(slits, mat('#2b2622'), geo, 'wall-slits'));
+  if (o.variant === 'gate') {
+    // A big arched gate on the inner face: dark double doors under a lighter stone arch.
+    const gw = Math.min(6, L * 0.4), gh = Math.min(8, H * 0.55);
+    const t = -outer * (T / 2 + 0.06);
+    g.add(mergedMesh([part(gw, gh, 0.14, 0, gh / 2, t)], mat('#4a3424'), geo, 'wall-gate'));
+    const arch: THREE.BufferGeometry[] = [part(0.9, gh + 0.6, 0.4, -gw / 2 - 0.45, (gh + 0.6) / 2, t), part(0.9, gh + 0.6, 0.4, gw / 2 + 0.45, (gh + 0.6) / 2, t), part(gw + 1.8, 0.9, 0.4, 0, gh + 0.45, t)];
+    const studs: THREE.BufferGeometry[] = [];
+    for (let i = 1; i < 4; i++) studs.push(part(gw, 0.12, 0.2, 0, (gh * i) / 4, t - outer * 0.05));
+    studs.push(part(0.12, gh, 0.2, 0, gh / 2, t - outer * 0.05));
+    g.add(mergedMesh(arch, mat('#e6dcc6'), geo, 'wall-gate-arch'));
+    g.add(mergedMesh(studs, mat('#2f2f33', { metalness: 0.5, roughness: 0.5 }), geo, 'wall-gate-iron'));
+  }
+  if (!o.towers) return;
+  // Round towers at both ends (inset by half the thickness), crenellated, under slate cones.
+  const tr = T / 2 + 0.7, th = H + 3.5;
+  const bodies: THREE.BufferGeometry[] = [], roofs: THREE.BufferGeometry[] = [];
+  for (const end of [-1, 1]) {
+    const l = end * (L / 2 - T / 2);
+    const [x, z] = alongX ? [l, 0] : [0, l];
+    const body = new THREE.CylinderGeometry(tr, tr + 0.5, th, 16);
+    body.translate(x, th / 2, z);
+    bodies.push(body);
+    const ring = new THREE.CylinderGeometry(tr + 0.35, tr + 0.35, 0.5, 16);
+    ring.translate(x, th - 0.25, z);
+    bodies.push(ring);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      bodies.push(boxAt(0.8, 1, 0.6, x + Math.cos(a) * (tr + 0.1), th + 0.5, z + Math.sin(a) * (tr + 0.1)));
+    }
+    const cone = new THREE.ConeGeometry(tr * 0.9, tr * 2.2, 16);
+    cone.translate(x, th + tr * 1.1 + 0.2, z);
+    roofs.push(cone);
+  }
+  g.add(mergedMesh(bodies, mat(WALL_STONE), geo, 'wall-tower'));
+  g.add(mergedMesh(roofs, mat(WALL_SLATE), geo, 'wall-tower-roof'));
+}
+
+/**
+ * A banner post (Caelum's avenue): a thin iron pole with a gold finial and a cross bar, and a cloth in
+ * `variant` hanging from it that sways from the shared clock (thin: never an occluder, never fades).
+ */
+function banner(g: THREE.Group, o: TownObstacle, mat: MatFn, geo: GeoFn, animators: Animator[]): void {
+  const h = o.height ?? 6;
+  const color = typeof o.variant === 'string' ? o.variant : '#2a4a8a';
+  const iron = mat('#2f3036', { metalness: 0.5, roughness: 0.5 });
+  const gold = mat('#d9b04a', { metalness: 0.6, roughness: 0.35 });
+  g.add(mesh(geo(new THREE.CylinderGeometry(0.06, 0.09, h, 6)), iron, h / 2));
+  g.add(mesh(geo(new THREE.CylinderGeometry(0.18, 0.22, 0.3, 8)), iron, 0.15));
+  g.add(mesh(geo(new THREE.SphereGeometry(0.12, 8, 6)), gold, h + 0.1));
+  const bar = mesh(geo(new THREE.BoxGeometry(1.2, 0.06, 0.06)), iron, h - 0.2);
+  g.add(bar);
+  const pivot = new THREE.Group();
+  pivot.position.set(0, h - 0.24, 0.07);
+  const clothGeo = geo(new THREE.PlaneGeometry(1, 2.4, 1, 4));
+  clothGeo.translate(0, -1.2, 0);
+  // A swallow-tail cut: the bottom middle vertex rises.
+  const pos = clothGeo.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < -2.39 && Math.abs(pos.getX(i)) < 0.01) pos.setY(i, -2.0);
+  const cloth = mesh(clothGeo, mat(color, { side: THREE.DoubleSide, flatShading: false }), 0);
+  cloth.name = 'banner-cloth';
+  const emblem = mesh(geo(new THREE.CircleGeometry(0.26, 6)), mat('#e8c25a', { side: THREE.DoubleSide, metalness: 0.3 }), -0.9);
+  emblem.position.z = 0.01;
+  cloth.add(emblem);
+  pivot.add(cloth);
+  g.add(pivot);
+  const phase = (o.x * 0.37 + o.z * 0.61) % (Math.PI * 2);
+  animators.push((now) => {
+    cloth.rotation.x = 0.09 * Math.sin(now * 0.0019 + phase) + 0.03 * Math.sin(now * 0.0047 + phase * 2);
+    cloth.rotation.z = 0.025 * Math.sin(now * 0.0013 + phase);
+  });
+}
+
+/**
+ * Caelum's noble fountain, sized by its footprint radius `r`: a low iron railing on the rim, flower beds in
+ * eight arcs inside it, an octagonal stone basin with animated water and ripples, a pedestal with an upper
+ * bowl spilling a thin curtain, and an original low-poly knight statue on top (primitives only).
+ */
+function nobleFountain(g: THREE.Group, r: number, p: Palette, mat: MatFn, geo: GeoFn, own: OwnFn, animators: Animator[]): void {
+  const k = r / 3;
+  const stone = mat('#e2d9c4');
+  const basinR = r * 0.58, surface = 0.55;
+  // Octagonal basin, its rim, and the stone apron round it.
+  const basinParts: THREE.BufferGeometry[] = [];
+  const oct = (rt: number, rb: number, h: number, y: number) => { const c = new THREE.CylinderGeometry(rt, rb, h, 8); c.rotateY(Math.PI / 8); c.translate(0, y, 0); return c; };
+  basinParts.push(oct(basinR, basinR * 1.04, 0.6, 0.3), oct(basinR + 0.18, basinR + 0.18, 0.14, 0.63), oct(r * 0.66, r * 0.66, 0.06, 0.03));
+  // Pedestal: plinth, shaft, the upper bowl, and the statue's base block.
+  const shaftTop = surface + 1.9 * k;
+  const plinth = new THREE.CylinderGeometry(0.62 * k, 0.72 * k, 0.5, 8); plinth.translate(0, surface + 0.25, 0); basinParts.push(plinth);
+  const shaft = new THREE.CylinderGeometry(0.3 * k, 0.36 * k, shaftTop - surface - 0.5, 8); shaft.translate(0, surface + 0.5 + (shaftTop - surface - 0.5) / 2, 0); basinParts.push(shaft);
+  const bowl = new THREE.CylinderGeometry(1.0 * k, 0.45 * k, 0.3, 12); bowl.translate(0, surface + 1.1 * k, 0); basinParts.push(bowl);
+  basinParts.push(boxAt(0.8 * k, 0.35 * k, 0.8 * k, 0, shaftTop + 0.175 * k, 0));
+  g.add(mergedMesh(basinParts, stone, geo, 'fountain-stone'));
+
+  const basinMap = own(waterTexture(p.water));
+  basinMap.repeat.set(3, 3);
+  const basinMat = own(new THREE.MeshStandardMaterial({ color: '#ffffff', map: basinMap, roughness: 0.15, emissive: p.water, emissiveIntensity: 0.2, transparent: true, opacity: 0.88 }));
+  const water = mesh(geo(new THREE.CircleGeometry(basinR - 0.05, 8, Math.PI / 8)), basinMat, surface + 0.02);
+  water.rotation.x = -Math.PI / 2;
+  water.name = 'fountain-water';
+  water.userData['noShadow'] = true;
+  g.add(water);
+  const bowlY = surface + 1.1 * k + 0.16;
+  const bowlWater = mesh(geo(new THREE.CircleGeometry(0.9 * k, 12)), basinMat, bowlY);
+  bowlWater.rotation.x = -Math.PI / 2;
+  bowlWater.userData['noShadow'] = true;
+  g.add(bowlWater);
+  const curtainMap = own(waterTexture(null));
+  curtainMap.repeat.set(3, 1);
+  const curtainMat = own(new THREE.MeshStandardMaterial({ color: '#ffffff', map: curtainMap, emissive: p.water, emissiveIntensity: 0.3, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+  const curtainH = bowlY - surface;
+  const curtain = mesh(geo(new THREE.CylinderGeometry(1.0 * k, 1.25 * k, curtainH, 16, 1, true)), curtainMat, surface + curtainH / 2);
+  curtain.name = 'fountain-curtain';
+  curtain.userData['noShadow'] = true;
+  g.add(curtain);
+  const ringGeo = geo(new THREE.RingGeometry(0.92, 1, 32));
+  const ripples = [0, 1, 2].map(() => {
+    const ring = mesh(ringGeo, own(new THREE.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, depthWrite: false })), surface + 0.04);
+    ring.rotation.x = -Math.PI / 2;
+    ring.name = 'fountain-ripple';
+    ring.userData['noShadow'] = true;
+    g.add(ring);
+    return ring;
+  });
+  animators.push((now) => {
+    curtainMap.offset.y = frac(now * 0.0007);
+    basinMap.offset.set(frac(now * 0.00004), frac(now * 0.00006));
+    ripples.forEach((ring, i) => {
+      const phase = frac(now / 2600 + i / ripples.length);
+      const radius = 1.3 * k + phase * (basinR - 1.4 * k);
+      ring.scale.set(radius, radius, 1);
+      (ring.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - phase);
+    });
+  });
+
+  // The knight (about 2 m × k): legs, tabard, chest, arms, a helmed head, a sword raised, a kite shield.
+  const bronze = mat('#7f8f7c', { metalness: 0.35, roughness: 0.55 });
+  const sy = shaftTop + 0.35 * k;
+  const s = (v: number) => v * k;
+  const knight: THREE.BufferGeometry[] = [
+    boxAt(s(0.2), s(0.8), s(0.24), s(-0.14), sy + s(0.4), 0), boxAt(s(0.2), s(0.8), s(0.24), s(0.14), sy + s(0.4), 0),
+    boxAt(s(0.6), s(0.5), s(0.32), 0, sy + s(1.0), 0),
+    boxAt(s(0.66), s(0.5), s(0.36), 0, sy + s(1.45), 0),
+    boxAt(s(0.18), s(0.6), s(0.18), s(-0.42), sy + s(1.35), 0),
+    boxAt(s(0.18), s(0.62), s(0.18), s(0.42), sy + s(1.78), 0),
+    boxAt(s(0.08), s(1.5), s(0.04), s(0.42), sy + s(2.6), 0),
+    boxAt(s(0.4), s(0.08), s(0.1), s(0.42), sy + s(1.95), 0),
+  ];
+  const head = new THREE.SphereGeometry(s(0.2), 8, 6); head.translate(0, sy + s(1.92), 0); knight.push(head);
+  const helm = new THREE.ConeGeometry(s(0.22), s(0.3), 8); helm.translate(0, sy + s(2.18), 0); knight.push(helm);
+  const shield = new THREE.CylinderGeometry(s(0.32), s(0.06), s(0.8), 6); shield.scale(1, 1, 0.15); shield.translate(s(-0.52), sy + s(1.2), s(0.16)); knight.push(shield);
+  const statue = mergedMesh(knight, bronze, geo, 'fountain-statue');
+  // The statue faces the bottom of the screen (world +x +z).
+  statue.rotation.y = Math.PI / 4;
+  g.add(statue);
+
+  // Flower beds: eight arcs between the basin apron and the railing, with a low stone curb, soil and blooms.
+  const inner = r * 0.68, outer = r * 0.92;
+  const beds = new THREE.Group();
+  beds.name = 'fountain-beds';
+  const soil: THREE.BufferGeometry[] = [], curbs: THREE.BufferGeometry[] = [];
+  const blooms: THREE.BufferGeometry[][] = [[], [], [], []];
+  const tones = ['#e86a8a', '#f2c94c', '#ffffff', '#b07ad8'];
+  const rng = new Mulberry32(`fountain-beds:${r}`);
+  const gap = 0.18;
+  for (let i = 0; i < 8; i++) {
+    const a0 = (i / 8) * Math.PI * 2 + gap / 2, len = (Math.PI * 2) / 8 - gap;
+    const ring = new THREE.RingGeometry(inner, outer, 6, 1, a0, len);
+    ring.rotateX(-Math.PI / 2);
+    ring.translate(0, 0.2, 0);
+    soil.push(ring);
+    for (const rr of [inner, outer]) {
+      const curb = new THREE.CylinderGeometry(rr, rr, 0.22, 6, 1, true, a0 + Math.PI / 2, len);
+      curb.translate(0, 0.11, 0);
+      curbs.push(curb);
+    }
+    for (let b = 0; b < Math.round(7 * k); b++) {
+      const a = a0 + rng.next() * len, rad = inner + 0.15 + rng.next() * (outer - inner - 0.3);
+      const bloom = new THREE.IcosahedronGeometry(0.13 + rng.next() * 0.06, 0);
+      bloom.translate(Math.cos(a) * rad, 0.32, -Math.sin(a) * rad);
+      blooms[Math.floor(rng.next() * tones.length)].push(bloom);
+    }
+  }
+  beds.add(mergedMesh(soil, mat('#5a4030', { side: THREE.DoubleSide }), geo, 'fountain-soil'));
+  beds.add(mergedMesh(curbs, mat('#cfc4ab', { side: THREE.DoubleSide }), geo, 'fountain-curbs'));
+  blooms.forEach((list, i) => { if (list.length) { const m = mergedMesh(list, mat(tones[i]), geo, 'fountain-blooms'); m.userData['noShadow'] = true; beds.add(m); } });
+  g.add(beds);
+
+  // Low iron railing on the rim: posts with spear tips and two rails.
+  const iron = mat('#2f3036', { metalness: 0.5, roughness: 0.5 });
+  const railR = r * 0.96;
+  const railing: THREE.BufferGeometry[] = [];
+  const posts = Math.max(24, Math.round(railR * 9));
+  for (let i = 0; i < posts; i++) {
+    const a = (i / posts) * Math.PI * 2;
+    railing.push(boxAt(0.05, 0.7, 0.05, Math.cos(a) * railR, 0.35, Math.sin(a) * railR));
+    const tip = new THREE.ConeGeometry(0.05, 0.12, 4); tip.translate(Math.cos(a) * railR, 0.76, Math.sin(a) * railR); railing.push(tip);
+  }
+  for (const y of [0.2, 0.6]) { const rail = new THREE.TorusGeometry(railR, 0.025, 4, 48); rail.rotateX(Math.PI / 2); rail.translate(0, y, 0); railing.push(rail); }
+  g.add(mergedMesh(railing, iron, geo, 'fountain-railing'));
 }
 
 /** The roof starts this far below the top of the walls. */

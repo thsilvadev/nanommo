@@ -236,3 +236,104 @@ describe('buildTownWorld: Sierra furniture and house fronts', () => {
     try { expect(world.fadeables.length).toBe(1); } finally { world.dispose(); }
   });
 });
+
+describe('buildTownWorld: Caelum walls, banners, stone houses and the fountain', () => {
+  const worldVerts = (o: THREE.Object3D) => {
+    o.updateMatrixWorld(true);
+    const out: THREE.Vector3[] = [];
+    o.traverse(c => {
+      const m = c as THREE.Mesh;
+      if (!m.isMesh) return;
+      const pos = m.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+    });
+    return out;
+  };
+
+  it('a city_wall has a walkable top slab named wall-top at its height', () => {
+    const world = buildTownWorld(def([{ kind: 'city_wall', x: 3, z: 36, w: 6, d: 72, height: 14, towers: true }]));
+    try {
+      const top = world.group.getObjectByName('wall-top') as THREE.Mesh;
+      expect(top).toBeDefined();
+      const box = new THREE.Box3().setFromObject(top);
+      expect(box.max.y).toBeCloseTo(14, 1);
+      expect(box.max.x - box.min.x).toBeGreaterThan(4.5);
+      expect(box.max.z - box.min.z).toBeGreaterThan(60);
+      expect(world.group.getObjectByName('wall-tower')).withContext('towers').toBeDefined();
+    } finally { world.dispose(); }
+  });
+
+  it('merlons stand on the outer edge of the wall (away from the town centre)', () => {
+    for (const [wall, outside] of [
+      [{ kind: 'city_wall', x: 3, z: 36, w: 6, d: 72, height: 14 }, (v: THREE.Vector3) => v.x < 3],
+      [{ kind: 'city_wall', x: 39, z: 3, w: 66, d: 6, height: 14 }, (v: THREE.Vector3) => v.z < 3],
+    ] as Array<[TownObstacle, (v: THREE.Vector3) => boolean]>) {
+      const world = buildTownWorld(def([wall]));
+      try {
+        const merlons = world.group.getObjectByName('wall-merlons')!;
+        expect(merlons).toBeDefined();
+        const verts = worldVerts(merlons);
+        expect(verts.length).toBeGreaterThan(0);
+        expect(verts.every(outside)).withContext(`${wall.x},${wall.z}`).toBeTrue();
+        expect(Math.min(...verts.map(v => v.y))).toBeGreaterThan(13.9);
+      } finally { world.dispose(); }
+    }
+  });
+
+  it('a parapet stays low; walls and parapets never fade', () => {
+    const world = buildTownWorld(def([{ kind: 'parapet', x: 70, z: 36, w: 4, d: 60, height: 1.2 }, { kind: 'city_wall', x: 3, z: 36, w: 6, d: 72, height: 14 }]));
+    try {
+      const box = new THREE.Box3().setFromObject(world.group.getObjectByName('obstacle:parapet')!);
+      expect(box.max.y).toBeLessThanOrEqual(1.5);
+      expect(box.max.x - box.min.x).toBeGreaterThan(3.5);
+      expect(world.fadeables.length).toBe(0);
+    } finally { world.dispose(); }
+  });
+
+  it('a banner sways with the clock, deterministically, in its colour, and never fades', () => {
+    const world = buildTownWorld(def([{ kind: 'banner', x: 30, z: 30, height: 6, variant: '#2a4a8a' }]));
+    try {
+      const cloth = world.group.getObjectByName('banner-cloth')!;
+      expect('#' + ((cloth as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()).toBe('#2a4a8a');
+      const T = Date.UTC(2026, 11, 11, 12);
+      world.update(T);
+      const a = cloth.rotation.toArray().join();
+      world.update(T);
+      expect(cloth.rotation.toArray().join()).toBe(a);
+      world.update(T + 300);
+      expect(cloth.rotation.toArray().join()).not.toBe(a);
+      expect(world.fadeables.length).toBe(0);
+    } finally { world.dispose(); }
+  });
+
+  it('stone houses are cream stone; stone_turret adds a conical turret', () => {
+    const world = buildTownWorld(def([
+      { kind: 'house', x: 20, z: 20, w: 6, d: 5, variant: 'stone', front: 's' },
+      { kind: 'house', x: 40, z: 20, w: 6, d: 5, variant: 'stone_turret', front: 's' },
+    ]));
+    try {
+      const houses = world.group.children.filter(c => c.name === 'obstacle:house');
+      expect(houses[0].getObjectByName('turret-roof')).toBeUndefined();
+      expect(houses[1].getObjectByName('turret-roof')).toBeDefined();
+      const wall = (houses[0].children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+      const hsl = wall.color.getHSL({ h: 0, s: 0, l: 0 });
+      expect(hsl.l).toBeGreaterThan(0.6);
+      const roof = houses[0].getObjectByName('roof') as THREE.Mesh;
+      const rc = (roof.material as THREE.MeshStandardMaterial).color;
+      expect(rc.b).toBeGreaterThan(rc.r);
+    } finally { world.dispose(); }
+  });
+
+  it('the noble fountain: octagonal basin, statue, flower beds and railing, sized by r', () => {
+    const small = buildTownWorld(def([{ kind: 'fountain', x: 36, z: 36, r: 3 }]));
+    const big = buildTownWorld(def([{ kind: 'fountain', x: 36, z: 36, r: 4.5 }]));
+    try {
+      for (const name of ['fountain-statue', 'fountain-beds', 'fountain-railing', 'fountain-ripple']) {
+        expect(big.group.getObjectByName(name)).withContext(name).toBeDefined();
+      }
+      const width = (w: ReturnType<typeof buildTownWorld>) => new THREE.Box3().setFromObject(w.group.getObjectByName('obstacle:fountain')!).getSize(new THREE.Vector3()).x;
+      expect(width(big) / width(small)).toBeCloseTo(1.5, 1);
+      expect(width(big)).toBeLessThanOrEqual(2 * 4.5 + 0.8);
+    } finally { small.dispose(); big.dispose(); }
+  });
+});

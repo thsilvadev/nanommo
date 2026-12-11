@@ -6,6 +6,7 @@ import { Mulberry32, type TownSceneDef } from '@nanommo/shared';
 
 type Square = NonNullable<TownSceneDef['ground']['square']>;
 type Paths = NonNullable<TownSceneDef['ground']['paths']>;
+type Paved = NonNullable<TownSceneDef['ground']['paved']>;
 
 /** Herringbone canvas: this many cells (a block is 2×1 cells) per side; a multiple of 4 keeps it tileable. */
 const HERRINGBONE_CELLS = 32;
@@ -58,6 +59,123 @@ export function herringboneTexture(tones: [string, string, string], seed: string
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   return texture;
+}
+
+/** Cobble canvas: 16 rows of stones (running bond), 512 px for COBBLE_TILE_M on the ground (a stone ≈ 0.25 m tall). */
+const COBBLE_PX = 512;
+const COBBLE_ROWS = 16;
+export const COBBLE_TILE_M = 4;
+
+/**
+ * 512² tileable cobblestone canvas: rows of rounded stones of uneven widths, each row ending exactly on
+ * the canvas edge (so it tiles), tones picked by Mulberry32(seed), darker joints, a highlight on each stone.
+ */
+export function cobbleTexture(tones: [string, string, string], seed: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = COBBLE_PX;
+  const ctx = canvas.getContext('2d')!;
+  const rng = new Mulberry32(`cobble:${seed}`);
+  ctx.fillStyle = shade(tones[2], 0.78);
+  ctx.fillRect(0, 0, COBBLE_PX, COBBLE_PX);
+  const rowH = COBBLE_PX / COBBLE_ROWS;
+  for (let row = 0; row < COBBLE_ROWS; row++) {
+    // Stone widths 26..50 px; the last one takes what is left (never under 20 px: merged into its neighbour).
+    const widths: number[] = [];
+    let left = COBBLE_PX;
+    while (left > 0) {
+      let w = 26 + Math.floor(rng.next() * 25);
+      if (left - w < 20) w = left;
+      widths.push(w);
+      left -= w;
+    }
+    // Running bond: every row starts at its own offset, drawn twice across the edge so it wraps.
+    let x = Math.floor(rng.next() * COBBLE_PX);
+    for (const w of widths) {
+      const tone = tones[Math.floor(rng.next() * tones.length)];
+      const lift = 0.93 + rng.next() * 0.12;
+      const inset = 1.5 + rng.next() * 1.5;
+      for (const ox of [0, -COBBLE_PX]) {
+        const bx = x + ox + inset, by = row * rowH + inset, bw = w - 2 * inset, bh = rowH - 2 * inset;
+        if (bx + bw < 0 || bx > COBBLE_PX) continue;
+        ctx.fillStyle = shade(tone, lift);
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 6);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.beginPath();
+        ctx.roundRect(bx + 2, by + 2, bw * 0.6, bh * 0.35, 4);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(60,45,30,0.10)';
+        ctx.fillRect(bx + 2, by + bh * 0.72, bw - 4, bh * 0.22);
+      }
+      x = (x + w) % COBBLE_PX;
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+
+const PAVED_Y = 0.02;
+
+/**
+ * Paved polygons over the ground: one mesh per pattern + tones (every polygon of that look merged), each
+ * polygon triangulated (THREE.ShapeUtils), facing up, with world-space UVs (overlapping polygons of one look
+ * draw the same pixels, so avenue, street and plaza overlap without seams). Its textures take the renderer's
+ * anisotropy (the caller collects `textures`).
+ */
+export function buildPaved(paved: Paved): { group: THREE.Group; textures: THREE.Texture[]; dispose(): void } {
+  const group = new THREE.Group();
+  group.name = 'town-paved';
+  const byLook = new Map<string, Paved>();
+  for (const p of paved) {
+    const key = `${p.pattern}|${p.tones.join(',')}`;
+    const list = byLook.get(key);
+    if (list) list.push(p); else byLook.set(key, [p]);
+  }
+  const textures: THREE.Texture[] = [];
+  const owned: Array<{ dispose(): void }> = [];
+  let layer = 0;
+  for (const [key, list] of byLook) {
+    const first = list[0];
+    const herring = first.pattern === 'herringbone';
+    const tile = herring ? HERRINGBONE_TILE_M : COBBLE_TILE_M;
+    const positions: number[] = [], uvs: number[] = [], normals: number[] = [];
+    for (const { poly } of list) {
+      const contour = poly.map(([x, z]) => new THREE.Vector2(x, z));
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, [])) {
+        // Wind each triangle to face +y: (b - a) × (c - a) must point up.
+        const [pa, pb, pc] = [poly[a], poly[b], poly[c]];
+        const up = (pb[1] - pa[1]) * (pc[0] - pa[0]) - (pb[0] - pa[0]) * (pc[1] - pa[1]) > 0;
+        for (const [x, z] of up ? [pa, pb, pc] : [pa, pc, pb]) {
+          positions.push(x, PAVED_Y, z);
+          uvs.push(x / tile, z / tile);
+          normals.push(0, 1, 0);
+        }
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    const map = herring ? herringboneTexture(first.tones, key) : cobbleTexture(first.tones, key);
+    const material = new THREE.MeshStandardMaterial({
+      map, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3 - layer, polygonOffsetUnits: -3 - layer,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    mesh.userData['noShadow'] = true;
+    mesh.name = `town-paved:${first.pattern}`;
+    group.add(mesh);
+    textures.push(map);
+    owned.push(geometry, material, map);
+    layer++;
+  }
+  return { group, textures, dispose: () => { for (const item of owned) item.dispose(); } };
 }
 
 /** Plane at y=0.02, polygonOffset, rotated by `rot`, UV repeat so one block ≈ 0.4 m × 0.2 m, receives shadow. */

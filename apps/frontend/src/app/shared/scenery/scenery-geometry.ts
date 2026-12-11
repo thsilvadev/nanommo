@@ -13,7 +13,8 @@ import { ARENA_TRUNK_HEIGHT_M } from '../../features/play/arena/arena-prop-layou
 export type SceneryKind = 'rock' | 'block' | 'bush' | 'log' | 'twig' | 'leaf' | 'pebble' | 'palm' | 'post'
   | 'fern' | 'shrub' | 'tuft' | 'flowers' | 'stump' | 'deadtree' | 'mossrock' | 'trunk' | 'bigleaf' | 'sprout' | 'column' | 'slab' | 'hill' | 'blossom' | 'crag' | 'peak' | 'snow' | 'shell' | 'starfish' | 'arch' | 'wall' | 'drum' | 'frostrock' | 'shard' | 'puddle' | 'tree' | 'fence' | 'knoll'
   | 'palisade' | 'tent' | 'cart' | 'sapopema'
-  | 'windmill' | 'windmill_sails' | 'wheat' | 'coop' | 'bridge' | 'bunting' | 'clothesline' | 'water';
+  | 'windmill' | 'windmill_sails' | 'wheat' | 'coop' | 'bridge' | 'bunting' | 'clothesline' | 'water'
+  | 'pine' | 'shack' | 'mudpond';
 
 /** The modelled kinds' geometries (one download, shared by every region; never disposed). */
 let modelGeometries: Promise<Map<SceneryKind, THREE.BufferGeometry>> | null = null;
@@ -145,6 +146,12 @@ function geometryOf(kind: SceneryKind): THREE.BufferGeometry {
       return waterGeometry();
     case 'cart':
       return cartGeometry();
+    case 'pine':
+      return pineGeometry();
+    case 'shack':
+      return shackGeometry();
+    case 'mudpond':
+      return mudpondGeometry();
     case 'blossom':
       return blossomGeometry();
     case 'arch':
@@ -953,6 +960,103 @@ function waterGeometry(): THREE.BufferGeometry {
     parts.push(shadeRgb(bank, () => [0.45, 0.38, 0.26]));
   }
   return mergedParts(parts);
+}
+
+/** Colours a non-indexed geometry per triangle (flat), from the triangle's centroid and face normal. */
+function faceRgb(geometry: THREE.BufferGeometry, f: (c: THREE.Vector3, n: THREE.Vector3) => [number, number, number]): THREE.BufferGeometry {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry;
+  g.deleteAttribute('uv');
+  g.computeVertexNormals();
+  const pos = g.getAttribute('position');
+  const colors = new Float32Array(pos.count * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), centre = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    centre.copy(a).add(b).add(c).multiplyScalar(1 / 3);
+    n.subVectors(c, b).cross(new THREE.Vector3().subVectors(a, b)).normalize();
+    const rgb = f(centre, n);
+    for (let k = 0; k < 3; k++) colors.set(rgb, (i + k) * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return g;
+}
+
+/**
+ * A snow-capped pine about 6 m tall: a short trunk and three stacked dark cones, each white on its upper
+ * half and on its tip (the Caelum outskirts, south-west).
+ */
+function pineGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [woodRgb(placed(new THREE.CylinderGeometry(0.14, 0.2, 1.4, 6, 1), 0, 0.7, 0), [0.36, 0.26, 0.18])];
+  const tiers: Array<[r: number, h: number, y: number]> = [[1.6, 2.6, 2.1], [1.2, 2.2, 3.4], [0.8, 1.9, 4.6]];
+  const snow: [number, number, number] = [0.95, 0.97, 1.0];
+  for (const [i, [r, h, y]] of tiers.entries()) {
+    const cone = placed(new THREE.ConeGeometry(r, h, 8, 2), 0, y, 0, 0, i * 0.4);
+    parts.push(faceRgb(cone, (c, n) => {
+      const t = (c.y - (y - h / 2)) / h;
+      if (n.y < -0.5) return [0.1, 0.16, 0.12];
+      if (t > 0.55 || (n.y > 0.55 && t > 0.3)) return snow;
+      const k = 0.85 + 0.15 * Math.max(0, n.z);
+      return [0.13 * k, 0.27 * k, 0.19 * k];
+    }));
+  }
+  return mergedParts(parts);
+}
+
+/**
+ * A ruined barrack (about 5 × 3.4 m, 2.6 m tall): plank walls with gaps and a broken corner, a roof whose
+ * one half sags into the room, and fallen planks at its foot (the Caelum wasteland, south-east).
+ */
+function shackGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const grey: [number, number, number] = [0.36, 0.32, 0.27], dark: [number, number, number] = [0.24, 0.21, 0.18];
+  const W = 5, D = 3.4, H = 2.4;
+  // Corner and middle posts.
+  for (const [x, z, h] of [[-W / 2, -D / 2, H], [W / 2, -D / 2, H], [-W / 2, D / 2, H], [W / 2, D / 2, 1.3], [0, -D / 2, H], [0, D / 2, H]]) {
+    parts.push(woodRgb(placed(new THREE.BoxGeometry(0.16, h, 0.16), x, h / 2, z), dark));
+  }
+  // Horizontal planks on the long walls (some missing), vertical on the short ones.
+  for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
+    if ((side > 0 && (i === 2 || i === 4)) || (side < 0 && i === 5)) continue;
+    const y = 0.25 + i * 0.36, len = side > 0 && i > 2 ? W * 0.55 : W;
+    parts.push(woodRgb(placed(new THREE.BoxGeometry(len, 0.3, 0.05), side > 0 && i > 2 ? -W / 2 + len / 2 : 0, y, side * D / 2, 0, 0, (i % 3 - 1) * 0.02), grey, 0.9 + 0.05 * (i % 3)));
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 8; i++) {
+    if (side > 0 && i > 4) continue;
+    const h = side > 0 ? 1.3 - 0.1 * i : H - 0.1 * (i % 3);
+    parts.push(woodRgb(placed(new THREE.BoxGeometry(0.05, h, 0.38), side * W / 2, h / 2, -D / 2 + 0.22 + i * 0.42), grey, 0.85 + 0.06 * (i % 2)));
+  }
+  // Roof: the back half whole, the front half sagging in, both of rough boards.
+  const back = placed(new THREE.BoxGeometry(W + 0.4, 0.08, D / 2 + 0.4), 0, H + 0.35, -D / 4 - 0.1, 0.38);
+  const front = placed(new THREE.BoxGeometry(W * 0.7, 0.08, D / 2 + 0.3), -W * 0.12, H - 0.2, D / 4 + 0.1, -0.75, 0, 0.18);
+  parts.push(woodRgb(back, [0.3, 0.27, 0.24]), woodRgb(front, [0.28, 0.25, 0.22]));
+  // Fallen planks.
+  for (const [x, z, ry] of [[W / 2 + 0.6, 0.6, 0.4], [W / 2 + 0.3, 1.4, -0.9], [-0.8, D / 2 + 0.7, 1.4]]) {
+    parts.push(woodRgb(placed(new THREE.BoxGeometry(1.8, 0.05, 0.3), x, 0.03, z, 0, ry), grey, 0.8));
+  }
+  return mergedParts(parts);
+}
+
+/** A black mud pond (about 3 × 2.2 m): a flat, irregular disc just above the ground, a glossy streak, a dull rim. */
+function mudpondGeometry(): THREE.BufferGeometry {
+  const verts: number[] = [], colors: number[] = [], n = 18;
+  const ring = (k: number, s: number, y: number) => { const a = (k / n) * Math.PI * 2, r = 1.5 * s * (0.82 + 0.18 * Math.sin(k * 2.1 + 0.4) + 0.06 * Math.sin(k * 5.3)); return [Math.cos(a) * r, y, Math.sin(a) * r * 0.74]; };
+  const rim: [number, number, number] = [0.22, 0.18, 0.14], mud: [number, number, number] = [0.05, 0.05, 0.06], shine: [number, number, number] = [0.3, 0.32, 0.36];
+  for (let k = 0; k < n; k++) {
+    const k1 = (k + 1) % n;
+    const glossy = k >= 3 && k <= 5;
+    const centre = [0.2, 0.03, -0.1];
+    verts.push(...centre, ...ring(k1, 0.8, 0.028), ...ring(k, 0.8, 0.028));
+    colors.push(...mud, ...(glossy ? shine : mud), ...(glossy ? shine : mud));
+    // Rim band (two triangles) between the pond and a slightly wider outline.
+    const a = ring(k, 0.8, 0.028), b = ring(k1, 0.8, 0.028), c = ring(k, 1, 0.012), d = ring(k1, 1, 0.012);
+    verts.push(...a, ...b, ...c, ...b, ...d, ...c);
+    colors.push(...mud, ...mud, ...rim, ...mud, ...rim, ...rim);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 const cache = new Map<SceneryKind, THREE.BufferGeometry>();

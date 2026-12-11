@@ -186,18 +186,28 @@ function skirtMesh(def: TownSceneDef): THREE.Mesh {
     const n = Math.max(1, Math.ceil((to - from) / SKIRT_CELL_M));
     return Array.from({ length: n }, (_, i) => from + ((to - from) * i) / n);
   };
-  const xs = [...steps(-skirt.extent, 0), ...steps(0, w).slice(0, 1), ...steps(w, w + skirt.extent), w + skirt.extent];
-  const zs = [...steps(-skirt.extent, 0), ...steps(0, h).slice(0, 1), ...steps(h, h + skirt.extent), h + skirt.extent];
+  // Painted regions need vertices along the square's sides too (else one quad spans its whole width).
+  const across = (n: number) => (skirt.regions?.length ? steps(0, n) : steps(0, n).slice(0, 1));
+  const xs = [...steps(-skirt.extent, 0), ...across(w), ...steps(w, w + skirt.extent), w + skirt.extent];
+  const zs = [...steps(-skirt.extent, 0), ...across(h), ...steps(h, h + skirt.extent), h + skirt.extent];
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], fades: number[] = [], index: number[] = [];
+  const regions = skirt.regions ?? [];
+  const regionColors = regions.map(r => new THREE.Color(r.color));
+  const painted: number[] = [];
   for (const z of zs) for (const x of xs) {
     positions.push(x, SKIRT_Y, z);
     normals.push(0, 1, 0);
     uvs.push(x / GROUND_TILE_M, -z / GROUND_TILE_M);
     fades.push(skirtFade(def, x, z));
+    if (!regions.length) continue;
+    // The strongest region wins; each fades in over SKIRT_REGION_FEATHER_M round its edge.
+    let best = 0, color = regionColors[0];
+    regions.forEach((region, i) => { const w = regionWeight(region.poly, x, z); if (w > best) { best = w; color = regionColors[i]; } });
+    painted.push(color.r, color.g, color.b, best);
   }
   const at = (i: number, j: number) => j * xs.length + i;
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) {
-    if (xs[i] === 0 && xs[i + 1] === w && zs[j] === 0 && zs[j + 1] === h) continue; // the walkable square
+    if (xs[i] >= 0 && xs[i + 1] <= w && zs[j] >= 0 && zs[j + 1] <= h) continue; // the walkable square
     // (x0,z0) → (x0,z1) → (x1,z0) winds facing +y.
     index.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
   }
@@ -206,6 +216,7 @@ function skirtMesh(def: TownSceneDef): THREE.Mesh {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('skirtFade', new THREE.Float32BufferAttribute(fades, 1));
+  if (regions.length) geometry.setAttribute('skirtRegion', new THREE.Float32BufferAttribute(painted, 4));
   geometry.setIndex(index);
 
   const texture = groundCanvasTexture({ ...def, ground: skirt.ground });
@@ -214,21 +225,46 @@ function skirtMesh(def: TownSceneDef): THREE.Mesh {
   texture.repeat.set(tiles, tiles);
   const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0 });
   const fadeColor = { value: new THREE.Color(skirt.fadeTo) };
+  // Painted regions keep the pattern's light and dark (relative to the skirt's base) in their own colour.
+  const base = new THREE.Color(skirt.ground.base);
+  const baseLuma = { value: Math.max(0.03, base.r * 0.299 + base.g * 0.587 + base.b * 0.114) };
+  const hasRegions = regions.length > 0;
   material.onBeforeCompile = (shader) => {
     shader.uniforms['skirtFadeColor'] = fadeColor;
+    shader.uniforms['skirtBaseLuma'] = baseLuma;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float skirtFade;\nvarying float vSkirtFade;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkirtFade = skirtFade;');
+      .replace('#include <common>', `#include <common>\nattribute float skirtFade;\nvarying float vSkirtFade;${hasRegions ? '\nattribute vec4 skirtRegion;\nvarying vec4 vSkirtRegion;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSkirtFade = skirtFade;${hasRegions ? '\nvSkirtRegion = skirtRegion;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 skirtFadeColor;\nvarying float vSkirtFade;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, skirtFadeColor, vSkirtFade);');
+      .replace('#include <common>', `#include <common>\nuniform vec3 skirtFadeColor;\nuniform float skirtBaseLuma;\nvarying float vSkirtFade;${hasRegions ? '\nvarying vec4 vSkirtRegion;' : ''}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>${hasRegions
+        ? '\nfloat skirtLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vSkirtRegion.rgb * clamp(0.75 + 0.25 * skirtLuma / skirtBaseLuma, 0.6, 1.25), vSkirtRegion.a);'
+        : ''}\ndiffuseColor.rgb = mix(diffuseColor.rgb, skirtFadeColor, vSkirtFade);`);
   };
-  material.customProgramCacheKey = () => 'town-skirt';
+  material.customProgramCacheKey = () => (hasRegions ? 'town-skirt-regions' : 'town-skirt');
   if (skirt.ground.pattern === 'meadow') applyMeadow(material, TOWN_MEADOW, { worldSpace: true });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'decor-skirt';
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** A skirt region fades in over this many metres, centred on its edge. */
+const SKIRT_REGION_FEATHER_M = 8;
+
+/** 0..1 weight of a skirt region at (x, z): 1 well inside, 0 well outside, smooth across the edge. */
+function regionWeight(poly: [number, number][], x: number, z: number): number {
+  let inside = false, dist = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    const ex = xi - xj, ez = zi - zj, len2 = ex * ex + ez * ez || 1;
+    const t = Math.max(0, Math.min(1, ((x - xj) * ex + (z - zj) * ez) / len2));
+    dist = Math.min(dist, Math.hypot(x - (xj + t * ex), z - (zj + t * ez)));
+  }
+  const signed = inside ? dist : -dist;
+  const t = Math.max(0, Math.min(1, signed / SKIRT_REGION_FEATHER_M + 0.5));
+  return t * t * (3 - 2 * t);
 }
 
 const triangleCount = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;

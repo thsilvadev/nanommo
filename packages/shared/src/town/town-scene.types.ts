@@ -26,7 +26,7 @@ export interface TownObstacle {
    * `giant_tree`: crown shape 0..2 (default 0); its `r` is the trunk plus buttresses (default 1.6).
    * `table_set`: 'tavern' (default) or 'bistro' (round table, checkered cloth); `r` defaults to 1.3.
    * `house`: 'stone' (cream stone, slate roof) or 'stone_turret' (the same with a conical turret on a corner).
-   * `banner`: the cloth colour (hex).
+   * `banner`: the cloth colour (hex). `city_wall`: 'gate' draws a big gate in its inner face.
    */
   variant?: number | string;
   /**

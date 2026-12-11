@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TOWN_SCREEN_ALIGNED_ROT, townScreenToWorld } from '@nanommo/shared';
-import { buildPaths, buildSquare, herringboneTexture } from './town-paving';
+import { buildPaths, buildPaved, buildSquare, cobbleTexture, herringboneTexture } from './town-paving';
 
 const TONES: [string, string, string] = ['#efe3c8', '#e6d6b4', '#d9c7a1'];
 
@@ -69,5 +69,67 @@ describe('town-paving', () => {
       expect(box.max.x).toBeGreaterThan(71);
       expect((mesh.geometry.index?.count ?? 0)).toBeGreaterThan(0);
     } finally { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
+  });
+});
+
+describe('town-paving: polygons', () => {
+  const area = (g: THREE.BufferGeometry) => {
+    const pos = g.getAttribute('position'), idx = g.index;
+    const n = idx ? idx.count : pos.count;
+    const at = (k: number) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(k) : k);
+    let sum = 0;
+    for (let k = 0; k < n; k += 3) {
+      const a = at(k), b = at(k + 1), c = at(k + 2);
+      sum += Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2;
+    }
+    return sum;
+  };
+
+  it('cobbleTexture is deterministic per seed and tiles', () => {
+    const a = cobbleTexture(TONES, 'caelum'), b = cobbleTexture(TONES, 'caelum'), c = cobbleTexture(TONES, 'other');
+    try {
+      expect(hashTexture(a)).toBe(hashTexture(b));
+      expect(hashTexture(a)).not.toBe(hashTexture(c));
+      expect(a.wrapS).toBe(THREE.RepeatWrapping);
+      expect(a.generateMipmaps).toBeTrue();
+    } finally { a.dispose(); b.dispose(); c.dispose(); }
+  });
+
+  it('buildPaved covers a diagonal band polygon (bbox and triangle area) with world-space UVs', () => {
+    // A 10 m wide band along the world diagonal from (0,0) to (72,72), clipped by the square.
+    const k = 5 * Math.SQRT2;
+    const band: [number, number][] = [[k, 0], [72, 72 - k], [72 - k, 72], [0, k]];
+    const shoelace = Math.abs(band.reduce((s, [x0, z0], i) => { const [x1, z1] = band[(i + 1) % band.length]; return s + x0 * z1 - x1 * z0; }, 0)) / 2;
+    const built = buildPaved([{ poly: band, pattern: 'cobble', tones: TONES }]);
+    try {
+      const meshes = built.group.children as THREE.Mesh[];
+      expect(meshes.length).toBe(1);
+      const g = meshes[0].geometry;
+      g.computeBoundingBox();
+      expect(g.boundingBox!.min.x).toBeCloseTo(0, 3);
+      expect(g.boundingBox!.max.x).toBeCloseTo(72, 3);
+      expect(g.boundingBox!.min.z).toBeCloseTo(0, 3);
+      expect(g.boundingBox!.max.z).toBeCloseTo(72, 3);
+      expect(area(g)).toBeCloseTo(shoelace, 1);
+      expect(shoelace).toBeGreaterThan(9.5 * 72 * Math.SQRT2 * 0.9);
+      // World-space UVs: the same scale on u (x) and v (z) at every vertex.
+      const uv = g.getAttribute('uv'), pos = g.getAttribute('position');
+      const ratio = uv.getX(0) / pos.getX(0);
+      for (let i = 1; i < pos.count; i++) if (Math.abs(pos.getX(i)) > 1) expect(uv.getX(i) / pos.getX(i)).toBeCloseTo(ratio, 5);
+      expect(built.textures.length).toBe(1);
+    } finally { built.dispose(); }
+  });
+
+  it('a pattern shares one material across polygons; herringbone and cobble differ', () => {
+    const square: [number, number][] = [[30, 30], [42, 30], [42, 42], [30, 42]];
+    const built = buildPaved([
+      { poly: square, pattern: 'cobble', tones: TONES },
+      { poly: square.map(([x, z]) => [x + 20, z] as [number, number]), pattern: 'cobble', tones: TONES },
+      { poly: square.map(([x, z]) => [x, z + 20] as [number, number]), pattern: 'herringbone', tones: TONES },
+    ]);
+    try {
+      expect(built.group.children.length).toBe(2);
+      expect(built.textures.length).toBe(2);
+    } finally { built.dispose(); }
   });
 });
