@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// Development aid: reproducible screenshots of a town scene with the real runtime and catalogue.
+//   node tools/town-assets/preview/shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=<epoch ms>] [--gpu]
+// Shots: default, max_n, max_s, max_e, max_w, close, self:<x>,<z> (default: the first six).
+// Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium) and a built @nanommo/shared.
+// The catalogues come from the repo root (town_scenes.json, maps.json), not the frontend mirror.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '../../..');
+const frontend = path.join(repo, 'apps/frontend');
+const esbuild = createRequire(path.join(frontend, 'package.json'))(createRequire(import.meta.url).resolve('esbuild', { paths: [path.join(repo, 'node_modules/.pnpm/esbuild@0.23.0/node_modules')] }));
+const { chromium } = createRequire(path.join(repo, 'package.json'))('playwright');
+
+const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? 'true']; }));
+const [outDir, mapId, ...only] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu]'); process.exit(2); }
+const shots = only.length ? only : ['default', 'max_n', 'max_s', 'max_e', 'max_w', 'close'];
+const stress = Number(flags.stress ?? 0);
+const now = Number(flags.now ?? 1_765_000_000_000);
+const aspect = flags.aspect ?? '16:9';
+const sizes = { '16:9': [1600, 900], '21:9': [2100, 900] };
+if (!sizes[aspect]) { console.error(`unknown --aspect ${aspect}`); process.exit(2); }
+const [width, height] = sizes[aspect];
+fs.mkdirSync(outDir, { recursive: true });
+
+const bundle = await esbuild.build({
+  entryPoints: [path.join(here, 'town-entry.ts')], bundle: true, write: false, format: 'esm', target: 'es2022',
+  nodePaths: [path.join(frontend, 'node_modules')], logLevel: 'error', tsconfigRaw: { compilerOptions: { experimentalDecorators: true } },
+});
+const js = bundle.outputFiles[0].text;
+const html = `<!doctype html><html><body style="margin:0;background:#f0f"><div id="host" style="width:${width}px;height:${height}px;position:relative"></div><script type="module" src="/town.js"></script></body></html>`;
+const types = { '.glb': 'model/gltf-binary', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.js': 'text/javascript', '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
+/** Root catalogues served in place of their mirrors (what the API validates). */
+const ROOT_DATA = new Set(['town_scenes.json', 'maps.json']);
+const server = http.createServer((req, res) => {
+  const url = decodeURIComponent(req.url.split('?')[0]);
+  if (url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(html); }
+  if (url === '/town.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(js); }
+  const name = url.startsWith('/data/') ? url.slice('/data/'.length) : null;
+  const base = name && ROOT_DATA.has(name) ? repo : path.join(frontend, 'public');
+  const file = name && ROOT_DATA.has(name) ? path.join(repo, name) : path.join(base, url);
+  if (!file.startsWith(base) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}).listen(0, '127.0.0.1');
+await new Promise((r) => server.once('listening', r));
+
+// --gpu: the real GPU (perf readings); default: SwiftShader (same pixels on any machine).
+const args = flags.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-features=Vulkan'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/snap/bin/chromium', args });
+const page = await browser.newPage({ viewport: { width, height } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+await page.goto(`http://127.0.0.1:${server.address().port}/`);
+await page.waitForFunction(() => typeof window.setup === 'function', null, { timeout: 60000 }).catch((e) => { console.error(errors.join('\n')); throw e; });
+const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress }).catch((e) => { console.error(errors.join('\n')); throw e; });
+console.log('setup', JSON.stringify(setup));
+const suffix = aspect === '16:9' ? '' : `-${aspect.replace(':', 'x')}`;
+for (const name of shots) {
+  const info = await page.evaluate((n) => window.shoot(n), name);
+  const file = `${name.replace(/[^\w.-]+/g, '_')}${stress ? `-stress${stress}` : ''}${suffix}.png`;
+  await page.screenshot({ path: path.join(outDir, file), clip: { x: 0, y: 0, width, height }, timeout: 120000 });
+  console.log(file, JSON.stringify(info));
+}
+await browser.close();
+server.close();
+if (errors.length) { console.error(errors.slice(0, 10).join('\n')); process.exitCode = 1; }
