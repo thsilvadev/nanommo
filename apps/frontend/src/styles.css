@@ -865,3 +865,12 @@ app-map-board .world.fog-baked .fog-cell::after {
 .metric-range { color: #82c48c; }
 .metric-cast { color: #d3b773; }
 .skill-card-note,.skill-card footer { border-top: 1px solid #44331f; padding-top: 8px; font-size: 12px; color: #bba98b; }
+/* Profession tooltips on the Character → Professions tab (cloned into .nm-floating-tooltip by TooltipPositionDirective, which has a
+   definite viewport-capped width, so the auto-fill icon grid wraps inside it). */
+.profession-tooltip { gap: 6px; }
+.profession-tooltip p { margin: 0; color: #e0cba7; font: 13px/1.45 Arial, sans-serif; }
+.profession-tooltip .profession-tooltip-title { color: #e6c778; font: 15px Georgia, serif; }
+.profession-recipes { display: grid; grid-template-columns: repeat(auto-fill, 24px); gap: 3px; }
+.profession-recipes img { display: block; width: 24px; height: 24px; object-fit: contain; }
+.profession-recipes img.locked { filter: grayscale(1); opacity: .55; }
+.profession-row:focus-visible { outline: 1px solid #c49a50; outline-offset: -1px; }
