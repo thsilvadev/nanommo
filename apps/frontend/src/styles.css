@@ -848,9 +848,11 @@ app-map-board .world.fog-baked .fog-cell::after {
 .skill-card-description { color: #e3d5be; }
 .skill-card-effects { display: grid; gap: 8px; }
 .skill-card-effects > div { display: grid; gap: 2px; }
-.skill-card-resources { display: grid; gap: 8px; border-top: 1px solid #57412a; padding-top: 10px; }
-.skill-metric { display: grid; grid-template-columns: 14px 1fr; gap: 3px 7px; align-items: center; }
-.skill-metric .skill-rank-values { grid-column: 2; }
+.skill-card-resources { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 10px; border-top: 1px solid #57412a; padding-top: 10px; }
+.skill-card-metrics { display: grid; gap: 3px; align-content: start; }
+.skill-metric { display: grid; grid-template-columns: 16px auto 1fr; column-gap: 6px; align-items: baseline; }
+.skill-metric .skill-metric-icon { align-self: center; }
+.skill-card-icon { width: 72px; height: 72px; align-self: end; justify-self: end; display: block; }
 .skill-rank-values { line-height: 1.6; }
 .skill-rank-values b { color: #9e917b; font-weight: 400; }
 .skill-rank-values em { font-style: normal; color: #6b604e; }
@@ -863,3 +865,47 @@ app-map-board .world.fog-baked .fog-cell::after {
 .metric-range { color: #82c48c; }
 .metric-cast { color: #d3b773; }
 .skill-card-note,.skill-card footer { border-top: 1px solid #44331f; padding-top: 8px; font-size: 12px; color: #bba98b; }
+/* Profession tooltips on the Character → Professions tab (cloned into .nm-floating-tooltip by TooltipPositionDirective, which has a
+   definite viewport-capped width, so the auto-fill icon grid wraps inside it). */
+.profession-tooltip { gap: 6px; }
+.profession-tooltip p { margin: 0; color: #e0cba7; font: 13px/1.45 Arial, sans-serif; }
+.profession-tooltip .profession-tooltip-title { color: #e6c778; font: 15px Georgia, serif; }
+.profession-recipes { display: grid; grid-template-columns: repeat(auto-fill, 24px); gap: 3px; }
+.profession-recipes img { display: block; width: 24px; height: 24px; object-fit: contain; }
+.profession-recipes img.locked { filter: grayscale(1); opacity: .55; }
+.profession-row:focus-visible { outline: 1px solid #c49a50; outline-offset: -1px; }
+
+/* Item illustration box (cidades vivas §11): Ragnarok-style picture at the top-left of every
+   item tooltip, title and description beside it, everything else below at full width. */
+.item-illustration {
+  display: block;
+  width: 96px;
+  height: 96px;
+  box-sizing: border-box;
+  border: 1px solid #80613a;
+  background: radial-gradient(circle at 35% 30%, #3b2b1a 0%, #24190f 55%, #140e08 100%);
+  box-shadow: inset 0 0 14px #000b;
+}
+.item-illustration img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.item-illustration img.is-icon {
+  box-sizing: border-box;
+  padding: 16px;
+}
+.nm-floating-tooltip.has-illustration,
+.nm-floating-tooltip.craft-item-tooltip.has-illustration {
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  width: min(clamp(340px, 19vw, 440px), calc(100vw - 20px));
+  max-width: min(clamp(340px, 19vw, 440px), calc(100vw - 20px));
+}
+.nm-floating-tooltip.has-illustration > * { grid-column: 1 / -1; }
+.nm-floating-tooltip.has-illustration > .item-illustration { grid-column: 1; grid-row: 1 / span 3; }
+.nm-floating-tooltip.has-illustration > strong,
+.nm-floating-tooltip.has-illustration > strong + span,
+.nm-floating-tooltip.has-illustration > strong + span + span { grid-column: 2; min-width: 0; }

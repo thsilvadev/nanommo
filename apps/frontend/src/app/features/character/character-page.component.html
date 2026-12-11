@@ -74,7 +74,8 @@
         </section>
     </div>
     <div *ngIf="tab==='professions'" class="professions-page">
-        <section class="sheet-panel professions-panel"><h2>{{locale.t('Professions')}}</h2><article *ngFor="let row of professionRows()" class="profession-row"><div><strong>{{locale.t(row.name)}}</strong><span>{{locale.t('Level')}} {{row.level}} — {{row.xpIntoLevel}}/{{row.xpToNextLevel}} XP</span></div><div class="profession-progress"><i [style.width.%]="row.xpToNextLevel ? row.xpIntoLevel / row.xpToNextLevel * 100 : 0"></i></div></article></section>
+        <section class="sheet-panel professions-panel"><h2>{{locale.t('Professions')}}</h2><article *ngFor="let row of professionRows(); trackBy: trackProfession" class="profession-row" tabindex="0" [attr.data-profession]="row.id"><div><strong>{{locale.t(row.name)}}</strong><span>{{locale.t('Level')}} {{row.level}} — {{row.xpIntoLevel}}/{{row.xpToNextLevel}} XP</span></div><div class="profession-progress"><i [style.width.%]="row.xpToNextLevel ? row.xpIntoLevel / row.xpToNextLevel * 100 : 0"></i></div>
+            <div class="item-tooltip profession-tooltip" role="tooltip">@if (row.tooltip.kind === 'recipes') {<p class="profession-tooltip-title">{{locale.t(row.tooltip.title)}}</p><div class="profession-recipes">@for (r of row.tooltip.recipes; track r.itemId + $index) {<img [src]="r.icon" [class.locked]="!r.unlocked" [attr.title]="r.name + ' · ' + locale.t('Level') + ' ' + r.requiredLevel" [attr.alt]="r.name" width="24" height="24">}</div>} @else {<p class="profession-tooltip-text">{{gatheringEstimateText(row.tooltip.perResource)}}</p>}</div></article></section>
     </div>
     <div *ngIf="tab==='quests'" class="quests-page">
         <section class="sheet-panel quests-panel"><h2>{{locale.t('Active Quests')}}</h2>
