@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Development aid: reproducible screenshots of a town scene with the real runtime and catalogue.
 //   node tools/town-assets/preview/shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=<epoch ms>] [--gpu] [--perf] [--cap=N]
-// Shots: default, max, max_n, max_s, max_e, max_w, close, self:<x>,<z> (default: default + max_* + close).
+// Shots: default, max, max_n, max_s, max_e, max_w, close, self:<x>,<z>, close[N]@<x>,<z> (self there, close-up level N on it,
+// default 1, 0 = closest)
+// (default: default + max_* + close).
 // --perf: after each shot, ~2 s warm-up then ~5 s of the real render loop on a live clock: average fps.
 // Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium) and a built @nanommo/shared.
 // The catalogues come from the repo root (town_scenes.json, maps.json), not the frontend mirror.

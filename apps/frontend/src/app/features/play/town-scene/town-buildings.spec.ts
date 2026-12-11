@@ -80,17 +80,22 @@ describe('buildBuilding', () => {
     } finally { dispose(); }
   });
 
-  it('roof and wall-front materials are fadeable; the rest use the shared cache', () => {
+  it('roof, wall-front and wall-back materials are fadeable; the rest use the shared cache', () => {
     const { ctx, dispose } = context();
     try {
       const g = place(tower(), ctx);
       for (const m of meshes(g)) {
-        const fade = m.userData['part'] === 'roof' || m.userData['part'] === 'wall-front';
+        const fade = ['roof', 'wall-front', 'wall-back'].includes(m.userData['part']);
         for (const material of materialsOf(m)) expect(isFadeable(material)).withContext(`${m.userData['part']} ${m.name}`).toBe(fade);
       }
       const fadeMats = buildingFadeMaterials(g);
       expect(fadeMats.length).toBeGreaterThan(0);
       expect(fadeMats.every(isFadeable)).toBeTrue();
+      // The back walls are in the occlusion entry too (§5.2), with clones of their own (they never dissolve on reveal).
+      const byPart = (part: string) => new Set(meshes(g).filter(m => m.userData['part'] === part).flatMap(materialsOf));
+      const back = byPart('wall-back');
+      expect(back.size).toBeGreaterThan(0);
+      for (const m of back) { expect(fadeMats).toContain(m); expect(byPart('wall-front').has(m)).toBeFalse(); expect(byPart('roof').has(m)).toBeFalse(); }
     } finally { dispose(); }
   });
 
@@ -171,7 +176,7 @@ describe('buildTownWorld with a building', () => {
     spawn: { x: 36, z: 50 },
   });
 
-  it('registers one fade entry per building with only its roof and wall-front materials, tagged with its id', () => {
+  it('registers one fade entry per building with only its roof, wall-front and wall-back materials, tagged with its id', () => {
     const world = buildTownWorld(def());
     try {
       const entries = world.fadeables.filter(e => e.buildingId === 'tower');
@@ -182,7 +187,7 @@ describe('buildTownWorld with a building', () => {
       const expected = new Set<THREE.Material>();
       const others = new Set<THREE.Material>();
       for (const m of meshes(building)) {
-        const fade = m.userData['part'] === 'roof' || m.userData['part'] === 'wall-front';
+        const fade = ['roof', 'wall-front', 'wall-back'].includes(m.userData['part']);
         for (const material of materialsOf(m)) (fade ? expected : others).add(material);
       }
       expect(new Set(entry.materials)).toEqual(expected);

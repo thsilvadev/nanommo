@@ -64,7 +64,8 @@ function selfAt(x: number, z: number): TownRosterEntry {
 /**
  * Shots: default (spawn, distance 40), max (spawn, distance 70), max_n/s/e/w (distance 70, target at that
  * screen corner of the square), close (close-up level 1 at the spawn),
- * self:<x>,<z> (self standing there, distance 40, camera on it).
+ * self:<x>,<z> (self standing there, distance 40, camera on it),
+ * close[N]@<x>,<z> (self standing there, close-up level N on it, default 1; 0 is the closest).
  */
 (window as any).shoot = async (name: string) => {
   const rt = runtime!, d = def!;
@@ -72,17 +73,17 @@ function selfAt(x: number, z: number): TownRosterEntry {
   const { w, h } = d.size;
   const corners: Record<string, [number, number]> = { max_n: [0, 0], max_s: [w, h], max_e: [w, 0], max_w: [0, h] };
   let self: [number, number] = [d.spawn.x, d.spawn.z];
-  const m = /^self:(-?[\d.]+),(-?[\d.]+)$/.exec(name);
-  if (m) self = [Number(m[1]), Number(m[2])];
+  const m = /^(self:|close(\d?)@)(-?[\d.]+),(-?[\d.]+)$/.exec(name);
+  if (m) self = [Number(m[3]), Number(m[4])];
   const roster = [selfAt(self[0], self[1]), ...walkers];
   // Same ids every shot: entries update in place (no spawn aura after the first roster).
   rt.setCharacters(roster, SELF_ID);
   await rt.settled();
   // Camera: top-down at a distance, or the close-up level 1.
   cam._level = null;
-  if (name === 'close') {
-    cam.centerOn(d.spawn.x, d.spawn.z);
-    cam._level = 1;
+  if (name === 'close' || m?.[1].startsWith('close')) {
+    cam.centerOn(self[0], self[1]);
+    cam._level = m?.[2] ? Number(m[2]) : 1;
   } else {
     cam.goalDistance = name in corners || name === 'max' ? 70 : 40;
     const [tx, tz] = corners[name] ?? self;

@@ -151,18 +151,71 @@ describe('TownRuntime (real WebGL)', () => {
   });
 
   it('a hidden or see-through closed building does not stop clicks on what is behind it', async () => {
-    const spot = def.npcSpots['blacksmith_loren'];
     const other = Object.keys(def.npcSpots).find((id) => id !== 'william' && id !== 'blacksmith_loren')!;
     const o = def.npcSpots[other];
     // A closed building standing right on a non-interior NPC: its shell is in the ray, in front of the NPC.
     def = { ...def, obstacles: [...def.obstacles, { kind: 'building', id: 'wall', shape: 'round', style: 'tower', x: o.x, z: o.z, r: 3, wallHeight: 6, door: { angleDeg: 45, width: 2 } }] };
-    void spot;
     const rt = await start([], null);
     const at = rt.screenPositionOf('npc', other)!;
     expect(rt.pick(at[0], at[1])).withContext('shell closed').toBeNull();
     const building = (rt as any).world.group.children.find((c: THREE.Object3D) => c.userData['buildingId'] === 'wall') as THREE.Object3D;
     building.visible = false;
     expect(rt.pick(at[0], at[1])).withContext('shell hidden').toEqual({ kind: 'npc', id: other });
+    building.visible = true;
+    expect(rt.pick(at[0], at[1])).withContext('shell shown again').toBeNull();
+    // Faded by the occlusion fader (it hides your character): drawn see-through, so clicks pass.
+    spyOn((rt as any).fader, 'fadeOf').and.returnValue(0.25);
+    expect(rt.pick(at[0], at[1])).withContext('shell see-through').toEqual({ kind: 'npc', id: other });
+  });
+
+  describe('the Outpost tower', () => {
+    beforeEach(async () => {
+      const all = await fetch('/data/town_scenes.json').then(r => r.json());
+      def = all.towns.find((t: TownSceneDef) => t.mapId === 'map_outpost');
+    });
+    /** The self standing still at (x, z): a click-to-move that only starts in an hour. */
+    const standing = (x: number, z: number) => entry('hero', { move: { fromX: x, fromZ: z, toX: x, toZ: z, at: NOW + 3_600_000 } } as Partial<TownRosterEntry>);
+    const backUniforms = (rt: TownRuntime) => {
+      const mats = new Set<THREE.Material>();
+      (rt as any).world.group.traverse((c: THREE.Object3D) => {
+        if ((c as THREE.Mesh).isMesh && c.userData['buildingId'] === 'outpost_tower' && c.userData['part'] === 'wall-back') mats.add((c as THREE.Mesh).material as THREE.Material);
+      });
+      return [...mats].map((m) => (m.userData['townFade'] as { uniform: { value: number } }).uniform.value);
+    };
+
+    it('you behind the tower: its back wall dissolves and a click on you passes through it', async () => {
+      const rt = await start([standing(28.4, 36)], 'hero');
+      rt.centerOn(28.4, 36);
+      for (let i = 0; i < 30; i++) (rt as any).tick(50);
+      const [sx, sz] = rt.selfPosition()!;
+      expect(sx).toBeCloseTo(28.4, 1);
+      expect(sz).toBeCloseTo(36, 1);
+      for (const v of backUniforms(rt)) expect(v).toBeLessThan(1);
+      const at = rt.screenPositionOf('character', 'hero')!;
+      expect(rt.pick(at[0], at[1])?.id).toBe('hero');
+    });
+
+    it('close-up from inside: the tower, its floor and its furniture stay drawn, the back wall opaque', async () => {
+      const rt = await start([standing(36, 36)], 'hero');
+      const cam = (rt as any).cam;
+      const tower = (rt as any).world.group.children.find((c: THREE.Object3D) => c.userData['buildingId'] === 'outpost_tower') as THREE.Object3D;
+      const box = new THREE.Box3().setFromObject(tower);
+      const shown = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false; return true; };
+      let inside = 0;
+      for (const level of [0, 1, 2]) {
+        rt.centerOn(36, 36);
+        cam._level = level;
+        cam.step(Infinity);
+        for (let i = 0; i < 30; i++) (rt as any).tick(50);
+        // At the closest levels the camera stands inside the tower's 13 × 90 × 13 box: the case that used to hide all of it.
+        if (box.containsPoint(cam.camera.position)) inside++;
+        expect(tower.visible).withContext(`level ${level}`).toBeTrue();
+        for (const name of ['stair-step', 'brazier-coals']) expect(shown(tower.getObjectByName(name)!)).withContext(`level ${level} ${name}`).toBeTrue();
+        tower.traverse((c) => { if (c.userData['part'] === 'floor') expect(shown(c)).withContext(`level ${level} floor`).toBeTrue(); });
+        for (const v of backUniforms(rt)) expect(v).withContext(`level ${level} back wall`).toBe(1);
+      }
+      expect(inside).withContext('levels with the camera inside the tower box').toBeGreaterThan(0);
+    });
   });
 
   it('sleeper of 60 s is lying on the first frame', async () => {

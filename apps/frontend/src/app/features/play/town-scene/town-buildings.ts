@@ -5,8 +5,10 @@
  * rotation.y = rot, the inverse of TownNav's world → local map R(+rot).
  *
  * Every mesh carries `userData.buildingId` and `userData.part`. Parts that
- * dissolve on reveal (`roof`, `wall-front`) draw with materials cloned for this
+ * dissolve on reveal (`roof`, `wall-front`) and the back walls (which only fade
+ * when they hide your character, §5.2) draw with materials cloned for this
  * building and made fadeable; the rest share the town's material cache.
+ * Back walls get their own clones: they fade on occlusion only, never on reveal.
  */
 import * as THREE from 'three';
 import { buildingDoorCenter, type TownObstacle } from '@nanommo/shared';
@@ -15,7 +17,7 @@ import { makeFadeable } from './town-fade';
 /**
  * - `wall-front`: wall facing the camera (outward normal · (1,1)/√2 > 0); dissolves on reveal.
  * - `wall-base`: the tower's camera-side shell below 1 m; stays so the outline reads.
- * - `wall-back`: the other walls; always opaque.
+ * - `wall-back`: the other walls; opaque while revealed, fade only when they hide your character (occlusion).
  */
 export type BuildingPart = 'roof' | 'wall-front' | 'wall-base' | 'wall-back' | 'interior' | 'floor';
 
@@ -36,7 +38,7 @@ const TOWER_BASE_HEIGHT = 1;
 /** Radial segments of a full circle (the tower is 90 m tall: keep it low). */
 const ROUND_SEGMENTS = 20;
 const DOUBLE = { side: THREE.DoubleSide } as const;
-const FADE_PARTS: ReadonlySet<BuildingPart> = new Set(['roof', 'wall-front']);
+const FADE_PARTS: ReadonlySet<BuildingPart> = new Set(['roof', 'wall-front', 'wall-back']);
 
 const STYLE_WALL_HEIGHT: Record<NonNullable<TownObstacle['style']>, number> = { tower: 90, church: 6.5, tavern: 4.2, house: 3.6, oca: 2.4 };
 
@@ -46,7 +48,7 @@ interface Kit {
   geo: GeoFn;
   /** Shared material (opaque parts). */
   mat: MatFn;
-  /** Material for a part: fadeable clone (per building) for roof / wall-front, shared otherwise. */
+  /** Material for a part: fadeable clone (per building) for roof / wall-front and, separately, wall-back; shared otherwise. */
   partMat(part: BuildingPart, color: string, extra?: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial;
   /** Adds a tagged mesh to `parent`. */
   add(parent: THREE.Object3D, part: BuildingPart, geometry: THREE.BufferGeometry, material: THREE.Material, name?: string): THREE.Mesh;
@@ -58,7 +60,8 @@ export function buildBuilding(o: TownObstacle, ctx: BuildingCtx): THREE.Group {
   const g = new THREE.Group();
   g.name = 'obstacle:building';
   g.userData['buildingId'] = o.id;
-  const clones = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  // Two clone sets: roof + wall-front share one uFade (reveal ∧ occlusion), wall-back another (occlusion only).
+  const clones = { reveal: new Map<THREE.Material, THREE.MeshStandardMaterial>(), back: new Map<THREE.Material, THREE.MeshStandardMaterial>() };
   const kit: Kit = {
     o,
     p: ctx.palette ?? DEFAULT_PALETTE,
@@ -68,8 +71,9 @@ export function buildBuilding(o: TownObstacle, ctx: BuildingCtx): THREE.Group {
     partMat(part, color, extra) {
       const shared = ctx.mat(color, extra);
       if (!FADE_PARTS.has(part)) return shared;
-      let clone = clones.get(shared);
-      if (!clone) { clone = ctx.own(shared.clone()); makeFadeable(clone); clones.set(shared, clone); }
+      const set = part === 'wall-back' ? clones.back : clones.reveal;
+      let clone = set.get(shared);
+      if (!clone) { clone = ctx.own(shared.clone()); makeFadeable(clone); set.set(shared, clone); }
       return clone;
     },
     add(parent, part, geometry, material, name) {
@@ -86,7 +90,7 @@ export function buildBuilding(o: TownObstacle, ctx: BuildingCtx): THREE.Group {
   return g;
 }
 
-/** Unique fadeable materials of a built building (its roof and wall-front parts), for the fade entry. */
+/** Unique fadeable materials of a built building (roof, wall-front and wall-back parts), for the occlusion fade entry. */
 export function buildingFadeMaterials(root: THREE.Object3D): THREE.Material[] {
   const out = new Set<THREE.Material>();
   root.traverse(c => {

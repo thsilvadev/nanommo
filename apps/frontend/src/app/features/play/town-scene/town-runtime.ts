@@ -407,10 +407,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     // A closed building's shell stops the ray: nothing behind its first hit can be picked.
     const shellHit = this.raycaster.intersectObjects(this.interiors.shellTargets(), false)
       .find((hit) => {
-        const id = this.interiors.buildingOfMesh(hit.object) ?? '';
         // Raycaster ignores `visible`: a shell hidden by the close-up camera, or faded see-through, must not stop the click.
         for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (!o.visible) return false;
-        return !this.interiors.isRevealed(id) && !this.interiors.isSeeThrough(id);
+        return this.interiors.blocksClick(hit.object);
       });
     const hits = this.raycaster.intersectObjects(targets, false).filter((hit) => {
       if (shellHit && hit.distance > shellHit.distance) return false;
@@ -762,6 +761,11 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.cam.step(dtMs);
     const camera = this.cam.camera;
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const self = this.selfPosition();
+    this.fader.update(camera.position, self ? { x: self[0], z: self[1] } : null, dtMs);
+    // After the fader: the reveal composes with the occlusion fade and writes the final uFade.
+    this.interiors.update(self ? { x: self[0], z: self[1] } : null, dtMs);
+    // After the reveal: the close-up never hides a building that is open this frame.
     this.applyCloseUp();
     const target = this.cam.target;
     const point = new THREE.Vector3();
@@ -780,10 +784,6 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const pose = this.wanderers.has(id) ? positionAt(this.init.def, this.nav, npc.entry, now) : this.npcPoses.get(id)!;
       npc.update(pose, dtMs, lodOf(pose.x, pose.z), now);
     }
-    const self = this.selfPosition();
-    this.fader.update(camera.position, self ? { x: self[0], z: self[1] } : null, dtMs);
-    // After the fader: the reveal composes with the occlusion fade (min) and writes the final uFade.
-    this.interiors.update(self ? { x: self[0], z: self[1] } : null, dtMs);
     this.world.update(now);
     this.updateEffects();
     this.renderNow();
@@ -819,7 +819,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
    * Close-up camera: name plates shrink with the distance (keeping their
    * closest top-down screen size), and obstacles wholly between the camera
    * and the characters it looks at are hidden, so a house or a tree crown
-   * never fills the frame.
+   * never fills the frame. A revealed building is never hidden: its own reveal
+   * fade already opens it, and its interior must stay drawn.
    */
   private applyCloseUp(): void {
     // Every frame (a no-op when unchanged): characters that joined since get it too.
@@ -839,7 +840,10 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const corner = new THREE.Vector3();
     for (const { object, box } of this.obstacleBounds) {
       let hide = false;
-      if (closeUp && (box.containsPoint(camera.position) || this.frustum.intersectsBox(box))) {
+      // A revealed building already dissolves its roof and front walls; hiding it would take its floor,
+      // furniture and opaque back wall with it while you stand inside (its box is the whole 90 m tower).
+      const building = object.userData['buildingId'] as string | undefined;
+      if (closeUp && !(building && this.interiors.isRevealed(building)) && (box.containsPoint(camera.position) || this.frustum.intersectsBox(box))) {
         // Farthest corner along the view: in front of the characters if it is closer than they are.
         let far = -Infinity;
         for (let i = 0; i < 8; i++) {
