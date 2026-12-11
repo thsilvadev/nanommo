@@ -190,6 +190,46 @@ test('table_set blocks its default circle and water blocks its rect in TownNav',
   assert.equal(nav.blocked(46, 40), false);
 });
 
+test('Caelum kinds: city_wall blocks its rect, parapet <= 1.5 m, banner accepted', () => {
+  assert.deepStrictEqual(withObstacles([
+    { kind: 'banner', x: 3, z: 3, height: 5, variant: '#2a4a8a' },
+    { kind: 'parapet', x: 6, z: 3, w: 4, d: 1, height: 1.2 },
+  ]), []);
+  assert.match(withObstacles([{ kind: 'parapet', x: 6, z: 3, w: 4, d: 1, height: 2 }]).join('\n'), /parapet/);
+  assert.match(withObstacles([{ kind: 'parapet', x: 6, z: 3, r: 1, height: 1 }]).join('\n'), /parapet/);
+  assert.match(withObstacles([{ kind: 'city_wall', x: 6, z: 3, r: 1, height: 14 }]).join('\n'), /city_wall/);
+  assert.match(withObstacles([{ kind: 'banner', x: 3, z: 3, variant: 'blue' }]).join('\n'), /invalid obstacle/);
+  const nav = new TownNav({ size: { w: 72, h: 72 }, obstacles: [{ kind: 'city_wall', x: 3, z: 36, w: 6, d: 72, height: 14, towers: true }, { kind: 'banner', x: 40.5, z: 40.5, height: 5 }] });
+  for (let z = 0; z < 72; z += 7) for (const x of [0, 2, 5]) assert.equal(nav.blocked(x, z), true, `wall ${x},${z}`);
+  assert.equal(nav.blocked(7, 36), false);
+  assert.equal(obstacleRadius({ kind: 'banner', x: 0, z: 0 }), 0.3);
+  assert.equal(nav.blocked(40, 40), true);
+  assert.equal(nav.blocked(41, 41), false);
+});
+
+test('house accepts the stone variants only', () => {
+  assert.deepStrictEqual(withObstacles([{ kind: 'house', x: 3, z: 3, w: 4, d: 4, variant: 'stone' }, { kind: 'house', x: 9, z: 3, w: 4, d: 4, variant: 'stone_turret' }]), []);
+  assert.match(withObstacles([{ kind: 'house', x: 3, z: 3, w: 4, d: 4, variant: 'glass' }]).join('\n'), /invalid obstacle/);
+});
+
+test('ground.paved polygons are validated (>= 3 points inside the town, cobble or herringbone, 3 tones)', () => {
+  const paved = (o = {}) => ({ poly: [[30, 30], [42, 30], [42, 42], [30, 42]], pattern: 'cobble', tones: ['#e9e1cf', '#ddd3bd', '#cfc4ab'], ...o });
+  const withGround = g => withObstacles([], town => { Object.assign(town.ground, g); });
+  assert.deepStrictEqual(withGround({ paved: [paved(), paved({ pattern: 'herringbone' })] }), []);
+  assert.match(withGround({ paved: [paved({ poly: [[30, 30], [42, 30]] })] }).join('\n'), /paved/);
+  assert.match(withGround({ paved: [paved({ poly: [[30, 30], [42, 30], [80, 40]] })] }).join('\n'), /paved/);
+  assert.match(withGround({ paved: [paved({ pattern: 'checker' })] }).join('\n'), /paved/);
+  assert.match(withGround({ paved: [paved({ tones: ['#fff'] })] }).join('\n'), /paved/);
+});
+
+test('Caelum decor kinds exist; skirt regions are validated', () => {
+  for (const k of ['pine', 'shack', 'mudpond']) assert.ok(TOWN_DECOR_KINDS.includes(k), k);
+  const region = (o = {}) => ({ poly: [[0, 72], [72, 72], [72, 140], [0, 140]], color: '#eef2f6', ...o });
+  assert.deepStrictEqual(withDecor(decorOf({ skirt: { ...decorOf().skirt, regions: [region()] } })), []);
+  assert.match(withDecor(decorOf({ skirt: { ...decorOf().skirt, regions: [region({ color: 'snow' })] } })).join('\n'), /regions/);
+  assert.match(withDecor(decorOf({ skirt: { ...decorOf().skirt, regions: [region({ poly: [[0, 0], [1, 1]] })] } })).join('\n'), /regions/);
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log(`ok - ${name}`); } catch (e) { failed++; console.error(`FAIL - ${name}\n${e.stack}`); }

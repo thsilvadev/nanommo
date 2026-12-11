@@ -14,8 +14,8 @@ export const TOWN_TO_CAMERA = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH),
 const ACROSS = new THREE.Vector3(Math.cos(YAW), 0, -Math.sin(YAW));
 const HEIGHTS = [0.5, 0.9, 1.3, 1.7];
 const OFFSETS = [-0.4, -0.2, 0, 0.2, 0.4];
-/** Thin set pieces a player sees around (lamp posts, fences) do not count as hiding. */
-const IGNORED = new Set(['obstacle:lamp', 'obstacle:fence']);
+/** Thin set pieces a player sees around (lamp posts, fences, banner poles) do not count as hiding. */
+const IGNORED = new Set(['obstacle:lamp', 'obstacle:fence', 'obstacle:banner']);
 
 /** Obstacle meshes of a built town (ground and thin pieces excluded). */
 export function occluders(world: THREE.Object3D): THREE.Object3D[] {

@@ -5,6 +5,8 @@ export const TOWN_OBSTACLE_KINDS = [
   'balcony', 'tower', 'campfire', 'altar', 'well', 'building', 'giant_tree',
   // Sierra: table + chairs (circle), bench / garden bed / forge shed / water (rects).
   'table_set', 'bench', 'garden_bed', 'shed', 'water',
+  // Caelum: high city wall (rect, crenellated, optional corner towers), low parapet (rect, <= 1.5 m), banner pole (circle).
+  'city_wall', 'parapet', 'banner',
 ] as const;
 export type ObstacleKind = typeof TOWN_OBSTACLE_KINDS[number];
 
@@ -23,6 +25,8 @@ export interface TownObstacle {
   /**
    * `giant_tree`: crown shape 0..2 (default 0); its `r` is the trunk plus buttresses (default 1.6).
    * `table_set`: 'tavern' (default) or 'bistro' (round table, checkered cloth); `r` defaults to 1.3.
+   * `house`: 'stone' (cream stone, slate roof) or 'stone_turret' (the same with a conical turret on a corner).
+   * `banner`: the cloth colour (hex).
    */
   variant?: number | string;
   /**
@@ -47,10 +51,19 @@ export interface TownObstacle {
   front?: TownStairsSide;
   /** `house`: flower boxes under the windows. */
   flowerBoxes?: boolean;
+  /** `city_wall`: round towers at both ends. */
+  towers?: boolean;
 }
 
 export const TOWN_TABLE_SET_VARIANTS = ['tavern', 'bistro'] as const;
 export const TOWN_GIANT_TREE_VARIANTS = [0, 1, 2] as const;
+export const TOWN_HOUSE_VARIANTS = ['stone', 'stone_turret'] as const;
+/** A `parapet` is at most this tall (characters behind it stay in view). */
+export const TOWN_PARAPET_MAX_HEIGHT = 1.5;
+export const TOWN_PAVED_PATTERNS = ['herringbone', 'cobble'] as const;
+export type TownPavedPattern = typeof TOWN_PAVED_PATTERNS[number];
+/** A paved polygon over the ground (world points, inside the town). */
+export interface TownPaved { poly: [number, number][]; pattern: TownPavedPattern; tones: [string, string, string] }
 
 export type TownStairsSide = 'n' | 's' | 'e' | 'w';
 
@@ -80,10 +93,12 @@ export const TOWN_DECOR_KINDS: readonly string[] = [
   'palisade', 'tent', 'cart',
   // Sierra: farm and village props (`water`: a flat stretch of stream beyond the square).
   'windmill', 'wheat', 'coop', 'bridge', 'bunting', 'clothesline', 'water',
+  // Caelum outskirts: snow-capped pine, ruined barrack, black mud pond.
+  'pine', 'shack', 'mudpond',
 ];
 export type TownDecorKind = string;
 /** Low kinds that may sit inside the walkable square without hiding the town. */
-export const TOWN_DECOR_LOW_KINDS: readonly string[] = ['sprout', 'tuft', 'flowers', 'fern', 'puddle', 'snow', 'bunting', 'clothesline', 'bridge', 'water'];
+export const TOWN_DECOR_LOW_KINDS: readonly string[] = ['sprout', 'tuft', 'flowers', 'fern', 'puddle', 'snow', 'bunting', 'clothesline', 'bridge', 'water', 'mudpond'];
 
 export interface TownDecorScatter { kind: string; density: number /* per m² */; scale: [number, number]; minGap: number; tint?: string }
 /** `ring`: a band measured outward from the square's edge, in metres (inner 0 = the border). */
@@ -101,7 +116,11 @@ export interface TownDecorProp {
   heights?: [number, number];
 }
 export interface TownDecor {
-  skirt: { extent: number; ground: TownSceneDef['ground']; fadeTo: string };
+  skirt: {
+    extent: number; ground: TownSceneDef['ground']; fadeTo: string;
+    /** Parts of the skirt painted another colour (Caelum: snow south-west, dark earth south-east), blended over ~8 m at their edges. */
+    regions?: { poly: [number, number][]; color: string }[];
+  };
   zones?: TownDecorZone[];
   props?: TownDecorProp[];
 }
@@ -119,6 +138,8 @@ export interface TownSceneDef {
     edge?: string;
     /** A paved square (screen-aligned when `rot` is 45) over the ground. */
     square?: { cx: number; cz: number; side: number; rot: number; pattern: 'herringbone'; tones: [string, string, string] };
+    /** Paved polygons (avenues, streets, plazas); `square` is drawn as one more herringbone entry. */
+    paved?: TownPaved[];
     /** Dirt paths drawn over the ground. */
     paths?: { points: [number, number][]; width: number; color: string }[];
   };

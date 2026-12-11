@@ -1,7 +1,7 @@
 import { TownNav, balconyContains, balconyStairsFoot } from './town-nav';
 import { buildingContains, buildingDoorFacesCamera, buildingOf } from './town-building';
 import {
-  TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GIANT_TREE_VARIANTS, TOWN_TABLE_SET_VARIANTS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
+  TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GIANT_TREE_VARIANTS, TOWN_HOUSE_VARIANTS, TOWN_PARAPET_MAX_HEIGHT, TOWN_PAVED_PATTERNS, TOWN_TABLE_SET_VARIANTS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
   type TownDecor, type TownSceneDef,
 } from './town-scene.types';
 
@@ -51,11 +51,21 @@ export function validateTownScenes(
     const badObstacle = (def.obstacles ?? []).find(o => !TOWN_OBSTACLE_KINDS.includes(o?.kind) || !isNum(o.x) || !isNum(o.z)
       || (o.kind === 'giant_tree' && o.variant !== undefined && !(TOWN_GIANT_TREE_VARIANTS as readonly unknown[]).includes(o.variant))
       || (o.kind === 'table_set' && o.variant !== undefined && !(TOWN_TABLE_SET_VARIANTS as readonly unknown[]).includes(o.variant))
+      || (o.kind === 'house' && o.variant !== undefined && !(TOWN_HOUSE_VARIANTS as readonly unknown[]).includes(o.variant))
+      || (o.kind === 'banner' && o.variant !== undefined && !isHex(o.variant))
+      || (o.towers !== undefined && typeof o.towers !== 'boolean')
       || (o.roofColor !== undefined && !isHex(o.roofColor))
       || (o.front !== undefined && !['n', 's', 'e', 'w'].includes(o.front))
       || (o.flowerBoxes !== undefined && typeof o.flowerBoxes !== 'boolean')
       || (o.kind === 'balcony' && (!isNum(o.w) || !isNum(o.d) || !isNum(o.height) || !['n', 's', 'e', 'w'].includes(o.stairs as string))));
     if (!Array.isArray(def.obstacles) || badObstacle) { errors.push(`${at}: invalid obstacle ${JSON.stringify(badObstacle)}`); continue; }
+    const badWall = def.obstacles.find(o => (o.kind === 'city_wall' || o.kind === 'parapet')
+      && (!isNum(o.w) || !isNum(o.d) || o.w <= 0 || o.d <= 0 || (o.height !== undefined && (!isNum(o.height) || o.height <= 0))
+        || (o.kind === 'parapet' && (o.height ?? 0) > TOWN_PARAPET_MAX_HEIGHT)));
+    if (badWall) {
+      errors.push(`${at}: ${badWall.kind} at (${badWall.x},${badWall.z}) needs w and d > 0${badWall.kind === 'parapet' ? ` and a height <= ${TOWN_PARAPET_MAX_HEIGHT}` : ''}`);
+      continue;
+    }
     const groundErrors = (ground: TownSceneDef['ground'] | undefined, label: string) => {
       const mix = ground?.mix;
       if (mix != null && (typeof mix.color !== 'string' || typeof mix.accent !== 'string' || !isNum(mix.coverage) || mix.coverage < 0 || mix.coverage > 1)) {
@@ -73,6 +83,16 @@ export function validateTownScenes(
           errors.push(`${at}: ${label}.square needs cx, cz, side > 0, rot, pattern herringbone and 3 hex tones`);
         } else if (sq.cx - reach < 0 || sq.cx + reach > def.size.w || sq.cz - reach < 0 || sq.cz + reach > def.size.h) {
           errors.push(`${at}: ${label}.square must lie inside the town`);
+        }
+      }
+      for (const paved of ground?.paved ?? []) {
+        const poly = paved?.poly;
+        if (!Array.isArray(poly) || poly.length < 3 || !poly.every(p => Array.isArray(p) && isNum(p[0]) && isNum(p[1]))
+          || !(TOWN_PAVED_PATTERNS as readonly unknown[]).includes(paved.pattern)
+          || !Array.isArray(paved.tones) || paved.tones.length !== 3 || !paved.tones.every(isHex)) {
+          errors.push(`${at}: ${label}.paved needs a poly of >= 3 numeric points, pattern herringbone or cobble and 3 hex tones`);
+        } else if (poly.some(([x, z]) => x < 0 || z < 0 || x > def.size.w || z > def.size.h)) {
+          errors.push(`${at}: ${label}.paved polygon must lie inside the town`);
         }
       }
       for (const path of ground?.paths ?? []) {
@@ -204,6 +224,11 @@ function validateDecor(
     || !(TOWN_GROUND_PATTERNS as readonly string[]).includes(skirt.ground.pattern)) {
     errors.push(`${at}: decor.skirt.ground needs base, accent and a valid pattern`);
   } else groundErrors(skirt.ground, 'decor.skirt.ground');
+  for (const region of skirt?.regions ?? []) {
+    if (!Array.isArray(region?.poly) || region.poly.length < 3 || !region.poly.every(p => Array.isArray(p) && isNum(p[0]) && isNum(p[1])) || !isHex(region.color)) {
+      errors.push(`${at}: decor.skirt.regions need a poly of >= 3 numeric points and a hex color`);
+    }
+  }
 
   const inside = (x: number, z: number) => x >= 0 && x <= size.w && z >= 0 && z <= size.h;
   const lowOnly = (kind: string) => TOWN_DECOR_LOW_KINDS.includes(kind);
