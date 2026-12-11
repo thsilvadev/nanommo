@@ -1,3 +1,4 @@
+import { isUUID } from 'class-validator';
 import { Injectable, Logger, BadRequestException, NotFoundException, ForbiddenException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, LessThan } from 'typeorm';
@@ -84,7 +85,9 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
   async getMarketOrders(itemId: string): Promise<MarketOrder[]> { return this.getSellOrders(itemId); }
   async getBuyOrders(_itemId: string): Promise<MarketOrder[]> { return []; }
 
-  async searchListings(filters: { query?: string; type?: string; tier?: string; minPrice?: string; maxPrice?: string; sort?: string; page?: string; pageSize?: string }): Promise<any> {
+  async searchListings(filters: { query?: string; type?: string; tier?: string; minPrice?: string; maxPrice?: string; sort?: string; page?: string; pageSize?: string; sellerCharacterId?: string }): Promise<any> {
+    const seller = filters.sellerCharacterId === undefined || filters.sellerCharacterId === '' ? null : String(filters.sellerCharacterId);
+    if (seller !== null && !isUUID(seller)) throw new BadRequestException('INVALID_SELLER');
     const query = String(filters.query ?? '').trim().toLocaleLowerCase();
     const type = String(filters.type ?? '').trim();
     const tier = filters.tier === undefined || filters.tier === '' ? null : Number(filters.tier);
@@ -94,7 +97,7 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
     const pageSize = Math.max(1, Math.min(50, Math.trunc(Number(filters.pageSize) || 20)));
     const sort = filters.sort === 'highest' ? 'highest' : 'lowest';
     const orders = await this.marketOrderRepo.find({
-      where: { type: 'sell', status: 'active' },
+      where: seller ? { type: 'sell', status: 'active', characterId: seller } : { type: 'sell', status: 'active' },
       order: sort === 'highest' ? { pricePerUnit: 'DESC', createdAt: 'ASC' } : { pricePerUnit: 'ASC', createdAt: 'ASC' },
       take: 5000,
     });
@@ -190,6 +193,7 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
     }));
     const character = await this.characterRepo.findOne({ where: { id: characterId } });
     if (character) void this.chatService.announceMarketListing(character.name, itemId, quantity, pricePerUnit, result.order.id);
+    await this.refreshTownEntry(characterId);
     return result;
   }
 
@@ -236,6 +240,7 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
       return { deal, buyerMail, sellerMail, buyerId: buyer.id, sellerId: seller.id, sellerName: seller.name };
     }));
     const deal = delivery.deal;
+    await this.refreshTownEntry(delivery.sellerId);
     try {
       await Promise.all([
         this.gateway.publishMailNewItem(delivery.buyerId, {
@@ -269,6 +274,7 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
       if (!order) throw new NotFoundException('Order not found or already completed');
       return this.releaseOrderEscrow(order, 'Market listing cancelled', manager);
     });
+    await this.refreshTownEntry(characterId);
     await this.publishMailArrivals(arrivals);
   }
 
@@ -347,8 +353,9 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
       const arrivals: Array<{ recipientId: string; mail: MailMessage }> = [];
       for (const order of legacyBuys) arrivals.push(...await this.releaseOrderEscrow(order, 'Legacy buy order escrow returned', manager));
       for (const order of due) arrivals.push(...await this.releaseOrderEscrow(order, 'Market listing expired', manager));
-      return { count: legacyBuys.length + due.length, arrivals };
+      return { count: legacyBuys.length + due.length, arrivals, sellers: [...new Set(due.map(order => order.characterId))] };
     });
+    for (const sellerId of result.sellers) await this.refreshTownEntry(sellerId);
     await this.publishMailArrivals(result.arrivals);
     return result.count;
   }

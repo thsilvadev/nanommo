@@ -40,9 +40,16 @@ function world() {
         return (characters.get(mapId)?.equipped ?? []).filter(e => slots.includes(e.slot))
           .map(e => ({ slot: e.slot, itemId: e.itemId, refinementLevel: e.instanceData?.refinementLevel ?? null }));
       }
+      // rowOf(): the shop sub-select (latest active sell listing expiry)
+      if (/^\s*SELECT \(SELECT max\(o\."expiresAt"\) FROM market_orders o/.test(sql)) {
+        assertShopFilter(sql);
+        return [{ shopUntil: characters.get(mapId)?.shopUntil ?? null }];
+      }
       // snapshot(): the roster rows, `equipment` as json_object_agg would build it (null when nothing is equipped)
       const visible = (sql.match(/e\.slot IN \(([^)]*)\)\) AS "equipment"/)?.[1] ?? '').split(',').map(s => s.trim().replace(/'/g, ''));
       assert.match(sql, /json_object_agg\(e\.slot, e\."instanceData"->'refinementLevel'\)[\s\S]*?AS "refinement"/);
+      assert.match(sql, /c\."shopTitle"/);
+      assertShopFilter(sql);
       return [...characters.values()]
         .filter(c => c.currentMapId === mapId && !c.travelIntent && !c.pendingMapTransition)
         .reverse()
@@ -50,6 +57,7 @@ function world() {
           const eq = (c.equipped ?? []).filter(e => visible.includes(e.slot));
           return {
             id: c.id, name: c.name, level: c.level, appearance: c.appearance, sex: c.sex, heightCm: c.heightCm, lastSeenAt: c.lastSeenAt,
+            shopTitle: c.shopTitle ?? null, shopUntil: c.shopUntil ?? null,
             inViewerParty: !!partyOf.get(c.id) && partyOf.get(c.id) === partyOf.get(viewerId),
             equipment: eq.length ? Object.fromEntries(eq.map(e => [e.slot, e.itemId])) : null,
             refinement: eq.some(e => e.instanceData?.refinementLevel != null) ? Object.fromEntries(eq.filter(e => e.instanceData?.refinementLevel != null).map(e => [e.slot, e.instanceData.refinementLevel])) : null,
@@ -65,6 +73,10 @@ function world() {
   const service = new TownRosterService(characterRepo, redis, dataService);
   const townEvents = () => published.filter(p => p.channel === 'gateway:map:presence' && p.payload.kind === 'town');
   return { service, add, online, characters, partyOf, hashes, townEvents };
+}
+
+function assertShopFilter(sql) {
+  assert.match(sql, /SELECT max\(o\."expiresAt"\)[\s\S]*?FROM market_orders o WHERE o\."characterId" = [^\s]+ AND o\.type = 'sell' AND o\.status = 'active' AND o\."expiresAt" > now\(\) AND o\."escrowedItemQuantity" > 0\) AS "shopUntil"/);
 }
 
 const tests = [];
@@ -463,6 +475,47 @@ test('arrival carries joinedAt (spawn aura on every client)', async () => {
   await w.service.syncCharacter('a', 'map_green_grounds_0');
   const join = w.townEvents().find(e => e.payload.event === 'town:join');
   assert.ok(join.payload.entry.joinedAt >= before);
+});
+
+test('shop: title + active listing gives the bubble, otherwise null', async () => {
+  const w = world();
+  const until = new Date(Date.UTC(2026, 11, 18, 12));
+  w.add('a', { shopTitle: 'Zé', shopUntil: until });
+  w.add('b', { shopTitle: 'Zé', shopUntil: null });
+  w.add('c', { shopTitle: null, shopUntil: until });
+  w.add('d');
+  const byId = Object.fromEntries((await w.service.snapshot(TOWN, 'a')).entries.map(e => [e.characterId, e]));
+  assert.deepEqual(byId.a.shop, { title: 'Zé', until: until.getTime() });
+  assert.equal(byId.b.shop, null, 'a title without an active listing shows nothing');
+  assert.equal(byId.c.shop, null, 'listings without a title show nothing');
+  assert.equal(byId.d.shop, null);
+  // shopUntil from the driver may arrive as a string
+  w.characters.get('a').shopUntil = until.toISOString();
+  const again = (await w.service.snapshot(TOWN, 'b')).entries.find(e => e.characterId === 'a');
+  assert.equal(again.shop.until, until.getTime());
+});
+
+test('shop: refresh republishes the entry, and shop: null after the last listing is gone', async () => {
+  const w = world();
+  const until = new Date(Date.UTC(2026, 11, 18, 12));
+  w.add('a', { shopTitle: 'Poções do Zé', shopUntil: until });
+  await w.service.refresh('a');
+  assert.deepEqual(w.townEvents().at(-1).payload.entry.shop, { title: 'Poções do Zé', until: until.getTime() });
+  w.characters.get('a').shopUntil = null; // the last listing sold out
+  await w.service.refresh('a');
+  const last = w.townEvents().at(-1).payload;
+  assert.equal(last.event, 'town:update');
+  assert.equal(last.entry.shop, null);
+});
+
+test('market source: every listing change republishes the seller town entry', () => {
+  const svc = fs.readFileSync(path.join(repo, 'apps/api/src/modules/market/market.service.ts'), 'utf8');
+  const body = name => svc.slice(svc.indexOf(`async ${name}(`), svc.indexOf('\n  async ', svc.indexOf(`async ${name}(`) + 10));
+  assert.match(svc, /private async refreshTownEntry\([\s\S]*?this\.townRoster\.refresh\(characterId\)[\s\S]*?catch[\s\S]*?logger\.warn/);
+  assert.match(body('placeSellOrder'), /refreshTownEntry\(characterId\)/);
+  assert.match(body('purchaseOrder'), /refreshTownEntry\(delivery\.sellerId\)/);
+  assert.match(body('cancelOrder'), /refreshTownEntry\(characterId\)/);
+  assert.match(body('expireOrders'), /refreshTownEntry\(/);
 });
 
 test('gateway source: town:move and town:emote are wired', () => {

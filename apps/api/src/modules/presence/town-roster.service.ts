@@ -59,9 +59,16 @@ interface RosterRow {
   equipment?: Record<string, string> | null;
   /** Visible slot -> stored refinementLevel (raw; normalised by refinementLevel()). */
   refinement?: Record<string, unknown> | null;
+  /** Player shop title; only shown with an active listing (`shopUntil`). */
+  shopTitle?: string | null;
+  /** Latest expiry among the character's active sell listings (null: none). */
+  shopUntil?: Date | string | null;
 }
 
 const VISIBLE_SLOTS_SQL = VISIBLE_EQUIPMENT_SLOTS.map((slot) => `'${slot}'`).join(', ');
+/** Latest expiry of a character's active sell listings: the shop bubble shows until then. */
+const shopUntilSql = (characterRef: string) =>
+  `SELECT max(o."expiresAt") FROM market_orders o WHERE o."characterId" = ${characterRef} AND o.type = 'sell' AND o.status = 'active' AND o."expiresAt" > now() AND o."escrowedItemQuantity" > 0`;
 
 type PresenceFields = Pick<Character, 'currentMapId' | 'travelIntent' | 'pendingMapTransition'>;
 
@@ -109,7 +116,8 @@ export class TownRosterService {
     const onlineIds = new Set(await this.redis.smembers(ONLINE_SET));
     // One narrow query; SQL pre-orders and limits, the same order is re-applied below.
     const rows: RosterRow[] = await this.characterRepo.query(
-      `SELECT c.id, c.name, c.level, c.appearance, c.sex, c."heightCm", c."lastSeenAt", c."dominantHand",
+      `SELECT c.id, c.name, c.level, c.appearance, c.sex, c."heightCm", c."lastSeenAt", c."dominantHand", c."shopTitle",
+              (${shopUntilSql('c.id')}) AS "shopUntil",
               (SELECT json_object_agg(e.slot, e."itemId") FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL})) AS "equipment",
               (SELECT json_object_agg(e.slot, e."instanceData"->'refinementLevel') FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL}) AND e."instanceData"->'refinementLevel' IS NOT NULL) AS "refinement",
               (vp."characterId" IS NOT NULL) AS "inViewerParty"
@@ -420,6 +428,7 @@ export class TownRosterService {
       offHandItemId: equipment.offHand ?? null,
       equipment,
       refinement,
+      shop: row.shopTitle && row.shopUntil && this.ms(row.shopUntil) > 0 ? { title: row.shopTitle, until: this.ms(row.shopUntil) } : null,
     };
   }
 
@@ -431,9 +440,14 @@ export class TownRosterService {
     const worn = (Array.isArray(rows) ? rows : []).filter((r) => r?.slot && r.itemId);
     const equipment = Object.fromEntries(worn.map((r) => [r.slot, r.itemId]));
     const refinement = Object.fromEntries(worn.map((r) => [r.slot, r.refinementLevel ?? null]));
+    // Without a title there is no bubble, so the listing lookup is skipped.
+    const shop: Array<{ shopUntil?: Date | string | null }> = c.shopTitle
+      ? await this.characterRepo.query(`SELECT (${shopUntilSql('$1::uuid')}) AS "shopUntil"`, [c.id]).catch(() => [])
+      : [];
     return {
       id: c.id, name: c.name, level: c.level, appearance: c.appearance ?? null, sex: c.sex ?? null, heightCm: c.heightCm ?? null,
       lastSeenAt: c.lastSeenAt, dominantHand: c.dominantHand ?? null, equipment, refinement,
+      shopTitle: c.shopTitle ?? null, shopUntil: (Array.isArray(shop) ? shop[0]?.shopUntil : null) ?? null,
     };
   }
 

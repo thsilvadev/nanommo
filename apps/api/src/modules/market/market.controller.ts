@@ -23,7 +23,7 @@ export class MarketController {
   }
 
   @Get('listings')
-  async searchListings(@Query() query: { query?: string; type?: string; tier?: string; minPrice?: string; maxPrice?: string; sort?: string; page?: string; pageSize?: string }) {
+  async searchListings(@Query() query: { query?: string; type?: string; tier?: string; minPrice?: string; maxPrice?: string; sort?: string; page?: string; pageSize?: string; sellerCharacterId?: string }) {
     return this.marketService.searchListings(query);
   }
 

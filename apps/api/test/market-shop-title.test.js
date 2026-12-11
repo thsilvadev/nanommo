@@ -32,4 +32,18 @@ const service = src('src/modules/market/market.service.ts');
 assert.match(service, /async setShopTitle\(characterId: string, raw: unknown\)[\s\S]*?normalizeShopTitle\(raw\)[\s\S]*?update\(\{ id: characterId \}, \{ shopTitle[\s\S]*?refreshTownEntry\(characterId/);
 assert.match(src('src/modules/market/market.module.ts'), /PresenceModule/);
 
+(async () => {
+  const { MarketService } = require('../dist/apps/api/src/modules/market/market.service');
+  let where = null;
+  const orderRepo = { find: async (options) => { where = options.where; return []; } };
+  const market = new MarketService(orderRepo, null, null, null, { getItemById: () => null }, null, null, null, null, null, null, null);
+  await assert.rejects(() => market.searchListings({ sellerCharacterId: 'not-a-uuid' }), (error) => error.getStatus?.() === 400);
+  await market.searchListings({ sellerCharacterId: '0b6f2d2e-6a0b-4d6e-9a7e-1f2a3b4c5d6e' });
+  assert.equal(where.characterId, '0b6f2d2e-6a0b-4d6e-9a7e-1f2a3b4c5d6e', 'seller filter reaches the query');
+  await market.searchListings({});
+  assert.equal(where.characterId, undefined, 'no seller filter by default');
+  assert.match(controller, /@Get\('listings'\)[\s\S]*?sellerCharacterId\?: string[\s\S]*?searchListings\(query\)/);
+  console.log('market-shop-title: seller filter validated');
+})().catch((error) => { console.error(error); process.exit(1); });
+
 console.log('market-shop-title: passed normalisation, limits, language filter and endpoint contract');
