@@ -1,4 +1,5 @@
 import { TownNav, balconyContains, balconyStairsFoot } from './town-nav';
+import { buildingContains, buildingDoorFacesCamera, buildingOf } from './town-building';
 import {
   TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
   type TownDecor, type TownSceneDef,
@@ -18,7 +19,16 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
  * errors (empty when valid). Shared by the API boot (DataService), the
  * catalogue validator script and the contract tests.
  */
-export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLike | null | undefined): string[] {
+export interface ValidateTownScenesOptions {
+  /** NPC ids that give quests (quests.json giverNpcId); only they may stand in a building. Omitted: that rule is skipped. */
+  questGiverIds?: ReadonlySet<string>;
+}
+
+export function validateTownScenes(
+  catalog: unknown,
+  mapsCatalog: MapsCatalogLike | null | undefined,
+  opts: ValidateTownScenesOptions = {},
+): string[] {
   const errors: string[] = [];
   const towns = (catalog as { towns?: TownSceneDef[] } | null)?.towns;
   if (!Array.isArray(towns)) return ['town_scenes.json must define a towns array'];
@@ -46,6 +56,8 @@ export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLik
         errors.push(`${at}: ${label}.mix needs color, accent and a coverage in 0..1`);
       }
     };
+    const buildingErrors = validateBuildings(def, at);
+    if (buildingErrors.length) { errors.push(...buildingErrors); continue; }
     groundErrors(def.ground, 'ground');
     if (def.decor != null) validateDecor(def.decor, def.size, at, errors, groundErrors);
     if (!isNum(def.spawn?.x) || !isNum(def.spawn?.z)) { errors.push(`${at}: spawn must have x/z`); continue; }
@@ -56,6 +68,18 @@ export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLik
     if (nav.freeCellCount() < TOWN_MIN_FREE_CELLS) errors.push(`${at}: only ${nav.freeCellCount()} free cells (< ${TOWN_MIN_FREE_CELLS})`);
     if (!free(def.spawn.x, def.spawn.z)) errors.push(`${at}: spawn is blocked`);
     const reach = nav.reachableFrom(def.spawn.x, def.spawn.z);
+
+    for (const o of def.obstacles) {
+      if (o.kind !== 'building') continue;
+      let inside = false;
+      const reachOut = Math.ceil(o.shape === 'round' ? o.r! : Math.hypot(o.w!, o.d!) / 2) + 1;
+      for (let cz = Math.floor(o.z - reachOut); cz <= Math.ceil(o.z + reachOut) && !inside; cz++) {
+        for (let cx = Math.floor(o.x - reachOut); cx <= Math.ceil(o.x + reachOut); cx++) {
+          if (buildingContains(o, cx + 0.5, cz + 0.5) && reach.has(cell(cx + 0.5, cz + 0.5))) { inside = true; break; }
+        }
+      }
+      if (!inside) errors.push(`${at}: building ${o.id} has no interior cell reachable from spawn (check the door)`);
+    }
 
     const pois = Array.isArray(def.pointsOfInterest) ? def.pointsOfInterest : [];
     if (pois.length < TOWN_MIN_POIS) errors.push(`${at}: ${pois.length} points of interest (< ${TOWN_MIN_POIS})`);
@@ -94,6 +118,15 @@ export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLik
         }
         continue;
       }
+      if (spot.interior != null) {
+        const building = buildingOf(def, spot.interior);
+        if (!building) errors.push(`${at}: NPC ${npcId} interior ${spot.interior} is not a building of this town`);
+        else if (!buildingContains(building, spot.x, spot.z)) errors.push(`${at}: NPC ${npcId} spot is not inside building ${spot.interior}`);
+        if (npcId === 'storage') errors.push(`${at}: NPC storage must stand outside (no interior)`);
+        else if (opts.questGiverIds && !opts.questGiverIds.has(npcId)) {
+          errors.push(`${at}: NPC ${npcId} is in building ${spot.interior} but gives no quest (only quest givers may be interior NPCs)`);
+        }
+      }
       if (!free(spot.x, spot.z)) errors.push(`${at}: NPC ${npcId} spot is blocked`);
       else if (!reach.has(cell(spot.x, spot.z))) errors.push(`${at}: NPC ${npcId} spot is unreachable from spawn`);
       if (!pois.some(p => Math.hypot(p.x - spot.x, p.z - spot.z) <= TOWN_NPC_POI_MAX_DIST)) {
@@ -101,6 +134,27 @@ export function validateTownScenes(catalog: unknown, mapsCatalog: MapsCatalogLik
       }
     }
     for (const npcId of Object.keys(spots)) if (!npcIds.has(npcId)) errors.push(`${at}: npcSpot ${npcId} is not an NPC of this town`);
+  }
+  return errors;
+}
+
+function validateBuildings(def: TownSceneDef, at: string): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const o of def.obstacles) {
+    if (o.kind !== 'building') continue;
+    const where = `${at}: building ${o.id}`;
+    if (typeof o.id !== 'string' || !o.id) errors.push(`${at}: building at (${o.x},${o.z}) needs an id`);
+    else if (ids.has(o.id)) errors.push(`${where} has a duplicate id`);
+    else ids.add(o.id);
+    if (o.shape !== 'rect' && o.shape !== 'round') errors.push(`${where} shape must be rect or round`);
+    else if (o.shape === 'round' ? !isNum(o.r) || o.r <= 0 : !isNum(o.w) || !isNum(o.d) || o.w <= 0 || o.d <= 0) {
+      errors.push(`${where} needs ${o.shape === 'round' ? 'r' : 'w and d'} > 0`);
+    }
+    if (!isNum(o.wallHeight) || o.wallHeight <= 0) errors.push(`${where} needs a wallHeight > 0`);
+    if (o.wallThickness != null && (!isNum(o.wallThickness) || o.wallThickness <= 0)) errors.push(`${where} wallThickness must be > 0`);
+    if (!isNum(o.door?.angleDeg) || !isNum(o.door?.width) || o.door.width <= 0) errors.push(`${where} needs a door { angleDeg, width > 0 }`);
+    else if (!buildingDoorFacesCamera(o)) errors.push(`${where} door must face screen-south (angleDeg within 45 deg of 45), got ${o.door.angleDeg}`);
   }
   return errors;
 }

@@ -2,7 +2,7 @@ import type { CharacterAppearance, Sex } from '../appearance';
 
 export const TOWN_OBSTACLE_KINDS = [
   'tree', 'tall_tree', 'fountain', 'house', 'hut', 'tent', 'pillar', 'pyramid_wall', 'lamp', 'rock', 'fence',
-  'balcony', 'tower', 'campfire', 'altar', 'well',
+  'balcony', 'tower', 'campfire', 'altar', 'well', 'building',
 ] as const;
 export type ObstacleKind = typeof TOWN_OBSTACLE_KINDS[number];
 
@@ -23,6 +23,18 @@ export interface TownObstacle {
    * `rot`): 'e' = +x, 'w' = -x, 's' = +z, 'n' = -z.
    */
   stairs?: TownStairsSide;
+  /** `building` only: unique within the town. */
+  id?: string;
+  /** `building` only: `rect` uses w/d/rot, `round` uses r. */
+  shape?: 'rect' | 'round';
+  /** `building` only: visible wall height (tower: total height). */
+  wallHeight?: number;
+  /** `building` only: wall thickness (default 0.5). */
+  wallThickness?: number;
+  /** `building` only: outward direction in world xz, degrees, 0 = +z, 90 = +x (npcSpots.facing convention). */
+  door?: { angleDeg: number; width: number };
+  style?: 'tower' | 'church' | 'tavern' | 'oca' | 'house';
+  roofColor?: string;
 }
 
 export type TownStairsSide = 'n' | 's' | 'e' | 'w';
@@ -93,7 +105,7 @@ export interface TownSceneDef {
    * `y` > 0 puts the NPC up on a `balcony` (the walk grid stays 2D: nobody
    * climbs; the NPC's POI sits by the stairs foot).
    */
-  npcSpots: Record<string, { x: number; z: number; facing: number; y?: number }>;
+  npcSpots: Record<string, { x: number; z: number; facing: number; y?: number; /** building id the NPC stands in */ interior?: string }>;
   pointsOfInterest: TownPoi[];
   spawn: { x: number; z: number };
   /** Visual-only scenery around the square; never in TownNav, POIs or the API. */

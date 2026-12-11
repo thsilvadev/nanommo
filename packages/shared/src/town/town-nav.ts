@@ -1,4 +1,5 @@
 import type { TownObstacle, TownSceneDef, TownStairsSide } from './town-scene.types';
+import { buildingCovers } from './town-building';
 
 /** Clearance added around every obstacle footprint when rasterising. */
 export const TOWN_OBSTACLE_CLEARANCE = 0.4;
@@ -33,6 +34,7 @@ const NEIGHBOURS: [number, number, number][] = [
 
 /** Footprint radius of a circular obstacle, or null when it is a `w×d` rectangle. */
 export function obstacleRadius(o: TownObstacle): number | null {
+  if (o.kind === 'building') return o.shape === 'round' ? (o.r ?? 1) : null;
   if (o.w != null && o.d != null) return null;
   return o.r ?? DEFAULT_RADIUS[o.kind] ?? 1;
 }
@@ -83,6 +85,7 @@ export function balconyStairsFoot(o: TownObstacle): { x: number; z: number } {
 }
 
 function obstacleCovers(o: TownObstacle, px: number, pz: number): boolean {
+  if (o.kind === 'building') return buildingCovers(o, px, pz, TOWN_OBSTACLE_CLEARANCE);
   const radius = obstacleRadius(o);
   if (radius != null) {
     const dx = px - o.x;

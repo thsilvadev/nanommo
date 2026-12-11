@@ -12,7 +12,8 @@ const read = rel => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
 const scenes = read('town_scenes.json');
 const maps = read('maps.json');
 
-const errors = validateTownScenes(scenes, maps);
+const questGiverIds = new Set(read('quests.json').quests.map(q => q.giverNpcId).filter(Boolean));
+const errors = validateTownScenes(scenes, maps, { questGiverIds });
 if (errors.length) {
   console.error(`town_scenes.json is invalid:\n- ${errors.join('\n- ')}`);
   process.exit(1);
