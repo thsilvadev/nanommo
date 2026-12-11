@@ -57,6 +57,12 @@ describe('TownSceneComponent', () => {
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
     const def = { mapId: 'map_town', size: { w: 72, h: 72 }, npcSpots: { blacksmith_loren: { x: 1, z: 1, facing: 0 } } } as unknown as TownSceneDef;
+    catalogStub = {
+      npcCatalog: signal<any[]>([{ id: 'blacksmith_loren', name: 'Loren' }, { id: 'william', name: 'William' }]),
+      npcVendor: signal<any>({ id: 'william', name: 'William' }),
+      maps: signal<any[]>([{ id: 'map_town', npcIds: ['william', 'blacksmith_loren'] }, { id: 'map_kwaioua_taba', npcIds: ['paje_piata'] }]),
+      load: async () => undefined,
+    };
     TestBed.configureTestingModule({
       imports: [TownSceneComponent],
       providers: [
@@ -71,10 +77,12 @@ describe('TownSceneComponent', () => {
         { provide: CharacterStore, useValue: { character: signal({ id: 'hero' }) } },
         { provide: PartyStore, useValue: { members: signal([]) } },
         { provide: ServerClockService, useValue: { now: () => 123 } },
-        { provide: CatalogService, useValue: { npcCatalog: signal([{ id: 'blacksmith_loren', name: 'Loren' }, { id: 'william', name: 'William' }]), maps: signal([{ id: 'map_town', npcIds: ['william', 'blacksmith_loren'] }, { id: 'map_kwaioua_taba', npcIds: ['paje_piata'] }]) } },
+        { provide: CatalogService, useValue: catalogStub },
       ],
     });
   });
+
+  let catalogStub: any;
 
   async function create() {
     const fixture = TestBed.createComponent(TownSceneComponent);
@@ -138,6 +146,26 @@ describe('TownSceneComponent', () => {
   it("hands the runtime the current map's npcIds (who is in this town, wanderers included)", async () => {
     await create();
     expect(init!.npcIds).toEqual(['william', 'blacksmith_loren']);
+  });
+
+  it('waits for the catalogue: maps empty at mount but filled by load() still gives William to the runtime', async () => {
+    const maps = catalogStub.maps;
+    maps.set([]);
+    catalogStub.load = async () => { maps.set([{ id: 'map_town', npcIds: ['william', 'blacksmith_loren'] }]); };
+    await create();
+    expect(init!.npcIds).toEqual(['william', 'blacksmith_loren']);
+  });
+
+  it("names the vendor NPC (William lives in npc_vendor.json) without overriding npc_catalog names", async () => {
+    catalogStub.npcCatalog.set([{ id: 'blacksmith_loren', name: 'Loren' }]);
+    catalogStub.npcVendor.set({ id: 'william', name: 'william', locales: { 'en-US': { name: 'William' }, 'pt-BR': { name: 'William' } } });
+    await create();
+    expect(init!.npcNames['william']).toBe('William');
+    expect(init!.npcNames['blacksmith_loren']).toBe('Loren');
+    catalogStub.npcCatalog.set([{ id: 'william', name: 'Guilherme' }]);
+    init = null;
+    await create();
+    expect(init!.npcNames['william']).toBe('Guilherme');
   });
 
   it('a click on William (walking) emits npcSelected at once and walks to 1.6 short of where he is now', async () => {

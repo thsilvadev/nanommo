@@ -60,8 +60,10 @@ limite automático de personagens desenhados.
 | Sierra | 200 (limite 60) | padrão | 54.2 | 13.3 | 11.1 | 472 | 1.20M | 524 / 1.14M | 60/201 |
 | Sierra | 200 (limite 60) | máx | 55.0 | 13.8 | 11.7 | 563 | 1.21M | 567 / 1.22M | 60/201 |
 
-O cenário sozinho fica dentro do orçamento em todas as cidades (≤ 215k triângulos, ≤ 251 calls no zoom máximo
-contando instâncias e o chão contínuo; ≤ 155 no zoom padrão) e a 60 fps.
+Sem personagens, todas as cidades ficam a 60 fps com ≤ 215k triângulos. A coluna de calls inclui os NPCs e o
+próprio personagem: no zoom padrão são ≤ 155, mas no zoom máximo Sierra e Caelum chegam a 248–251, acima dos ~150 da
+spec §2.5 para o cenário. O excesso vem sobretudo das malhas de NPCs e de personagens, que já existiam antes da S5; o
+decor em si é um `InstancedMesh` por kind.
 
 ## Antes e depois do LOD estendido (passo 6)
 
@@ -99,8 +101,9 @@ Registrado como está, sem mais remendos nesta sessão:
   então 200 dão ~3.3M no passe principal e até ~3M na sombra: ~6M por quadro numa GT1. Com 60 personagens (limite do
   celular) são 1.2M + 1.1M e o fps vai a ~55.
 - **Por que Sierra e o zoom máximo ganham menos com o LOD:** no zoom máximo quase todos estão a < 45 m e dentro do
-  frustum (LOD cheio: animam a cada quadro e projetam sombra); ninguém passa de 90 m numa cidade de 72 m, então o pose
-  congelado quase nunca entra. O spawn de Sierra fica no meio da praça: mesmo no zoom padrão, 924 calls de sombra
+  frustum (LOD cheio: animam a cada quadro e projetam sombra); numa cidade de 72 m a diagonal tem ~102 m, então só com o alvo
+  da câmera num canto o canto oposto passa de 2 × `TOWN_LOD_DISTANCE` (90 m), onde os personagens congelados continuam
+  andando num pose parado; fora isso o pose congelado quase nunca entra. O spawn de Sierra fica no meio da praça: mesmo no zoom padrão, 924 calls de sombra
   contra 437–594 nas outras cidades.
 - **O que falta é o passe principal desenhar quem está fora da tela.** As malhas skinned têm
   `frustumCulled = false` (padrão para skinned: a caixa de culling não acompanha a animação), então os ~200 personagens entram no passe

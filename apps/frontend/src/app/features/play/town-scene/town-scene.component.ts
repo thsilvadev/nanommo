@@ -273,12 +273,17 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       if (!this.env.webglAvailable()) throw new Error('WebGL is not available');
       const def = await this.env.loadScene(mapId);
       if (!def) throw new Error(`No town scene for ${mapId}`);
+      // On a cold reload straight into a town the catalogue may still be loading (the promise is cached).
+      await this.catalog.load?.().catch(() => undefined);
       if (generation !== this.generation || this.destroyed) return;
       const npcIds: string[] = this.catalog.maps?.().find((m: { id?: string }) => m?.id === mapId)?.npcIds ?? [];
       const npcNames: Record<string, string> = {};
       for (const npc of this.catalog.npcCatalog?.() ?? []) {
         if (npc?.id) npcNames[npc.id] = this.locale.localized(npc, 'name', npc.name) || npc.id;
       }
+      // William lives in npc_vendor.json, not npc_catalog.json; npc_catalog names win on a clash.
+      const vendor = this.catalog.npcVendor?.();
+      if (vendor?.id && !npcNames[vendor.id]) npcNames[vendor.id] = this.locale.localized(vendor, 'name', vendor.name) || vendor.id;
       // The render loop (requestAnimationFrame), its ResizeObserver and model loads run outside
       // the Angular zone: inside it, every frame triggered change detection of the whole app.
       const runtime = await this.zone.runOutsideAngular(() => this.env.createRuntime(this.hostRef.nativeElement, {

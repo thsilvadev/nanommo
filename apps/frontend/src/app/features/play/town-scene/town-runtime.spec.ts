@@ -183,6 +183,17 @@ describe('TownRuntime (real WebGL)', () => {
     expect(rt.effectCount()).toBe(1);
   });
 
+  it('over the draw cap, no aura for who joins or leaves while hidden (the self is always drawn)', async () => {
+    const rt = await start([entry('hero'), entry('a'), entry('b')], 'hero');
+    (rt as any).drawCap = 1;
+    rt.setCharacters([entry('hero'), entry('a'), entry('b'), entry('c', { joinedAt: NOW - 100 })], 'hero');
+    expect(rt.effectCount()).toBe(0); // c is beyond the cap: hidden, so no aura
+    await rt.settled(); // a frame hides c
+    const before = rt.effectCount();
+    rt.setCharacters([entry('hero'), entry('a'), entry('b')], 'hero');
+    expect(rt.effectCount()).toBe(before + 1); // only the delayed removal, no aura (with it: +2)
+  });
+
   it('awake character has no dead progress', async () => {
     const rt = await start([entry('hero')], 'hero');
     expect(rt.deadProgressOf('hero')).toBeNull();
@@ -346,7 +357,8 @@ describe('TownRuntime (real WebGL)', () => {
       rt.setVases(placed);
       rt.renderNow();
       expect(rt.pick(140, 294)).toEqual({ kind: 'vase', id: 'v000' });
-      const before = rt.effectCount();
+      await rt.settled(); // a frame hides c
+    const before = rt.effectCount();
       expect(rt.breakVase('v000', 'hero', true)).toEqual([placed[0].x, placed[0].z]);
       expect(rt.effectCount()).toBe(before + 1);
       expect(rt.animationOf('hero')).toBe('Attack');

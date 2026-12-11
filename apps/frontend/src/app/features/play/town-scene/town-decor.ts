@@ -116,7 +116,8 @@ function zoneLayout(def: TownSceneDef, zone: TownDecorZone): DecorInstance[] {
       const x = x0 + rng.next() * (x1 - x0), z = z0 + rng.next() * (z1 - z0);
       if (!shape.contains(x, z) || (!low && inSquare(def, x, z)) || !clear(x, z, scatter.minGap)) continue;
       const k = key(Math.floor(x / cell), Math.floor(z / cell));
-      grid.set(k, [...(grid.get(k) ?? []), { x, z, gap: scatter.minGap }]);
+      const cellList = grid.get(k);
+      if (cellList) cellList.push({ x, z, gap: scatter.minGap }); else grid.set(k, [{ x, z, gap: scatter.minGap }]);
       const [smin, smax] = scatter.scale;
       out.push({ kind: scatter.kind, x, z, rotY: rng.next() * Math.PI * 2, scale: smin + rng.next() * (smax - smin), tint: scatter.tint ?? null });
       placed++;
@@ -229,7 +230,10 @@ export function buildTownDecor(def: TownSceneDef): TownDecorBuilt {
   let disposed = false;
 
   const byKind = new Map<string, DecorInstance[]>();
-  for (const item of decorLayout(def)) byKind.set(item.kind, [...(byKind.get(item.kind) ?? []), item]);
+  for (const item of decorLayout(def)) {
+    const list = byKind.get(item.kind);
+    if (list) list.push(item); else byKind.set(item.kind, [item]);
+  }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const color = new THREE.Color();
   const addKind = (kind: string, geometry: THREE.BufferGeometry, items: DecorInstance[]) => {

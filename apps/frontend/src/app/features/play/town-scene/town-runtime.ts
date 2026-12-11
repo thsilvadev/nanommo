@@ -293,11 +293,13 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const leaving = entries.length > 0;
     for (const [id, character] of this.characters) {
       if (!wanted.has(id) || character.opts.self !== (id === selfId)) {
-        if (!wanted.has(id) && leaving && this.active) this.vanish(character);
+        // A character the draw cap hides leaves without an aura (nobody sees it go).
+        if (!wanted.has(id) && leaving && this.active) this.vanish(character, character.object3d.visible);
         else character.dispose();
         this.characters.delete(id);
       }
     }
+    const joinAuras: { id: string; x: number; z: number; colour: string }[] = [];
     for (const entry of entries) {
       const existing = this.characters.get(entry.characterId);
       if (existing && existing.entry.sex === entry.sex && JSON.stringify(existing.entry.appearance) === JSON.stringify(entry.appearance)) {
@@ -312,8 +314,13 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const justJoined = entry.joinedAt != null && now - entry.joinedAt < JOIN_AURA_WINDOW_MS;
       if (!existing && (this.populated || justJoined)) {
         const pose = this.pose(entry);
-        this.aura(pose.x, pose.z, character.opts.self ? '#ffd36a' : '#9fd8ff');
+        joinAuras.push({ id: entry.characterId, x: pose.x, z: pose.z, colour: character.opts.self ? '#ffd36a' : '#9fd8ff' });
       }
+    }
+    if (joinAuras.length) {
+      // Over the cap, only characters in the drawn set get their aura.
+      const drawn = this.characters.size > this.drawCap ? this.drawnSet(this.init.now()) : null;
+      for (const a of joinAuras) if (!drawn || drawn.has(a.id)) this.aura(a.x, a.z, a.colour);
     }
     if (entries.length > 0) this.populated = true;
     this.applySelection();
@@ -703,9 +710,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   }
 
   /** A character that left: aura where it stood, and it disappears halfway through it. */
-  private vanish(character: TownCharacter): void {
+  private vanish(character: TownCharacter, withAura = true): void {
     const at = character.object3d.position;
-    this.aura(at.x, at.z, '#9fd8ff');
+    if (withAura) this.aura(at.x, at.z, '#9fd8ff');
     this.addEffect(new THREE.Group(), TOWN_AURA_MS / 2, () => undefined, () => character.dispose());
   }
 
