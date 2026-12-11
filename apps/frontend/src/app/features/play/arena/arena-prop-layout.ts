@@ -8,6 +8,7 @@
  * Only flat props (leaves, pebbles) may lie inside the battle band; everything
  * that stands up stays behind or in front of the grid.
  */
+import type { SceneryKind } from '../../../shared/scenery/scenery-geometry';
 import type { ArenaRegionId } from './arena-region';
 import { ARENA_FLAT_HALF_DEPTH_M } from './arena-terrain';
 
@@ -16,8 +17,7 @@ export const ARENA_PROP_PERIOD_M = 180;
 export const ARENA_TRUNK_HEIGHT_M = 30;
 
 /** Procedural kinds (built in arena-props) and modelled kinds (`MODEL_PROPS`, loaded from props.glb). */
-export type ArenaPropKind = 'rock' | 'block' | 'bush' | 'log' | 'twig' | 'leaf' | 'pebble' | 'palm' | 'post'
-  | 'fern' | 'shrub' | 'tuft' | 'flowers' | 'stump' | 'deadtree' | 'mossrock' | 'trunk' | 'bigleaf' | 'sprout' | 'column' | 'slab' | 'hill' | 'blossom' | 'crag' | 'peak' | 'snow' | 'shell' | 'starfish' | 'arch' | 'wall' | 'drum' | 'frostrock' | 'shard' | 'puddle' | 'tree' | 'fence' | 'knoll';
+export type ArenaPropKind = SceneryKind;
 /** Kinds drawn from `assets/arena/props.glb` (tools/arena-assets/build-arena-props.mjs): colours baked per vertex, tinted per instance. */
 export const MODEL_PROPS: ReadonlySet<ArenaPropKind> = new Set(['fern', 'shrub', 'tuft', 'flowers', 'stump', 'deadtree', 'mossrock']);
 export interface ArenaPropSpec {
