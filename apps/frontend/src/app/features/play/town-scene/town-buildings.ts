@@ -1,0 +1,509 @@
+/**
+ * Building meshes by style (spec §5.3, §7): walls with a door gap, a roof, a
+ * floor and, for the Outpost tower, a furnished interior. Built in the
+ * obstacle's local frame: town-world places the group at (x, 0, z) with
+ * rotation.y = rot, the inverse of TownNav's world → local map R(+rot).
+ *
+ * Every mesh carries `userData.buildingId` and `userData.part`. Parts that
+ * dissolve on reveal (`roof`, `wall-front`) draw with materials cloned for this
+ * building and made fadeable; the rest share the town's material cache.
+ */
+import * as THREE from 'three';
+import { buildingDoorCenter, type TownObstacle } from '@nanommo/shared';
+import { makeFadeable } from './town-fade';
+
+/**
+ * - `wall-front`: wall facing the camera (outward normal · (1,1)/√2 > 0); dissolves on reveal.
+ * - `wall-base`: the tower's camera-side shell below 1 m; stays so the outline reads.
+ * - `wall-back`: the other walls; always opaque.
+ */
+export type BuildingPart = 'roof' | 'wall-front' | 'wall-base' | 'wall-back' | 'interior' | 'floor';
+
+/** Name of the tower brazier's light; town-world adds it to the campfire flicker. */
+export const BUILDING_BRAZIER_LIGHT = 'building-brazier-light';
+
+type MatFn = (color: string, extra?: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial;
+type GeoFn = <T extends THREE.BufferGeometry>(g: T) => T;
+type OwnFn = <T extends { dispose(): void }>(item: T) => T;
+
+export interface BuildingPalette { wall: string; roof: string; wood: string; stone: string; thatch: string }
+export interface BuildingCtx { mat: MatFn; geo: GeoFn; own: OwnFn; palette?: BuildingPalette }
+
+const DEFAULT_PALETTE: BuildingPalette = { wall: '#d8c39a', roof: '#a8553a', wood: '#7a5636', stone: '#9a9487', thatch: '#c9a85e' };
+const DEFAULT_THICKNESS = 0.5;
+/** The tower's camera-side shell keeps this much (m) when it dissolves. */
+const TOWER_BASE_HEIGHT = 1;
+/** Radial segments of a full circle (the tower is 90 m tall: keep it low). */
+const ROUND_SEGMENTS = 20;
+const DOUBLE = { side: THREE.DoubleSide } as const;
+const FADE_PARTS: ReadonlySet<BuildingPart> = new Set(['roof', 'wall-front']);
+
+const STYLE_WALL_HEIGHT: Record<NonNullable<TownObstacle['style']>, number> = { tower: 90, church: 6.5, tavern: 4.2, house: 3.6, oca: 2.4 };
+
+interface Kit {
+  o: TownObstacle;
+  p: BuildingPalette;
+  geo: GeoFn;
+  /** Shared material (opaque parts). */
+  mat: MatFn;
+  /** Material for a part: fadeable clone (per building) for roof / wall-front, shared otherwise. */
+  partMat(part: BuildingPart, color: string, extra?: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial;
+  /** Adds a tagged mesh to `parent`. */
+  add(parent: THREE.Object3D, part: BuildingPart, geometry: THREE.BufferGeometry, material: THREE.Material, name?: string): THREE.Mesh;
+  /** Rotation (rad) of the obstacle. */
+  rot: number;
+}
+
+export function buildBuilding(o: TownObstacle, ctx: BuildingCtx): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'obstacle:building';
+  g.userData['buildingId'] = o.id;
+  const clones = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  const kit: Kit = {
+    o,
+    p: ctx.palette ?? DEFAULT_PALETTE,
+    geo: ctx.geo,
+    mat: ctx.mat,
+    rot: ((o.rot ?? 0) * Math.PI) / 180,
+    partMat(part, color, extra) {
+      const shared = ctx.mat(color, extra);
+      if (!FADE_PARTS.has(part)) return shared;
+      let clone = clones.get(shared);
+      if (!clone) { clone = ctx.own(shared.clone()); makeFadeable(clone); clones.set(shared, clone); }
+      return clone;
+    },
+    add(parent, part, geometry, material, name) {
+      const m = new THREE.Mesh(geometry, material);
+      m.name = name ?? part;
+      m.userData['buildingId'] = o.id;
+      m.userData['part'] = part;
+      parent.add(m);
+      return m;
+    },
+  };
+  if (o.shape === 'round') buildRound(g, kit);
+  else buildRect(g, kit);
+  return g;
+}
+
+/** Unique fadeable materials of a built building (its roof and wall-front parts), for the fade entry. */
+export function buildingFadeMaterials(root: THREE.Object3D): THREE.Material[] {
+  const out = new Set<THREE.Material>();
+  root.traverse(c => {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh || !FADE_PARTS.has(m.userData['part'])) return;
+    for (const material of Array.isArray(m.material) ? m.material : [m.material]) out.add(material);
+  });
+  return [...out];
+}
+
+// ---------------------------------------------------------------- frames
+
+/** Local direction angle (0 = +z, π/2 = +x) is on the camera side when its world normal · (1,1)/√2 > 0. */
+function facesCamera(kit: Kit, localAngle: number): boolean {
+  return Math.cos(localAngle + kit.rot - Math.PI / 4) > 1e-6;
+}
+
+/** World offset → local (TownNav's R(+rot)). */
+function toLocal(kit: Kit, dx: number, dz: number): [number, number] {
+  const c = Math.cos(kit.rot);
+  const s = Math.sin(kit.rot);
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
+/** Door frame: a group named `door` at the door centre (outer wall face), its +z pointing out. */
+function doorGroup(kit: Kit, parent: THREE.Object3D, lx: number, lz: number, angle: number): THREE.Group {
+  const door = new THREE.Group();
+  door.name = 'door';
+  door.userData['buildingId'] = kit.o.id;
+  door.position.set(lx, 0, lz);
+  door.rotation.y = angle;
+  parent.add(door);
+  return door;
+}
+
+const wallThickness = (o: TownObstacle) => o.wallThickness ?? DEFAULT_THICKNESS;
+const wallHeightOf = (o: TownObstacle) => o.wallHeight ?? o.height ?? STYLE_WALL_HEIGHT[o.style ?? 'house'];
+
+function wallColor(kit: Kit): string {
+  switch (kit.o.style) {
+    case 'tower': case 'church': return kit.p.stone;
+    case 'oca': return kit.p.thatch;
+    default: return kit.p.wall;
+  }
+}
+function roofColor(kit: Kit): string {
+  return kit.o.roofColor ?? (kit.o.style === 'oca' ? kit.p.thatch : kit.p.roof);
+}
+function floorColor(kit: Kit): string {
+  switch (kit.o.style) {
+    case 'church': return kit.p.stone;
+    case 'oca': return '#7a5a3a';
+    default: return kit.p.wood;
+  }
+}
+
+// ---------------------------------------------------------------- rect
+
+function buildRect(g: THREE.Group, kit: Kit): void {
+  const { o, geo } = kit;
+  const w = o.w ?? 6;
+  const d = o.d ?? 6;
+  const t = wallThickness(o);
+  const h = wallHeightOf(o);
+  const color = wallColor(kit);
+
+  // Door centre in the local frame and the wall it sits on.
+  let doorWall: 'x+' | 'x-' | 'z+' | 'z-' | null = null;
+  let doorAlong = 0;
+  let doorX = 0;
+  let doorZ = 0;
+  if (o.door) {
+    const c = buildingDoorCenter(o);
+    [doorX, doorZ] = toLocal(kit, c.x - o.x, c.z - o.z);
+    if (Math.abs(Math.abs(doorX) - w / 2) < 1e-3) { doorWall = doorX > 0 ? 'x+' : 'x-'; doorAlong = doorZ; }
+    else { doorWall = doorZ > 0 ? 'z+' : 'z-'; doorAlong = doorX; }
+  }
+  const doorW = o.door?.width ?? 0;
+  const doorH = Math.min(h - 0.5, 2.8);
+
+  const walls: Array<{ id: 'x+' | 'x-' | 'z+' | 'z-'; angle: number; len: number }> = [
+    { id: 'z+', angle: 0, len: w },
+    { id: 'z-', angle: Math.PI, len: w },
+    { id: 'x+', angle: Math.PI / 2, len: d - 2 * t },
+    { id: 'x-', angle: -Math.PI / 2, len: d - 2 * t },
+  ];
+  for (const wall of walls) {
+    const part: BuildingPart = facesCamera(kit, wall.angle) ? 'wall-front' : 'wall-back';
+    const material = kit.partMat(part, color);
+    const alongX = wall.id[0] === 'z';
+    const offset = (alongX ? d : w) / 2 - t / 2;
+    const sign = wall.id[1] === '+' ? 1 : -1;
+    // Pieces along the wall: [from, to, y0, y1].
+    const pieces: Array<[number, number, number, number]> = [];
+    const half = wall.len / 2;
+    if (doorWall === wall.id) {
+      const a = Math.max(-half, doorAlong - doorW / 2);
+      const b = Math.min(half, doorAlong + doorW / 2);
+      pieces.push([-half, a, 0, h], [b, half, 0, h], [a, b, doorH, h]);
+    } else {
+      pieces.push([-half, half, 0, h]);
+    }
+    for (const [from, to, y0, y1] of pieces) {
+      const len = to - from;
+      if (len <= 1e-3 || y1 - y0 <= 1e-3) continue;
+      const box = geo(new THREE.BoxGeometry(alongX ? len : t, y1 - y0, alongX ? t : len));
+      const m = kit.add(g, part, box, material, `wall:${wall.id}`);
+      const mid = (from + to) / 2;
+      if (alongX) m.position.set(mid, (y0 + y1) / 2, sign * offset); else m.position.set(sign * offset, (y0 + y1) / 2, mid);
+    }
+    if (doorWall === wall.id) {
+      const [dx, dz] = alongX ? [doorAlong, sign * (d / 2)] : [sign * (w / 2), doorAlong];
+      rectDoorFrame(kit, doorGroup(kit, g, dx, dz, wall.angle), part, doorW, doorH, t);
+    }
+  }
+
+  // Floor.
+  const floor = kit.add(g, 'floor', geo(new THREE.BoxGeometry(w - 2 * t, 0.06, d - 2 * t)), kit.mat(floorColor(kit)));
+  floor.position.y = 0.03;
+
+  // Roof by style, over the walls with an overhang.
+  const overhang = 0.4;
+  const rw = w + 2 * overhang;
+  const rd = d + 2 * overhang;
+  const short = Math.min(rw, rd);
+  const roofMat = kit.partMat('roof', roofColor(kit), DOUBLE);
+  const roof = o.style === 'tavern'
+    ? kit.add(g, 'roof', geo(gableRoof(rw, rd, short * 0.5)), roofMat)
+    : o.style === 'oca'
+      ? kit.add(g, 'roof', geo(gableRoof(rw, rd, short * 0.75)), roofMat)
+      : kit.add(g, 'roof', geo(pyramidRoof(rw, rd, short * (o.style === 'church' ? 0.85 : 0.45))), roofMat);
+  roof.position.y = h - 0.12;
+  if (o.style === 'tavern' || o.style === 'oca') {
+    // Close the gable ends under the slopes.
+    const alongX = rw >= rd;
+    const end = geo(gableEnd(alongX ? d : w, alongX ? rd : rw, short * (o.style === 'oca' ? 0.75 : 0.5)));
+    for (const side of [-1, 1]) {
+      const angle = alongX ? side * Math.PI / 2 : (side > 0 ? 0 : Math.PI);
+      const part: BuildingPart = facesCamera(kit, angle) ? 'wall-front' : 'wall-back';
+      const m = kit.add(g, part, end, kit.partMat(part, color, DOUBLE), 'gable-end');
+      m.position.y = h - 0.12;
+      if (alongX) { m.rotation.y = Math.PI / 2; m.position.x = side * (w / 2 - t / 2); } else m.position.z = side * (d / 2 - t / 2);
+    }
+  }
+}
+
+/** Two jambs and a lintel (wood) round the door gap, in the door group's frame. */
+function rectDoorFrame(kit: Kit, door: THREE.Group, part: BuildingPart, width: number, height: number, t: number): void {
+  const wood = kit.partMat(part, kit.p.wood);
+  const jamb = kit.geo(new THREE.BoxGeometry(0.18, height, t + 0.08));
+  for (const side of [-1, 1]) kit.add(door, part, jamb, wood, 'door-jamb').position.set(side * (width / 2 + 0.09), height / 2, -t / 2);
+  kit.add(door, part, kit.geo(new THREE.BoxGeometry(width + 0.36, 0.2, t + 0.08)), wood, 'door-lintel').position.set(0, height + 0.1, -t / 2);
+}
+
+function flatTriangles(positions: number[]): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Four slopes to one apex over a w×d rectangle (base at y = 0). */
+function pyramidRoof(w: number, d: number, h: number): THREE.BufferGeometry {
+  const a = w / 2;
+  const b = d / 2;
+  const c = [[-a, 0, -b], [a, 0, -b], [a, 0, b], [-a, 0, b]];
+  const apex = [0, h, 0];
+  const tris: number[][] = [];
+  for (let i = 0; i < 4; i++) tris.push(c[i], apex, c[(i + 1) % 4]);
+  return flatTriangles(tris.flat());
+}
+
+/** Two slopes meeting at a ridge along the longer side (open ends). */
+function gableRoof(w: number, d: number, h: number): THREE.BufferGeometry {
+  const alongX = w >= d;
+  const a = (alongX ? w : d) / 2;
+  const b = (alongX ? d : w) / 2;
+  const P = (u: number, y: number, v: number) => (alongX ? [u, y, v] : [v, y, u]);
+  const c1 = P(-a, 0, -b), c2 = P(a, 0, -b), c3 = P(a, 0, b), c4 = P(-a, 0, b);
+  const r1 = P(-a, h, 0), r2 = P(a, h, 0);
+  return flatTriangles([c1, r1, r2, c1, r2, c2, c3, r2, r1, c3, r1, c4].flat());
+}
+
+/** Triangle closing a gable end (XY plane, x across `span`), shaped to the roof slope over `roofSpan`. */
+function gableEnd(span: number, roofSpan: number, roofH: number): THREE.BufferGeometry {
+  const half = span / 2;
+  const at = (x: number) => roofH * (1 - Math.abs(x) / (roofSpan / 2)) - 0.03;
+  return flatTriangles([-half, 0, 0, half, 0, 0, half, at(half), 0, -half, 0, 0, half, at(half), 0, 0, at(0), 0, -half, 0, 0, 0, at(0), 0, -half, at(-half), 0]);
+}
+
+// ---------------------------------------------------------------- round
+
+interface Arc { a0: number; a1: number }
+
+/** Local angles (rad, 0 = +z) of the camera-side half circle: world angles (-45°, 135°). */
+function frontArc(kit: Kit): Arc {
+  return { a0: -Math.PI / 4 - kit.rot, a1: (3 * Math.PI) / 4 - kit.rot };
+}
+
+/**
+ * One slice of a hollow, possibly tapering shell between angles and heights:
+ * an outer and an inner open cylinder (double-sided material).
+ */
+function shellSlice(
+  kit: Kit, parent: THREE.Object3D, part: BuildingPart, material: THREE.Material,
+  outer: { r0: number; r1: number }, t: number, y0: number, y1: number, outerArc: Arc, innerArc: Arc = outerArc,
+): void {
+  const h = y1 - y0;
+  if (h <= 1e-3) return;
+  for (const [arc, rb, rt, name] of [[outerArc, outer.r0, outer.r1, 'shell-outer'], [innerArc, outer.r0 - t, outer.r1 - t, 'shell-inner']] as const) {
+    const len = arc.a1 - arc.a0;
+    if (len <= 1e-4) continue;
+    const segs = Math.max(2, Math.round((ROUND_SEGMENTS * len) / (2 * Math.PI)));
+    const m = kit.add(parent, part, kit.geo(new THREE.CylinderGeometry(rt, rb, h, segs, 1, true, arc.a0, len)), material, name);
+    m.position.y = y0 + h / 2;
+  }
+}
+
+/** Flat ring sector (top of a cut shell) at height y between radii. */
+function ringCap(kit: Kit, parent: THREE.Object3D, part: BuildingPart, material: THREE.Material, ri: number, ro: number, y: number, arc: Arc): void {
+  const len = arc.a1 - arc.a0;
+  const segs = Math.max(2, Math.round((ROUND_SEGMENTS * len) / (2 * Math.PI)));
+  // RingGeometry angle a (from +x, CCW in XY) lands at local angle θ = π/2 - a after rotation.x = +π/2.
+  const m = kit.add(parent, part, kit.geo(new THREE.RingGeometry(ri, ro, segs, 1, Math.PI / 2 - arc.a1, len)), material, 'shell-cap');
+  m.rotation.x = Math.PI / 2;
+  m.position.y = y;
+}
+
+function buildRound(g: THREE.Group, kit: Kit): void {
+  const { o } = kit;
+  const r = o.r ?? 4;
+  const t = wallThickness(o);
+  const h = wallHeightOf(o);
+  const tower = o.style === 'tower';
+  const color = wallColor(kit);
+  const front = frontArc(kit);
+  const back: Arc = { a0: front.a1, a1: front.a0 + 2 * Math.PI };
+  const doorWidth = o.door?.width ?? 0;
+  const doorAngle = o.door ? (o.door.angleDeg * Math.PI) / 180 - kit.rot : 0;
+  // Bring the door angle into the front arc's range.
+  const delta = o.door ? front.a0 + ((((doorAngle - front.a0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) : 0;
+  const gapOuter = o.door ? Math.asin(Math.min(1, doorWidth / 2 / r)) : 0;
+  const gapInner = o.door ? Math.asin(Math.min(1, doorWidth / 2 / (r - t))) : 0;
+  const doorSpring = tower ? 2.4 : Math.min(h - 0.5, 2.6);
+  const doorTop = tower ? doorSpring + doorWidth / 2 : doorSpring;
+
+  // Tiers: the tower tapers in three stretches; other round buildings are one straight wall.
+  const radii = tower ? [r, r * 0.86, r * 0.74] : [r];
+  const tierH = h / radii.length;
+  const frontMat = kit.partMat('wall-front', color, DOUBLE);
+  const backMat = kit.partMat('wall-back', color, DOUBLE);
+  const baseMat = kit.partMat('wall-base', color, DOUBLE);
+  const radiusAt = (i: number, y: number) => {
+    const r0 = radii[i];
+    const r1 = radii[i + 1] ?? (tower ? r0 * 0.96 : r0);
+    return r0 + (r1 - r0) * ((y - tierH * i) / tierH);
+  };
+  const slice = (part: BuildingPart, material: THREE.Material, i: number, y0: number, y1: number, outerArc: Arc, innerArc?: Arc) =>
+    shellSlice(kit, g, part, material, { r0: radiusAt(i, y0), r1: radiusAt(i, y1) }, t, y0, y1, outerArc, innerArc);
+
+  radii.forEach((_, i) => {
+    const y0 = tierH * i;
+    const y1 = tierH * (i + 1);
+    slice('wall-back', backMat, i, y0, y1, back);
+    if (i === 0 && o.door) {
+      const leftO: Arc = { a0: front.a0, a1: delta - gapOuter };
+      const leftI: Arc = { a0: front.a0, a1: delta - gapInner };
+      const rightO: Arc = { a0: delta + gapOuter, a1: front.a1 };
+      const rightI: Arc = { a0: delta + gapInner, a1: front.a1 };
+      const overO: Arc = { a0: delta - gapOuter, a1: delta + gapOuter };
+      const overI: Arc = { a0: delta - gapInner, a1: delta + gapInner };
+      const split = tower ? TOWER_BASE_HEIGHT : 0;
+      if (tower) {
+        slice('wall-base', baseMat, i, 0, split, leftO, leftI);
+        slice('wall-base', baseMat, i, 0, split, rightO, rightI);
+        // Top of the base, seen from above once the shell over it dissolves.
+        const rb = radiusAt(0, split);
+        ringCap(kit, g, 'wall-base', baseMat, rb - t, rb, split, leftO);
+        ringCap(kit, g, 'wall-base', baseMat, rb - t, rb, split, rightO);
+      }
+      slice('wall-front', frontMat, i, split, y1, leftO, leftI);
+      slice('wall-front', frontMat, i, split, y1, rightO, rightI);
+      slice('wall-front', frontMat, i, doorTop, y1, overO, overI);
+    } else {
+      slice('wall-front', frontMat, i, y0, y1, front);
+    }
+    if (tower) {
+      // Stone band at the top of each stretch, split like the shell.
+      const rb = radiusAt(i, y1 - 0.01) + 0.15;
+      for (const [part, material, arc] of [['wall-back', backMat, back], ['wall-front', frontMat, front]] as const) {
+        const len = arc.a1 - arc.a0;
+        const band = kit.add(g, part, kit.geo(new THREE.CylinderGeometry(rb, rb, 0.5, Math.max(2, Math.round((ROUND_SEGMENTS * len) / (2 * Math.PI))), 1, true, arc.a0, len)), material, 'band');
+        band.position.y = y1 - 0.25;
+      }
+    }
+  });
+
+  // Door: frame at the outer wall on the door axis.
+  if (o.door) {
+    const door = doorGroup(kit, g, Math.sin(delta) * r, Math.cos(delta) * r, delta);
+    if (tower) towerDoor(kit, door, doorWidth, doorSpring, t);
+    else rectDoorFrame(kit, door, 'wall-front', doorWidth, doorSpring, t);
+  }
+
+  if (tower) {
+    buildTowerTop(kit, g, radiusAt(2, h), h);
+    buildTowerInterior(kit, g, r - t, front);
+  } else {
+    const floor = kit.add(g, 'floor', kit.geo(new THREE.CylinderGeometry(r - t, r - t, 0.06, 16)), kit.mat(floorColor(kit)));
+    floor.position.y = 0.03;
+    const roofH = o.style === 'oca' ? r * 1.4 : o.style === 'church' ? r * 1.2 : r * 0.7;
+    const roof = kit.add(g, 'roof', kit.geo(new THREE.ConeGeometry(r + 0.5, roofH, 16)), kit.partMat('roof', roofColor(kit), DOUBLE));
+    roof.position.y = h - 0.12 + roofH / 2;
+  }
+}
+
+/** Arched opening: jambs (split at 1 m like the shell), a spandrel filling the arch and a stone archivolt. */
+function towerDoor(kit: Kit, door: THREE.Group, width: number, spring: number, t: number): void {
+  const stone = kit.p.stone;
+  const depth = t + 0.12;
+  const base = Math.min(TOWER_BASE_HEIGHT, spring);
+  for (const side of [-1, 1]) {
+    const x = side * (width / 2 + 0.12);
+    kit.add(door, 'wall-base', kit.geo(new THREE.BoxGeometry(0.24, base, depth)), kit.partMat('wall-base', stone), 'door-jamb').position.set(x, base / 2, -t / 2);
+    kit.add(door, 'wall-front', kit.geo(new THREE.BoxGeometry(0.24, spring - base, depth)), kit.partMat('wall-front', stone), 'door-jamb').position.set(x, base + (spring - base) / 2, -t / 2);
+  }
+  const half = width / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-half - 0.24, spring);
+  shape.lineTo(-half - 0.24, spring + half + 0.3);
+  shape.lineTo(half + 0.24, spring + half + 0.3);
+  shape.lineTo(half + 0.24, spring);
+  shape.lineTo(half, spring);
+  shape.absarc(0, spring, half, 0, Math.PI, false);
+  shape.lineTo(-half - 0.24, spring);
+  const spandrel = kit.add(door, 'wall-front', kit.geo(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 6 })), kit.partMat('wall-front', stone, DOUBLE), 'door-arch');
+  spandrel.position.z = -t - 0.06;
+  const archivolt = kit.add(door, 'wall-front', kit.geo(new THREE.TorusGeometry(half + 0.12, 0.14, 4, 8, Math.PI)), kit.partMat('wall-front', kit.p.wall), 'door-archivolt');
+  archivolt.position.set(0, spring, 0.1);
+}
+
+/** Cap and merlons at the very top (never on screen, but it closes the shell for the shadows). */
+function buildTowerTop(kit: Kit, g: THREE.Group, topR: number, h: number): void {
+  const roofMat = kit.partMat('roof', kit.p.stone);
+  kit.add(g, 'roof', kit.geo(new THREE.CylinderGeometry(topR + 0.2, topR + 0.2, 0.6, ROUND_SEGMENTS)), roofMat, 'cap').position.y = h - 0.3;
+  const merlon = kit.geo(new THREE.BoxGeometry(0.8, 1.2, 0.8));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    kit.add(g, 'roof', merlon, roofMat, 'merlon').position.set(Math.sin(a) * (topR - 0.4), h + 0.6, Math.cos(a) * (topR - 0.4));
+  }
+}
+
+/** Plank floor, a decorative spiral stair on the back wall, barrels and crates, a brazier with its warm light. */
+function buildTowerInterior(kit: Kit, g: THREE.Group, ri: number, front: Arc): void {
+  const { p, geo } = kit;
+  const back = front.a1 + Math.PI / 2; // centre of the back half (world 225°)
+  const at = (angle: number, radius: number): [number, number] => [Math.sin(angle) * radius, Math.cos(angle) * radius];
+  const interior = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string) => {
+    const m = kit.add(g, 'interior', geometry, material, name);
+    m.userData['noShadow'] = true;
+    return m;
+  };
+
+  // Planks across the disc, two alternating shades.
+  const plankW = 0.9;
+  const count = Math.ceil((2 * ri) / plankW);
+  const shades = [kit.mat(p.wood), kit.mat(`#${new THREE.Color(p.wood).offsetHSL(0, 0, -0.05).getHexString()}`)];
+  for (let i = 0; i < count; i++) {
+    const u = -ri + plankW * (i + 0.5);
+    const len = 2 * Math.sqrt(Math.max(0, ri * ri - u * u));
+    if (len < 0.2) continue;
+    const plank = kit.add(g, 'floor', geo(new THREE.BoxGeometry(plankW - 0.03, 0.06, len)), shades[i % 2], 'plank');
+    plank.position.set(u, 0.03, 0);
+  }
+
+  // Spiral stair along the back wall only (it never stands between the camera and the floor).
+  const steps = 16;
+  const sweep = (160 * Math.PI) / 180;
+  const stepAngle = sweep / steps;
+  const tread = geo(new THREE.BoxGeometry(ri * stepAngle * 1.05, 0.22, 1));
+  for (let i = 0; i < steps; i++) {
+    const a = back - sweep / 2 + stepAngle * (i + 0.5);
+    const [x, z] = at(a, ri - 0.5);
+    const step = interior(tread, kit.mat(p.stone), 'stair-step');
+    step.position.set(x, 0.32 * (i + 1) - 0.11, z);
+    step.rotation.y = a;
+  }
+
+  // Barrels and crates in the back half, inside the stair's ring.
+  const barrel = geo(new THREE.CylinderGeometry(0.42, 0.42, 0.95, 10));
+  const crate = geo(new THREE.BoxGeometry(0.8, 0.8, 0.8));
+  for (const [offset, kind] of [[-0.75, 'barrel'], [-0.55, 'barrel'], [0.55, 'crate'], [0.8, 'crate']] as const) {
+    const [x, z] = at(back + offset, ri - 2);
+    const m = kind === 'barrel'
+      ? interior(barrel, kit.mat(p.wood), 'barrel')
+      : interior(crate, kit.mat(`#${new THREE.Color(p.wood).offsetHSL(0, -0.05, 0.08).getHexString()}`), 'crate');
+    m.position.set(x, kind === 'barrel' ? 0.475 : 0.4, z);
+    m.rotation.y = back + offset;
+  }
+
+  // Brazier: an iron bowl on a stand, glowing coals, small flames (named `flame`, so town-world animates them) and one warm light.
+  const [bx, bz] = at(back, ri * 0.35);
+  const iron = kit.mat('#3a3430', { metalness: 0.5, roughness: 0.6 });
+  interior(geo(new THREE.CylinderGeometry(0.12, 0.22, 0.8, 6)), iron, 'brazier-stand').position.set(bx, 0.4, bz);
+  interior(geo(new THREE.CylinderGeometry(0.55, 0.32, 0.3, 10)), iron, 'brazier-bowl').position.set(bx, 0.95, bz);
+  const coal = interior(geo(new THREE.DodecahedronGeometry(0.42, 0)), kit.mat('#ff5a1a', { emissive: '#ff4a10', emissiveIntensity: 1.4 }), 'brazier-coals');
+  coal.position.set(bx, 1.05, bz);
+  coal.scale.y = 0.35;
+  for (const [color, radius, height, fx, fz] of [['#ff8a2e', 0.26, 0.7, 0, 0], ['#ffd34a', 0.15, 0.45, 0.1, -0.06]] as const) {
+    const flameGeo = geo(new THREE.ConeGeometry(radius, height, 6));
+    flameGeo.translate(0, height / 2, 0);
+    const flame = interior(flameGeo, kit.mat(color, { emissive: color, emissiveIntensity: 0.9, roughness: 1, toneMapped: false }), 'flame');
+    flame.position.set(bx + fx, 1.1, bz + fz);
+  }
+  const light = new THREE.PointLight('#ffb060', 30, 8, 1.6);
+  light.name = BUILDING_BRAZIER_LIGHT;
+  light.castShadow = false;
+  light.position.set(bx, 1.6, bz);
+  g.add(light);
+}

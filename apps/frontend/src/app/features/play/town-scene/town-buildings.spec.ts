@@ -1,0 +1,211 @@
+import * as THREE from 'three';
+import { buildingDoorCenter, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
+import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials, type BuildingPart } from './town-buildings';
+import { buildTownWorld } from './town-world';
+
+const PARTS: BuildingPart[] = ['roof', 'wall-front', 'wall-base', 'wall-back', 'interior', 'floor'];
+
+/** A material cache like town-world's (same colour + params → same instance). */
+function context() {
+  const owned: Array<{ dispose(): void }> = [];
+  const cache = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) => {
+    const key = color + JSON.stringify(extra);
+    let m = cache.get(key);
+    if (!m) { m = new THREE.MeshStandardMaterial({ color, flatShading: true, ...extra }); cache.set(key, m); owned.push(m); }
+    return m;
+  };
+  const geo = <T extends THREE.BufferGeometry>(g: T) => { owned.push(g); return g; };
+  const own = <T extends { dispose(): void }>(item: T) => { owned.push(item); return item; };
+  return { ctx: { mat, geo, own }, dispose: () => owned.forEach(o => o.dispose()) };
+}
+
+/** Builds and places the building the way town-world does (position + rotation.y = rot). */
+function place(o: TownObstacle, ctx: ReturnType<typeof context>['ctx']): THREE.Group {
+  const g = buildBuilding(o, ctx);
+  g.position.set(o.x, 0, o.z);
+  g.rotation.y = ((o.rot ?? 0) * Math.PI) / 180;
+  g.updateMatrixWorld(true);
+  return g;
+}
+
+const meshes = (root: THREE.Object3D) => {
+  const out: THREE.Mesh[] = [];
+  root.traverse(c => { if ((c as THREE.Mesh).isMesh) out.push(c as THREE.Mesh); });
+  return out;
+};
+const materialsOf = (m: THREE.Mesh) => (Array.isArray(m.material) ? m.material : [m.material]);
+const isFadeable = (m: THREE.Material) => m.userData['townFade'] !== undefined;
+
+const tower = (x = 30, z = 30): TownObstacle => ({
+  kind: 'building', id: 'tower', shape: 'round', style: 'tower', x, z, r: 6.5, wallHeight: 90,
+  door: { angleDeg: 45, width: 2.4 },
+});
+const house = (): TownObstacle => ({
+  kind: 'building', id: 'house', shape: 'rect', style: 'house', x: 20, z: 24, w: 8, d: 6, rot: 45, wallHeight: 4,
+  door: { angleDeg: 45, width: 1.6 },
+});
+
+describe('buildBuilding', () => {
+  it('a round tower tags every mesh with its building id and a part', () => {
+    const { ctx, dispose } = context();
+    try {
+      const g = place(tower(), ctx);
+      const all = meshes(g);
+      expect(all.length).toBeGreaterThan(10);
+      for (const m of all) {
+        expect(m.userData['buildingId']).withContext(m.name).toBe('tower');
+        expect(PARTS).withContext(m.name).toContain(m.userData['part']);
+      }
+      const parts = new Set(all.map(m => m.userData['part']));
+      for (const p of ['roof', 'wall-front', 'wall-base', 'wall-back', 'interior', 'floor']) expect(parts).toContain(p);
+    } finally { dispose(); }
+  });
+
+  it('every wall-front mesh sits on the camera side of the building, the tower base stays below 1 m', () => {
+    const { ctx, dispose } = context();
+    try {
+      for (const o of [tower(), house(), { ...tower(40, 40), door: { angleDeg: 0, width: 2.4 } }]) {
+        const g = place(o, ctx);
+        const fronts = meshes(g).filter(m => m.userData['part'] === 'wall-front');
+        expect(fronts.length).toBeGreaterThan(0);
+        for (const m of fronts) {
+          const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
+          expect((c.x - o.x + c.z - o.z) / Math.SQRT2).withContext(`${o.id} ${m.name}`).toBeGreaterThan(0);
+        }
+        for (const m of meshes(g).filter(mm => mm.userData['part'] === 'wall-base')) {
+          expect(new THREE.Box3().setFromObject(m).max.y).toBeLessThanOrEqual(1.001);
+        }
+      }
+    } finally { dispose(); }
+  });
+
+  it('roof and wall-front materials are fadeable; the rest use the shared cache', () => {
+    const { ctx, dispose } = context();
+    try {
+      const g = place(tower(), ctx);
+      for (const m of meshes(g)) {
+        const fade = m.userData['part'] === 'roof' || m.userData['part'] === 'wall-front';
+        for (const material of materialsOf(m)) expect(isFadeable(material)).withContext(`${m.userData['part']} ${m.name}`).toBe(fade);
+      }
+      const fadeMats = buildingFadeMaterials(g);
+      expect(fadeMats.length).toBeGreaterThan(0);
+      expect(fadeMats.every(isFadeable)).toBeTrue();
+    } finally { dispose(); }
+  });
+
+  it('two buildings never share a fadeable material', () => {
+    const { ctx, dispose } = context();
+    try {
+      const a = buildingFadeMaterials(place(tower(30, 30), ctx));
+      const b = buildingFadeMaterials(place({ ...tower(60, 60), id: 'tower2' }, ctx));
+      for (const m of a) expect(b).not.toContain(m);
+      const h1 = buildingFadeMaterials(place(house(), ctx));
+      const h2 = buildingFadeMaterials(place({ ...house(), id: 'house2' }, ctx));
+      for (const m of h1) expect(h2).not.toContain(m);
+    } finally { dispose(); }
+  });
+
+  it('a rect house turned 45 deg puts its door at buildingDoorCenter', () => {
+    const { ctx, dispose } = context();
+    try {
+      for (const o of [house(), { ...house(), rot: 0, door: { angleDeg: 0, width: 1.6 } }, { ...house(), rot: 0, door: { angleDeg: 90, width: 1.6 } }]) {
+        const g = place(o, ctx);
+        const door = g.getObjectByName('door')!;
+        expect(door).withContext(String(o.id)).toBeDefined();
+        const at = door.getWorldPosition(new THREE.Vector3());
+        const want = buildingDoorCenter(o);
+        expect(Math.hypot(at.x - want.x, at.z - want.z)).withContext(`rot ${o.rot} door ${o.door!.angleDeg}`).toBeLessThan(0.2);
+      }
+      const t = tower();
+      const door = place(t, ctx).getObjectByName('door')!.getWorldPosition(new THREE.Vector3());
+      const want = buildingDoorCenter(t);
+      expect(Math.hypot(door.x - want.x, door.z - want.z)).toBeLessThan(0.2);
+    } finally { dispose(); }
+  });
+
+  it('church, tavern, oca and house build walls, a roof and a floor', () => {
+    const { ctx, dispose } = context();
+    try {
+      for (const style of ['church', 'tavern', 'oca', 'house'] as const) {
+        for (const shape of ['rect', 'round'] as const) {
+          const o: TownObstacle = { kind: 'building', id: `${style}-${shape}`, shape, style, x: 30, z: 30, w: 9, d: 7, r: 5, door: { angleDeg: 45, width: 1.6 } };
+          const parts = new Set<string>(meshes(place(o, ctx)).map(m => m.userData['part'] as string));
+          for (const p of ['roof', 'wall-front', 'wall-back', 'floor']) expect(parts).withContext(`${style} ${shape}`).toContain(p);
+        }
+      }
+    } finally { dispose(); }
+  });
+
+  it('the tower brazier is one shadowless warm point light, and the tower stays modest in triangles', () => {
+    const { ctx, dispose } = context();
+    try {
+      const g = place(tower(), ctx);
+      const lights: THREE.PointLight[] = [];
+      g.traverse(c => { if ((c as THREE.PointLight).isPointLight) lights.push(c as THREE.PointLight); });
+      expect(lights.length).toBe(1);
+      expect(lights[0].name).toBe(BUILDING_BRAZIER_LIGHT);
+      expect(lights[0].color.getHexString()).toBe('ffb060');
+      expect(lights[0].distance).toBe(8);
+      expect(lights[0].castShadow).toBeFalse();
+      let tris = 0;
+      for (const m of meshes(g)) {
+        const geometry = m.geometry;
+        tris += (geometry.index ? geometry.index.count : geometry.attributes['position'].count) / 3;
+      }
+      expect(tris).toBeLessThan(4000);
+    } finally { dispose(); }
+  });
+});
+
+describe('buildTownWorld with a building', () => {
+  const def = (): TownSceneDef => ({
+    mapId: 'map_test',
+    size: { w: 72, h: 72 },
+    ground: { base: '#7a8a5a', accent: '#5a6a3a', pattern: 'grass' },
+    lighting: { preset: 'day', ambient: '#ffffff', ambientIntensity: 0.5, sun: { color: '#ffffff', intensity: 1, dir: [-1, -2, -1] }, points: [], spot: null },
+    fog: { color: '#a0b0c0', near: 60, far: 160 },
+    obstacles: [tower(), { kind: 'house', x: 10, z: 10, w: 6, d: 5 }],
+    npcSpots: {},
+    pointsOfInterest: [],
+    spawn: { x: 36, z: 50 },
+  });
+
+  it('registers one fade entry per building with only its roof and wall-front materials, tagged with its id', () => {
+    const world = buildTownWorld(def());
+    try {
+      const entries = world.fadeables.filter(e => e.buildingId === 'tower');
+      expect(entries.length).toBe(1);
+      const [entry] = entries;
+      expect(entry.box.containsPoint(new THREE.Vector3(30, 1, 30))).toBeTrue();
+      const building = world.group.children.find(c => c.userData['buildingId'] === 'tower')!;
+      const expected = new Set<THREE.Material>();
+      const others = new Set<THREE.Material>();
+      for (const m of meshes(building)) {
+        const fade = m.userData['part'] === 'roof' || m.userData['part'] === 'wall-front';
+        for (const material of materialsOf(m)) (fade ? expected : others).add(material);
+      }
+      expect(new Set(entry.materials)).toEqual(expected);
+      for (const m of others) expect(entry.materials).not.toContain(m);
+      // The plain house keeps the generic entry, without a building id.
+      expect(world.fadeables.filter(e => e.buildingId === undefined).length).toBe(1);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  it('the brazier light flickers with the campfire clock', () => {
+    const world = buildTownWorld(def());
+    try {
+      let light: THREE.PointLight | undefined;
+      world.group.traverse(c => { if (c.name === BUILDING_BRAZIER_LIGHT) light = c as THREE.PointLight; });
+      expect(light).toBeDefined();
+      world.update(0);
+      const a = light!.intensity;
+      world.update(137);
+      expect(light!.intensity).not.toBe(a);
+    } finally {
+      world.dispose();
+    }
+  });
+});

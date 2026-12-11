@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { buildTownDecor, groundCanvasTexture } from './town-decor';
 import { makeFadeable } from './town-fade';
+import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials } from './town-buildings';
 
 /** Sierra's well bell: a pendulum of constant amplitude (radians) and period. */
 export const WELL_BELL_AMPLITUDE = 0.3;
@@ -19,8 +20,12 @@ export interface TownWorld {
   mainLight: THREE.DirectionalLight | THREE.SpotLight | null;
   fog: THREE.Fog;
   background: THREE.Color;
-  /** Tall obstacles that dim when they hide your character (town-fade), each with its world box and own materials. */
-  fadeables: Array<{ box: THREE.Box3; materials: THREE.Material[] }>;
+  /**
+   * Tall obstacles that dim when they hide your character (town-fade), each with its world box and own materials.
+   * A `building` has one entry with only its roof and wall-front materials, tagged with its `buildingId`
+   * (the interiors' reveal composes with the occlusion fade per building).
+   */
+  fadeables: Array<{ box: THREE.Box3; materials: THREE.Material[]; buildingId?: string }>;
   /** Animates what moves on its own (campfire flames), from the shared clock. */
   update(nowMs: number): void;
   dispose(): void;
@@ -107,7 +112,9 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   const fadeables: TownWorld['fadeables'] = [];
   for (const obstacle of def.obstacles) {
     // A fadeable obstacle draws with its own clones of the cached materials, so fading one house never fades its look-alikes.
-    const fadeable = FADEABLE_KINDS.has(obstacle.kind);
+    // A building clones only its roof and wall-front materials itself (town-buildings), so it skips the generic clones.
+    const building = obstacle.kind === 'building';
+    const fadeable = FADEABLE_KINDS.has(obstacle.kind) && !building;
     const clones = new Map<THREE.Material, THREE.MeshStandardMaterial>();
     const obstacleMat: MatFn = !fadeable ? mat : (color, extra) => {
       const shared = mat(color, extra);
@@ -124,6 +131,9 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     if (fadeable) {
       object.updateMatrixWorld(true);
       fadeables.push({ box: new THREE.Box3().setFromObject(object), materials: [...clones.values()] });
+    } else if (building && FADEABLE_KINDS.has('building')) {
+      object.updateMatrixWorld(true);
+      fadeables.push({ box: new THREE.Box3().setFromObject(object), materials: buildingFadeMaterials(object), buildingId: obstacle.id });
     }
   }
 
@@ -168,6 +178,8 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     if (fire) { point.name = 'campfire-light'; flickering.push({ light: point, base: point.intensity }); }
     lights.push(point);
   }
+  // A building's brazier light shares the campfire flicker (it already lives in the building's group).
+  group.traverse(child => { if (child.name === BUILDING_BRAZIER_LIGHT) flickering.push({ light: child as THREE.PointLight, base: (child as THREE.PointLight).intensity }); });
   const flames: THREE.Object3D[] = [];
   group.traverse(child => { if (child.name === 'flame') flames.push(child); });
   if (mainLight) {
@@ -253,6 +265,8 @@ function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, y = 0): 
 
 /** Low-poly primitive per obstacle kind (footprint = the one TownNav blocks). */
 function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own: OwnFn, animators: Animator[]): THREE.Object3D {
+  // A building is its own model (walls, door gap, roof, interior); `mat` is the shared cache here (no generic clones).
+  if (o.kind === 'building') return buildBuilding(o, { mat, geo, own, palette: p });
   const g = new THREE.Group();
   g.name = `obstacle:${o.kind}`;
   const r = obstacleRadius(o) ?? 1;
