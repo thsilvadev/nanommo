@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
+import { buildTownDecor, groundCanvasTexture } from './town-decor';
 
 /** Sierra's well bell: a pendulum of constant amplitude (radians) and period. */
 export const WELL_BELL_AMPLITUDE = 0.3;
@@ -23,6 +24,8 @@ export interface TownWorld {
 }
 
 const SHADOW_MAP_SIZE = 1024;
+/** How far past the walkable square the shadow box reaches when a town has decor. */
+const DECOR_SHADOW_MARGIN_M = 8;
 /** Point lights sit this high; a campfire's own light sits lower, among the flames. */
 const POINT_LIGHT_HEIGHT = 3;
 const CAMPFIRE_LIGHT_HEIGHT = 1.2;
@@ -87,6 +90,13 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     group.add(overlay);
   }
 
+  // Decor (visual only): the skirt of ground beyond the square and the scenery round it. Towns without it are unchanged.
+  if (def.decor) {
+    const decor = buildTownDecor(def);
+    owned.push(decor);
+    group.add(decor.group);
+  }
+
   const animators: Animator[] = [];
   const own = <T extends { dispose(): void }>(item: T) => { owned.push(item); return item; };
   for (const obstacle of def.obstacles) {
@@ -111,7 +121,11 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     const center = new THREE.Vector3(def.size.w / 2, 0, def.size.h / 2);
     sun.position.copy(center).addScaledVector(dir, -60);
     sun.target.position.copy(center);
-    const half = Math.max(def.size.w, def.size.h) * 0.75;
+    // With decor, the shadow box widens only to the square + DECOR_SHADOW_MARGIN_M (corner to corner,
+    // as the box turns with the sun): far decor gets no shadow, and the 1024 map keeps its detail.
+    const half = def.decor
+      ? (Math.max(def.size.w, def.size.h) / 2 + DECOR_SHADOW_MARGIN_M) * Math.SQRT2
+      : Math.max(def.size.w, def.size.h) * 0.75;
     Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 160 });
     lights.push(sun);
     group.add(sun.target);
@@ -725,71 +739,4 @@ function groundMixTexture(def: TownSceneDef): THREE.CanvasTexture | null {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
-}
-
-/** Tiled ground pattern drawn once on a canvas (deterministic per town). */
-function groundCanvasTexture(def: TownSceneDef): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const rng = new Mulberry32(`${def.mapId}:ground`);
-  ctx.fillStyle = def.ground.base;
-  ctx.fillRect(0, 0, size, size);
-  const accent = def.ground.accent;
-  switch (def.ground.pattern) {
-    case 'cobblestone': {
-      const cell = 32;
-      ctx.strokeStyle = accent; ctx.lineWidth = 3;
-      for (let y = 0; y < size; y += cell) {
-        const offset = (y / cell) % 2 ? cell / 2 : 0;
-        for (let x = -cell; x < size + cell; x += cell) {
-          ctx.globalAlpha = 0.35 + rng.next() * 0.4;
-          ctx.fillStyle = rng.next() < 0.5 ? accent : def.ground.base;
-          roundRect(ctx, x + offset + 2, y + 2, cell - 4, cell - 4, 7);
-          ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
-        }
-      }
-      break;
-    }
-    case 'stone': {
-      const cell = 64;
-      ctx.strokeStyle = accent; ctx.lineWidth = 4;
-      for (let y = 0; y < size; y += cell) for (let x = 0; x < size; x += cell) {
-        ctx.globalAlpha = 0.25 + rng.next() * 0.35;
-        ctx.fillStyle = accent; ctx.fillRect(x, y, cell, cell);
-        ctx.globalAlpha = 1; ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
-      }
-      break;
-    }
-    case 'grass':
-    case 'dirt': {
-      const marks = def.ground.pattern === 'grass' ? 900 : 500;
-      for (let i = 0; i < marks; i++) {
-        ctx.globalAlpha = 0.25 + rng.next() * 0.45;
-        ctx.fillStyle = accent;
-        const x = rng.next() * size, y = rng.next() * size;
-        if (def.ground.pattern === 'grass') ctx.fillRect(x, y, 1.5, 3 + rng.next() * 4);
-        else { ctx.beginPath(); ctx.arc(x, y, 1 + rng.next() * 3, 0, Math.PI * 2); ctx.fill(); }
-      }
-      ctx.globalAlpha = 1;
-      break;
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(def.size.w / 6, def.size.h / 6);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
 }
