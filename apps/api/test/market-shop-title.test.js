@@ -19,6 +19,11 @@ assert.throws(() => normalizeShopTitle(42), /SHOP_TITLE_INVALID/);
 assert.throws(() => normalizeShopTitle({}), /SHOP_TITLE_INVALID/);
 assert.throws(() => normalizeShopTitle('Loja da merda'), /PROHIBITED_SHOP_TITLE/);
 assert.throws(() => normalizeShopTitle('PORRA barata'), /PROHIBITED_SHOP_TITLE/);
+// Same filter as chat (spec §4), not the substring name filter: harmless words that contain a term pass.
+for (const ok of ['Computador barato', 'Reputação garantida', 'Disputa de preços', 'Shitake fresco', 'Retardante de fogo']) {
+  assert.equal(normalizeShopTitle(ok), ok, `${ok} is a valid shop title`);
+}
+assert.match(fs.readFileSync(path.join(__dirname, '..', 'src/modules/market/shop-title.ts'), 'utf8'), /containsProhibitedLanguage\(title\)/);
 try { normalizeShopTitle('a\nb'); } catch (error) { assert.equal(error.getStatus(), 400, 'refusals are HTTP 400'); }
 
 const src = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
