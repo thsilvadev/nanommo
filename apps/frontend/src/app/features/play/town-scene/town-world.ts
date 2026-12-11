@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { buildTownDecor, groundCanvasTexture } from './town-decor';
 import { makeFadeable } from './town-fade';
+import { EMBER_EMITTER_MIN_R, TownEmbers } from './town-embers';
 import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials } from './town-buildings';
 import { sceneryGeometry } from '../../../shared/scenery/scenery-geometry';
 import { ARENA_TRUNK_HEIGHT_M } from '../arena/arena-prop-layout';
@@ -42,6 +43,8 @@ const DECOR_SHADOW_MARGIN_M = 8;
 /** Point lights sit this high; a campfire's own light sits lower, among the flames. */
 const POINT_LIGHT_HEIGHT = 3;
 const CAMPFIRE_LIGHT_HEIGHT = 1.2;
+/** A campfire's default radius (TownNav); flames, stones, logs and the light's height scale by r / this. */
+const DEFAULT_CAMPFIRE_R = 1.2;
 
 /** Campfire flicker (0.7..1): same clock in, same light out, on every client. */
 export function campfireFlicker(nowMs: number): number {
@@ -51,7 +54,8 @@ export function campfireFlicker(nowMs: number): number {
 interface Palette { wall: string; roof: string; wood: string; leaf: string; stone: string; thatch: string; cloth: string; water: string }
 
 const PALETTES: Record<TownSceneDef['lighting']['preset'], Palette> = {
-  night: { wall: '#8b8fa3', roof: '#4b3f63', wood: '#5a4636', leaf: '#2f5a3a', stone: '#7a7f93', thatch: '#8a7a55', cloth: '#7a5a8a', water: '#3d6fa8' },
+  // Moonlit: cooler, bluer greys (the campfire's warm light paints the centre back).
+  night: { wall: '#8a93a8', roof: '#46426a', wood: '#54483e', leaf: '#2a5240', stone: '#767f96', thatch: '#80775c', cloth: '#6e5a8e', water: '#3a6aaa' },
   day: { wall: '#d8c39a', roof: '#a8553a', wood: '#7a5636', leaf: '#5f9a3e', stone: '#9a9487', thatch: '#c9a85e', cloth: '#c96a4a', water: '#5aa0d8' },
   dusk: { wall: '#b08a5e', roof: '#7a5a34', wood: '#6a4a2c', leaf: '#3f6a2e', stone: '#8a7f6e', thatch: '#b8954e', cloth: '#a8543a', water: '#4a7aa0' },
   sunshaft: { wall: '#8f7a5a', roof: '#6e5c44', wood: '#5a4632', leaf: '#4a6a34', stone: '#8a785c', thatch: '#9a8450', cloth: '#8a4a32', water: '#3a6a80' },
@@ -177,7 +181,11 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   for (const p of l.points) {
     const point = new THREE.PointLight(p.color, p.intensity * 25, p.range, 1.6);
     const fire = campfires.find(o => Math.hypot(o.x - p.x, o.z - p.z) <= (obstacleRadius(o) ?? 1));
-    point.position.set(p.x, fire ? CAMPFIRE_LIGHT_HEIGHT : POINT_LIGHT_HEIGHT, p.z);
+    // A bigger fire's light sits higher among its taller flames (and spreads more evenly over the square).
+    const fireScale = fire ? Math.max(1, ((obstacleRadius(fire) ?? DEFAULT_CAMPFIRE_R) / DEFAULT_CAMPFIRE_R) * 0.6) : 1;
+    point.position.set(p.x, fire ? CAMPFIRE_LIGHT_HEIGHT * fireScale : POINT_LIGHT_HEIGHT, p.z);
+    // Only the main light (sun/moon/sunshaft) casts shadows; a campfire's light never does.
+    point.castShadow = false;
     if (fire) { point.name = 'campfire-light'; flickering.push({ light: point, base: point.intensity }); }
     lights.push(point);
   }
@@ -481,44 +489,62 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
       break;
     }
     case 'campfire': {
-      const stone = geo(new THREE.DodecahedronGeometry(0.22, 0));
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2;
-        g.add(mesh(stone, mat(p.stone), 0.12)).children.at(-1)!.position.set(Math.cos(a) * r * 0.85, 0.12, Math.sin(a) * r * 0.85);
-      }
-      const log = geo(new THREE.CylinderGeometry(0.1, 0.12, r * 1.3, 6));
-      for (let i = 0; i < 3; i++) {
-        const l = mesh(log, mat(p.wood), 0.16);
-        l.rotation.set(Math.PI / 2 - 0.25, (i * Math.PI) / 3, 0, 'YXZ');
+      // Everything scales with the fire's radius (the catalogue's default campfire is r = 1.2).
+      const k = r / DEFAULT_CAMPFIRE_R;
+      // The stone ring is one merged mesh (one draw call however many stones).
+      const stoneCount = Math.max(9, Math.round(9 * k * 0.6));
+      const stones = Array.from({ length: stoneCount }, (_, i) => {
+        const a = (i / stoneCount) * Math.PI * 2;
+        const stone = new THREE.DodecahedronGeometry(0.22 * (k > 1 ? k * 0.8 : 1), 0);
+        stone.rotateY(a * 3.1);
+        stone.translate(Math.cos(a) * r * 0.85, 0.12 * Math.max(1, k * 0.8), Math.sin(a) * r * 0.85);
+        return stone;
+      });
+      const ring = mesh(geo(mergeGeometries(stones)!), mat(p.stone));
+      for (const stone of stones) stone.dispose();
+      ring.name = 'campfire-stones';
+      g.add(ring);
+      const log = geo(new THREE.CylinderGeometry(0.1 * k, 0.12 * k, r * 1.3, 6));
+      const logCount = k >= 2 ? 5 : 3;
+      for (let i = 0; i < logCount; i++) {
+        const l = mesh(log, mat(p.wood), 0.16 * k);
+        l.rotation.set(Math.PI / 2 - 0.25, (i * Math.PI) / (logCount === 3 ? 3 : 2.5), 0, 'YXZ');
         g.add(l);
       }
       const flameDefs: Array<[string, number, number, number, number]> = [
         ['#ff6a1a', 0.45, 1.1, 0, 0], ['#ff9a2e', 0.32, 0.85, 0.15, 0.1], ['#ffd34a', 0.2, 0.6, -0.1, -0.08],
       ];
-      // Embers rising in a loose spiral, each on its own phase of the clock.
-      const emberGeo = geo(new THREE.OctahedronGeometry(0.09, 0));
-      const emberMat = own(new THREE.MeshBasicMaterial({ color: '#ffc04d', toneMapped: false }));
-      const embers = Array.from({ length: 10 }, (_, i) => {
-        const ember = mesh(emberGeo, emberMat, 0.3);
-        ember.name = 'ember';
-        ember.userData['noShadow'] = true;
-        g.add(ember);
-        return { ember, seed: i };
-      });
-      animators.push((now) => {
-        for (const { ember, seed } of embers) {
-          const phase = frac(now / 1700 + seed * GOLDEN);
-          const angle = seed * 2.399 + phase * 3.2;
-          const spread = 0.12 + phase * 0.45;
-          ember.position.set(Math.cos(angle) * spread, 0.35 + phase * 2.6, Math.sin(angle) * spread);
-          ember.scale.setScalar(Math.max(0.05, 1 - phase));
-        }
-      });
+      if (r >= EMBER_EMITTER_MIN_R) {
+        // A bonfire: a cloud of additive embers rising from it (town-embers).
+        const emitter = own(new TownEmbers(r));
+        g.add(emitter.points);
+        animators.push((now) => emitter.update(now));
+      } else {
+        // Embers rising in a loose spiral, each on its own phase of the clock.
+        const emberGeo = geo(new THREE.OctahedronGeometry(0.09, 0));
+        const emberMat = own(new THREE.MeshBasicMaterial({ color: '#ffc04d', toneMapped: false }));
+        const embers = Array.from({ length: 10 }, (_, i) => {
+          const ember = mesh(emberGeo, emberMat, 0.3);
+          ember.name = 'ember';
+          ember.userData['noShadow'] = true;
+          g.add(ember);
+          return { ember, seed: i };
+        });
+        animators.push((now) => {
+          for (const { ember, seed } of embers) {
+            const phase = frac(now / 1700 + seed * GOLDEN);
+            const angle = seed * 2.399 + phase * 3.2;
+            const spread = 0.12 + phase * 0.45;
+            ember.position.set(Math.cos(angle) * spread, 0.35 + phase * 2.6, Math.sin(angle) * spread);
+            ember.scale.setScalar(Math.max(0.05, 1 - phase));
+          }
+        });
+      }
       for (const [color, radius, height, fx, fz] of flameDefs) {
-        const flame = mesh(geo(new THREE.ConeGeometry(radius, height, 7)), mat(color, { emissive: color, emissiveIntensity: 0.9, roughness: 1, toneMapped: false }), 0);
+        const flame = mesh(geo(new THREE.ConeGeometry(radius * k, height * k, 7)), mat(color, { emissive: color, emissiveIntensity: 0.9, roughness: 1, toneMapped: false }), 0);
         // Pivot at the base so the flicker grows the flame upwards.
-        flame.geometry.translate(0, height / 2, 0);
-        flame.position.set(fx, 0.2, fz);
+        flame.geometry.translate(0, (height * k) / 2, 0);
+        flame.position.set(fx * k, 0.2 * k, fz * k);
         flame.name = 'flame';
         flame.userData['noShadow'] = true;
         g.add(flame);

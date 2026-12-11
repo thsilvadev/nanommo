@@ -66,3 +66,43 @@ describe('buildTownWorld: giant_tree', () => {
     } finally { a.dispose(); b.dispose(); }
   });
 });
+
+describe('buildTownWorld: campfire size', () => {
+  const fire = (r: number): TownObstacle => ({ kind: 'campfire', x: 36, z: 36, r });
+  const flameHeight = (world: ReturnType<typeof buildTownWorld>) => {
+    let top = 0;
+    world.group.traverse(c => { if (c.name === 'flame') { c.updateMatrixWorld(true); top = Math.max(top, new THREE.Box3().setFromObject(c).max.y); } });
+    return top;
+  };
+
+  it('a 4x campfire has 4x flames and a ring 4x as wide', () => {
+    const small = buildTownWorld(def([fire(1.2)]));
+    const big = buildTownWorld(def([fire(4.8)]));
+    try {
+      small.update(0); big.update(0);
+      expect(flameHeight(big) / flameHeight(small)).toBeCloseTo(4, 1);
+      const ring = (w: ReturnType<typeof buildTownWorld>) => boxOf(w, 'obstacle:campfire').getSize(new THREE.Vector3()).x;
+      expect(ring(big) / ring(small)).toBeGreaterThan(3.5);
+    } finally { small.dispose(); big.dispose(); }
+  });
+
+  it('only a big campfire (r >= 3) gets the ember emitter', () => {
+    const small = buildTownWorld(def([fire(1.2)]));
+    const big = buildTownWorld(def([fire(4.8)]));
+    try {
+      expect(small.group.getObjectByName('town-embers')).toBeUndefined();
+      expect(big.group.getObjectByName('town-embers')).toBeDefined();
+    } finally { small.dispose(); big.dispose(); }
+  });
+
+  it('the campfire light casts no shadow, the moon does', () => {
+    const d = def([fire(4.8)]);
+    d.lighting.points = [{ x: 36, z: 36, color: '#ffb060', intensity: 3.2, range: 40 }];
+    const world = buildTownWorld(d);
+    try {
+      const light = world.group.getObjectByName('campfire-light') as THREE.PointLight;
+      expect(light.castShadow).toBeFalse();
+      expect(world.mainLight!.castShadow).toBeTrue();
+    } finally { world.dispose(); }
+  });
+});

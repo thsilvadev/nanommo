@@ -373,6 +373,26 @@ describe('TownRuntime (real WebGL)', () => {
     expect(rt.isActive()).toBeTrue();
   });
 
+  it('embers of a big campfire freeze while the scene is inactive and move again once active', async () => {
+    const all = await fetch('/data/town_scenes.json').then(r => r.json());
+    const taba: TownSceneDef = JSON.parse(JSON.stringify(all.towns.find((t: TownSceneDef) => t.mapId === 'map_kwaioua_taba')));
+    taba.obstacles.find(o => o.kind === 'campfire')!.r = 4.8;
+    let clock = NOW;
+    const rt = await start([entry('a')], null, { def: taba, now: () => clock });
+    const embers = (rt as any).world.group.getObjectByName('town-embers') as THREE.Points;
+    expect(embers).withContext('ember emitter').toBeTruthy();
+    const snapshot = () => Array.from(embers.geometry.getAttribute('position').array as Float32Array);
+    const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    rt.setActive(false);
+    const frozen = snapshot();
+    clock += 700;
+    await frames();
+    expect(snapshot()).toEqual(frozen);
+    rt.setActive(true);
+    await frames();
+    expect(snapshot()).not.toEqual(frozen);
+  });
+
   it('warmTownAssets fills the shared cache without throwing', async () => {
     const { warmTownAssets } = await import('./town-runtime');
     await expectAsync(warmTownAssets('/assets/character/', '/data/appearance_catalog.json')).toBeResolved();
@@ -528,7 +548,7 @@ describe('TownWorld animated pieces', () => {
   const pieces: Array<[string, string]> = [
     ['map_emperial_capital_caelum', 'fountain-water'],
     ['map_emperial_capital_caelum', 'fountain-ripple'],
-    ['map_kwaioua_taba', 'ember'],
+    ['map_kwaioua_taba', 'flame'],
     ['map_aramaia_city', 'altar-pebble'],
     ['map_town', 'well-bell'],
   ];
