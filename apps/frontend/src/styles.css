@@ -848,9 +848,11 @@ app-map-board .world.fog-baked .fog-cell::after {
 .skill-card-description { color: #e3d5be; }
 .skill-card-effects { display: grid; gap: 8px; }
 .skill-card-effects > div { display: grid; gap: 2px; }
-.skill-card-resources { display: grid; gap: 8px; border-top: 1px solid #57412a; padding-top: 10px; }
-.skill-metric { display: grid; grid-template-columns: 14px 1fr; gap: 3px 7px; align-items: center; }
-.skill-metric .skill-rank-values { grid-column: 2; }
+.skill-card-resources { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 10px; border-top: 1px solid #57412a; padding-top: 10px; }
+.skill-card-metrics { display: grid; gap: 3px; align-content: start; }
+.skill-metric { display: grid; grid-template-columns: 16px auto 1fr; column-gap: 6px; align-items: baseline; }
+.skill-metric .skill-metric-icon { align-self: center; }
+.skill-card-icon { width: 72px; height: 72px; align-self: end; justify-self: end; display: block; }
 .skill-rank-values { line-height: 1.6; }
 .skill-rank-values b { color: #9e917b; font-weight: 400; }
 .skill-rank-values em { font-style: normal; color: #6b604e; }
