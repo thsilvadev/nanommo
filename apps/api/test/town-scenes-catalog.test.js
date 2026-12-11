@@ -63,7 +63,8 @@ for (const def of root.towns) {
 test('art direction per town', () => {
   const by = Object.fromEntries(root.towns.map(t => [t.mapId, t]));
   const caelum = by.map_emperial_capital_caelum;
-  assert.ok(caelum.obstacles.some(o => o.kind === 'fountain' && o.r === 3), 'Caelum fountain r=3');
+  // S9: the noble fountain in the avenue/street crossing (scripts/town-layouts/caelum.mjs; town-caelum-layout.test.js).
+  assert.ok(caelum.obstacles.some(o => o.kind === 'fountain' && o.r === 4.5), 'Caelum fountain r=4.5');
   assert.ok(caelum.obstacles.filter(o => o.kind === 'lamp').length >= 8, 'Caelum >= 8 lamps (unlit by day)');
   const sierra = by.map_town;
   assert.equal(sierra.lighting.preset, 'day');
@@ -131,20 +132,22 @@ test('validator rejects a malformed ground mix', () => {
   assert.ok(validateTownScenes(bad, maps).some(e => e.includes('ground.mix')));
 });
 
-test('Caelum at noon, with half the houses and two balconies', () => {
+test('Caelum at noon, walled, with stone houses and no balcony (S9)', () => {
   const caelum = root.towns.find(t => t.mapId === 'map_emperial_capital_caelum');
   assert.equal(caelum.lighting.preset, 'day');
   assert.ok(caelum.lighting.sun && caelum.lighting.sun.intensity >= 1.4, 'strong noon sun');
   assert.ok(caelum.lighting.ambientIntensity >= 0.5, 'bright ambient');
   assert.equal(caelum.lighting.points.length, 0, 'no lamp lights by day');
-  assert.equal(caelum.obstacles.filter(o => o.kind === 'house').length, 20, '20 houses');
-  assert.ok(caelum.obstacles.filter(o => o.kind === 'balcony').length >= 2, '>= 2 balconies');
-  assert.ok(caelum.npcSpots.oracle.y > 0, 'Oracle up on a balcony');
+  const houses = caelum.obstacles.filter(o => o.kind === 'house');
+  assert.ok(houses.length >= 14 && houses.length <= 18, `about 16 houses (got ${houses.length})`);
+  assert.equal(caelum.obstacles.filter(o => o.kind === 'balcony').length, 0, 'the balconies are retired');
+  assert.ok(caelum.obstacles.filter(o => o.kind === 'city_wall').length >= 2, 'high walls');
+  assert.ok(!(caelum.npcSpots.oracle.y > 0), 'Oracle on the ground, by her tent');
 });
 
 test('Father Marcelus stands in the middle of every town, on the ground, next to its landmark', () => {
   const landmarks = {
-    map_emperial_capital_caelum: 'fountain', map_kwaioua_taba: 'campfire', map_aramaia_city: 'altar', map_outpost: 'building',
+    map_kwaioua_taba: 'campfire', map_aramaia_city: 'altar', map_outpost: 'building',
   };
   // Sierra (S8): the well stays in the middle, Father Marcelus stands on the church steps instead.
   const sierra = root.towns.find(t => t.mapId === 'map_town');
@@ -153,6 +156,11 @@ test('Father Marcelus stands in the middle of every town, on the ground, next to
   const marcelus = sierra.npcSpots.father_marcelus;
   assert.ok(church && !(marcelus.y > 0) && marcelus.interior === undefined, 'map_town: Father Marcelus outside the church, on the ground');
   assert.ok(Math.hypot(marcelus.x - buildingDoorCenter(church).x, marcelus.z - buildingDoorCenter(church).z) <= 3.5, 'map_town: Father Marcelus by the church door');
+  // Caelum (S9): the fountain stays in the middle, Father Marcelus stands on the chapel's steps.
+  const caelum = root.towns.find(t => t.mapId === 'map_emperial_capital_caelum');
+  assert.ok(caelum.obstacles.find(o => o.kind === 'fountain' && o.x === 36 && o.z === 36), 'Caelum: fountain in the middle');
+  const chapel = caelum.obstacles.find(o => o.kind === 'house' && o.variant === 'stone_turret' && Math.hypot(o.x - caelum.npcSpots.father_marcelus.x, o.z - caelum.npcSpots.father_marcelus.z) <= 6);
+  assert.ok(chapel && !(caelum.npcSpots.father_marcelus.y > 0), 'Caelum: Father Marcelus on the ground before the chapel');
   for (const [mapId, kind] of Object.entries(landmarks)) {
     const def = root.towns.find(t => t.mapId === mapId);
     const landmark = def.obstacles.find(o => o.kind === kind && o.x === 36 && o.z === 36);
