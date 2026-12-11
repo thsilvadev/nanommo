@@ -78,8 +78,8 @@ export const TOWN_DECOR_KINDS: readonly string[] = [
   'sapopema',
   // Camp props (Outpost): tall, so outside the walkable square only.
   'palisade', 'tent', 'cart',
-  // Sierra: farm and village props.
-  'windmill', 'wheat', 'coop', 'bridge', 'bunting', 'clothesline',
+  // Sierra: farm and village props (`water`: a flat stretch of stream beyond the square).
+  'windmill', 'wheat', 'coop', 'bridge', 'bunting', 'clothesline', 'water',
 ];
 export type TownDecorKind = string;
 /** Low kinds that may sit inside the walkable square without hiding the town. */
@@ -93,7 +93,13 @@ export interface TownDecorZone {
   seed: string;
   scatter: TownDecorScatter[];
 }
-export interface TownDecorProp { kind: string; x: number; z: number; rot?: number; scale?: number; tint?: string }
+export interface TownDecorProp {
+  kind: string; x: number; z: number; rot?: number; scale?: number; tint?: string;
+  /** `bunting` / `clothesline`: the span runs from (x, z) to `to` (rot is then ignored). */
+  to?: [number, number];
+  /** `bunting` / `clothesline`: rope height (m) at (x, z) and at `to` (default 3.2 and 3.2 / 2 and 2). */
+  heights?: [number, number];
+}
 export interface TownDecor {
   skirt: { extent: number; ground: TownSceneDef['ground']; fadeTo: string };
   zones?: TownDecorZone[];

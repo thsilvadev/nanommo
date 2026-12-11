@@ -12,7 +12,8 @@ import { ARENA_TRUNK_HEIGHT_M } from '../../features/play/arena/arena-prop-layou
 /** Procedural kinds (built here) and modelled kinds (loaded from props.glb). */
 export type SceneryKind = 'rock' | 'block' | 'bush' | 'log' | 'twig' | 'leaf' | 'pebble' | 'palm' | 'post'
   | 'fern' | 'shrub' | 'tuft' | 'flowers' | 'stump' | 'deadtree' | 'mossrock' | 'trunk' | 'bigleaf' | 'sprout' | 'column' | 'slab' | 'hill' | 'blossom' | 'crag' | 'peak' | 'snow' | 'shell' | 'starfish' | 'arch' | 'wall' | 'drum' | 'frostrock' | 'shard' | 'puddle' | 'tree' | 'fence' | 'knoll'
-  | 'palisade' | 'tent' | 'cart' | 'sapopema';
+  | 'palisade' | 'tent' | 'cart' | 'sapopema'
+  | 'windmill' | 'windmill_sails' | 'wheat' | 'coop' | 'bridge' | 'bunting' | 'clothesline' | 'water';
 
 /** The modelled kinds' geometries (one download, shared by every region; never disposed). */
 let modelGeometries: Promise<Map<SceneryKind, THREE.BufferGeometry>> | null = null;
@@ -127,6 +128,21 @@ function geometryOf(kind: SceneryKind): THREE.BufferGeometry {
       return palisadeGeometry();
     case 'tent':
       return tentGeometry();
+    case 'windmill':
+      return windmillGeometry();
+    case 'windmill_sails':
+      return windmillSailsGeometry();
+    case 'wheat':
+      return wheatGeometry();
+    case 'coop':
+      return coopGeometry();
+    case 'bridge':
+      return bridgeGeometry();
+    case 'bunting':
+    case 'clothesline':
+      return spanGeometry(kind, kind === 'bunting' ? 6 : 4, kind === 'bunting' ? BUNTING_HEIGHT_M : CLOTHESLINE_HEIGHT_M, kind === 'bunting' ? BUNTING_HEIGHT_M : CLOTHESLINE_HEIGHT_M);
+    case 'water':
+      return waterGeometry();
     case 'cart':
       return cartGeometry();
     case 'blossom':
@@ -757,6 +773,185 @@ function cartGeometry(): THREE.BufferGeometry {
   const load = lumpy(0.75, 1, 0.55, 4.2);
   load.scale(0.8, 1, 1.25); load.translate(0, 0.95, -0.05); load.deleteAttribute('uv');
   parts.push(shadeRgb(load, (p) => { const l = 0.8 + 0.25 * Math.min(1, Math.max(0, (p.y - 0.8) / 0.5)); return [0.56 * l, 0.5 * l, 0.38 * l]; }));
+  return mergedParts(parts);
+}
+
+/** Painted wood (rgb), grain streaks; `k` varies one piece from the next. */
+function woodRgb(g: THREE.BufferGeometry, rgb: [number, number, number], k = 1): THREE.BufferGeometry {
+  return shadeRgb(g, (p, n) => {
+    const l = (n.y > 0.7 ? 1.08 : 0.8 + 0.15 * Math.max(0, n.z) + 0.05 * Math.max(0, n.x)) * k * (0.92 + 0.08 * Math.sin(p.x * 17 + p.y * 29 + p.z * 13));
+    return [rgb[0] * l, rgb[1] * l, rgb[2] * l];
+  });
+}
+const flatRgb = (g: THREE.BufferGeometry, rgb: [number, number, number]) => shadeRgb(g, (_p, n) => { const l = n.y > 0.7 ? 1.05 : 0.82 + 0.15 * Math.max(0, n.z); return [rgb[0] * l, rgb[1] * l, rgb[2] * l]; });
+const placed = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
+  g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); g.deleteAttribute('uv'); return g;
+};
+const hexRgb = (hex: string): [number, number, number] => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+
+/** The windmill's sails hub, in the windmill's own frame (the sails turn about local +z there). */
+export const WINDMILL_HUB: [number, number, number] = [0, 6.1, 1.45];
+/** Sail angle (radians) at a shared-clock time: every client turns them alike. */
+export function windmillSailAngle(nowMs: number): number {
+  return ((nowMs % 12000) / 12000) * Math.PI * 2;
+}
+
+/** A farm windmill (about 7 m tall): a tapered white tower on a stone foot, a dark door, a conical cap facing +z. */
+function windmillGeometry(): THREE.BufferGeometry {
+  const foot = placed(new THREE.CylinderGeometry(1.75, 1.85, 0.6, 8), 0, 0.3, 0);
+  const tower = placed(new THREE.CylinderGeometry(1.15, 1.6, 5.2, 8), 0, 3.2, 0);
+  const cap = placed(new THREE.ConeGeometry(1.45, 1.6, 8), 0, 6.6, 0);
+  const door = placed(new THREE.BoxGeometry(0.8, 1.4, 0.1), 0, 1.3, 1.62, -0.06);
+  const window = placed(new THREE.BoxGeometry(0.5, 0.5, 0.1), 0, 3.9, 1.38, -0.08);
+  const axle = placed(new THREE.CylinderGeometry(0.12, 0.12, 0.6, 6), WINDMILL_HUB[0], WINDMILL_HUB[1], WINDMILL_HUB[2] - 0.3, Math.PI / 2);
+  return mergedParts([
+    flatRgb(foot, [0.56, 0.52, 0.46]), flatRgb(tower, [0.93, 0.89, 0.8]), flatRgb(cap, [0.72, 0.36, 0.26]),
+    flatRgb(door, [0.32, 0.22, 0.14]), flatRgb(window, [0.25, 0.2, 0.16]), woodRgb(axle, [0.36, 0.25, 0.15]),
+  ]);
+}
+
+/** Four lattice sails round a hub, centred on the hub, in the xy plane (they turn about +z). */
+function windmillSailsGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [placed(new THREE.CylinderGeometry(0.22, 0.22, 0.25, 8), 0, 0, 0.1, Math.PI / 2)].map((g) => woodRgb(g, [0.3, 0.2, 0.12]));
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    const arm = placed(new THREE.BoxGeometry(0.12, 3.4, 0.08), 0, 1.8, 0.15);
+    const sail = placed(new THREE.BoxGeometry(0.75, 2.6, 0.03), 0.45, 2.1, 0.12);
+    for (const g of [arm, sail]) g.rotateZ(a);
+    parts.push(woodRgb(arm, [0.4, 0.28, 0.17]), flatRgb(sail, [0.95, 0.92, 0.84]));
+  }
+  return mergedParts(parts);
+}
+
+/** A tuft of ripe wheat (about 0.9 m tall): eight leaning stalks, each one triangle under a two-triangle ear (24 triangles). */
+function wheatGeometry(): THREE.BufferGeometry {
+  const v: number[] = [], c: number[] = [];
+  const stalk: [number, number, number] = [0.78, 0.66, 0.32], ear: [number, number, number] = [0.92, 0.74, 0.34];
+  for (let k = 0; k < 8; k++) {
+    const a = k * 2.399 + 0.4, r = 0.06 + 0.12 * ((k * 37) % 7) / 7;
+    const bx = Math.cos(a) * r, bz = Math.sin(a) * r;
+    const h = 0.75 + 0.15 * Math.sin(k * 1.9);
+    const tx = bx * 2.2, tz = bz * 2.2;
+    // Stalk: a thin blade from the ground to the ear.
+    const sx = -Math.sin(a) * 0.025, sz = Math.cos(a) * 0.025;
+    v.push(bx - sx, 0, bz - sz, bx + sx, 0, bz + sz, tx, h, tz);
+    for (let i = 0; i < 3; i++) c.push(...stalk.map((x) => x * (i < 2 ? 0.75 : 1)));
+    // Ear: a narrow diamond above the stalk.
+    const ex = -Math.sin(a) * 0.05, ez = Math.cos(a) * 0.05;
+    const mid = h + 0.1, top = h + 0.22;
+    v.push(tx - ex, mid, tz - ez, tx + ex, mid, tz + ez, tx * 1.05, top, tz * 1.05);
+    v.push(tx + ex, mid, tz + ez, tx - ex, mid, tz - ez, tx, h, tz);
+    for (let i = 0; i < 6; i++) c.push(...ear.map((x) => x * (i % 3 === 2 ? 1.08 : 0.92)));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A small hen house (1.6 × 1.2 m, 1.6 tall) on stilts with a ramp, inside a ring of low fence (radius 2.6 m). */
+function coopGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const red: [number, number, number] = [0.66, 0.28, 0.22], wood: [number, number, number] = [0.42, 0.3, 0.18];
+  parts.push(woodRgb(placed(new THREE.BoxGeometry(1.6, 1.0, 1.2), 0, 0.85, 0), red));
+  const roof = new THREE.CylinderGeometry(0.01, 1.2, 0.6, 4, 1);
+  roof.rotateY(Math.PI / 4); roof.scale(1.25, 1, 0.95);
+  parts.push(flatRgb(placed(roof, 0, 1.65, 0), [0.36, 0.3, 0.26]));
+  for (const [x, z] of [[-0.7, -0.5], [0.7, -0.5], [-0.7, 0.5], [0.7, 0.5]]) parts.push(woodRgb(placed(new THREE.BoxGeometry(0.1, 0.4, 0.1), x, 0.2, z), wood));
+  parts.push(flatRgb(placed(new THREE.BoxGeometry(0.4, 0.45, 0.06), 0.35, 0.8, 0.62), [0.18, 0.13, 0.1]));
+  parts.push(woodRgb(placed(new THREE.BoxGeometry(0.36, 0.04, 0.9), 0.35, 0.22, 1.0, 0.5), wood));
+  const n = 14, R = 2.6;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    parts.push(woodRgb(placed(new THREE.BoxGeometry(0.08, 0.8, 0.08), Math.cos(a) * R, 0.4, Math.sin(a) * R), wood, 0.9));
+    if (i === 3) continue; // a gate gap
+    const a2 = ((i + 0.5) / n) * Math.PI * 2, len = 2 * R * Math.sin(Math.PI / n);
+    for (const y of [0.3, 0.65]) parts.push(woodRgb(placed(new THREE.BoxGeometry(len, 0.06, 0.04), Math.cos(a2) * R, y, Math.sin(a2) * R, 0, -a2 + Math.PI / 2), wood));
+  }
+  return mergedParts(parts);
+}
+
+/** An arched wooden footbridge along z (5 m long, 2.2 m wide): a curved plank deck, two rails on posts. */
+function bridgeGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const L = 5, W = 2.2, rise = 0.45, planks = 12;
+  const y = (z: number) => 0.12 + rise * (1 - (2 * z / L) ** 2);
+  for (let i = 0; i < planks; i++) {
+    const z = -L / 2 + (i + 0.5) * (L / planks);
+    const slope = Math.atan((-8 * rise * z) / (L * L));
+    parts.push(woodRgb(placed(new THREE.BoxGeometry(W, 0.08, L / planks - 0.03), 0, y(z), z, -slope), [0.5, 0.36, 0.22], 0.9 + 0.1 * Math.sin(i * 2.1)));
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i <= 4; i++) {
+      const z = -L / 2 + 0.2 + (i * (L - 0.4)) / 4;
+      parts.push(woodRgb(placed(new THREE.BoxGeometry(0.1, 0.8, 0.1), side * (W / 2 - 0.05), y(z) + 0.4, z), [0.4, 0.28, 0.17]));
+    }
+    for (let i = 0; i < 4; i++) {
+      const z0 = -L / 2 + 0.2 + (i * (L - 0.4)) / 4, z1 = z0 + (L - 0.4) / 4, zm = (z0 + z1) / 2;
+      const tilt = Math.atan2(y(z1) - y(z0), z1 - z0);
+      parts.push(woodRgb(placed(new THREE.BoxGeometry(0.08, 0.08, (z1 - z0) / Math.cos(tilt)), side * (W / 2 - 0.05), y(zm) + 0.8, zm, -tilt), [0.46, 0.33, 0.2]));
+    }
+  }
+  return mergedParts(parts);
+}
+
+/** Bunting: a sagging rope with pastel triangle flags; clothesline: two posts, a rope and a few cloths. */
+export const BUNTING_HEIGHT_M = 3.2;
+export const CLOTHESLINE_HEIGHT_M = 2;
+const BUNTING_TONES = ['#e8cf7a', '#d98c7f', '#9cc79a', '#8fb3d9', '#b59ad1', '#e8a96b', '#7fc4bf', '#d9a3bd'].map(hexRgb);
+const CLOTH_TONES = ['#f2eee4', '#c9d9ec', '#e9c9c0', '#d8e4c8', '#efe0b0'].map(hexRgb);
+
+/**
+ * A span along +x from (0, h0, 0) to (length, h1, 0): the rope sags by about 6% of the length. Bunting hangs a
+ * flag every 0.6 m; a clothesline stands on two posts with 4–6 cloths. Both double-sided sheets, colours baked.
+ */
+export function spanGeometry(kind: 'bunting' | 'clothesline', length: number, h0: number, h1: number): THREE.BufferGeometry {
+  const sag = (kind === 'bunting' ? 0.06 : 0.04) * length;
+  const ropeY = (x: number) => h0 + (h1 - h0) * (x / length) - sag * 4 * (x / length) * (1 - x / length);
+  const parts: THREE.BufferGeometry[] = [];
+  const segments = Math.max(4, Math.ceil(length / 1.5));
+  for (let i = 0; i < segments; i++) {
+    const x0 = (i * length) / segments, x1 = ((i + 1) * length) / segments;
+    const dx = x1 - x0, dy = ropeY(x1) - ropeY(x0), len = Math.hypot(dx, dy);
+    parts.push(flatRgb(placed(new THREE.BoxGeometry(len, 0.025, 0.025), (x0 + x1) / 2, (ropeY(x0) + ropeY(x1)) / 2, 0, 0, 0, Math.atan2(dy, dx)), [0.55, 0.48, 0.38]));
+  }
+  const v: number[] = [], c: number[] = [];
+  const tri = (a: number[], b: number[], d: number[], rgb: [number, number, number]) => { v.push(...a, ...b, ...d, ...a, ...d, ...b); for (let i = 0; i < 6; i++) c.push(...rgb); };
+  if (kind === 'bunting') {
+    const n = Math.max(2, Math.floor(length / 0.6));
+    for (let i = 1; i < n; i++) {
+      const x = (i * length) / n, y = ropeY(x);
+      tri([x - 0.2, y, 0], [x + 0.2, y, 0], [x, y - 0.42, 0], BUNTING_TONES[i % BUNTING_TONES.length]);
+    }
+  } else {
+    for (const x of [0, length]) parts.push(woodRgb(placed(new THREE.BoxGeometry(0.1, (x ? h1 : h0) + 0.15, 0.1), x, ((x ? h1 : h0) + 0.15) / 2, 0), [0.42, 0.3, 0.18]));
+    const n = Math.max(4, Math.min(6, Math.round(length / 0.8)));
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.6) * length) / (n + 0.2), y = ropeY(x), w = 0.35 + 0.15 * ((i * 3) % 4) / 3, h = 0.45 + 0.2 * ((i * 5) % 3) / 2;
+      const rgb = CLOTH_TONES[i % CLOTH_TONES.length];
+      tri([x - w / 2, y, 0], [x + w / 2, y, 0], [x + w / 2, y - h, 0], rgb);
+      tri([x - w / 2, y, 0], [x + w / 2, y - h, 0], [x - w / 2, y - h, 0], rgb);
+    }
+  }
+  const sheets = new THREE.BufferGeometry();
+  sheets.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  sheets.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  sheets.computeVertexNormals();
+  return mergedParts([...parts, sheets]);
+}
+
+/** A flat stretch of stream (4 m along z, 2.6 m wide) for beyond the square: blue water with light streaks, muddy banks. */
+function waterGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const water = new THREE.PlaneGeometry(2.6, 4.2, 4, 6);
+  water.rotateX(-Math.PI / 2); water.translate(0, 0.03, 0);
+  parts.push(shadeRgb(water, (p) => { const streak = 0.5 + 0.5 * Math.sin(p.z * 3.1 + p.x * 1.3); return [0.33 + 0.1 * streak, 0.58 + 0.08 * streak, 0.78 + 0.06 * streak]; }));
+  for (const side of [-1, 1]) {
+    const bank = new THREE.PlaneGeometry(0.5, 4.2, 1, 6);
+    bank.rotateX(-Math.PI / 2); bank.translate(side * 1.5, 0.025, 0);
+    parts.push(shadeRgb(bank, () => [0.45, 0.38, 0.26]));
+  }
   return mergedParts(parts);
 }
 

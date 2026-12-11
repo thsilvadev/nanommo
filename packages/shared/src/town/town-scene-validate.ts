@@ -247,5 +247,9 @@ function validateDecor(
     else if (inside(prop.x, prop.z) && !lowOnly(prop.kind)) {
       errors.push(`${at}: ${where} at (${prop.x},${prop.z}) is inside the square (only low kinds allowed)`);
     }
+    if (prop?.to !== undefined && (!Array.isArray(prop.to) || prop.to.length !== 2 || !prop.to.every(isNum))) errors.push(`${at}: ${where} to must be [x, z]`);
+    if (prop?.heights !== undefined && (!Array.isArray(prop.heights) || prop.heights.length !== 2 || !prop.heights.every(h => isNum(h) && h > 0))) {
+      errors.push(`${at}: ${where} heights must be two positive numbers`);
+    }
   }
 }

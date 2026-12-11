@@ -271,3 +271,50 @@ describe('town decor', () => {
     });
   });
 });
+
+describe('town decor: Sierra kinds', () => {
+  const SIERRA_KINDS = ['windmill', 'wheat', 'coop', 'bridge', 'bunting', 'clothesline', 'water'] as const;
+
+  it('every Sierra decor kind is a non-empty, vertex-coloured procedural geometry', () => {
+    for (const kind of SIERRA_KINDS) {
+      const g = sceneryGeometry(kind as SceneryKind);
+      expect(g.getAttribute('position').count).withContext(kind).toBeGreaterThan(0);
+      expect(g.getAttribute('color')).withContext(kind).toBeDefined();
+    }
+  });
+
+  it('wheat stays light: at most 40 triangles per tuft', () => {
+    const g = sceneryGeometry('wheat' as SceneryKind);
+    const tris = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+    expect(tris).toBeLessThanOrEqual(40);
+  });
+
+  it('a windmill turns its sails from the shared clock: same clock, same pose', () => {
+    const def = baseDef({ skirt, props: [{ kind: 'windmill', x: -20, z: 30 }] });
+    const a = buildTownDecor(def), b = buildTownDecor(def);
+    try {
+      const sails = (built: ReturnType<typeof buildTownDecor>) => built.group.getObjectByName('decor:windmill_sails') as THREE.InstancedMesh;
+      expect(sails(a)).toBeDefined();
+      const at = (built: ReturnType<typeof buildTownDecor>, now: number) => { built.update(now); const m = new THREE.Matrix4(); sails(built).getMatrixAt(0, m); return m.elements.slice(); };
+      expect(at(a, 12345)).toEqual(at(b, 12345));
+      expect(at(a, 12345)).not.toEqual(at(a, 14000));
+    } finally { a.dispose(); b.dispose(); }
+  });
+
+  it('bunting and clothesline spans run from (x, z) to `to`', () => {
+    const def = baseDef({ skirt, props: [
+      { kind: 'bunting', x: 36, z: 36, to: [46, 36], heights: [4, 3] },
+      { kind: 'clothesline', x: -10, z: 10, to: [-10, 16] },
+    ] });
+    const built = buildTownDecor(def);
+    try {
+      const bunting = built.group.getObjectByName('decor:bunting') as THREE.Mesh;
+      bunting.geometry.computeBoundingBox();
+      const box = bunting.geometry.boundingBox!.clone().applyMatrix4(bunting.matrixWorld);
+      expect(box.min.x).toBeCloseTo(36, 0);
+      expect(box.max.x).toBeCloseTo(46, 0);
+      expect(box.max.y).toBeGreaterThan(3.5);
+      expect(built.group.getObjectByName('decor:clothesline')).toBeDefined();
+    } finally { built.dispose(); }
+  });
+});

@@ -152,3 +152,65 @@ describe('buildTownWorld: meadow ground', () => {
     } finally { world.dispose(); }
   });
 });
+
+describe('buildTownWorld: Sierra furniture and house fronts', () => {
+  const meshesOf = (o: THREE.Object3D) => { const out: THREE.Mesh[] = []; o.traverse(c => { if ((c as THREE.Mesh).isMesh) out.push(c as THREE.Mesh); }); return out; };
+
+  it('every furniture kind builds a non-empty group', () => {
+    const kinds: TownObstacle[] = [
+      { kind: 'table_set', x: 10, z: 10, variant: 'tavern' },
+      { kind: 'table_set', x: 14, z: 10, variant: 'bistro' },
+      { kind: 'bench', x: 20, z: 10, w: 2, d: 0.8 },
+      { kind: 'garden_bed', x: 26, z: 10, w: 3, d: 1.5 },
+      { kind: 'shed', x: 34, z: 10, w: 4, d: 3 },
+      { kind: 'water', x: 44, z: 10, w: 3, d: 8 },
+    ];
+    const world = buildTownWorld(def(kinds));
+    try {
+      const groups = world.group.children.filter(c => c.name.startsWith('obstacle:'));
+      expect(groups.length).toBe(kinds.length);
+      for (const g of groups) expect(meshesOf(g).length).withContext(g.name).toBeGreaterThan(0);
+    } finally { world.dispose(); }
+  });
+
+  it('a house honours roofColor', () => {
+    const world = buildTownWorld(def([{ kind: 'house', x: 20, z: 20, w: 6, d: 5, roofColor: '#8fb3d9' }]));
+    try {
+      const roof = world.group.getObjectByName('roof') as THREE.Mesh;
+      expect('#' + (roof.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('#8fb3d9');
+    } finally { world.dispose(); }
+  });
+
+  it('a house puts its door (and flower boxes) on its front', () => {
+    for (const [front, axis, sign] of [['s', 'z', 1], ['n', 'z', -1], ['e', 'x', 1], ['w', 'x', -1]] as const) {
+      const world = buildTownWorld(def([{ kind: 'house', x: 20, z: 20, w: 6, d: 5, front, flowerBoxes: true }]));
+      try {
+        const door = world.group.getObjectByName('door')!;
+        expect(door).withContext(front).toBeDefined();
+        expect(door.position[axis] * sign).withContext(front).toBeGreaterThan(2);
+        const boxes: THREE.Object3D[] = [];
+        world.group.traverse(c => { if (c.name === 'flower-box') boxes.push(c); });
+        expect(boxes.length).withContext(front).toBeGreaterThan(0);
+        for (const b of boxes) expect(b.position[axis] * sign).withContext(front).toBeGreaterThan(2);
+      } finally { world.dispose(); }
+    }
+  });
+
+  it('table_set variants differ: the bistro has a checkered cloth', () => {
+    const checkered = (variant: string) => {
+      const world = buildTownWorld(def([{ kind: 'table_set', x: 10, z: 10, variant }]));
+      try {
+        let found = false;
+        world.group.traverse(c => { if (c.name === 'checkered-cloth' && ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).map) found = true; });
+        return found;
+      } finally { world.dispose(); }
+    };
+    expect(checkered('bistro')).toBeTrue();
+    expect(checkered('tavern')).toBeFalse();
+  });
+
+  it('a shed fades over your character', () => {
+    const world = buildTownWorld(def([{ kind: 'shed', x: 34, z: 10, w: 4, d: 3 }]));
+    try { expect(world.fadeables.length).toBe(1); } finally { world.dispose(); }
+  });
+});

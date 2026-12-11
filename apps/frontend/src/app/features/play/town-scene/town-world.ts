@@ -41,7 +41,7 @@ export interface TownWorld {
 
 const SHADOW_MAP_SIZE = 1024;
 /** Obstacle kinds that dim when they stand between the camera and your character (spec §5.2). */
-const FADEABLE_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'giant_tree', 'building']);
+const FADEABLE_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'giant_tree', 'building', 'shed']);
 /** How far past the walkable square the shadow box reaches when a town has decor. */
 const DECOR_SHADOW_MARGIN_M = 8;
 /** Point lights sit this high; a campfire's own light sits lower, among the flames. */
@@ -150,10 +150,12 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   }
 
   // Decor (visual only): the skirt of ground beyond the square and the scenery round it. Towns without it are unchanged.
+  let decorUpdate: ((nowMs: number) => void) | null = null;
   if (def.decor) {
     const decor = buildTownDecor(def);
     owned.push(decor);
     group.add(decor.group);
+    decorUpdate = decor.update;
   }
 
   const animators: Animator[] = [];
@@ -257,6 +259,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
         flame.rotation.z = Math.sin(nowMs * 0.0042 + i * 1.3) * 0.08;
       }
       for (const animate of animators) animate(nowMs);
+      decorUpdate?.(nowMs);
     },
     dispose: () => {
       for (const item of owned) item.dispose();
@@ -407,7 +410,7 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
       const overhangMin = v.overhang * Math.min(v.stretchX, v.stretchZ);
       const eaveDrop = Math.min(ROOF_EAVE_DROP, (0.5 * roofH * overhangMin) / (Math.min(roofW, roofD) / 2));
       const roofBase = wallH - eaveDrop;
-      const roof = mesh(roofGeo, mat(v.roof(p.roof), { side: THREE.DoubleSide }), roofBase);
+      const roof = mesh(roofGeo, mat(o.roofColor ?? v.roof(p.roof), { side: THREE.DoubleSide }), roofBase);
       roof.name = 'roof';
       g.add(roof);
       if (v.gable) {
@@ -420,7 +423,107 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
           g.add(gableEnd);
         }
       }
-      g.add(mesh(geo(new THREE.BoxGeometry(Math.min(1.1, w * 0.25), wallH * 0.55, 0.12)), mat(p.wood), wallH * 0.275)).position.z = d / 2 + 0.03;
+      houseFront(g, o, w, d, wallH, p, mat, geo);
+      break;
+    }
+    case 'table_set': {
+      if (o.variant === 'bistro') bistroTable(g, o, r, mat, geo, own);
+      else tavernTable(g, r, mat, geo);
+      break;
+    }
+    case 'bench': {
+      // A wooden seat and back on iron legs, the back on local -z.
+      const iron = mat('#3a3a40', { metalness: 0.5, roughness: 0.5 });
+      const slat = mat('#9a6a3e');
+      for (const dz of [-0.12, 0, 0.12]) g.add(mesh(geo(new THREE.BoxGeometry(w, 0.05, 0.1)), slat, 0.45)).position.z = dz * Math.min(1, d / 0.6);
+      const back = mesh(geo(new THREE.BoxGeometry(w, 0.32, 0.05)), slat, 0.78);
+      back.position.z = -Math.min(d / 2, 0.3) + 0.03;
+      g.add(back);
+      for (const sx of [-1, 1]) {
+        const leg = mesh(geo(new THREE.BoxGeometry(0.06, 0.45, Math.min(d, 0.6))), iron, 0.225);
+        leg.position.x = sx * (w / 2 - 0.12);
+        g.add(leg);
+        const upright = mesh(geo(new THREE.BoxGeometry(0.05, 0.5, 0.05)), iron, 0.7);
+        upright.position.set(sx * (w / 2 - 0.12), 0.7, -Math.min(d / 2, 0.3) + 0.03);
+        g.add(upright);
+      }
+      break;
+    }
+    case 'garden_bed': {
+      // A low stone border round soil and mixed flowers.
+      const border = mat('#b8ad98');
+      const t = 0.18, bh = 0.32;
+      for (const sz of [-1, 1]) g.add(mesh(geo(new THREE.BoxGeometry(w, bh, t)), border, bh / 2)).children.at(-1)!.position.z = sz * (d / 2 - t / 2);
+      for (const sx of [-1, 1]) g.add(mesh(geo(new THREE.BoxGeometry(t, bh, d - 2 * t)), border, bh / 2)).children.at(-1)!.position.x = sx * (w / 2 - t / 2);
+      g.add(mesh(geo(new THREE.BoxGeometry(w - 2 * t, 0.22, d - 2 * t)), mat('#5a4030'), 0.11));
+      const rng = new Mulberry32(`garden_bed:${o.x}:${o.z}`);
+      const tones = ['#e86a8a', '#f2c94c', '#ffffff', '#b07ad8', '#ef8a4a'];
+      const blossom = sceneryGeometry('blossom');
+      const sprout = sceneryGeometry('sprout');
+      const count = Math.max(6, Math.round((w - 2 * t) * (d - 2 * t) * 5));
+      for (let i = 0; i < count; i++) {
+        const fx = (rng.next() - 0.5) * (w - 2 * t - 0.2), fz = (rng.next() - 0.5) * (d - 2 * t - 0.2);
+        const leaf = mesh(sprout, mat('#5f8f44', { vertexColors: true, side: THREE.DoubleSide }), 0.22);
+        leaf.position.set(fx, 0.22, fz);
+        leaf.scale.setScalar(1.4 + rng.next());
+        leaf.userData['noShadow'] = true;
+        g.add(leaf);
+        const flower = mesh(blossom, mat(tones[Math.floor(rng.next() * tones.length)], { vertexColors: true, side: THREE.DoubleSide }), 0.3 + rng.next() * 0.12);
+        flower.position.x = fx + 0.05; flower.position.z = fz - 0.05;
+        flower.scale.setScalar(1.1 + rng.next() * 0.6);
+        flower.userData['noShadow'] = true;
+        g.add(flower);
+      }
+      break;
+    }
+    case 'shed': {
+      // An open forge roof: 4 posts and a sloped plank roof (high side at local -z).
+      const h = o.height ?? 2.8;
+      const post = geo(new THREE.BoxGeometry(0.16, 1, 0.16));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const ph = sz < 0 ? h : h - 0.5;
+        const m = mesh(post, mat(p.wood), ph / 2);
+        m.scale.y = ph;
+        m.position.set(sx * (w / 2 - 0.15), ph / 2, sz * (d / 2 - 0.15));
+        g.add(m);
+      }
+      const slope = Math.atan2(0.5, d);
+      const roof = mesh(geo(new THREE.BoxGeometry(w + 0.5, 0.1, Math.hypot(d, 0.5) + 0.5)), mat(o.roofColor ?? '#7a5a3c'), h - 0.2);
+      roof.rotation.x = slope;
+      roof.name = 'roof';
+      g.add(roof);
+      for (let i = -2; i <= 2; i++) {
+        const plank = mesh(geo(new THREE.BoxGeometry(0.04, 0.02, Math.hypot(d, 0.5) + 0.5)), mat('#5a3e28'), h - 0.14);
+        plank.rotation.x = slope;
+        plank.position.x = (i * (w + 0.5)) / 5;
+        g.add(plank);
+      }
+      break;
+    }
+    case 'water': {
+      // A stream stretch: a muddy bed, an animated water surface, stones along the banks.
+      g.add(mesh(geo(new THREE.BoxGeometry(w, 0.04, d)), mat('#6a5a40'), 0.01));
+      const map = own(waterTexture(p.water));
+      map.repeat.set(Math.max(1, w / 2), Math.max(1, d / 2));
+      const surfaceMat = own(new THREE.MeshStandardMaterial({ color: '#ffffff', map, roughness: 0.15, emissive: p.water, emissiveIntensity: 0.15, transparent: true, opacity: 0.92 }));
+      const surface = mesh(geo(new THREE.PlaneGeometry(w, d)), surfaceMat, 0.05);
+      surface.rotation.x = -Math.PI / 2;
+      surface.name = 'water-surface';
+      surface.userData['noShadow'] = true;
+      g.add(surface);
+      const rng = new Mulberry32(`water:${o.x}:${o.z}`);
+      const long = w >= d ? 'x' : 'z';
+      const len = Math.max(w, d), across = Math.min(w, d);
+      const stone = geo(new THREE.DodecahedronGeometry(0.22, 0));
+      for (let i = 0; i < Math.round(len * 1.2); i++) for (const side of [-1, 1]) {
+        if (rng.next() < 0.35) continue;
+        const st = mesh(stone, mat(p.stone), 0.06);
+        const along = -len / 2 + rng.next() * len, off = side * (across / 2 + 0.05);
+        if (long === 'x') st.position.set(along, 0.06, off); else st.position.set(off, 0.06, along);
+        st.scale.set(0.7 + rng.next() * 0.8, 0.5 + rng.next() * 0.5, 0.7 + rng.next() * 0.8);
+        g.add(st);
+      }
+      animators.push((now) => { if (long === 'z') map.offset.y = frac(now * 0.00012); else map.offset.x = frac(now * 0.00012); });
       break;
     }
     case 'hut': {
@@ -695,6 +798,124 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
     }
   }
   return g;
+}
+
+/** Local frame of a house side ('s' = +z, 'n' = -z, 'e' = +x, 'w' = -x, as `stairs`): outward normal and along-wall axis. */
+function sideFrame(front: 'n' | 's' | 'e' | 'w', w: number, d: number): { out: THREE.Vector3; along: THREE.Vector3; offset: number; width: number; yaw: number } {
+  switch (front) {
+    case 'n': return { out: new THREE.Vector3(0, 0, -1), along: new THREE.Vector3(-1, 0, 0), offset: d / 2, width: w, yaw: Math.PI };
+    case 'e': return { out: new THREE.Vector3(1, 0, 0), along: new THREE.Vector3(0, 0, -1), offset: w / 2, width: d, yaw: Math.PI / 2 };
+    case 'w': return { out: new THREE.Vector3(-1, 0, 0), along: new THREE.Vector3(0, 0, 1), offset: w / 2, width: d, yaw: -Math.PI / 2 };
+    default: return { out: new THREE.Vector3(0, 0, 1), along: new THREE.Vector3(1, 0, 0), offset: d / 2, width: w, yaw: 0 };
+  }
+}
+
+/** A house's door on its `front` (+z when unset), and windows with flower boxes on that side when it is set. */
+function houseFront(g: THREE.Group, o: TownObstacle, w: number, d: number, wallH: number, p: Palette, mat: MatFn, geo: GeoFn): void {
+  const f = sideFrame(o.front ?? 's', w, d);
+  const at = (alongM: number, y: number, outM: number) => f.out.clone().multiplyScalar(f.offset + outM).addScaledVector(f.along, alongM).setY(y);
+  const door = mesh(geo(new THREE.BoxGeometry(Math.min(1.1, f.width * 0.25), wallH * 0.55, 0.12)), mat(p.wood), wallH * 0.275);
+  door.position.copy(at(0, wallH * 0.275, 0.03));
+  door.rotation.y = f.yaw;
+  door.name = 'door';
+  g.add(door);
+  if (!o.front) return;
+  const glass = mat('#3a4652', { roughness: 0.3 });
+  const frame = mat('#f4efe4');
+  const box = mat('#7a5236');
+  const blooms = ['#e86a8a', '#f2c94c', '#ffffff', '#ef8a4a', '#b07ad8'];
+  const slots = f.width >= 4.2 ? [-0.32, 0.32] : f.width >= 2.6 ? [0.3] : [];
+  slots.forEach((k, i) => {
+    const along = k * f.width;
+    const y = wallH * 0.58;
+    const pane = mesh(geo(new THREE.BoxGeometry(0.8, 0.7, 0.06)), frame, y);
+    pane.position.copy(at(along, y, 0.03));
+    pane.rotation.y = f.yaw;
+    g.add(pane);
+    const inner = mesh(geo(new THREE.BoxGeometry(0.62, 0.54, 0.07)), glass, y);
+    inner.position.copy(at(along, y, 0.04));
+    inner.rotation.y = f.yaw;
+    g.add(inner);
+    if (!o.flowerBoxes) return;
+    const fb = new THREE.Group();
+    fb.name = 'flower-box';
+    fb.position.copy(at(along, y - 0.47, 0.16));
+    fb.rotation.y = f.yaw;
+    fb.add(mesh(geo(new THREE.BoxGeometry(0.9, 0.18, 0.24)), box, 0));
+    for (let b = 0; b < 4; b++) {
+      const bloom = mesh(geo(new THREE.IcosahedronGeometry(0.09, 0)), mat(blooms[(b + i * 2 + Math.round(o.x + o.z)) % blooms.length]), 0.14);
+      bloom.position.x = -0.3 + b * 0.2;
+      bloom.userData['noShadow'] = true;
+      fb.add(bloom);
+    }
+    g.add(fb);
+  });
+}
+
+/** A square wooden tavern table with four stools and a mug (footprint radius `r`). */
+function tavernTable(g: THREE.Group, r: number, mat: MatFn, geo: GeoFn): void {
+  const wood = mat('#8a5a32'), dark = mat('#5a3a22');
+  g.add(mesh(geo(new THREE.BoxGeometry(0.95, 0.08, 0.95)), wood, 0.76));
+  const leg = geo(new THREE.BoxGeometry(0.08, 0.72, 0.08));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(mesh(leg, dark, 0.36)).children.at(-1)!.position.set(sx * 0.38, 0.36, sz * 0.38);
+  const seat = geo(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 8));
+  const stoolLeg = geo(new THREE.CylinderGeometry(0.04, 0.05, 0.44, 5));
+  const reach = Math.min(r - 0.25, 0.85);
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    const stool = new THREE.Group();
+    stool.position.set(Math.sin(a) * reach, 0, Math.cos(a) * reach);
+    stool.add(mesh(seat, wood, 0.47));
+    stool.add(mesh(stoolLeg, dark, 0.22));
+    g.add(stool);
+  }
+  const mug = mesh(geo(new THREE.CylinderGeometry(0.06, 0.055, 0.14, 8)), mat('#c9a06a'), 0.87);
+  mug.position.set(0.15, 0.87, -0.1);
+  g.add(mug);
+  const foam = mesh(geo(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8)), mat('#f4ead0'), 0.95);
+  foam.position.set(0.15, 0.95, -0.1);
+  g.add(foam);
+}
+
+/** Red/white checkered cloth (shared by every bistro table built in one town: the caller owns it). */
+function checkeredTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = (i + j) % 2 ? '#f6f1e8' : '#c8443c';
+    ctx.fillRect(i * 8, j * 8, 8, 8);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  return texture;
+}
+
+/** A round bistro table under a red/white checkered cloth, with two or three chairs with backs. */
+function bistroTable(g: THREE.Group, o: TownObstacle, r: number, mat: MatFn, geo: GeoFn, own: OwnFn): void {
+  const iron = mat('#2f3a36', { metalness: 0.4, roughness: 0.5 });
+  g.add(mesh(geo(new THREE.CylinderGeometry(0.05, 0.05, 0.72, 6)), iron, 0.36));
+  g.add(mesh(geo(new THREE.CylinderGeometry(0.28, 0.32, 0.04, 10)), iron, 0.02));
+  const clothMat = own(new THREE.MeshStandardMaterial({ map: own(checkeredTexture()), roughness: 0.95 }));
+  const cloth = mesh(geo(new THREE.CylinderGeometry(0.5, 0.56, 0.2, 14, 1)), clothMat, 0.68);
+  cloth.name = 'checkered-cloth';
+  g.add(cloth);
+  const chairWood = mat('#d9c7a1');
+  const chairs = Math.abs(Math.round(o.x * 7 + o.z * 3)) % 2 ? 3 : 2;
+  const reach = Math.min(r - 0.25, 0.85);
+  for (let k = 0; k < chairs; k++) {
+    const a = (k * Math.PI * 2) / chairs + 0.4;
+    const chair = new THREE.Group();
+    chair.position.set(Math.sin(a) * reach, 0, Math.cos(a) * reach);
+    chair.rotation.y = a + Math.PI;
+    chair.add(mesh(geo(new THREE.BoxGeometry(0.4, 0.05, 0.4)), chairWood, 0.45));
+    const back = mesh(geo(new THREE.BoxGeometry(0.4, 0.42, 0.05)), chairWood, 0.68);
+    back.position.z = -0.18;
+    chair.add(back);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) chair.add(mesh(geo(new THREE.BoxGeometry(0.04, 0.45, 0.04)), iron, 0.225)).children.at(-1)!.position.set(sx * 0.17, 0.225, sz * 0.17);
+    g.add(chair);
+  }
 }
 
 /** The roof starts this far below the top of the walls. */

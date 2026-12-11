@@ -8,11 +8,17 @@
  */
 import * as THREE from 'three';
 import { Mulberry32, TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, mulberry32Seed, type TownDecorZone, type TownSceneDef } from '@nanommo/shared';
-import { KNOLL_SINK_M, loadSceneryModels, sceneryGeometry, type SceneryKind } from '../../../shared/scenery/scenery-geometry';
+import { BUNTING_HEIGHT_M, CLOTHESLINE_HEIGHT_M, KNOLL_SINK_M, WINDMILL_HUB, loadSceneryModels, sceneryGeometry, spanGeometry, windmillSailAngle, type SceneryKind } from '../../../shared/scenery/scenery-geometry';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MODEL_PROPS, type ArenaPropKind } from '../arena/arena-prop-layout';
 import { applyMeadow, type MeadowParams } from '../../../shared/scenery/meadow-shader';
 
-export interface DecorInstance { kind: string; x: number; z: number; rotY: number; scale: number; tint: string | null }
+export interface DecorInstance {
+  kind: string; x: number; z: number; rotY: number; scale: number; tint: string | null;
+  /** `bunting` / `clothesline` props: the span's far end and rope heights. */
+  to?: [number, number]; heights?: [number, number];
+}
+const SPAN_KINDS = new Set(['bunting', 'clothesline']);
 
 export interface TownDecorBuilt {
   group: THREE.Group;
@@ -22,6 +28,8 @@ export interface TownDecorBuilt {
    */
   readonly triangles: number;
   readonly drawCalls: number;
+  /** Turns what moves on its own (windmill sails) from the shared clock. */
+  update(nowMs: number): void;
   /** Settles once the modelled kinds are in (or failed to load: the town is drawn without them). */
   loaded: Promise<void>;
   dispose(): void;
@@ -140,7 +148,10 @@ export function decorLayout(def: TownSceneDef): DecorInstance[] {
   for (const zone of decor.zones ?? []) out.push(...zoneLayout(def, zone));
   for (const p of decor.props ?? []) {
     if (!TOWN_DECOR_KINDS.includes(p.kind) || (!isLow(p.kind) && inSquare(def, p.x, p.z))) continue;
-    out.push({ kind: p.kind, x: p.x, z: p.z, rotY: ((p.rot ?? 0) * Math.PI) / 180, scale: p.scale ?? 1, tint: p.tint ?? null });
+    out.push({
+      kind: p.kind, x: p.x, z: p.z, rotY: ((p.rot ?? 0) * Math.PI) / 180, scale: p.scale ?? 1, tint: p.tint ?? null,
+      ...(p.to ? { to: p.to } : {}), ...(p.heights ? { heights: p.heights } : {}),
+    });
   }
   return out;
 }
@@ -259,7 +270,58 @@ export function buildTownDecor(def: TownSceneDef): TownDecorBuilt {
     meshes.push(mesh);
   };
   const isModel = (kind: string) => MODEL_PROPS.has(kind as ArenaPropKind);
+  // Spans (bunting, clothesline with a `to`) are built per prop and merged into one mesh per kind (their own geometry).
+  const spans: THREE.Mesh[] = [];
+  for (const kind of SPAN_KINDS) {
+    const items = byKind.get(kind) ?? [];
+    const spanned = items.filter(item => item.to);
+    if (!spanned.length) continue;
+    byKind.set(kind, items.filter(item => !item.to));
+    if (!byKind.get(kind)!.length) byKind.delete(kind);
+    const fallback = kind === 'bunting' ? BUNTING_HEIGHT_M : CLOTHESLINE_HEIGHT_M;
+    const parts = spanned.map(item => {
+      const [tx, tz] = item.to!;
+      const [h0, h1] = item.heights ?? [fallback, fallback];
+      const g = spanGeometry(kind as 'bunting' | 'clothesline', Math.max(0.5, Math.hypot(tx - item.x, tz - item.z)), h0, h1);
+      // Local +x runs to `to`: rotation.y = atan2(-dz, dx).
+      g.rotateY(Math.atan2(-(tz - item.z), tx - item.x));
+      g.translate(item.x, 0, item.z);
+      return g;
+    });
+    const merged = mergeGeometries(parts)!;
+    for (const part of parts) part.dispose();
+    const span = new THREE.Mesh(merged, material);
+    span.name = `decor:${kind}`;
+    span.receiveShadow = true;
+    group.add(span);
+    spans.push(span);
+  }
   for (const [kind, items] of byKind) if (!isModel(kind)) addKind(kind, sceneryGeometry(kind as SceneryKind), items);
+  // Windmill sails: one instanced mesh turned from the shared clock about each windmill's hub.
+  const windmills = byKind.get('windmill') ?? [];
+  let sails: THREE.InstancedMesh | null = null;
+  const sailBase: THREE.Matrix4[] = [];
+  if (windmills.length) {
+    sails = new THREE.InstancedMesh(sceneryGeometry('windmill_sails'), material, windmills.length);
+    sails.name = 'decor:windmill_sails';
+    sails.castShadow = false;
+    sails.receiveShadow = true;
+    windmills.forEach((item, i) => {
+      sailBase.push(new THREE.Matrix4().compose(p.set(item.x, 0, item.z), q.setFromAxisAngle(up, item.rotY), s.setScalar(item.scale))
+        .multiply(new THREE.Matrix4().makeTranslation(...WINDMILL_HUB)));
+      sails!.setColorAt(i, color.set(item.tint ?? '#ffffff'));
+    });
+    group.add(sails);
+    meshes.push(sails);
+  }
+  const spin = new THREE.Matrix4(), sailMatrix = new THREE.Matrix4();
+  const update = (nowMs: number) => {
+    if (!sails) return;
+    spin.makeRotationZ(windmillSailAngle(nowMs));
+    sailBase.forEach((base, i) => sails!.setMatrixAt(i, sailMatrix.multiplyMatrices(base, spin)));
+    sails.instanceMatrix.needsUpdate = true;
+  };
+  update(0);
   const modelled = [...byKind].filter(([kind]) => isModel(kind));
   const loaded = !modelled.length ? Promise.resolve() : loadSceneryModels().then((geometries) => {
     if (disposed) return;
@@ -269,9 +331,11 @@ export function buildTownDecor(def: TownSceneDef): TownDecorBuilt {
   return {
     group,
     get triangles() {
-      return (skirt ? triangleCount(skirt.geometry) : 0) + meshes.reduce((n, mesh) => n + triangleCount(mesh.geometry) * mesh.count, 0);
+      return (skirt ? triangleCount(skirt.geometry) : 0) + meshes.reduce((n, mesh) => n + triangleCount(mesh.geometry) * mesh.count, 0)
+        + spans.reduce((n, span) => n + triangleCount(span.geometry), 0);
     },
-    get drawCalls() { return (skirt ? 1 : 0) + meshes.length; },
+    get drawCalls() { return (skirt ? 1 : 0) + meshes.length + spans.length; },
+    update,
     loaded,
     dispose: () => {
       disposed = true;
@@ -279,6 +343,7 @@ export function buildTownDecor(def: TownSceneDef): TownDecorBuilt {
       material.dispose();
       // InstancedMesh.dispose frees its instance buffers only: the scenery geometries are shared and cached.
       for (const mesh of meshes) mesh.dispose();
+      for (const span of spans) span.geometry.dispose();
       if (skirt) {
         skirt.geometry.dispose();
         const skirtMaterial = skirt.material as THREE.MeshStandardMaterial;
