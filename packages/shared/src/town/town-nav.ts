@@ -7,6 +7,7 @@ export const TOWN_OBSTACLE_CLEARANCE = 0.4;
 const DEFAULT_RADIUS: Partial<Record<TownObstacle['kind'], number>> = {
   tree: 1,
   tall_tree: 1.2,
+  giant_tree: 1.6,
   lamp: 0.4,
   pillar: 0.8,
   rock: 1,

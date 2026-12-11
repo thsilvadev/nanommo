@@ -104,6 +104,16 @@ test('validateTownScenes accepts the catalogue and rejects broken entries', () =
   assert.ok(validateTownScenes(noSpot, maps).some(e => e.includes(npc)));
 });
 
+test('giant_tree is an obstacle kind with a 1.6 m default footprint and a 0..2 crown variant', () => {
+  const ok = JSON.parse(JSON.stringify(root));
+  ok.towns[0].obstacles.push({ kind: 'giant_tree', x: 2, z: 2, height: 18, variant: 2 });
+  assert.deepStrictEqual(validateTownScenes(ok, maps), []);
+  assert.equal(obstacleRadius({ kind: 'giant_tree', x: 0, z: 0 }), 1.6);
+  const bad = JSON.parse(JSON.stringify(root));
+  bad.towns[0].obstacles.push({ kind: 'giant_tree', x: 2, z: 2, height: 18, variant: 7 });
+  assert.ok(validateTownScenes(bad, maps).length > 0, 'variant 7 rejected');
+});
+
 test('validator rejects a malformed ground mix', () => {
   const bad = JSON.parse(JSON.stringify(root));
   bad.towns.find(t => t.mapId === 'map_town').ground.mix = { color: '#5d8c36', coverage: 2 };

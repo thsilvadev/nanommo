@@ -48,6 +48,7 @@ export function validateTownScenes(
       continue;
     }
     const badObstacle = (def.obstacles ?? []).find(o => !TOWN_OBSTACLE_KINDS.includes(o?.kind) || !isNum(o.x) || !isNum(o.z)
+      || (o.kind === 'giant_tree' && o.variant !== undefined && ![0, 1, 2].includes(o.variant as number))
       || (o.kind === 'balcony' && (!isNum(o.w) || !isNum(o.d) || !isNum(o.height) || !['n', 's', 'e', 'w'].includes(o.stairs as string))));
     if (!Array.isArray(def.obstacles) || badObstacle) { errors.push(`${at}: invalid obstacle ${JSON.stringify(badObstacle)}`); continue; }
     const groundErrors = (ground: TownSceneDef['ground'] | undefined, label: string) => {

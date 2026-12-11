@@ -4,10 +4,13 @@
  * you see is what blocks.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { buildTownDecor, groundCanvasTexture } from './town-decor';
 import { makeFadeable } from './town-fade';
 import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials } from './town-buildings';
+import { sceneryGeometry } from '../../../shared/scenery/scenery-geometry';
+import { ARENA_TRUNK_HEIGHT_M } from '../arena/arena-prop-layout';
 
 /** Sierra's well bell: a pendulum of constant amplitude (radians) and period. */
 export const WELL_BELL_AMPLITUDE = 0.3;
@@ -33,7 +36,7 @@ export interface TownWorld {
 
 const SHADOW_MAP_SIZE = 1024;
 /** Obstacle kinds that dim when they stand between the camera and your character (spec §5.2). */
-const FADEABLE_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'building']);
+const FADEABLE_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'giant_tree', 'building']);
 /** How far past the walkable square the shadow box reaches when a town has decor. */
 const DECOR_SHADOW_MARGIN_M = 8;
 /** Point lights sit this high; a campfire's own light sits lower, among the flames. */
@@ -282,6 +285,10 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
         ? geo(new THREE.ConeGeometry(r * 2.1, h - trunkH + 1, 7))
         : geo(new THREE.IcosahedronGeometry(r * 1.6, 0));
       g.add(mesh(crown, mat(p.leaf), trunkH + (h - trunkH) / 2));
+      break;
+    }
+    case 'giant_tree': {
+      g.add(giantTree(o, mat, geo));
       break;
     }
     case 'fountain': {
@@ -630,6 +637,75 @@ export interface HouseVariation {
   gable: boolean;
   wall: (base: string) => string;
   roof: (base: string) => string;
+}
+
+/** Giant tree crown greens (dark rainforest canopy), picked per lump. */
+const GIANT_CROWN_GREENS = ['#1f3a24', '#233f26', '#284428', '#2d4a2a'];
+/** Giant tree bark tint over the trunk's baked shading. */
+const GIANT_BARK = '#7a6450';
+
+/**
+ * A giant rainforest tree: the arena's buttressed sapopema trunk under a dark, flattened crown. Built in the
+ * trunk's own frame (ARENA_TRUNK_HEIGHT_M tall) and scaled uniformly to `height`, so it grows in every
+ * direction alike. The crown (and the trunk's turn) vary per tree from its x,z; `variant` picks the crown shape.
+ */
+function giantTree(o: TownObstacle, mat: MatFn, geo: GeoFn): THREE.Group {
+  const body = new THREE.Group();
+  body.name = 'giant_tree:body';
+  const rng = new Mulberry32(`giant_tree:${o.x}:${o.z}`);
+  const between = (a: number, b: number) => a + (b - a) * rng.next();
+  // The trunk geometry is shared and cached by the scenery module: never handed to `geo` (which disposes).
+  const trunk = mesh(sceneryGeometry('trunk'), mat(GIANT_BARK, { vertexColors: true }));
+  trunk.name = 'giant_tree:trunk';
+  body.add(trunk);
+  const H = ARENA_TRUNK_HEIGHT_M;
+  // Lumps as [x, y, z, radius, squash] in the 30 m frame; every crown top stays at or under H.
+  const lumps: Array<[number, number, number, number, number]> = [];
+  const variant = o.variant ?? 0;
+  if (variant === 1) {
+    // Layered: three tiers narrowing upwards.
+    lumps.push([0, H - 9, 0, 8, 0.38], [between(-1, 1), H - 5.2, between(-1, 1), 6, 0.42], [between(-1, 1), H - 2.4, between(-1, 1), 3.8, 0.5]);
+  } else if (variant === 2) {
+    // Umbrella: one wide flat canopy with lobes round its rim.
+    lumps.push([0, H - 3.6, 0, 9, 0.3]);
+    for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + between(0, 1.5); lumps.push([Math.cos(a) * 6.5, H - 4.6, Math.sin(a) * 6.5, between(4, 5.2), 0.34]); }
+  } else {
+    // Round: a big middle lump with smaller ones round it.
+    lumps.push([0, H - 4.6, 0, 7.2, 0.5]);
+    const n = 3 + Math.floor(rng.next() * 2);
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + between(0, 1.2); lumps.push([Math.cos(a) * 5.4, H - 6.4 + between(-0.8, 0.8), Math.sin(a) * 5.4, between(4.2, 5.6), 0.5]); }
+  }
+  const parts = lumps.map(([x, y, z, r, squash], k) => {
+    const g = new THREE.IcosahedronGeometry(r, 1);
+    const pos = g.getAttribute('position');
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const s = 1 + 0.18 * Math.sin(Math.round(v.x * 100) * 12.9898 + Math.round(v.y * 100) * 78.233 + Math.round(v.z * 100) * 37.719 + k * 3.1);
+      pos.setXYZ(i, v.x * s, v.y * s * squash, v.z * s);
+    }
+    g.translate(x, y, z);
+    g.deleteAttribute('uv');
+    const base = new THREE.Color(GIANT_CROWN_GREENS[Math.floor(rng.next() * GIANT_CROWN_GREENS.length)]);
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      // Lit on top, dark beneath.
+      const up = Math.max(0, Math.min(1, (pos.getY(i) - (y - r * squash)) / (2 * r * squash)));
+      const l = 0.6 + 0.6 * up;
+      colors.set([base.r * l, base.g * l, base.b * l], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return g;
+  });
+  const crownGeometry = geo(mergeGeometries(parts)!);
+  for (const part of parts) part.dispose();
+  crownGeometry.computeVertexNormals();
+  const crown = mesh(crownGeometry, mat('#ffffff', { vertexColors: true }));
+  crown.name = 'giant_tree:crown';
+  body.add(crown);
+  body.rotation.y = rng.next() * Math.PI * 2;
+  body.scale.setScalar((o.height ?? 18) / H);
+  return body;
 }
 
 /** Deterministic small variations of one house (same house, same look, on every client). */

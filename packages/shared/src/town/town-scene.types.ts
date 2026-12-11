@@ -2,7 +2,7 @@ import type { CharacterAppearance, Sex } from '../appearance';
 
 export const TOWN_OBSTACLE_KINDS = [
   'tree', 'tall_tree', 'fountain', 'house', 'hut', 'tent', 'pillar', 'pyramid_wall', 'lamp', 'rock', 'fence',
-  'balcony', 'tower', 'campfire', 'altar', 'well', 'building',
+  'balcony', 'tower', 'campfire', 'altar', 'well', 'building', 'giant_tree',
 ] as const;
 export type ObstacleKind = typeof TOWN_OBSTACLE_KINDS[number];
 
@@ -18,6 +18,8 @@ export interface TownObstacle {
   /** Rectangle rotation in degrees around Y. */
   rot?: number;
   height?: number;
+  /** `giant_tree` only: crown shape 0..2 (default 0). Its `r` is the trunk plus buttresses (default 1.6). */
+  variant?: number;
   /**
    * `balcony` only: side of the stairs in the obstacle's local frame (before
    * `rot`): 'e' = +x, 'w' = -x, 's' = +z, 'n' = -z.
