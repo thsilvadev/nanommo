@@ -75,6 +75,7 @@ export function validateTownScenes(
       const reachOut = Math.ceil(o.shape === 'round' ? o.r! : Math.hypot(o.w!, o.d!) / 2) + 1;
       for (let cz = Math.floor(o.z - reachOut); cz <= Math.ceil(o.z + reachOut) && !inside; cz++) {
         for (let cx = Math.floor(o.x - reachOut); cx <= Math.ceil(o.x + reachOut); cx++) {
+          if (cx < 0 || cz < 0 || cx >= def.size.w || cz >= def.size.h) continue;
           if (buildingContains(o, cx + 0.5, cz + 0.5) && reach.has(cell(cx + 0.5, cz + 0.5))) { inside = true; break; }
         }
       }
@@ -117,6 +118,10 @@ export function validateTownScenes(
           errors.push(`${at}: NPC ${npcId} has no POI within ${TOWN_NPC_POI_MAX_DIST}u of its balcony stairs foot`);
         }
         continue;
+      }
+      if (spot.interior == null) {
+        const hosting = def.obstacles.find(o => buildingContains(o, spot.x, spot.z));
+        if (hosting) errors.push(`${at}: NPC ${npcId} stands inside building ${hosting.id} but its npcSpot has no interior tag`);
       }
       if (spot.interior != null) {
         const building = buildingOf(def, spot.interior);

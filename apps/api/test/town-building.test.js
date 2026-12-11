@@ -105,6 +105,14 @@ test('validator: interior NPC rules', () => {
   assert.ok(validateTownScenes({ towns: [ghost] }, maps(['cecilia']), { questGiverIds }).some(e => /not a building/.test(e)));
 });
 
+test('validator: NPC inside a building needs the interior tag', () => {
+  const { interior, ...untagged } = spotInside;
+  for (const npc of ['storage', 'cecilia']) {
+    const def = poiNear(makeDef({ spots: { [npc]: untagged } }));
+    assert.ok(validateTownScenes({ towns: [def] }, maps([npc]), { questGiverIds }).some(e => /no interior tag/.test(e)), npc);
+  }
+});
+
 test('validator: missing fields and walled-in interior', () => {
   const d = makeDef();
   delete d.obstacles[0].wallHeight;
