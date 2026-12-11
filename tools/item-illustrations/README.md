@@ -14,7 +14,7 @@ npm run import    # source/sheet-NN.png -> apps/frontend/assets/ui/items/illustr
 ## Steps for the user
 
 1. Open `prompts.md`. Each of the 12 sections is one sheet: a 2048×2048 image with a 4×4 grid
-   of 16 items. Attach `apps/frontend/assets/npcs/william.png` as the style reference and paste
+   of 16 items. Attach `project/ragnarok-weapons.jpeg` (painted-illustration style, not pixel art) as the style reference and paste
    the prompt into the image tool.
 2. Save each result as `tools/item-illustrations/source/sheet-01.png` … `sheet-12.png`
    (the number is the sheet number in `prompts.md`). Transparent background, or a flat `#ff00ff`
