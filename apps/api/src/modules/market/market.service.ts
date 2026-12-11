@@ -14,6 +14,8 @@ import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { GatewayService } from '../gateway/gateway.service';
 import { ChatService } from '../chat/chat.service';
+import { TownRosterService } from '../presence/town-roster.service';
+import { normalizeShopTitle } from './shop-title';
 
 const CHARACTER_GOLD_CAP = 1_000_000_000_000;
 
@@ -37,6 +39,7 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
     private readonly notifications: NotificationsService,
     private readonly gateway: GatewayService,
     private readonly chatService: ChatService,
+    private readonly townRoster: TownRosterService,
   ) {}
 
   onModuleInit(): void {
@@ -53,6 +56,29 @@ export class MarketService implements OnModuleInit, OnModuleDestroy {
     try { await this.expireOrders(); }
     catch (error) { this.logger.error('Market expiry/legacy escrow reconciliation failed', error instanceof Error ? error.stack : String(error)); }
     finally { this.expiryInProgress = false; }
+  }
+
+  async getShopTitle(characterId: string): Promise<{ shopTitle: string | null }> {
+    const character = await this.characterRepo.findOne({ where: { id: characterId } });
+    if (!character) throw new NotFoundException('Character not found');
+    return { shopTitle: character.shopTitle ?? null };
+  }
+
+  async setShopTitle(characterId: string, raw: unknown): Promise<{ shopTitle: string | null }> {
+    const shopTitle = normalizeShopTitle(raw);
+    const result = await this.characterRepo.update({ id: characterId }, { shopTitle });
+    if (!result.affected) throw new NotFoundException('Character not found');
+    await this.refreshTownEntry(characterId);
+    return { shopTitle };
+  }
+
+  /** Republish the character's town entry so its shop bubble follows the title and listings. Best-effort. */
+  private async refreshTownEntry(characterId: string): Promise<void> {
+    try {
+      await this.townRoster.refresh(characterId);
+    } catch (error) {
+      this.logger.warn(`Town roster refresh failed for ${characterId}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   async getMarketOrders(itemId: string): Promise<MarketOrder[]> { return this.getSellOrders(itemId); }

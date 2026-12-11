@@ -1,9 +1,10 @@
-import { Controller, Get, Post, Delete, UseGuards, Request, Body, Param, Query, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, UseGuards, Request, Body, Param, Query, NotFoundException } from '@nestjs/common';
 import { MarketService } from './market.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Character } from '../../database/entities/character.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { ShopTitleDto } from './dto/shop-title.dto';
 
 @Controller('market')
 @UseGuards(JwtAuthGuard)
@@ -24,6 +25,18 @@ export class MarketController {
   @Get('listings')
   async searchListings(@Query() query: { query?: string; type?: string; tier?: string; minPrice?: string; maxPrice?: string; sort?: string; page?: string; pageSize?: string }) {
     return this.marketService.searchListings(query);
+  }
+
+  /** The player's shop title ("lojinha"), shown over their head in town while they have a listing. */
+  @Get('shop-title')
+  async getShopTitle(@Request() req: any) {
+    return this.marketService.getShopTitle(await this.resolveCharacterId(req));
+  }
+
+  /** Set the shop title; an empty title removes it. */
+  @Put('shop-title')
+  async setShopTitle(@Request() req: any, @Body() body: ShopTitleDto) {
+    return this.marketService.setShopTitle(await this.resolveCharacterId(req), body?.title);
   }
 
   @Get('suggestion/:itemId')
