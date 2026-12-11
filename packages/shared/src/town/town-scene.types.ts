@@ -59,6 +59,8 @@ export const TOWN_WANDERER_NPC_IDS = ['william'] as const;
 export const TOWN_DECOR_KINDS: readonly string[] = [
   'tree', 'trunk', 'bigleaf', 'sprout', 'bush', 'fern', 'shrub', 'tuft', 'flowers', 'stump', 'deadtree', 'mossrock',
   'rock', 'crag', 'fence', 'snow', 'puddle', 'peak', 'hill', 'knoll', 'column', 'wall', 'arch',
+  // Camp props (Outpost): tall, so outside the walkable square only.
+  'palisade', 'tent', 'cart',
 ];
 export type TownDecorKind = string;
 /** Low kinds that may sit inside the walkable square without hiding the town. */

@@ -11,7 +11,8 @@ import { ARENA_TRUNK_HEIGHT_M } from '../../features/play/arena/arena-prop-layou
 
 /** Procedural kinds (built here) and modelled kinds (loaded from props.glb). */
 export type SceneryKind = 'rock' | 'block' | 'bush' | 'log' | 'twig' | 'leaf' | 'pebble' | 'palm' | 'post'
-  | 'fern' | 'shrub' | 'tuft' | 'flowers' | 'stump' | 'deadtree' | 'mossrock' | 'trunk' | 'bigleaf' | 'sprout' | 'column' | 'slab' | 'hill' | 'blossom' | 'crag' | 'peak' | 'snow' | 'shell' | 'starfish' | 'arch' | 'wall' | 'drum' | 'frostrock' | 'shard' | 'puddle' | 'tree' | 'fence' | 'knoll';
+  | 'fern' | 'shrub' | 'tuft' | 'flowers' | 'stump' | 'deadtree' | 'mossrock' | 'trunk' | 'bigleaf' | 'sprout' | 'column' | 'slab' | 'hill' | 'blossom' | 'crag' | 'peak' | 'snow' | 'shell' | 'starfish' | 'arch' | 'wall' | 'drum' | 'frostrock' | 'shard' | 'puddle' | 'tree' | 'fence' | 'knoll'
+  | 'palisade' | 'tent' | 'cart';
 
 /** The modelled kinds' geometries (one download, shared by every region; never disposed). */
 let modelGeometries: Promise<Map<SceneryKind, THREE.BufferGeometry>> | null = null;
@@ -120,6 +121,12 @@ function geometryOf(kind: SceneryKind): THREE.BufferGeometry {
       return treeGeometry();
     case 'fence':
       return fenceGeometry();
+    case 'palisade':
+      return palisadeGeometry();
+    case 'tent':
+      return tentGeometry();
+    case 'cart':
+      return cartGeometry();
     case 'blossom':
       return blossomGeometry();
     case 'arch':
@@ -612,6 +619,116 @@ function fenceGeometry(): THREE.BufferGeometry {
     parts.push(wood(rail, 1.05));
   }
   return mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)))!;
+}
+
+/** Weathered wood (rgb), darker on the sides, grain streaks along x; `k` varies one piece from the next. */
+function campWood(g: THREE.BufferGeometry, k: number): THREE.BufferGeometry {
+  return shadeRgb(g, (p, n) => {
+    const l = (n.y > 0.7 ? 1.1 : 0.78 + 0.16 * Math.max(0, n.z)) * k * (0.9 + 0.1 * Math.sin(p.x * 19 + p.y * 37 + p.z * 11));
+    return [0.36 * l, 0.25 * l, 0.15 * l];
+  });
+}
+
+const mergedParts = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)))!;
+
+/**
+ * A stretch of camp palisade (4.5 m long, about 2.6 m tall), centred on its middle: nine sharpened stakes of
+ * slightly uneven heights, lashed to two cross rails on the back (-z) side; colours baked.
+ */
+function palisadeGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    const x = -2 + i * 0.5;
+    const h = 2.2 + 0.25 * Math.sin(i * 2.3 + 0.4);
+    const stake = new THREE.CylinderGeometry(0.18, 0.2, h, 6, 1);
+    stake.translate(0, h / 2, 0);
+    const tip = new THREE.ConeGeometry(0.18, 0.45, 6, 1);
+    tip.translate(0, h + 0.225, 0);
+    const lean = 0.03 * Math.sin(i * 1.7);
+    for (const g of [stake, tip]) { g.rotateZ(lean); g.translate(x, 0, 0); g.deleteAttribute('uv'); parts.push(campWood(g, 0.9 + 0.1 * Math.cos(i * 2.9))); }
+  }
+  for (const y of [0.7, 1.7]) {
+    const rail = new THREE.BoxGeometry(4.7, 0.14, 0.12);
+    rail.translate(0, y, -0.26);
+    rail.deleteAttribute('uv');
+    parts.push(campWood(rail, 0.85));
+  }
+  return mergedParts(parts);
+}
+
+/**
+ * A military ridge tent (2.6 m wide, 3.4 long along z, 2.1 tall): a canvas prism with its front (+z) flaps
+ * pinned open on a dark inside, a ridge pole and two uprights; colours baked (khaki canvas).
+ */
+function tentGeometry(): THREE.BufferGeometry {
+  const halfW = 1.3, halfL = 1.7, h = 2.1;
+  const canvas = new THREE.BufferGeometry();
+  // Two roof slopes (each a quad, two triangles), the back gable, and the front's two open flaps.
+  const v = [
+    // left slope
+    -halfW, 0, -halfL, 0, h, -halfL, -halfW, 0, halfL, -halfW, 0, halfL, 0, h, -halfL, 0, h, halfL,
+    // right slope
+    halfW, 0, halfL, 0, h, halfL, halfW, 0, -halfL, halfW, 0, -halfL, 0, h, halfL, 0, h, -halfL,
+    // back gable
+    halfW, 0, -halfL, 0, h, -halfL, -halfW, 0, -halfL,
+    // front flaps, folded back to the sides
+    -halfW, 0, halfL, 0, h, halfL, -halfW * 0.55, 0, halfL + 0.5,
+    halfW * 0.55, 0, halfL + 0.5, 0, h, halfL, halfW, 0, halfL,
+  ];
+  // Written inward; swap two corners of each triangle so the baked normals face out.
+  for (let t = 0; t < v.length; t += 9) for (let k = 0; k < 3; k++) [v[t + 3 + k], v[t + 6 + k]] = [v[t + 6 + k], v[t + 3 + k]];
+  canvas.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  const tinted = shadeRgb(canvas, (p, n) => {
+    const l = 0.78 + 0.22 * Math.max(0, n.y) + 0.12 * Math.max(0, n.x) + 0.04 * Math.sin(p.z * 5);
+    return [0.56 * l, 0.52 * l, 0.36 * l];
+  });
+  // Dark inside, seen through the open front: a gable set just behind the opening.
+  const inside = new THREE.BufferGeometry();
+  inside.setAttribute('position', new THREE.Float32BufferAttribute([-halfW * 0.95, 0.01, halfL - 0.1, halfW * 0.95, 0.01, halfL - 0.1, 0, h * 0.95, halfL - 0.1], 3));
+  const shadow = shadeRgb(inside, () => [0.16, 0.13, 0.1]);
+  const ridge = new THREE.CylinderGeometry(0.05, 0.05, 2 * halfL + 0.3, 5, 1);
+  ridge.rotateX(Math.PI / 2); ridge.translate(0, h + 0.02, 0); ridge.deleteAttribute('uv');
+  const poles = [-1, 1].map((side) => { const pole = new THREE.CylinderGeometry(0.05, 0.05, h, 5, 1); pole.translate(0, h / 2, side * (halfL + 0.1)); pole.deleteAttribute('uv'); return campWood(pole, 0.8); });
+  return mergedParts([tinted, shadow, campWood(ridge, 0.9), ...poles]);
+}
+
+/**
+ * A two-wheeled supply cart (about 3.6 m long with its shafts, 1.6 wide, 1.3 tall): a plank bed with low
+ * sides, two spoked wheels, shafts resting on the ground ahead (+z), a covered load; colours baked.
+ */
+function cartGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d); g.rotateX(rx); g.translate(x, y, z); g.deleteAttribute('uv'); return g;
+  };
+  // Bed and sides.
+  parts.push(campWood(box(1.3, 0.12, 2.2, 0, 0.75, 0), 1));
+  for (const side of [-1, 1]) parts.push(campWood(box(0.08, 0.4, 2.2, side * 0.62, 1.0, 0), 0.92));
+  parts.push(campWood(box(1.3, 0.4, 0.08, 0, 1.0, -1.08), 0.92));
+  // Shafts: from the bed down to the ground ahead.
+  for (const side of [-1, 1]) parts.push(campWood(box(0.08, 0.08, 1.9, side * 0.42, 0.42, 1.8, -0.38), 0.88));
+  // Wheels: a rim (low-poly torus), hub and four spokes, on an axle under the bed.
+  for (const side of [-1, 1]) {
+    const rim = new THREE.TorusGeometry(0.55, 0.06, 4, 12);
+    rim.rotateY(Math.PI / 2); rim.translate(side * 0.78, 0.58, -0.1); rim.deleteAttribute('uv');
+    parts.push(campWood(rim, 0.7));
+    const hub = new THREE.CylinderGeometry(0.1, 0.1, 0.16, 6);
+    hub.rotateZ(Math.PI / 2); hub.translate(side * 0.78, 0.58, -0.1); hub.deleteAttribute('uv');
+    parts.push(campWood(hub, 0.7));
+    for (let k = 0; k < 2; k++) {
+      const spoke = new THREE.BoxGeometry(0.05, 1.05, 0.06);
+      spoke.rotateX((k * Math.PI) / 2 + 0.3); spoke.translate(side * 0.78, 0.58, -0.1); spoke.deleteAttribute('uv');
+      parts.push(campWood(spoke, 0.8));
+    }
+  }
+  const axle = new THREE.CylinderGeometry(0.05, 0.05, 1.6, 5);
+  axle.rotateZ(Math.PI / 2); axle.translate(0, 0.58, -0.1); axle.deleteAttribute('uv');
+  parts.push(campWood(axle, 0.6));
+  // Load: sacks under a canvas, a lumpy mound on the bed.
+  const load = lumpy(0.75, 1, 0.55, 4.2);
+  load.scale(0.8, 1, 1.25); load.translate(0, 0.95, -0.05); load.deleteAttribute('uv');
+  parts.push(shadeRgb(load, (p) => { const l = 0.8 + 0.25 * Math.min(1, Math.max(0, (p.y - 0.8) / 0.5)); return [0.56 * l, 0.5 * l, 0.38 * l]; }));
+  return mergedParts(parts);
 }
 
 const cache = new Map<SceneryKind, THREE.BufferGeometry>();

@@ -162,6 +162,25 @@ describe('town decor', () => {
     expect(textureDispose.calls.all().some(c => c.object === map)).toBeTrue();
   });
 
+  it('the camp kinds (palisade, tent, cart) are procedural, low-poly and vertex-coloured, and render as decor props', () => {
+    for (const kind of ['palisade', 'tent', 'cart'] as SceneryKind[]) {
+      const g = sceneryGeometry(kind);
+      const tris = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+      expect(g.getAttribute('color')).withContext(kind).toBeTruthy();
+      expect(g.getAttribute('normal')).withContext(kind).toBeTruthy();
+      expect(tris).withContext(kind).toBeLessThan(800);
+      g.computeBoundingBox();
+      expect(g.boundingBox!.min.y).withContext(kind).toBeGreaterThanOrEqual(-0.05); // the cart's shafts rest a few cm into the ground
+      expect(g.boundingBox!.max.y).withContext(kind).toBeLessThan(3.5);
+    }
+    const built = buildTownDecor(baseDef({ skirt, props: [
+      { kind: 'palisade', x: 20, z: -10 }, { kind: 'tent', x: -9, z: 30, rot: 90 }, { kind: 'cart', x: -7, z: 19 },
+    ] }));
+    try {
+      for (const kind of ['palisade', 'tent', 'cart']) expect(built.group.getObjectByName(`decor:${kind}`)).withContext(kind).toBeTruthy();
+    } finally { built.dispose(); }
+  });
+
   it('modelled kinds arrive later, and never after dispose', async () => {
     const def = baseDef({ skirt, zones: [
       { id: 'ferns', shape: { ring: { inner: 2, outer: 20 } }, seed: 'ferns', scatter: [{ kind: 'fern', density: 0.01, scale: [1, 2], minGap: 2 }] },
