@@ -4,6 +4,18 @@
       <h1>Market</h1>
       <p>Sell listings only · Gold transactions · Mail delivery</p>
     </div>
+    <form class="market-shop-title" (submit)="$event.preventDefault();saveShopTitle()">
+      <label>{{locale.t('Your shop title')}}
+        <span class="market-shop-title-row">
+          <input type="text" maxlength="40" [value]="shopTitle()" (input)="shopTitle.set($any($event.target).value)"
+            [placeholder]="locale.t('e.g. Fresh potions!')" [attr.aria-describedby]="'market-shop-title-hint'">
+          <span class="market-shop-title-count" [class.over]="shopTitleLength()>shopTitleMax">{{shopTitleLength()}}/{{shopTitleMax}}</span>
+          <button type="submit" [disabled]="shopTitleBusy()||shopTitleLength()>shopTitleMax">OK</button>
+        </span>
+      </label>
+      <div class="market-shop-plate" *ngIf="shopTitlePreview() as preview" aria-hidden="true"><i>$</i><span>{{preview}}</span></div>
+      <small id="market-shop-title-hint">{{shopTitleMessage() || locale.t('Shown over your head in town while you have an active listing.')}}</small>
+    </form>
     <div class="market-wallet"><img src="/assets/ui/coin.svg" alt=""> {{character.character()?.gold | number}} gold
     </div>
   </header>
@@ -82,6 +94,10 @@
             <option value="lowest">Lowest price first</option>
             <option value="highest">Highest price first</option>
           </select></label><button type="button" (click)="search()">Search</button>
+      </div>
+      <div class="market-seller-filter" *ngIf="sellerId()">
+        <span class="market-seller-chip">{{sellerChipText()}}<button type="button" (click)="clearSeller()"
+            [attr.aria-label]="locale.t('Remove seller filter')" [title]="locale.t('Remove seller filter')">×</button></span>
       </div>
       <div class="market-listings">
         <article *ngFor="let row of listings()" class="market-listing" [class.own-listing]="own(row)">
