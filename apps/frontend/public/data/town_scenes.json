@@ -1059,8 +1059,8 @@
       ],
       "npcSpots": {
         "father_marcelus": {
-          "x": 23.27,
-          "z": 26.67,
+          "x": 23.77,
+          "z": 27.16,
           "facing": 45
         },
         "cecilia": {
@@ -1098,13 +1098,13 @@
       "pointsOfInterest": [
         {
           "id": "npc_father_marcelus",
-          "x": 24.69,
-          "z": 28.08,
+          "x": 25.18,
+          "z": 28.58,
           "radius": 1.4,
           "weight": 3,
           "lookAt": [
-            23.27,
-            26.67
+            23.77,
+            27.16
           ]
         },
         {

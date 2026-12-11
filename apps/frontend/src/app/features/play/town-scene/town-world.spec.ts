@@ -192,8 +192,30 @@ describe('buildTownWorld: Sierra furniture and house fronts', () => {
         world.group.traverse(c => { if (c.name === 'flower-box') boxes.push(c); });
         expect(boxes.length).withContext(front).toBeGreaterThan(0);
         for (const b of boxes) expect(b.position[axis] * sign).withContext(front).toBeGreaterThan(2);
+        for (const b of boxes) { let meshes = 0; b.traverse(c => { if ((c as THREE.Mesh).isMesh) meshes++; }); expect(meshes).withContext(`${front} flower-box meshes`).toBeGreaterThan(0); }
       } finally { world.dispose(); }
     }
+  });
+
+  it('a bench keeps its place: the seat slats spread over its depth and the group sits on its spot', () => {
+    const world = buildTownWorld(def([{ kind: 'bench', x: 30, z: 30, w: 1.6, d: 0.6 }]));
+    try {
+      const bench = world.group.getObjectByName('obstacle:bench')!;
+      expect(bench.position.x).toBeCloseTo(30, 6);
+      expect(bench.position.z).toBeCloseTo(30, 6);
+      const box = new THREE.Box3().setFromObject(bench);
+      expect(box.max.z - box.min.z).toBeGreaterThan(0.4);
+      expect((box.max.z + box.min.z) / 2).toBeCloseTo(30, 0);
+    } finally { world.dispose(); }
+  });
+
+  it('bistro tables in one town share one checkered cloth material', () => {
+    const world = buildTownWorld(def([{ kind: 'table_set', variant: 'bistro', x: 20, z: 20, r: 1.2 }, { kind: 'table_set', variant: 'bistro', x: 30, z: 30, r: 1.2 }]));
+    try {
+      const mats = new Set<THREE.Material>();
+      world.group.traverse(c => { if (c.name === 'checkered-cloth') mats.add((c as THREE.Mesh).material as THREE.Material); });
+      expect(mats.size).toBe(1);
+    } finally { world.dispose(); }
   });
 
   it('table_set variants differ: the bistro has a checkered cloth', () => {

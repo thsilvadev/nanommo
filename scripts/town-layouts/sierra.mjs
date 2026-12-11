@@ -87,7 +87,7 @@ rect('water', STREAM_SX, 8.5, 2.6, 14);
 
 // NPCs.
 const npcSpots = {
-  father_marcelus: { ...W(-2.4, -15.6), facing: facing(0, 1) },
+  father_marcelus: { ...W(-2.4, -14.9), facing: facing(0, 1) },
   cecilia: { ...W(-21.8, 11.6), facing: facing(0, 1), interior: 'bar' },
   storage: { ...W(-13, 11.6), facing: facing(0, 1) },
   oracle: { ...W(8.4, -7.4), facing: facing(-1, 1) },
@@ -99,7 +99,7 @@ const npcSpots = {
 // Points of interest.
 const poi = (id, sx, sy, weight = 1, radius = 1.4, look = null) => ({ id, ...W(sx, sy), radius, weight, ...(look ? { lookAt: WP(...look) } : {}) });
 const pointsOfInterest = [
-  poi('npc_father_marcelus', -2.4, -13.6, 3, 1.4, [-2.4, -15.6]),
+  poi('npc_father_marcelus', -2.4, -12.9, 3, 1.4, [-2.4, -14.9]),
   poi('npc_cecilia', -20.2, 12.2, 2, 1, [-21.8, 11.6]),
   poi('npc_storage', -11.4, 10.2, 3, 1.2, [-13, 11.6]),
   poi('npc_oracle', 8.0, -5.4, 3, 1.2, [8.4, -7.4]),

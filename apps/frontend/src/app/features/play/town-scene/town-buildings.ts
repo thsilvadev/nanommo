@@ -292,7 +292,7 @@ function furnishTavern(kit: Kit, g: THREE.Group, s: RectShell): void {
   for (const id of ['z+', 'z-', 'x+', 'x-'] as const) {
     const f = wallFrame(kit, s, id);
     const beam = kit.partMat(f.part, '#4a3424');
-    const len = f.len + (id[0] === 'z' ? 0 : 2 * s.t);
+    const len = f.len;
     for (const y of [s.doorH + 0.25, s.h - 0.12]) box(kit, g, f.part, [len, 0.16, 0.08], beam, f.at(0, y, 0.04), f.angle, 'timber');
     if (id !== s.doorWall) box(kit, g, f.part, [len, 0.16, 0.08], beam, f.at(0, 0.3, 0.04), f.angle, 'timber');
     const posts = Math.max(2, Math.round(len / 1.8) + 1);
@@ -386,7 +386,7 @@ function furnishChurch(kit: Kit, g: THREE.Group, s: RectShell): void {
       for (const out of [0.03, -s.t - 0.03]) {
         box(kit, g, f.part, [1.1, 2.1, 0.05], kit.partMat(f.part, '#6a6458'), f.at(a, s.h * 0.55, out), f.angle, 'window-frame');
         colours.forEach((c, k) => {
-          const pane = box(kit, g, f.part, [0.42, 0.85, 0.06], kit.partMat(f.part, c, { emissive: c, emissiveIntensity: 0.65 }), f.at(a + (k % 2 ? 0.22 : -0.22), s.h * 0.55 + (k < 2 ? 0.45 : -0.45), out * 1.4), f.angle, 'stained-glass');
+          const pane = box(kit, g, f.part, [0.42, 0.85, 0.06], kit.partMat(f.part, c, { emissive: c, emissiveIntensity: 0.65 }), f.at(a + (k % 2 ? 0.22 : -0.22), s.h * 0.55 + (k < 2 ? 0.45 : -0.45), out + Math.sign(out) * 0.012), f.angle, 'stained-glass');
           void pane;
         });
       }

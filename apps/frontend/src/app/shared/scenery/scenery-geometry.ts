@@ -875,8 +875,8 @@ function coopGeometry(): THREE.BufferGeometry {
 /** An arched wooden footbridge along z (5 m long, 2.2 m wide): a curved plank deck, two rails on posts. */
 function bridgeGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const L = 5, W = 2.2, rise = 0.45, planks = 12;
-  const y = (z: number) => 0.12 + rise * (1 - (2 * z / L) ** 2);
+  const L = 5, W = 3.2, rise = 0.1, planks = 12; // flat and as wide as the nav gap: walkers (at y 0) stay on it
+  const y = (z: number) => 0.05 + rise * (1 - (2 * z / L) ** 2);
   for (let i = 0; i < planks; i++) {
     const z = -L / 2 + (i + 0.5) * (L / planks);
     const slope = Math.atan((-8 * rise * z) / (L * L));

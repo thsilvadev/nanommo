@@ -439,7 +439,7 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
       // A wooden seat and back on iron legs, the back on local -z.
       const iron = mat('#3a3a40', { metalness: 0.5, roughness: 0.5 });
       const slat = mat('#9a6a3e');
-      for (const dz of [-0.12, 0, 0.12]) g.add(mesh(geo(new THREE.BoxGeometry(w, 0.05, 0.1)), slat, 0.45)).position.z = dz * Math.min(1, d / 0.6);
+      for (const dz of [-0.12, 0, 0.12]) g.add(mesh(geo(new THREE.BoxGeometry(w, 0.05, 0.1)), slat, 0.45)).children.at(-1)!.position.z = dz * Math.min(1, d / 0.6);
       const back = mesh(geo(new THREE.BoxGeometry(w, 0.32, 0.05)), slat, 0.78);
       back.position.z = -Math.min(d / 2, 0.3) + 0.03;
       g.add(back);
@@ -824,7 +824,7 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
 /** Kinds whose static meshes merge per material (no animator holds one of their meshes). */
 const MERGED_KINDS: ReadonlySet<string> = new Set(['house', 'table_set', 'bench', 'garden_bed', 'shed', 'building']);
 /** Named objects that stay their own meshes: animated (flames, bell, water), looked up by name, or tested. */
-const KEEP_SEPARATE: ReadonlySet<string> = new Set(['well-bell', 'well-bell-clapper', 'fountain-water', 'fountain-ripple', 'flame', 'water-surface', 'door', 'roof', 'checkered-cloth', BUILDING_BRAZIER_LIGHT]);
+const KEEP_SEPARATE: ReadonlySet<string> = new Set(['well-bell', 'well-bell-clapper', 'fountain-water', 'fountain-ripple', 'flame', 'water-surface', 'door', 'roof', 'checkered-cloth', 'flower-box', BUILDING_BRAZIER_LIGHT]);
 
 /**
  * Merges an obstacle's static meshes that share a material (and, in a building, a part) into one mesh each,
@@ -832,13 +832,15 @@ const KEEP_SEPARATE: ReadonlySet<string> = new Set(['well-bell', 'well-bell-clap
  */
 function mergeStaticMeshes(root: THREE.Object3D, geo: GeoFn): void {
   root.updateMatrixWorld(true);
+  const rootInverse = root.matrixWorld.clone().invert();
+  const toRoot = new THREE.Matrix4();
   const kept = (o: THREE.Object3D) => { for (let a: THREE.Object3D | null = o; a && a !== root; a = a.parent) if (KEEP_SEPARATE.has(a.name)) return true; return false; };
   const buckets = new Map<string, Array<{ mesh: THREE.Mesh; geometry: THREE.BufferGeometry }>>();
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material) || kept(m)) return;
     let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    g.applyMatrix4(m.matrixWorld);
+    g.applyMatrix4(toRoot.multiplyMatrices(rootInverse, m.matrixWorld));
     const material = m.material as THREE.MeshStandardMaterial;
     if (!material.map && !material.alphaMap && g.getAttribute('uv')) g.deleteAttribute('uv');
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name);
@@ -954,12 +956,16 @@ function checkeredTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+/** One checkered cloth material per built town (keyed by the town's `own`). */
+const CLOTH_BY_WORLD = new WeakMap<OwnFn, THREE.MeshStandardMaterial>();
+
 /** A round bistro table under a red/white checkered cloth, with two or three chairs with backs. */
 function bistroTable(g: THREE.Group, o: TownObstacle, r: number, mat: MatFn, geo: GeoFn, own: OwnFn): void {
   const iron = mat('#2f3a36', { metalness: 0.4, roughness: 0.5 });
   g.add(mesh(geo(new THREE.CylinderGeometry(0.05, 0.05, 0.72, 6)), iron, 0.36));
   g.add(mesh(geo(new THREE.CylinderGeometry(0.28, 0.32, 0.04, 10)), iron, 0.02));
-  const clothMat = own(new THREE.MeshStandardMaterial({ map: own(checkeredTexture()), roughness: 0.95 }));
+  let clothMat = CLOTH_BY_WORLD.get(own);
+  if (!clothMat) { clothMat = own(new THREE.MeshStandardMaterial({ map: own(checkeredTexture()), roughness: 0.95 })); CLOTH_BY_WORLD.set(own, clothMat); }
   const cloth = mesh(geo(new THREE.CylinderGeometry(0.5, 0.56, 0.2, 14, 1)), clothMat, 0.68);
   cloth.name = 'checkered-cloth';
   g.add(cloth);
