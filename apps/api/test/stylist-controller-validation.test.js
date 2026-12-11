@@ -1,0 +1,3 @@
+const assert=require('node:assert/strict');const {CharacterController}=require('../dist/apps/api/src/modules/character/character.controller');
+let received;const controller=new CharacterController({buyStylist:async(user,input,requestId)=>{received={user,input,requestId};return {}; }},{});
+(async()=>{await controller.buyStylist({user:{userId:'owner'}},{hair:1,hairColor:2,heightCm:200,requestId:'request'});assert.deepEqual(received,{user:'owner',input:{hair:1,hairColor:2,heightCm:200},requestId:'request'});console.log('stylist-controller-validation: passed')})().catch(e=>{console.error(e);process.exitCode=1});

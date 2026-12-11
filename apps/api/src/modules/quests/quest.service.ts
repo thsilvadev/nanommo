@@ -1,3 +1,4 @@
+import { getAccountCapacities } from '../character/account-capacity';
 import { professionLevelForXp } from '@nanommo/shared';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Redis } from 'ioredis';
@@ -13,7 +14,6 @@ import { QuestInstance } from '../../database/entities/quest-instance.entity';
 import { DataService } from '../data/data.service';
 import { gatheringLevelForXp } from '@nanommo/shared';
 
-const INVENTORY_SLOTS = 50;
 const GOLD_CAP = 999_999_999;
 
 @Injectable()
@@ -367,18 +367,19 @@ export class QuestService {
     }
     return copy.filter(row => row.quantity > 0 && !this.ownsQuestItem(row, instanceId));
   }
-  private canFitRewards(rows: any[], rewards: Array<{ itemId: string; quantity: number; instanceData: any }>): boolean {
+  private canFitRewards(rows: any[], rewards: Array<{ itemId: string; quantity: number; instanceData: any }>, capacity = 50): boolean {
     const projected = rows.map(r => ({ ...r }));
     for (const reward of rewards) {
       const def = this.data.getItemById(reward.itemId); if (!def) return false;
       let remaining = reward.quantity;
       if (def.stackable) for (const row of projected.filter(r => r.itemId === reward.itemId && JSON.stringify(r.instanceData ?? null) === JSON.stringify(reward.instanceData ?? null))) { const add = Math.min(remaining, Math.max(0, Number(def.maxStack ?? 1) - row.quantity)); row.quantity += add; remaining -= add; if (!remaining) break; }
-      while (remaining > 0) { if (projected.length >= INVENTORY_SLOTS) return false; const n = def.stackable ? Math.min(remaining, Number(def.maxStack ?? remaining)) : 1; projected.push({ itemId: reward.itemId, quantity: n, instanceData: reward.instanceData ?? null }); remaining -= n; }
+      while (remaining > 0) { if (projected.length >= capacity) return false; const n = def.stackable ? Math.min(remaining, Number(def.maxStack ?? remaining)) : 1; projected.push({ itemId: reward.itemId, quantity: n, instanceData: reward.instanceData ?? null }); remaining -= n; }
     }
     return true;
   }
   private async grantItem(manager: EntityManager, character: Character, reward: { itemId: string; quantity: number; instanceData: any }): Promise<void> {
     const repo = manager.getRepository(InventoryItem); const def = this.data.getItemById(reward.itemId); if (!def) throw new BadRequestException('Reward item is unavailable');
+    const capacity = (await getAccountCapacities(manager, character.id)).inventory;
     let remaining = reward.quantity; const sameData = (x: any) => JSON.stringify(x ?? null) === JSON.stringify(reward.instanceData ?? null);
     if (def.stackable) {
       const rows = await repo.find({ where: { characterId: character.id, location: 'inventory', itemId: reward.itemId }, order: { slotIndex: 'ASC' }, lock: { mode: 'pessimistic_write' } });
@@ -386,7 +387,7 @@ export class QuestService {
     }
     while (remaining > 0) {
       const rows = await repo.find({ where: { characterId: character.id, location: 'inventory' } }); const used = new Set(rows.map(r => Number(r.slotIndex)));
-      const slotIndex = Array.from({ length: INVENTORY_SLOTS }, (_, i) => i).find(i => !used.has(i)); if (slotIndex === undefined) throw new BadRequestException('Inventory is full');
+      const slotIndex = Array.from({ length: capacity }, (_, i) => i).find(i => !used.has(i)); if (slotIndex === undefined) throw new BadRequestException('Inventory is full');
       const quantity = def.stackable ? Math.min(remaining, Number(def.maxStack ?? remaining)) : 1;
       await repo.save(repo.create({ characterId: character.id, location: 'inventory', slotIndex, itemId: reward.itemId, quantity, instanceData: reward.instanceData ?? null })); remaining -= quantity;
     }
@@ -411,7 +412,7 @@ export class QuestService {
       const requirements = this.deliveryRequirements(quest);
       const afterConsume = await this.rowsAfterDelivery(manager, characterId, fresh.id, requirements);
       const rewardRows = this.rewardInstances(quest, fresh.id);
-      if (!this.canFitRewards(afterConsume, rewardRows)) throw new BadRequestException({ code: 'QUEST_REWARD_NO_SPACE', message: 'Free up space to receive your reward.' });
+      if (!this.canFitRewards(afterConsume, rewardRows, (await getAccountCapacities(manager, characterId)).inventory)) throw new BadRequestException({ code: 'QUEST_REWARD_NO_SPACE', message: 'Free up space to receive your reward.' });
       await this.consumeRequirements(manager, characterId, fresh.id, requirements);
       await this.removeOwnedQuestItems(manager, fresh);
       for (const reward of rewardRows) await this.grantItem(manager, character, reward);
@@ -460,7 +461,7 @@ export class QuestService {
     if (quantity <= 0) return null;
     const reward = { itemId, quantity, instanceData: { questInstanceId: instanceId } };
     const inventory = rows.filter(row => row.location === 'inventory');
-    if (!this.canFitRewards(inventory, [reward])) return null;
+    if (!this.canFitRewards(inventory, [reward], (await getAccountCapacities(manager, character.id)).inventory)) return null;
     await this.grantItem(manager, character, reward);
     return collected + quantity;
   }

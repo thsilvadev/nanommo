@@ -57,7 +57,7 @@
           </div>
         </div>
       </div>
-      <small class="storage-hint">15 slots · Double-click to withdraw · Drag to Inventory to withdraw</small>
+      <small class="storage-hint">{{storageSlots.length}} {{vendor.t("slots")}} · {{vendor.t("Double-click to withdraw · Drag to Inventory to withdraw")}}</small>
     </ng-container>
 
     <ng-container *ngIf="npc.types.includes('vendor')">
@@ -269,7 +269,7 @@
           </div><button type="button" aria-label="Close Cooking" (click)="vendor.closeCooking()">×</button>
         </header>
         <div class="cooking-session" *ngIf="vendor.cookingState()?.session as session">
-          <div class="cooking-session-row"><strong>Cooking {{vendor.catalog.craftItemName(session.outputItemId)}} · {{(session.completedQuantity ?? 0) + 1}} / {{session.quantity ?? 1}}</strong><span>{{vendor.cookingRemaining()}}s</span></div>
+          <div class="cooking-session-row"><strong>{{vendor.t('Cooking')}} {{vendor.catalog.craftItemName(session.outputItemId)}} · {{(session.completedQuantity ?? 0) + 1}} / {{session.quantity ?? 1}}</strong><span>{{vendor.cookingRemaining()}}s</span></div>
           <div class="cooking-progress"><i [style.width.%]="vendor.cookingPercent()"></i></div><button type="button"
             class="cooking-cancel" (click)="vendor.cancelCooking()" [disabled]="vendor.busy()">{{vendor.locale.t('Cancel')}}</button>
         </div>

@@ -420,3 +420,12 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 - A point light low over a wide clearing barely lights it: irradiance scales with the cosine of the incidence angle, so at 1.2 m high a light 20 m away hits the ground at ~3° and contributes almost nothing, whatever its intensity. Raising the intensity only burns the middle. Kwaiouá's bonfire light sits at 2 × r (9.6 m) with decay 1.
 - The town camera looks down on trees from 30–57 m. The arena's `trunk` kind (a bare 30 m trunk) shows its flat cut top there; use `sapopema` (trunk under a canopy) or a `giant_tree`, whose trunks stop inside the crown (scaled to 0.9 in height inside the 30 m frame).
 - The harness `--perf` numbers move by 2× when other processes share the GPU (Docker VM, browsers of other agents): measure A/B interleaved in the same session, never against an older table only.
+
+
+## Account wallet, profile and AutoParty invariants — 2026-12-11
+
+- A stale `User` loaded by login can overwrite a newer wallet or entitlement during `save()`. Account economic columns have `update: false`; paid mutations and introductory grants use explicit SQL inside the same transaction as the benefit. Do not re-enable generic updates without concurrency coverage.
+- A stale `Character` save can undo a paid rename, stylist or emblem change and roll back a revision. Those profile columns and the version column are excluded from generic ORM updates; the one-time legacy appearance claim and paid operations use explicit SQL and increment `stateVersion`.
+- Item capacity must be read from the account after acquiring the Character lock. The account purchase and Character-first item paths serialize; preserve lock order, retry idempotency and original drop/overflow behavior.
+- A pending auto invitation must not survive the start of a route, even if the player immediately cancels it. The migration's Character trigger cancels only automatic offers in the same transaction and emits party refresh events.
+- Town roster movement uses Redis `rev` while profile changes use database `stateVersion`. Reconcile both dimensions independently; do not bump the Redis state by writing an old snapshot just to publish a cosmetic change, or a concurrent click can be lost.

@@ -1,3 +1,4 @@
+import { getAccountCapacities } from '../character/account-capacity';
 import { Injectable, BadRequestException, Logger, NotFoundException, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Not, Repository } from 'typeorm';
@@ -11,7 +12,6 @@ import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeB
 import { BattleService } from '../battle/battle.service';
 import { createHash } from 'crypto';
 
-const INVENTORY_SLOTS = 50;
 import { effectiveItemDefinition, refinementDirectStatGain, refinementLevel, resolveRefinementFailure, rolledStatValue } from '@nanommo/shared';
 
 export interface EquipmentStats {
@@ -513,7 +513,8 @@ export class EquipmentService {
       order: { slotIndex: 'ASC' },
     });
     const used = new Set(rows.map((row) => row.slotIndex));
-    for (let slotIndex = 0; slotIndex < INVENTORY_SLOTS; slotIndex += 1) {
+    const capacity = (await getAccountCapacities(manager ?? this.inventoryItemRepo.manager, characterId)).inventory;
+    for (let slotIndex = 0; slotIndex < capacity; slotIndex += 1) {
       if (used.has(slotIndex)) continue;
       await inventoryRepo.save(inventoryRepo.create({
         characterId,
@@ -541,7 +542,7 @@ export class EquipmentService {
     }
     if (!needed) return;
     const used = await this.inventoryItemRepo.count({ where: { characterId, location: 'inventory' } });
-    if (INVENTORY_SLOTS - used < needed) throw new BadRequestException('Inventory is full');
+    if ((await getAccountCapacities(this.inventoryItemRepo.manager, characterId)).inventory - used < needed) throw new BadRequestException('Inventory is full');
   }
 
   /**

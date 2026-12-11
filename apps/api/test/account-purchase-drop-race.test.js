@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict');const {Client}=require('pg');const {randomUUID}=require('crypto');
+const {InventoryService}=require('../dist/apps/api/src/modules/inventory/inventory.service');const {Character}=require('../dist/apps/api/src/database/entities/character.entity');const {purchaseExpansion}=require('../dist/apps/api/src/modules/character/account-expansions');
+(async()=>{const base={host:'/tmp',port:55439,user:process.env.USER,database:'postgres'};const admin=new Client(base);await admin.connect();const schema=`buy_drop_${process.pid}`;const clients=[];
+try{await admin.query(`CREATE SCHEMA "${schema}"`);await admin.query(`SET search_path TO "${schema}"`);
+await admin.query('CREATE TABLE users(id uuid PRIMARY KEY,soul_tokens integer NOT NULL,inventory_extra_slots integer NOT NULL DEFAULT 0,warehouse_extra_slots integer NOT NULL DEFAULT 0,gambit_extra_pages integer NOT NULL DEFAULT 0)');
+await admin.query('CREATE TABLE characters(id uuid PRIMARY KEY,"userId" uuid NOT NULL,"stateVersion" integer NOT NULL DEFAULT 1,"knownItemIds" jsonb NOT NULL DEFAULT \'[]\')');
+await admin.query('CREATE TABLE account_purchases(user_id uuid,request_id uuid,kind text,PRIMARY KEY(user_id,request_id))');
+await admin.query('CREATE TABLE inventory_items(id uuid PRIMARY KEY,"characterId" uuid NOT NULL,location text NOT NULL,"slotIndex" integer NOT NULL,"itemId" text NOT NULL,quantity integer NOT NULL,"instanceData" jsonb,UNIQUE("characterId",location,"slotIndex"))');
+const uid=randomUUID(),cid=randomUUID();await admin.query('INSERT INTO users(id,soul_tokens) VALUES($1,5000)',[uid]);await admin.query('INSERT INTO characters(id,"userId") VALUES($1,$2)',[cid,uid]);for(let i=0;i<50;i++)await admin.query('INSERT INTO inventory_items VALUES($1,$2,$3,$4,$5,$6,$7)',[randomUUID(),cid,'inventory',i,'filler',1,null]);
+for(let i=0;i<2;i++){const c=new Client(base);await c.connect();await c.query(`SET search_path TO "${schema}"`);clients.push(c)}
+const wrap=c=>{const query=async(sql,args)=>(await c.query(sql,args)).rows;const inventory={find:async({where})=>query('SELECT * FROM inventory_items WHERE "characterId"=$1 AND location=$2 ORDER BY "slotIndex"',[where.characterId,where.location]),count:async({where})=>Number((await query('SELECT count(*) n FROM inventory_items WHERE "characterId"=$1 AND location=$2',[where.characterId,where.location]))[0].n),create:r=>({...r,id:randomUUID()}),save:async r=>{await query('INSERT INTO inventory_items VALUES($1,$2,$3,$4,$5,$6,$7)',[r.id,r.characterId,r.location,r.slotIndex,r.itemId,r.quantity,r.instanceData??null]);return r}};return {query,getRepository:e=>e===Character?{findOne:async()=>{const [row]=await query('SELECT * FROM characters WHERE id=$1 FOR UPDATE',[cid]);return row}}:inventory}};
+const svc=Object.create(InventoryService.prototype);svc.dataService={getItemById:()=>({id:'reward',stackable:false})};
+const [buy,drop]=clients;const bm=wrap(buy),dm=wrap(drop);await buy.query('BEGIN');await purchaseExpansion(bm,cid,'inventory',randomUUID());
+const award=(async()=>{await drop.query('BEGIN');await drop.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[cid]);assert.equal(await svc.canFitInventoryDrop(cid,'reward',1,dm),true);await svc.addItem(cid,'reward',1,'inventory',null,dm);await drop.query('COMMIT')})();
+await buy.query('COMMIT');await award;
+let rows=(await admin.query('SELECT "slotIndex","itemId" FROM inventory_items ORDER BY "slotIndex"')).rows;assert.equal(rows.length,51);assert.equal(rows[50].slotIndex,50);assert.equal(rows[50].itemId,'reward');
+await admin.query('DELETE FROM inventory_items WHERE "slotIndex"=50');await admin.query('UPDATE users SET inventory_extra_slots=0,soul_tokens=5000');
+await drop.query('BEGIN');await drop.query('SELECT id FROM characters WHERE id=$1 FOR UPDATE',[cid]);assert.equal(await svc.canFitInventoryDrop(cid,'reward',1,dm),false);
+const later=(async()=>{await buy.query('BEGIN');await purchaseExpansion(bm,cid,'inventory',randomUUID());await buy.query('COMMIT')})();await drop.query('COMMIT');await later;
+assert.equal(Number((await admin.query('SELECT count(*) n FROM inventory_items')).rows[0].n),50);assert.equal((await admin.query('SELECT soul_tokens FROM users')).rows[0].soul_tokens,0);
+console.log('account-purchase-drop-race: passed');
+}finally{for(const c of clients)await c.end();await admin.query(`DROP SCHEMA "${schema}" CASCADE`);await admin.end()}})().catch(e=>{console.error(e);process.exitCode=1});

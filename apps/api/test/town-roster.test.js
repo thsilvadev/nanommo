@@ -57,7 +57,7 @@ function world() {
           const eq = (c.equipped ?? []).filter(e => visible.includes(e.slot));
           return {
             id: c.id, name: c.name, level: c.level, appearance: c.appearance, sex: c.sex, heightCm: c.heightCm, lastSeenAt: c.lastSeenAt,
-            shopTitle: c.shopTitle ?? null, shopUntil: c.shopUntil ?? null,
+            selectedEmblem: c.selectedEmblem ?? null, shopTitle: c.shopTitle ?? null, shopUntil: c.shopUntil ?? null,
             inViewerParty: !!partyOf.get(c.id) && partyOf.get(c.id) === partyOf.get(viewerId),
             equipment: eq.length ? Object.fromEntries(eq.map(e => [e.slot, e.itemId])) : null,
             refinement: eq.some(e => e.instanceData?.refinementLevel != null) ? Object.fromEntries(eq.filter(e => e.instanceData?.refinementLevel != null).map(e => [e.slot, e.instanceData.refinementLevel])) : null,
@@ -81,6 +81,18 @@ function assertShopFilter(sql) {
 
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
+
+test('snapshot and refresh carry the selected account emblem', async () => {
+  const w = world(); w.add('a', { selectedEmblem: 'pre_alpha' }); w.online('a');
+  assert.equal((await w.service.snapshot(TOWN, 'a')).entries[0].selectedEmblem, 'pre_alpha');
+  await w.service.refresh('a');
+  const first = w.townEvents().at(-1).payload.entry;
+  assert.equal(first.selectedEmblem, 'pre_alpha');
+  w.characters.get('a').selectedEmblem = null;
+  await w.service.refresh('a');
+  const second = w.townEvents().at(-1).payload.entry;
+  assert.equal(second.selectedEmblem, null);
+});
 
 test('presence criterion', async () => {
   const { service } = world();

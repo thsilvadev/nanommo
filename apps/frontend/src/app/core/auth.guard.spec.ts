@@ -10,7 +10,7 @@ function fakeCharacter(name = 'Tester'): Character {
   return {
     id: 'char-1', userId: 'user-1', name, dominantHand: 'right', sex: 'male', height: 2, heightCm: 170, appearance: { v: 1, hair: 0, hairColor: 0, skin: 0, face: 0, nose: 0, mouth: 0, mouthDetails: 0, chest: 0, facialHair: 0, piercing: 0, tattoo: 0 }, level: 1, xp: 0, xpToNext: 10,
     unspentAttributePoints: 0, str: 5, agi: 5, dex: 5, vit: 5, int: 5, luk: 5,
-    attributeBonuses: {}, gold: 0, soulTokens: 0, hpCurrent: 100, spCurrent: 50, maxHp: 100, maxSp: 50,
+    attributeBonuses: {}, gold: 0, soulTokens: 0, inventoryCapacity: 50, warehouseCapacity: 15, gambitPageCapacity: 3, ownedEmblems: [], selectedEmblem: null, hpCurrent: 100, spCurrent: 50, maxHp: 100, maxSp: 50,
     attack: 10, magicAttack: 0, defense: 0, attackSpeed: 1, castTimeReduction: 10, evasion: 5,
     accuracy: 5, hpRegenPerTenTicks: 3, spRegenPerTenTicks: 3, criticalChance: 1,
     hungry: false, diet: [], dietLevels: {}, autoFeed: false, status: 'town', currentMapId: 'map_town',

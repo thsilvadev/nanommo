@@ -19,7 +19,7 @@ function harness(initialRows=[], character={id:'c1',currentMapId:'map_town',stat
     remove:async row=>{const i=rows.findIndex(old=>old.id===row.id);if(i>=0)rows.splice(i,1);return row;},
     create:row=>({...row,id:row.id??`new-${rows.length}`}),
   };
-  const manager={getRepository:entity=>entity===Character?charRepo:repo,query:async()=>[]};
+  const manager={getRepository:entity=>entity===Character?charRepo:repo,query:async sql=>sql.includes('inventory_extra_slots')?[{inventory_extra_slots:character.inventoryExtra??0,warehouse_extra_slots:character.warehouseExtra??0,gambit_extra_pages:0}]:[]};
   let transactionTail=Promise.resolve();
   repo.manager={transaction:async fn=>{const prior=transactionTail;let release;transactionTail=new Promise(resolve=>release=resolve);await prior;try{return await fn(manager)}finally{release()}}};
   const data={getMapById:id=>id==='map_town'?{id,type:'town'}:{id,type:'grind'},getItemById:id=>definitions[id]??null};
@@ -59,6 +59,12 @@ async function run(){
   assert.equal(h.rows.find(x=>x.id==='source').location,'inventory');
   h=harness([row('bad','warehouse',15,'sword',1)]);
   await assert.rejects(()=>h.service.transferInventoryRow('c1','bad','warehouse','inventory'),/invalid slot index/);
+
+  h=harness([...Array.from({length:15},(_,i)=>row('w'+i,'warehouse',i,'sword',1)),row('extra','inventory',50,'sword',1)],{id:'c1',currentMapId:'map_town',status:'town',pendingMapTransition:null,inventoryExtra:5,warehouseExtra:5});
+  await h.service.transferInventoryRow('c1','extra','inventory','warehouse');
+  assert.equal(h.rows.find(x=>x.id==='extra').slotIndex,15,'unlocked warehouse slot is usable');
+  await h.service.transferInventoryRow('c1','extra','warehouse','inventory');
+  assert.equal(h.rows.find(x=>x.id==='extra').location,'inventory');
 
   const full=Array.from({length:15},(_,i)=>row('w'+i,'warehouse',i,'sword',1));
   full.push(row('source','inventory',0)); h=harness(full);
@@ -132,6 +138,10 @@ async function run(){
   assert.equal(h.rows.reduce((sum,x)=>sum+x.quantity,0),20,'concurrent transfer cannot duplicate or lose quantity');
   assert.equal(h.rows.length,1); assert.equal(h.rows[0].location,'warehouse');
 
+  h=harness([row('source','inventory',0,'potion',6),...Array.from({length:49},(_,i)=>row(`occupied-${i}`,'inventory',i+1,'sword',1))],{id:'c1',inventoryExtra:5});
+  await h.service.splitStack('c1','source',2,h.manager);
+  assert.ok(h.rows.some(x=>x.id!=='source' && x.itemId==='potion' && x.slotIndex===50),'split can use an unlocked inventory slot');
+
   h=harness([row('source','inventory',4,'potion',6,'c1',{origin:'original'})]);
   const intent=await h.service.validateQueuedSplit('c1','source',2,h.manager);
   assert.deepEqual(intent,{inventoryItemId:'source',itemId:'potion',quantity:2});
@@ -151,7 +161,7 @@ async function run(){
   assert.equal(h.rows[0].quantity,6,'the same source can receive battle loot before applying');
   assert.deepEqual(h.rows.find(x=>x.slotIndex===1).instanceData,{origin:'original'});
 
-  const capacity = async (rows, quantity, itemId='potion') => h.service.canFitInventoryDrop('c1',itemId,quantity,{getRepository:()=>({find:async({where})=>rows.filter(row=>Object.entries(where??{}).every(([key,value])=>row[key]===value))})});
+  const capacity = async (rows, quantity, itemId='potion') => h.service.canFitInventoryDrop('c1',itemId,quantity,{query:async()=>[{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}],getRepository:()=>({find:async({where})=>rows.filter(row=>Object.entries(where??{}).every(([key,value])=>row[key]===value))})});
   assert.equal(await capacity([row('merge','inventory',0,'potion',15)],5),true,'compatible stack can take the entire drop');
   assert.equal(await capacity([row('partial','inventory',0,'potion',18),...Array.from({length:48},(_,i)=>row('f'+i,'inventory',i+1,'sword',1))],5),true,'insufficient merge space uses one free slot for the whole drop');
   assert.equal(await capacity([row('partial','inventory',0,'potion',18),...Array.from({length:49},(_,i)=>row('f'+i,'inventory',i+1,'sword',1))],5),false,'partial merge without a free slot rejects the whole drop');

@@ -8,7 +8,7 @@ const bread = items.consumables.find((item) => item.id === 'food_bread');
 const ore = items.materials.find((item) => item.id === 'mat_bronze_ingot');
 const definitions = Object.values(items).filter(Array.isArray).flat();
 
-function harness(initialRows) {
+function harness(initialRows, inventoryExtra = 0) {
   const character = {
     id: 'layout-character',
     stateVersion: 7,
@@ -39,6 +39,7 @@ function harness(initialRows) {
   };
   inventoryRepo.manager = {
     transaction: async (work) => work({
+      query: async () => [{inventory_extra_slots: inventoryExtra, warehouse_extra_slots: 0, gambit_extra_pages: 0}],
       getRepository: (entity) => {
         if (entity === InventoryItem) return inventoryRepo;
         if (entity === Character) return characterRepo;
@@ -58,6 +59,21 @@ function harness(initialRows) {
 }
 
 describe('inventory layout persistence', () => {
+  it('allows moving an item to a purchased inventory slot', async () => {
+    const { service, character, rows } = harness([{ id: 'source', itemId: bread.id, slotIndex: 0 }], 5);
+    await service.moveItemToSlot(character.id, 'source', 54);
+    assert.equal(rows[0].slotIndex, 54);
+    await assert.rejects(service.moveItemToSlot(character.id, 'source', 55));
+  });
+
+  it('sorts every item in an expanded inventory', async () => {
+    const initial = Array.from({length:55}, (_,i) => ({id:`item-${i}`, itemId:bread.id, slotIndex:i}));
+    const { service, character, rows } = harness(initial, 5);
+    await service.sortInventory(character.id, initial.map(row => row.id).reverse());
+    assert.equal(rows.find(row => row.id === 'item-54').slotIndex, 0);
+    assert.equal(rows.find(row => row.id === 'item-0').slotIndex, 54);
+  });
+
   it('merges matching crafted bread regardless of JSON key order', async () => {
     const { service, character } = harness([
       { id: 'source', itemId: bread.id, slotIndex: 7, quantity: 7, instanceData: { origin: 'crafted', craftedRecipeId: 'bread', npcSellValueAtCraft: 0 } },

@@ -1,3 +1,11 @@
+## Account-owned Cash Shop and emblems — 2026-12-11
+
+Soul Tokens, expansion entitlements and owned emblems live on `users`; `characters.selected_emblem` is the current display. Migration `1801100000000-AccountEntitlements` transfers existing balances, grants the pre-alpha emblem to accounts with a Character and selects it on those Characters. Existing accounts without a Character receive neither a grant nor emblem. New accounts get a temporary 1,000 ST once at the first successful Character creation; deletion/recreation does not repeat it. The migration is forward-only and has not been run. See `docs/deployment/account-shop-migration.md` for duplicate-page/balance preflight and coordinated cutover.
+
+Purchases lock Character then User and atomically commit a receipt, wallet debit and benefit. Retried request IDs cannot double-charge. Inventory and warehouse capacity comes from the account in each item transaction; Gambit capacity is enforced for solo and party actions. Solo and shared combat retain their Character lock, so a racing drop observes either the old or the new capacity. Paid name, hair and emblem fields and account economic fields are excluded from generic ORM updates: explicit writes prevent stale login, battle or character saves from undoing paid changes. Character revisions accompany account and profile changes; the town store reconciles profile and movement revisions independently. Party outbox refreshes profile changes.
+
+AutoParty requires a settled grind map at invitation and acceptance. A database trigger cancels pending automatic invitations on route start or map change; old automatic parties in a town are dissolved at a safe worker boundary while opt-in is retained. When the leader leaves a group of three or more, another member leads the survivors. Manual town movement now waits 30 seconds after arrival, and the crafting recipe list scrolls independently of active progress.
+
 ## Kwaiouá Taba ao luar: preset night, a fogueira como luz principal sem sombra, `giant_tree` — 2026-12-11
 
 Kwaiouá usa o preset `night` (paleta mais fria): o luar (`sun` `#dfe8ff`, 0,3) é a **única** luz com sombra; a fogueira de r 4,8 (4× a antiga, mesmo ponto 36,36) é uma `PointLight` sem sombra, com decaimento 1 (as outras luzes pontuais seguem 1,6) e, por ser fogueira grande (r ≥ 3), posta a 2 × r de altura: de 1,2 m ela só raspava o chão e não passava de ~10 m. Chamas, pedras (agora um mesh só por fogueira) e lenha escalam com r; r ≥ 3 ganha `TownEmbers` (40–80 pontos aditivos, posições puras do relógio, paradas junto com o loop). Novo obstáculo `giant_tree` (círculo, r padrão 1,6): o tronco sapopema da arena (30 m) sob uma copa escura de 3–8 lumps mesclados (`variant` 0–2, cores e giro pelo hash de x,z), escalado **uniformemente** por `height / 30`; entra no fade de oclusão. Novo `ground.edge`: o chão do quadrado escurece até essa cor na borda (overlay de 128 px, opaco na borda), igual à base da saia, sem emenda. Novo kind de decor `sapopema` (tronco + copa): o `trunk` nu mostra o topo cortado para a câmera da cidade, que fica acima das árvores. O Pajé Piatã fica dentro da `oca_paje` (`building` redondo r 4,2, porta a 45°): cúpula de palha em faixas, parede de postes, feixes de folhas, rede, cestos, potes e esteira; a mesa dele vem do `NPC_VISUALS`.
@@ -114,7 +122,7 @@ The shared 12px `ActionStateComponent` uses a static clock for queued work, moti
 
 ## Town click-to-move and emotes without a movement server — 2026-11-21
 
-- **Input becomes data in `positionAt`, not a simulation.** A click stores one `move {from, to, at, lookAt}` in the Redis `TownState` (one write, one `town:update`). Every client derives the walk (grid path, 3 u/s), the 10 s stand and the return to wandering from it. The return starts walking immediately and then rejoins the plain seed legs. Nothing is scheduled or cleared server-side, so offline and AFK characters still cost nothing. The server validates the destination (`TownNav.nearestReachable`) and throttles to one click per 200 ms.
+- **Input becomes data in `positionAt`, not a simulation.** A click stores one `move {from, to, at, lookAt}` in the Redis `TownState` (one write, one `town:update`). Every client derives the walk (grid path, 3 u/s), the 30 s stand and the return to wandering from it. The return starts walking immediately and then rejoins the plain seed legs. Nothing is scheduled or cleared server-side, so offline and AFK characters still cost nothing. The server validates the destination (`TownNav.nearestReachable`) and throttles to one click per 200 ms.
 - **Emotes are frozen poses like `/sleep`.** `emote {kind, at}` holds the pose at `at` with no time limit. Starting, switching or stopping an emote writes an anchor `move` (from here to here) so the held point never jumps.
 - **`rev` orders deltas per entry.** The ack and the broadcast of the same change race. The client keeps the highest `rev` it saw.
 - **Arrival and departure auras are local visuals** driven by roster joins and leaves, plus `joinedAt` for the player's own arrival. Nothing new is sent for them.
@@ -338,9 +346,9 @@ User (username, email, passwordHash)
   ↓
 Character (level, xp, gold, status, currentMapId, pendingMapTransition)
   ├→ WeaponProficiency × 7 (one per weapon type)
-  ├→ InventoryItem × 50 (inventory) + 10 (warehouse)
+  ├→ InventoryItem × account capacity (50–75 inventory; 15–40 warehouse)
   ├→ EquippedItem × 8 (head, body, mainHand, offHand, etc.)
-  ├→ GambitPage × 3 (slots 0-2)
+  ├→ GambitPage × account capacity (3–25)
   ├→ BattleQueueEntry × N (0-5 unresolved)
   ├→ MapKillCounter × M (one per (character, map) pair)
   ├→ Diet × up to 3 ordered food entries (JSONB on Character)
@@ -348,7 +356,7 @@ Character (level, xp, gold, status, currentMapId, pendingMapTransition)
 ```
 
 ### Item → InventoryItem ← Character
-- Dual-purpose: Inventory (50 slots) and Warehouse (10 slots)
+- Dual-purpose: Inventory (50–75 slots) and Warehouse (15–40 slots)
 - Stackable items (max 20) vs. unique equipment (qty=1)
 - `instanceData` stores rolled attributes for equipment
 
@@ -1053,7 +1061,7 @@ GameAudioService explicitly resolves a cancelled animation-frame fade when a new
 
 ## Soul Token wallet and Oracle respec — 2026-10-29
 
-Soul Tokens are a Character-owned integer balance, not an item, and are intentionally excluded from all earning/trading systems in the first release. A forward-only migration seeds legacy Characters with 1,000 and the Character creation path assigns the same starting balance. The Oracle is map-catalogue controlled and available on all Town maps except Outpost. Its respec is serialized through the existing future-combat mutation boundary, then performed in a row-locked database transaction so the 600-token charge, six-stat reset, and attribute-point refund are atomic.
+At the time of this entry, Soul Tokens were Character-owned; the account-owned wallet above supersedes that storage decision. They were excluded from earning/trading systems in the first release. A forward-only migration seeds legacy Characters with 1,000 and the Character creation path assigns the same starting balance. The Oracle is map-catalogue controlled and available on all Town maps except Outpost. Its respec is serialized through the existing future-combat mutation boundary, then performed in a row-locked database transaction so the 600-token charge, six-stat reset, and attribute-point refund are atomic.
 
 
 ## Gambit editor save-state feedback — 2026-10-30

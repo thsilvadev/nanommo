@@ -7,7 +7,7 @@ const { QuestService } = require('../dist/apps/api/src/modules/quests/quest.serv
   const full = Array.from({ length: 200 }, (_, i) => ({ itemId: `mat_${i}`, quantity: 1, instanceData: null }));
   let consumed = false;
   const instance = { id: 'qi1', characterId: 'c1', questId: 'q1', status: 'active', progress: {} };
-  const manager = { getRepository: () => ({ findOne: async () => instance, save: async () => undefined }) };
+  const manager = { query: async () => [{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}], getRepository: () => ({ findOne: async () => instance, save: async () => undefined }) };
   Object.assign(service, {
     instances: { manager: { transaction: async (fn) => fn(manager) } },
     withExpiry: async () => undefined, characterAtTown: async () => ({ id: 'c1' }), expire: async () => undefined,

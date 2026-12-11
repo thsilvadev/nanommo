@@ -13,7 +13,7 @@ export const TOWN_STROLL_RADIUS = 6;
 /** Click-to-move walking speed, world units per second. */
 export const TOWN_MOVE_SPEED = 3;
 /** After a click-to-move arrives, the character stands this long, then wanders again. */
-export const TOWN_MOVE_RESUME_MS = 10000;
+export const TOWN_MOVE_RESUME_MS = 30000;
 /** The walk must fit in this fraction of the leg; otherwise the speed scales up. */
 const MAX_WALK_FRACTION = 0.8;
 const POINT_DRAWS = 16;

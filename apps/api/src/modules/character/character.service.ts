@@ -1,7 +1,15 @@
+import { notifyPartyProfile } from './party-profile-notification';
+import { selectEmblem } from './account-emblems';
+import { paidRename } from './account-paid-rename';
+import { paidStylist } from './account-paid-stylist';
+import { TownRosterService } from '../presence/town-roster.service';
+import { purchaseExpansion, type ExpansionKind } from './account-expansions';
+import { grantIntroTokens } from './account-intro-grant';
+import { User } from '@/database/entities/user.entity';
 import { professionLevelForXp } from '@nanommo/shared';
 import { containsProhibitedLanguage } from '../moderation/language-filter';
 import { equipmentAffinity, elementalResistances, combatCooldownDurations } from '@nanommo/shared';
-import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, forwardRef, Inject } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, forwardRef, Inject, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Character, WeaponProficiency, GambitPage, EquippedItem, InventoryItem, BattleQueueEntry } from '@/database/entities';
@@ -29,7 +37,39 @@ export class CharacterService {
     private dataService: DataService,
     @Inject(forwardRef(() => BattleService))
     private battleService: BattleService,
+    @Optional() private readonly townRoster?: TownRosterService,
   ) {}
+
+  async buyExpansion(userId: string, kind: ExpansionKind, requestId: string): Promise<CharacterDto> {
+    const character = await this.getCharacterByUserId(userId);
+    if (!character) throw new NotFoundException('Character not found');
+    await this.characterRepository.manager.transaction(manager => purchaseExpansion(manager, character.id, kind, requestId));
+    return this.getCharacterDtoById(character.id);
+  }
+
+  async buyRename(userId: string, name: string, requestId: string): Promise<CharacterDto> {
+    const character = await this.getCharacterByUserId(userId);
+    if (!character) throw new NotFoundException('Character not found');
+    await this.characterRepository.manager.transaction(async manager => { await paidRename(manager, character.id, name, requestId); await notifyPartyProfile(manager, character.id); });
+    try { await this.townRoster?.refresh(character.id); } catch (error) { this.logger.warn(`Town roster refresh failed after rename: ${error}`); }
+    return this.getCharacterDtoById(character.id);
+  }
+
+  async buyStylist(userId: string, input: { hair: number; hairColor: number }, requestId: string): Promise<CharacterDto> {
+    const character = await this.getCharacterByUserId(userId);
+    if (!character) throw new NotFoundException('Character not found');
+    await this.characterRepository.manager.transaction(async manager => { await paidStylist(manager, character.id, input, requestId, this.dataService.getAppearanceCatalog()); await notifyPartyProfile(manager, character.id); });
+    try { await this.townRoster?.refresh(character.id); } catch (error) { this.logger.warn(`Town roster refresh failed after stylist: ${error}`); }
+    return this.getCharacterDtoById(character.id);
+  }
+
+  async setEmblem(userId: string, emblem: string | null): Promise<CharacterDto> {
+    const character = await this.getCharacterByUserId(userId);
+    if (!character) throw new NotFoundException('Character not found');
+    await this.characterRepository.manager.transaction(async manager => { await selectEmblem(manager, character.id, emblem); await notifyPartyProfile(manager, character.id); });
+    try { await this.townRoster?.refresh(character.id); } catch (error) { this.logger.warn(`Town roster refresh failed after emblem change: ${error}`); }
+    return this.getCharacterDtoById(character.id);
+  }
 
   private readonly NAME_PATTERN = /^[a-zA-Z0-9]{3,16}$/;
 
@@ -146,7 +186,15 @@ export class CharacterService {
     if (dominantHand !== 'right' && dominantHand !== 'left') throw new BadRequestException('dominantHand must be right or left');
     const look = this.resolveAppearance(appearanceInput);
 
-    const existing = await this.characterRepository.findOne({
+    const savedCharacter = await this.characterRepository.manager.transaction(async manager => {
+      const user = await manager.getRepository(User).findOne({ where: { id: userId }, lock: { mode: 'pessimistic_write' } });
+      if (!user) throw new NotFoundException('User not found');
+      const characterRepository = manager.getRepository(Character);
+      const equippedItemRepository = manager.getRepository(EquippedItem);
+      const inventoryItemRepository = manager.getRepository(InventoryItem);
+      const weaponProficiencyRepository = manager.getRepository(WeaponProficiency);
+      const gambitPageRepository = manager.getRepository(GambitPage);
+    const existing = await characterRepository.findOne({
       where: { userId },
     });
 
@@ -154,7 +202,7 @@ export class CharacterService {
       throw new BadRequestException('Character already exists for this user');
     }
 
-    const duplicateName = await this.characterRepository.findOne({
+    const duplicateName = await characterRepository.findOne({
       where: { name },
     });
 
@@ -168,7 +216,7 @@ export class CharacterService {
       str, agi: 5, dex: 5, vit: 5, int: 5, luk,
     }, {});
 
-    const character = this.characterRepository.create({
+    const character = characterRepository.create({
       userId,
       name,
       dominantHand,
@@ -187,7 +235,6 @@ export class CharacterService {
       int: 5,
       luk,
       gold: 0,
-      soulTokens: 1000,
       hpCurrent: baseStats.maxHp,
       spCurrent: baseStats.maxSp,
       status: 'town',
@@ -203,27 +250,28 @@ export class CharacterService {
       consumableCooldowns: {},
     });
 
-    const savedCharacter = await this.characterRepository.save(character);
+    const savedCharacter = await characterRepository.save(character);
+    await grantIntroTokens(manager, userId);
 
     // Every new character starts with the canonical starter Knife equipped.
     // Dagger is one-handed and uses the semantic mainHand slot regardless of
     // the character's dominant-hand presentation preference.
-    await this.equippedItemRepository.save(this.equippedItemRepository.create({
+    await equippedItemRepository.save(equippedItemRepository.create({
       characterId: savedCharacter.id,
       slot: 'mainHand',
       itemId: 'equip_knife',
       instanceData: null,
     }));
 
-    await this.inventoryItemRepository.save([
-      this.inventoryItemRepository.create({
+    await inventoryItemRepository.save([
+      inventoryItemRepository.create({
         characterId: savedCharacter.id,
         location: 'inventory',
         slotIndex: 0,
         itemId: 'pot_hp_small',
         quantity: 50,
       }),
-      this.inventoryItemRepository.create({
+      inventoryItemRepository.create({
         characterId: savedCharacter.id,
         location: 'inventory',
         slotIndex: 1,
@@ -244,7 +292,7 @@ export class CharacterService {
     ];
 
     for (const weaponType of weaponTypes) {
-      const proficiency = this.weaponProficiencyRepository.create({
+      const proficiency = weaponProficiencyRepository.create({
         characterId: savedCharacter.id,
         weaponType,
         level: 0,
@@ -252,12 +300,12 @@ export class CharacterService {
         spentSkillPoints: 0,
         skillRanks: {},
       });
-      await this.weaponProficiencyRepository.save(proficiency);
+      await weaponProficiencyRepository.save(proficiency);
     }
 
     let firstGambitPageId: string | undefined;
-    for (let slotIndex = 0; slotIndex < 3; slotIndex++) {
-      const gambitPage = this.gambitPageRepository.create({
+    for (let slotIndex = 0; slotIndex < 3 + Number(user.gambitExtraPages); slotIndex++) {
+      const gambitPage = gambitPageRepository.create({
         characterId: savedCharacter.id,
         slotIndex,
         title: slotIndex === 0 ? 'Default Gambit' : `Page ${slotIndex + 1}`,
@@ -266,12 +314,15 @@ export class CharacterService {
           { priority: 2, conditions: [{ id: 'always' }], action: { id: 'attack' }, enabled: true },
         ] : [],
       });
-      const savedGambitPage = await this.gambitPageRepository.save(gambitPage);
+      const savedGambitPage = await gambitPageRepository.save(gambitPage);
       if (slotIndex === 0) firstGambitPageId = savedGambitPage.id;
     }
 
     savedCharacter.activeGambitPageId = firstGambitPageId;
-    await this.characterRepository.save(savedCharacter);
+    await characterRepository.save(savedCharacter);
+
+    return savedCharacter;
+    });
 
     return await this.toDto(savedCharacter);
   }
@@ -288,21 +339,14 @@ export class CharacterService {
     if (character.appearance != null) throw new ConflictException('Character appearance is already set');
 
     await this.battleService.runFutureCombatMutation(character.id, async () => {
-      const claimed = await this.characterRepository.createQueryBuilder()
-        .update(Character)
-        .set({
-          sex: look.sex,
-          height: look.height,
-          heightCm: look.heightCm,
-          appearance: look.appearance,
-          // Integers from the fixed height table, never client input.
-          str: () => `"str" + (${look.adjustment.str})`,
-          luk: () => `"luk" + (${look.adjustment.luk})`,
-        })
-        .where('"id" = :id', { id: character.id })
-        .andWhere('"appearance" IS NULL')
-        .execute();
-      if (!claimed.affected) throw new ConflictException('Character appearance is already set');
+      // Appearance is deliberately excluded from generic ORM saves, so stale
+      // Character entities cannot undo a paid stylist change. Claim it explicitly.
+      const claimed = await this.characterRepository.query(`WITH claimed AS (
+        UPDATE characters SET sex=$2, height=$3, "heightCm"=$4, appearance=$5::jsonb,
+          str=str+$6, luk=luk+$7, "stateVersion"="stateVersion"+1
+        WHERE id=$1 AND appearance IS NULL RETURNING id
+      ) SELECT id FROM claimed`, [character.id, look.sex, look.height, look.heightCm, JSON.stringify(look.appearance), look.adjustment.str, look.adjustment.luk]);
+      if (!claimed.length) throw new ConflictException('Character appearance is already set');
     });
 
     const saved = await this.getCharacterById(character.id);
@@ -622,6 +666,8 @@ export class CharacterService {
     const activeCooldownKeys = Object.keys(character.consumableCooldowns ?? {}).filter(key => Date.parse(String(character.consumableCooldowns[key])) > Date.now());
     const durations = activeCooldownKeys.some(key => key.startsWith('skill:'))
       ? await this.battleService.getCombatCooldownDurations(character.id) : combatCooldownDurations({});
+    const account = await this.characterRepository.manager.getRepository(User).findOneBy({ id: character.userId });
+    if (!account) throw new NotFoundException('User not found');
     return {
       id: character.id,
       userId: character.userId,
@@ -651,7 +697,12 @@ export class CharacterService {
         LUK: attributeBonuses.LUK,
       },
       gold: Number(character.gold),
-      soulTokens: Number(character.soulTokens ?? 1000),
+      soulTokens: Number(account.soulTokens),
+      inventoryCapacity: 50 + Number(account.inventoryExtraSlots),
+      warehouseCapacity: 15 + Number(account.warehouseExtraSlots),
+      gambitPageCapacity: 3 + Number(account.gambitExtraPages),
+      ownedEmblems: account.emblems ?? [],
+      selectedEmblem: character.selectedEmblem ?? null,
       hpCurrent: character.hpCurrent,
       spCurrent: character.spCurrent,
       maxHp: derived.maxHp,

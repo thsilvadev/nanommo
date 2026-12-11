@@ -1,6 +1,7 @@
+import { getAccountCapacities } from '../character/account-capacity';
 import { pendingCraftsFit, projectedGrant } from './crafting-reservation';
 import { isDeepStrictEqual } from 'node:util';
-import { instanceNpcPayment, WAREHOUSE_SLOTS } from '@nanommo/shared';
+import { instanceNpcPayment } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, Logger, Optional } from '@nestjs/common';
 import { IdleJournalService } from '../chat/chat-history.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -146,8 +147,8 @@ export class InventoryService {
     inventoryItemId: string,
     targetSlotIndex: number,
   ): Promise<{ items: InventoryItem[]; stateVersion: number; lastSeenAt: Date }> {
-    if (!Number.isInteger(targetSlotIndex) || targetSlotIndex < 0 || targetSlotIndex >= 50) {
-      throw new BadRequestException('Target slot must be between 0 and 49');
+    if (!Number.isInteger(targetSlotIndex) || targetSlotIndex < 0) {
+      throw new BadRequestException('Invalid target slot');
     }
 
     return this.inventoryItemRepo.manager.transaction(async (manager) => {
@@ -157,6 +158,8 @@ export class InventoryService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!character) throw new NotFoundException('Character not found');
+      const maxSlots = (await getAccountCapacities(manager, characterId)).inventory;
+      if (targetSlotIndex >= maxSlots) throw new BadRequestException(`Target slot must be between 0 and ${maxSlots - 1}`);
 
       const repo = manager.getRepository(InventoryItem);
       const rows = await repo.find({
@@ -197,7 +200,7 @@ export class InventoryService {
                   if (row.id === source.id) return { ...row, quantity: row.quantity - transfer };
                   return row;
                 }).filter(row => row.quantity > 0);
-                if (!pendingCraftsFit(this.dataService, projected, character)) {
+                if (!pendingCraftsFit(this.dataService, projected, character, maxSlots)) {
                   throw new BadRequestException('Inventory space is reserved for your active crafting session');
                 }
                 target.instanceData = mergedData;
@@ -254,12 +257,13 @@ export class InventoryService {
     }
     if (quantity >= Number(source.quantity)) throw new BadRequestException(`Split quantity must be between 1 and ${Number(source.quantity) - 1}`);
     const used = new Set(rows.map(row => Number(row.slotIndex)));
-    const freeSlot = Array.from({ length: 50 }, (_, index) => index).find(index => !used.has(index));
-    if (rows.length >= 50 || freeSlot === undefined) throw new BadRequestException('Inventory is full; free a slot before splitting a stack');
+    const capacity = (await getAccountCapacities(manager, characterId)).inventory;
+    const freeSlot = Array.from({ length: capacity }, (_, index) => index).find(index => !used.has(index));
+    if (rows.length >= capacity || freeSlot === undefined) throw new BadRequestException('Inventory is full; free a slot before splitting a stack');
 
     const projected = rows.map(row => ({ ...row, quantity: row.id === source.id ? row.quantity - quantity : row.quantity }));
     projected.push({ ...source, id: 'split-projection', quantity, slotIndex: freeSlot });
-    if (!pendingCraftsFit(this.dataService, projected, character)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
+    if (!pendingCraftsFit(this.dataService, projected, character, capacity)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
     return { characterRepo, character, repo, source, freeSlot };
   }
 
@@ -348,7 +352,7 @@ export class InventoryService {
     characterId: string,
     orderedItemIds: string[],
   ): Promise<{ items: InventoryItem[]; stateVersion: number; lastSeenAt: Date }> {
-    if (!Array.isArray(orderedItemIds) || orderedItemIds.length > 50
+    if (!Array.isArray(orderedItemIds) || orderedItemIds.length > 75
       || orderedItemIds.some((id) => typeof id !== 'string' || !id)
       || new Set(orderedItemIds).size !== orderedItemIds.length) {
       throw new BadRequestException('Invalid inventory order');
@@ -368,6 +372,8 @@ export class InventoryService {
         order: { slotIndex: 'ASC' },
         lock: { mode: 'pessimistic_write' },
       });
+      const capacity = (await getAccountCapacities(manager, characterId)).inventory;
+      if (orderedItemIds.length > capacity) throw new BadRequestException('Invalid inventory order');
       const rowById = new Map(rows.map((row) => [row.id, row]));
       if (orderedItemIds.length !== rows.length || rows.some((row) => !orderedItemIds.includes(row.id))
         || orderedItemIds.some((id) => !rowById.has(id))) {
@@ -380,7 +386,8 @@ export class InventoryService {
       });
 
       if (!alreadyCompact) {
-        for (const row of rows) row.slotIndex += 50;
+        const offset = Math.max(capacity, ...rows.map(row => Number(row.slotIndex) + 1));
+        for (const row of rows) row.slotIndex += offset;
         await repo.save(rows);
 
         orderedItemIds.forEach((id, index) => {
@@ -415,7 +422,8 @@ export class InventoryService {
     manager?: EntityManager,
   ): Promise<number> {
     const repo = manager?.getRepository(InventoryItem) ?? this.inventoryItemRepo;
-    const maxSlots = location === 'inventory' ? 50 : WAREHOUSE_SLOTS;
+    const limits = await getAccountCapacities(manager ?? this.inventoryItemRepo.manager, characterId);
+    const maxSlots = limits[location];
     const usedSlots = await repo.count({
       where: { characterId, location },
     });
@@ -431,7 +439,8 @@ export class InventoryService {
     manager?: EntityManager,
   ): Promise<number> {
     const repo = manager?.getRepository(InventoryItem) ?? this.inventoryItemRepo;
-    const maxSlots = location === 'inventory' ? 50 : WAREHOUSE_SLOTS;
+    const limits = await getAccountCapacities(manager ?? this.inventoryItemRepo.manager, characterId);
+    const maxSlots = limits[location];
     const items = await repo.find({
       where: { characterId, location },
       order: { slotIndex: 'ASC' },
@@ -459,6 +468,13 @@ export class InventoryService {
     manager?: EntityManager,
     allowCookingReservation = false,
   ): Promise<InventoryItem> {
+    if (!manager) return this.inventoryItemRepo.manager.transaction(async tx => {
+      const character = await tx.getRepository(Character).findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
+      if (!character) throw new NotFoundException('Character not found');
+      const result = await this.addItem(characterId, itemId, quantity, location, instanceData, tx, allowCookingReservation);
+      await this.rememberKnownItem(characterId, itemId, tx);
+      return result;
+    });
     if (location !== 'inventory') throw new BadRequestException('Warehouse items can only be created by an explicit Storage transfer');
     if (!Number.isInteger(quantity) || quantity <= 0) throw new BadRequestException('Quantity must be a positive integer');
     const inventoryRepo = manager?.getRepository(InventoryItem) ?? this.inventoryItemRepo;
@@ -469,8 +485,9 @@ export class InventoryService {
       const session = character?.cookingSession ?? character?.craftingSession;
       if (session) {
         const rows = await inventoryRepo.find({ where: { characterId, location: 'inventory' } });
-        const projected = projectedGrant(rows, item, quantity, instanceData);
-        if (!projected || !pendingCraftsFit(this.dataService, projected, character)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
+        const capacity = (await getAccountCapacities(manager ?? this.inventoryItemRepo.manager, characterId)).inventory;
+        const projected = projectedGrant(rows, item, quantity, instanceData, capacity);
+        if (!projected || !pendingCraftsFit(this.dataService, projected, character, capacity)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
       }
     }
 
@@ -688,8 +705,9 @@ export class InventoryService {
     if (!Number.isInteger(Number(source.quantity)) || Number(source.quantity) < 1 || (!stackable && Number(source.quantity) !== 1) || (stackable && Number(source.quantity) > maxStack)) {
       throw new BadRequestException('Source stack violates the item stacking rules');
     }
-    const maxSlots = toLocation === 'inventory' ? 50 : WAREHOUSE_SLOTS;
-    if (!Number.isInteger(Number(source.slotIndex)) || source.slotIndex < 0 || source.slotIndex >= (source.location === 'inventory' ? 50 : WAREHOUSE_SLOTS)) {
+    const limits = await getAccountCapacities(manager, source.characterId);
+    const maxSlots = limits[toLocation];
+    if (!Number.isInteger(Number(source.slotIndex)) || source.slotIndex < 0 || source.slotIndex >= limits[source.location as 'inventory' | 'warehouse']) {
       throw new BadRequestException('Source stack has an invalid slot index; reload and retry');
     }
     const destRows = await repo.find({ where: { characterId: source.characterId, location: toLocation }, order: { slotIndex: 'ASC' }, lock: { mode: 'pessimistic_write' } });
@@ -704,8 +722,8 @@ export class InventoryService {
     const character = await manager.getRepository(Character).findOne({ where: { id: source.characterId }, lock: { mode: 'pessimistic_write' } });
     if (character?.cookingSession || character?.craftingSession) {
       const inventoryRows = await repo.find({ where: { characterId: source.characterId, location: 'inventory' } });
-      const projected = toLocation === 'inventory' ? projectedGrant(inventoryRows, item, source.quantity, source.instanceData) : inventoryRows.filter(row => row.id !== source.id);
-      if (!projected || !pendingCraftsFit(this.dataService, projected, character)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
+      const projected = toLocation === 'inventory' ? projectedGrant(inventoryRows, item, source.quantity, source.instanceData, limits.inventory) : inventoryRows.filter(row => row.id !== source.id);
+      if (!projected || !pendingCraftsFit(this.dataService, projected, character, limits.inventory)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
     }
     if (stackable) {
       const merge = destRows.find(row => row.itemId === source.itemId && JSON.stringify(row.instanceData ?? null) === JSON.stringify(source.instanceData ?? null) && Number(row.quantity) >= 1 && Number(row.quantity) + Number(source.quantity) <= maxStack);
@@ -1117,7 +1135,7 @@ export class InventoryService {
     if (!item) return false;
     const repo = manager.getRepository(InventoryItem);
     const rows = await repo.find({ where: { characterId, location: 'inventory' }, order: { slotIndex: 'ASC' }, lock: { mode: 'pessimistic_write' } });
-    const freeSlots = Math.max(0, 50 - rows.length);
+    const freeSlots = Math.max(0, (await getAccountCapacities(manager, characterId)).inventory - rows.length);
     if (!item.stackable || Number(item.maxStack ?? 1) <= 1) return quantity <= freeSlots;
     let remaining = quantity;
     const maxStack = Number(item.maxStack);

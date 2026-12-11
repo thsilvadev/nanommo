@@ -150,6 +150,8 @@ export function refineGlint(level: number | null | undefined): RefineGlint {
 export interface TownRosterEntry {
   characterId: string;
   name: string;
+  selectedEmblem?: string | null;
+  profileVersion?: number;
   level: number;
   appearance: CharacterAppearance | null;
   /** Body to render (null until the character went through the creator). */

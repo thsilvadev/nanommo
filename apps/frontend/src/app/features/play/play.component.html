@@ -8,11 +8,11 @@
       <button [class.active]="is('/play/character')" (click)="goCharacter()">Character <img *ngIf="hasAttributePoints()||hasMasteryPoints()||hasGambitDiscoveries()" class="nav-notification-dot" src="/assets/ui/notification_dot.png" alt="New available progression"></button>
       <button [class.active]="is('/play/battle-logs')"
         (click)="go('/play/battle-logs')">Battle Logs</button>
-      <button class="muted" disabled>Tournament</button><button [class.active]="is('/play/market')" (click)="go('/play/market')">Market</button>
+      <button class="cash-shop-tab" [class.active]="is('/play/cash-shop')" (click)="go('/play/cash-shop')">✦ {{localeService.t('Cash Shop')}}</button><button class="muted" disabled>Tournament</button><button [class.active]="is('/play/market')" (click)="go('/play/market')">Market</button>
     </nav>
     <div class="top-character" *ngIf="character.character() as c">
       <div class="avatar-mini">{{c.name.slice(0,1).toUpperCase()}}</div>
-      <div><strong>{{c.name}}</strong><small>Lv. {{c.level}}</small></div>
+      <div><strong><app-emblem-icon [emblem]="c.selectedEmblem" /> {{c.name}}</strong><small>Lv. {{c.level}}</small></div>
       <div class="resource gold"><img src="/assets/ui/coin.svg" alt="Gold"> {{c.gold | number}}</div>
       <div class="resource soul-token" [title]="localeService.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{c.soulTokens | number}}</div>
     </div>

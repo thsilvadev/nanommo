@@ -45,3 +45,5 @@
 }
 
 .party-member > app-combat-timers { margin-top: 6px; }
+
+.auto-party-paused{display:block;color:#b9a78e;font:12px/1.35 Arial;margin-top:5px}

@@ -1,3 +1,4 @@
+import { getAccountCapacities } from '../character/account-capacity';
 import legacyRewards from './legacy-rewards.json';
 import { guardEncounterDeadline } from './party-deadline';
 import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@nestjs/common';
@@ -325,7 +326,7 @@ export class SharedBattleService {
           page.title = p.title;
         }
         if (p.slotIndex !== undefined) {
-          if (!Number.isInteger(p.slotIndex) || p.slotIndex < 0 || p.slotIndex > 2) throw new BadRequestException('Invalid Gambit slot');
+          if (!Number.isInteger(p.slotIndex) || p.slotIndex < 0 || p.slotIndex >= (await getAccountCapacities(ctx.manager, id)).gambit) throw new BadRequestException('Invalid Gambit slot');
           const other = await ctx.manager.getRepository(GambitPage).findOneBy({characterId:id,slotIndex:p.slotIndex});
           if (other && other.id !== page.id) throw new BadRequestException('Gambit slot already occupied');
           page.slotIndex = p.slotIndex;

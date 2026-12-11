@@ -9,6 +9,24 @@ export class User {
   @Column({ type: 'varchar' })
   email!: string;
 
+  @Column({ name: 'soul_tokens', type: 'int', default: 0, update: false })
+  soulTokens!: number;
+
+  @Column({ name: 'intro_tokens_granted', type: 'boolean', default: false, update: false })
+  introTokensGranted!: boolean;
+
+  @Column({ name: 'inventory_extra_slots', type: 'int', default: 0, update: false })
+  inventoryExtraSlots!: number;
+
+  @Column({ name: 'warehouse_extra_slots', type: 'int', default: 0, update: false })
+  warehouseExtraSlots!: number;
+
+  @Column({ name: 'gambit_extra_pages', type: 'int', default: 0, update: false })
+  gambitExtraPages!: number;
+
+  @Column({ type: 'jsonb', default: () => "'[]'::jsonb", update: false })
+  emblems!: string[];
+
   @Column({ type: 'varchar', nullable: true })
   passwordHash!: string | null;
 
