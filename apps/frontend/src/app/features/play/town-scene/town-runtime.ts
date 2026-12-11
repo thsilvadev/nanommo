@@ -194,6 +194,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     host.appendChild(canvas);
 
     this.world = buildTownWorld(init.def);
+    // No shimmer on the paving at the max zoom-out (mipmaps are on; anisotropy keeps the grazing view sharp).
+    const anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    for (const texture of this.world.anisotropic) { texture.anisotropy = anisotropy; texture.needsUpdate = true; }
     this.fader = new TownFader(this.world.fadeables);
     const faderIndex = new Map<string, number>();
     this.world.fadeables.forEach((e, i) => { if (e.buildingId) faderIndex.set(e.buildingId, i); });

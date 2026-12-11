@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { TOWN_MEADOW, buildTownDecor, groundCanvasTexture } from './town-decor';
 import { applyMeadow } from '../../../shared/scenery/meadow-shader';
+import { buildPaths, buildSquare } from './town-paving';
 import { makeFadeable } from './town-fade';
 import { EMBER_EMITTER_MIN_R, TownEmbers } from './town-embers';
 import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials } from './town-buildings';
@@ -31,6 +32,8 @@ export interface TownWorld {
    * (the interiors' reveal composes with the occlusion fade per building).
    */
   fadeables: Array<{ box: THREE.Box3; materials: THREE.Material[]; buildingId?: string }>;
+  /** Fine-patterned textures (the paved square) that should sample at the renderer's max anisotropy. */
+  anisotropic: THREE.Texture[];
   /** Animates what moves on its own (campfire flames), from the shared clock. */
   update(nowMs: number): void;
   dispose(): void;
@@ -131,6 +134,21 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     group.add(edge);
   }
 
+  // A paved square and dirt paths over the ground (Sierra): the paving texture takes the renderer's anisotropy (town-runtime).
+  const anisotropic: THREE.Texture[] = [];
+  if (def.ground.paths?.length) {
+    const paths = buildPaths(def.ground.paths);
+    owned.push(paths.geometry, paths.material as THREE.Material);
+    group.add(paths);
+  }
+  if (def.ground.square) {
+    const square = buildSquare(def.ground.square);
+    const squareMap = (square.material as THREE.MeshStandardMaterial).map!;
+    owned.push(square.geometry, square.material as THREE.Material, squareMap);
+    anisotropic.push(squareMap);
+    group.add(square);
+  }
+
   // Decor (visual only): the skirt of ground beyond the square and the scenery round it. Towns without it are unchanged.
   if (def.decor) {
     const decor = buildTownDecor(def);
@@ -229,7 +247,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   const fog = new THREE.Fog(def.fog.color, def.fog.near, def.fog.far);
   const background = new THREE.Color(def.fog.color);
   return {
-    group, lights, mainLight, fog, background, fadeables,
+    group, lights, mainLight, fog, background, fadeables, anisotropic,
     update: (nowMs: number) => {
       const k = campfireFlicker(nowMs);
       for (const f of flickering) f.light.intensity = f.base * k;
