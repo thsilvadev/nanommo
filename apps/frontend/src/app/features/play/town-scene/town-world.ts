@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
-import { buildTownDecor, groundCanvasTexture } from './town-decor';
+import { TOWN_MEADOW, buildTownDecor, groundCanvasTexture } from './town-decor';
+import { applyMeadow } from '../../../shared/scenery/meadow-shader';
 import { makeFadeable } from './town-fade';
 import { EMBER_EMITTER_MIN_R, TownEmbers } from './town-embers';
 import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials } from './town-buildings';
@@ -87,6 +88,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 1, metalness: 0 }),
   );
   owned.push(ground.material as THREE.Material);
+  if (def.ground.pattern === 'meadow') applyMeadow(ground.material as THREE.Material, TOWN_MEADOW, { worldSpace: true });
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(def.size.w / 2, 0, def.size.h / 2);
   ground.receiveShadow = true;

@@ -131,3 +131,24 @@ describe('buildTownWorld: ground darkening to the edge', () => {
     try { expect(world.group.getObjectByName('ground-edge')).toBeUndefined(); } finally { world.dispose(); }
   });
 });
+
+describe('buildTownWorld: meadow ground', () => {
+  it('a meadow town builds a ground whose program cache key carries the meadow', () => {
+    const meadow: TownSceneDef = { ...def([]), ground: { base: '#7c9a4a', accent: '#6a8a3e', pattern: 'meadow' } };
+    const world = buildTownWorld(meadow);
+    try {
+      const ground = world.group.getObjectByName('ground') as THREE.Mesh;
+      const material = ground.material as THREE.Material;
+      expect(material.customProgramCacheKey()).toContain('meadow');
+      expect((material as THREE.MeshStandardMaterial).map!.wrapS).toBe(THREE.RepeatWrapping);
+    } finally { world.dispose(); }
+  });
+
+  it('other patterns keep their plain ground', () => {
+    const world = buildTownWorld(def([]));
+    try {
+      const ground = world.group.getObjectByName('ground') as THREE.Mesh;
+      expect((ground.material as THREE.Material).customProgramCacheKey()).not.toContain('meadow');
+    } finally { world.dispose(); }
+  });
+});

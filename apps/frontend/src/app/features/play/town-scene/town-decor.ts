@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Mulberry32, TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, mulberry32Seed, type TownDecorZone, type TownSceneDef } from '@nanommo/shared';
 import { KNOLL_SINK_M, loadSceneryModels, sceneryGeometry, type SceneryKind } from '../../../shared/scenery/scenery-geometry';
 import { MODEL_PROPS, type ArenaPropKind } from '../arena/arena-prop-layout';
+import { applyMeadow, type MeadowParams } from '../../../shared/scenery/meadow-shader';
 
 export interface DecorInstance { kind: string; x: number; z: number; rotY: number; scale: number; tint: string | null }
 
@@ -32,6 +33,11 @@ const SKIRT_CELL_M = 4;
 const SKIRT_Y = -0.01;
 /** Metres per tile of the ground pattern (the square's texture repeats every 6 m too). */
 const GROUND_TILE_M = 6;
+/** `meadow` ground: the Green Grounds grass tile (tools/arena-assets), one tile every this many metres. */
+export const MEADOW_GROUND_URL = '/assets/arena/green_grounds/ground.webp';
+export const MEADOW_TILE_M = 4;
+/** The Green Grounds dry patches (arena-scenery LIGHTS.green_grounds.meadow). */
+export const TOWN_MEADOW: MeadowParams = { dry: '#caa44e', cover: 0.33, scale: 9 };
 /** Rejection-sampling budget per wanted instance. */
 const ATTEMPTS_PER_INSTANCE = 30;
 
@@ -192,7 +198,9 @@ function skirtMesh(def: TownSceneDef): THREE.Mesh {
   geometry.setIndex(index);
 
   const texture = groundCanvasTexture({ ...def, ground: skirt.ground });
-  texture.repeat.set(1, 1); // the UVs are already in tiles
+  // The UVs are already in GROUND_TILE_M tiles (a meadow tiles every MEADOW_TILE_M).
+  const tiles = skirt.ground.pattern === 'meadow' ? GROUND_TILE_M / MEADOW_TILE_M : 1;
+  texture.repeat.set(tiles, tiles);
   const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0 });
   const fadeColor = { value: new THREE.Color(skirt.fadeTo) };
   material.onBeforeCompile = (shader) => {
@@ -205,6 +213,7 @@ function skirtMesh(def: TownSceneDef): THREE.Mesh {
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, skirtFadeColor, vSkirtFade);');
   };
   material.customProgramCacheKey = () => 'town-skirt';
+  if (skirt.ground.pattern === 'meadow') applyMeadow(material, TOWN_MEADOW, { worldSpace: true });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'decor-skirt';
   mesh.receiveShadow = true;
@@ -331,9 +340,14 @@ export function groundCanvasTexture(def: TownSceneDef): THREE.CanvasTexture {
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(def.size.w / GROUND_TILE_M, def.size.h / GROUND_TILE_M);
+  const tile = def.ground.pattern === 'meadow' ? MEADOW_TILE_M : GROUND_TILE_M;
+  texture.repeat.set(def.size.w / tile, def.size.h / tile);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
+  // A meadow shows the base colour until the Green Grounds grass tile is in (a missing file keeps it plain).
+  if (def.ground.pattern === 'meadow') {
+    new THREE.ImageLoader().load(MEADOW_GROUND_URL, (image) => { texture.image = image; texture.needsUpdate = true; }, undefined, () => undefined);
+  }
   return texture;
 }
 
