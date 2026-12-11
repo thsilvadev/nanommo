@@ -212,6 +212,10 @@ export class Character {
   @Column({ type: 'jsonb', default: '{}' })
   consumableCooldowns!: Record<string, string>;
 
+  /** Player shop title ("lojinha"), shown over the character in town while they have an active listing. */
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  shopTitle!: string | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

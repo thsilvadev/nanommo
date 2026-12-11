@@ -125,6 +125,14 @@ export interface TownRosterEntry {
   equipment?: VisibleEquipment;
   /** Refinement of the visible slots (only refined ones); absent on older servers. */
   refinement?: VisibleRefinement;
+  /** Player shop bubble: set only with a shop title and an active Market listing; absent on older servers. */
+  shop?: TownShop | null;
+}
+
+export interface TownShop {
+  title: string;
+  /** Epoch ms of the latest active listing expiry: the bubble hides on its own after it. */
+  until: number;
 }
 
 export interface TownPose {
