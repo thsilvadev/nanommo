@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.53",
+    "date": "2026-12-11T22:10:06.686Z",
+    "pr": 8,
+    "notes": {
+      "title": {
+        "pt": "Novas tooltips e ilustrações de itens",
+        "en": "New tooltips and item illustrations"
+      },
+      "body": {
+        "pt": "Atualizamos a interface e as tooltips do jogo.\n\n- **Habilidades:** as métricas agora aparecem em linha e o ícone ficou maior na tooltip. Os ícones passivos ganharam contorno preto.\n- **Profissões:** a tooltip mostra as receitas e uma estimativa de coleta. A grade de receitas acompanha a largura da tooltip.\n- **Mapas:** o cabeçalho mostra apenas o nome do mapa.\n- **Itens:** as tooltips ganharam uma caixa com a ilustração do item. Quando não houver ilustração, aparece o ícone. Todos os itens ganharam ilustrações novas, incluindo equipamentos refeitos, elixires e chá de sapopema.",
+        "en": "We've updated the game's interface and tooltips.\n\n- **Skills:** metrics now appear in a single line and the icon is bigger in the tooltip. Passive icons now have a black outline.\n- **Professions:** the tooltip shows recipes and an estimate for gathering. The recipe grid now follows the width of the tooltip.\n- **Maps:** the header now shows only the map name.\n- **Items:** tooltips now have a box with the item's illustration. When there is no illustration, the icon is shown instead. All items have new illustrations, including redone equipment, elixirs and sapopema tea."
+      }
+    }
+  },
+  {
     "version": "0.2.52",
     "date": "2026-12-10T07:01:05.650Z",
     "pr": 7,
