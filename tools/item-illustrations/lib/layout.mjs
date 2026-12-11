@@ -78,7 +78,7 @@ export function layoutSheets(items) {
 
 export const STYLE_BLOCK = [
   `One square image, exactly ${SHEET_PX}×${SHEET_PX} px, laid out as an invisible 4×4 grid of ${CELL_PX}×${CELL_PX} px cells (16 cells, read left to right, top to bottom).`,
-  'Style: detailed pixel art item illustrations in the style of Ragnarok Online collection art, matching the rich pixel art of the attached NPC sprite (apps/frontend/assets/npcs/william.png): crisp pixels, soft shading, warm fantasy palette, subtle dark outline.',
+  'Style: painted digital illustration (NOT pixel art), matching the attached reference image (project/ragnarok-weapons.jpeg): classic 2D fantasy MMORPG item art, smooth hand-painted shading with soft gradients, glossy highlights and a gentle magical glow where it fits, clean thin dark outline, vivid but harmonious colours, slightly stylised proportions. Use the reference only for the rendering style; draw the objects described below, not the ones in the reference.',
   'Exactly one object per cell, centred in its cell, filling about 70% of the cell, never crossing into a neighbouring cell. Show the object alone, at a 3/4 view, as a collectible item card picture.',
   'Background: fully transparent. If transparency is not possible, use a flat solid #ff00ff (pure magenta) background everywhere, with no gradient, no shadow on the background and no magenta inside the objects.',
   'No text, no letters, no numbers, no labels, no frame, no border, no grid lines drawn, no cell dividers.',
