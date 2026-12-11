@@ -205,3 +205,81 @@ test('CLI exits 0 with an unknown override', () => {
   assert.equal(res.status, 0, res.stderr);
   assert.match(res.stdout + res.stderr, /zzz/);
 });
+
+// ---- Final review fixes -------------------------------------------------------------------
+async function singleSheetRun(name, buf, w, h, ids) {
+  const d = mkdtempSync(join(tmpdir(), `item-ill-${name}-`));
+  mkdirSync(join(d, 'source'), { recursive: true });
+  const cells = ids.map((itemId, index) => ({ index, row: Math.floor(index / 4), col: index % 4, itemId }));
+  writeFileSync(join(d, 'sheets.json'), JSON.stringify({ version: 1, grid: 4, sheets: [{ sheet: 1, cells }] }));
+  await sharp(buf, { raw: { width: w, height: h, channels: 4 } }).png().toFile(join(d, 'source', 'sheet-01.png'));
+  const rep = await runImport({ sheetsDir: join(d, 'source'), outDir: join(d, 'out'), layoutPath: join(d, 'sheets.json'), contactPath: join(d, 'contact.png'), log: () => {} });
+  return { d, rep };
+}
+const ids16 = PALETTE.map((_, k) => `x${String(k).padStart(2, '0')}`);
+function fill(buf, w, x0, y0, x1, y1, rgba) { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) buf.set(rgba, (y * w + x) * 4); }
+
+test('an opaque non-key background is reported and no giant region is written', async () => {
+  const buf = Buffer.alloc(S * S * 4);
+  fill(buf, S, 0, 0, S, S, [245, 244, 240, 255]);
+  for (let k = 0; k < 16; k++) fill(buf, S, (k % 4) * C + 156, Math.floor(k / 4) * C + 156, (k % 4) * C + 356, Math.floor(k / 4) * C + 356, [...PALETTE[k], 255]);
+  const { d, rep } = await singleSheetRun('opaque', buf, S, S, ids16);
+  assert.deepEqual(rep.opaqueBackground, [1]);
+  assert.ok(rep.oversized.length >= 1);
+  assert.equal(rep.written, 0);
+  const manifest = JSON.parse(readFileSync(join(d, 'out', 'manifest.json'), 'utf8'));
+  assert.deepEqual(manifest.items, {});
+});
+
+test('two drawings touching across a border are reported as oversized, not written as one item', async () => {
+  const buf = Buffer.alloc(S * S * 4);
+  fill(buf, S, 100, 156, 512 + 412, 356, [...PALETTE[0], 255]); // spans cells 0 and 1
+  const { rep } = await singleSheetRun('touch', buf, S, S, ids16);
+  assert.ok(rep.oversized.some((o) => o.itemId === 'x00' || o.itemId === 'x01'), JSON.stringify(rep.oversized));
+  assert.equal(rep.written, 0);
+});
+
+test('a magenta sheet with a drawing on a corner is still keyed', async () => {
+  const buf = Buffer.alloc(S * S * 4);
+  fill(buf, S, 0, 0, S, S, [255, 0, 255, 255]);
+  fill(buf, S, 0, 0, 300, 300, [...PALETTE[0], 255]); // touches the top-left corner
+  fill(buf, S, 512 + 156, 156, 512 + 356, 356, [...PALETTE[1], 255]);
+  const { rep } = await singleSheetRun('corner', buf, S, S, ['x00', 'x01']);
+  assert.deepEqual(rep.opaqueBackground, []);
+  assert.equal(rep.written, 2);
+});
+
+test('a non-square sheet maps columns and rows with their own cell size', async () => {
+  const W = 1536, H = 1024, cw = W / 4, ch = H / 4;
+  const buf = Buffer.alloc(W * H * 4);
+  for (let k = 0; k < 16; k++) {
+    const ox = (k % 4) * cw, oy = Math.floor(k / 4) * ch;
+    fill(buf, W, ox + 120, oy + 70, ox + 264, oy + 186, [...PALETTE[k], 255]);
+  }
+  const { d, rep } = await singleSheetRun('wide', buf, W, H, ids16);
+  assert.deepEqual(rep.empty, []);
+  assert.equal(rep.written, 16);
+  for (let k = 0; k < 16; k++) {
+    const { rgb } = await meanColour(join(d, 'out', `${ids16[k]}.webp`));
+    assert.equal(nearest(rgb, PALETTE), k, `x${k}`);
+  }
+});
+
+test('a darkened-magenta drop shadow touching the key is removed', () => {
+  const w = 30, h = 1;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let x = 0; x < w; x++) rgba.set(x < 5 ? [255, 0, 255, 255] : x < 24 ? [170, 0, 170, 255] : [40, 160, 60, 255], x * 4);
+  keyOutMagenta(rgba, w, h);
+  for (let x = 5; x < 24; x++) assert.equal(rgba[x * 4 + 3], 0, `shadow pixel ${x} kept`);
+  assert.deepEqual([...rgba.subarray(25 * 4, 26 * 4)], [40, 160, 60, 255]);
+});
+
+test('a purple object touching the key keeps its body', () => {
+  const w = 30, h = 1;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let x = 0; x < w; x++) rgba.set(x < 5 ? [255, 0, 255, 255] : [150, 50, 200, 255], x * 4);
+  keyOutMagenta(rgba, w, h);
+  let kept = 0;
+  for (let x = 5; x < w; x++) if (rgba[x * 4 + 3] > 0) kept++;
+  assert.ok(kept >= w - 5 - 3, `purple object eaten: ${kept}`);
+});
