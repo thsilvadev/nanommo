@@ -55,3 +55,4 @@ tools/monster-assets/preview/candidates*.html
 # item-illustrations: AI sheets (user input) and deps
 tools/item-illustrations/source/
 tools/item-illustrations/node_modules
+tools/item-illustrations/contact.png
