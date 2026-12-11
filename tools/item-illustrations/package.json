@@ -1,0 +1,14 @@
+{
+  "name": "nanommo-item-illustrations",
+  "private": true,
+  "description": "Offline pipeline: AI-generated 4x4 item illustration sheets -> per-item WebP + manifest for the item tooltips. Not part of the pnpm workspace.",
+  "type": "module",
+  "scripts": {
+    "prompts": "node prompts.mjs",
+    "import": "node import.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "sharp": "0.33.5"
+  }
+}
