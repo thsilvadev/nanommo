@@ -10,6 +10,12 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-11-cidades-vivas-ui-design.md` §11 (S4)
 
+## Update 2026-12-11 (after the first pass)
+
+- The user generated sheets 01-12 (1254×1254, veiled transparency, handled by the haze cleanup). All are accepted except: equipment with a 3D model (64 items), the four elixirs and the sapupema tea.
+- Those 69 items are redone on sheets 13-17 (`tools/item-illustrations/prompts.md`; equipment repainted from `reference/sheet-NN-3d.jpg`). Their old cells carry `replacedBy` and are skipped once sheet 13-17 exists, so run the import only after sheets 13-17 are in `source/`, and check `report.replaced` lists 69 cells.
+- Before committing, delete any stray `.webp` in the illustrations folder that is not in `manifest.json` (none expected: redo drawings overwrite the same file names).
+
 ## Global Constraints
 
 - Precondition: S3 is merged, and the user has put `sheet-01.png` … `sheet-12.png` into `tools/item-illustrations/source/`. If the sheets aren't there, stop and ask.

@@ -11,6 +11,18 @@ npm run prompts   # rewrites sheets.json + prompts.md from items.json
 npm run import    # source/sheet-NN.png -> apps/frontend/assets/ui/items/illustrations/
 ```
 
+## Redo pass (sheets 13+)
+
+The first pass (sheets 01-12) is done. Rejected items are redrawn on extra sheets defined in
+`lib/redo.mjs`: equipment with a 3D model is repainted from renders of the model
+(`reference/sheet-NN-3d.jpg`, made by `tools/character-assets/preview/render-equipment-refs.mjs`),
+and a few items get a hand-written note. Their first-pass cells carry `replacedBy` in `sheets.json`;
+the import skips such a cell once its redo sheet exists, so the redo drawing replaces the old one.
+`prompts.md` lists only the redo sheets.
+
+Sheets whose "transparent" background is a faint veil (alpha 1-127 over much of the sheet) are
+detected and cleared before finding the drawings (`looksHazy` / `clearHaze` in `lib/blobs.mjs`).
+
 ## Steps for the user
 
 1. Open `prompts.md`. Each of the 12 sections is one sheet: a 2048×2048 image with a 4×4 grid

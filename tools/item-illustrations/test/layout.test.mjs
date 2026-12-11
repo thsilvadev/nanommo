@@ -67,3 +67,22 @@ test('sheetPrompt has the style block and numbered names in cell order', () => {
   const partial = sheetPrompt(sheets[sheets.length - 1], byId);
   assert.ok(partial.includes('2048'));
 });
+
+test('redo sheets: 3D equipment and directed items replace their first-pass cells', async () => {
+  const { addRedoSheets, redoPrompt, EQUIPMENT_3D, REDO_FIRST_SHEET } = await import('../lib/redo.mjs');
+  const { readFileSync } = await import('node:fs');
+  const itemsJson = JSON.parse(readFileSync(new URL('../../../items.json', import.meta.url), 'utf8'));
+  const items = itemsInSheetOrder(itemsJson);
+  const sheets = layoutSheets(items);
+  const redo = addRedoSheets(sheets, itemsJson);
+  assert.equal(redo[0].sheet, REDO_FIRST_SHEET);
+  const equipment = Object.values(itemsJson).flat().filter((i) => i.type === 'equipment' && i.slot !== 'accessory').length;
+  const eq = redo.filter((s) => s.kind === EQUIPMENT_3D).flatMap((s) => s.cells);
+  assert.equal(eq.length, equipment);
+  const replaced = sheets.flatMap((s) => s.cells).filter((c) => c.replacedBy);
+  assert.equal(replaced.length, redo.flatMap((s) => s.cells).length);
+  assert.ok(!replaced.some((c) => c.itemId.startsWith('equip_accessory')), 'accessories keep their first drawing');
+  const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+  assert.match(redoPrompt(redo[0], byId), /second one is a 2048×2048 sheet with renders/);
+  assert.match(redoPrompt(redo.at(-1), byId), /SOFT PINK/);
+});

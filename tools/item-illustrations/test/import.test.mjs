@@ -283,3 +283,28 @@ test('a purple object touching the key keeps its body', () => {
   for (let x = 5; x < w; x++) if (rgba[x * 4 + 3] > 0) kept++;
   assert.ok(kept >= w - 5 - 3, `purple object eaten: ${kept}`);
 });
+
+test('a hazy sheet (faint veil linking drawings) is cleared before finding drawings', async () => {
+  const { looksHazy, clearHaze } = await import('../lib/blobs.mjs');
+  const w = 64, h = 32;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { rgba[i * 4] = 255; rgba[i * 4 + 3] = 60; } // veil everywhere
+  const square = (x0) => { for (let y = 8; y < 24; y++) for (let x = x0; x < x0 + 16; x++) rgba[(y * w + x) * 4 + 3] = 250; };
+  square(4); square(44);
+  const alpha = () => Uint8Array.from({ length: w * h }, (_, i) => rgba[i * 4 + 3]);
+  assert.equal(findBlobs(alpha(), w, h, 10).length, 1, 'the veil links both squares before clearing');
+  assert.ok(looksHazy(rgba, w, h));
+  clearHaze(rgba, w, h);
+  assert.equal(findBlobs(alpha(), w, h, 10).length, 2);
+  assert.equal(rgba[3], 0, 'veil pixel cleared');
+  assert.equal(rgba[(10 * w + 6) * 4 + 3], 255, 'drawing pixel kept opaque');
+});
+
+test('a clean transparent sheet is not hazy', async () => {
+  const { looksHazy } = await import('../lib/blobs.mjs');
+  const w = 32, h = 32;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < 100; i++) rgba[i * 4 + 3] = 255;
+  for (let i = 100; i < 120; i++) rgba[i * 4 + 3] = 90; // a thin anti-aliased rim
+  assert.equal(looksHazy(rgba, w, h), false);
+});

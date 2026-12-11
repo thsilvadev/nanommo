@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { assignToCells, findBlobs, hasOpaqueBackground, keyOutMagenta, looksKeyed } from './lib/blobs.mjs';
+import { assignToCells, clearHaze, findBlobs, hasOpaqueBackground, keyOutMagenta, looksHazy, looksKeyed } from './lib/blobs.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const OUT_PX = 256, QUALITY = 82, MARGIN = 0.08;
@@ -18,6 +18,7 @@ async function loadRgba(file) {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const rgba = new Uint8ClampedArray(data.buffer, data.byteOffset, data.length);
   if (looksKeyed(rgba, info.width, info.height)) keyOutMagenta(rgba, info.width, info.height);
+  else if (looksHazy(rgba, info.width, info.height)) clearHaze(rgba, info.width, info.height);
   return { rgba, w: info.width, h: info.height };
 }
 
@@ -79,7 +80,7 @@ export async function runImport({
   const layout = JSON.parse(readFileSync(layoutPath, 'utf8'));
   const grid = layout.grid || 4;
   const knownIds = new Set(layout.sheets.flatMap((s) => s.cells.map((c) => c.itemId)));
-  const report = { missingSheets: [], opaqueBackground: [], empty: [], oversized: [], merged: [], extra: [], overridesUsed: [], unknownOverrides: [], written: 0 };
+  const report = { missingSheets: [], opaqueBackground: [], empty: [], oversized: [], merged: [], replaced: [], extra: [], overridesUsed: [], unknownOverrides: [], written: 0 };
   mkdirSync(outDir, { recursive: true });
 
   const overrideDir = join(sheetsDir, 'override');
@@ -112,6 +113,10 @@ export async function runImport({
     const cells = assignToCells(blobs, grid, { w: cellW, h: cellH });
     for (const cell of sheet.cells) {
       if (overrides.has(cell.itemId)) continue;
+      if (cell.replacedBy && existsSync(join(sheetsDir, `sheet-${nn(cell.replacedBy)}.png`))) {
+        report.replaced.push({ sheet: sheet.sheet, index: cell.index, itemId: cell.itemId, by: cell.replacedBy });
+        continue;
+      }
       const region = cells.get(cell.index);
       if (!region) {
         report.empty.push({ sheet: sheet.sheet, index: cell.index, itemId: cell.itemId });
