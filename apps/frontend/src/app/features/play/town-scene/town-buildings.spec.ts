@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildingDoorCenter, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
+import { buildingDoorCenter, townWorldToScreen, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials, type BuildingPart } from './town-buildings';
 import { buildTownWorld } from './town-world';
 
@@ -240,5 +240,69 @@ describe('buildTownWorld with a building', () => {
     } finally {
       world.dispose();
     }
+  });
+});
+
+describe('buildBuilding: Sierra church and tavern', () => {
+  const SIZE = { size: { w: 72, h: 72 } };
+  const church = (): TownObstacle => ({
+    kind: 'building', id: 'church', shape: 'rect', style: 'church', x: 22, z: 22, w: 12, d: 9, rot: 45, wallHeight: 6.5,
+    door: { angleDeg: 45, width: 2.2 },
+  });
+  const tavern = (): TownObstacle => ({
+    kind: 'building', id: 'tavern', shape: 'rect', style: 'tavern', x: 30, z: 44, w: 10, d: 7, rot: 45, wallHeight: 4.2,
+    door: { angleDeg: 45, width: 1.8 },
+  });
+  const centre = (m: THREE.Object3D) => new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
+
+  it("the church's bell tower stands on the screen-north side of the building", () => {
+    const { ctx, dispose } = context();
+    try {
+      const o = church();
+      const g = place(o, ctx);
+      const tower = g.getObjectByName('bell-tower')!;
+      expect(tower).toBeDefined();
+      const c = centre(tower);
+      expect(townWorldToScreen(SIZE, c.x, c.z).sy).toBeLessThan(townWorldToScreen(SIZE, o.x, o.z).sy - 1);
+      // It rises over the roof.
+      expect(new THREE.Box3().setFromObject(tower).max.y).toBeGreaterThan(new THREE.Box3().setFromObject(g.getObjectByName('roof')!).max.y);
+    } finally { dispose(); }
+  });
+
+  it('the church has stained glass, pews, an altar and candles, and steps before its door', () => {
+    const { ctx, dispose } = context();
+    try {
+      const g = place(church(), ctx);
+      const names = new Set(meshes(g).map(m => m.name));
+      for (const n of ['stained-glass', 'pew', 'altar', 'candle', 'church-steps']) expect(names).withContext(n).toContain(n);
+      const glass = meshes(g).find(m => m.name === 'stained-glass')!;
+      expect((glass.material as THREE.MeshStandardMaterial).emissiveIntensity).toBeGreaterThan(0);
+      for (const n of ['pew', 'altar', 'candle']) expect(meshes(g).filter(m => m.name === n).every(m => m.userData['part'] === 'interior')).withContext(n).toBeTrue();
+    } finally { dispose(); }
+  });
+
+  it('the tavern has a counter, barrels and bottles inside, a serving hatch and a sign with a mug', () => {
+    const { ctx, dispose } = context();
+    try {
+      const g = place(tavern(), ctx);
+      const byName = (n: string) => meshes(g).filter(m => m.name === n);
+      for (const n of ['counter', 'barrel', 'bottle']) {
+        expect(byName(n).length).withContext(n).toBeGreaterThan(0);
+        expect(byName(n).every(m => m.userData['part'] === 'interior')).withContext(n).toBeTrue();
+      }
+      expect(byName('serving-hatch').length).toBeGreaterThan(0);
+      expect(byName('tavern-sign').length).toBeGreaterThan(0);
+      expect(byName('timber').length).toBeGreaterThan(0);
+    } finally { dispose(); }
+  });
+
+  it('both put their door in a wall-front frame', () => {
+    const { ctx, dispose } = context();
+    try {
+      for (const o of [church(), tavern()]) {
+        const door = place(o, ctx).getObjectByName('door')!;
+        expect(meshes(door).some(m => m.userData['part'] === 'wall-front')).withContext(String(o.id)).toBeTrue();
+      }
+    } finally { dispose(); }
   });
 });
