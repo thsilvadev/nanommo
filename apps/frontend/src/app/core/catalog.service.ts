@@ -11,6 +11,19 @@ export class CatalogService {
  constructor(private readonly locale: LocaleService){}
  readonly items=signal<ItemDefinition[]>([]);readonly equippedEquipment=signal<any[]>([]);readonly monsters=signal<MonsterDefinition[]>([]);readonly maps=signal<any[]>([]);readonly gambits=signal<GambitCatalog>({meta:{},conditions:[],actions:[]});readonly weaponCurve=signal<WeaponCurve[]>([]);readonly skills=signal<any[]>([]);readonly statusEffects=signal<any[]>([]);readonly npcCatalog=signal<any[]>([]);readonly npcVendor=signal<any|null>(null);private loadPromise:Promise<void>|null=null;
  private readonly npcPriceRecipes = signal<any[]>([]);
+ // Item illustrations (cidades vivas §11): id -> file, from a manifest fetched once on first use.
+ // A missing or broken manifest means no illustrations; tooltips then show the item icon.
+ static readonly ILLUSTRATIONS_BASE='/assets/ui/items/illustrations/';
+ private readonly illustrationFiles=signal<Record<string,string>>({});
+ private illustrationsPromise:Promise<void>|null=null;
+ loadItemIllustrations():Promise<void>{
+  if(!this.illustrationsPromise)this.illustrationsPromise=fetch(CatalogService.ILLUSTRATIONS_BASE+'manifest.json')
+   .then(r=>r.ok?r.json():null)
+   .then((m:any)=>{const items=m&&typeof m.items==='object'&&m.items?m.items:{};this.illustrationFiles.set(Object.fromEntries(Object.entries(items).filter(([,f])=>typeof f==='string'&&/^[\w.-]+$/.test(f as string))) as Record<string,string>);})
+   .catch(()=>this.illustrationFiles.set({}));
+  return this.illustrationsPromise;
+ }
+ itemIllustration(id:string):string|null{void this.loadItemIllustrations();const file=this.illustrationFiles()[id];return file?CatalogService.ILLUSTRATIONS_BASE+file:null;}
  readonly npcPriceData = {
    getItemById: (id: string) => this.item(id),
    getNpcCatalog: () => ({ npcs: this.npcCatalog() }),
