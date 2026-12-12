@@ -1,3 +1,15 @@
+### Efeitos visuais de combate; Fire Blast e Ground Slam em área; torneio visto até o fim — 2026-12-12
+
+Branch `worktree-combat-vfx` (sem push). Toda skill (34), consumível (24), status (22) e ataque básico à distância tem efeito na arena 3D, por receita em dados (`arena/vfx/`, guia `VISUAL_EFFECTS.md`). Projéteis saem antes e chegam no tick do dano; erro passa do alvo; cast interrompido vira fumaça; item usado em outro é arremessado; SP ganho aparece em azul. Freeze cobre pés, cintura e peito com 1, 2 e 3 stacks e não trava mais a pose; Rage pulsa branco uma vez por segundo. Fire Blast acerta o 3×3 em volta do alvo (Burn rola em cada um) e Ground Slam o 3×3 em volta de quem usa (Stun só no alvo principal).
+
+Torneio: a API parava de mandar eventos quando a luta acabava e a arena sumia com o vencedor já na tela, então o último golpe podia não aparecer. Agora quem assistia recebe o resto do log depois do fim, a luta é vista com 1,8 s de atraso e resultado, chave e saldo esperam a cena.
+
+Novidades para conteúdo futuro: `scripts/validate-visual-effects.js` roda antes do build do frontend e falha sem receita; bancada em `tools/arena-assets/preview/vfx-bench.mjs --serve`.
+
+Limitações: o Pickpocket mostra uma bolsinha, não o ícone do item; o brilho do Fearless Focus só aparece em batalha solo (a API da party não envia as passivas).
+
+Validação: `area-skills`, `heavy-swing-area`, `skill-tooltip-presentation`, `tournament-battle` e `tournament-settlement` ok; `tournament-lifecycle.postgres` ok num PostgreSQL 16 descartável; validador de receitas ok e provado falhando (receita ausente, raio diferente do catálogo, tile inexistente, skill à distância sem projétil); build de produção do frontend ok; Karma da arena e do torneio 234/234, com 0,115 ms por quadro no caso 5×10; suíte completa 948 ok e 46 falhas, as mesmas 46 do commit de origem `769bd26d`; os efeitos conferidos por fotos na bancada (`debug-logs/combat-vfx/`, vídeo `efeitos.webm`). **Não feito:** conferir no jogo rodando e num torneio de verdade; desempenho em GPU real. Nenhuma migration executada, nenhum push ou deploy.
+
 ### Loading inicial com as imagens da interface; monstros e NPCs só em 3D — 2026-12-11
 
 Branch `feat/preload-ui-only-3d`. `UiImagePreload` (nova tarefa do loading) baixa, decodifica e mantém em memória 458 imagens: ícones e ilustrações dos 187 itens, skills, status, cooldowns, slots, ícones da interface e o mapa-múndi. Ocupa uma fatia fixa da barra; imagem ou catálogo com erro não bloqueia, e o teto de 20 s continua. A ilustração da tooltip deixou de ser `lazy`. O chunk do retrato 3D dos NPCs também entra no loading. `vercel.json`: imagens de `/assets/ui` com um dia de cache mais uma semana de stale-while-revalidate (o `manifest.json` das ilustrações fica fora).
