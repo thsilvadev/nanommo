@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { validateHandLoadout } from '@nanommo/shared';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, Subscription, firstValueFrom, takeUntil, timeout } from 'rxjs';
@@ -14,6 +15,21 @@ import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+
+interface GearOption {
+  id: string;
+  itemId: string;
+  location: string;
+  instanceData?: unknown;
+}
+
+const GEAR_SLOTS = [
+  { id: 'head', label: 'Cabeça' }, { id: 'cape', label: 'Capa' },
+  { id: 'body', label: 'Corpo' }, { id: 'shoes', label: 'Botas' },
+  { id: 'mainHand', label: 'Mão principal' }, { id: 'offHand', label: 'Mão secundária' },
+  { id: 'accessoryLeft', label: 'Acessório esquerdo' }, { id: 'accessoryRight', label: 'Acessório direito' },
+] as const;
+const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';
 
 @Component({
   standalone: true,
@@ -40,6 +56,20 @@ export class TournamentComponent implements OnInit, OnDestroy {
   editing = false;
   gear: Record<string, string> = {};
   courtesy = ['', '', '', ''];
+  protected readonly gearSlots = GEAR_SLOTS;
+  protected readonly courtesySlots = [
+    { category: 'potions', label: 'Poção 1', uses: 4 }, { category: 'potions', label: 'Poção 2', uses: 4 },
+    { category: 'tonics', label: 'Tônico', uses: 1 }, { category: 'super_tonics', label: 'Super tônico', uses: 1 },
+  ];
+  protected pickedSlot: string | null = null;
+  protected openCourtesySlot: number | null = null;
+  private equipmentChoices: {
+    options: GearOption[];
+    level: number;
+    eligible: GearOption[];
+    byId: Map<string, GearOption>;
+    slots: Map<string, string[]>;
+  } | null = null;
   readonly colors = ['yellow', 'green', 'white', 'black', 'purple', 'brown', 'blue', 'red'];
   private polling?: ReturnType<typeof setInterval>;
   private fetching = false;
@@ -144,6 +174,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const next = this.state;
     if (!this.catalogReady || !next?.preparation || next.id === this.preparationId) return;
     this.preparationId = next.id;
+    this.pickedSlot = null;
+    this.openCourtesySlot = null;
     this.gear = Object.fromEntries(next.preparation.gear.map((row: { slot: string; id: string }) => [row.slot, row.id]));
     const selected: string[] = next.preparation.courtesy;
     const potions = selected.filter(id => this.category(id) === 'potions');
@@ -181,20 +213,89 @@ export class TournamentComponent implements OnInit, OnDestroy {
   choices(category: string) {
     return this.catalog.items().filter(item => item.type === 'consumable' && !/fairy/i.test(item.id) && this.category(item.id) === category);
   }
-  trackOption(_index: number, option: { id: string }) { return option.id; }
-  options(slot: string) {
-    return (this.state?.preparation?.options ?? []).filter((option: any) => {
+  private availableEquipment() {
+    const prep = this.state?.preparation;
+    const options: GearOption[] = prep?.options ?? [];
+    const level = Number(prep?.level ?? 0);
+    if (this.equipmentChoices?.options === options && this.equipmentChoices.level === level) return this.equipmentChoices;
+    const eligible: GearOption[] = [];
+    const byId = new Map<string, GearOption>();
+    const slots = new Map<string, string[]>();
+    for (const option of options) {
       const item = this.catalog.item(option.itemId) as ({ levelReq?: number; slot?: string; secondaryHand?: boolean } | undefined);
-      return !!item && (item.levelReq ?? 1) <= this.state.preparation.level &&
-        (item.slot === slot || (slot === 'offHand' && item.secondaryHand) ||
-          (item.slot === 'accessory' && slot.startsWith('accessory')));
-    });
+      if (!item || (item.levelReq ?? 1) > level) continue;
+      const compatible = this.gearSlots.map(({ id }) => id).filter(slot =>
+        item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) ||
+        (item.slot === 'accessory' && slot.startsWith('accessory')));
+      if (!compatible.length) continue;
+      eligible.push(option);
+      byId.set(option.id, option);
+      slots.set(option.id, compatible);
+    }
+    return this.equipmentChoices = { options, level, eligible, byId, slots };
   }
+
+  protected gearInventory(): GearOption[] { return this.availableEquipment().eligible; }
+  protected equippedOption(slot: string): GearOption | undefined { return this.availableEquipment().byId.get(this.gear[slot]); }
+  protected canEquip(option: GearOption, slot: string): boolean {
+    return this.availableEquipment().slots.get(option.id)?.includes(slot) ?? false;
+  }
+
+  protected equip(option: GearOption, destination = this.pickedSlot): void {
+    if (this.state.preparation.locked) return;
+    const compatible = this.availableEquipment().slots.get(option.id) ?? [];
+    const slot = destination ?? compatible.find(id => !this.gear[id]) ?? compatible[0];
+    if (!slot || !this.canEquip(option, slot)) return;
+    const next = { ...this.gear };
+    for (const { id } of this.gearSlots) if (id !== slot && next[id] === option.id) delete next[id];
+    next[slot] = option.id;
+    const item = (id: string) => {
+      const option = this.availableEquipment().byId.get(id);
+      return option ? this.catalog.item(option.itemId) : undefined;
+    };
+    const main = item(next['mainHand']) as { twoHanded?: boolean } | undefined;
+    if (slot === 'mainHand' && main?.twoHanded) delete next['offHand'];
+    const errors = validateHandLoadout(main, item(next['offHand']));
+    if (errors.length) {
+      this.error = errors.join(' · ');
+      return;
+    }
+    this.error = '';
+    this.gear = next;
+    this.pickedSlot = slot;
+  }
+
+  protected unequip(): void {
+    if (this.pickedSlot && !this.state.preparation.locked) delete this.gear[this.pickedSlot];
+  }
+
+  protected dragGear(event: DragEvent, option: GearOption): void {
+    if (!event.dataTransfer || this.state.preparation.locked) return;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(GEAR_DRAG_TYPE, option.id);
+  }
+
+  protected allowGearDrop(event: DragEvent): void {
+    if (!this.state.preparation.locked && event.dataTransfer?.types.includes(GEAR_DRAG_TYPE)) event.preventDefault();
+  }
+
+  protected dropGear(event: DragEvent, slot: string): void {
+    event.preventDefault();
+    const option = this.gearInventory().find(row => row.id === event.dataTransfer?.getData(GEAR_DRAG_TYPE));
+    if (option) this.equip(option, slot);
+  }
+
+  protected selectCourtesy(index: number, itemId: string): void {
+    if (this.state.preparation.locked) return;
+    this.courtesy[index] = itemId;
+    this.openCourtesySlot = null;
+  }
+
   selectedItems() { return this.courtesy.filter(Boolean); }
   weaponTypes() {
     return ['mainHand', 'offHand'].map(slot => {
-      const source = this.options(slot).find((option: any) => option.id === this.gear[slot]);
-      return this.catalog.item(source?.itemId)?.weaponType;
+      const source = this.equippedOption(slot);
+      return source ? this.catalog.item(source.itemId)?.weaponType : undefined;
     }).filter((type): type is NonNullable<typeof type> => !!type);
   }
   hasAlert() {
@@ -229,6 +330,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
       ((round.winner === 'a' && round.sideB === team) || (round.winner === 'b' && round.sideA === team)));
   }
 
+  protected trackFighter(_index: number, fighter: { id: string }): string { return fighter.id; }
+  protected trackMastery(_index: number, mastery: { category: string }): string { return mastery.category; }
   skillName(id: string) { return this.catalog.skills().find(skill => skill.id === id)?.name ?? id; }
   pool(side: string): number { return Number(this.state?.match?.bets.find((bet: any) => bet.side === side)?.amount ?? 0); }
   odds(side: string) {

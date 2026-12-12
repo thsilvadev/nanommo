@@ -58,7 +58,7 @@
             <div class="bet-team" [attr.data-team]="team">
               <strong>{{team | titlecase}}</strong>
               <ul>
-                <li *ngFor="let fighter of fighters(team)" [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</li>
+                <li *ngFor="let fighter of fighters(team); trackBy: trackFighter" [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</li>
               </ul>
             </div>
           }
@@ -80,26 +80,72 @@
     <h3>Seu personagem</h3>
     <p *ngIf="prep.locked">Configuração confirmada.</p>
     <ng-container *ngIf="!prep.locked">
-      <div class="fields">
-        <label *ngFor="let slot of ['mainHand','offHand','head','body','cape','shoes','accessoryLeft','accessoryRight']">{{slot}}
-          <select [(ngModel)]="gear[slot]">
-            <option value="">Vazio</option>
-            <option *ngFor="let option of options(slot); trackBy: trackOption" [value]="option.id">{{catalog.itemName(option.itemId, option.instanceData)}} · {{option.location}}</option>
-          </select>
-        </label>
+      <div class="equipment-setup">
+        <div class="equipment-board">
+          <h4>Equipamento</h4>
+          <div class="equipment-slots">
+            @for (slot of gearSlots; track slot.id) {
+              <button type="button" class="equipment-slot" [class.picked]="pickedSlot === slot.id" [attr.data-slot]="slot.id"
+                [attr.aria-pressed]="pickedSlot === slot.id" (click)="pickedSlot = pickedSlot === slot.id ? null : slot.id"
+                (dragover)="allowGearDrop($event)" (drop)="dropGear($event, slot.id)">
+                @if (equippedOption(slot.id); as option) {
+                  <img [src]="catalog.itemIcon(option.itemId)" [alt]="catalog.itemName(option.itemId, option.instanceData)"
+                    draggable="true" (dragstart)="dragGear($event, option)">
+                } @else {
+                  <span class="empty-slot" aria-hidden="true">+</span>
+                }
+                <span>{{slot.label}}</span>
+              </button>
+            }
+          </div>
+          <button type="button" *ngIf="pickedSlot && gear[pickedSlot]" (click)="unequip()">Esvaziar posição</button>
+        </div>
+        <div class="gear-inventory">
+          <h4>Equipamentos elegíveis</h4>
+          <p class="keyboard-hint">Arraste para uma posição ou selecione a posição e clique no item.</p>
+          <div class="gear-grid">
+            @for (option of gearInventory(); track option.id) {
+              <button type="button" class="gear-tile" [class.incompatible]="pickedSlot && !canEquip(option, pickedSlot)"
+                [attr.data-gear]="option.id" [title]="catalog.itemName(option.itemId, option.instanceData) + ' · ' + option.location"
+                [attr.aria-label]="catalog.itemName(option.itemId, option.instanceData) + ' · ' + option.location"
+                draggable="true" (dragstart)="dragGear($event, option)" (click)="equip(option)">
+                <img [src]="catalog.itemIcon(option.itemId)" alt="" loading="lazy" draggable="false">
+              </button>
+            }
+          </div>
+        </div>
       </div>
-      <h4>Consumíveis de cortesia por batalha</h4>
-      <div class="fields">
-        <label *ngFor="let category of ['potions','potions','tonics','super_tonics']; index as index">{{category}} · {{index < 2 ? '4×' : '1×'}}
-          <select [(ngModel)]="courtesy[index]">
-            <option value="">Nenhum</option>
-            <option *ngFor="let item of choices(category)" [value]="item.id">{{catalog.itemName(item.id)}}</option>
-          </select>
-        </label>
+      <div class="courtesy">
+        <h4>Consumíveis de cortesia por batalha</h4>
+        <div class="courtesy-slots">
+          @for (slot of courtesySlots; track slot.label; let index = $index) {
+            <button type="button" [attr.data-courtesy]="index" [attr.aria-expanded]="openCourtesySlot === index"
+              (click)="openCourtesySlot = openCourtesySlot === index ? null : index">
+              @if (courtesy[index]) {
+                <img [src]="catalog.itemIcon(courtesy[index])" [alt]="catalog.itemName(courtesy[index])" [title]="catalog.itemName(courtesy[index])">
+              } @else {
+                <span class="empty-slot" aria-hidden="true">+</span>
+              }
+              <span>{{slot.label}}</span>
+              <strong>{{slot.uses}}×</strong>
+            </button>
+          }
+        </div>
+        @if (openCourtesySlot !== null) {
+          <div class="courtesy-choices">
+            <button type="button" (click)="selectCourtesy(openCourtesySlot, '')">Nenhum</button>
+            @for (item of choices(courtesySlots[openCourtesySlot].category); track item.id) {
+              <button type="button" [attr.data-item]="item.id" (click)="selectCourtesy(openCourtesySlot, item.id)">
+                <img [src]="catalog.itemIcon(item.id)" alt="">
+                {{catalog.itemName(item.id)}}
+              </button>
+            }
+          </div>
+        }
       </div>
     </ng-container>
     <div class="mastery">
-      <details *ngFor="let mastery of prep.mastery">
+      <details *ngFor="let mastery of prep.mastery; trackBy: trackMastery">
         <summary>{{mastery.category | titlecase}} Lv {{mastery.level}}</summary>
         <div *ngFor="let skill of mastery.ranks | keyvalue">{{skillName($any(skill.key))}} · {{skill.value}}</div>
       </details>
@@ -116,7 +162,7 @@
   <div class="teams" *ngIf="state?.roster">
     <article *ngFor="let team of (state.defending ? colors.concat(['idle-lords']) : colors)" [attr.data-team]="team" [class.eliminated]="eliminated(team)">
       <h3>{{team | titlecase}}</h3>
-      <div *ngFor="let fighter of fighters(team)">
+      <div *ngFor="let fighter of fighters(team); trackBy: trackFighter">
         <span [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</span>
         <small *ngIf="fighter.main.length"> · {{fighter.main.join(' / ') | titlecase}}</small>
         <small *ngIf="fighter.locked"> · Confirmado</small>
