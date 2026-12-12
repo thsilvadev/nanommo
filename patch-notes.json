@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.56",
+    "date": "2026-12-12T07:19:03.273Z",
+    "pr": 11,
+    "notes": {
+      "title": {
+        "pt": "Nova loja de conta e emblemas pré-alpha",
+        "en": "New account cash shop and pre-alpha emblems"
+      },
+      "body": {
+        "pt": "- Adicionada a **loja de conta** (cash shop).\n- Adicionados **emblemas pré-alpha**.\n- As apostas de torneios agora são liquidadas pela **carteira da conta**.",
+        "en": "- Added the **account cash shop**.\n- Added **pre-alpha emblems**.\n- Tournament wagers are now settled through your **account wallet**."
+      }
+    }
+  },
+  {
     "version": "0.2.55",
     "date": "2026-12-12T06:48:11.847Z",
     "pr": 10,
