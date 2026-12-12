@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.54",
+    "date": "2026-12-12T03:44:13.517Z",
+    "pr": 9,
+    "notes": {
+      "title": {
+        "pt": "Cidades mais vivas, lojinhas e tooltips",
+        "en": "Livelier cities, shop signs and tooltips"
+      },
+      "body": {
+        "pt": "Suas cidades ficaram mais vivas!\n\n- **Caelum**: suba na muralha pela escadaria e ande por cima dela.\n- **Interiores**: algumas construções agora podem ser visitadas. O teto some perto da porta.\n- **Cidades**: novos enfeites (mesas, bancos, barracas, carroças, varais) e praças em Sierra. Kwaiouá Taba ganhou luar e uma fogueira grande.\n- William agora anda pela cidade como os jogadores.\n- **Lojinhas**: o nome da loja aparece sobre a cabeça, e o market pode ser filtrado por vendedor.\n- **Tooltips**: itens mostram ilustração, e profissões mostram receitas e estimativa de coleta.\n- Corrigido: o clique atravessava construções escondidas.",
+        "en": "Your cities feel more alive!\n\n- **Caelum**: climb the wall by the staircase and walk along the top.\n- **Interiors**: some buildings can now be entered. The roof disappears near the door.\n- **Cities**: new props (tables, benches, tents, carts, clotheslines) and a plaza in Sierra. Kwaiouá Taba gained moonlight and a large bonfire.\n- William now walks around town like players do.\n- **Shop signs**: your shop name appears above your head, and the market can be filtered by seller.\n- **Tooltips**: items show an illustration, and professions show recipes and gathering estimates.\n- Fixed: clicks went through hidden building shells."
+      }
+    }
+  },
+  {
     "version": "0.2.53",
     "date": "2026-12-11T22:10:06.686Z",
     "pr": 8,
