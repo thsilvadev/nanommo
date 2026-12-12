@@ -435,3 +435,12 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 - A `city_wall`'s crenellations go on the side farther from the town centre; a wall built on the town's centre line has no "outside" and picks +thin axis. Its `towers: true` puts towers at both ends, `'start'`/`'end'` at one: two walls meeting at a corner each with `true` stack two towers there.
 - An NPC spot just north (screen) of a house is hidden by it from the town camera; `npc-occlusion.spec.ts` catches it. In Caelum the avenue is the only line with nothing south of it, which is why Storage and the Mailbox stand on its edges south of the fountain.
 - `Box3.setFromObject` only updates the object's own world matrix, not its parents': in specs call `world.group.updateMatrixWorld(true)` first, or a child of a positioned obstacle reads in local space.
+
+## Town decks: poses have a height and a level — 2026-12-11
+
+- `positionAt` poses carry `y` and `level` (0 and null on the ground) and a `stairs` state. Anything placed from a pose must use `pose.y` (auras, LOD frustum test, camera centring), and anything built from a pose on the server (sleep/emote anchors, `wakeFrom`) must copy `pose.level`, or the character falls to the ground on the next read.
+- Ground-only `TownNav` APIs ignore decks on purpose: under a deck the ground is still the blocked wall. To check a pose against the grid use `nav.levelNav(pose.level)` and skip `stairs`.
+- `apps/api/test/town-wander-golden.json` holds poses recorded before decks. Every Town without `decks` must keep matching it exactly; if a layout change moves POIs or obstacles of such a Town, re-record that Town from the **old** movement code, never from code you are changing.
+- The walk of a wander leg speeds up to fit the leg, and the 4 s of stairs count. A deck POI far from the stair makes everybody sprint: Caelum's archer posts stay on the left wall, within ~20 m of the landing.
+- `TownSceneRuntimeHandle.groundPoint` is now `walkPoint` and returns `{ x, z, level, y }`. `Raycaster` ignores `visible`: filter hits on walls the close-up camera hides.
+- The top-down camera's target is on the ground, so a character on the wall (y 14) is drawn ~10 m behind it: centre on `pose - TOWN_TO_CAMERA * (y / TOWN_TO_CAMERA.y)`.

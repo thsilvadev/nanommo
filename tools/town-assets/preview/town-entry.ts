@@ -4,6 +4,7 @@
 import { defaultAppearance, Mulberry32, mulberry32Seed, type AppearanceCatalog, type TownRosterEntry, type TownSceneDef } from '@nanommo/shared';
 import { createTownRuntime, type TownRuntime } from '../../../apps/frontend/src/app/features/play/town-scene/town-runtime';
 import { townStressEntries } from '../../../apps/frontend/src/app/features/play/town-scene/town-stress';
+import { TOWN_TO_CAMERA } from '../../../apps/frontend/src/app/features/play/town-scene/npc-occlusion';
 import { TownPerfMeter } from '../../../apps/frontend/src/app/features/play/town-scene/town-perf';
 
 interface Setup { mapId: string; now: number; stress: number; cap?: number }
@@ -39,7 +40,13 @@ function entry(id: string, name: string, seedKey: string): TownRosterEntry {
 
 /** The self standing still at (x, z) (a click-to-move that only starts in an hour). */
 function selfAt(x: number, z: number): TownRosterEntry {
-  return { ...entry(SELF_ID, 'You', 'harness:self'), equipment: OUTFITS[1], move: { fromX: x, fromZ: z, toX: x, toZ: z, at: clock + 3_600_000 } };
+  const level = deckOver(x, z)?.id ?? null;
+  return { ...entry(SELF_ID, 'You', 'harness:self'), equipment: OUTFITS[1], move: { fromX: x, fromZ: z, toX: x, toZ: z, at: clock + 3_600_000, fromLevel: level, toLevel: level } };
+}
+
+/** The deck (Caelum's wall top) over (x, z): a self shot there stands on it. */
+function deckOver(x: number, z: number) {
+  return def?.decks?.find((d) => d.rects.some((r) => x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d)) ?? null;
 }
 
 (window as any).setup = async (opts: Setup) => {
@@ -87,7 +94,9 @@ function selfAt(x: number, z: number): TownRosterEntry {
   } else {
     cam.goalDistance = name in corners || name === 'max' ? 70 : 40;
     const [tx, tz] = corners[name] ?? self;
-    cam.centerOn(tx, tz);
+    // On a deck, centre the character itself, not the ground under it.
+    const back = corners[name] ? 0 : (deckOver(tx, tz)?.y ?? 0) / TOWN_TO_CAMERA.y;
+    cam.centerOn(tx - TOWN_TO_CAMERA.x * back, tz - TOWN_TO_CAMERA.z * back);
   }
   cam.step(Infinity);
   // A few frames: mixers settle, fades ease (dt 50 ms × 30 = 1.5 s of easing).

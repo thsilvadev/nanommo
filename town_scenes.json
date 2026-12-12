@@ -850,12 +850,182 @@
           "z": 67.11,
           "radius": 1.2,
           "weight": 0.8
+        },
+        {
+          "id": "archer_post_1",
+          "x": 1.8,
+          "z": 22,
+          "radius": 0.9,
+          "weight": 1,
+          "lookAt": [
+            -20,
+            22
+          ],
+          "level": "caelum_wall"
+        },
+        {
+          "id": "archer_post_2",
+          "x": 1.8,
+          "z": 31,
+          "radius": 0.9,
+          "weight": 1,
+          "lookAt": [
+            -20,
+            31
+          ],
+          "level": "caelum_wall"
+        },
+        {
+          "id": "archer_post_3",
+          "x": 1.8,
+          "z": 49,
+          "radius": 0.9,
+          "weight": 1,
+          "lookAt": [
+            -20,
+            49
+          ],
+          "level": "caelum_wall"
+        },
+        {
+          "id": "archer_post_4",
+          "x": 1.8,
+          "z": 58,
+          "radius": 0.9,
+          "weight": 1,
+          "lookAt": [
+            -20,
+            58
+          ],
+          "level": "caelum_wall"
         }
       ],
       "spawn": {
         "x": 62.16,
         "z": 62.16
       },
+      "decks": [
+        {
+          "id": "caelum_wall",
+          "y": 14,
+          "rects": [
+            {
+              "x": 0.8,
+              "z": 0.8,
+              "w": 4.4,
+              "d": 64.4
+            },
+            {
+              "x": 0.8,
+              "z": 0.8,
+              "w": 64.4,
+              "d": 4.4
+            }
+          ],
+          "stair": {
+            "door": {
+              "x": 6.8,
+              "z": 40
+            },
+            "landing": {
+              "x": 3,
+              "z": 40
+            },
+            "ms": 4000
+          },
+          "props": [
+            {
+              "kind": "quiver",
+              "x": 1,
+              "z": 23.4
+            },
+            {
+              "kind": "quiver",
+              "x": 1,
+              "z": 32.4
+            },
+            {
+              "kind": "quiver",
+              "x": 1,
+              "z": 50.4
+            },
+            {
+              "kind": "quiver",
+              "x": 1,
+              "z": 59.4
+            },
+            {
+              "kind": "torch",
+              "x": 0.7,
+              "z": 20.4,
+              "rot": 90
+            },
+            {
+              "kind": "torch",
+              "x": 0.7,
+              "z": 29.4,
+              "rot": 90
+            },
+            {
+              "kind": "torch",
+              "x": 0.7,
+              "z": 47.4,
+              "rot": 90
+            },
+            {
+              "kind": "torch",
+              "x": 0.7,
+              "z": 56.4,
+              "rot": 90
+            },
+            {
+              "kind": "target",
+              "x": 1.5,
+              "z": 15,
+              "rot": 0
+            },
+            {
+              "kind": "target",
+              "x": 3.1,
+              "z": 14.6,
+              "rot": 0
+            },
+            {
+              "kind": "quiver",
+              "x": 25.4,
+              "z": 1
+            },
+            {
+              "kind": "torch",
+              "x": 22.4,
+              "z": 0.7,
+              "rot": 0
+            },
+            {
+              "kind": "quiver",
+              "x": 43.4,
+              "z": 1
+            },
+            {
+              "kind": "torch",
+              "x": 40.4,
+              "z": 0.7,
+              "rot": 0
+            },
+            {
+              "kind": "quiver",
+              "x": 59.4,
+              "z": 1
+            },
+            {
+              "kind": "torch",
+              "x": 56.4,
+              "z": 0.7,
+              "rot": 0
+            }
+          ]
+        }
+      ],
       "decor": {
         "skirt": {
           "extent": 64,

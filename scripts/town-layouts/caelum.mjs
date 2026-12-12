@@ -143,6 +143,28 @@ const pointsOfInterest = [
   poi('south_gate', 0, 44, 0.8, 1.2),
 ];
 
+// The wall walk (S10): both high walls' tops, an L inset from the merlons, up to where the end towers stand.
+// Its stair is inside the left wall: an arched door in the inner face at z = 40. The archer posts (and their
+// wander POIs, low weight) stay on the left wall, close enough to the stair for a wander leg's walk to look like one.
+const DECK_ID = 'caelum_wall';
+const DECK_END = 65.2;
+const ARCHERS = [22, 31, 49, 58];
+const decks = [{
+  id: DECK_ID,
+  y: WALL_H,
+  rects: [{ x: 0.8, z: 0.8, w: 4.4, d: round(DECK_END - 0.8) }, { x: 0.8, z: 0.8, w: round(DECK_END - 0.8), d: 4.4 }],
+  stair: { door: { x: 6.8, z: 40 }, landing: { x: 3, z: 40 }, ms: 4000 },
+  props: [
+    ...ARCHERS.map((z) => ({ kind: 'quiver', x: 1, z: z + 1.4 })),
+    ...ARCHERS.map((z) => ({ kind: 'torch', x: 0.7, z: z - 1.6, rot: 90 })),
+    { kind: 'target', x: 1.5, z: 15, rot: 0 },
+    { kind: 'target', x: 3.1, z: 14.6, rot: 0 },
+    // The right wall: no wander post, the same dressing.
+    ...[24, 42, 58].flatMap((x) => [{ kind: 'quiver', x: x + 1.4, z: 1 }, { kind: 'torch', x: x - 1.6, z: 0.7, rot: 0 }]),
+  ],
+}];
+for (const [i, z] of ARCHERS.entries()) pointsOfInterest.push({ id: `archer_post_${i + 1}`, x: 1.8, z, radius: 0.9, weight: 1, lookAt: [-20, z], level: DECK_ID });
+
 // Paving (world polygons): the avenue along x = z, the street along x + z = 72, a round plaza.
 const TONES = ['#e9e1cf', '#ddd3bd', '#cfc4ab'];
 const aw = AVENUE_HALF * Math.SQRT2, sw = STREET_HALF * Math.SQRT2;
@@ -196,6 +218,7 @@ scenes.towns[index] = {
   npcSpots,
   pointsOfInterest,
   spawn: W(0, 37),
+  decks,
   decor: {
     skirt: {
       extent: 64,

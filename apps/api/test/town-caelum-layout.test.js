@@ -97,6 +97,30 @@ test(`free area: >= 2500 cells (TOWN_MIN_FREE_CELLS = ${TOWN_MIN_FREE_CELLS}); t
   for (let x = 6; x < 9; x++) for (let z = 34; z < 46; z++) assert.ok(!nav.blocked(x, z), `stair zone ${x},${z}`);
 });
 
+test('the wall walk: a deck on both high walls, its stair door reachable, archer posts up there', () => {
+  assert.equal(def.decks?.length, 1);
+  const deck = def.decks[0];
+  assert.equal(deck.id, 'caelum_wall');
+  assert.equal(deck.y, 14);
+  for (const o of def.obstacles.filter((o) => o.kind === 'city_wall' && !o.variant)) assert.equal(o.height, deck.y, 'the deck is the wall top');
+  assert.equal(deck.stair.ms, 4000);
+  const { door, landing } = deck.stair;
+  assert.ok(nav.reachableFrom(def.spawn.x, def.spawn.z).has(cell(door.x, door.z)), 'door reachable');
+  const on = nav.levelNav(deck.id);
+  const reach = on.reachableFrom(landing.x, landing.z);
+  assert.ok(reach.has(cell(3, 60)) && reach.has(cell(60, 3)), 'both walls connected through the gatehouse');
+  // Nobody stands inside the end towers (z or x >= 66).
+  for (const c of reach) assert.ok(c % def.size.w < 66 && Math.floor(c / def.size.w) < 66);
+  const posts = def.pointsOfInterest.filter((p) => p.level === deck.id);
+  assert.ok(posts.length >= 3 && posts.length <= 4);
+  for (const p of posts) {
+    assert.equal(p.weight, 1);
+    assert.ok(p.lookAt[0] < 0 || p.lookAt[1] < 0, `${p.id} looks outward`);
+    const steps = nav.route(def.spawn, { x: p.x, z: p.z, level: p.level });
+    assert.deepEqual(steps.map((s) => s.kind), ['walk', 'stairs', 'walk']);
+  }
+});
+
 test('every house front faces its nearest road (dot > 0.5)', () => {
   const houses = def.obstacles.filter((o) => o.kind === 'house');
   assert.ok(houses.length >= 14, `${houses.length} houses`);

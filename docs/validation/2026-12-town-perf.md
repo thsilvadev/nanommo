@@ -202,3 +202,20 @@ Triângulos sem personagens: ~214k, dos quais ~100k são o próprio personagem e
 bem dentro dos ~400k. Draw calls: 122–129 longe da praça e 206 com o alvo na fonte (15 casas de pedra com portas,
 janelas, degraus, cunhais e torreões, mais postes e estandartes), abaixo dos 250 da Sierra mas acima dos ~150 da spec
 §2.5. Estandartes e parapeito agora mesclam as malhas estáticas como casas; cada parte da muralha é uma malha só.
+
+## Caelum com muralha andável (S10, 2026-12-11)
+
+Mesmo harness (`shoot-town.mjs --gpu --perf`, Intel UHD iGPU, 1600×900), duas rodadas com 100 personagens, comparadas no mesmo
+momento com o cenário da S9 (`town-world.ts` e `town_scenes.json` de `5dc89540`).
+
+| Cena | Personagens | Alvo | fps | cpu ms | calls | tris | sombra calls / tris |
+|---|---|---|---|---|---|---|---|
+| S10 | 0 | fonte (36,36) | 59,9 | 3,0 | 205 | 230k | 274 / 110k |
+| S10 | 0 | em cima do muro (3,20) | 59,9 | 2,4 | 125 | 214k | 238 / 45k |
+| S10 | 0 | padrão (spawn) | 59,9 | 2,3 | 131 | 217k | 254 / 64k |
+| S10 | 100 | praça (36,41) | 43,4 / 44,9 | 14,6 / 13,8 | 680 | 1,83M | 518 / 1,04M |
+| S10 | 100 | em cima do muro (3,20) | 52,4 / 51,6 | 11,2 / 11,3 | 538 | 1,81M | 251 / 106k |
+| S9 (mesmo dia) | 100 | praça (36,41) | 42,7 | 14,7 | 707 | 1,90M | 558 / 1,17M |
+
+A porta, as passagens do portão e os postos de arqueiro são **uma** malha com cor por vértice (1 call); a mureta de dentro
+entrou na malha do corpo do muro (−1 call por muralha), então a praça vazia ficou em 205 (206 na S9). O cenário subiu ~3k triângulos.

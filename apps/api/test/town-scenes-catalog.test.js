@@ -54,6 +54,10 @@ for (const def of root.towns) {
       assert.ok(def.pointsOfInterest.some(p => Math.hypot(p.x - ground.x, p.z - ground.z) <= 3), `${npcId} has no POI within 3u`);
     }
     for (const poi of def.pointsOfInterest) {
+      if (poi.level) { // up on a deck (Caelum's wall top)
+        assert.ok(nav.deck(poi.level) && nav.walkableOn(poi.level, poi.x, poi.z, def.spawn.x, def.spawn.z), `${poi.id} not on its deck`);
+        continue;
+      }
       assert.equal(nav.blocked(Math.floor(poi.x), Math.floor(poi.z)), false, `${poi.id} blocked`);
       assert.ok(reach.has(cell(poi.x, poi.z)), `${poi.id} unreachable from spawn`);
     }
