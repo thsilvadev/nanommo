@@ -1,3 +1,4 @@
+import { EmblemIconComponent } from '../../shared/emblem-icon.component';
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, HostListener, OnInit, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
@@ -45,7 +46,7 @@ export function partyEventReads(payload: any): { snapshot: boolean; state: boole
 }
 
 @Component({
-    selector: 'app-play', standalone: true, imports: [CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, LoginMusicControlComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, ConnectionTipComponent],
+    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, LoginMusicControlComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, ConnectionTipComponent],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
 })
 export class PlayComponent implements OnInit, OnDestroy {

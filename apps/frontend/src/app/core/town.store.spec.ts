@@ -50,6 +50,14 @@ describe('TownStore', () => {
 
   const ids = () => store.entries().map(e => e.characterId);
 
+  it('keeps newer profile and movement independently when updates cross', () => {
+    events.get('town:roster')!.next({ mapId:'map_town', serverNow:1, entries:[entry('hero', {rev:5, profileVersion:2, name:'New', selectedEmblem:'pre_alpha'})] });
+    events.get('town:update')!.next({mapId:'map_town', entry:entry('hero', {rev:6, profileVersion:1, name:'Old', selectedEmblem:null, move:{fromX:0,fromZ:0,toX:1,toZ:1,at:1}})});
+    expect(store.entries()[0].name).toBe('New'); expect(store.entries()[0].selectedEmblem).toBe('pre_alpha'); expect(store.entries()[0].rev).toBe(6);
+    events.get('town:update')!.next({mapId:'map_town', entry:entry('hero', {rev:4, profileVersion:3, name:'Newest', selectedEmblem:null})});
+    expect(store.entries()[0].name).toBe('Newest'); expect(store.entries()[0].rev).toBe(6); expect(store.entries()[0].move?.toX).toBe(1);
+  });
+
   it('a global chat line from someone in my town becomes speech; others and announcements do not', () => {
     const said: any[] = [];
     store.speech.subscribe(s => said.push(s));

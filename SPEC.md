@@ -48,7 +48,7 @@ NanoMMO is a **browser-based idle MMORPG**. There is no manual combat input. The
 - **Server-authoritative, client-light.** The client never computes outcomes; it only animates timers derived from server-provided timestamps.
 - **Minimal network chatter.** The server pre-computes and pushes a short queue of upcoming battle results so the client can run "seemlessly" for minutes without a single extra request (see §7.4).
 - **True idle.** Progress continues while the browser is closed, as long as the character stays on a map (town = paused when offline). No punishing offline penalties beyond running out of consumables.
-- **Meaningful automation depth without code.** The Gambit system is the player's entire skill expression. It must be deep (up to 2 chained conditions, 20 lines, 3 pages) but never require the player to write logic — only compose from curated lists.
+- **Meaningful automation depth without code.** The Gambit system is the player's entire skill expression. It must be deep (up to 2 chained conditions, 20 lines, 3–25 account-unlocked pages) but never require the player to write logic — only compose from curated lists.
 
 ---
 
@@ -243,7 +243,7 @@ Unique index on `(characterId, weaponType)`. Character creation and the migratio
 |---|---|---|
 | id | uuid, PK | |
 | characterId | uuid, FK | |
-| location | enum('inventory','warehouse') | inventory = 50 slots, warehouse = 10 slots |
+| location | enum('inventory','warehouse') | inventory = 50–75 slots, warehouse = 15–40 slots |
 | slotIndex | int | position, enforced unique per `(characterId, location, slotIndex)` |
 | itemId | varchar | references static `items.json` id |
 | quantity | int, default 1 | stackables up to 50; equipment always 1 |
@@ -725,8 +725,8 @@ Full catalog in `items.json` (§21): 30 monster parts, 15 consumables, 51 equipm
 
 ### 10.1 Inventory & Warehouse
 
-- Inventory: **50 slots**. Stackable items (consumables, monster parts) stack to **20 per slot**; equipment never stacks (1 per slot). Inventory quantity/count/removal APIs are scoped strictly to `location = inventory` and aggregate all inventory stacks for an item; warehouse stock is never available to combat, Auto Feed, manual use, selling, or other inventory-only operations.
-- Warehouse (town only): **10 slots**, same stacking rules. Moving an item between inventory ⇄ warehouse is instant and free, blocked only if the destination has no room (no partial-stack splitting required for MVP — moving a full stack moves the whole stack; if the target stack has room, merge instead of consuming a new slot).
+- Inventory: **50 initial slots**, expandable to 75. Stackable items (consumables, monster parts) stack to **20 per slot**; equipment never stacks (1 per slot). Inventory quantity/count/removal APIs are scoped strictly to `location = inventory` and aggregate all inventory stacks for an item; warehouse stock is never available to combat, Auto Feed, manual use, selling, or other inventory-only operations.
+- Warehouse (town only): **15 initial slots**, expandable to 40, same stacking rules. Moving an item between inventory ⇄ warehouse is instant and free, blocked only if the destination has no room (no partial-stack splitting required for MVP — moving a full stack moves the whole stack; if the target stack has room, merge instead of consuming a new slot).
 - Gold cap: **1,000,000,000,000** (`numeric(15,0)` column, application-level clamp).
 
 #### Inventory layout, lukting and drag/drop
@@ -882,7 +882,7 @@ Not-hungry branch: "I'm fine, prayer. Came to get blessed for battle." → "The 
 
 ### 12.2 Warehouse
 
-10-slot personal storage, available only while the character is settled in a canonical `type: town` map with `status = town` and `pendingMapTransition = null`. The canonical Storage NPC has a data-driven, non-empty monologue that may be localized and edited in `npc_catalog.json`. Transfers are explicit, transactional, row-ID-based whole-stack operations. A stack merges only if its complete quantity and instanceData-compatible state fit one destination stack; otherwise it needs a free slot. On failure the source and destination remain unchanged. Drag/drop and double-click deposit/withdraw stacks; outside Storage selection, Inventory double-click retains its consumable/equipment behavior. Warehouse rows are never a generic overflow destination.
+15–40-slot account-expanded personal storage, available only while the character is settled in a canonical `type: town` map with `status = town` and `pendingMapTransition = null`. The canonical Storage NPC has a data-driven, non-empty monologue that may be localized and edited in `npc_catalog.json`. Transfers are explicit, transactional, row-ID-based whole-stack operations. A stack merges only if its complete quantity and instanceData-compatible state fit one destination stack; otherwise it needs a free slot. On failure the source and destination remain unchanged. Drag/drop and double-click deposit/withdraw stacks; outside Storage selection, Inventory double-click retains its consumable/equipment behavior. Warehouse rows are never a generic overflow destination.
 
 ### 12.3 Chat — Global history and private Idle Journal
 
@@ -1363,7 +1363,7 @@ Use these as literal, sequential prompts to your IDE's AI assistant, one at a ti
 5. **Backend: entities & migrations.** Implement every entity from §4 with TypeORM decorators, generate the initial migration, verify it runs cleanly against the dockerized Postgres.
 6. **Backend: auth module.** Registration (incl. CPF validation/hashing), email verification, login (incl. single-session + lockout), refresh, password reset — per §15.
 7. **Backend: character module.** Character creation on first login, attribute allocation endpoint, equipment endpoints (with slot-combination validation from §5.3), eight-category Mastery tracking and skill-point allocation.
-8. **Backend: gambit module.** CRUD for the 3 pages, full server-side validation (§8.4), active-page switching with the mid-battle guard (§8.1).
+8. **Backend: gambit module.** CRUD for the 3–25 account-unlocked pages, full server-side validation (§8.4), active-page switching with the mid-battle guard (§8.1).
 9. **Backend: battle module + gateway.** Wire the shared battle engine into the real flow: map:enter → build 5-deep queue → BullMQ scheduled resolution → crash recovery on boot (§7.4–§7.6). This is the most complex phase — budget real time for it, and lean on the §19.1 snapshot tests plus the new §19.4 integration tests to verify correctness.
 10. **Backend: inventory, equipment drops, market, mail, warehouse, vendor.** §10, §12–§14. Pay special attention to the transactional locking rules in §15.5.
 11. **Backend: chat + presence.** Redis-backed rooms, rate limiting, mute/report flow (§12.3).
@@ -1653,7 +1653,7 @@ The live battle view renders floating damage numbers from immutable battle queue
 
 ## Soul Tokens and Oracle respec — 2026-10-29
 
-Character has a separate integer `soulTokens` wallet. Existing characters receive 1,000 through forward-only migration `1800100000000-SoulTokensAndOracleRespec`; newly created characters start with 1,000. The current release has no acquisition, trading, mail, vendor or drop path. The topbar shows a glowing blue-violet square-holed token icon next to Gold.
+Soul Tokens belong to the account. Migration `1801100000000-AccountEntitlements` transfers the existing Character balance to its account; a new account receives a one-time 1,000 ST introductory grant on successful first Character creation during pre-alpha/alpha. Recreating a Character does not grant more ST. There is no income, trading, mail, vendor or drop path in this release. The topbar shows a glowing blue-violet square-holed token icon next to Gold.
 
 The Oracle is declared in `npc_catalog.json` and included in every `type: town` map except Outpost. The API respec endpoint verifies settled Town state and map NPC placement, then uses the BattleService future-combat mutation boundary and a pessimistic Character row lock. It charges 600 Soul Tokens and atomically resets STR/AGI/DEX/VIT/INT/LUK to 5 while refunding the sum of each base attribute above 5 into unspent points. The UI requires confirmation and plays `respec.mp3` only after success. The migration is not run automatically as part of development.
 
@@ -1811,3 +1811,12 @@ Skill cards describe effects in natural English/Portuguese, compare ranks with s
 Use Skill offers `Skill name lv X` for each learned active rank. New actions persist integer `params.skillRank`; server writes and deferred intent application validate the owner mastery. Combat resolves cost and rank-dependent effects per action without changing learned passives; cooldown remains shared by skill ID. New cast/action events retain the used rank. Explicit unavailable ranks remain visible and warned, and combat skips them. Legacy actions without a selected rank keep their learned-rank behavior. Gambit JSON needs no schema migration. See docs/validation/2026-12-09-skills-tooltips-ranks.md for verification and existing test limitations.
 
 Tooltip follow-up (2026-12-09): opening a new floating tooltip immediately closes the prior one and cancels its pending positioning/refresh work; only one overlay may be visible across item/skill/status/crafting anchors. Preserve pointer handoff to scroll the active tooltip. Healing tooltip copy explains the missing-HP cap but omits the Shadow damage interaction; combat rules remain unchanged.
+
+
+## Account Cash Shop, emblems and town polish — 2026-12-11
+
+The Cash Shop is available from the play navigation on every map. Account-owned permanent expansions cost 5,000 ST per +5 Inventory slots (50 to 75), 5,000 ST per +5 Warehouse slots (15 to 40), or 2,000 ST per +1 Gambit page (3 to 25). Name changes cost 25,000 ST and obey creation validation and the language filter; hair and hair-colour changes cost 10,000 ST and cannot modify other appearance fields. Failed, invalid, unchanged or duplicate-retried requests do not charge. Purchases are immediately effective, server-authoritative, idempotent and atomic with their debit. The Oracle still costs 600 ST from this same account wallet.
+
+Accounts with an existing Character at migration receive the Pre-Alpha Troop emblem; that Character has it selected. Owned emblems survive Character deletion, and each Character can select an owned emblem or none. The emblem appears beside names in town and grind, with localized origin tooltips in the Character Emblems tab and selected-player card.
+
+Manual town movement resumes wandering 30 seconds after arrival. AutoParty remains opted in but is suspended in town and during travel; pending automatic invitations are cancelled at movement boundaries, and existing automatic town parties dissolve at a safe boundary. A departing member leaves an automatic party; at least two remaining members stay together and a new leader is selected if necessary. Manual parties are unchanged. Cooking, alchemy and blacksmith progress stays visible while recipes scroll.

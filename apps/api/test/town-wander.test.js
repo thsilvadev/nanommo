@@ -200,7 +200,7 @@ for (const mapId of ['map_emperial_capital_caelum', 'map_kwaioua_taba', 'map_out
 
 const moving = (seed, move, extra = {}) => ({ ...awake(seed), move, ...extra });
 
-test('click-to-move walks the path at TOWN_MOVE_SPEED, stands 10 s, then wanders from there', () => {
+test('click-to-move walks the path at TOWN_MOVE_SPEED, stands 30 s, then wanders from there', () => {
   const nav = new TownNav(fixture);
   const move = { fromX: 4, fromZ: 26, toX: 26, toZ: 26, at: T0, lookAt: null };
   const arrive = townMoveArrival(nav, move);

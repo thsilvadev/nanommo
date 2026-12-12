@@ -12,7 +12,7 @@ function fixture(level = 7) {
   const state = { character, inventory: [{ itemId: 'mat_herbs', quantity: 8 }, { itemId: 'mat_sapupema_leaf', quantity: 3 }, {itemId:'part_unicorn_common',quantity:1}], scheduled: [] };
   const characterRepo = { findOne: async () => character, save: async row => row };
   const inventoryRepo = { find: async () => state.inventory };
-  const manager = { getRepository: entity => entity === Character ? characterRepo : inventoryRepo };
+  const manager = { query: async () => [{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}], getRepository: entity => entity === Character ? characterRepo : inventoryRepo };
   characterRepo.manager = { transaction: async callback => callback(manager) };
   const svc = Object.create(TownService.prototype);
   svc.characterRepo = characterRepo;

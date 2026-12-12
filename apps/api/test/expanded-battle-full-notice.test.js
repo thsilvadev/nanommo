@@ -1,0 +1,4 @@
+const assert=require('node:assert/strict');const {BattleService}=require('../dist/apps/api/src/modules/battle/battle.service');
+const svc=Object.create(BattleService.prototype);let count=49;svc.logger={warn:()=>{}};svc.inventoryService={canFitInventoryDrop:async()=>true,addItem:async()=>{count++}};
+const manager={getRepository:()=>({count:async()=>count}),query:async()=>[{inventory_extra_slots:5,warehouse_extra_slots:0,gambit_extra_pages:0}]};
+(async()=>{let x=await svc.grantBattleDropsBestEffort({id:'c'},{id:'b',drops:[{itemId:'ore',quantity:1}]},manager);assert.equal(x.inventoryBecameFull,false);count=54;x=await svc.grantBattleDropsBestEffort({id:'c'},{id:'b',drops:[{itemId:'ore',quantity:1}]},manager);assert.equal(x.inventoryBecameFull,true);console.log('expanded-battle-full-notice: passed')})().catch(e=>{console.error(e);process.exitCode=1});

@@ -37,6 +37,7 @@
   display: flex;
   margin: 12px 0 7px;
   border-bottom: 1px solid #48321f;
+  overflow-x: auto;
   flex: 0 0 auto;
 }
 .page-tabs button {
@@ -47,7 +48,7 @@
   padding: 9px 11px;
   font: 16px Arial;
   cursor: pointer;
-  min-width: 0;
+  min-width: 100px;
 }
 .page-tabs button.active {
   color: #e1bd70;

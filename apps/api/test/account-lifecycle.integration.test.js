@@ -1,0 +1,48 @@
+/** Explicitly disposable PostgreSQL only. */
+const assert=require('node:assert/strict'),path=require('node:path'),{randomUUID}=require('node:crypto');
+const {DataSource}=require('typeorm'),entities=require('../dist/apps/api/src/database/entities');
+const {CharacterService}=require('../dist/apps/api/src/modules/character/character.service');
+const {DataService}=require('../dist/apps/api/src/modules/data/data.service');
+const {TownService}=require('../dist/apps/api/src/modules/town/town.service');
+const {defaultAppearance}=require('../../../packages/shared/dist');
+if(process.env.ACCOUNT_TEST_DATABASE!=='nanommo_account_test')throw Error('Refusing to touch non-disposable database');
+const db=new DataSource({type:'postgres',host:'/tmp',port:55439,username:process.env.USER,database:'nanommo_account_test',entities:Object.values(entities).filter(e=>typeof e==='function'),synchronize:false});
+(async()=>{await db.initialize();try{
+ await db.synchronize(true);await db.query("ALTER TABLE users ALTER COLUMN role SET DEFAULT 'player'");await db.query('CREATE TABLE account_purchases(user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,request_id uuid NOT NULL,kind varchar(32) NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(user_id,request_id))');
+ const data=new DataService(),cwd=process.cwd();process.chdir(path.resolve(__dirname,'..'));data.onModuleInit();process.chdir(cwd);
+ const battle={getCombatCooldownDurations:async()=>({}),runFutureCombatMutation:async(_id,fn)=>fn()};
+ const svc=new CharacterService(db.getRepository(entities.Character),db.getRepository(entities.WeaponProficiency),db.getRepository(entities.GambitPage),db.getRepository(entities.EquippedItem),db.getRepository(entities.InventoryItem),data,battle);
+ const user=await db.getRepository(entities.User).save({email:'account-test@example.invalid',provider:'local',emailVerified:true});
+ const input={sex:'male',heightCm:178,appearance:defaultAppearance()};
+ let c=await svc.createCharacter(user.id,'FirstHero','right',input);assert.equal(c.soulTokens,1000);assert.equal(c.inventoryCapacity,50);assert.equal(c.gambitPageCapacity,3);
+ const town=new TownService(db.getRepository(entities.Character),db.getRepository(entities.InventoryItem),data,{},svc,battle,{});
+ await db.query('UPDATE characters SET str=9 WHERE id=$1',[c.id]);await db.query('UPDATE users SET soul_tokens=599 WHERE id=$1',[user.id]);
+ await assert.rejects(town.respecAtOracle(c.id),/Not enough Soul Tokens/);assert.equal((await db.getRepository(entities.Character).findOneBy({id:c.id})).str,9);
+ await db.query('UPDATE users SET soul_tokens=1000 WHERE id=$1',[user.id]);const respec=await town.respecAtOracle(c.id);assert.equal(respec.soulTokens,400);assert.equal(respec.character.soulTokens,400);assert.equal(respec.character.str,5);
+
+ const staleUser=await db.getRepository(entities.User).findOneBy({id:user.id});
+ await db.query(`UPDATE users SET soul_tokens=13000,emblems='["pre_alpha"]'::jsonb WHERE id=$1`,[user.id]);
+ staleUser.failedLoginCount=1;await db.getRepository(entities.User).save(staleUser);
+ assert.equal((await db.query('SELECT soul_tokens FROM users WHERE id=$1',[user.id]))[0].soul_tokens,13000,'saving a stale account during login must not undo the wallet');
+ c=await svc.buyExpansion(user.id,'inventory',randomUUID());assert.equal(c.soulTokens,8000);assert.equal(c.inventoryCapacity,55);
+ c=await svc.buyExpansion(user.id,'warehouse',randomUUID());assert.equal(c.soulTokens,3000);assert.equal(c.warehouseCapacity,20);
+ c=await svc.buyExpansion(user.id,'gambit',randomUUID());assert.equal(c.soulTokens,1000);assert.equal(c.gambitPageCapacity,4);assert.equal(await db.getRepository(entities.GambitPage).count({where:{characterId:c.id}}),4);
+ c=await svc.setEmblem(user.id,'pre_alpha');assert.equal(c.selectedEmblem,'pre_alpha');
+ const staleCharacter=await db.getRepository(entities.Character).findOneBy({id:c.id});
+ await db.query('UPDATE users SET soul_tokens=50000 WHERE id=$1',[user.id]);
+ c=await svc.buyRename(user.id,'RenamedHero',randomUUID());
+ c=await svc.buyStylist(user.id,{hair:1,hairColor:1},randomUUID());
+ await svc.setEmblem(user.id,null);const revision=(await db.getRepository(entities.Character).findOneBy({id:c.id})).stateVersion;
+ staleCharacter.autoFeed=true;await db.getRepository(entities.Character).save(staleCharacter);
+ const latest=await db.getRepository(entities.Character).findOneBy({id:c.id});
+ assert.equal(latest.name,'RenamedHero','stale Character save must not undo paid rename');assert.equal(latest.appearance.hair,1,'stale save must not undo paid appearance');assert.equal(latest.selectedEmblem,null,'stale save must not undo selection');assert.ok(latest.stateVersion>revision,'stale save must not roll revision back');
+ await db.query('UPDATE users SET soul_tokens=1000 WHERE id=$1',[user.id]);const oldId=c.id;
+ await db.getRepository(entities.Character).delete({id:oldId});
+ c=await svc.createCharacter(user.id,'SecondHero','right',input);assert.notEqual(c.id,oldId);assert.equal(c.soulTokens,1000);assert.equal(c.inventoryCapacity,55);assert.equal(c.warehouseCapacity,20);assert.equal(c.gambitPageCapacity,4);assert.deepEqual(c.ownedEmblems,['pre_alpha']);assert.equal(await db.getRepository(entities.GambitPage).count({where:{characterId:c.id}}),4);
+ const legacyUser=await db.getRepository(entities.User).save({email:'legacy@example.invalid',provider:'local',emailVerified:true});
+ const legacy=await db.getRepository(entities.Character).save({userId:legacyUser.id,name:'LegacyHero',hpCurrent:100,spCurrent:50,lastSeenAt:new Date(),appearance:null});
+ const staleLegacy=await db.getRepository(entities.Character).findOneBy({id:legacy.id});
+ const styled=await svc.setAppearance(legacyUser.id,{sex:'male',heightCm:145,appearance:defaultAppearance()});assert.equal(styled.str,3);assert.equal(styled.luk,7);
+ staleLegacy.autoFeed=true;await db.getRepository(entities.Character).save(staleLegacy);assert.ok((await db.getRepository(entities.Character).findOneBy({id:legacy.id})).appearance,'stale save must not erase one-time appearance');
+ console.log('account-lifecycle: passed');
+}finally{await db.destroy()}})().catch(e=>{console.error(e);process.exitCode=1});

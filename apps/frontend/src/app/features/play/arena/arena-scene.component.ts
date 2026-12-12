@@ -269,7 +269,14 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
         if (!anchor?.visible || !visual || a.deadAtMs !== null || (a.exit ?? 0) > 0) continue;
         seen.add(a.id);
         const maxHp = visual.maxHp ?? 0, maxSp = visual.maxSp ?? 0;
-        this.hudView(a.id, visual.name, visual.team).update(anchor.x, anchor.y,
+        const self = this.character.character();
+        const own = a.id === self?.id || (!this.party.party() && a.id === 'character');
+        const member = this.party.members().find(m => m.characterId === a.id);
+        const emblem = visual.kind === 'character' ? (own ? self?.selectedEmblem : member?.selectedEmblem) : null;
+        const displayName = visual.kind === 'character' ? (own ? self?.name : member?.name) ?? visual.name : visual.name;
+        const hud = this.hudView(a.id, displayName, visual.team);
+        hud.setIdentity(displayName, emblem ?? null);
+        hud.update(anchor.x, anchor.y,
           maxHp > 0 ? a.hp / maxHp : 0, maxSp > 0 ? a.sp / maxSp : null,
           a.cast ? (now - a.cast.startedAtMs) / Math.max(1, a.cast.endsAtMs - a.cast.startedAtMs) : null);
       }
@@ -338,16 +345,25 @@ function rows(equipment: VisibleEquipment): Array<{ slot: string; itemId: string
 /** One combatant's name and bars, updated in place (no Angular in the 30 Hz path). */
 class HudView {
   readonly root = document.createElement('div');
+  private readonly label: HTMLElement;
+  private identity = '';
   private readonly hp: HTMLElement;
   private readonly sp: HTMLElement;
   private readonly cast: HTMLElement;
   private last = '';
   constructor(name: string, team: 'a' | 'b') {
     this.root.className = `arena-hud${team === 'b' ? ' arena-hud--foe' : ''}`;
-    const label = document.createElement('span'); label.className = 'arena-hud-name'; label.textContent = name;
+    const label = document.createElement('span'); label.className = 'arena-hud-name'; this.label = label;
+    this.setIdentity(name, null);
     const bar = (kind: string) => { const outer = document.createElement('span'); outer.className = `arena-bar arena-bar--${kind}`; const inner = document.createElement('i'); outer.appendChild(inner); this.root.appendChild(outer); return inner; };
     this.root.appendChild(label);
     this.hp = bar('hp'); this.sp = bar('sp'); this.cast = bar('cast');
+  }
+  setIdentity(name: string, emblem: string | null): void {
+    const identity = `${name}|${emblem ?? ''}`; if (identity === this.identity) return; this.identity = identity;
+    this.label.replaceChildren();
+    if (emblem === 'pre_alpha') { const icon = document.createElement('img'); icon.src = '/assets/ui/emblems/pre-alpha.svg'; icon.alt = ''; icon.className = 'arena-emblem'; this.label.appendChild(icon); }
+    this.label.appendChild(document.createTextNode(name));
   }
   update(x: number, y: number, hp: number, sp: number | null, cast: number | null): void {
     const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 1000) / 10}%`;

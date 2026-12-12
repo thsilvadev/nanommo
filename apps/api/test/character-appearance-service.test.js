@@ -43,32 +43,14 @@ function makeHarness(existing) {
       rows.set(entity.id, { ...(rows.get(entity.id) ?? {}), ...entity });
       return entity;
     },
-    createQueryBuilder: () => {
-      const query = { set: null, wheres: [], params: {} };
-      const builder = {
-        update: () => builder,
-        set: (values) => { query.set = values; return builder; },
-        where: (sql, params) => { query.wheres.push(sql); Object.assign(query.params, params); return builder; },
-        andWhere: (sql, params) => { query.wheres.push(sql); Object.assign(query.params, params ?? {}); return builder; },
-        execute: async () => {
-          await tick();
-          stats.updates.push(query);
-          const row = rows.get(query.params.id);
-          const requiresNoAppearance = query.wheres.some((sql) => /"appearance" IS NULL/.test(sql));
-          if (!row || (requiresNoAppearance && row.appearance != null)) return { affected: 0 };
-          for (const [column, value] of Object.entries(query.set)) {
-            if (typeof value === 'function') {
-              const match = String(value()).match(new RegExp(`^"${column}" \\+ \\((-?\\d+)\\)$`));
-              assert.ok(match, `raw SET for ${column} must be "${column}" + (n), got ${value()}`);
-              row[column] = Number(row[column]) + Number(match[1]);
-            } else {
-              row[column] = value;
-            }
-          }
-          return { affected: 1 };
-        },
-      };
-      return builder;
+    query: async (sql, [id, sex, height, heightCm, raw, strAdjustment, lukAdjustment]) => {
+      await tick();
+      assert.match(sql, /appearance IS NULL/);
+      const row = rows.get(id); if (!row || row.appearance != null) return [];
+      const set = { sex, height, heightCm, appearance: JSON.parse(raw), str: strAdjustment, luk: lukAdjustment };
+      stats.updates.push({ set });
+      Object.assign(row, { sex, height, heightCm, appearance: JSON.parse(raw), str: Number(row.str) + strAdjustment, luk: Number(row.luk) + lukAdjustment, stateVersion: Number(row.stateVersion ?? 0) + 1 });
+      return [{id}];
     },
   };
   const listRepo = (bucket) => ({
@@ -83,9 +65,13 @@ function makeHarness(existing) {
   const battleService = {
     runFutureCombatMutation: async (_characterId, mutation) => { stats.mutations += 1; return mutation(); },
   };
-  const service = new CharacterService(
-    characterRepo, listRepo('proficiencies'), listRepo('gambits'), listRepo('equipped'), listRepo('inventory'), dataService, battleService,
-  );
+  const proficiencies = listRepo('proficiencies'), gambits = listRepo('gambits'), equipped = listRepo('equipped'), inventory = listRepo('inventory');
+  const account = { id: existing?.userId ?? 'user-1', soulTokens: existing?.soulTokens ?? 0, inventoryExtraSlots: 0, warehouseExtraSlots: 0, gambitExtraPages: 0, emblems: [], introTokensGranted: !!existing };
+  const userRepo = { findOne: async () => account, findOneBy: async () => account };
+  const repos = { Character:characterRepo, User:userRepo, WeaponProficiency:proficiencies, GambitPage:gambits, EquippedItem:equipped, InventoryItem:inventory };
+  const manager = { getRepository: entity => repos[entity.name], query: async sql => { if (sql.includes('intro_tokens_granted') && !account.introTokensGranted) { account.soulTokens += 1000; account.introTokensGranted = true; } return []; } };
+  characterRepo.manager = { ...manager, transaction: async callback => callback(manager) };
+  const service = new CharacterService(characterRepo, proficiencies, gambits, equipped, inventory, dataService, battleService);
   return { service, rows, stats, row: (id) => rows.get(id) };
 }
 
@@ -233,32 +219,17 @@ const MALFORMED = [
 
   // --- The statement that reaches PostgreSQL ---------------------------------
   {
-    const { DataSource } = require('typeorm');
-    const { Character } = require('../dist/apps/api/src/database/entities/character.entity');
-    const entities = require('../dist/apps/api/src/database/entities');
-    const ds = new DataSource({ type: 'postgres', entities: Object.values(entities).filter((e) => typeof e === 'function') });
-    await ds.buildMetadatas();
     const h = makeHarness(veteran());
-    h.service.characterRepository.createQueryBuilder = () => {
-      // update() returns a dedicated UpdateQueryBuilder, so capture the statement there
-      // instead of sending it to a database this test does not have.
-      const qb = ds.getRepository(Character).createQueryBuilder();
-      const update = qb.update.bind(qb);
-      qb.update = (...args) => {
-        const updateBuilder = update(...args);
-        updateBuilder.execute = async () => { h.sql = updateBuilder.getQueryAndParameters(); return { affected: 1 }; };
-        return updateBuilder;
-      };
-      return qb;
-    };
+    const run = h.service.characterRepository.query;
+    h.service.characterRepository.query = async (sql, params) => { h.sql = [sql, params]; return run(sql, params); };
     await h.service.setAppearance('user-veteran', input({ heightCm: 145 }));
     const [sql, params] = h.sql;
-    assert.match(sql, /^UPDATE "characters" SET /);
-    assert.match(sql, /"str" = "str" \+ \(-2\)/);
-    assert.match(sql, /"luk" = "luk" \+ \(2\)/);
-    assert.match(sql, /"stateVersion" = "stateVersion" \+ 1/, 'the optimistic version is bumped so clients accept the new snapshot');
-    assert.match(sql, /WHERE "id" = \$\d+ AND "appearance" IS NULL$/);
-    assert.ok(params.includes('veteran-1') && params.includes('male') && params.includes(145) && params.includes(1));
+    assert.match(sql, /UPDATE characters SET/);
+    assert.match(sql, /str=str\+\$6/); assert.match(sql, /luk=luk\+\$7/);
+    assert.match(sql, /"stateVersion"="stateVersion"\+1/);
+    assert.match(sql, /WHERE id=\$1 AND appearance IS NULL/);
+    assert.deepEqual(params.slice(0,4), ['veteran-1','male',1,145]);
+    assert.deepEqual(params.slice(-2), [-2,2]);
   }
 
   // --- Controller wiring ------------------------------------------------------

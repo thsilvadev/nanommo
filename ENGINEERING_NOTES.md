@@ -451,3 +451,11 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 - A new literal `/assets/ui/...` image must be added to `STATIC_UI_IMAGES` (`ui-image-preload.service.ts`); catalogue images are found by id.
 - `/assets/ui` images are cached for a day plus a week of stale-while-revalidate: an image redrawn under the same name can stay old for a while. Use a new file name (or `?v=`) when it must change at once.
 - `UiImagePreload` keeps the `Image` elements on purpose: dropping them lets the browser evict the pictures.
+
+## Account wallet, profile and AutoParty invariants — 2026-12-11
+
+- A stale `User` loaded by login can overwrite a newer wallet or entitlement during `save()`. Account economic columns have `update: false`; paid mutations and introductory grants use explicit SQL inside the same transaction as the benefit. Do not re-enable generic updates without concurrency coverage.
+- A stale `Character` save can undo a paid rename, stylist or emblem change and roll back a revision. Those profile columns and the version column are excluded from generic ORM updates; the one-time legacy appearance claim and paid operations use explicit SQL and increment `stateVersion`.
+- Item capacity must be read from the account after acquiring the Character lock. The account purchase and Character-first item paths serialize; preserve lock order, retry idempotency and original drop/overflow behavior.
+- A pending auto invitation must not survive the start of a route, even if the player immediately cancels it. The migration's Character trigger cancels only automatic offers in the same transaction and emits party refresh events.
+- Town roster movement uses Redis `rev` while profile changes use database `stateVersion`. Reconcile both dimensions independently; do not bump the Redis state by writing an old snapshot just to publish a cosmetic change, or a concurrent click can be lost.

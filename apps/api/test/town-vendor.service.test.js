@@ -26,8 +26,8 @@ function harness(character, rows=[]) {
       remove: async(rows)=>{const ids=new Set([rows].flat().map(row=>row.id));state.rows=state.rows.filter(row=>!ids.has(row.id));},
     };
   };
-  const manager = { getRepository: managerRepo };
-  const characterRepo = { findOne:async()=>state.character, manager:{transaction:async(fn)=>fn(manager)} };
+  const manager = { query: async () => [{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}], getRepository: managerRepo };
+  const characterRepo = { findOne:async()=>state.character, manager:{transaction:async(fn)=>fn(manager),query:manager.query} };
   const inventoryRepo = { find: async(opts)=>state.rows.filter(r=>r.characterId===opts.where.characterId && r.location===opts.where.location), count: async(opts)=>state.rows.filter(r=>r.characterId===opts.where.characterId && r.location===opts.where.location).length };
   const data = {
     getNpcCatalog:()=>({npcs:[]}),

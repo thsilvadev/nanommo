@@ -75,6 +75,11 @@ export class CharacterDto {
   attributeBonuses!: Record<string, number>;
   gold!: number;
   soulTokens!: number;
+  inventoryCapacity!: number;
+  warehouseCapacity!: number;
+  gambitPageCapacity!: number;
+  ownedEmblems!: string[];
+  selectedEmblem!: string | null;
   hpCurrent!: number;
   spCurrent!: number;
   maxHp!: number;

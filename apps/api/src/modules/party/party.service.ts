@@ -96,7 +96,7 @@ export class PartyService {
           const durations = combatCooldownDurations(snapshot ?? {});
           const cooldowns = Object.fromEntries(Object.entries(c?.consumableCooldowns ?? {}).filter(([key, until]) =>
             Number(durations[key])>0 && Date.parse(String(until))>Date.now()));
-          members.push({characterId:row.characterId,name:row.name,orderIndex:row.orderIndex,pendingLeave:row.pendingLeave,
+          members.push({characterId:row.characterId,name:row.name,selectedEmblem:c?.selectedEmblem??null,orderIndex:row.orderIndex,pendingLeave:row.pendingLeave,
             hp:row.hpCurrent,sp:row.spCurrent,maxHp:snapshot?.maxHp??row.hpCurrent,maxSp:snapshot?.maxSp??row.spCurrent,
             statusEffects:row.statusEffects,consumableCooldowns:cooldowns,
             cooldownDurations:Object.fromEntries(Object.entries(durations).filter(([key])=>key in cooldowns))});
@@ -121,6 +121,7 @@ export class PartyService {
       if(candidate===inviterId)this.error('CANNOT_INVITE_SELF');
       const inviter=ctx.characters.find(c=>c.id===inviterId)!,target=ctx.characters.find(c=>c.id===candidate)!;
       if(!inviter.appearance||!target.appearance)this.error('APPEARANCE_REQUIRED');
+      if(mode==='auto'&&(!this.canUseAutoParty(inviter)||!this.canUseAutoParty(target)))this.error('AUTO_PARTY_UNAVAILABLE');
       if(inviter.currentMapId!==target.currentMapId)this.error('PARTY_SAME_MAP_REQUIRED');
       if(await this.member(candidate,ctx.manager))this.error('CANDIDATE_ALREADY_IN_PARTY');
       // One pending invitation per inviter and candidate: a second one would stack another popup.
@@ -170,7 +171,7 @@ export class PartyService {
       const i=(await ctx.manager.query('SELECT * FROM party_invites WHERE id=$1 FOR UPDATE',[inv.id]))[0];if(i.status!=='accepted')return;
       const a=ctx.characters.find(c=>c.id===i.inviterId)!,b=ctx.characters.find(c=>c.id===i.candidateId)!;
       const targetMember=await this.member(b.id,ctx.manager);
-      if(targetMember || a.currentMapId!==b.currentMapId || !a.appearance || !b.appearance || (i.partyId&&ctx.party?.id!==i.partyId) || (ctx.party&&ctx.party.leaderCharacterId!==a.id) || ctx.members.length>=5 || (i.mode==='auto'&&(!a.autoPartyEnabled||!b.autoPartyEnabled))){
+      if(targetMember || a.currentMapId!==b.currentMapId || !a.appearance || !b.appearance || (i.partyId&&ctx.party?.id!==i.partyId) || (ctx.party&&ctx.party.leaderCharacterId!==a.id) || ctx.members.length>=5 || (i.mode==='auto'&&(!a.autoPartyEnabled||!b.autoPartyEnabled||!this.canUseAutoParty(a)||!this.canUseAutoParty(b)))){
         await ctx.manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE id=$1`,[i.id]);return;
       }
       if(ctx.party?.activity||a.travelIntent||b.travelIntent||await this.isBusy(ctx,ctx.characters.map(c=>c.id)))return;
@@ -210,7 +211,7 @@ export class PartyService {
     if(!ctx.party)return;
     const p=ctx.party;
     const remaining=ctx.members.filter(m=>m.characterId!==id);
-    const dissolving=remaining.length<2||(p.kind==='auto'&&id===p.leaderCharacterId&&reason==='map');
+    const dissolving=remaining.length<2;
     // Shared route jobs are owned by the Party. A removed member cannot retain
     // an orphan route, and cancellation/dissolution must release all followers.
     const routeStops = dissolving || id===p.leaderCharacterId ? ctx.members.map(m=>m.characterId) : [id];
@@ -222,7 +223,7 @@ export class PartyService {
       await ctx.manager.getRepository(Character).save(character);
     }
     await ctx.manager.query('DELETE FROM party_members WHERE "partyId"=$1 AND "characterId"=$2',[p.id,id]);
-    if(remaining.length<2||(p.kind==='auto'&&id===p.leaderCharacterId&&reason==='map')){
+    if(dissolving){
       await ctx.manager.query('DELETE FROM parties WHERE id=$1',[p.id]);
       await ctx.manager.query(`UPDATE encounter_clocks SET status='cancelled' WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id]);
       ctx.party=null;
@@ -280,17 +281,17 @@ export class PartyService {
       await this.changed(ctx);
     });return this.get(characterId);
   }
-  canUseAutoParty(_character:Character){return true;}
+  canUseAutoParty(character:Pick<Character, 'currentMapId'|'travelIntent'|'pendingMapTransition'>){return this.data.getMapById(character.currentMapId)?.type==='grind'&&!character.travelIntent&&!character.pendingMapTransition;}
   async setAuto(characterId:string,enabled:boolean){
-    await this.serialized([characterId],async ctx=>{const c=ctx.characters.find(c=>c.id===characterId)!;if(enabled&&!this.canUseAutoParty(c))this.error('AUTO_PARTY_UNAVAILABLE');c.autoPartyEnabled=enabled;c.autoPartyEnabledAt=enabled?(c.autoPartyEnabledAt??new Date(ctx.now)):null;await ctx.manager.getRepository(Character).save(c);if(!enabled)await ctx.manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE mode='auto' AND status IN ('offered','accepted') AND ("inviterId"=$1 OR "candidateId"=$1)`,[characterId]);});
+    await this.serialized([characterId],async ctx=>{const c=ctx.characters.find(c=>c.id===characterId)!;c.autoPartyEnabled=enabled;c.autoPartyEnabledAt=enabled?(c.autoPartyEnabledAt??new Date(ctx.now)):null;await ctx.manager.getRepository(Character).save(c);if(!enabled)await ctx.manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE mode='auto' AND status IN ('offered','accepted') AND ("inviterId"=$1 OR "candidateId"=$1)`,[characterId]);});
     const m=await this.member(characterId);if(!enabled&&m){const p=(await this.db.query('SELECT kind FROM parties WHERE id=$1',[m.partyId]))[0];if(p?.kind==='auto')await this.leave(characterId);}
     await this.matchmake();return this.get(characterId);
   }
   async matchmake(){
-    const candidates:Array<{id:string;currentMapId:string;cursorAt:string}>=[];
+    const candidates:Array<{id:string;currentMapId:string;cursorAt:string;travelIntent:any;pendingMapTransition:any}>=[];
     let cursor:{at:string;id:string}|null=null;
     for (;;) {
-      const page=await this.db.query(`SELECT c.id,c."currentMapId",c."mapEnteredAt"::text AS "cursorAt"
+      const page=await this.db.query(`SELECT c.id,c."currentMapId",c."travelIntent",c."pendingMapTransition",c."mapEnteredAt"::text AS "cursorAt"
         FROM characters c LEFT JOIN party_members m ON m."characterId"=c.id
         WHERE c."autoPartyEnabled" AND c.appearance IS NOT NULL AND m."characterId" IS NULL
           AND NOT EXISTS (SELECT 1 FROM party_invites i WHERE i.mode='auto' AND i.status IN ('offered','accepted') AND (i."candidateId"=c.id OR i."inviterId"=c.id))
@@ -300,7 +301,7 @@ export class PartyService {
       if(page.length<100)break;
       const last=page[page.length-1];cursor={at:last.cursorAt,id:last.id};
     }
-    const available=new Map<string,string[]>();for(const c of candidates){const group=available.get(c.currentMapId)??[];group.push(c.id);available.set(c.currentMapId,group);}
+    const available=new Map<string,string[]>();for(const c of candidates){if(!this.canUseAutoParty(c))continue;const group=available.get(c.currentMapId)??[];group.push(c.id);available.set(c.currentMapId,group);}
     for(const [mapId,ids]of available){
       const auto=await this.db.query(`SELECT p."leaderCharacterId" AS id FROM parties p WHERE p.kind='auto' AND p."mapId"=$1 AND p.activity IS NULL AND (SELECT count(*) FROM party_members m WHERE m."partyId"=p.id)<5 ORDER BY p."createdAt",p.id`,[mapId]);
       let leader=auto[0]?.id??ids.shift();if(!leader)continue;
@@ -340,6 +341,12 @@ export class PartyService {
         ctx.now=Math.min(ctx.now,next?new Date(next.dueAt).getTime():Infinity,activityDue);
       }
       if(!ctx.party)return;
+      // Legacy automatic parties may already exist in a town after deployment.
+      // Dissolve at a safe boundary while preserving each player's opt-in.
+      if(ctx.party.kind==='auto' && this.data.getMapById(ctx.party.mapId)?.type==='town'){
+        for(const member of [...ctx.members]) { if(!ctx.party) break; await this.remove(ctx,member.characterId,'map'); }
+        return;
+      }
       for(const m of [...ctx.members])if(m.pendingLeave)await this.remove(ctx,m.characterId,m.reason);
       if(!ctx.party)return;
       const p=ctx.party;

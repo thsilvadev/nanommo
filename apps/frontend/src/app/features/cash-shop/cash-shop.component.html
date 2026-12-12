@@ -1,0 +1,22 @@
+<section class="shop" *ngIf="character.character() as c">
+  <header><div><small>SOUL TOKENS</small><h1>{{locale.t('Cash Shop')}}</h1><p>{{locale.t('Permanent account upgrades and character services')}}</p></div><strong class="balance"><img src="/assets/ui/soul-token.svg" alt=""> {{c.soulTokens | number}} ST</strong></header>
+  <p class="success" role="status" *ngIf="notice()">{{notice()}}</p>
+  <div class="products">
+    <article><div class="product-icon">▦</div><h2>{{locale.t('Inventory expansion')}}</h2><p>{{locale.t('Add 5 inventory slots to your account.')}}</p><small>{{c.inventoryCapacity}} / 75 {{locale.t('slots')}}</small><button (click)="open('inventory')" [disabled]="c.inventoryCapacity>=75">{{c.inventoryCapacity>=75 ? locale.t('Maximum reached') : '5,000 ST'}}</button></article>
+    <article><div class="product-icon">▤</div><h2>{{locale.t('Warehouse expansion')}}</h2><p>{{locale.t('Add 5 warehouse slots to your account.')}}</p><small>{{c.warehouseCapacity}} / 40 {{locale.t('slots')}}</small><button (click)="open('warehouse')" [disabled]="c.warehouseCapacity>=40">{{c.warehouseCapacity>=40 ? locale.t('Maximum reached') : '5,000 ST'}}</button></article>
+    <article><div class="product-icon">✦</div><h2>{{locale.t('Gambit page')}}</h2><p>{{locale.t('Add one Gambit page to your account.')}}</p><small>{{c.gambitPageCapacity}} / 25 {{locale.t('pages')}}</small><button (click)="open('gambit')" [disabled]="c.gambitPageCapacity>=25">{{c.gambitPageCapacity>=25 ? locale.t('Maximum reached') : '2,000 ST'}}</button></article>
+    <article><div class="product-icon">✎</div><h2>{{locale.t('Change name')}}</h2><p>{{locale.t('Choose a new name for your character.')}}</p><button (click)="open('rename')">25,000 ST</button></article>
+    <article><div class="product-icon">✧</div><h2>{{locale.t('Stylist')}}</h2><p>{{locale.t('Change your hairstyle and hair colour.')}}</p><button (click)="open('stylist')">10,000 ST</button></article>
+  </div>
+</section>
+<div class="modal-backdrop" *ngIf="product() as p" (click)="close()"><section class="shop-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+  <header><h2>{{locale.t(p==='inventory'?'Inventory expansion':p==='warehouse'?'Warehouse expansion':p==='gambit'?'Gambit page':p==='rename'?'Change name':'Stylist')}}</h2><button class="close" (click)="close()" [disabled]="busy()" [attr.aria-label]="locale.t('Close')">×</button></header>
+  <ng-container *ngIf="p==='rename'"><label>{{locale.t('New name')}} <input maxlength="16" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)"></label><small>{{locale.t('Use 3 to 16 letters or numbers')}}</small></ng-container>
+  <div class="stylist" *ngIf="p==='stylist' && character.character() as c">
+    <div class="preview" *ngIf="appearance() as a"><app-character-viewer *ngIf="c.sex && c.heightCm" [sex]="c.sex" [heightCm]="c.heightCm" [appearance]="a" [dominantHand]="c.dominantHand" [interactive]="true" (failed)="previewFailed.set(true)" /><p *ngIf="previewFailed()">{{locale.t('The 3D preview is not available on this device.')}}</p></div>
+    <div class="stylist-options"><label>{{locale.t('Hairstyle')}}<select [value]="hair()" (change)="hair.set(+$any($event.target).value)"><option *ngFor="let option of options('hair'); let i=index" [value]="i">{{locale.localized(option,'name',option.id)}}</option></select></label><label>{{locale.t('Hair colour')}}<select [value]="hairColor()" (change)="hairColor.set(+$any($event.target).value)"><option *ngFor="let option of options('hairColor'); let i=index" [value]="i">{{locale.localized(option,'name',option.id)}}</option></select></label></div>
+  </div>
+  <p *ngIf="p==='inventory'||p==='warehouse'||p==='gambit'">{{locale.t('After purchase')}}: {{current()}} → {{current() + (p==='gambit'?1:5)}} / {{maximum()}}</p>
+  <p class="error" *ngIf="error()" role="alert">{{error()}}</p><p *ngIf="(character.character()?.soulTokens ?? 0) < cost()" class="error">{{locale.t('Not enough Soul Tokens.')}}</p>
+  <footer><button class="secondary" (click)="close()" [disabled]="busy()">{{locale.t('Cancel')}}</button><button (click)="confirm()" [disabled]="busy()||!valid()">{{busy()?locale.t('Working...'):locale.t('Confirm purchase')}} · {{cost() | number}} ST</button></footer>
+</section></div>

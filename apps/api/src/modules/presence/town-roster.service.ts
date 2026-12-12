@@ -59,6 +59,8 @@ export type TownMoveTarget = { x: number; z: number; level?: string | null } | {
 interface RosterRow {
   id: string;
   name: string;
+  selectedEmblem?: string | null;
+  profileVersion?: number;
   level: number;
   appearance: CharacterAppearance | null;
   sex?: Sex | null;
@@ -127,7 +129,7 @@ export class TownRosterService {
     const onlineIds = new Set(await this.redis.smembers(ONLINE_SET));
     // One narrow query; SQL pre-orders and limits, the same order is re-applied below.
     const rows: RosterRow[] = await this.characterRepo.query(
-      `SELECT c.id, c.name, c.level, c.appearance, c.sex, c."heightCm", c."lastSeenAt", c."dominantHand", c."shopTitle",
+      `SELECT c.id, c.name, c.selected_emblem AS "selectedEmblem", c."stateVersion" AS "profileVersion", c.level, c.appearance, c.sex, c."heightCm", c."lastSeenAt", c."dominantHand", c."shopTitle",
               (${shopUntilSql('c.id')}) AS "shopUntil",
               (SELECT json_object_agg(e.slot, e."itemId") FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL})) AS "equipment",
               (SELECT json_object_agg(e.slot, e."instanceData"->'refinementLevel') FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL}) AND e."instanceData"->'refinementLevel' IS NOT NULL) AS "refinement",
@@ -431,6 +433,8 @@ export class TownRosterService {
     return {
       characterId: row.id,
       name: row.name,
+      selectedEmblem: row.selectedEmblem ?? null,
+      profileVersion: Number(row.profileVersion ?? 0),
       level: Number(row.level),
       appearance: row.appearance ?? null,
       sex: row.sex ?? null,
@@ -466,7 +470,7 @@ export class TownRosterService {
       ? await this.characterRepo.query(`SELECT (${shopUntilSql('$1::uuid')}) AS "shopUntil"`, [c.id]).catch(() => [])
       : [];
     return {
-      id: c.id, name: c.name, level: c.level, appearance: c.appearance ?? null, sex: c.sex ?? null, heightCm: c.heightCm ?? null,
+      id: c.id, name: c.name, selectedEmblem: c.selectedEmblem ?? null, profileVersion: c.stateVersion ?? 0, level: c.level, appearance: c.appearance ?? null, sex: c.sex ?? null, heightCm: c.heightCm ?? null,
       lastSeenAt: c.lastSeenAt, dominantHand: c.dominantHand ?? null, equipment, refinement,
       shopTitle: c.shopTitle ?? null, shopUntil: (Array.isArray(shop) ? shop[0]?.shopUntil : null) ?? null,
     };

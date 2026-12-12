@@ -1,7 +1,7 @@
 import { craftOriginFor } from '../town/npc-price-policy';
 import { sessionRecipeMatches } from '../town/recipe-version';
 
-export function projectedGrant(rows: any[], item: any, quantity: number, instanceData: any = null): any[] | null {
+export function projectedGrant(rows: any[], item: any, quantity: number, instanceData: any = null, capacity = 50): any[] | null {
   const projected = rows.map(row => ({ ...row, quantity: Number(row.quantity) }));
   const max = item.stackable ? Math.max(1, Number(item.maxStack ?? 1)) : 1;
   let remaining = quantity;
@@ -12,7 +12,7 @@ export function projectedGrant(rows: any[], item: any, quantity: number, instanc
   }
   while (remaining > 0) {
     const used = new Set(projected.map(row => row.slotIndex));
-    const slotIndex = Array.from({ length: 50 }, (_, i) => i).find(i => !used.has(i));
+    const slotIndex = Array.from({ length: capacity }, (_, i) => i).find(i => !used.has(i));
     if (slotIndex === undefined) return null;
     const add = Math.min(remaining, max);
     projected.push({ itemId: item.id, quantity: add, slotIndex, instanceData }); remaining -= add;
@@ -21,7 +21,7 @@ export function projectedGrant(rows: any[], item: any, quantity: number, instanc
 }
 
 /** Dry-run every pending unit, including exact ingredient provenance and the slots its consumption frees. */
-export function pendingCraftsFit(data: any, rows: any[], character: any): boolean {
+export function pendingCraftsFit(data: any, rows: any[], character: any, capacity = 50): boolean {
   let projected = rows.map(row => ({ ...row, quantity: Number(row.quantity) }));
   for (const [profession, session] of [['cooking', character?.cookingSession], [character?.craftingSession?.profession, character?.craftingSession]] as any[]) {
     if (!session) continue;
@@ -41,7 +41,7 @@ export function pendingCraftsFit(data: any, rows: any[], character: any): boolea
           if (!remaining) break;
         }
       }
-      const next = projectedGrant(projected, data.getItemById(recipe.outputItemId), 1, origin);
+      const next = projectedGrant(projected, data.getItemById(recipe.outputItemId), 1, origin, capacity);
       if (!next) return false;
       projected = next;
     }

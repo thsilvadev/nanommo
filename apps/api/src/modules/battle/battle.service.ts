@@ -1,3 +1,4 @@
+import { getAccountCapacities } from '../character/account-capacity';
 import { deathXpLoss } from '@nanommo/shared';
 import { equipmentElementSnapshot } from '@nanommo/shared';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
@@ -1872,6 +1873,7 @@ export class BattleService {
     if (!Array.isArray(battle.drops) || battle.drops.length === 0) return result;
     const inventoryRepo = manager.getRepository(InventoryItem);
     let inventoryRows = await inventoryRepo.count({ where: { characterId: character.id, location: 'inventory' } });
+    const capacity = (await getAccountCapacities(manager, character.id)).inventory;
     for (const drop of battle.drops) {
       try {
         const quantity = Number(drop.quantity ?? 1);
@@ -1883,7 +1885,7 @@ export class BattleService {
         await this.inventoryService.addItem(character.id, drop.itemId, quantity, 'inventory', drop.instanceData, manager);
         result.granted.push({ itemId: drop.itemId, quantity });
         const nextCount = await inventoryRepo.count({ where: { characterId: character.id, location: 'inventory' } });
-        if (inventoryRows < 50 && nextCount >= 50) result.inventoryBecameFull = true;
+        if (inventoryRows < capacity && nextCount >= capacity) result.inventoryBecameFull = true;
         inventoryRows = nextCount;
         const knownItems = Array.isArray(character.knownItemIds) ? character.knownItemIds : [];
         if (!knownItems.includes(drop.itemId)) character.knownItemIds = [...knownItems, drop.itemId];

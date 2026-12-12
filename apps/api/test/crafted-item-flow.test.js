@@ -18,7 +18,8 @@ const repos=Object.fromEntries(Object.entries(stores).map(([name,rows])=>[name,{
  count:async({where}={})=>rows.filter(r=>matches(r,where)).length,
  create:r=>({id:'new-'+(++serial),...r}),save:async r=>{if(!rows.includes(r))rows.push(r);return r;},remove:async r=>rows.splice(rows.indexOf(r),1)
 }]));
-const manager={getRepository:e=>repos[e.name]};const db={transaction:async work=>work(manager)};
+const query=async (sql,args)=>sql.includes('inventory_extra_slots')?[{inventory_extra_slots:characters.find(c=>c.id===args?.[0])?.inventoryExtra??0,warehouse_extra_slots:0,gambit_extra_pages:0}]:[];
+const manager={getRepository:e=>repos[e.name],query};const db={transaction:async work=>work(manager),query};
 repos.InventoryItem.manager=db;repos.Character.manager=db;
 const battle={withCharacterQueueLock:async(_id,work)=>work(),runFutureCombatMutation:async(_id,work)=>work(),publishItemsObtained:async()=>{}};
 const gateway={publishItemsObtained:async()=>{},publishMailNewItem:async()=>{}};
@@ -83,6 +84,11 @@ const gateway={publishItemsObtained:async()=>{},publishMailNewItem:async()=>{}};
  const compatibleMail=await mail.sendSystemMail('buyer','Merge', '', undefined,{itemId:'mat_bronze_ingot',quantity:1,itemInstanceData:origin});
  await mail.collectAttachments('buyer',compatibleMail.id);
  assert.equal(bags.filter(r=>r.characterId==='buyer').length,50,'full inventory accepts a compatible attachment when the remaining craft still fits');
+ characters.find(c=>c.id==='buyer').inventoryExtra=5;
+ characters.find(c=>c.id==='buyer').craftingSession=null;
+ const expandedMail=await mail.sendSystemMail('buyer','Extra', '', undefined,{itemId:'equip_sword_t1',quantity:1});
+ await mail.collectAttachments('buyer',expandedMail.id);
+ assert.ok(bags.some(r=>r.characterId==='buyer' && r.slotIndex===50),'mail collects into purchased slot');
  const pricing = require('../dist/apps/api/src/modules/town/npc-price-policy');
  assert.equal(pricing.instanceNpcPayment(data, 'food_bread', breadOrigin), 2, 'cooked Bread keeps the catalogue price');
  assert.equal(pricing.instanceNpcPayment(data, 'food_bread', null), 2, 'legacy lots use the same price');

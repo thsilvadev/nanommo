@@ -982,7 +982,7 @@ export class TownCharacter {
   private updatePlate(): void {
     if (this.opts.arena || this.opts.portrait) return; // names are drawn in HTML
     const text = this.opts.npc ? this.entry.name : `${this.entry.name}  Lv ${this.entry.level}`;
-    const key = `${text}|${this.entry.online}|${this.opts.self}`;
+    const key = `${text}|${this.entry.online}|${this.opts.self}|${this.entry.selectedEmblem ?? ""}`;
     if (key === this.plateKey) return;
     this.plateKey = key;
     if (this.plate) {
@@ -1001,6 +1001,12 @@ export class TownCharacter {
     ctx.strokeText(text, 256, 48);
     ctx.fillStyle = this.opts.npc ? '#ffe08a' : this.opts.self ? '#ffd36a' : this.entry.online ? '#ffffff' : '#b8b8c8';
     ctx.fillText(text, 256, 48);
+    if (!this.opts.npc && this.entry.selectedEmblem === 'pre_alpha') {
+      const x = Math.max(23, 256 - ctx.measureText(text).width / 2 - 27);
+      ctx.beginPath(); ctx.arc(x, 48, 20, 0, Math.PI * 2);
+      ctx.fillStyle = '#302344'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#e6c476'; ctx.stroke();
+      ctx.font = 'bold 19px Georgia, serif'; ctx.fillStyle = '#ffe6a2'; ctx.fillText('<α', x, 49);
+    }
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, fog: false });
