@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { Client } = require('pg');
 let migration;
-try { migration = require('../dist/apps/api/src/database/migrations/1801100000000-AccountEntitlements'); } catch (err) { if (err.code !== 'MODULE_NOT_FOUND') throw err; }
+try { migration = require('../dist/apps/api/src/database/migrations/1801300000000-AccountEntitlements'); } catch (err) { if (err.code !== 'MODULE_NOT_FOUND') throw err; }
 assert.ok(migration, 'account entitlement migration must exist');
 (async () => {
   const db = new Client({host:'/tmp', port:55439, user:process.env.USER, database:'postgres'});
@@ -17,7 +17,7 @@ assert.ok(migration, 'account entitlement migration must exist');
     await db.query('CREATE TABLE gambit_pages(id uuid PRIMARY KEY, "characterId" uuid NOT NULL, "slotIndex" integer NOT NULL)');
     await db.query("INSERT INTO users VALUES ('00000000-0000-4000-8000-000000000001'), ('00000000-0000-4000-8000-000000000002')");
     await db.query(`INSERT INTO characters(id,"userId",soul_tokens,"currentMapId") VALUES ('00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001', 375, 'field')`);
-    await new migration.AccountEntitlements1801100000000().up({ query:(sql, args) => db.query(sql,args) });
+    await new migration.AccountEntitlements1801300000000().up({ query:(sql, args) => db.query(sql,args) });
     const rows = (await db.query('SELECT * FROM users ORDER BY id')).rows;
     assert.equal(rows[0].soul_tokens, 375);
     assert.equal(rows[1].soul_tokens, 0);
@@ -49,11 +49,11 @@ assert.ok(migration, 'account entitlement migration must exist');
       await db.query('CREATE TABLE characters(id uuid PRIMARY KEY, "userId" uuid, soul_tokens integer NOT NULL)');
       await db.query('CREATE TABLE gambit_pages(id uuid PRIMARY KEY, "characterId" uuid NOT NULL, "slotIndex" integer NOT NULL)');
       await db.query(`INSERT INTO gambit_pages VALUES ('00000000-0000-4000-8000-000000000020','00000000-0000-4000-8000-000000000003',0), ('00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000003',0)`);
-      await assert.rejects(new migration.AccountEntitlements1801100000000().up({query:(sql,args)=>db.query(sql,args)}), /duplicate Gambit slots/);
+      await assert.rejects(new migration.AccountEntitlements1801300000000().up({query:(sql,args)=>db.query(sql,args)}), /duplicate Gambit slots/);
       assert.equal((await db.query('SELECT count(*)::int AS n FROM gambit_pages')).rows[0].n, 2, 'preflight preserves both pages');
       await db.query('DELETE FROM gambit_pages');
       await db.query(`INSERT INTO characters VALUES ('00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000031',100),('00000000-0000-4000-8000-000000000032','00000000-0000-4000-8000-000000000031',200)`);
-      await assert.rejects(new migration.AccountEntitlements1801100000000().up({query:(sql,args)=>db.query(sql,args)}), /multiple characters per account/);
+      await assert.rejects(new migration.AccountEntitlements1801300000000().up({query:(sql,args)=>db.query(sql,args)}), /multiple characters per account/);
       assert.equal((await db.query('SELECT count(*)::int AS n FROM characters')).rows[0].n,2,'ambiguous balances are not silently combined or discarded');
     } finally { await db.query(`DROP SCHEMA "${duplicateSchema}" CASCADE`); }
     console.log('account-wallet-migration: passed');

@@ -1,6 +1,6 @@
 # Account wallet and Cash Shop migration
 
-Migration `1801100000000-AccountEntitlements` is forward-only. **Do not run it as part of development or without the normal production deployment and backup procedure.** Stop API and workers before schema changes. Deploy the schema and the matching server/client as a coordinated cutover: old code treats `characters.soul_tokens` as authoritative; new code uses `users.soul_tokens`. Do not run old writers after the migration. The old Character column is deliberately retained only for rollback investigation; it is no longer the wallet and must not be copied back over the account balance.
+Migration `1801300000000-AccountEntitlements` is forward-only. **Do not run it as part of development or without the normal production deployment and backup procedure.** Stop API and workers before schema changes. Deploy the schema and the matching server/client as a coordinated cutover: old code treats `characters.soul_tokens` as authoritative; new code uses `users.soul_tokens`. Do not run old writers after the migration. The old Character column is deliberately retained only for rollback investigation; it is no longer the wallet and must not be copied back over the account balance.
 
 Before scheduling the migration, audit the target database read-only:
 

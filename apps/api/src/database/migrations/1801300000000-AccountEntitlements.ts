@@ -1,8 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** Preserve existing character balances on the account and grant the pre-alpha emblem. */
-export class AccountEntitlements1801100000000 implements MigrationInterface {
-  name = 'AccountEntitlements1801100000000';
+export class AccountEntitlements1801300000000 implements MigrationInterface {
+  name = 'AccountEntitlements1801300000000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
     // Never discard authored pages or choose an arbitrary legacy balance.

@@ -1653,7 +1653,7 @@ The live battle view renders floating damage numbers from immutable battle queue
 
 ## Soul Tokens and Oracle respec — 2026-10-29
 
-Soul Tokens belong to the account. Migration `1801100000000-AccountEntitlements` transfers the existing Character balance to its account; a new account receives a one-time 1,000 ST introductory grant on successful first Character creation during pre-alpha/alpha. Recreating a Character does not grant more ST. There is no income, trading, mail, vendor or drop path in this release. The topbar shows a glowing blue-violet square-holed token icon next to Gold.
+Soul Tokens belong to the account. Migration `1801300000000-AccountEntitlements` transfers the existing Character balance to its account; a new account receives a one-time 1,000 ST introductory grant on successful first Character creation during pre-alpha/alpha. Recreating a Character does not grant more ST. There is no income, trading, mail, vendor or drop path in this release. The topbar shows a glowing blue-violet square-holed token icon next to Gold.
 
 The Oracle is declared in `npc_catalog.json` and included in every `type: town` map except Outpost. The API respec endpoint verifies settled Town state and map NPC placement, then uses the BattleService future-combat mutation boundary and a pessimistic Character row lock. It charges 600 Soul Tokens and atomically resets STR/AGI/DEX/VIT/INT/LUK to 5 while refunding the sum of each base attribute above 5 into unspent points. The UI requires confirmation and plays `respec.mp3` only after success. The migration is not run automatically as part of development.
 
