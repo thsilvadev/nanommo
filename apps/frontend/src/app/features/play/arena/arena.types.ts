@@ -20,6 +20,7 @@ export interface ArenaCharacterLook {
 
 export interface ArenaActorDef {
   id: string; team: ArenaTeam; kind: 'character' | 'monster' | 'pet'; name: string;
+  selectedEmblem?: string | null;
   /** Deployment cell at the battle start. */
   start: ArenaCell;
   maxHp: number; maxSp: number; hp: number; sp: number;

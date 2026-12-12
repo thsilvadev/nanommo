@@ -19,6 +19,7 @@ export interface TournamentFighter {
   configured?: boolean;
   onlineAtDraw?: boolean;
   look?: unknown;
+  selectedEmblem?: string | null;
   attributes?: TournamentAttributes;
   actor?: BattleActor;
 }

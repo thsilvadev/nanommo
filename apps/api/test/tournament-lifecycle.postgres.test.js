@@ -22,9 +22,10 @@ async function main() {
   try {
     await database.query('CREATE SCHEMA ' + schema);
     await database.query('CREATE TABLE users (id uuid PRIMARY KEY, soul_tokens int NOT NULL DEFAULT 1000)');
-    await database.query('CREATE TABLE characters (id uuid PRIMARY KEY, "userId" uuid REFERENCES users(id), "stateVersion" int NOT NULL DEFAULT 1)');
+    await database.query('CREATE TABLE characters (id uuid PRIMARY KEY, "userId" uuid REFERENCES users(id), "stateVersion" int NOT NULL DEFAULT 1, selected_emblem varchar(64))');
     await database.query('INSERT INTO users(id) VALUES ($1),($2)', ids);
     await database.query('INSERT INTO characters(id,"userId") VALUES ($1,$1),($2,$2)', ids);
+    await database.query("UPDATE characters SET selected_emblem='pre_alpha' WHERE id=$1", [ids[0]]);
     await database.transaction(manager => new TournamentAlpha1801200000000().up(manager));
     const { TournamentCourtesy1801400000000 } = require('../dist/apps/api/src/database/migrations/1801400000000-TournamentCourtesy');
     const chosen = [...DEFAULT_COURTESY, 'tonic_kombucha', 'super_tonic_sapupema_tea'];
@@ -138,6 +139,22 @@ async function main() {
         assert.ok(['a','b'].includes(running.winner));
         const early = (await service.view(ids[0], -1, opened.id)).match;
         assert.equal(early.actors.length, 10);
+        if (placeWagers && ordinal === 0) {
+          const [cup] = await database.query('SELECT roster FROM tournaments WHERE id=$1', [id]);
+          const actor = cup.roster[0];
+          const [stored] = await database.query('SELECT input FROM tournament_matches WHERE id=$1', [opened.id]);
+          const legacyRoster = [{ ...actor, id: ids[0], kind: 'player' }, ...cup.roster.slice(1)];
+          const legacyInput = { ...stored.input, actors: stored.input.actors.map(row => row.id === actor.id ? { ...row, id: ids[0] } : row) };
+          try {
+            await database.query('UPDATE tournaments SET roster=$2 WHERE id=$1', [id, JSON.stringify(legacyRoster)]);
+            await database.query('UPDATE tournament_matches SET input=$2 WHERE id=$1', [opened.id, JSON.stringify(legacyInput)]);
+            const legacy = (await service.view(ids[0], -1, opened.id)).match.actors.find(row => row.id === ids[0]);
+            assert.equal(legacy.selectedEmblem, 'pre_alpha');
+          } finally {
+            await database.query('UPDATE tournament_matches SET input=$2 WHERE id=$1', [opened.id, JSON.stringify(stored.input)]);
+            await database.query('UPDATE tournaments SET roster=$2 WHERE id=$1', [id, JSON.stringify(cup.roster)]);
+          }
+        }
         assert.ok(early.actors.every(actor => Number.isFinite(actor.moveSpeed)));
         assert.equal(early.tickDurationMs, 500);
         assert.ok(early.events.every(event => event.tick <= early.tick));

@@ -19,6 +19,7 @@ import type { ArenaCharacterLook, ArenaTeam } from './arena.types';
 /** What the runtime needs to draw an actor (from ArenaActorDef, or a walking party member). */
 export interface ArenaActorVisual {
   id: string; team: ArenaTeam; kind: 'character' | 'monster' | 'pet'; name: string;
+  selectedEmblem?: string | null;
   look: ArenaCharacterLook | null; monsterId: string | null;
   /** For the HUD bars (absent for walkers). */
   maxHp?: number; maxSp?: number;

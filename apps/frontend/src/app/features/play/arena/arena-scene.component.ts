@@ -334,7 +334,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
         const maxHp = visual.maxHp ?? 0, maxSp = visual.maxSp ?? 0;
         const own = a.id === self?.id || (!spectator && !party?.party() && a.id === 'character');
         const member = party?.members().find(m => m.characterId === a.id);
-        const emblem = visual.kind === 'character' ? (own ? self?.selectedEmblem : member?.selectedEmblem) : null;
+        const emblem = visual.kind === 'character' ? ((own ? self?.selectedEmblem : member?.selectedEmblem) ?? visual.selectedEmblem) : null;
         const displayName = visual.kind === 'character' ? (own ? self?.name : member?.name) ?? visual.name : visual.name;
         const hud = this.hudView(a.id, displayName, visual.team);
         hud.setIdentity(displayName, emblem ?? null);
@@ -429,7 +429,10 @@ class HudView {
     const identity = `${name}|${emblem ?? ''}`; if (identity === this.identity) return; this.identity = identity;
     this.label.replaceChildren();
     if (emblem === 'pre_alpha') { const icon = document.createElement('img'); icon.src = '/assets/ui/emblems/pre-alpha.svg'; icon.alt = ''; icon.className = 'arena-emblem'; this.label.appendChild(icon); }
-    this.label.appendChild(document.createTextNode(name));
+    const text = document.createElement('span');
+    text.className = 'arena-name-text';
+    text.textContent = name;
+    this.label.appendChild(text);
   }
   update(x: number, y: number, hp: number, sp: number | null, cast: number | null): void {
     const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 1000) / 10}%`;
