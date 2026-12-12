@@ -8,6 +8,11 @@ export interface MigrationHistoryState {
   applicationTablesExist: boolean;
 }
 
+/** Resolve the name stored by TypeORM's MigrationExecutor. */
+export function registeredMigrationNames(dataSource: DataSource): string[] {
+  return dataSource.migrations.map(migration => migration.name || migration.constructor.name);
+}
+
 /**
  * Pure read-only inspection. Do NOT use DataSource.showMigrations() here:
  * TypeORM's implementation creates the migrations table when it is missing.
@@ -22,8 +27,7 @@ export async function inspectMigrationHistory(dataSource: DataSource): Promise<M
       ? (await queryRunner.query(`SELECT "name" FROM "${tableName.replace(/"/g, '""')}"`)).map((row: any) => String(row.name))
       : [];
     const executed = new Set(executedMigrationNames);
-    const registeredMigrationNames = dataSource.migrations.map(migration => String(migration.name)).filter(Boolean);
-    const pendingMigrationNames = registeredMigrationNames.filter(name => !executed.has(name));
+    const pendingMigrationNames = registeredMigrationNames(dataSource).filter(name => !executed.has(name));
     const tableNames = (await queryRunner.getTables()).map(table => table.name);
     const applicationTablesExist = tableNames.some(name =>
       ['users', 'characters', 'inventory_items', 'battle_queue_entries'].includes(name),

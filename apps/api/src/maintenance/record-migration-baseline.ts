@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { AppDataSource } from '../database/data-source';
 import { selectAuditedBaselinePrefix } from '../database/migration-baseline';
+import { registeredMigrationNames } from '../database/migration-safety';
 
 /**
  * Explicit operator-only repair for legacy databases whose schema predates/escaped
@@ -29,8 +30,8 @@ async function main(): Promise<void> {
       if (!['characters','users','inventory_items','battle_queue_entries'].some(name => tables.includes(name))) {
         throw new Error('No recognized application schema tables were found; this baseline repair is only for an existing schema, not fresh database installation.');
       }
-      const prefix = selectAuditedBaselinePrefix(AppDataSource.migrations.map(migration => String(migration.name)), boundary);
-      const names = AppDataSource.migrations.map(migration => String(migration.name));
+      const names = registeredMigrationNames(AppDataSource);
+      const prefix = selectAuditedBaselinePrefix(names, boundary);
       if (prefix.some(migration => !names.includes(migration.name))) throw new Error('Selected migration prefix does not match TypeORM-registered names.');
 
       // Only after all read-only guards pass does this command create/write the
