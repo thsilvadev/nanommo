@@ -9,6 +9,7 @@ import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { IdleChatComponent } from '../idle-chat.component';
 import { arenaScene } from '../arena/arena-phase';
 import type { ArenaBattle, ArenaCharacterLook, ArenaEvent } from '../arena/arena.types';
+import { TOURNAMENT_DELAY_MS, TOURNAMENT_TAIL_MS, steadyOffset, withoutSpoilers } from './tournament-playback';
 import type { ArenaRuntimeHandle, ArenaActorVisual } from '../arena/arena-runtime';
 
 @Component({
@@ -41,6 +42,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private runtime?: ArenaRuntimeHandle;
   private creatingRuntime = false;
   private offset = 0;
+  private clockSet = false;
 
   ngOnInit() {
     void this.catalog.load();
@@ -59,7 +61,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.fetching = true;
     try {
       // A full match is requested upon reconnect or on the first response after a match changes.
-      const next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${this.tick}`));
+      let next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${this.tick}`));
       if (this.destroyed) return;
       if (next.match?.id !== this.battleId) {
         this.battleId = next.match?.id ?? '';
@@ -70,14 +72,18 @@ export class TournamentComponent implements OnInit, OnDestroy {
         }
         this.tick = -1;
       }
+      if (next.now) { this.offset = steadyOffset(this.clockSet ? this.offset : null, Date.parse(next.now) - Date.now()); this.clockSet = true; }
+      // The last events arrive with the result.
+      const lastEvents: ArenaEvent[] = next.match?.events ?? [];
+      const tick = next.match?.tick;
+      next = withoutSpoilers(next, this.state, Date.now() + this.offset);
       this.state = next;
       if (typeof next.balanceVersion === 'number' && this.character.character()?.soulTokens !== next.balance) {
         this.character.applyPatch({ soulTokens: next.balance, stateVersion: next.balanceVersion });
       }
-      if (next.now) this.offset = Date.parse(next.now) - Date.now();
       if (next.match?.phase === 'playing') {
-        this.events.push(...next.match.events);
-        this.tick = next.match.tick;
+        this.events.push(...lastEvents);
+        this.tick = tick ?? this.tick;
         await this.drawBattle(next);
       } else {
         this.runtime?.setActive(false);
@@ -112,7 +118,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const match = state.match;
     const fighters = [...state.roster, ...(state.defending ?? [])];
     const battle: ArenaBattle = {
-      id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.deadline), tickMs: 500,
+      id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.deadline) + TOURNAMENT_TAIL_MS, tickMs: 500,
       selfId: '', mapId: '', tournament: true, outcome: null, flee: null, events: [...this.events],
       actors: match.actors.map((actor: any) => {
         const fighter = fighters.find(row => row.id === actor.id);
@@ -129,7 +135,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     };
     this.runtime.setSource(nowMs => ({
       region: 'green_grounds', visuals, scene: arenaScene({
-        nowMs: Math.min(nowMs + this.offset - 600, battle.endAtMs - 1), current: battle, previous: null,
+        nowMs: Math.min(nowMs + this.offset - TOURNAMENT_DELAY_MS, battle.endAtMs - 1), current: battle, previous: null,
         next: null, nextStartAtMs: null, party: [], selfId: '', gatherAtMs: null,
       }),
     }));

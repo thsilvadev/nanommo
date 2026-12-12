@@ -375,8 +375,10 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           startedAt: match.started_at,
           actors: match.phase === 'playing' ? match.input.actors.map(({ id, team, position, name, snapshot }) =>
             ({ id, team, position, name, hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp })) : undefined,
-          events: match.phase === 'playing' ? match.result.events.filter(event => event.tick > afterTick && event.tick <= elapsed) : [],
-          tick: match.phase === 'playing' ? elapsed : undefined,
+          // Whoever was watching also gets the last moments once the match is settled: a poll can miss them.
+          events: match.phase === 'playing' || (match.phase === 'result' && afterTick >= 0) ?
+            match.result.events.filter(event => event.tick > afterTick && event.tick <= elapsed) : [],
+          tick: match.phase === 'playing' || match.phase === 'result' ? elapsed : undefined,
         };
       }
       const wallet = (await manager.query('SELECT soul_tokens,"stateVersion" FROM characters WHERE id=$1', [characterId]))[0];
