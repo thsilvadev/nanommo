@@ -8,9 +8,9 @@
       <button [class.active]="is('/play/character')" (click)="goCharacter()">Character <img *ngIf="hasAttributePoints()||hasMasteryPoints()||hasGambitDiscoveries()" class="nav-notification-dot" src="/assets/ui/notification_dot.png" alt="New available progression"></button>
       <button [class.active]="is('/play/battle-logs')"
         (click)="go('/play/battle-logs')">Battle Logs</button>
-      <button class="cash-shop-tab" [class.active]="is('/play/cash-shop')" (click)="go('/play/cash-shop')">✦ {{localeService.t('Cash Shop')}}</button>
-      <button (click)="go('/tournament')">Tournament</button>
+      <button class="cash-shop-tab" [class.active]="is('/play/cash-shop')" (click)="go('/play/cash-shop')">{{localeService.t('Cash Shop')}}</button>
       <button [class.active]="is('/play/market')" (click)="go('/play/market')">Market</button>
+      <button class="tournament-tab" (click)="go('/tournament')">Tournament</button>
     </nav>
     <div class="top-character" *ngIf="character.character() as c">
       <div class="avatar-mini">{{c.name.slice(0,1).toUpperCase()}}</div>
