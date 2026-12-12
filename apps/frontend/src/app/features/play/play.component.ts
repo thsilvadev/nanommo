@@ -47,6 +47,7 @@ export function partyEventReads(payload: any): { snapshot: boolean; state: boole
 
 @Component({
     selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, LoginMusicControlComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, ConnectionTipComponent],
+    providers: [ArenaMonsterWarmup, CharacterFaceService],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
 })
 export class PlayComponent implements OnInit, OnDestroy {

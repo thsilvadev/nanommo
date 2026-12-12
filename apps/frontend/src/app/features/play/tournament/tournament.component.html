@@ -23,16 +23,16 @@
     </div>
     <p *ngIf="match.phase === 'betting'">Apostas fecham em {{seconds(match.deadline)}} s</p>
     <p *ngIf="match.phase === 'simulating'">Preparando a batalha…</p>
-    <p *ngIf="match.wager as wager">Sua aposta: {{wager.amount}} no time {{(wager.side === 'a' ? match.sideA : match.sideB) | titlecase}}<span *ngIf="wager.payout !== null"> · Retorno: {{wager.payout}}</span></p>
-    <p *ngIf="match.winner">Vencedor: {{(match.winner === 'a' ? match.sideA : match.sideB) | titlecase}}</p>
+    <p *ngIf="match.wager as wager">Sua aposta: {{wager.amount}} no time {{(wager.side === 'a' ? match.sideA : match.sideB) | titlecase}}<span *ngIf="wager.payout !== null && !resultPending"> · Retorno: {{wager.payout}}</span></p>
+    <p *ngIf="match.winner && !resultPending">Vencedor: {{(match.winner === 'a' ? match.sideA : match.sideB) | titlecase}}</p>
     <p *ngIf="match.phase === 'cancelled'">Partida cancelada. Apostas devolvidas.</p>
   </div>
 
   <details *ngIf="state?.bracket?.length">
     <summary>Chave</summary>
-    <div *ngFor="let round of state.bracket">
+    <div *ngFor="let round of state.bracket; last as current">
       {{round.sideA | titlecase}} × {{round.sideB | titlecase}}
-      <strong *ngIf="round.winner"> · {{(round.winner === 'a' ? round.sideA : round.sideB) | titlecase}}</strong>
+      <strong *ngIf="round.winner && !(current && resultPending)"> · {{(round.winner === 'a' ? round.sideA : round.sideB) | titlecase}}</strong>
     </div>
   </details>
 
@@ -44,7 +44,7 @@
     }
   }
 
-  <section *ngIf="state?.preparation as prep" class="preparation">
+  <section *ngIf="catalogReady && state?.preparation as prep" class="preparation">
     <h3>Seu personagem</h3>
     <p *ngIf="prep.locked">Configuração confirmada.</p>
     <ng-container *ngIf="!prep.locked">

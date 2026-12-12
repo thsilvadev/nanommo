@@ -199,6 +199,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.floor?.material.dispose();
     for (const c of this.cleanups) c();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 
@@ -221,9 +222,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       const light = arenaLight(input.region);
       this.hemi.color.set(light.sky); this.hemi.groundColor.set(light.ground); this.hemi.intensity = light.hemi;
       this.sun.color.set(light.sun); this.sun.intensity = light.sunIntensity;
-      const background = light.background ?? ARENA_SKY_COLOR;
-      (this.scene.background as THREE.Color).set(background);
-      this.scene.fog = light.fog ? new THREE.Fog(background, light.fog.near, light.fog.far) : null;
+      if (!this.floor) {
+        const background = light.background ?? ARENA_SKY_COLOR;
+        (this.scene.background as THREE.Color).set(background);
+        this.scene.fog = light.fog ? new THREE.Fog(background, light.fog.near, light.fog.far) : null;
+      }
     }
 
     // Views: create for new actors, drop the ones that left the frame.
@@ -267,6 +270,8 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
     const framed = frameCells(cells, this.camera.aspect, scene.origin);
+    // Leave room for the spectator HUD on fighters standing at the edges of the square.
+    if (this.floor) framed.distance *= 1.18;
     // The player's zoom: towards the focused fighter, or their own character when that one is down.
     const focused = living.find((a) => a.id === this.view.focusId) ?? living.find((a) => a.id === this.view.selfId) ?? null;
     const zoomed = this.view.zoom > 0 && !!focused;

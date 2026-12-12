@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, effect, inject, signal, untracked } from '@angular/core';
 import type { CharacterAppearance, Sex } from '@nanommo/shared';
 import { CharacterStore } from '../../../core/game.store';
 import { isWebglAvailable } from '../../../shared/character-viewer/appearance-catalog';
@@ -27,7 +27,10 @@ export class CharacterFaceService {
   private renderedKey: string | null = null;
   private rendering: Promise<void> | null = null;
 
+  private destroyed = false;
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
     // A new look after loading (the creator, a barber): render it once.
     effect(() => {
       const look = this.look();
@@ -47,7 +50,7 @@ export class CharacterFaceService {
 
   private ensure(look: FaceLook): Promise<void> {
     const key = this.keyOf(look);
-    if (key === this.renderedKey) return Promise.resolve();
+    if (this.destroyed || key === this.renderedKey) return Promise.resolve();
     if (this.rendering) return this.rendering.then(() => this.ensure(look));
     this.renderedKey = key;
     const stored = this.read();
@@ -69,11 +72,12 @@ export class CharacterFaceService {
 
   private async waitForLook(waitMs: number): Promise<FaceLook | null> {
     const until = Date.now() + waitMs;
-    for (;;) {
+    while (!this.destroyed) {
       const look = untracked(() => this.look());
       if (look || Date.now() >= until) return look;
       await new Promise((r) => setTimeout(r, 50));
     }
+    return null;
   }
 
   private keyOf(look: FaceLook): string {

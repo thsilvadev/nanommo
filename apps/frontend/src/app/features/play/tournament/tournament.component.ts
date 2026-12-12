@@ -44,7 +44,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private preparationId = '';
   private playback: TournamentPlayback | null = null;
   arena: TournamentArena | null = null;
-  private catalogReady = false;
+  protected catalogReady = false;
+  private catalogLoading = false;
   private offset = 0;
   private pollTiming = { sentAt: 0, receivedAt: 0 };
   readonly spectator: ArenaSpectatorSource = {
@@ -62,11 +63,6 @@ export class TournamentComponent implements OnInit, OnDestroy {
   ngOnInit() {
     void this.loginMusic.fadeOut(500);
     void this.notifications.syncExistingSubscription();
-    void this.catalog.load().then(() => {
-      if (this.destroyed) return;
-      this.catalogReady = true;
-      this.prepareArena();
-    }).catch(error => { if (!this.destroyed) this.showError(error); });
     this.onVisibilityChange();
   }
 
@@ -91,6 +87,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   async refresh() {
     if (this.fetching || this.destroyed) return;
+    this.loadCatalog();
     this.fetching = true;
     try {
       const sentAt = performance.now();
@@ -112,17 +109,37 @@ export class TournamentComponent implements OnInit, OnDestroy {
         this.playback.receive(match.tick, match.events, serverNow, sentAt, receivedAt);
         if (match.phase === 'result' && this.playback.finished(receivedAt)) this.releaseArena();
       }
-      if (next.preparation && next.id !== this.preparationId) {
-        this.preparationId = next.id;
-        this.gear = Object.fromEntries(next.preparation.gear.map((row: any) => [row.slot, row.id]));
-        const selected = next.preparation.courtesy as string[];
-        const potions = selected.filter(id => this.category(id) === 'potions');
-        this.courtesy = [potions[0] ?? '', potions[1] ?? '', selected.find(id => this.category(id) === 'tonics') ?? '',
-          selected.find(id => this.category(id) === 'super_tonics') ?? ''];
-      }
+      this.restorePreparation();
     } catch (error) {
       if (!this.destroyed && !this.state) this.showError(error);
     } finally { this.fetching = false; }
+  }
+
+  protected get resultPending(): boolean {
+    return this.state?.match?.phase === 'result' && !!this.arena;
+  }
+
+  private loadCatalog() {
+    if (this.catalogReady || this.catalogLoading) return;
+    this.catalogLoading = true;
+    void this.catalog.load().then(() => {
+      if (this.destroyed) return;
+      this.catalogReady = true;
+      this.prepareArena();
+      this.restorePreparation();
+    }).catch(error => { if (!this.destroyed) this.showError(error); })
+      .finally(() => { this.catalogLoading = false; });
+  }
+
+  private restorePreparation() {
+    const next = this.state;
+    if (!this.catalogReady || !next?.preparation || next.id === this.preparationId) return;
+    this.preparationId = next.id;
+    this.gear = Object.fromEntries(next.preparation.gear.map((row: { slot: string; id: string }) => [row.slot, row.id]));
+    const selected: string[] = next.preparation.courtesy;
+    const potions = selected.filter(id => this.category(id) === 'potions');
+    this.courtesy = [potions[0] ?? '', potions[1] ?? '', selected.find(id => this.category(id) === 'tonics') ?? '',
+      selected.find(id => this.category(id) === 'super_tonics') ?? ''];
   }
 
   private prepareArena() {

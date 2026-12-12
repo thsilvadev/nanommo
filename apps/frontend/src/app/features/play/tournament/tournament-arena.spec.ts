@@ -24,7 +24,7 @@ describe('tournament arena', () => {
     event(6, 'knight', 'knight', 'use_item', { healAmount: 14 }),
   ];
   const bow = {
-    id: 'archer', gear: [{ slot: 'offHand', itemId: 'bow', instanceData: { refinement: 4 } }],
+    id: 'archer', gear: [{ slot: 'offHand', itemId: 'bow', instanceData: { refinementLevel: 4 } }],
     look: { sex: 'male' as const, heightCm: 178, appearance: defaultAppearance(), dominantHand: 'left' as const },
   };
   const build = () => tournamentArena(match, [bow], () => ({ weaponType: 'bow' }));
@@ -32,6 +32,7 @@ describe('tournament arena', () => {
   it('draws a team B bow and caster from the authoritative timeline without a participant identity', () => {
     const arena = build();
     expect(arena.visuals.get('archer')?.look?.offHandType).toBe('bow');
+    expect(arena.visuals.get('archer')?.look?.refinement?.offHand).toBe(4);
     expect(arena.battle.actors.find(a => a.id === 'archer')?.moveSpeed).toBe(135);
     const frame = tournamentFrame(arena, events, now + 1900).scene.frame;
     expect(frame.actors.find(a => a.id === 'archer')?.projectile?.toId).toBe('knight');
