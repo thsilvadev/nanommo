@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+// Every skill, battle item, status and long-range basic attack of the catalogues must have a recipe
+// in apps/frontend/src/app/features/play/arena/vfx/vfx-recipes.ts. Guide: VISUAL_EFFECTS.md.
+// Runs before the frontend build: a new skill without a visual does not ship.
+const fs = require('node:fs');
+const path = require('node:path');
+const { createRequire } = require('node:module');
+
+const root = path.resolve(__dirname, '..');
+const ts = createRequire(path.join(root, 'apps/frontend/package.json'))('typescript');
+const recipesFile = path.join(root, 'apps/frontend/src/app/features/play/arena/vfx/vfx-recipes.ts');
+const read = (name) => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
+
+function loadRecipes() {
+  const { outputText } = ts.transpileModule(fs.readFileSync(recipesFile, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+  const module = { exports: {} };
+  new Function('module', 'exports', outputText)(module, module.exports);
+  return module.exports;
+}
+
+const vfx = loadRecipes();
+const trees = read('skill_trees.json');
+const skills = [...Object.values(trees.trees).flat(), ...trees.monsterSkills, ...trees.legacySkills];
+const statuses = read('status_effects.json').statusEffects;
+const items = read('items.json').consumables;
+const monsters = read('monsters.json').monsters;
+const problems = [];
+const bad = (text) => problems.push(text);
+const list = (value) => Array.isArray(value) && value.length > 0;
+
+/** Same ids on both sides: nothing missing, nothing left over from something removed. */
+function sameIds(what, ids, table) {
+  for (const id of ids) if (!Object.hasOwn(table, id)) bad(`${what} "${id}" has no recipe`);
+  for (const id of Object.keys(table)) if (!ids.includes(id)) bad(`${what} recipe "${id}" is for something that is not in the catalogue`);
+}
+function checkPieces(where, pieces) {
+  for (const piece of pieces ?? []) {
+    if (piece.tile !== undefined && !vfx.VFX_TILES.includes(piece.tile)) bad(`${where}: unknown tile "${piece.tile}"`);
+    if (piece.color !== undefined && !vfx.VFX_PALETTE[piece.color]) bad(`${where}: unknown colour "${piece.color}"`);
+  }
+}
+function checkRecipe(where, recipe) {
+  if (!recipe) return;
+  if (!vfx.VFX_PALETTE[recipe.color]) bad(`${where}: unknown colour "${recipe.color}"`);
+  const shows = ['cast', 'impact', 'self', 'proc', 'splash'].some((beat) => list(recipe[beat])) || recipe.travel || recipe.area;
+  if (!shows && !recipe.none) bad(`${where}: shows nothing (say why in "none")`);
+  for (const beat of ['cast', 'impact', 'self', 'proc', 'splash']) checkPieces(`${where}.${beat}`, recipe[beat]);
+  checkPieces(`${where}.area`, recipe.area?.pieces);
+  if (recipe.travel && recipe.travel.tile !== 'arrow') checkPieces(`${where}.travel`, [recipe.travel]);
+}
+
+sameIds('skill', skills.map((s) => s.id), vfx.SKILL_VFX);
+sameIds('status', statuses.map((s) => s.id), vfx.STATUS_VFX);
+sameIds('consumable', items.map((i) => i.id), vfx.ITEM_VFX);
+
+for (const skill of skills) {
+  const recipe = vfx.SKILL_VFX[skill.id];
+  if (!recipe) continue;
+  const where = `skill "${skill.id}"`;
+  checkRecipe(where, recipe);
+  const effect = skill.effect ?? {};
+  const radius = Number(effect.areaRadius ?? 0), center = effect.areaCenter ?? 'caster';
+  if (radius > 0 && !recipe.area && !recipe.splash && !recipe.impact) bad(`${where}: hits an area but the extra foes show nothing ("area", "splash" or "impact")`);
+  if (recipe.area && (recipe.area.radius !== radius || recipe.area.center !== center)) bad(`${where}: the recipe shows ${recipe.area.center}/${recipe.area.radius}, the catalogue hits ${center}/${radius}`);
+  if (skill.ranged === true && skill.target !== 'self' && !recipe.travel && !recipe.noTravel && !recipe.none) bad(`${where}: reaches ${skill.maxRange} cells with nothing flying (add "travel", or say why in "noTravel")`);
+}
+for (const [id, recipe] of Object.entries(vfx.ITEM_VFX)) checkRecipe(`consumable "${id}"`, recipe);
+for (const [id, recipe] of Object.entries(vfx.BASIC_ATTACK_VFX)) {
+  checkRecipe(`basic attack "${id}"`, recipe);
+  if (!['melee', 'bow'].includes(id) && !monsters.some((m) => m.id === id)) bad(`basic attack "${id}" is for a monster that does not exist`);
+}
+for (const monster of monsters) if (Number(monster.basicAttackRange ?? 1) > 1 && !vfx.BASIC_ATTACK_VFX[monster.id]?.travel) bad(`monster "${monster.id}" attacks from ${monster.basicAttackRange} cells with nothing flying`);
+for (const [id, status] of Object.entries(vfx.STATUS_VFX)) {
+  if (!vfx.VFX_PALETTE[status.color]) bad(`status "${id}": unknown colour "${status.color}"`);
+  if (!list(status.aura) && !status.body) bad(`status "${id}": nothing shows while it lasts ("aura" or "body")`);
+  for (const beat of ['aura', 'tick', 'end']) checkPieces(`status "${id}".${beat}`, status[beat]);
+}
+
+if (problems.length) {
+  console.error(`Visual effects: ${problems.length} problem(s). Guide: VISUAL_EFFECTS.md\n- ${problems.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`Visual effects OK: ${skills.length} skills, ${items.length} consumables, ${statuses.length} statuses, ${Object.keys(vfx.BASIC_ATTACK_VFX).length} basic attacks`);
