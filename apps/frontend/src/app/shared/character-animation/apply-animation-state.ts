@@ -22,7 +22,7 @@ export interface AnimatedBody {
 }
 
 /** Background loops, phased by the absolute clock. */
-const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint'] as const;
+const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Dance'] as const;
 /** Full-body layers that take over from the loop. `Stun` is played on the Damage2 action. */
 const OVERLAYS = ['Attack', 'Dead', 'Gather', 'CastStart', 'CastLoop', 'Stun', 'Kneel'] as const;
 const HITS = ['Damage', 'Damage2'] as const;
@@ -52,7 +52,8 @@ export function applyAnimationState(body: AnimatedBody, state: AnimationState, n
 
   const loops = LOOPS.filter(has);
   const base = has(state.base) ? state.base : LOOP_FALLBACK[state.base] ?? 'Idle';
-  for (const name of loops) action(name).time = ((t / 1000) % duration(name) + duration(name)) % duration(name);
+  const loopTime = (t + (state.loopOffsetMs ?? 0)) / 1000;
+  for (const name of loops) action(name).time = (loopTime % duration(name) + duration(name)) % duration(name);
 
   let overlay: string | null = null;
   if (state.oneShot) {

@@ -15,11 +15,11 @@ export const OVERLAY_CLIPS = ['Attack', 'Dead', 'CastStart', 'CastLoop'] as cons
 /** Flinches, blended over whatever plays. */
 export const HIT_CLIPS = ['Damage', 'Damage2'] as const;
 export const CLIP_NAMES: string[] = [...BASE_CLIPS, ...OVERLAY_CLIPS, ...HIT_CLIPS];
-/** Town-only emotes (/dance, /sit): loaded with the library, played by the town scene, never by the rig. */
-export const TOWN_CLIPS = ['Dance', 'SitDown', 'Sit'] as const;
+/** Sitting emotes used only by the town scene. */
+export const TOWN_CLIPS = ['SitDown', 'Sit'] as const;
 /** Battle-arena clips: optional (older animation files lack them); bodies get actions when present. */
 export const ARENA_CLIPS = ['Sprint', 'Gather'] as const;
-export const ANIMATED_CLIPS: string[] = [...CLIP_NAMES, ...ARENA_CLIPS];
+export const ANIMATED_CLIPS: string[] = [...CLIP_NAMES, ...ARENA_CLIPS, 'Dance'];
 export const LIBRARY_CLIPS: string[] = [...ANIMATED_CLIPS, ...TOWN_CLIPS];
 /** Clips authored right-handed (sword arm, casting arm), mirrored for left-handed characters. */
 export const MIRRORED_CLIPS = ['Attack', 'CombatIdle', 'CastStart', 'CastLoop'];
@@ -179,7 +179,7 @@ export function prepareBody(sex: Sex, root: THREE.Object3D, sourceClips: THREE.A
   // clock and decides its weight, so the mixer never advances anything by itself.
   const makeAction = (clip: THREE.AnimationClip) => {
     const action = mixer.clipAction(clip);
-    if (!(BASE_CLIPS as readonly string[]).includes(clip.name) && clip.name !== 'Sprint') {
+    if (!(BASE_CLIPS as readonly string[]).includes(clip.name) && clip.name !== 'Sprint' && clip.name !== 'Dance') {
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true; // Dead (and every one-shot) holds its last frame
     }

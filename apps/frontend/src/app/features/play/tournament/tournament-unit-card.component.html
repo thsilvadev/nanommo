@@ -1,0 +1,58 @@
+<ng-template #identity>
+  <span class="face">
+    @if (portrait(); as url) { <img [src]="url" alt=""> }
+    @else { <span aria-hidden="true">{{ fighter().name.charAt(0) }}</span> }
+  </span>
+  <span class="identity">
+    <strong [class.bot]="fighter().kind === 'bot'">{{ fighter().name }}</strong>
+    <span class="weapon"> – {{ weapons() }}</span>
+    @if (fighter().locked) { <small>Confirmado</small> }
+  </span>
+</ng-template>
+@if (!focused() && fighter().gear) {
+  <button type="button" class="heading" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+    <ng-container [ngTemplateOutlet]="identity" /><span class="disclosure" aria-hidden="true">{{ expanded() ? '▴' : '▾' }}</span>
+  </button>
+} @else {
+  <div class="heading" [class.focused]="focused()"><ng-container [ngTemplateOutlet]="identity" /></div>
+}
+@if (focused() || expanded()) {
+  <section class="build" [attr.aria-label]="'Build de ' + fighter().name">
+    @if (fighter().attributes; as attributes) {
+      <dl class="attributes">
+        @for (stat of attributes | keyvalue; track stat.key) { <div><dt>{{ stat.key | uppercase }}</dt><dd>{{ stat.value }}</dd></div> }
+      </dl>
+    }
+    @if (fighter().gear) {
+      <div class="icons" aria-label="Equipamento">
+        @for (slot of equipment(); track slot.id) {
+          <span [attr.data-slot]="slot.id" [title]="slot.label + ' · ' + slot.name" [class.empty]="slot.empty">
+            <img [src]="slot.icon" [alt]="slot.label + ' · ' + slot.name">
+          </span>
+        }
+      </div>
+    }
+    @if (courtesy().length) {
+      <div class="icons" aria-label="Consumíveis por batalha">
+        @for (item of courtesy(); track $index) {
+          <span [title]="item.name + ' ×' + item.uses"><img [src]="item.icon" [alt]="item.name"><b>×{{item.uses}}</b></span>
+        }
+      </div>
+    }
+    @if (skills().length) {
+      <div class="icons skills" aria-label="Habilidades">
+        @for (skill of skills(); track skill.id) {
+          <span [attr.data-skill]="skill.id" [title]="skill.name + ' · Nível ' + skill.rank">
+            <img [src]="'/assets/ui/skill-icons/' + skill.id + '.svg'" [alt]="skill.name">
+            @if (skillTimers().get(skill.id); as cooldown) {
+              <i class="shade" [style.height.%]="cooldown.fraction * 100" aria-hidden="true"></i>
+              <small class="remaining" aria-label="Tempo de recarga">{{ cooldown.seconds }}s</small>
+            }
+            <b>{{ skill.rank }}</b>
+          </span>
+        }
+      </div>
+    }
+    @if (focused() && otherTimers().length) { <app-combat-timers [timers]="otherTimers()" /> }
+  </section>
+}

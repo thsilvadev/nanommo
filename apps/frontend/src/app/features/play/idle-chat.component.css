@@ -4,3 +4,12 @@
 .chat-row.journal-row span{white-space:pre-line}
 
 .chat-row.tournament-row span { color: #8abcf7; }
+
+:host(.arena-chat) .idle-chat {
+  min-height:0; height:clamp(124px,17dvh,158px); max-height:none;
+  background:linear-gradient(0deg,#100d0bef, #100d0bb8 60%, #100d0b74);
+  border-color:#c8af854d; text-shadow:0 1px 2px #000;
+}
+:host(.arena-chat) .chat-heading { flex-wrap:wrap; flex-basis:auto; gap:2px 6px; }
+:host(.arena-chat) .chat-title-group { gap:4px; }
+:host(.arena-chat) .chat-row { min-height:21px; }

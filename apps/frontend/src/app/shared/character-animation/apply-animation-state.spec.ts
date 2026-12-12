@@ -3,11 +3,11 @@ import { applyAnimationState, KNEEL_HOLD_SECONDS, STUN_HOLD_SECONDS, type Animat
 import { CLIP_SECONDS, type AnimationState } from './animation-state';
 
 const LENGTHS: Record<string, number> = {
-  Idle: 2.5, Walk: 1.333, CombatIdle: 1.667, Sprint: 0.667,
+  Dance: 4, Idle: 2.5, Walk: 1.333, CombatIdle: 1.667, Sprint: 0.667,
   Attack: CLIP_SECONDS.Attack, Dead: CLIP_SECONDS.Dead, Gather: 5.2, CastStart: 0.533, CastLoop: 2.1,
   Damage: CLIP_SECONDS.Damage, Damage2: CLIP_SECONDS.Damage2,
 };
-const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint'];
+const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Dance'];
 
 /** A one-bone skeleton with one rotation track per clip, built like body-asset.ts builds its actions. */
 function makeBody(names = Object.keys(LENGTHS)): AnimatedBody {
@@ -45,6 +45,13 @@ describe('applyAnimationState', () => {
     const body = makeBody();
     applyAnimationState(body, { base: 'Sprint' }, 10_000);
     expect(weight(body, 'Sprint')).toBeCloseTo(1, 6);
+  });
+
+  it('phases the champion dance independently on each body', () => {
+    const body = makeBody();
+    applyAnimationState(body, { base: 'Dance', loopOffsetMs: 750 }, 4000);
+    expect(weight(body, 'Dance')).toBeCloseTo(1, 6);
+    expect(time(body, 'Dance')).toBeCloseTo(0.75, 6);
   });
 
   it('oneShot Attack at its middle plays the middle of the clip', () => {
