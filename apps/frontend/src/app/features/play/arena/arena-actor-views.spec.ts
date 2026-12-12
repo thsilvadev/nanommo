@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ArenaActorView, ArenaTint } from './arena-actor-views';
+import { ArenaActorView, ArenaTint, arenaPulse } from './arena-actor-views';
 import type { ArenaActorFrame } from './arena-actions';
 import type { TownCharacterFactory } from '../town-scene/town-character';
 import { gearMaterial } from '../../../shared/character-viewer/gear-merge';
@@ -81,15 +81,38 @@ describe('ArenaTint (hit flash and exit fade)', () => {
   });
 });
 
+describe('statuses on the body', () => {
+  it('Rage glows white once a second, and steadily when the system asks for less motion', () => {
+    expect(arenaPulse(0)).toBeCloseTo(0.75, 5);
+    expect(arenaPulse(500)).toBeCloseTo(0, 5);
+    expect(arenaPulse(1000)).toBeCloseTo(0.75, 5);
+    expect(arenaPulse(0, true)).toBe(arenaPulse(500, true));
+    expect(arenaPulse(0, true)).toBeGreaterThan(0.2);
+  });
+});
+
 describe('ArenaActorView flyers', () => {
   const frame = (over: Partial<ArenaActorFrame> = {}): ArenaActorFrame => ({
     id: 'bee', column: 5, row: 5, facing: -1, moving: null, hp: 10, sp: 0, statuses: [], statusSinceMs: {}, deadAtMs: null, fleeing: null,
-    anim: { base: 'CombatIdle' }, cast: null, projectile: null, ...over,
+    anim: { base: 'CombatIdle' }, cast: null, ...over,
   });
   const view = (monsterId: string) => new ArenaActorView(
     { id: 'bee', team: 'b', kind: 'monster', name: 'Bee', look: null, monsterId },
     null as unknown as TownCharacterFactory, new Promise(() => undefined),
   );
+
+  it('Freeze climbs the body with its stacks and melts away with them', () => {
+    const v = view('mon_gravelhorn');
+    const freeze = (stacks: number) => frame({ effects: stacks ? [{ id: 'freeze', stacks, sinceMs: 0, expiresAtMs: null }] : [] });
+    const heights = [1, 2, 3, 4].map((n) => { v.update(freeze(n), 1000 + n, []); return v.iceHeight(); });
+    expect(heights[0]).toBeGreaterThan(0);
+    expect(heights[1]).toBeGreaterThan(heights[0]);
+    expect(heights[2]).toBeGreaterThan(heights[1]);
+    expect(heights[3]).toBe(heights[2]);
+    v.update(freeze(0), 2000, []);
+    expect(v.iceHeight()).toBe(0);
+    v.dispose();
+  });
 
   it('teleport: a blue light column rises from the feet to the top of the view, and goes away after', () => {
     const v = view('mon_gravelhorn');
@@ -131,7 +154,7 @@ describe('ArenaActorView flyers', () => {
 describe('ArenaActorView loading', () => {
   const frame: ArenaActorFrame = {
     id: 'm', column: 5, row: 5, facing: -1, moving: null, hp: 10, sp: 0, statuses: [], statusSinceMs: {}, deadAtMs: null, fleeing: null,
-    anim: { base: 'CombatIdle' }, cast: null, projectile: null,
+    anim: { base: 'CombatIdle' }, cast: null,
   };
   /** Visible meshes of the model itself (not the blob shadow or the cast ring, which are planes/rings). */
   const bodyMeshes = (view: ArenaActorView) => {

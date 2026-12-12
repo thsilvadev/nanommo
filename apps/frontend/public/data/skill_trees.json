@@ -305,8 +305,8 @@
           "rank": 5
         },
         "spCost": 100,
-        "description": "100 SP per rank; MATK + 50 per rank; 8 second cast; 50% Burn chance (source MATK / 5 damage every 5 seconds).",
-        "effectDescription": "100 SP per rank; MATK + 50 per rank; 8 second cast; 50% Burn chance (source MATK / 5 damage every 5 seconds).",
+        "description": "100 SP per rank; MATK + 50 per rank to the target and every foe around it (3×3); 8 second cast; 50% Burn chance on each foe hit (source MATK / 5 damage every 5 seconds).",
+        "effectDescription": "100 SP per rank; MATK + 50 per rank to the target and every foe around it (3×3); 8 second cast; 50% Burn chance on each foe hit (source MATK / 5 damage every 5 seconds).",
         "requiresWeaponEquipped": "staff",
         "spCostPerRank": 100,
         "baseCastTicks": 16,
@@ -319,7 +319,10 @@
           "type": "magic_damage",
           "base": "matk",
           "flatPerRank": 50,
-          "burnChance": 0.5
+          "burnChance": 0.5,
+          "areaRadius": 1,
+          "areaCenter": "target",
+          "areaStatus": "all"
         },
         "element": "fire"
       }
@@ -515,10 +518,13 @@
     {
       "id": "monster_skill_stun",
       "name": "Ground Slam",
+      "description": "Slams the ground: 1.2× ATK physical damage to every foe around the caster (3×3); stuns the main target for 5 seconds.",
+      "locales": { "pt-BR": { "description": "Golpeia o chão: dano físico de 1,2× ATK em todos os inimigos ao redor (3×3); atordoa o alvo principal por 5 segundos." } },
       "damageType": "physical",
       "effect": {
         "dmgMult": 1.2,
-        "applyStatus": "stun"
+        "applyStatus": "stun",
+        "areaRadius": 1
       },
       "baseCastTicks": 8,
       "cooldownTicks": 1998,

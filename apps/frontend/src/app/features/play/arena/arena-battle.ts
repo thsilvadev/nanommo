@@ -85,6 +85,7 @@ function common(actor: any): Omit<ArenaActorDef, 'look' | 'monsterId' | 'attackS
     maxHp: Number(snapshot.maxHp ?? snapshot.hp ?? 0), maxSp: Number(snapshot.maxSp ?? snapshot.sp ?? 0),
     hp: Number(snapshot.hp ?? 0), sp: Number(snapshot.sp ?? 0),
     moveSpeed: Number.isFinite(Number(snapshot.moveSpeed)) ? Number(snapshot.moveSpeed) : null,
+    ...(snapshot.skillDefs ? { passives: Object.keys(snapshot.skillDefs) } : {}),
   };
 }
 

@@ -182,5 +182,17 @@ describe('moveDurationMs', () => {
     expect(moveDurationMs(66, 500)).toBeCloseTo(1515, 0);
     expect(moveDurationMs(null, 500)).toBe(1000);
   });
+
+  it('statuses: stacks counted, first seen kept, gone on their own tick without any event, none on the fallen', () => {
+    const bleed = (...ends: number[]) => ends.map((expiresAtTick) => ({ type: 'bleed', expiresAtTick }));
+    const apply = (tick: number, statusEffects: object[], hp = 50) => ({ tick, actorId: 'a', action: 'status_apply', targetIds: ['b'], actorStates: { b: { hp, sp: 0, statusEffects } } }) as any;
+    const b = tiny([apply(2, bleed(8)), apply(4, bleed(8, 10))]);
+    expect(pose(b, 'b', at(b, 3)).effects).toEqual([{ id: 'bleed', stacks: 1, sinceMs: at(b, 2), expiresAtMs: at(b, 8) }]);
+    expect(pose(b, 'b', at(b, 5)).effects).toEqual([{ id: 'bleed', stacks: 2, sinceMs: at(b, 2), expiresAtMs: at(b, 10) }]);
+    expect(pose(b, 'b', at(b, 10) - 1).effects!.length).toBe(1);
+    expect(pose(b, 'b', at(b, 10)).effects).toEqual([]);
+    const dead = tiny([apply(2, bleed(20)), apply(3, bleed(20), 0)]);
+    expect(pose(dead, 'b', at(dead, 4)).effects).toEqual([]);
+  });
 });
 

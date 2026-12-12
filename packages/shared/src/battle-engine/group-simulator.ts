@@ -137,7 +137,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const baseCost=Number(def.spCost??0);const dynamoRank=Number(self.skillDefs?.arcane_dynamo?.masteryRank??0);const spCost=Math.max(0,baseCost);if(self.sp<spCost)return;
     const spBefore=self.sp;self.sp-=spCost;self.cooldowns![`skill:${skillId}`]=Math.max(0,Number(def.cooldownTicks??0))+(Number(def.cooldownTicks??0)>0?1:0);
     const hpBefore=target.hp;let dealt=0;let holyBurn=false;const type=String(e.type??'');
-    // Area skills (effect.areaRadius): the same raw damage reaches every other living foe around the caster.
+    // Area skills (effect.areaRadius): the same raw damage reaches every other living foe around the centre (effect.areaCenter).
+    const areaCentre={...(e.areaCenter==='target'?target:self).position};
     let splashRaw:number|null=null;let splashType='physical';
     if(type==='rage'){target.statusEffects=(target.statusEffects??[]).filter(s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity!=='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
     else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,Number(e.durationTicks??19998),{sourceSkillId:skillId});
@@ -190,10 +191,11 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
     if(target.hp<=0)death(target);if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
     const radius=Number(e.areaRadius??0);
-    if(radius>0&&splashRaw!==null&&target.team!==self.team)for(const foe of units.filter(u=>u.team!==self.team&&u.hp>0&&u.id!==target.id&&gridDistance(self.position,u.position)<=radius)){
+    if(radius>0&&splashRaw!==null&&target.team!==self.team)for(const foe of units.filter(u=>u.team!==self.team&&u.hp>0&&u.id!==target.id&&gridDistance(areaCentre,u.position)<=radius)){
       if(self.hp<=0)break;
-      // Full damage, its own roll; no status (Disarm stays on the target). Not a use_skill: no cooldown, SP or mastery count.
+      // Full damage, its own roll; a status only with areaStatus 'all' (Disarm and Stun stay on the target). Not a use_skill: no cooldown, SP or mastery count.
       const hit=damage(self,foe,splashRaw,splashType,`skill:${skillId}:${foe.id}`,true,def.element);
+      if(e.areaStatus==='all')applySkillStatus(self,foe,skillId,e,rank);
       record(self,[foe],'splash',{type:'action',skillId,damage:hit,damageType:splashType,hit:true});
       if(foe.hp<=0)death(foe);reflect(self,foe,hit,splashType);
     }

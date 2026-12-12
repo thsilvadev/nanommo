@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "node ../../scripts/sync-frontend-data.js && ng build",
+    "build": "node ../../scripts/sync-frontend-data.js && node ../../scripts/validate-visual-effects.js && ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "validate:ui-assets": "node scripts/validate-ui-assets.mjs",
