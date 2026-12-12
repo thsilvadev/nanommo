@@ -57,8 +57,8 @@ describe('ArenaRuntime (real WebGL)', () => {
     }
   }, 30000);
 
-  it('leaves room for the labels of fighters at the edges of the tournament floor', async () => {
-    runtime = await createArenaRuntime(host, { assetBase: '/assets/character/', plainFloor: true, onContextLost: () => undefined });
+  it('leaves room for the labels of fighters at the edges of the tournament ring', async () => {
+    runtime = await createArenaRuntime(host, { assetBase: '/assets/character/', stadium: true, onContextLost: () => undefined });
     host.style.cssText = 'width:640px;height:320px;position:relative';
     runtime.resize();
     const now = battle.startAtMs;

@@ -224,62 +224,6 @@ export class ArenaScenery {
     set.extras.push(material);
   }
 
-  /** An open sky: a gradient dome from the fog's colour at the horizon to the zenith, soft clouds drifting overhead. */
-  private buildDome(set: LayerSet, dome: ArenaSkyDome): void {
-    const fading = !!this.current;
-    const material = new THREE.ShaderMaterial({
-      uniforms: {
-        uZenith: { value: new THREE.Color(dome.zenith) }, uHorizon: { value: new THREE.Color(dome.horizon) },
-        uCloud: { value: new THREE.Color(dome.cloudColor) }, uClouds: { value: dome.clouds }, uTime: set.time, opacity: { value: fading ? 0 : 1 },
-        uBelow: { value: new THREE.Color(dome.below ?? dome.horizon) },
-        uMid: { value: new THREE.Color(dome.mid ?? dome.zenith).lerp(new THREE.Color(dome.mid ? dome.mid : dome.horizon), dome.mid ? 0 : 0.5) }, uSpread: { value: dome.spread ?? 0.5 },
-        uSunDir: { value: new THREE.Vector3(...(dome.sun?.dir ?? [0, 1, 0])).normalize() }, uSunColor: { value: new THREE.Color(dome.sun?.color ?? '#000000') }, uSunSize: { value: dome.sun?.size ?? 0 },
-      },
-      side: THREE.BackSide, depthWrite: false, fog: false, transparent: fading,
-      vertexShader: /* glsl */ `
-        varying vec3 vDir;
-        void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform float uClouds; uniform float uTime; uniform float opacity;
-        uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunSize; uniform vec3 uMid; uniform float uSpread; uniform vec3 uBelow;
-        varying vec3 vDir;
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-        }
-        void main() {
-          vec3 d = normalize(vDir);
-          float e = d.y;
-          float t = pow(smoothstep(-0.02, uSpread, e), 0.75);
-          vec3 col = t < 0.5 ? mix(uHorizon, uMid, t * 2.0) : mix(uMid, uZenith, t * 2.0 - 1.0);
-          col = mix(col, uBelow, smoothstep(0.0, -0.03, e));
-          if (e > 0.0) {
-            vec2 p = d.xz / (e + 0.15) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
-            float n = 0.5 * noise(p) + 0.28 * noise(p * 2.3 + 5.1) + 0.14 * noise(p * 4.7 - 2.3) + 0.08 * noise(p * 9.1);
-            float c = smoothstep(0.78 - 0.32 * uClouds, 0.95 - 0.2 * uClouds, n) * smoothstep(0.0, 0.18, e);
-            // Clouds melt into the haze near the horizon.
-            col = mix(col, mix(uHorizon, uCloud, smoothstep(0.0, 0.25, e)), c * 0.9);
-          }
-          if (uSunSize > 0.0) {
-            // The sun: a soft-edged disc and a wide glow round it.
-            float a = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
-            col = mix(col, uSunColor, 1.0 - smoothstep(uSunSize * 0.85, uSunSize, a));
-            col += uSunColor * 0.35 * exp(-a / (uSunSize * 4.0));
-          }
-          gl_FragColor = vec4(col, opacity);
-        }`,
-    });
-    const geometry = new THREE.SphereGeometry(300, 32, 16);
-    this.geometries.push(geometry);
-    const sky = new THREE.Mesh(geometry, material);
-    sky.name = 'arena:dome';
-    sky.frustumCulled = false;
-    sky.renderOrder = -10;
-    set.group.add(sky);
-    set.extras.push(material);
-  }
-
   /**
    * The sea behind a beach: a wide plane at sea level (the sand runs down under it), turquoise in the shallows,
    * deep blue further out, wave crests and foam at the shore line, fading into the fog colour at the horizon.
@@ -432,7 +376,8 @@ export class ArenaScenery {
     group.add(set.props.group);
     if (bridge) this.buildBridge(set);
     if (arenaShore(region) > 0) this.buildSea(set, arenaLight(region));
-    if (arenaLight(region).dome) this.buildDome(set, arenaLight(region).dome!);
+    const dome = arenaLight(region).dome;
+    if (dome) { const sky = arenaSkyDome(dome, set.time, !!this.current); this.geometries.push(sky.geometry); group.add(sky); set.extras.push(sky.material); }
     if (arenaLight(region).stars) this.buildStars(set);
     const air = arenaAtmosphere(region);
     if (air) { set.atmosphere = new ArenaAtmosphere(air, !!this.current); group.add(set.atmosphere.group); }
@@ -440,6 +385,59 @@ export class ArenaScenery {
     this.building = null;
     return set;
   }
+}
+
+/** An open sky: a gradient dome from the fog's colour at the horizon to the zenith, soft clouds drifting overhead. */
+export function arenaSkyDome(dome: ArenaSkyDome, time: { value: number }, fading = false): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uZenith: { value: new THREE.Color(dome.zenith) }, uHorizon: { value: new THREE.Color(dome.horizon) },
+      uCloud: { value: new THREE.Color(dome.cloudColor) }, uClouds: { value: dome.clouds }, uTime: time, opacity: { value: fading ? 0 : 1 },
+      uBelow: { value: new THREE.Color(dome.below ?? dome.horizon) },
+      uMid: { value: new THREE.Color(dome.mid ?? dome.zenith).lerp(new THREE.Color(dome.mid ? dome.mid : dome.horizon), dome.mid ? 0 : 0.5) }, uSpread: { value: dome.spread ?? 0.5 },
+      uSunDir: { value: new THREE.Vector3(...(dome.sun?.dir ?? [0, 1, 0])).normalize() }, uSunColor: { value: new THREE.Color(dome.sun?.color ?? '#000000') }, uSunSize: { value: dome.sun?.size ?? 0 },
+    },
+    side: THREE.BackSide, depthWrite: false, fog: false, transparent: fading,
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform float uClouds; uniform float uTime; uniform float opacity;
+      uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunSize; uniform vec3 uMid; uniform float uSpread; uniform vec3 uBelow;
+      varying vec3 vDir;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        vec3 d = normalize(vDir);
+        float e = d.y;
+        float t = pow(smoothstep(-0.02, uSpread, e), 0.75);
+        vec3 col = t < 0.5 ? mix(uHorizon, uMid, t * 2.0) : mix(uMid, uZenith, t * 2.0 - 1.0);
+        col = mix(col, uBelow, smoothstep(0.0, -0.03, e));
+        if (e > 0.0) {
+          vec2 p = d.xz / (e + 0.15) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
+          float n = 0.5 * noise(p) + 0.28 * noise(p * 2.3 + 5.1) + 0.14 * noise(p * 4.7 - 2.3) + 0.08 * noise(p * 9.1);
+          float c = smoothstep(0.78 - 0.32 * uClouds, 0.95 - 0.2 * uClouds, n) * smoothstep(0.0, 0.18, e);
+          // Clouds melt into the haze near the horizon.
+          col = mix(col, mix(uHorizon, uCloud, smoothstep(0.0, 0.25, e)), c * 0.9);
+        }
+        if (uSunSize > 0.0) {
+          // The sun: a soft-edged disc and a wide glow round it.
+          float a = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
+          col = mix(col, uSunColor, 1.0 - smoothstep(uSunSize * 0.85, uSunSize, a));
+          col += uSunColor * 0.35 * exp(-a / (uSunSize * 4.0));
+        }
+        gl_FragColor = vec4(col, opacity);
+      }`,
+  });
+  const geometry = new THREE.SphereGeometry(300, 32, 16);
+  const sky = new THREE.Mesh(geometry, material);
+  sky.name = 'arena:dome';
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  return sky;
 }
 
 /** Depth of the ground plane (it reaches 40 m in front of the grid) where no fog hides its far edge. */

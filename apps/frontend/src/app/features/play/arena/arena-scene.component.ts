@@ -14,6 +14,7 @@ import { ArenaMonsterWarmup } from './arena-monster-warmup.service';
 import { arenaMapFade, nextMapChange, settleMapChange, type ArenaMapChange } from './arena-map-fade';
 import { arenaRegionOf } from './arena-region';
 import { ARENA_CAMERA_PITCH_DEG, arenaFocusOrder, arenaFocusSlot, clampOrbit } from './arena-camera';
+import { STADIUM_PITCH_DEG } from './stadium/stadium-camera';
 import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } from './arena-scene-source';
 import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './arena-runtime';
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
@@ -168,7 +169,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     if (!this.env.webglAvailable()) { this.failed.set(true); return; }
     try {
       const runtime = await this.zone.runOutsideAngular(() => this.env.createRuntime(this.stage.nativeElement, {
-        assetBase: '/assets/character/', plainFloor: !!spectator, onContextLost: () => this.contextLost(),
+        assetBase: '/assets/character/', stadium: !!spectator, onContextLost: () => this.contextLost(),
         now: spectator ? () => spectator.now() : () => this.clock.now(),
       }));
       if (this.destroyed) { runtime.dispose(); return; }
@@ -177,6 +178,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
         this.latestAtMs = now;
         return this.latest = spectator ? spectator.frame(now) : this.source.build(this.inputs(now));
       });
+      if (spectator) { this.pitchDeg = this.restingPitch(); this.pushView(); }
       this.setActive(this.active());
       if (!spectator) void runtime.warmMonsters(untracked(() => this.warmup.wanted()));
     } catch {
@@ -192,7 +194,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     if (this.zoom === 0) {
       this.focusId = null;
       this.yawDeg = 0;
-      this.pitchDeg = ARENA_CAMERA_PITCH_DEG;
+      this.pitchDeg = this.restingPitch();
       this.focusChanged.emit(null);
     }
     this.pushView();
@@ -236,6 +238,9 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     this.zoom = Math.max(this.zoom, FOCUS_ZOOM);
     this.pushView();
   }
+
+  /** The automatic camera's pitch: the tournament is seen from higher up than a hunt. */
+  private restingPitch(): number { return this.spectator() ? STADIUM_PITCH_DEG : ARENA_CAMERA_PITCH_DEG; }
 
   private pushView(): void {
     const firstLiving = this.spectator() ? this.latest?.scene.frame.actors.find(a => a.deadAtMs === null)?.id ?? '' : null;

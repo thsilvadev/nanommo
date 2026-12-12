@@ -15,6 +15,8 @@ import { ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, cellToWorld, frameCells, 
 import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
 import { ArenaScenery, arenaLight } from './arena-scenery';
+import { STADIUM_LENS_SHIFT, insideStadium, stadiumFrame } from './stadium/stadium-camera';
+import { STADIUM_BACKGROUND, TournamentStadium } from './stadium/tournament-stadium';
 import { VfxLayer } from './vfx/vfx-layer';
 import { emitVfx, type VfxBody } from './vfx/vfx-quads';
 
@@ -50,7 +52,7 @@ export interface ArenaRuntimeHandle {
 /** yawDeg / pitchDeg: the player's orbit round the look point (0 / ARENA_CAMERA_PITCH_DEG: the broadcast camera). */
 export interface ArenaView { focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number }
 
-export interface ArenaRuntimeInit { assetBase: string; catalogUrl?: string; plainFloor?: boolean; onContextLost: () => void; now?: () => number }
+export interface ArenaRuntimeInit { assetBase: string; catalogUrl?: string; /** The tournament's stadium instead of a region's scenery. */ stadium?: boolean; onContextLost: () => void; now?: () => number }
 
 const MAX_PIXEL_RATIO = 1.5;
 /** Camera follow time constant (≈ 95 % of the way in 3×). */
@@ -70,7 +72,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(ARENA_CAMERA_FOV_DEG, 16 / 9, 0.5, 400);
   private readonly scenery?: ArenaScenery;
-  private readonly floor?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  private readonly stadium?: TournamentStadium;
   private readonly hemi = new THREE.HemisphereLight('#fff6e6', '#5a6a3a', 1.6);
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.2);
   private litRegion: string | null = null;
@@ -84,7 +86,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private disposed = false;
   private lastMs: number | null = null;
   /** Camera framing: follows `target` smoothly; re-aimed per battle, and outwards when someone leaves the frame. */
-  private cam = { key: '', at: { x: 0, z: 0, d: 30 }, target: { x: 0, z: 0, d: 30 } };
+  private cam = { key: '', lens: STADIUM_LENS_SHIFT, at: { x: 0, z: 0, d: 30 }, target: { x: 0, z: 0, d: 30 } };
   private readonly now: () => number;
   private warmRun = 0;
 
@@ -106,15 +108,18 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     factory.prepare = (object) => this.prepare(object);
 
     this.scene.background = new THREE.Color(ARENA_SKY_COLOR);
-    this.scene.add(this.hemi);
-    this.sun.position.set(-8, 16, 12);
-    this.scene.add(this.sun);
-    if (init.plainFloor) {
-      this.scene.background = new THREE.Color('#292929');
-      this.floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), new THREE.MeshStandardMaterial({ color: '#777777' }));
-      this.floor.rotation.x = -Math.PI / 2;
-      this.scene.add(this.floor);
+    if (init.stadium) {
+      this.stadium = new TournamentStadium(this.renderer.capabilities.getMaxAnisotropy());
+      this.scene.add(this.stadium.group);
+      (this.scene.background as THREE.Color).set(STADIUM_BACKGROUND);
+      // Nothing in the stadium that casts a shadow ever moves: one pass, on the first frame.
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = true;
     } else {
+      this.sun.position.set(-8, 16, 12);
+      this.scene.add(this.hemi, this.sun);
       this.scenery = new ArenaScenery(this.renderer.capabilities.getMaxAnisotropy());
       this.scene.add(this.scenery.group);
     }
@@ -195,8 +200,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.views.clear();
     this.vfx.dispose();
     this.scenery?.dispose();
-    this.floor?.geometry.dispose();
-    this.floor?.material.dispose();
+    this.stadium?.dispose();
     for (const c of this.cleanups) c();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
@@ -217,16 +221,15 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private apply(input: ArenaFrameInput, nowMs: number, dtMs: number): void {
     const { scene } = input;
     this.scenery?.setRegion(input.region, nowMs);
-    if (input.region !== this.litRegion) {
+    this.stadium?.update(nowMs);
+    if (this.scenery && input.region !== this.litRegion) {
       this.litRegion = input.region;
       const light = arenaLight(input.region);
       this.hemi.color.set(light.sky); this.hemi.groundColor.set(light.ground); this.hemi.intensity = light.hemi;
       this.sun.color.set(light.sun); this.sun.intensity = light.sunIntensity;
-      if (!this.floor) {
-        const background = light.background ?? ARENA_SKY_COLOR;
-        (this.scene.background as THREE.Color).set(background);
-        this.scene.fog = light.fog ? new THREE.Fog(background, light.fog.near, light.fog.far) : null;
-      }
+      const background = light.background ?? ARENA_SKY_COLOR;
+      (this.scene.background as THREE.Color).set(background);
+      this.scene.fog = light.fog ? new THREE.Fog(background, light.fog.near, light.fog.far) : null;
     }
 
     // Views: create for new actors, drop the ones that left the frame.
@@ -270,9 +273,9 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private updateCamera(scene: ArenaSceneFrame, dtMs: number): void {
     const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
-    const framed = frameCells(cells, this.camera.aspect, scene.origin);
-    // Leave room for the spectator HUD on fighters standing at the edges of the square.
-    if (this.floor) framed.distance *= 1.18;
+    const framed = this.stadium
+      ? stadiumFrame(cells, { width: Math.max(1, this.host.clientWidth), height: Math.max(1, this.host.clientHeight) })
+      : frameCells(cells, this.camera.aspect, scene.origin);
     // The player's zoom: towards the focused fighter, or their own character when that one is down.
     const focused = living.find((a) => a.id === this.view.focusId) ?? living.find((a) => a.id === this.view.selfId) ?? null;
     const zoomed = this.view.zoom > 0 && !!focused;
@@ -293,9 +296,19 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const k = 1 - Math.exp(-dtMs / CAMERA_FOLLOW_MS);
     const at = this.cam.at, to = this.cam.target;
     at.x += (to.x - at.x) * k; at.z += (to.z - at.z) * k; at.d += (to.d - at.d) * k;
-    const { position, lookAt } = orbitCamera(at, this.view.yawDeg, this.view.pitchDeg);
+    // Zoomed in, the focused fighter comes to the middle of the picture.
+    this.cam.lens += (STADIUM_LENS_SHIFT * (1 - this.view.zoom) - this.cam.lens) * k;
+    const { position: orbit, lookAt } = orbitCamera(at, this.view.yawDeg, this.view.pitchDeg);
+    const position = this.stadium ? insideStadium(orbit, lookAt) : orbit;
     this.camera.position.set(position.x, position.y, position.z);
     this.camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
+    if (this.stadium) this.shiftLens(this.cam.lens);
+  }
+
+  /** Slides the picture down by `shift` of half its height without tilting the camera. */
+  private shiftLens(shift: number): void {
+    const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
+    this.camera.setViewOffset(w, h, 0, (-shift * h) / 2, w, h);
   }
 
   private updateAnchors(): void {
