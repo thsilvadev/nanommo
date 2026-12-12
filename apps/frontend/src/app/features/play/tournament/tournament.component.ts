@@ -170,6 +170,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   choices(category: string) {
     return this.catalog.items().filter(item => item.type === 'consumable' && !/fairy/i.test(item.id) && this.category(item.id) === category);
   }
+  trackOption(_index: number, option: { id: string }) { return option.id; }
   options(slot: string) {
     return (this.state?.preparation?.options ?? []).filter((option: any) => {
       const item = this.catalog.item(option.itemId) as ({ levelReq?: number; slot?: string; secondaryHand?: boolean } | undefined);

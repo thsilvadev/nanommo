@@ -52,7 +52,7 @@
         <label *ngFor="let slot of ['mainHand','offHand','head','body','cape','shoes','accessoryLeft','accessoryRight']">{{slot}}
           <select [(ngModel)]="gear[slot]">
             <option value="">Vazio</option>
-            <option *ngFor="let option of options(slot)" [value]="option.id">{{catalog.itemName(option.itemId, option.instanceData)}} · {{option.location}}</option>
+            <option *ngFor="let option of options(slot); trackBy: trackOption" [value]="option.id">{{catalog.itemName(option.itemId, option.instanceData)}} · {{option.location}}</option>
           </select>
         </label>
       </div>
