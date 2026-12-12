@@ -217,6 +217,10 @@ function validateDecks(def: TownSceneDef, at: string, nav: TownNav, reach: Set<n
       if (!isNum(r?.x) || !isNum(r?.z) || !isNum(r?.w) || !isNum(r?.d) || r.w <= 0 || r.d <= 0) errors.push(`${where} rect needs numeric x/z and w/d > 0`);
       else if (r.x < 0 || r.z < 0 || r.x + r.w > def.size.w || r.z + r.d > def.size.h) errors.push(`${where} rect must lie inside the town`);
     }
+    if ((deck.noStop ?? []).some(poly => !Array.isArray(poly) || poly.length < 3 || !poly.every(p => Array.isArray(p) && isNum(p[0]) && isNum(p[1])))) {
+      errors.push(`${where} noStop needs polygons of >= 3 numeric points`);
+      continue;
+    }
     for (const prop of deck.props ?? []) {
       if (!(TOWN_DECK_PROP_KINDS as readonly unknown[]).includes(prop?.kind) || !isNum(prop?.x) || !isNum(prop?.z) || (prop.rot !== undefined && !isNum(prop.rot))) {
         errors.push(`${where} has an invalid prop ${JSON.stringify(prop)}`);

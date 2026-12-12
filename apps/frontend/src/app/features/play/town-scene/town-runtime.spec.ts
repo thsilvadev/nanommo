@@ -681,6 +681,10 @@ describe('TownRuntime: Caelum wall walk (decks)', () => {
     expect(face.x).toBeGreaterThanOrEqual(6);
     expect(face.x).toBeLessThan(8);
     expect(Math.abs(face.z - 30)).toBeLessThan(1);
+    // A merlon on the outer edge (one stands every 1.6 m): the deck, snapped onto the walkway.
+    const merlon = rt.walkPoint(...pixelOf(rt, 0.7, 15.2, 30.4))!;
+    expect(merlon.level).toBe('caelum_wall');
+    expect(merlon.x).toBeGreaterThan(0.8);
     // Just below the top (within 1 m): still the deck.
     const lip = rt.walkPoint(...pixelOf(rt, 6, 13.4, 30))!;
     expect(lip.level).toBe('caelum_wall');

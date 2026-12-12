@@ -385,6 +385,40 @@ test('sleeping or emoting on the deck holds y 14 (no fall on reload)', () => {
   assert.deepStrictEqual([woke.x, woke.z, woke.y, woke.level], [3, 10, 14, 'wall']);
 });
 
+test('caught inside the stair (sleep, emote): stands at its nearer end, never inside the wall', () => {
+  const nav = new TownNav(deckFixture);
+  const move = { fromX: 8, fromZ: 40, toX: 3, toZ: 10, at: T0, lookAt: null, toLevel: 'wall' };
+  const doorAt = T0 + (1.2 / TOWN_MOVE_SPEED) * 1000;
+  for (const [dt, end] of [[500, [6.8, 40, 0, null]], [3500, [3, 40, 14, 'wall']]]) {
+    const at = doorAt + dt;
+    assert.equal(positionAt(deckFixture, nav, moving(1, move), at).state, 'stairs');
+    for (const extra of [{ sleeping: { at } }, { emote: { kind: 'sit', at } }]) {
+      const p = positionAt(deckFixture, nav, moving(1, move, extra), at + 60_000);
+      assert.deepStrictEqual([p.x, p.z, p.y, p.level], end);
+      assert.notEqual(p.state, 'stairs');
+    }
+  }
+});
+
+test('wandering on from the deck never sprints (after a click or a wake)', () => {
+  const caelum = realTowns.find(t => t.mapId === 'map_emperial_capital_caelum');
+  const nav = new TownNav(caelum);
+  let max = 0;
+  for (const [x, z] of [[60, 3], [30, 3], [3, 60]]) for (let seed = 0; seed < 150; seed++) {
+    const at = T0 + seed * 431;
+    const move = { fromX: x, fromZ: z, toX: x, toZ: z, at, fromLevel: 'caelum_wall', toLevel: 'caelum_wall' };
+    for (const entry of [moving(seed, move), { seed, sleeping: null, wakeFrom: { x, z, at, level: 'caelum_wall' } }]) {
+      let prev = null;
+      for (let t = at; t < at + 200_000; t += 250) {
+        const p = positionAt(caelum, nav, entry, t);
+        if (prev && prev.state !== 'stairs' && p.state !== 'stairs' && prev.level === p.level) max = Math.max(max, dist(prev, p) / 0.25);
+        prev = p;
+      }
+    }
+  }
+  assert.ok(max < 8, `top speed ${max.toFixed(1)} m/s`);
+});
+
 test('wanderers reach a deck POI and come back down, continuously', () => {
   const def = { ...deckFixture, pointsOfInterest: [...deckFixture.pointsOfInterest, { id: 'archer', x: 3, z: 15, radius: 1, weight: 100, level: 'wall', lookAt: [-10, 15] }] };
   const nav = new TownNav(def);

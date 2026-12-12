@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { Redis } from 'ioredis';
-import { mulberry32Seed, positionAt, TownNav } from '@nanommo/shared';
+import { mulberry32Seed, positionAt, townMoveStart, TownNav, townStandingPose } from '@nanommo/shared';
 import { refinementLevel, TOWN_EMOTES, VISIBLE_EQUIPMENT_SLOTS } from '@nanommo/shared';
 import type { CharacterAppearance, Sex, TownEmote, TownEmoteKind, TownMove, TownRosterEntry, TownSceneDef, TownSleep, TownWakeFrom, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
 import { Character } from '../../database/entities/character.entity';
@@ -292,6 +292,8 @@ export class TownRosterService {
     // On a deck, snap onto that deck's grid (reachable from its stair landing).
     const to = nav.nearestReachableOn(level, point[0], point[1], def.spawn.x, def.spawn.z);
     if (!to) throw new BadRequestException('INVALID_TARGET');
+    // Clicked while inside a deck's stair: the transit goes on (or turns back) instead of starting over.
+    const start = townMoveStart(nav, pose, level, now);
     this.lastMoveAt.set(characterId, now);
     if (this.lastMoveAt.size > 10000) this.lastMoveAt.clear();
     const state: TownState = {
@@ -299,7 +301,7 @@ export class TownRosterService {
       sleeping: null,
       sleptByCommand: false,
       emote: null,
-      move: { fromX: round(pose.x), fromZ: round(pose.z), toX: round(to[0]), toZ: round(to[1]), at: now, lookAt, ...levels(pose.level, level) },
+      move: { fromX: round(start.x), fromZ: round(start.z), toX: round(to[0]), toZ: round(to[1]), at: start.at, lookAt, ...levels(start.level, level) },
       lastSeenAt: now,
     };
     return this.write(mapId, character, state);
@@ -316,7 +318,7 @@ export class TownRosterService {
     const def = this.dataService.getTownScene(mapId)!;
     const current = await this.loadState(mapId, character);
     const now = Date.now();
-    const pose = positionAt(def, this.nav(mapId, def), { ...current, emote: null }, now);
+    const pose = townStandingPose(this.nav(mapId, def), positionAt(def, this.nav(mapId, def), { ...current, emote: null }, now));
     // Anchor the base pose to "standing here since now": the frozen emote and whatever
     // follows it start from this point, not from wherever the old wander would be.
     const anchor = anchorAt(pose, now);

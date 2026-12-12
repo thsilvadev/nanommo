@@ -439,6 +439,8 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 ## Town decks: poses have a height and a level — 2026-12-11
 
 - `positionAt` poses carry `y` and `level` (0 and null on the ground) and a `stairs` state. Anything placed from a pose must use `pose.y` (auras, LOD frustum test, camera centring), and anything built from a pose on the server (sleep/emote anchors, `wakeFrom`) must copy `pose.level`, or the character falls to the ground on the next read.
+- A `stairs` pose is a point inside the wall: never store it. Use `townStandingPose` (nearer end) for records that hold a place and `townMoveStart` for a new click (it backdates `at` so the transit continues or turns back).
+- `decks[].noStop` cells can be crossed but are refused as destinations and stroll points (`nearestReachableOn`, `walkableOn`).
 - Ground-only `TownNav` APIs ignore decks on purpose: under a deck the ground is still the blocked wall. To check a pose against the grid use `nav.levelNav(pose.level)` and skip `stairs`.
 - `apps/api/test/town-wander-golden.json` holds poses recorded before decks. Every Town without `decks` must keep matching it exactly; if a layout change moves POIs or obstacles of such a Town, re-record that Town from the **old** movement code, never from code you are changing.
 - The walk of a wander leg speeds up to fit the leg, and the 4 s of stairs count. A deck POI far from the stair makes everybody sprint: Caelum's archer posts stay on the left wall, within ~20 m of the landing.

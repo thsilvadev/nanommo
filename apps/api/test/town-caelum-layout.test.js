@@ -111,6 +111,11 @@ test('the wall walk: a deck on both high walls, its stair door reachable, archer
   assert.ok(reach.has(cell(3, 60)) && reach.has(cell(60, 3)), 'both walls connected through the gatehouse');
   // Nobody stands inside the end towers (z or x >= 66).
   for (const c of reach) assert.ok(c % def.size.w < 66 && Math.floor(c / def.size.w) < 66);
+  // The gatehouse can be crossed on the deck but nobody stops inside it.
+  for (const [x, z] of [[4.5, 7.5], [6.5, 4.5], [3, 3]]) {
+    const [sx, sz] = nav.nearestReachableOn(deck.id, x, z, def.spawn.x, def.spawn.z);
+    assert.ok(sx + sz > 13.43, `(${x},${z}) -> (${sx},${sz}) outside the gatehouse`);
+  }
   const posts = def.pointsOfInterest.filter((p) => p.level === deck.id);
   assert.ok(posts.length >= 3 && posts.length <= 4);
   for (const p of posts) {

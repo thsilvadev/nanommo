@@ -91,6 +91,8 @@ export interface TownDeck {
   /** Axis-aligned walkable strips; (x, z) is the min corner. */
   rects: { x: number; z: number; w: number; d: number }[];
   stair: { door: { x: number; z: number }; landing: { x: number; z: number }; ms: number };
+  /** Polygons people may cross but never stop in (Caelum: inside the gatehouse, where nobody would see them). */
+  noStop?: [number, number][][];
   /** Archer-post decor standing on the walkway; visual only (never blocks). `rot` in degrees, 0 faces +z. */
   props?: { kind: TownDeckPropKind; x: number; z: number; rot?: number }[];
 }
@@ -276,6 +278,8 @@ export interface TownPose {
   state: 'walk' | 'idle' | 'sleep' | 'stairs' | TownEmoteKind;
   /** Height of the feet: the level's `y` (0 on the ground), in between while in the stairs. */
   y?: number;
-  /** Navigation level (`TownDeck.id`); null = the ground. During `stairs`, the level being left. */
+  /** Navigation level (`TownDeck.id`); null = the ground. During `stairs`, the level being left until halfway, then the one ahead. */
   level?: string | null;
+  /** `stairs` only: the levels being left and reached, and the time already spent inside. */
+  stair?: { from: string | null; to: string | null; elapsedMs: number };
 }

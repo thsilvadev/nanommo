@@ -113,6 +113,21 @@ export function deckContains(deck: TownDeck, px: number, pz: number): boolean {
   return deck.rects.some(r => px >= r.x && px <= r.x + r.w && pz >= r.z && pz <= r.z + r.d);
 }
 
+/** True when the cell holding (x, z) is one of the deck's `noStop` cells (tested at its centre). */
+function deckNoStop(deck: TownDeck, x: number, z: number): boolean {
+  const px = Math.floor(x) + 0.5;
+  const pz = Math.floor(z) + 0.5;
+  return (deck.noStop ?? []).some(poly => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, zi] = poly[i];
+      const [xj, zj] = poly[j];
+      if ((zi > pz) !== (zj > pz) && px < ((xj - xi) * (pz - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  });
+}
+
 /** Min-heap of cell indices keyed by a distance array. */
 class CellHeap {
   private items: number[] = [];
@@ -213,6 +228,25 @@ export class TownNav {
     return this.deck(level)?.y ?? 0;
   }
 
+  /**
+   * Where someone caught inside a stair comes out: the landing when their
+   * `level` is a deck, else the closest stair door. Records made from a pose
+   * (a new click, an emote, `/sleep`, waking) must start from here, never from
+   * a point inside the wall.
+   */
+  stairExit(x: number, z: number, level: string | null | undefined): { x: number; z: number; level: string | null } {
+    const own = this.deck(level);
+    if (own) return { ...own.stair.landing, level: own.id };
+    let best: { x: number; z: number } = { x, z };
+    let bestD = Infinity;
+    for (const { deck } of this.decks.values()) {
+      const { door } = deck.stair;
+      const d = (door.x - x) ** 2 + (door.z - z) ** 2;
+      if (d < bestD) { bestD = d; best = door; }
+    }
+    return { x: best.x, z: best.z, level: null };
+  }
+
   /** Grid of a level: a deck's own nav, or this (ground) nav. */
   levelNav(level: string | null | undefined): TownNav {
     return (level != null ? this.decks.get(level)?.nav : undefined) ?? this;
@@ -228,17 +262,17 @@ export class TownNav {
     const entry = this.decks.get(level);
     if (!entry) return null;
     const { landing } = entry.deck.stair;
-    return entry.nav.nearestReachable(x, z, landing.x, landing.z);
+    return entry.nav.nearestReachable(x, z, landing.x, landing.z, (px, pz) => !deckNoStop(entry.deck, px, pz));
   }
 
-  /** True when (x, z) is a free cell of `level` reachable from the ground spawn (deck: from its landing). */
+  /** True when someone may stop at (x, z): a free cell of `level` (off its `noStop`) reachable from the ground spawn (deck: from its landing). */
   walkableOn(level: string | null | undefined, x: number, z: number, spawnX: number, spawnZ: number): boolean {
     const entry = level != null ? this.decks.get(level) : undefined;
     const nav = entry?.nav ?? this;
     const from = entry ? entry.deck.stair.landing : { x: spawnX, z: spawnZ };
     const cx = Math.floor(x);
     const cz = Math.floor(z);
-    if (nav.blocked(cx, cz)) return false;
+    if (nav.blocked(cx, cz) || (entry && deckNoStop(entry.deck, x, z))) return false;
     return nav.reachableFrom(from.x, from.z).has(cz * nav.w + cx);
   }
 
@@ -314,17 +348,18 @@ export class TownNav {
   /**
    * The point itself when its cell is free and reachable from (fromX, fromZ),
    * else the centre of the reachable cell closest to it (null when nothing is
-   * reachable). Click-to-move destinations go through this.
+   * reachable). Click-to-move destinations go through this. `allowed` refuses cells that can be crossed but not stopped in.
    */
-  nearestReachable(x: number, z: number, fromX: number, fromZ: number): [number, number] | null {
+  nearestReachable(x: number, z: number, fromX: number, fromZ: number, allowed?: (x: number, z: number) => boolean): [number, number] | null {
     const reach = this.reachableFrom(fromX, fromZ);
     const own = this.cellIndex(x, z);
-    if (own >= 0 && reach.has(own)) return [x, z];
+    if (own >= 0 && reach.has(own) && (!allowed || allowed(x, z))) return [x, z];
     let best: number | null = null;
     let bestD = Infinity;
     for (const cell of reach) {
       const cx = cell % this.w;
       const cz = (cell - cx) / this.w;
+      if (allowed && !allowed(cx + 0.5, cz + 0.5)) continue;
       const d = (cx + 0.5 - x) ** 2 + (cz + 0.5 - z) ** 2;
       if (d < bestD || (d === bestD && best !== null && cell < best)) { bestD = d; best = cell; }
     }

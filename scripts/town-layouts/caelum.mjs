@@ -154,6 +154,8 @@ const decks = [{
   y: WALL_H,
   rects: [{ x: 0.8, z: 0.8, w: 4.4, d: round(DECK_END - 0.8) }, { x: 0.8, z: 0.8, w: round(DECK_END - 0.8), d: 4.4 }],
   stair: { door: { x: 6.8, z: 40 }, landing: { x: 3, z: 40 }, ms: 4000 },
+  // The gatehouse crosses the corner, taller than the walkway (its inner face is x + z = 13.4): walk through, never stop inside.
+  noStop: [[[0, 0], [14.3, 0], [0, 14.3]]],
   props: [
     ...ARCHERS.map((z) => ({ kind: 'quiver', x: 1, z: z + 1.4 })),
     ...ARCHERS.map((z) => ({ kind: 'torch', x: 0.7, z: z - 1.6, rot: 90 })),

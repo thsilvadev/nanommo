@@ -17,6 +17,9 @@ export const TOWN_MOVE_RESUME_MS = 10000;
 /** The walk must fit in this fraction of the leg; otherwise the speed scales up. */
 const MAX_WALK_FRACTION = 0.8;
 const POINT_DRAWS = 16;
+/** A walk that starts after a click or a wake and involves a deck (the stair is a long way round) takes more legs rather than exceed this, units per second. */
+const DECK_WALK_SPEED_CAP = 4;
+const DECK_MAX_EXTRA_LEGS = 6;
 
 type WanderEntry = Pick<TownRosterEntry, 'seed' | 'sleeping' | 'wakeFrom' | 'move' | 'emote'>;
 interface LegDest { x: number; z: number; lookAt: [number, number] | null; level: string | null }
@@ -169,7 +172,8 @@ function alongRoute(steps: TownRouteStep[], elapsedMs: number, speed: number): T
         const f = Math.max(0, left) / step.ms;
         return {
           x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, facing: facingTowards(a.x, a.z, b.x, b.z),
-          state: 'stairs', y: step.y0 + (step.y1 - step.y0) * f, level: step.from,
+          state: 'stairs', y: step.y0 + (step.y1 - step.y0) * f, level: f < 0.5 ? step.from : step.to,
+          stair: { from: step.from, to: step.to, elapsedMs: f * step.ms },
         };
       }
       left -= step.ms;
@@ -223,6 +227,22 @@ function wanderPose(def: TownSceneDef, nav: TownNav, seed: number, tMs: number):
 }
 
 /**
+ * Leg whose destination the first walk from `from` heads to: `first`, or, when
+ * the walk involves a deck and would have to run to fit, the first later leg
+ * that gives it enough time. Ground-only walks always get `first`.
+ */
+function firstLeg(def: TownSceneDef, nav: TownNav, seed: number, from: TownPoint, walkStart: number, first: number): number {
+  for (let k = first; k < first + DECK_MAX_EXTRA_LEGS; k++) {
+    const to = legDest(def, nav, seed, k);
+    if (!nav.deck(from.level) && !to.level) return k;
+    const { length, stairsMs } = routeCost(nav.route(from, to));
+    const available = ((legStart(seed, k) + TOWN_LEG_MS - walkStart) * MAX_WALK_FRACTION - stairsMs) / 1000;
+    if (available > 0 && length / available <= DECK_WALK_SPEED_CAP) return k;
+  }
+  return first + DECK_MAX_EXTRA_LEGS;
+}
+
+/**
  * Wandering that starts walking right away from `from` at `at` (after a
  * click-to-move). The first walk heads to the current leg's destination, or,
  * when less than half of that leg is left, to the next leg's (a longer first
@@ -230,7 +250,7 @@ function wanderPose(def: TownSceneDef, nav: TownNav, seed: number, tMs: number):
  */
 function resumeWander(def: TownSceneDef, nav: TownNav, seed: number, from: TownPoint, at: number, tMs: number): TownPose {
   const k0 = legIndex(seed, at);
-  const first = legStart(seed, k0) + TOWN_LEG_MS - at >= TOWN_LEG_MS / 2 ? k0 : k0 + 1;
+  const first = firstLeg(def, nav, seed, from, at, legStart(seed, k0) + TOWN_LEG_MS - at >= TOWN_LEG_MS / 2 ? k0 : k0 + 1);
   const firstEnd = legStart(seed, first) + TOWN_LEG_MS;
   if (tMs < firstEnd) return walkLeg(nav, from, legDest(def, nav, seed, first), at, firstEnd, tMs);
   return wanderPose(def, nav, seed, tMs);
@@ -271,6 +291,31 @@ function movePose(def: TownSceneDef, nav: TownNav, seed: number, move: TownMove,
   return resumeWander(def, nav, seed, { x: move.toX, z: move.toZ, level }, resumeAt, tMs);
 }
 
+/** A pose someone can stand at: out of the stair, at its nearer end, when the pose is inside one. */
+export function townStandingPose(nav: TownNav, pose: TownPose): TownPose {
+  if (pose.state !== 'stairs') return pose;
+  const exit = nav.stairExit(pose.x, pose.z, pose.level);
+  return { x: exit.x, z: exit.z, facing: pose.facing, state: 'idle', y: nav.levelY(exit.level), level: exit.level };
+}
+
+/**
+ * Start of a click-to-move record from a pose at `now`. Inside a stair the
+ * transit goes on (or turns back) from where it is, by backdating the record:
+ * clicking again never restarts the climb.
+ */
+export function townMoveStart(nav: TownNav, pose: TownPose, toLevel: string | null, now: number): { x: number; z: number; level: string | null; at: number } {
+  const stair = pose.state === 'stairs' ? pose.stair : undefined;
+  if (!stair || (toLevel !== stair.to && toLevel !== stair.from)) {
+    const p = townStandingPose(nav, pose);
+    return { x: p.x, z: p.z, level: p.level ?? null, at: now };
+  }
+  const { door, landing, ms } = nav.deck(stair.from ?? stair.to)!.stair;
+  const onward = toLevel === stair.to;
+  const start = onward ? stair.from : stair.to;
+  const end = start == null ? door : landing;
+  return { x: end.x, z: end.z, level: start, at: now - (onward ? stair.elapsedMs : ms - stair.elapsedMs) };
+}
+
 /**
  * Deterministic town position of a character at server time `tMs`.
  *
@@ -288,17 +333,15 @@ export function positionAt(def: TownSceneDef, nav: TownNav, entry: WanderEntry, 
   const { seed, sleeping, wakeFrom } = entry;
   if (sleeping) {
     const pose = positionAt(def, nav, { ...entry, sleeping: null, emote: null }, sleeping.at);
-    return { ...pose, state: 'sleep' };
+    return { ...townStandingPose(nav, pose), state: 'sleep' };
   }
   if (entry.emote) {
     const pose = positionAt(def, nav, { ...entry, emote: null }, entry.emote.at);
-    return { ...pose, state: entry.emote.kind };
+    return { ...townStandingPose(nav, pose), state: entry.emote.kind };
   }
   if (entry.move) return movePose(def, nav, seed, entry.move, tMs);
 
   const k = legIndex(seed, tMs);
-  const start = legStart(seed, k);
-  const end = start + TOWN_LEG_MS;
 
   if (wakeFrom && wakeFrom.at <= tMs) {
     const kw = legIndex(seed, wakeFrom.at);
@@ -307,9 +350,12 @@ export function positionAt(def: TownSceneDef, nav: TownNav, entry: WanderEntry, 
     const wakeLeg = legStart(seed, kw) + TOWN_LEG_MS - wakeFrom.at >= TOWN_LEG_MS / 2 ? kw : kw + 1;
     const level = nav.deck(wakeFrom.level)?.id ?? null;
     if (k < wakeLeg) return { x: wakeFrom.x, z: wakeFrom.z, facing: 0, state: 'idle', y: nav.levelY(level), level };
-    if (k === wakeLeg) {
-      const walkStart = wakeLeg === kw ? wakeFrom.at : start;
-      return walkLeg(nav, { x: wakeFrom.x, z: wakeFrom.z, level }, legDest(def, nav, seed, k), walkStart, end, tMs);
+    const walkStart = wakeLeg === kw ? wakeFrom.at : legStart(seed, wakeLeg);
+    const from = { x: wakeFrom.x, z: wakeFrom.z, level };
+    // Far past the wake there is nothing to look up: plain legs.
+    const target = k <= wakeLeg + DECK_MAX_EXTRA_LEGS ? firstLeg(def, nav, seed, from, walkStart, wakeLeg) : wakeLeg;
+    if (k <= target) {
+      return walkLeg(nav, from, legDest(def, nav, seed, target), walkStart, legStart(seed, target) + TOWN_LEG_MS, tMs);
     }
   }
 

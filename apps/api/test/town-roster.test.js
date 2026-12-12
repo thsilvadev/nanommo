@@ -615,6 +615,36 @@ test('a character on the deck moving to the ground gets fromLevel; sleep, emote 
   assert.ok(up.rev < down.rev);
 });
 
+test('inside the stair: an emote holds at the nearer end; a click carries on or turns back without starting over', async () => {
+  const nav = new TownNav(decked);
+  const inStair = async (into) => {
+    const w = world(deckedData);
+    w.add('a');
+    await w.service.move('a', { x: 3, z: 12, level: 'caelum_wall' });
+    await settle();
+    const key = `town:state:${TOWN}`;
+    const state = JSON.parse(w.hashes.get(key).get('a'));
+    Object.assign(state.move, { fromX: sierra.spawn.x, fromZ: sierra.spawn.z, at: Date.now() - into });
+    w.hashes.get(key).set('a', JSON.stringify(state));
+    assert.equal(positionAt(decked, nav, state, Date.now()).state, 'stairs');
+    return { w, state };
+  };
+  for (const [into, end] of [[500, [sierra.spawn.x, sierra.spawn.z, undefined]], [3500, [3, 10, 'caelum_wall']]]) {
+    const { w } = await inStair(into);
+    const { move } = await w.service.emote('a', 'sit');
+    assert.deepStrictEqual([move.fromX, move.fromZ, move.fromLevel], end, `emote ${into} ms in`);
+  }
+  for (const [target, remaining] of [[{ x: 3, z: 15, level: 'caelum_wall' }, 2500], [{ x: sierra.spawn.x + 3, z: sierra.spawn.z }, 1500]]) {
+    const { w, state } = await inStair(1500);
+    const entry = await w.service.move('a', target);
+    const at = Date.now();
+    const before = positionAt(decked, nav, state, at), after = positionAt(decked, nav, entry, at);
+    assert.equal(after.state, 'stairs');
+    assert.ok(Math.abs(before.y - after.y) < 0.2 && Math.abs(before.x - after.x) < 0.5, `no jump: ${before.y} -> ${after.y}`);
+    assert.notEqual(positionAt(decked, nav, entry, at + remaining + 150).state, 'stairs', 'the transit did not start over');
+  }
+});
+
 test('gateway: town:move passes a string level through and refuses a malformed one', async () => {
   const calls = [];
   const gw = Object.create(NanommoGateway.prototype);
