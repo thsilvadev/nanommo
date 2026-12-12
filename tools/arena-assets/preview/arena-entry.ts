@@ -6,6 +6,8 @@ import { fromSharedBattle, fromSoloEntry } from '../../../apps/frontend/src/app/
 import type { ArenaBattle, ArenaCharacterLook } from '../../../apps/frontend/src/app/features/play/arena/arena.types';
 import { ARENA_REGIONS, type ArenaRegionId } from '../../../apps/frontend/src/app/features/play/arena/arena-region';
 import { arenaPropLayout } from '../../../apps/frontend/src/app/features/play/arena/arena-prop-layout';
+import { tournamentArena, tournamentFrame } from '../../../apps/frontend/src/app/features/play/tournament/tournament-arena';
+import { STADIUM_PITCH_DEG } from '../../../apps/frontend/src/app/features/play/arena/stadium/stadium-camera';
 import { renderFace } from '../../../apps/frontend/src/app/features/play/arena/character-face-render';
 import { SOLO_V2_ENTRY } from '../../../apps/frontend/src/app/features/play/arena/fixtures/solo-v2.fixture';
 import { PARTY_V2_VIEW } from '../../../apps/frontend/src/app/features/play/arena/fixtures/party-v2.fixture';
@@ -93,8 +95,41 @@ function chainInput(now: number, prev: ArenaBattle, party: ArenaTimelineInput['p
 }
 
 let runtime: ArenaRuntimeHandle | null = null;
+/** The tournament's stadium with two teams of five: standing at the start, or closed in on each other. */
+const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number }> = {
+  stadium: { zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
+  stadium_melee: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
+  stadium_left: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -70, pitchDeg: 14 },
+  stadium_right: { melee: true, focus: 'b2', zoom: 0.4, yawDeg: 70, pitchDeg: 14 },
+  stadium_high: { melee: true, focus: 'a2', zoom: 0.2, yawDeg: 25, pitchDeg: 55 },
+  stadium_low: { melee: true, focus: 'a2', zoom: 0.5, yawDeg: 0, pitchDeg: 5 },
+  stadium_close: { melee: true, focus: 'b3', zoom: 1, yawDeg: 20, pitchDeg: STADIUM_PITCH_DEG },
+};
+async function shootStadium(name: string): Promise<object> {
+  const view = STADIUM_VIEWS[name], kinds = Object.values(looks);
+  const startedAt = new Date(1_800_000_000_000).toISOString();
+  const row = [5, 4, 6, 3, 7];
+  const ids = ['a', 'b'].flatMap((team) => row.map((_, i) => `${team}${i}`));
+  const arena = tournamentArena({
+    id: name, startedAt, deadline: new Date(1_800_000_600_000).toISOString(), events: [],
+    actors: ids.map((id, n) => {
+      const i = n % 5, a = n < 5;
+      return { id, team: a ? 'a' as const : 'b' as const, name: `${a ? 'Purple' : 'Lord'} ${i}`, position: { row: row[i], column: view.melee && i ? (a ? 4 : 5) : a ? 0 : 9 }, hp: 900, maxHp: 1000, sp: 100, maxSp: 100 };
+    }),
+  }, [], () => undefined);
+  ids.forEach((id, n) => { arena.visuals.get(id)!.look = kinds[n % kinds.length]; });
+  runtime?.dispose();
+  runtime = await createArenaRuntime(document.getElementById('host')!, { assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', stadium: true, onContextLost: () => undefined });
+  let clock = Date.parse(startedAt) + 1000;
+  runtime.setSource((now) => tournamentFrame(arena, [], now));
+  runtime.setView({ focusId: view.focus ?? null, selfId: 'a0', zoom: view.zoom, yawDeg: view.yawDeg, pitchDeg: view.pitchDeg });
+  for (let i = 0; i < 25; i++) { runtime.renderOnce(clock += 100); await new Promise((r) => setTimeout(r, 120)); }
+  const info = (runtime as any).renderer.info, cam = (runtime as any).camera.position;
+  return { triangles: info.render.triangles, calls: info.render.calls, camera: [cam.x, cam.y, cam.z].map((v: number) => +v.toFixed(1)), anchors: [...runtime.screenAnchors()].map(([id, a]) => `${id}:${Math.round(a.x)},${Math.round(a.y)}`).join(' ') };
+}
 (window as any).shoot = async (name: string) => {
   if (name === 'face') return shootFace();
+  if (STADIUM_VIEWS[name]) return shootStadium(name);
   const shot = SHOTS[name];
   const battle = shot.battle();
   const visuals = visualsOf(battle);
@@ -142,4 +177,4 @@ async function shootFace(): Promise<object> {
   await new Promise((r) => setTimeout(r, 200));
   return { bytes: url.length };
 }
-(window as any).shots = [...Object.keys(SHOTS), 'face'];
+(window as any).shots = [...Object.keys(SHOTS), ...Object.keys(STADIUM_VIEWS), 'face'];

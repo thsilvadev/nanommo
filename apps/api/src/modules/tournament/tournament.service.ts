@@ -95,7 +95,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
   private async start(manager: EntityManager, now: Date) {
     const prior: Cup | undefined = (await manager.query("SELECT * FROM tournaments WHERE phase='completed' ORDER BY deadline DESC LIMIT 1"))[0];
     const online = new Set(await this.redis.smembers('players:online'));
-    const chars = await manager.getRepository(Character).find({ select: ['id', 'name', 'level', 'appearance', 'sex', 'heightCm', 'dominantHand'] });
+    const chars = await manager.getRepository(Character).find({ select: ['id', 'name', 'level', 'appearance', 'sex', 'heightCm', 'dominantHand', 'selectedEmblem'] });
     const characters = new Map(chars.map(character => [character.id, character]));
     const seed = randomUUID();
     const bots = Array.from({ length: 45 }, (_, index) => ({ id: `bot-${index}` }));
@@ -119,6 +119,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
         gear, courtesy: savedCourtesy.get(drawEntry.id) ?? DEFAULT_COURTESY, gambits: page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
         onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery: proficiencies.map(row => rollTournamentMastery(this.data, row.weaponType, row.level, `${seed}:${drawEntry.id}:${row.weaponType}`)),
+        selectedEmblem: character?.selectedEmblem ?? null,
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
           { appearance: defaultAppearance(), sex: 'male', heightCm: 175, dominantHand: 'right' },
       });
@@ -388,6 +389,18 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         const elapsed = replay
           ? match.phase === 'result' ? duration : Math.min(duration, Math.floor((now.getTime() - match.started_at.getTime()) / tickDurationMs))
           : -1;
+        const emblems = new Map<string, string | null>();
+        if (replay) {
+          const fighters = [...cup.roster, ...(cup.defending?.fighters ?? [])];
+          const ids = new Set(match.input.actors.map((actor: { id: string }) => actor.id));
+          const legacyIds = fighters.filter(fighter => ids.has(fighter.id) && fighter.kind === 'player' && fighter.selectedEmblem === undefined)
+            .map(fighter => fighter.id);
+          for (const fighter of fighters) if (ids.has(fighter.id)) emblems.set(fighter.id, fighter.selectedEmblem ?? null);
+          if (legacyIds.length) {
+            const rows = await manager.query('SELECT id, selected_emblem AS "selectedEmblem" FROM characters WHERE id=ANY($1::uuid[])', [legacyIds]);
+            for (const row of rows) emblems.set(row.id, row.selectedEmblem);
+          }
+        }
         const cursor = !afterMatchId || afterMatchId === match.id ? afterTick : -1;
         publicMatch = { id: match.id, sideA: match.team_a, sideB: match.team_b, phase: match.phase, deadline: match.deadline,
           bets, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
@@ -395,7 +408,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           endsAt: replay ? new Date(match.started_at.getTime() + duration * tickDurationMs) : undefined,
           actors: replay ? match.input.actors.map(({ id, team, position, name, snapshot }) =>
             ({
-              id, team, position, name, hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp,
+              id, team, position, name, selectedEmblem: emblems.get(id), hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp,
               moveSpeed: snapshot.moveSpeed, equippedWeaponTypes: snapshot.equippedWeaponTypes,
               basicAttackDamageType: snapshot.basicAttackDamageType,
               passives: Object.keys(snapshot.skillDefs ?? {}),

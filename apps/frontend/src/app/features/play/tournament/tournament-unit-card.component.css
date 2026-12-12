@@ -17,10 +17,10 @@ button.heading:focus-visible { outline:1px solid #cea755; outline-offset:2px }
 .attributes dt { color:#bca688; font-size:10px }
 .attributes dd { margin:0; font-weight:bold }
 .icons { display:flex; flex-wrap:wrap; gap:3px }
-.icons span { position:relative; display:grid; place-items:center; width:26px; height:26px; background:#14110e; border:1px solid #584533; border-radius:2px }
-.icons img { width:90%; height:90%; object-fit:contain }
+.icons .icon { position:relative; display:grid; place-items:center; width:26px; height:26px; background:#14110e; border:1px solid #584533; border-radius:2px }
+.icons .icon > img { width:90%; height:90%; object-fit:contain }
 .icons .empty img { opacity:.55 }
-.skills span { width:23px; height:23px }
-.icons b { position:absolute; left:0; bottom:0; padding:0 2px; background:#100d0bd9; color:#fff3c7; font:bold 9px/10px Arial,sans-serif }
+.skills .icon { width:23px; height:23px }
+.icons .icon > b { position:absolute; left:0; bottom:0; padding:0 2px; background:#100d0bd9; color:#fff3c7; font:bold 9px/10px Arial,sans-serif }
 .skills .shade { position:absolute; inset:auto 0 0; background:#070605bb; }
 .skills .remaining { position:absolute; top:1px; right:1px; color:#fff5d9; background:#100d0bd9; padding:0 1px; font:bold 9px/10px Arial,sans-serif; }

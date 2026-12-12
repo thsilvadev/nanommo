@@ -5,7 +5,7 @@ import type { ArenaFrameInput } from '../arena/arena-runtime';
 import type { ArenaActorDef, ArenaBattle, ArenaCell, ArenaEvent, ArenaTeam } from '../arena/arena.types';
 
 interface TournamentArenaActor {
-  id: string; team: ArenaTeam; name: string; position: ArenaCell;
+  id: string; team: ArenaTeam; name: string; position: ArenaCell; selectedEmblem?: string | null;
   hp: number; maxHp: number; sp: number; maxSp: number;
   moveSpeed?: number; basicAttackDamageType?: string; equippedWeaponTypes?: string[];
   passives?: string[];
@@ -44,7 +44,7 @@ export function tournamentArena(
     }, { handTypes: () => handTypes }) : null;
     weapons.set(actor.id, actor.equippedWeaponTypes ?? [handTypes.main, handTypes.off].filter(type => type !== null));
     return {
-      id: actor.id, team: actor.team, name: actor.name, kind: 'character', monsterId: null, look,
+      id: actor.id, team: actor.team, name: actor.name, kind: 'character', monsterId: null, look, selectedEmblem: actor.selectedEmblem,
       start: actor.position, hp: actor.hp, maxHp: actor.maxHp, sp: actor.sp, maxSp: actor.maxSp,
       moveSpeed: actor.moveSpeed ?? null,
       passives: actor.passives,

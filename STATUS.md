@@ -1,3 +1,11 @@
+### Estádio do torneio no lugar do plano cinza — 2026-12-12
+
+Branch `feat/tournament-stadium`, mergeada na `develop` local (sem push); marco `v0.3.0` "Idle Tournament". A luta do torneio acontece num estádio 3D procedural (`arena/stadium/`): ringue de 12 × 12 lajotas alinhadas às células do grid, gramado, muretas de tijolo, portal, salão de palha com a placa Idle Lords, arquibancadas com ~2.400 espectadores animados no shader, palmeiras, velas, arbustos, guarda-sóis, mar e cidade. Nada é baixado: geometria e texturas nascem no navegador, com semente. Design em `docs/superpowers/specs/2026-12-12-tournament-stadium-design.md`.
+
+Câmera do espectador: centrada e fixa, inclinação de 17°, e a imagem desce o quanto o chat permitir, para o salão caber em cima e nenhuma fileira de luta ficar atrás do chat. Abre se alguém sair do quadro; zoom, giro e teclas de foco continuam e o giro não entra nas arquibancadas. Com `prefers-reduced-motion`, a plateia fica parada. `plainFloor` do runtime virou `stadium`; as arenas do grind não mudam.
+
+Validação: Karma da arena e do torneio 262/262 com WebGL por software, nenhum pulado; `tsc` do app e dos specs; build de produção; validador de efeitos visuais. Página do torneio do build de produção aberta no Chromium com a API simulada (5 × 5, barras, números, chat, foco, giro e volta do zoom) em 1860×900, 1366×660 e 390×800, sem erro de console. Numa Intel UHD integrada, a 1850×845: 13,2 ms por quadro com o estádio, 7,3 ms sem ele; 60 fps na página; montagem em 116 ms. Quatro cenas do grind idênticas ao `develop`, pixel a pixel. **Não feito:** conferir num torneio de verdade com a API rodando. Em telas de celular os painéis de apostas e chat já cobriam boa parte da arena e continuam cobrindo. Nenhuma migration, push ou deploy.
+
 ### Flecha do Fearless Focus volta a parecer flecha — 2026-12-12
 
 O brilho da passiva era amarelo, tinha até 1,15 m e ficava na rabeira da flecha, parecendo uma magia. Agora é um ponto branco de até 26 cm, só na ponta. Quem não tem a passiva continua atirando a flecha sem brilho.

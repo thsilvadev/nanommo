@@ -1,13 +1,13 @@
 import { EmblemIconComponent } from '../../shared/emblem-icon.component';
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostListener, OnInit, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthStore } from '../../core/auth.store';
 import { BattleStore, CharacterStore, InventoryStore } from '../../core/game.store';
 import { CatalogService } from '../../core/catalog.service';
 import { ApiService } from '../../core/api.service';
-import { LoginMusicControlComponent } from '../../shared/login-music-control.component';
+import { GameSettingsComponent } from '../../shared/game-settings.component';
 import { GameSocketService } from '../../core/game.socket.service';
 import { LocaleService } from '../../core/locale.service';
 import { PatchNotesService } from '../../core/patch-notes.service';
@@ -46,7 +46,7 @@ export function partyEventReads(payload: any): { snapshot: boolean; state: boole
 }
 
 @Component({
-    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, LoginMusicControlComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, ConnectionTipComponent],
+    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, ConnectionTipComponent],
     providers: [ArenaMonsterWarmup, CharacterFaceService],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
 })
@@ -54,7 +54,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     private readonly actions=inject(CombatActionsStore);
     readonly party = inject(PartyStore); readonly town = inject(TownStore); readonly auth = inject(AuthStore); readonly vendor = inject(VendorStore); readonly character = inject(CharacterStore); private readonly battle = inject(BattleStore);
     private readonly inventory = inject(InventoryStore); private readonly catalog = inject(CatalogService); private readonly api = inject(ApiService); private readonly socket = inject(GameSocketService); readonly localeService = inject(LocaleService);
-    private readonly router = inject(Router); private readonly connectionTips = inject(ConnectionTipsService); readonly browserNotifications = inject(BrowserNotificationsService); private readonly gameAudio = inject(GameAudioService); private readonly loginMusic = inject(LoginMusicService); readonly gambitPages = signal<any[]>([]); readonly masteryRows = signal<any[]>([]); readonly gambitTitle = computed(() => { const id = this.character.character()?.activeGambitPageId; const page = this.gambitPages().find(p => p.id === id); return page?.title?.trim() || 'No Gambit Active' }); readonly hasMasteryPoints = computed(() => this.masteryRows().some((row: any) => availableMasterySkillPoints(masteryLevelForXp(Number(row?.xp ?? 0)), Number(row?.spentSkillPoints ?? 0)) > 0)); readonly hasAttributePoints = computed(() => Number(this.character.character()?.unspentAttributePoints ?? 0) > 0); readonly hasGambitDiscoveries = computed(() => { const known=new Set((this.character.character() as any)?.knownItemIds??[]); const newItems=this.catalog.items().some((item:any)=>known.has(item.id)&&item.type==='consumable'&&!String(item.id).startsWith('food_')&&!this.browserNotifications.hasAcknowledged('gambit:item:'+item.id)); const newSkills=this.catalog.skills().some((skill:any)=>skill.kind==='active'&&Number(this.masteryRows().find((row:any)=>row.weaponType===skill.category)?.skillRanks?.[skill.id]??0)>0&&!this.browserNotifications.hasAcknowledged('gambit:skill:'+skill.id)); return newItems||newSkills; }); readonly activeGambitEquipmentWarning = computed(() => { const id=this.character.character()?.activeGambitPageId; const page=this.gambitPages().find(p=>p.id===id); if(!page)return false; const ranks=new Map(this.masteryRows().map(row=>[row.weaponType,row.skillRanks??{}])); const equipped=new Set(this.inventory.equipment().map(row=>this.catalog.item(row.itemId)?.weaponType).filter(Boolean)); return (page.lines??[]).some((line:any)=>{ if(line?.action?.id!=='use_skill')return false; const skillId=line.action.params?.skillId??line.action.skillId; const skill=this.catalog.skills().find((row:any)=>row.id===skillId); if(!skill||skill.kind!=='active'||Number((ranks.get(skill.category) as any)?.[skill.id]??0)<1)return false; return !equipped.has(String(skill.requiresWeaponEquipped??skill.category)); }); }); readonly settingsOpen = signal(false); readonly deleteAccountOpen = signal(false); readonly deleteConfirm = signal(''); readonly deleteAccountError = signal<string | null>(null);
+    private readonly router = inject(Router); private readonly connectionTips = inject(ConnectionTipsService); readonly browserNotifications = inject(BrowserNotificationsService); private readonly gameAudio = inject(GameAudioService); private readonly loginMusic = inject(LoginMusicService); readonly gambitPages = signal<any[]>([]); readonly masteryRows = signal<any[]>([]); readonly gambitTitle = computed(() => { const id = this.character.character()?.activeGambitPageId; const page = this.gambitPages().find(p => p.id === id); return page?.title?.trim() || 'No Gambit Active' }); readonly hasMasteryPoints = computed(() => this.masteryRows().some((row: any) => availableMasterySkillPoints(masteryLevelForXp(Number(row?.xp ?? 0)), Number(row?.spentSkillPoints ?? 0)) > 0)); readonly hasAttributePoints = computed(() => Number(this.character.character()?.unspentAttributePoints ?? 0) > 0); readonly hasGambitDiscoveries = computed(() => { const known=new Set((this.character.character() as any)?.knownItemIds??[]); const newItems=this.catalog.items().some((item:any)=>known.has(item.id)&&item.type==='consumable'&&!String(item.id).startsWith('food_')&&!this.browserNotifications.hasAcknowledged('gambit:item:'+item.id)); const newSkills=this.catalog.skills().some((skill:any)=>skill.kind==='active'&&Number(this.masteryRows().find((row:any)=>row.weaponType===skill.category)?.skillRanks?.[skill.id]??0)>0&&!this.browserNotifications.hasAcknowledged('gambit:skill:'+skill.id)); return newItems||newSkills; }); readonly activeGambitEquipmentWarning = computed(() => { const id=this.character.character()?.activeGambitPageId; const page=this.gambitPages().find(p=>p.id===id); if(!page)return false; const ranks=new Map(this.masteryRows().map(row=>[row.weaponType,row.skillRanks??{}])); const equipped=new Set(this.inventory.equipment().map(row=>this.catalog.item(row.itemId)?.weaponType).filter(Boolean)); return (page.lines??[]).some((line:any)=>{ if(line?.action?.id!=='use_skill')return false; const skillId=line.action.params?.skillId??line.action.skillId; const skill=this.catalog.skills().find((row:any)=>row.id===skillId); if(!skill||skill.kind!=='active'||Number((ranks.get(skill.category) as any)?.[skill.id]??0)<1)return false; return !equipped.has(String(skill.requiresWeaponEquipped??skill.category)); }); });
     readonly mailArrivalNotice = signal<any|null>(null);
     readonly connectionTip = signal<ConnectionTip|null>(null);
     private firstConnectionSeen = false;
@@ -73,7 +73,6 @@ export class PlayComponent implements OnInit, OnDestroy {
     private readMailArrivalPreference(): boolean { try { return localStorage.getItem('nanommo:hide-mail-arrival-notice') === 'true'; } catch { return false; } }
     dismissMailArrivalNotice() { try { if (this.hideFutureMailArrivalNotices()) localStorage.setItem('nanommo:hide-mail-arrival-notice', 'true'); else localStorage.removeItem('nanommo:hide-mail-arrival-notice'); } catch { } this.mailArrivalNotice.set(null); }
     ngOnInit() {
-      document.addEventListener('click', this.closeSettingsFromOutside, true);
       void this.loginMusic.fadeOut(500); void this.browserNotifications.syncExistingSubscription(); void this.patchNotes.load();
       this.socket.connect();
       this.tipConnectionSubscription = this.socket.onConnectionState().subscribe(state => {
@@ -131,7 +130,7 @@ export class PlayComponent implements OnInit, OnDestroy {
       });
       void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { this.tryShowConnectionTip(); void this.loadActiveGambitTitle(); });
     }
-    ngOnDestroy() { document.removeEventListener('click', this.closeSettingsFromOutside, true); this.tipConnectionSubscription?.unsubscribe(); this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.battle.unbindEvents(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
+    ngOnDestroy() { this.tipConnectionSubscription?.unsubscribe(); this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.battle.unbindEvents(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
     private tryShowConnectionTip() {
       if (!this.firstConnectionSeen || this.connectionTip() || this.tipCharacterId) return;
       const characterId = this.character.character()?.id;
@@ -145,16 +144,6 @@ export class PlayComponent implements OnInit, OnDestroy {
     xpWidth() { const c = this.character.character(); return c?.xpToNext ? Math.max(0, Math.min(100, c.xp / c.xpToNext * 100)) : 0 }
     xpTitle() { const c = this.character.character(); return c ? `XP ${c.xp} / ${c.xpToNext}` : 'XP' }
     activeGambitTitle() { return this.gambitTitle() } openUnavailableGambits(event: MouseEvent) { event.stopPropagation(); void this.router.navigate(['/play/character'], { queryParams: { tab: 'gambits' } }); }
-    enableBrowserNotifications() { void this.browserNotifications.enable(); }
-    changeLocale(locale: 'pt-BR' | 'en-US') { this.localeService.setLocale(locale); void this.browserNotifications.syncExistingSubscription(); }
-    @ViewChild('settingsWrap') private settingsWrap?: ElementRef<HTMLElement>;
-    private readonly closeSettingsFromOutside = (event: MouseEvent) => {
-        if (this.settingsOpen() && !this.settingsWrap?.nativeElement.contains(event.target as Node)) this.settingsOpen.set(false);
-    };
     @HostListener('document:keydown.escape')
-    closeSettingsOnEscape() { this.settingsOpen.set(false); this.vendor.closeSaleConfirmation(); }
-
-    openDeleteAccount() { this.settingsOpen.set(false); this.deleteConfirm.set(''); this.deleteAccountError.set(null); this.deleteAccountOpen.set(true) }
-    cancelDeleteAccount() { this.deleteAccountOpen.set(false); this.deleteConfirm.set(''); this.deleteAccountError.set(null) }
-    confirmDeleteAccount() { if (this.deleteConfirm() !== 'DELETE') return; this.deleteAccountError.set(null); this.auth.deleteAccount().subscribe({ next: () => { this.cancelDeleteAccount(); this.auth.logout() }, error: (err) => this.deleteAccountError.set(err.error?.message || 'Unable to delete account') }) }
+    closeSaleConfirmationOnEscape() { this.vendor.closeSaleConfirmation(); }
 }
