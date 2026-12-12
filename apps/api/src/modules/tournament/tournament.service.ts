@@ -237,7 +237,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     const prize = BigInt(cup.prize);
     for (const [index, id] of eligible.entries()) {
       const shares = BigInt(eligible.length);
-      await manager.query('UPDATE characters SET soul_tokens=soul_tokens+$2::int,"stateVersion"="stateVersion"+1 WHERE id=$1',
+      await manager.query('UPDATE users SET soul_tokens=soul_tokens+$2::int WHERE id=(SELECT "userId" FROM characters WHERE id=$1)',
         [id, (prize / shares + (BigInt(index) < prize % shares ? 1n : 0n)).toString()]);
     }
     await manager.query("UPDATE tournaments SET phase='celebration',deadline=$2,champion=$3,prize=$4 WHERE id=$1",
@@ -254,7 +254,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const amount = payouts.get(wager.id) ?? 0;
       await manager.query('UPDATE tournament_wagers SET payout=$2 WHERE id=$1', [wager.id, amount]);
       if (amount && wager.character_id) {
-        await manager.query('UPDATE characters SET soul_tokens=soul_tokens+$2::int,"stateVersion"="stateVersion"+1 WHERE id=$1', [wager.character_id, amount]);
+        await manager.query('UPDATE users SET soul_tokens=soul_tokens+$2::int WHERE id=(SELECT "userId" FROM characters WHERE id=$1)', [wager.character_id, amount]);
       } else if (amount) unclaimed += amount;
     }
     await manager.query('UPDATE tournaments SET prize=prize+$2 WHERE id=$1', [cup.id, settlement.rake + unclaimed]);
@@ -275,8 +275,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         throw new ConflictException('A wager has already been placed');
       }
       const debit = await manager.query(`WITH debit AS (
-        UPDATE characters SET soul_tokens=soul_tokens-$2,"stateVersion"="stateVersion"+1
-        WHERE id=$1 AND soul_tokens >= $2 RETURNING id
+        UPDATE users SET soul_tokens=soul_tokens-$2
+        WHERE id=(SELECT "userId" FROM characters WHERE id=$1) AND soul_tokens >= $2 RETURNING id
       ) SELECT id FROM debit`, [characterId, amount]);
       if (!debit.length) throw new BadRequestException('Insufficient Soul Tokens');
       await manager.query('INSERT INTO tournament_wagers(id,match_id,character_id,side,amount) VALUES ($1,$2,$3,$4,$5)', [randomUUID(), matchId, characterId, side, amount]);
@@ -379,7 +379,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           tick: match.phase === 'playing' ? elapsed : undefined,
         };
       }
-      const wallet = (await manager.query('SELECT soul_tokens,"stateVersion" FROM characters WHERE id=$1', [characterId]))[0];
+      const wallet = (await manager.query('SELECT u.soul_tokens,c."stateVersion" FROM characters c JOIN users u ON u.id=c."userId" WHERE c.id=$1', [characterId]))[0];
       return { enabled: true, id: cup.id, phase: cup.phase, deadline: cup.deadline, now, balance: wallet?.soul_tokens, balanceVersion: wallet?.stateVersion,
         roster: cup.roster.map(fighter => publicFighter(fighter, duringPrep)),
         defending: cup.defending?.fighters.map(fighter => publicFighter(fighter, false)),
