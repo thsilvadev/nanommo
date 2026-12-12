@@ -33,6 +33,18 @@ describe('TournamentStadium', () => {
     expect(mesh('lawn')).toBeTruthy();
   });
 
+  it('stays within the budget of an arena scene', () => {
+    let triangles = 0, draws = 0;
+    stadium.group.traverse((o) => {
+      const m = o as THREE.InstancedMesh;
+      if (!m.isMesh) return;
+      draws++;
+      triangles += (m.geometry.index?.count ?? m.geometry.getAttribute('position').count) / 3 * (m.isInstancedMesh ? m.count : 1);
+    });
+    expect(triangles).toBeLessThan(300_000);
+    expect(draws).toBeLessThan(15);
+  });
+
   it('releases its geometries, materials and textures', () => {
     const released: string[] = [];
     stadium.group.traverse((o) => {

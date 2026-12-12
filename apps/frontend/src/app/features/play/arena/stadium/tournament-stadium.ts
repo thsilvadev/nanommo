@@ -7,6 +7,7 @@ import { arenaSkyDome } from '../arena-scenery';
 import { StadiumParts, buildLawn, buildRing, buildRubble, type StadiumMaterial } from './stadium-geometry';
 import { BOARD_AT, buildBackWall, buildGate, buildHall } from './stadium-buildings';
 import { buildCrowd, buildStands } from './stadium-crowd';
+import { buildDecor } from './stadium-decor';
 import { BACK_WALL_Z, LAWN_Y } from './stadium-layout';
 import { LAWN_TILE_M, brickTexture, emblemTexture, lawnTexture, ringTexture, signTexture, stoneTexture, thatchTexture } from './stadium-textures';
 
@@ -39,6 +40,7 @@ export class TournamentStadium {
     buildGate(parts);
     buildHall(parts);
     buildStands(parts);
+    buildDecor(parts);
 
     const maps: Partial<Record<StadiumMaterial, THREE.Texture>> = {
       ring: ringTexture(anisotropy), lawn: lawnTexture(anisotropy), stone: stoneTexture(anisotropy),
@@ -46,7 +48,7 @@ export class TournamentStadium {
     };
     this.textures.push(...Object.values(maps));
     for (const [key, geometry] of parts.merge()) {
-      const material = new THREE.MeshLambertMaterial({ map: maps[key] ?? null, vertexColors: true });
+      const material = new THREE.MeshLambertMaterial({ map: maps[key] ?? null, vertexColors: true, side: key === 'foliage' ? THREE.DoubleSide : THREE.FrontSide });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = `arena:stadium:${key}`;
       mesh.receiveShadow = true;

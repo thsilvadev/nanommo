@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LAWN_Y, RING_HALF_M, stadiumRandom } from './stadium-layout';
 
-/** Which texture a part wears ('plain': its vertex colours only). */
-export type StadiumMaterial = 'stone' | 'lawn' | 'ring' | 'brick' | 'thatch' | 'plain';
+/** Which texture a part wears ('plain': its vertex colours only; 'foliage': the same on both sides, for leaves and cloth). */
+export type StadiumMaterial = 'stone' | 'lawn' | 'ring' | 'brick' | 'thatch' | 'plain' | 'foliage';
 
 /** Parts of the stadium, by material. */
 export class StadiumParts {
@@ -70,7 +70,7 @@ export function buildRing(parts: StadiumParts): void {
 
 /** The lawn, wide enough to run out of sight, mottled so its tiles never read as a pattern. */
 export function buildLawn(parts: StadiumParts, tile: number): void {
-  const g = new THREE.PlaneGeometry(200, 150, 70, 52).rotateX(-Math.PI / 2).translate(0, LAWN_Y, 5);
+  const g = new THREE.PlaneGeometry(200, 130, 70, 45).rotateX(-Math.PI / 2).translate(0, LAWN_Y, 3);
   const uv = g.getAttribute('uv'), position = g.getAttribute('position');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i) / tile, -position.getZ(i) / tile);
   const wave = (x: number, z: number) => 0.5 * Math.sin(0.21 * x + 0.13 * z + 1.1) + 0.3 * Math.sin(0.47 * z - 0.33 * x) + 0.2 * Math.sin(0.9 * x + 0.71 * z + 2.3);
