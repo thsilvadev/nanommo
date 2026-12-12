@@ -1,0 +1,96 @@
+<section class="tournament">
+  <h2>Tournament</h2>
+  <p *ngIf="state?.enabled === false">Torneio indisponível.</p>
+  <p *ngIf="state?.enabled && !state.id">Aguardando o próximo sorteio…</p>
+  <p class="error" *ngIf="error" role="alert">{{error}}</p>
+  <p *ngIf="state?.phase === 'preparation'">Preparação · {{seconds(state.deadline)}} s</p>
+  <p *ngIf="state?.phase === 'celebration' && state.champion as champion" class="champion">
+    Hail the Idle Lords! {{champion.streak}}-time{{champion.streak === 1 ? '' : 's'}} champions!
+    <span *ngFor="let fighter of champion.fighters" [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</span>
+  </p>
+  <div class="match" *ngIf="state?.match as match">
+    <h3>{{match.sideA | titlecase}} × {{match.sideB | titlecase}}</h3>
+    <div class="wagers">
+      <span>{{state.balance}} Soul Tokens</span>
+      <span>{{match.sideA | titlecase}} · {{pool('a')}} · {{odds('a')}}</span>
+      <span>{{match.sideB | titlecase}} · {{pool('b')}} · {{odds('b')}}</span>
+    </div>
+    <div *ngIf="match.phase === 'betting' && !match.wager" class="wagers">
+      <label>Valor <input type="number" [(ngModel)]="amount" min="1" [max]="state.balance"></label>
+      <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('a')">Apostar em {{match.sideA | titlecase}}</button>
+      <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">Apostar em {{match.sideB | titlecase}}</button>
+    </div>
+    <p *ngIf="match.phase === 'betting'">Apostas fecham em {{seconds(match.deadline)}} s</p>
+    <p *ngIf="match.phase === 'simulating'">Preparando a batalha…</p>
+    <p *ngIf="match.wager as wager">Sua aposta: {{wager.amount}} no time {{(wager.side === 'a' ? match.sideA : match.sideB) | titlecase}}<span *ngIf="wager.payout !== null"> · Retorno: {{wager.payout}}</span></p>
+    <p *ngIf="match.winner">Vencedor: {{(match.winner === 'a' ? match.sideA : match.sideB) | titlecase}}</p>
+    <p *ngIf="match.phase === 'cancelled'">Partida cancelada. Apostas devolvidas.</p>
+  </div>
+
+  <details *ngIf="state?.bracket?.length">
+    <summary>Chave</summary>
+    <div *ngFor="let round of state.bracket">
+      {{round.sideA | titlecase}} × {{round.sideB | titlecase}}
+      <strong *ngIf="round.winner"> · {{(round.winner === 'a' ? round.sideA : round.sideB) | titlecase}}</strong>
+    </div>
+  </details>
+
+  <div #arena class="arena" [class.arena-visible]="state?.match?.phase === 'playing'" aria-label="Arena do torneio"></div>
+
+  <section *ngIf="state?.preparation as prep" class="preparation">
+    <h3>Seu personagem</h3>
+    <p *ngIf="prep.locked">Configuração confirmada.</p>
+    <ng-container *ngIf="!prep.locked">
+      <div class="fields">
+        <label *ngFor="let slot of ['mainHand','offHand','head','body','cape','shoes','accessoryLeft','accessoryRight']">{{slot}}
+          <select [(ngModel)]="gear[slot]">
+            <option value="">Vazio</option>
+            <option *ngFor="let option of options(slot)" [value]="option.id">{{catalog.itemName(option.itemId, option.instanceData)}} · {{option.location}}</option>
+          </select>
+        </label>
+      </div>
+      <div class="fields">
+        <label *ngFor="let category of ['potions','potions','tonics','super_tonics']; index as index">{{category}} · {{index < 2 ? '4×' : '1×'}}
+          <select [(ngModel)]="courtesy[index]">
+            <option value="">Nenhum</option>
+            <option *ngFor="let item of choices(category)" [value]="item.id">{{catalog.itemName(item.id)}}</option>
+          </select>
+        </label>
+      </div>
+    </ng-container>
+    <div class="mastery">
+      <details *ngFor="let mastery of prep.mastery">
+        <summary>{{mastery.category | titlecase}} Lv {{mastery.level}}</summary>
+        <div *ngFor="let skill of mastery.ranks | keyvalue">{{skillName($any(skill.key))}} · {{skill.value}}</div>
+      </details>
+    </div>
+    <div class="wagers" *ngIf="!prep.locked">
+      <button (click)="editing = !editing">Tournament Gambit</button>
+      <span *ngIf="hasAlert()" class="gambit-alert" role="status">Gambit com ação indisponível</span>
+      <button (click)="save(false)" [disabled]="busy">Salvar preparação</button>
+      <button (click)="save(true)" [disabled]="busy || hasAlert()">Lock in</button>
+    </div>
+    <app-gambit-editor *ngIf="editing && !prep.locked" [tournament]="true" [tournamentMastery]="prep.mastery"
+      [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" (tournamentSaved)="refresh()" />
+  </section>
+  <div class="teams" *ngIf="state?.roster">
+    <article *ngFor="let team of (state.defending ? colors.concat(['idle-lords']) : colors)">
+      <h3>{{team | titlecase}}</h3>
+      <div *ngFor="let fighter of fighters(team)">
+        <span [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</span>
+        <small *ngIf="fighter.main.length"> · {{fighter.main.join(' / ') | titlecase}}</small>
+        <small *ngIf="fighter.locked"> · Confirmado</small>
+        <details *ngIf="fighter.gear">
+          <summary>Build</summary>
+          <span *ngFor="let attribute of fighter.attributes | keyvalue">{{$any(attribute.key) | uppercase}} {{attribute.value}} </span>
+          <div *ngFor="let item of fighter.gear">{{catalog.itemName(item.itemId, item.instanceData)}}</div>
+          <div *ngFor="let item of fighter.courtesy">{{catalog.itemName(item)}} ×{{category(item) === 'potions' ? 4 : 1}}</div>
+          <div *ngFor="let mastery of fighter.mastery">
+            <span *ngFor="let skill of mastery.ranks | keyvalue">{{skillName($any(skill.key))}} · {{skill.value}}<br></span>
+          </div>
+        </details>
+      </div>
+    </article>
+  </div>
+  <app-idle-chat *ngIf="state?.enabled" />
+</section>

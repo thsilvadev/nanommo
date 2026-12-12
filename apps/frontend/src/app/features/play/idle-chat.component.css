@@ -2,3 +2,5 @@
 
 .chat-row.craft-row{color:#e8c76e}.chat-row.craft-row span{font-weight:600}.chat-row.market-row span{color:#d4a96b}.chat-row.system-row{grid-template-columns:58px minmax(0,1fr);color:#a9b8c8}.chat-row.system-row span{color:#a9b8c8}.chat-row.journal-row.announce-row b,.chat-row.journal-row.announce-row span{color:#ffe14d}
 .chat-row.journal-row span{white-space:pre-line}
+
+.chat-row.tournament-row span { color: #8abcf7; }

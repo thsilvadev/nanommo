@@ -6,13 +6,14 @@ import * as webpush from 'web-push';
 import { Character } from '../../database/entities/character.entity';
 import { PushSubscription } from '../../database/entities/push-subscription.entity';
 
-export type GamePushKind = 'inventory_full' | 'rare_drop_discarded' | 'level_up' | 'market_sale' | 'town_event';
+export type GamePushKind = 'inventory_full' | 'rare_drop_discarded' | 'level_up' | 'market_sale' | 'town_event' | 'tournament';
 export interface GamePushEvent {
   kind: GamePushKind;
   title: { 'pt-BR': string; 'en-US': string };
   body: { 'pt-BR': string; 'en-US': string };
-  target: 'inventory' | 'character' | 'inbox' | 'town';
+  target: 'inventory' | 'character' | 'inbox' | 'town' | 'tournament';
   data?: Record<string, unknown>;
+  expiresAt?: number;
 }
 interface PendingPush { id: string; token: string; event: GamePushEvent; createdAt: string; }
 interface CharacterNotificationState { acknowledged: string[]; pendingPush: PendingPush | null; }
@@ -119,13 +120,13 @@ export class NotificationsService {
     const character = await this.characters.findOne({ where: { id: characterId }, select: ['id', 'notificationState'] as any });
     if (!character) return;
     const pending = this.state((character as any).notificationState).pendingPush;
-    if (!pending) return;
+    if (!pending || (pending.event.expiresAt != null && pending.event.expiresAt <= Date.now())) return;
     const subscriptions = await this.subscriptions.find({ where: { characterId } });
     await Promise.all(subscriptions.map(async row => {
       try {
         const locale = row.locale === 'pt-BR' ? 'pt-BR' : 'en-US';
         const payload = JSON.stringify({ characterId, id: pending.id, token: pending.token,
-          title: pending.event.title[locale], body: pending.event.body[locale], target: pending.event.target, data: pending.event.data ?? {} });
+          title: pending.event.title[locale], body: pending.event.body[locale], target: pending.event.target, expiresAt: pending.event.expiresAt, data: pending.event.data ?? {} });
         await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload, { TTL: 0, urgency: 'high' });
       } catch (error: any) {
         if (error?.statusCode === 404 || error?.statusCode === 410) await this.subscriptions.delete({ id: row.id });

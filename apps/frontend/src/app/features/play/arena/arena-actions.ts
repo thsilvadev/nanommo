@@ -26,7 +26,7 @@ export interface ArenaFrame { actors: ArenaActorFrame[]; feedback: ArenaFeedback
 
 export const ARENA_FEEDBACK_MS = 1100;
 const STRIKES = new Set(['attack', 'use_skill']);
-const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect']);
+const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning']);
 const DOT = new Set(['status_tick', 'status_damage']);
 
 interface ActionIndex { battleStartMs: number; actions: Map<string, Action[]>; hits: Map<string, Array<{ t: number; tick: number }>>; feedback: ArenaFeedback[] }
@@ -191,12 +191,12 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
     if (DOT.has(e.action) && Number(p['damage'] ?? 0) > 0) {
       const status = String(p['statusId'] ?? '');
       const style = damageFeedbackStyle({ action: 'status_damage', status });
-      out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: flashColor({ action: e.action, status }, own) });
+      out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament && !['burn','poison'].includes(status) ? 'white' : flashColor({ action: e.action, status }, own) });
     } else if (DAMAGING.has(e.action) && p['hit'] === false) {
       out.push({ key, targetId, atMs, text: 'Miss', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && Number(p['damage'] ?? 0) > 0) {
-      const style: DamageFeedbackStyle = own ? 'character-damage' : p['crit'] === true ? 'critical' : 'monster-damage';
-      out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: flashColor({ action: e.action, crit: p['crit'] === true }, own) });
+      const style: DamageFeedbackStyle = battle.tournament ? (p['crit'] === true ? 'critical' : 'monster-damage') : own ? 'character-damage' : p['crit'] === true ? 'critical' : 'monster-damage';
+      out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament ? 'white' : flashColor({ action: e.action, crit: p['crit'] === true }, own) });
     } else if (Number(p['healAmount'] ?? 0) > 0) {
       out.push({ key, targetId, atMs, text: `+${Math.floor(Number(p['healAmount']))}`, style: 'heal', flash: null });
     }
