@@ -33,6 +33,10 @@ interface V3 { x: number; y: number; z: number }
 
 export const VFX_MAX_QUADS = 480;
 export const VFX_MAX_AURAS = 2;
+/** The arrow mesh is life-size (0.72 m); from the broadcast camera it needs to read. */
+export const ARROW_SCALE = 2.2;
+/** From the nock (the mesh's origin) to the point, metres, before scaling. */
+export const ARROW_TIP = 0.76;
 const STEP_MS = 1000 / 12;
 const LOOP_MS = 1100;
 const CELL_M = 2.4;
@@ -167,7 +171,10 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
       }
       if (travel.tile === 'arrow') {
         arrows.push({ from: a, at: p, ahead, scale: travel.size });
-        if (cue.power > 0) push({ ...ahead, w: 0.35 + cue.power * 0.8, tile: 'glow', color: VFX_PALETTE.holy[1], alpha: 0.5 + cue.power * 0.5 });
+        if (cue.power > 0) {
+          const reach = (ARROW_SCALE * travel.size * ARROW_TIP) / (Math.hypot(dir.x, dir.y, dir.z) || 1);
+          push({ x: p.x + dir.x * reach, y: p.y + dir.y * reach, z: p.z + dir.z * reach, w: 0.16 + cue.power * 0.1, tile: 'glow', color: '#ffffff', alpha: 0.45 + cue.power * 0.3, pull: 0.05 });
+        }
         continue;
       }
       if (LIGHT[travel.tile] || travel.trail === 'flame') push({ ...p, w: travel.size * 2, tile: 'glow', color: main, alpha: 0.55 });

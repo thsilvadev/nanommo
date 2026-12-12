@@ -175,7 +175,7 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     impact: [{ kind: 'slash', size: 2, angles: [-20, 25], ms: 260, color: 'steel' }, HIT], noTravel: 'the caster itself jumps to the target',
   },
   // Bow
-  fearless_focus: { color: 'holy', none: 'shown as the glow on the arrow (grows with distance)' },
+  fearless_focus: { color: 'holy', none: 'shown as a small white point on the arrow tip (a little stronger with distance)' },
   violent_shot: {
     color: 'wind', cast: [{ kind: 'gather', tile: 'spark', size: 0.8 }, { kind: 'ring', from: 1, to: 0.3, repeat: 2, at: 'hand' }],
     travel: { tile: 'arrow', size: 1.8, path: 'straight', ms: 300, rings: true },

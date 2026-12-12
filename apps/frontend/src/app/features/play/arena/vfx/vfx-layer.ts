@@ -2,10 +2,7 @@
 import * as THREE from 'three';
 import { buildArrow } from '../../../../shared/character-viewer/bow-shot';
 import { ATLAS_COLUMNS, ATLAS_ROWS, drawAtlas, tileIndex } from './vfx-atlas';
-import { VFX_MAX_QUADS, type VfxFrame, type VfxQuad } from './vfx-quads';
-
-/** The arrow mesh is life-size (0.72 m); from the broadcast camera it needs to read. */
-const ARROW_SCALE = 2.2;
+import { ARROW_SCALE, VFX_MAX_QUADS, type VfxFrame, type VfxQuad } from './vfx-quads';
 
 const VERTEX = /* glsl */`
 attribute vec4 aColor; attribute vec2 aTile; attribute float aAdd;
