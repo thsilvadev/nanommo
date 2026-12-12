@@ -155,7 +155,7 @@ export class InventoryStore {
 }
 @Injectable({providedIn:'root'})
 export class BattleStore {
- private readonly api=inject(ApiService);private readonly socket=inject(GameSocketService);private readonly _queue=signal<BattleQueueEntry[]>([]);private readonly _state=signal<LoadState>('idle');private readonly _lastResolved=signal<BattleResolved|null>(null);private readonly _recentResolved=signal<BattleResolved[]>([]);private readonly _death=signal<CharacterDied|null>(null);private readonly _mapPresence=signal<MapPresence|null>(null);private battleSubscriptions: Subscription | null = null; private routeEnded: Subject<void> | null = null; private hasConnectedOnce=false; private loadSeq=0; private realtimeGeneration=0; private readonly resolvedEntryIds=new Set<string>();
+ private readonly api=inject(ApiService);private readonly socket=inject(GameSocketService);private readonly _queue=signal<BattleQueueEntry[]>([]);private readonly _state=signal<LoadState>('idle');private readonly _lastResolved=signal<BattleResolved|null>(null);private readonly _recentResolved=signal<BattleResolved[]>([]);private readonly _death=signal<CharacterDied|null>(null);private readonly _mapPresence=signal<MapPresence|null>(null);private playInitialized = false; private battleSubscriptions: Subscription | null = null; private routeEnded: Subject<void> | null = null; private hasConnectedOnce=false; private loadSeq=0; private realtimeGeneration=0; private readonly resolvedEntryIds=new Set<string>();
  readonly queue=this._queue.asReadonly();readonly state=this._state.asReadonly();readonly lastResolved=this._lastResolved.asReadonly();/** Recent solo resolutions, updated in the same handler that drops the entry from the queue (the arena tells a resolved battle from a deleted one; several can land at once). */readonly recentResolved=this._recentResolved.asReadonly();readonly death=this._death.asReadonly();readonly mapPresence=this._mapPresence.asReadonly();
  private readonly _sessionDrops=signal<Array<{itemId:string;quantity:number}>>([]);
  private readonly _recentBattleIntervals=signal<Array<{entryId:string;startAt:string;endAt:string}>>([]); private recoveryCharacter:CharacterStore|null=null; private queueRecoveryTimer:ReturnType<typeof setInterval>|null=null; private queueRecoveryInFlight=false;
@@ -163,6 +163,25 @@ export class BattleStore {
  readonly recentBattleIntervals=this._recentBattleIntervals.asReadonly();
  readonly sessionDrops=this._sessionDrops.asReadonly();
  beginGrindSession(){this._sessionDrops.set([]);}
+ /** Preserve the session counter while the spectator owns the page. No queue, resync, or audio. */
+ observeSessionLoot(): Subscription | undefined {
+  if (!this.playInitialized) return undefined;
+  return this.socket.on<BattleResolved>('battle:resolved').subscribe(event => this.recordSessionLoot(event));
+ }
+
+ private recordSessionLoot(event: BattleResolved): void {
+  const entryId = event.entryId;
+  if (entryId) {
+   if (this.resolvedEntryIds.has(entryId)) return;
+   this.resolvedEntryIds.add(entryId);
+   if (this.resolvedEntryIds.size > 512) {
+    const oldest = this.resolvedEntryIds.values().next().value;
+    if (oldest) this.resolvedEntryIds.delete(oldest);
+   }
+  }
+  this.addSessionDrops(event.drops);
+ }
+
  private addSessionDrops(drops:any[]){
   const next=[...this._sessionDrops()];
   for(const drop of drops??[]){const itemId=String(drop?.itemId??'');const quantity=Number(drop?.quantity??0);if(!itemId||quantity<=0)continue;const existing=next.find(x=>x.itemId===itemId);if(existing)existing.quantity+=quantity;else next.push({itemId,quantity});}
@@ -201,12 +220,25 @@ private reconcileMissingBattleQueue(){const character=this.recoveryCharacter?.ch
   }
 
  bindEvents(character:CharacterStore,inventory:InventoryStore){if (this.battleSubscriptions) return;
+    this.playInitialized = true;
     const subscriptions = this.battleSubscriptions = new Subscription();
     this.routeEnded = new Subject<void>();
     this.recoveryCharacter=character;this.queueRecoveryTimer=setInterval(()=>this.queueRecoveryTick(),3000);
     subscriptions.add(this.socket.on<BattleQueueUpdated>('battle:queueUpdated').subscribe(v=>{this.realtimeGeneration++;if(v.audioCue==='gather')this.audio.play('gather');if(v.characterAfter&&v.inventoryAfter&&v.stateRevision!==undefined){character.applyRealtimeSnapshot(v.characterAfter,v.stateRevision);inventory.applyRealtimeSnapshot(v.inventoryAfter,v.stateRevision)}const entries=(v.entries??[]).filter(entry=>!this.resolvedEntryIds.has(entry.id));this._queue.set(entries);this._state.set('loaded');if(!entries.length)void this.load()}));
     subscriptions.add(this.socket.on<MapPresence>('map:presence').subscribe(v=>this._mapPresence.set(v)));
-    subscriptions.add(this.socket.on<BattleResolved>('battle:resolved').subscribe(v=>{const firstResolution=!v.entryId||!this.resolvedEntryIds.has(v.entryId);this.rememberBattleInterval(v);this.realtimeGeneration++;this._state.set('loaded');if(v.entryId){this.resolvedEntryIds.add(v.entryId);if(this.resolvedEntryIds.size>512){const oldest=this.resolvedEntryIds.values().next().value;if(oldest)this.resolvedEntryIds.delete(oldest)}this._queue.set(this._queue().filter(entry=>entry.id!==v.entryId));this._recentResolved.set([...this._recentResolved().filter(x=>x.entryId!==v.entryId),v].slice(-20))}this._lastResolved.set(v);if(firstResolution)this.addSessionDrops(v.drops as any[]);character.applyRealtimeSnapshot(v.characterAfter,v.stateRevision);inventory.applyRealtimeSnapshot(v.inventoryAfter,v.stateRevision)}));
+    subscriptions.add(this.socket.on<BattleResolved>('battle:resolved').subscribe(event => {
+      this.recordSessionLoot(event);
+      this.rememberBattleInterval(event);
+      this.realtimeGeneration++;
+      this._state.set('loaded');
+      if (event.entryId) {
+        this._queue.set(this._queue().filter(entry => entry.id !== event.entryId));
+        this._recentResolved.set([...this._recentResolved().filter(entry => entry.entryId !== event.entryId), event].slice(-20));
+      }
+      this._lastResolved.set(event);
+      character.applyRealtimeSnapshot(event.characterAfter, event.stateRevision);
+      inventory.applyRealtimeSnapshot(event.inventoryAfter, event.stateRevision);
+    }));
     subscriptions.add(this.socket.on<CharacterLeveledUp>('character:leveledUp').subscribe(v=>character.applyPatch({level:v.newLevel,unspentAttributePoints:v.unspentAttributePoints})));
     subscriptions.add(this.socket.on<CharacterDied>('character:died').subscribe(v=>{this._death.set(v);void this.resync(character,inventory)}));
     subscriptions.add(this.socket.onConnectionState().subscribe(s=>{if(s==='reconnecting'||s==='disconnected')this._state.set('reconnecting');if(s==='connected'){if(this.hasConnectedOnce)void this.resync(character,inventory);else this.hasConnectedOnce=true;}}));

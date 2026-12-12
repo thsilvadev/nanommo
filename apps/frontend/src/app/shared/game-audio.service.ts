@@ -244,6 +244,9 @@ export class GameAudioService {
     this.timer = null;
     this.eventMusic = null;
     this.shared = null;
+    this.lastBattleId = '';
+    this.lastBattleTick = -1;
+    this.lastBattleEventIndex = -1;
     this.lastSharedBattleId = '';
     this.lastSharedEventIndex = -1;
     this.stopEffects();

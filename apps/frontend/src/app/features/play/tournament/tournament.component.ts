@@ -2,12 +2,12 @@ import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
+import { Subject, Subscription, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { BrowserNotificationsService } from '../../../core/browser-notifications.service';
 import { GameAudioService } from '../../../shared/game-audio.service';
 import { LoginMusicService } from '../../../shared/login-music.service';
 import { ApiService } from '../../../core/api.service';
-import { CharacterStore } from '../../../core/game.store';
+import { BattleStore, CharacterStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
 import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { IdleChatComponent } from '../idle-chat.component';
@@ -29,9 +29,12 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
+  private readonly battles = inject(BattleStore);
+  private lootSubscription?: Subscription;
   @ViewChild(GambitEditorComponent) private editor?: GambitEditorComponent;
   state: any;
   amount = 10;
+  protected visibleBalance: number | undefined;
   error = '';
   busy = false;
   editing = false;
@@ -62,6 +65,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   };
 
   ngOnInit() {
+    this.lootSubscription = this.battles.observeSessionLoot();
     void this.loginMusic.fadeOut(500);
     void this.notifications.syncExistingSubscription();
     this.onVisibilityChange();
@@ -69,6 +73,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.lootSubscription?.unsubscribe();
     this.destroyed$.next();
     this.destroyed$.complete();
     clearInterval(this.polling);
@@ -99,9 +104,6 @@ export class TournamentComponent implements OnInit, OnDestroy {
       if (this.destroyed) return;
       this.state = next;
       this.pollTiming = { sentAt, receivedAt };
-      if (typeof next.balanceVersion === 'number' && this.character.character()?.soulTokens !== next.balance) {
-        this.character.applyPatch({ soulTokens: next.balance, stateVersion: next.balanceVersion });
-      }
       const serverNow = Date.parse(next.now);
       if (Number.isFinite(serverNow)) this.offset = serverNow - Date.now();
       this.prepareArena();
@@ -109,6 +111,12 @@ export class TournamentComponent implements OnInit, OnDestroy {
         const match = next.match;
         this.playback.receive(match.tick, match.events, serverNow, sentAt, receivedAt);
         if (match.phase === 'result' && this.playback.finished(receivedAt)) this.releaseArena();
+      }
+      if (!this.resultPending) {
+        this.visibleBalance = next.balance;
+        if (typeof next.balanceVersion === 'number' && this.character.character()?.soulTokens !== next.balance) {
+          this.character.applyPatch({ soulTokens: next.balance, stateVersion: next.balanceVersion });
+        }
       }
       this.restorePreparation();
     } catch (error) {

@@ -15,7 +15,7 @@
     <div class="broadcast" [class.broadcast-live]="arena">
       <aside class="match" aria-label="Apostas do torneio">
         <h3>Apostas</h3>
-        <p class="balance">{{state.balance}} Soul Tokens</p>
+        <p class="balance">{{visibleBalance}} Soul Tokens</p>
         @for (entry of [{side: 'a', team: match.sideA}, {side: 'b', team: match.sideB}]; track entry.side) {
           <div class="bet-team" [attr.data-team]="entry.team">
             <strong>{{entry.team | titlecase}}</strong>
@@ -23,7 +23,7 @@
           </div>
         }
         <div *ngIf="match.phase === 'betting' && !match.wager" class="bet-controls">
-          <label>Valor <input type="number" [(ngModel)]="amount" min="1" [max]="state.balance"></label>
+          <label>Valor <input type="number" [(ngModel)]="amount" min="1" [max]="visibleBalance ?? 0"></label>
           <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('a')">Apostar em {{match.sideA | titlecase}}</button>
           <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">Apostar em {{match.sideB | titlecase}}</button>
         </div>

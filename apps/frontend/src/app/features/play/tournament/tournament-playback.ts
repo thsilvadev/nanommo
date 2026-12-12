@@ -4,6 +4,7 @@ import type { ArenaEvent } from '../arena/arena.types';
 
 export const TOURNAMENT_POLL_MS = 850;
 const BOW_LEAD_MS = Math.ceil((CLIP_SECONDS.Attack * BOW_RELEASE_FRACTION + ARROW_FLIGHT_SECONDS) * 1000);
+const CLOCK_NOISE_MS = 250;
 const DEATH_TAIL_MS = Math.ceil(CLIP_SECONDS.Dead * 1000);
 
 /** A delayed projection of the published log. The delay leaves room to draw a bow before its hit is revealed. */
@@ -22,7 +23,10 @@ export class TournamentPlayback {
 
   receive(through: number, events: ArenaEvent[], serverNow: number, sentAt: number, receivedAt: number): void {
     if (through < this.throughTick) return;
-    if (Number.isFinite(serverNow)) this.offset = serverNow - receivedAt + Math.min(250, (receivedAt - sentAt) / 2);
+    const measuredOffset = serverNow - receivedAt + Math.min(CLOCK_NOISE_MS, (receivedAt - sentAt) / 2);
+    if (Number.isFinite(measuredOffset) && (this.throughTick === -1 || Math.abs(measuredOffset - this.offset) >= CLOCK_NOISE_MS)) {
+      this.offset = measuredOffset;
+    }
     const fresh = events.filter(event => event.tick > this.throughTick && event.tick <= through);
     if (fresh.length) this.events = [...this.events, ...fresh];
     this.throughTick = through;
