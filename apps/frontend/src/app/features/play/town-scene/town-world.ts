@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
+import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownDeck, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { TOWN_MEADOW, buildTownDecor, groundCanvasTexture } from './town-decor';
 import { applyMeadow } from '../../../shared/scenery/meadow-shader';
 import { buildPaths, buildPaved, buildSquare } from './town-paving';
@@ -32,6 +32,8 @@ export interface TownWorld {
    * (the interiors' reveal composes with the occlusion fade per building).
    */
   fadeables: Array<{ box: THREE.Box3; materials: THREE.Material[]; buildingId?: string }>;
+  /** `city_wall` objects: a click raycasts them first (their `wall-top` walkway is a deck in Caelum). */
+  walls: THREE.Object3D[];
   /** Fine-patterned textures (the paved square) that should sample at the renderer's max anisotropy. */
   anisotropic: THREE.Texture[];
   /** Animates what moves on its own (campfire flames), from the shared clock. */
@@ -169,6 +171,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   const animators: Animator[] = [];
   const own = <T extends { dispose(): void }>(item: T) => { owned.push(item); return item; };
   const fadeables: TownWorld['fadeables'] = [];
+  const walls: THREE.Object3D[] = [];
   for (const obstacle of def.obstacles) {
     // A fadeable obstacle draws with its own clones of the cached materials, so fading one house never fades its look-alikes.
     // A building clones only its roof and wall-front materials itself (town-buildings), so it skips the generic clones.
@@ -189,6 +192,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     object.rotation.y = ((obstacle.rot ?? 0) * Math.PI) / 180;
     object.traverse(child => { if ((child as THREE.Mesh).isMesh && !child.userData['noShadow']) { child.castShadow = true; child.receiveShadow = true; } });
     group.add(object);
+    if (obstacle.kind === 'city_wall') walls.push(object);
     if (fadeable) {
       object.updateMatrixWorld(true);
       fadeables.push({ box: new THREE.Box3().setFromObject(object), materials: [...clones.values()] });
@@ -196,6 +200,12 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
       object.updateMatrixWorld(true);
       fadeables.push({ box: new THREE.Box3().setFromObject(object), materials: buildingFadeMaterials(object), buildingId: obstacle.id });
     }
+  }
+
+  for (const deck of def.decks ?? []) {
+    const details = deckDetails(def, deck, mat, geo);
+    details.castShadow = details.receiveShadow = true;
+    group.add(details);
   }
 
   // Lights.
@@ -259,7 +269,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   const fog = new THREE.Fog(def.fog.color, def.fog.near, def.fog.far);
   const background = new THREE.Color(def.fog.color);
   return {
-    group, lights, mainLight, fog, background, fadeables, anisotropic,
+    group, lights, mainLight, fog, background, fadeables, walls, anisotropic,
     update: (nowMs: number) => {
       const k = campfireFlicker(nowMs);
       for (const f of flickering) f.light.intensity = f.base * k;
@@ -1053,6 +1063,8 @@ function cityWall(g: THREE.Group, o: TownObstacle, w: number, d: number, centre:
     // String courses on both faces.
     part(L, 0.25, T + 0.24, 0, H * 0.55, 0),
     part(L, 0.3, T + 0.3, 0, H - slabH - 0.15, 0),
+    // A low lip on the walkway's inner edge.
+    part(L, 0.5, 0.35, 0, H + 0.25, -outer * (T / 2 - 0.175)),
   ], mat(WALL_STONE), geo, 'wall-body'));
   // The plinth stops either side of a gate (its doors stand on the ground, not behind a ledge).
   const gateHalf = o.variant === 'gate' ? Math.min(6, L * 0.4) / 2 + 0.9 : 0;
@@ -1064,7 +1076,7 @@ function cityWall(g: THREE.Group, o: TownObstacle, w: number, d: number, centre:
   const top = mesh(geo(alongX ? new THREE.BoxGeometry(L, slabH, T) : new THREE.BoxGeometry(T, slabH, L)), mat(WALL_WALK), H - slabH / 2);
   top.name = 'wall-top';
   g.add(top);
-  // Crenellations on the outer edge: a breastwork and merlons on it; a low lip on the inner edge.
+  // Crenellations on the outer edge: a breastwork and merlons on it.
   const merlons: THREE.BufferGeometry[] = [part(L, 0.7, 0.7, 0, H + 0.35, outer * (T / 2 - 0.35))];
   const count = Math.floor(L / MERLON_STEP_M);
   for (let i = 0; i < count; i++) {
@@ -1072,7 +1084,6 @@ function cityWall(g: THREE.Group, o: TownObstacle, w: number, d: number, centre:
     merlons.push(part(0.9, 0.9, 0.7, l, H + 0.7 + 0.45, outer * (T / 2 - 0.35)));
   }
   g.add(mergedMesh(merlons, mat(WALL_STONE), geo, 'wall-merlons'));
-  g.add(mergedMesh([part(L, 0.5, 0.35, 0, H + 0.25, -outer * (T / 2 - 0.175))], mat(WALL_STONE), geo, 'wall-lip'));
   // Arrow slits on both faces every ~7 m (dark).
   const slits: THREE.BufferGeometry[] = [];
   for (let l = -L / 2 + 5; l < L / 2 - 4; l += 7) for (const side of [-1, 1]) slits.push(part(0.22, 1.3, 0.1, l, H * 0.72, side * (T / 2 + 0.02)));
@@ -1113,6 +1124,123 @@ function cityWall(g: THREE.Group, o: TownObstacle, w: number, d: number, centre:
   }
   g.add(mergedMesh(bodies, mat(WALL_STONE), geo, 'wall-tower'));
   g.add(mergedMesh(roofs, mat(WALL_SLATE), geo, 'wall-tower-roof'));
+}
+
+/** True when (x, z) lies over an axis-aligned city wall's footprint. */
+const overWall = (o: TownObstacle, x: number, z: number) =>
+  o.kind === 'city_wall' && !o.rot && Math.abs(x - o.x) <= (o.w ?? 0) / 2 && Math.abs(z - o.z) <= (o.d ?? 0) / 2;
+
+/**
+ * What a deck (Caelum's wall top, S10) adds to its wall, as ONE vertex-coloured mesh (one draw call): the big
+ * arched door of its stair in the wall's inner face, the passages where the walkway goes through the gatehouse,
+ * and the archer posts' quivers, straw targets and torches.
+ */
+function deckDetails(def: TownSceneDef, deck: TownDeck, mat: MatFn, geo: GeoFn): THREE.Mesh {
+  const parts: THREE.BufferGeometry[] = [];
+  const at = new THREE.Matrix4();
+  /** Adds a local part (+z = front) painted `color`, placed at (x, y, z) turned `yaw`. */
+  const place = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number, yaw: number) => {
+    const flat = g.index ? g.toNonIndexed() : g.clone();
+    g.dispose();
+    for (const name of Object.keys(flat.attributes)) if (name !== 'position' && name !== 'normal') flat.deleteAttribute(name);
+    const c = new THREE.Color(color);
+    const colors = new Float32Array(flat.getAttribute('position').count * 3);
+    for (let i = 0; i < colors.length; i += 3) c.toArray(colors, i);
+    flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    parts.push(flat.applyMatrix4(at.makeRotationY(yaw).setPosition(x, y, z)));
+  };
+  /** A round-headed opening `w` wide and `h` high at its crown, its dark inside `front` m out of the local z = 0 face, its stone frame proud of it. */
+  const arch = (w: number, h: number, front: number, frame: number, x: number, y: number, z: number, yaw: number) => {
+    const outline = (half: number, top: number) => {
+      const s = new THREE.Shape();
+      s.moveTo(-half, 0);
+      s.lineTo(-half, top - half);
+      s.absarc(0, top - half, half, Math.PI, 0, true);
+      s.lineTo(half, 0);
+      s.closePath();
+      return s;
+    };
+    const dark = new THREE.ShapeGeometry(outline(w / 2, h), 12);
+    dark.translate(0, 0, front);
+    place(dark, '#14100d', x, y, z, yaw);
+    const ring = outline(w / 2 + frame, h + frame);
+    ring.holes.push(outline(w / 2, h));
+    place(new THREE.ExtrudeGeometry(ring, { depth: front + 0.3, bevelEnabled: false, curveSegments: 12 }), '#e6dcc6', x, y, z, yaw);
+    // Keystone.
+    place(boxAt(0.5, frame + 0.35, front + 0.42, 0, h + frame / 2, (front + 0.42) / 2), '#cfc2a6', x, y, z, yaw);
+  };
+
+  // The stair door: in the wall face between the ground door and the landing, clear of the plinth (0.6 m proud).
+  const { door, landing } = deck.stair;
+  const length = Math.hypot(door.x - landing.x, door.z - landing.z) || 1;
+  const out = [(door.x - landing.x) / length, (door.z - landing.z) / length];
+  const yaw = Math.atan2(out[0], out[1]);
+  let back = 0;
+  while (back < length && !def.obstacles.some((o) => overWall(o, door.x - out[0] * back, door.z - out[1] * back))) back += 0.05;
+  const face = [door.x - out[0] * back, door.z - out[1] * back];
+  arch(3.6, 5.4, 0.64, 0.6, face[0], 0, face[1], yaw);
+  // The first steps, just visible in the dark.
+  for (let i = 0; i < 3; i++) place(boxAt(3.5, 0.28 * (i + 1), 0.05, 0, 0.14 * (i + 1), 0.67 - i * 0.008), ['#6b6152', '#4a4238', '#2e2822'][i], face[0], 0, face[1], yaw);
+
+  // The gatehouse stands higher than the walkway and across it: an opening where each strip meets its inner face.
+  const cx = def.size.w / 2, cz = def.size.h / 2;
+  for (const gate of def.obstacles) {
+    if (gate.kind !== 'city_wall' || gate.variant !== 'gate' || (gate.height ?? 14) < deck.y + 3) continue;
+    const alongX = gate.w! >= gate.d!;
+    const rad = ((gate.rot ?? 0) * Math.PI) / 180;
+    const thin = alongX ? [Math.sin(rad), Math.cos(rad)] : [Math.cos(rad), -Math.sin(rad)];
+    const inner = (cx - gate.x) * thin[0] + (cz - gate.z) * thin[1] >= 0 ? 1 : -1;
+    const n = [thin[0] * inner, thin[1] * inner];
+    const t = Math.min(gate.w!, gate.d!) / 2;
+    for (const r of deck.rects) {
+      const alongZ = r.d >= r.w;
+      const mid = alongZ ? r.x + r.w / 2 : r.z + r.d / 2;
+      const across = alongZ ? n[1] : n[0];
+      if (Math.abs(across) < 0.1) continue;
+      const x = alongZ ? mid : gate.x + (t - (mid - gate.z) * n[1]) / n[0];
+      const z = alongZ ? gate.z + (t - (mid - gate.x) * n[0]) / n[1] : mid;
+      if (x < r.x || x > r.x + r.w || z < r.z || z > r.z + r.d) continue;
+      arch(2.4, 2.7, 0.16, 0.35, x, deck.y, z, Math.atan2(n[0], n[1]));
+    }
+  }
+
+  for (const prop of deck.props ?? []) {
+    const turn = ((prop.rot ?? 0) * Math.PI) / 180;
+    const add = (g: THREE.BufferGeometry, color: string) => place(g, color, prop.x, deck.y, prop.z, turn);
+    if (prop.kind === 'quiver') {
+      // A barrel-like quiver of arrows, fletchings up.
+      add(new THREE.CylinderGeometry(0.2, 0.16, 0.7, 8).translate(0, 0.35, 0), '#6a4426');
+      add(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 8).translate(0, 0.66, 0), '#c99a2e');
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2, ax = Math.cos(a) * 0.1, az = Math.sin(a) * 0.1;
+        add(boxAt(0.03, 0.5, 0.03, ax, 0.85, az), '#b08a5a');
+        add(boxAt(0.09, 0.16, 0.03, ax, 1.05, az), i % 2 ? '#b23a34' : '#e8e2d4');
+      }
+    } else if (prop.kind === 'target') {
+      // A round straw butt on two legs with painted rings and a couple of arrows in it.
+      for (const side of [-1, 1]) add(boxAt(0.09, 1.5, 0.09, side * 0.42, 0.75, -0.16), '#6a4a2c');
+      const disc = (r: number, d: number, z: number, color: string) => add(new THREE.CylinderGeometry(r, r, d, 18).rotateX(Math.PI / 2).translate(0, 1.15, z), color);
+      disc(0.68, 0.24, 0, '#d8b563');
+      disc(0.5, 0.03, 0.125, '#efe8d8');
+      disc(0.34, 0.03, 0.14, '#b23a34');
+      disc(0.15, 0.03, 0.155, '#e9c54a');
+      for (const [ax, ay] of [[0.08, 1.22], [-0.22, 1.02]]) {
+        add(boxAt(0.03, 0.03, 0.55, ax, ay, 0.4), '#8a6a42');
+        add(boxAt(0.11, 0.11, 0.12, ax, ay, 0.62), '#e8e2d4');
+      }
+    } else {
+      // A torch in an iron hook on the breastwork (its flame is paint: no light, no extra draw call).
+      add(boxAt(0.08, 0.08, 0.4, 0, 1.25, 0.1), '#2f3036');
+      add(new THREE.CylinderGeometry(0.07, 0.05, 0.8, 6).translate(0, 1.45, 0.28), '#5a3a22');
+      add(new THREE.ConeGeometry(0.16, 0.45, 7).translate(0, 2.05, 0.28), '#ff9a2e');
+      add(new THREE.ConeGeometry(0.09, 0.26, 7).translate(0, 1.98, 0.36), '#ffe08a');
+    }
+  }
+  const merged = mergeGeometries(parts);
+  for (const p of parts) p.dispose();
+  const details = new THREE.Mesh(geo(merged), mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }));
+  details.name = 'deck-details';
+  return details;
 }
 
 /**

@@ -41,6 +41,19 @@ describe('occludingBoxes', () => {
 describe('TownFader', () => {
   const entry = (box: THREE.Box3) => ({ box, materials: [new THREE.MeshStandardMaterial()] });
 
+  it('a self on a deck (y 14) never fades a box whose top is at or below its feet, but still fades a taller one', () => {
+    // The wall the self stands on (top at 14) and a tower beside it on the camera line (top at 40).
+    const wall = houseAt(30, 30, 0);
+    wall.max.y = 14;
+    const tower = houseAt(30, 30, 3);
+    tower.max.y = 40;
+    const fader = new TownFader([entry(wall), entry(tower)]);
+    const camera = new THREE.Vector3(30, 14, 30).addScaledVector(TOWN_TO_CAMERA, 40);
+    for (let t = 0; t < 1000; t += 16) fader.update(camera, { x: 30, z: 30, y: 14 }, 16);
+    expect(fader.fadeOf(0)).toBe(1);
+    expect(fader.fadeOf(1)).toBeLessThan(0.3);
+  });
+
   it('eases to ~0.25 within a second while the self is behind, and back to 1 after walking away', () => {
     const fader = new TownFader([entry(houseAt(30, 30, 3))]);
     const camera = cameraFor(30, 30);

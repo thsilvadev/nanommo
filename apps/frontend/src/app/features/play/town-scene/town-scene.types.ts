@@ -6,6 +6,9 @@ import { InjectionToken } from '@angular/core';
 import type { TownEventVase, TownRosterEntry, TownSceneDef } from '@nanommo/shared';
 import { isWebglAvailable } from '../../../shared/character-viewer/character-viewer.component';
 
+/** A click-to-move destination: world (x, z), its level (a deck id, null = the ground) and that level's height. */
+export interface TownWalkPoint { x: number; z: number; level: string | null; y: number }
+
 export interface TownPick { kind: 'npc' | 'character' | 'vase' | 'shop'; id: string }
 
 /** Time from the start of the attack swing to its contact frame: the vase shatters (and sounds) then. */
@@ -28,10 +31,13 @@ export interface TownSceneRuntimeHandle {
   setCharacters(entries: TownRosterEntry[], selfId: string | null, partyIds?: Set<string>): void;
   /** Pixel coordinates relative to the scene element. */
   pick(x: number, y: number): TownPick | null;
-  /** World (x, z) of the ground under a pixel, or null off the town. */
-  groundPoint(x: number, y: number): [number, number] | null;
-  /** Local ground marker for a click-to-move. */
-  markDestination(x: number, z: number): void;
+  /**
+   * Where a click at a pixel walks to: world (x, z) and its navigation level (a deck id such as Caelum's wall top,
+   * or null for the ground), or null off the town.
+   */
+  walkPoint(x: number, y: number): TownWalkPoint | null;
+  /** Local marker for a click-to-move (`y`: the height of the level it lands on). */
+  markDestination(x: number, z: number, y?: number): void;
   setSelection(target: TownPick | null): void;
   /** Smashing Spree vases to show (null fades them out). A subset of the shown set hides the missing ones. */
   setVases(vases: TownEventVase[] | null): void;
@@ -47,6 +53,8 @@ export interface TownSceneRuntimeHandle {
   screenPositionOf(kind: 'npc' | 'character', id: string): [number, number] | null;
   /** World (x, z) where an NPC or character stands now (a wanderer's live position), or null. */
   worldPositionOf(kind: 'npc' | 'character', id: string): [number, number] | null;
+  /** Navigation level an NPC or character is on now (a deck id, e.g. Caelum's wall top), or null for the ground. */
+  levelOf(kind: 'npc' | 'character', id: string): string | null;
   pan(dxPx: number, dyPx: number): void;
   zoom(factor: number, atPx?: [number, number]): void;
   resize(): void;

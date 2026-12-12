@@ -27,6 +27,19 @@ describe('TownCharacter gear', () => {
   const named = (c: TownCharacter, prefix: string) => { const out: THREE.Object3D[] = []; c.object3d.traverse((o) => { if (o.name.startsWith(prefix)) out.push(o); }); return out; };
   const settle = async (c: TownCharacter) => { await c.ready; await c.gearReady(); };
 
+  it('draws at the pose height (a deck: y 14) and hides inside a deck stair', async () => {
+    const c = character(entry('deck'));
+    await settle(c);
+    c.update({ x: 3, z: 20, facing: 0, state: 'walk', y: 14, level: 'caelum_wall' }, 16, 'full', 0);
+    expect(c.object3d.position.y).toBe(14);
+    expect(c.object3d.visible).toBeTrue();
+    c.update({ x: 5, z: 40, facing: 0, state: 'stairs', y: 7, level: null }, 16, 'full', 16);
+    expect(c.object3d.visible).toBeFalse();
+    c.update({ x: 8, z: 40, facing: 0, state: 'walk', y: 0, level: null }, 16, 'full', 32);
+    expect(c.object3d.visible).toBeTrue();
+    expect(c.object3d.position.y).toBe(0);
+  });
+
   it('wears everything as one Gear mesh (weapons included), no separate weapon objects, hair hidden under the helmet', async () => {
     const c = character(entry('a', FULL));
     await settle(c);

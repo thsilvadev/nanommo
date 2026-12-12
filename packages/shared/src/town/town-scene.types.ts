@@ -91,7 +91,11 @@ export interface TownDeck {
   /** Axis-aligned walkable strips; (x, z) is the min corner. */
   rects: { x: number; z: number; w: number; d: number }[];
   stair: { door: { x: number; z: number }; landing: { x: number; z: number }; ms: number };
+  /** Archer-post decor standing on the walkway; visual only (never blocks). `rot` in degrees, 0 faces +z. */
+  props?: { kind: TownDeckPropKind; x: number; z: number; rot?: number }[];
 }
+export const TOWN_DECK_PROP_KINDS = ['quiver', 'target', 'torch'] as const;
+export type TownDeckPropKind = typeof TOWN_DECK_PROP_KINDS[number];
 
 /** A point on a navigation level (`level` null or absent = the ground). */
 export interface TownPoint { x: number; z: number; level?: string | null }

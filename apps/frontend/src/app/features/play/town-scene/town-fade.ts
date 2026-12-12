@@ -74,9 +74,14 @@ export class TownFader {
     this.fades = entries.map(() => 1);
   }
 
-  /** Self pose or null; eases each entry's uFade toward 0.25 (hit) or 1 (clear) with a ~200 ms time constant. */
-  update(camera: THREE.Vector3, self: { x: number; z: number } | null, dtMs: number): void {
-    const hits = new Set(self ? occludingBoxes(camera, this.target.set(self.x, 0, self.z), this.boxes) : []);
+  /**
+   * Self pose or null; eases each entry's uFade toward 0.25 (hit) or 1 (clear) with a ~200 ms time constant.
+   * `y`: the self character's height (Caelum's wall top): a box whose top is at or below its feet never fades.
+   */
+  update(camera: THREE.Vector3, self: { x: number; z: number; y?: number } | null, dtMs: number): void {
+    const y = self?.y ?? 0;
+    const hits = new Set(self ? occludingBoxes(camera, this.target.set(self.x, y, self.z), this.boxes) : []);
+    if (y > 0) for (const i of [...hits]) if (this.boxes[i].max.y <= y + 0.1) hits.delete(i);
     const k = 1 - Math.exp(-Math.max(0, dtMs) / FADE_TIME_CONSTANT_MS);
     this.fades.forEach((fade, i) => {
       const goal = hits.has(i) ? FADE_HIT : 1;

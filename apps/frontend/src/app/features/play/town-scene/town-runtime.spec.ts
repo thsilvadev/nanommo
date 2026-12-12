@@ -248,7 +248,8 @@ describe('TownRuntime (real WebGL)', () => {
   it('the ground point under the screen centre is the camera target', async () => {
     const rt = await start([], null);
     rt.centerOn(30, 25);
-    const [x, z] = rt.groundPoint(320, 240)!;
+    const { x, z, level } = rt.walkPoint(320, 240)!;
+    expect(level).toBeNull();
     expect(Math.hypot(x - 30, z - 25)).toBeLessThan(0.5);
     rt.markDestination(x, z);
     expect(rt.effectCount()).toBe(1);
@@ -464,8 +465,8 @@ describe('TownRuntime (real WebGL)', () => {
     it('picks a vase, breaks it with a short effect, and returns where it stood', async () => {
       const rt = await start([entry('hero')], 'hero');
       // Away from the hero (the camera centres on it).
-      const spot = rt.groundPoint(140, 300)!;
-      const placed = vases.map((v, i) => ({ ...v, x: spot[0] + i * 6, z: spot[1] }));
+      const spot = rt.walkPoint(140, 300)!;
+      const placed = vases.map((v, i) => ({ ...v, x: spot.x + i * 6, z: spot.z }));
       rt.setVases(placed);
       rt.renderNow();
       expect(rt.pick(140, 294)).toEqual({ kind: 'vase', id: 'v000' });
@@ -498,7 +499,7 @@ describe('TownRuntime (real WebGL)', () => {
       (rt as any).tick(16);
       const pose = positionAt(def, new TownNav(def), hero, NOW);
       expect(update).toHaveBeenCalledTimes(1);
-      expect(update.calls.mostRecent().args[1]).toEqual({ x: pose.x, z: pose.z });
+      expect(update.calls.mostRecent().args[1]).toEqual({ x: pose.x, z: pose.z, y: 0 });
       // Without a self (spectating), nothing fades.
       rt.setCharacters([hero, entry('ana', { seed: 7 })], null);
       (rt as any).tick(16);
@@ -626,5 +627,82 @@ describe('TownWorld houses and ground', () => {
       if (sierra) expect(((world.group.getObjectByName('ground') as THREE.Mesh).material as THREE.Material).customProgramCacheKey()).toContain('meadow');
       world.dispose();
     }
+  });
+});
+
+describe('TownRuntime: Caelum wall walk (decks)', () => {
+  const NOW = Date.UTC(2026, 10, 18, 12);
+  const DECK = {
+    id: 'caelum_wall', y: 14,
+    rects: [{ x: 0.8, z: 0.8, w: 4.4, d: 70.2 }, { x: 0.8, z: 0.8, w: 70.2, d: 4.4 }],
+    stair: { door: { x: 6.8, z: 40 }, landing: { x: 3, z: 40 }, ms: 4000 },
+  };
+  let def: TownSceneDef;
+  let host: HTMLElement;
+  let runtime: TownRuntime | null = null;
+
+  beforeEach(async () => {
+    const all = await fetch('/data/town_scenes.json').then(r => r.json());
+    const caelum = all.towns.find((t: TownSceneDef) => t.mapId === 'map_emperial_capital_caelum');
+    def = { ...caelum, decks: caelum.decks?.length ? caelum.decks : [DECK] };
+    host = document.createElement('div');
+    host.style.cssText = 'width:640px;height:480px;position:fixed;left:0;top:0';
+    document.body.appendChild(host);
+  });
+  afterEach(() => { runtime?.dispose(); runtime = null; host.remove(); });
+
+  async function start(): Promise<TownRuntime> {
+    if (!isWebglAvailable()) pending('WebGL is not available in this browser');
+    runtime = await createTownRuntime(host, { def, now: () => NOW, assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', npcNames: {}, selfId: null });
+    runtime.setCharacters([], null);
+    await runtime.settled();
+    return runtime;
+  }
+  /** Pixel of a world point in the 640×480 scene element. */
+  const pixelOf = (rt: TownRuntime, x: number, y: number, z: number): [number, number] => {
+    const camera = (rt as any).cam.camera as THREE.Camera;
+    camera.updateMatrixWorld(true);
+    const p = new THREE.Vector3(x, y, z).project(camera);
+    return [((p.x + 1) / 2) * 640, ((1 - p.y) / 2) * 480];
+  };
+
+  it('walkPoint: the wall top is the deck, the ground in front is the ground, a mid-height inner face is the ground in front', async () => {
+    const rt = await start();
+    rt.centerOn(10, 30);
+    rt.renderNow();
+    const top = rt.walkPoint(...pixelOf(rt, 3, 14, 30))!;
+    expect(top.level).toBe('caelum_wall');
+    expect(Math.hypot(top.x - 3, top.z - 30)).toBeLessThan(1);
+    const ground = rt.walkPoint(...pixelOf(rt, 12, 0, 30))!;
+    expect(ground.level).toBeNull();
+    expect(Math.hypot(ground.x - 12, ground.z - 30)).toBeLessThan(0.5);
+    const face = rt.walkPoint(...pixelOf(rt, 6, 7, 30))!;
+    expect(face.level).toBeNull();
+    expect(face.x).toBeGreaterThanOrEqual(6);
+    expect(face.x).toBeLessThan(8);
+    expect(Math.abs(face.z - 30)).toBeLessThan(1);
+    // Just below the top (within 1 m): still the deck.
+    const lip = rt.walkPoint(...pixelOf(rt, 6, 13.4, 30))!;
+    expect(lip.level).toBe('caelum_wall');
+  });
+
+  it('a character walking on the deck is drawn at y 14; one in the stair is hidden', async () => {
+    const rt = await start();
+    const move = { fromX: 3, fromZ: 20, toX: 3, toZ: 25, at: NOW - 100, lookAt: null, fromLevel: 'caelum_wall', toLevel: 'caelum_wall' };
+    const stairs = { fromX: 20, fromZ: 40, toX: 3, toZ: 20, at: NOW - 100_000, lookAt: null, fromLevel: null, toLevel: 'caelum_wall' };
+    const nav = new TownNav(def);
+    // Put the second one inside the stair: rewind its start so `NOW` falls 2 s after it reached the door.
+    const toDoor = nav.route({ x: 20, z: 40 }, { x: 6.8, z: 40 })[0];
+    const doorMs = toDoor.kind === 'walk' ? toDoor.path.reduce((sum, p, i, arr) => i ? sum + Math.hypot(p[0] - arr[i - 1][0], p[1] - arr[i - 1][1]) : 0, 0) / 3 * 1000 : 0;
+    stairs.at = NOW - doorMs - 2000;
+    expect(positionAt(def, nav, { seed: 1, sleeping: null, wakeFrom: null, move: stairs }, NOW).state).toBe('stairs');
+    rt.setCharacters([entry('up', { move }), entry('in', { move: stairs, seed: 2 })], null);
+    await rt.settled();
+    (rt as any).tick(16);
+    const up = (rt as any).characters.get('up');
+    const inside = (rt as any).characters.get('in');
+    expect(up.object3d.position.y).toBe(14);
+    expect(up.object3d.visible).toBeTrue();
+    expect(inside.object3d.visible).toBeFalse();
   });
 });

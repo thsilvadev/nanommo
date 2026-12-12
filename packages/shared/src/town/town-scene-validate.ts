@@ -1,7 +1,7 @@
 import { TownNav, balconyContains, balconyStairsFoot, deckContains } from './town-nav';
 import { buildingContains, buildingDoorFacesCamera, buildingOf } from './town-building';
 import {
-  TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GIANT_TREE_VARIANTS, TOWN_HOUSE_VARIANTS, TOWN_PARAPET_MAX_HEIGHT, TOWN_PAVED_PATTERNS, TOWN_TABLE_SET_VARIANTS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
+  TOWN_DECK_PROP_KINDS, TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GIANT_TREE_VARIANTS, TOWN_HOUSE_VARIANTS, TOWN_PARAPET_MAX_HEIGHT, TOWN_PAVED_PATTERNS, TOWN_TABLE_SET_VARIANTS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
   type TownDecor, type TownSceneDef,
 } from './town-scene.types';
 
@@ -216,6 +216,11 @@ function validateDecks(def: TownSceneDef, at: string, nav: TownNav, reach: Set<n
     for (const r of deck.rects) {
       if (!isNum(r?.x) || !isNum(r?.z) || !isNum(r?.w) || !isNum(r?.d) || r.w <= 0 || r.d <= 0) errors.push(`${where} rect needs numeric x/z and w/d > 0`);
       else if (r.x < 0 || r.z < 0 || r.x + r.w > def.size.w || r.z + r.d > def.size.h) errors.push(`${where} rect must lie inside the town`);
+    }
+    for (const prop of deck.props ?? []) {
+      if (!(TOWN_DECK_PROP_KINDS as readonly unknown[]).includes(prop?.kind) || !isNum(prop?.x) || !isNum(prop?.z) || (prop.rot !== undefined && !isNum(prop.rot))) {
+        errors.push(`${where} has an invalid prop ${JSON.stringify(prop)}`);
+      }
     }
     const stair = deck.stair;
     if (!point(stair?.door) || !point(stair?.landing) || !isNum(stair?.ms) || stair.ms <= 0) { errors.push(`${where} stair needs a door, a landing and ms > 0`); continue; }

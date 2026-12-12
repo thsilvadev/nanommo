@@ -281,6 +281,26 @@ describe('buildTownWorld: Caelum walls, banners, stone houses and the fountain',
     expect(end[1]).toBeGreaterThan(70);
   });
 
+  it('a deck adds one mesh: an arched stair door proud of the wall face, and its props on the walkway', () => {
+    const base = def([{ kind: 'city_wall', x: 3, z: 36, w: 6, d: 72, height: 14 }]);
+    const world = buildTownWorld({ ...base, decks: [{
+      id: 'wall', y: 14, rects: [{ x: 0.8, z: 0.8, w: 4.4, d: 60 }],
+      stair: { door: { x: 6.8, z: 40 }, landing: { x: 3, z: 40 }, ms: 4000 }, props: [{ kind: 'target', x: 2, z: 20 }],
+    }] });
+    try {
+      const details: THREE.Object3D[] = [];
+      world.group.traverse((o) => { if (o.name === 'deck-details') details.push(o); });
+      expect(details.length).toBe(1);
+      const points = worldVerts(details[0]);
+      const door = points.filter((p) => p.y < 13);
+      expect(Math.min(...door.map((p) => p.x))).toBeGreaterThan(5.8);
+      expect(Math.max(...door.map((p) => p.x))).toBeLessThan(7.2);
+      for (const p of door) expect(Math.abs(p.z - 40)).toBeLessThan(2.6);
+      expect(points.some((p) => p.y > 14.5 && Math.hypot(p.x - 2, p.z - 20) < 1)).toBeTrue();
+      expect(world.walls.length).toBe(1);
+    } finally { world.dispose(); }
+  });
+
   it('merlons stand on the outer edge of the wall (away from the town centre)', () => {
     for (const [wall, outside] of [
       [{ kind: 'city_wall', x: 3, z: 36, w: 6, d: 72, height: 14 }, (v: THREE.Vector3) => v.x < 3],

@@ -132,6 +132,14 @@ describe('TownStore', () => {
     socket.emit.and.resolveTo({ success: false, error: 'NOT_IN_TOWN' });
     await expectAsync(store.sleep()).toBeRejectedWithError('NOT_IN_TOWN');
   });
+
+  it('moveTo() sends the deck level (Caelum wall top) and leaves ground moves as { x, z }', async () => {
+    socket.emit.and.resolveTo({ success: true, entry: entry('hero') });
+    await store.moveTo({ x: 3, z: 20, level: 'caelum_wall' });
+    expect(socket.emit).toHaveBeenCalledWith('town:move', { x: 3, z: 20, level: 'caelum_wall' });
+    await store.moveTo({ x: 12, z: 30 });
+    expect(socket.emit).toHaveBeenCalledWith('town:move', { x: 12, z: 30 });
+  });
 });
 
 describe('TownStore — Smashing Spree vases', () => {

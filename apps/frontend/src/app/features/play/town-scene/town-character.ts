@@ -625,7 +625,9 @@ export class TownCharacter {
   }
 
   update(pose: TownPose, dtMs: number, lod: TownLod, nowMs: number): void {
-    this.object3d.position.set(pose.x, this.elevation, pose.z);
+    // On a deck (Caelum's wall top) the pose carries its height; inside a deck's stair nobody is drawn.
+    this.object3d.position.set(pose.x, pose.y ?? this.elevation, pose.z);
+    this.object3d.visible = pose.state !== 'stairs';
     this.model.rotation.y = this.oneShot ? Math.atan2(this.oneShot.face[0] - pose.x, this.oneShot.face[1] - pose.z) : pose.facing;
     if (this.plate) this.plate.visible = lod === 'full';
     this.setShadowCast(lod === 'full');

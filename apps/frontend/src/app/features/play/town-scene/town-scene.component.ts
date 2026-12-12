@@ -230,10 +230,11 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     const hit = runtime?.pick(x, y);
     if (!hit) {
       // Empty ground: walk there (the server snaps the point to somewhere reachable).
-      const ground = runtime?.groundPoint(x, y);
-      if (!ground) return;
-      runtime!.markDestination(ground[0], ground[1]);
-      void this.town.moveTo({ x: ground[0], z: ground[1] }).catch(() => undefined);
+      // In Caelum a click on the wall top walks up there (`level`: the deck), through the stair.
+      const point = runtime?.walkPoint(x, y);
+      if (!point) return;
+      runtime!.markDestination(point.x, point.z, point.y);
+      void this.town.moveTo(point.level ? { x: point.x, z: point.z, level: point.level } : { x: point.x, z: point.z }).catch(() => undefined);
       return;
     }
     if (hit.kind === 'vase') {
@@ -252,7 +253,9 @@ export class TownSceneComponent implements OnInit, OnDestroy {
         // He walks: head for where he is now (he has no spot the server could walk you to).
         const at = runtime!.worldPositionOf('npc', hit.id);
         const point = at ? approachPoint(runtime!.selfPosition(), at, TOWN_WANDERER_APPROACH_DISTANCE) : null;
-        if (point) void this.town.moveTo(point).catch(() => undefined);
+        // He strolls on Caelum's wall too: follow him up there.
+        const level = runtime!.levelOf('npc', hit.id);
+        if (point) void this.town.moveTo(level ? { ...point, level } : point).catch(() => undefined);
         return;
       }
       void this.town.moveTo({ npcId: hit.id }).catch(() => undefined);

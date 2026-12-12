@@ -179,7 +179,8 @@ export class TownStore {
   async sleep(): Promise<void> { await this.intent('town:sleep'); }
   async wake(): Promise<void> { await this.intent('town:wake'); }
   /** Click-to-move to a ground point or up to an NPC (also wakes and ends emotes). Cancels a pending vase hit. */
-  async moveTo(target: { x: number; z: number } | { npcId: string }): Promise<void> {
+  /** `level`: a deck id (Caelum's wall top); absent = the ground. */
+  async moveTo(target: { x: number; z: number; level?: string } | { npcId: string }): Promise<void> {
     this.cancelPendingHit();
     await this.intent('town:move', target);
   }

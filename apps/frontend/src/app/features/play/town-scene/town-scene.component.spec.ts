@@ -52,7 +52,7 @@ describe('TownSceneComponent', () => {
     speech = new Subject();
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['playAt', 'play']);
     init = null;
-    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setActive', 'pick', 'groundPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf']);
+    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf']);
     moveTo = jasmine.createSpy('moveTo').and.resolveTo();
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
@@ -187,21 +187,45 @@ describe('TownSceneComponent', () => {
     expect(target.z).toBeCloseTo(30, 6);
   });
 
-  it('a click on empty ground marks the point and asks the server to walk there', async () => {
+  it('a click on William up on a deck walks up there after him', async () => {
     const fixture = await create();
-    runtime.pick.and.returnValue(null);
-    runtime.groundPoint.and.returnValue([12.5, 30]);
+    runtime.pick.and.returnValue({ kind: 'npc', id: 'william' });
+    runtime.worldPositionOf.and.returnValue([2, 22]);
+    runtime.selfPosition.and.returnValue([2, 40]);
+    runtime.levelOf.and.returnValue('caelum_wall');
     const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
     host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
     host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
-    expect(runtime.markDestination).toHaveBeenCalledOnceWith(12.5, 30);
+    expect(moveTo).toHaveBeenCalledTimes(1);
+    expect(moveTo.calls.mostRecent().args[0]).toEqual({ x: 2, z: jasmine.any(Number), level: 'caelum_wall' });
+  });
+
+  it('a click on empty ground marks the point and asks the server to walk there', async () => {
+    const fixture = await create();
+    runtime.pick.and.returnValue(null);
+    runtime.walkPoint.and.returnValue({ x: 12.5, z: 30, level: null, y: 0 });
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    expect(runtime.markDestination).toHaveBeenCalledOnceWith(12.5, 30, 0);
     expect(moveTo).toHaveBeenCalledOnceWith({ x: 12.5, z: 30 });
+  });
+
+  it('a click on the wall top (Caelum) sends the deck level and marks the point up there', async () => {
+    const fixture = await create();
+    runtime.pick.and.returnValue(null);
+    runtime.walkPoint.and.returnValue({ x: 3, z: 20.5, level: 'caelum_wall', y: 14 });
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    expect(runtime.markDestination).toHaveBeenCalledOnceWith(3, 20.5, 14);
+    expect(moveTo).toHaveBeenCalledOnceWith({ x: 3, z: 20.5, level: 'caelum_wall' });
   });
 
   it('a click off the town ground (sky, outside the map) does nothing', async () => {
     const fixture = await create();
     runtime.pick.and.returnValue(null);
-    runtime.groundPoint.and.returnValue(null);
+    runtime.walkPoint.and.returnValue(null);
     const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
     host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
     host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
