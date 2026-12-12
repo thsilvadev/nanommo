@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
+import { BrowserNotificationsService } from '../../../core/browser-notifications.service';
+import { LoginMusicService } from '../../../shared/login-music.service';
 import { ApiService } from '../../../core/api.service';
 import { CharacterStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
@@ -9,16 +12,18 @@ import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { IdleChatComponent } from '../idle-chat.component';
 import { arenaScene } from '../arena/arena-phase';
 import type { ArenaBattle, ArenaCharacterLook, ArenaEvent } from '../arena/arena.types';
-import { TOURNAMENT_DELAY_MS, TOURNAMENT_TAIL_MS, steadyOffset, withoutSpoilers } from './tournament-playback';
 import type { ArenaRuntimeHandle, ArenaActorVisual } from '../arena/arena-runtime';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, GambitEditorComponent, IdleChatComponent],
+  imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent],
   templateUrl: './tournament.component.html',
   styleUrl: './tournament.component.css',
 })
 export class TournamentComponent implements OnInit, OnDestroy {
+  private readonly destroyed$ = new Subject<void>();
+  private readonly notifications = inject(BrowserNotificationsService);
+  private readonly loginMusic = inject(LoginMusicService);
   private readonly api = inject(ApiService);
   readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
@@ -42,26 +47,29 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private runtime?: ArenaRuntimeHandle;
   private creatingRuntime = false;
   private offset = 0;
-  private clockSet = false;
 
   ngOnInit() {
-    void this.catalog.load();
+    void this.loginMusic.fadeOut(500);
+    void this.notifications.syncExistingSubscription();
+    void this.catalog.load().catch(error => { if (!this.destroyed) this.showError(error); });
     void this.refresh();
     this.polling = setInterval(() => void this.refresh(), 850);
   }
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.destroyed$.next();
+    this.destroyed$.complete();
     clearInterval(this.polling);
     this.runtime?.dispose();
   }
 
   async refresh() {
-    if (this.fetching) return;
+    if (this.fetching || this.destroyed) return;
     this.fetching = true;
     try {
       // A full match is requested upon reconnect or on the first response after a match changes.
-      let next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${this.tick}`));
+      const next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${this.tick}`).pipe(timeout(8000), takeUntil(this.destroyed$)));
       if (this.destroyed) return;
       if (next.match?.id !== this.battleId) {
         this.battleId = next.match?.id ?? '';
@@ -72,18 +80,14 @@ export class TournamentComponent implements OnInit, OnDestroy {
         }
         this.tick = -1;
       }
-      if (next.now) { this.offset = steadyOffset(this.clockSet ? this.offset : null, Date.parse(next.now) - Date.now()); this.clockSet = true; }
-      // The last events arrive with the result.
-      const lastEvents: ArenaEvent[] = next.match?.events ?? [];
-      const tick = next.match?.tick;
-      next = withoutSpoilers(next, this.state, Date.now() + this.offset);
       this.state = next;
       if (typeof next.balanceVersion === 'number' && this.character.character()?.soulTokens !== next.balance) {
         this.character.applyPatch({ soulTokens: next.balance, stateVersion: next.balanceVersion });
       }
+      if (next.now) this.offset = Date.parse(next.now) - Date.now();
       if (next.match?.phase === 'playing') {
-        this.events.push(...lastEvents);
-        this.tick = tick ?? this.tick;
+        this.events.push(...next.match.events);
+        this.tick = next.match.tick;
         await this.drawBattle(next);
       } else {
         this.runtime?.setActive(false);
@@ -97,7 +101,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
           selected.find(id => this.category(id) === 'super_tonics') ?? ''];
       }
     } catch (error) {
-      if (!this.state) this.showError(error);
+      if (!this.destroyed && !this.state) this.showError(error);
     } finally { this.fetching = false; }
   }
 
@@ -118,7 +122,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const match = state.match;
     const fighters = [...state.roster, ...(state.defending ?? [])];
     const battle: ArenaBattle = {
-      id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.deadline) + TOURNAMENT_TAIL_MS, tickMs: 500,
+      id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.deadline), tickMs: 500,
       selfId: '', mapId: '', tournament: true, outcome: null, flee: null, events: [...this.events],
       actors: match.actors.map((actor: any) => {
         const fighter = fighters.find(row => row.id === actor.id);
@@ -135,7 +139,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     };
     this.runtime.setSource(nowMs => ({
       region: 'green_grounds', visuals, scene: arenaScene({
-        nowMs: Math.min(nowMs + this.offset - TOURNAMENT_DELAY_MS, battle.endAtMs - 1), current: battle, previous: null,
+        nowMs: Math.min(nowMs + this.offset - 600, battle.endAtMs - 1), current: battle, previous: null,
         next: null, nextStartAtMs: null, party: [], selfId: '', gatherAtMs: null,
       }),
     }));
@@ -203,8 +207,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     if (this.busy) return;
     this.busy = true;
     this.error = '';
-    try { await firstValueFrom(this.api.post(path, body)); await this.refresh(); }
-    catch (error) { this.showError(error); }
+    try { await firstValueFrom(this.api.post(path, body).pipe(timeout(8000), takeUntil(this.destroyed$))); await this.refresh(); }
+    catch (error) { if (!this.destroyed) this.showError(error); }
     finally { this.busy = false; }
   }
   private showError(error: any) {

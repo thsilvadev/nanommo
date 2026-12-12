@@ -250,6 +250,23 @@ describe('realtime resource synchronization', () => {
     expect(store.items()[0].quantity).toBe(16);
   });
 
+  it('releases battle events and binds exactly one subscription on each return to Play', () => {
+    const characterStore = TestBed.inject(CharacterStore);
+    const inventoryStore = TestBed.inject(InventoryStore);
+    const battleStore = TestBed.inject(BattleStore);
+    const apply = spyOn(characterStore, 'applyPatch');
+
+    for (let i = 0; i < 5; i++) {
+      battleStore.bindEvents(characterStore, inventoryStore);
+      battleStore.bindEvents(characterStore, inventoryStore);
+      gameSocketEvents.get('character:leveledUp')!.next({ newLevel: i + 2 });
+      expect(apply).toHaveBeenCalledTimes(i + 1);
+      battleStore.ngOnDestroy();
+      gameSocketEvents.get('character:leveledUp')!.next({ newLevel: 100 });
+      expect(apply).toHaveBeenCalledTimes(i + 1);
+    }
+  });
+
   it('does not let an older in-flight queue GET overwrite a newer realtime queue update', async () => {
     const oldResponse = new Subject<any[]>();
     api.get.and.returnValue(oldResponse.asObservable() as any);

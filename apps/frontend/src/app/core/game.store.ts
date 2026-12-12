@@ -1,4 +1,4 @@
-import { firstValueFrom, timeout } from 'rxjs';
+import { firstValueFrom, Subject, Subscription, takeUntil, timeout } from 'rxjs';
 import { CombatActionsStore } from './combat-actions.store';
 
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
@@ -155,7 +155,7 @@ export class InventoryStore {
 }
 @Injectable({providedIn:'root'})
 export class BattleStore {
- private readonly api=inject(ApiService);private readonly socket=inject(GameSocketService);private readonly _queue=signal<BattleQueueEntry[]>([]);private readonly _state=signal<LoadState>('idle');private readonly _lastResolved=signal<BattleResolved|null>(null);private readonly _recentResolved=signal<BattleResolved[]>([]);private readonly _death=signal<CharacterDied|null>(null);private readonly _mapPresence=signal<MapPresence|null>(null);private bound=false; private hasConnectedOnce=false; private loadSeq=0; private realtimeGeneration=0; private readonly resolvedEntryIds=new Set<string>();
+ private readonly api=inject(ApiService);private readonly socket=inject(GameSocketService);private readonly _queue=signal<BattleQueueEntry[]>([]);private readonly _state=signal<LoadState>('idle');private readonly _lastResolved=signal<BattleResolved|null>(null);private readonly _recentResolved=signal<BattleResolved[]>([]);private readonly _death=signal<CharacterDied|null>(null);private readonly _mapPresence=signal<MapPresence|null>(null);private battleSubscriptions: Subscription | null = null; private routeEnded: Subject<void> | null = null; private hasConnectedOnce=false; private loadSeq=0; private realtimeGeneration=0; private readonly resolvedEntryIds=new Set<string>();
  readonly queue=this._queue.asReadonly();readonly state=this._state.asReadonly();readonly lastResolved=this._lastResolved.asReadonly();/** Recent solo resolutions, updated in the same handler that drops the entry from the queue (the arena tells a resolved battle from a deleted one; several can land at once). */readonly recentResolved=this._recentResolved.asReadonly();readonly death=this._death.asReadonly();readonly mapPresence=this._mapPresence.asReadonly();
  private readonly _sessionDrops=signal<Array<{itemId:string;quantity:number}>>([]);
  private readonly _recentBattleIntervals=signal<Array<{entryId:string;startAt:string;endAt:string}>>([]); private recoveryCharacter:CharacterStore|null=null; private queueRecoveryTimer:ReturnType<typeof setInterval>|null=null; private queueRecoveryInFlight=false;
@@ -168,7 +168,7 @@ export class BattleStore {
   for(const drop of drops??[]){const itemId=String(drop?.itemId??'');const quantity=Number(drop?.quantity??0);if(!itemId||quantity<=0)continue;const existing=next.find(x=>x.itemId===itemId);if(existing)existing.quantity+=quantity;else next.push({itemId,quantity});}
   this._sessionDrops.set(next);
  }readonly active=computed(()=>{const character=this.characterStore.character();if(!character||character.status!=='grinding'||!character.currentMapId)return null;return this._queue().filter(entry=>entry.mapId===character.currentMapId).slice().sort((a,b)=>a.sequenceIndex-b.sequenceIndex)[0]??null;});
- async load(){const seq=++this.loadSeq;const generation=this.realtimeGeneration;this._state.set('loading');try{const value=await this.api.get<BattleQueueEntry[]>('/battles/queue').toPromise()??[];if(seq!==this.loadSeq||generation!==this.realtimeGeneration)return;this._queue.set(value.filter(entry=>!this.resolvedEntryIds.has(entry.id)));this._state.set('loaded')}catch{if(seq===this.loadSeq&&generation===this.realtimeGeneration)this._state.set('error')}}
+ async load(){const seq=++this.loadSeq;const generation=this.realtimeGeneration;this._state.set('loading');try{const request = this.api.get<BattleQueueEntry[]>('/battles/queue');const value=await (this.routeEnded ? request.pipe(takeUntil(this.routeEnded)) : request).toPromise()??[];if(seq!==this.loadSeq||generation!==this.realtimeGeneration)return;this._queue.set(value.filter(entry=>!this.resolvedEntryIds.has(entry.id)));this._state.set('loaded')}catch{if(seq===this.loadSeq&&generation===this.realtimeGeneration)this._state.set('error')}}
  private rememberBattleInterval(v:BattleResolved){
   if(!v.entryId||!v.startAt||!v.endAt||this._recentBattleIntervals().some(row=>row.entryId===v.entryId))return;
   const effectiveEnd=v.cancellationReason==='flee'&&v.cancelledAt?v.cancelledAt:v.endAt;
@@ -181,9 +181,36 @@ export class BattleStore {
  */
 private queueRecoveryDelay=3000;private queueRecoveryNextAt=0;private queueRecoveryGeneration=-1;
 private queueRecoveryTick(){if(typeof document!=='undefined'&&document.hidden)return;if(this.realtimeGeneration!==this.queueRecoveryGeneration){this.queueRecoveryGeneration=this.realtimeGeneration;this.queueRecoveryDelay=3000;this.queueRecoveryNextAt=0;}const now=Date.now();if(now<this.queueRecoveryNextAt)return;this.queueRecoveryNextAt=now+this.queueRecoveryDelay-500;this.reconcileMissingBattleQueue();}
-private reconcileMissingBattleQueue(){const character=this.recoveryCharacter?.character();if(this.queueRecoveryInFlight||!character||character.status!=='grinding'||this._queue().length>0)return;this.queueRecoveryInFlight=true;const generation=this.realtimeGeneration;this.api.get<BattleQueueEntry[]>('/battles/queue').subscribe({next:value=>{if(generation===this.realtimeGeneration&&this._queue().length===0){const entries=(value??[]).filter(entry=>!this.resolvedEntryIds.has(entry.id));if(entries.length){this._queue.set(entries);this._state.set('loaded');this.queueRecoveryDelay=3000;}else this.queueRecoveryDelay=Math.min(15000,this.queueRecoveryDelay*2);}},error:()=>{this.queueRecoveryInFlight=false;},complete:()=>{this.queueRecoveryInFlight=false;}});}
- ngOnDestroy(){if(this.queueRecoveryTimer!==null)clearInterval(this.queueRecoveryTimer);this.queueRecoveryTimer=null;}
- bindEvents(character:CharacterStore,inventory:InventoryStore){if(this.bound)return;this.bound=true;this.recoveryCharacter=character;this.queueRecoveryTimer=setInterval(()=>this.queueRecoveryTick(),3000);this.socket.on<BattleQueueUpdated>('battle:queueUpdated').subscribe(v=>{this.realtimeGeneration++;if(v.audioCue==='gather')this.audio.play('gather');if(v.characterAfter&&v.inventoryAfter&&v.stateRevision!==undefined){character.applyRealtimeSnapshot(v.characterAfter,v.stateRevision);inventory.applyRealtimeSnapshot(v.inventoryAfter,v.stateRevision)}const entries=(v.entries??[]).filter(entry=>!this.resolvedEntryIds.has(entry.id));this._queue.set(entries);this._state.set('loaded');if(!entries.length)void this.load()});this.socket.on<MapPresence>('map:presence').subscribe(v=>this._mapPresence.set(v));this.socket.on<BattleResolved>('battle:resolved').subscribe(v=>{const firstResolution=!v.entryId||!this.resolvedEntryIds.has(v.entryId);this.rememberBattleInterval(v);this.realtimeGeneration++;this._state.set('loaded');if(v.entryId){this.resolvedEntryIds.add(v.entryId);if(this.resolvedEntryIds.size>512){const oldest=this.resolvedEntryIds.values().next().value;if(oldest)this.resolvedEntryIds.delete(oldest)}this._queue.set(this._queue().filter(entry=>entry.id!==v.entryId));this._recentResolved.set([...this._recentResolved().filter(x=>x.entryId!==v.entryId),v].slice(-20))}this._lastResolved.set(v);if(firstResolution)this.addSessionDrops(v.drops as any[]);character.applyRealtimeSnapshot(v.characterAfter,v.stateRevision);inventory.applyRealtimeSnapshot(v.inventoryAfter,v.stateRevision)});this.socket.on<CharacterLeveledUp>('character:leveledUp').subscribe(v=>character.applyPatch({level:v.newLevel,unspentAttributePoints:v.unspentAttributePoints}));this.socket.on<CharacterDied>('character:died').subscribe(v=>{this._death.set(v);void this.resync(character,inventory)});this.socket.onConnectionState().subscribe(s=>{if(s==='reconnecting'||s==='disconnected')this._state.set('reconnecting');if(s==='connected'){if(this.hasConnectedOnce)void this.resync(character,inventory);else this.hasConnectedOnce=true;}})}
+private reconcileMissingBattleQueue(){const character=this.recoveryCharacter?.character();if(this.queueRecoveryInFlight||!character||character.status!=='grinding'||this._queue().length>0)return;this.queueRecoveryInFlight=true;const generation=this.realtimeGeneration;this.api.get<BattleQueueEntry[]>('/battles/queue').pipe(takeUntil(this.routeEnded!)).subscribe({next:value=>{if(generation===this.realtimeGeneration&&this._queue().length===0){const entries=(value??[]).filter(entry=>!this.resolvedEntryIds.has(entry.id));if(entries.length){this._queue.set(entries);this._state.set('loaded');this.queueRecoveryDelay=3000;}else this.queueRecoveryDelay=Math.min(15000,this.queueRecoveryDelay*2);}},error:()=>{this.queueRecoveryInFlight=false;},complete:()=>{this.queueRecoveryInFlight=false;}});}
+ ngOnDestroy() { this.unbindEvents(); }
+
+ unbindEvents() {
+    if (!this.battleSubscriptions) return;
+    this.battleSubscriptions.unsubscribe();
+    this.battleSubscriptions = null;
+    ++this.loadSeq;
+    ++this.realtimeGeneration;
+    this.routeEnded?.next();
+    this.routeEnded?.complete();
+    this.routeEnded = null;
+    if (this.queueRecoveryTimer !== null) clearInterval(this.queueRecoveryTimer);
+    this.queueRecoveryTimer = null;
+    this.recoveryCharacter = null;
+    this.hasConnectedOnce = false;
+    this._mapPresence.set(null);
+  }
+
+ bindEvents(character:CharacterStore,inventory:InventoryStore){if (this.battleSubscriptions) return;
+    const subscriptions = this.battleSubscriptions = new Subscription();
+    this.routeEnded = new Subject<void>();
+    this.recoveryCharacter=character;this.queueRecoveryTimer=setInterval(()=>this.queueRecoveryTick(),3000);
+    subscriptions.add(this.socket.on<BattleQueueUpdated>('battle:queueUpdated').subscribe(v=>{this.realtimeGeneration++;if(v.audioCue==='gather')this.audio.play('gather');if(v.characterAfter&&v.inventoryAfter&&v.stateRevision!==undefined){character.applyRealtimeSnapshot(v.characterAfter,v.stateRevision);inventory.applyRealtimeSnapshot(v.inventoryAfter,v.stateRevision)}const entries=(v.entries??[]).filter(entry=>!this.resolvedEntryIds.has(entry.id));this._queue.set(entries);this._state.set('loaded');if(!entries.length)void this.load()}));
+    subscriptions.add(this.socket.on<MapPresence>('map:presence').subscribe(v=>this._mapPresence.set(v)));
+    subscriptions.add(this.socket.on<BattleResolved>('battle:resolved').subscribe(v=>{const firstResolution=!v.entryId||!this.resolvedEntryIds.has(v.entryId);this.rememberBattleInterval(v);this.realtimeGeneration++;this._state.set('loaded');if(v.entryId){this.resolvedEntryIds.add(v.entryId);if(this.resolvedEntryIds.size>512){const oldest=this.resolvedEntryIds.values().next().value;if(oldest)this.resolvedEntryIds.delete(oldest)}this._queue.set(this._queue().filter(entry=>entry.id!==v.entryId));this._recentResolved.set([...this._recentResolved().filter(x=>x.entryId!==v.entryId),v].slice(-20))}this._lastResolved.set(v);if(firstResolution)this.addSessionDrops(v.drops as any[]);character.applyRealtimeSnapshot(v.characterAfter,v.stateRevision);inventory.applyRealtimeSnapshot(v.inventoryAfter,v.stateRevision)}));
+    subscriptions.add(this.socket.on<CharacterLeveledUp>('character:leveledUp').subscribe(v=>character.applyPatch({level:v.newLevel,unspentAttributePoints:v.unspentAttributePoints})));
+    subscriptions.add(this.socket.on<CharacterDied>('character:died').subscribe(v=>{this._death.set(v);void this.resync(character,inventory)}));
+    subscriptions.add(this.socket.onConnectionState().subscribe(s=>{if(s==='reconnecting'||s==='disconnected')this._state.set('reconnecting');if(s==='connected'){if(this.hasConnectedOnce)void this.resync(character,inventory);else this.hasConnectedOnce=true;}}));
+  }
  currentBattleCharacterResources(now=Date.now()){const b=this.active();if(!b||now<Date.parse(b.startAt)||now>=Date.parse(b.endAt))return null;const log:any=b.log;const events=Array.isArray(log?.events)?log.events:[];const tick=battleTickAt(b,now);if(tick===null)return null;let hp=Number(log?.header?.characterSnapshot?.hp??b.hpAfter);let sp=Number(log?.header?.characterSnapshot?.sp??b.spAfter);for(const e of events){if(Number(e.tick??0)>tick)break;if(e?.hpRemaining?.character!==undefined)hp=Number(e.hpRemaining.character);if(e?.spRemaining?.character!==undefined)sp=Number(e.spRemaining.character);}return {hp,sp};}
  async resync(character:CharacterStore,inventory:InventoryStore){await Promise.all([character.load(),this.load(),inventory.load()])}
 }

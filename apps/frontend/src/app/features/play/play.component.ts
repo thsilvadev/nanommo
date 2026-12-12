@@ -130,7 +130,7 @@ export class PlayComponent implements OnInit, OnDestroy {
       });
       void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { this.tryShowConnectionTip(); void this.loadActiveGambitTitle(); });
     }
-    ngOnDestroy() { document.removeEventListener('click', this.closeSettingsFromOutside, true); this.tipConnectionSubscription?.unsubscribe(); this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
+    ngOnDestroy() { document.removeEventListener('click', this.closeSettingsFromOutside, true); this.tipConnectionSubscription?.unsubscribe(); this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.battle.unbindEvents(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
     private tryShowConnectionTip() {
       if (!this.firstConnectionSeen || this.connectionTip() || this.tipCharacterId) return;
       const characterId = this.character.character()?.id;

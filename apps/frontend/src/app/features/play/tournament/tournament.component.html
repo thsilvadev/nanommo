@@ -1,5 +1,6 @@
 <section class="tournament">
   <h2>Tournament</h2>
+  <nav><a routerLink="/play/grind">Voltar ao Grind</a></nav>
   <p *ngIf="state?.enabled === false">Torneio indisponível.</p>
   <p *ngIf="state?.enabled && !state.id">Aguardando o próximo sorteio…</p>
   <p class="error" *ngIf="error" role="alert">{{error}}</p>
