@@ -200,10 +200,11 @@ function skirtMesh(def: TownSceneDef): THREE.Mesh {
     uvs.push(x / GROUND_TILE_M, -z / GROUND_TILE_M);
     fades.push(skirtFade(def, x, z));
     if (!regions.length) continue;
-    // The strongest region wins; each fades in over SKIRT_REGION_FEATHER_M round its edge.
-    let best = 0, color = regionColors[0];
-    regions.forEach((region, i) => { const w = regionWeight(region.poly, x, z); if (w > best) { best = w; color = regionColors[i]; } });
-    painted.push(color.r, color.g, color.b, best);
+    // Each region fades in over SKIRT_REGION_FEATHER_M round its edge; where two meet, their colours blend at
+    // full strength (no half-painted seam between neighbours).
+    let sum = 0, r = 0, g = 0, b = 0;
+    regions.forEach((region, i) => { const w = regionWeight(region.poly, x, z); sum += w; r += w * regionColors[i].r; g += w * regionColors[i].g; b += w * regionColors[i].b; });
+    if (sum > 0) painted.push(r / sum, g / sum, b / sum, Math.min(1, sum)); else painted.push(0, 0, 0, 0);
   }
   const at = (i: number, j: number) => j * xs.length + i;
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) {

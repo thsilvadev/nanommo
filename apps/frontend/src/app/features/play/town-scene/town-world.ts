@@ -1054,7 +1054,13 @@ function cityWall(g: THREE.Group, o: TownObstacle, w: number, d: number, centre:
     part(L, 0.25, T + 0.24, 0, H * 0.55, 0),
     part(L, 0.3, T + 0.3, 0, H - slabH - 0.15, 0),
   ], mat(WALL_STONE), geo, 'wall-body'));
-  g.add(mergedMesh([part(L, plinthH, T + 0.9, 0, plinthH / 2, 0), part(L, 0.4, T + 1.2, 0, 0.2, 0)], mat(WALL_PLINTH), geo, 'wall-plinth'));
+  // The plinth stops either side of a gate (its doors stand on the ground, not behind a ledge).
+  const gateHalf = o.variant === 'gate' ? Math.min(6, L * 0.4) / 2 + 0.9 : 0;
+  const plinth: THREE.BufferGeometry[] = [];
+  for (const [from, to] of gateHalf ? [[-L / 2, -gateHalf], [gateHalf, L / 2]] : [[-L / 2, L / 2]]) {
+    plinth.push(part(to - from, plinthH, T + 0.9, (from + to) / 2, plinthH / 2, 0), part(to - from, 0.4, T + 1.2, (from + to) / 2, 0.2, 0));
+  }
+  g.add(mergedMesh(plinth, mat(WALL_PLINTH), geo, 'wall-plinth'));
   const top = mesh(geo(alongX ? new THREE.BoxGeometry(L, slabH, T) : new THREE.BoxGeometry(T, slabH, L)), mat(WALL_WALK), H - slabH / 2);
   top.name = 'wall-top';
   g.add(top);
@@ -1085,12 +1091,13 @@ function cityWall(g: THREE.Group, o: TownObstacle, w: number, d: number, centre:
   }
   if (!o.towers) return;
   // Round towers at both ends (inset by half the thickness), crenellated, under slate cones.
-  const tr = T / 2 + 0.7, th = H + 3.5;
+  // As wide as the wall (its base 0.3 m wider): the tower stays within the footprint's nav clearance.
+  const tr = T / 2, th = H + 3.5;
   const bodies: THREE.BufferGeometry[] = [], roofs: THREE.BufferGeometry[] = [];
   for (const end of o.towers === 'start' ? [-1] : o.towers === 'end' ? [1] : [-1, 1]) {
     const l = end * (L / 2 - T / 2);
     const [x, z] = alongX ? [l, 0] : [0, l];
-    const body = new THREE.CylinderGeometry(tr, tr + 0.5, th, 16);
+    const body = new THREE.CylinderGeometry(tr, tr + 0.3, th, 16);
     body.translate(x, th / 2, z);
     bodies.push(body);
     const ring = new THREE.CylinderGeometry(tr + 0.35, tr + 0.35, 0.5, 16);
@@ -1124,7 +1131,7 @@ function banner(g: THREE.Group, o: TownObstacle, mat: MatFn, geo: GeoFn, animato
   g.add(bar);
   const pivot = new THREE.Group();
   pivot.position.set(0, h - 0.24, 0.07);
-  const clothGeo = geo(new THREE.PlaneGeometry(1, 2.4, 1, 4));
+  const clothGeo = geo(new THREE.PlaneGeometry(1, 2.4, 2, 4));
   clothGeo.translate(0, -1.2, 0);
   // A swallow-tail cut: the bottom middle vertex rises.
   const pos = clothGeo.getAttribute('position');

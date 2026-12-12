@@ -553,6 +553,8 @@ describe('TownWorld animated pieces', () => {
   const pieces: Array<[string, string]> = [
     ['map_emperial_capital_caelum', 'fountain-water'],
     ['map_emperial_capital_caelum', 'fountain-ripple'],
+    ['map_emperial_capital_caelum', 'fountain-curtain'],
+    ['map_emperial_capital_caelum', 'banner-cloth'],
     ['map_kwaioua_taba', 'flame'],
     ['map_aramaia_city', 'altar-pebble'],
     ['map_town', 'well-bell'],

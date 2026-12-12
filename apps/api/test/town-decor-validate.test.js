@@ -199,6 +199,7 @@ test('Caelum kinds: city_wall blocks its rect, parapet <= 1.5 m, banner accepted
   assert.match(withObstacles([{ kind: 'parapet', x: 6, z: 3, r: 1, height: 1 }]).join('\n'), /parapet/);
   assert.match(withObstacles([{ kind: 'city_wall', x: 6, z: 3, r: 1, height: 14 }]).join('\n'), /city_wall/);
   assert.match(withObstacles([{ kind: 'banner', x: 3, z: 3, variant: 'blue' }]).join('\n'), /invalid obstacle/);
+  assert.match(withObstacles([{ kind: 'banner', x: 3, z: 3, w: 2, d: 2 }]).join('\n'), /invalid obstacle/);
   assert.deepStrictEqual(withObstacles([{ kind: 'city_wall', x: 6, z: 3, w: 4, d: 1, height: 14, variant: 'gate', towers: 'end' }]), []);
   assert.match(withObstacles([{ kind: 'city_wall', x: 6, z: 3, w: 4, d: 1, height: 14, towers: 'middle' }]).join('\n'), /invalid obstacle/);
   assert.match(withObstacles([{ kind: 'city_wall', x: 6, z: 3, w: 4, d: 1, height: 14, variant: 'door' }]).join('\n'), /invalid obstacle/);

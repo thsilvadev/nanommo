@@ -164,7 +164,7 @@ export function buildPaved(paved: Paved): { group: THREE.Group; textures: THREE.
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     const map = herring ? herringboneTexture(first.tones, key) : cobbleTexture(first.tones, key);
     const material = new THREE.MeshStandardMaterial({
-      map, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3 - layer, polygonOffsetUnits: -3 - layer,
+      map, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4 - layer, polygonOffsetUnits: -4 - layer,
     });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = true;

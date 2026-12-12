@@ -99,7 +99,7 @@ const BLUE = '#2a4a8a', GOLD = '#c99a2e';
 for (const [sx, sy, variant] of [
   [-LAMP_SX, -PLAZA_R - 0.5, BLUE], [LAMP_SX, -PLAZA_R - 0.5, GOLD],
   [-LAMP_SX, PLAZA_R + 0.5, GOLD], [LAMP_SX, PLAZA_R + 0.5, BLUE],
-  [-LAMP_SX, TOP + 16, BLUE], [LAMP_SX, TOP + 16, BLUE],
+  [-LAMP_SX, TOP + 19, BLUE], [LAMP_SX, TOP + 19, BLUE],
 ]) circle('banner', sx, sy, { height: 6.5, variant, rot: SCREEN_ROT.down });
 
 // NPCs (none gives a quest: all outside).
