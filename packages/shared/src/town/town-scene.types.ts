@@ -74,7 +74,32 @@ export interface TownPoi {
   radius: number;
   weight: number;
   lookAt?: [number, number];
+  /** A raised deck (`TownDeck.id`) the POI stands on; absent = the ground. */
+  level?: string;
 }
+
+/**
+ * A raised walkable level (Caelum: the top of the high walls). Its walk grid
+ * has the ground's 1-unit cells, free only where the cell centre lies inside
+ * one of `rects`. The only way up or down is the stair: walk to `door` on the
+ * ground, vanish for `ms`, appear at `landing` on the deck (and back).
+ */
+export interface TownDeck {
+  id: string;
+  /** Height of the walkway, world units. */
+  y: number;
+  /** Axis-aligned walkable strips; (x, z) is the min corner. */
+  rects: { x: number; z: number; w: number; d: number }[];
+  stair: { door: { x: number; z: number }; landing: { x: number; z: number }; ms: number };
+}
+
+/** A point on a navigation level (`level` null or absent = the ground). */
+export interface TownPoint { x: number; z: number; level?: string | null }
+
+/** One step of a level-aware route (`TownNav.route`). */
+export type TownRouteStep =
+  | { kind: 'walk'; level: string | null; y: number; path: [number, number][] }
+  | { kind: 'stairs'; from: string | null; to: string | null; ms: number; door: { x: number; z: number }; landing: { x: number; z: number }; y0: number; y1: number };
 
 export const TOWN_GROUND_PATTERNS = ['cobblestone', 'dirt', 'grass', 'stone', 'meadow'] as const;
 export type TownGroundPattern = typeof TOWN_GROUND_PATTERNS[number];
@@ -162,6 +187,8 @@ export interface TownSceneDef {
   npcSpots: Record<string, { x: number; z: number; facing: number; y?: number; /** building id the NPC stands in */ interior?: string }>;
   pointsOfInterest: TownPoi[];
   spawn: { x: number; z: number };
+  /** Raised walkable levels joined to the ground by a stair door (Caelum's wall top). */
+  decks?: TownDeck[];
   /** Visual-only scenery around the square; never in TownNav, POIs or the API. */
   decor?: TownDecor;
 }

@@ -1,4 +1,4 @@
-import { TownNav, balconyContains, balconyStairsFoot } from './town-nav';
+import { TownNav, balconyContains, balconyStairsFoot, deckContains } from './town-nav';
 import { buildingContains, buildingDoorFacesCamera, buildingOf } from './town-building';
 import {
   TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GIANT_TREE_VARIANTS, TOWN_HOUSE_VARIANTS, TOWN_PARAPET_MAX_HEIGHT, TOWN_PAVED_PATTERNS, TOWN_TABLE_SET_VARIANTS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
@@ -115,6 +115,8 @@ export function validateTownScenes(
     if (nav.freeCellCount() < TOWN_MIN_FREE_CELLS) errors.push(`${at}: only ${nav.freeCellCount()} free cells (< ${TOWN_MIN_FREE_CELLS})`);
     if (!free(def.spawn.x, def.spawn.z)) errors.push(`${at}: spawn is blocked`);
     const reach = nav.reachableFrom(def.spawn.x, def.spawn.z);
+    const deckErrors = validateDecks(def, at, nav, reach);
+    errors.push(...deckErrors);
 
     for (const o of def.obstacles) {
       if (o.kind !== 'building') continue;
@@ -137,6 +139,14 @@ export function validateTownScenes(
       poiIds.add(poi?.id);
       if (!isNum(poi?.x) || !isNum(poi?.z) || !isNum(poi.radius) || poi.radius <= 0 || !isNum(poi.weight) || poi.weight <= 0) {
         errors.push(`${at}: POI ${poi?.id} needs numeric x/z and positive radius/weight`);
+        continue;
+      }
+      if (poi.level != null) {
+        const deck = (def.decks ?? []).find(d => d?.id === poi.level);
+        if (!deck) errors.push(`${at}: POI ${poi.id} is on level ${poi.level}, which is not a deck of this town`);
+        else if (!deckContains(deck, poi.x, poi.z) || !nav.walkableOn(deck.id, poi.x, poi.z, def.spawn.x, def.spawn.z)) {
+          errors.push(`${at}: POI ${poi.id} does not lie on deck ${deck.id}`);
+        }
         continue;
       }
       if (!free(poi.x, poi.z)) errors.push(`${at}: POI ${poi.id} is blocked`);
@@ -186,6 +196,36 @@ export function validateTownScenes(
       }
     }
     for (const npcId of Object.keys(spots)) if (!npcIds.has(npcId)) errors.push(`${at}: npcSpot ${npcId} is not an NPC of this town`);
+  }
+  return errors;
+}
+
+function validateDecks(def: TownSceneDef, at: string, nav: TownNav, reach: Set<number>): string[] {
+  const errors: string[] = [];
+  if (def.decks === undefined) return errors;
+  if (!Array.isArray(def.decks)) return [`${at}: decks must be an array`];
+  const ids = new Set<string>();
+  const point = (p: unknown): p is { x: number; z: number } => isNum((p as { x?: unknown })?.x) && isNum((p as { z?: unknown })?.z);
+  for (const deck of def.decks) {
+    const where = `${at}: deck ${deck?.id}`;
+    if (typeof deck?.id !== 'string' || !deck.id) { errors.push(`${at}: a deck needs an id`); continue; }
+    if (ids.has(deck.id)) errors.push(`${where} has a duplicate id`);
+    ids.add(deck.id);
+    if (!isNum(deck.y) || deck.y <= 0) errors.push(`${where} needs a y > 0`);
+    if (!Array.isArray(deck.rects) || deck.rects.length === 0) { errors.push(`${where} needs at least one rect`); continue; }
+    for (const r of deck.rects) {
+      if (!isNum(r?.x) || !isNum(r?.z) || !isNum(r?.w) || !isNum(r?.d) || r.w <= 0 || r.d <= 0) errors.push(`${where} rect needs numeric x/z and w/d > 0`);
+      else if (r.x < 0 || r.z < 0 || r.x + r.w > def.size.w || r.z + r.d > def.size.h) errors.push(`${where} rect must lie inside the town`);
+    }
+    const stair = deck.stair;
+    if (!point(stair?.door) || !point(stair?.landing) || !isNum(stair?.ms) || stair.ms <= 0) { errors.push(`${where} stair needs a door, a landing and ms > 0`); continue; }
+    const { door, landing } = stair;
+    if (nav.blocked(Math.floor(door.x), Math.floor(door.z)) || !reach.has(Math.floor(door.z) * def.size.w + Math.floor(door.x))) {
+      errors.push(`${where} stair door (${door.x},${door.z}) must be a free ground cell reachable from spawn`);
+    }
+    if (!deckContains(deck, landing.x, landing.z) || !nav.walkableOn(deck.id, landing.x, landing.z, def.spawn.x, def.spawn.z)) {
+      errors.push(`${where} stair landing (${landing.x},${landing.z}) must lie inside the deck`);
+    }
   }
   return errors;
 }

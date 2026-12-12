@@ -1,4 +1,4 @@
-import type { TownObstacle, TownSceneDef, TownStairsSide } from './town-scene.types';
+import type { TownDeck, TownObstacle, TownPoint, TownRouteStep, TownSceneDef, TownStairsSide } from './town-scene.types';
 import { buildingCovers } from './town-building';
 
 /** Clearance added around every obstacle footprint when rasterising. */
@@ -108,6 +108,11 @@ function obstacleCovers(o: TownObstacle, px: number, pz: number): boolean {
     && Math.abs(across) <= STAIRS_WIDTH / 2 + TOWN_OBSTACLE_CLEARANCE;
 }
 
+/** True when (px, pz) lies inside one of the deck's rects (edges included). */
+export function deckContains(deck: TownDeck, px: number, pz: number): boolean {
+  return deck.rects.some(r => px >= r.x && px <= r.x + r.w && pz >= r.z && pz <= r.z + r.d);
+}
+
 /** Min-heap of cell indices keyed by a distance array. */
 class CellHeap {
   private items: number[] = [];
@@ -166,8 +171,15 @@ export class TownNav {
   private readonly fields = new Map<number, Float64Array>();
   private readonly reach = new Map<number, Set<number>>();
   private readonly paths = new Map<string, [number, number][]>();
+  /** Ground nav only: one grid per deck (each a TownNav built with `deck`). */
+  private readonly decks = new Map<string, { deck: TownDeck; nav: TownNav }>();
 
-  constructor(def: TownSceneDef) {
+  /**
+   * `deck` is internal: it builds that deck's own grid (cells free only inside
+   * its rects). Callers build the ground nav; every ground-only API
+   * (`blocked`, `reachableFrom`, `nearestReachable`, `path`...) ignores decks.
+   */
+  constructor(def: TownSceneDef, deck?: TownDeck) {
     this.w = def.size.w;
     this.h = def.size.h;
     this.grid = new Uint8Array(this.w * this.h);
@@ -176,12 +188,92 @@ export class TownNav {
       for (let cx = 0; cx < this.w; cx++) {
         const px = cx + 0.5;
         const pz = cz + 0.5;
-        const isBlocked = def.obstacles.some(o => obstacleCovers(o, px, pz));
+        const isBlocked = deck ? !deckContains(deck, px, pz) : def.obstacles.some(o => obstacleCovers(o, px, pz));
         this.grid[cz * this.w + cx] = isBlocked ? 1 : 0;
         if (!isBlocked) free++;
       }
     }
     this.free = free;
+    if (!deck) for (const d of def.decks ?? []) this.decks.set(d.id, { deck: d, nav: new TownNav(def, d) });
+  }
+
+  /** The deck whose rect contains (x, z), or null. */
+  deckAt(x: number, z: number): TownDeck | null {
+    for (const { deck } of this.decks.values()) if (deckContains(deck, x, z)) return deck;
+    return null;
+  }
+
+  /** The deck with this id (null for the ground or an unknown id). */
+  deck(level: string | null | undefined): TownDeck | null {
+    return level != null ? this.decks.get(level)?.deck ?? null : null;
+  }
+
+  /** Walk height of a level: the deck's `y`, 0 for the ground or an unknown level. */
+  levelY(level: string | null | undefined): number {
+    return this.deck(level)?.y ?? 0;
+  }
+
+  /** Grid of a level: a deck's own nav, or this (ground) nav. */
+  levelNav(level: string | null | undefined): TownNav {
+    return (level != null ? this.decks.get(level)?.nav : undefined) ?? this;
+  }
+
+  /**
+   * `nearestReachable` on a level. On the ground the reachable set is the one
+   * from (fromX, fromZ); on a deck it is the one from the deck's stair landing.
+   * Null for an unknown level.
+   */
+  nearestReachableOn(level: string | null | undefined, x: number, z: number, fromX: number, fromZ: number): [number, number] | null {
+    if (level == null) return this.nearestReachable(x, z, fromX, fromZ);
+    const entry = this.decks.get(level);
+    if (!entry) return null;
+    const { landing } = entry.deck.stair;
+    return entry.nav.nearestReachable(x, z, landing.x, landing.z);
+  }
+
+  /** True when (x, z) is a free cell of `level` reachable from the ground spawn (deck: from its landing). */
+  walkableOn(level: string | null | undefined, x: number, z: number, spawnX: number, spawnZ: number): boolean {
+    const entry = level != null ? this.decks.get(level) : undefined;
+    const nav = entry?.nav ?? this;
+    const from = entry ? entry.deck.stair.landing : { x: spawnX, z: spawnZ };
+    const cx = Math.floor(x);
+    const cz = Math.floor(z);
+    if (nav.blocked(cx, cz)) return false;
+    return nav.reachableFrom(from.x, from.z).has(cz * nav.w + cx);
+  }
+
+  /**
+   * Level-aware route from `from` to `to`. On one level it is a single walk
+   * step whose path is that level's `path()`. Between levels it walks to the
+   * stair, takes it (a fixed `ms`), and walks on from the other end; between
+   * two decks it goes down to the ground and up again. Unknown levels count as
+   * the ground.
+   */
+  route(from: TownPoint, to: TownPoint): TownRouteStep[] {
+    const a = this.deck(from.level);
+    const b = this.deck(to.level);
+    const walk = (deck: TownDeck | null, ax: number, az: number, bx: number, bz: number): TownRouteStep => ({
+      kind: 'walk', level: deck?.id ?? null, y: deck?.y ?? 0, path: this.levelNav(deck?.id).path(ax, az, bx, bz),
+    });
+    if (a === b) return [walk(a, from.x, from.z, to.x, to.z)];
+    const steps: TownRouteStep[] = [];
+    let x = from.x;
+    let z = from.z;
+    if (a) {
+      const { door, landing, ms } = a.stair;
+      steps.push(walk(a, x, z, landing.x, landing.z));
+      steps.push({ kind: 'stairs', from: a.id, to: null, ms, door: { ...door }, landing: { ...landing }, y0: a.y, y1: 0 });
+      x = door.x; z = door.z;
+    }
+    if (b) {
+      const { door, landing, ms } = b.stair;
+      steps.push(walk(null, x, z, door.x, door.z));
+      steps.push({ kind: 'stairs', from: null, to: b.id, ms, door: { ...door }, landing: { ...landing }, y0: 0, y1: b.y });
+      steps.push(walk(b, landing.x, landing.z, to.x, to.z));
+    } else {
+      steps.push(walk(null, x, z, to.x, to.z));
+    }
+    return steps;
   }
 
   blocked(cx: number, cz: number): boolean {
