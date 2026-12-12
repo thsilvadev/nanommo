@@ -38,10 +38,10 @@ describe('ItemIllustrationComponent', () => {
     expect(img.classList).toContain('is-icon');
   });
 
-  it('loads lazily and decodes async', () => {
+  it('is drawn with the tooltip: not lazy, decoded in step', () => {
     const img = render('pot_hp_small');
-    expect(img.getAttribute('loading')).toBe('lazy');
-    expect(img.getAttribute('decoding')).toBe('async');
+    expect(img.getAttribute('loading')).toBeNull();
+    expect(img.getAttribute('decoding')).toBe('sync');
   });
 
   it('fetches the manifest once', async () => {

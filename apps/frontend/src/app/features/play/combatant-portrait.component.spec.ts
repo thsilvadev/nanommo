@@ -3,10 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { CombatantPortraitComponent } from './combatant-portrait.component';
 
 @Component({standalone:true,imports:[CombatantPortraitComponent],template:`
-  <app-combatant-portrait imageClass="foe-sprite" src="/test-monster.svg" name="Treant">
+  <app-combatant-portrait [src]="src" name="Treant">
     <div portraitDetails>{{content}}</div>
   </app-combatant-portrait>`})
-class PortraitHost { content='Ancient Bark · 12.5%'; }
+class PortraitHost { src='data:image/gif;base64,R0lGODlhAQABAAAAACw='; content='Ancient Bark · 12.5%'; }
 
 describe('combatant portrait details',()=>{
   const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
@@ -14,7 +14,7 @@ describe('combatant portrait details',()=>{
   it('shows projected details on hover, accepts different content on focus, and cleans up',async()=>{
     const fixture=TestBed.createComponent(PortraitHost);fixture.detectChanges();
     const trigger:HTMLElement=fixture.nativeElement.querySelector('.portrait');
-    expect(trigger.querySelector('.foe-sprite')?.tagName).toBe('IMG');
+    expect(trigger.querySelector('img')?.alt).toBe('Treant');
     expect(document.querySelector('.combatant-details.nm-floating-tooltip')).toBeNull();
     trigger.dispatchEvent(new PointerEvent('pointerenter',{clientX:20,clientY:20}));await frame();
     const tooltip=document.querySelector<HTMLElement>('.combatant-details.nm-floating-tooltip')!;
@@ -31,6 +31,14 @@ describe('combatant portrait details',()=>{
     trigger.dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:tooltip}));expect(tooltip.style.display).toBe('grid');
     tooltip.dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:document.body}));expect(tooltip.style.display).toBe('none');
     fixture.destroy();expect(document.body.contains(tooltip)).toBeFalse();
+  });
+  it('keeps a hover area of the same size, without an image, when there is no picture',()=>{
+    const fixture=TestBed.createComponent(PortraitHost);fixture.componentInstance.src='';fixture.detectChanges();
+    const trigger:HTMLElement=fixture.nativeElement.querySelector('.portrait');
+    expect(trigger.querySelector('img')).toBeNull();
+    const area=trigger.querySelector<HTMLElement>('.portrait-area')!;
+    expect([area.style.width,area.style.height]).toEqual(['167px','199px']);
+    fixture.destroy();
   });
   it('keeps floating details inside the viewport near the bottom-right corner',async()=>{
     const fixture=TestBed.createComponent(PortraitHost);fixture.detectChanges();

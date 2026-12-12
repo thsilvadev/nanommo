@@ -446,3 +446,8 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 - The walk of a wander leg speeds up to fit the leg, and the 4 s of stairs count. A deck POI far from the stair makes everybody sprint: Caelum's archer posts stay on the left wall, within ~20 m of the landing.
 - `TownSceneRuntimeHandle.groundPoint` is now `walkPoint` and returns `{ x, z, level, y }`. `Raycaster` ignores `visible`: filter hits on walls the close-up camera hides.
 - The top-down camera's target is on the ground, so a character on the wall (y 14) is drawn ~10 m behind it: centre on `pose - TOWN_TO_CAMERA * (y / TOWN_TO_CAMERA.y)`.
+
+### Interface images on the loading screen (2026-12-11)
+- A new literal `/assets/ui/...` image must be added to `STATIC_UI_IMAGES` (`ui-image-preload.service.ts`); catalogue images are found by id.
+- `/assets/ui` images are cached for a day plus a week of stale-while-revalidate: an image redrawn under the same name can stay old for a while. Use a new file name (or `?v=`) when it must change at once.
+- `UiImagePreload` keeps the `Image` elements on purpose: dropping them lets the browser evict the pictures.

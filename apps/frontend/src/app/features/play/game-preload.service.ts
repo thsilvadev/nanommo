@@ -19,7 +19,7 @@ export const GAME_PRELOAD_TIMEOUT_MS = 20_000;
 /**
  * The loading screen before the game: downloads and prepares the 3D assets every character
  * needs (bodies, animations, gear for 200 players in a town) once, so nothing waits on the
- * network later. A failure or a slow CDN never blocks the game.
+ * network later. The interface images (icons, item illustrations) are loaded here too. A failure or a slow CDN never blocks the game.
  */
 @Injectable({ providedIn: 'root' })
 export class GamePreloadService {

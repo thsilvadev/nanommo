@@ -14,8 +14,6 @@
   <app-town-player-card *ngIf="!vendor.selectedNpc() && town.selectedCharacter() as player" [entry]="player" />
   <ng-container *ngIf="vendor.selectedNpc() as npc">
     <div class="npc-profile">
-      <img class="npc-portrait" [hidden]="npc3d.ready()" [src]="npcPortrait(npc.id)"
-        [alt]="vendor.localized(npc, 'name', npc.name)" width="167" height="199">
       <app-npc-portrait #npc3d class="npc-3d" [npcId]="npc.id" [style.visibility]="npc3d.ready() ? 'visible' : 'hidden'"
         role="img" [attr.aria-label]="vendor.localized(npc, 'name', npc.name)" />
     </div>
