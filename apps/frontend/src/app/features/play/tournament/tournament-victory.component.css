@@ -1,0 +1,25 @@
+:host { display: block; min-width: 0; height: 100%; }
+.stage { position: relative; overflow: hidden; isolation: isolate; box-sizing: border-box; height: 100%;
+  min-height: 280px; display: grid; align-content: center; justify-items: center;
+  padding: clamp(18px, 5vw, 65px) 2%; text-align: center; border: 1px solid #866436;
+  background: radial-gradient(ellipse at 50% 82%, #775228 0%, #3b281b 31%, #17111b 66%, #0b0910 100%); }
+header { z-index: 1; }
+h2 { margin: 0; font: bold clamp(2rem, 5vw, 4.5rem)/1.1 Georgia, serif; color: #ffdf94;
+  text-shadow: 0 2px 3px #241407, 0 0 .55em #b87a35; }
+p { margin: .55em 0; color: #e5c694; font: clamp(.85rem, 1.8vw, 1.35rem) Georgia, serif; }
+.lineup { display: flex; align-items: end; justify-content: center; width: min(100%, 60rem); }
+figure { flex: 1 1 0; min-width: 0; margin: 0; }
+app-character-viewer { height: clamp(130px, 26vw, 325px); }
+figcaption { overflow-wrap: anywhere; font: bold clamp(.65rem, 1.4vw, .95rem) Georgia, serif; color: #ffe9ab; }
+.bot { color: #c8c0b6; }
+.confetti { pointer-events: none; position: absolute; inset: 0; overflow: hidden; z-index: 2; }
+.confetti i { position: absolute; top: -1rem; width: 5px; height: 9px; opacity: .8; animation: fall linear infinite; }
+.confetti i:nth-child(3n) { width: 3px; height: 4px; border-radius: 50%; box-shadow: 0 0 5px #ffe4a1; }
+@keyframes fall {
+  from { top: -1rem; transform: translateX(-8px) rotate(0deg); }
+  50% { transform: translateX(12px) rotate(190deg) rotateY(80deg); }
+  to { top: 100%; transform: translateX(-5px) rotate(365deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti i { animation-play-state: paused; }
+}

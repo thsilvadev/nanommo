@@ -1,7 +1,7 @@
 import type { ArenaActorFrame } from '../arena-actions';
 import type { VfxCue } from './vfx-projection';
 import { ATLAS_ROWS, ATLAS_TILE_PX, drawAtlas, tileIndex } from './vfx-atlas';
-import { VFX_MAX_AURAS, VFX_MAX_QUADS, emitVfx, shownEffects, type VfxWorld } from './vfx-quads';
+import { ARROW_SCALE, ARROW_TIP, VFX_MAX_AURAS, VFX_MAX_QUADS, emitVfx, shownEffects, type VfxWorld } from './vfx-quads';
 import { SKILL_VFX, STATUS_VFX, VFX_TILES } from './vfx-recipes';
 
 const SPOTS: Record<string, number> = { a: 0, b: 10 };
@@ -30,6 +30,18 @@ describe('emitVfx', () => {
     expect(arrows.length).toBe(1);
     expect(arrows[0].ahead.x).toBeGreaterThan(arrows[0].at.x);
     expect(emit(550, [travel({ travel: { tile: 'arrow', size: 1, path: 'straight' }, miss: true, endMs: 580 })]).arrows[0].at.x).toBeGreaterThan(11);
+  });
+
+  it('Fearless Focus is a small white point on the tip: the arrow stays in sight', () => {
+    const shot = (power: number) => emit(200, [travel({ travel: { tile: 'arrow', size: 1, path: 'straight' }, power })]);
+    expect(shot(0).quads.length).toBe(0);
+    const { quads, arrows } = shot(1);
+    expect(arrows.length).toBe(1);
+    expect(quads.length).toBe(1);
+    expect(quads[0].color).toBe('#ffffff');
+    expect(quads[0].w).toBeLessThan(0.3);
+    expect(Math.hypot(quads[0].x - arrows[0].at.x, quads[0].y - arrows[0].at.y, quads[0].z - arrows[0].at.z)).toBeCloseTo(ARROW_SCALE * ARROW_TIP, 3);
+    expect(quads[0].x).toBeGreaterThan(arrows[0].at.x);
   });
 
   it('a target that is gone is skipped', () => {

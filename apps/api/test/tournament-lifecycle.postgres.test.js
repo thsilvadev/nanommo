@@ -26,6 +26,14 @@ async function main() {
     await database.query('INSERT INTO users(id) VALUES ($1),($2)', ids);
     await database.query('INSERT INTO characters(id,"userId") VALUES ($1,$1),($2,$2)', ids);
     await database.transaction(manager => new TournamentAlpha1801200000000().up(manager));
+    const { TournamentCourtesy1801400000000 } = require('../dist/apps/api/src/database/migrations/1801400000000-TournamentCourtesy');
+    const chosen = [...DEFAULT_COURTESY, 'tonic_kombucha', 'super_tonic_sapupema_tea'];
+    const legacyCup = randomUUID();
+    await database.query("INSERT INTO tournaments(id,seed,phase,deadline,roster) VALUES($1,$1::uuid::text,'completed',now(),$2)",
+      [legacyCup, JSON.stringify([{ id: ids[0], kind: 'player', configured: true, courtesy: chosen }])]);
+    await database.transaction(manager => new TournamentCourtesy1801400000000().up(manager));
+    assert.deepEqual((await database.query('SELECT courtesy FROM tournament_courtesy WHERE character_id=$1', [ids[0]]))[0].courtesy, chosen);
+    await database.query('DELETE FROM tournaments WHERE id=$1', [legacyCup]);
     const service = new TournamentService(database, { smembers: async () => [] }, data, {}, {});
     await database.transaction(manager => service.start({
       query: manager.query.bind(manager),
@@ -65,14 +73,39 @@ async function main() {
     await service.prepare(ids[0], { tournamentId: prepId, courtesy: DEFAULT_COURTESY, gear: [
       { slot: 'mainHand', id: 'sword-one' },
     ], lock: true });
-    const ally = (await service.view(ids[1])).roster[0];
+    const secondPlayer = await service.view(ids[1]);
+    assert.equal(secondPlayer.viewerRole, 'entrant');
+    assert.equal(secondPlayer.preparation.id, ids[1]);
+    assert.equal(secondPlayer.preparation.locked, false);
+    assert.equal((await service.view(randomUUID())).viewerRole, 'spectator');
+    const ally = secondPlayer.roster[0];
     assert.equal(ally.locked, true);
     assert.equal(ally.gear[0].itemId, 'equip_sword_t1');
     const spectator = (await service.view(randomUUID())).roster[0];
     assert.equal(spectator.locked, undefined);
     assert.equal(spectator.gear, undefined);
+    const outsider = randomUUID();
+    await assert.rejects(() => service.prepare(outsider, { tournamentId: prepId }), /participant not found/i);
+    await database.query('UPDATE tournaments SET defending=$2 WHERE id=$1',
+      [prepId, JSON.stringify({ fighters: [{ ...preparation[0], id: outsider }], streak: 2 })]);
+    const defender = await service.view(outsider);
+    assert.equal(defender.viewerRole, 'defender');
+    assert.equal(defender.preparation, undefined);
+    await assert.rejects(() => service.prepare(outsider, { tournamentId: prepId }), /participant not found/i);
+    await service.prepare(ids[1], { tournamentId: prepId, courtesy: chosen, gear: [], lock: false });
     await assert.rejects(() => service.prepare(ids[0], { tournamentId: prepId, gear: [] }), /already locked/i);
     await database.query('DELETE FROM tournaments WHERE id=$1', [prepId]);
+    await database.transaction(manager => service.start({
+      query: manager.query.bind(manager),
+      getRepository: () => ({
+        find: async () => ids.map(id => ({ id, name: id, level: 1 })),
+        findBy: async () => [], findOneBy: async () => null,
+      }),
+    }, new Date()));
+    const [nextCup] = await database.query('SELECT id,roster FROM tournaments');
+    assert.deepEqual(nextCup.roster.find(f => f.id === ids[1]).courtesy, chosen);
+    assert.deepEqual(nextCup.roster.find(f => f.id === ids[0]).courtesy, DEFAULT_COURTESY);
+    await database.query('DELETE FROM tournaments WHERE id=$1', [nextCup.id]);
     const addCup = async defending => {
       const id = randomUUID();
       const contenderIds = new Set((defending?.fighters ?? []).map(fighter => fighter.id));

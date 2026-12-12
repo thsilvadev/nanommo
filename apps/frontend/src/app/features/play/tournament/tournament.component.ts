@@ -15,6 +15,10 @@ import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { TournamentUnitCardComponent } from './tournament-unit-card.component';
+import { TournamentVictoryComponent } from './tournament-victory.component';
+import { TournamentBattleIntroComponent } from './tournament-battle-intro.component';
+import { tournamentTeamName } from './tournament-team-name';
 
 interface GearOption {
   id: string;
@@ -33,7 +37,8 @@ const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent, ArenaSceneComponent],
+  imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent, ArenaSceneComponent,
+    TournamentUnitCardComponent, TournamentVictoryComponent, TournamentBattleIntroComponent],
   templateUrl: './tournament.component.html',
   styleUrl: './tournament.component.css',
 })
@@ -132,6 +137,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
       const next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${cursor}&matchId=${encodeURIComponent(matchId)}`).pipe(timeout(8000), takeUntil(this.destroyed$)));
       const receivedAt = performance.now();
       if (this.destroyed) return;
+      if (this.state?.id !== next.id || this.state?.match?.id !== next.match?.id) this.expandedTeam = null;
       this.state = next;
       this.pollTiming = { sentAt, receivedAt };
       const serverNow = Date.parse(next.now);
@@ -172,8 +178,11 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   private restorePreparation() {
     const next = this.state;
-    if (!this.catalogReady || !next?.preparation || next.id === this.preparationId) return;
-    this.preparationId = next.id;
+    if (!this.catalogReady || !next?.preparation) return;
+    const preparationId = next.id + '/' + next.preparation.id;
+    if (preparationId === this.preparationId) return;
+    this.preparationId = preparationId;
+    this.editing = false;
     this.pickedSlot = null;
     this.openCourtesySlot = null;
     this.gear = Object.fromEntries(next.preparation.gear.map((row: { slot: string; id: string }) => [row.slot, row.id]));
@@ -298,21 +307,33 @@ export class TournamentComponent implements OnInit, OnDestroy {
       return source ? this.catalog.item(source.itemId)?.weaponType : undefined;
     }).filter((type): type is NonNullable<typeof type> => !!type);
   }
-  hasAlert() {
+  unavailableGambitRows(): number[] {
     const mastery = this.state?.preparation?.mastery ?? [];
     const weapons = this.weaponTypes();
-    return (this.state?.preparation?.gambits ?? []).some((line: any) => {
+    const unavailable = (line: any) => {
       if (line.enabled === false) return false;
       const action = line.action;
-      if (action?.id === 'use_item') return !this.courtesy.includes(action.params?.itemId ?? action.itemId);
-      if (action?.id !== 'use_skill') return false;
+      if ((action?.id ?? action?.type) === 'use_item') return !this.courtesy.includes(action.params?.itemId ?? action.itemId);
+      if ((action?.id ?? action?.type) !== 'use_skill') return false;
       const id = action.params?.skillId ?? action.skillId;
       const skill = this.catalog.skills().find(row => row.id === id);
       const rank = mastery.find((row: any) => row.category === skill?.category)?.ranks?.[id] ?? 0;
       return !skill || !weapons.includes(skill.category) || rank < (action.params?.skillRank ?? action.skillRank ?? 1);
-    });
+    };
+    return (this.state?.preparation?.gambits ?? []).flatMap((line: any, index: number) => unavailable(line) ? [index + 1] : []);
   }
   seconds(deadline: string) { return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now() - this.offset) / 1000)); }
+  protected expandedTeam: string | null = null;
+  protected cupTeams(): string[] {
+    return this.state?.defending ? [...this.colors, 'idle-lords'] : this.colors;
+  }
+  protected teamName(team: string): string {
+    return tournamentTeamName(team, this.state?.defendingStreak);
+  }
+  protected showTeam(team: string): void { this.expandedTeam = team; }
+  protected toggleTeam(team: string): void { this.expandedTeam = this.expandedTeam === team ? null : team; }
+  @HostListener('document:keydown.escape')
+  protected closeTeam(): void { this.expandedTeam = null; }
   fighters(team: string) {
     return team === 'idle-lords' ? this.state?.defending ?? [] : (this.state?.roster ?? []).filter((fighter: any) => fighter.team === team);
   }
@@ -330,7 +351,6 @@ export class TournamentComponent implements OnInit, OnDestroy {
       ((round.winner === 'a' && round.sideB === team) || (round.winner === 'b' && round.sideA === team)));
   }
 
-  protected trackFighter(_index: number, fighter: { id: string }): string { return fighter.id; }
   protected trackMastery(_index: number, mastery: { category: string }): string { return mastery.category; }
   skillName(id: string) { return this.catalog.skills().find(skill => skill.id === id)?.name ?? id; }
   pool(side: string): number { return Number(this.state?.match?.bets.find((bet: any) => bet.side === side)?.amount ?? 0); }

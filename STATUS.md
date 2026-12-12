@@ -1,3 +1,9 @@
+### Flecha do Fearless Focus volta a parecer flecha — 2026-12-12
+
+O brilho da passiva era amarelo, tinha até 1,15 m e ficava na rabeira da flecha, parecendo uma magia. Agora é um ponto branco de até 26 cm, só na ponta. Quem não tem a passiva continua atirando a flecha sem brilho.
+
+Validação: Karma da arena 234/234 (teste novo do ponto na ponta), `tsc` do app e dos specs, validador de receitas e fotos antes/depois na bancada. Não conferido no jogo rodando. Nenhuma migration, push ou deploy.
+
 ### Efeitos visuais de combate; Fire Blast e Ground Slam em área; torneio visto até o fim — 2026-12-12
 
 Branch `worktree-combat-vfx` (sem push). Toda skill (34), consumível (24), status (22) e ataque básico à distância tem efeito na arena 3D, por receita em dados (`arena/vfx/`, guia `VISUAL_EFFECTS.md`). Projéteis saem antes e chegam no tick do dano; erro passa do alvo; cast interrompido vira fumaça; item usado em outro é arremessado; SP ganho aparece em azul. Freeze cobre pés, cintura e peito com 1, 2 e 3 stacks e não trava mais a pose; Rage pulsa branco uma vez por segundo. Fire Blast acerta o 3×3 em volta do alvo (Burn rola em cada um) e Ground Slam o 3×3 em volta de quem usa (Stun só no alvo principal).

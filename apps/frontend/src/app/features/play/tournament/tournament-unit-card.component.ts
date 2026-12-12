@@ -1,0 +1,92 @@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { CatalogService } from '../../../core/catalog.service';
+import { projectCombatTimers, type CombatTimer } from '../../../shared/combat-timers';
+import { CombatTimersComponent } from '../combat-timers.component';
+import type { FaceLook } from '../arena/character-face.service';
+import type { ArenaBattle } from '../arena/arena.types';
+import { TournamentPortraits } from './tournament-portraits';
+
+interface UnitGear { slot: string; itemId: string; instanceData?: unknown }
+interface TournamentUnit {
+  id: string; name: string; kind?: string; team?: string; locked?: boolean;
+  main?: string[]; look?: FaceLook | null; gear?: UnitGear[]; attributes?: Record<string, number>;
+  mastery?: { category: string; ranks: Record<string, number> }[]; courtesy?: string[];
+}
+
+const slots = [
+  ['head', 'Cabeça', 'head'], ['body', 'Corpo', 'body'], ['cape', 'Capa', 'cape'], ['shoes', 'Botas', 'boots'],
+  ['mainHand', 'Mão principal', 'hand'], ['offHand', 'Mão secundária', 'hand'],
+  ['accessoryLeft', 'Acessório esquerdo', 'accessory'], ['accessoryRight', 'Acessório direito', 'accessory'],
+] as const;
+
+@Component({
+  standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent],
+  templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TournamentUnitCardComponent {
+  readonly fighter = input.required<TournamentUnit>();
+  readonly focused = input(false);
+  readonly battle = input<ArenaBattle | null>(null);
+  readonly now = input<(() => number) | null>(null);
+  private readonly portraits = inject(TournamentPortraits);
+  protected readonly catalog = inject(CatalogService);
+  protected readonly portrait = signal<string | null>(null);
+  protected readonly expanded = signal(true);
+  protected readonly timers = signal<CombatTimer[]>([]);
+  protected readonly skillTimers = computed(() => new Map(this.timers()
+    .filter(timer => timer.kind === 'skill').map(timer => [timer.id, { ...timer, seconds: Math.ceil(timer.remainingSeconds) }])));
+  protected readonly otherTimers = computed(() => this.timers().filter(timer => timer.kind !== 'skill'));
+  protected readonly equipment = computed(() => slots.map(([id, label, icon]) => {
+    const row = this.fighter().gear?.find(gear => gear.slot === id);
+    return { id, label, name: row ? this.catalog.itemName(row.itemId, row.instanceData) : 'Vazio',
+      icon: row ? this.catalog.itemIcon(row.itemId) : '/assets/ui/character-slots/' + icon + '.png', empty: !row };
+  }));
+  protected readonly weapons = computed(() => {
+    const fighter = this.fighter();
+    if (!fighter.gear) return fighter.main?.join(' / ') || '—';
+    return fighter.gear.filter(gear => gear.slot === 'mainHand' || gear.slot === 'offHand')
+      .map(gear => this.catalog.itemName(gear.itemId, gear.instanceData)).join(' / ') || 'Desarmado';
+  });
+  protected readonly skills = computed(() => (this.fighter().mastery ?? []).flatMap(row =>
+    Object.entries(row.ranks).filter(([, rank]) => rank > 0).map(([id, rank]) =>
+      ({ id, rank, name: this.catalog.skills().find(skill => skill.id === id)?.name ?? id }))));
+  protected readonly courtesy = computed(() => (this.fighter().courtesy ?? []).map(id => {
+    const item = this.catalog.item(id) as { alchemyCategory?: string } | undefined;
+    return { name: this.catalog.itemName(id), icon: this.catalog.itemIcon(id),
+      uses: item?.alchemyCategory === 'potions' || id.startsWith('pot_') ? 4 : 1 };
+  }));
+
+  constructor() {
+    effect(onCleanup => {
+      const look = this.fighter().look;
+      let active = true;
+      if (look?.appearance) void this.portraits.get(look).then(url => { if (active) this.portrait.set(url); });
+      else this.portrait.set(null);
+      onCleanup(() => { active = false; });
+    }, { allowSignalWrites: true });
+    effect(onCleanup => {
+      const battle = this.battle(), now = this.now(), actorId = this.fighter().id;
+      if (!this.focused() || !battle || !now) { this.timers.set([]); return; }
+      const startAt = new Date(battle.startAtMs).toISOString();
+      const update = () => {
+        const time = now();
+        const tick = Math.floor((time - battle.startAtMs) / battle.tickMs);
+        let restart = battle.events.length - 1;
+        while (restart >= 0) {
+          const event = battle.events[restart];
+          if (event.action === 'tournament_restart' && event.tick <= tick) break;
+          restart--;
+        }
+        this.timers.set(projectCombatTimers({
+          startAt, tickDurationMs: battle.tickMs, actorId, snapshot: {},
+          events: restart < 0 ? battle.events : battle.events.slice(restart + 1),
+        }, time));
+      };
+      update();
+      const interval = setInterval(update, 250);
+      onCleanup(() => clearInterval(interval));
+    }, { allowSignalWrites: true });
+  }
+}

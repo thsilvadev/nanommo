@@ -89,7 +89,7 @@ multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas
   (Stun, Freeze, Rage and the icons) never count. Icons sit beside the head, never over the bars.
 - 480 quads on screen. Hits and projectiles are placed first; auras are the first to go.
 - The recipe file imports nothing, so that the validator can read it alone.
-- The party API does not send passives, so Fearless Focus only makes the arrow glow in solo battles.
+- The party API does not send passives, so Fearless Focus only lights the arrow tip where they are sent (solo, tournament).
 
 ## Tournament
 

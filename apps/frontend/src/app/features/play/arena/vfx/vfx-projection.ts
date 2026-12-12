@@ -18,7 +18,7 @@ interface CueBase {
 }
 export type VfxCue = CueBase & (
   | { type: 'piece'; piece: VfxPiece; socket: VfxSocket; casting: boolean }
-  /** `power` 0..1: extra glow (Fearless Focus). `miss`: flies past the target. */
+  /** `power` 0..1: white point on the arrow tip (Fearless Focus). `miss`: flies past the target. */
   | { type: 'travel'; travel: VfxTravel; hitMs: number; miss: boolean; power: number }
   /** Cells about to be hit. */
   | { type: 'warn'; cells: ArenaCell[] }
