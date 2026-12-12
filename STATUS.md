@@ -1,6 +1,6 @@
 ### Estádio do torneio no lugar do plano cinza — 2026-12-12
 
-Branch `feat/tournament-stadium` (sem merge, sem push). A luta do torneio acontece num estádio 3D procedural (`arena/stadium/`): ringue de 12 × 12 lajotas alinhadas às células do grid, gramado, muretas de tijolo, portal, salão de palha com a placa Idle Lords, arquibancadas com ~2.400 espectadores animados no shader, palmeiras, velas, arbustos, guarda-sóis, mar e cidade. Nada é baixado: geometria e texturas nascem no navegador, com semente. Design em `docs/superpowers/specs/2026-12-12-tournament-stadium-design.md`.
+Branch `feat/tournament-stadium`, mergeada na `develop` local (sem push); marco `v0.3.0` "Idle Tournament". A luta do torneio acontece num estádio 3D procedural (`arena/stadium/`): ringue de 12 × 12 lajotas alinhadas às células do grid, gramado, muretas de tijolo, portal, salão de palha com a placa Idle Lords, arquibancadas com ~2.400 espectadores animados no shader, palmeiras, velas, arbustos, guarda-sóis, mar e cidade. Nada é baixado: geometria e texturas nascem no navegador, com semente. Design em `docs/superpowers/specs/2026-12-12-tournament-stadium-design.md`.
 
 Câmera do espectador: centrada e fixa, inclinação de 17°, e a imagem desce o quanto o chat permitir, para o salão caber em cima e nenhuma fileira de luta ficar atrás do chat. Abre se alguém sair do quadro; zoom, giro e teclas de foco continuam e o giro não entra nas arquibancadas. Com `prefers-reduced-motion`, a plateia fica parada. `plainFloor` do runtime virou `stadium`; as arenas do grind não mudam.
 
