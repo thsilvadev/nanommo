@@ -38,6 +38,7 @@ export interface ArenaEvent {
 }
 
 export interface ArenaBattle {
+  tournament?: boolean;
   id: string; startAtMs: number; endAtMs: number; tickMs: number;
   actors: ArenaActorDef[]; events: ArenaEvent[];
   /** The party fled at `atMs` (solo: the entry's flee cancellation; party: a fled shared battle's end). */

@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Put, Delete, UseGuards, Request, Body, Param, NotFoundException } from '@nestjs/common';
 import { GambitService } from './gambit.service';
+import { TournamentGambitService } from './tournament-gambit.service';
 import { CharacterService } from '../character/character.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -9,6 +10,7 @@ export class GambitController {
   constructor(
     private readonly gambitService: GambitService,
     private readonly characterService: CharacterService,
+    private readonly tournamentGambit: TournamentGambitService,
   ) {}
 
   /**
@@ -29,6 +31,18 @@ export class GambitController {
   async getGambitPages(@Request() req: any) {
     const character = await this.requireCharacter(req);
     return this.gambitService.getGambitPages(character.id);
+  }
+
+  @Get('tournament')
+  async getTournamentGambit(@Request() req: any) {
+    const character = await this.requireCharacter(req);
+    return this.tournamentGambit.get(character.id);
+  }
+
+  @Put('tournament')
+  async updateTournamentGambit(@Request() req: any, @Body() body: any) {
+    const character = await this.requireCharacter(req);
+    return this.tournamentGambit.update(character.id, body?.lines);
   }
 
   /**

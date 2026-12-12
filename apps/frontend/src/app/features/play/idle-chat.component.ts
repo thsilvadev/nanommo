@@ -18,7 +18,7 @@ type ChatRow = {
   sentAt: string;
   username?: string;
   characterId?: string;
-  severity?: 'success' | 'error';
+  severity?: 'success' | 'error' | 'tournament';
   /** `server_announce` (yellow, also on screen) or `event_find` (yellow, chat only). */
   type?: string;
   key?: string;

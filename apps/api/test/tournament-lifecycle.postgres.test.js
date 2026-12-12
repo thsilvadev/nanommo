@@ -1,0 +1,130 @@
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { DataSource, EntitySchema } = require('typeorm');
+const { TournamentAlpha1801200000000 } = require('../dist/apps/api/src/database/migrations/1801200000000-TournamentAlpha');
+const { TournamentService } = require('../dist/apps/api/src/modules/tournament/tournament.service');
+const { TOURNAMENT_COLORS } = require('../dist/apps/api/src/modules/tournament/tournament-bracket');
+const { DEFAULT_COURTESY, DEFAULT_TOURNAMENT_GAMBITS } = require('../dist/apps/api/src/modules/tournament/tournament-loadout');
+const items = Object.values(require('../../../items.json')).flat();
+const data = { getItemById: id => items.find(item => item?.id === id), getStatusEffects: () => [], getSkillsForWeapon: () => [] };
+assert.ok(process.env.TEST_PG_SOCKET && process.env.TEST_PG_PORT, 'Supply an isolated PostgreSQL socket and port');
+const schema = 'tournament_test_' + randomUUID().replace(/-/g, '');
+const { TournamentGambitPage } = require('../dist/apps/api/src/database/entities/tournament-gambit-page.entity');
+const pages = new EntitySchema({ name: 'TournamentGambitPage', target: TournamentGambitPage, tableName: 'tournament_gambit_pages',
+  columns: { characterId: { type: 'uuid', primary: true }, lines: { type: 'jsonb' } } });
+const database = new DataSource({ type: 'postgres', host: process.env.TEST_PG_SOCKET,
+  port: Number(process.env.TEST_PG_PORT), username: 'postgres', database: 'postgres', entities: [pages], extra: { options: '-c search_path=' + schema } });
+const ids = [randomUUID(), randomUUID()];
+
+async function main() {
+  process.env.TOURNAMENT_ALPHA_ENABLED = 'true';
+  await database.initialize();
+  try {
+    await database.query('CREATE SCHEMA ' + schema);
+    await database.query('CREATE TABLE characters (id uuid PRIMARY KEY, soul_tokens int NOT NULL DEFAULT 1000, "stateVersion" int NOT NULL DEFAULT 1)');
+    await database.query('INSERT INTO characters(id) VALUES ($1),($2)', ids);
+    await database.transaction(manager => new TournamentAlpha1801200000000().up(manager));
+    const service = new TournamentService(database, { smembers: async () => [] }, data, {}, {});
+    await database.transaction(manager => service.start({
+      query: manager.query.bind(manager),
+      getRepository: () => ({ find: async () => [] }),
+    }, new Date()));
+    const [automatic] = await database.query('SELECT id,phase,roster FROM tournaments');
+    assert.equal(automatic.phase, 'preparation');
+    assert.equal(automatic.roster.length, 40);
+    assert.ok(automatic.roster.every(fighter => fighter.kind === 'bot'));
+    await database.query('DELETE FROM tournaments WHERE id=$1', [automatic.id]);
+    await database.transaction(async manager => {
+      const expires = new Date(Date.now() + 60_000);
+      await service.notice(manager, 'existing', ids[0], 'PT', 'EN', expires);
+      await service.notice(manager, 'missing', randomUUID(), 'PT', 'EN', expires);
+      const [notices] = await manager.query('SELECT count(*)::int AS count FROM tournament_notices');
+      assert.equal(notices.count, 1);
+      await manager.query('DELETE FROM tournament_notices');
+    });
+    const roster = Array.from({ length: 40 }, (_, index) => ({
+      id: `test-bot-${index}`, name: `BOT Test ${index}`, kind: 'bot', team: TOURNAMENT_COLORS[Math.floor(index / 5)],
+      level: 99, mastery: [], gear: [], courtesy: DEFAULT_COURTESY, gambits: DEFAULT_TOURNAMENT_GAMBITS, locked: true,
+    }));
+    await database.query('CREATE TABLE tournament_gambit_pages ("characterId" uuid PRIMARY KEY, lines jsonb NOT NULL)');
+    await database.query('INSERT INTO tournament_gambit_pages VALUES ($1,$2),($3,$2)', [ids[0], JSON.stringify(DEFAULT_TOURNAMENT_GAMBITS), ids[1]]);
+    const prepId = randomUUID();
+    const preparation = roster.map((fighter, index) => index < 2 ? { ...fighter, id: ids[index], kind: 'player', locked: false } : fighter);
+    await database.query("INSERT INTO tournaments(id,seed,phase,deadline,roster) VALUES($1,$2,'preparation',now()+interval '5 minutes',$3)",
+      [prepId, prepId, JSON.stringify(preparation)]);
+    service.gearOptions = async () => [
+      { id: 'sword-one', itemId: 'equip_sword_t1', location: 'warehouse' },
+      { id: 'sword-two', itemId: 'equip_sword_t1', location: 'inventory' },
+    ];
+    await assert.rejects(() => service.prepare(ids[0], { tournamentId: prepId, courtesy: [], gear: [], lock: true }), /unavailable/i);
+    await assert.rejects(() => service.prepare(ids[0], { tournamentId: prepId, gear: [
+      { slot: 'mainHand', id: 'sword-one' }, { slot: 'offHand', id: 'sword-two' },
+    ], lock: true }), /cannot pair|invalid equipment/i);
+    await service.prepare(ids[0], { tournamentId: prepId, courtesy: DEFAULT_COURTESY, gear: [
+      { slot: 'mainHand', id: 'sword-one' },
+    ], lock: true });
+    const ally = (await service.view(ids[1])).roster[0];
+    assert.equal(ally.locked, true);
+    assert.equal(ally.gear[0].itemId, 'equip_sword_t1');
+    const spectator = (await service.view(randomUUID())).roster[0];
+    assert.equal(spectator.locked, undefined);
+    assert.equal(spectator.gear, undefined);
+    await assert.rejects(() => service.prepare(ids[0], { tournamentId: prepId, gear: [] }), /already locked/i);
+    await database.query('DELETE FROM tournaments WHERE id=$1', [prepId]);
+    const addCup = async defending => {
+      const id = randomUUID();
+      const contenderIds = new Set((defending?.fighters ?? []).map(fighter => fighter.id));
+      const entrants = roster.map((fighter, index) => contenderIds.has(fighter.id) ? { ...fighter, id: `reserve-bot-${index}` } : fighter);
+      await database.query("INSERT INTO tournaments(id,seed,phase,deadline,roster,defending) VALUES($1,$2,'preparation',now(),$3,$4)",
+        [id, id, JSON.stringify(entrants), defending && JSON.stringify(defending)]);
+      await service.tick();
+      return id;
+    };
+    const play = async (id, count, placeWagers = false) => {
+      for (let ordinal = 0; ordinal < count; ordinal++) {
+        const [opened] = await database.query('SELECT id,phase FROM tournament_matches WHERE tournament_id=$1 AND ordinal=$2', [id, ordinal]);
+        assert.equal(opened.phase, 'betting');
+        if (placeWagers && ordinal === 0) {
+          await Promise.all([service.bet(ids[0], opened.id, 'a', 100), service.bet(ids[1], opened.id, 'b', 100)]);
+          await service.bet(ids[0], opened.id, 'a', 100);
+          assert.equal((await database.query('SELECT soul_tokens FROM characters WHERE id=$1', [ids[0]]))[0].soul_tokens, 900);
+        }
+        const pre = await service.view(ids[0]);
+        assert.equal(pre.match.winner, undefined);
+        assert.deepEqual(pre.match.events, []);
+        await database.query("UPDATE tournament_matches SET deadline=now()-interval '1 second' WHERE id=$1", [opened.id]);
+        if (placeWagers && ordinal === 0) {
+          await database.query("UPDATE tournament_matches SET phase='simulating',attempts=1 WHERE id=$1", [opened.id]);
+        }
+        const restarted = new TournamentService(database, { smembers: async () => [] }, data, {}, {});
+        await restarted.tick();
+        const [running] = await database.query('SELECT phase,winner FROM tournament_matches WHERE id=$1', [opened.id]);
+        assert.equal(running.phase, 'playing');
+        assert.ok(['a','b'].includes(running.winner));
+        assert.equal((await service.view(ids[0])).match.winner, undefined);
+        await assert.rejects(() => service.bet(ids[0], opened.id, 'a', 100), /closed/i);
+        await database.query("UPDATE tournament_matches SET deadline=now()-interval '1 second' WHERE id=$1", [opened.id]);
+        await service.tick();
+        assert.equal((await service.view(ids[0])).match.winner, running.winner);
+        await database.query("UPDATE tournament_matches SET deadline=now()-interval '1 second' WHERE id=$1", [opened.id]);
+        await service.tick();
+      }
+      const [cup] = await database.query('SELECT phase,champion,prize FROM tournaments WHERE id=$1', [id]);
+      assert.equal(cup.phase, 'celebration');
+      assert.equal(cup.champion.fighters.length, 5);
+      return cup;
+    };
+    const firstId = await addCup(null);
+    const first = await play(firstId, 7, true);
+    assert.equal(first.prize, '4');
+    assert.equal((await database.query('SELECT sum(soul_tokens)::int AS total FROM characters'))[0].total, 1996);
+    await database.query("UPDATE tournaments SET phase='completed' WHERE id=$1", [firstId]);
+    const second = await play(await addCup(first.champion), 8);
+    assert.ok([1, 2].includes(second.champion.streak));
+    console.log('tournament PostgreSQL lifecycle passed (preparation, 15 worker matches, retry, wagering and title defense)');
+  } finally {
+    await database.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+    await database.destroy();
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

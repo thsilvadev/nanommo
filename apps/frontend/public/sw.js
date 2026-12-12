@@ -4,7 +4,7 @@ self.addEventListener('push', event => {
     try { payload = event.data ? event.data.json() : {}; } catch { return; }
     if (!payload.id || !payload.token || !payload.characterId) return;
     if (payload.expiresAt != null && (!Number.isFinite(payload.expiresAt) || Date.now() >= payload.expiresAt)) return;
-    const routeByTarget = { inventory: '/play/grind', character: '/play/character', inbox: '/play/grind', town: '/play/grind' };
+    const routeByTarget = { inventory: '/play/grind', character: '/play/character', inbox: '/play/grind', town: '/play/grind', tournament: '/play/tournament' };
     const target = routeByTarget[payload.target] || '/play/grind';
     await self.registration.showNotification(payload.title || 'NanoMMO', {
       body: payload.body || '',

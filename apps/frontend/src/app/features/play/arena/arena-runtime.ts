@@ -50,7 +50,7 @@ export interface ArenaRuntimeHandle {
 /** yawDeg / pitchDeg: the player's orbit round the look point (0 / ARENA_CAMERA_PITCH_DEG: the broadcast camera). */
 export interface ArenaView { focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number }
 
-export interface ArenaRuntimeInit { assetBase: string; catalogUrl?: string; onContextLost: () => void; now?: () => number }
+export interface ArenaRuntimeInit { assetBase: string; catalogUrl?: string; plainFloor?: boolean; onContextLost: () => void; now?: () => number }
 
 const MAX_PIXEL_RATIO = 1.5;
 /** Camera follow time constant (≈ 95 % of the way in 3×). */
@@ -72,7 +72,8 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(ARENA_CAMERA_FOV_DEG, 16 / 9, 0.5, 400);
-  private readonly scenery: ArenaScenery;
+  private readonly scenery?: ArenaScenery;
+  private readonly floor?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   private readonly hemi = new THREE.HemisphereLight('#fff6e6', '#5a6a3a', 1.6);
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.2);
   private litRegion: string | null = null;
@@ -113,8 +114,15 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.scene.add(this.hemi);
     this.sun.position.set(-8, 16, 12);
     this.scene.add(this.sun);
-    this.scenery = new ArenaScenery(this.renderer.capabilities.getMaxAnisotropy());
-    this.scene.add(this.scenery.group);
+    if (init.plainFloor) {
+      this.scene.background = new THREE.Color('#292929');
+      this.floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), new THREE.MeshStandardMaterial({ color: '#777777' }));
+      this.floor.rotation.x = -Math.PI / 2;
+      this.scene.add(this.floor);
+    } else {
+      this.scenery = new ArenaScenery(this.renderer.capabilities.getMaxAnisotropy());
+      this.scene.add(this.scenery.group);
+    }
     this.sparkMaterial = new THREE.SpriteMaterial({ map: sparkTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 
     const resize = new ResizeObserver(() => this.resize());
@@ -158,7 +166,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   screenAnchors(): Map<string, ArenaAnchor> { return this.anchors; }
   isRendering(): boolean { return this.frame !== null; }
   actorCount(): number { return this.views.size; }
-  sceneryReady(region: ArenaRegionId): boolean { return this.scenery.ready(region); }
+  sceneryReady(region: ArenaRegionId): boolean { return (this.scenery?.ready(region) ?? true); }
   private view: ArenaView = { focusId: null, selfId: '', zoom: 0, yawDeg: 0, pitchDeg: ARENA_CAMERA_PITCH_DEG };
   setView(view: ArenaView): void { this.view = { ...view }; }
 
@@ -192,7 +200,9 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.views.clear();
     for (const a of this.arrows) a.removeFromParent();
     this.sparkMaterial.dispose();
-    this.scenery.dispose();
+    this.scenery?.dispose();
+    this.floor?.geometry.dispose();
+    this.floor?.material.dispose();
     for (const c of this.cleanups) c();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -211,7 +221,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
 
   private apply(input: ArenaFrameInput, nowMs: number, dtMs: number): void {
     const { scene } = input;
-    this.scenery.setRegion(input.region, nowMs);
+    this.scenery?.setRegion(input.region, nowMs);
     if (input.region !== this.litRegion) {
       this.litRegion = input.region;
       const light = arenaLight(input.region);
@@ -241,7 +251,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.updateSparks(scene, nowMs);
     this.updateCamera(scene, dtMs);
     // The scenery follows the camera along x (the party travels right battle after battle).
-    this.scenery.update(scene.scroll, dtMs, nowMs, this.cam.at.x, (this.view.yawDeg * Math.PI) / 180);
+    this.scenery?.update(scene.scroll, dtMs, nowMs, this.cam.at.x, (this.view.yawDeg * Math.PI) / 180);
   }
 
   private updateArrows(actors: ArenaActorFrame[], nowMs: number): void {
