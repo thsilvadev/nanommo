@@ -9,7 +9,7 @@ function fixture(){
  const character={id:'c',gold:1000,status:'town',currentMapId:'map_town',pendingMapTransition:null,craftingSession:{id:'job',recipeId:recipe.id,recipeVersion:recipeVersion(recipe),profession:'blacksmith',quantity:1,outputItemId:recipe.outputItemId,ingredients:recipe.ingredients}};
  const rows=[{id:'ore',itemId:'mat_bronze_ore',quantity:20},{id:'coal',itemId:'mat_coal',quantity:20},{id:'craftedPotion',itemId:'pot_hp_small',quantity:1,instanceData:{origin:'crafted',craftedRecipeId:'old',npcSellValueAtCraft:1}},...Array.from({length:46},(_,i)=>({id:'f'+i,itemId:'equip_sword_t1',quantity:1}))].map((r,i)=>({...r,characterId:'c',slotIndex:i,location:'inventory'}));
  const repo={find:async({where}={})=>rows.filter(r=>Object.entries(where??{}).every(([k,v])=>r[k]===v)),findOne:async({where})=>rows.find(r=>Object.entries(where).every(([k,v])=>r[k]===v)),count:async()=>rows.length,create:r=>({id:'new',...r}),save:async r=>{if(!rows.includes(r))rows.push(r);return r},remove:async r=>rows.splice(rows.indexOf(r),1)};
- const chars={findOne:async()=>character,save:async r=>r};const manager={getRepository:e=>e.name==='Character'?chars:repo};const db={transaction:async work=>work(manager)};repo.manager=db;chars.manager=db;
+ const chars={findOne:async()=>character,save:async r=>r};const manager={query:async()=>[{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}],getRepository:e=>e.name==='Character'?chars:repo};const db={query:manager.query,transaction:async work=>work(manager)};repo.manager=db;chars.manager=db;
  return {character,rows,repo,chars,inv:new InventoryService(repo,chars,data),town:new TownService(chars,repo,data)};
 }
 (async()=>{

@@ -18,8 +18,11 @@ export class Character {
   @JoinColumn({ name: 'userId' })
   user?: User;
 
-  @Column({ type: 'varchar', length: 16 })
+  @Column({ type: 'varchar', length: 16, update: false })
   name!: string;
+
+  @Column({ name: 'selected_emblem', type: 'varchar', length: 64, nullable: true, update: false })
+  selectedEmblem!: string | null;
 
   @Column({ type: 'varchar', length: 5, default: 'right' })
   dominantHand!: 'right' | 'left';
@@ -35,7 +38,7 @@ export class Character {
   @Column({ type: 'smallint', nullable: true })
   heightCm!: number | null;
 
-  @Column({ type: 'jsonb', nullable: true })
+  @Column({ type: 'jsonb', nullable: true, update: false })
   appearance!: CharacterAppearance | null;
 
   /** Durable notification acknowledgements and the single latest undelivered browser push. */
@@ -222,6 +225,6 @@ export class Character {
   @UpdateDateColumn()
   updatedAt!: Date;
 
-  @VersionColumn({ default: 1 })
+  @VersionColumn({ default: 1, update: false })
   stateVersion!: number;
 }

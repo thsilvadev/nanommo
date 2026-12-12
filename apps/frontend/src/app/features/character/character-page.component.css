@@ -379,3 +379,5 @@
     grid-template-columns: 1fr;
   }
 }
+
+.emblems-panel{max-width:900px;margin:auto;padding:20px}.emblems-list{display:flex;flex-wrap:wrap;gap:14px}.emblem-choice{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:120px;padding:12px;border:1px solid #62472d;background:#17100a;color:#d8c4a1;cursor:pointer}.emblem-choice.selected{border-color:#e4c37c;box-shadow:0 0 10px #c18a4a66}.emblem-choice app-emblem-icon,.emblem-choice>span{font-size:48px;height:56px}.emblem-choice small{font:14px Arial}

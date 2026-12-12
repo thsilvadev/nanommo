@@ -1,6 +1,7 @@
 import { Controller, Post, Get, Body, UseGuards, Request, ForbiddenException, BadRequestException, Param } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Request as ExpressRequest } from 'express';
+import type { ExpansionKind } from './account-expansions';
 import { CharacterService } from './character.service';
 import { AllowWithoutAppearance } from './appearance-required.interceptor';
 import { CreateCharacterDto, CharacterDto, SpendAttributePointsDto, SetAutoFeedDto, SetCharacterAppearanceDto } from '@nanommo/shared';
@@ -40,6 +41,32 @@ export class CharacterController {
   @UseGuards(AuthGuard('jwt'))
   async getMyCharacter(@Request() req: ExpressRequest): Promise<CharacterDto | null> {
     return this.characterService.getCharacterDtoByUserId((req.user as any).userId);
+  }
+
+  @Post('shop/expansions')
+  @UseGuards(AuthGuard('jwt'))
+  async buyExpansion(@Request() req: ExpressRequest, @Body() body: { kind: ExpansionKind; requestId: string }): Promise<CharacterDto> {
+    return this.characterService.buyExpansion((req.user as any).userId, body?.kind, body?.requestId);
+  }
+
+  @Post('shop/rename')
+  @UseGuards(AuthGuard('jwt'))
+  async buyRename(@Request() req: ExpressRequest, @Body() body: { name: string; requestId: string }): Promise<CharacterDto> {
+    return this.characterService.buyRename((req.user as any).userId, body?.name, body?.requestId);
+  }
+
+  @Post('shop/stylist')
+  @UseGuards(AuthGuard('jwt'))
+  async buyStylist(@Request() req: ExpressRequest, @Body() body: { hair: number; hairColor: number; requestId: string }): Promise<CharacterDto> {
+    const { requestId, ...input } = body ?? ({} as typeof body);
+    return this.characterService.buyStylist((req.user as any).userId, input, requestId);
+  }
+
+  @Post('emblem')
+  @UseGuards(AuthGuard('jwt'))
+  async setEmblem(@Request() req: ExpressRequest, @Body() body: { emblem: string | null }): Promise<CharacterDto> {
+    if (!body || !Object.prototype.hasOwnProperty.call(body, 'emblem')) throw new BadRequestException('Emblem selection is required');
+    return this.characterService.setEmblem((req.user as any).userId, body.emblem);
   }
 
   @Get('weapon-proficiency')

@@ -287,11 +287,17 @@ export class TownStore {
     this._entries.update(list => {
       const i = list.findIndex(e => e.characterId === entry.characterId);
       if (i < 0) return [...list, entry];
-      // The ack and the broadcast of the same change race; never let an older one win.
-      if ((list[i].rev ?? 0) > (entry.rev ?? 0)) return list;
-      const next = list.slice();
-      next[i] = entry;
-      return next;
+      // Movement and the database-backed profile can cross in flight. Keep the
+      // newest value for each independently; neither can undo the other.
+      const current = list[i];
+      const movementNewer = (entry.rev ?? 0) >= (current.rev ?? 0);
+      const profileComparable = entry.profileVersion != null && current.profileVersion != null;
+      const profileNewer = profileComparable && entry.profileVersion! > current.profileVersion!;
+      const profileOlder = profileComparable && entry.profileVersion! < current.profileVersion!;
+      if (!movementNewer && !profileNewer) return list;
+      const profile = (source: TownRosterEntry) => ({ name: source.name, level: source.level, selectedEmblem: source.selectedEmblem, profileVersion: source.profileVersion, appearance: source.appearance, sex: source.sex, heightCm: source.heightCm, dominantHand: source.dominantHand, equipment: source.equipment, refinement: source.refinement, mainHandItemId: source.mainHandItemId, offHandItemId: source.offHandItemId });
+      const merged = movementNewer ? (profileOlder ? { ...entry, ...profile(current) } : entry) : { ...current, ...profile(entry) };
+      const next = list.slice(); next[i] = merged; return next;
     });
   }
 }

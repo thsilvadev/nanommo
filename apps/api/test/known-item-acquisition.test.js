@@ -22,6 +22,15 @@ const characterRepo = {
   findOne: async ({ where }) => where.id === char.id ? char : null,
   save: async row => { characterSaves += 1; return row; },
 };
+const manager = {
+  getRepository: entity => entity.name === 'Character' ? characterRepo : inventoryRepo,
+  query: async (sql, args) => {
+    if (sql.includes('inventory_extra_slots')) return [{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}];
+    if (sql.includes('knownItemIds') && !char.knownItemIds.includes(args[1])) { char.knownItemIds.push(args[1]); characterSaves++; }
+    return [];
+  },
+};
+inventoryRepo.manager = { ...manager, transaction: async fn => fn(manager) };
 const dataService = { getItemById: id => allItems.find(item => item.id === id) ?? null };
 const service = new InventoryService(inventoryRepo, characterRepo, dataService);
 (async () => {

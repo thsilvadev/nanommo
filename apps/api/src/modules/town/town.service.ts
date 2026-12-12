@@ -1,3 +1,5 @@
+import { getAccountCapacities } from '../character/account-capacity';
+import { debitSoulTokens } from '../character/account-wallet';
 import { pendingCraftsFit, projectedGrant } from '../inventory/crafting-reservation';
 import { recipeVersion, sessionRecipeMatches } from './recipe-version';
 import { professionThreshold, professionLevelForXp, professionProgressForXp } from '@nanommo/shared';
@@ -12,7 +14,7 @@ import { InventoryItem } from '../../database/entities/inventory-item.entity';
 import { DataService } from '../data/data.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { CharacterService } from '../character/character.service';
-import { TOWN_MAP_ID, WAREHOUSE_SLOTS, VENDOR_TRADE_SLOTS } from '@nanommo/shared';
+import { TOWN_MAP_ID, VENDOR_TRADE_SLOTS } from '@nanommo/shared';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { createHash, randomUUID } from 'crypto';
@@ -20,7 +22,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { BattleService } from '../battle/battle.service';
 
 const GOLD_CAP = 1_000_000_000_000;
-const INVENTORY_SLOTS = 50;
 
 type VendorItem = { itemId: string; price?: number; priceFromItem?: boolean; infiniteStock?: boolean; quantity?: number };
 type Vendor = { id: string; name: string; type: 'vendor'; location: 'town'; buysAnyItem: boolean; buyRatePercent: number; sellStock: VendorItem[] };
@@ -121,15 +122,16 @@ export class TownService {
     if (remaining <= 0) return true;
     const used = await manager.getRepository(InventoryItem).count({ where: { characterId, location: 'inventory' } });
     const slotsNeeded = item.stackable ? Math.ceil(remaining / Number(item.maxStack ?? remaining)) : remaining;
-    return used + slotsNeeded <= INVENTORY_SLOTS;
+    return used + slotsNeeded <= (await getAccountCapacities(manager, characterId)).inventory;
   }
 
   private async addInventoryAtomic(manager: EntityManager, characterId: string, itemId: string, quantity: number) {
     const character = await manager.getRepository(Character).findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
+    const capacity = (await getAccountCapacities(manager, characterId)).inventory;
     if (character?.cookingSession || character?.craftingSession) {
       const current = await manager.getRepository(InventoryItem).find({ where: { characterId, location: 'inventory' } });
-      const projected = projectedGrant(current, this.item(itemId), quantity);
-      if (!projected || !pendingCraftsFit(this.dataService, projected, character)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
+      const projected = projectedGrant(current, this.item(itemId), quantity, null, capacity);
+      if (!projected || !pendingCraftsFit(this.dataService, projected, character, capacity)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
     }
     const item = this.item(itemId);
     let remaining = quantity;
@@ -149,7 +151,7 @@ export class TownService {
     while (remaining > 0) {
       const usedRows = await repo.find({ where: { characterId, location: 'inventory' }, order: { slotIndex: 'ASC' } });
       const used = new Set(usedRows.map(x => x.slotIndex));
-      const slot = Array.from({ length: INVENTORY_SLOTS }, (_, i) => i).find(i => !used.has(i));
+      const slot = Array.from({ length: capacity }, (_, i) => i).find(i => !used.has(i));
       if (slot === undefined) throw new BadRequestException('Inventory is full');
       const add = item.stackable ? Math.min(remaining, Number(item.maxStack ?? remaining)) : 1;
       await repo.save(repo.create({ characterId, location: 'inventory', slotIndex: slot, itemId, quantity: add, instanceData: null }));
@@ -376,17 +378,16 @@ export class TownService {
       const map = this.dataService.getMapById(character.currentMapId);
       if (map?.id === 'map_outpost' || !(map?.npcIds ?? []).includes('oracle')) throw new BadRequestException('The Oracle is not available in this town');
       const cost = 600;
-      if (Number(character.soulTokens ?? 0) < cost) throw new BadRequestException('Not enough Soul Tokens (600 required)');
+      const soulTokens = await debitSoulTokens(manager, character.userId, cost);
       const attributes = ['str', 'agi', 'dex', 'vit', 'int', 'luk'] as const;
       const refunded = attributes.reduce((sum, key) => sum + Math.max(0, Number(character[key] ?? 5) - 5), 0);
-      character.soulTokens = Number(character.soulTokens) - cost;
       for (const key of attributes) character[key] = 5;
       character.unspentAttributePoints = Number(character.unspentAttributePoints ?? 0) + refunded;
       const derived = await this.characterService.getDerivedStatsForCharacter(character);
       character.hpCurrent = Math.min(Number(character.hpCurrent ?? derived.maxHp), derived.maxHp);
       character.spCurrent = Math.min(Number(character.spCurrent ?? derived.maxSp), derived.maxSp);
       await manager.getRepository(Character).save(character);
-      return { soulTokens: Number(character.soulTokens), refundedAttributePoints: refunded };
+      return { soulTokens, refundedAttributePoints: refunded };
     }));
     return { ...result, character: await this.characterService.getCharacterDtoById(characterId) };
   }
@@ -497,6 +498,7 @@ export class TownService {
   private async cookingState(manager: EntityManager, character: Character) {
     const recipes = this.dataService.getCookingRecipes()?.recipes ?? [];
     const rows = await manager.getRepository(InventoryItem).find({ where: { characterId: character.id, location: 'inventory' }, order: { slotIndex: 'ASC' } });
+    const capacity = (await getAccountCapacities(manager, character.id)).inventory;
     const totals = new Map<string, number>(); for (const row of rows) totals.set(row.itemId, (totals.get(row.itemId) ?? 0) + Number(row.quantity));
     const progress = this.cookingProgress(character);
     const reservedIngredients: Record<string, number> = {};
@@ -509,14 +511,14 @@ export class TownService {
       const output = this.item(recipe.outputItemId);
       const hasIngredients = ingredients.every((req: any) => req.available >= Number(req.quantity));
       const maxByIngredients = ingredients.length ? Math.min(...ingredients.map((req: any) => Math.floor(req.available / Math.max(1, Number(req.quantity))))) : 0;
-      const maxCookQuantity = Math.max(0, Math.min(99, maxByIngredients, this.maxReservableOutputQuantity(rows, output, recipe)));
-      const canReserveOutput = this.maxReservableOutputQuantity(rows, output, recipe) > 0;
+      const maxCookQuantity = Math.max(0, Math.min(99, maxByIngredients, this.maxReservableOutputQuantity(rows, output, recipe, capacity)));
+      const canReserveOutput = this.maxReservableOutputQuantity(rows, output, recipe, capacity) > 0;
       return { ...recipe, output, ingredients, maxCookQuantity, unlocked: progress.level >= recipe.requiredLevel, hasIngredients, canReserveOutput, available: character.currentMapId === TOWN_MAP_ID && character.status === 'town' && !character.travelIntent && !character.pendingMapTransition && progress.level >= recipe.requiredLevel && maxCookQuantity >= 1 && canReserveOutput && !session && !character.craftingSession };
     });
     return { characterId: character.id, progress, recipes: recipeStates, session, otherSessionActive: !!character.craftingSession };
   }
 
-  private maxReservableOutputQuantity(rows: InventoryItem[], item: any, recipe: any): number {
+  private maxReservableOutputQuantity(rows: InventoryItem[], item: any, recipe: any, capacity = 50): number {
     if (!item) return 0;
     const projected: any[] = rows.map(row => ({ ...row, quantity: Number(row.quantity) }));
     const maxStack = item.stackable ? Math.max(1, Number(item.maxStack ?? 1)) : 1;
@@ -535,8 +537,8 @@ export class TownService {
       const merge = item.stackable && projected.find(row => row.itemId === item.id && row.quantity < maxStack && JSON.stringify(row.instanceData ?? null) === JSON.stringify(origin));
       if (merge) merge.quantity++;
       else {
-        if (projected.length >= INVENTORY_SLOTS) break;
-        projected.push({ itemId: item.id, quantity: 1, slotIndex: 50 + completed, instanceData: origin });
+        if (projected.length >= capacity) break;
+        projected.push({ itemId: item.id, quantity: 1, slotIndex: capacity + completed, instanceData: origin });
       }
     }
     return completed;
@@ -705,6 +707,7 @@ export class TownService {
     this.assertProfessionNpc(character, npcId, profession);
     const fields = this.professionFields(profession);
     const rows = await manager.getRepository(InventoryItem).find({ where: { characterId: character.id, location: 'inventory' }, order: { slotIndex: 'ASC' } });
+    const capacity = (await getAccountCapacities(manager, character.id)).inventory;
     const totals = new Map<string, number>();
     for (const row of rows) totals.set(row.itemId, (totals.get(row.itemId) ?? 0) + Number(row.quantity));
     const progress = this.professionProgress(character, profession);
@@ -717,9 +720,9 @@ export class TownService {
         available: Math.max(0, (totals.get(req.itemId) ?? 0) - Number(reserved[req.itemId] ?? 0)), item: this.item(req.itemId) }));
       const output = this.item(recipe.outputItemId);
       const hasIngredients = ingredients.every((req: any) => req.available >= Number(req.quantity));
-      const canReserveOutput = this.maxReservableOutputQuantity(rows, output, recipe) > 0;
+      const canReserveOutput = this.maxReservableOutputQuantity(rows, output, recipe, capacity) > 0;
       const maxByIngredients = ingredients.length ? Math.min(...ingredients.map((req: any) => Math.floor(req.available / Math.max(1, Number(req.quantity))))) : 0;
-      const maxCraftQuantity = Math.max(0, Math.min(99, maxByIngredients, this.maxReservableOutputQuantity(rows, output, recipe)));
+      const maxCraftQuantity = Math.max(0, Math.min(99, maxByIngredients, this.maxReservableOutputQuantity(rows, output, recipe, capacity)));
       return { ...recipe, output, ingredients, maxCraftQuantity, unlocked: progress.level >= Number(recipe.requiredLevel), hasIngredients, canReserveOutput,
         available: recipe.availability !== 'future' && !active && !character.cookingSession && !character.craftingSession && maxCraftQuantity >= 1 && this.dataService.getMapById(character.currentMapId)?.type === 'town' && character.status === 'town' && !character.travelIntent && !character.pendingMapTransition
           && progress.level >= Number(recipe.requiredLevel) && hasIngredients && canReserveOutput };
@@ -872,7 +875,7 @@ export class TownService {
   }
 
   async getWarehouse(characterId: string): Promise<InventoryItem[]> { await this.assertTown(characterId); return this.inventoryRepo.find({ where: { characterId, location: 'warehouse' }, order: { slotIndex: 'ASC' } }); }
-  async getWarehouseCapacity(characterId: string) { await this.assertTown(characterId); const used = await this.inventoryRepo.count({ where: { characterId, location: 'warehouse' } }); return { used, max: WAREHOUSE_SLOTS }; }
+  async getWarehouseCapacity(characterId: string) { await this.assertTown(characterId); const used = await this.inventoryRepo.count({ where: { characterId, location: 'warehouse' } }); return { used, max: (await getAccountCapacities(this.characterRepo.manager, characterId)).warehouse }; }
   async depositToWarehouse(characterId: string, itemId: string, quantity: number) { await this.assertTown(characterId); return this.inventoryService.transferToWarehouse(characterId, itemId, quantity); }
   async withdrawFromWarehouse(characterId: string, itemId: string, quantity: number) { await this.assertTown(characterId); return this.inventoryService.transferFromWarehouse(characterId, itemId, quantity); }
   async transferWarehouseRow(characterId: string, rowId: string, direction: 'deposit' | 'withdraw') {

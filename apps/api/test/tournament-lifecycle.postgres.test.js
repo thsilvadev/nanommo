@@ -21,8 +21,10 @@ async function main() {
   await database.initialize();
   try {
     await database.query('CREATE SCHEMA ' + schema);
-    await database.query('CREATE TABLE characters (id uuid PRIMARY KEY, soul_tokens int NOT NULL DEFAULT 1000, "stateVersion" int NOT NULL DEFAULT 1)');
-    await database.query('INSERT INTO characters(id) VALUES ($1),($2)', ids);
+    await database.query('CREATE TABLE users (id uuid PRIMARY KEY, soul_tokens int NOT NULL DEFAULT 1000)');
+    await database.query('CREATE TABLE characters (id uuid PRIMARY KEY, "userId" uuid REFERENCES users(id), "stateVersion" int NOT NULL DEFAULT 1)');
+    await database.query('INSERT INTO users(id) VALUES ($1),($2)', ids);
+    await database.query('INSERT INTO characters(id,"userId") VALUES ($1,$1),($2,$2)', ids);
     await database.transaction(manager => new TournamentAlpha1801200000000().up(manager));
     const service = new TournamentService(database, { smembers: async () => [] }, data, {}, {});
     await database.transaction(manager => service.start({
@@ -87,7 +89,7 @@ async function main() {
         if (placeWagers && ordinal === 0) {
           await Promise.all([service.bet(ids[0], opened.id, 'a', 100), service.bet(ids[1], opened.id, 'b', 100)]);
           await service.bet(ids[0], opened.id, 'a', 100);
-          assert.equal((await database.query('SELECT soul_tokens FROM characters WHERE id=$1', [ids[0]]))[0].soul_tokens, 900);
+          assert.equal((await database.query('SELECT soul_tokens FROM users WHERE id=$1', [ids[0]]))[0].soul_tokens, 900);
         }
         const pre = await service.view(ids[0]);
         assert.equal(pre.match.winner, undefined);
@@ -117,7 +119,7 @@ async function main() {
     const firstId = await addCup(null);
     const first = await play(firstId, 7, true);
     assert.equal(first.prize, '4');
-    assert.equal((await database.query('SELECT sum(soul_tokens)::int AS total FROM characters'))[0].total, 1996);
+    assert.equal((await database.query('SELECT sum(soul_tokens)::int AS total FROM users'))[0].total, 1996);
     await database.query("UPDATE tournaments SET phase='completed' WHERE id=$1", [firstId]);
     const second = await play(await addCup(first.champion), 8);
     assert.ok([1, 2].includes(second.champion.streak));

@@ -41,7 +41,7 @@ function world({ equipped, inventory, pending }) {
       save: async row => { db.character = clone(row); return row; },
     },
   };
-  const manager = { getRepository: entity => repos[entity.name] };
+  const manager = { query:async()=>[{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}], getRepository: entity => repos[entity.name] };
   const data = { getItemById: id => [gilded, bronze].find(x => x.id === id) ?? null };
   const service = new EquipmentService(repos.EquippedItem, repos.Character, {}, repos.InventoryItem, { findOne: async () => null }, data,
     { runFutureCombatMutation: async (_id, mutate) => mutate() });

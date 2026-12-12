@@ -1,8 +1,9 @@
+import { getAccountCapacities } from '../character/account-capacity';
 import { normalizeElement, GAMBIT_ITEM_TARGETS, itemTargetError, legacyItemTarget, type GambitItemTarget } from '@nanommo/shared';
-import { Injectable, BadRequestException, NotFoundException, forwardRef, Inject } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository, EntityManager } from 'typeorm';
+import { Not, Repository, EntityManager } from 'typeorm';
 import { WeaponProficiency } from '../../database/entities/weapon-proficiency.entity';
 import { GambitPage } from '../../database/entities/gambit-page.entity';
 import { Character } from '../../database/entities/character.entity';
@@ -360,16 +361,26 @@ export class GambitService {
       throw new NotFoundException('Character not found');
     }
 
+    if (pageData.slotIndex === undefined) {
+      const capacity = (await getAccountCapacities(this.characterRepo.manager, characterId)).gambit;
+      const pages = await this.gambitPageRepo.find({ where: { characterId } });
+      const used = new Set(pages.map(page => page.slotIndex));
+      const free = Array.from({ length: capacity }, (_, i) => i).find(i => !used.has(i));
+      if (free === undefined) throw new BadRequestException('No available Gambit page slots');
+      pageData = { ...pageData, slotIndex: free };
+    }
+
     if (pageData.slotIndex !== undefined) {
       const slotIndex = pageData.slotIndex;
 
-      if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 2) {
+      const maxIndex = (await getAccountCapacities(this.characterRepo.manager, characterId)).gambit - 1;
+      if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > maxIndex) {
         throw new BadRequestException({
           statusCode: 400,
           error: 'Bad Request',
-          message: ['slotIndex: must be an integer between 0 and 2'],
+          message: [`slotIndex: must be an integer between 0 and ${maxIndex}`],
           fieldErrors: [
-            { path: 'slotIndex', message: 'must be an integer between 0 and 2' },
+            { path: 'slotIndex', message: `must be an integer between 0 and ${maxIndex}` },
           ],
         });
       }
@@ -406,7 +417,8 @@ export class GambitService {
       lines: canonicalLines,
     });
 
-    return this.gambitPageRepo.save(gambitPage);
+    try { return await this.gambitPageRepo.save(gambitPage); }
+    catch (error) { if ((error as any)?.code === '23505') throw new ConflictException('Gambit page slot already occupied'); throw error; }
   }
 
   /**
@@ -430,13 +442,14 @@ export class GambitService {
 
     if (pageData.slotIndex !== undefined) {
       const slotIndex = pageData.slotIndex;
-      if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 2) {
+      const maxIndex = (await getAccountCapacities(this.characterRepo.manager, characterId)).gambit - 1;
+      if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > maxIndex) {
         throw new BadRequestException({
           statusCode: 400,
           error: 'Bad Request',
-          message: ['slotIndex: must be an integer between 0 and 2'],
+          message: [`slotIndex: must be an integer between 0 and ${maxIndex}`],
           fieldErrors: [
-            { path: 'slotIndex', message: 'must be an integer between 0 and 2' },
+            { path: 'slotIndex', message: `must be an integer between 0 and ${maxIndex}` },
           ],
         });
       }
@@ -447,7 +460,7 @@ export class GambitService {
         where: {
           characterId,
           slotIndex,
-          id: In([pageId].filter((id) => id !== pageId) as string[]),
+          id: Not(pageId),
         },
       });
       if (clash) {

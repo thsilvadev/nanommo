@@ -1,3 +1,4 @@
+import { EmblemIconComponent } from '../../../shared/emblem-icon.component';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import type { TownRosterEntry, VisibleEquipment } from '@nanommo/shared';
 import { CatalogService } from '../../../core/catalog.service';
@@ -20,7 +21,7 @@ const IDLE: AnimationState = { base: 'Idle' };
 @Component({
   selector: 'app-town-player-card',
   standalone: true,
-  imports: [CharacterViewerComponent],
+  imports: [EmblemIconComponent, CharacterViewerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="town-player-card" [attr.aria-label]="entry().name">
@@ -34,7 +35,7 @@ const IDLE: AnimationState = { base: 'Idle' };
         } @else { <span class="town-player-initial">{{ initial() }}</span> }
       </div>
       <div class="town-player-title">
-        <strong>{{ entry().name }}</strong>
+        <strong><app-emblem-icon [emblem]="entry().selectedEmblem" /> {{ entry().name }}</strong>
         <span>Lv {{ entry().level }}{{ entry().online ? '' : ' · ' + locale.t('offline') }}</span>
       </div>
       <div class="town-player-actions">

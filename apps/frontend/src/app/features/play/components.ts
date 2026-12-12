@@ -1,3 +1,4 @@
+import { EmblemIconComponent } from '../../shared/emblem-icon.component';
 import { ItemIllustrationComponent } from '../../shared/item-illustration.component';
 import { SkillTooltipComponent } from '../../shared/skill-tooltip.component';
 import { ActionStateComponent } from '../../shared/action-state.component';
@@ -53,7 +54,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ChatNoticeService } from '../../core/chat-notice.service';
 import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkDragPreview, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
 
-@Component({ selector: 'app-character-summary', standalone: true, imports: [ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
+@Component({ selector: 'app-character-summary', standalone: true, imports: [EmblemIconComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
 export class CharacterSummary implements OnDestroy {
   readonly actions=inject(CombatActionsStore);
   readonly timers = inject(CombatTimersService);
@@ -788,7 +789,9 @@ export class InventoryGrid implements OnDestroy {
   private readonly dragZone = inject(NgZone);
   readonly actions=inject(CombatActionsStore);
   readonly inventory = inject(InventoryStore); readonly catalog = inject(CatalogService); readonly battle = inject(BattleStore); readonly vendor = inject(VendorStore);
-  slots = Array.from({ length: 50 }, (_, i) => i);
+  private readonly character = inject(CharacterStore);
+  private readonly accountSlots = computed(() => Array.from({ length: this.character.character()?.inventoryCapacity ?? 50 }, (_, i) => i));
+  get slots() { return this.accountSlots(); }
   readonly characterSlotIds = ['character-slot-head', 'character-slot-body', 'character-slot-mainHand', 'character-slot-offHand', 'character-slot-shoes', 'character-slot-cape', 'character-slot-accessoryLeft', 'character-slot-accessoryRight'];
   readonly vendorDropListIds = ['vendor-drop-list', 'storage-drop-list', 'market-sell-drop', 'mail-attachment-drop'];
   readonly storageDropListIds = ['storage-drop-list'];
@@ -982,7 +985,7 @@ export class InventoryGrid implements OnDestroy {
     const grid = document.getElementById('inventory-drop-list');
     if (!target || !grid?.contains(target)) return null;
     const slot = Number(target.dataset['slotIndex']);
-    return Number.isInteger(slot) && slot >= 0 && slot < 50 ? slot : null;
+    return Number.isInteger(slot) && slot >= 0 && slot < this.slots.length ? slot : null;
   }
 
   async sortInventory() {
@@ -1142,7 +1145,7 @@ export class VendorPanel implements OnDestroy {
     if(!this.vendor.error()){this.openedMail.set(null);this.mailboxDeleteConfirm.set(false)}
   }
 
-  readonly vendor = inject(VendorStore); readonly inventory = inject(InventoryStore); readonly catalog = inject(CatalogService); readonly character = inject(CharacterStore); readonly storageSlots = Array.from({ length: 15 }, (_, i) => i); readonly slots = Array.from({ length: VENDOR_TRADE_SLOTS }, (_, i) => i);
+  readonly vendor = inject(VendorStore); readonly inventory = inject(InventoryStore); readonly catalog = inject(CatalogService); readonly character = inject(CharacterStore); private readonly accountStorageSlots = computed(() => Array.from({ length: this.character.character()?.warehouseCapacity ?? 15 }, (_, i) => i)); get storageSlots() { return this.accountStorageSlots(); } readonly slots = Array.from({ length: VENDOR_TRADE_SLOTS }, (_, i) => i);
   readonly storageDropListIds = ['storage-drop-list'];
   private lastTownMapId: string|null = null;
   constructor() {

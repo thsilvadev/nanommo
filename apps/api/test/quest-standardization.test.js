@@ -42,7 +42,7 @@ function harness(options = {}) {
     [InventoryItem, repo(invRows, InventoryItem)],
     [QuestInstance, repo(instanceRows, QuestInstance)],
   ]);
-  const manager = { getRepository: entity => repos.get(entity) };
+  const manager = { query: async () => [{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}], getRepository: entity => repos.get(entity) };
   manager.transaction = async callback => callback(manager);
   for (const repository of repos.values()) repository.manager = manager;
   const data = options.data || {

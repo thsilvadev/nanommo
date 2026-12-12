@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { NgZone, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { BattleStore, InventoryStore } from '../../core/game.store';
+import { BattleStore, CharacterStore, InventoryStore } from '../../core/game.store';
 import { VendorStore } from '../../core/vendor.store';
 import { CatalogService } from '../../core/catalog.service';
 import { InventoryGrid } from './components';
@@ -108,5 +108,28 @@ describe('Inventory Grid item actions', () => {
     fixture.componentInstance.openSplitModal(items[0]);
     expect(fixture.componentInstance.splitItem()).toBeNull();
     expect(errors).toEqual(['Inventory is full; free a slot before splitting a stack']);
+  });
+});
+
+describe('InventoryGrid account capacity', () => {
+  it('renders purchased slots and reacts when capacity changes', () => {
+    const current = signal<any>({ inventoryCapacity: 55 });
+    TestBed.configureTestingModule({
+      imports: [InventoryGrid],
+      providers: [provideHttpClient(), provideHttpClientTesting(),
+        { provide: CharacterStore, useValue: { character: current } },
+        { provide: InventoryStore, useValue: { items: signal([]), equipment: signal([]), draggedItemId: signal(null) } },
+        { provide: BattleStore, useValue: { active: signal(null) } },
+        { provide: VendorStore, useValue: { isStaged: () => false, settledTown: () => false } },
+      ],
+    });
+    const fixture = TestBed.createComponent(InventoryGrid); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.inv-slot').length).toBe(55);
+    document.body.appendChild(fixture.nativeElement);
+    spyOn(document, 'elementFromPoint').and.returnValue(fixture.nativeElement.querySelector('[data-slot-index="54"]'));
+    expect((fixture.componentInstance as any).slotAtPoint(1, 1)).toBe(54);
+    fixture.nativeElement.remove();
+    current.set({ inventoryCapacity: 60 }); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.inv-slot').length).toBe(60);
   });
 });

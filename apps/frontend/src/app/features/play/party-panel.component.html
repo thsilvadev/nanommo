@@ -28,6 +28,7 @@
     <input type="checkbox" [checked]="party.autoPartyEnabled()" [disabled]="party.busy()" (change)="party.setAuto($any($event.target).checked)">
     <span>AutoParty</span>
   </label>
+  <small class="auto-party-paused" *ngIf="party.autoPartyEnabled() && (character.character()?.status==='town' || character.character()?.travelIntent || character.character()?.pendingMapTransition)">{{locale.t('AutoParty is paused until you reach a grind map.')}}</small>
 </section>
 <section class="party-panel" *ngIf="activeInvites().length || party.error()">
   <article class="invite" *ngFor="let invite of activeInvites()">

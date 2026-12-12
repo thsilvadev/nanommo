@@ -1,3 +1,4 @@
+import { getAccountCapacities } from '../character/account-capacity';
 import { pendingCraftsFit, projectedGrant } from '../inventory/crafting-reservation';
 import { Injectable, BadRequestException, NotFoundException, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { DataSource, EntityManager, LessThan, MoreThan } from 'typeorm';
@@ -198,6 +199,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         if (!definition) throw new BadRequestException('Attached item definition no longer exists');
         if (definition.questOnly === true) throw new BadRequestException('Quest-only item attachments cannot be collected from Mail');
         if (mail.itemInstanceData?.questReward?.marketTradable === false) throw new BadRequestException('Quest-reward item attachments cannot be collected from Mail');
+        const capacity = (await getAccountCapacities(manager, characterId)).inventory;
         const quantity = Number(mail.quantity);
         const rows = await inventoryRepo.find({ where: { characterId, location: 'inventory' }, order: { slotIndex: 'ASC' }, lock: { mode: 'pessimistic_write' } });
         const compatible = rows.filter(row => row.itemId === mail.itemId && JSON.stringify(row.instanceData ?? null) === JSON.stringify(mail.itemInstanceData ?? null));
@@ -212,7 +214,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         }
         const occupied = new Set(rows.map(row => Number(row.slotIndex)));
         while (remaining > 0) {
-          const slot = Array.from({ length: 50 }, (_, i) => i).find(i => !occupied.has(i));
+          const slot = Array.from({ length: capacity }, (_, i) => i).find(i => !occupied.has(i));
           if (slot === undefined) throw new BadRequestException('Not enough inventory space to collect all attachments');
           occupied.add(slot);
           const add = definition.stackable ? Math.min(remaining, Number(definition.maxStack ?? 1)) : 1;
@@ -221,8 +223,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         }
         // Preserve the free slot (or merge room) reserved for an active Cooking output.
         if (character.cookingSession || character.craftingSession) {
-          const projected = projectedGrant(rows, definition, quantity, mail.itemInstanceData);
-          if (!projected || !pendingCraftsFit(this.dataService, projected, character)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
+          const projected = projectedGrant(rows, definition, quantity, mail.itemInstanceData, capacity);
+          if (!projected || !pendingCraftsFit(this.dataService, projected, character, capacity)) throw new BadRequestException('Inventory space is reserved for your active crafting session');
         }
         // All capacity is checked before any gold or item is transferred.
         for (const placement of placements) {
@@ -231,7 +233,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
             const occupied = await inventoryRepo.find({ where: { characterId, location: 'inventory' } });
             const used = new Set(occupied.map(row => Number(row.slotIndex)));
             // Pick a free slot again after earlier inserts.
-            const slotIndex = Array.from({ length: 50 }, (_, i) => i).find(i => !used.has(i));
+            const slotIndex = Array.from({ length: capacity }, (_, i) => i).find(i => !used.has(i));
             if (slotIndex === undefined) throw new BadRequestException('Not enough inventory space to collect all attachments');
             await inventoryRepo.save(inventoryRepo.create({ characterId, location: 'inventory', slotIndex, itemId: mail.itemId!, quantity: placement.quantity, instanceData: mail.itemInstanceData ?? null }));
           }
