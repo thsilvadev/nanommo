@@ -16,5 +16,4 @@ input { width: 85px; }
 .gambit-alert { animation: alert-pulse 1.2s infinite alternate; }
 @keyframes alert-pulse { to { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .gambit-alert { animation: none; } }
-.arena { display: none; min-height: 300px; aspect-ratio: 16 / 8; position: relative; }
-.arena-visible { display: block; }
+.arena { min-height: 300px; aspect-ratio: 16 / 8; position: relative; }

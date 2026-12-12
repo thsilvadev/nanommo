@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
@@ -10,13 +10,13 @@ import { CharacterStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
 import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { IdleChatComponent } from '../idle-chat.component';
-import { arenaScene } from '../arena/arena-phase';
-import type { ArenaBattle, ArenaCharacterLook, ArenaEvent } from '../arena/arena.types';
-import type { ArenaRuntimeHandle, ArenaActorVisual } from '../arena/arena-runtime';
+import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
+import type { ArenaEvent } from '../arena/arena.types';
+import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent],
+  imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent, ArenaSceneComponent],
   templateUrl: './tournament.component.html',
   styleUrl: './tournament.component.css',
 })
@@ -27,7 +27,6 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
-  @ViewChild('arena') private arena?: ElementRef<HTMLElement>;
   @ViewChild(GambitEditorComponent) private editor?: GambitEditorComponent;
   state: any;
   amount = 10;
@@ -44,14 +43,24 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private tick = -1;
   private battleId = '';
   private events: ArenaEvent[] = [];
-  private runtime?: ArenaRuntimeHandle;
-  private creatingRuntime = false;
+  arena: TournamentArena | null = null;
+  private catalogReady = false;
   private offset = 0;
+  readonly spectator: ArenaSpectatorSource = {
+    now: () => this.arena
+      ? Math.max(this.arena.battle.startAtMs, Math.min(Date.now() + this.offset - 600, this.arena.battle.endAtMs - 1))
+      : Date.now(),
+    frame: now => this.arena ? tournamentFrame(this.arena, this.events, now) : null,
+  };
 
   ngOnInit() {
     void this.loginMusic.fadeOut(500);
     void this.notifications.syncExistingSubscription();
-    void this.catalog.load().catch(error => { if (!this.destroyed) this.showError(error); });
+    void this.catalog.load().then(() => {
+      if (this.destroyed) return;
+      this.catalogReady = true;
+      this.prepareArena();
+    }).catch(error => { if (!this.destroyed) this.showError(error); });
     void this.refresh();
     this.polling = setInterval(() => void this.refresh(), 850);
   }
@@ -61,7 +70,6 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.destroyed$.next();
     this.destroyed$.complete();
     clearInterval(this.polling);
-    this.runtime?.dispose();
   }
 
   async refresh() {
@@ -74,6 +82,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
       if (next.match?.id !== this.battleId) {
         this.battleId = next.match?.id ?? '';
         this.events = [];
+        this.arena = null;
         if (this.tick >= 0 && next.match?.phase === 'playing') {
           this.tick = -1;
           return;
@@ -86,11 +95,11 @@ export class TournamentComponent implements OnInit, OnDestroy {
       }
       if (next.now) this.offset = Date.parse(next.now) - Date.now();
       if (next.match?.phase === 'playing') {
-        this.events.push(...next.match.events);
+        if (next.match.events.length) this.events = [...this.events, ...next.match.events];
         this.tick = next.match.tick;
-        await this.drawBattle(next);
+        this.prepareArena();
       } else {
-        this.runtime?.setActive(false);
+        this.arena = null;
       }
       if (next.preparation && next.id !== this.preparationId) {
         this.preparationId = next.id;
@@ -105,45 +114,10 @@ export class TournamentComponent implements OnInit, OnDestroy {
     } finally { this.fetching = false; }
   }
 
-  private async drawBattle(state: any) {
-    const host = this.arena?.nativeElement;
-    if (!host || this.creatingRuntime) return;
-    if (!this.runtime) {
-      this.creatingRuntime = true;
-      try {
-        const { createArenaRuntime } = await import('../arena/arena-runtime');
-        const runtime = await createArenaRuntime(host, { assetBase: '/assets/character/', plainFloor: true, onContextLost: () => this.runtime?.setActive(false) });
-        if (this.destroyed) { runtime.dispose(); return; }
-        this.runtime = runtime;
-      } catch { return; }
-      finally { this.creatingRuntime = false; }
-    }
-    const visuals = new Map<string, ArenaActorVisual>();
-    const match = state.match;
-    const fighters = [...state.roster, ...(state.defending ?? [])];
-    const battle: ArenaBattle = {
-      id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.deadline), tickMs: 500,
-      selfId: '', mapId: '', tournament: true, outcome: null, flee: null, events: [...this.events],
-      actors: match.actors.map((actor: any) => {
-        const fighter = fighters.find(row => row.id === actor.id);
-        const gear: Record<string, string> = Object.fromEntries((fighter?.gear ?? []).map((row: any) => [row.slot, row.itemId]));
-        const look: ArenaCharacterLook | null = fighter?.look?.appearance ? {
-          ...fighter.look, equipment: gear, refinement: null,
-          mainHandType: this.catalog.item(gear['mainHand'])?.weaponType ?? null,
-          offHandType: this.catalog.item(gear['offHand'])?.weaponType ?? null,
-        } : null;
-        const visual = { ...actor, kind: 'character' as const, look, monsterId: null };
-        visuals.set(actor.id, visual);
-        return { ...visual, start: actor.position, attackStyle: look?.mainHandType === 'bow' ? 'bow' : 'melee', moveSpeed: 100 };
-      }),
-    };
-    this.runtime.setSource(nowMs => ({
-      region: 'green_grounds', visuals, scene: arenaScene({
-        nowMs: Math.min(nowMs + this.offset - 600, battle.endAtMs - 1), current: battle, previous: null,
-        next: null, nextStartAtMs: null, party: [], selfId: '', gatherAtMs: null,
-      }),
-    }));
-    this.runtime.setActive(true);
+  private prepareArena() {
+    const match = this.state?.match;
+    if (!this.catalogReady || match?.phase !== 'playing' || this.arena?.battle.id === match.id) return;
+    this.arena = tournamentArena(match, [...this.state.roster, ...(this.state.defending ?? [])], id => this.catalog.item(id));
   }
 
   category(id: string): string {

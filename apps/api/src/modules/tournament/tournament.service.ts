@@ -372,13 +372,15 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         const elapsed = match.started_at ? Math.floor((now.getTime() - match.started_at.getTime()) / 500) : -1;
         publicMatch = { id: match.id, sideA: match.team_a, sideB: match.team_b, phase: match.phase, deadline: match.deadline,
           bets, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
-          startedAt: match.started_at,
+          startedAt: match.started_at, tickDurationMs: match.input.tickDurationMs,
           actors: match.phase === 'playing' ? match.input.actors.map(({ id, team, position, name, snapshot }) =>
-            ({ id, team, position, name, hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp })) : undefined,
-          // Whoever was watching also gets the last moments once the match is settled: a poll can miss them.
-          events: match.phase === 'playing' || (match.phase === 'result' && afterTick >= 0) ?
-            match.result.events.filter(event => event.tick > afterTick && event.tick <= elapsed) : [],
-          tick: match.phase === 'playing' || match.phase === 'result' ? elapsed : undefined,
+            ({
+              id, team, position, name, hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp,
+              moveSpeed: snapshot.moveSpeed, equippedWeaponTypes: snapshot.equippedWeaponTypes,
+              basicAttackDamageType: snapshot.basicAttackDamageType,
+            })) : undefined,
+          events: match.phase === 'playing' ? match.result.events.filter(event => event.tick > afterTick && event.tick <= elapsed) : [],
+          tick: match.phase === 'playing' ? elapsed : undefined,
         };
       }
       const wallet = (await manager.query('SELECT u.soul_tokens,c."stateVersion" FROM characters c JOIN users u ON u.id=c."userId" WHERE c.id=$1', [characterId]))[0];

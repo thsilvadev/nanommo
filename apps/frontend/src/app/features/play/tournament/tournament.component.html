@@ -36,7 +36,13 @@
     </div>
   </details>
 
-  <div #arena class="arena" [class.arena-visible]="state?.match?.phase === 'playing'" aria-label="Arena do torneio"></div>
+  @if (arena) {
+    @for (id of [arena.battle.id]; track id) {
+      <div class="arena" aria-label="Arena do torneio">
+        <app-arena-scene [active]="true" [spectator]="spectator" />
+      </div>
+    }
+  }
 
   <section *ngIf="state?.preparation as prep" class="preparation">
     <h3>Seu personagem</h3>
