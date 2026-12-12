@@ -19,6 +19,7 @@
           <strong>{{monster(b.monsterId)?.name||b.monsterId}} Lv.{{monsterLevel(b)}}</strong>
           <small>Battle #{{b.sequenceIndex+1}} · {{elapsedTicks(b)}}s</small>
           <div class="foe-sprite-wrap" [battleHitFeedback]="'monster'" [class.foe-3d-ready]="foe3dReady() === b.monsterId">
+            <!-- 3D only: the place stays empty until the model is ready (never a 2D stand-in) -->
             @if (foeCharacter(b.monsterId); as fc) {
               <app-character-viewer class="foe-3d" [sex]="fc.sex" [heightCm]="fc.heightCm" [appearance]="$any(fc.appearance)" [equipment]="$any(fc.equipment)"
                 [mainHandType]="$any(fc.mainHandType ?? null)" framing="full" [animation]="foeCharacterPose"
@@ -26,7 +27,7 @@
             } @else {
               <app-monster-viewer class="foe-3d" [monsterId]="b.monsterId" [animation]="foePose" (loaded)="foe3dReady.set(b.monsterId)" (failed)="foe3dReady.set(null)" />
             }
-            <app-combatant-portrait imageClass="foe-sprite" [src]="monsterSprite(b.monsterId)" [name]="monster(b.monsterId)?.name || b.monsterId">
+            <app-combatant-portrait [name]="monster(b.monsterId)?.name || b.monsterId">
               <app-combatant-details portraitDetails [stats]="monsterStats(b)" [drops]="monsterDrops(b)" />
             </app-combatant-portrait>
             <span *ngIf="monster(b.monsterId)?.isAggressive === true" class="aggression-badge" tabindex="0" role="img"

@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const { settlePool } = require('../dist/apps/api/src/modules/tournament/tournament-settlement');
+const bets = [{id:'a',team:'a',amount:100},{id:'b',team:'a',amount:200},{id:'c',team:'b',amount:300}];
+const settled = settlePool(bets, 'a', 200);
+assert.equal(settled.rake, 12);
+assert.deepEqual(settled.payouts, [{betId:'a',amount:196},{betId:'b',amount:392},{betId:'c',amount:0}]);
+assert.equal(settled.payouts.reduce((sum, x) => sum+x.amount, 0)+settled.rake, 600);
+assert.deepEqual(settlePool(bets, 'b', 0).payouts.map(x => x.amount), [0,0,600]);
+assert.deepEqual(settlePool([{id:'a',team:'a',amount:7}], 'a', 200), {rake:0,payouts:[{betId:'a',amount:7}]});
+assert.deepEqual(settlePool([{id:'a',team:'a',amount:7}], 'b', 200), {rake:0,payouts:[{betId:'a',amount:7}]});
+const rounding = settlePool([{id:'x',team:'a',amount:1},{id:'y',team:'a',amount:1},{id:'z',team:'b',amount:1}], 'a', 0);
+assert.equal(rounding.payouts.reduce((s,p)=>s+p.amount,0),3);
+assert.deepEqual(rounding.payouts.map(p=>p.amount),[2,1,0]);
+assert.throws(() => settlePool([{id:'x',team:'a',amount:-1}], 'a', 200));
+console.log('tournament settlement passed');

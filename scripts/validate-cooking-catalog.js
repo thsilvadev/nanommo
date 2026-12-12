@@ -24,5 +24,4 @@ const { professionLevelForXp, professionThreshold } = require('../packages/share
 assert.strictEqual(professionLevelForXp(3558), 10);
 assert.strictEqual(professionThreshold(11), 4854);
 assert.strictEqual(allItems.find(item => item.id === 'food_roast').name, 'Roasted Barbecue');
-assert(fs.existsSync('apps/frontend/assets/npcs/uncle_phillip.png'));
 console.log('Cooking catalogue, mirrors, ingredient/output references, NPC placement, portrait and XP pacing validated.');

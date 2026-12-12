@@ -1,6 +1,7 @@
 import { CombatTimersComponent } from './combat-timers.component';
 import { CombatTimersService } from './combat-timers.service';
 import { CombatantDetailsComponent, combatantStatRows } from './combatant-details.component';
+import { MonsterPictureService } from './monster-picture.service';
 import { CombatantPortraitComponent } from './combatant-portrait.component';
 import { FollowLogDirective } from './follow-log.directive';
 import { battleEventText, battleEventTone, visibleBattleEvent } from './battle-event-text';
@@ -34,6 +35,7 @@ import { UiClockService } from '../../core/ui-clock.service';
 })
 export class SharedBattlePanelComponent {
   readonly timers = inject(CombatTimersService);
+  private readonly pictures = inject(MonsterPictureService);
   readonly party=inject(PartyStore); readonly character=inject(CharacterStore); readonly locale=inject(LocaleService); private readonly catalog=inject(CatalogService);
   readonly now=inject(UiClockService).now;
   tick(): number {const b=this.party.battle();return b?Math.max(0,Math.floor((this.now()-Date.parse(b.startAt))/500)):0;}
@@ -56,7 +58,7 @@ export class SharedBattlePanelComponent {
     const actors=this.party.battle()?.snapshot.actors??[];
     return actors.filter(actor=>actor.team==='b' && actor.kind==='monster' && (actor.monsterId || actor.definitionId)).map(actor=>{
       const definition=this.catalog.monster(actor.monsterId??actor.definitionId??'');
-      return {id:actor.id,src:'/assets/monsters/'+(actor.monsterId??actor.definitionId)+'.svg',name:this.actorName(actor.id),stats:combatantStatRows(actor.snapshot),drops:(definition?.drops??[]).map(drop=>({name:this.catalog.itemName(drop.itemId),percent:Number(drop.chance)*100}))};
+      return {id:actor.id,src:this.pictures.url(actor.monsterId??actor.definitionId??''),name:this.actorName(actor.id),stats:combatantStatRows(actor.snapshot),drops:(definition?.drops??[]).map(drop=>({name:this.catalog.itemName(drop.itemId),percent:Number(drop.chance)*100}))};
     });
   }
   trackPortrait(_index: number, monster: {id: string}) { return monster.id; }

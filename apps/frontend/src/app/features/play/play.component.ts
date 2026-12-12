@@ -24,6 +24,7 @@ import { PartyStore } from '../../core/party.store';
 import { TownStore } from '../../core/town.store';
 import { TOWN_SCENE_ENV } from './town-scene/town-scene.types';
 import { GamePreloadService, combinePreloads, type PreloadProgress } from './game-preload.service';
+import { UiImagePreload } from './ui-image-preload.service';
 import { CharacterFaceService } from './arena/character-face.service';
 import { ArenaMonsterWarmup } from './arena/arena-monster-warmup.service';
 import { GameLoadingScreenComponent } from './game-loading-screen.component';
@@ -64,6 +65,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     readonly gamePreload = inject(GamePreloadService);
     readonly patchNotes = inject(PatchNotesService);
     private readonly characterFace = inject(CharacterFaceService);
+    private readonly uiImages = inject(UiImagePreload);
     private readonly monsterWarmup = inject(ArenaMonsterWarmup);
     private readonly seenMailIds = new Set<string>();
     private readMailArrivalPreference(): boolean { try { return localStorage.getItem('nanommo:hide-mail-arrival-notice') === 'true'; } catch { return false; } }
@@ -118,8 +120,9 @@ export class PlayComponent implements OnInit, OnDestroy {
       // downloaded and prepared once before the game shows (a town with 200 players never waits on them).
       // The monsters of the current map and its neighbours too (then kept in step with every map change):
       // none of them stalls a battle the first time it appears.
+      // And every icon, item illustration and interface image: no panel opens on alt text.
       const townPreload = this.townScene.preload;
-      this.gamePreload.start(combinePreloads([...(townPreload ? [(onProgress?: PreloadProgress) => townPreload(onProgress)] : []), (onProgress?: PreloadProgress) => this.monsterWarmup.preload(onProgress), (onProgress?: PreloadProgress) => this.characterFace.preload(onProgress)]));
+      this.gamePreload.start(combinePreloads([...(townPreload ? [(onProgress?: PreloadProgress) => townPreload(onProgress)] : []), (onProgress?: PreloadProgress) => this.monsterWarmup.preload(onProgress), (onProgress?: PreloadProgress) => this.characterFace.preload(onProgress), (onProgress?: PreloadProgress) => this.uiImages.preload(onProgress)]));
       this.battle.bindEvents(this.character, this.inventory); this.gameAudio.start(this.character, this.battle, this.inventory, this.town, {
         battle: () => (this.party.party() ? this.party.battle() : null), selfId: () => this.character.character()?.id ?? null,
         selfWeaponTypes: () => this.inventory.equipment().map((row) => String((this.catalog.item(row.itemId) as { weaponType?: string } | undefined)?.weaponType ?? '')).filter((type) => !!type),

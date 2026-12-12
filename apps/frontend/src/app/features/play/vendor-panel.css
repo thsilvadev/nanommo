@@ -36,15 +36,6 @@
   min-height: 0;
 }
 .npc-3d { position: absolute; inset: 0; }
-.npc-portrait[hidden] { display: none; }
-.npc-portrait {
-  display: block;
-  width: 167px;
-  height: 199px;
-  max-width: 100%;
-  object-fit: contain;
-  margin: 0 auto;
-}
 .vendor-title {
   display: flex;
   justify-content: space-between;

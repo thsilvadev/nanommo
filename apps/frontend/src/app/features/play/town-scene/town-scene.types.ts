@@ -88,7 +88,7 @@ export function loadTownScenes(url = '/data/town_scenes.json'): Promise<TownScen
 let preloading: Promise<void> | null = null;
 /**
  * Background warm-up when the game connects, so opening a town (or switching
- * back to it) does not wait for downloads: the lazy three.js chunk, the town
+ * back to it) does not wait for downloads: the lazy three.js chunks (town and NPC portrait), the town
  * catalogue and the shared models. Once per page; failures are ignored (the
  * scene loads them again when it opens). Across reloads, the browser's HTTP
  * cache keeps them (see vercel.json headers).
@@ -97,7 +97,7 @@ export function preloadTownScene(assetBase: string, onProgress?: (done: number, 
   if (!preloading) {
     preloading = (async () => {
       if (!isWebglAvailable()) return;
-      const [runtime] = await Promise.all([import('./town-runtime'), loadTownScenes()]);
+      const [runtime] = await Promise.all([import('./town-runtime'), loadTownScenes(), import('./npc-portrait-runtime')]);
       await runtime.warmTownAssets(assetBase, undefined, onProgress);
     })().catch(() => { preloading = null; });
   }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, NgZone, OnDestroy, effect, inject, input, output } from '@angular/core';
 import type * as THREE from 'three';
 import type { MonsterAnimationState } from './monster-animation-state';
+import { monsterPortraitStage } from './monster-portrait-stage';
 import { MonsterModel, loadMonsterThree, type Three } from './monster-model';
 import type { MonsterWeapon } from './monster-weapon';
 
@@ -10,7 +11,7 @@ export { loadMonsterManifest, monsterAttackStyle, monsterManifestKey, type Monst
 /**
  * A monster's 3D model in a small transparent canvas, posed every frame from
  * `animation(now)` (the battle log, see monster-animation-state.ts). Emits `loaded`
- * once it shows the model and `failed` when there is none (the caller keeps its sprite).
+ * once it shows the model and `failed` when there is none (the caller shows no picture).
  */
 @Component({
   selector: 'app-monster-viewer', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,23 +61,11 @@ export class MonsterViewerComponent implements OnDestroy {
       this.host.appendChild(this.renderer.domElement);
     }
     const renderer = this.renderer;
-    const scene = new three.Scene();
-    scene.add(new three.HemisphereLight('#ffffff', '#4a3a2a', 2.2));
-    const sun = new three.DirectionalLight('#ffffff', 2); sun.position.set(-3, 6, 5); scene.add(sun);
     this.model?.dispose();
     this.model = model;
     this.root = model.object3d;
     this.weapon = model.weapon;
-    scene.add(model.object3d);
-
-    // frame the Idle pose: whole body, a little room above, turned toward the player (left)
-    const size = model.frameBox.getSize(new three.Vector3()), center = model.frameBox.getCenter(new three.Vector3());
-    const camera = new three.PerspectiveCamera(30, 1, 0.05, 200);
-    const span = Math.max(size.y, size.x * 0.8, size.z * 0.8) * 1.35;
-    const dist = span / (2 * Math.tan((15 * Math.PI) / 180));
-    const yaw = (-35 * Math.PI) / 180;
-    camera.position.set(center.x + Math.sin(yaw) * dist, center.y + span * 0.12, center.z + Math.cos(yaw) * dist);
-    camera.lookAt(center.x, center.y, center.z);
+    const { scene, camera } = monsterPortraitStage(three, model);
 
     const fit = () => {
       const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);

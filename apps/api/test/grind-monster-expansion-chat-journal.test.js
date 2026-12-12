@@ -124,12 +124,10 @@ function testCatalogue() {
     assert(item.sellPriceToVendor > 0);
     assert(fs.existsSync(path.join(root, 'apps/frontend/assets/ui/items/svg/monster_parts', id + '.svg')), id + ' has an item icon');
   }
+  const monsterModels = JSON.parse(fs.readFileSync(path.join(root, 'apps/frontend/public/assets/monsters/manifest.json'), 'utf8'));
   for (const id of ['mon_mutantbee', 'mon_giantmantis', 'mon_flamingtreant']) {
-    const spritePath = path.join(root, 'apps/frontend/assets/monsters', id + '.svg');
-    assert(fs.existsSync(spritePath), id + ' has a sprite');
-    const source = fs.readFileSync(spritePath, 'utf8');
-    assert(/width="167"/.test(source) && /height="199"/.test(source) && /viewBox="0 0 167 199"/.test(source), id + ' sprite retains a 167×199 canvas');
-    assert(!/<rect[^>]+width="167"[^>]+height="199"[^>]+fill="#/.test(source), id + ' sprite does not paint an opaque canvas background');
+    const model = monsterModels[id.replace(/^mon_/, '')];
+    assert(model?.file && fs.existsSync(path.join(root, 'apps/frontend/public/assets/monsters', model.file.split('?')[0])), id + ' has a 3D model');
   }
   assert(fs.existsSync(path.join(root, 'apps/frontend/assets/ui/status/tip_of_pain.svg')));
   assert(fs.existsSync(path.join(root, 'apps/frontend/assets/ui/skill-icons/monster_skill_sting.svg')));

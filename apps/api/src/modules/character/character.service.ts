@@ -10,6 +10,7 @@ import { DataService } from '../data/data.service';
 import { effectiveItemDefinition, rolledStatValue, calculateWorldMoveSpeed } from '@nanommo/shared';
 import { heightBandFromCm, heightAttributeAdjustment, validateAppearanceInput, type AppearanceInput, type HeightBand } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
+import { TournamentGambitPage } from '../../database/entities/tournament-gambit-page.entity';
 
 @Injectable()
 export class CharacterService {
@@ -267,7 +268,12 @@ export class CharacterService {
         ] : [],
       });
       const savedGambitPage = await this.gambitPageRepository.save(gambitPage);
-      if (slotIndex === 0) firstGambitPageId = savedGambitPage.id;
+      if (slotIndex === 0) {
+        firstGambitPageId = savedGambitPage.id;
+        await this.gambitPageRepository.manager.getRepository(TournamentGambitPage).save({
+          characterId: savedCharacter.id, lines: savedGambitPage.lines,
+        });
+      }
     }
 
     savedCharacter.activeGambitPageId = firstGambitPageId;

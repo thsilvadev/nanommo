@@ -26,6 +26,7 @@ import { DataModule } from './modules/data/data.module';
 import { QuestModule } from './modules/quests/quest.module';
 import { GatewayModule } from './modules/gateway/gateway.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { TournamentModule } from './modules/tournament/tournament.module';
 import { getMasteryXpPolicy } from './config/mastery-xp-policy';
 import { getRedisConnectionOptions } from './config/redis.config';
 import { getBattleRuntimeConfig } from './config/battle-runtime.config';
@@ -98,6 +99,7 @@ import { getBattleRuntimeConfig } from './config/battle-runtime.config';
     QuestModule,
     GatewayModule,
     NotificationsModule,
+    TournamentModule,
   ],
   providers: [
     {

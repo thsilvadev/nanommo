@@ -17,6 +17,7 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'grind', pathMatch: 'full' },
       { path: 'grind', loadComponent: () => import('./features/play/grind.component').then((m) => m.GrindComponent) },
+      { path: 'tournament', loadComponent: () => import('./features/play/tournament/tournament.component').then(m => m.TournamentComponent) },
       { path: 'market', loadComponent: () => import('./features/play/market.component').then((m) => m.MarketComponent) },
       { path: 'character', loadComponent: () => import('./features/character/character-page.component').then((m) => m.CharacterPageComponent) },
       { path: 'gambits', loadComponent: () => import('./features/character/character-page.component').then((m) => m.CharacterPageComponent), data: { defaultTab: 'gambits' } },

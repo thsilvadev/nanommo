@@ -1223,7 +1223,6 @@ export class VendorPanel implements OnDestroy {
     const kind = this.vendor.questInteraction()?.kind;
     return !!this.vendor.questSpeechOverride() || (!!kind && kind !== 'select');
   }
-  npcPortrait(id: string) { return '/assets/npcs/' + id + '.png'; }
   mailTooltip(mail: any) { return this.catalog.itemTooltipLines(mail.itemId, mail.itemInstanceData).map(line => (line.label ? line.label + ': ' : '') + line.value).join(' · '); }
   ngOnDestroy() { if (this.interactionTypewriter) clearInterval(this.interactionTypewriter); }
   stockAt(slot: number) { return this.vendor.stock().find(x => x.slotIndex === slot); }
@@ -1269,8 +1268,9 @@ export class GrindInfo {
 
   readonly battle = inject(BattleStore);
   readonly character = inject(CharacterStore);
-  /** 3D foe (tools/monster-assets) posed from the battle log every frame; the sprite stays until it has loaded or when there is no model. */
+  /** 3D foe (tools/monster-assets) posed from the battle log every frame. */
   readonly foePose = (nowMs: number) => { const b: any = this.battle.active(); return monsterAnimationState(b, nowMs, monsterAttackStyle(this.foeManifest()[monsterManifestKey(String(b?.monsterId ?? ''))])); };
+  /** The foe whose model is on screen: until it is ready the previous one is hidden. */
   readonly foe3dReady = signal<string | null>(null);
   /** Monsters drawn as a regular character in gear (manifest rig 'char', e.g. the Bandit). */
   readonly foeManifest = signal<Record<string, MonsterManifestEntry>>({});
@@ -1324,7 +1324,6 @@ export class GrindInfo {
   activeGambitTitle() { return this.character.character()?.activeGambitPageId ? 'Configured' : 'Not configured' }
   xpText() { const c = this.character.character(); return c ? `${c.xp} / ${c.xpToNext}` : '—' }
   monster(id: string) { return this.catalog.monster(id) }
-  monsterSprite(id: string) { return '/assets/monsters/' + id + '.svg'; }
   consumableItems() { return this.inventory.items().filter(x => this.catalog.item(x.itemId)?.type === 'consumable').slice(0, 3) } displayQuantity(it: any) { return Number(it.quantity ?? 0) }
   elapsedTicks(entry: any) { const tick = battleTickAt(entry,this.now()); if(tick===null)return -1; const start=Date.parse(entry.startAt); const tickMs=battleTickDurationMs(entry); const duration=Number(entry.log?.durationTicks ?? (tickMs ? Math.ceil((Date.parse(entry.endAt)-start)/tickMs) : 0)); return Math.max(0,Math.min(duration,tick)); }
   events(entry: any) { return Array.isArray(entry.log?.events) ? entry.log.events : [] }

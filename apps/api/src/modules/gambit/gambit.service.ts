@@ -283,16 +283,16 @@ export class GambitService {
    * line fails validation - never silently drop invalid lines."
    * Throws before any repository write happens.
    */
-  async assertValidGambitPage(lines: any, characterId?: string, manager?: EntityManager): Promise<void> {
+  async assertValidGambitPage(lines: any, characterId?: string, manager?: EntityManager, rankSource: 'character' | 'catalog' = 'character'): Promise<void> {
     const result = await this.validateGambitPage(lines);
 
     const explicit = Array.isArray(lines) ? lines.map((line: any, index: number) => ({line,index,params:GambitService.readParams(line?.action)})).filter((entry: any) => entry.line?.action?.id === 'use_skill' && entry.params.skillRank !== undefined) : [];
-    const rows = explicit.length && characterId ? await (manager ?? this.characterRepo.manager).getRepository(WeaponProficiency).findBy({characterId}) : [];
+    const rows = explicit.length && characterId && rankSource === 'character' ? await (manager ?? this.characterRepo.manager).getRepository(WeaponProficiency).findBy({characterId}) : [];
     for (const {params,index} of explicit) {
       const skill = Object.values(this.dataService.getSkillTrees()?.trees ?? {}).flat().find((s: any) => s.id === params.skillId) as any;
-      const learned = Number(rows.find(row => row.weaponType === skill?.category)?.skillRanks?.[params.skillId] ?? 0);
+      const learned = rankSource === 'catalog' ? Number(skill?.maxRank ?? 0) : Number(rows.find(row => row.weaponType === skill?.category)?.skillRanks?.[params.skillId] ?? 0);
       if (typeof params.skillRank !== 'number' || !Number.isInteger(params.skillRank) || params.skillRank < 1 || params.skillRank > learned || skill?.kind !== 'active') {
-        result.errors.push({path:`lines[${index}].action.skillRank`,message:'Skill rank must be a learned active rank for this character'});
+        result.errors.push({path:`lines[${index}].action.skillRank`,message: rankSource === 'catalog' ? 'Skill rank must be a valid active rank in the catalogue' : 'Skill rank must be a learned active rank for this character'});
       }
     }
     if (result.errors.length) {

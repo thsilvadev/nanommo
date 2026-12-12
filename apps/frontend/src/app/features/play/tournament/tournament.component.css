@@ -1,0 +1,20 @@
+:host { display: block; height: 100%; overflow: auto; background: #14100d; color: #ece0c5; }
+.tournament { padding: 12px; display: grid; gap: 10px; }
+h2, h3, p { margin: 0; }
+h3 { font-size: 1rem; color: #e1b96e; }
+.match, .preparation, article { padding: 10px; border: 1px solid #53412b; background: #1c1610; display: grid; gap: 8px; }
+.teams, .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
+.fields label { display: grid; gap: 4px; }
+.wagers, .mastery { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, select, input { border: 1px solid #917345; background: #2e2216; color: inherit; padding: 4px; }
+button:disabled { opacity: .5; }
+input { width: 85px; }
+.bot { color: #aaa6a0; }
+.champion { color: #ffda83; }
+.champion span { margin-left: 8px; }
+.error, .gambit-alert { color: #ff8f84; }
+.gambit-alert { animation: alert-pulse 1.2s infinite alternate; }
+@keyframes alert-pulse { to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .gambit-alert { animation: none; } }
+.arena { display: none; min-height: 300px; aspect-ratio: 16 / 8; position: relative; }
+.arena-visible { display: block; }

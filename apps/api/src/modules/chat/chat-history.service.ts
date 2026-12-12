@@ -55,7 +55,7 @@ export class TransientChatHistoryService {
     return (await this.redis.set(`chat:journal:dedupe:${characterId}:${key}`, '1', 'EX', 604800, 'NX')) === 'OK';
   }
 
-  async appendJournal(characterId: string, row: { id: string; channel: 'journal'; message: string; sentAt: string; severity?: 'success' | 'error' }): Promise<void> {
+  async appendJournal(characterId: string, row: { id: string; channel: 'journal'; message: string; sentAt: string; severity?: 'success' | 'error' | 'tournament' }): Promise<void> {
     const key = `chat:journal:${characterId}`;
     const serialized = JSON.stringify(row);
     await this.redis.multi().lpush(key, serialized).ltrim(key, 0, this.limit - 1).exec();
@@ -74,7 +74,7 @@ export class IdleJournalService {
   private readonly logger = new Logger(IdleJournalService.name);
   constructor(private readonly transientHistory: TransientChatHistoryService) {}
 
-  async record(characterId: string, message: string, dedupeKey?: string, severity: 'success' | 'error' = 'success'): Promise<void> {
+  async record(characterId: string, message: string, dedupeKey?: string, severity: 'success' | 'error' | 'tournament' = 'success'): Promise<void> {
     const clean = String(message ?? '').trim();
     if (!characterId || !clean) return;
     try {
