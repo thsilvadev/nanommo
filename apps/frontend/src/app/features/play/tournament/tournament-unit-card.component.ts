@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { LocaleService } from '../../../core/locale.service';
 import { CatalogService } from '../../../core/catalog.service';
 import { projectCombatTimers, type CombatTimer } from '../../../shared/combat-timers';
 import { CombatTimersComponent } from '../combat-timers.component';
@@ -18,9 +19,9 @@ interface TournamentUnit {
 }
 
 const slots = [
-  ['head', 'Cabeça', 'head'], ['body', 'Corpo', 'body'], ['cape', 'Capa', 'cape'], ['shoes', 'Botas', 'boots'],
-  ['mainHand', 'Mão principal', 'hand'], ['offHand', 'Mão secundária', 'hand'],
-  ['accessoryLeft', 'Acessório esquerdo', 'accessory'], ['accessoryRight', 'Acessório direito', 'accessory'],
+  ['head', 'Head', 'head'], ['body', 'Body', 'body'], ['cape', 'Cape', 'cape'], ['shoes', 'Boots', 'boots'],
+  ['mainHand', 'Main hand', 'hand'], ['offHand', 'Off hand', 'hand'],
+  ['accessoryLeft', 'Left accessory', 'accessory'], ['accessoryRight', 'Right accessory', 'accessory'],
 ] as const;
 
 @Component({
@@ -35,6 +36,7 @@ export class TournamentUnitCardComponent {
   readonly battle = input<ArenaBattle | null>(null);
   readonly now = input<(() => number) | null>(null);
   private readonly portraits = inject(TournamentPortraits);
+  protected readonly locale = inject(LocaleService);
   protected readonly catalog = inject(CatalogService);
   protected readonly portrait = signal<string | null>(null);
   protected readonly expanded = signal(true);
@@ -44,14 +46,14 @@ export class TournamentUnitCardComponent {
   protected readonly otherTimers = computed(() => this.timers().filter(timer => timer.kind !== 'skill'));
   protected readonly equipment = computed(() => slots.map(([id, label, icon]) => {
     const row = this.fighter().gear?.find(gear => gear.slot === id);
-    return { id, label, row, name: row ? this.catalog.itemName(row.itemId, row.instanceData) : 'Vazio',
+    return { id, label: this.locale.t(label), row, name: row ? this.catalog.itemName(row.itemId, row.instanceData) : this.locale.t('Empty'),
       icon: row ? this.catalog.itemIcon(row.itemId) : '/assets/ui/character-slots/' + icon + '.png', empty: !row };
   }));
   protected readonly weapons = computed(() => {
     const fighter = this.fighter();
     if (!fighter.gear) return fighter.main?.join(' / ') || '—';
     return fighter.gear.filter(gear => gear.slot === 'mainHand' || gear.slot === 'offHand')
-      .map(gear => this.catalog.itemName(gear.itemId, gear.instanceData)).join(' / ') || 'Desarmado';
+      .map(gear => this.catalog.itemName(gear.itemId, gear.instanceData)).join(' / ') || this.locale.t('Unarmed');
   });
   protected readonly skills = computed(() => (this.fighter().mastery ?? []).flatMap(row =>
     Object.entries(row.ranks).filter(([, rank]) => rank > 0).map(([id, rank]) => {

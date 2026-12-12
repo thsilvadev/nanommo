@@ -5,6 +5,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, Subscription, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { BrowserNotificationsService } from '../../../core/browser-notifications.service';
+import { GameSettingsComponent } from '../../../shared/game-settings.component';
+import { LocaleService } from '../../../core/locale.service';
+import { TournamentMusicService } from './tournament-music.service';
 import { GameAudioService } from '../../../shared/game-audio.service';
 import { LoginMusicService } from '../../../shared/login-music.service';
 import { ApiService } from '../../../core/api.service';
@@ -28,17 +31,18 @@ interface GearOption {
 }
 
 const GEAR_SLOTS = [
-  { id: 'head', label: 'Cabeça' }, { id: 'cape', label: 'Capa' },
-  { id: 'body', label: 'Corpo' }, { id: 'shoes', label: 'Botas' },
-  { id: 'mainHand', label: 'Mão principal' }, { id: 'offHand', label: 'Mão secundária' },
-  { id: 'accessoryLeft', label: 'Acessório esquerdo' }, { id: 'accessoryRight', label: 'Acessório direito' },
+  { id: 'head', label: 'Head' }, { id: 'cape', label: 'Cape' },
+  { id: 'body', label: 'Body' }, { id: 'shoes', label: 'Boots' },
+  { id: 'mainHand', label: 'Main hand' }, { id: 'offHand', label: 'Off hand' },
+  { id: 'accessoryLeft', label: 'Left accessory' }, { id: 'accessoryRight', label: 'Right accessory' },
 ] as const;
 const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';
 
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent, ArenaSceneComponent,
-    TournamentUnitCardComponent, TournamentVictoryComponent, TournamentBattleIntroComponent],
+    TournamentUnitCardComponent, TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent],
+  providers: [TournamentMusicService],
   templateUrl: './tournament.component.html',
   styleUrls: ['./tournament.component.css', './tournament-bracket.css'],
 })
@@ -46,6 +50,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private readonly destroyed$ = new Subject<void>();
   private readonly notifications = inject(BrowserNotificationsService);
   private readonly audio = inject(GameAudioService);
+  private readonly music = inject(TournamentMusicService);
+  protected readonly locale = inject(LocaleService);
   private readonly loginMusic = inject(LoginMusicService);
   private readonly api = inject(ApiService);
   readonly catalog = inject(CatalogService);
@@ -63,8 +69,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
   courtesy = ['', '', '', ''];
   protected readonly gearSlots = GEAR_SLOTS;
   protected readonly courtesySlots = [
-    { category: 'potions', label: 'Poção 1', uses: 4 }, { category: 'potions', label: 'Poção 2', uses: 4 },
-    { category: 'tonics', label: 'Tônico', uses: 1 }, { category: 'super_tonics', label: 'Super tônico', uses: 1 },
+    { category: 'potions', label: 'Potion 1', uses: 4 }, { category: 'potions', label: 'Potion 2', uses: 4 },
+    { category: 'tonics', label: 'Tonic', uses: 1 }, { category: 'super_tonics', label: 'Super tonic', uses: 1 },
   ];
   protected pickedSlot: string | null = null;
   protected openCourtesySlot: number | null = null;
@@ -120,7 +126,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     clearInterval(this.polling);
     this.playback?.suppressOnNextFrame();
     this.audio.setTournamentEffectsActive(!document.hidden && !!this.arena);
-    if (!document.hidden) {
+    if (document.hidden) this.music.setScene(null);
+    else {
       void this.refresh();
       this.polling = setInterval(() => void this.refresh(), TOURNAMENT_POLL_MS);
     }
@@ -157,10 +164,20 @@ export class TournamentComponent implements OnInit, OnDestroy {
           this.character.applyPatch({ soulTokens: next.balance, stateVersion: next.balanceVersion });
         }
       }
+      this.syncMusic();
       this.restorePreparation();
     } catch (error) {
       if (!this.destroyed && !this.state) this.showError(error);
     } finally { this.fetching = false; }
+  }
+
+  protected get celebrating(): boolean {
+    return this.state?.phase === 'celebration' && !!this.state.champion && !this.resultPending &&
+      this.state.match?.phase !== 'cancelled';
+  }
+
+  private syncMusic(): void {
+    this.music.setScene(!this.state?.enabled || document.hidden ? null : this.celebrating ? 'champions' : 'radio');
   }
 
   protected get resultPending(): boolean {
@@ -354,10 +371,10 @@ export class TournamentComponent implements OnInit, OnDestroy {
         ? match.winner === 'a' ? match.sideA : match.sideB : null;
     };
     return [
-      { title: 'Quartas de final', pairs: [0, 1, 2, 3].map(index => [this.colors[index * 2], this.colors[index * 2 + 1]]) },
-      { title: 'Semifinais', pairs: [[winner(0), winner(1)], [winner(2), winner(3)]] },
-      { title: 'Final', pairs: [[winner(4), winner(5)]] },
-      ...(this.state?.defending ? [{ title: 'Defesa do título', pairs: [[winner(6), 'idle-lords']] }] : []),
+      { title: this.locale.t('Quarterfinals'), pairs: [0, 1, 2, 3].map(index => [this.colors[index * 2], this.colors[index * 2 + 1]]) },
+      { title: this.locale.t('Semifinals'), pairs: [[winner(0), winner(1)], [winner(2), winner(3)]] },
+      { title: this.locale.t('Final'), pairs: [[winner(4), winner(5)]] },
+      ...(this.state?.defending ? [{ title: this.locale.t('Title defense'), pairs: [[winner(6), 'idle-lords']] }] : []),
     ].map((round, column) => ({
       title: round.title,
       matches: round.pairs.map((pair, index) => {

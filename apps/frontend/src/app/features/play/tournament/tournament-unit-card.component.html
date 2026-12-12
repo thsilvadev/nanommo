@@ -6,7 +6,7 @@
   <span class="identity">
     <strong [class.bot]="fighter().kind === 'bot'">{{ fighter().name }}</strong>
     <span class="weapon"> – {{ weapons() }}</span>
-    @if (fighter().locked) { <small>Confirmado</small> }
+    @if (fighter().locked) { <small>{{locale.t('Confirmed')}}</small> }
   </span>
 </ng-template>
 @if (!readOnly() && !focused() && fighter().gear) {
@@ -24,7 +24,7 @@
       </dl>
     }
     @if (fighter().gear) {
-      <div class="icons" aria-label="Equipamento">
+      <div class="icons" [attr.aria-label]="locale.t('Equipment')">
         @for (slot of equipment(); track slot.id) {
           <span class="icon" [attr.data-slot]="slot.id" [attr.tabindex]="!readOnly() && slot.row ? 0 : null" [class.empty]="slot.empty">
             <img [src]="slot.icon" [alt]="slot.label + ' · ' + slot.name">
@@ -36,7 +36,7 @@
       </div>
     }
     @if (courtesy().length) {
-      <div class="icons" aria-label="Consumíveis por batalha">
+      <div class="icons" [attr.aria-label]="locale.t('Consumables per battle')">
         @for (item of courtesy(); track $index) {
           <span class="icon" [attr.tabindex]="readOnly() ? null : 0"><img [src]="item.icon" [alt]="item.name"><b>×{{item.uses}}</b>
             @if (!readOnly()) {
@@ -47,13 +47,13 @@
       </div>
     }
     @if (skills().length) {
-      <div class="icons skills" aria-label="Habilidades">
+      <div class="icons skills" [attr.aria-label]="locale.t('Skills')">
         @for (skill of skills(); track skill.id) {
           <span class="icon" [attr.data-skill]="skill.id" [attr.tabindex]="!readOnly() && skill.definition ? 0 : null">
             <img [src]="'/assets/ui/skill-icons/' + skill.id + '.svg'" [alt]="skill.name">
             @if (skillTimers().get(skill.id); as cooldown) {
               <i class="shade" [style.height.%]="cooldown.fraction * 100" aria-hidden="true"></i>
-              <small class="remaining" aria-label="Tempo de recarga">{{ cooldown.seconds }}s</small>
+              <small class="remaining" [attr.aria-label]="locale.t('Cooldown')">{{ cooldown.seconds }}s</small>
             }
             <b>{{ skill.rank }}</b>
             @if (!readOnly() && skill.definition) {
