@@ -50,7 +50,7 @@ interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number;
 
 /** One actor's recorded state after an event: everything a pose needs, computed once per battle. */
 interface StatePoint { t: number; hp: number; sp: number; effects: ArenaEffect[]; deadAtMs: number | null }
-interface ActorIndex { steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
+interface ActorIndex { firstDeath: number | null; steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
 interface BattleIndex { actors: Map<string, ActorIndex> }
 const indices = new WeakMap<ArenaBattle, BattleIndex>();
 
@@ -60,7 +60,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
   if (index) return index;
   const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
   index = { actors: new Map() };
-  for (const def of battle.actors) index.actors.set(def.id, { steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
+  for (const def of battle.actors) index.actors.set(def.id, { firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
   const running = new Map(battle.actors.map((def) => [def.id, { effects: [] as ArenaEffect[], dead: null as number | null }]));
   for (const e of battle.events) {
     const t = timeOf(e.tick);
@@ -72,6 +72,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
       if (!actor || !run) continue;
       run.effects = effectsOf(state.statusEffects ?? [], run.effects, t, timeOf);
       run.dead = state.hp <= 0 ? run.dead ?? t : null;
+      actor.firstDeath ??= run.dead;
       actor.states.push({ t, hp: state.hp, sp: state.sp, effects: run.effects, deadAtMs: run.dead });
     }
   }
@@ -124,7 +125,7 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
     const point = actor.states[lastAtOrBefore(actor.states, nowMs)];
     const hp = point?.hp ?? def.hp, sp = point?.sp ?? def.sp;
     const deadAtMs = point?.deadAtMs ?? null;
-    const firstDeath = firstDeathMs(actor);
+    const firstDeath = actor.firstDeath;
     // Revived since: it stands (or walks) on its own recorded cells again.
     const tail = firstDeath !== null && nowMs >= firstDeath && deadAtMs === null ? null : walkOnBeforeDeath(actor, firstDeath, nowMs);
     if (tail) { column += tail.column; row += tail.row; moving = tail.moving; }
@@ -153,11 +154,6 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
     }
     return { id: def.id, column, row, facing, moving, hp, sp, statuses, statusSinceMs, effects, deadAtMs, fleeing };
   });
-}
-
-/** When the actor first went down (null: never). */
-function firstDeathMs(actor: ActorIndex): number | null {
-  return actor.states.find((s) => s.deadAtMs !== null)?.deadAtMs ?? null;
 }
 
 /**
