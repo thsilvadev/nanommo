@@ -252,13 +252,14 @@ class ArenaRuntime implements ArenaRuntimeHandle {
 
   /** Effects of this instant, placed on the bodies as they were just drawn (after the camera: quads face it). */
   private updateVfx(scene: ArenaSceneFrame, nowMs: number): void {
-    const facing = new Map(scene.frame.actors.map((a) => [a.id, a.facing]));
+    const poses = new Map(scene.frame.actors.map(actor => [actor.id, actor]));
     const frame = emitVfx({
       cues: scene.frame.vfx, actors: scene.frame.actors, nowMs,
       world: {
         body: (id): VfxBody | null => {
           const view = this.views.get(id);
-          return view ? { hands: view.visual.kind === 'character', x: view.object3d.position.x, z: view.object3d.position.z, facing: facing.get(id) ?? 1, feet: view.feetHeight(), head: view.headHeight(), aim: view.aimHeight() } : null;
+          const pose = poses.get(id);
+          return view ? { hands: view.visual.kind === 'character', x: view.object3d.position.x, z: view.object3d.position.z, facing: pose?.facing ?? 1, headingRad: pose?.headingRad, feet: view.feetHeight(), head: view.headHeight(), aim: view.aimHeight() } : null;
         },
         cell: (cell) => cellToWorld({ row: cell.row, column: cell.column + scene.origin }),
       },

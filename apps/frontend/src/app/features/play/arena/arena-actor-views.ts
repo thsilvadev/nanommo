@@ -213,7 +213,7 @@ export class ArenaActorView {
 
   update(frame: ArenaActorFrame, nowMs: number, feedback: ArenaFeedback[]): void {
     if (this.pending?.ready) this.commit();
-    const yaw = frame.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const yaw = frame.headingRad ?? frame.facing * Math.PI / 2;
     this.posable.drive(frame.anim, nowMs, yaw);
     const exit = frame.exit ?? 0;
     this.hover = arenaHoverM(this.visual.kind === 'character' ? null : this.visual.monsterId, frame.deadAtMs, nowMs);

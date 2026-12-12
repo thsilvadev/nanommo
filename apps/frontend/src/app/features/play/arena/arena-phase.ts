@@ -214,7 +214,7 @@ function battleScene(input: ArenaTimelineInput, battle: ArenaBattle, offset: num
     frame.actors = frame.actors.map((a) => {
       const def = battle.actors.find((d) => d.id === a.id)!;
       const from = def.team === 'a' ? formation.get(a.id) ?? { row: def.start.row, column: def.start.column + offset } : { row: def.start.row, column: ARENA_RUN_IN_FROM_COLUMN + offset };
-      return f < 1 ? { ...a, column: lerp(from.column, a.column, f), row: lerp(from.row, a.row, f), facing: facingTo(from.column, a.column, a.facing), anim: { ...a.anim, base: 'Sprint' } } : a;
+      return f < 1 ? { ...a, column: lerp(from.column, a.column, f), row: lerp(from.row, a.row, f), facing: facingTo(from.column, a.column, a.facing), headingRad: undefined, anim: { ...a.anim, base: 'Sprint' } } : a;
     });
   }
   return { phase: 'battle', scroll: 0, frame, fade: 0, hud: true, battleId: battle.id, origin: offset };
@@ -235,7 +235,7 @@ function outroScene(input: ArenaTimelineInput, walk: Walk, battle: ArenaBattle, 
     const slot = input.party.findIndex((m) => m.id === a.id);
     if (def.team === 'a' && slot >= 0 && a.deadAtMs === null) {
       const running = catchingUp(walk, a.id, input.nowMs);
-      return { ...a, column: walkColumnOf(walk, a.id, input.nowMs), row: lerp(a.row, cells[slot].row, ease(f)), facing: 1, moving: 'walk', cast: null, anim: { base: running ? 'Sprint' : 'Walk' } };
+      return { ...a, column: walkColumnOf(walk, a.id, input.nowMs), row: lerp(a.row, cells[slot].row, ease(f)), facing: 1, headingRad: undefined, moving: 'walk', cast: null, anim: { base: running ? 'Sprint' : 'Walk' } };
     }
     return { ...a, exit: f, cast: null };
   });

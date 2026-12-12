@@ -81,14 +81,14 @@ function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => nu
   const out: Action[] = [];
   let open: { tick: number; skillId: string; resolvesAtTick: number | null } | null = null;
   for (const e of battle.events) {
-    if (e.actorId !== id) continue;
-    if (e.action === 'cast_start') {
-      open = { tick: e.tick, skillId: String(e.payload['skillId'] ?? ''), resolvesAtTick: Number.isFinite(Number(e.payload['resolvesAtTick'])) ? Number(e.payload['resolvesAtTick']) : null };
-      continue;
-    }
-    if (e.action === 'cast_fizzle') {
+    if (e.actorId !== id && e.action !== 'tournament_restart') continue;
+    if (e.action === 'cast_fizzle' || e.action === 'ko' || e.action === 'tournament_restart') {
       if (open && open.tick < e.tick) out.push({ startsAtMs: timeOf(open.tick), strikesAtMs: timeOf(e.tick), casts: true, strikes: false, skillId: open.skillId, attack: false, targetId: null });
       open = null;
+      continue;
+    }
+    if (e.action === 'cast_start') {
+      open = { tick: e.tick, skillId: String(e.payload['skillId'] ?? ''), resolvesAtTick: Number.isFinite(Number(e.payload['resolvesAtTick'])) ? Number(e.payload['resolvesAtTick']) : null };
       continue;
     }
     if (!STRIKES.has(e.action)) continue;

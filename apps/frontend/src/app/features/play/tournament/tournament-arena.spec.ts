@@ -54,6 +54,18 @@ describe('tournament arena', () => {
     expect(item.actors.find(actor => actor.id === 'knight')?.effects?.some(effect => effect.id === 'burn')).toBeTrue();
   });
 
+  it('uses the restored formation when sudden death resets the fighters', () => {
+    const log = [
+      event(1, 'knight', 'archer', 'move', { from: { row: 1, column: 1 }, to: { row: 1, column: 2 } }),
+      event(2, 'knight', 'archer', 'cast_start', { skillId: 'fire_ball', resolvesAtTick: 10 }),
+      { ...event(8, 'knight', 'archer', 'tournament_restart', {}),
+        actorStates: { knight: { hp: 100, sp: 20, position: { row: 1, column: 1 } } } },
+    ];
+    const frame = tournamentFrame(build(), log, now + 4100).scene.frame;
+    expect(frame.actors.find(a => a.id === 'knight')?.column).toBe(1);
+    expect(frame.actors.find(a => a.id === 'knight')?.cast).toBeNull();
+  });
+
   it('keeps targets, critical, miss, heal and death feedback in the PvP projection', () => {
     const frame = tournamentFrame(build(), events, now + 3000).scene.frame;
     expect(frame.feedback.map(f => [f.targetId, f.style, f.text])).toEqual([
