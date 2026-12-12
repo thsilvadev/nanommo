@@ -29,7 +29,8 @@ azul. Ele pediu etapas deployáveis e a implementação inteira sem perguntas; e
 cena). O runtime troca `plainFloor` por `stadium`.
 
 - Topo do ringue em y = 0: 12 × 12 lajotas de 2,4 m, alinhadas às células do grid 10 × 10 com uma de borda.
-- Câmera fixa e centrada, 20° de inclinação, com a imagem deslocada para baixo para o salão caber em cima. Abre se
+- Câmera fixa e centrada, 17° de inclinação, com a imagem deslocada para baixo o quanto o chat permitir, para o
+  salão caber em cima. Abre se
   um lutador sair do quadro. Zoom, giro e teclas de foco continuam; girando, a câmera não entra nas arquibancadas.
 - Sombras do cenário calculadas uma única vez (nada ali se move). A plateia se mexe no vertex shader.
 

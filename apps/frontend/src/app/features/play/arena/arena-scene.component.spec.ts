@@ -7,7 +7,8 @@ import { LocaleService } from '../../../core/locale.service';
 import { PartyStore } from '../../../core/party.store';
 import { ServerClockService } from '../../../core/server-clock.service';
 import { ArenaFeedbackOwner } from './arena-feedback-owner.service';
-import { ARENA_SCENE_ENV, ArenaSceneComponent } from './arena-scene.component';
+import { ARENA_SCENE_ENV, ArenaSceneComponent, type ArenaSpectatorSource } from './arena-scene.component';
+import { STADIUM_PITCH_DEG } from './stadium/stadium-camera';
 import { ArenaMonsterWarmup } from './arena-monster-warmup.service';
 import type { ArenaFrameSource, ArenaRuntimeHandle } from './arena-runtime';
 import { SOLO_V2_ENTRY } from './fixtures/solo-v2.fixture';
@@ -31,12 +32,13 @@ describe('ArenaSceneComponent', () => {
   };
   let views: Array<{ focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number }> = [];
   let sceneryReady = true;
+  let inStadium = false;
 
-  async function mount(isActive = true) {
+  async function mount(isActive = true, spectator: ArenaSpectatorSource | null = null) {
     TestBed.configureTestingModule({
       imports: [ArenaSceneComponent],
       providers: [
-        { provide: ARENA_SCENE_ENV, useValue: { webglAvailable: () => true, createRuntime: async (_: HTMLElement, init: { onContextLost: () => void }) => { lost = init.onContextLost; return fake; } } },
+        { provide: ARENA_SCENE_ENV, useValue: { webglAvailable: () => true, createRuntime: async (_: HTMLElement, init: { onContextLost: () => void; stadium?: boolean }) => { lost = init.onContextLost; inStadium = !!init.stadium; return fake; } } },
         { provide: CharacterStore, useValue: { character: (characterState = signal<any>({ id: 'char-self', selectedEmblem: 'pre_alpha', currentMapId: 'map_green_grounds_2', appearance: defaultAppearance(), sex: 'male', heightCm: 181, dominantHand: 'right', gatheringCycle: { cycleIndex: 3 } })) } },
         { provide: InventoryStore, useValue: { equipment: signal([{ slot: 'mainHand', itemId: 'equip_bow_t1' }]) } },
         { provide: BattleStore, useValue: { queue: signal([SOLO_V2_ENTRY]), lastResolved: signal(null), recentResolved: signal([]) } },
@@ -49,6 +51,7 @@ describe('ArenaSceneComponent', () => {
     });
     const fixture = TestBed.createComponent(ArenaSceneComponent);
     fixture.componentRef.setInput('active', isActive);
+    fixture.componentRef.setInput('spectator', spectator);
     fixture.componentRef.setInput('mapId', 'map_green_grounds_2');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -204,6 +207,20 @@ describe('ArenaSceneComponent', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true }));
     expect(views.length).toBe(count);
     input.remove();
+    fixture.destroy();
+  });
+
+  it('a spectator watches from the stadium camera, and zooming all the way out goes back to it', async () => {
+    views = [];
+    const fixture = await mount(true, { now: () => now, frame: () => null });
+    expect(inStadium).toBeTrue();
+    expect(views[0]).toEqual(jasmine.objectContaining({ zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG }));
+    const stage = fixture.nativeElement.querySelector('.arena-stage') as HTMLElement;
+    stage.dispatchEvent(new PointerEvent('pointerdown', { button: 0, pointerId: 1, clientX: 100, clientY: 100 }));
+    stage.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 40, clientY: 160 }));
+    expect(views[views.length - 1].pitchDeg).not.toBe(STADIUM_PITCH_DEG);
+    for (let i = 0; i < 6; i++) stage.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }));
+    expect(views[views.length - 1]).toEqual(jasmine.objectContaining({ zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG }));
     fixture.destroy();
   });
 

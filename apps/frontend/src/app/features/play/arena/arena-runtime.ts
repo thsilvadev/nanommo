@@ -15,7 +15,7 @@ import { ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, cellToWorld, frameCells, 
 import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
 import { ArenaScenery, arenaLight } from './arena-scenery';
-import { STADIUM_LENS_SHIFT, insideStadium, stadiumFrame } from './stadium/stadium-camera';
+import { insideStadium, stadiumFrame } from './stadium/stadium-camera';
 import { STADIUM_BACKGROUND, TournamentStadium } from './stadium/tournament-stadium';
 import { VfxLayer } from './vfx/vfx-layer';
 import { emitVfx, type VfxBody } from './vfx/vfx-quads';
@@ -86,7 +86,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private disposed = false;
   private lastMs: number | null = null;
   /** Camera framing: follows `target` smoothly; re-aimed per battle, and outwards when someone leaves the frame. */
-  private cam = { key: '', lens: STADIUM_LENS_SHIFT, at: { x: 0, z: 0, d: 30 }, target: { x: 0, z: 0, d: 30 } };
+  private cam = { key: '', at: { x: 0, z: 0, d: 30, lens: 0 }, target: { x: 0, z: 0, d: 30, lens: 0 } };
   private readonly now: () => number;
   private warmRun = 0;
 
@@ -273,22 +273,23 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private updateCamera(scene: ArenaSceneFrame, dtMs: number): void {
     const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
-    const framed = this.stadium
-      ? stadiumFrame(cells, { width: Math.max(1, this.host.clientWidth), height: Math.max(1, this.host.clientHeight) })
-      : frameCells(cells, this.camera.aspect, scene.origin);
+    const shot = this.stadium ? stadiumFrame(cells, { width: Math.max(1, this.host.clientWidth), height: Math.max(1, this.host.clientHeight) }) : null;
+    const framed = shot ?? frameCells(cells, this.camera.aspect, scene.origin);
     // The player's zoom: towards the focused fighter, or their own character when that one is down.
     const focused = living.find((a) => a.id === this.view.focusId) ?? living.find((a) => a.id === this.view.selfId) ?? null;
     const zoomed = this.view.zoom > 0 && !!focused;
     const want = zoomed ? zoomedFrame(framed, cellToWorld(focused!), this.view.zoom) : framed;
+    // Zoomed in, the focused fighter comes to the middle of the picture.
+    const lens = (shot?.lens ?? 0) * (1 - this.view.zoom);
     const battle = scene.phase === 'battle' || scene.phase === 'wipe';
     const key = battle ? `battle:${scene.battleId}` : 'walk';
     const first = this.cam.key === '';
     if (key !== this.cam.key || !battle || zoomed) {
       // Walking, entering, leaving: follow the ideal frame. A new battle: aim at its frame.
-      this.cam.target = { x: want.targetX, z: want.targetZ, d: want.distance };
-    } else if (want.distance > this.cam.target.d * 1.04) {
+      this.cam.target = { x: want.targetX, z: want.targetZ, d: want.distance, lens };
+    } else if (want.distance > this.cam.target.d * 1.04 || lens < this.cam.target.lens - 0.02) {
       // Someone left the frame during the battle: open up, never close in.
-      this.cam.target = { x: want.targetX, z: want.targetZ, d: want.distance };
+      this.cam.target = { x: want.targetX, z: want.targetZ, d: want.distance, lens };
     }
     this.cam.key = key;
     if (first) this.cam.at = { ...this.cam.target };
@@ -296,13 +297,12 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const k = 1 - Math.exp(-dtMs / CAMERA_FOLLOW_MS);
     const at = this.cam.at, to = this.cam.target;
     at.x += (to.x - at.x) * k; at.z += (to.z - at.z) * k; at.d += (to.d - at.d) * k;
-    // Zoomed in, the focused fighter comes to the middle of the picture.
-    this.cam.lens += (STADIUM_LENS_SHIFT * (1 - this.view.zoom) - this.cam.lens) * k;
+    at.lens += (to.lens - at.lens) * k;
     const { position: orbit, lookAt } = orbitCamera(at, this.view.yawDeg, this.view.pitchDeg);
     const position = this.stadium ? insideStadium(orbit, lookAt) : orbit;
     this.camera.position.set(position.x, position.y, position.z);
     this.camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
-    if (this.stadium) this.shiftLens(this.cam.lens);
+    if (this.stadium) this.shiftLens(at.lens);
   }
 
   /** Slides the picture down by `shift` of half its height without tilting the camera. */

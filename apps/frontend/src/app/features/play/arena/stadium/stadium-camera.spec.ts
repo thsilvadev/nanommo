@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ARENA_CAMERA_FOV_DEG, cellToWorld, orbitCamera } from '../arena-camera';
-import { STADIUM_LENS_SHIFT, STADIUM_PITCH_DEG, insideStadium, stadiumFrame } from './stadium-camera';
+import { STADIUM_PITCH_DEG, insideStadium, stadiumChatCover, stadiumFrame } from './stadium-camera';
 import { STAND_X } from './stadium-layout';
 
 function project(cell: { row: number; column: number }, y: number, size: { width: number; height: number }, cells = [cell]) {
@@ -12,13 +12,13 @@ function project(cell: { row: number; column: number }, y: number, size: { width
   camera.updateMatrixWorld();
   const at = cellToWorld(cell);
   const p = new THREE.Vector3(at.x, y, at.z).project(camera);
-  return { x: p.x, y: p.y - STADIUM_LENS_SHIFT };
+  return { x: p.x, y: p.y - frame.lens };
 }
 
 describe('stadium camera', () => {
   for (const size of [{ width: 1850, height: 845 }, { width: 1280, height: 620 }, { width: 900, height: 900 }, { width: 390, height: 700 }]) {
     it(`keeps fighters clear of the edges and of the chat at ${size.width}×${size.height}`, () => {
-      const chatTop = -1 + 2 * Math.min(0.24, 176 / size.height);
+      const chatTop = -1 + 2 * stadiumChatCover(size.height);
       for (const cell of [{ row: 0, column: 0 }, { row: 7, column: 9 }, { row: 9, column: 5 }, { row: 9, column: 0 }]) {
         const feet = project(cell, 0, size), head = project(cell, 2.6, size);
         expect(feet.y).withContext(JSON.stringify(cell)).toBeGreaterThanOrEqual(chatTop - 1e-6);
