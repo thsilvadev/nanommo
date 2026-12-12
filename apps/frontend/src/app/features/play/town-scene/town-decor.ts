@@ -209,7 +209,9 @@ function skirtMesh(def: TownSceneDef): THREE.Mesh {
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) {
     if (xs[i] >= 0 && xs[i + 1] <= w && zs[j] >= 0 && zs[j + 1] <= h) continue; // the walkable square
     // (x0,z0) → (x0,z1) → (x1,z0) winds facing +y.
-    index.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+    // With painted regions the quads split along x = z (their borders run that way at the square's corners).
+    if (regions.length) index.push(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i, j), at(i + 1, j + 1), at(i + 1, j));
+    else index.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -237,9 +239,10 @@ function skirtMesh(def: TownSceneDef): THREE.Mesh {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSkirtFade = skirtFade;${hasRegions ? '\nvSkirtRegion = skirtRegion;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform vec3 skirtFadeColor;\nuniform float skirtBaseLuma;\nvarying float vSkirtFade;${hasRegions ? '\nvarying vec4 vSkirtRegion;' : ''}`)
+      // A painted region keeps its own colour out to the skirt's edge (the scene fog still takes the distance).
       .replace('#include <map_fragment>', `#include <map_fragment>${hasRegions
-        ? '\nfloat skirtLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vSkirtRegion.rgb * clamp(0.75 + 0.25 * skirtLuma / skirtBaseLuma, 0.6, 1.25), vSkirtRegion.a);'
-        : ''}\ndiffuseColor.rgb = mix(diffuseColor.rgb, skirtFadeColor, vSkirtFade);`);
+        ? '\nfloat skirtLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\nvec3 skirtPainted = vSkirtRegion.rgb * clamp(0.75 + 0.25 * skirtLuma / skirtBaseLuma, 0.6, 1.25);'
+        : ''}\ndiffuseColor.rgb = mix(diffuseColor.rgb, skirtFadeColor, vSkirtFade);${hasRegions ? '\ndiffuseColor.rgb = mix(diffuseColor.rgb, skirtPainted, vSkirtRegion.a);' : ''}`);
   };
   material.customProgramCacheKey = () => (hasRegions ? 'town-skirt-regions' : 'town-skirt');
   if (skirt.ground.pattern === 'meadow') applyMeadow(material, TOWN_MEADOW, { worldSpace: true });

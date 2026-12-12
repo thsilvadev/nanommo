@@ -239,7 +239,9 @@ describe('buildTownWorld: Sierra furniture and house fronts', () => {
 
 describe('buildTownWorld: Caelum walls, banners, stone houses and the fountain', () => {
   const worldVerts = (o: THREE.Object3D) => {
-    o.updateMatrixWorld(true);
+    let top = o;
+    while (top.parent) top = top.parent;
+    top.updateMatrixWorld(true);
     const out: THREE.Vector3[] = [];
     o.traverse(c => {
       const m = c as THREE.Mesh;
@@ -261,6 +263,22 @@ describe('buildTownWorld: Caelum walls, banners, stone houses and the fountain',
       expect(box.max.z - box.min.z).toBeGreaterThan(60);
       expect(world.group.getObjectByName('wall-tower')).withContext('towers').toBeDefined();
     } finally { world.dispose(); }
+  });
+
+  it('towers: true puts a tower at both ends, \'end\' only at the +length end', () => {
+    const towerZs = (towers: TownObstacle['towers']) => {
+      const world = buildTownWorld(def([{ kind: 'city_wall', x: 3, z: 36, w: 6, d: 72, height: 14, towers }]));
+      try {
+        world.group.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(world.group.getObjectByName('wall-tower')!);
+        return [box.min.z, box.max.z];
+      } finally { world.dispose(); }
+    };
+    const both = towerZs(true), end = towerZs('end');
+    expect(both[0]).toBeLessThan(10);
+    expect(both[1]).toBeGreaterThan(62);
+    expect(end[0]).toBeGreaterThan(60);
+    expect(end[1]).toBeGreaterThan(70);
   });
 
   it('merlons stand on the outer edge of the wall (away from the town centre)', () => {

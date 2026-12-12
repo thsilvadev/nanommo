@@ -199,7 +199,8 @@ test('Caelum kinds: city_wall blocks its rect, parapet <= 1.5 m, banner accepted
   assert.match(withObstacles([{ kind: 'parapet', x: 6, z: 3, r: 1, height: 1 }]).join('\n'), /parapet/);
   assert.match(withObstacles([{ kind: 'city_wall', x: 6, z: 3, r: 1, height: 14 }]).join('\n'), /city_wall/);
   assert.match(withObstacles([{ kind: 'banner', x: 3, z: 3, variant: 'blue' }]).join('\n'), /invalid obstacle/);
-  assert.deepStrictEqual(withObstacles([{ kind: 'city_wall', x: 6, z: 3, w: 4, d: 1, height: 14, variant: 'gate' }]), []);
+  assert.deepStrictEqual(withObstacles([{ kind: 'city_wall', x: 6, z: 3, w: 4, d: 1, height: 14, variant: 'gate', towers: 'end' }]), []);
+  assert.match(withObstacles([{ kind: 'city_wall', x: 6, z: 3, w: 4, d: 1, height: 14, towers: 'middle' }]).join('\n'), /invalid obstacle/);
   assert.match(withObstacles([{ kind: 'city_wall', x: 6, z: 3, w: 4, d: 1, height: 14, variant: 'door' }]).join('\n'), /invalid obstacle/);
   const nav = new TownNav({ size: { w: 72, h: 72 }, obstacles: [{ kind: 'city_wall', x: 3, z: 36, w: 6, d: 72, height: 14, towers: true }, { kind: 'banner', x: 40.5, z: 40.5, height: 5 }] });
   for (let z = 0; z < 72; z += 7) for (const x of [0, 2, 5]) assert.equal(nav.blocked(x, z), true, `wall ${x},${z}`);

@@ -996,7 +996,7 @@ function pineGeometry(): THREE.BufferGeometry {
       if (n.y < -0.5) return [0.1, 0.16, 0.12];
       if (t > 0.55 || (n.y > 0.55 && t > 0.3)) return snow;
       const k = 0.85 + 0.15 * Math.max(0, n.z);
-      return [0.13 * k, 0.27 * k, 0.19 * k];
+      return [0.035 * k, 0.11 * k, 0.06 * k];
     }));
   }
   return mergedParts(parts);
@@ -1008,7 +1008,7 @@ function pineGeometry(): THREE.BufferGeometry {
  */
 function shackGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const grey: [number, number, number] = [0.36, 0.32, 0.27], dark: [number, number, number] = [0.24, 0.21, 0.18];
+  const grey: [number, number, number] = [0.15, 0.12, 0.09], dark: [number, number, number] = [0.08, 0.065, 0.05];
   const W = 5, D = 3.4, H = 2.4;
   // Corner and middle posts.
   for (const [x, z, h] of [[-W / 2, -D / 2, H], [W / 2, -D / 2, H], [-W / 2, D / 2, H], [W / 2, D / 2, 1.3], [0, -D / 2, H], [0, D / 2, H]]) {
@@ -1028,7 +1028,7 @@ function shackGeometry(): THREE.BufferGeometry {
   // Roof: the back half whole, the front half sagging in, both of rough boards.
   const back = placed(new THREE.BoxGeometry(W + 0.4, 0.08, D / 2 + 0.4), 0, H + 0.35, -D / 4 - 0.1, 0.38);
   const front = placed(new THREE.BoxGeometry(W * 0.7, 0.08, D / 2 + 0.3), -W * 0.12, H - 0.2, D / 4 + 0.1, -0.75, 0, 0.18);
-  parts.push(woodRgb(back, [0.3, 0.27, 0.24]), woodRgb(front, [0.28, 0.25, 0.22]));
+  parts.push(woodRgb(back, [0.055, 0.048, 0.04]), woodRgb(front, [0.05, 0.043, 0.036]));
   // Fallen planks.
   for (const [x, z, ry] of [[W / 2 + 0.6, 0.6, 0.4], [W / 2 + 0.3, 1.4, -0.9], [-0.8, D / 2 + 0.7, 1.4]]) {
     parts.push(woodRgb(placed(new THREE.BoxGeometry(1.8, 0.05, 0.3), x, 0.03, z, 0, ry), grey, 0.8));
@@ -1039,8 +1039,9 @@ function shackGeometry(): THREE.BufferGeometry {
 /** A black mud pond (about 3 × 2.2 m): a flat, irregular disc just above the ground, a glossy streak, a dull rim. */
 function mudpondGeometry(): THREE.BufferGeometry {
   const verts: number[] = [], colors: number[] = [], n = 18;
-  const ring = (k: number, s: number, y: number) => { const a = (k / n) * Math.PI * 2, r = 1.5 * s * (0.82 + 0.18 * Math.sin(k * 2.1 + 0.4) + 0.06 * Math.sin(k * 5.3)); return [Math.cos(a) * r, y, Math.sin(a) * r * 0.74]; };
-  const rim: [number, number, number] = [0.22, 0.18, 0.14], mud: [number, number, number] = [0.05, 0.05, 0.06], shine: [number, number, number] = [0.3, 0.32, 0.36];
+  // A smooth, lopsided outline (low harmonics only: no star points).
+  const ring = (k: number, s: number, y: number) => { const a = (k / n) * Math.PI * 2, r = 1.5 * s * (0.86 + 0.1 * Math.sin(2 * a + 0.4) + 0.06 * Math.sin(3 * a + 1.7)); return [Math.cos(a) * r, y, Math.sin(a) * r * 0.74]; };
+  const rim: [number, number, number] = [0.07, 0.055, 0.04], mud: [number, number, number] = [0.02, 0.02, 0.025], shine: [number, number, number] = [0.07, 0.075, 0.09];
   for (let k = 0; k < n; k++) {
     const k1 = (k + 1) % n;
     const glossy = k >= 3 && k <= 5;

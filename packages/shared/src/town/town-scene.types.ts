@@ -51,8 +51,8 @@ export interface TownObstacle {
   front?: TownStairsSide;
   /** `house`: flower boxes under the windows. */
   flowerBoxes?: boolean;
-  /** `city_wall`: round towers at both ends. */
-  towers?: boolean;
+  /** `city_wall`: round towers at both ends (true), or only at the start (-length) or end (+length) of its long axis. */
+  towers?: boolean | 'start' | 'end';
 }
 
 export const TOWN_TABLE_SET_VARIANTS = ['tavern', 'bistro'] as const;

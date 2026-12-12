@@ -46,10 +46,11 @@ const rect = (kind, sx, sy, w, d, extra = {}) => obstacles.push({ kind, ...W(sx,
 const circle = (kind, sx, sy, extra = {}) => obstacles.push({ kind, ...W(sx, sy), ...extra });
 
 // High walls (world-aligned rects) and the gatehouse at the top corner, where the avenue ends.
-obstacles.push({ kind: 'city_wall', x: WALL_T / 2, z: 36, w: WALL_T, d: 72, height: WALL_H, towers: true });
-obstacles.push({ kind: 'city_wall', x: 36 + WALL_T / 2, z: WALL_T / 2, w: 72 - WALL_T, d: WALL_T, height: WALL_H, towers: true });
+obstacles.push({ kind: 'city_wall', x: WALL_T / 2, z: 36, w: WALL_T, d: 72, height: WALL_H, towers: 'end' });
+obstacles.push({ kind: 'city_wall', x: 36 + WALL_T / 2, z: WALL_T / 2, w: 72 - WALL_T, d: WALL_T, height: WALL_H, towers: 'end' });
 const TOP = -36 * Math.SQRT2; // screen sy of the top corner
-rect('city_wall', 0, TOP + 6, 18, 7, { height: 18, towers: true, variant: 'gate' });
+// Long enough that its towers flank the gate instead of covering it.
+rect('city_wall', 0, TOP + 6, 28, 7, { height: 18, towers: true, variant: 'gate' });
 // Low parapet, a gap at the bottom corner between two gate posts.
 const GAP = 6;
 obstacles.push({ kind: 'parapet', x: 72 - PARAPET_T / 2, z: (WALL_T + 72 - GAP) / 2, w: PARAPET_T, d: 72 - GAP - WALL_T, height: 1.2 });
@@ -162,22 +163,21 @@ const WASTE = [[72, -E], [72 + E, -E], [72 + E, 72 + E], [72, 72]];
 const zones = [
   { id: 'snow_pines', shape: { poly: [[-E, 74], [70, 74], [70 + E, 74 + E], [-E, 72 + E]] }, seed: 'caelum:snow', scatter: [
     { kind: 'pine', density: 0.012, scale: [0.8, 1.35], minGap: 3.2 },
-    { kind: 'snow', density: 0.03, scale: [1.5, 3.5], minGap: 1.5, tint: '#f4f7fb' },
+    { kind: 'snow', density: 0.03, scale: [1.5, 3.5], minGap: 1.5, tint: '#d3dbe6' },
     { kind: 'rock', density: 0.002, scale: [0.8, 1.6], minGap: 5, tint: '#d8dde4' },
   ] },
   { id: 'waste', shape: { poly: [[74, -E], [74 + E, -E], [74 + E, 70 + E], [74, 70]] }, seed: 'caelum:waste', scatter: [
     { kind: 'mudpond', density: 0.004, scale: [0.9, 1.8], minGap: 5 },
     { kind: 'deadtree', density: 0.003, scale: [0.9, 1.4], minGap: 6, tint: '#6a5a4a' },
     { kind: 'crag', density: 0.0015, scale: [0.8, 1.5], minGap: 8, tint: '#5a4c40' },
-    { kind: 'puddle', density: 0.006, scale: [1, 2], minGap: 2 },
   ] },
 ];
 const props = [
   // The hill at the foot of which the pines grow, and snow on it.
-  { kind: 'hill', ...W(-60, 30), scale: 30, tint: '#e9eef3' },
-  { kind: 'hill', ...W(-38, 58), scale: 20, tint: '#e4eaf0' },
+  { kind: 'hill', ...W(-78, 44), scale: 34, tint: '#e9eef3' },
+  { kind: 'hill', ...W(-44, 76), scale: 24, tint: '#e4eaf0' },
   // Ruined barracks in the wasteland.
-  ...[[56, 4, 20], [62, 16, -15], [50, 22, 70], [70, -4, 40], [44, 34, -30], [66, 30, 10]].map(([sx, sy, rot]) => ({ kind: 'shack', ...W(sx, sy), rot: SCREEN_ROT.down + rot })),
+  ...[[30, 33, 20], [44, 16, -15], [40, 30, 70], [58, 4, 40], [24, 46, -30], [60, 24, 10]].map(([sx, sy, rot]) => ({ kind: 'shack', ...W(sx, sy), rot: SCREEN_ROT.down + rot })),
   // Far peaks to the north, half lost in the fog.
   ...[[-70, -62, 22], [-40, -80, 26], [-8, -92, 30], [26, -84, 24], [58, -66, 22], [-90, -40, 18], [86, -42, 18]].map(([sx, sy, scale]) => ({ kind: 'peak', ...W(sx, sy), scale })),
 ];

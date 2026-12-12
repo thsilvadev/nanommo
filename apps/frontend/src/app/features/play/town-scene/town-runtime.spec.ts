@@ -354,7 +354,10 @@ describe('TownRuntime (real WebGL)', () => {
   });
 
   it('elevated NPC is pickable', async () => {
-    def = (await fetch('/data/town_scenes.json').then(r => r.json())).towns.find((t: TownSceneDef) => t.mapId === 'map_emperial_capital_caelum');
+    // Caelum's balconies are retired (S9); the kind is still supported: put the Oracle back on one here.
+    def = JSON.parse(JSON.stringify((await fetch('/data/town_scenes.json').then(r => r.json())).towns.find((t: TownSceneDef) => t.mapId === 'map_emperial_capital_caelum')));
+    def.obstacles.push({ kind: 'balcony', x: 59, z: 47, w: 7, d: 6, height: 3.2, stairs: 'w' });
+    def.npcSpots['oracle'] = { x: 59, z: 47, facing: -116, y: 3.2 };
     const rt = await start([], null);
     const spot = def.npcSpots['oracle'];
     expect(spot.y).toBeGreaterThan(0);

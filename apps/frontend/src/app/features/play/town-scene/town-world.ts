@@ -803,9 +803,9 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
 }
 
 /** Kinds whose static meshes merge per material (no animator holds one of their meshes). */
-const MERGED_KINDS: ReadonlySet<string> = new Set(['house', 'table_set', 'bench', 'garden_bed', 'shed', 'building']);
+const MERGED_KINDS: ReadonlySet<string> = new Set(['house', 'table_set', 'bench', 'garden_bed', 'shed', 'building', 'banner', 'parapet']);
 /** Named objects that stay their own meshes: animated (flames, bell, water), looked up by name, or tested. */
-const KEEP_SEPARATE: ReadonlySet<string> = new Set(['well-bell', 'well-bell-clapper', 'fountain-water', 'fountain-ripple', 'flame', 'water-surface', 'door', 'roof', 'checkered-cloth', 'flower-box', BUILDING_BRAZIER_LIGHT]);
+const KEEP_SEPARATE: ReadonlySet<string> = new Set(['well-bell', 'well-bell-clapper', 'fountain-water', 'fountain-ripple', 'flame', 'water-surface', 'door', 'roof', 'checkered-cloth', 'flower-box', 'banner-cloth', 'turret-roof', BUILDING_BRAZIER_LIGHT]);
 
 /**
  * Merges an obstacle's static meshes that share a material (and, in a building, a part) into one mesh each,
@@ -985,7 +985,7 @@ function stoneHouseDetails(g: THREE.Group, o: TownObstacle, w: number, d: number
   // Corner stones up both front corners.
   const quoin = geo(new THREE.BoxGeometry(0.34, 0.3, 0.34));
   for (const side of [-1, 1]) for (let y = 0.3; y < wallH - 0.2; y += 0.6) {
-    const q = mesh(quoin, mat('#d6cbb3'), y);
+    const q = mesh(quoin, mat('#cfc4ab'), y);
     q.position.copy(f.out.clone().multiplyScalar(f.offset - 0.12).addScaledVector(f.along, side * (f.width / 2 - 0.12))).setY(y);
     g.add(q);
   }
@@ -1087,7 +1087,7 @@ function cityWall(g: THREE.Group, o: TownObstacle, w: number, d: number, centre:
   // Round towers at both ends (inset by half the thickness), crenellated, under slate cones.
   const tr = T / 2 + 0.7, th = H + 3.5;
   const bodies: THREE.BufferGeometry[] = [], roofs: THREE.BufferGeometry[] = [];
-  for (const end of [-1, 1]) {
+  for (const end of o.towers === 'start' ? [-1] : o.towers === 'end' ? [1] : [-1, 1]) {
     const l = end * (L / 2 - T / 2);
     const [x, z] = alongX ? [l, 0] : [0, l];
     const body = new THREE.CylinderGeometry(tr, tr + 0.5, th, 16);
@@ -1206,7 +1206,7 @@ function nobleFountain(g: THREE.Group, r: number, p: Palette, mat: MatFn, geo: G
   });
 
   // The knight (about 2 m × k): legs, tabard, chest, arms, a helmed head, a sword raised, a kite shield.
-  const bronze = mat('#7f8f7c', { metalness: 0.35, roughness: 0.55 });
+  const bronze = mat('#93a493', { metalness: 0.3, roughness: 0.55 });
   const sy = shaftTop + 0.35 * k;
   const s = (v: number) => v * k;
   const knight: THREE.BufferGeometry[] = [
