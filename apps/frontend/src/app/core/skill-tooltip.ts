@@ -17,7 +17,9 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
       note = t('Healing is limited to missing HP.', 'A cura é limitada ao HP que falta.');
       row(t('Healing','Cura'), r => Number(e.flatPerRank ?? 50) * r, ' HP'); break;
     case 'magic_damage':
-      description = t('Deals magic damage equal to your Magic Attack, plus the bonus below.', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo.');
+      description = e.areaCenter === 'target'
+        ? t('Deals magic damage equal to your Magic Attack, plus the bonus below, to the target and every foe around it (3×3).', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo, ao alvo e a todos os inimigos ao redor dele (3×3).')
+        : t('Deals magic damage equal to your Magic Attack, plus the bonus below.', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo.');
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
       if(e.burnChance) { row(t('Burn chance','Chance de Queimadura'), () => Number(e.burnChance) * 100, '%'); note = t('Burn follows the elemental status rules.', 'A Queimadura segue as regras de status elementais.'); } break;
     case 'physical_damage':
