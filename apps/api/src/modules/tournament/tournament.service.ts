@@ -101,6 +101,10 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     const bots = Array.from({ length: 45 }, (_, index) => ({ id: `bot-${index}` }));
     const draw = drawTournament(chars.map(character => ({ id: character.id, online: online.has(character.id) })),
       bots, prior?.champion?.fighters.map(fighter => fighter.id) ?? [], seed);
+    const playerIds = draw.filter(entry => entry.kind === 'player').map(entry => entry.id);
+    const savedCourtesy = new Map<string, string[]>((await manager.query(
+      'SELECT character_id, courtesy FROM tournament_courtesy WHERE character_id = ANY($1::uuid[])', [playerIds],
+    )).map(row => [row.character_id, row.courtesy]));
     const roster: TournamentFighter[] = [];
     for (const [index, drawEntry] of draw.entries()) {
       const character = characters.get(drawEntry.id);
@@ -113,7 +117,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const page = character && await manager.getRepository(TournamentGambitPage).findOneBy({ characterId: character.id });
       roster.push({ ...drawEntry, team: TOURNAMENT_COLORS[Math.floor(index / 5)], level: character?.level ?? 99,
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
-        gear, courtesy: DEFAULT_COURTESY, gambits: page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
+        gear, courtesy: savedCourtesy.get(drawEntry.id) ?? DEFAULT_COURTESY, gambits: page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
         onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery: proficiencies.map(row => rollTournamentMastery(this.data, row.weaponType, row.level, `${seed}:${drawEntry.id}:${row.weaponType}`)),
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
           { appearance: defaultAppearance(), sex: 'male', heightCm: 175, dominantHand: 'right' },
@@ -152,13 +156,14 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     if (!Number.isInteger(rake) || rake < 0 || rake > 10000) throw new Error('Invalid TOURNAMENT_RAKE_BPS');
     const id = randomUUID();
     const deadline = new Date(now.getTime() + 60_000);
-    const colors = { yellow: 'amarelo', green: 'verde', white: 'branco', black: 'preto', purple: 'roxo', brown: 'marrom', blue: 'azul', red: 'vermelho', 'idle-lords': 'Idle Lords' };
+    const colors = { yellow: 'amarelo', green: 'verde', white: 'branco', black: 'preto', purple: 'roxo', brown: 'marrom', blue: 'azul', red: 'vermelho' };
     for (const team of teams) {
       const fighters = team === 'idle-lords' ? cup.defending!.fighters : cup.roster.filter(fighter => fighter.team === team);
+      const defendingName = team === 'idle-lords' ? `Idle Lords (${cup.defending!.streak}x)` : null;
       for (const fighter of fighters.filter(fighter => fighter.kind === 'player')) {
         await this.notice(manager, `tournament:${id}:match:${fighter.id}`, fighter.id,
-          `Você lutará no torneio em 1 minuto pelo time ${colors[team]}!`,
-          `You'll fight in the tournament in 1 minute for team ${team}!`, deadline);
+          `Você lutará no torneio em 1 minuto pelo time ${team === 'idle-lords' ? defendingName : colors[team]}!`,
+          `You'll fight in the tournament in 1 minute for team ${defendingName ?? team}!`, deadline);
       }
     }
     await manager.query(`INSERT INTO tournament_matches (id,tournament_id,ordinal,team_a,team_b,phase,deadline,input,rake_bps)
@@ -190,8 +195,12 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           if (!fighter.configured) {
             fighter.gear = await this.equipped(manager, fighter.id);
             const updatedDuringPreparation = page && JSON.stringify(page.lines) !== JSON.stringify(fighter.gambits);
-            fighter.gambits = (fighter.onlineAtDraw || updatedDuringPreparation) && page
-              ? page.lines : DEFAULT_TOURNAMENT_GAMBITS;
+            if ((fighter.onlineAtDraw || updatedDuringPreparation) && page) {
+              fighter.gambits = page.lines;
+            } else {
+              fighter.gambits = DEFAULT_TOURNAMENT_GAMBITS;
+              fighter.courtesy = DEFAULT_COURTESY;
+            }
           } else {
             const options = await this.gearOptions(manager, fighter.id);
             fighter.gear = fighter.gear.flatMap(selection => {
@@ -339,6 +348,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       if (body.lock === true && alert) throw new BadRequestException('Gambit uses a skill or consumable unavailable to this build');
       fighter.locked = body.lock === true;
       fighter.configured = true;
+      await manager.query(`INSERT INTO tournament_courtesy(character_id, courtesy) VALUES ($1, $2)
+        ON CONFLICT (character_id) DO UPDATE SET courtesy = EXCLUDED.courtesy`, [characterId, JSON.stringify(courtesy)]);
       await manager.query('UPDATE tournaments SET roster=$2 WHERE id=$1', [cup.id, JSON.stringify(cup.roster)]);
       return { locked: fighter.locked, alert };
     });
@@ -350,15 +361,16 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const cup: Cup | undefined = (await manager.query(ACTIVE))[0];
       if (!cup) return { enabled: true };
       const viewer = cup.roster.find(fighter => fighter.id === characterId);
+      const viewerRole = viewer ? 'entrant' : cup.defending?.fighters.some(fighter => fighter.id === characterId) ? 'defender' : 'spectator';
       const duringPrep = cup.phase === 'preparation';
       const publicFighter = (fighter: TournamentFighter, prep: boolean) => {
         const highest = Math.max(0, ...fighter.mastery.map(row => row.level));
         const ally = prep && viewer?.team === fighter.team;
         const visibleBuild = !prep || (ally && fighter.locked);
-        return { id: fighter.id, name: fighter.name, team: fighter.team, kind: fighter.kind,
+        return { id: fighter.id, name: fighter.name, team: fighter.team, kind: fighter.kind, look: fighter.look,
           main: fighter.mastery.filter(row => row.level === highest && highest > 0).map(row => row.category),
           ...(ally ? { locked: fighter.locked } : {}),
-          ...(visibleBuild ? { gear: fighter.gear, attributes: fighter.attributes, mastery: fighter.mastery, courtesy: fighter.courtesy, look: fighter.look } : {}),
+          ...(visibleBuild ? { gear: fighter.gear, attributes: fighter.attributes, mastery: fighter.mastery, courtesy: fighter.courtesy } : {}),
         };
       };
       const now: Date = (await manager.query('SELECT clock_timestamp() AS now'))[0].now;
@@ -393,8 +405,9 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         };
       }
       const wallet = (await manager.query('SELECT u.soul_tokens,c."stateVersion" FROM characters c JOIN users u ON u.id=c."userId" WHERE c.id=$1', [characterId]))[0];
-      return { enabled: true, id: cup.id, phase: cup.phase, deadline: cup.deadline, now, balance: wallet?.soul_tokens, balanceVersion: wallet?.stateVersion,
+      return { enabled: true, viewerRole, id: cup.id, phase: cup.phase, deadline: cup.deadline, now, balance: wallet?.soul_tokens, balanceVersion: wallet?.stateVersion,
         roster: cup.roster.map(fighter => publicFighter(fighter, duringPrep)),
+        defendingStreak: cup.defending?.streak,
         defending: cup.defending?.fighters.map(fighter => publicFighter(fighter, false)),
         champion: cup.champion && { streak: cup.champion.streak, fighters: cup.champion.fighters.map(fighter => publicFighter(fighter, false)) },
         match: publicMatch, bracket, preparation: duringPrep && viewer ? {
