@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { LocaleService } from '../../../core/locale.service';
 import { CatalogService } from '../../../core/catalog.service';
 import { CharacterViewerComponent } from '../../../shared/character-viewer/character-viewer.component';
 import { portraitEquipment, portraitHandTypes, portraitRefinement } from '../character-portrait';
@@ -31,7 +32,7 @@ interface Champion {
       </div>
       <header>
         <h2 id="victory-title">{{ teamName('idle-lords', champion().streak) }}</h2>
-        <p>Tournament Champions</p>
+        <p>{{locale.t('Tournament Champions')}}</p>
       </header>
       <div class="lineup">
         @for (fighter of lineup(); track fighter.id) {
@@ -54,6 +55,7 @@ interface Champion {
   styleUrl: './tournament-victory.component.css',
 })
 export class TournamentVictoryComponent {
+  protected readonly locale = inject(LocaleService);
   private readonly catalog = inject(CatalogService);
   readonly champion = input.required<Champion>();
   protected readonly teamName = tournamentTeamName;

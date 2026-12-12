@@ -1,6 +1,6 @@
 import { battleTickAt } from './battle-timing';
 import { MusicController, MusicRegion } from './music-controller';
-import { Injectable, NgZone, inject, signal } from '@angular/core';
+import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 
 /** Between the hit sounds of a Double Strike's two blows. */
 export const DOUBLE_HIT_GAP_MS = 150;
@@ -46,6 +46,7 @@ export class GameAudioService {
   readonly musicVolume = signal(this.readStoredNumber(this.musicVolumeStorageKey, 1));
   readonly effectsMuted = signal(this.readStoredBoolean(this.effectsMutedStorageKey));
   readonly musicMuted = signal(this.readStoredBoolean(this.musicMutedStorageKey));
+  readonly musicGain = computed(() => this.muted() || this.musicMuted() ? 0 : this.volume() * this.musicVolume());
   private readonly playingEffects = new Set<HTMLAudioElement>();
   private readonly pendingEffects = new Set<ReturnType<typeof setTimeout>>();
   private tournamentActive = false;
@@ -198,7 +199,7 @@ export class GameAudioService {
   }
 
   private applyMusicVolume(): void {
-    this.musicController.setVolume(this.muted() || this.musicMuted() ? 0 : this.volume() * this.musicVolume());
+    this.musicController.setVolume(this.musicGain());
   }
 
   start(characterStore: any, battleStore: any, inventoryStore: any, eventMusic: EventMusicSource | null = null, shared: SharedBattleAudioSource | null = null): void {
