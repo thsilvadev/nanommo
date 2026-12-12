@@ -1,6 +1,6 @@
 # Efeitos visuais de combate — design
 
-Data: 2026-12-12 · Branch: `worktree-combat-vfx` · Status: aguardando aprovação
+Data: 2026-12-12 · Branch: `worktree-combat-vfx` · Status: aprovado em 2026-12-12 (inclusive Burn em todos, Stun só no alvo, torneio a 1,8 s)
 
 Marcação: **[U]** decidido pelo usuário; **[P]** proposta minha, aberta a correção.
 
@@ -109,7 +109,7 @@ partículas do corpo (subir, pingar, girar), casca/bolha, pulso do corpo, ícone
 - Item em si mesmo: frasco na mão e efeito no corpo. Em outro: frasco em arco que quebra no alvo.
 - Skill ou item sem receita em tempo de execução usa um padrão por elemento e alvo (nunca quebra a arena).
 
-**Torneio [P]:** a reprodução passa de 600 ms para 1,8 s de atraso, para o projétil sair antes do dano. O fim da
+**Torneio [U]:** a reprodução passa de 600 ms para 1,8 s de atraso, para o projétil sair antes do dano. O fim da
 luta e o resultado precisam respeitar o mesmo atraso. Se ainda faltar o evento, o projétil é omitido e o impacto
 toca na hora.
 
@@ -124,7 +124,7 @@ Com movimento reduzido no sistema, o pulso vira brilho fixo.
   momento do golpe.
 - Segue a regra do Heavy Swing: dano cheio com rolagem própria, só inimigos vivos, evento `splash`, um único
   custo, recarga e ganho de maestria. O alcance da conjuração não muda.
-- **Status na área [P, a confirmar]:** Burn do Fire Blast rola em cada atingido (50% cada). Stun do Ground Slam
+- **Status na área [U]:** Burn do Fire Blast rola em cada atingido (50% cada). Stun do Ground Slam
   (5 s) fica **só no alvo principal**; os outros levam dano. Motivo: atordoar um grupo inteiro por 5 s pode decidir
   a luta sozinho. `effect.areaStatus: 'target' | 'all'`, padrão `target`.
 - Batalhas já geradas guardam a definição antiga no próprio log e não mudam. Sem migração.
@@ -167,7 +167,7 @@ Com movimento reduzido no sistema, o pulso vira brilho fixo.
 | `self_heal` | Brilho verde nos pés | — | Fagulhas verdes sobem |
 | `stun` (Ground Slam) | Terra treme nos pés e aviso 3×3 no último 1 s | — | Rachaduras e pedras saltam no 3×3 de quem bate |
 | `ice_bolt` | Lasca se forma na mão | Lasca girando | Estilhaços de gelo |
-| `pickpocket` | Mão fantasma aparece | Mão vai ao alvo | Em `item_stolen`, o ícone do item voa até o ladrão; senão, a mão volta vazia |
+| `pickpocket` | Mão fantasma aparece | Mão vai ao alvo | Em `item_stolen`, uma bolsinha voa até o ladrão; senão, a mão volta vazia |
 | `poison_sting` | Ferrão verde | Ferroada curta | Gotas verdes |
 | `opening_spear` | Lança de luz ocre na mão | Lança | Atravessa o alvo |
 | `arcane_surge` | Três orbes dourados girando | Os três em sequência, o último no dano | Estouro dourado |
