@@ -16,12 +16,12 @@ describe('tournament arena', () => {
     events: [],
   };
   const events = [
-    event(1, 'mage', 'archer', 'cast_start', { skillId: 'fireball', resolvesAtTick: 5 }),
+    event(1, 'mage', 'archer', 'cast_start', { skillId: 'fire_ball', resolvesAtTick: 5 }),
     event(4, 'archer', 'knight', 'attack', { damage: 21, crit: true }),
     event(4, 'knight', 'archer', 'attack', { hit: false }),
-    event(5, 'mage', 'archer', 'use_skill', { damage: 100, skillId: 'fireball' }),
+    event(5, 'mage', 'archer', 'use_skill', { damage: 100, skillId: 'fire_ball' }),
     { ...event(5, 'mage', 'archer', 'death', {}), actorStates: { archer: { hp: 0, sp: 20 } } },
-    event(6, 'knight', 'knight', 'use_item', { healAmount: 14 }),
+    event(6, 'knight', 'knight', 'use_item', { itemId: 'pot_hp_large', healAmount: 14 }),
   ];
   const bow = {
     id: 'archer', gear: [{ slot: 'offHand', itemId: 'bow', instanceData: { refinementLevel: 4 } }],
@@ -35,8 +35,23 @@ describe('tournament arena', () => {
     expect(arena.visuals.get('archer')?.look?.refinement?.offHand).toBe(4);
     expect(arena.battle.actors.find(a => a.id === 'archer')?.moveSpeed).toBe(135);
     const frame = tournamentFrame(arena, events, now + 1900).scene.frame;
-    expect(frame.actors.find(a => a.id === 'archer')?.projectile?.toId).toBe('knight');
-    expect(frame.actors.find(a => a.id === 'mage')?.cast?.skillId).toBe('fireball');
+    expect(frame.actors.find(a => a.id === 'archer')?.anim.oneShot?.clip).toBe('Attack');
+    expect(frame.vfx.some(cue => cue.type === 'travel' && cue.from.actorId === 'archer' && cue.to.actorId === 'knight')).toBeTrue();
+    expect(frame.actors.find(a => a.id === 'mage')?.cast?.skillId).toBe('fire_ball');
+  });
+
+  it('keeps skill, item and status effects on the same projection as the actor poses', () => {
+    const arena = build();
+    const status = {
+      ...event(5, 'mage', 'knight', 'status_apply', { statusId: 'burn' }),
+      actorStates: { knight: { hp: 79, sp: 20, statusEffects: [{ type: 'burn', expiresAtTick: 12 }] } },
+    };
+    const log = [...events.slice(0, 5), status, events[5]];
+    const cast = tournamentFrame(arena, log, now + 2400).scene.frame;
+    expect(cast.vfx.some(cue => cue.from.actorId === 'mage' && cue.to.actorId === 'archer')).toBeTrue();
+    const item = tournamentFrame(arena, log, now + 3020).scene.frame;
+    expect(item.vfx.some(cue => cue.from.actorId === 'knight' && cue.to.actorId === 'knight')).toBeTrue();
+    expect(item.actors.find(actor => actor.id === 'knight')?.effects?.some(effect => effect.id === 'burn')).toBeTrue();
   });
 
   it('keeps targets, critical, miss, heal and death feedback in the PvP projection', () => {

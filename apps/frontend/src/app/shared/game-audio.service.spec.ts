@@ -29,10 +29,10 @@ describe('GameAudioService battle event routing', () => {
   it('uses the fighter weapon from either team and cancels pending effects when the spectator leaves', () => {
     jasmine.clock().install();
     try {
-      audio.setTournamentActive(true);
+      audio.setTournamentEffectsActive(true);
       audio.playTournamentEvent({ action: 'attack', payload: { hit: true, damage: 20, damageComponents: [10, 10] } }, ['bow']);
       expect(audio.play).toHaveBeenCalledOnceWith('arrow_hit_1');
-      audio.setTournamentActive(false);
+      audio.setTournamentEffectsActive(false);
       jasmine.clock().tick(DOUBLE_HIT_GAP_MS);
       audio.playTournamentEvent({ action: 'attack', payload: { hit: true, damage: 20 } }, ['bow']);
       expect(audio.play).toHaveBeenCalledTimes(1);

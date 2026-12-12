@@ -87,6 +87,23 @@ describe('ArenaSceneComponent', () => {
     expect(TestBed.inject(ArenaFeedbackOwner).arenaVisible()).toBeFalse();
   });
 
+  it('does not show the same hit again when the replay clock stops advancing', async () => {
+    const fixture = await mount();
+    jasmine.clock().install();
+    try {
+      source!(now);
+      fixture.componentInstance.refreshHud();
+      expect(fixture.nativeElement.querySelectorAll('.arena-number').length).toBeGreaterThan(0);
+      jasmine.clock().tick(2200);
+      expect(fixture.nativeElement.querySelectorAll('.arena-number').length).toBe(0);
+      fixture.componentInstance.refreshHud();
+      expect(fixture.nativeElement.querySelectorAll('.arena-number').length).toBe(0);
+    } finally {
+      jasmine.clock().uninstall();
+      fixture.destroy();
+    }
+  });
+
   it('hidden arena: render loop off and the panels keep the numbers', async () => {
     const fixture = await mount(false);
     expect(active).toBeFalse();

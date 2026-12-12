@@ -8,6 +8,7 @@ interface TournamentArenaActor {
   id: string; team: ArenaTeam; name: string; position: ArenaCell;
   hp: number; maxHp: number; sp: number; maxSp: number;
   moveSpeed?: number; basicAttackDamageType?: string; equippedWeaponTypes?: string[];
+  passives?: string[];
 }
 
 export interface TournamentArenaMatch {
@@ -46,6 +47,7 @@ export function tournamentArena(
       id: actor.id, team: actor.team, name: actor.name, kind: 'character', monsterId: null, look,
       start: actor.position, hp: actor.hp, maxHp: actor.maxHp, sp: actor.sp, maxSp: actor.maxSp,
       moveSpeed: actor.moveSpeed ?? null,
+      passives: actor.passives,
       attackStyle: actor.basicAttackDamageType === 'ranged' || handTypes.main === 'bow' || handTypes.off === 'bow' ? 'bow' : 'melee',
     };
   });

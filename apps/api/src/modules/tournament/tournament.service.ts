@@ -386,6 +386,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
               id, team, position, name, hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp,
               moveSpeed: snapshot.moveSpeed, equippedWeaponTypes: snapshot.equippedWeaponTypes,
               basicAttackDamageType: snapshot.basicAttackDamageType,
+              passives: Object.keys(snapshot.skillDefs ?? {}),
             })) : undefined,
           events: replay ? match.result.events.filter(event => event.tick > cursor && event.tick <= elapsed) : [],
           tick: replay ? elapsed : undefined,

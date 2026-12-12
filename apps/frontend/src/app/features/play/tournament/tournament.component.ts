@@ -71,14 +71,14 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.destroyed$.next();
     this.destroyed$.complete();
     clearInterval(this.polling);
-    this.audio.setTournamentActive(false);
+    this.audio.setTournamentEffectsActive(false);
   }
 
   @HostListener('document:visibilitychange')
   onVisibilityChange(): void {
     clearInterval(this.polling);
     this.playback?.suppressOnNextFrame();
-    this.audio.setTournamentActive(!document.hidden && !!this.arena);
+    this.audio.setTournamentEffectsActive(!document.hidden && !!this.arena);
     if (!document.hidden) {
       void this.refresh();
       this.polling = setInterval(() => void this.refresh(), TOURNAMENT_POLL_MS);
@@ -154,13 +154,13 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const battle = this.arena.battle;
     this.playback = new TournamentPlayback(battle.startAtMs, battle.endAtMs, battle.tickMs);
     this.playback.receive(match.tick, match.events, Date.parse(this.state.now), this.pollTiming.sentAt, this.pollTiming.receivedAt);
-    this.audio.setTournamentActive(!document.hidden);
+    this.audio.setTournamentEffectsActive(!document.hidden);
   }
 
   private releaseArena() {
     this.arena = null;
     this.playback = null;
-    this.audio.setTournamentActive(false);
+    this.audio.setTournamentEffectsActive(false);
   }
 
   category(id: string): string {

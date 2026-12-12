@@ -68,6 +68,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   readonly failed = signal(false);
   private readonly hudViews = new Map<string, HudView>();
   /** Floating numbers on screen, by feedback key (each removes itself when its animation ends). */
+  private readonly announcedNumbers = new Set<string>();
   private readonly shownNumbers = new Map<string, { element: HTMLElement; timer: ReturnType<typeof setTimeout> }>();
   readonly locale = inject(LocaleService);
 
@@ -257,7 +258,10 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   @HostListener('document:visibilitychange')
   onVisibilityChange(): void {
     this.updateHudTimer(this.active() && !!this.runtime && !this.failed());
-    if (document.hidden) this.clearNumbers();
+    if (document.hidden) {
+      this.latest = null;
+      this.clearNumbers();
+    }
   }
 
   private clearNumbers(): void {
@@ -266,6 +270,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       element.remove();
     }
     this.shownNumbers.clear();
+    this.announcedNumbers.clear();
   }
 
   private updateHudTimer(active: boolean): void {
@@ -332,11 +337,16 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       }
     }
     for (const [id, view] of this.hudViews) if (!seen.has(id)) { view.root.remove(); this.hudViews.delete(id); }
+    const feedbackKeys = new Set<string>();
     for (const [i, f] of scene.frame.feedback.entries()) {
+      const key = `${scene.battleId}:${f.key}`;
+      feedbackKeys.add(key);
       const anchor = anchors.get(f.targetId);
-      if (!anchor?.visible || this.shownNumbers.has(`${scene.battleId}:${f.key}`)) continue;
-      this.showNumber(`${scene.battleId}:${f.key}`, anchor.x, anchor.y + 24, f.text === 'Miss' ? this.locale.t('Miss') : f.text, f.style, ((i % 5) - 2) * 12);
+      if (!anchor?.visible || this.announcedNumbers.has(key)) continue;
+      this.announcedNumbers.add(key);
+      this.showNumber(key, anchor.x, anchor.y + 24, f.text === 'Miss' ? this.locale.t('Miss') : f.text, f.style, ((i % 5) - 2) * 12);
     }
+    for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
     const white = String(Math.round(arenaMapFade(this.mapChange, now).white * 100) / 100);
     if (this.flash.nativeElement.style.opacity !== white) this.flash.nativeElement.style.opacity = white;
     const fade = String(scene.fade);

@@ -27,8 +27,6 @@ export interface SharedBattleAudioSource {
 export interface EventMusicSource { eventMusic(): { key: string; startsAt: number; now: number } | null }
 
 /** Smashing Spree (Quebra-Quebra) music: replaces the town's tracks from the start of the event to its end. */
-const TOURNAMENT_MUSIC: MusicRegion = { id: 'tournament', tracks: ['menace-hills_2.mp3'] };
-
 export const EVENT_MUSIC_TRACK = 'new_packs/7/eventMusic.mp3';
 
 @Injectable({ providedIn: 'root' })
@@ -228,17 +226,10 @@ export class GameAudioService {
     }, 100));
   }
 
-  setTournamentActive(active: boolean): void {
+  setTournamentEffectsActive(active: boolean): void {
     if (this.tournamentActive === active) return;
     this.tournamentActive = active;
-    if (!active) {
-      this.stopEffects();
-      this.musicController.destroy();
-      return;
-    }
-    if (this.musicController.state === 'disposed') this.musicController = new MusicController(this.base);
-    this.applyMusicVolume();
-    this.musicController.update(TOURNAMENT_MUSIC);
+    if (!active) this.stopEffects();
   }
 
   playTournamentEvent(event: { action: string; payload?: Record<string, any> }, weaponTypes: string[]): void {
