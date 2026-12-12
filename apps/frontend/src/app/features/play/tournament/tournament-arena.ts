@@ -11,7 +11,7 @@ interface TournamentArenaActor {
 }
 
 export interface TournamentArenaMatch {
-  id: string; startedAt: string; deadline: string; tickDurationMs?: number;
+  id: string; startedAt: string; deadline: string; endsAt?: string; tickDurationMs?: number;
   actors: TournamentArenaActor[]; events: ArenaEvent[];
 }
 
@@ -52,7 +52,7 @@ export function tournamentArena(
   return {
     weapons, visuals: new Map(actors.map(actor => [actor.id, actor])),
     battle: {
-      id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.deadline),
+      id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.endsAt ?? match.deadline),
       tickMs: match.tickDurationMs ?? 500, selfId: '', mapId: '', tournament: true, outcome: null, flee: null,
       actors, events: match.events,
     },
@@ -60,10 +60,12 @@ export function tournamentArena(
 }
 
 /** Draw the combat phase directly: neither team is the spectator's party. */
-export function tournamentFrame(arena: TournamentArena, events: ArenaEvent[], nowMs: number): ArenaFrameInput {
+export function tournamentFrame(arena: TournamentArena, events: ArenaEvent[], nowMs: number, feedbackAfter = -Infinity): ArenaFrameInput {
   if (arena.battle.events !== events) arena.battle = { ...arena.battle, events };
+  const frame = projectArenaBattle(arena.battle, nowMs);
+  frame.feedback = frame.feedback.filter(feedback => feedback.atMs > feedbackAfter);
   return {
     region: 'green_grounds', visuals: arena.visuals,
-    scene: { phase: 'battle', battleId: arena.battle.id, scroll: 0, fade: 0, hud: true, origin: 0, frame: projectArenaBattle(arena.battle, nowMs) },
+    scene: { phase: 'battle', battleId: arena.battle.id, scroll: 0, fade: 0, hud: true, origin: 0, frame },
   };
 }

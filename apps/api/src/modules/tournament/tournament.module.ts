@@ -20,8 +20,8 @@ class TournamentController {
   }
 
   @Get()
-  async view(@Req() req: any, @Query('afterTick') afterTick?: string) {
-    return this.service.view(await this.character(req), Number(afterTick ?? -1));
+  async view(@Req() req: any, @Query('afterTick') afterTick?: string, @Query('matchId') matchId?: string) {
+    return this.service.view(await this.character(req), Number(afterTick ?? -1), matchId);
   }
 
   @Post('bet')

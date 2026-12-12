@@ -26,6 +26,19 @@ describe('GameAudioService battle event routing', () => {
     expect(audio.play).not.toHaveBeenCalled();
   });
 
+  it('uses the fighter weapon from either team and cancels pending effects when the spectator leaves', () => {
+    jasmine.clock().install();
+    try {
+      audio.setTournamentActive(true);
+      audio.playTournamentEvent({ action: 'attack', payload: { hit: true, damage: 20, damageComponents: [10, 10] } }, ['bow']);
+      expect(audio.play).toHaveBeenCalledOnceWith('arrow_hit_1');
+      audio.setTournamentActive(false);
+      jasmine.clock().tick(DOUBLE_HIT_GAP_MS);
+      audio.playTournamentEvent({ action: 'attack', payload: { hit: true, damage: 20 } }, ['bow']);
+      expect(audio.play).toHaveBeenCalledTimes(1);
+    } finally { jasmine.clock().uninstall(); }
+  });
+
   it('routes ranged weapon damage to arrow hit audio', () => {
     (audio as any).playBattleEvent({ actor: 'character', action: 'attack', target: 'monster', hit: true, damage: 12, damageType: 'ranged' }, { log: { header: { characterSnapshot: { equippedWeaponTypes: ['bow'] } } } });
     expect(audio.play).toHaveBeenCalledWith('arrow_hit_1');

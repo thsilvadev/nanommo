@@ -244,8 +244,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     this.destroyed = true;
     this.setActive(false);
     this.runtime?.dispose();
-    for (const { timer } of this.shownNumbers.values()) clearTimeout(timer);
-    this.shownNumbers.clear();
+    this.clearNumbers();
   }
 
   private setActive(active: boolean): void {
@@ -258,6 +257,15 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   @HostListener('document:visibilitychange')
   onVisibilityChange(): void {
     this.updateHudTimer(this.active() && !!this.runtime && !this.failed());
+    if (document.hidden) this.clearNumbers();
+  }
+
+  private clearNumbers(): void {
+    for (const { element, timer } of this.shownNumbers.values()) {
+      clearTimeout(timer);
+      element.remove();
+    }
+    this.shownNumbers.clear();
   }
 
   private updateHudTimer(active: boolean): void {

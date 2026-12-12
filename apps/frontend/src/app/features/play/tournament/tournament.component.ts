@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { BrowserNotificationsService } from '../../../core/browser-notifications.service';
+import { GameAudioService } from '../../../shared/game-audio.service';
 import { LoginMusicService } from '../../../shared/login-music.service';
 import { ApiService } from '../../../core/api.service';
 import { CharacterStore } from '../../../core/game.store';
@@ -11,7 +12,7 @@ import { CatalogService } from '../../../core/catalog.service';
 import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
-import type { ArenaEvent } from '../arena/arena.types';
+import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
 
 @Component({
@@ -23,6 +24,7 @@ import { tournamentArena, tournamentFrame, type TournamentArena } from './tourna
 export class TournamentComponent implements OnInit, OnDestroy {
   private readonly destroyed$ = new Subject<void>();
   private readonly notifications = inject(BrowserNotificationsService);
+  private readonly audio = inject(GameAudioService);
   private readonly loginMusic = inject(LoginMusicService);
   private readonly api = inject(ApiService);
   readonly catalog = inject(CatalogService);
@@ -40,17 +42,21 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private fetching = false;
   private destroyed = false;
   private preparationId = '';
-  private tick = -1;
-  private battleId = '';
-  private events: ArenaEvent[] = [];
+  private playback: TournamentPlayback | null = null;
   arena: TournamentArena | null = null;
   private catalogReady = false;
   private offset = 0;
+  private pollTiming = { sentAt: 0, receivedAt: 0 };
   readonly spectator: ArenaSpectatorSource = {
-    now: () => this.arena
-      ? Math.max(this.arena.battle.startAtMs, Math.min(Date.now() + this.offset - 600, this.arena.battle.endAtMs - 1))
-      : Date.now(),
-    frame: now => this.arena ? tournamentFrame(this.arena, this.events, now) : null,
+    now: () => this.playback?.now(performance.now()) ?? 0,
+    frame: now => {
+      const arena = this.arena, playback = this.playback;
+      if (!arena || !playback) return null;
+      for (const event of playback.feedback(now)) {
+        this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
+      }
+      return tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
+    },
   };
 
   ngOnInit() {
@@ -61,8 +67,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
       this.catalogReady = true;
       this.prepareArena();
     }).catch(error => { if (!this.destroyed) this.showError(error); });
-    void this.refresh();
-    this.polling = setInterval(() => void this.refresh(), 850);
+    this.onVisibilityChange();
   }
 
   ngOnDestroy() {
@@ -70,36 +75,42 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.destroyed$.next();
     this.destroyed$.complete();
     clearInterval(this.polling);
+    this.audio.setTournamentActive(false);
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    clearInterval(this.polling);
+    this.playback?.suppressOnNextFrame();
+    this.audio.setTournamentActive(!document.hidden && !!this.arena);
+    if (!document.hidden) {
+      void this.refresh();
+      this.polling = setInterval(() => void this.refresh(), TOURNAMENT_POLL_MS);
+    }
   }
 
   async refresh() {
     if (this.fetching || this.destroyed) return;
     this.fetching = true;
     try {
-      // A full match is requested upon reconnect or on the first response after a match changes.
-      const next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${this.tick}`).pipe(timeout(8000), takeUntil(this.destroyed$)));
+      const sentAt = performance.now();
+      const matchId = this.arena?.battle.id ?? '';
+      const cursor = this.playback?.throughTick ?? -1;
+      const next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${cursor}&matchId=${encodeURIComponent(matchId)}`).pipe(timeout(8000), takeUntil(this.destroyed$)));
+      const receivedAt = performance.now();
       if (this.destroyed) return;
-      if (next.match?.id !== this.battleId) {
-        this.battleId = next.match?.id ?? '';
-        this.events = [];
-        this.arena = null;
-        if (this.tick >= 0 && next.match?.phase === 'playing') {
-          this.tick = -1;
-          return;
-        }
-        this.tick = -1;
-      }
       this.state = next;
+      this.pollTiming = { sentAt, receivedAt };
       if (typeof next.balanceVersion === 'number' && this.character.character()?.soulTokens !== next.balance) {
         this.character.applyPatch({ soulTokens: next.balance, stateVersion: next.balanceVersion });
       }
-      if (next.now) this.offset = Date.parse(next.now) - Date.now();
-      if (next.match?.phase === 'playing') {
-        if (next.match.events.length) this.events = [...this.events, ...next.match.events];
-        this.tick = next.match.tick;
-        this.prepareArena();
-      } else {
-        this.arena = null;
+      const serverNow = Date.parse(next.now);
+      if (Number.isFinite(serverNow)) this.offset = serverNow - Date.now();
+      this.prepareArena();
+      if (this.arena && this.playback) {
+        const match = next.match;
+        this.playback.receive(match.tick, match.events, serverNow, sentAt, receivedAt);
+        if (match.phase === 'result' && this.playback.finished(receivedAt)) this.releaseArena();
       }
       if (next.preparation && next.id !== this.preparationId) {
         this.preparationId = next.id;
@@ -116,8 +127,23 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   private prepareArena() {
     const match = this.state?.match;
-    if (!this.catalogReady || match?.phase !== 'playing' || this.arena?.battle.id === match.id) return;
+    const current = !!this.arena && this.arena.battle.id === match?.id;
+    if (!this.catalogReady || !match?.actors || (match.phase !== 'playing' && !(current && match.phase === 'result'))) {
+      this.releaseArena();
+      return;
+    }
+    if (current) return;
     this.arena = tournamentArena(match, [...this.state.roster, ...(this.state.defending ?? [])], id => this.catalog.item(id));
+    const battle = this.arena.battle;
+    this.playback = new TournamentPlayback(battle.startAtMs, battle.endAtMs, battle.tickMs);
+    this.playback.receive(match.tick, match.events, Date.parse(this.state.now), this.pollTiming.sentAt, this.pollTiming.receivedAt);
+    this.audio.setTournamentActive(!document.hidden);
+  }
+
+  private releaseArena() {
+    this.arena = null;
+    this.playback = null;
+    this.audio.setTournamentActive(false);
   }
 
   category(id: string): string {

@@ -177,11 +177,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.camera.updateProjectionMatrix();
   }
 
-  renderOnce(nowMs: number): void {
+  renderOnce(nowMs: number, frameAt = nowMs): void {
     if (this.disposed) return;
     const input = this.source?.(nowMs);
-    const dt = this.lastMs === null ? 0 : Math.min(250, Math.max(0, nowMs - this.lastMs));
-    this.lastMs = nowMs;
+    const dt = this.lastMs === null ? 0 : Math.min(250, Math.max(0, frameAt - this.lastMs));
+    this.lastMs = frameAt;
     if (input) this.apply(input, nowMs, dt);
     this.renderer.render(this.scene, this.camera);
     this.updateAnchors();
@@ -204,7 +204,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
 
   private startLoop(): void {
     if (this.frame !== null || this.disposed) return;
-    const loop = () => { this.renderOnce(this.now()); this.frame = requestAnimationFrame(loop); };
+    const loop = (frameAt: number) => { this.renderOnce(this.now(), frameAt); this.frame = requestAnimationFrame(loop); };
     this.frame = requestAnimationFrame(loop);
   }
 
