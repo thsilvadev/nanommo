@@ -1,0 +1,35 @@
+.bracket-view {
+  position:absolute; inset:var(--inset) calc(var(--wing) + 2 * var(--inset)) calc(var(--chat-height) + 2 * var(--inset));
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+}
+.bracket-view h3 { font-size:clamp(18px,2.5vw,34px); }
+.next-match { color:#efcd8a; text-align:center; }
+.bracket-grid {
+  box-sizing:border-box; display:flex; width:min(100%,820px); min-height:0; overflow:auto;
+  padding:12px; border:1px solid #5d4930; background:#1b1510; overscroll-behavior:contain;
+}
+.round { flex:1 0 104px; display:flex; flex-direction:column; min-height:260px; }
+.round h4 { color:#c9b598; text-align:center; margin:0 4px 8px; font-size:12px; }
+.round-matches { flex:1; display:grid; grid-auto-rows:1fr; }
+.pair-slot { position:relative; display:grid; align-items:center; padding:4px 18px 4px 0; }
+.pair { position:relative; display:grid; gap:2px; background:#30251b; border:1px solid #695035; }
+.pair > div { padding:4px 5px; border-left:3px solid var(--team,#6c5950); font-size:12px; }
+.pair .winner { color:#fff2bd; background:#473522; font-weight:bold; }
+.pair.current { border-color:#f2c36c; box-shadow:0 0 8px #e2a84350; }
+.round:not(.last-round) .pair::after {
+  content:''; position:absolute; right:-11px; top:50%; width:10px; border-top:1px solid #95764f;
+}
+.round:not(.last-round) .pair-slot::before {
+  content:''; position:absolute; right:0; top:50%; width:9px; border-top:1px solid #95764f;
+}
+.round:not(.last-round) .pair-slot.fork::before {
+  height:50%; border-left:1px solid #95764f; border-top:0; border-bottom:1px solid #95764f;
+}
+.round:not(.last-round) .pair-slot.fork:nth-child(even)::before {
+  top:0; border-bottom:0;
+}
+.round.last-round .pair-slot { padding-right:0; }
+@media (max-width:820px) {
+  .bracket-view { inset:88px var(--inset) calc(var(--chat-height) + 2 * var(--inset)); }
+  .side-team .team-roster { max-height:30dvh; }
+}

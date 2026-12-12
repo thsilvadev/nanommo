@@ -5,6 +5,9 @@ import { projectCombatTimers, type CombatTimer } from '../../../shared/combat-ti
 import { CombatTimersComponent } from '../combat-timers.component';
 import type { FaceLook } from '../arena/character-face.service';
 import type { ArenaBattle } from '../arena/arena.types';
+import { SkillTooltipComponent } from '../../../shared/skill-tooltip.component';
+import { ItemIllustrationComponent } from '../../../shared/item-illustration.component';
+import { TooltipPositionDirective } from '../tooltip-position.directive';
 import { TournamentPortraits } from './tournament-portraits';
 
 interface UnitGear { slot: string; itemId: string; instanceData?: unknown }
@@ -21,13 +24,14 @@ const slots = [
 ] as const;
 
 @Component({
-  standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent],
+  standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective],
   templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TournamentUnitCardComponent {
   readonly fighter = input.required<TournamentUnit>();
   readonly focused = input(false);
+  readonly readOnly = input(false);
   readonly battle = input<ArenaBattle | null>(null);
   readonly now = input<(() => number) | null>(null);
   private readonly portraits = inject(TournamentPortraits);
@@ -40,7 +44,7 @@ export class TournamentUnitCardComponent {
   protected readonly otherTimers = computed(() => this.timers().filter(timer => timer.kind !== 'skill'));
   protected readonly equipment = computed(() => slots.map(([id, label, icon]) => {
     const row = this.fighter().gear?.find(gear => gear.slot === id);
-    return { id, label, name: row ? this.catalog.itemName(row.itemId, row.instanceData) : 'Vazio',
+    return { id, label, row, name: row ? this.catalog.itemName(row.itemId, row.instanceData) : 'Vazio',
       icon: row ? this.catalog.itemIcon(row.itemId) : '/assets/ui/character-slots/' + icon + '.png', empty: !row };
   }));
   protected readonly weapons = computed(() => {
@@ -50,11 +54,13 @@ export class TournamentUnitCardComponent {
       .map(gear => this.catalog.itemName(gear.itemId, gear.instanceData)).join(' / ') || 'Desarmado';
   });
   protected readonly skills = computed(() => (this.fighter().mastery ?? []).flatMap(row =>
-    Object.entries(row.ranks).filter(([, rank]) => rank > 0).map(([id, rank]) =>
-      ({ id, rank, name: this.catalog.skills().find(skill => skill.id === id)?.name ?? id }))));
+    Object.entries(row.ranks).filter(([, rank]) => rank > 0).map(([id, rank]) => {
+      const definition = this.catalog.skills().find(skill => skill.id === id);
+      return { id, rank, definition, name: definition?.name ?? id };
+    })));
   protected readonly courtesy = computed(() => (this.fighter().courtesy ?? []).map(id => {
     const item = this.catalog.item(id) as { alchemyCategory?: string } | undefined;
-    return { name: this.catalog.itemName(id), icon: this.catalog.itemIcon(id),
+    return { id, name: this.catalog.itemName(id), icon: this.catalog.itemIcon(id),
       uses: item?.alchemyCategory === 'potions' || id.startsWith('pot_') ? 4 : 1 };
   }));
 

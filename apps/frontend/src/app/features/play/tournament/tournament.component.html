@@ -3,31 +3,36 @@
 } @else {
 <section class="tournament">
   <header class="tournament-header">
-    <h2>Tournament</h2>
-    @if (state?.phase === 'preparation') {
-      <span class="phase-clock">Preparação · {{seconds(state.deadline)}} s</span>
-    }
-    <nav>
-      @if (state?.bracket?.length) {
-        <details class="bracket" #bracketMenu>
-          <summary>Chave</summary>
-          <div class="bracket-sheet">
-            @for (round of state.bracket; track $index; let current = $last) {
-              <div>{{teamName(round.sideA)}} × {{teamName(round.sideB)}}
-                <strong *ngIf="round.winner && !(current && resultPending)"> · {{teamName(round.winner === 'a' ? round.sideA : round.sideB)}}</strong>
-              </div>
-            }
-            <div class="bracket-teams">
-              @for (team of cupTeams(); track team) {
-                <button [attr.data-team]="team" (click)="showTeam(team); bracketMenu.open = false" type="button">{{teamName(team)}}</button>
-              }
-            </div>
-          </div>
-        </details>
+    <div class="tournament-title">
+      <h2>Tournament</h2>
+      @if (state?.phase === 'preparation') {
+        <span class="phase-clock">Preparação · {{seconds(state.deadline)}} s</span>
       }
-      <a routerLink="/play/grind">Voltar ao Grind</a>
-    </nav>
+    </div>
+    @if (state?.roster) {
+      <div class="header-teams" aria-label="Equipes do torneio" (mouseleave)="previewTeam = null">
+        @for (team of cupTeams(); track team) {
+          <button type="button" class="team-tab" [attr.data-team]="team" [class.eliminated]="eliminated(team)"
+            [attr.aria-describedby]="previewTeam === team ? 'team-preview' : null"
+            (mouseenter)="previewTeam = team" (focus)="previewTeam = team" (blur)="previewTeam = null"
+            (click)="previewTeam = team">{{teamName(team)}}</button>
+        }
+        @if (previewTeam; as team) {
+          <section id="team-preview" class="team-roster header-preview" role="tooltip"
+            [attr.data-team]="team" [class.eliminated]="eliminated(team)">
+            <h3>{{teamName(team)}}</h3>
+            <ng-container *ngTemplateOutlet="roster; context: {$implicit: team, readOnly: true}" />
+          </section>
+        }
+      </div>
+    }
+    <a routerLink="/play/grind">Voltar ao Grind</a>
   </header>
+  <ng-template #roster let-team let-readOnly="readOnly">
+    @for (fighter of fighters(team); track fighter.id) {
+      <app-tournament-unit-card [fighter]="fighter" [readOnly]="readOnly" />
+    }
+  </ng-template>
   <p class="error" *ngIf="error" role="alert">{{error}}</p>
   <div class="broadcast arena" [class.has-match]="state?.match" aria-label="Arena do torneio">
     @if (arena) {
@@ -36,25 +41,45 @@
         <app-arena-scene [active]="true" [spectator]="spectator" (focusChanged)="focusedFighterId = $event" />
       }
     }
-    @if (state?.roster) {
-      <div class="team-strip" [class.duel]="state.match">
-        @for (team of state.match ? [state.match.sideA, state.match.sideB] : cupTeams(); track team) {
-          <button class="team-tab" type="button" [id]="'team-' + team" [attr.data-team]="team"
-            [class.eliminated]="eliminated(team)" [attr.aria-expanded]="expandedTeam === team"
-            (click)="toggleTeam(team)">{{teamName(team)}} <span aria-hidden="true">⌄</span></button>
-        }
-      </div>
-      @if (expandedTeam; as team) {
-        <section class="team-roster" [class.right-roster]="state.match?.sideB === team"
-          [attr.data-team]="team" [class.eliminated]="eliminated(team)" [attr.aria-label]="teamName(team)">
-          <header><h3>{{teamName(team)}}</h3><button type="button" aria-label="Fechar time" (click)="expandedTeam = null">×</button></header>
-          @for (fighter of fighters(team); track fighter.id) {
-            <app-tournament-unit-card [fighter]="fighter" />
+    @if (state?.match; as match) {
+      @for (team of [match.sideA, match.sideB]; track team; let right = $last) {
+        <section class="side-team" [class.right-roster]="right" [attr.data-team]="team">
+          <button class="team-tab" type="button" [attr.aria-expanded]="expandedTeams.has(team)"
+            (click)="toggleTeam(team)">{{teamName(team)}} <span aria-hidden="true">{{expandedTeams.has(team) ? '▴' : '▾'}}</span></button>
+          @if (expandedTeams.has(team)) {
+            <div class="team-roster" [attr.aria-label]="teamName(team)">
+              <ng-container *ngTemplateOutlet="roster; context: {$implicit: team, readOnly: false}" />
+            </div>
           }
         </section>
       }
-    }
-    @if (state?.match; as match) {
+      @if (preBattle(match)) {
+        <section class="bracket-view" aria-label="Chaveamento">
+          <h3>Chaveamento</h3>
+          <p class="next-match">Próxima luta · {{teamName(match.sideA)}} × {{teamName(match.sideB)}}</p>
+          <div class="bracket-grid" tabindex="0">
+            @for (round of bracketRounds(); track round.title; let last = $last) {
+              <section class="round" [class.last-round]="last">
+                <h4>{{round.title}}</h4>
+                <div class="round-matches">
+                  @for (pair of round.matches; track $index) {
+                    <div class="pair-slot" [class.fork]="round.matches.length > 1">
+                      <div class="pair" [class.current]="pair.current">
+                        @for (team of pair.teams; track $index) {
+                          <div [attr.data-team]="team" [class.winner]="team && team === pair.winner"
+                            [class.eliminated]="pair.winner && team !== pair.winner">
+                            {{team ? teamName(team) : 'A definir'}}
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        </section>
+      }
       <aside class="match" aria-label="Apostas do torneio">
         <h3>Apostas</h3>
         <p class="balance">{{visibleBalance}} Soul Tokens</p>
@@ -81,7 +106,7 @@
         @if (focusedFighter(); as fighter) {
           <app-tournament-unit-card [fighter]="fighter" [focused]="true" [battle]="arena.battle" [now]="spectator.now" />
         } @else {
-          <p class="keyboard-hint"><kbd>1</kbd>–<kbd>0</kbd> para focar um lutador</p>
+          <p class="keyboard-hint">Aperte nos números do teclado para focar em um personagem</p>
         }
       </aside>
     }
@@ -90,7 +115,7 @@
       <p *ngIf="state?.enabled && !state.id">Aguardando o próximo sorteio…</p>
       @if (state?.phase === 'preparation' && state.viewerRole === 'defender') {
         <p>Você defende o título por {{teamName('idle-lords')}} com a configuração campeã.
-          <button type="button" (click)="showTeam('idle-lords')">Ver equipe campeã</button>
+          <button type="button" (click)="previewTeam = 'idle-lords'">Ver equipe campeã</button>
         </p>
       }
       @if (state?.phase === 'preparation' && state.viewerRole === 'spectator') {

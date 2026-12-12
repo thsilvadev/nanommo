@@ -40,7 +40,7 @@ const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';
   imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent, ArenaSceneComponent,
     TournamentUnitCardComponent, TournamentVictoryComponent, TournamentBattleIntroComponent],
   templateUrl: './tournament.component.html',
-  styleUrl: './tournament.component.css',
+  styleUrls: ['./tournament.component.css', './tournament-bracket.css'],
 })
 export class TournamentComponent implements OnInit, OnDestroy {
   private readonly destroyed$ = new Subject<void>();
@@ -137,7 +137,10 @@ export class TournamentComponent implements OnInit, OnDestroy {
       const next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${cursor}&matchId=${encodeURIComponent(matchId)}`).pipe(timeout(8000), takeUntil(this.destroyed$)));
       const receivedAt = performance.now();
       if (this.destroyed) return;
-      if (this.state?.id !== next.id || this.state?.match?.id !== next.match?.id) this.expandedTeam = null;
+      if (this.state?.id !== next.id) this.previewTeam = null;
+      if (this.state?.match?.id !== next.match?.id || this.preBattle(this.state?.match) !== this.preBattle(next.match)) {
+        this.expandedTeams = this.preBattle(next.match) ? new Set([next.match.sideA, next.match.sideB]) : new Set();
+      }
       this.state = next;
       this.pollTiming = { sentAt, receivedAt };
       const serverNow = Date.parse(next.now);
@@ -323,17 +326,47 @@ export class TournamentComponent implements OnInit, OnDestroy {
     return (this.state?.preparation?.gambits ?? []).flatMap((line: any, index: number) => unavailable(line) ? [index + 1] : []);
   }
   seconds(deadline: string) { return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now() - this.offset) / 1000)); }
-  protected expandedTeam: string | null = null;
+  protected previewTeam: string | null = null;
+  protected expandedTeams = new Set<string>();
+  protected preBattle(match: { phase?: string } | null | undefined): boolean {
+    return match?.phase === 'betting' || match?.phase === 'simulating';
+  }
   protected cupTeams(): string[] {
     return this.state?.defending ? [...this.colors, 'idle-lords'] : this.colors;
   }
   protected teamName(team: string): string {
     return tournamentTeamName(team, this.state?.defendingStreak);
   }
-  protected showTeam(team: string): void { this.expandedTeam = team; }
-  protected toggleTeam(team: string): void { this.expandedTeam = this.expandedTeam === team ? null : team; }
+  protected toggleTeam(team: string): void {
+    if (this.expandedTeams.has(team)) this.expandedTeams.delete(team);
+    else this.expandedTeams.add(team);
+  }
   @HostListener('document:keydown.escape')
-  protected closeTeam(): void { this.expandedTeam = null; }
+  protected closeTeam(): void {
+    if (this.previewTeam) this.previewTeam = null;
+    else this.expandedTeams.clear();
+  }
+  protected bracketRounds() {
+    const bracket: Array<{ sideA: string; sideB: string; winner?: 'a' | 'b' }> = this.state?.bracket ?? [];
+    const winner = (index: number) => {
+      const match = bracket[index];
+      return match?.winner && !(this.resultPending && index === bracket.length - 1)
+        ? match.winner === 'a' ? match.sideA : match.sideB : null;
+    };
+    return [
+      { title: 'Quartas de final', pairs: [0, 1, 2, 3].map(index => [this.colors[index * 2], this.colors[index * 2 + 1]]) },
+      { title: 'Semifinais', pairs: [[winner(0), winner(1)], [winner(2), winner(3)]] },
+      { title: 'Final', pairs: [[winner(4), winner(5)]] },
+      ...(this.state?.defending ? [{ title: 'Defesa do título', pairs: [[winner(6), 'idle-lords']] }] : []),
+    ].map((round, column) => ({
+      title: round.title,
+      matches: round.pairs.map((pair, index) => {
+        const ordinal = [0, 4, 6, 7][column] + index;
+        const match = bracket[ordinal];
+        return { teams: match ? [match.sideA, match.sideB] : pair, winner: winner(ordinal), current: ordinal === bracket.length - 1 };
+      }),
+    }));
+  }
   fighters(team: string) {
     return team === 'idle-lords' ? this.state?.defending ?? [] : (this.state?.roster ?? []).filter((fighter: any) => fighter.team === team);
   }

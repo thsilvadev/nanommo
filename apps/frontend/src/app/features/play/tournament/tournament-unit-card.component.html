@@ -9,14 +9,14 @@
     @if (fighter().locked) { <small>Confirmado</small> }
   </span>
 </ng-template>
-@if (!focused() && fighter().gear) {
+@if (!readOnly() && !focused() && fighter().gear) {
   <button type="button" class="heading" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
     <ng-container [ngTemplateOutlet]="identity" /><span class="disclosure" aria-hidden="true">{{ expanded() ? '▴' : '▾' }}</span>
   </button>
 } @else {
   <div class="heading" [class.focused]="focused()"><ng-container [ngTemplateOutlet]="identity" /></div>
 }
-@if (focused() || expanded()) {
+@if (readOnly() || focused() || expanded()) {
   <section class="build" [attr.aria-label]="'Build de ' + fighter().name">
     @if (fighter().attributes; as attributes) {
       <dl class="attributes">
@@ -26,8 +26,11 @@
     @if (fighter().gear) {
       <div class="icons" aria-label="Equipamento">
         @for (slot of equipment(); track slot.id) {
-          <span [attr.data-slot]="slot.id" [title]="slot.label + ' · ' + slot.name" [class.empty]="slot.empty">
+          <span class="icon" [attr.data-slot]="slot.id" [attr.tabindex]="!readOnly() && slot.row ? 0 : null" [class.empty]="slot.empty">
             <img [src]="slot.icon" [alt]="slot.label + ' · ' + slot.name">
+            @if (!readOnly() && slot.row; as gear) {
+              <ng-container *ngTemplateOutlet="itemTooltip; context: {$implicit: gear, slot: slot.id}" />
+            }
           </span>
         }
       </div>
@@ -35,20 +38,29 @@
     @if (courtesy().length) {
       <div class="icons" aria-label="Consumíveis por batalha">
         @for (item of courtesy(); track $index) {
-          <span [title]="item.name + ' ×' + item.uses"><img [src]="item.icon" [alt]="item.name"><b>×{{item.uses}}</b></span>
+          <span class="icon" [attr.tabindex]="readOnly() ? null : 0"><img [src]="item.icon" [alt]="item.name"><b>×{{item.uses}}</b>
+            @if (!readOnly()) {
+              <ng-container *ngTemplateOutlet="itemTooltip; context: {$implicit: {itemId: item.id}}" />
+            }
+          </span>
         }
       </div>
     }
     @if (skills().length) {
       <div class="icons skills" aria-label="Habilidades">
         @for (skill of skills(); track skill.id) {
-          <span [attr.data-skill]="skill.id" [title]="skill.name + ' · Nível ' + skill.rank">
+          <span class="icon" [attr.data-skill]="skill.id" [attr.tabindex]="!readOnly() && skill.definition ? 0 : null">
             <img [src]="'/assets/ui/skill-icons/' + skill.id + '.svg'" [alt]="skill.name">
             @if (skillTimers().get(skill.id); as cooldown) {
               <i class="shade" [style.height.%]="cooldown.fraction * 100" aria-hidden="true"></i>
               <small class="remaining" aria-label="Tempo de recarga">{{ cooldown.seconds }}s</small>
             }
             <b>{{ skill.rank }}</b>
+            @if (!readOnly() && skill.definition) {
+              <span class="item-tooltip skill-tooltip" role="tooltip">
+                <app-skill-tooltip [skill]="skill.definition" [rank]="skill.rank" />
+              </span>
+            }
           </span>
         }
       </div>
@@ -56,3 +68,20 @@
     @if (focused() && otherTimers().length) { <app-combat-timers [timers]="otherTimers()" /> }
   </section>
 }
+
+<ng-template #itemTooltip let-item let-slot="slot">
+  <span class="item-tooltip has-illustration" role="tooltip">
+    <app-item-illustration [itemId]="item.itemId" />
+    <strong [class]="catalog.itemTitleClass(item.itemId, item.instanceData)">{{catalog.itemName(item.itemId, item.instanceData)}}</strong>
+    @for (line of catalog.itemTooltipLines(item.itemId, item.instanceData, slot); track $index) {
+      <span [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute"
+        [class.tooltip-rolled-stat]="line.rolledStat">
+        @if (line.originalValue !== undefined) {
+          {{line.label}}: <del>{{line.originalValue}}</del> {{line.value}}
+        } @else {
+          {{line.label ? line.label + ': ' : ''}}{{line.value}}
+        }
+      </span>
+    }
+  </span>
+</ng-template>
