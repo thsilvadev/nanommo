@@ -1,6 +1,8 @@
 <section class="tournament">
-  <h2>Tournament</h2>
-  <nav><a routerLink="/play/grind">Voltar ao Grind</a></nav>
+  <header class="tournament-header">
+    <h2>Tournament</h2>
+    <nav><a routerLink="/play/grind">Voltar ao Grind</a></nav>
+  </header>
   <p *ngIf="state?.enabled === false">Torneio indisponível.</p>
   <p *ngIf="state?.enabled && !state.id">Aguardando o próximo sorteio…</p>
   <p class="error" *ngIf="error" role="alert">{{error}}</p>
@@ -9,24 +11,62 @@
     Hail the Idle Lords! {{champion.streak}}-time{{champion.streak === 1 ? '' : 's'}} champions!
     <span *ngFor="let fighter of champion.fighters" [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</span>
   </p>
-  <div class="match" *ngIf="state?.match as match">
-    <h3>{{match.sideA | titlecase}} × {{match.sideB | titlecase}}</h3>
-    <div class="wagers">
-      <span>{{state.balance}} Soul Tokens</span>
-      <span>{{match.sideA | titlecase}} · {{pool('a')}} · {{odds('a')}}</span>
-      <span>{{match.sideB | titlecase}} · {{pool('b')}} · {{odds('b')}}</span>
+  @if (state?.match; as match) {
+    <div class="broadcast" [class.broadcast-live]="arena">
+      <aside class="match" aria-label="Apostas do torneio">
+        <h3>Apostas</h3>
+        <p class="balance">{{state.balance}} Soul Tokens</p>
+        @for (entry of [{side: 'a', team: match.sideA}, {side: 'b', team: match.sideB}]; track entry.side) {
+          <div class="bet-team" [attr.data-team]="entry.team">
+            <strong>{{entry.team | titlecase}}</strong>
+            <span>{{pool(entry.side)}} · {{odds(entry.side)}}</span>
+          </div>
+        }
+        <div *ngIf="match.phase === 'betting' && !match.wager" class="bet-controls">
+          <label>Valor <input type="number" [(ngModel)]="amount" min="1" [max]="state.balance"></label>
+          <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('a')">Apostar em {{match.sideA | titlecase}}</button>
+          <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">Apostar em {{match.sideB | titlecase}}</button>
+        </div>
+        <p *ngIf="match.phase === 'betting'">Apostas fecham em {{seconds(match.deadline)}} s</p>
+        <p *ngIf="match.phase === 'simulating'">Preparando a batalha…</p>
+        <p *ngIf="match.wager as wager">Sua aposta: {{wager.amount}} no time {{(wager.side === 'a' ? match.sideA : match.sideB) | titlecase}}<span *ngIf="wager.payout !== null && !resultPending"> · Retorno: {{wager.payout}}</span></p>
+        <p *ngIf="match.winner && !resultPending">Vencedor: {{(match.winner === 'a' ? match.sideA : match.sideB) | titlecase}}</p>
+        <p *ngIf="match.phase === 'cancelled'">Partida cancelada. Apostas devolvidas.</p>
+      </aside>
+
+      @if (arena) {
+        @for (id of [arena.battle.id]; track id) {
+          <div class="arena" aria-label="Arena do torneio">
+            <app-arena-scene [active]="true" [spectator]="spectator" (focusChanged)="focusedFighterId = $event" />
+          </div>
+        }
+      }
+
+      <aside class="match fighters-panel" aria-label="Lutadores da partida">
+        @if (focusedFighter(); as fighter) {
+          <h3 [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</h3>
+          <p>{{fighter.team | titlecase}}</p>
+          <div *ngIf="fighter.gear?.length" class="focused-gear">
+            <img *ngFor="let gear of fighter.gear" [src]="catalog.itemIcon(gear.itemId)" [alt]="catalog.itemName(gear.itemId, gear.instanceData)" [title]="catalog.itemName(gear.itemId, gear.instanceData)">
+          </div>
+          <div class="focused-attributes">
+            <span *ngFor="let attribute of fighter.attributes | keyvalue">{{$any(attribute.key) | uppercase}} <b>{{attribute.value}}</b></span>
+          </div>
+        } @else {
+          <h3>Lutadores</h3>
+          @for (team of [match.sideA, match.sideB]; track team) {
+            <div class="bet-team" [attr.data-team]="team">
+              <strong>{{team | titlecase}}</strong>
+              <ul>
+                <li *ngFor="let fighter of fighters(team)" [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</li>
+              </ul>
+            </div>
+          }
+          <p *ngIf="arena" class="keyboard-hint"><kbd>1</kbd>–<kbd>0</kbd> para focar</p>
+        }
+      </aside>
     </div>
-    <div *ngIf="match.phase === 'betting' && !match.wager" class="wagers">
-      <label>Valor <input type="number" [(ngModel)]="amount" min="1" [max]="state.balance"></label>
-      <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('a')">Apostar em {{match.sideA | titlecase}}</button>
-      <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">Apostar em {{match.sideB | titlecase}}</button>
-    </div>
-    <p *ngIf="match.phase === 'betting'">Apostas fecham em {{seconds(match.deadline)}} s</p>
-    <p *ngIf="match.phase === 'simulating'">Preparando a batalha…</p>
-    <p *ngIf="match.wager as wager">Sua aposta: {{wager.amount}} no time {{(wager.side === 'a' ? match.sideA : match.sideB) | titlecase}}<span *ngIf="wager.payout !== null && !resultPending"> · Retorno: {{wager.payout}}</span></p>
-    <p *ngIf="match.winner && !resultPending">Vencedor: {{(match.winner === 'a' ? match.sideA : match.sideB) | titlecase}}</p>
-    <p *ngIf="match.phase === 'cancelled'">Partida cancelada. Apostas devolvidas.</p>
-  </div>
+  }
 
   <details *ngIf="state?.bracket?.length">
     <summary>Chave</summary>
@@ -35,14 +75,6 @@
       <strong *ngIf="round.winner && !(current && resultPending)"> · {{(round.winner === 'a' ? round.sideA : round.sideB) | titlecase}}</strong>
     </div>
   </details>
-
-  @if (arena) {
-    @for (id of [arena.battle.id]; track id) {
-      <div class="arena" aria-label="Arena do torneio">
-        <app-arena-scene [active]="true" [spectator]="spectator" />
-      </div>
-    }
-  }
 
   <section *ngIf="catalogReady && state?.preparation as prep" class="preparation">
     <h3>Seu personagem</h3>
@@ -56,6 +88,7 @@
           </select>
         </label>
       </div>
+      <h4>Consumíveis de cortesia por batalha</h4>
       <div class="fields">
         <label *ngFor="let category of ['potions','potions','tonics','super_tonics']; index as index">{{category}} · {{index < 2 ? '4×' : '1×'}}
           <select [(ngModel)]="courtesy[index]">
@@ -81,7 +114,7 @@
       [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" (tournamentSaved)="refresh()" />
   </section>
   <div class="teams" *ngIf="state?.roster">
-    <article *ngFor="let team of (state.defending ? colors.concat(['idle-lords']) : colors)">
+    <article *ngFor="let team of (state.defending ? colors.concat(['idle-lords']) : colors)" [attr.data-team]="team" [class.eliminated]="eliminated(team)">
       <h3>{{team | titlecase}}</h3>
       <div *ngFor="let fighter of fighters(team)">
         <span [class.bot]="fighter.kind === 'bot'">{{fighter.name}}</span>

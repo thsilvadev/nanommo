@@ -44,6 +44,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private preparationId = '';
   private playback: TournamentPlayback | null = null;
   arena: TournamentArena | null = null;
+  protected focusedFighterId: string | null = null;
   protected catalogReady = false;
   private catalogLoading = false;
   private offset = 0;
@@ -150,6 +151,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
       return;
     }
     if (current) return;
+    this.focusedFighterId = null;
     this.arena = tournamentArena(match, [...this.state.roster, ...(this.state.defending ?? [])], id => this.catalog.item(id));
     const battle = this.arena.battle;
     this.playback = new TournamentPlayback(battle.startAtMs, battle.endAtMs, battle.tickMs);
@@ -159,6 +161,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   private releaseArena() {
     this.arena = null;
+    this.focusedFighterId = null;
     this.playback = null;
     this.audio.setTournamentEffectsActive(false);
   }
@@ -204,6 +207,20 @@ export class TournamentComponent implements OnInit, OnDestroy {
   fighters(team: string) {
     return team === 'idle-lords' ? this.state?.defending ?? [] : (this.state?.roster ?? []).filter((fighter: any) => fighter.team === team);
   }
+  protected focusedFighter() {
+    const id = this.focusedFighterId;
+    if (!id) return null;
+    return this.state?.roster?.find((fighter: { id: string }) => fighter.id === id) ??
+      this.state?.defending?.find((fighter: { id: string }) => fighter.id === id) ?? null;
+  }
+
+  protected eliminated(team: string): boolean {
+    const bracket = this.state?.bracket ?? [];
+    return bracket.some((round: { winner?: 'a' | 'b'; sideA: string; sideB: string }, index: number) =>
+      !(this.resultPending && index === bracket.length - 1) &&
+      ((round.winner === 'a' && round.sideB === team) || (round.winner === 'b' && round.sideA === team)));
+  }
+
   skillName(id: string) { return this.catalog.skills().find(skill => skill.id === id)?.name ?? id; }
   pool(side: string): number { return Number(this.state?.match?.bets.find((bet: any) => bet.side === side)?.amount ?? 0); }
   odds(side: string) {

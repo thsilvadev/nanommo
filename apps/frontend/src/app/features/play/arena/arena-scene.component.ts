@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, InjectionToken, Injector, NgZone, OnDestroy, ViewChild, ViewEncapsulation, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, InjectionToken, Injector, NgZone, OnDestroy, ViewChild, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { teleportActivityOf, teleportStartedAtMs } from '../../../core/party-projection';
 import type { VisibleEquipment } from '@nanommo/shared';
 import { BattleStore, CharacterStore, InventoryStore } from '../../../core/game.store';
@@ -60,6 +60,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   readonly active = input(false);
   readonly mapId = input<string | null>(null);
   readonly spectator = input<ArenaSpectatorSource | null>(null);
+  readonly focusChanged = output<string | null>();
   @ViewChild('stage', { static: true }) stage!: ElementRef<HTMLElement>;
   @ViewChild('hudLayer', { static: true }) hudLayer!: ElementRef<HTMLElement>;
   @ViewChild('wipe', { static: true }) wipe!: ElementRef<HTMLElement>;
@@ -188,7 +189,12 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     if (!this.runtime || !event.deltaY) return;
     event.preventDefault();
     this.zoom = Math.max(0, Math.min(1, this.zoom + (event.deltaY < 0 ? 1 : -1) * ZOOM_STEP));
-    if (this.zoom === 0) { this.focusId = null; this.yawDeg = 0; this.pitchDeg = ARENA_CAMERA_PITCH_DEG; }
+    if (this.zoom === 0) {
+      this.focusId = null;
+      this.yawDeg = 0;
+      this.pitchDeg = ARENA_CAMERA_PITCH_DEG;
+      this.focusChanged.emit(null);
+    }
     this.pushView();
   }
 
@@ -226,6 +232,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     if (!id) return;
     event.preventDefault();
     this.focusId = id;
+    this.focusChanged.emit(id);
     this.zoom = Math.max(this.zoom, FOCUS_ZOOM);
     this.pushView();
   }
