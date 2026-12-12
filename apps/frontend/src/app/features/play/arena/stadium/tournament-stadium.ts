@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { arenaSkyDome } from '../arena-scenery';
 import { StadiumParts, buildLawn, buildRing, buildRubble, type StadiumMaterial } from './stadium-geometry';
 import { BOARD_AT, buildBackWall, buildGate, buildHall } from './stadium-buildings';
+import { buildCrowd, buildStands } from './stadium-crowd';
 import { BACK_WALL_Z, LAWN_Y } from './stadium-layout';
 import { LAWN_TILE_M, brickTexture, emblemTexture, lawnTexture, ringTexture, signTexture, stoneTexture, thatchTexture } from './stadium-textures';
 
@@ -20,6 +21,10 @@ export class TournamentStadium {
   readonly sun = new THREE.DirectionalLight('#fff3dc', 2.7);
   readonly hemi = new THREE.HemisphereLight('#e4f1ff', '#8a9a5c', 1.5);
   private readonly time = { value: 0 };
+  /** Stands still for people who asked their system for less motion. */
+  private readonly crowdTime = { value: 0 };
+  private readonly calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  private readonly crowd: THREE.InstancedMesh;
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly textures: THREE.Texture[] = [];
@@ -33,6 +38,7 @@ export class TournamentStadium {
     buildBackWall(parts);
     buildGate(parts);
     buildHall(parts);
+    buildStands(parts);
 
     const maps: Partial<Record<StadiumMaterial, THREE.Texture>> = {
       ring: ringTexture(anisotropy), lawn: lawnTexture(anisotropy), stone: stoneTexture(anisotropy),
@@ -51,6 +57,10 @@ export class TournamentStadium {
 
     this.picture('sign', signTexture(anisotropy), new THREE.PlaneGeometry(15.8, 3.2), 0, BOARD_AT.y, BOARD_AT.z);
     this.picture('emblem', emblemTexture(anisotropy), new THREE.CircleGeometry(1.05, 32), 0, LAWN_Y + 1.75, BACK_WALL_Z + 2.55);
+
+    const crowd = this.crowd = buildCrowd(this.crowdTime);
+    this.geometries.push(crowd.geometry); this.materials.push(crowd.material);
+    this.group.add(crowd);
 
     const sky = arenaSkyDome({ zenith: '#0f63d8', mid: '#3f9cf0', horizon: '#a8d8f4', below: '#a6d488', spread: 0.4, clouds: 0.75, cloudColor: '#ffffff' }, this.time);
     this.geometries.push(sky.geometry); this.materials.push(sky.material);
@@ -76,6 +86,7 @@ export class TournamentStadium {
 
   update(nowMs: number): void {
     this.time.value = (nowMs % 600_000) / 1000;
+    if (!this.calm) this.crowdTime.value = this.time.value;
   }
 
   dispose(): void {
@@ -83,6 +94,7 @@ export class TournamentStadium {
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();
     for (const texture of this.textures) texture.dispose();
+    this.crowd.dispose();
     this.sun.dispose();
     this.hemi.dispose();
   }
