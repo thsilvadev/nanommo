@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.57",
+    "date": "2026-12-12T08:30:20.743Z",
+    "pr": 12,
+    "notes": {
+      "title": {
+        "pt": "Efeitos visuais de combate e habilidades em área",
+        "en": "Combat visual effects and area skills"
+      },
+      "body": {
+        "pt": "Agora o combate está mais fácil de acompanhar!\n\n- **Fire Blast** e **Ground Slam** atingem uma área de 3x3.\n- Habilidades, itens, status e projéteis têm novos efeitos visuais.\n- **Freeze** agora cobre o corpo do personagem aos poucos, conforme os stacks aumentam.\n- **Rage** pulsa na tela, para você perceber de relance.\n- Flechas que erram agora passam do alvo.\n- O SP ganho aparece em azul.\n- **Corrigido:** em torneios, a luta é mostrada até o último golpe antes do resultado aparecer.",
+        "en": "Combat is now easier to follow!\n\n- **Fire Blast** and **Ground Slam** hit a 3x3 area.\n- Skills, items, status effects and projectiles have new visual effects.\n- **Freeze** now covers the character's body gradually, as stacks build up.\n- **Rage** pulses on screen so you can spot it at a glance.\n- Arrows that miss now fly past the target.\n- SP gained is shown in blue.\n- **Fixed:** in tournaments, the fight is now shown up to the last blow before the result appears."
+      }
+    }
+  },
+  {
     "version": "0.2.56",
     "date": "2026-12-12T07:19:03.273Z",
     "pr": 11,
