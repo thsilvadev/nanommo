@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.55",
+    "date": "2026-12-12T06:48:11.847Z",
+    "pr": 10,
+    "notes": {
+      "title": {
+        "pt": "Imagens da interface carregam antes do jogo abrir",
+        "en": "Interface images now load before the game opens"
+      },
+      "body": {
+        "pt": "Ícones e ilustrações da interface agora carregam antes de o jogo abrir.\n\n- Monstros e NPCs agora aparecem só em 3D; os sprites 2D foram removidos.\n- As miniaturas dos monstros na batalha em grupo agora vêm do modelo 3D.",
+        "en": "Icons and illustrations in the interface now load before the game opens.\n\n- Monsters and NPCs now appear only in 3D; the 2D sprites have been removed.\n- Monster thumbnails in group battles now come from the 3D model."
+      }
+    }
+  },
+  {
     "version": "0.2.54",
     "date": "2026-12-12T03:44:13.517Z",
     "pr": 9,
