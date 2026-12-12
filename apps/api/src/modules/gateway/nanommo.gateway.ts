@@ -493,7 +493,7 @@ export class NanommoGateway
 
   /** Click-to-move in the town scene: `{ x, z }` (ground point) or `{ npcId }`. */
   @SubscribeMessage('town:move')
-  async handleTownMove(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { x?: unknown; z?: unknown; npcId?: unknown; vaseId?: unknown }) {
+  async handleTownMove(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { x?: unknown; z?: unknown; level?: unknown; npcId?: unknown; vaseId?: unknown }) {
     if (!client.characterId) throw new WsException('Character not found');
     try {
       if (typeof body?.vaseId === 'string') {
@@ -503,9 +503,13 @@ export class NanommoGateway
         const distance = this.dataService.getSmashingSpreeConfig().approachDistance;
         return { success: true, entry: await this.townRoster.move(client.characterId, { approach: { x: vase.x, z: vase.z, distance } }) };
       }
+      // `level`: a deck id (Caelum's wall top); absent or null = the ground.
+      if (body?.level != null && typeof body.level !== 'string') return { success: false, error: 'INVALID_TARGET' };
       const target = typeof body?.npcId === 'string'
         ? { npcId: body.npcId }
-        : { x: Number(body?.x), z: Number(body?.z) };
+        : typeof body?.level === 'string'
+          ? { x: Number(body?.x), z: Number(body?.z), level: body.level }
+          : { x: Number(body?.x), z: Number(body?.z) };
       return { success: true, entry: await this.townRoster.move(client.characterId, target) };
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };

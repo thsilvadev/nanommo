@@ -15,7 +15,7 @@ const towns = JSON.parse(fs.readFileSync(path.join(repo, 'town_scenes.json'), 'u
 const sierra = towns.find(t => t.mapId === TOWN);
 const dataService = { getTownScene: id => towns.find(t => t.mapId === id) ?? null };
 
-function world() {
+function world(data = dataService) {
   const hashes = new Map();
   const sets = new Map();
   const published = [];
@@ -70,7 +70,7 @@ function world() {
     pendingMapTransition: null, lastSeenAt: new Date(Date.UTC(2026, 10, 1)), ...extra,
   });
   const online = id => { if (!sets.has('players:online')) sets.set('players:online', new Set()); sets.get('players:online').add(id); };
-  const service = new TownRosterService(characterRepo, redis, dataService);
+  const service = new TownRosterService(characterRepo, redis, data);
   const townEvents = () => published.filter(p => p.channel === 'gateway:map:presence' && p.payload.kind === 'town');
   return { service, add, online, characters, partyOf, hashes, townEvents };
 }
@@ -534,6 +534,97 @@ test('gateway source: town:move and town:emote are wired', () => {
   const gateway = fs.readFileSync(path.join(repo, 'apps/api/src/modules/gateway/nanommo.gateway.ts'), 'utf8');
   assert.match(gateway, /@SubscribeMessage\('town:move'\)[\s\S]*?townRoster\.move\(/);
   assert.match(gateway, /@SubscribeMessage\('town:emote'\)[\s\S]*?townRoster\.emote\(/);
+});
+
+// ---- levels (S10: Caelum's wall walk) -----------------------------------------
+
+const DECK = {
+  id: 'caelum_wall', y: 14,
+  rects: [{ x: 0.8, z: 0.8, w: 4.4, d: 20 }],
+  stair: { door: { x: sierra.spawn.x, z: sierra.spawn.z }, landing: { x: 3, z: 10 }, ms: 4000 },
+};
+const decked = { ...sierra, decks: [DECK] };
+const deckedData = { getTownScene: id => (id === TOWN ? decked : dataService.getTownScene(id)) };
+
+test('town:move with a level stores toLevel and a deck-snapped destination', async () => {
+  const w = world(deckedData);
+  w.add('a');
+  const entry = await w.service.move('a', { x: 3, z: 12, level: 'caelum_wall' });
+  assert.equal(entry.move.toLevel, 'caelum_wall');
+  assert.equal(entry.move.fromLevel, null);
+  assert.deepStrictEqual([entry.move.toX, entry.move.toZ], [3, 12]);
+  await settle();
+  // Off the deck rect: snapped onto the closest deck cell, still on the deck.
+  const snapped = await w.service.move('a', { x: 9, z: 15.2, level: 'caelum_wall' });
+  assert.equal(snapped.move.toLevel, 'caelum_wall');
+  assert.deepStrictEqual([snapped.move.toX, snapped.move.toZ], [4.5, 15.5]);
+  const nav = new TownNav(decked);
+  const pose = positionAt(decked, nav, snapped, townMoveArrival(nav, snapped.move) + 100);
+  assert.deepStrictEqual([pose.y, pose.level], [14, 'caelum_wall']);
+});
+
+test('town:move with an unknown or malformed level is INVALID_TARGET', async () => {
+  const w = world(deckedData);
+  w.add('a');
+  await assert.rejects(() => w.service.move('a', { x: 3, z: 12, level: 'nope' }), err => err.message === 'INVALID_TARGET');
+  await assert.rejects(() => w.service.move('a', { x: 3, z: 12, level: 7 }), err => err.message === 'INVALID_TARGET');
+  // A town without decks has no level at all.
+  const plain = world();
+  plain.add('b');
+  await assert.rejects(() => plain.service.move('b', { x: 3, z: 12, level: 'caelum_wall' }), err => err.message === 'INVALID_TARGET');
+});
+
+test('town:move without a level behaves exactly as before (ground, no level fields)', async () => {
+  const w = world(deckedData);
+  w.add('a');
+  const entry = await w.service.move('a', { x: sierra.spawn.x + 3, z: sierra.spawn.z });
+  assert.equal(entry.move.toLevel, undefined);
+  assert.equal(entry.move.fromLevel, undefined);
+  const plain = world();
+  plain.add('a');
+  const before = await plain.service.move('a', { x: sierra.spawn.x + 3, z: sierra.spawn.z, level: null });
+  assert.deepStrictEqual(Object.keys(before.move).sort(), ['at', 'fromX', 'fromZ', 'lookAt', 'toX', 'toZ']);
+});
+
+test('a character on the deck moving to the ground gets fromLevel; sleep, emote and wake keep the deck', async () => {
+  const w = world(deckedData);
+  w.add('a');
+  const up = await w.service.move('a', { x: 3, z: 12, level: 'caelum_wall' });
+  // Rewind the stored move so the character already stands on the deck.
+  const key = `town:state:${TOWN}`;
+  const state = JSON.parse(w.hashes.get(key).get('a'));
+  const nav = new TownNav(decked);
+  // Arrived 2 s ago (it stands TOWN_MOVE_RESUME_MS before wandering on).
+  state.move.at = Date.now() - (townMoveArrival(nav, state.move) - state.move.at) - 2000;
+  w.hashes.get(key).set('a', JSON.stringify(state));
+  assert.equal(positionAt(decked, nav, state, Date.now()).level, 'caelum_wall');
+  const sat = await w.service.emote('a', 'sit');
+  assert.deepStrictEqual([sat.move.fromLevel, sat.move.toLevel], ['caelum_wall', 'caelum_wall']);
+  const sitting = positionAt(decked, nav, sat, Date.now() + 60_000);
+  assert.deepStrictEqual([sitting.y, sitting.level, sitting.state], [14, 'caelum_wall', 'sit']);
+  const slept = await w.service.sleep('a');
+  const lying = positionAt(decked, nav, slept, Date.now() + 60_000);
+  assert.deepStrictEqual([lying.y, lying.level, lying.state], [14, 'caelum_wall', 'sleep']);
+  const woke = await w.service.wake('a');
+  assert.equal(woke.wakeFrom.level, 'caelum_wall');
+  assert.equal(positionAt(decked, nav, woke, Date.now()).level, 'caelum_wall');
+  await settle();
+  const down = await w.service.move('a', { x: sierra.spawn.x + 3, z: sierra.spawn.z });
+  assert.equal(down.move.fromLevel, 'caelum_wall');
+  assert.equal(down.move.toLevel, null);
+  assert.ok(up.rev < down.rev);
+});
+
+test('gateway: town:move passes a string level through and refuses a malformed one', async () => {
+  const calls = [];
+  const gw = Object.create(NanommoGateway.prototype);
+  gw.townRoster = { move: async (id, target) => { calls.push(target); return { characterId: id }; } };
+  assert.equal((await gw.handleTownMove({ characterId: 'c' }, { x: 3, z: 12, level: 'caelum_wall' })).success, true);
+  assert.deepStrictEqual(calls[0], { x: 3, z: 12, level: 'caelum_wall' });
+  assert.equal((await gw.handleTownMove({ characterId: 'c' }, { x: 3, z: 12, level: null })).success, true);
+  assert.deepStrictEqual(calls[1], { x: 3, z: 12 });
+  assert.deepStrictEqual(await gw.handleTownMove({ characterId: 'c' }, { x: 3, z: 12, level: 5 }), { success: false, error: 'INVALID_TARGET' });
+  assert.equal(calls.length, 2);
 });
 
 (async () => {
