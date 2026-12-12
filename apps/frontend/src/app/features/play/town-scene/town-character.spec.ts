@@ -4,7 +4,8 @@ import { defaultAppearance, type TownRosterEntry, type VisibleEquipment } from '
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
-import { TownCharacter, TownCharacterFactory } from './town-character';
+import { TOWN_LOD_DISTANCE, TownCharacter, TownCharacterFactory, townLod } from './town-character';
+import { NPC_VISUALS } from './npc-visuals';
 
 describe('TownCharacter gear', () => {
   let factory: TownCharacterFactory;
@@ -25,6 +26,19 @@ describe('TownCharacter gear', () => {
   const gears = (c: TownCharacter) => { const out: THREE.SkinnedMesh[] = []; c.object3d.traverse((o) => { if (o.name === 'Gear') out.push(o as THREE.SkinnedMesh); }); return out; };
   const named = (c: TownCharacter, prefix: string) => { const out: THREE.Object3D[] = []; c.object3d.traverse((o) => { if (o.name.startsWith(prefix)) out.push(o); }); return out; };
   const settle = async (c: TownCharacter) => { await c.ready; await c.gearReady(); };
+
+  it('draws at the pose height (a deck: y 14) and hides inside a deck stair', async () => {
+    const c = character(entry('deck'));
+    await settle(c);
+    c.update({ x: 3, z: 20, facing: 0, state: 'walk', y: 14, level: 'caelum_wall' }, 16, 'full', 0);
+    expect(c.object3d.position.y).toBe(14);
+    expect(c.object3d.visible).toBeTrue();
+    c.update({ x: 5, z: 40, facing: 0, state: 'stairs', y: 7, level: null }, 16, 'full', 16);
+    expect(c.object3d.visible).toBeFalse();
+    c.update({ x: 8, z: 40, facing: 0, state: 'walk', y: 0, level: null }, 16, 'full', 32);
+    expect(c.object3d.visible).toBeTrue();
+    expect(c.object3d.position.y).toBe(0);
+  });
 
   it('wears everything as one Gear mesh (weapons included), no separate weapon objects, hair hidden under the helmet', async () => {
     const c = character(entry('a', FULL));
@@ -145,5 +159,74 @@ describe('TownCharacter gear', () => {
     const npc = character({ ...factory.npcEntry('storage', 'Storage'), equipment: FULL }, { npc: true });
     await settle(npc);
     expect(gears(npc).length).toBe(0);
+  });
+
+  const casters = (c: TownCharacter) => { const out: boolean[] = []; c.object3d.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== c.hitObject) out.push((o as THREE.Mesh).castShadow); }); return out; };
+
+  it('low LOD stops casting shadows, full LOD casts again (gear included)', async () => {
+    const c = character(entry('s', FULL));
+    await settle(c);
+    const pose = { x: 0, z: 0, facing: 0, state: 'idle' as const };
+    c.update(pose, 16, 'full', 0);
+    expect(c.castsShadowNow()).toBeTrue();
+    expect(casters(c).length).toBeGreaterThan(0);
+    expect(casters(c).every(Boolean)).toBeTrue();
+    c.update(pose, 16, 'low', 16);
+    expect(c.castsShadowNow()).toBeFalse();
+    expect(casters(c).some(Boolean)).toBeFalse();
+    c.update(pose, 16, 'full', 32);
+    expect(casters(c).every(Boolean)).toBeTrue();
+  });
+
+  it('gear dressed while the LOD is low does not cast a shadow', async () => {
+    const c = character(entry('t'));
+    await settle(c);
+    const pose = { x: 0, z: 0, facing: 0, state: 'idle' as const };
+    c.update(pose, 16, 'low', 0);
+    c.setEntry(entry('t', FULL));
+    await c.gearReady();
+    c.update(pose, 16, 'low', 16);
+    expect(gears(c).length).toBe(1);
+    expect(gears(c)[0].castShadow).toBeFalse();
+  });
+
+  it('the LOD never turns on a shadow a mesh was built without (the shaman\'s pipe smoke)', async () => {
+    const shaman = character(factory.npcEntry('paje_piata', 'Piatã'), { npc: true, visual: NPC_VISUALS['paje_piata'].figure });
+    await shaman.ready;
+    const built = new Map<THREE.Object3D, boolean>();
+    shaman.object3d.traverse((o) => { if ((o as THREE.Mesh).isMesh) built.set(o, (o as THREE.Mesh).castShadow); });
+    const puffs: THREE.Mesh[] = [];
+    shaman.object3d.traverse((o) => { if (o.name === 'pipe-smoke') puffs.push(o as THREE.Mesh); });
+    expect(puffs.length).toBeGreaterThan(0);
+    expect([...built.values()].some(Boolean)).toBeTrue();
+    const pose = { x: 0, z: 0, facing: 0, state: 'idle' as const };
+    for (const [i, lod] of (['full', 'low', 'full', 'frozen', 'full'] as const).entries()) {
+      shaman.update(pose, 16, lod, i * 16);
+      for (const puff of puffs) expect(puff.castShadow).withContext(lod).toBeFalse();
+      if (lod === 'full') for (const [mesh, cast] of built) expect((mesh as THREE.Mesh).castShadow).withContext(`${lod} ${mesh.name}`).toBe(cast);
+    }
+  });
+
+  it('frozen LOD holds the pose: the mixer does not advance', async () => {
+    const c = character(entry('f'));
+    await settle(c);
+    const walk = { x: 0, z: 0, facing: 0, state: 'walk' as const };
+    c.update(walk, 16, 'full', 0);
+    const bone = (() => { let b: THREE.Object3D | null = null; c.object3d.traverse((o) => { if (!b && (o as THREE.Bone).isBone && /thigh|upperleg|leg/i.test(o.name)) b = o; }); return b as THREE.Object3D | null; })();
+    expect(bone).not.toBeNull();
+    for (let i = 0; i < 10; i++) c.update(walk, 50, 'full', 16 + i * 50);
+    const held = bone!.quaternion.clone();
+    for (let i = 0; i < 10; i++) c.update(walk, 50, 'frozen', 600 + i * 50);
+    expect(bone!.quaternion.equals(held)).toBeTrue();
+  });
+});
+
+describe('townLod', () => {
+  it('full near and in view; low out of view or past the LOD distance; frozen past twice the distance', () => {
+    expect(townLod(10, true)).toBe('full');
+    expect(townLod(10, false)).toBe('low');
+    expect(townLod(TOWN_LOD_DISTANCE + 1, true)).toBe('low');
+    expect(townLod(2 * TOWN_LOD_DISTANCE + 1, true)).toBe('frozen');
+    expect(townLod(2 * TOWN_LOD_DISTANCE + 1, false)).toBe('frozen');
   });
 });

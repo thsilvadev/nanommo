@@ -1,4 +1,4 @@
-import { Mulberry32, mulberry32Seed, TownNav } from '@nanommo/shared';
+import { buildingContains, Mulberry32, mulberry32Seed, TownNav } from '@nanommo/shared';
 import type { TownEventVase, TownSceneDef } from '@nanommo/shared';
 import type { SmashingSpreeConfig, TownEventPrize } from './smashing-spree.types';
 
@@ -104,6 +104,7 @@ const round = (v: number) => Math.round(v * 1000) / 1000;
 export function placeVases(def: TownSceneDef, nav: TownNav, seed: number, cfg: SmashingSpreeConfig): TownEventVase[] {
   const rng = new Mulberry32(seed);
   const reach = nav.reachableFrom(def.spawn.x, def.spawn.z);
+  const buildings = def.obstacles.filter((o) => o.kind === 'building');
   const spots = [...Object.values(def.npcSpots), def.spawn];
   const vases: TownEventVase[] = [];
   const maxDraws = cfg.vasesPerTown * MAX_DRAWS_PER_VASE;
@@ -115,6 +116,8 @@ export function placeVases(def: TownSceneDef, nav: TownNav, seed: number, cfg: S
     const cx = Math.floor(x);
     const cz = Math.floor(z);
     if (nav.blocked(cx, cz) || !reach.has(cz * nav.w + cx)) continue;
+    // Decision: never inside a building (hidden behind its roof until revealed).
+    if (buildings.some((b) => buildingContains(b, x, z))) continue;
     if (spots.some((s) => Math.hypot(x - s.x, z - s.z) < KEEP_CLEAR_OF_SPOTS)) continue;
     if (def.pointsOfInterest.some((p) => Math.hypot(x - p.x, z - p.z) < KEEP_CLEAR_OF_POI)) continue;
     if (vases.some((v) => Math.hypot(x - v.x, z - v.z) < cfg.minVaseSpacing)) continue;

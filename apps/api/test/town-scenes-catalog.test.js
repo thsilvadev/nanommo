@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const repo = path.join(__dirname, '../../..');
-const { TownNav, validateTownScenes, balconyContains, balconyStairsFoot, obstacleRadius } = require(path.join(repo, 'packages/shared/dist'));
+const { TownNav, validateTownScenes, TOWN_WANDERER_NPC_IDS, balconyContains, balconyStairsFoot, obstacleRadius, buildingDoorCenter } = require(path.join(repo, 'packages/shared/dist'));
 
 const read = rel => JSON.parse(fs.readFileSync(path.join(repo, rel), 'utf8'));
 const tests = [];
@@ -39,6 +39,7 @@ for (const def of root.towns) {
     const reach = nav.reachableFrom(def.spawn.x, def.spawn.z);
     const cell = (x, z) => Math.floor(z) * def.size.w + Math.floor(x);
     for (const npcId of mapById.get(def.mapId).npcIds) {
+      if (TOWN_WANDERER_NPC_IDS.includes(npcId)) continue; // wanderers walk; no spot required
       const spot = def.npcSpots[npcId];
       assert.ok(spot, `${npcId} has no npcSpot`);
       let ground = spot;
@@ -53,6 +54,10 @@ for (const def of root.towns) {
       assert.ok(def.pointsOfInterest.some(p => Math.hypot(p.x - ground.x, p.z - ground.z) <= 3), `${npcId} has no POI within 3u`);
     }
     for (const poi of def.pointsOfInterest) {
+      if (poi.level) { // up on a deck (Caelum's wall top)
+        assert.ok(nav.deck(poi.level) && nav.walkableOn(poi.level, poi.x, poi.z, def.spawn.x, def.spawn.z), `${poi.id} not on its deck`);
+        continue;
+      }
       assert.equal(nav.blocked(Math.floor(poi.x), Math.floor(poi.z)), false, `${poi.id} blocked`);
       assert.ok(reach.has(cell(poi.x, poi.z)), `${poi.id} unreachable from spawn`);
     }
@@ -62,25 +67,46 @@ for (const def of root.towns) {
 test('art direction per town', () => {
   const by = Object.fromEntries(root.towns.map(t => [t.mapId, t]));
   const caelum = by.map_emperial_capital_caelum;
-  assert.ok(caelum.obstacles.some(o => o.kind === 'fountain' && o.r === 3), 'Caelum fountain r=3');
+  // S9: the noble fountain in the avenue/street crossing (scripts/town-layouts/caelum.mjs; town-caelum-layout.test.js).
+  assert.ok(caelum.obstacles.some(o => o.kind === 'fountain' && o.r === 4.5), 'Caelum fountain r=4.5');
   assert.ok(caelum.obstacles.filter(o => o.kind === 'lamp').length >= 8, 'Caelum >= 8 lamps (unlit by day)');
   const sierra = by.map_town;
   assert.equal(sierra.lighting.preset, 'day');
-  assert.equal(sierra.ground.pattern, 'dirt');
-  assert.ok(sierra.ground.mix && sierra.ground.mix.coverage > 0.3, 'Sierra: green mixed over the clay');
+  // S8: the Green Grounds meadow round a paved square (scripts/town-layouts/sierra.mjs; town-sierra-layout.test.js).
+  assert.equal(sierra.ground.pattern, 'meadow');
+  assert.equal(sierra.ground.square?.pattern, 'herringbone', 'Sierra: a paved herringbone square');
   assert.ok(sierra.lighting.sun, 'Sierra has a sun');
   const taba = by.map_kwaioua_taba;
-  assert.equal(taba.lighting.preset, 'dusk');
-  assert.ok(taba.lighting.points.some(p => p.x === 36 && p.z === 36), 'Taba campfire light');
+  assert.equal(taba.lighting.preset, 'night', 'Taba under the moon');
+  assert.ok(taba.lighting.points.some(p => p.x === 36 && p.z === 36 && p.range >= 36), 'Taba campfire light reaches most of the town');
   assert.equal(taba.ground.pattern, 'grass');
   assert.ok(taba.obstacles.filter(o => o.kind === 'hut').length >= 6, 'Taba hut ring');
-  assert.ok(taba.obstacles.filter(o => o.kind === 'tall_tree').every(o => o.height >= 10), 'tall trees >= 10');
+  const oca = taba.obstacles.find(o => o.id === 'oca_paje');
+  assert.ok(oca && oca.kind === 'building' && oca.style === 'oca' && oca.door.angleDeg === 45, 'the Pajé oca');
+  assert.ok(taba.obstacles.filter(o => o.kind === 'hut').every(h => h.r < oca.r), 'the oca is the biggest');
+  assert.equal(taba.npcSpots.paje_piata.interior, 'oca_paje', 'Pajé inside his oca');
+  for (const npc of ['storage', 'mailbox', 'father_marcelus', 'oracle']) assert.equal(taba.npcSpots[npc].interior, undefined, `${npc} outside`);
+  assert.equal(taba.obstacles.find(o => o.kind === 'campfire').r, 4.8, 'bonfire 4x');
+  const forest = new Set(taba.decor.zones.flatMap(z => z.scatter.map(s => s.kind)));
+  assert.ok(forest.size >= 6, `>= 6 vegetation kinds round Taba (got ${forest.size})`);
+  assert.equal(taba.obstacles.filter(o => o.kind === 'tall_tree').length, 0, 'low-poly tall trees retired');
+  const giants = taba.obstacles.filter(o => o.kind === 'giant_tree');
+  assert.ok(giants.length >= 12 && giants.every(o => o.height >= 14 && o.height <= 22), '>= 12 giant trees, 14-22 m');
   const aramaia = by.map_aramaia_city;
   assert.equal(aramaia.lighting.preset, 'sunshaft');
   assert.equal(aramaia.ground.pattern, 'stone');
   assert.ok(aramaia.lighting.ambientIntensity <= 0.15);
   assert.equal(aramaia.lighting.spot.color, '#ffd36a');
   assert.ok(aramaia.obstacles.some(o => o.kind === 'pyramid_wall') && aramaia.obstacles.some(o => o.kind === 'pillar'));
+});
+
+test('William walks in every town: no npcSpot and no npc_william POI anywhere', () => {
+  for (const def of root.towns) {
+    for (const npcId of TOWN_WANDERER_NPC_IDS) {
+      assert.equal(def.npcSpots[npcId], undefined, `${def.mapId} still has a ${npcId} spot`);
+      assert.ok(!def.pointsOfInterest.some(p => p.id === `npc_${npcId}`), `${def.mapId} still has npc_${npcId}`);
+    }
+  }
 });
 
 test('validateTownScenes accepts the catalogue and rejects broken entries', () => {
@@ -94,27 +120,51 @@ test('validateTownScenes accepts the catalogue and rejects broken entries', () =
   assert.ok(validateTownScenes(noSpot, maps).some(e => e.includes(npc)));
 });
 
+test('giant_tree is an obstacle kind with a 1.6 m default footprint and a 0..2 crown variant', () => {
+  const ok = JSON.parse(JSON.stringify(root));
+  ok.towns[0].obstacles.push({ kind: 'giant_tree', x: 2, z: 2, height: 18, variant: 2 });
+  assert.deepStrictEqual(validateTownScenes(ok, maps), []);
+  assert.equal(obstacleRadius({ kind: 'giant_tree', x: 0, z: 0 }), 1.6);
+  const bad = JSON.parse(JSON.stringify(root));
+  bad.towns[0].obstacles.push({ kind: 'giant_tree', x: 2, z: 2, height: 18, variant: 7 });
+  assert.ok(validateTownScenes(bad, maps).length > 0, 'variant 7 rejected');
+});
+
 test('validator rejects a malformed ground mix', () => {
   const bad = JSON.parse(JSON.stringify(root));
   bad.towns.find(t => t.mapId === 'map_town').ground.mix = { color: '#5d8c36', coverage: 2 };
   assert.ok(validateTownScenes(bad, maps).some(e => e.includes('ground.mix')));
 });
 
-test('Caelum at noon, with half the houses and two balconies', () => {
+test('Caelum at noon, walled, with stone houses and no balcony (S9)', () => {
   const caelum = root.towns.find(t => t.mapId === 'map_emperial_capital_caelum');
   assert.equal(caelum.lighting.preset, 'day');
   assert.ok(caelum.lighting.sun && caelum.lighting.sun.intensity >= 1.4, 'strong noon sun');
   assert.ok(caelum.lighting.ambientIntensity >= 0.5, 'bright ambient');
   assert.equal(caelum.lighting.points.length, 0, 'no lamp lights by day');
-  assert.equal(caelum.obstacles.filter(o => o.kind === 'house').length, 20, '20 houses');
-  assert.ok(caelum.obstacles.filter(o => o.kind === 'balcony').length >= 2, '>= 2 balconies');
-  assert.ok(caelum.npcSpots.oracle.y > 0, 'Oracle up on a balcony');
+  const houses = caelum.obstacles.filter(o => o.kind === 'house');
+  assert.ok(houses.length >= 14 && houses.length <= 18, `about 16 houses (got ${houses.length})`);
+  assert.equal(caelum.obstacles.filter(o => o.kind === 'balcony').length, 0, 'the balconies are retired');
+  assert.ok(caelum.obstacles.filter(o => o.kind === 'city_wall').length >= 2, 'high walls');
+  assert.ok(!(caelum.npcSpots.oracle.y > 0), 'Oracle on the ground, by her tent');
 });
 
 test('Father Marcelus stands in the middle of every town, on the ground, next to its landmark', () => {
   const landmarks = {
-    map_emperial_capital_caelum: 'fountain', map_kwaioua_taba: 'campfire', map_aramaia_city: 'altar', map_outpost: 'tower', map_town: 'well',
+    map_kwaioua_taba: 'campfire', map_aramaia_city: 'altar', map_outpost: 'building',
   };
+  // Sierra (S8): the well stays in the middle, Father Marcelus stands on the church steps instead.
+  const sierra = root.towns.find(t => t.mapId === 'map_town');
+  assert.ok(sierra.obstacles.find(o => o.kind === 'well' && o.x === 36 && o.z === 36), 'map_town: well in the middle');
+  const church = sierra.obstacles.find(o => o.kind === 'building' && o.style === 'church');
+  const marcelus = sierra.npcSpots.father_marcelus;
+  assert.ok(church && !(marcelus.y > 0) && marcelus.interior === undefined, 'map_town: Father Marcelus outside the church, on the ground');
+  assert.ok(Math.hypot(marcelus.x - buildingDoorCenter(church).x, marcelus.z - buildingDoorCenter(church).z) <= 3.5, 'map_town: Father Marcelus by the church door');
+  // Caelum (S9): the fountain stays in the middle, Father Marcelus stands on the chapel's steps.
+  const caelum = root.towns.find(t => t.mapId === 'map_emperial_capital_caelum');
+  assert.ok(caelum.obstacles.find(o => o.kind === 'fountain' && o.x === 36 && o.z === 36), 'Caelum: fountain in the middle');
+  const chapel = caelum.obstacles.find(o => o.kind === 'house' && o.variant === 'stone_turret' && Math.hypot(o.x - caelum.npcSpots.father_marcelus.x, o.z - caelum.npcSpots.father_marcelus.z) <= 6);
+  assert.ok(chapel && !(caelum.npcSpots.father_marcelus.y > 0), 'Caelum: Father Marcelus on the ground before the chapel');
   for (const [mapId, kind] of Object.entries(landmarks)) {
     const def = root.towns.find(t => t.mapId === mapId);
     const landmark = def.obstacles.find(o => o.kind === kind && o.x === 36 && o.z === 36);
@@ -137,17 +187,26 @@ test('Kwaioua Taba has a campfire in the middle', () => {
   assert.ok(!taba.pointsOfInterest.some(p => p.id === 'patio'), 'patio POI replaced');
 });
 
-test('Outpost has a tower whose top the camera never sees, with its NPCs around it', () => {
+test('Outpost has a wide tower with an interior whose top the camera never sees, its NPCs outside by the door', () => {
   const outpost = root.towns.find(t => t.mapId === 'map_outpost');
   assert.ok(outpost, 'Outpost scene');
-  const tower = outpost.obstacles.find(o => o.kind === 'tower');
+  const tower = outpost.obstacles.find(o => o.kind === 'building' && o.style === 'tower');
   assert.ok(tower, 'Outpost tower');
+  assert.equal(tower.id, 'outpost_tower');
+  assert.equal(tower.shape, 'round');
+  assert.equal(tower.r, 6.5, 'diameter 13 (spec 7)');
   const maxCameraHeight = 70 * Math.sin((55 * Math.PI) / 180);
-  assert.ok(tower.height >= 80 && 80 > maxCameraHeight, `tower height ${tower.height} vs camera ${maxCameraHeight}`);
-  for (const npcId of ['storage', 'mailbox', 'william', 'father_marcelus']) {
+  assert.ok(tower.wallHeight >= 80 && 80 > maxCameraHeight, `tower height ${tower.wallHeight} vs camera ${maxCameraHeight}`);
+  const door = { x: tower.x + Math.sin((tower.door.angleDeg * Math.PI) / 180) * tower.r, z: tower.z + Math.cos((tower.door.angleDeg * Math.PI) / 180) * tower.r };
+  for (const npcId of ['storage', 'mailbox', 'father_marcelus']) { // William walks: no spot
     const spot = outpost.npcSpots[npcId];
-    assert.ok(spot && Math.hypot(spot.x - tower.x, spot.z - tower.z) <= 10, `${npcId} within 10u of the tower`);
+    assert.ok(spot && spot.interior == null && Math.hypot(spot.x - tower.x, spot.z - tower.z) > tower.r, `${npcId} outside the tower`);
+    assert.ok(Math.hypot(spot.x - door.x, spot.z - door.z) <= 5, `${npcId} near the door`);
   }
+  assert.ok(!Object.values(outpost.npcSpots).some(s => s.interior), 'no NPC inside the tower (the Outpost has no quest giver)');
+  const inside = outpost.pointsOfInterest.filter(p => Math.hypot(p.x - tower.x, p.z - tower.z) < tower.r - (tower.wallThickness ?? 0.5));
+  assert.ok(inside.length >= 2 && inside.length <= 3, `2-3 wander POIs inside the tower, got ${inside.length}`);
+  assert.ok(inside.every(p => p.weight < 1), 'interior POIs weigh less than any outdoor POI');
 });
 
 for (const [mapId, kind, replaced] of [['map_aramaia_city', 'altar', 'sunshaft'], ['map_town', 'well', 'square']]) {

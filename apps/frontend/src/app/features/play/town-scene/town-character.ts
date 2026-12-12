@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { SpeechBubble } from './town-speech-bubble';
+import { ShopBubble } from './town-shop-bubble';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Mulberry32, mulberry32Seed } from '@nanommo/shared';
 import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, RefineGlint, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
@@ -84,8 +85,21 @@ export const PLATE_SPRITE_HEIGHT = 0.64;
 /** Centre height (m) of a name plate drawn at `scale` (1: the usual zoom; smaller in close-up). The chat bubble sits on top of it. */
 export function townPlateY(scale: number): number { return PLATE_CLOSE_HEIGHT + (PLATE_HEIGHT - PLATE_CLOSE_HEIGHT) * scale; }
 
-export type TownLod = 'full' | 'low';
-export interface TownPickInfo { kind: 'npc' | 'character'; id: string }
+/**
+ * full: animated every frame, name plate, casts a shadow. low (out of view or past
+ * TOWN_LOD_DISTANCE): animated at 10 Hz, no plate, no shadow. frozen (past twice that):
+ * holds its pose (the mixer stops), no plate, no shadow.
+ */
+export type TownLod = 'full' | 'low' | 'frozen';
+/** Farther than this from the camera target, a character animates at 10 Hz and hides its name. */
+export const TOWN_LOD_DISTANCE = 45;
+
+/** A character's level of detail from its distance to the camera target and whether the camera sees it. */
+export function townLod(distance: number, inView: boolean): TownLod {
+  if (distance > 2 * TOWN_LOD_DISTANCE) return 'frozen';
+  return distance <= TOWN_LOD_DISTANCE && inView ? 'full' : 'low';
+}
+export interface TownPickInfo { kind: 'npc' | 'character' | 'shop'; id: string }
 
 let hitGeometry: THREE.BoxGeometry | null = null;
 let hitMaterial: THREE.MeshBasicMaterial | null = null;
@@ -381,6 +395,8 @@ export class TownCharacter {
   /** Speech bubble size relative to its top-down size: grows with the camera distance so it keeps its size on screen. */
   private bubbleScale = 1;
   private bubble: SpeechBubble | null = null;
+  /** Player shop sign over the head, while the entry carries `shop` (see town-shop-bubble.ts). */
+  private shopBubble: ShopBubble | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   /** A one-off clip (Smashing Spree swing) that takes over until it ends, facing `face`. */
   private oneShot: { clip: TownClip; face: [number, number] } | null = null;
@@ -390,6 +406,9 @@ export class TownCharacter {
   /** Clock of the first update this character received (null until then). */
   private firstSeenAt: number | null = null;
   private lowAccumMs = 0;
+  /** Whether the model's meshes cast shadows now (off below the full LOD); dirty when meshes were added since. */
+  private castsShadow = TOWN_CHARACTER_SHADOWS;
+  private shadowDirty = false;
   private readonly owned: Array<{ dispose(): void }> = [];
   private disposed = false;
   entry: TownRosterEntry;
@@ -433,7 +452,9 @@ export class TownCharacter {
       this.object3d.add(ring);
     }
     this.updatePlate();
-    this.ready = this.build();
+    this.updateShop();
+    // Meshes built while the LOD had already switched shadows off pick that up on the next update.
+    this.ready = this.build().then(() => { this.shadowDirty = true; });
   }
 
   get hitObject(): THREE.Object3D { return this.hitbox; }
@@ -476,6 +497,7 @@ export class TownCharacter {
   setEntry(entry: TownRosterEntry): void {
     this.entry = entry;
     this.updatePlate();
+    this.updateShop();
     if (this.gearBody) this.gearPending = this.dress();
   }
 
@@ -527,6 +549,7 @@ export class TownCharacter {
       if (o.name === 'town:beard') o.visible = !plan?.hidesBeard;
     });
     this.dressedKey = key;
+    this.shadowDirty = true;
   }
 
   /**
@@ -602,12 +625,19 @@ export class TownCharacter {
   }
 
   update(pose: TownPose, dtMs: number, lod: TownLod, nowMs: number): void {
-    this.object3d.position.set(pose.x, this.elevation, pose.z);
+    // On a deck (Caelum's wall top) the pose carries its height; inside a deck's stair nobody is drawn.
+    this.object3d.position.set(pose.x, pose.y ?? this.elevation, pose.z);
+    this.object3d.visible = pose.state !== 'stairs';
     this.model.rotation.y = this.oneShot ? Math.atan2(this.oneShot.face[0] - pose.x, this.oneShot.face[1] - pose.z) : pose.facing;
     if (this.plate) this.plate.visible = lod === 'full';
+    this.setShadowCast(lod === 'full');
     if (this.bubble && !this.bubble.step(performance.now(), this.bubbleScale, this.plateY() + 0.32 * this.plateScale)) {
       this.bubble.dispose();
       this.bubble = null;
+    }
+    // The shop sign steps aside while a chat bubble is up, and hides by itself once `until` passes.
+    if (this.shopBubble?.visible(nowMs, this.entry.shop, !!this.bubble)) {
+      this.shopBubble.step(this.bubbleScale, this.plateY() + 0.32 * this.plateScale);
     }
     this.firstSeenAt ??= nowMs;
     for (const animate of this.costumeAnimators) animate(nowMs);
@@ -628,7 +658,7 @@ export class TownCharacter {
     }
     const sitDown = this.actions.get('SitDown');
     if (this.current === 'SitDown' && sitDown && sitDown.time >= sitDown.getClip().duration - 1e-3) this.play('Sit');
-    if (this.frozen) return;
+    if (this.frozen || lod === 'frozen') return;
     let step = dtMs;
     if (lod === 'low') {
       this.lowAccumMs += dtMs;
@@ -642,12 +672,33 @@ export class TownCharacter {
     if (this.current === 'Dead' && dead && dead.time >= dead.getClip().duration - 1e-3 && dead.getEffectiveWeight() >= 0.999) this.frozen = true;
   }
 
+  /** Turns the model's shadow on or off (a no-op when unchanged and no mesh was added since). */
+  setShadowCast(on: boolean): void {
+    const cast = on && TOWN_CHARACTER_SHADOWS;
+    if (cast === this.castsShadow && !this.shadowDirty) return;
+    this.castsShadow = cast;
+    this.shadowDirty = false;
+    // Only meshes built casting a shadow are switched: the first time a mesh is seen, its own
+    // flag is kept (the pipe smoke and any other non-caster never start casting).
+    this.model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.userData['townCastsShadow'] ??= mesh.castShadow;
+      mesh.castShadow = cast && mesh.userData['townCastsShadow'] === true;
+    });
+  }
+
+  /** Whether the model casts shadows now (tests). */
+  castsShadowNow(): boolean { return this.castsShadow; }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.mixer?.stopAllAction();
     this.bubble?.dispose();
     this.bubble = null;
+    this.shopBubble?.dispose();
+    this.shopBubble = null;
     this.object3d.removeFromParent();
     for (const item of this.owned) item.dispose();
   }
@@ -696,7 +747,7 @@ export class TownCharacter {
   }
 
   private setStool(visible: boolean): void {
-    if (visible && !this.stool) { this.stool = buildStool(); this.model.add(this.stool); }
+    if (visible && !this.stool) { this.stool = buildStool(); this.model.add(this.stool); this.shadowDirty = true; }
     if (this.stool) this.stool.visible = visible;
   }
 
@@ -894,6 +945,11 @@ export class TownCharacter {
     this.object3d.add(this.bubble.sprite);
   }
 
+  /** The shop sign when it shows (the runtime's pick tests it before the characters), else null. */
+  shopPickObject(): THREE.Object3D | null {
+    return this.shopBubble?.sprite.visible && this.shopBubble.sprite.parent ? this.shopBubble.sprite : null;
+  }
+
   /** Text of the speech bubble still up, or null (tests). */
   speech(): string | null { return this.bubble?.text ?? null; }
 
@@ -909,6 +965,19 @@ export class TownCharacter {
   setBubbleScale(scale: number): void { this.bubbleScale = scale; }
 
   private plateY(): number { return townPlateY(this.plateScale); }
+
+  /** Creates, replaces or removes the shop sign to follow the entry's shop title (players only). */
+  private updateShop(): void {
+    if (this.opts.npc || this.opts.arena || this.opts.portrait || this.disposed) return;
+    const title = this.entry.shop?.title?.trim() || null;
+    if (this.shopBubble?.title === title) return;
+    this.shopBubble?.dispose();
+    this.shopBubble = null;
+    if (!title) return;
+    this.shopBubble = new ShopBubble(title, this.entry.characterId);
+    this.shopBubble.sprite.visible = false; // the next update decides
+    this.object3d.add(this.shopBubble.sprite);
+  }
 
   private updatePlate(): void {
     if (this.opts.arena || this.opts.portrait) return; // names are drawn in HTML

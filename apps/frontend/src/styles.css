@@ -875,6 +875,26 @@ app-map-board .world.fog-baked .fog-cell::after {
 .profession-recipes img.locked { filter: grayscale(1); opacity: .55; }
 .profession-row:focus-visible { outline: 1px solid #c49a50; outline-offset: -1px; }
 
+/* Market shop title ("lojinha") field, plate preview and seller chip; global to keep market.component.css inside its budget. */
+.market-shop-title{display:grid;gap:4px;flex:0 1 380px;min-width:0;margin:0 12px}
+.market-shop-title label{display:grid;gap:4px;color:#bda57e;font-size:11px}
+.market-shop-title-row{display:flex;gap:6px;align-items:center}
+.market-shop-title input{flex:1;min-width:0;background:#0c0b0a;color:#e1d0b0;border:1px solid #57442e;padding:6px}
+.market-shop-title-count{font-size:11px;color:#9b8a70;min-width:38px;text-align:right}
+.market-shop-title-count.over{color:#e0735a}
+.market-shop-title button{background:#5b4022;border:1px solid #b1884b;color:#f1d9a9;padding:6px 12px;cursor:pointer}
+.market-shop-title small{color:#9b8a70;font-size:10px}
+.market-shop-plate{justify-self:start;display:flex;align-items:center;gap:8px;max-width:100%;box-sizing:border-box;padding:4px 10px 4px 5px;border:2px solid #c59a52;border-radius:8px;background:#3a2712;color:#f1d18c;font:700 14px/1.2 Georgia,serif}
+.market-shop-plate i{flex:0 0 22px;height:22px;display:grid;place-items:center;border:1px solid #3a2712;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0c2,#e7bd62 55%,#a5772f);color:#3a2712;font:700 15px Georgia,serif}
+.market-shop-plate span{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.market-seller-filter{flex:0 0 auto;margin-top:8px}
+.market-seller-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border:1px solid #c59a52;border-radius:12px;background:#3a2712;color:#f1d18c;font:700 12px Georgia,serif}
+.market-seller-chip button{width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#5b4022;color:#f1d9a9;cursor:pointer;line-height:18px}
+@media(max-width:760px){.market-heading{flex-wrap:wrap;gap:8px}
+.market-shop-title{order:3;flex-basis:100%;margin:0}
+}
+
+
 /* Item illustration box (cidades vivas §11): Ragnarok-style picture at the top-left of every
    item tooltip, title and description beside it, everything else below at full width. */
 .item-illustration {

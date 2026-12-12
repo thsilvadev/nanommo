@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { NgZone, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { GameAudioService } from '../../../shared/game-audio.service';
@@ -35,6 +36,7 @@ describe('TownSceneComponent', () => {
   let init: TownSceneRuntimeInit | null;
   let entries: ReturnType<typeof signal<TownRosterEntry[]>>;
   let moveTo: jasmine.Spy;
+  let navigate: jasmine.Spy;
   let breakVase: jasmine.Spy;
   let setSelfPosition: jasmine.Spy;
   let vaseEvent: ReturnType<typeof signal<any>>;
@@ -50,10 +52,17 @@ describe('TownSceneComponent', () => {
     speech = new Subject();
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['playAt', 'play']);
     init = null;
-    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setActive', 'pick', 'groundPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say']);
+    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf']);
     moveTo = jasmine.createSpy('moveTo').and.resolveTo();
+    navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
     const def = { mapId: 'map_town', size: { w: 72, h: 72 }, npcSpots: { blacksmith_loren: { x: 1, z: 1, facing: 0 } } } as unknown as TownSceneDef;
+    catalogStub = {
+      npcCatalog: signal<any[]>([{ id: 'blacksmith_loren', name: 'Loren' }, { id: 'william', name: 'William' }]),
+      npcVendor: signal<any>({ id: 'william', name: 'William' }),
+      maps: signal<any[]>([{ id: 'map_town', npcIds: ['william', 'blacksmith_loren'] }, { id: 'map_kwaioua_taba', npcIds: ['paje_piata'] }]),
+      load: async () => undefined,
+    };
     TestBed.configureTestingModule({
       imports: [TownSceneComponent],
       providers: [
@@ -64,13 +73,16 @@ describe('TownSceneComponent', () => {
         } },
         { provide: TownStore, useValue: { entries, mapId: signal('map_town'), moveTo, breakVase, setSelfPosition, vaseEvent, vaseBreaks, speech } },
         { provide: GameAudioService, useValue: audio },
+        { provide: Router, useValue: { navigate } },
         { provide: CharacterStore, useValue: { character: signal({ id: 'hero' }) } },
         { provide: PartyStore, useValue: { members: signal([]) } },
         { provide: ServerClockService, useValue: { now: () => 123 } },
-        { provide: CatalogService, useValue: { npcCatalog: signal([{ id: 'blacksmith_loren', name: 'Loren' }]) } },
+        { provide: CatalogService, useValue: catalogStub },
       ],
     });
   });
+
+  let catalogStub: any;
 
   async function create() {
     const fixture = TestBed.createComponent(TownSceneComponent);
@@ -131,21 +143,89 @@ describe('TownSceneComponent', () => {
     expect(moveTo).toHaveBeenCalledOnceWith({ npcId: 'blacksmith_loren' });
   });
 
-  it('a click on empty ground marks the point and asks the server to walk there', async () => {
+  it("hands the runtime the current map's npcIds (who is in this town, wanderers included)", async () => {
+    await create();
+    expect(init!.npcIds).toEqual(['william', 'blacksmith_loren']);
+  });
+
+  it('waits for the catalogue: maps empty at mount but filled by load() still gives William to the runtime', async () => {
+    const maps = catalogStub.maps;
+    maps.set([]);
+    catalogStub.load = async () => { maps.set([{ id: 'map_town', npcIds: ['william', 'blacksmith_loren'] }]); };
+    await create();
+    expect(init!.npcIds).toEqual(['william', 'blacksmith_loren']);
+  });
+
+  it("names the vendor NPC (William lives in npc_vendor.json) without overriding npc_catalog names", async () => {
+    catalogStub.npcCatalog.set([{ id: 'blacksmith_loren', name: 'Loren' }]);
+    catalogStub.npcVendor.set({ id: 'william', name: 'william', locales: { 'en-US': { name: 'William' }, 'pt-BR': { name: 'William' } } });
+    await create();
+    expect(init!.npcNames['william']).toBe('William');
+    expect(init!.npcNames['blacksmith_loren']).toBe('Loren');
+    catalogStub.npcCatalog.set([{ id: 'william', name: 'Guilherme' }]);
+    init = null;
+    await create();
+    expect(init!.npcNames['william']).toBe('Guilherme');
+  });
+
+  it('a click on William (walking) emits npcSelected at once and walks to 1.6 short of where he is now', async () => {
     const fixture = await create();
-    runtime.pick.and.returnValue(null);
-    runtime.groundPoint.and.returnValue([12.5, 30]);
+    runtime.pick.and.returnValue({ kind: 'npc', id: 'william' });
+    runtime.worldPositionOf.and.returnValue([40, 30]);
+    runtime.selfPosition.and.returnValue([30, 30]);
+    const picked: string[] = [];
+    fixture.componentInstance.npcSelected.subscribe(id => picked.push(id));
     const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
     host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
     host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
-    expect(runtime.markDestination).toHaveBeenCalledOnceWith(12.5, 30);
+    expect(picked).toEqual(['william']);
+    expect(runtime.worldPositionOf).toHaveBeenCalledWith('npc', 'william');
+    expect(moveTo).toHaveBeenCalledTimes(1);
+    const target = moveTo.calls.mostRecent().args[0];
+    expect(target.npcId).toBeUndefined();
+    expect(target.x).toBeCloseTo(38.4, 6);
+    expect(target.z).toBeCloseTo(30, 6);
+  });
+
+  it('a click on William up on a deck walks up there after him', async () => {
+    const fixture = await create();
+    runtime.pick.and.returnValue({ kind: 'npc', id: 'william' });
+    runtime.worldPositionOf.and.returnValue([2, 22]);
+    runtime.selfPosition.and.returnValue([2, 40]);
+    runtime.levelOf.and.returnValue('caelum_wall');
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    expect(moveTo).toHaveBeenCalledTimes(1);
+    expect(moveTo.calls.mostRecent().args[0]).toEqual({ x: 2, z: jasmine.any(Number), level: 'caelum_wall' });
+  });
+
+  it('a click on empty ground marks the point and asks the server to walk there', async () => {
+    const fixture = await create();
+    runtime.pick.and.returnValue(null);
+    runtime.walkPoint.and.returnValue({ x: 12.5, z: 30, level: null, y: 0 });
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    expect(runtime.markDestination).toHaveBeenCalledOnceWith(12.5, 30, 0);
     expect(moveTo).toHaveBeenCalledOnceWith({ x: 12.5, z: 30 });
+  });
+
+  it('a click on the wall top (Caelum) sends the deck level and marks the point up there', async () => {
+    const fixture = await create();
+    runtime.pick.and.returnValue(null);
+    runtime.walkPoint.and.returnValue({ x: 3, z: 20.5, level: 'caelum_wall', y: 14 });
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    expect(runtime.markDestination).toHaveBeenCalledOnceWith(3, 20.5, 14);
+    expect(moveTo).toHaveBeenCalledOnceWith({ x: 3, z: 20.5, level: 'caelum_wall' });
   });
 
   it('a click off the town ground (sky, outside the map) does nothing', async () => {
     const fixture = await create();
     runtime.pick.and.returnValue(null);
-    runtime.groundPoint.and.returnValue(null);
+    runtime.walkPoint.and.returnValue(null);
     const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
     host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
     host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
@@ -165,6 +245,23 @@ describe('TownSceneComponent', () => {
     expect(picked.length).toBe(1);
     expect(picked[0].entry.characterId).toBe('ana');
     expect(picked[0].screen).toEqual([50, 40]);
+  });
+
+  it('a click on a shop bubble opens the Market filtered by that seller', async () => {
+    entries.set([entry('ana', { online: true, name: 'Ana', shop: { title: 'Poções', until: 9e15 } })]);
+    const fixture = await create();
+    runtime.pick.and.returnValue({ kind: 'shop', id: 'ana' });
+    const picked: any[] = [];
+    fixture.componentInstance.characterSelected.subscribe(e => picked.push(e));
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    const box = host.getBoundingClientRect();
+    host.dispatchEvent(new PointerEvent('pointermove', { clientX: box.left + 50, clientY: box.top + 40, pointerId: 1, bubbles: true }));
+    expect(fixture.componentInstance.hovering()).toBeTrue();
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: box.left + 50, clientY: box.top + 40, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: box.left + 50, clientY: box.top + 40, pointerId: 1, bubbles: true }));
+    expect(navigate).toHaveBeenCalledWith(['/play/market'], { queryParams: { seller: 'ana', sellerName: 'Ana' } });
+    expect(picked).toEqual([]);
+    expect(moveTo).not.toHaveBeenCalled();
   });
 
   it('a 20 px drag that ends over a character pans and never selects it', async () => {

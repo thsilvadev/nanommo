@@ -9,6 +9,7 @@ import { arenaRegionAssets, type ArenaRegionId } from './arena-region';
 import { ARENA_NEAR_LAYER_DISTANCE_M, ArenaProps, arenaTreeShadows, type ArenaTreeShadow } from './arena-props';
 import { ARENA_SEA_LEVEL_M, TERRAIN_GLSL, arenaShore } from './arena-terrain';
 import { ArenaAtmosphere, arenaAtmosphere } from './arena-atmosphere';
+import { MEADOW_NOISE_GLSL, MEADOW_UNIFORMS_GLSL, meadowMixGlsl, meadowUniforms, type MeadowParams } from '../../../shared/scenery/meadow-shader';
 
 /** Walking pace of the ground, metres per second. */
 export const ARENA_WALK_SPEED_M_S = 1.4;
@@ -50,12 +51,8 @@ const BRIDGES: ReadonlySet<ArenaRegionId> = new Set(['gods_bridge']);
 /** Light per region (hemisphere sky/ground, sun): the bridge is lit by a low warm sunset. */
 /** `background`: clear colour (default the painted sky's blue); `fog`: distance fog in that colour; `stars`: a night dome; `groundTint`: multiplies the ground texture; `groundRecolor`: replaces its hue (its brightness times this colour). */
 export interface ArenaLight { sky: string; ground: string; hemi: number; sun: string; sunIntensity: number; background?: string; fog?: { near: number; far: number }; stars?: boolean; groundTint?: string; groundRecolor?: string; dome?: ArenaSkyDome; meadow?: ArenaMeadow }
-/**
- * A meadow floor: golden dry-grass patches laid over the grass in world space (bigger than a ground tile, so
- * they never repeat in view), the texture's blades kept in the patch's own colour. `cover` (0..1) is about how
- * much of the floor they take; `scale` their size (metres).
- */
-export interface ArenaMeadow { dry: string; cover: number; scale: number }
+/** A meadow floor (shared with the towns' `meadow` ground: see meadow-shader). */
+export type ArenaMeadow = MeadowParams;
 /** A procedural sky (regions without painted layers under an open sky): `horizon` should be the fog colour; `mid` a band between it and the zenith, reached at `spread` (sine of the elevation, default 0.5); `below`: the dome under the horizon (default `horizon`), a land colour where there is no fog to hide the ground's far edge. */
 export interface ArenaSkyDome { zenith: string; horizon: string; clouds: number; cloudColor: string; mid?: string; spread?: number; below?: string; sun?: { dir: [number, number, number]; color: string; size: number } }
 const DEFAULT_LIGHT: ArenaLight = { sky: '#fff6e6', ground: '#5a6a3a', hemi: 1.6, sun: '#ffffff', sunIntensity: 2.2 };
@@ -459,8 +456,7 @@ function terrainShader(material: THREE.MeshLambertMaterial, travel: { value: num
   const shade = shadows.slice(0, MAX_TREE_SHADOWS).map((t) => new THREE.Vector4(t.u, t.z, t.radius, t.dx));
   while (shade.length < MAX_TREE_SHADOWS) shade.push(new THREE.Vector4(0, 0, 0, 0));
   material.onBeforeCompile = (shader) => {
-    shader.uniforms['uMeadowDry'] = { value: new THREE.Color(meadow?.dry ?? '#ffffff') };
-    shader.uniforms['uMeadow'] = { value: new THREE.Vector3(meadow ? 1 : 0, meadow?.cover ?? 0, meadow?.scale ?? 1) };
+    Object.assign(shader.uniforms, meadowUniforms(meadow));
     shader.uniforms['uShade'] = { value: shade };
     shader.uniforms['uShadeCount'] = { value: Math.min(shadows.length, MAX_TREE_SHADOWS) };
     shader.uniforms['uTravel'] = travel;
@@ -487,14 +483,8 @@ vTerrain = terrainAt;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec2 vTerrain; uniform vec3 uRecolor; uniform float uRecolorOn;
-uniform vec3 uMeadowDry; uniform vec3 uMeadow; uniform vec4 uShade[${MAX_TREE_SHADOWS}]; uniform int uShadeCount;
-// Sine-free hash (Hoskins): stays stable far from the origin, where sin() of a big argument bands.
-float meadowHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float meadowNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(meadowHash(i), meadowHash(i + vec2(1.0, 0.0)), u.x), mix(meadowHash(i + vec2(0.0, 1.0)), meadowHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-float meadowFbm(vec2 p) { return 0.55 * meadowNoise(p) + 0.3 * meadowNoise(p * 2.3 + 7.1) + 0.15 * meadowNoise(p * 5.1 + 3.7); }`)
+${MEADOW_UNIFORMS_GLSL} uniform vec4 uShade[${MAX_TREE_SHADOWS}]; uniform int uShadeCount;
+${MEADOW_NOISE_GLSL}`)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
   vec4 tileA = texture2D(map, vMapUv);
   vec2 uvB = mat2(0.8, -0.6, 0.6, 0.8) * (vTerrain / 9.3);
@@ -505,14 +495,7 @@ float meadowFbm(vec2 p) { return 0.55 * meadowNoise(p) + 0.3 * meadowNoise(p * 2
   tile.rgb *= mix(0.84, 1.1, broad);
   // A recoloured ground keeps the texture's light and dark, in the region's own hue.
   tile.rgb = mix(tile.rgb, vec3(dot(tile.rgb, vec3(0.3, 0.59, 0.11))) * uRecolor * 2.2, uRecolorOn);
-  if (uMeadow.x > 0.5) {
-    // Golden dry-grass patches with ragged edges, in world space (unwrapped: a wrap would draw a straight seam).
-    vec2 mp = vTerrain / uMeadow.z;
-    float n = meadowFbm(mp) + 0.12 * (meadowNoise(mp * 9.0) - 0.5);
-    float dry = smoothstep(1.0 - uMeadow.y - 0.07, 1.0 - uMeadow.y + 0.07, n * 1.25 - 0.1);
-    float lum = dot(tile.rgb, vec3(0.3, 0.59, 0.11));
-    tile.rgb = mix(tile.rgb, (0.35 + 1.6 * lum) * uMeadowDry, dry);
-  }
+  ${meadowMixGlsl('vTerrain', 'tile.rgb')}
   // Soft, dappled shadows of the trees (the sun stands up-left in front: they fall right and back).
   float shadow = 0.0;
   for (int i = 0; i < ${MAX_TREE_SHADOWS}; i++) {

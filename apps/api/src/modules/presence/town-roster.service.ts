@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { Redis } from 'ioredis';
-import { mulberry32Seed, positionAt, TownNav } from '@nanommo/shared';
+import { mulberry32Seed, positionAt, townMoveStart, TownNav, townStandingPose } from '@nanommo/shared';
 import { refinementLevel, TOWN_EMOTES, VISIBLE_EQUIPMENT_SLOTS } from '@nanommo/shared';
 import type { CharacterAppearance, Sex, TownEmote, TownEmoteKind, TownMove, TownRosterEntry, TownSceneDef, TownSleep, TownWakeFrom, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
 import { Character } from '../../database/entities/character.entity';
@@ -22,6 +22,16 @@ export const TOWN_MOVE_MIN_INTERVAL_MS = 200;
 /** Clicking an NPC walks to this far in front of it. */
 const NPC_APPROACH_DISTANCE = 1.6;
 const round = (v: number) => Math.round(v * 1000) / 1000;
+/**
+ * Level fields of a move record: both ends when either is a deck, none on the
+ * ground (ground-only moves stay byte-identical to the pre-deck protocol).
+ */
+const levels = (from: string | null | undefined, to: string | null | undefined): Pick<TownMove, 'fromLevel' | 'toLevel'> =>
+  from != null || to != null ? { fromLevel: from ?? null, toLevel: to ?? null } : {};
+/** A "stand here since `at`" move record at a pose (anchors emotes and sleep), on the pose's level. */
+const anchorAt = (pose: { x: number; z: number; level?: string | null }, at: number): TownMove => ({
+  fromX: round(pose.x), fromZ: round(pose.z), toX: round(pose.x), toZ: round(pose.z), at, lookAt: null, ...levels(pose.level, pose.level),
+});
 
 export type TownEvent = 'town:join' | 'town:leave' | 'town:update';
 export interface TownRosterSnapshot { mapId: string; serverNow: number; entries: TownRosterEntry[] }
@@ -43,7 +53,8 @@ interface TownState {
 }
 
 /** `approach`: walk to `distance` short of (x, z) on the way from where the character stands, facing it (Smashing Spree vases). */
-export type TownMoveTarget = { x: number; z: number } | { npcId: string } | { approach: { x: number; z: number; distance: number } };
+/** `level`: a deck id of the town (Caelum's wall top); absent or null = the ground. */
+export type TownMoveTarget = { x: number; z: number; level?: string | null } | { npcId: string } | { approach: { x: number; z: number; distance: number } };
 
 interface RosterRow {
   id: string;
@@ -59,9 +70,16 @@ interface RosterRow {
   equipment?: Record<string, string> | null;
   /** Visible slot -> stored refinementLevel (raw; normalised by refinementLevel()). */
   refinement?: Record<string, unknown> | null;
+  /** Player shop title; only shown with an active listing (`shopUntil`). */
+  shopTitle?: string | null;
+  /** Latest expiry among the character's active sell listings (null: none). */
+  shopUntil?: Date | string | null;
 }
 
 const VISIBLE_SLOTS_SQL = VISIBLE_EQUIPMENT_SLOTS.map((slot) => `'${slot}'`).join(', ');
+/** Latest expiry of a character's active sell listings: the shop bubble shows until then. */
+const shopUntilSql = (characterRef: string) =>
+  `SELECT max(o."expiresAt") FROM market_orders o WHERE o."characterId" = ${characterRef} AND o.type = 'sell' AND o.status = 'active' AND o."expiresAt" > now() AND o."escrowedItemQuantity" > 0`;
 
 type PresenceFields = Pick<Character, 'currentMapId' | 'travelIntent' | 'pendingMapTransition'>;
 
@@ -109,7 +127,8 @@ export class TownRosterService {
     const onlineIds = new Set(await this.redis.smembers(ONLINE_SET));
     // One narrow query; SQL pre-orders and limits, the same order is re-applied below.
     const rows: RosterRow[] = await this.characterRepo.query(
-      `SELECT c.id, c.name, c.level, c.appearance, c.sex, c."heightCm", c."lastSeenAt", c."dominantHand",
+      `SELECT c.id, c.name, c.level, c.appearance, c.sex, c."heightCm", c."lastSeenAt", c."dominantHand", c."shopTitle",
+              (${shopUntilSql('c.id')}) AS "shopUntil",
               (SELECT json_object_agg(e.slot, e."itemId") FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL})) AS "equipment",
               (SELECT json_object_agg(e.slot, e."instanceData"->'refinementLevel') FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL}) AND e."instanceData"->'refinementLevel' IS NOT NULL) AS "refinement",
               (vp."characterId" IS NOT NULL) AS "inViewerParty"
@@ -211,9 +230,7 @@ export class TownRosterService {
     // An emote ends where it was held: anchor there, then lie down.
     const def = this.dataService.getTownScene(mapId)!;
     const held = current.emote ? positionAt(def, this.nav(mapId, def), current, now) : null;
-    const move: TownMove | null | undefined = held
-      ? { fromX: round(held.x), fromZ: round(held.z), toX: round(held.x), toZ: round(held.z), at: now, lookAt: null }
-      : current.move;
+    const move: TownMove | null | undefined = held ? anchorAt(held, now) : current.move;
     const state: TownState = { ...current, move, emote: null, sleeping: { at: now }, sleptByCommand: true };
     await this.saveState(mapId, characterId, state);
     const entry = this.toEntry(await this.rowOf(character), state, true);
@@ -249,6 +266,7 @@ export class TownRosterService {
 
     let point: [number, number];
     let lookAt: [number, number] | null = null;
+    let level: string | null = null;
     const pose = positionAt(def, nav, current, now);
     if ('approach' in target) {
       const a = target.approach;
@@ -263,10 +281,19 @@ export class TownRosterService {
       lookAt = [spot.x, spot.z];
     } else {
       if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) throw new BadRequestException('INVALID_TARGET');
+      if (target.level != null) {
+        // Only a deck of this town: anything else (unknown id, wrong type) is refused.
+        const deck = typeof target.level === 'string' ? nav.deck(target.level) : null;
+        if (!deck) throw new BadRequestException('INVALID_TARGET');
+        level = deck.id;
+      }
       point = [Math.max(0, Math.min(def.size.w, target.x)), Math.max(0, Math.min(def.size.h, target.z))];
     }
-    const to = nav.nearestReachable(point[0], point[1], def.spawn.x, def.spawn.z);
+    // On a deck, snap onto that deck's grid (reachable from its stair landing).
+    const to = nav.nearestReachableOn(level, point[0], point[1], def.spawn.x, def.spawn.z);
     if (!to) throw new BadRequestException('INVALID_TARGET');
+    // Clicked while inside a deck's stair: the transit goes on (or turns back) instead of starting over.
+    const start = townMoveStart(nav, pose, level, now);
     this.lastMoveAt.set(characterId, now);
     if (this.lastMoveAt.size > 10000) this.lastMoveAt.clear();
     const state: TownState = {
@@ -274,7 +301,7 @@ export class TownRosterService {
       sleeping: null,
       sleptByCommand: false,
       emote: null,
-      move: { fromX: round(pose.x), fromZ: round(pose.z), toX: round(to[0]), toZ: round(to[1]), at: now, lookAt },
+      move: { fromX: round(start.x), fromZ: round(start.z), toX: round(to[0]), toZ: round(to[1]), at: start.at, lookAt, ...levels(start.level, level) },
       lastSeenAt: now,
     };
     return this.write(mapId, character, state);
@@ -291,10 +318,10 @@ export class TownRosterService {
     const def = this.dataService.getTownScene(mapId)!;
     const current = await this.loadState(mapId, character);
     const now = Date.now();
-    const pose = positionAt(def, this.nav(mapId, def), { ...current, emote: null }, now);
+    const pose = townStandingPose(this.nav(mapId, def), positionAt(def, this.nav(mapId, def), { ...current, emote: null }, now));
     // Anchor the base pose to "standing here since now": the frozen emote and whatever
     // follows it start from this point, not from wherever the old wander would be.
-    const anchor: TownMove = { fromX: round(pose.x), fromZ: round(pose.z), toX: round(pose.x), toZ: round(pose.z), at: now, lookAt: null };
+    const anchor = anchorAt(pose, now);
     const stop = current.emote?.kind === kind;
     const state: TownState = {
       ...current,
@@ -346,7 +373,8 @@ export class TownRosterService {
   private wakeState(mapId: string, current: TownState, now: number): TownState {
     const def = this.dataService.getTownScene(mapId)!;
     const pose = positionAt(def, this.nav(mapId, def), current, now);
-    return { seed: this.newSeed(), sleeping: null, wakeFrom: { x: pose.x, z: pose.z, at: now }, lastSeenAt: now, sleptByCommand: false, move: null, emote: null, joinedAt: current.joinedAt ?? null, rev: current.rev };
+    const wakeFrom: TownWakeFrom = pose.level != null ? { x: pose.x, z: pose.z, at: now, level: pose.level } : { x: pose.x, z: pose.z, at: now };
+    return { seed: this.newSeed(), sleeping: null, wakeFrom, lastSeenAt: now, sleptByCommand: false, move: null, emote: null, joinedAt: current.joinedAt ?? null, rev: current.rev };
   }
 
   /** Stored state, or the deterministic lazy one (seed from the id, awake). */
@@ -379,7 +407,8 @@ export class TownRosterService {
       const def = this.dataService.getTownScene(mapId)!;
       const at = s.sleeping.at;
       const pose = positionAt(def, this.nav(mapId, def), s, at);
-      return { seed: s.seed, sleeping: null, wakeFrom: { x: pose.x, z: pose.z, at }, lastSeenAt: s.lastSeenAt };
+      const wakeFrom: TownWakeFrom = pose.level != null ? { x: pose.x, z: pose.z, at, level: pose.level } : { x: pose.x, z: pose.z, at };
+      return { seed: s.seed, sleeping: null, wakeFrom, lastSeenAt: s.lastSeenAt };
     }
     return s;
   }
@@ -420,6 +449,7 @@ export class TownRosterService {
       offHandItemId: equipment.offHand ?? null,
       equipment,
       refinement,
+      shop: row.shopTitle && row.shopUntil && this.ms(row.shopUntil) > 0 ? { title: row.shopTitle, until: this.ms(row.shopUntil) } : null,
     };
   }
 
@@ -431,9 +461,14 @@ export class TownRosterService {
     const worn = (Array.isArray(rows) ? rows : []).filter((r) => r?.slot && r.itemId);
     const equipment = Object.fromEntries(worn.map((r) => [r.slot, r.itemId]));
     const refinement = Object.fromEntries(worn.map((r) => [r.slot, r.refinementLevel ?? null]));
+    // Without a title there is no bubble, so the listing lookup is skipped.
+    const shop: Array<{ shopUntil?: Date | string | null }> = c.shopTitle
+      ? await this.characterRepo.query(`SELECT (${shopUntilSql('$1::uuid')}) AS "shopUntil"`, [c.id]).catch(() => [])
+      : [];
     return {
       id: c.id, name: c.name, level: c.level, appearance: c.appearance ?? null, sex: c.sex ?? null, heightCm: c.heightCm ?? null,
       lastSeenAt: c.lastSeenAt, dominantHand: c.dominantHand ?? null, equipment, refinement,
+      shopTitle: c.shopTitle ?? null, shopUntil: (Array.isArray(shop) ? shop[0]?.shopUntil : null) ?? null,
     };
   }
 

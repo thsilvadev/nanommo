@@ -98,6 +98,11 @@ describe('NPC props keep their distance', () => {
           const z = spot.z - prop.x * Math.sin(facing) + prop.z * Math.cos(facing);
           const scale = typeof prop.scale === 'number' ? prop.scale : Math.max(...(prop.scale ?? [1]));
           for (const o of town.obstacles) {
+            if (o.kind === 'building' && o.id === spot.interior) {
+              // Inside its own building: clear of the wall band (thickness 0.5 by default) instead.
+              expect(-surface(o, x, z)).withContext(`${town.mapId} ${npcId} ${prop.kind} inside ${o.id}`).toBeGreaterThanOrEqual((o.wallThickness ?? 0.5) + 0.5 * scale);
+              continue;
+            }
             expect(surface(o, x, z)).withContext(`${town.mapId} ${npcId} ${prop.kind} vs ${o.kind}@${o.x},${o.z}`).toBeGreaterThanOrEqual(0.5 * scale);
           }
         }
@@ -167,7 +172,10 @@ describe('NPC visuals (real WebGL)', () => {
         runtime.centerOn(spot.x, spot.z);
         runtime.renderNow();
         const at = runtime.screenPositionOf('npc', npcId)!;
-        expect(runtime.pick(at[0], at[1])).withContext(`${def.mapId} ${npcId}`).toEqual({ kind: 'npc', id: npcId });
+        // An NPC inside a building (the Pajé in his oca) is not clickable while it is closed (nobody at its door):
+        // town-interiors covers the open case.
+        const expected = spot.interior ? null : { kind: 'npc' as const, id: npcId };
+        expect(runtime.pick(at[0], at[1])).withContext(`${def.mapId} ${npcId}`).toEqual(expected);
         expect(runtime.npcDressed(npcId)).withContext(`${def.mapId} ${npcId}`).toBeTrue();
         // Costume pieces (William's giant backpack…) stay on the body, wherever the NPC stands.
         expect(runtime.npcSpreadOf(npcId)!).withContext(`${def.mapId} ${npcId} costume spread`).toBeLessThan(1.5);

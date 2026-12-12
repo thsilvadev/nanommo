@@ -15,7 +15,7 @@ const towns = JSON.parse(fs.readFileSync(path.join(repo, 'town_scenes.json'), 'u
 const sierra = towns.find(t => t.mapId === TOWN);
 const dataService = { getTownScene: id => towns.find(t => t.mapId === id) ?? null };
 
-function world() {
+function world(data = dataService) {
   const hashes = new Map();
   const sets = new Map();
   const published = [];
@@ -40,9 +40,16 @@ function world() {
         return (characters.get(mapId)?.equipped ?? []).filter(e => slots.includes(e.slot))
           .map(e => ({ slot: e.slot, itemId: e.itemId, refinementLevel: e.instanceData?.refinementLevel ?? null }));
       }
+      // rowOf(): the shop sub-select (latest active sell listing expiry)
+      if (/^\s*SELECT \(SELECT max\(o\."expiresAt"\) FROM market_orders o/.test(sql)) {
+        assertShopFilter(sql);
+        return [{ shopUntil: characters.get(mapId)?.shopUntil ?? null }];
+      }
       // snapshot(): the roster rows, `equipment` as json_object_agg would build it (null when nothing is equipped)
       const visible = (sql.match(/e\.slot IN \(([^)]*)\)\) AS "equipment"/)?.[1] ?? '').split(',').map(s => s.trim().replace(/'/g, ''));
       assert.match(sql, /json_object_agg\(e\.slot, e\."instanceData"->'refinementLevel'\)[\s\S]*?AS "refinement"/);
+      assert.match(sql, /c\."shopTitle"/);
+      assertShopFilter(sql);
       return [...characters.values()]
         .filter(c => c.currentMapId === mapId && !c.travelIntent && !c.pendingMapTransition)
         .reverse()
@@ -50,6 +57,7 @@ function world() {
           const eq = (c.equipped ?? []).filter(e => visible.includes(e.slot));
           return {
             id: c.id, name: c.name, level: c.level, appearance: c.appearance, sex: c.sex, heightCm: c.heightCm, lastSeenAt: c.lastSeenAt,
+            shopTitle: c.shopTitle ?? null, shopUntil: c.shopUntil ?? null,
             inViewerParty: !!partyOf.get(c.id) && partyOf.get(c.id) === partyOf.get(viewerId),
             equipment: eq.length ? Object.fromEntries(eq.map(e => [e.slot, e.itemId])) : null,
             refinement: eq.some(e => e.instanceData?.refinementLevel != null) ? Object.fromEntries(eq.filter(e => e.instanceData?.refinementLevel != null).map(e => [e.slot, e.instanceData.refinementLevel])) : null,
@@ -62,9 +70,13 @@ function world() {
     pendingMapTransition: null, lastSeenAt: new Date(Date.UTC(2026, 10, 1)), ...extra,
   });
   const online = id => { if (!sets.has('players:online')) sets.set('players:online', new Set()); sets.get('players:online').add(id); };
-  const service = new TownRosterService(characterRepo, redis, dataService);
+  const service = new TownRosterService(characterRepo, redis, data);
   const townEvents = () => published.filter(p => p.channel === 'gateway:map:presence' && p.payload.kind === 'town');
   return { service, add, online, characters, partyOf, hashes, townEvents };
+}
+
+function assertShopFilter(sql) {
+  assert.match(sql, /SELECT max\(o\."expiresAt"\)[\s\S]*?FROM market_orders o WHERE o\."characterId" = [^\s]+ AND o\.type = 'sell' AND o\.status = 'active' AND o\."expiresAt" > now\(\) AND o\."escrowedItemQuantity" > 0\) AS "shopUntil"/);
 }
 
 const tests = [];
@@ -390,6 +402,8 @@ test('town:move snaps an unreachable point and rejects garbage; NPC clicks face 
   await settle();
   await assert.rejects(() => w.service.move('a', { x: Number.NaN, z: 3 }), err => err.message === 'INVALID_TARGET');
   await assert.rejects(() => w.service.move('a', { npcId: 'nobody' }), err => err.message === 'UNKNOWN_NPC');
+  // William walks (town-wander): he has no npcSpot, so the client must never send { npcId: 'william' }.
+  await assert.rejects(() => w.service.move('a', { npcId: 'william' }), err => err.message === 'UNKNOWN_NPC');
   const [npcId, spot] = Object.entries(sierra.npcSpots)[0];
   const toNpc = await w.service.move('a', { npcId });
   assert.deepStrictEqual(toNpc.move.lookAt, [spot.x, spot.z]);
@@ -465,10 +479,182 @@ test('arrival carries joinedAt (spawn aura on every client)', async () => {
   assert.ok(join.payload.entry.joinedAt >= before);
 });
 
+test('shop: title + active listing gives the bubble, otherwise null', async () => {
+  const w = world();
+  const until = new Date(Date.UTC(2026, 11, 18, 12));
+  w.add('a', { shopTitle: 'Zé', shopUntil: until });
+  w.add('b', { shopTitle: 'Zé', shopUntil: null });
+  w.add('c', { shopTitle: null, shopUntil: until });
+  w.add('d');
+  const byId = Object.fromEntries((await w.service.snapshot(TOWN, 'a')).entries.map(e => [e.characterId, e]));
+  assert.deepEqual(byId.a.shop, { title: 'Zé', until: until.getTime() });
+  assert.equal(byId.b.shop, null, 'a title without an active listing shows nothing');
+  assert.equal(byId.c.shop, null, 'listings without a title show nothing');
+  assert.equal(byId.d.shop, null);
+  // shopUntil from the driver may arrive as a string
+  w.characters.get('a').shopUntil = until.toISOString();
+  const again = (await w.service.snapshot(TOWN, 'b')).entries.find(e => e.characterId === 'a');
+  assert.equal(again.shop.until, until.getTime());
+});
+
+test('shop: refresh republishes the entry, and shop: null after the last listing is gone', async () => {
+  const w = world();
+  const until = new Date(Date.UTC(2026, 11, 18, 12));
+  w.add('a', { shopTitle: 'Poções do Zé', shopUntil: until });
+  await w.service.refresh('a');
+  assert.deepEqual(w.townEvents().at(-1).payload.entry.shop, { title: 'Poções do Zé', until: until.getTime() });
+  w.characters.get('a').shopUntil = null; // the last listing sold out
+  await w.service.refresh('a');
+  const last = w.townEvents().at(-1).payload;
+  assert.equal(last.event, 'town:update');
+  assert.equal(last.entry.shop, null);
+});
+
+test('market source: every listing change republishes the seller town entry', () => {
+  const svc = fs.readFileSync(path.join(repo, 'apps/api/src/modules/market/market.service.ts'), 'utf8');
+  const body = name => svc.slice(svc.indexOf(`async ${name}(`), svc.indexOf('\n  async ', svc.indexOf(`async ${name}(`) + 10));
+  assert.match(svc, /private async refreshTownEntry\([\s\S]*?this\.townRoster\.refresh\(characterId\)[\s\S]*?catch[\s\S]*?logger\.warn/);
+  assert.match(body('placeSellOrder'), /refreshTownEntry\(characterId\)/);
+  assert.match(body('purchaseOrder'), /refreshTownEntry\(delivery\.sellerId\)/);
+  assert.match(body('cancelOrder'), /refreshTownEntry\(characterId\)/);
+  assert.match(body('expireOrders'), /refreshTownEntry\(/);
+});
+
+test('gateway: town:move takes { x, z } from the client and has no client `approach` (a click on William walks to a point)', async () => {
+  const calls = [];
+  const gw = Object.create(NanommoGateway.prototype);
+  gw.townRoster = { move: async (id, target) => { calls.push(target); if (!Number.isFinite(target.x)) throw new Error('INVALID_TARGET'); return { characterId: id }; } };
+  assert.deepStrictEqual(await gw.handleTownMove({ characterId: 'c' }, { x: 38.4, z: 30 }), { success: true, entry: { characterId: 'c' } });
+  const approach = await gw.handleTownMove({ characterId: 'c' }, { approach: { x: 40, z: 30, distance: 1.6 } });
+  assert.equal(approach.success, false, 'an `approach` body from the client is not a move target');
+  assert.deepStrictEqual(calls[0], { x: 38.4, z: 30 });
+});
+
 test('gateway source: town:move and town:emote are wired', () => {
   const gateway = fs.readFileSync(path.join(repo, 'apps/api/src/modules/gateway/nanommo.gateway.ts'), 'utf8');
   assert.match(gateway, /@SubscribeMessage\('town:move'\)[\s\S]*?townRoster\.move\(/);
   assert.match(gateway, /@SubscribeMessage\('town:emote'\)[\s\S]*?townRoster\.emote\(/);
+});
+
+// ---- levels (S10: Caelum's wall walk) -----------------------------------------
+
+const DECK = {
+  id: 'caelum_wall', y: 14,
+  rects: [{ x: 0.8, z: 0.8, w: 4.4, d: 20 }],
+  stair: { door: { x: sierra.spawn.x, z: sierra.spawn.z }, landing: { x: 3, z: 10 }, ms: 4000 },
+};
+const decked = { ...sierra, decks: [DECK] };
+const deckedData = { getTownScene: id => (id === TOWN ? decked : dataService.getTownScene(id)) };
+
+test('town:move with a level stores toLevel and a deck-snapped destination', async () => {
+  const w = world(deckedData);
+  w.add('a');
+  const entry = await w.service.move('a', { x: 3, z: 12, level: 'caelum_wall' });
+  assert.equal(entry.move.toLevel, 'caelum_wall');
+  assert.equal(entry.move.fromLevel, null);
+  assert.deepStrictEqual([entry.move.toX, entry.move.toZ], [3, 12]);
+  await settle();
+  // Off the deck rect: snapped onto the closest deck cell, still on the deck.
+  const snapped = await w.service.move('a', { x: 9, z: 15.2, level: 'caelum_wall' });
+  assert.equal(snapped.move.toLevel, 'caelum_wall');
+  assert.deepStrictEqual([snapped.move.toX, snapped.move.toZ], [4.5, 15.5]);
+  const nav = new TownNav(decked);
+  const pose = positionAt(decked, nav, snapped, townMoveArrival(nav, snapped.move) + 100);
+  assert.deepStrictEqual([pose.y, pose.level], [14, 'caelum_wall']);
+});
+
+test('town:move with an unknown or malformed level is INVALID_TARGET', async () => {
+  const w = world(deckedData);
+  w.add('a');
+  await assert.rejects(() => w.service.move('a', { x: 3, z: 12, level: 'nope' }), err => err.message === 'INVALID_TARGET');
+  await assert.rejects(() => w.service.move('a', { x: 3, z: 12, level: 7 }), err => err.message === 'INVALID_TARGET');
+  // A town without decks has no level at all.
+  const plain = world();
+  plain.add('b');
+  await assert.rejects(() => plain.service.move('b', { x: 3, z: 12, level: 'caelum_wall' }), err => err.message === 'INVALID_TARGET');
+});
+
+test('town:move without a level behaves exactly as before (ground, no level fields)', async () => {
+  const w = world(deckedData);
+  w.add('a');
+  const entry = await w.service.move('a', { x: sierra.spawn.x + 3, z: sierra.spawn.z });
+  assert.equal(entry.move.toLevel, undefined);
+  assert.equal(entry.move.fromLevel, undefined);
+  const plain = world();
+  plain.add('a');
+  const before = await plain.service.move('a', { x: sierra.spawn.x + 3, z: sierra.spawn.z, level: null });
+  assert.deepStrictEqual(Object.keys(before.move).sort(), ['at', 'fromX', 'fromZ', 'lookAt', 'toX', 'toZ']);
+});
+
+test('a character on the deck moving to the ground gets fromLevel; sleep, emote and wake keep the deck', async () => {
+  const w = world(deckedData);
+  w.add('a');
+  const up = await w.service.move('a', { x: 3, z: 12, level: 'caelum_wall' });
+  // Rewind the stored move so the character already stands on the deck.
+  const key = `town:state:${TOWN}`;
+  const state = JSON.parse(w.hashes.get(key).get('a'));
+  const nav = new TownNav(decked);
+  // Arrived 2 s ago (it stands TOWN_MOVE_RESUME_MS before wandering on).
+  state.move.at = Date.now() - (townMoveArrival(nav, state.move) - state.move.at) - 2000;
+  w.hashes.get(key).set('a', JSON.stringify(state));
+  assert.equal(positionAt(decked, nav, state, Date.now()).level, 'caelum_wall');
+  const sat = await w.service.emote('a', 'sit');
+  assert.deepStrictEqual([sat.move.fromLevel, sat.move.toLevel], ['caelum_wall', 'caelum_wall']);
+  const sitting = positionAt(decked, nav, sat, Date.now() + 60_000);
+  assert.deepStrictEqual([sitting.y, sitting.level, sitting.state], [14, 'caelum_wall', 'sit']);
+  const slept = await w.service.sleep('a');
+  const lying = positionAt(decked, nav, slept, Date.now() + 60_000);
+  assert.deepStrictEqual([lying.y, lying.level, lying.state], [14, 'caelum_wall', 'sleep']);
+  const woke = await w.service.wake('a');
+  assert.equal(woke.wakeFrom.level, 'caelum_wall');
+  assert.equal(positionAt(decked, nav, woke, Date.now()).level, 'caelum_wall');
+  await settle();
+  const down = await w.service.move('a', { x: sierra.spawn.x + 3, z: sierra.spawn.z });
+  assert.equal(down.move.fromLevel, 'caelum_wall');
+  assert.equal(down.move.toLevel, null);
+  assert.ok(up.rev < down.rev);
+});
+
+test('inside the stair: an emote holds at the nearer end; a click carries on or turns back without starting over', async () => {
+  const nav = new TownNav(decked);
+  const inStair = async (into) => {
+    const w = world(deckedData);
+    w.add('a');
+    await w.service.move('a', { x: 3, z: 12, level: 'caelum_wall' });
+    await settle();
+    const key = `town:state:${TOWN}`;
+    const state = JSON.parse(w.hashes.get(key).get('a'));
+    Object.assign(state.move, { fromX: sierra.spawn.x, fromZ: sierra.spawn.z, at: Date.now() - into });
+    w.hashes.get(key).set('a', JSON.stringify(state));
+    assert.equal(positionAt(decked, nav, state, Date.now()).state, 'stairs');
+    return { w, state };
+  };
+  for (const [into, end] of [[500, [sierra.spawn.x, sierra.spawn.z, undefined]], [3500, [3, 10, 'caelum_wall']]]) {
+    const { w } = await inStair(into);
+    const { move } = await w.service.emote('a', 'sit');
+    assert.deepStrictEqual([move.fromX, move.fromZ, move.fromLevel], end, `emote ${into} ms in`);
+  }
+  for (const [target, remaining] of [[{ x: 3, z: 15, level: 'caelum_wall' }, 2500], [{ x: sierra.spawn.x + 3, z: sierra.spawn.z }, 1500]]) {
+    const { w, state } = await inStair(1500);
+    const entry = await w.service.move('a', target);
+    const at = Date.now();
+    const before = positionAt(decked, nav, state, at), after = positionAt(decked, nav, entry, at);
+    assert.equal(after.state, 'stairs');
+    assert.ok(Math.abs(before.y - after.y) < 0.2 && Math.abs(before.x - after.x) < 0.5, `no jump: ${before.y} -> ${after.y}`);
+    assert.notEqual(positionAt(decked, nav, entry, at + remaining + 150).state, 'stairs', 'the transit did not start over');
+  }
+});
+
+test('gateway: town:move passes a string level through and refuses a malformed one', async () => {
+  const calls = [];
+  const gw = Object.create(NanommoGateway.prototype);
+  gw.townRoster = { move: async (id, target) => { calls.push(target); return { characterId: id }; } };
+  assert.equal((await gw.handleTownMove({ characterId: 'c' }, { x: 3, z: 12, level: 'caelum_wall' })).success, true);
+  assert.deepStrictEqual(calls[0], { x: 3, z: 12, level: 'caelum_wall' });
+  assert.equal((await gw.handleTownMove({ characterId: 'c' }, { x: 3, z: 12, level: null })).success, true);
+  assert.deepStrictEqual(calls[1], { x: 3, z: 12 });
+  assert.deepStrictEqual(await gw.handleTownMove({ characterId: 'c' }, { x: 3, z: 12, level: 5 }), { success: false, error: 'INVALID_TARGET' });
+  assert.equal(calls.length, 2);
 });
 
 (async () => {

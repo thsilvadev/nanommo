@@ -1,25 +1,29 @@
 /**
  * The town scene itself: one WebGLRenderer, one scene, the world, the camera,
- * NPCs and up to 100 characters animated from the shared deterministic
- * `positionAt` and the server clock. Loaded on demand (three.js stays out of
+ * NPCs and up to 200 characters animated from the shared deterministic
+ * `positionAt` and the server clock (fewer drawn on a phone: town-draw-cap). Loaded on demand (three.js stays out of
  * the initial bundle).
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { TownNav, positionAt, type TownEventVase, type TownPose, type TownRosterEntry } from '@nanommo/shared';
+import { TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, type TownDeck, type TownEventVase, type TownPose, type TownRosterEntry } from '@nanommo/shared';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
-import { TownCharacter, TownCharacterFactory, type TownPickInfo } from './town-character';
+import { TownCharacter, TownCharacterFactory, townLod, type TownPickInfo } from './town-character';
 import { buildTownWorld, type TownWorld } from './town-world';
+import { TownFader } from './town-fade';
+import { TownInteriors } from './town-interiors';
+import { TOWN_TO_CAMERA } from './npc-occlusion';
 import { NPC_VISUALS, NPC_PROPS_ASSET, buildNpcVisual, npcAppearance, npcOutfitAsset } from './npc-visuals';
-import { VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle, type TownSceneRuntimeInit } from './town-scene.types';
+import { VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle, type TownSceneRuntimeInit, type TownWalkPoint } from './town-scene.types';
 import { TownVases, buildShards } from './town-vases';
 import { loadBubbleFont } from './town-speech-bubble';
+import { TOWN_DRAW_CAP, drawnCharacterIds, townDeviceTier } from './town-draw-cap';
+import { loadTownStress, townStressCount } from './town-stress';
+import { TownPerfMeter, townPerfEnabled } from './town-perf';
 
 const MAX_PIXEL_RATIO = 1.5;
-/** Farther than this from the camera target, a character animates at 10 Hz and hides its name. */
-const LOD_DISTANCE = 45;
 /** Below this camera pitch, obstacles between the camera and the characters it looks at are hidden. */
 const CLOSE_UP_PITCH_DEG = 40;
 /** Spawn / vanish aura around a character entering or leaving the town. */
@@ -33,6 +37,8 @@ const SHATTER_MS = 950;
 /** Vases fade out this fast when the event ends. */
 const VASE_FADE_MS = 400;
 const GRAVITY = 9.8;
+/** The drawn set (town-draw-cap) is re-evaluated at most this often, not every frame. */
+const DRAW_CAP_REFRESH_MS = 1000;
 
 let dustTexture: THREE.CanvasTexture | null = null;
 let sparkTexture: THREE.CanvasTexture | null = null;
@@ -125,15 +131,28 @@ export async function warmTownAssets(assetBase: string, catalogUrl?: string, onP
   }
 }
 
+/** A click this far below a deck's walkway (Caelum's wall top), or above it on its merlons, lands on the deck. */
+export const TOWN_DECK_SNAP_M = 1;
+/** A wall hit this far outside a deck's rects still counts as that deck (the merlons stand outside the walkway). */
+const DECK_RECT_MARGIN_M = 1.5;
+/** ...and up to this high above the walkway (the merlons' tops); higher is a tower or the gatehouse. */
+const DECK_TOP_MARGIN_M = 2;
+
 export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly world: TownWorld;
+  /** Dims the obstacles between the camera and your own character (close-up hiding still applies on top). */
+  private readonly fader: TownFader;
+  /** Roof / front-wall reveal near a building's door, and the pick rules for what stands inside. */
+  private readonly interiors: TownInteriors;
   private readonly cam: TownCamera;
   private readonly nav: TownNav;
   private readonly characters = new Map<string, TownCharacter>();
   private readonly npcs = new Map<string, TownCharacter>();
   private readonly npcPoses = new Map<string, TownPose>();
+  /** NPCs that walk like players (William): posed each frame from positionAt with their own seed. */
+  private readonly wanderers = new Set<string>();
   private readonly npcProps: Promise<void>[] = [];
   private readonly raycaster = new THREE.Raycaster();
   private readonly frustum = new THREE.Frustum();
@@ -155,6 +174,18 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private active = true;
   /** The render loop waits for the world's shaders (warmUp). */
   private started = false;
+  /** Most characters drawn at once (self, party, then nearest); the rest are hidden, not disposed. */
+  private drawCap = TOWN_DRAW_CAP[townDeviceTier()];
+  /** Ids drawn now (null: not evaluated yet); refreshed every DRAW_CAP_REFRESH_MS or when the roster changes. */
+  private drawn: Set<string> | null = null;
+  private drawnAt = -Infinity;
+  private partyIds: Set<string> | undefined;
+  /** The roster as last given (without the dev stress entries), to re-apply when the stress feed arrives. */
+  private roster: { entries: TownRosterEntry[]; selfId: string | null } | null = null;
+  /** Dev only (`?townStress=<n>`): synthetic entries appended to the roster. */
+  private stress: TownRosterEntry[] = [];
+  /** Dev only (`?townPerf=1`, or set by the harness): fps / calls / triangles readout. */
+  private perf: TownPerfMeter | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly init: TownSceneRuntimeInit, private readonly factory: TownCharacterFactory) {
     this.selfId = init.selfId;
@@ -171,6 +202,13 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     host.appendChild(canvas);
 
     this.world = buildTownWorld(init.def);
+    // No shimmer on the paving at the max zoom-out (mipmaps are on; anisotropy keeps the grazing view sharp).
+    const anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    for (const texture of this.world.anisotropic) { texture.anisotropy = anisotropy; texture.needsUpdate = true; }
+    this.fader = new TownFader(this.world.fadeables);
+    const faderIndex = new Map<string, number>();
+    this.world.fadeables.forEach((e, i) => { if (e.buildingId) faderIndex.set(e.buildingId, i); });
+    this.interiors = new TownInteriors(init.def, this.world.group, (id) => { const i = faderIndex.get(id); return i === undefined ? 1 : this.fader.fadeOf(i); });
     void loadBubbleFont();
     this.scene.add(this.world.group);
     this.scene.fog = this.world.fog;
@@ -187,13 +225,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
     for (const [npcId, spot] of Object.entries(init.def.npcSpots)) {
       const visual = NPC_VISUALS[npcId];
-      const entry = factory.npcEntry(npcId, init.npcNames[npcId] ?? npcId);
-      if (visual?.figure.kind === 'body') {
-        entry.sex = visual.figure.sex;
-        entry.heightCm = visual.figure.heightCm;
-        entry.appearance = npcAppearance(factory.npcEntry(npcId, '').appearance!, visual.figure);
-      }
-      const npc = new TownCharacter(factory, entry, { npc: true, visual: visual?.figure });
+      const npc = this.buildNpc(npcId);
       npc.elevation = spot.y ?? 0;
       if (visual) {
         this.npcProps.push(buildNpcVisual(visual, { factory }).then(async (props) => {
@@ -209,6 +241,18 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       this.npcPoses.set(npcId, { x: spot.x, z: spot.z, facing: (spot.facing * Math.PI) / 180, state: 'idle' });
       this.scene.add(npc.object3d);
     }
+    // Wanderers (William) walk like players, from a seed fixed per town: no spot and no ground
+    // props (his body costume, the backpack, stays on him). Only in towns whose map lists him.
+    for (const npcId of TOWN_WANDERER_NPC_IDS) {
+      if (!init.npcIds?.includes(npcId)) continue;
+      const npc = this.buildNpc(npcId);
+      npc.entry.seed = mulberry32Seed(`npc:${npcId}:${init.def.mapId}`);
+      const pose = this.pose(npc.entry);
+      npc.object3d.position.set(pose.x, 0, pose.z);
+      this.npcs.set(npcId, npc);
+      this.wanderers.add(npcId);
+      this.scene.add(npc.object3d);
+    }
 
     const resize = new ResizeObserver(() => this.resize());
     resize.observe(host);
@@ -216,6 +260,33 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const visibility = () => (document.hidden || !this.active ? this.stopLoop() : this.startLoop());
     document.addEventListener('visibilitychange', visibility);
     this.cleanups.push(() => document.removeEventListener('visibilitychange', visibility));
+
+    // Dev-only tools (both read the URL only outside production builds).
+    if (townPerfEnabled()) {
+      const perf = new TownPerfMeter();
+      perf.attach(host);
+      this.perf = perf;
+      this.cleanups.push(() => perf.dispose());
+    }
+    if (townStressCount()) {
+      void loadTownStress(init.now(), factory.catalog).then((stress) => {
+        if (this.disposed || !stress.length) return;
+        this.stress = stress;
+        if (this.roster) this.setCharacters(this.roster.entries, this.roster.selfId, this.partyIds);
+      });
+    }
+  }
+
+  /** An NPC's body: its catalogue look (seeded by id) dressed in its visual's outfit. */
+  private buildNpc(npcId: string): TownCharacter {
+    const visual = NPC_VISUALS[npcId];
+    const entry = this.factory.npcEntry(npcId, this.init.npcNames[npcId] ?? npcId);
+    if (visual?.figure.kind === 'body') {
+      entry.sex = visual.figure.sex;
+      entry.heightCm = visual.figure.heightCm;
+      entry.appearance = npcAppearance(this.factory.npcEntry(npcId, '').appearance!, visual.figure);
+    }
+    return new TownCharacter(this.factory, entry, { npc: true, visual: visual?.figure });
   }
 
   /** Compiles the town's own shaders, then starts the render loop (first frame without a stall). */
@@ -227,19 +298,25 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
   // ---- roster ---------------------------------------------------------------
 
-  setCharacters(entries: TownRosterEntry[], selfId: string | null): void {
+  setCharacters(entries: TownRosterEntry[], selfId: string | null, partyIds?: Set<string>): void {
     if (this.disposed) return;
+    this.roster = { entries, selfId };
+    this.partyIds = partyIds;
+    if (this.stress.length && entries.length) entries = [...entries, ...this.stress];
     this.selfId = selfId;
+    this.drawn = null; // re-evaluated on the next frame
     const wanted = new Set(entries.map((e) => e.characterId));
     // Everyone gone at once is the scene closing (left town), not people leaving: no auras then.
     const leaving = entries.length > 0;
     for (const [id, character] of this.characters) {
       if (!wanted.has(id) || character.opts.self !== (id === selfId)) {
-        if (!wanted.has(id) && leaving && this.active) this.vanish(character);
+        // A character the draw cap hides leaves without an aura (nobody sees it go).
+        if (!wanted.has(id) && leaving && this.active) this.vanish(character, character.object3d.visible);
         else character.dispose();
         this.characters.delete(id);
       }
     }
+    const joinAuras: { id: string; x: number; y: number; z: number; colour: string }[] = [];
     for (const entry of entries) {
       const existing = this.characters.get(entry.characterId);
       if (existing && existing.entry.sex === entry.sex && JSON.stringify(existing.entry.appearance) === JSON.stringify(entry.appearance)) {
@@ -254,14 +331,21 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const justJoined = entry.joinedAt != null && now - entry.joinedAt < JOIN_AURA_WINDOW_MS;
       if (!existing && (this.populated || justJoined)) {
         const pose = this.pose(entry);
-        this.aura(pose.x, pose.z, character.opts.self ? '#ffd36a' : '#9fd8ff');
+        if (pose.state !== 'stairs') joinAuras.push({ id: entry.characterId, x: pose.x, y: pose.y ?? 0, z: pose.z, colour: character.opts.self ? '#ffd36a' : '#9fd8ff' });
       }
+    }
+    if (joinAuras.length) {
+      // Over the cap, only characters in the drawn set get their aura.
+      const drawn = this.characters.size > this.drawCap ? this.drawnSet(this.init.now()) : null;
+      for (const a of joinAuras) if (!drawn || drawn.has(a.id)) this.aura(a.x, a.y, a.z, a.colour);
     }
     if (entries.length > 0) this.populated = true;
     this.applySelection();
     if (!this.centred && selfId && this.characters.has(selfId)) {
       const pose = this.pose(this.characters.get(selfId)!.entry);
-      this.cam.centerOn(pose.x, pose.z);
+      // Up on a deck: aim at the ground point behind the character, so it (not the ground below it) is centred.
+      const back = (pose.y ?? 0) / TOWN_TO_CAMERA.y;
+      this.cam.centerOn(pose.x - TOWN_TO_CAMERA.x * back, pose.z - TOWN_TO_CAMERA.z * back);
       this.centred = true;
     }
   }
@@ -319,14 +403,34 @@ export class TownRuntime implements TownSceneRuntimeHandle {
 
   pan(dxPx: number, dyPx: number): void { this.cam.pan(dxPx, dyPx); }
   centerOn(x: number, z: number): void { this.cam.centerOn(x, z); }
+
+  /** Tests/print harness: keeps a building open (its interior NPCs pickable) whatever the player does. */
+  forceOpenBuilding(buildingId: string | null): void { this.interiors.forceOpen(buildingId); }
   zoom(factor: number, atPx?: [number, number]): void { this.cam.zoomBy(factor, atPx); }
 
-  /** NPCs win; then the nearest of a vase and a player; empty ground picks nothing. */
+  /** Shop signs first (they float above heads); then NPCs; then the nearest of a vase and a player; empty ground picks nothing. */
   pick(x: number, y: number): TownPick | null {
     const { w, h } = this.size();
     this.raycaster.setFromCamera(new THREE.Vector2((x / w) * 2 - 1, -(y / h) * 2 + 1), this.cam.camera);
-    const targets = [...this.npcs.values(), ...this.characters.values()].map((c) => c.hitObject);
-    const hits = this.raycaster.intersectObjects(targets, false);
+    const shown = [...this.characters.values()].filter((c) => c.object3d.visible);
+    const signs = shown.map((c) => c.shopPickObject()).filter((o): o is THREE.Object3D => !!o);
+    const sign = signs.length ? this.raycaster.intersectObjects(signs, false)[0] : undefined;
+    if (sign) return sign.object.userData['pick'] as TownPickInfo;
+    // A wanderer inside a deck's stair is not drawn: it must not catch the click either.
+    const targets = [...[...this.npcs.values()].filter((c) => c.object3d.visible), ...shown].map((c) => c.hitObject);
+    // A closed building's shell stops the ray: nothing behind its first hit can be picked.
+    const shellHit = this.raycaster.intersectObjects(this.interiors.shellTargets(), false)
+      .find((hit) => {
+        // Raycaster ignores `visible`: a shell hidden by the close-up camera, or faded see-through, must not stop the click.
+        for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (!o.visible) return false;
+        return this.interiors.blocksClick(hit.object);
+      });
+    const hits = this.raycaster.intersectObjects(targets, false).filter((hit) => {
+      if (shellHit && hit.distance > shellHit.distance) return false;
+      const info = hit.object.userData['pick'] as TownPickInfo;
+      const interior = info.kind === 'npc' ? this.init.def.npcSpots[info.id]?.interior : undefined;
+      return !interior || this.interiors.isRevealed(interior);
+    });
     const infos = hits.map((hit) => hit.object.userData['pick'] as TownPickInfo);
     const npc = infos.find((p) => p.kind === 'npc');
     if (npc) return npc;
@@ -360,6 +464,21 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   /** Text of the speech bubble over a character, or null (tests). */
   speechOf(characterId: string): string | null { return this.characters.get(characterId)?.speech() ?? null; }
 
+  /** The character's shop sign shows (tests). */
+  shopShownOf(characterId: string): boolean { return !!this.characters.get(characterId)?.shopPickObject(); }
+
+  /** Screen point (px) at the middle of a character's shop sign, or null when it does not show (tests). */
+  shopScreenPositionOf(characterId: string): [number, number] | null {
+    const sprite = this.characters.get(characterId)?.shopPickObject();
+    if (!sprite) return null;
+    sprite.updateMatrixWorld(true);
+    const point = sprite.getWorldPosition(new THREE.Vector3());
+    point.y += sprite.scale.y / 2;
+    point.project(this.cam.camera);
+    const { w, h } = this.size();
+    return [((point.x + 1) / 2) * w, ((1 - point.y) / 2) * h];
+  }
+
   /** On-screen height (px) of a character's speech bubble, or null (tests). */
   speechScreenHeightOf(characterId: string): number | null {
     const sprite = this.characters.get(characterId)?.object3d.getObjectByName('speech-bubble');
@@ -382,10 +501,14 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   }
 
   selfPosition(): [number, number] | null {
+    const pose = this.selfPose();
+    return pose ? [pose.x, pose.z] : null;
+  }
+
+  /** Pose of the local character now (with its height on a deck), or null. */
+  private selfPose(): TownPose | null {
     const self = this.selfId ? this.characters.get(this.selfId) : undefined;
-    if (!self) return null;
-    const pose = this.pose(self.entry);
-    return [pose.x, pose.z];
+    return self ? this.pose(self.entry) : null;
   }
 
   /**
@@ -509,23 +632,57 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     });
   }
 
-  /** Ground point (world x, z) under a pixel of the scene element, or null off the town. */
-  groundPoint(x: number, y: number): [number, number] | null {
+  /**
+   * Where a click at a pixel of the scene element walks to, or null off the town. In a town with decks the
+   * city walls are raycast first: a hit on the walkway, on its merlons or within TOWN_DECK_SNAP_M below its top
+   * lands on that deck (snapped onto its grid); a hit lower down a wall face lands on the ground in front of it.
+   * Anything else is the ground under the pixel (towns without decks: always).
+   */
+  walkPoint(x: number, y: number): TownWalkPoint | null {
     const { w, h } = this.size();
+    const def = this.init.def;
     this.raycaster.setFromCamera(new THREE.Vector2((x / w) * 2 - 1, -(y / h) * 2 + 1), this.cam.camera);
-    const hit = this.raycaster.ray.intersectPlane(this.groundPlane, new THREE.Vector3());
-    if (!hit || hit.x < 0 || hit.z < 0 || hit.x > this.init.def.size.w || hit.z > this.init.def.size.h) return null;
-    return [hit.x, hit.z];
+    const ground = this.raycaster.ray.intersectPlane(this.groundPlane, new THREE.Vector3());
+    if (def.decks?.length && this.world.walls.length) {
+      const groundDistance = ground ? ground.distanceTo(this.raycaster.ray.origin) : Infinity;
+      const wallHit = this.raycaster.intersectObjects(this.world.walls, true).find((hit) => {
+        // Raycaster ignores `visible`: a wall hidden by the close-up camera must not catch the click.
+        for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (!o.visible) return false;
+        return true;
+      });
+      if (wallHit && wallHit.distance < groundDistance) {
+        const p = wallHit.point;
+        const deck = this.deckUnder(p.x, p.y, p.z);
+        const onDeck = deck ? this.nav.nearestReachableOn(deck.id, p.x, p.z, def.spawn.x, def.spawn.z) : null;
+        if (deck && onDeck) return { x: onDeck[0], z: onDeck[1], level: deck.id, y: deck.y };
+        const clampX = Math.max(0, Math.min(def.size.w, p.x));
+        const clampZ = Math.max(0, Math.min(def.size.h, p.z));
+        const front = this.nav.nearestReachable(clampX, clampZ, def.spawn.x, def.spawn.z);
+        if (front) return { x: front[0], z: front[1], level: null, y: 0 };
+      }
+    }
+    if (!ground || ground.x < 0 || ground.z < 0 || ground.x > def.size.w || ground.z > def.size.h) return null;
+    return { x: ground.x, z: ground.z, level: null, y: 0 };
   }
 
-  /** Short ring on the ground where a click-to-move was sent (local feedback; the server decides the walk). */
-  markDestination(x: number, z: number): void {
+  /** The deck a wall hit at (x, y, z) belongs to: high enough, and over (or just beside) one of its rects. */
+  private deckUnder(x: number, y: number, z: number): TownDeck | null {
+    const m = DECK_RECT_MARGIN_M;
+    for (const deck of this.init.def.decks ?? []) {
+      if (y < deck.y - TOWN_DECK_SNAP_M || y > deck.y + DECK_TOP_MARGIN_M) continue;
+      if (deck.rects.some((r) => x >= r.x - m && x <= r.x + r.w + m && z >= r.z - m && z <= r.z + r.d + m)) return deck;
+    }
+    return null;
+  }
+
+  /** Short ring where a click-to-move was sent (local feedback; the server decides the walk), at the level's height `y`. */
+  markDestination(x: number, z: number, y = 0): void {
     if (this.disposed) return;
     markerGeometry ??= new THREE.RingGeometry(0.28, 0.4, 28);
     const material = new THREE.MeshBasicMaterial({ color: '#ffe7a0', transparent: true, opacity: 0.9, depthWrite: false, fog: false });
     const ring = new THREE.Mesh(markerGeometry, material);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, 0.04, z);
+    ring.position.set(x, y + 0.04, z);
     ring.name = 'move-marker';
     this.addEffect(ring, MARKER_MS, (t) => {
       ring.scale.setScalar(1.4 - 0.6 * t);
@@ -556,6 +713,12 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   worldPositionOf(kind: 'npc' | 'character', id: string): [number, number] | null {
     const character = (kind === 'npc' ? this.npcs : this.characters).get(id);
     return character ? [character.object3d.position.x, character.object3d.position.z] : null;
+  }
+
+  levelOf(kind: 'npc' | 'character', id: string): string | null {
+    const character = (kind === 'npc' ? this.npcs : this.characters).get(id);
+    if (!character || (kind === 'npc' && !this.wanderers.has(id))) return null;
+    return this.pose(character.entry).level ?? null;
   }
 
   resize(): void {
@@ -599,7 +762,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
    * long. Purely visual and local: every client plays it when the roster says
    * someone arrived or left.
    */
-  private aura(x: number, z: number, color: string): void {
+  private aura(x: number, y: number, z: number, color: string): void {
     auraGeometry ??= new THREE.CylinderGeometry(0.75, 0.75, 2.6, 24, 1, true);
     markerGeometry ??= new THREE.RingGeometry(0.28, 0.4, 28);
     const column = new THREE.MeshBasicMaterial({
@@ -614,7 +777,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.05;
     group.add(cylinder, ring);
-    group.position.set(x, 0, z);
+    group.position.set(x, y, z);
     this.addEffect(group, TOWN_AURA_MS, (t) => {
       const fade = Math.sin(Math.PI * t); // in and out
       column.opacity = 0.85 * fade;
@@ -626,9 +789,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   }
 
   /** A character that left: aura where it stood, and it disappears halfway through it. */
-  private vanish(character: TownCharacter): void {
+  private vanish(character: TownCharacter, withAura = true): void {
     const at = character.object3d.position;
-    this.aura(at.x, at.z, '#9fd8ff');
+    if (withAura) this.aura(at.x, at.y, at.z, '#9fd8ff');
     this.addEffect(new THREE.Group(), TOWN_AURA_MS / 2, () => undefined, () => character.dispose());
   }
 
@@ -656,31 +819,67 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.cam.step(dtMs);
     const camera = this.cam.camera;
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const selfPose = this.selfPose();
+    const self: [number, number] | null = selfPose ? [selfPose.x, selfPose.z] : null;
+    this.fader.update(camera.position, selfPose ? { x: selfPose.x, z: selfPose.z, y: selfPose.y ?? 0 } : null, dtMs);
+    // After the fader: the reveal composes with the occlusion fade and writes the final uFade.
+    this.interiors.update(self ? { x: self[0], z: self[1] } : null, dtMs);
+    // After the reveal: the close-up never hides a building that is open this frame.
     this.applyCloseUp();
     const target = this.cam.target;
-    const lodOf = (x: number, z: number) => {
-      const near = Math.hypot(x - target.x, z - target.z) <= LOD_DISTANCE;
-      return near && this.frustum.containsPoint(new THREE.Vector3(x, 1, z)) ? 'full' : 'low';
-    };
+    const point = new THREE.Vector3();
+    const lodOf = (pose: TownPose) => townLod(Math.hypot(pose.x - target.x, pose.z - target.z), this.frustum.containsPoint(point.set(pose.x, (pose.y ?? 0) + 1, pose.z)));
     const now = this.init.now();
-    for (const character of this.characters.values()) {
+    const drawn = this.drawnSet(now);
+    for (const [id, character] of this.characters) {
+      // Over the cap: hidden (no pose, no mixer), kept loaded so it comes back at once.
+      const show = drawn.has(id);
+      character.object3d.visible = show;
+      if (!show) continue;
       const pose = positionAt(this.init.def, this.nav, character.entry, now);
-      character.update(pose, dtMs, lodOf(pose.x, pose.z), now);
+      character.update(pose, dtMs, lodOf(pose), now);
     }
     for (const [id, npc] of this.npcs) {
-      const pose = this.npcPoses.get(id)!;
-      npc.update(pose, dtMs, lodOf(pose.x, pose.z), now);
+      const pose = this.wanderers.has(id) ? positionAt(this.init.def, this.nav, npc.entry, now) : this.npcPoses.get(id)!;
+      npc.update(pose, dtMs, lodOf(pose), now);
     }
     this.world.update(now);
     this.updateEffects();
     this.renderNow();
   }
 
+  /** Characters drawn this frame: everyone under the cap; over it, re-ranked at most once a second. */
+  private drawnSet(now: number): Set<string> {
+    const at = performance.now();
+    if (this.drawn && (this.characters.size <= this.drawCap || at - this.drawnAt < DRAW_CAP_REFRESH_MS)) return this.drawn;
+    if (this.characters.size <= this.drawCap) {
+      this.drawn = new Set(this.characters.keys());
+    } else {
+      const positions = new Map<string, { x: number; z: number }>();
+      for (const [id, character] of this.characters) {
+        const pose = positionAt(this.init.def, this.nav, character.entry, now);
+        positions.set(id, { x: pose.x, z: pose.z });
+      }
+      const entries = [...this.characters.values()].map((c) => c.entry);
+      this.drawn = drawnCharacterIds(entries, this.selfId, positions, this.cam.target, this.drawCap, this.partyIds);
+    }
+    this.drawnAt = at;
+    return this.drawn;
+  }
+
+  /** Characters drawn now and in the scene (tests, perf readout). */
+  drawnCount(): number {
+    let n = 0;
+    for (const character of this.characters.values()) if (character.object3d.visible) n++;
+    return n;
+  }
+
   /**
    * Close-up camera: name plates shrink with the distance (keeping their
    * closest top-down screen size), and obstacles wholly between the camera
    * and the characters it looks at are hidden, so a house or a tree crown
-   * never fills the frame.
+   * never fills the frame. A revealed building is never hidden: its own reveal
+   * fade already opens it, and its interior must stay drawn.
    */
   private applyCloseUp(): void {
     // Every frame (a no-op when unchanged): characters that joined since get it too.
@@ -700,7 +899,10 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const corner = new THREE.Vector3();
     for (const { object, box } of this.obstacleBounds) {
       let hide = false;
-      if (closeUp && (box.containsPoint(camera.position) || this.frustum.intersectsBox(box))) {
+      // A revealed building already dissolves its roof and front walls; hiding it would take its floor,
+      // furniture and opaque back wall with it while you stand inside (its box is the whole 90 m tower).
+      const building = object.userData['buildingId'] as string | undefined;
+      if (closeUp && !(building && this.interiors.isRevealed(building)) && (box.containsPoint(camera.position) || this.frustum.intersectsBox(box))) {
         // Farthest corner along the view: in front of the characters if it is closer than they are.
         let far = -Infinity;
         for (let i = 0; i < 8; i++) {
@@ -720,7 +922,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       this.frame = requestAnimationFrame(step);
       const dt = this.lastFrameAt === null ? 0 : Math.min(250, at - this.lastFrameAt);
       this.lastFrameAt = at;
+      const started = this.perf ? performance.now() : 0;
       this.tick(dt);
+      this.perf?.frame(at, performance.now() - started, this.renderer.info.render, this.drawnCount(), this.characters.size);
     };
     this.frame = requestAnimationFrame(step);
   }

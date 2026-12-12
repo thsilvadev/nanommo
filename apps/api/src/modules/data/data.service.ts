@@ -62,7 +62,9 @@ export class DataService implements OnModuleInit {
       this.quests = this.loadJsonFile(path.join(dataDir, 'quests.json'));
       this.appearanceCatalog = this.loadJsonFile(path.join(dataDir, 'appearance_catalog.json'));
       const townScenes = this.loadJsonFile(path.join(dataDir, 'town_scenes.json'));
-      const townSceneErrors = validateTownScenes(townScenes, this.maps);
+      const townSceneErrors = validateTownScenes(townScenes, this.maps, {
+        questGiverIds: new Set<string>((this.quests?.quests ?? []).map((q: any) => q?.giverNpcId).filter(Boolean)),
+      });
       if (townSceneErrors.length) throw new Error('Invalid town_scenes.json: ' + townSceneErrors.join('; '));
       this.townScenes = new Map((townScenes.towns as TownSceneDef[]).map(def => [def.mapId, def]));
       const townEvents = this.loadJsonFile(path.join(dataDir, 'town_events.json'));

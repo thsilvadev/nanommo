@@ -189,7 +189,9 @@ for (const mapId of ['map_emperial_capital_caelum', 'map_kwaioua_taba', 'map_out
     const nav = new TownNav(def);
     for (let i = 0; i < 10_000; i++) {
       const p = positionAt(def, nav, awake(i), i * 997);
-      assert.equal(nav.blocked(Math.floor(p.x), Math.floor(p.z)), false, `seed ${i} at (${p.x}, ${p.z})`);
+      if (p.state === 'stairs') continue; // inside a deck's stair: not on any grid
+      // On a deck (Caelum's wall top) the pose is checked against that deck's grid.
+      assert.equal(nav.levelNav(p.level).blocked(Math.floor(p.x), Math.floor(p.z)), false, `seed ${i} at (${p.x}, ${p.z}) level ${p.level}`);
     }
   });
 }
@@ -273,6 +275,172 @@ test('nearestReachable keeps reachable points and snaps blocked ones next to the
   assert.ok(Math.hypot(snapped[0] - 15, snapped[1] - 15) < 4.5, 'right at the fountain edge');
   const outside = nav.nearestReachable(-10, 5, fixture.spawn.x, fixture.spawn.z);
   assert.equal(outside[0], 0.5);
+});
+
+// ---- golden poses (towns without decks must not change) ------------------------
+
+const golden = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, 'town-wander-golden.json'), 'utf8'));
+test('golden poses: every town without decks keeps its poses (3 seeds x 20 times x awake/move/wake)', () => {
+  const T = golden.T0;
+  let compared = 0;
+  for (const [mapId, rows] of Object.entries(golden.towns)) {
+    const def = realTowns.find(t => t.mapId === mapId);
+    assert.ok(def, `${mapId} scene`);
+    if (def.decks?.length) continue; // Caelum gained a deck (S10): its wander POIs changed on purpose.
+    const nav = new TownNav(def);
+    for (const [seed, variant, t, x, z, facing, state] of rows) {
+      let entry = awake(seed);
+      if (variant === 'move') {
+        const p0 = positionAt(def, nav, awake(seed), T);
+        entry = { ...awake(seed), move: { fromX: p0.x, fromZ: p0.z, toX: def.spawn.x, toZ: def.spawn.z, at: T + 1000, lookAt: null } };
+      } else if (variant === 'wake') {
+        entry = { seed, sleeping: null, wakeFrom: { x: def.spawn.x, z: def.spawn.z, at: T + 2000 } };
+      }
+      const p = positionAt(def, nav, entry, t);
+      assert.deepStrictEqual({ x: p.x, z: p.z, facing: p.facing, state: p.state }, { x, z, facing, state }, `${mapId} seed ${seed} ${variant} t=${t - T}`);
+      assert.equal(p.y, 0, `${mapId}: ground pose y`);
+      assert.equal(p.level, null, `${mapId}: ground pose level`);
+      compared++;
+    }
+  }
+  assert.ok(compared >= 4 * 180, `compared only ${compared} poses`);
+});
+
+// ---- decks (Caelum wall walk) -------------------------------------------------
+
+const DECK = {
+  id: 'wall', y: 14,
+  rects: [{ x: 0.8, z: 0.8, w: 4.4, d: 58.4 }],
+  stair: { door: { x: 6.8, z: 40 }, landing: { x: 3, z: 40 }, ms: 4000 },
+};
+const deckFixture = {
+  ...fixture,
+  size: { w: 40, h: 60 },
+  obstacles: [{ kind: 'city_wall', x: 3, z: 30, w: 6, d: 60, height: 14 }],
+  pointsOfInterest: [
+    { id: 'a', x: 20, z: 10, radius: 2, weight: 1 },
+    { id: 'b', x: 30, z: 50, radius: 2, weight: 1 },
+    { id: 'c', x: 34, z: 20, radius: 2, weight: 1 },
+  ],
+  spawn: { x: 30, z: 40 },
+  decks: [DECK],
+};
+
+test('deck move: stairs for 4000 ms after the door, then on the deck at y 14', () => {
+  const nav = new TownNav(deckFixture);
+  const move = { fromX: 30, fromZ: 40, toX: 3, toZ: 10, at: T0, lookAt: null, fromLevel: null, toLevel: 'wall' };
+  const toDoor = nav.path(30, 40, 6.8, 40);
+  const doorMs = (toDoor.reduce((s, p, i) => i ? s + Math.hypot(p[0] - toDoor[i - 1][0], p[1] - toDoor[i - 1][1]) : 0, 0) / TOWN_MOVE_SPEED) * 1000;
+  const before = positionAt(deckFixture, nav, moving(3, move), T0 + doorMs - 100);
+  assert.equal(before.state, 'walk');
+  assert.equal(before.y, 0);
+  assert.equal(before.level, null);
+  for (const dt of [50, 2000, 3950]) {
+    const p = positionAt(deckFixture, nav, moving(3, move), T0 + doorMs + dt);
+    assert.equal(p.state, 'stairs', `+${dt} ms`);
+    assert.ok(p.y > 0 && p.y < 14, `stairs y ${p.y}`);
+  }
+  const up = positionAt(deckFixture, nav, moving(3, move), T0 + doorMs + 4100);
+  assert.equal(up.state, 'walk');
+  assert.equal(up.y, 14);
+  assert.equal(up.level, 'wall');
+  const arrive = townMoveArrival(nav, move);
+  const there = positionAt(deckFixture, nav, moving(3, move), arrive + 100);
+  assert.deepStrictEqual([there.x, there.z, there.y, there.level, there.state], [3, 10, 14, 'wall', 'idle']);
+  for (let t = T0; t < arrive; t += 250) {
+    const p = positionAt(deckFixture, nav, moving(3, move), t);
+    if (p.state === 'stairs') continue;
+    const grid = p.level ? nav.levelNav(p.level) : nav;
+    assert.equal(grid.blocked(Math.floor(p.x), Math.floor(p.z)), false, `blocked at ${p.x},${p.z} level ${p.level}`);
+  }
+});
+
+test('townMoveArrival counts the stair ms', () => {
+  const nav = new TownNav(deckFixture);
+  const move = { fromX: 30, fromZ: 40, toX: 3, toZ: 10, at: T0, lookAt: null, toLevel: 'wall' };
+  const len = (p) => p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
+  const walk = len(nav.path(30, 40, 6.8, 40)) + len(nav.levelNav('wall').path(3, 40, 3, 10));
+  assert.ok(Math.abs(townMoveArrival(nav, move) - (T0 + (walk / TOWN_MOVE_SPEED) * 1000 + 4000)) < 1e-6);
+  // Coming down mirrors it.
+  const down = { fromX: 3, fromZ: 10, toX: 30, toZ: 40, at: T0, lookAt: null, fromLevel: 'wall', toLevel: null };
+  assert.ok(Math.abs(townMoveArrival(nav, down) - (T0 + (walk / TOWN_MOVE_SPEED) * 1000 + 4000)) < 1e-6);
+  const p = positionAt(deckFixture, nav, moving(1, down), townMoveArrival(nav, down) + 10);
+  assert.deepStrictEqual([p.x, p.z, p.y, p.level], [30, 40, 0, null]);
+});
+
+test('sleeping or emoting on the deck holds y 14 (no fall on reload)', () => {
+  const nav = new TownNav(deckFixture);
+  const move = { fromX: 30, fromZ: 40, toX: 3, toZ: 10, at: T0, lookAt: null, toLevel: 'wall' };
+  const at = townMoveArrival(nav, move) + 500;
+  for (const extra of [{ sleeping: { at } }, { emote: { kind: 'sit', at } }]) {
+    const p = positionAt(deckFixture, nav, moving(9, move, extra), at + 3_600_000);
+    assert.equal(p.state, extra.sleeping ? 'sleep' : 'sit');
+    assert.deepStrictEqual([p.x, p.z, p.y, p.level], [3, 10, 14, 'wall']);
+  }
+  // An anchor on the deck (emote / sleep record) stays up there; so does a wake from the deck.
+  const anchor = { fromX: 3, fromZ: 10, toX: 3, toZ: 10, at, lookAt: null, fromLevel: 'wall', toLevel: 'wall' };
+  const held = positionAt(deckFixture, nav, moving(9, anchor, { sleeping: { at } }), at + 10);
+  assert.deepStrictEqual([held.y, held.level, held.state], [14, 'wall', 'sleep']);
+  const woke = positionAt(deckFixture, nav, { seed: 9, sleeping: null, wakeFrom: { x: 3, z: 10, at, level: 'wall' } }, at + 1);
+  assert.deepStrictEqual([woke.x, woke.z, woke.y, woke.level], [3, 10, 14, 'wall']);
+});
+
+test('caught inside the stair (sleep, emote): stands at its nearer end, never inside the wall', () => {
+  const nav = new TownNav(deckFixture);
+  const move = { fromX: 8, fromZ: 40, toX: 3, toZ: 10, at: T0, lookAt: null, toLevel: 'wall' };
+  const doorAt = T0 + (1.2 / TOWN_MOVE_SPEED) * 1000;
+  for (const [dt, end] of [[500, [6.8, 40, 0, null]], [3500, [3, 40, 14, 'wall']]]) {
+    const at = doorAt + dt;
+    assert.equal(positionAt(deckFixture, nav, moving(1, move), at).state, 'stairs');
+    for (const extra of [{ sleeping: { at } }, { emote: { kind: 'sit', at } }]) {
+      const p = positionAt(deckFixture, nav, moving(1, move, extra), at + 60_000);
+      assert.deepStrictEqual([p.x, p.z, p.y, p.level], end);
+      assert.notEqual(p.state, 'stairs');
+    }
+  }
+});
+
+test('wandering on from the deck never sprints (after a click or a wake)', () => {
+  const caelum = realTowns.find(t => t.mapId === 'map_emperial_capital_caelum');
+  const nav = new TownNav(caelum);
+  let max = 0;
+  for (const [x, z] of [[60, 3], [30, 3], [3, 60]]) for (let seed = 0; seed < 150; seed++) {
+    const at = T0 + seed * 431;
+    const move = { fromX: x, fromZ: z, toX: x, toZ: z, at, fromLevel: 'caelum_wall', toLevel: 'caelum_wall' };
+    for (const entry of [moving(seed, move), { seed, sleeping: null, wakeFrom: { x, z, at, level: 'caelum_wall' } }]) {
+      let prev = null;
+      for (let t = at; t < at + 200_000; t += 250) {
+        const p = positionAt(caelum, nav, entry, t);
+        if (prev && prev.state !== 'stairs' && p.state !== 'stairs' && prev.level === p.level) max = Math.max(max, dist(prev, p) / 0.25);
+        prev = p;
+      }
+    }
+  }
+  assert.ok(max < 8, `top speed ${max.toFixed(1)} m/s`);
+});
+
+test('wanderers reach a deck POI and come back down, continuously', () => {
+  const def = { ...deckFixture, pointsOfInterest: [...deckFixture.pointsOfInterest, { id: 'archer', x: 3, z: 15, radius: 1, weight: 100, level: 'wall', lookAt: [-10, 15] }] };
+  const nav = new TownNav(def);
+  let onDeck = 0;
+  let stairs = 0;
+  let ground = 0;
+  for (const seed of [1, 2, 3]) {
+    let prev = null;
+    for (let t = T0; t < T0 + 12 * TOWN_LEG_MS; t += 200) {
+      const p = positionAt(def, nav, awake(seed), t);
+      if (p.state === 'stairs') stairs++;
+      else if (p.level === 'wall') { onDeck++; assert.equal(p.y, 14); assert.equal(nav.levelNav('wall').blocked(Math.floor(p.x), Math.floor(p.z)), false); }
+      else { ground++; assert.equal(p.y, 0); assert.equal(nav.blocked(Math.floor(p.x), Math.floor(p.z)), false, `ground blocked ${p.x},${p.z}`); }
+      if (prev && prev.state !== 'stairs' && p.state !== 'stairs' && prev.level === p.level) {
+        assert.ok(dist(prev, p) < 3, `seed ${seed}: jump of ${dist(prev, p).toFixed(2)} at ${t - T0}`);
+      }
+      prev = p;
+    }
+  }
+  assert.ok(onDeck > 0, 'never on the deck');
+  assert.ok(stairs > 0, 'never in the stairs');
+  assert.ok(ground > 0, 'never on the ground');
 });
 
 let failed = 0;

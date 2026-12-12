@@ -13,6 +13,7 @@ import { BattleModule } from '../battle/battle.module';
 import { MailModule } from '../mail/mail.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ChatModule } from '../chat/chat.module';
+import { PresenceModule } from '../presence/presence.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ChatModule } from '../chat/chat.module';
     MailModule,
     NotificationsModule,
     ChatModule,
+    PresenceModule,
   ],
   controllers: [MarketController],
   providers: [MarketService],

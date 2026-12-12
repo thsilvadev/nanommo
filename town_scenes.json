@@ -2,428 +2,4396 @@
   "towns": [
     {
       "mapId": "map_emperial_capital_caelum",
-      "size": { "w": 72, "h": 72 },
-      "ground": { "base": "#9aa0ab", "accent": "#7c838f", "pattern": "cobblestone" },
+      "size": {
+        "w": 72,
+        "h": 72
+      },
+      "ground": {
+        "base": "#b7b0a1",
+        "accent": "#a39b8a",
+        "pattern": "cobblestone",
+        "paved": [
+          {
+            "poly": [
+              [
+                7.07,
+                0
+              ],
+              [
+                72,
+                64.93
+              ],
+              [
+                64.93,
+                72
+              ],
+              [
+                0,
+                7.07
+              ]
+            ],
+            "pattern": "cobble",
+            "tones": [
+              "#e9e1cf",
+              "#ddd3bd",
+              "#cfc4ab"
+            ]
+          },
+          {
+            "poly": [
+              [
+                0,
+                67.76
+              ],
+              [
+                67.76,
+                0
+              ],
+              [
+                72,
+                4.24
+              ],
+              [
+                4.24,
+                72
+              ]
+            ],
+            "pattern": "cobble",
+            "tones": [
+              "#e9e1cf",
+              "#ddd3bd",
+              "#cfc4ab"
+            ]
+          },
+          {
+            "poly": [
+              [
+                47,
+                36
+              ],
+              [
+                46.72,
+                38.45
+              ],
+              [
+                45.91,
+                40.77
+              ],
+              [
+                44.6,
+                42.86
+              ],
+              [
+                42.86,
+                44.6
+              ],
+              [
+                40.77,
+                45.91
+              ],
+              [
+                38.45,
+                46.72
+              ],
+              [
+                36,
+                47
+              ],
+              [
+                33.55,
+                46.72
+              ],
+              [
+                31.23,
+                45.91
+              ],
+              [
+                29.14,
+                44.6
+              ],
+              [
+                27.4,
+                42.86
+              ],
+              [
+                26.09,
+                40.77
+              ],
+              [
+                25.28,
+                38.45
+              ],
+              [
+                25,
+                36
+              ],
+              [
+                25.28,
+                33.55
+              ],
+              [
+                26.09,
+                31.23
+              ],
+              [
+                27.4,
+                29.14
+              ],
+              [
+                29.14,
+                27.4
+              ],
+              [
+                31.23,
+                26.09
+              ],
+              [
+                33.55,
+                25.28
+              ],
+              [
+                36,
+                25
+              ],
+              [
+                38.45,
+                25.28
+              ],
+              [
+                40.77,
+                26.09
+              ],
+              [
+                42.86,
+                27.4
+              ],
+              [
+                44.6,
+                29.14
+              ],
+              [
+                45.91,
+                31.23
+              ],
+              [
+                46.72,
+                33.55
+              ]
+            ],
+            "pattern": "cobble",
+            "tones": [
+              "#e9e1cf",
+              "#ddd3bd",
+              "#cfc4ab"
+            ]
+          }
+        ]
+      },
       "lighting": {
         "preset": "day",
         "ambient": "#cfe0ff",
         "ambientIntensity": 0.6,
-        "sun": { "color": "#fff4dc", "intensity": 1.6, "dir": [-0.3, -1, -0.2] },
+        "sun": {
+          "color": "#fff4dc",
+          "intensity": 1.6,
+          "dir": [
+            -0.3,
+            -1,
+            -0.2
+          ]
+        },
         "points": [],
         "spot": null
       },
-      "fog": { "color": "#dfe6f0", "near": 55, "far": 110 },
+      "fog": {
+        "color": "#dfe6f0",
+        "near": 55,
+        "far": 110
+      },
       "obstacles": [
-        { "kind": "fountain", "x": 36, "z": 36, "r": 3, "height": 2 },
-        { "kind": "house", "x": 24, "z": 25, "w": 7, "d": 6, "rot": 0, "height": 6 },
-        { "kind": "house", "x": 48, "z": 25, "w": 7, "d": 6, "rot": 0, "height": 6 },
-        { "kind": "house", "x": 24, "z": 47, "w": 7, "d": 6, "rot": 0, "height": 6 },
-        { "kind": "house", "x": 48, "z": 47, "w": 7, "d": 6, "rot": 0, "height": 6 },
-        { "kind": "house", "x": 12, "z": 12, "w": 7, "d": 6, "rot": 0, "height": 6 },
-        { "kind": "house", "x": 60, "z": 12, "w": 7, "d": 6, "rot": 0, "height": 6 },
-        { "kind": "house", "x": 12, "z": 60, "w": 7, "d": 6, "rot": 0, "height": 6 },
-        { "kind": "house", "x": 60, "z": 60, "w": 7, "d": 6, "rot": 0, "height": 6 },
-        { "kind": "house", "x": 6, "z": 3.5, "w": 8, "d": 5, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 6, "z": 68.5, "w": 8, "d": 5, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 26, "z": 3.5, "w": 8, "d": 5, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 26, "z": 68.5, "w": 8, "d": 5, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 3.5, "z": 26, "w": 5, "d": 8, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 68.5, "z": 26, "w": 5, "d": 8, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 46, "z": 3.5, "w": 8, "d": 5, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 46, "z": 68.5, "w": 8, "d": 5, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 3.5, "z": 46, "w": 5, "d": 8, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 68.5, "z": 46, "w": 5, "d": 8, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 66, "z": 3.5, "w": 8, "d": 5, "rot": 0, "height": 7 },
-        { "kind": "house", "x": 66, "z": 68.5, "w": 8, "d": 5, "rot": 0, "height": 7 },
-        { "kind": "lamp", "x": 31, "z": 26, "height": 3.2 },
-        { "kind": "lamp", "x": 41, "z": 26, "height": 3.2 },
-        { "kind": "lamp", "x": 31, "z": 46, "height": 3.2 },
-        { "kind": "lamp", "x": 41, "z": 46, "height": 3.2 },
-        { "kind": "lamp", "x": 26, "z": 31, "height": 3.2 },
-        { "kind": "lamp", "x": 26, "z": 41, "height": 3.2 },
-        { "kind": "lamp", "x": 46, "z": 31, "height": 3.2 },
-        { "kind": "lamp", "x": 46, "z": 41, "height": 3.2 },
-        { "kind": "lamp", "x": 31, "z": 10, "height": 3.2 },
-        { "kind": "lamp", "x": 41, "z": 62, "height": 3.2 },
-        { "kind": "lamp", "x": 10, "z": 41, "height": 3.2 },
-        { "kind": "lamp", "x": 62, "z": 31, "height": 3.2 },
-        { "kind": "tree", "x": 18.5, "z": 7, "height": 4 },
-        { "kind": "tree", "x": 53.5, "z": 7, "height": 4 },
-        { "kind": "tree", "x": 18.5, "z": 65, "height": 4 },
-        { "kind": "tree", "x": 53.5, "z": 65, "height": 4 },
-        { "kind": "balcony", "x": 12.5, "z": 25, "w": 7, "d": 6, "height": 3.2, "stairs": "e" },
-        { "kind": "balcony", "x": 59, "z": 47, "w": 7, "d": 6, "height": 3.2, "stairs": "w" }
+        {
+          "kind": "city_wall",
+          "x": 3,
+          "z": 36,
+          "w": 6,
+          "d": 72,
+          "height": 14,
+          "towers": "end"
+        },
+        {
+          "kind": "city_wall",
+          "x": 39,
+          "z": 3,
+          "w": 66,
+          "d": 6,
+          "height": 14,
+          "towers": "end"
+        },
+        {
+          "kind": "city_wall",
+          "x": 4.24,
+          "z": 4.24,
+          "w": 28,
+          "d": 7,
+          "rot": 45,
+          "height": 18,
+          "towers": true,
+          "variant": "gate"
+        },
+        {
+          "kind": "parapet",
+          "x": 70,
+          "z": 36,
+          "w": 4,
+          "d": 60,
+          "height": 1.2
+        },
+        {
+          "kind": "parapet",
+          "x": 36,
+          "z": 70,
+          "w": 60,
+          "d": 4,
+          "height": 1.2
+        },
+        {
+          "kind": "pillar",
+          "x": 70,
+          "z": 65.6,
+          "r": 0.7,
+          "height": 3.2
+        },
+        {
+          "kind": "pillar",
+          "x": 65.6,
+          "z": 70,
+          "r": 0.7,
+          "height": 3.2
+        },
+        {
+          "kind": "fountain",
+          "x": 36,
+          "z": 36,
+          "r": 4.5,
+          "height": 2
+        },
+        {
+          "kind": "house",
+          "x": 16.2,
+          "z": 29.64,
+          "w": 6,
+          "d": 7,
+          "rot": 45,
+          "height": 6.2,
+          "front": "e",
+          "variant": "stone_turret",
+          "roofColor": "#56708f"
+        },
+        {
+          "kind": "house",
+          "x": 10.19,
+          "z": 23.63,
+          "w": 6,
+          "d": 7,
+          "rot": 45,
+          "height": 6.2,
+          "front": "e",
+          "variant": "stone",
+          "roofColor": "#5b7594"
+        },
+        {
+          "kind": "house",
+          "x": 23.63,
+          "z": 10.19,
+          "w": 6,
+          "d": 7,
+          "rot": 45,
+          "height": 6.2,
+          "front": "w",
+          "variant": "stone",
+          "roofColor": "#607a99"
+        },
+        {
+          "kind": "house",
+          "x": 40.95,
+          "z": 54.38,
+          "w": 6,
+          "d": 7,
+          "rot": 45,
+          "height": 6.2,
+          "front": "e",
+          "variant": "stone",
+          "roofColor": "#657f9e"
+        },
+        {
+          "kind": "house",
+          "x": 46.96,
+          "z": 60.4,
+          "w": 6,
+          "d": 7,
+          "rot": 45,
+          "height": 6.2,
+          "front": "e",
+          "variant": "stone_turret",
+          "roofColor": "#6b86a6"
+        },
+        {
+          "kind": "house",
+          "x": 54.38,
+          "z": 40.95,
+          "w": 6,
+          "d": 7,
+          "rot": 45,
+          "height": 6.2,
+          "front": "w",
+          "variant": "stone_turret",
+          "roofColor": "#5d7896"
+        },
+        {
+          "kind": "house",
+          "x": 60.4,
+          "z": 46.96,
+          "w": 6,
+          "d": 7,
+          "rot": 45,
+          "height": 6.2,
+          "front": "w",
+          "variant": "stone",
+          "roofColor": "#62809f"
+        },
+        {
+          "kind": "house",
+          "x": 18.68,
+          "z": 42.72,
+          "w": 7,
+          "d": 6,
+          "rot": 45,
+          "height": 6.2,
+          "front": "s",
+          "variant": "stone",
+          "roofColor": "#58728f"
+        },
+        {
+          "kind": "house",
+          "x": 12.31,
+          "z": 49.08,
+          "w": 7,
+          "d": 6,
+          "rot": 45,
+          "height": 6.2,
+          "front": "s",
+          "variant": "stone_turret",
+          "roofColor": "#56708f"
+        },
+        {
+          "kind": "house",
+          "x": 49.08,
+          "z": 12.31,
+          "w": 7,
+          "d": 6,
+          "rot": 45,
+          "height": 6.2,
+          "front": "s",
+          "variant": "stone",
+          "roofColor": "#5b7594"
+        },
+        {
+          "kind": "house",
+          "x": 29.28,
+          "z": 53.32,
+          "w": 7,
+          "d": 6,
+          "rot": 45,
+          "height": 6.2,
+          "front": "n",
+          "variant": "stone_turret",
+          "roofColor": "#607a99"
+        },
+        {
+          "kind": "house",
+          "x": 22.92,
+          "z": 59.69,
+          "w": 7,
+          "d": 6,
+          "rot": 45,
+          "height": 6.2,
+          "front": "n",
+          "variant": "stone",
+          "roofColor": "#657f9e"
+        },
+        {
+          "kind": "house",
+          "x": 53.68,
+          "z": 28.93,
+          "w": 7,
+          "d": 6,
+          "rot": 45,
+          "height": 6.2,
+          "front": "n",
+          "variant": "stone",
+          "roofColor": "#6b86a6"
+        },
+        {
+          "kind": "house",
+          "x": 60.04,
+          "z": 22.56,
+          "w": 7,
+          "d": 6,
+          "rot": 45,
+          "height": 6.2,
+          "front": "n",
+          "variant": "stone_turret",
+          "roofColor": "#5d7896"
+        },
+        {
+          "kind": "house",
+          "x": 41.3,
+          "z": 19.38,
+          "w": 8,
+          "d": 7,
+          "rot": 45,
+          "height": 7.5,
+          "front": "s",
+          "variant": "stone_turret",
+          "roofColor": "#62809f"
+        },
+        {
+          "kind": "shed",
+          "x": 20.3,
+          "z": 35.86,
+          "w": 4.6,
+          "d": 2.8,
+          "rot": 45,
+          "height": 3,
+          "roofColor": "#56708f"
+        },
+        {
+          "kind": "tent",
+          "x": 62.87,
+          "z": 36,
+          "r": 1.6,
+          "height": 3.6,
+          "roofColor": "#6a3f96"
+        },
+        {
+          "kind": "lamp",
+          "x": 7.86,
+          "z": 16.06,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 16.06,
+          "z": 7.86,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 13.51,
+          "z": 21.72,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 21.72,
+          "z": 13.51,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 19.17,
+          "z": 27.37,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 27.37,
+          "z": 19.17,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 41.8,
+          "z": 50,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 50,
+          "z": 41.8,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 47.46,
+          "z": 55.66,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 55.66,
+          "z": 47.46,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 53.11,
+          "z": 61.31,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 61.31,
+          "z": 53.11,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 58.06,
+          "z": 66.26,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "lamp",
+          "x": 66.26,
+          "z": 58.06,
+          "r": 0.3,
+          "height": 3.6
+        },
+        {
+          "kind": "banner",
+          "x": 23.77,
+          "z": 31.97,
+          "height": 6.5,
+          "variant": "#2a4a8a",
+          "rot": 45
+        },
+        {
+          "kind": "banner",
+          "x": 31.97,
+          "z": 23.77,
+          "height": 6.5,
+          "variant": "#c99a2e",
+          "rot": 45
+        },
+        {
+          "kind": "banner",
+          "x": 40.03,
+          "z": 48.23,
+          "height": 6.5,
+          "variant": "#c99a2e",
+          "rot": 45
+        },
+        {
+          "kind": "banner",
+          "x": 48.23,
+          "z": 40.03,
+          "height": 6.5,
+          "variant": "#2a4a8a",
+          "rot": 45
+        },
+        {
+          "kind": "banner",
+          "x": 9.33,
+          "z": 17.54,
+          "height": 6.5,
+          "variant": "#2a4a8a",
+          "rot": 45
+        },
+        {
+          "kind": "banner",
+          "x": 17.54,
+          "z": 9.33,
+          "height": 6.5,
+          "variant": "#2a4a8a",
+          "rot": 45
+        }
       ],
       "npcSpots": {
-        "storage": { "x": 29.89, "z": 29.89, "facing": 45 },
-        "william": { "x": 43.38, "z": 28.62, "facing": -45 },
-        "mailbox": { "x": 28.62, "z": 43.38, "facing": 135 },
-        "father_marcelus": { "x": 36, "z": 40.1, "facing": 0 },
-        "whitesmith_spitz": { "x": 29.51, "z": 13, "facing": 90 },
-        "oracle": { "x": 59, "z": 47, "facing": -116, "y": 3.2 }
+        "storage": {
+          "x": 39.54,
+          "z": 44.63,
+          "facing": 45
+        },
+        "mailbox": {
+          "x": 44.49,
+          "z": 39.39,
+          "facing": 45
+        },
+        "father_marcelus": {
+          "x": 44.91,
+          "z": 22.99,
+          "facing": 45
+        },
+        "whitesmith_spitz": {
+          "x": 22.78,
+          "z": 38.33,
+          "facing": 45
+        },
+        "oracle": {
+          "x": 63.44,
+          "z": 38.83,
+          "facing": 18.43
+        }
       },
       "pointsOfInterest": [
-        { "id": "fountain_n", "x": 36, "z": 30, "radius": 2, "weight": 4, "lookAt": [36, 36] },
-        { "id": "fountain_s", "x": 36, "z": 42, "radius": 2, "weight": 4, "lookAt": [36, 36] },
-        { "id": "fountain_w", "x": 30, "z": 36, "radius": 2, "weight": 4, "lookAt": [36, 36] },
-        { "id": "fountain_e", "x": 42, "z": 36, "radius": 2, "weight": 4, "lookAt": [36, 36] },
-        { "id": "gate_n", "x": 36, "z": 9, "radius": 3, "weight": 2, "lookAt": [36, 36] },
-        { "id": "gate_s", "x": 36, "z": 64, "radius": 3, "weight": 2, "lookAt": [36, 36] },
-        { "id": "gate_w", "x": 9, "z": 36, "radius": 3, "weight": 2, "lookAt": [36, 36] },
-        { "id": "gate_e", "x": 64, "z": 36, "radius": 3, "weight": 2, "lookAt": [36, 36] },
-        { "id": "courtyard_0", "x": 18.5, "z": 18.5, "radius": 2.5, "weight": 2 },
-        { "id": "courtyard_1", "x": 53.5, "z": 18.5, "radius": 2.5, "weight": 2 },
-        { "id": "courtyard_2", "x": 18.5, "z": 53.5, "radius": 2.5, "weight": 2 },
-        { "id": "courtyard_3", "x": 53.5, "z": 53.5, "radius": 2.5, "weight": 2 },
-        { "id": "npc_storage", "x": 31.16, "z": 31.16, "radius": 1.6, "weight": 3, "lookAt": [29.89, 29.89] },
-        { "id": "npc_william", "x": 42.11, "z": 29.89, "radius": 1.6, "weight": 3, "lookAt": [43.38, 28.62] },
-        { "id": "npc_mailbox", "x": 29.89, "z": 42.11, "radius": 1.6, "weight": 3, "lookAt": [28.62, 43.38] },
-        { "id": "npc_father_marcelus", "x": 36, "z": 41.9, "radius": 1.6, "weight": 3, "lookAt": [36, 40.1] },
-        { "id": "npc_whitesmith_spitz", "x": 31.31, "z": 13, "radius": 1.6, "weight": 3, "lookAt": [29.51, 13] },
-        { "id": "npc_oracle", "x": 52, "z": 47, "radius": 1.6, "weight": 3, "lookAt": [59, 47] }
+        {
+          "id": "npc_storage",
+          "x": 40.95,
+          "z": 46.04,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            39.54,
+            44.63
+          ]
+        },
+        {
+          "id": "npc_mailbox",
+          "x": 45.76,
+          "z": 40.67,
+          "radius": 1.2,
+          "weight": 2,
+          "lookAt": [
+            44.49,
+            39.39
+          ]
+        },
+        {
+          "id": "npc_father_marcelus",
+          "x": 46.32,
+          "z": 24.4,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            44.91,
+            22.99
+          ]
+        },
+        {
+          "id": "npc_whitesmith_spitz",
+          "x": 24.19,
+          "z": 39.75,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            22.78,
+            38.33
+          ]
+        },
+        {
+          "id": "npc_oracle",
+          "x": 64.28,
+          "z": 40.81,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            63.44,
+            38.83
+          ]
+        },
+        {
+          "id": "fountain_n",
+          "x": 31.05,
+          "z": 31.05,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "fountain_e",
+          "x": 40.95,
+          "z": 31.05,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "fountain_s",
+          "x": 40.95,
+          "z": 40.95,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "fountain_w",
+          "x": 31.05,
+          "z": 40.95,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "gate",
+          "x": 9.9,
+          "z": 9.9,
+          "radius": 1.4,
+          "weight": 1.5,
+          "lookAt": [
+            6.36,
+            6.36
+          ]
+        },
+        {
+          "id": "street_west",
+          "x": 10.54,
+          "z": 61.46,
+          "radius": 1.4,
+          "weight": 1
+        },
+        {
+          "id": "street_east",
+          "x": 61.46,
+          "z": 10.54,
+          "radius": 1.4,
+          "weight": 1
+        },
+        {
+          "id": "avenue_south",
+          "x": 60.04,
+          "z": 60.04,
+          "radius": 1.4,
+          "weight": 1.5
+        },
+        {
+          "id": "avenue_north",
+          "x": 19.03,
+          "z": 19.03,
+          "radius": 1.4,
+          "weight": 1.5
+        },
+        {
+          "id": "shop_nw",
+          "x": 12.88,
+          "z": 20.94,
+          "radius": 1,
+          "weight": 0.8,
+          "lookAt": [
+            10.19,
+            23.63
+          ]
+        },
+        {
+          "id": "shop_sw",
+          "x": 49.65,
+          "z": 57.71,
+          "radius": 1,
+          "weight": 0.8,
+          "lookAt": [
+            46.96,
+            60.4
+          ]
+        },
+        {
+          "id": "shop_se",
+          "x": 51.7,
+          "z": 43.64,
+          "radius": 1,
+          "weight": 0.8,
+          "lookAt": [
+            54.38,
+            40.95
+          ]
+        },
+        {
+          "id": "shop_ne",
+          "x": 51.77,
+          "z": 15,
+          "radius": 1,
+          "weight": 0.8,
+          "lookAt": [
+            49.08,
+            12.31
+          ]
+        },
+        {
+          "id": "plaza_ne",
+          "x": 36,
+          "z": 26.1,
+          "radius": 1.4,
+          "weight": 1
+        },
+        {
+          "id": "plaza_sw",
+          "x": 36.35,
+          "z": 46.25,
+          "radius": 1.4,
+          "weight": 1
+        },
+        {
+          "id": "south_gate",
+          "x": 67.11,
+          "z": 67.11,
+          "radius": 1.2,
+          "weight": 0.8
+        },
+        {
+          "id": "archer_post_1",
+          "x": 1.8,
+          "z": 22,
+          "radius": 0.9,
+          "weight": 1,
+          "lookAt": [
+            -20,
+            22
+          ],
+          "level": "caelum_wall"
+        },
+        {
+          "id": "archer_post_2",
+          "x": 1.8,
+          "z": 31,
+          "radius": 0.9,
+          "weight": 1,
+          "lookAt": [
+            -20,
+            31
+          ],
+          "level": "caelum_wall"
+        },
+        {
+          "id": "archer_post_3",
+          "x": 1.8,
+          "z": 49,
+          "radius": 0.9,
+          "weight": 1,
+          "lookAt": [
+            -20,
+            49
+          ],
+          "level": "caelum_wall"
+        },
+        {
+          "id": "archer_post_4",
+          "x": 1.8,
+          "z": 58,
+          "radius": 0.9,
+          "weight": 1,
+          "lookAt": [
+            -20,
+            58
+          ],
+          "level": "caelum_wall"
+        }
       ],
-      "spawn": { "x": 36, "z": 60 }
+      "spawn": {
+        "x": 62.16,
+        "z": 62.16
+      },
+      "decks": [
+        {
+          "id": "caelum_wall",
+          "y": 14,
+          "rects": [
+            {
+              "x": 0.8,
+              "z": 0.8,
+              "w": 4.4,
+              "d": 64.4
+            },
+            {
+              "x": 0.8,
+              "z": 0.8,
+              "w": 64.4,
+              "d": 4.4
+            }
+          ],
+          "stair": {
+            "door": {
+              "x": 6.8,
+              "z": 40
+            },
+            "landing": {
+              "x": 3,
+              "z": 40
+            },
+            "ms": 4000
+          },
+          "noStop": [
+            [
+              [
+                0,
+                0
+              ],
+              [
+                14.3,
+                0
+              ],
+              [
+                0,
+                14.3
+              ]
+            ]
+          ],
+          "props": [
+            {
+              "kind": "quiver",
+              "x": 1,
+              "z": 23.4
+            },
+            {
+              "kind": "quiver",
+              "x": 1,
+              "z": 32.4
+            },
+            {
+              "kind": "quiver",
+              "x": 1,
+              "z": 50.4
+            },
+            {
+              "kind": "quiver",
+              "x": 1,
+              "z": 59.4
+            },
+            {
+              "kind": "torch",
+              "x": 0.7,
+              "z": 20.4,
+              "rot": 90
+            },
+            {
+              "kind": "torch",
+              "x": 0.7,
+              "z": 29.4,
+              "rot": 90
+            },
+            {
+              "kind": "torch",
+              "x": 0.7,
+              "z": 47.4,
+              "rot": 90
+            },
+            {
+              "kind": "torch",
+              "x": 0.7,
+              "z": 56.4,
+              "rot": 90
+            },
+            {
+              "kind": "target",
+              "x": 1.5,
+              "z": 15,
+              "rot": 0
+            },
+            {
+              "kind": "target",
+              "x": 3.1,
+              "z": 14.6,
+              "rot": 0
+            },
+            {
+              "kind": "quiver",
+              "x": 25.4,
+              "z": 1
+            },
+            {
+              "kind": "torch",
+              "x": 22.4,
+              "z": 0.7,
+              "rot": 0
+            },
+            {
+              "kind": "quiver",
+              "x": 43.4,
+              "z": 1
+            },
+            {
+              "kind": "torch",
+              "x": 40.4,
+              "z": 0.7,
+              "rot": 0
+            },
+            {
+              "kind": "quiver",
+              "x": 59.4,
+              "z": 1
+            },
+            {
+              "kind": "torch",
+              "x": 56.4,
+              "z": 0.7,
+              "rot": 0
+            }
+          ]
+        }
+      ],
+      "decor": {
+        "skirt": {
+          "extent": 64,
+          "ground": {
+            "base": "#9a968c",
+            "accent": "#8a867c",
+            "pattern": "stone"
+          },
+          "fadeTo": "#dfe6f0",
+          "regions": [
+            {
+              "poly": [
+                [
+                  -64,
+                  72
+                ],
+                [
+                  72,
+                  72
+                ],
+                [
+                  136,
+                  136
+                ],
+                [
+                  -64,
+                  136
+                ]
+              ],
+              "color": "#eef2f6"
+            },
+            {
+              "poly": [
+                [
+                  72,
+                  -64
+                ],
+                [
+                  136,
+                  -64
+                ],
+                [
+                  136,
+                  136
+                ],
+                [
+                  72,
+                  72
+                ]
+              ],
+              "color": "#3a322b"
+            }
+          ]
+        },
+        "zones": [
+          {
+            "id": "snow_pines",
+            "shape": {
+              "poly": [
+                [
+                  -64,
+                  74
+                ],
+                [
+                  70,
+                  74
+                ],
+                [
+                  134,
+                  138
+                ],
+                [
+                  -64,
+                  136
+                ]
+              ]
+            },
+            "seed": "caelum:snow",
+            "scatter": [
+              {
+                "kind": "pine",
+                "density": 0.012,
+                "scale": [
+                  0.8,
+                  1.35
+                ],
+                "minGap": 3.2
+              },
+              {
+                "kind": "snow",
+                "density": 0.03,
+                "scale": [
+                  1.5,
+                  3.5
+                ],
+                "minGap": 1.5,
+                "tint": "#d3dbe6"
+              },
+              {
+                "kind": "rock",
+                "density": 0.002,
+                "scale": [
+                  0.8,
+                  1.6
+                ],
+                "minGap": 5,
+                "tint": "#d8dde4"
+              }
+            ]
+          },
+          {
+            "id": "waste",
+            "shape": {
+              "poly": [
+                [
+                  74,
+                  -64
+                ],
+                [
+                  138,
+                  -64
+                ],
+                [
+                  138,
+                  134
+                ],
+                [
+                  74,
+                  70
+                ]
+              ]
+            },
+            "seed": "caelum:waste",
+            "scatter": [
+              {
+                "kind": "mudpond",
+                "density": 0.004,
+                "scale": [
+                  0.9,
+                  1.8
+                ],
+                "minGap": 5
+              },
+              {
+                "kind": "deadtree",
+                "density": 0.003,
+                "scale": [
+                  0.9,
+                  1.4
+                ],
+                "minGap": 6,
+                "tint": "#6a5a4a"
+              },
+              {
+                "kind": "crag",
+                "density": 0.0015,
+                "scale": [
+                  0.8,
+                  1.5
+                ],
+                "minGap": 8,
+                "tint": "#5a4c40"
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "kind": "hill",
+            "x": 11.96,
+            "z": 122.27,
+            "scale": 34,
+            "tint": "#e9eef3"
+          },
+          {
+            "kind": "hill",
+            "x": 58.63,
+            "z": 120.85,
+            "scale": 24,
+            "tint": "#e4eaf0"
+          },
+          {
+            "kind": "shack",
+            "x": 80.55,
+            "z": 38.12,
+            "rot": 65
+          },
+          {
+            "kind": "shack",
+            "x": 78.43,
+            "z": 16.2,
+            "rot": 30
+          },
+          {
+            "kind": "shack",
+            "x": 85.5,
+            "z": 28.93,
+            "rot": 115
+          },
+          {
+            "kind": "shack",
+            "x": 79.84,
+            "z": -2.18,
+            "rot": 85
+          },
+          {
+            "kind": "shack",
+            "x": 85.5,
+            "z": 51.56,
+            "rot": 15
+          },
+          {
+            "kind": "shack",
+            "x": 95.4,
+            "z": 10.54,
+            "rot": 55
+          },
+          {
+            "kind": "peak",
+            "x": -57.34,
+            "z": 41.66,
+            "scale": 22
+          },
+          {
+            "kind": "peak",
+            "x": -48.85,
+            "z": 7.72,
+            "scale": 26
+          },
+          {
+            "kind": "peak",
+            "x": -34.71,
+            "z": -23.4,
+            "scale": 30
+          },
+          {
+            "kind": "peak",
+            "x": -5.01,
+            "z": -41.78,
+            "scale": 24
+          },
+          {
+            "kind": "peak",
+            "x": 30.34,
+            "z": -51.68,
+            "scale": 22
+          },
+          {
+            "kind": "peak",
+            "x": -55.92,
+            "z": 71.36,
+            "scale": 18
+          },
+          {
+            "kind": "peak",
+            "x": 67.11,
+            "z": -54.51,
+            "scale": 18
+          }
+        ]
+      }
     },
     {
       "mapId": "map_town",
-      "size": { "w": 72, "h": 72 },
-      "ground": { "base": "#8a6a43", "accent": "#6f5434", "pattern": "dirt", "mix": { "color": "#91b531", "accent": "#82a32c", "coverage": 0.5 } },
+      "size": {
+        "w": 72,
+        "h": 72
+      },
+      "ground": {
+        "base": "#7c9a4a",
+        "accent": "#6a8a3e",
+        "pattern": "meadow",
+        "square": {
+          "cx": 36,
+          "cz": 36,
+          "side": 26,
+          "rot": 45,
+          "pattern": "herringbone",
+          "tones": [
+            "#efe3c8",
+            "#e6d6b4",
+            "#d9c7a1"
+          ]
+        },
+        "paths": [
+          {
+            "points": [
+              [
+                44.49,
+                44.49
+              ],
+              [
+                57.21,
+                57.21
+              ],
+              [
+                66.26,
+                65.13
+              ],
+              [
+                75.6,
+                75.6
+              ]
+            ],
+            "width": 2.6,
+            "color": "#b08a5a"
+          },
+          {
+            "points": [
+              [
+                44.49,
+                27.51
+              ],
+              [
+                57.64,
+                15.21
+              ],
+              [
+                65.42,
+                6.02
+              ],
+              [
+                75.6,
+                -3.6
+              ]
+            ],
+            "width": 2.6,
+            "color": "#b08a5a"
+          },
+          {
+            "points": [
+              [
+                27.51,
+                44.49
+              ],
+              [
+                15.78,
+                55.37
+              ],
+              [
+                9.13,
+                62.87
+              ],
+              [
+                2.48,
+                70.37
+              ],
+              [
+                -5.01,
+                77.01
+              ]
+            ],
+            "width": 2.4,
+            "color": "#b08a5a"
+          },
+          {
+            "points": [
+              [
+                27.51,
+                27.51
+              ],
+              [
+                24.26,
+                24.26
+              ]
+            ],
+            "width": 2.6,
+            "color": "#b08a5a"
+          }
+        ]
+      },
       "lighting": {
         "preset": "day",
         "ambient": "#bcd3ff",
         "ambientIntensity": 0.55,
-        "sun": { "color": "#ffe2a8", "intensity": 1.6, "dir": [-0.5, -1, -0.35] },
+        "sun": {
+          "color": "#ffe2a8",
+          "intensity": 1.6,
+          "dir": [
+            -0.5,
+            -1,
+            -0.35
+          ]
+        },
         "points": [],
         "spot": null
       },
-      "fog": { "color": "#d9cfae", "near": 55, "far": 110 },
+      "fog": {
+        "color": "#d9cfae",
+        "near": 55,
+        "far": 110
+      },
       "obstacles": [
-        { "kind": "house", "x": 22, "z": 22, "w": 6, "d": 5, "rot": 15, "height": 5 },
-        { "kind": "house", "x": 50, "z": 22, "w": 6, "d": 5, "rot": -10, "height": 5 },
-        { "kind": "house", "x": 22, "z": 50, "w": 6, "d": 5, "rot": 5, "height": 5 },
-        { "kind": "house", "x": 50, "z": 50, "w": 6, "d": 5, "rot": -20, "height": 5 },
-        { "kind": "house", "x": 36, "z": 14, "w": 6, "d": 5, "rot": 0, "height": 5 },
-        { "kind": "house", "x": 36, "z": 58, "w": 6, "d": 5, "rot": 0, "height": 5 },
-        { "kind": "house", "x": 14, "z": 36, "w": 6, "d": 5, "rot": 90, "height": 5 },
-        { "kind": "house", "x": 58, "z": 36, "w": 6, "d": 5, "rot": 90, "height": 5 },
-        { "kind": "fence", "x": 58, "z": 60, "w": 10, "d": 0.3, "rot": 0, "height": 1 },
-        { "kind": "fence", "x": 63, "z": 55, "w": 10, "d": 0.3, "rot": 90, "height": 1 },
-        { "kind": "fence", "x": 53, "z": 55, "w": 6, "d": 0.3, "rot": 90, "height": 1 },
-        { "kind": "fence", "x": 12, "z": 58, "w": 8, "d": 0.3, "rot": 0, "height": 1 },
-        { "kind": "fence", "x": 22, "z": 14, "w": 8, "d": 0.3, "rot": 0, "height": 1 },
-        { "kind": "fence", "x": 50, "z": 14, "w": 8, "d": 0.3, "rot": 0, "height": 1 },
-        { "kind": "tree", "x": 29, "z": 18, "height": 5 },
-        { "kind": "tree", "x": 44, "z": 17, "height": 5 },
-        { "kind": "tree", "x": 18, "z": 28, "height": 5 },
-        { "kind": "tree", "x": 27, "z": 56, "height": 5 },
-        { "kind": "tree", "x": 46, "z": 58, "height": 5 },
-        { "kind": "tree", "x": 57, "z": 27, "height": 5 },
-        { "kind": "tree", "x": 62, "z": 45, "height": 5 },
-        { "kind": "tree", "x": 10, "z": 46, "height": 5 },
-        { "kind": "tree", "x": 4, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 4, "z": 69.5, "height": 5 },
-        { "kind": "tree", "x": 12, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 12, "z": 69.5, "height": 5 },
-        { "kind": "tree", "x": 2.5, "z": 12, "height": 5 },
-        { "kind": "tree", "x": 69.5, "z": 12, "height": 5 },
-        { "kind": "tree", "x": 20, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 20, "z": 69.5, "height": 5 },
-        { "kind": "tree", "x": 2.5, "z": 20, "height": 5 },
-        { "kind": "tree", "x": 69.5, "z": 20, "height": 5 },
-        { "kind": "tree", "x": 28, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 28, "z": 69.5, "height": 5 },
-        { "kind": "tree", "x": 2.5, "z": 28, "height": 5 },
-        { "kind": "tree", "x": 69.5, "z": 28, "height": 5 },
-        { "kind": "tree", "x": 36, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 36, "z": 69.5, "height": 5 },
-        { "kind": "tree", "x": 2.5, "z": 36, "height": 5 },
-        { "kind": "tree", "x": 69.5, "z": 36, "height": 5 },
-        { "kind": "tree", "x": 44, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 44, "z": 69.5, "height": 5 },
-        { "kind": "tree", "x": 2.5, "z": 44, "height": 5 },
-        { "kind": "tree", "x": 69.5, "z": 44, "height": 5 },
-        { "kind": "tree", "x": 52, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 52, "z": 69.5, "height": 5 },
-        { "kind": "tree", "x": 2.5, "z": 52, "height": 5 },
-        { "kind": "tree", "x": 69.5, "z": 52, "height": 5 },
-        { "kind": "tree", "x": 60, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 60, "z": 69.5, "height": 5 },
-        { "kind": "tree", "x": 2.5, "z": 60, "height": 5 },
-        { "kind": "tree", "x": 69.5, "z": 60, "height": 5 },
-        { "kind": "tree", "x": 68, "z": 2.5, "height": 5 },
-        { "kind": "tree", "x": 68, "z": 69.5, "height": 5 },
-        { "kind": "rock", "x": 30, "z": 62, "r": 1 },
-        { "kind": "rock", "x": 60, "z": 8, "r": 1.2 },
-        { "kind": "well", "x": 36, "z": 36, "r": 1.4, "height": 3 }
+        {
+          "kind": "well",
+          "x": 36,
+          "z": 36,
+          "r": 1.4,
+          "height": 3
+        },
+        {
+          "kind": "building",
+          "x": 21.15,
+          "z": 21.15,
+          "w": 12,
+          "d": 9,
+          "rot": 45,
+          "id": "church",
+          "shape": "rect",
+          "style": "church",
+          "wallHeight": 6.5,
+          "door": {
+            "angleDeg": 45,
+            "width": 2.2
+          },
+          "roofColor": "#7a6a8a"
+        },
+        {
+          "kind": "building",
+          "x": 28.93,
+          "z": 57.21,
+          "w": 10,
+          "d": 7,
+          "rot": 45,
+          "id": "bar",
+          "shape": "rect",
+          "style": "tavern",
+          "wallHeight": 4.2,
+          "door": {
+            "angleDeg": 45,
+            "width": 1.8
+          },
+          "roofColor": "#b8574a"
+        },
+        {
+          "kind": "table_set",
+          "x": 32.32,
+          "z": 45.05,
+          "variant": "tavern"
+        },
+        {
+          "kind": "table_set",
+          "x": 35.29,
+          "z": 42.08,
+          "variant": "tavern"
+        },
+        {
+          "kind": "table_set",
+          "x": 35.43,
+          "z": 48.16,
+          "variant": "tavern"
+        },
+        {
+          "kind": "table_set",
+          "x": 38.4,
+          "z": 45.19,
+          "variant": "tavern"
+        },
+        {
+          "kind": "table_set",
+          "x": 38.4,
+          "z": 51.13,
+          "variant": "tavern"
+        },
+        {
+          "kind": "table_set",
+          "x": 41.37,
+          "z": 48.16,
+          "variant": "tavern"
+        },
+        {
+          "kind": "garden_bed",
+          "x": 33.38,
+          "z": 25.61,
+          "w": 4.2,
+          "d": 1.6,
+          "rot": 45
+        },
+        {
+          "kind": "garden_bed",
+          "x": 40.38,
+          "z": 25.96,
+          "w": 1.6,
+          "d": 4.2,
+          "rot": 45
+        },
+        {
+          "kind": "bench",
+          "x": 31.47,
+          "z": 23.7,
+          "w": 1.8,
+          "d": 0.6,
+          "rot": 45
+        },
+        {
+          "kind": "bench",
+          "x": 35.36,
+          "z": 27.59,
+          "w": 1.8,
+          "d": 0.6,
+          "rot": 225
+        },
+        {
+          "kind": "bench",
+          "x": 38.69,
+          "z": 21.15,
+          "w": 1.8,
+          "d": 0.6,
+          "rot": -45
+        },
+        {
+          "kind": "bench",
+          "x": 39.39,
+          "z": 28.93,
+          "w": 1.8,
+          "d": 0.6,
+          "rot": 135
+        },
+        {
+          "kind": "table_set",
+          "x": 41.66,
+          "z": 36,
+          "variant": "bistro",
+          "r": 1.2
+        },
+        {
+          "kind": "table_set",
+          "x": 44.77,
+          "z": 32.61,
+          "variant": "bistro",
+          "r": 1.2
+        },
+        {
+          "kind": "table_set",
+          "x": 44.91,
+          "z": 39.25,
+          "variant": "bistro",
+          "r": 1.2
+        },
+        {
+          "kind": "table_set",
+          "x": 47.74,
+          "z": 35.86,
+          "variant": "bistro",
+          "r": 1.2
+        },
+        {
+          "kind": "table_set",
+          "x": 47.95,
+          "z": 41.44,
+          "variant": "bistro",
+          "r": 1.2
+        },
+        {
+          "kind": "shed",
+          "x": 23.84,
+          "z": 35.15,
+          "w": 4.6,
+          "d": 2.8,
+          "rot": 45,
+          "height": 3
+        },
+        {
+          "kind": "lamp",
+          "x": 17.62,
+          "z": 36,
+          "r": 0.3,
+          "height": 3.4
+        },
+        {
+          "kind": "lamp",
+          "x": 36,
+          "z": 17.62,
+          "r": 0.3,
+          "height": 3.4
+        },
+        {
+          "kind": "lamp",
+          "x": 54.38,
+          "z": 36,
+          "r": 0.3,
+          "height": 3.4
+        },
+        {
+          "kind": "lamp",
+          "x": 36,
+          "z": 54.38,
+          "r": 0.3,
+          "height": 3.4
+        },
+        {
+          "kind": "house",
+          "x": 10.19,
+          "z": 32.82,
+          "w": 7,
+          "d": 5,
+          "rot": 45,
+          "height": 5.4,
+          "front": "s",
+          "roofColor": "#e8cf7a",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "house",
+          "x": 32.82,
+          "z": 10.19,
+          "w": 7,
+          "d": 5,
+          "rot": 45,
+          "height": 5.4,
+          "front": "s",
+          "roofColor": "#d98c7f",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "house",
+          "x": 46.25,
+          "z": 15.85,
+          "w": 5,
+          "d": 7,
+          "rot": 45,
+          "height": 5,
+          "front": "w",
+          "roofColor": "#9cc79a",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "house",
+          "x": 56.51,
+          "z": 26.1,
+          "w": 5,
+          "d": 7,
+          "rot": 45,
+          "height": 5,
+          "front": "w",
+          "roofColor": "#8fb3d9",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "house",
+          "x": 62.52,
+          "z": 38.47,
+          "w": 7,
+          "d": 5,
+          "rot": 45,
+          "height": 4,
+          "front": "n",
+          "roofColor": "#b59ad1",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "house",
+          "x": 56.15,
+          "z": 45.55,
+          "w": 6,
+          "d": 5,
+          "rot": 45,
+          "height": 4,
+          "front": "n",
+          "roofColor": "#e8a96b",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "house",
+          "x": 45.55,
+          "z": 56.15,
+          "w": 6,
+          "d": 5,
+          "rot": 45,
+          "height": 4,
+          "front": "n",
+          "roofColor": "#7fc4bf",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "house",
+          "x": 38.83,
+          "z": 63.58,
+          "w": 6,
+          "d": 5,
+          "rot": 45,
+          "height": 4,
+          "front": "n",
+          "roofColor": "#d9a3bd",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "house",
+          "x": 15.14,
+          "z": 46.25,
+          "w": 5,
+          "d": 7,
+          "rot": 45,
+          "height": 5,
+          "front": "e",
+          "roofColor": "#8fb3d9",
+          "flowerBoxes": true
+        },
+        {
+          "kind": "tree",
+          "x": 4.18,
+          "z": 43.78,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "tree",
+          "x": 43.78,
+          "z": 4.18,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "tree",
+          "x": 67.11,
+          "z": 24.69,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "tree",
+          "x": 16.2,
+          "z": 60.04,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "tree",
+          "x": 11.96,
+          "z": 11.96,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "tree",
+          "x": 9.13,
+          "z": 20.44,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "tree",
+          "x": 20.44,
+          "z": 7.72,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "tree",
+          "x": 74.18,
+          "z": 34.59,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "tree",
+          "x": 34.59,
+          "z": 72.77,
+          "r": 1,
+          "height": 5.5
+        },
+        {
+          "kind": "water",
+          "x": 3.12,
+          "z": 56.86,
+          "w": 2.6,
+          "d": 14,
+          "rot": 45
+        },
+        {
+          "kind": "water",
+          "x": 15.14,
+          "z": 68.88,
+          "w": 2.6,
+          "d": 14,
+          "rot": 45
+        }
       ],
       "npcSpots": {
-        "storage": { "x": 26.32, "z": 26.32, "facing": 45 },
-        "william": { "x": 46.39, "z": 25.61, "facing": -45 },
-        "blacksmith_loren": { "x": 25.54, "z": 46.46, "facing": 135 },
-        "cecilia": { "x": 44.46, "z": 44.21, "facing": -135 },
-        "uncle_phillip": { "x": 36, "z": 19, "facing": 0 },
-        "father_marcelus": { "x": 33.31, "z": 38.69, "facing": -45 },
-        "oracle": { "x": 19, "z": 36, "facing": 90 },
-        "mailbox": { "x": 41, "z": 40, "facing": -129 }
+        "father_marcelus": {
+          "x": 23.77,
+          "z": 27.16,
+          "facing": 45
+        },
+        "cecilia": {
+          "x": 28.79,
+          "z": 59.62,
+          "facing": 45,
+          "interior": "bar"
+        },
+        "storage": {
+          "x": 35.01,
+          "z": 53.39,
+          "facing": 45
+        },
+        "oracle": {
+          "x": 36.71,
+          "z": 24.83,
+          "facing": 0
+        },
+        "uncle_phillip": {
+          "x": 51.27,
+          "z": 36.28,
+          "facing": -90
+        },
+        "blacksmith_loren": {
+          "x": 25.89,
+          "z": 37.2,
+          "facing": 45
+        },
+        "mailbox": {
+          "x": 28.79,
+          "z": 33.88,
+          "facing": 45
+        }
       },
       "pointsOfInterest": [
-        { "id": "npc_storage", "x": 27.59, "z": 27.59, "radius": 1.6, "weight": 3, "lookAt": [26.32, 26.32] },
-        { "id": "npc_william", "x": 45.12, "z": 26.88, "radius": 1.6, "weight": 3, "lookAt": [46.39, 25.61] },
-        { "id": "npc_blacksmith_loren", "x": 26.81, "z": 45.19, "radius": 1.6, "weight": 3, "lookAt": [25.54, 46.46] },
-        { "id": "npc_cecilia", "x": 43.19, "z": 42.94, "radius": 1.6, "weight": 3, "lookAt": [44.46, 44.21] },
-        { "id": "npc_uncle_phillip", "x": 36, "z": 20.8, "radius": 1.6, "weight": 3, "lookAt": [36, 19] },
-        { "id": "npc_father_marcelus", "x": 32.04, "z": 39.96, "radius": 1.6, "weight": 3, "lookAt": [33.31, 38.69] },
-        { "id": "npc_oracle", "x": 20.8, "z": 36, "radius": 1.6, "weight": 3, "lookAt": [19, 36] },
-        { "id": "npc_mailbox", "x": 39.5, "z": 38.8, "radius": 1.5, "weight": 3, "lookAt": [41, 40] },
-        { "id": "well_n", "x": 36, "z": 32.8, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "well_e", "x": 39.2, "z": 36, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "well_s", "x": 36, "z": 39.2, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "well_w", "x": 32.8, "z": 36, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "square_n", "x": 36, "z": 28, "radius": 2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "square_s", "x": 36, "z": 44, "radius": 2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "square_w", "x": 28, "z": 36, "radius": 2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "square_e", "x": 44, "z": 36, "radius": 2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "meadow_0", "x": 10, "z": 10, "radius": 3, "weight": 1 },
-        { "id": "meadow_1", "x": 62, "z": 10, "radius": 3, "weight": 1 },
-        { "id": "meadow_2", "x": 10, "z": 62, "radius": 3, "weight": 1 },
-        { "id": "meadow_3", "x": 62, "z": 62, "radius": 3, "weight": 1 }
+        {
+          "id": "npc_father_marcelus",
+          "x": 25.18,
+          "z": 28.58,
+          "radius": 1.4,
+          "weight": 3,
+          "lookAt": [
+            23.77,
+            27.16
+          ]
+        },
+        {
+          "id": "npc_cecilia",
+          "x": 30.34,
+          "z": 58.91,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            28.79,
+            59.62
+          ]
+        },
+        {
+          "id": "npc_storage",
+          "x": 35.15,
+          "z": 51.27,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            35.01,
+            53.39
+          ]
+        },
+        {
+          "id": "npc_oracle",
+          "x": 37.84,
+          "z": 26.52,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            36.71,
+            24.83
+          ]
+        },
+        {
+          "id": "npc_uncle_phillip",
+          "x": 49.72,
+          "z": 34.44,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            51.27,
+            36.28
+          ]
+        },
+        {
+          "id": "npc_blacksmith_loren",
+          "x": 27.3,
+          "z": 38.62,
+          "radius": 1.4,
+          "weight": 3,
+          "lookAt": [
+            25.89,
+            37.2
+          ]
+        },
+        {
+          "id": "npc_mailbox",
+          "x": 30.34,
+          "z": 35.43,
+          "radius": 1.2,
+          "weight": 2,
+          "lookAt": [
+            28.79,
+            33.88
+          ]
+        },
+        {
+          "id": "well_n",
+          "x": 33.95,
+          "z": 33.95,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "well_e",
+          "x": 38.05,
+          "z": 33.95,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "well_s",
+          "x": 38.05,
+          "z": 38.05,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "well_w",
+          "x": 33.95,
+          "z": 38.05,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "terrace",
+          "x": 35.36,
+          "z": 45.12,
+          "radius": 1.2,
+          "weight": 2
+        },
+        {
+          "id": "garden",
+          "x": 33.74,
+          "z": 30.34,
+          "radius": 1.2,
+          "weight": 2,
+          "lookAt": [
+            33.38,
+            25.61
+          ]
+        },
+        {
+          "id": "bistro",
+          "x": 44.84,
+          "z": 35.93,
+          "radius": 1.2,
+          "weight": 2
+        },
+        {
+          "id": "forge",
+          "x": 24.12,
+          "z": 40.81,
+          "radius": 1.2,
+          "weight": 1.5,
+          "lookAt": [
+            23.84,
+            35.15
+          ]
+        },
+        {
+          "id": "bridge",
+          "x": 11.53,
+          "z": 60.47,
+          "radius": 1.2,
+          "weight": 1.5,
+          "lookAt": [
+            9.13,
+            62.87
+          ]
+        },
+        {
+          "id": "far_bank",
+          "x": 5.59,
+          "z": 66.41,
+          "radius": 1.2,
+          "weight": 1,
+          "lookAt": [
+            9.13,
+            62.87
+          ]
+        },
+        {
+          "id": "church_nave",
+          "x": 20.8,
+          "z": 20.8,
+          "radius": 1.2,
+          "weight": 0.5
+        },
+        {
+          "id": "south_path",
+          "x": 52.97,
+          "z": 52.97,
+          "radius": 1.4,
+          "weight": 1
+        },
+        {
+          "id": "east_path",
+          "x": 54.38,
+          "z": 17.62,
+          "radius": 1.4,
+          "weight": 1
+        }
       ],
-      "spawn": { "x": 36, "z": 46 }
+      "spawn": {
+        "x": 46.25,
+        "z": 46.25
+      },
+      "decor": {
+        "skirt": {
+          "extent": 64,
+          "ground": {
+            "base": "#7c9a4a",
+            "accent": "#6a8a3e",
+            "pattern": "meadow"
+          },
+          "fadeTo": "#c9c49a"
+        },
+        "zones": [
+          {
+            "id": "wheat_e",
+            "shape": {
+              "poly": [
+                [
+                  64.28,
+                  -12.08
+                ],
+                [
+                  78.43,
+                  -26.23
+                ],
+                [
+                  86.91,
+                  -17.74
+                ],
+                [
+                  72.77,
+                  -3.6
+                ]
+              ]
+            },
+            "seed": "sierra:wheat_e",
+            "scatter": [
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              },
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              },
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              }
+            ]
+          },
+          {
+            "id": "wheat_se1",
+            "shape": {
+              "poly": [
+                [
+                  74.18,
+                  17.62
+                ],
+                [
+                  86.91,
+                  4.89
+                ],
+                [
+                  95.4,
+                  13.37
+                ],
+                [
+                  82.67,
+                  26.1
+                ]
+              ]
+            },
+            "seed": "sierra:wheat_se1",
+            "scatter": [
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              },
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              },
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              }
+            ]
+          },
+          {
+            "id": "wheat_se2",
+            "shape": {
+              "poly": [
+                [
+                  74.18,
+                  40.24
+                ],
+                [
+                  85.5,
+                  28.93
+                ],
+                [
+                  92.57,
+                  36
+                ],
+                [
+                  81.25,
+                  47.31
+                ]
+              ]
+            },
+            "seed": "sierra:wheat_se2",
+            "scatter": [
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              },
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              },
+              {
+                "kind": "wheat",
+                "density": 0.2,
+                "scale": [
+                  1.1,
+                  1.5
+                ],
+                "minGap": 0.85
+              }
+            ]
+          },
+          {
+            "id": "near",
+            "shape": {
+              "ring": {
+                "inner": 2,
+                "outer": 22
+              }
+            },
+            "seed": "sierra:near",
+            "scatter": [
+              {
+                "kind": "bush",
+                "density": 0.006,
+                "scale": [
+                  0.8,
+                  1.3
+                ],
+                "minGap": 3
+              },
+              {
+                "kind": "tree",
+                "density": 0.0012,
+                "scale": [
+                  0.8,
+                  1.2
+                ],
+                "minGap": 8
+              },
+              {
+                "kind": "flowers",
+                "density": 0.008,
+                "scale": [
+                  0.8,
+                  1.2
+                ],
+                "minGap": 1.6
+              },
+              {
+                "kind": "tuft",
+                "density": 0.012,
+                "scale": [
+                  0.9,
+                  1.4
+                ],
+                "minGap": 1.2
+              }
+            ]
+          },
+          {
+            "id": "far",
+            "shape": {
+              "ring": {
+                "inner": 26,
+                "outer": 64
+              }
+            },
+            "seed": "sierra:far",
+            "scatter": [
+              {
+                "kind": "tree",
+                "density": 0.0035,
+                "scale": [
+                  1,
+                  1.5
+                ],
+                "minGap": 7
+              },
+              {
+                "kind": "bush",
+                "density": 0.003,
+                "scale": [
+                  0.9,
+                  1.5
+                ],
+                "minGap": 4
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "kind": "windmill",
+            "x": 67.11,
+            "z": -20.57,
+            "rot": 45,
+            "scale": 1.2
+          },
+          {
+            "kind": "coop",
+            "x": 33.88,
+            "z": -8.55
+          },
+          {
+            "kind": "bridge",
+            "x": 9.13,
+            "z": 62.87,
+            "rot": 135
+          },
+          {
+            "kind": "water",
+            "x": 9.13,
+            "z": 62.87,
+            "rot": 45,
+            "scale": 0.8
+          },
+          {
+            "kind": "water",
+            "x": 20.8,
+            "z": 74.54,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": -2.54,
+            "z": 51.2,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": 23.7,
+            "z": 77.44,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": -5.44,
+            "z": 48.3,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": 26.6,
+            "z": 80.34,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": -8.34,
+            "z": 45.4,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": 29.49,
+            "z": 83.23,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": -11.23,
+            "z": 42.51,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": 32.39,
+            "z": 86.13,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": -14.13,
+            "z": 39.61,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": 35.29,
+            "z": 89.03,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": -17.03,
+            "z": 36.71,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": 38.19,
+            "z": 91.93,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": -19.93,
+            "z": 33.81,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": 41.09,
+            "z": 94.83,
+            "rot": 45
+          },
+          {
+            "kind": "water",
+            "x": -22.83,
+            "z": 30.91,
+            "rot": 45
+          },
+          {
+            "kind": "bunting",
+            "x": 36,
+            "z": 36,
+            "to": [
+              17.62,
+              36
+            ],
+            "heights": [
+              3.1,
+              3.4
+            ]
+          },
+          {
+            "kind": "bunting",
+            "x": 36,
+            "z": 36,
+            "to": [
+              36,
+              17.62
+            ],
+            "heights": [
+              3.1,
+              3.4
+            ]
+          },
+          {
+            "kind": "bunting",
+            "x": 36,
+            "z": 36,
+            "to": [
+              54.38,
+              36
+            ],
+            "heights": [
+              3.1,
+              3.4
+            ]
+          },
+          {
+            "kind": "bunting",
+            "x": 36,
+            "z": 36,
+            "to": [
+              36,
+              54.38
+            ],
+            "heights": [
+              3.1,
+              3.4
+            ]
+          },
+          {
+            "kind": "bunting",
+            "x": 17.62,
+            "z": 36,
+            "to": [
+              36,
+              17.62
+            ],
+            "heights": [
+              3.4,
+              3.4
+            ]
+          },
+          {
+            "kind": "bunting",
+            "x": 36,
+            "z": 54.38,
+            "to": [
+              54.38,
+              36
+            ],
+            "heights": [
+              3.4,
+              3.4
+            ]
+          },
+          {
+            "kind": "clothesline",
+            "x": 51.27,
+            "z": 15.07,
+            "to": [
+              57.28,
+              21.08
+            ]
+          },
+          {
+            "kind": "clothesline",
+            "x": 4.18,
+            "z": 32.46,
+            "to": [
+              9.84,
+              26.81
+            ]
+          }
+        ]
+      }
     },
     {
       "mapId": "map_kwaioua_taba",
-      "size": { "w": 72, "h": 72 },
-      "ground": { "base": "#4f7a3a", "accent": "#3d602c", "pattern": "grass" },
+      "size": {
+        "w": 72,
+        "h": 72
+      },
+      "ground": {
+        "base": "#3f6a30",
+        "accent": "#335a28",
+        "pattern": "grass",
+        "edge": "#22401c"
+      },
       "lighting": {
-        "preset": "dusk",
-        "ambient": "#6b5878",
-        "ambientIntensity": 0.45,
-        "sun": { "color": "#ffae6b", "intensity": 1.1, "dir": [-0.85, -0.55, -0.3] },
+        "preset": "night",
+        "ambient": "#9fb2d9",
+        "ambientIntensity": 0.18,
+        "sun": {
+          "color": "#dfe8ff",
+          "intensity": 0.3,
+          "dir": [
+            -0.35,
+            -1,
+            -0.25
+          ]
+        },
         "points": [
-          { "x": 36, "z": 36, "color": "#ff9a3c", "intensity": 1.6, "range": 14 }
+          {
+            "x": 36,
+            "z": 36,
+            "color": "#ffb060",
+            "intensity": 3,
+            "range": 46
+          }
         ],
         "spot": null
       },
-      "fog": { "color": "#2f2633", "near": 50, "far": 100 },
+      "fog": {
+        "color": "#06100c",
+        "near": 42,
+        "far": 105
+      },
       "obstacles": [
-        { "kind": "hut", "x": 50.78, "z": 42.12, "r": 2.6, "height": 4.5 },
-        { "kind": "hut", "x": 42.12, "z": 50.78, "r": 2.6, "height": 4.5 },
-        { "kind": "hut", "x": 29.88, "z": 50.78, "r": 2.6, "height": 4.5 },
-        { "kind": "hut", "x": 21.22, "z": 42.12, "r": 2.6, "height": 4.5 },
-        { "kind": "hut", "x": 21.22, "z": 29.88, "r": 2.6, "height": 4.5 },
-        { "kind": "hut", "x": 29.88, "z": 21.22, "r": 2.6, "height": 4.5 },
-        { "kind": "hut", "x": 42.12, "z": 21.22, "r": 2.6, "height": 4.5 },
-        { "kind": "hut", "x": 50.78, "z": 29.88, "r": 2.6, "height": 4.5 },
-        { "kind": "tall_tree", "x": 66.5, "z": 36, "height": 12 },
-        { "kind": "tall_tree", "x": 68.28, "z": 42.86, "height": 14 },
-        { "kind": "tall_tree", "x": 63.86, "z": 48.41, "height": 16 },
-        { "kind": "tall_tree", "x": 62.7, "z": 55.4, "height": 13 },
-        { "kind": "tall_tree", "x": 56.41, "z": 58.67, "height": 15 },
-        { "kind": "tall_tree", "x": 52.5, "z": 64.58, "height": 12 },
-        { "kind": "tall_tree", "x": 45.43, "z": 65.01, "height": 14 },
-        { "kind": "tall_tree", "x": 39.45, "z": 68.82, "height": 16 },
-        { "kind": "tall_tree", "x": 32.81, "z": 66.33, "height": 13 },
-        { "kind": "tall_tree", "x": 25.8, "z": 67.38, "height": 15 },
-        { "kind": "tall_tree", "x": 20.75, "z": 62.41, "height": 12 },
-        { "kind": "tall_tree", "x": 13.92, "z": 60.52, "height": 14 },
-        { "kind": "tall_tree", "x": 11.32, "z": 53.93, "height": 16 },
-        { "kind": "tall_tree", "x": 5.85, "z": 49.42, "height": 13 },
-        { "kind": "tall_tree", "x": 6.17, "z": 42.34, "height": 15 },
-        { "kind": "tall_tree", "x": 3, "z": 36, "height": 12 },
-        { "kind": "tall_tree", "x": 6.17, "z": 29.66, "height": 14 },
-        { "kind": "tall_tree", "x": 5.85, "z": 22.58, "height": 16 },
-        { "kind": "tall_tree", "x": 11.32, "z": 18.07, "height": 13 },
-        { "kind": "tall_tree", "x": 13.92, "z": 11.48, "height": 15 },
-        { "kind": "tall_tree", "x": 20.75, "z": 9.59, "height": 12 },
-        { "kind": "tall_tree", "x": 25.8, "z": 4.62, "height": 14 },
-        { "kind": "tall_tree", "x": 32.81, "z": 5.67, "height": 16 },
-        { "kind": "tall_tree", "x": 39.45, "z": 3.18, "height": 13 },
-        { "kind": "tall_tree", "x": 45.43, "z": 6.99, "height": 15 },
-        { "kind": "tall_tree", "x": 52.5, "z": 7.42, "height": 12 },
-        { "kind": "tall_tree", "x": 56.41, "z": 13.33, "height": 14 },
-        { "kind": "tall_tree", "x": 62.7, "z": 16.6, "height": 16 },
-        { "kind": "tall_tree", "x": 63.86, "z": 23.59, "height": 13 },
-        { "kind": "tall_tree", "x": 68.28, "z": 29.14, "height": 15 },
-        { "kind": "tall_tree", "x": 6, "z": 6, "height": 15 },
-        { "kind": "tall_tree", "x": 66, "z": 6, "height": 15 },
-        { "kind": "tall_tree", "x": 6, "z": 66, "height": 15 },
-        { "kind": "tall_tree", "x": 66, "z": 66, "height": 15 },
-        { "kind": "campfire", "x": 36, "z": 36, "r": 1.2 }
+        {
+          "kind": "hut",
+          "x": 50.78,
+          "z": 42.12,
+          "r": 2.6,
+          "height": 4.5
+        },
+        {
+          "kind": "hut",
+          "x": 42.12,
+          "z": 50.78,
+          "r": 2.6,
+          "height": 4.5
+        },
+        {
+          "kind": "hut",
+          "x": 29.88,
+          "z": 50.78,
+          "r": 2.6,
+          "height": 4.5
+        },
+        {
+          "kind": "hut",
+          "x": 21.22,
+          "z": 42.12,
+          "r": 2.6,
+          "height": 4.5
+        },
+        {
+          "kind": "hut",
+          "x": 21.22,
+          "z": 29.88,
+          "r": 2.6,
+          "height": 4.5
+        },
+        {
+          "kind": "hut",
+          "x": 42.12,
+          "z": 21.22,
+          "r": 2.6,
+          "height": 4.5
+        },
+        {
+          "kind": "hut",
+          "x": 50.78,
+          "z": 29.88,
+          "r": 2.6,
+          "height": 4.5
+        },
+        {
+          "kind": "building",
+          "id": "oca_paje",
+          "style": "oca",
+          "shape": "round",
+          "x": 29.88,
+          "z": 21.22,
+          "r": 4.2,
+          "wallHeight": 2.2,
+          "door": {
+            "angleDeg": 45,
+            "width": 2
+          }
+        },
+        {
+          "kind": "giant_tree",
+          "x": 6,
+          "z": 6,
+          "r": 2,
+          "height": 22,
+          "variant": 2
+        },
+        {
+          "kind": "giant_tree",
+          "x": 66,
+          "z": 6,
+          "r": 2,
+          "height": 20,
+          "variant": 0
+        },
+        {
+          "kind": "giant_tree",
+          "x": 6,
+          "z": 66,
+          "r": 2,
+          "height": 21,
+          "variant": 1
+        },
+        {
+          "kind": "giant_tree",
+          "x": 66,
+          "z": 66,
+          "r": 2,
+          "height": 19,
+          "variant": 0
+        },
+        {
+          "kind": "giant_tree",
+          "x": 66.95,
+          "z": 48.82,
+          "r": 1.6,
+          "height": 16,
+          "variant": 0
+        },
+        {
+          "kind": "giant_tree",
+          "x": 48.82,
+          "z": 66.95,
+          "r": 1.4,
+          "height": 14,
+          "variant": 1
+        },
+        {
+          "kind": "giant_tree",
+          "x": 23.18,
+          "z": 66.95,
+          "r": 1.8,
+          "height": 18,
+          "variant": 2
+        },
+        {
+          "kind": "giant_tree",
+          "x": 6.9,
+          "z": 48.05,
+          "r": 1.5,
+          "height": 15,
+          "variant": 0
+        },
+        {
+          "kind": "giant_tree",
+          "x": 8.28,
+          "z": 24.52,
+          "r": 1.7,
+          "height": 17,
+          "variant": 1
+        },
+        {
+          "kind": "giant_tree",
+          "x": 24.14,
+          "z": 7.36,
+          "r": 1.4,
+          "height": 14,
+          "variant": 2
+        },
+        {
+          "kind": "giant_tree",
+          "x": 47.67,
+          "z": 7.82,
+          "r": 1.8,
+          "height": 18,
+          "variant": 0
+        },
+        {
+          "kind": "giant_tree",
+          "x": 64.64,
+          "z": 24.14,
+          "r": 1.6,
+          "height": 16,
+          "variant": 1
+        },
+        {
+          "kind": "giant_tree",
+          "x": 3.12,
+          "z": 29.61,
+          "r": 1.5,
+          "height": 17,
+          "variant": 1
+        },
+        {
+          "kind": "giant_tree",
+          "x": 29.61,
+          "z": 3.12,
+          "r": 1.5,
+          "height": 16,
+          "variant": 2
+        },
+        {
+          "kind": "campfire",
+          "x": 36,
+          "z": 36,
+          "r": 4.8
+        }
       ],
       "npcSpots": {
-        "storage": { "x": 45.52, "z": 39.93, "facing": -113 },
-        "mailbox": { "x": 40.4, "z": 46.62, "facing": -157 },
-        "father_marcelus": { "x": 36, "z": 38.2, "facing": 0 },
-        "paje_piata": { "x": 25.38, "z": 40.4, "facing": 113 },
-        "oracle": { "x": 25.38, "z": 31.6, "facing": 67 }
+        "storage": {
+          "x": 45.52,
+          "z": 39.93,
+          "facing": -113
+        },
+        "mailbox": {
+          "x": 40.4,
+          "z": 46.62,
+          "facing": -157
+        },
+        "father_marcelus": {
+          "x": 40.6,
+          "z": 40.6,
+          "facing": 45
+        },
+        "paje_piata": {
+          "x": 29.03,
+          "z": 20.37,
+          "facing": 45,
+          "interior": "oca_paje"
+        },
+        "oracle": {
+          "x": 25.38,
+          "z": 31.6,
+          "facing": 67
+        }
       },
       "pointsOfInterest": [
-        { "id": "npc_storage", "x": 43.86, "z": 39.24, "radius": 1.6, "weight": 3, "lookAt": [45.52, 39.93] },
-        { "id": "npc_mailbox", "x": 39.71, "z": 44.96, "radius": 1.6, "weight": 3, "lookAt": [40.4, 46.62] },
-        { "id": "npc_father_marcelus", "x": 36, "z": 40, "radius": 1.6, "weight": 3, "lookAt": [36, 38.2] },
-        { "id": "npc_paje_piata", "x": 27.04, "z": 39.71, "radius": 1.6, "weight": 3, "lookAt": [25.38, 40.4] },
-        { "id": "npc_oracle", "x": 27.04, "z": 32.29, "radius": 1.6, "weight": 3, "lookAt": [25.38, 31.6] },
-        { "id": "hut_front_5", "x": 32.17, "z": 26.76, "radius": 1.8, "weight": 1, "lookAt": [29.88, 21.22] },
-        { "id": "hut_front_6", "x": 39.83, "z": 26.76, "radius": 1.8, "weight": 1, "lookAt": [42.12, 21.22] },
-        { "id": "hut_front_7", "x": 45.24, "z": 32.17, "radius": 1.8, "weight": 1, "lookAt": [50.78, 29.88] },
-        { "id": "fire_n", "x": 36, "z": 32.4, "radius": 1.4, "weight": 2, "lookAt": [36, 36] },
-        { "id": "fire_e", "x": 39.6, "z": 36, "radius": 1.4, "weight": 2, "lookAt": [36, 36] },
-        { "id": "fire_s", "x": 36, "z": 39.6, "radius": 1.4, "weight": 2, "lookAt": [36, 36] },
-        { "id": "fire_w", "x": 32.4, "z": 36, "radius": 1.4, "weight": 2, "lookAt": [36, 36] },
-        { "id": "forest_edge_0", "x": 60, "z": 36, "radius": 2.5, "weight": 1, "lookAt": [36, 36] },
-        { "id": "forest_edge_1", "x": 52.97, "z": 52.97, "radius": 2.5, "weight": 1, "lookAt": [36, 36] },
-        { "id": "forest_edge_2", "x": 36, "z": 60, "radius": 2.5, "weight": 1, "lookAt": [36, 36] },
-        { "id": "forest_edge_3", "x": 19.03, "z": 52.97, "radius": 2.5, "weight": 1, "lookAt": [36, 36] },
-        { "id": "forest_edge_4", "x": 12, "z": 36, "radius": 2.5, "weight": 1, "lookAt": [36, 36] },
-        { "id": "forest_edge_5", "x": 19.03, "z": 19.03, "radius": 2.5, "weight": 1, "lookAt": [36, 36] },
-        { "id": "forest_edge_6", "x": 36, "z": 12, "radius": 2.5, "weight": 1, "lookAt": [36, 36] },
-        { "id": "forest_edge_7", "x": 52.97, "z": 19.03, "radius": 2.5, "weight": 1, "lookAt": [36, 36] }
+        {
+          "id": "npc_storage",
+          "x": 43.86,
+          "z": 39.24,
+          "radius": 1.6,
+          "weight": 3,
+          "lookAt": [
+            45.52,
+            39.93
+          ]
+        },
+        {
+          "id": "npc_mailbox",
+          "x": 39.71,
+          "z": 44.96,
+          "radius": 1.6,
+          "weight": 3,
+          "lookAt": [
+            40.4,
+            46.62
+          ]
+        },
+        {
+          "id": "npc_father_marcelus",
+          "x": 41.9,
+          "z": 41.9,
+          "radius": 1.6,
+          "weight": 3,
+          "lookAt": [
+            40.6,
+            40.6
+          ]
+        },
+        {
+          "id": "npc_paje_piata",
+          "x": 30.7,
+          "z": 22,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            29.03,
+            20.37
+          ]
+        },
+        {
+          "id": "npc_oracle",
+          "x": 27.04,
+          "z": 32.29,
+          "radius": 1.6,
+          "weight": 3,
+          "lookAt": [
+            25.38,
+            31.6
+          ]
+        },
+        {
+          "id": "hut_front_5",
+          "x": 32.17,
+          "z": 26.76,
+          "radius": 1.8,
+          "weight": 1,
+          "lookAt": [
+            32.85,
+            24.19
+          ]
+        },
+        {
+          "id": "hut_front_6",
+          "x": 39.83,
+          "z": 26.76,
+          "radius": 1.8,
+          "weight": 1,
+          "lookAt": [
+            42.12,
+            21.22
+          ]
+        },
+        {
+          "id": "hut_front_7",
+          "x": 45.24,
+          "z": 32.17,
+          "radius": 1.8,
+          "weight": 1,
+          "lookAt": [
+            50.78,
+            29.88
+          ]
+        },
+        {
+          "id": "fire_n",
+          "x": 36,
+          "z": 29.2,
+          "radius": 1.4,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "fire_e",
+          "x": 42.8,
+          "z": 36,
+          "radius": 1.4,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "fire_s",
+          "x": 36,
+          "z": 42.8,
+          "radius": 1.4,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "fire_w",
+          "x": 29.2,
+          "z": 36,
+          "radius": 1.4,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "forest_edge_0",
+          "x": 60,
+          "z": 36,
+          "radius": 2.5,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "forest_edge_1",
+          "x": 52.97,
+          "z": 52.97,
+          "radius": 2.5,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "forest_edge_2",
+          "x": 36,
+          "z": 60,
+          "radius": 2.5,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "forest_edge_3",
+          "x": 19.03,
+          "z": 52.97,
+          "radius": 2.5,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "forest_edge_4",
+          "x": 12,
+          "z": 36,
+          "radius": 2.5,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "forest_edge_5",
+          "x": 19.03,
+          "z": 19.03,
+          "radius": 2.5,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "forest_edge_6",
+          "x": 36,
+          "z": 12,
+          "radius": 2.5,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "forest_edge_7",
+          "x": 52.97,
+          "z": 19.03,
+          "radius": 2.5,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        }
       ],
-      "spawn": { "x": 36, "z": 56 }
+      "spawn": {
+        "x": 36,
+        "z": 56
+      },
+      "decor": {
+        "skirt": {
+          "extent": 64,
+          "ground": {
+            "base": "#22401c",
+            "accent": "#1b3517",
+            "pattern": "grass"
+          },
+          "fadeTo": "#050c08"
+        },
+        "zones": [
+          {
+            "id": "kw-understory",
+            "shape": {
+              "ring": {
+                "inner": 0,
+                "outer": 10
+              }
+            },
+            "seed": "kw:understory",
+            "scatter": [
+              {
+                "kind": "bigleaf",
+                "density": 0.02,
+                "scale": [
+                  0.9,
+                  1.5
+                ],
+                "minGap": 1.6
+              },
+              {
+                "kind": "fern",
+                "density": 0.022,
+                "scale": [
+                  1,
+                  1.6
+                ],
+                "minGap": 1.2
+              },
+              {
+                "kind": "sprout",
+                "density": 0.03,
+                "scale": [
+                  1,
+                  1.6
+                ],
+                "minGap": 1
+              },
+              {
+                "kind": "flowers",
+                "density": 0.012,
+                "scale": [
+                  0.9,
+                  1.3
+                ],
+                "minGap": 1.2
+              },
+              {
+                "kind": "tuft",
+                "density": 0.02,
+                "scale": [
+                  1.2,
+                  2
+                ],
+                "minGap": 1
+              }
+            ]
+          },
+          {
+            "id": "kw-forest",
+            "shape": {
+              "ring": {
+                "inner": 6,
+                "outer": 40
+              }
+            },
+            "seed": "kw:forest",
+            "scatter": [
+              {
+                "kind": "sapopema",
+                "density": 0.003,
+                "scale": [
+                  0.55,
+                  0.85
+                ],
+                "minGap": 7
+              },
+              {
+                "kind": "tree",
+                "density": 0.0022,
+                "scale": [
+                  1.2,
+                  1.8
+                ],
+                "minGap": 4,
+                "tint": "#4a6a52"
+              },
+              {
+                "kind": "bush",
+                "density": 0.006,
+                "scale": [
+                  1,
+                  1.8
+                ],
+                "minGap": 2
+              },
+              {
+                "kind": "shrub",
+                "density": 0.004,
+                "scale": [
+                  1,
+                  1.6
+                ],
+                "minGap": 2
+              },
+              {
+                "kind": "mossrock",
+                "density": 0.002,
+                "scale": [
+                  0.7,
+                  1.4
+                ],
+                "minGap": 3
+              },
+              {
+                "kind": "stump",
+                "density": 0.0012,
+                "scale": [
+                  0.8,
+                  1.3
+                ],
+                "minGap": 3
+              },
+              {
+                "kind": "bigleaf",
+                "density": 0.006,
+                "scale": [
+                  1.5,
+                  2.5
+                ],
+                "minGap": 2.5
+              }
+            ]
+          },
+          {
+            "id": "kw-silhouettes",
+            "shape": {
+              "ring": {
+                "inner": 36,
+                "outer": 64
+              }
+            },
+            "seed": "kw:silhouettes",
+            "scatter": [
+              {
+                "kind": "sapopema",
+                "density": 0.001,
+                "scale": [
+                  0.6,
+                  0.9
+                ],
+                "minGap": 9
+              },
+              {
+                "kind": "tree",
+                "density": 0.0006,
+                "scale": [
+                  1.4,
+                  2
+                ],
+                "minGap": 6,
+                "tint": "#2e4434"
+              }
+            ]
+          },
+          {
+            "id": "kw-hut-walls",
+            "shape": {
+              "poly": [
+                [
+                  8,
+                  8
+                ],
+                [
+                  64,
+                  8
+                ],
+                [
+                  64,
+                  64
+                ],
+                [
+                  8,
+                  64
+                ]
+              ]
+            },
+            "seed": "kw:hutwalls",
+            "scatter": [
+              {
+                "kind": "fern",
+                "density": 0.0015,
+                "scale": [
+                  0.7,
+                  1.1
+                ],
+                "minGap": 3
+              },
+              {
+                "kind": "sprout",
+                "density": 0.0015,
+                "scale": [
+                  0.7,
+                  1.1
+                ],
+                "minGap": 3
+              },
+              {
+                "kind": "flowers",
+                "density": 0.001,
+                "scale": [
+                  0.7,
+                  1
+                ],
+                "minGap": 3
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "kind": "tree",
+            "x": -4,
+            "z": 20,
+            "scale": 1.9,
+            "tint": "#5a7a5e"
+          },
+          {
+            "kind": "tree",
+            "x": 20,
+            "z": -4,
+            "scale": 1.8,
+            "tint": "#5a7a5e"
+          },
+          {
+            "kind": "tree",
+            "x": 52,
+            "z": -5,
+            "scale": 2,
+            "tint": "#5a7a5e"
+          },
+          {
+            "kind": "tree",
+            "x": 77,
+            "z": 24,
+            "scale": 1.9,
+            "tint": "#5a7a5e"
+          },
+          {
+            "kind": "tree",
+            "x": 76,
+            "z": 52,
+            "scale": 1.8,
+            "tint": "#5a7a5e"
+          },
+          {
+            "kind": "tree",
+            "x": -5,
+            "z": 50,
+            "scale": 2,
+            "tint": "#5a7a5e"
+          }
+        ]
+      }
     },
     {
       "mapId": "map_aramaia_city",
-      "size": { "w": 72, "h": 72 },
-      "ground": { "base": "#7a6a55", "accent": "#5e5242", "pattern": "stone" },
+      "size": {
+        "w": 72,
+        "h": 72
+      },
+      "ground": {
+        "base": "#7a6a55",
+        "accent": "#5e5242",
+        "pattern": "stone"
+      },
       "lighting": {
         "preset": "sunshaft",
         "ambient": "#3a3020",
         "ambientIntensity": 0.12,
         "sun": null,
         "points": [],
-        "spot": { "x": 36, "z": 36, "color": "#ffd36a", "intensity": 4, "angleDeg": 30, "height": 40 }
+        "spot": {
+          "x": 36,
+          "z": 36,
+          "color": "#ffd36a",
+          "intensity": 4,
+          "angleDeg": 30,
+          "height": 40
+        }
       },
-      "fog": { "color": "#120d07", "near": 50, "far": 100 },
+      "fog": {
+        "color": "#120d07",
+        "near": 50,
+        "far": 100
+      },
+      "decor": {
+        "skirt": {
+          "extent": 64,
+          "ground": {
+            "base": "#5e5242",
+            "accent": "#4a4034",
+            "pattern": "stone"
+          },
+          "fadeTo": "#120d07"
+        }
+      },
       "obstacles": [
-        { "kind": "pyramid_wall", "x": 36, "z": 2, "w": 72, "d": 4, "rot": 0, "height": 9 },
-        { "kind": "pyramid_wall", "x": 36, "z": 70, "w": 72, "d": 4, "rot": 0, "height": 9 },
-        { "kind": "pyramid_wall", "x": 2, "z": 36, "w": 4, "d": 64, "rot": 0, "height": 9 },
-        { "kind": "pyramid_wall", "x": 70, "z": 36, "w": 4, "d": 64, "rot": 0, "height": 9 },
-        { "kind": "pyramid_wall", "x": 21, "z": 12, "w": 18, "d": 2, "rot": 0, "height": 4 },
-        { "kind": "pyramid_wall", "x": 51, "z": 12, "w": 18, "d": 2, "rot": 0, "height": 4 },
-        { "kind": "pyramid_wall", "x": 21, "z": 60, "w": 18, "d": 2, "rot": 0, "height": 4 },
-        { "kind": "pyramid_wall", "x": 51, "z": 60, "w": 18, "d": 2, "rot": 0, "height": 4 },
-        { "kind": "pyramid_wall", "x": 12, "z": 21, "w": 2, "d": 18, "rot": 0, "height": 4 },
-        { "kind": "pyramid_wall", "x": 12, "z": 51, "w": 2, "d": 18, "rot": 0, "height": 4 },
-        { "kind": "pyramid_wall", "x": 60, "z": 21, "w": 2, "d": 18, "rot": 0, "height": 4 },
-        { "kind": "pyramid_wall", "x": 60, "z": 51, "w": 2, "d": 18, "rot": 0, "height": 4 },
-        { "kind": "pillar", "x": 22, "z": 22, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 22, "z": 30, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 22, "z": 42, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 22, "z": 50, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 30, "z": 22, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 30, "z": 30, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 30, "z": 42, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 30, "z": 50, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 42, "z": 22, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 42, "z": 30, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 42, "z": 42, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 42, "z": 50, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 50, "z": 22, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 50, "z": 30, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 50, "z": 42, "r": 0.8, "height": 7 },
-        { "kind": "pillar", "x": 50, "z": 50, "r": 0.8, "height": 7 },
-        { "kind": "altar", "x": 36, "z": 36, "r": 4.5, "height": 5 }
+        {
+          "kind": "pyramid_wall",
+          "x": 36,
+          "z": 2,
+          "w": 72,
+          "d": 4,
+          "rot": 0,
+          "height": 9
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 36,
+          "z": 70,
+          "w": 72,
+          "d": 4,
+          "rot": 0,
+          "height": 9
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 2,
+          "z": 36,
+          "w": 4,
+          "d": 64,
+          "rot": 0,
+          "height": 9
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 70,
+          "z": 36,
+          "w": 4,
+          "d": 64,
+          "rot": 0,
+          "height": 9
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 21,
+          "z": 12,
+          "w": 18,
+          "d": 2,
+          "rot": 0,
+          "height": 4
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 51,
+          "z": 12,
+          "w": 18,
+          "d": 2,
+          "rot": 0,
+          "height": 4
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 21,
+          "z": 60,
+          "w": 18,
+          "d": 2,
+          "rot": 0,
+          "height": 4
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 51,
+          "z": 60,
+          "w": 18,
+          "d": 2,
+          "rot": 0,
+          "height": 4
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 12,
+          "z": 21,
+          "w": 2,
+          "d": 18,
+          "rot": 0,
+          "height": 4
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 12,
+          "z": 51,
+          "w": 2,
+          "d": 18,
+          "rot": 0,
+          "height": 4
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 60,
+          "z": 21,
+          "w": 2,
+          "d": 18,
+          "rot": 0,
+          "height": 4
+        },
+        {
+          "kind": "pyramid_wall",
+          "x": 60,
+          "z": 51,
+          "w": 2,
+          "d": 18,
+          "rot": 0,
+          "height": 4
+        },
+        {
+          "kind": "pillar",
+          "x": 22,
+          "z": 22,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 22,
+          "z": 30,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 22,
+          "z": 42,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 22,
+          "z": 50,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 30,
+          "z": 22,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 30,
+          "z": 30,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 30,
+          "z": 42,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 30,
+          "z": 50,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 42,
+          "z": 22,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 42,
+          "z": 30,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 42,
+          "z": 42,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 42,
+          "z": 50,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 50,
+          "z": 22,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 50,
+          "z": 30,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 50,
+          "z": 42,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "pillar",
+          "x": 50,
+          "z": 50,
+          "r": 0.8,
+          "height": 7
+        },
+        {
+          "kind": "altar",
+          "x": 36,
+          "z": 36,
+          "r": 4.5,
+          "height": 5
+        }
       ],
       "npcSpots": {
-        "storage": { "x": 23.01, "z": 25.51, "facing": 45 },
-        "william": { "x": 43.49, "z": 25.51, "facing": -45 },
-        "mailbox": { "x": 25.51, "z": 43.49, "facing": 135 },
-        "father_marcelus": { "x": 33.96, "z": 41.32, "facing": -21 },
-        "oracle": { "x": 35.5, "z": 26.01, "facing": 0 }
+        "storage": {
+          "x": 23.01,
+          "z": 25.51,
+          "facing": 45
+        },
+        "mailbox": {
+          "x": 25.51,
+          "z": 43.49,
+          "facing": 135
+        },
+        "father_marcelus": {
+          "x": 33.96,
+          "z": 41.32,
+          "facing": -21
+        },
+        "oracle": {
+          "x": 35.5,
+          "z": 26.01,
+          "facing": 0
+        }
       },
       "pointsOfInterest": [
-        { "id": "npc_storage", "x": 24.28, "z": 26.78, "radius": 1.6, "weight": 3, "lookAt": [23.01, 25.51] },
-        { "id": "npc_william", "x": 42.22, "z": 26.78, "radius": 1.6, "weight": 3, "lookAt": [43.49, 25.51] },
-        { "id": "npc_mailbox", "x": 26.78, "z": 42.22, "radius": 1.6, "weight": 3, "lookAt": [25.51, 43.49] },
-        { "id": "npc_father_marcelus", "x": 33.31, "z": 43, "radius": 1.6, "weight": 3, "lookAt": [33.96, 41.32] },
-        { "id": "npc_oracle", "x": 35.5, "z": 27.81, "radius": 1.6, "weight": 3, "lookAt": [35.5, 26.01] },
-        { "id": "altar_n", "x": 36, "z": 29.7, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "altar_e", "x": 42.3, "z": 36, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "altar_s", "x": 36, "z": 42.3, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "altar_w", "x": 29.7, "z": 36, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "corridor_nw", "x": 8, "z": 8, "radius": 2, "weight": 1 },
-        { "id": "corridor_n", "x": 36, "z": 7.5, "radius": 2, "weight": 1 },
-        { "id": "corridor_ne", "x": 64, "z": 8, "radius": 2, "weight": 1 },
-        { "id": "corridor_w", "x": 7.5, "z": 36, "radius": 2, "weight": 1 },
-        { "id": "corridor_e", "x": 64.5, "z": 36, "radius": 2, "weight": 1 },
-        { "id": "corridor_sw", "x": 8, "z": 64, "radius": 2, "weight": 1 },
-        { "id": "corridor_s", "x": 36, "z": 64.5, "radius": 2, "weight": 1 },
-        { "id": "corridor_se", "x": 64, "z": 64, "radius": 2, "weight": 1 },
-        { "id": "door_n", "x": 36, "z": 16, "radius": 2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "door_s", "x": 36, "z": 56, "radius": 2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "door_w", "x": 16, "z": 36, "radius": 2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "door_e", "x": 56, "z": 36, "radius": 2, "weight": 2, "lookAt": [36, 36] }
+        {
+          "id": "npc_storage",
+          "x": 24.28,
+          "z": 26.78,
+          "radius": 1.6,
+          "weight": 3,
+          "lookAt": [
+            23.01,
+            25.51
+          ]
+        },
+        {
+          "id": "npc_mailbox",
+          "x": 26.78,
+          "z": 42.22,
+          "radius": 1.6,
+          "weight": 3,
+          "lookAt": [
+            25.51,
+            43.49
+          ]
+        },
+        {
+          "id": "npc_father_marcelus",
+          "x": 33.31,
+          "z": 43,
+          "radius": 1.6,
+          "weight": 3,
+          "lookAt": [
+            33.96,
+            41.32
+          ]
+        },
+        {
+          "id": "npc_oracle",
+          "x": 35.5,
+          "z": 27.81,
+          "radius": 1.6,
+          "weight": 3,
+          "lookAt": [
+            35.5,
+            26.01
+          ]
+        },
+        {
+          "id": "altar_n",
+          "x": 36,
+          "z": 29.7,
+          "radius": 1.2,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "altar_e",
+          "x": 42.3,
+          "z": 36,
+          "radius": 1.2,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "altar_s",
+          "x": 36,
+          "z": 42.3,
+          "radius": 1.2,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "altar_w",
+          "x": 29.7,
+          "z": 36,
+          "radius": 1.2,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "corridor_nw",
+          "x": 8,
+          "z": 8,
+          "radius": 2,
+          "weight": 1
+        },
+        {
+          "id": "corridor_n",
+          "x": 36,
+          "z": 7.5,
+          "radius": 2,
+          "weight": 1
+        },
+        {
+          "id": "corridor_ne",
+          "x": 64,
+          "z": 8,
+          "radius": 2,
+          "weight": 1
+        },
+        {
+          "id": "corridor_w",
+          "x": 7.5,
+          "z": 36,
+          "radius": 2,
+          "weight": 1
+        },
+        {
+          "id": "corridor_e",
+          "x": 64.5,
+          "z": 36,
+          "radius": 2,
+          "weight": 1
+        },
+        {
+          "id": "corridor_sw",
+          "x": 8,
+          "z": 64,
+          "radius": 2,
+          "weight": 1
+        },
+        {
+          "id": "corridor_s",
+          "x": 36,
+          "z": 64.5,
+          "radius": 2,
+          "weight": 1
+        },
+        {
+          "id": "corridor_se",
+          "x": 64,
+          "z": 64,
+          "radius": 2,
+          "weight": 1
+        },
+        {
+          "id": "door_n",
+          "x": 36,
+          "z": 16,
+          "radius": 2,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "door_s",
+          "x": 36,
+          "z": 56,
+          "radius": 2,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "door_w",
+          "x": 16,
+          "z": 36,
+          "radius": 2,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "door_e",
+          "x": 56,
+          "z": 36,
+          "radius": 2,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        }
       ],
-      "spawn": { "x": 36, "z": 52 }
+      "spawn": {
+        "x": 36,
+        "z": 52
+      }
     },
     {
       "mapId": "map_outpost",
-      "size": { "w": 72, "h": 72 },
-      "ground": { "base": "#7d6f5a", "accent": "#62574a", "pattern": "dirt" },
+      "size": {
+        "w": 72,
+        "h": 72
+      },
+      "ground": {
+        "base": "#7d6f5a",
+        "accent": "#62574a",
+        "pattern": "dirt"
+      },
       "lighting": {
         "preset": "day",
         "ambient": "#c9d2dc",
         "ambientIntensity": 0.55,
-        "sun": { "color": "#f2ead8", "intensity": 1.2, "dir": [-0.4, -1, -0.3] },
+        "sun": {
+          "color": "#f2ead8",
+          "intensity": 1.2,
+          "dir": [
+            -0.4,
+            -1,
+            -0.3
+          ]
+        },
         "points": [],
         "spot": null
       },
-      "fog": { "color": "#c3c9d0", "near": 50, "far": 105 },
+      "fog": {
+        "color": "#c3c9d0",
+        "near": 50,
+        "far": 105
+      },
+      "decor": {
+        "skirt": {
+          "extent": 64,
+          "ground": {
+            "base": "#7d6f5a",
+            "accent": "#62574a",
+            "pattern": "dirt"
+          },
+          "fadeTo": "#9fa58c"
+        },
+        "zones": [
+          {
+            "id": "op-field",
+            "shape": {
+              "ring": {
+                "inner": 0,
+                "outer": 30
+              }
+            },
+            "seed": "op:field",
+            "scatter": [
+              {
+                "kind": "tuft",
+                "density": 0.015,
+                "scale": [
+                  1.4,
+                  2.4
+                ],
+                "minGap": 1.6
+              }
+            ]
+          },
+          {
+            "id": "op-scrub",
+            "shape": {
+              "ring": {
+                "inner": 5,
+                "outer": 60
+              }
+            },
+            "seed": "op:scrub",
+            "scatter": [
+              {
+                "kind": "rock",
+                "density": 0.003,
+                "scale": [
+                  0.5,
+                  1.2
+                ],
+                "minGap": 4
+              },
+              {
+                "kind": "stump",
+                "density": 0.0015,
+                "scale": [
+                  0.8,
+                  1.2
+                ],
+                "minGap": 4
+              },
+              {
+                "kind": "deadtree",
+                "density": 0.001,
+                "scale": [
+                  0.8,
+                  1.3
+                ],
+                "minGap": 8
+              }
+            ]
+          }
+        ],
+        "props": [
+          {
+            "kind": "palisade",
+            "x": 14,
+            "z": -11,
+            "rot": 0
+          },
+          {
+            "kind": "palisade",
+            "x": 18.5,
+            "z": -11,
+            "rot": 0
+          },
+          {
+            "kind": "palisade",
+            "x": 23,
+            "z": -11,
+            "rot": 0
+          },
+          {
+            "kind": "palisade",
+            "x": 27.5,
+            "z": -11,
+            "rot": 0
+          },
+          {
+            "kind": "palisade",
+            "x": 44.5,
+            "z": -11,
+            "rot": 0
+          },
+          {
+            "kind": "palisade",
+            "x": 49,
+            "z": -11,
+            "rot": 0
+          },
+          {
+            "kind": "palisade",
+            "x": 53.5,
+            "z": -11,
+            "rot": 0
+          },
+          {
+            "kind": "palisade",
+            "x": 58,
+            "z": -11,
+            "rot": 0
+          },
+          {
+            "kind": "tent",
+            "x": -9,
+            "z": 36,
+            "rot": 90
+          },
+          {
+            "kind": "tent",
+            "x": -8,
+            "z": 43,
+            "rot": 84
+          },
+          {
+            "kind": "cart",
+            "x": -7,
+            "z": 19,
+            "rot": 30
+          }
+        ]
+      },
       "obstacles": [
-        { "kind": "tower", "x": 36, "z": 36, "r": 4, "height": 90 },
-        { "kind": "fence", "x": 63, "z": 29.41, "w": 9.18, "d": 0.3, "rot": 270, "height": 1.6 },
-        { "kind": "fence", "x": 63, "z": 42.59, "w": 9.18, "d": 0.3, "rot": 270, "height": 1.6 },
-        { "kind": "fence", "x": 55.09, "z": 55.09, "w": 22.37, "d": 0.3, "rot": 225, "height": 1.6 },
-        { "kind": "fence", "x": 42.59, "z": 63, "w": 9.18, "d": 0.3, "rot": 180, "height": 1.6 },
-        { "kind": "fence", "x": 29.41, "z": 63, "w": 9.18, "d": 0.3, "rot": 180, "height": 1.6 },
-        { "kind": "fence", "x": 16.91, "z": 55.09, "w": 22.37, "d": 0.3, "rot": 135, "height": 1.6 },
-        { "kind": "fence", "x": 9, "z": 42.59, "w": 9.18, "d": 0.3, "rot": 90, "height": 1.6 },
-        { "kind": "fence", "x": 9, "z": 29.41, "w": 9.18, "d": 0.3, "rot": 90, "height": 1.6 },
-        { "kind": "fence", "x": 16.91, "z": 16.91, "w": 22.37, "d": 0.3, "rot": 45, "height": 1.6 },
-        { "kind": "fence", "x": 29.41, "z": 9, "w": 9.18, "d": 0.3, "rot": 0, "height": 1.6 },
-        { "kind": "fence", "x": 42.59, "z": 9, "w": 9.18, "d": 0.3, "rot": 0, "height": 1.6 },
-        { "kind": "fence", "x": 55.09, "z": 16.91, "w": 22.37, "d": 0.3, "rot": 315, "height": 1.6 },
-        { "kind": "tent", "x": 52.63, "z": 42.89, "r": 2.2, "height": 3 },
-        { "kind": "tent", "x": 29.11, "z": 52.63, "r": 2.2, "height": 3 },
-        { "kind": "tent", "x": 19.37, "z": 29.11, "r": 2.2, "height": 3 },
-        { "kind": "tent", "x": 42.89, "z": 19.37, "r": 2.2, "height": 3 },
-        { "kind": "rock", "x": 8, "z": 9, "r": 1.5 },
-        { "kind": "rock", "x": 63, "z": 8, "r": 1.2 },
-        { "kind": "rock", "x": 9, "z": 63, "r": 1.3 },
-        { "kind": "rock", "x": 64, "z": 62, "r": 1.5 },
-        { "kind": "rock", "x": 52, "z": 6, "r": 1 },
-        { "kind": "rock", "x": 5, "z": 44, "r": 1.1 },
-        { "kind": "rock", "x": 44, "z": 66, "r": 1 },
-        { "kind": "rock", "x": 67, "z": 27, "r": 1.2 }
+        {
+          "kind": "building",
+          "id": "outpost_tower",
+          "style": "tower",
+          "shape": "round",
+          "x": 36,
+          "z": 36,
+          "r": 6.5,
+          "wallHeight": 90,
+          "wallThickness": 0.8,
+          "door": {
+            "angleDeg": 45,
+            "width": 2.4
+          }
+        },
+        {
+          "kind": "fence",
+          "x": 63,
+          "z": 29.41,
+          "w": 9.18,
+          "d": 0.3,
+          "rot": 270,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 63,
+          "z": 42.59,
+          "w": 9.18,
+          "d": 0.3,
+          "rot": 270,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 55.09,
+          "z": 55.09,
+          "w": 22.37,
+          "d": 0.3,
+          "rot": 225,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 42.59,
+          "z": 63,
+          "w": 9.18,
+          "d": 0.3,
+          "rot": 180,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 29.41,
+          "z": 63,
+          "w": 9.18,
+          "d": 0.3,
+          "rot": 180,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 16.91,
+          "z": 55.09,
+          "w": 22.37,
+          "d": 0.3,
+          "rot": 135,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 9,
+          "z": 42.59,
+          "w": 9.18,
+          "d": 0.3,
+          "rot": 90,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 9,
+          "z": 29.41,
+          "w": 9.18,
+          "d": 0.3,
+          "rot": 90,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 16.91,
+          "z": 16.91,
+          "w": 22.37,
+          "d": 0.3,
+          "rot": 45,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 29.41,
+          "z": 9,
+          "w": 9.18,
+          "d": 0.3,
+          "rot": 0,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 42.59,
+          "z": 9,
+          "w": 9.18,
+          "d": 0.3,
+          "rot": 0,
+          "height": 1.6
+        },
+        {
+          "kind": "fence",
+          "x": 55.09,
+          "z": 16.91,
+          "w": 22.37,
+          "d": 0.3,
+          "rot": 315,
+          "height": 1.6
+        },
+        {
+          "kind": "tent",
+          "x": 52.63,
+          "z": 42.89,
+          "r": 2.2,
+          "height": 3
+        },
+        {
+          "kind": "tent",
+          "x": 29.11,
+          "z": 52.63,
+          "r": 2.2,
+          "height": 3
+        },
+        {
+          "kind": "tent",
+          "x": 19.37,
+          "z": 29.11,
+          "r": 2.2,
+          "height": 3
+        },
+        {
+          "kind": "tent",
+          "x": 42.89,
+          "z": 19.37,
+          "r": 2.2,
+          "height": 3
+        },
+        {
+          "kind": "rock",
+          "x": 8,
+          "z": 9,
+          "r": 1.5
+        },
+        {
+          "kind": "rock",
+          "x": 63,
+          "z": 8,
+          "r": 1.2
+        },
+        {
+          "kind": "rock",
+          "x": 9,
+          "z": 63,
+          "r": 1.3
+        },
+        {
+          "kind": "rock",
+          "x": 64,
+          "z": 62,
+          "r": 1.5
+        },
+        {
+          "kind": "rock",
+          "x": 52,
+          "z": 6,
+          "r": 1
+        },
+        {
+          "kind": "rock",
+          "x": 5,
+          "z": 44,
+          "r": 1.1
+        },
+        {
+          "kind": "rock",
+          "x": 44,
+          "z": 66,
+          "r": 1
+        },
+        {
+          "kind": "rock",
+          "x": 67,
+          "z": 27,
+          "r": 1.2
+        }
       ],
       "npcSpots": {
-        "storage": { "x": 26.8, "z": 36.8, "facing": 45 },
-        "william": { "x": 40.95, "z": 31.05, "facing": 135 },
-        "mailbox": { "x": 31.05, "z": 40.95, "facing": -45 },
-        "father_marcelus": { "x": 36, "z": 41.2, "facing": 0 }
+        "storage": {
+          "x": 44.7,
+          "z": 40.74,
+          "facing": 45
+        },
+        "mailbox": {
+          "x": 38.2,
+          "z": 44.42,
+          "facing": 45
+        },
+        "father_marcelus": {
+          "x": 39.96,
+          "z": 43.08,
+          "facing": 45
+        }
       },
       "pointsOfInterest": [
-        { "id": "npc_storage", "x": 28.64, "z": 38.64, "radius": 1.4, "weight": 3, "lookAt": [26.8, 36.8] },
-        { "id": "npc_william", "x": 42.79, "z": 29.21, "radius": 1.4, "weight": 3, "lookAt": [40.95, 31.05] },
-        { "id": "npc_mailbox", "x": 29.21, "z": 42.79, "radius": 1.4, "weight": 3, "lookAt": [31.05, 40.95] },
-        { "id": "npc_father_marcelus", "x": 36, "z": 43, "radius": 1.4, "weight": 3, "lookAt": [36, 41.2] },
-        { "id": "gate_n_inside", "x": 36, "z": 14, "radius": 1.8, "weight": 1, "lookAt": [36, 9] },
-        { "id": "gate_n_outside", "x": 36, "z": 4, "radius": 2, "weight": 1, "lookAt": [36, 36] },
-        { "id": "gate_e_inside", "x": 58, "z": 36, "radius": 1.8, "weight": 1, "lookAt": [63, 36] },
-        { "id": "gate_e_outside", "x": 68, "z": 36, "radius": 2, "weight": 1, "lookAt": [36, 36] },
-        { "id": "gate_s_inside", "x": 36, "z": 58, "radius": 1.8, "weight": 1, "lookAt": [36, 63] },
-        { "id": "gate_s_outside", "x": 36, "z": 68, "radius": 2, "weight": 1, "lookAt": [36, 36] },
-        { "id": "gate_w_inside", "x": 14, "z": 36, "radius": 1.8, "weight": 1, "lookAt": [9, 36] },
-        { "id": "gate_w_outside", "x": 4, "z": 36, "radius": 2, "weight": 1, "lookAt": [36, 36] },
-        { "id": "tent_front_0", "x": 48.56, "z": 41.2, "radius": 1.4, "weight": 1, "lookAt": [52.63, 42.89] },
-        { "id": "tent_front_1", "x": 30.8, "z": 48.56, "radius": 1.4, "weight": 1, "lookAt": [29.11, 52.63] },
-        { "id": "tent_front_2", "x": 23.44, "z": 30.8, "radius": 1.4, "weight": 1, "lookAt": [19.37, 29.11] },
-        { "id": "tent_front_3", "x": 41.2, "z": 23.44, "radius": 1.4, "weight": 1, "lookAt": [42.89, 19.37] },
-        { "id": "tower_base_n", "x": 36, "z": 29.4, "radius": 1.2, "weight": 2, "lookAt": [36, 36] },
-        { "id": "tower_base_s", "x": 36, "z": 42.6, "radius": 1.2, "weight": 2, "lookAt": [36, 36] }
+        {
+          "id": "npc_storage",
+          "x": 45.83,
+          "z": 41.87,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            44.7,
+            40.74
+          ]
+        },
+        {
+          "id": "npc_mailbox",
+          "x": 39.33,
+          "z": 45.55,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            38.2,
+            44.42
+          ]
+        },
+        {
+          "id": "npc_father_marcelus",
+          "x": 41.23,
+          "z": 44.35,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            39.96,
+            43.08
+          ]
+        },
+        {
+          "id": "gate_n_inside",
+          "x": 36,
+          "z": 14,
+          "radius": 1.8,
+          "weight": 1,
+          "lookAt": [
+            36,
+            9
+          ]
+        },
+        {
+          "id": "gate_n_outside",
+          "x": 36,
+          "z": 4,
+          "radius": 2,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "gate_e_inside",
+          "x": 58,
+          "z": 36,
+          "radius": 1.8,
+          "weight": 1,
+          "lookAt": [
+            63,
+            36
+          ]
+        },
+        {
+          "id": "gate_e_outside",
+          "x": 68,
+          "z": 36,
+          "radius": 2,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "gate_s_inside",
+          "x": 36,
+          "z": 58,
+          "radius": 1.8,
+          "weight": 1,
+          "lookAt": [
+            36,
+            63
+          ]
+        },
+        {
+          "id": "gate_s_outside",
+          "x": 36,
+          "z": 68,
+          "radius": 2,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "gate_w_inside",
+          "x": 14,
+          "z": 36,
+          "radius": 1.8,
+          "weight": 1,
+          "lookAt": [
+            9,
+            36
+          ]
+        },
+        {
+          "id": "gate_w_outside",
+          "x": 4,
+          "z": 36,
+          "radius": 2,
+          "weight": 1,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "tent_front_0",
+          "x": 48.56,
+          "z": 41.2,
+          "radius": 1.4,
+          "weight": 1,
+          "lookAt": [
+            52.63,
+            42.89
+          ]
+        },
+        {
+          "id": "tent_front_1",
+          "x": 30.8,
+          "z": 48.56,
+          "radius": 1.4,
+          "weight": 1,
+          "lookAt": [
+            29.11,
+            52.63
+          ]
+        },
+        {
+          "id": "tent_front_2",
+          "x": 23.44,
+          "z": 30.8,
+          "radius": 1.4,
+          "weight": 1,
+          "lookAt": [
+            19.37,
+            29.11
+          ]
+        },
+        {
+          "id": "tent_front_3",
+          "x": 41.2,
+          "z": 23.44,
+          "radius": 1.4,
+          "weight": 1,
+          "lookAt": [
+            42.89,
+            19.37
+          ]
+        },
+        {
+          "id": "tower_base_n",
+          "x": 36,
+          "z": 28.4,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "tower_base_w",
+          "x": 28.4,
+          "z": 36,
+          "radius": 1,
+          "weight": 2,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "tower_inside_c",
+          "x": 36,
+          "z": 36,
+          "radius": 1,
+          "weight": 0.5,
+          "lookAt": [
+            33.9,
+            33.9
+          ]
+        },
+        {
+          "id": "tower_inside_e",
+          "x": 38.4,
+          "z": 34.6,
+          "radius": 0.8,
+          "weight": 0.5,
+          "lookAt": [
+            36,
+            36
+          ]
+        },
+        {
+          "id": "tower_inside_w",
+          "x": 34.6,
+          "z": 38.4,
+          "radius": 0.8,
+          "weight": 0.5,
+          "lookAt": [
+            36,
+            36
+          ]
+        }
       ],
-      "spawn": { "x": 36, "z": 56 }
+      "spawn": {
+        "x": 36,
+        "z": 56
+      }
     }
   ]
 }
