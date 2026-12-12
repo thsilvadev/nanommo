@@ -135,9 +135,80 @@ export function stoneTexture(anisotropy: number): THREE.CanvasTexture {
     // Rain streaks down the faces.
     const x = random() * size, w = 2 + random() * 7;
     const g = ctx.createLinearGradient(0, 0, 0, size * (0.4 + random() * 0.6));
-    g.addColorStop(0, 'rgba(104,98,78,.34)'); g.addColorStop(1, 'rgba(104,98,78,0)');
+    g.addColorStop(0, 'rgba(120,108,80,.15)'); g.addColorStop(1, 'rgba(104,98,78,0)');
     ctx.fillStyle = g; ctx.fillRect(x, 0, w, size);
   }
   grain(ctx, random, 0.07);
   return texture(ctx, anisotropy);
+}
+
+/** Orange brickwork with pale joints: 2 m a side. */
+export const BRICK_TILE_M = 2;
+export function brickTexture(anisotropy: number): THREE.CanvasTexture {
+  const size = 512, courses = 10, bricks = 5, random = stadiumRandom(0xb21c);
+  const ctx = canvas(size, size), w = size / bricks, h = size / courses;
+  ctx.fillStyle = '#e2b48c'; ctx.fillRect(0, 0, size, size);
+  for (let row = 0; row < courses; row++) for (let i = -1; i < bricks; i++) {
+    // The brick cut by the tile's edge is drawn on both sides in one colour.
+    const edge = row % 2 === 1 && (i === -1 || i === bricks - 1);
+    const tone = stadiumRandom(0xb21c + row * 31 + (edge ? 99 : i));
+    ctx.fillStyle = `hsl(${15 + tone() * 7} ${62 + tone() * 12}% ${49 + tone() * 11}%)`;
+    const x = i * w + (row % 2) * (w / 2);
+    ctx.fillRect(x + 3, row * h + 3, w - 6, h - 6);
+    ctx.fillStyle = 'rgba(255,214,170,.28)'; ctx.fillRect(x + 3, row * h + 3, w - 6, 4);
+    ctx.fillStyle = 'rgba(90,30,12,.28)'; ctx.fillRect(x + 3, row * h + h - 8, w - 6, 5);
+  }
+  grain(ctx, random, 0.08);
+  return texture(ctx, anisotropy);
+}
+
+/** Golden thatch, its straws running down the slope (v): 4 m a side. */
+export const THATCH_TILE_M = 4;
+export function thatchTexture(anisotropy: number): THREE.CanvasTexture {
+  const size = 512, random = stadiumRandom(0x7a7c);
+  const ctx = canvas(size, size);
+  ctx.fillStyle = '#e0a648'; ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 5200; i++) {
+    const x = random() * size, y = random() * size, length = 40 + random() * 120, lean = (random() - 0.5) * 8;
+    ctx.strokeStyle = `hsla(${32 + random() * 12} ${62 + random() * 20}% ${30 + random() * 46}% / .5)`;
+    ctx.lineWidth = 0.8 + random() * 2;
+    for (const oy of [0, y + length > size ? -size : 0]) { ctx.beginPath(); ctx.moveTo(x, y + oy); ctx.lineTo(x + lean, y + oy + length); ctx.stroke(); }
+  }
+  return texture(ctx, anisotropy);
+}
+
+/** The board over the hall: the game's name in heavy ink on weathered white. */
+export function signTexture(anisotropy: number): THREE.CanvasTexture {
+  const width = 1024, height = 208, random = stadiumRandom(0x5167);
+  const ctx = canvas(width, height);
+  ctx.fillStyle = '#f3efe4'; ctx.fillRect(0, 0, width, height);
+  for (let i = 0; i < 40; i++) blotch(ctx, random() * width, random() * height, 20 + random() * 90, '150,132,104', 0.12);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '900 150px Georgia, "Times New Roman", serif';
+  ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = '#20191d'; ctx.lineWidth = 9;
+  ctx.strokeText('IDLE LORDS', width / 2, height / 2 + 8, width - 90);
+  ctx.fillText('IDLE LORDS', width / 2, height / 2 + 8, width - 90);
+  // Dry brush: the ink breaks up in thin scratches.
+  for (let i = 0; i < 60; i++) {
+    ctx.strokeStyle = `rgba(243,239,228,${0.25 + random() * 0.4})`; ctx.lineWidth = 0.8 + random() * 1.6;
+    const x = random() * width, y = random() * height;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20 + random() * 60, y + (random() - 0.5) * 12); ctx.stroke();
+  }
+  return texture(ctx, anisotropy, false);
+}
+
+/** The gate's medallion: crossed swords on red. */
+export function emblemTexture(anisotropy: number): THREE.CanvasTexture {
+  const size = 256, ctx = canvas(size, size);
+  ctx.fillStyle = '#f5f1e6'; ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#c62f24'; ctx.beginPath(); ctx.arc(size / 2, size / 2, 108, 0, Math.PI * 2); ctx.fill();
+  for (const side of [1, -1]) {
+    ctx.save();
+    ctx.translate(size / 2, size / 2); ctx.rotate((side * Math.PI) / 4);
+    ctx.fillStyle = '#fbf7ea';
+    ctx.beginPath(); ctx.moveTo(-9, 40); ctx.lineTo(-9, -74); ctx.lineTo(0, -92); ctx.lineTo(9, -74); ctx.lineTo(9, 40); ctx.closePath(); ctx.fill();
+    ctx.fillRect(-27, 40, 54, 11); ctx.fillRect(-6, 51, 12, 30);
+    ctx.restore();
+  }
+  return texture(ctx, anisotropy, false);
 }

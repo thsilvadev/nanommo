@@ -19,13 +19,14 @@ describe('TournamentStadium', () => {
 
   it('keeps everything that stands up off the ring', () => {
     const p = new THREE.Vector3();
+    stadium.group.updateMatrixWorld(true);
     stadium.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.name === 'arena:dome') return;
       const position = m.geometry.getAttribute('position');
       if ((m as THREE.InstancedMesh).isInstancedMesh) return;
       for (let i = 0; i < position.count; i++) {
-        p.fromBufferAttribute(position, i);
+        p.fromBufferAttribute(position, i).applyMatrix4(m.matrixWorld);
         if (Math.abs(p.x) < RING_HALF_M - 0.2 && Math.abs(p.z) < RING_HALF_M - 0.2 && p.y > 0.001) fail(`${m.name} stands on the ring at ${p.toArray()}`);
       }
     });
@@ -42,7 +43,7 @@ describe('TournamentStadium', () => {
       material.addEventListener('dispose', () => released.push(`${m.name}:material`));
       material.map?.addEventListener('dispose', () => released.push(`${m.name}:map`));
     });
-    const meshes = ['ring', 'lawn', 'stone'].flatMap((name) => ['geometry', 'material', 'map'].map((part) => `arena:stadium:${name}:${part}`));
+    const meshes = ['ring', 'lawn', 'stone', 'brick', 'thatch', 'sign', 'emblem'].flatMap((name) => ['geometry', 'material', 'map'].map((part) => `arena:stadium:${name}:${part}`));
     stadium.dispose();
     for (const expected of meshes) expect(released).toContain(expected);
   });

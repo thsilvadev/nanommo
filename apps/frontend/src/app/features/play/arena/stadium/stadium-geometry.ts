@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { LAWN_Y, RING_HALF_M, stadiumRandom } from './stadium-layout';
 
 /** Which texture a part wears ('plain': its vertex colours only). */
-export type StadiumMaterial = 'stone' | 'lawn' | 'ring' | 'plain';
+export type StadiumMaterial = 'stone' | 'lawn' | 'ring' | 'brick' | 'thatch' | 'plain';
 
 /** Parts of the stadium, by material. */
 export class StadiumParts {
@@ -62,7 +62,7 @@ export function box(w: number, h: number, d: number, x: number, y: number, z: nu
 export function buildRing(parts: StadiumParts): void {
   const side = RING_HALF_M * 2;
   const floor = new THREE.PlaneGeometry(side, side);
-  parts.add('ring', tinted(floor.rotateX(-Math.PI / 2), '#ffffff'));
+  parts.add('ring', tinted(floor.rotateX(-Math.PI / 2), '#fffaf0'));
   parts.add('stone',
     box(side + 0.3, 0.34, side + 0.3, 0, -0.35, 0, { color: '#eee6d2', tile: 2.4 }),
     box(side - 0.1, -LAWN_Y - 0.3, side - 0.1, 0, LAWN_Y, 0, { color: '#b8ad94', tile: 2.4, foot: 0.6 }));

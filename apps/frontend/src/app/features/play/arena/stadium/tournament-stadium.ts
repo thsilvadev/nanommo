@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { arenaSkyDome } from '../arena-scenery';
 import { StadiumParts, buildLawn, buildRing, buildRubble, type StadiumMaterial } from './stadium-geometry';
-import { LAWN_TILE_M, lawnTexture, ringTexture, stoneTexture } from './stadium-textures';
+import { BOARD_AT, buildBackWall, buildGate, buildHall } from './stadium-buildings';
+import { BACK_WALL_Z, LAWN_Y } from './stadium-layout';
+import { LAWN_TILE_M, brickTexture, emblemTexture, lawnTexture, ringTexture, signTexture, stoneTexture, thatchTexture } from './stadium-textures';
 
 /** Clear colour: the sky's haze, also what shows where nothing is drawn. */
 export const STADIUM_BACKGROUND = '#a8d8f4';
@@ -28,9 +30,13 @@ export class TournamentStadium {
     buildLawn(parts, LAWN_TILE_M);
     buildRing(parts);
     buildRubble(parts);
+    buildBackWall(parts);
+    buildGate(parts);
+    buildHall(parts);
 
     const maps: Partial<Record<StadiumMaterial, THREE.Texture>> = {
       ring: ringTexture(anisotropy), lawn: lawnTexture(anisotropy), stone: stoneTexture(anisotropy),
+      brick: brickTexture(anisotropy), thatch: thatchTexture(anisotropy),
     };
     this.textures.push(...Object.values(maps));
     for (const [key, geometry] of parts.merge()) {
@@ -43,6 +49,9 @@ export class TournamentStadium {
       this.group.add(mesh);
     }
 
+    this.picture('sign', signTexture(anisotropy), new THREE.PlaneGeometry(15.8, 3.2), 0, BOARD_AT.y, BOARD_AT.z);
+    this.picture('emblem', emblemTexture(anisotropy), new THREE.CircleGeometry(1.05, 32), 0, LAWN_Y + 1.75, BACK_WALL_Z + 2.55);
+
     const sky = arenaSkyDome({ zenith: '#0f63d8', mid: '#3f9cf0', horizon: '#a8d8f4', below: '#a6d488', spread: 0.4, clouds: 0.75, cloudColor: '#ffffff' }, this.time);
     this.geometries.push(sky.geometry); this.materials.push(sky.material);
     this.group.add(sky);
@@ -53,6 +62,16 @@ export class TournamentStadium {
     this.sun.shadow.normalBias = 0.06;
     Object.assign(this.sun.shadow.camera, { left: -52, right: 52, top: 46, bottom: -46, near: 10, far: 170 });
     this.group.add(this.sun, this.sun.target, this.hemi);
+  }
+
+  /** A painted board facing the spectator. */
+  private picture(name: string, map: THREE.Texture, geometry: THREE.BufferGeometry, x: number, y: number, z: number): void {
+    const material = new THREE.MeshLambertMaterial({ map });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = `arena:stadium:${name}`;
+    mesh.position.set(x, y, z);
+    this.geometries.push(geometry); this.materials.push(material); this.textures.push(map);
+    this.group.add(mesh);
   }
 
   update(nowMs: number): void {

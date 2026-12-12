@@ -8,7 +8,7 @@ import { STAND_X } from './stadium-layout';
 
 export const STADIUM_PITCH_DEG = 20;
 /** How far below the middle of the picture the look point sits (fraction of half its height). */
-export const STADIUM_LENS_SHIFT = 0.2;
+export const STADIUM_LENS_SHIFT = 0.23;
 /** Never closer than this: the ring, the stands and the hall stay in the picture. */
 const MIN_DISTANCE_M = 27, MAX_DISTANCE_M = 90;
 /** Rows a team may start on, always in frame (cells outside them open the frame up). */
