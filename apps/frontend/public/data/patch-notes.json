@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.61",
+    "date": "2026-12-12T20:35:37.874Z",
+    "pr": 16,
+    "notes": {
+      "title": {
+        "pt": "Torneios: novo estádio, chave ao vivo e mais",
+        "en": "Tournaments: new stadium, live bracket and more"
+      },
+      "body": {
+        "pt": "Agora você pode assistir aos torneios em um novo estádio.\n\n- **Ringue de pedra:** as lutas acontecem sob o céu aberto, com gramado, palmeiras, velas, mar e cidade ao fundo, salão de palha, portão e a placa Idle Lords.\n- **Arquibancadas cheias:** cerca de 2.400 espectadores torcem dos dois lados.\n- **Prévia dos times:** veja os times antes da luta.\n- **Chave ao vivo:** acompanhe a chave do torneio conforme ela muda.\n- **Emblemas:** os emblemas dos lutadores agora estão alinhados e aparecem nos torneios.\n- **Câmera:** o enquadramento da luta fica livre do chat.\n- **Menu:** Torneio ficou mais fácil de distinguir, e a Loja de Cash ficou mais suave.",
+        "en": "You can now watch tournaments in a new stadium.\n\n- **Stone ring:** fights take place under an open sky, with grass, palms, sails, a sea and city backdrop, a thatched hall, a gate and the Idle Lords sign.\n- **Packed stands:** about 2,400 spectators cheer from both sides.\n- **Team previews:** see the teams before the fight.\n- **Live bracket:** follow the tournament bracket as it changes.\n- **Emblems:** fighter emblems are now aligned and shown in tournaments.\n- **Camera:** the fight is framed so it stays clear of the chat.\n- **Menu:** Tournament is easier to tell apart, and the Cash Shop is softened."
+      }
+    }
+  },
+  {
     "version": "0.2.60",
     "date": "2026-12-12T19:01:11.858Z",
     "pr": 15,
