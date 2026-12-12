@@ -1,6 +1,6 @@
 /**
  * The battle arena scene: one WebGLRenderer, the scenery, one view per combatant,
- * flying arrows and hit sparks. It draws what a frame source returns for `now`
+ * the visual effects (vfx/). It draws what a frame source returns for `now`
  * (the pure projection: arena-phase / arena-actions) and computes nothing about
  * the battle itself. Loaded on demand (three.js stays out of the initial bundle).
  */
@@ -8,15 +8,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/appearance-catalog';
-import { buildArrow } from '../../../shared/character-viewer/bow-shot';
 import { MonsterModel } from '../../../shared/monster-viewer/monster-model';
 import { TownCharacterFactory } from '../town-scene/town-character';
-import type { ArenaActorFrame } from './arena-actions';
 import { ArenaActorView, type ArenaActorVisual } from './arena-actor-views';
 import { ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, cellToWorld, frameCells, orbitCamera, zoomedFrame } from './arena-camera';
 import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
 import { ArenaScenery, arenaLight } from './arena-scenery';
+import { VfxLayer } from './vfx/vfx-layer';
+import { emitVfx, type VfxBody } from './vfx/vfx-quads';
 
 export type { ArenaActorVisual } from './arena-actor-views';
 export interface ArenaFrameInput { scene: ArenaSceneFrame; visuals: Map<string, ArenaActorVisual>; region: ArenaRegionId }
@@ -55,9 +55,6 @@ export interface ArenaRuntimeInit { assetBase: string; catalogUrl?: string; plai
 const MAX_PIXEL_RATIO = 1.5;
 /** Camera follow time constant (≈ 95 % of the way in 3×). */
 const CAMERA_FOLLOW_MS = 260;
-const SPARK_MS = 250;
-/** The arrow mesh is life-size (0.72 m); from the broadcast camera it needs to read. */
-const ARROW_SCALE = 2.2;
 /** Clear colour behind the painted sky (regions without painted layers set their own, arenaLight). */
 const ARENA_SKY_COLOR = '#9fc8ec';
 
@@ -78,9 +75,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.2);
   private litRegion: string | null = null;
   private readonly views = new Map<string, ArenaActorView>();
-  private readonly arrows: THREE.Object3D[] = [];
-  private readonly sparks: THREE.Sprite[] = [];
-  private readonly sparkMaterial: THREE.SpriteMaterial;
+  private readonly vfx = new VfxLayer();
   private readonly anchors = new Map<string, ArenaAnchor>();
   private readonly cleanups: Array<() => void> = [];
   private source: ArenaFrameSource | null = null;
@@ -123,7 +118,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       this.scenery = new ArenaScenery(this.renderer.capabilities.getMaxAnisotropy());
       this.scene.add(this.scenery.group);
     }
-    this.sparkMaterial = new THREE.SpriteMaterial({ map: sparkTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.scene.add(this.vfx.group);
 
     const resize = new ResizeObserver(() => this.resize());
     resize.observe(host);
@@ -198,8 +193,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.stopLoop();
     for (const view of this.views.values()) view.dispose();
     this.views.clear();
-    for (const a of this.arrows) a.removeFromParent();
-    this.sparkMaterial.dispose();
+    this.vfx.dispose();
     this.scenery?.dispose();
     this.floor?.geometry.dispose();
     this.floor?.material.dispose();
@@ -247,47 +241,26 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     }
     for (const [id, view] of this.views) if (!seen.has(id)) { view.dispose(); this.views.delete(id); }
 
-    this.updateArrows(scene.frame.actors, nowMs);
-    this.updateSparks(scene, nowMs);
     this.updateCamera(scene, dtMs);
+    this.updateVfx(scene, nowMs);
     // The scenery follows the camera along x (the party travels right battle after battle).
     this.scenery?.update(scene.scroll, dtMs, nowMs, this.cam.at.x, (this.view.yawDeg * Math.PI) / 180);
   }
 
-  private updateArrows(actors: ArenaActorFrame[], nowMs: number): void {
-    const flying = actors.filter((a) => a.projectile && nowMs >= a.projectile.launchAtMs && nowMs < a.projectile.hitAtMs);
-    while (this.arrows.length < flying.length) { const arrow = buildArrow(); arrow.scale.setScalar(ARROW_SCALE); this.arrows.push(arrow); this.scene.add(arrow); }
-    this.arrows.forEach((arrow, i) => {
-      const shooter = flying[i];
-      arrow.visible = !!shooter;
-      if (!shooter) return;
-      const from = this.views.get(shooter.projectile!.fromId), to = this.views.get(shooter.projectile!.toId);
-      if (!from || !to) { arrow.visible = false; return; }
-      const f = (nowMs - shooter.projectile!.launchAtMs) / (shooter.projectile!.hitAtMs - shooter.projectile!.launchAtMs);
-      const a = from.object3d.position.clone().setY(from.headHeight() * 0.72);
-      const b = to.object3d.position.clone().setY(to.aimHeight());
-      const pos = a.clone().lerp(b, f);
-      pos.y += Math.sin(f * Math.PI) * 0.8;
-      const ahead = a.clone().lerp(b, Math.min(1, f + 0.02)); ahead.y += Math.sin(Math.min(1, f + 0.02) * Math.PI) * 0.8;
-      arrow.position.copy(pos);
-      arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ahead.sub(pos).normalize());
+  /** Effects of this instant, placed on the bodies as they were just drawn (after the camera: quads face it). */
+  private updateVfx(scene: ArenaSceneFrame, nowMs: number): void {
+    const facing = new Map(scene.frame.actors.map((a) => [a.id, a.facing]));
+    const frame = emitVfx({
+      cues: scene.frame.vfx, actors: scene.frame.actors, nowMs,
+      world: {
+        body: (id): VfxBody | null => {
+          const view = this.views.get(id);
+          return view ? { hands: view.visual.kind === 'character', x: view.object3d.position.x, z: view.object3d.position.z, facing: facing.get(id) ?? 1, feet: view.feetHeight(), head: view.headHeight(), aim: view.aimHeight() } : null;
+        },
+        cell: (cell) => cellToWorld({ row: cell.row, column: cell.column + scene.origin }),
+      },
     });
-  }
-
-  /** A short white burst on every hit (numbers and the flash come from the same feedback). */
-  private updateSparks(scene: ArenaSceneFrame, nowMs: number): void {
-    const live = scene.frame.feedback.filter((f) => f.style !== 'heal' && f.style !== 'miss' && nowMs - f.atMs < SPARK_MS);
-    while (this.sparks.length < live.length) { const s = new THREE.Sprite(this.sparkMaterial); s.renderOrder = 25; this.sparks.push(s); this.scene.add(s); }
-    this.sparks.forEach((spark, i) => {
-      const hit = live[i];
-      const view = hit ? this.views.get(hit.targetId) : null;
-      spark.visible = !!view;
-      if (!view || !hit) return;
-      const f = (nowMs - hit.atMs) / SPARK_MS;
-      spark.position.copy(view.object3d.position).setY(view.aimHeight());
-      spark.scale.setScalar(0.4 + f * 1.4);
-      spark.material.opacity = 1 - f;
-    });
+    this.vfx.update(frame, this.camera);
   }
 
   private updateCamera(scene: ArenaSceneFrame, dtMs: number): void {
@@ -329,15 +302,4 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       this.anchors.set(id, { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible });
     }
   }
-}
-
-let spark: THREE.CanvasTexture | null = null;
-function sparkTexture(): THREE.CanvasTexture {
-  if (spark) return spark;
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d')!; const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.35, 'rgba(255,240,200,0.7)'); grad.addColorStop(1, 'rgba(255,200,120,0)');
-  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-  spark = new THREE.CanvasTexture(c);
-  return spark;
 }

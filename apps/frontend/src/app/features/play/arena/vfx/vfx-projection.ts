@@ -1,0 +1,249 @@
+/**
+ * Battle log → the visual effects alive at `now`. Pure, like the rest of the arena projection:
+ * every cue (what, from whom, to whom, from when to when) is worked out once per battle, so
+ * opening the arena mid-fight shows the right thing. The log is known ahead, so what flies is
+ * launched early and lands exactly on the event that deals the damage.
+ */
+import type { ArenaBattle, ArenaCell, ArenaEvent } from '../arena.types';
+import {
+  ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, REFLECT_VFX, SKILL_VFX, STOLEN_TRAVEL,
+  VFX_DRINK_MS, VFX_IMPACT_MS, VFX_TRAVEL_MS, VFX_WARN_MS, basicAttackVfx, itemVfx, skillVfx, statusVfx,
+  type VfxColor, type VfxPiece, type VfxRecipe, type VfxSocket, type VfxTravel,
+} from './vfx-recipes';
+
+/** Where an effect starts or ends: an actor (followed as it moves), or a fixed cell of the engine's grid. */
+export interface VfxAnchor { actorId: string | null; cell: ArenaCell | null }
+interface CueBase {
+  key: string; startMs: number; endMs: number; from: VfxAnchor; to: VfxAnchor; seed: number; color: VfxColor;
+}
+export type VfxCue = CueBase & (
+  | { type: 'piece'; piece: VfxPiece; socket: VfxSocket; casting: boolean }
+  /** `power` 0..1: extra glow (Fearless Focus). `miss`: flies past the target. */
+  | { type: 'travel'; travel: VfxTravel; hitMs: number; miss: boolean; power: number }
+  /** Cells about to be hit. */
+  | { type: 'warn'; cells: ArenaCell[] }
+);
+
+const GRID = 10;
+const BUCKET_MS = 500;
+interface VfxIndex { startAtMs: number; buckets: Map<number, VfxCue[]> }
+const indices = new WeakMap<ArenaBattle, VfxIndex>();
+
+/** Every effect on screen at `now`, in log order. */
+export function vfxAt(battle: ArenaBattle, nowMs: number): VfxCue[] {
+  const index = indexOf(battle);
+  const bucket = index.buckets.get(Math.floor((nowMs - index.startAtMs) / BUCKET_MS));
+  return bucket ? bucket.filter((c) => c.startMs <= nowMs && nowMs < c.endMs) : [];
+}
+
+/** How long before its hit this actor's basic attack leaves the hand (0: melee). */
+export function basicAttackLeadMs(actor: { attackStyle: 'melee' | 'bow'; monsterId: string | null }): number {
+  const travel = basicAttackVfx(actor).travel;
+  return travel ? travel.ms ?? VFX_TRAVEL_MS : 0;
+}
+
+/** The cells of the engine's grid within `radius` of `center` (an area skill's reach). */
+export function areaCells(center: ArenaCell, radius: number): ArenaCell[] {
+  const out: ArenaCell[] = [];
+  for (let row = center.row - radius; row <= center.row + radius; row++) for (let column = center.column - radius; column <= center.column + radius; column++) {
+    if (row >= 0 && row < GRID && column >= 0 && column < GRID) out.push({ row, column });
+  }
+  return out;
+}
+
+/** A stable number for a text: the only source of variety (never Math.random). */
+export function vfxSeed(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+const SOCKET: Partial<Record<VfxPiece['kind'], VfxSocket>> = { gather: 'hand', sweep: 'body', ground: 'feet', beam: 'feet', icon: 'head' };
+const DURATION: Partial<Record<VfxPiece['kind'], number>> = { flash: 250, slash: 260, bolt: 260, sweep: 420 };
+
+interface OpenCast { startMs: number; skillId: string; targetId: string | null; resolvesAtMs: number | null }
+
+function indexOf(battle: ArenaBattle): VfxIndex {
+  let index = indices.get(battle);
+  if (!index) { index = build(battle); indices.set(battle, index); }
+  return index;
+}
+
+function build(battle: ArenaBattle): VfxIndex {
+  const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
+  const cues: VfxCue[] = [];
+  const actors = new Map(battle.actors.map((a) => [a.id, a]));
+  const cells = new Map<string, ArenaCell>(battle.actors.map((a) => [a.id, { ...a.start }]));
+  const absorb = new Map<string, number>();
+  const open = new Map<string, OpenCast>();
+  const lastAct = new Map<string, number>();
+  /** Where someone pushed (or who blinked away) on this tick was standing before. */
+  let pushedTick = -1; const pushedFrom = new Map<string, ArenaCell>();
+  const fleeMs = battle.flee?.atMs ?? Infinity;
+
+  const anchor = (id: string | null, cell: ArenaCell | null = null): VfxAnchor => ({ actorId: id, cell });
+  const add = (cue: VfxCue) => { if (cue.endMs > cue.startMs && cue.startMs < fleeMs) cues.push(cue); };
+  const pieces = (list: readonly VfxPiece[] | undefined, color: VfxColor, key: string, atMs: number, to: VfxAnchor, from: VfxAnchor, window?: { endMs: number }) => {
+    list?.forEach((piece, i) => {
+      const startMs = atMs + (window ? 0 : piece.delay ?? 0);
+      add({
+        type: 'piece', key: `${key}:${i}`, piece, socket: piece.at ?? SOCKET[piece.kind] ?? 'body', color: piece.color ?? color, casting: !!window,
+        startMs, endMs: window ? window.endMs : startMs + (piece.ms ?? DURATION[piece.kind] ?? VFX_IMPACT_MS), from, to, seed: vfxSeed(`${battle.id}:${key}:${i}`),
+      });
+    });
+  };
+  const travel = (spec: VfxTravel, color: VfxColor, key: string, hitMs: number, notBefore: number, from: VfxAnchor, to: VfxAnchor, opts: { miss?: boolean; power?: number } = {}): number => {
+    const startMs = Math.max(hitMs - (spec.ms ?? VFX_TRAVEL_MS), Math.min(notBefore, hitMs));
+    // A miss flies on past the target for as long as it took to cross one more cell or so.
+    add({ type: 'travel', key, travel: spec, color: spec.color ?? color, startMs, hitMs, endMs: hitMs + (opts.miss ? 180 : 0), from, to, seed: vfxSeed(`${battle.id}:${key}`), miss: !!opts.miss, power: opts.power ?? 0 });
+    return startMs;
+  };
+  const warn = (recipe: VfxRecipe, key: string, castStartMs: number, hitMs: number, center: ArenaCell) => {
+    if (recipe.area) add({ type: 'warn', key, cells: areaCells(center, recipe.area.radius), color: recipe.color, startMs: Math.max(castStartMs, hitMs - VFX_WARN_MS), endMs: hitMs, from: anchor(null, center), to: anchor(null, center), seed: vfxSeed(key) });
+  };
+
+  battle.events.forEach((e: ArenaEvent, n) => {
+    const t = timeOf(e.tick), id = e.actorId, p = e.payload ?? {};
+    const targetId = e.targetIds[0] ?? null;
+    const skillId = String(p['skillId'] ?? '');
+    if (pushedTick !== e.tick) { pushedTick = e.tick; pushedFrom.clear(); }
+    if (e.action === 'move' && p['reason'] === 'push' && targetId && p['from']) pushedFrom.set(targetId, p['from']);
+    if (e.action === 'move' && p['reason'] === 'blinkstrike' && p['from']) pushedFrom.set(id, p['from']);
+    // The log states where everyone is after the event; a pushed target was hit where it stood before.
+    if (e.actorStates) for (const [who, s] of Object.entries(e.actorStates)) if (s.position) cells.set(who, s.position);
+    const hitAt = (who: string | null): VfxAnchor => anchor(who, who ? pushedFrom.get(who) ?? null : null);
+    const cellOf = (who: string | null): ArenaCell => (who ? pushedFrom.get(who) ?? cells.get(who) : null) ?? { row: 5, column: 5 };
+    const self = anchor(id), to = hitAt(targetId ?? id);
+    const key = `${n}`;
+    const before = lastAct.get(id) ?? battle.startAtMs;
+
+    switch (e.action) {
+      case 'cast_start': {
+        // A cast left open by a death is closed by `ko`; the resolve tick is announced.
+        const resolves = Number(p['resolvesAtTick']);
+        open.set(id, { startMs: t, skillId, targetId, resolvesAtMs: Number.isFinite(resolves) ? timeOf(resolves) : null });
+        break;
+      }
+      case 'cast_fizzle': {
+        const cast = open.get(id); open.delete(id);
+        if (cast) pieces(skillVfx(cast.skillId).cast, skillVfx(cast.skillId).color, `${key}c`, cast.startMs, self, self, { endMs: t });
+        pieces(FIZZLE_VFX, 'smoke', `${key}f`, t, self, self);
+        lastAct.set(id, t);
+        break;
+      }
+      case 'ko': {
+        const cast = open.get(id); open.delete(id);
+        if (cast) pieces(skillVfx(cast.skillId).cast, skillVfx(cast.skillId).color, `${key}c`, cast.startMs, self, self, { endMs: t });
+        break;
+      }
+      case 'use_skill': {
+        const recipe = skillVfx(skillId);
+        const cast = open.get(id); open.delete(id);
+        const castStart = cast && cast.skillId === skillId && cast.startMs < t ? cast.startMs : null;
+        let released = t;
+        if (recipe.travel && targetId && targetId !== id) released = travel(recipe.travel, recipe.color, `${key}t`, t, castStart ?? before, self, to);
+        if (castStart !== null) pieces(recipe.cast, recipe.color, `${key}c`, castStart, self, self, { endMs: released });
+        if (recipe.area) {
+          const center = cellOf(recipe.area.center === 'target' ? targetId : id);
+          warn(recipe, `${key}w`, castStart ?? t, t, center);
+          areaCells(center, recipe.area.radius).forEach((cell, i) => pieces(recipe.area!.pieces, recipe.color, `${key}a${i}`, t, anchor(null, cell), self));
+        }
+        pieces(recipe.self, recipe.color, `${key}s`, t, hitAt(id), self);
+        pieces(recipe.impact, recipe.color, `${key}i`, t, to, self);
+        if (recipe.travel?.returns && targetId) goBack(recipe.travel, recipe.color, `${key}r`, t, targetId, id);
+        lastAct.set(id, t);
+        break;
+      }
+      case 'splash': {
+        const recipe = skillVfx(skillId);
+        pieces(recipe.splash ?? recipe.impact, recipe.color, `${key}i`, t, to, self);
+        break;
+      }
+      case 'attack': {
+        const actor = actors.get(id);
+        if (!actor) break;
+        const recipe = basicAttackVfx(actor);
+        const miss = p['hit'] === false;
+        if (recipe.travel && targetId) {
+          const from = cellOf(id), target = cellOf(targetId);
+          const gap = Math.max(Math.abs(from.row - target.row), Math.abs(from.column - target.column)) - 1;
+          travel(recipe.travel, recipe.color, `${key}t`, t, before, self, to, { miss, power: actor.passives?.includes('fearless_focus') ? Math.min(1, 0.35 + gap * 0.08) : 0 });
+        }
+        const crit = p['crit'] === true;
+        const double = Array.isArray(p['damageComponents']) && p['damageComponents'].length > 1;
+        if (!miss) pieces(double ? SKILL_VFX['double_strike'].impact : recipe.impact, crit ? 'crit' : recipe.color, `${key}i`, t, to, self);
+        else if (!recipe.travel) pieces(recipe.impact?.filter((x) => x.kind === 'slash'), recipe.color, `${key}i`, t, to, self);
+        if (crit && !miss) pieces([{ kind: 'flash', size: 2.2, ms: 180 }, { kind: 'burst', tile: 'spark', n: 8, size: 0.4, spread: 1.4 }], 'crit', `${key}x`, t, to, self);
+        lastAct.set(id, t);
+        break;
+      }
+      case 'use_item': {
+        const recipe = itemVfx(String(p['itemId'] ?? ''));
+        const thrown = !!targetId && targetId !== id;
+        if (recipe.none) break;
+        if (thrown) { travel(BOTTLE_TRAVEL, recipe.color, `${key}t`, t, before, self, to); pieces([BOTTLE_BREAK], recipe.color, `${key}b`, t, to, self); }
+        else pieces([BOTTLE_DRINK], recipe.color, `${key}b`, Math.max(battle.startAtMs, t - VFX_DRINK_MS), self, self, { endMs: t });
+        pieces(recipe.impact, recipe.color, `${key}i`, t, to, self);
+        break;
+      }
+      case 'status_apply': {
+        // Passives have no event of their own: the status they apply is their moment.
+        const recipe = SKILL_VFX[String(p['sourceSkillId'] ?? '')];
+        if (recipe?.proc) pieces(recipe.proc, recipe.color, `${key}p`, t, to, self);
+        break;
+      }
+      case 'status_tick': case 'status_damage': {
+        const status = statusVfx(String(p['statusId'] ?? ''));
+        if (status && Number(p['damage'] ?? 0) > 0) pieces(status.tick, status.color, `${key}d`, t, to, to);
+        break;
+      }
+      case 'status_expire': {
+        const status = statusVfx(String(p['statusId'] ?? ''));
+        if (status) pieces(status.end, status.color, `${key}e`, t, to, to);
+        break;
+      }
+      case 'reflect': {
+        const color = ['magic', 'magical'].includes(String(p['damageType'])) ? REFLECT_VFX.magic : REFLECT_VFX.physical;
+        pieces([{ kind: 'bolt' }, { kind: 'burst', tile: 'spark', n: 6, size: 0.3, spread: 0.9 }], color, `${key}r`, t, to, self);
+        break;
+      }
+      case 'item_stolen': if (targetId) goBack(STOLEN_TRAVEL, 'earth', `${key}l`, t, targetId, id); break;
+      case 'sp_refund': pieces(SKILL_VFX['arcane_dynamo'].self, SKILL_VFX['arcane_dynamo'].color, `${key}s`, t, self, self); break;
+      case 'tournament_lightning': pieces(LIGHTNING_VFX, 'moon', `${key}z`, t, to, to); break;
+    }
+
+    // The barrier soaking up a hit (its remaining absorption went down).
+    if (e.actorStates) for (const [who, s] of Object.entries(e.actorStates)) {
+      const barrier = s.statusEffects?.find((x) => (x.type ?? x.id) === 'magic_barrier') as { absorbRemaining?: number } | undefined;
+      const left = barrier ? Number(barrier.absorbRemaining ?? 0) : null;
+      const had = absorb.get(who);
+      if (left !== null && had !== undefined && left < had) pieces(ABSORB_VFX, 'sp', `${key}b${who}`, t, anchor(who), anchor(who));
+      if (left === null) absorb.delete(who); else absorb.set(who, left);
+    }
+  });
+
+  // Still casting at the end of what is known (the tournament hides the future): the preparation only.
+  for (const [id, cast] of open) {
+    if (cast.resolvesAtMs === null) continue;
+    const recipe = skillVfx(cast.skillId);
+    const released = Math.max(cast.startMs, cast.resolvesAtMs - (recipe.travel && cast.targetId !== id ? recipe.travel.ms ?? VFX_TRAVEL_MS : 0));
+    pieces(recipe.cast, recipe.color, `open${id}`, cast.startMs, anchor(id), anchor(id), { endMs: released });
+    if (recipe.area) warn(recipe, `openw${id}`, cast.startMs, cast.resolvesAtMs, cells.get((recipe.area.center === 'target' ? cast.targetId : id) ?? id) ?? { row: 5, column: 5 });
+  }
+
+  const buckets = new Map<number, VfxCue[]>();
+  for (const cue of cues) {
+    const last = Math.floor((cue.endMs - 1 - battle.startAtMs) / BUCKET_MS);
+    for (let b = Math.floor((cue.startMs - battle.startAtMs) / BUCKET_MS); b <= last; b++) {
+      const bucket = buckets.get(b);
+      if (bucket) bucket.push(cue); else buckets.set(b, [cue]);
+    }
+  }
+  return { startAtMs: battle.startAtMs, buckets };
+
+  /** Something flying from the target back to the caster, after the hit. */
+  function goBack(spec: VfxTravel, color: VfxColor, key: string, atMs: number, fromId: string, toId: string): void {
+    const ms = spec.ms ?? VFX_TRAVEL_MS;
+    add({ type: 'travel', key, travel: spec, color: spec.color ?? color, startMs: atMs, hitMs: atMs + ms, endMs: atMs + ms, from: anchor(fromId), to: anchor(toId), seed: vfxSeed(key), miss: false, power: 0 });
+  }
+}

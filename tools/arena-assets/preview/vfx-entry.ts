@@ -1,0 +1,145 @@
+// Visual-effects bench (bundled by vfx-bench.mjs): the real arena runtime playing one hand-written
+// battle per recipe, so any effect can be seen without hunting the monster that uses it.
+import { defaultAppearance } from '@nanommo/shared';
+import { createArenaRuntime, type ArenaActorVisual, type ArenaRuntimeHandle } from '../../../apps/frontend/src/app/features/play/arena/arena-runtime';
+import { arenaScene } from '../../../apps/frontend/src/app/features/play/arena/arena-phase';
+import type { ArenaActorDef, ArenaBattle, ArenaCharacterLook, ArenaEvent } from '../../../apps/frontend/src/app/features/play/arena/arena.types';
+import { BASIC_ATTACK_VFX, ITEM_VFX, SKILL_VFX, STATUS_VFX } from '../../../apps/frontend/src/app/features/play/arena/vfx/vfx-recipes';
+import monstersJson from '../../../monsters.json';
+
+const look = (over: Partial<ArenaCharacterLook>): ArenaCharacterLook => ({ sex: 'male', heightCm: 182, appearance: { ...defaultAppearance(), hair: 1 }, dominantHand: 'right', equipment: {}, refinement: null, mainHandType: null, offHandType: null, ...over });
+const body = { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', shoes: 'equip_shoes_holy_t4' };
+const robe = { head: 'equip_head_magic_t2', body: 'equip_body_magic_t2' };
+const LOOKS: Record<string, ArenaCharacterLook> = {
+  sword: look({ equipment: { ...body, mainHand: 'equip_sword_t3', offHand: 'equip_shield_t2' }, mainHandType: 'sword', offHandType: 'shield' }),
+  greatsword: look({ equipment: { ...body, mainHand: 'equip_greatsword_t3' }, mainHandType: 'greatsword' }),
+  dagger: look({ equipment: { ...body, mainHand: 'equip_dagger_t2', offHand: 'equip_dagger_t2' }, mainHandType: 'dagger', offHandType: 'dagger' }),
+  bow: look({ equipment: { ...body, mainHand: 'equip_bow_t2' }, mainHandType: 'bow' }),
+  staff: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_staff_t2' }, mainHandType: 'staff' }),
+  rod: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_rod_t2' }, mainHandType: 'rod' }),
+};
+const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
+const monsters = (monstersJson as any).monsters as any[];
+const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant' };
+const ownerOf = (skill: string): string => OWNERS[skill] ?? monsters.find((m) => JSON.stringify(m).includes(`"${skill}"`))?.id ?? 'mon_direwolf';
+const START = 1_800_000_000_000, TICK = 500;
+
+interface Bench { battle: ArenaBattle; from: number; to: number }
+type Ev = Partial<ArenaEvent> & { tick: number; actorId: string; action: string };
+/** Hero (team a) against foes; every event gets the state of everyone, with the statuses switched on by then. */
+function make(id: string, actors: ArenaActorDef[], events: Ev[], states: Array<{ tick: number; actor: string; effects: any[] }> = []): ArenaBattle {
+  const cells = Object.fromEntries(actors.map((a) => [a.id, { ...a.start }]));
+  const on: Record<string, any[]> = {};
+  const all = [...events, ...states.map((s) => ({ tick: s.tick, actorId: s.actor, action: 'bench_state', _s: s }))].sort((a, b) => a.tick - b.tick || (a.action === 'bench_state' ? -1 : 0) - (b.action === 'bench_state' ? -1 : 0));
+  return {
+    id: `bench-${id}`, startAtMs: START, endAtMs: START + 60_000, tickMs: TICK, flee: null, outcome: null, selfId: 'hero', mapId: 'map_green_grounds_0', actors,
+    events: all.map((e: any) => {
+      if (e._s) on[e._s.actor] = e._s.effects;
+      if (e.action === 'move') cells[e.payload.reason === 'push' ? e.targetIds[0] : e.actorId] = e.payload.to;
+      return { targetIds: [], payload: {}, ...e, actorStates: Object.fromEntries(actors.map((a) => [a.id, { hp: a.hp, sp: a.sp, position: { ...cells[a.id] }, statusEffects: on[a.id] ?? [] }])) };
+    }),
+  };
+}
+const actor = (id: string, team: 'a' | 'b', row: number, column: number, over: Partial<ArenaActorDef> = {}): ArenaActorDef => ({ id, team, kind: team === 'a' ? 'character' : 'monster', name: id, start: { row, column }, maxHp: 100, maxSp: 100, hp: 70, sp: 60, monsterId: team === 'b' ? 'mon_direwolf' : null, look: team === 'a' ? LOOKS['sword'] : null, attackStyle: 'melee', moveSpeed: 100, ...over });
+const hero = (weapon: string, column: number) => actor('hero', 'a', 5, column, { look: LOOKS[weapon], attackStyle: weapon === 'bow' ? 'bow' : 'melee' });
+const HIT = 6;
+
+function skillBench(id: string): Bench {
+  const recipe = SKILL_VFX[id];
+  const mine = !id.startsWith('monster_skill_');
+  const far = !!recipe.travel || ['fire_blast', 'light_of_heaven', 'monster_skill_psychic_overload'].includes(id);
+  const h = hero(mine ? WEAPON[id] ?? 'sword' : 'sword', far || id === 'blinkstrike' ? 3 : 4);
+  const foe = actor('foe', 'b', 5, far || id === 'blinkstrike' ? 6 : 5, mine ? {} : { monsterId: ownerOf(id) });
+  if (id === 'fearless_focus') h.passives = [id];
+  const [me, other] = mine ? ['hero', 'foe'] : ['foe', 'hero'];
+  const selfTarget = ['war_cry', 'magic_barrier', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
+  const target = selfTarget ? me : other;
+  const extra = recipe.area ? (id === 'fire_blast' ? [actor('near', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 8, { monsterId: 'mon_slime' })] : [actor('ally', 'a', 4, 4, { look: LOOKS['staff'] })]) : id === 'heavy_swing' ? [actor('near', 'b', 6, 4, { monsterId: 'mon_slime' })] : [];
+  const actors = [h, foe, ...extra];
+  const p = { type: 'action', skillId: id, damage: selfTarget ? 0 : 42, hit: true };
+  const events: Ev[] = [];
+  if (recipe.proc) events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_flaming_pound'].includes(id) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
+  else if (id === 'arcane_dynamo') events.push({ tick: HIT, actorId: me, action: 'sp_refund', targetIds: [me], payload: { type: 'action', spGain: 10 } });
+  else if (id === 'double_strike') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true, damageComponents: [20, 20] } });
+  else if (id === 'fearless_focus') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true } });
+  else if (!recipe.none) {
+    events.push({ tick: 1, actorId: me, action: 'cast_start', targetIds: [target], payload: { type: 'cast', skillId: id, resolvesAtTick: HIT } });
+    if (id === 'blinkstrike') events.push({ tick: HIT, actorId: me, action: 'move', targetIds: [target], payload: { type: 'move', from: h.start, to: { row: 5, column: 5 }, reason: 'blinkstrike' } });
+    if (id === 'violent_shot') events.push({ tick: HIT, actorId: me, action: 'move', targetIds: [target], payload: { type: 'move', from: foe.start, to: { row: 5, column: 8 }, reason: 'push' } });
+    if (id === 'monster_skill_pickpocket') events.push({ tick: HIT, actorId: me, action: 'item_stolen', targetIds: [target], payload: { type: 'action', skillId: id, itemId: 'pot_hp_small' } });
+    events.push({ tick: HIT, actorId: me, action: 'use_skill', targetIds: [target], payload: p });
+    for (const x of extra) if (x.id !== 'out') events.push({ tick: HIT, actorId: me, action: 'splash', targetIds: [x.id], payload: p });
+  }
+  return { battle: make(id, actors, events), from: HIT * TICK - 900, to: HIT * TICK + 700 };
+}
+function attackBench(id: string): Bench {
+  const bow = id === 'bow', ranged = !!BASIC_ATTACK_VFX[id].travel;
+  const mon = id.startsWith('mon_') ? id : null;
+  const h = hero(bow ? 'bow' : 'sword', ranged ? 3 : 4), foe = actor('foe', 'b', 5, ranged ? 6 : 5, mon ? { monsterId: mon, attackStyle: mon === 'mon_kwaiouaranger' ? 'bow' : 'melee' } : {});
+  const [me, other] = mon ? ['foe', 'hero'] : ['hero', 'foe'];
+  const hit = (tick: number, payload: object): Ev => ({ tick, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 12, hit: true, ...payload } });
+  return { battle: make(id, [h, foe], [hit(HIT, {}), hit(HIT + 2, { crit: true }), hit(HIT + 4, { hit: false, damage: 0 })]), from: HIT * TICK - 400, to: (HIT + 4) * TICK + 300 };
+}
+function itemBench(id: string, thrown: boolean): Bench {
+  const actors = [hero('sword', 3), actor('ally', 'a', 5, 5, { look: LOOKS['staff'] }), actor('foe', 'b', 3, 7)];
+  return { battle: make(`${id}${thrown}`, actors, [{ tick: HIT, actorId: 'hero', action: 'use_item', targetIds: [thrown ? 'ally' : 'hero'], payload: { type: 'action', itemId: id, healAmount: id.includes('sp') ? 0 : 70, spGain: id.includes('hp') ? 0 : 50 } }]), from: HIT * TICK - 450, to: HIT * TICK + 900 };
+}
+function statusBench(id: string): Bench {
+  const stacks = { freeze: 3, bleed: 5, web_pack: 5, prowess: 5, magic_prowess: 5 }[id] ?? 1;
+  const list = (n: number) => Array.from({ length: n }, () => ({ type: id, expiresAtTick: 60 }));
+  const actors = [hero('sword', 4), actor('foe', 'b', 5, 6)];
+  return { battle: make(id, actors, [{ tick: 14, actorId: 'foe', action: 'status_tick', targetIds: ['hero'], payload: { type: 'status', statusId: id, damage: 5 } }],
+    [{ tick: 1, actor: 'hero', effects: list(1) }, { tick: 1, actor: 'foe', effects: list(stacks) }, { tick: 8, actor: 'hero', effects: list(Math.min(2, stacks)) }]), from: 2000, to: 7200 };
+}
+/** Five against ten, everyone busy: the crowd the limits were made for. */
+function crowdBench(): Bench {
+  const weapons = ['sword', 'greatsword', 'bow', 'staff', 'rod'];
+  const kinds = ['mon_direwolf', 'mon_slime', 'mon_giantspider', 'mon_wraith', 'mon_rootboundbrute', 'mon_duneraider', 'mon_venomviper', 'mon_slime', 'mon_moonleafarcanist', 'mon_direwolf'];
+  const actors = [...weapons.map((w, i) => actor(`c${i}`, 'a', 2 + i, i < 2 ? 4 : 2, { look: LOOKS[w], attackStyle: w === 'bow' ? 'bow' : 'melee' })), ...kinds.map((m, i) => actor(`m${i}`, 'b', i % 10, i % 3 === 0 ? 5 : 7, { monsterId: m }))];
+  const events: Ev[] = [];
+  const skills = ['power_strike', 'heavy_swing', 'violent_shot', 'fire_blast', 'wisp_flow'];
+  for (let tick = 1; tick < 40; tick++) actors.forEach((a, i) => {
+    const foe = a.team === 'a' ? `m${(tick + i) % 10}` : `c${(tick + i) % 5}`;
+    if ((tick + i) % 6 === 0) {
+      const skillId = a.team === 'a' ? skills[i] : ['monster_skill_massive_damage', 'monster_skill_ice_bolt', 'monster_skill_poison_sting'][i % 3];
+      events.push({ tick: Math.max(0, tick - 4), actorId: a.id, action: 'cast_start', targetIds: [foe], payload: { type: 'cast', skillId, resolvesAtTick: tick } }, { tick, actorId: a.id, action: 'use_skill', targetIds: [foe], payload: { type: 'action', skillId, damage: 30, hit: true } });
+    } else if ((tick + i) % 3 === 0) events.push({ tick, actorId: a.id, action: 'attack', targetIds: [foe], payload: { type: 'action', damage: 9, hit: tick % 5 !== 0, crit: tick % 7 === 0 } });
+  });
+  const ids = ['bleed', 'burn', 'poison', 'web_pack', 'magic_barrier', 'prowess', 'haste_shot', 'disarm', 'freeze', 'rage'];
+  return { battle: make('crowd', actors, events, actors.map((a, i) => ({ tick: 0, actor: a.id, effects: [0, 1, 2].map((k) => ({ type: ids[(i + k * 3) % ids.length] })) }))), from: 8000, to: 11000 };
+}
+const benches: Record<string, () => Bench> = { crowd: crowdBench };
+for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
+for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
+for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
+for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);
+
+let runtime: ArenaRuntimeHandle | null = null;
+let clock = START, current: Bench | null = null, loaded = '', zoom = 0;
+async function show(name: string, region = 'green_grounds'): Promise<Bench> {
+  const bench = benches[name]();
+  runtime ??= await createArenaRuntime(document.getElementById('host')!, { assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', onContextLost: () => undefined });
+  // Same actor ids, other looks: drop the old views first.
+  runtime.setSource((now) => ({ scene: { ...arenaScene({ nowMs: now, current: bench.battle, previous: null, next: null, nextStartAtMs: null, party: [], selfId: 'hero', gatherAtMs: null }), frame: { actors: [], feedback: [], vfx: [], wiped: false, ended: false } }, visuals: new Map(), region: region as any }));
+  runtime.renderOnce(START);
+  const visuals = new Map<string, ArenaActorVisual>(bench.battle.actors.map((a) => [a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.look, monsterId: a.monsterId }]));
+  runtime.setSource((now) => ({ scene: arenaScene({ nowMs: now, current: bench.battle, previous: null, next: null, nextStartAtMs: null, party: [], selfId: 'hero', gatherAtMs: null }), visuals, region: region as any }));
+  runtime.setView({ focusId: bench.battle.actors[0].id, selfId: 'hero', zoom, yawDeg: 0, pitchDeg: 12 });
+  current = bench; loaded = name;
+  return bench;
+}
+Object.assign(window as any, {
+  benchNames: Object.keys(benches),
+  benchShow: async (name: string, region?: string) => { const b = await show(name, region); for (let i = 0; i < 25 || (i < 300 && !runtime!.sceneryReady((region ?? 'green_grounds') as any)); i++) { runtime!.renderOnce(START + b.from); await new Promise((r) => setTimeout(r, 60)); } return { from: b.from, to: b.to }; },
+  benchAt: (ms: number) => { clock = START + ms; runtime!.renderOnce(clock); return (runtime as any).vfx.count(); },
+  benchTime: (frames: number) => { const b = current!; const t0 = performance.now(); let most = 0; for (let i = 0; i < frames; i++) { runtime!.renderOnce(START + b.from + ((b.to - b.from) * i) / frames); most = Math.max(most, (runtime as any).vfx.count()); } return { ms: (performance.now() - t0) / frames, most }; },
+  benchZoom: (z: number) => { zoom = z; },
+  /** Interactive page: loops the chosen effect. */
+  benchPlay: async (name: string, speed: () => number) => {
+    await show(name);
+    let at = current!.from, last = performance.now();
+    const loop = () => { if (loaded !== name) return; const n = performance.now(); at += (n - last) * speed(); last = n; if (at > current!.to + 400) at = current!.from; runtime!.renderOnce(START + at); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  },
+});
+(window as any).benchReady = true;

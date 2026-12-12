@@ -1,6 +1,6 @@
 /**
  * What each combatant is doing at `nowMs` (swing, cast, flinch, stun, death),
- * the arrow in flight, and the floating numbers / flashes on screen — the
+ * the visual effects on screen (vfx/), and the floating numbers / flashes on screen — the
  * same timing rules as the Character Summary portrait and the grind-panel
  * monster, generalised to any actor of a V2 log. Pure, like arena-positions.
  */
@@ -8,23 +8,23 @@ import { ARROW_FLIGHT_SECONDS, BOW_RELEASE_FRACTION, CLIP_SECONDS, type Animatio
 import { MONSTER_ATTACK_LEAD_MS, MONSTER_IMPACT_FRACTION } from '../../../shared/monster-viewer/monster-animation-state';
 import { damageFeedbackStyle, flashColor, type ArenaFlash, type DamageFeedbackStyle } from '../../../shared/battle-feedback-style';
 import { arenaPositions, type ArenaActorPose } from './arena-positions';
+import { basicAttackLeadMs, vfxAt, type VfxCue } from './vfx/vfx-projection';
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from './arena.types';
 
-export interface ArenaFeedback { key: string; targetId: string; atMs: number; text: string; style: DamageFeedbackStyle | 'heal' | 'miss'; flash: ArenaFlash | null }
+export interface ArenaFeedback { key: string; targetId: string; atMs: number; text: string; style: DamageFeedbackStyle | 'heal' | 'sp' | 'miss'; flash: ArenaFlash | null }
 export interface ArenaCastBar { startedAtMs: number; endsAtMs: number; skillId: string }
-export interface ArenaProjectile { fromId: string; toId: string; launchAtMs: number; hitAtMs: number }
 export interface ArenaActorFrame extends ArenaActorPose {
   anim: AnimationState;
   cast: ArenaCastBar | null;
-  projectile: ArenaProjectile | null;
   /** 0..1 while leaving the scene after a battle (set by arena-phase), absent otherwise. */
   exit?: number;
   /** Teleporting since this instant: kneeling inside a column of blue light (set by arena-phase). */
   teleport?: { startedAtMs: number };
 }
-export interface ArenaFrame { actors: ArenaActorFrame[]; feedback: ArenaFeedback[]; wiped: boolean; ended: boolean }
+export interface ArenaFrame { actors: ArenaActorFrame[]; feedback: ArenaFeedback[]; vfx: VfxCue[]; wiped: boolean; ended: boolean }
 
 export const ARENA_FEEDBACK_MS = 1100;
+const SP_NUMBER_DELAY_MS = 350;
 const STRIKES = new Set(['attack', 'use_skill']);
 const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning']);
 const DOT = new Set(['status_tick', 'status_damage']);
@@ -60,6 +60,7 @@ export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFra
   return {
     actors,
     feedback: feedbackAt(index.feedback, nowMs),
+    vfx: vfxAt(battle, nowMs),
     wiped: teamA.length > 0 && teamA.every((a) => a.deadAtMs !== null && a.deadAtMs <= nowMs),
     ended: nowMs >= battle.endAtMs || (battle.flee !== null && nowMs >= battle.flee.atMs),
   };
@@ -99,11 +100,10 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
   const actions = index.actions.get(def.id) ?? [];
   const casting = actions.find((a) => a.casts && a.startsAtMs <= nowMs && nowMs < a.strikesAtMs) ?? null;
   const cast: ArenaCastBar | null = casting && pose.deadAtMs === null ? { startedAtMs: casting.startsAtMs, endsAtMs: casting.strikesAtMs, skillId: casting.skillId } : null;
-  const projectile = def.attackStyle === 'bow' ? arrowAt(def.id, actions, nowMs) : null;
 
   const base: AnimationState['base'] = pose.fleeing || pose.moving === 'dash' ? 'Sprint' : pose.moving === 'walk' ? 'Walk' : 'CombatIdle';
   if (pose.deadAtMs !== null && nowMs >= pose.deadAtMs) {
-    return { ...pose, anim: { base: 'CombatIdle', oneShot: { clip: 'Dead', startedAtMs: pose.deadAtMs, speed: 1 } }, cast: null, projectile: null };
+    return { ...pose, anim: { base: 'CombatIdle', oneShot: { clip: 'Dead', startedAtMs: pose.deadAtMs, speed: 1 } }, cast: null };
   }
   const anim: AnimationState = { base };
   const disabled = pose.statusSinceMs.stun ?? pose.statusSinceMs.sleep;
@@ -113,10 +113,9 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
   } else if (cast) {
     anim.cast = { startedAtMs: cast.startedAtMs, endsAtMs: cast.endsAtMs };
   } else if (!pose.fleeing) {
-    const swing = def.kind === 'monster' ? monsterSwing(actions, index.battleStartMs, def.attackStyle, nowMs) : characterSwing(actions, def.attackStyle, nowMs);
+    const swing = def.kind === 'monster' ? monsterSwing(actions, index.battleStartMs, def, nowMs) : characterSwing(actions, def.attackStyle, nowMs);
     if (swing) anim.oneShot = swing;
   }
-  if (pose.statusSinceMs.freeze !== undefined) anim.freezeAtMs = Math.min(anim.freezeAtMs ?? Infinity, pose.statusSinceMs.freeze);
 
   const hits = index.hits.get(def.id) ?? [];
   const hit = hits[lastAtOrBefore(hits, nowMs)];
@@ -125,7 +124,7 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
     const startedAtMs = hit.t;
     if (nowMs < startedAtMs + CLIP_SECONDS[clip] * 1000) anim.hit = { clip, startedAtMs };
   }
-  return { ...pose, anim, cast, projectile };
+  return { ...pose, anim, cast };
 }
 
 /** Character rules (animation-state.ts): a melee swing starts on its hit, sped up to end before the next action; a bow shot opens early so the arrow lands on the hit. */
@@ -152,30 +151,24 @@ function characterSwing(actions: Action[], style: ArenaActorDef['attackStyle'], 
  * Attack one-shot whose window is [startedAtMs, startedAtMs + Attack/speed]; MonsterModel maps it onto
  * the species' own clip. Bow monsters shoot like characters.
  */
-function monsterSwing(actions: Action[], battleStartMs: number, style: ArenaActorDef['attackStyle'], nowMs: number): AnimationState['oneShot'] | null {
-  if (style === 'bow') return characterSwing(actions, style, nowMs);
+function monsterSwing(actions: Action[], battleStartMs: number, def: ArenaActorDef, nowMs: number): AnimationState['oneShot'] | null {
+  if (def.attackStyle === 'bow') return characterSwing(actions, def.attackStyle, nowMs);
+  // A species that throws or spits lets go when its projectile leaves, not when it lands.
+  const flight = basicAttackLeadMs(def);
   let previousImpact = battleStartMs;
   let current: { startedAtMs: number; endsAtMs: number } | null = null;
   for (const a of actions) {
     if (a.strikes && !a.casts) {
-      const start = Math.max(a.strikesAtMs - MONSTER_ATTACK_LEAD_MS, previousImpact);
-      const lead = Math.max(50, a.strikesAtMs - start);
-      const window = { startedAtMs: a.strikesAtMs - lead, endsAtMs: a.strikesAtMs + (lead * (1 - MONSTER_IMPACT_FRACTION)) / MONSTER_IMPACT_FRACTION };
+      const release = a.attack ? Math.max(a.strikesAtMs - flight, previousImpact) : a.strikesAtMs;
+      const start = Math.max(release - MONSTER_ATTACK_LEAD_MS, previousImpact);
+      const lead = Math.max(50, release - start);
+      const window = { startedAtMs: release - lead, endsAtMs: release + (lead * (1 - MONSTER_IMPACT_FRACTION)) / MONSTER_IMPACT_FRACTION };
       if (window.startedAtMs <= nowMs && nowMs < window.endsAtMs) current = window;
     }
     previousImpact = a.strikesAtMs;
   }
   if (!current) return null;
   return { clip: 'Attack', startedAtMs: current.startedAtMs, speed: CLIP_SECONDS.Attack / Math.max(0.05, (current.endsAtMs - current.startedAtMs) / 1000) };
-}
-
-function arrowAt(fromId: string, actions: Action[], nowMs: number): ArenaProjectile | null {
-  for (const a of actions) {
-    if (!a.attack || !a.targetId) continue;
-    const launchAtMs = a.strikesAtMs - ARROW_FLIGHT_SECONDS * 1000;
-    if (launchAtMs <= nowMs && nowMs < a.strikesAtMs) return { fromId, toId: a.targetId, launchAtMs, hitAtMs: a.strikesAtMs };
-  }
-  return null;
 }
 
 /** Every floating number of the battle, in time order. */
@@ -200,8 +193,12 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
     } else if (Number(p['healAmount'] ?? 0) > 0) {
       out.push({ key, targetId, atMs, text: `+${Math.floor(Number(p['healAmount']))}`, style: 'heal', flash: null });
     }
+    // SP restored by an item, a moment after the HP when it gives both.
+    if (e.action === 'use_item' && Number(p['spGain'] ?? 0) > 0) {
+      out.push({ key: `${key}:sp`, targetId, atMs: atMs + (Number(p['healAmount'] ?? 0) > 0 ? SP_NUMBER_DELAY_MS : 0), text: `+${Math.floor(Number(p['spGain']))} SP`, style: 'sp', flash: null });
+    }
   });
-  return out;
+  return out.sort((a, b) => a.atMs - b.atMs);
 }
 
 /** The numbers on screen at `now` (shown for ARENA_FEEDBACK_MS after they appear). */

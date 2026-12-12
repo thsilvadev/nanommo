@@ -184,7 +184,7 @@ function walkers(input: ArenaTimelineInput, walk: Walk, scroll: number): ArenaAc
     const running = catchingUp(walk, member.id, input.nowMs);
     return {
       id: member.id, column: walkColumnOf(walk, member.id, input.nowMs), row: cells[i].row, facing: 1, moving: running || scroll > 0 ? 'walk' : null,
-      hp: 0, sp: 0, statuses: [], statusSinceMs: {}, deadAtMs: null, fleeing: null, cast: null, projectile: null,
+      hp: 0, sp: 0, statuses: [], statusSinceMs: {}, deadAtMs: null, fleeing: null, cast: null,
       anim: gathering ? { base: 'Walk', oneShot: { clip: 'Gather', startedAtMs: input.gatherAtMs!, speed: ARENA_GATHER_SPEED } } : { base: running ? 'Sprint' : scroll > 0 ? 'Walk' : 'Idle' },
     };
   }).map((frame): ArenaActorFrame => (teleporting(input) ? { ...frame, moving: null, anim: { base: 'Idle', oneShot: { clip: 'Kneel', startedAtMs: input.teleportAtMs!, speed: 1 } }, teleport: { startedAtMs: input.teleportAtMs! } } : frame));
@@ -196,7 +196,7 @@ function walkScene(input: ArenaTimelineInput, walk: Walk): ArenaSceneFrame {
   const gathering = input.gatherAtMs !== null && input.nowMs >= input.gatherAtMs && input.nowMs < input.gatherAtMs + ARENA_GATHER_MS;
   const scroll = gathering || teleporting(input) ? 0 : 1;
   const actors = walkers(input, walk, 1);
-  return { phase: 'walk', scroll, frame: { actors, feedback: [], wiped: false, ended: false }, fade: 0, hud: false, battleId: null, origin: walk.column };
+  return { phase: 'walk', scroll, frame: { actors, feedback: [], vfx: [], wiped: false, ended: false }, fade: 0, hud: false, battleId: null, origin: walk.column };
 }
 
 function battleScene(input: ArenaTimelineInput, battle: ArenaBattle, offset: number): ArenaSceneFrame {
@@ -235,9 +235,9 @@ function outroScene(input: ArenaTimelineInput, walk: Walk, battle: ArenaBattle, 
     const slot = input.party.findIndex((m) => m.id === a.id);
     if (def.team === 'a' && slot >= 0 && a.deadAtMs === null) {
       const running = catchingUp(walk, a.id, input.nowMs);
-      return { ...a, column: walkColumnOf(walk, a.id, input.nowMs), row: lerp(a.row, cells[slot].row, ease(f)), facing: 1, moving: 'walk', cast: null, projectile: null, anim: { base: running ? 'Sprint' : 'Walk' } };
+      return { ...a, column: walkColumnOf(walk, a.id, input.nowMs), row: lerp(a.row, cells[slot].row, ease(f)), facing: 1, moving: 'walk', cast: null, anim: { base: running ? 'Sprint' : 'Walk' } };
     }
-    return { ...a, exit: f, cast: null, projectile: null };
+    return { ...a, exit: f, cast: null };
   });
   frame.feedback = [];
   return { phase: 'outro', scroll: f, frame, fade: 0, hud: false, battleId: battle.id, origin: offset };
@@ -252,7 +252,7 @@ function introScene(input: ArenaTimelineInput, walk: Walk, next: ArenaBattle | n
   const scroll = 1 - f;
   if (!next) {
     const actors = walkers(input, walk, scroll);
-    return { phase: 'intro', scroll, frame: { actors, feedback: [], wiped: false, ended: false }, fade: 0, hud: false, battleId: null, origin: walk.column };
+    return { phase: 'intro', scroll, frame: { actors, feedback: [], vfx: [], wiped: false, ended: false }, fade: 0, hud: false, battleId: null, origin: walk.column };
   }
   const offset = input.offsets?.next ?? 0;
   const g = ease(f);
@@ -278,8 +278,8 @@ function introScene(input: ArenaTimelineInput, walk: Walk, next: ArenaBattle | n
     }
     return {
       id: def.id, column, row, facing, moving: base === 'Idle' ? null : 'walk', hp: def.hp, sp: def.sp, statuses: [], statusSinceMs: {},
-      deadAtMs: null, fleeing: null, cast: null, projectile: null, anim: { base },
+      deadAtMs: null, fleeing: null, cast: null, anim: { base },
     };
   });
-  return { phase: 'intro', scroll, frame: { actors, feedback: [], wiped: false, ended: false }, fade: 0, hud: false, battleId: next.id, origin: offset };
+  return { phase: 'intro', scroll, frame: { actors, feedback: [], vfx: [], wiped: false, ended: false }, fade: 0, hud: false, battleId: next.id, origin: offset };
 }

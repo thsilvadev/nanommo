@@ -15,8 +15,12 @@ export interface CombatEffectDefinition {
   hpPercent?: number; spPercent?: number; flatPerRank?: number; atkMultiplier?: number;
   multiplierPerRank?: boolean; damagePerRank?: number; applyStatus?: string; status?: string;
   statusChance?: number; statusDurationTicks?: number; statusDurationTicksByRank?: number[];
-  /** Area skills: every other living foe within this Chebyshev distance of the caster takes the same damage. */
+  /** Area skills: every other living foe within this Chebyshev distance of the centre takes the same damage. */
   areaRadius?: number;
+  /** Centre of `areaRadius`: the caster (default) or the cell the target stood on when hit. */
+  areaCenter?: 'caster' | 'target';
+  /** Who the skill's status can land on: the main target (default) or everyone the area hits, each with its own roll. */
+  areaStatus?: 'target' | 'all';
   durationTicks?: number; durationSeconds?: number; targetDistance?: number;
   healPercentMaxHp?: number; healFlat?: number; absorbPerRank?: number; defBonusPerRank?: number;
   matkScaleDenominator?: number; burnChance?: number; burnIntervalTicks?: number; burnDurationTicks?: number;

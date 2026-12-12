@@ -105,9 +105,16 @@ async function main() {
         assert.ok(['a','b'].includes(running.winner));
         assert.equal((await service.view(ids[0])).match.winner, undefined);
         await assert.rejects(() => service.bet(ids[0], opened.id, 'a', 100), /closed/i);
-        await database.query("UPDATE tournament_matches SET deadline=now()-interval '1 second' WHERE id=$1", [opened.id]);
+        await database.query("UPDATE tournament_matches SET started_at=now()-interval '1 hour',deadline=now()-interval '1 second' WHERE id=$1", [opened.id]);
         await service.tick();
-        assert.equal((await service.view(ids[0])).match.winner, running.winner);
+        const settled = (await service.view(ids[0])).match;
+        assert.equal(settled.winner, running.winner);
+        assert.deepEqual(settled.events, []);
+        // A spectator whose last poll was at tick 3 still receives the rest of the fight, down to the last blow.
+        const { result } = (await database.query('SELECT result FROM tournament_matches WHERE id=$1', [opened.id]))[0];
+        const rest = (await service.view(ids[0], 3)).match;
+        assert.deepEqual(rest.events, result.events.filter(event => event.tick > 3));
+        assert.ok(rest.events.length > 0 && rest.tick >= rest.events.at(-1).tick);
         await database.query("UPDATE tournament_matches SET deadline=now()-interval '1 second' WHERE id=$1", [opened.id]);
         await service.tick();
       }

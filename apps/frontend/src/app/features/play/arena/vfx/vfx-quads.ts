@@ -1,0 +1,319 @@
+/**
+ * Cues and status auras → a flat list of textured quads for this instant (metres, world space).
+ * Pure and deterministic: same input, same quads. vfx-layer.ts only draws them.
+ * Particles move in 12 steps a second (the old-school look); what flies moves smoothly.
+ */
+import type { ArenaActorFrame } from '../arena-actions';
+import type { ArenaEffect } from '../arena-positions';
+import type { ArenaCell } from '../arena.types';
+import type { VfxAnchor, VfxCue } from './vfx-projection';
+import { VFX_PALETTE, statusVfx, type StatusVfx, type VfxColor, type VfxPiece, type VfxSocket, type VfxTile } from './vfx-recipes';
+
+export interface VfxQuad {
+  x: number; y: number; z: number; w: number; h: number; tile: VfxTile; color: string; alpha: number;
+  /** 0: covers what is behind, 1: adds its light to it. */
+  add: number;
+  /** Turn in the picture plane, radians. */
+  rot: number;
+  /** Lies on the ground. */
+  flat?: boolean;
+  /** Points along this direction (width along it). */
+  axis?: { x: number; y: number; z: number };
+  /** Shift in the picture plane, metres (right, up). */
+  ox?: number; oy?: number;
+  /** Metres towards the camera (so the body it is on does not hide it). */
+  pull: number;
+}
+export interface VfxArrow { from: V3; at: V3; ahead: V3; scale: number }
+export interface VfxFrame { quads: VfxQuad[]; arrows: VfxArrow[] }
+/** A drawn actor: where it stands and how tall it is (flyers: `feet` is up in the air). `hands`: a person, who casts from them. */
+export interface VfxBody { hands: boolean; x: number; z: number; facing: 1 | -1; feet: number; head: number; aim: number }
+export interface VfxWorld { body(id: string): VfxBody | null; cell(cell: ArenaCell): { x: number; z: number } }
+interface V3 { x: number; y: number; z: number }
+
+export const VFX_MAX_QUADS = 480;
+export const VFX_MAX_AURAS = 2;
+const STEP_MS = 1000 / 12;
+const LOOP_MS = 1100;
+const CELL_M = 2.4;
+const GROUP_ORDER: Record<StatusVfx['group'], number> = { free: 0, control: 1, dot: 2, buff: 3 };
+/** Tiles that are light rather than matter. */
+const LIGHT: Partial<Record<VfxTile, number>> = { glow: 0.35, spark: 0.5, ember: 0.5, flame: 0.35, wisp: 0.45, ring: 0.45, beam: 0.6, bolt: 0.5, rune: 0.4, fairy: 0.2, star: 0.2, shell: 0.35, slash: 0.3, cell: 0.35 };
+/** Tiles that fall. */
+const HEAVY = new Set<VfxTile>(['drop', 'rock', 'shard', 'ember', 'plate']);
+
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
+const frac = (v: number) => v - Math.floor(v);
+const lerp = (a: V3, b: V3, f: number): V3 => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });
+/** Deterministic 0..1 for the i-th particle. */
+function rand(seed: number, i: number): number {
+  let h = Math.imul(seed ^ Math.imul(i + 1, 0x9e3779b1), 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+/** Fades in fast and out over the last part. */
+const fade = (t: number, out = 0.4) => clamp(t / 0.08 + 0.4) * clamp((1 - t) / out);
+
+/** The auras drawn on one body: everything that never counts, then the first two by control > damage over time > buff. */
+export function shownEffects(effects: readonly ArenaEffect[]): ArenaEffect[] {
+  const known = effects.filter((e) => statusVfx(e.id)?.aura?.length);
+  const order = (e: ArenaEffect) => GROUP_ORDER[statusVfx(e.id)!.group];
+  const free = known.filter((e) => order(e) === 0);
+  return [...free, ...known.filter((e) => order(e) > 0).sort((a, b) => order(a) - order(b) || a.sinceMs - b.sinceMs).slice(0, VFX_MAX_AURAS)];
+}
+
+/** What a piece is played with: how far along it is, and whether it repeats. */
+interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean }
+
+export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly ArenaActorFrame[]; world: VfxWorld; nowMs: number }): VfxFrame {
+  const { cues, actors, world, nowMs } = input;
+  const quads: VfxQuad[] = [], arrows: VfxArrow[] = [];
+  let front = 0.7;
+  const push = (q: Partial<VfxQuad> & Pick<VfxQuad, 'x' | 'y' | 'z' | 'w' | 'tile' | 'color'>) => {
+    if (quads.length >= VFX_MAX_QUADS || (q.alpha ?? 1) <= 0.01 || q.w <= 0) return;
+    quads.push({ h: q.w, alpha: 1, add: LIGHT[q.tile] ?? 0, rot: 0, pull: front, ...q });
+  };
+  /** The body an effect sits on: an actor, or a bare cell (area skills). A cell with an actor: that actor's size, there. */
+  const bodyOf = (a: VfxAnchor): VfxBody | null => {
+    const body = a.actorId ? world.body(a.actorId) : null;
+    if (a.cell) { const c = world.cell(a.cell); return { ...(body ?? { hands: false, facing: 1, feet: 0, head: 1.6, aim: 0.9 }), x: c.x, z: c.z }; }
+    return body;
+  };
+
+  for (const cue of cues) {
+    front = 0.7;
+    const to = bodyOf(cue.to), from = bodyOf(cue.from);
+    if (cue.type === 'warn') {
+      const t = clamp((nowMs - cue.startMs) / Math.max(1, cue.endMs - cue.startMs));
+      const [light, main] = VFX_PALETTE[cue.color];
+      for (const [i, cell] of cue.cells.entries()) {
+        const c = world.cell(cell);
+        push({ x: c.x, y: 0.05, z: c.z, w: CELL_M * 0.96, tile: 'cell', color: main, alpha: 0.25 + 0.5 * t, flat: true, pull: 0 });
+        for (let k = 0; k < 2; k++) {
+          const p = frac(nowMs / 700 + rand(cue.seed, i * 2 + k));
+          push({ x: c.x + (rand(cue.seed, i * 7 + k) - 0.5) * 2, y: 0.1 + p * (0.4 + t), z: c.z + (rand(cue.seed, i * 11 + k) - 0.5) * 2, w: 0.16, tile: 'ember', color: light, alpha: t * (1 - p), pull: 0 });
+        }
+      }
+      continue;
+    }
+    if (!to) continue;
+    if (cue.type === 'travel') { if (from) fly(cue, from, to); continue; }
+    const t = clamp((nowMs - cue.startMs) / Math.max(1, cue.endMs - cue.startMs));
+    const age = (Math.floor((nowMs - cue.startMs) / STEP_MS) * STEP_MS) / Math.max(1, cue.endMs - cue.startMs);
+    play(cue.piece, to, from ?? to, { now: nowMs, t: cue.casting ? t : clamp(age), loop: cue.casting, seed: cue.seed, stacks: 1, color: cue.color, socket: cue.socket, icon: 0, moving: false });
+  }
+
+  for (const actor of actors) {
+    if (!actor.effects?.length || actor.deadAtMs !== null) continue;
+    const body = world.body(actor.id);
+    if (!body) continue;
+    let icon = 0;
+    for (const effect of shownEffects(actor.effects)) {
+      const vfx = statusVfx(effect.id)!;
+      for (const [i, piece] of vfx.aura!.entries()) {
+        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null });
+        if (piece.kind === 'icon') icon++;
+      }
+    }
+  }
+  return { quads, arrows };
+
+  function socketAt(b: VfxBody, socket: VfxSocket): V3 {
+    if (socket === 'hand' && !b.hands) return { x: b.x + b.facing * 0.6, y: b.aim, z: b.z + 0.15 };
+    if (socket === 'hand') return { x: b.x + b.facing * 0.5, y: Math.min(b.feet + (b.head - b.feet) * 0.68, b.aim + 0.35), z: b.z + 0.15 };
+    return { x: b.x, y: socket === 'head' ? b.head - 0.25 : socket === 'feet' ? b.feet + 0.12 : b.aim, z: b.z };
+  }
+
+  function fly(cue: Extract<VfxCue, { type: 'travel' }>, from: VfxBody, to: VfxBody): void {
+    const { travel } = cue;
+    const a = socketAt(from, 'hand'), b: V3 = { x: to.x, y: to.aim, z: to.z };
+    if (cue.miss) { b.y += 0.45; b.z += 0.5; }
+    if (travel.path === 'meteor') { const side = Math.sign(to.x - from.x) || from.facing; a.x = to.x - side * 4.5; a.y = to.aim + 9; a.z = to.z - 2; b.y = 0.5; }
+    // The further, the higher.
+    const lift = travel.path === 'arc' ? Math.min(travel.tile === 'arrow' ? 1 : 1.6, Math.hypot(b.x - a.x, b.z - a.z) * (travel.tile === 'arrow' ? 0.07 : 0.18)) : 0;
+    const at = (f: number): V3 => {
+      const p = lerp(a, b, f);
+      const arc = clamp(f);
+      p.y += Math.sin(arc * Math.PI) * lift;
+      if (travel.path === 'zigzag') { const sway = Math.sin(f * Math.PI * 3) * (1 - arc * arc); p.y += sway * 0.55; p.z += sway * 0.4; }
+      return p;
+    };
+    const f = (nowMs - cue.startMs) / Math.max(1, cue.hitMs - cue.startMs);
+    const [light, main, dark] = VFX_PALETTE[cue.color];
+    const n = travel.n ?? 1;
+    for (let k = 0; k < n; k++) {
+      const fk = n > 1 ? f * (1 + (n - 1) * 0.3) - k * 0.3 : f;
+      if (fk < 0 || (fk > 1 && !cue.miss)) continue;
+      const p = at(fk), ahead = at(fk + 0.03);
+      const dir = { x: ahead.x - p.x, y: ahead.y - p.y, z: ahead.z - p.z };
+      if (travel.trail) {
+        for (let j = 5; j >= 1; j--) {
+          const back = at(Math.max(0, fk - j * 0.055)), shrink = 1 - j / 7;
+          const wob = (rand(cue.seed, j + Math.floor(nowMs / STEP_MS)) - 0.5) * travel.size * 0.35;
+          push({ x: back.x, y: back.y + wob, z: back.z, w: travel.size * shrink * (travel.trail === 'flame' ? 0.9 : 0.5), tile: travel.trail, color: j < 2 ? light : j < 4 ? main : dark, alpha: shrink });
+        }
+      }
+      if (travel.rings) for (let j = 0; j < 3; j++) {
+        const back = at(Math.max(0, fk - 0.08 - j * 0.14));
+        push({ x: back.x, y: back.y, z: back.z, w: 0.25, h: 0.6 + j * 0.35, tile: 'ring', color: main, alpha: 0.75 - j * 0.2, axis: dir });
+      }
+      if (travel.tile === 'arrow') {
+        arrows.push({ from: a, at: p, ahead, scale: travel.size });
+        if (cue.power > 0) push({ ...ahead, w: 0.35 + cue.power * 0.8, tile: 'glow', color: VFX_PALETTE.holy[1], alpha: 0.5 + cue.power * 0.5 });
+        continue;
+      }
+      if (LIGHT[travel.tile] || travel.trail === 'flame') push({ ...p, w: travel.size * 2, tile: 'glow', color: main, alpha: 0.55 });
+      const spin = travel.spin ? { rot: -nowMs / 70 } : { axis: dir };
+      const round = travel.tile === 'wisp';
+      push({ ...p, w: travel.size * (round ? 0.94 + 0.06 * Math.sin(nowMs / 40) : 1), tile: travel.tile, color: travel.tile === 'rock' ? dark : main, ...(round ? {} : spin) });
+      if (round) push({ ...p, w: travel.size * 0.55, tile: 'wisp', color: light, pull: 0.75 });
+    }
+  }
+
+  function play(piece: VfxPiece, b: VfxBody, from: VfxBody, o: Play): void {
+    const [light, main, dark] = VFX_PALETTE[o.color];
+    const shade = (i: number) => (i % 3 === 0 ? light : i % 3 === 1 ? main : dark);
+    const s = socketAt(b, o.socket);
+    const tall = b.head - b.feet;
+    const r = Math.max(0.5, Math.min(1.8, tall * 0.32));
+    front = Math.max(0.7, r); // out of the belly of the big ones
+    const step = Math.floor(o.now / STEP_MS) * STEP_MS;
+    switch (piece.kind) {
+      case 'flash':
+        if (o.loop) push({ ...s, w: piece.size * (0.8 + 0.2 * Math.sin(o.now / 90)), tile: 'glow', color: main, alpha: 0.4 + 0.4 * o.t });
+        else { push({ ...s, w: piece.size * (0.7 + 0.5 * o.t), tile: 'glow', color: main, alpha: 1 - o.t }); push({ ...s, w: piece.size * 0.5, tile: 'glow', color: light, alpha: 1 - o.t }); }
+        break;
+      case 'burst': {
+        const d = 0.3 + 0.7 * easeOut(o.t);
+        for (let i = 0; i < piece.n; i++) {
+          const a = ((i + rand(o.seed, i)) / piece.n) * Math.PI * 2, up = rand(o.seed, i + 50) * 1.2 - 0.35, reach = piece.spread * (0.5 + 0.5 * rand(o.seed, i + 99)) * d;
+          const fall = HEAVY.has(piece.tile) ? 1.6 * o.t * o.t : 0;
+          const y = s.y + up * reach + (piece.rise ?? 0) * easeOut(o.t) * (0.5 + 0.5 * rand(o.seed, i + 150)) - fall;
+          const hot = piece.tile === 'flame';
+          push({
+            x: s.x + Math.cos(a) * reach, y: Math.max(0.08, y), z: s.z + Math.sin(a) * reach * 0.7, w: piece.size * (hot ? 1.1 - 0.7 * o.t : 1 - 0.45 * o.t) * (0.75 + 0.5 * rand(o.seed, i + 200)), tile: piece.tile,
+            color: hot ? (o.t < 0.12 ? light : o.t < 0.6 ? main : dark) : shade(i), alpha: fade(o.t), rot: hot || piece.tile === 'drop' ? 0 : rand(o.seed, i) * 6.28 + o.t * (HEAVY.has(piece.tile) ? 5 : 1),
+          });
+        }
+        break;
+      }
+      case 'ring': {
+        const turns = piece.repeat ?? 1;
+        const p = o.loop ? frac(o.now / 600) : frac(Math.min(0.999, o.t) * turns);
+        const size = 2 * (piece.from + (piece.to - piece.from) * easeOut(p));
+        push({ ...s, ...(piece.flat ? { y: 0.07, flat: true, pull: 0 } : {}), w: size, tile: 'ring', color: main, alpha: fade(p, 0.6) * (o.loop ? 0.7 : 1) });
+        break;
+      }
+      case 'slash': {
+        const open = clamp(o.t / 0.45);
+        for (const deg of piece.angles) {
+          const rot = (deg * Math.PI) / 180;
+          push({ ...s, w: piece.size * (0.5 + 0.5 * open), h: piece.size * (piece.tile === 'claw' ? 0.9 : 0.62), tile: piece.tile ?? 'slash', color: o.t < 0.35 ? light : main, alpha: clamp((1 - o.t) / 0.55), rot: b.facing > 0 ? rot : Math.PI - rot, pull: 0.9 });
+        }
+        break;
+      }
+      case 'sweep': {
+        const head = o.t * Math.PI * 2.3;
+        for (let j = 0; j < 12; j++) {
+          const a = head - j * 0.17;
+          if (a < 0) break;
+          push({ x: b.x + Math.cos(a) * piece.radius, y: b.aim + 0.1, z: b.z + Math.sin(a) * piece.radius, w: 1.1, h: 0.75 * (1 - j / 14), tile: 'slash', color: j < 3 ? light : main, alpha: (1 - j / 12) * clamp((1 - o.t) / 0.25), axis: { x: -Math.sin(a), y: 0, z: Math.cos(a) }, pull: 0 });
+        }
+        break;
+      }
+      case 'beam': {
+        const alpha = clamp(o.t / 0.12) * clamp((1 - o.t) / 0.45), up = { x: 0, y: 1, z: 0 };
+        push({ x: s.x, y: 6.5, z: s.z, w: 13, h: piece.width * (1.2 - 0.3 * o.t), tile: 'beam', color: main, alpha: alpha * 0.8, axis: up, pull: 0.3 });
+        push({ x: s.x, y: 6.5, z: s.z, w: 13, h: piece.width * 0.45, tile: 'beam', color: light, alpha, axis: up, pull: 0.4 });
+        break;
+      }
+      case 'rise': case 'drip': {
+        const n = piece.n * (piece.perStack ? o.stacks : 1) + (piece.kind === 'drip' ? 1 : 0);
+        const top = o.socket === 'head', height = top ? 0.75 : tall * 0.95, base = top ? b.head - 0.25 : b.feet + 0.1;
+        for (let i = 0; i < n; i++) {
+          const p = o.loop ? frac(step / LOOP_MS + i / n + rand(o.seed, i) * 0.2) : o.t * 1.35 - (i / n) * 0.35;
+          if (p <= 0 || p >= 1) continue;
+          const a = rand(o.seed, i + 7) * Math.PI * 2, radius = r * (top ? 0.4 : 0.6 + 0.5 * rand(o.seed, i + 17));
+          const y = piece.kind === 'rise' ? base + p * height : b.aim - p * p * (b.aim - b.feet - 0.05);
+          push({ x: s.x + Math.cos(a) * radius + Math.sin(p * 6 + i) * 0.06, y, z: s.z + Math.sin(a) * radius, w: piece.size * (piece.tile === 'flame' ? 1.1 - 0.6 * p : piece.tile === 'puff' ? 0.6 + 0.7 * p : 1), tile: piece.tile, color: piece.tile === 'flame' ? (p < 0.35 ? light : p < 0.7 ? main : dark) : shade(i), alpha: fade(p) });
+        }
+        break;
+      }
+      case 'spiral':
+        for (let i = 0; i < piece.n; i++) {
+          const p = piece.n === 1 ? o.t : o.t * 1.5 - (i / piece.n) * 0.5;
+          if (p <= 0 || p >= 1) continue;
+          const a = p * Math.PI * 4 + (piece.color2 && i % 2 ? Math.PI : 0);
+          const pal = piece.color2 && i % 2 ? VFX_PALETTE[piece.color2] : VFX_PALETTE[o.color];
+          push({ x: s.x + Math.cos(a) * r * 1.15, y: b.feet + 0.1 + p * tall * 1.05, z: b.z + Math.sin(a) * r * 1.15, w: piece.size, tile: piece.tile, color: piece.n === 1 ? pal[0] : pal[i % 4 < 2 ? 1 : 0], alpha: fade(p, 0.25), pull: 0.2 });
+        }
+        break;
+      case 'orbit': {
+        const n = piece.n * (piece.perStack ? o.stacks : 1);
+        for (let i = 0; i < n; i++) {
+          const a = o.now / 420 + (i / n) * Math.PI * 2;
+          push({ x: b.x + Math.cos(a) * (r + 0.35), y: (piece.height === 'head' ? b.head : b.aim) + Math.sin(a * 2 + i) * 0.08, z: b.z + Math.sin(a) * (r + 0.35), w: piece.size, tile: piece.tile, color: piece.tile === 'plate' ? main : light, alpha: o.loop ? 0.95 : fade(o.t), pull: 0 });
+          if (piece.tile === 'wisp') push({ x: b.x + Math.cos(a - 0.3) * (r + 0.35), y: b.aim, z: b.z + Math.sin(a - 0.3) * (r + 0.35), w: piece.size * 0.6, tile: 'glow', color: main, alpha: 0.6, pull: 0 });
+        }
+        break;
+      }
+      case 'shell': {
+        const grown = piece.grow ? easeOut(clamp(o.t / 0.6)) : 1;
+        const alpha = (piece.alpha ?? 0.8) * (o.loop ? 0.85 + 0.15 * Math.sin(o.now / 500) : clamp((1 - o.t) / 0.4));
+        push({ x: b.x, y: b.feet + (tall * 1.18 * grown) / 2, z: b.z, w: Math.max(1.3, r * 3), h: tall * 1.25 * grown, tile: 'shell', color: main, alpha, pull: 1 });
+        break;
+      }
+      case 'gather': {
+        push({ ...s, w: piece.size * (0.7 + 0.8 * o.t), tile: 'glow', color: main, alpha: 0.35 + 0.45 * o.t });
+        push({ ...s, w: piece.size * (0.3 + 0.6 * o.t) * (0.92 + 0.08 * Math.sin(step / 37)), tile: piece.tile, color: piece.tile === 'flame' || piece.tile === 'wisp' ? main : light, alpha: 0.95, rot: piece.tile === 'spark' ? step / 400 : 0 });
+        for (let i = 0; i < 5; i++) {
+          const p = frac(step / 620 + i / 5), a = rand(o.seed, i + Math.floor(step / 620 + i / 5) * 5) * Math.PI * 2, d = (1 - p) * piece.size * 1.1;
+          push({ x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d, z: s.z, w: 0.14, tile: 'ember', color: main, alpha: p });
+        }
+        break;
+      }
+      case 'sprite': {
+        const alpha = o.loop ? 0.95 : clamp((1 - o.t) / 0.35), grow = o.loop ? 1 : easeOut(clamp(o.t / 0.25));
+        if (piece.tile === 'crack') push({ x: s.x, y: 0.06, z: s.z, w: piece.size * grow, tile: 'crack', color: dark, alpha, flat: true, pull: 0 });
+        else if (piece.tile === 'spear') push({ ...s, w: piece.size, tile: 'spear', color: light, alpha: 0.5 + 0.5 * o.t, axis: { x: b.facing, y: 0.15, z: 0 } });
+        else if (piece.tile === 'bottle') push({ x: s.x + b.facing * 0.3, y: s.y - 0.12, z: s.z + 0.1, w: piece.size, tile: 'bottle', color: main, alpha: 1, rot: b.facing * (0.4 + 1.7 * o.t), pull: 0.9 });
+        else if (o.socket === 'feet') push({ x: s.x, y: b.feet + (piece.size * grow) / 2, z: s.z, w: piece.size, h: piece.size * grow, tile: piece.tile, color: main, alpha });
+        else push({ ...s, w: piece.size * (piece.tile === 'glow' ? 0.85 + 0.15 * Math.sin(o.now / 160) : 1), tile: piece.tile, color: main, alpha, rot: piece.spin ? o.now / 120 : 0 });
+        break;
+      }
+      case 'icon':
+        push({ x: b.x, y: b.head, z: b.z, w: 0.62, tile: piece.tile, color: '#ffffff', alpha: 1, ox: -0.72 - o.icon * 0.6, oy: -0.2 + 0.04 * Math.sin(o.now / 400), pull: 1 });
+        break;
+      case 'ground':
+        for (let i = 0; i < piece.n; i++) {
+          const a = (i / piece.n) * Math.PI * 2 + rand(o.seed, i), puff = piece.tile === 'puff', p = frac(step / 800 + i / piece.n);
+          const drift = puff || piece.tile === 'rock' ? p : 0;
+          const back = o.moving && puff ? -b.facing * p * 0.9 : 0;
+          push({ x: b.x + Math.cos(a) * r * 0.8 + back, y: b.feet + 0.14 + drift * (piece.tile === 'rock' ? 0.5 * Math.sin(p * Math.PI) : 0.25), z: b.z + Math.sin(a) * r * 0.6 + 0.15, w: piece.size * (puff ? 0.6 + 0.6 * p : 1), h: piece.size * (piece.tile === 'mud' ? 0.45 : puff ? 0.5 + 0.5 * p : 1), tile: piece.tile, color: piece.tile === 'mud' ? (i % 2 ? dark : main) : shade(i), alpha: puff ? fade(p) * 0.8 : 1, pull: 0.4 });
+        }
+        break;
+      case 'threads':
+        for (let i = 0; i < o.stacks; i++) push({ x: b.x, y: b.feet + tall * (0.25 + 0.14 * ((i * 2) % 5)), z: b.z, w: r * 1.7, h: r * 1.1, tile: 'web', color: i % 2 ? main : light, alpha: 0.65, rot: i * 1.3, pull: 0.8 });
+        break;
+      case 'bolt': {
+        const a = socketAt(from, 'hand'), c: V3 = { x: b.x, y: b.aim, z: b.z };
+        const joints = [a];
+        for (let i = 1; i < 6; i++) { const p = lerp(a, c, i / 6), j = piece.tile === 'web' ? 0.12 : 0.45; p.y += (rand(o.seed + Math.floor(step / STEP_MS), i) - 0.5) * j; p.z += (rand(o.seed + Math.floor(step / STEP_MS), i + 9) - 0.5) * j; joints.push(p); }
+        joints.push(c);
+        for (let i = 1; i < joints.length; i++) {
+          const p = joints[i - 1], q = joints[i], dir = { x: q.x - p.x, y: q.y - p.y, z: q.z - p.z };
+          push({ ...lerp(p, q, 0.5), w: Math.hypot(dir.x, dir.y, dir.z) * 1.15, h: piece.tile === 'web' ? 0.22 : 0.34, tile: 'bolt', color: i % 2 ? light : main, alpha: clamp((1 - o.t) / 0.5), axis: dir });
+        }
+        break;
+      }
+      case 'streaks':
+        for (let i = 0; i < piece.n; i++) {
+          const p = o.loop ? frac(step / 700 + i / piece.n) : frac(o.t * 2 + i / piece.n), side = i % 2 ? 1 : -1;
+          const rune = piece.tile === 'rune';
+          push({ x: b.x + b.facing * (rune ? side * r : (0.5 - p) * r * 2), y: b.feet + tall * (0.42 + 0.3 * rand(o.seed, i)) + (rune ? p * 0.35 : 0), z: b.z + side * 0.35, w: piece.size, h: piece.size * (rune ? 1 : 0.3), tile: piece.tile, color: i % 2 ? main : light, alpha: fade(p) * 0.9 });
+        }
+        break;
+    }
+  }
+}

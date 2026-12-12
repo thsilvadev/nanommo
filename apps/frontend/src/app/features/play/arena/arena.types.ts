@@ -28,13 +28,15 @@ export interface ArenaActorDef {
   look: ArenaCharacterLook | null;
   attackStyle: AttackStyle;
   moveSpeed: number | null;
+  /** Skills in the actor's snapshot (absent when the API does not send them: party battles). */
+  passives?: string[];
 }
 
 /** A V2 engine ActorEvent as it crosses the API (solo `log.v2Events`, shared battle `log.events`). */
 export interface ArenaEvent {
   tick: number; actorId: string; targetIds: string[]; action: string;
   payload: Record<string, any>;
-  actorStates?: Record<string, { hp: number; sp: number; position?: ArenaCell; targetId?: string; statusEffects?: Array<{ id?: string; type?: string }> }>;
+  actorStates?: Record<string, { hp: number; sp: number; position?: ArenaCell; targetId?: string; statusEffects?: Array<{ id?: string; type?: string; expiresAtTick?: number }> }>;
 }
 
 export interface ArenaBattle {
