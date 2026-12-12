@@ -179,3 +179,26 @@ dentro dos ~400k. A primeira versão passava de 630k (tufos a 0,05/m² e flores 
 spec §2.5, mesmo depois de mesclar as malhas estáticas de cada casa, mesa, banco, canteiro, telheiro e construção por
 material (antes da mescla eram 438). Uma mescla entre obstáculos (todas as mesas num mesh) cortaria mais, mas quebra o
 esconder por obstáculo do close-up; ficou de fora.
+
+## Caelum murada (S9, 2026-12-11)
+
+Mesmo harness (`shoot-town.mjs --gpu --perf`, Intel UHD iGPU via ANGLE/GL, 1600×900), **não** o `?townPerf=1` do app
+(a medição na página precisa do jogo rodando com login; fica para uma sessão com o usuário). Medido com 0 e 100 personagens
+(o `TOWN_RENDER_CAP` de produção fica em 100, decisão do usuário), duas rodadas com 100. Cena nova: muralhas altas com
+ameias e torres, portão, parapeito, avenida/rua/praça em paralelepípedo, fonte nobre com estátua, canteiros e gradil,
+14 casas de pedra (6 com torreão) e a capela com torreão, ferraria, tenda, 14 postes e 6 estandartes; saia com neve e pinheiros
+a sudoeste, terra escura com barracões e poças de lama a sudeste, picos ao norte. Logs: `debug-logs/cidades-vivas/s09/perf*`.
+
+| Cidade | Personagens | Zoom / alvo | fps | cpu ms | render ms | calls | tris | sombra calls / tris | desenhados |
+|---|---|---|---|---|---|---|---|---|---|
+| Caelum (S9) | 0 | padrão (spawn) | 59.8 | 2.3 | 2.1 | 129 | 214k | 240 / 41k | 1/1 |
+| Caelum (S9) | 0 | padrão (fonte, 36,36) | 59.9 | 3.0 | 2.8 | 206 | 227k | 276 / 107k | 1/1 |
+| Caelum (S9) | 0 | máx (canto norte) | 59.8 | 2.3 | 2.1 | 128 | 211k | 252 / 45k | 1/1 |
+| Caelum (S9) | 0 | máx (canto sul) | 60.0 | 2.2 | 2.1 | 122 | 211k | 240 / 41k | 1/1 |
+| Caelum (S9) | 100 | padrão (spawn) | 54.4 / 53.7 | 11.7 / 12.0 | 10.2 / 10.5 | 572 | 1.90M | 285 / 235k | 101/101 |
+| Caelum (S9) | 100 | máx (canto sul) | 57.5 / 57.1 | 11.5 / 12.0 | 10.2 / 10.6 | 562 | 1.90M | 273 / 180k | 101/101 |
+
+Triângulos sem personagens: ~214k, dos quais ~100k são o próprio personagem e os NPCs, então o cenário fica em ~115k,
+bem dentro dos ~400k. Draw calls: 122–129 longe da praça e 206 com o alvo na fonte (15 casas de pedra com portas,
+janelas, degraus, cunhais e torreões, mais postes e estandartes), abaixo dos 250 da Sierra mas acima dos ~150 da spec
+§2.5. Estandartes e parapeito agora mesclam as malhas estáticas como casas; cada parte da muralha é uma malha só.
