@@ -57,6 +57,21 @@ describe('ArenaRuntime (real WebGL)', () => {
     }
   }, 30000);
 
+  it('leaves room for the labels of fighters at the edges of the tournament floor', async () => {
+    runtime = await createArenaRuntime(host, { assetBase: '/assets/character/', plainFloor: true, onContextLost: () => undefined });
+    host.style.cssText = 'width:640px;height:320px;position:relative';
+    runtime.resize();
+    const now = battle.startAtMs;
+    const scene = sceneAt(now);
+    scene.frame.actors = scene.frame.actors.map((actor, i) => ({ ...actor, row: i === 0 ? 3 : 7, column: i === 0 ? 0 : 9 }));
+    runtime.setSource(() => ({ scene, visuals, region: 'green_grounds' }));
+    runtime.renderOnce(now);
+    for (const anchor of runtime.screenAnchors().values()) {
+      expect(anchor.x).toBeGreaterThan(38);
+      expect(anchor.x).toBeLessThan(640 - 38);
+    }
+  }, 30000);
+
   it('setActive(false) stops the loop; setActive(true) resumes it', async () => {
     runtime = await createArenaRuntime(host, { assetBase: '/assets/character/', onContextLost: () => undefined });
     runtime.setSource(() => ({ scene: sceneAt(battle.startAtMs), visuals, region: 'green_grounds' }));

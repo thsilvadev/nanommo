@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, InjectionToken, NgZone, OnDestroy, ViewChild, ViewEncapsulation, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, InjectionToken, Injector, NgZone, OnDestroy, ViewChild, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { teleportActivityOf, teleportStartedAtMs } from '../../../core/party-projection';
 import type { VisibleEquipment } from '@nanommo/shared';
 import { BattleStore, CharacterStore, InventoryStore } from '../../../core/game.store';
@@ -18,6 +18,11 @@ import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } fro
 import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './arena-runtime';
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
 import { arenaLook } from './arena-battle';
+
+export interface ArenaSpectatorSource {
+  now(): number;
+  frame(nowMs: number): ArenaFrameInput | null;
+}
 
 export interface ArenaSceneEnv {
   webglAvailable: () => boolean;
@@ -54,6 +59,8 @@ const typing = (target: EventTarget | null): boolean => target instanceof HTMLEl
 export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   readonly active = input(false);
   readonly mapId = input<string | null>(null);
+  readonly spectator = input<ArenaSpectatorSource | null>(null);
+  readonly focusChanged = output<string | null>();
   @ViewChild('stage', { static: true }) stage!: ElementRef<HTMLElement>;
   @ViewChild('hudLayer', { static: true }) hudLayer!: ElementRef<HTMLElement>;
   @ViewChild('wipe', { static: true }) wipe!: ElementRef<HTMLElement>;
@@ -62,7 +69,8 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   readonly failed = signal(false);
   private readonly hudViews = new Map<string, HudView>();
   /** Floating numbers on screen, by feedback key (each removes itself when its animation ends). */
-  private readonly shownNumbers = new Map<string, HTMLElement>();
+  private readonly announcedNumbers = new Set<string>();
+  private readonly shownNumbers = new Map<string, { element: HTMLElement; timer: ReturnType<typeof setTimeout> }>();
   readonly locale = inject(LocaleService);
 
   /** The player's camera: zoom 0 (automatic frame) … 1 (close shot), on `focusId` (null: their own character). */
@@ -73,14 +81,15 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   private pitchDeg = ARENA_CAMERA_PITCH_DEG;
   private orbitDrag: { id: number; x: number; y: number } | null = null;
   private readonly env = inject(ARENA_SCENE_ENV);
-  private readonly character = inject(CharacterStore);
-  private readonly inventory = inject(InventoryStore);
-  private readonly battles = inject(BattleStore);
-  private readonly party = inject(PartyStore);
-  private readonly catalog = inject(CatalogService);
-  private readonly clock = inject(ServerClockService);
-  private readonly owner = inject(ArenaFeedbackOwner);
-  private readonly warmup = inject(ArenaMonsterWarmup);
+  private readonly injector = inject(Injector);
+  private get character() { return this.injector.get(CharacterStore); }
+  private get inventory() { return this.injector.get(InventoryStore); }
+  private get battles() { return this.injector.get(BattleStore); }
+  private get party() { return this.injector.get(PartyStore); }
+  private get catalog() { return this.injector.get(CatalogService); }
+  private get clock() { return this.injector.get(ServerClockService); }
+  private get owner() { return this.injector.get(ArenaFeedbackOwner); }
+  private get warmup() { return this.injector.get(ArenaMonsterWarmup); }
   private readonly zone = inject(NgZone);
   private runtime: ArenaRuntimeHandle | null = null;
   private manifest: Record<string, MonsterManifestEntry> = {};
@@ -92,6 +101,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   /** The party members' looks, converted once per party snapshot (the frame loop reads them 60 times a second). */
   private memberLooksOf: { members: unknown; looks: Record<string, ArenaCharacterLook | null> } | null = null;
   private latest: ArenaFrameInput | null = null;
+  private latestAtMs = 0;
   private hudTimer: ReturnType<typeof setInterval> | null = null;
   private gatherAtMs: number | null = null;
   private lastCycle: number | null = null;
@@ -112,6 +122,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     // A completed gather (the cycle index grows on the same map): the viewing character kneels.
     // Entering a map also starts a new cycle (map.service), which is not a gather.
     effect(() => {
+      if (this.spectator()) return;
       const c = this.character.character();
       const cycle = Number(c?.gatheringCycle?.cycleIndex);
       if (!Number.isFinite(cycle)) return;
@@ -122,6 +133,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     });
     // A map change fades the arena to white and swaps the scene at the peak.
     effect(() => {
+      if (this.spectator()) return;
       const mapId = this.mapId() ?? this.character.character()?.currentMapId ?? null;
       if (!mapId) return;
       untracked(() => {
@@ -133,34 +145,40 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     });
     // Party battles are only known once created: remember when this client first saw each one.
     effect(() => {
+      if (this.spectator()) return;
       const battle = this.party.battle();
       if (battle && battle.id !== this.shared?.id) this.shared = { id: battle.id, atMs: Math.max(this.clock.now(), Date.parse(battle.startAt)) };
     });
     effect(() => {
       const active = this.active();
-      untracked(() => { const usable = active && !!this.runtime && !this.failed(); this.runtime?.setActive(usable); this.owner.arenaVisible.set(usable); });
+      untracked(() => this.setActive(active));
     });
     // The species the player can meet soon: textures uploaded and shaders linked before they appear.
     effect(() => {
+      if (this.spectator()) return;
       const ids = this.warmup.wanted();
       untracked(() => { const runtime = this.runtime; if (runtime && !this.failed()) this.zone.runOutsideAngular(() => void runtime.warmMonsters(ids)); });
     });
-    void loadMonsterManifest().then((m) => { this.manifest = m; });
+
   }
 
   async ngAfterViewInit(): Promise<void> {
+    const spectator = this.spectator();
+    if (!spectator) void loadMonsterManifest().then((m) => { this.manifest = m; });
     if (!this.env.webglAvailable()) { this.failed.set(true); return; }
     try {
       const runtime = await this.zone.runOutsideAngular(() => this.env.createRuntime(this.stage.nativeElement, {
-        assetBase: '/assets/character/', onContextLost: () => this.contextLost(), now: () => this.clock.now(),
+        assetBase: '/assets/character/', plainFloor: !!spectator, onContextLost: () => this.contextLost(),
+        now: spectator ? () => spectator.now() : () => this.clock.now(),
       }));
       if (this.destroyed) { runtime.dispose(); return; }
       this.runtime = runtime;
-      runtime.setSource((now) => (this.latest = this.source.build(this.inputs(now))));
-      runtime.setActive(this.active());
-      this.owner.arenaVisible.set(this.active());
-      void runtime.warmMonsters(untracked(() => this.warmup.wanted()));
-      this.zone.runOutsideAngular(() => { this.hudTimer = setInterval(() => this.refreshHud(), HUD_MS); });
+      runtime.setSource(now => {
+        this.latestAtMs = now;
+        return this.latest = spectator ? spectator.frame(now) : this.source.build(this.inputs(now));
+      });
+      this.setActive(this.active());
+      if (!spectator) void runtime.warmMonsters(untracked(() => this.warmup.wanted()));
     } catch {
       this.failed.set(true);
     }
@@ -171,7 +189,12 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     if (!this.runtime || !event.deltaY) return;
     event.preventDefault();
     this.zoom = Math.max(0, Math.min(1, this.zoom + (event.deltaY < 0 ? 1 : -1) * ZOOM_STEP));
-    if (this.zoom === 0) { this.focusId = null; this.yawDeg = 0; this.pitchDeg = ARENA_CAMERA_PITCH_DEG; }
+    if (this.zoom === 0) {
+      this.focusId = null;
+      this.yawDeg = 0;
+      this.pitchDeg = ARENA_CAMERA_PITCH_DEG;
+      this.focusChanged.emit(null);
+    }
     this.pushView();
   }
 
@@ -209,26 +232,63 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     if (!id) return;
     event.preventDefault();
     this.focusId = id;
+    this.focusChanged.emit(id);
     this.zoom = Math.max(this.zoom, FOCUS_ZOOM);
     this.pushView();
   }
 
   private pushView(): void {
-    this.runtime?.setView({ focusId: this.focusId, selfId: this.character.character()?.id ?? 'self', zoom: this.zoom, yawDeg: this.yawDeg, pitchDeg: this.pitchDeg });
+    const firstLiving = this.spectator() ? this.latest?.scene.frame.actors.find(a => a.deadAtMs === null)?.id ?? '' : null;
+    this.runtime?.setView({ focusId: this.focusId, selfId: firstLiving ?? this.character.character()?.id ?? 'self', zoom: this.zoom, yawDeg: this.yawDeg, pitchDeg: this.pitchDeg });
   }
 
   /** The GPU dropped the arena: show the message and hand the numbers back to the side panels. */
   private contextLost(): void {
     this.failed.set(true);
-    this.runtime?.setActive(false);
-    this.owner.arenaVisible.set(false);
+    this.setActive(false);
   }
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    if (this.hudTimer) clearInterval(this.hudTimer);
-    this.owner.arenaVisible.set(false);
+    this.setActive(false);
     this.runtime?.dispose();
+    this.clearNumbers();
+  }
+
+  private setActive(active: boolean): void {
+    const usable = active && !!this.runtime && !this.failed();
+    this.runtime?.setActive(usable);
+    if (!this.spectator()) this.owner.arenaVisible.set(usable);
+    this.updateHudTimer(usable);
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    this.updateHudTimer(this.active() && !!this.runtime && !this.failed());
+    if (document.hidden) {
+      this.latest = null;
+      this.clearNumbers();
+    }
+  }
+
+  private clearNumbers(): void {
+    for (const { element, timer } of this.shownNumbers.values()) {
+      clearTimeout(timer);
+      element.remove();
+    }
+    this.shownNumbers.clear();
+    this.announcedNumbers.clear();
+  }
+
+  private updateHudTimer(active: boolean): void {
+    if (active && !document.hidden) {
+      if (this.hudTimer === null) this.zone.runOutsideAngular(() => {
+        this.hudTimer = setInterval(() => this.refreshHud(), HUD_MS);
+      });
+    } else if (this.hudTimer !== null) {
+      clearInterval(this.hudTimer);
+      this.hudTimer = null;
+    }
   }
 
   /** Store snapshot for the frame at `now` (read outside any reactive context). */
@@ -259,7 +319,10 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     const frame = this.latest;
     if (!frame || !this.runtime || !this.active()) return;
     const anchors = this.runtime.screenAnchors();
-    const now = this.clock.now();
+    const now = this.latestAtMs;
+    const spectator = this.spectator();
+    const self = spectator ? null : this.character.character();
+    const party = spectator ? null : this.party;
     const scene = frame.scene;
     const seen = new Set<string>();
     if (scene.hud) {
@@ -269,9 +332,8 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
         if (!anchor?.visible || !visual || a.deadAtMs !== null || (a.exit ?? 0) > 0) continue;
         seen.add(a.id);
         const maxHp = visual.maxHp ?? 0, maxSp = visual.maxSp ?? 0;
-        const self = this.character.character();
-        const own = a.id === self?.id || (!this.party.party() && a.id === 'character');
-        const member = this.party.members().find(m => m.characterId === a.id);
+        const own = a.id === self?.id || (!spectator && !party?.party() && a.id === 'character');
+        const member = party?.members().find(m => m.characterId === a.id);
         const emblem = visual.kind === 'character' ? (own ? self?.selectedEmblem : member?.selectedEmblem) : null;
         const displayName = visual.kind === 'character' ? (own ? self?.name : member?.name) ?? visual.name : visual.name;
         const hud = this.hudView(a.id, displayName, visual.team);
@@ -282,11 +344,16 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       }
     }
     for (const [id, view] of this.hudViews) if (!seen.has(id)) { view.root.remove(); this.hudViews.delete(id); }
+    const feedbackKeys = new Set<string>();
     for (const [i, f] of scene.frame.feedback.entries()) {
+      const key = `${scene.battleId}:${f.key}`;
+      feedbackKeys.add(key);
       const anchor = anchors.get(f.targetId);
-      if (!anchor?.visible || this.shownNumbers.has(f.key)) continue;
-      this.showNumber(f.key, anchor.x, anchor.y + 24, f.text === 'Miss' ? this.locale.t('Miss') : f.text, f.style, ((i % 5) - 2) * 12);
+      if (!anchor?.visible || this.announcedNumbers.has(key)) continue;
+      this.announcedNumbers.add(key);
+      this.showNumber(key, anchor.x, anchor.y + 24, f.text === 'Miss' ? this.locale.t('Miss') : f.text, f.style, ((i % 5) - 2) * 12);
     }
+    for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
     const white = String(Math.round(arenaMapFade(this.mapChange, now).white * 100) / 100);
     if (this.flash.nativeElement.style.opacity !== white) this.flash.nativeElement.style.opacity = white;
     const fade = String(scene.fade);
@@ -307,10 +374,9 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     el.style.left = `${x}px`; el.style.top = `${y}px`;
     el.style.setProperty('--damage-offset-x', `${offset}px`);
     this.hudLayer.nativeElement.appendChild(el);
-    this.shownNumbers.set(key, el);
-    const remove = () => { el.remove(); setTimeout(() => this.shownNumbers.delete(key), 2000); };
-    el.addEventListener('animationend', remove, { once: true });
-    setTimeout(remove, 1800);
+    el.addEventListener('animationend', () => el.remove(), { once: true });
+    const timer = setTimeout(() => { el.remove(); this.shownNumbers.delete(key); }, 2000);
+    this.shownNumbers.set(key, { element: el, timer });
   }
 
   private memberLooks(): Record<string, ArenaCharacterLook | null> {

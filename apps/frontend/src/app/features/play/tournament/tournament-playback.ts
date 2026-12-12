@@ -1,28 +1,67 @@
-/**
- * The tournament is watched with a delay: the API only reveals what has already happened, in
- * polls, and the arena launches projectiles before their hit. The delay covers a poll (850 ms),
- * the slowest flight (600 ms, vfx/vfx-recipes.ts) and the network.
- */
-export const TOURNAMENT_DELAY_MS = 1800;
-/** Time for the last fighter to fall before the result shows. */
-export const TOURNAMENT_TAIL_MS = 1200;
-/** Corrections of the server clock smaller than this are network noise, and would make the fight hop. */
+import { ARROW_FLIGHT_SECONDS, BOW_RELEASE_FRACTION, CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
+import { ARENA_FEEDBACK_MS } from '../arena/arena-actions';
+import type { ArenaEvent } from '../arena/arena.types';
+
+export const TOURNAMENT_POLL_MS = 850;
+const BOW_LEAD_MS = Math.ceil((CLIP_SECONDS.Attack * BOW_RELEASE_FRACTION + ARROW_FLIGHT_SECONDS) * 1000);
 const CLOCK_NOISE_MS = 250;
+const DEATH_TAIL_MS = Math.ceil(CLIP_SECONDS.Dead * 1000);
 
-/** When the scene of this match (its state while `playing`) is over, in server time. */
-export const sceneEndsAtMs = (playing: { deadline: string }): number => Date.parse(playing.deadline) + TOURNAMENT_DELAY_MS + TOURNAMENT_TAIL_MS;
+/** A delayed projection of the published log. The delay leaves room to draw a bow before its hit is revealed. */
+export class TournamentPlayback {
+  events: ArenaEvent[] = [];
+  throughTick = -1;
+  feedbackAfter = -Infinity;
+  private offset = 0;
+  private frameAt: number;
+  private nextFeedback = 0;
+  private suppress = true;
 
-export function steadyOffset(current: number | null, measured: number): number {
-  return current !== null && Math.abs(measured - current) < CLOCK_NOISE_MS ? current : measured;
-}
+  constructor(readonly startAt: number, readonly endAt: number, readonly tickMs: number) {
+    this.frameAt = startAt;
+  }
 
-/**
- * What to show for a fresh server state: while the scene of a match is still running, its result
- * (winner, payout, bracket, new balance) waits. `shown`: the state on screen.
- */
-export function withoutSpoilers(next: any, shown: any, serverNowMs: number): any {
-  const playing = shown?.match;
-  if (playing?.phase !== 'playing' || next.match?.id !== playing.id || next.match.phase === 'playing') return next;
-  if (next.match.phase !== 'result' || serverNowMs >= sceneEndsAtMs(playing)) return next;
-  return { ...next, match: { ...playing, bets: next.match.bets }, bracket: shown.bracket, balance: shown.balance, balanceVersion: shown.balanceVersion };
+  receive(through: number, events: ArenaEvent[], serverNow: number, sentAt: number, receivedAt: number): void {
+    if (through < this.throughTick) return;
+    const measuredOffset = serverNow - receivedAt + Math.min(CLOCK_NOISE_MS, (receivedAt - sentAt) / 2);
+    if (Number.isFinite(measuredOffset) && (this.throughTick === -1 || Math.abs(measuredOffset - this.offset) >= CLOCK_NOISE_MS)) {
+      this.offset = measuredOffset;
+    }
+    const fresh = events.filter(event => event.tick > this.throughTick && event.tick <= through);
+    if (fresh.length) this.events = [...this.events, ...fresh];
+    this.throughTick = through;
+  }
+
+  now(localNow: number): number {
+    const desired = localNow + this.offset - (TOURNAMENT_POLL_MS + this.tickMs + BOW_LEAD_MS + 250);
+    const published = this.startAt + this.throughTick * this.tickMs;
+    const horizon = published >= this.endAt
+      ? this.endAt + DEATH_TAIL_MS
+      : published + this.tickMs - BOW_LEAD_MS - 1;
+    this.frameAt = Math.max(this.frameAt, Math.min(desired, horizon));
+    return this.frameAt;
+  }
+
+  suppressOnNextFrame(): void { this.suppress = true; }
+
+  /** History drives pose and resources on every frame. Only recent newly crossed events can make sound. */
+  feedback(now: number): ArenaEvent[] {
+    const suppress = this.suppress;
+    if (suppress) {
+      this.feedbackAfter = now;
+      this.suppress = false;
+    }
+    const due: ArenaEvent[] = [];
+    for (; this.nextFeedback < this.events.length; ++this.nextFeedback) {
+      const event = this.events[this.nextFeedback];
+      const at = this.startAt + event.tick * this.tickMs;
+      if (at > now) break;
+      if (!suppress && at > this.feedbackAfter && now - at < ARENA_FEEDBACK_MS) due.push(event);
+    }
+    return due;
+  }
+
+  finished(localNow: number): boolean {
+    return this.now(localNow) >= this.endAt + DEATH_TAIL_MS;
+  }
 }

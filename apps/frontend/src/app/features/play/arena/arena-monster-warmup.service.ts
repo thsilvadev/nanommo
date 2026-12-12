@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, computed, effect, inject, untracked, type Signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, untracked, type Signal } from '@angular/core';
 import { CatalogService } from '../../../core/catalog.service';
 import { BattleStore, CharacterStore } from '../../../core/game.store';
 import { releaseMonsterFilesExcept, warmMonsterSpecies } from '../../../shared/monster-viewer/monster-model';
@@ -45,7 +45,10 @@ export class ArenaMonsterWarmup {
   /** The set the last warm started for: a warm that finishes after a newer one started does not release. */
   private latest: string[] = [];
 
+  private destroyed = false;
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
     effect(() => {
       const next = this.wanted();
       // No map or no catalogue yet: nothing is known to be out of range.
@@ -53,7 +56,7 @@ export class ArenaMonsterWarmup {
       this.latest = next;
       untracked(() => {
         void this.env.warm(next).catch(() => undefined).then(() => {
-          if (this.latest === next) this.env.release(next);
+          if (!this.destroyed && this.latest === next) this.env.release(next);
         });
       });
     });
@@ -63,9 +66,9 @@ export class ArenaMonsterWarmup {
   async preload(onProgress?: PreloadProgress, waitMs = 15_000): Promise<void> {
     onProgress?.(0, 1);
     const until = Date.now() + waitMs;
-    while (!untracked(() => this.nearby()).length && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+    while (!this.destroyed && !untracked(() => this.nearby()).length && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
     // The warm reports its own progress; without a map there is nothing to warm and the task is done.
-    if (untracked(() => this.nearby()).length) await this.env.warm(untracked(() => this.wanted()), onProgress).catch(() => undefined);
+    if (!this.destroyed && untracked(() => this.nearby()).length) await this.env.warm(untracked(() => this.wanted()), onProgress).catch(() => undefined);
     else onProgress?.(1, 1);
   }
 }

@@ -344,7 +344,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async view(characterId: string, afterTick = -1) {
+  async view(characterId: string, afterTick = -1, afterMatchId?: string) {
     if (process.env.TOURNAMENT_ALPHA_ENABLED !== 'true') return { enabled: false };
     return this.db.transaction('REPEATABLE READ', async manager => {
       const cup: Cup | undefined = (await manager.query(ACTIVE))[0];
@@ -369,16 +369,27 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       if (match) {
         const bets = await manager.query('SELECT side,sum(amount)::text AS amount FROM tournament_wagers WHERE match_id=$1 GROUP BY side', [match.id]);
         const wager = (await manager.query('SELECT side,amount,payout FROM tournament_wagers WHERE match_id=$1 AND character_id=$2', [match.id, characterId]))[0];
-        const elapsed = match.started_at ? Math.floor((now.getTime() - match.started_at.getTime()) / 500) : -1;
+        const tickDurationMs = match.input.tickDurationMs;
+        const replay = match.result && match.started_at && (match.phase === 'playing' ||
+          (match.phase === 'result' && (afterMatchId ? match.id === afterMatchId : afterTick >= 0)));
+        const duration = replay ? match.result.durationTicks : 0;
+        const elapsed = replay
+          ? match.phase === 'result' ? duration : Math.min(duration, Math.floor((now.getTime() - match.started_at.getTime()) / tickDurationMs))
+          : -1;
+        const cursor = !afterMatchId || afterMatchId === match.id ? afterTick : -1;
         publicMatch = { id: match.id, sideA: match.team_a, sideB: match.team_b, phase: match.phase, deadline: match.deadline,
           bets, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
-          startedAt: match.started_at,
-          actors: match.phase === 'playing' ? match.input.actors.map(({ id, team, position, name, snapshot }) =>
-            ({ id, team, position, name, hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp })) : undefined,
-          // Whoever was watching also gets the last moments once the match is settled: a poll can miss them.
-          events: match.phase === 'playing' || (match.phase === 'result' && afterTick >= 0) ?
-            match.result.events.filter(event => event.tick > afterTick && event.tick <= elapsed) : [],
-          tick: match.phase === 'playing' || match.phase === 'result' ? elapsed : undefined,
+          startedAt: match.started_at, tickDurationMs,
+          endsAt: replay ? new Date(match.started_at.getTime() + duration * tickDurationMs) : undefined,
+          actors: replay ? match.input.actors.map(({ id, team, position, name, snapshot }) =>
+            ({
+              id, team, position, name, hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp,
+              moveSpeed: snapshot.moveSpeed, equippedWeaponTypes: snapshot.equippedWeaponTypes,
+              basicAttackDamageType: snapshot.basicAttackDamageType,
+              passives: Object.keys(snapshot.skillDefs ?? {}),
+            })) : undefined,
+          events: replay ? match.result.events.filter(event => event.tick > cursor && event.tick <= elapsed) : [],
+          tick: replay ? elapsed : undefined,
         };
       }
       const wallet = (await manager.query('SELECT u.soul_tokens,c."stateVersion" FROM characters c JOIN users u ON u.id=c."userId" WHERE c.id=$1', [characterId]))[0];

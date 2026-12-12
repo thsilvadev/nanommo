@@ -3,8 +3,7 @@
 h2, h3, p { margin: 0; }
 h3 { font-size: 1rem; color: #e1b96e; }
 .match, .preparation, article { padding: 10px; border: 1px solid #53412b; background: #1c1610; display: grid; gap: 8px; }
-.teams, .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
-.fields label { display: grid; gap: 4px; }
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
 .wagers, .mastery { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 button, select, input { border: 1px solid #917345; background: #2e2216; color: inherit; padding: 4px; }
 button:disabled { opacity: .5; }
@@ -16,5 +15,58 @@ input { width: 85px; }
 .gambit-alert { animation: alert-pulse 1.2s infinite alternate; }
 @keyframes alert-pulse { to { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .gambit-alert { animation: none; } }
-.arena { display: none; min-height: 300px; aspect-ratio: 16 / 8; position: relative; }
-.arena-visible { display: block; }
+.arena { min-height: 300px; aspect-ratio: 16 / 8; position: relative; }
+
+.tournament { font-size: 14px; max-width: 1800px; margin-inline: auto; }
+.tournament-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 0; }
+.tournament-header h2 { color: #f1d99e; font-size: 24px; font-weight: 600; }
+.tournament-header a { color: #e1b96e; text-decoration: underline; text-underline-offset: 3px; }
+.broadcast { display: grid; grid-template-columns: minmax(180px, 250px) minmax(0, 1fr); gap: 10px; align-items: start; }
+.broadcast-live { grid-template-columns: minmax(148px, 190px) minmax(0, 1fr) minmax(148px, 190px); }
+.broadcast-live .arena { aspect-ratio: 16 / 10; border: 1px solid #53412b; }
+.balance, .keyboard-hint { color: #bfa883; }
+.bet-controls { display: grid; gap: 6px; }
+.bet-team { border-inline-start: 3px solid var(--team, #a47843); padding: 5px 8px; background: #251d15; }
+.bet-team span { display: block; font-variant-numeric: tabular-nums; }
+.bet-team ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.focused-gear, .focused-attributes { display: flex; gap: 6px; flex-wrap: wrap; }
+.focused-gear img { width: 30px; height: 30px; background: #2e2216; border: 1px solid #53412b; }
+.focused-attributes span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+article[data-team] { border-color: var(--team, #a47843); border-top-width: 3px; }
+article.eliminated { filter: grayscale(1); color: #b3b0aa; }
+[data-team="yellow"] { --team: #dfbd58; }
+[data-team="green"] { --team: #76a877; }
+[data-team="white"] { --team: #c5beb0; }
+[data-team="black"] { --team: #77717d; }
+[data-team="purple"] { --team: #ac86cb; }
+[data-team="brown"] { --team: #a87855; }
+[data-team="blue"] { --team: #79a8ca; }
+[data-team="red"] { --team: #c16859; }
+[data-team="idle-lords"] { --team: #e3a85a; }
+
+@media (max-width: 880px) {
+  .broadcast, .broadcast-live { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .broadcast-live .arena { grid-column: 1 / -1; grid-row: 1; }
+}
+@media (max-width: 500px) {
+  .broadcast, .broadcast-live { grid-template-columns: minmax(0, 1fr); }
+}
+
+.preparation h4 { margin: 0 0 6px; color: #d9c9a1; }
+.equipment-setup { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 14px; }
+.equipment-board, .gear-inventory, .courtesy { border: 1px solid #526259; background: #17221e; padding: 10px; }
+.equipment-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
+.equipment-slot, .courtesy-slots button { display: grid; justify-items: center; gap: 3px; min-width: 0; }
+.equipment-slot { background: #202c24; border-color: #586b5a; min-height: 68px; }
+.equipment-slot.picked { border-color: #edc985; }
+.equipment-slot img, .courtesy-slots img, .courtesy-choices img { width: 32px; height: 32px; }
+.empty-slot { display: grid; place-items: center; color: #9fa396; width: 32px; height: 32px; font-size: 22px; }
+.gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin-top: 5px; max-height: 310px; overflow: auto; }
+.gear-tile { aspect-ratio: 1; min-width: 0; border-color: #586b5a; background: #202c24; cursor: grab; }
+.gear-tile img { width: 100%; height: 100%; object-fit: contain; }
+.gear-tile.incompatible { opacity: .55; }
+.courtesy-slots, .courtesy-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.courtesy-slots button { width: 92px; }
+.courtesy-choices { margin-top: 6px; }
+.courtesy-choices button { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 700px) { .equipment-setup { grid-template-columns: minmax(0, 1fr); } }

@@ -1,145 +1,209 @@
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { validateHandLoadout } from '@nanommo/shared';
 import { FormsModule } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { Subject, Subscription, firstValueFrom, takeUntil, timeout } from 'rxjs';
+import { BrowserNotificationsService } from '../../../core/browser-notifications.service';
+import { GameAudioService } from '../../../shared/game-audio.service';
+import { LoginMusicService } from '../../../shared/login-music.service';
 import { ApiService } from '../../../core/api.service';
-import { CharacterStore } from '../../../core/game.store';
+import { BattleStore, CharacterStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
 import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { IdleChatComponent } from '../idle-chat.component';
-import { arenaScene } from '../arena/arena-phase';
-import type { ArenaBattle, ArenaCharacterLook, ArenaEvent } from '../arena/arena.types';
-import { TOURNAMENT_DELAY_MS, TOURNAMENT_TAIL_MS, steadyOffset, withoutSpoilers } from './tournament-playback';
-import type { ArenaRuntimeHandle, ArenaActorVisual } from '../arena/arena-runtime';
+import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
+import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
+import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+
+interface GearOption {
+  id: string;
+  itemId: string;
+  location: string;
+  instanceData?: unknown;
+}
+
+const GEAR_SLOTS = [
+  { id: 'head', label: 'Cabeça' }, { id: 'cape', label: 'Capa' },
+  { id: 'body', label: 'Corpo' }, { id: 'shoes', label: 'Botas' },
+  { id: 'mainHand', label: 'Mão principal' }, { id: 'offHand', label: 'Mão secundária' },
+  { id: 'accessoryLeft', label: 'Acessório esquerdo' }, { id: 'accessoryRight', label: 'Acessório direito' },
+] as const;
+const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, GambitEditorComponent, IdleChatComponent],
+  imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent, ArenaSceneComponent],
   templateUrl: './tournament.component.html',
   styleUrl: './tournament.component.css',
 })
 export class TournamentComponent implements OnInit, OnDestroy {
+  private readonly destroyed$ = new Subject<void>();
+  private readonly notifications = inject(BrowserNotificationsService);
+  private readonly audio = inject(GameAudioService);
+  private readonly loginMusic = inject(LoginMusicService);
   private readonly api = inject(ApiService);
   readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
-  @ViewChild('arena') private arena?: ElementRef<HTMLElement>;
+  private readonly battles = inject(BattleStore);
+  private lootSubscription?: Subscription;
   @ViewChild(GambitEditorComponent) private editor?: GambitEditorComponent;
   state: any;
   amount = 10;
+  protected visibleBalance: number | undefined;
   error = '';
   busy = false;
   editing = false;
   gear: Record<string, string> = {};
   courtesy = ['', '', '', ''];
+  protected readonly gearSlots = GEAR_SLOTS;
+  protected readonly courtesySlots = [
+    { category: 'potions', label: 'Poção 1', uses: 4 }, { category: 'potions', label: 'Poção 2', uses: 4 },
+    { category: 'tonics', label: 'Tônico', uses: 1 }, { category: 'super_tonics', label: 'Super tônico', uses: 1 },
+  ];
+  protected pickedSlot: string | null = null;
+  protected openCourtesySlot: number | null = null;
+  private equipmentChoices: {
+    options: GearOption[];
+    level: number;
+    eligible: GearOption[];
+    byId: Map<string, GearOption>;
+    slots: Map<string, string[]>;
+  } | null = null;
   readonly colors = ['yellow', 'green', 'white', 'black', 'purple', 'brown', 'blue', 'red'];
   private polling?: ReturnType<typeof setInterval>;
   private fetching = false;
   private destroyed = false;
   private preparationId = '';
-  private tick = -1;
-  private battleId = '';
-  private events: ArenaEvent[] = [];
-  private runtime?: ArenaRuntimeHandle;
-  private creatingRuntime = false;
+  private playback: TournamentPlayback | null = null;
+  arena: TournamentArena | null = null;
+  protected focusedFighterId: string | null = null;
+  protected catalogReady = false;
+  private catalogLoading = false;
   private offset = 0;
-  private clockSet = false;
+  private pollTiming = { sentAt: 0, receivedAt: 0 };
+  readonly spectator: ArenaSpectatorSource = {
+    now: () => this.playback?.now(performance.now()) ?? 0,
+    frame: now => {
+      const arena = this.arena, playback = this.playback;
+      if (!arena || !playback) return null;
+      for (const event of playback.feedback(now)) {
+        this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
+      }
+      return tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
+    },
+  };
 
   ngOnInit() {
-    void this.catalog.load();
-    void this.refresh();
-    this.polling = setInterval(() => void this.refresh(), 850);
+    this.lootSubscription = this.battles.observeSessionLoot();
+    void this.loginMusic.fadeOut(500);
+    void this.notifications.syncExistingSubscription();
+    this.onVisibilityChange();
   }
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.lootSubscription?.unsubscribe();
+    this.destroyed$.next();
+    this.destroyed$.complete();
     clearInterval(this.polling);
-    this.runtime?.dispose();
+    this.audio.setTournamentEffectsActive(false);
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    clearInterval(this.polling);
+    this.playback?.suppressOnNextFrame();
+    this.audio.setTournamentEffectsActive(!document.hidden && !!this.arena);
+    if (!document.hidden) {
+      void this.refresh();
+      this.polling = setInterval(() => void this.refresh(), TOURNAMENT_POLL_MS);
+    }
   }
 
   async refresh() {
-    if (this.fetching) return;
+    if (this.fetching || this.destroyed) return;
+    this.loadCatalog();
     this.fetching = true;
     try {
-      // A full match is requested upon reconnect or on the first response after a match changes.
-      let next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${this.tick}`));
+      const sentAt = performance.now();
+      const matchId = this.arena?.battle.id ?? '';
+      const cursor = this.playback?.throughTick ?? -1;
+      const next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${cursor}&matchId=${encodeURIComponent(matchId)}`).pipe(timeout(8000), takeUntil(this.destroyed$)));
+      const receivedAt = performance.now();
       if (this.destroyed) return;
-      if (next.match?.id !== this.battleId) {
-        this.battleId = next.match?.id ?? '';
-        this.events = [];
-        if (this.tick >= 0 && next.match?.phase === 'playing') {
-          this.tick = -1;
-          return;
-        }
-        this.tick = -1;
-      }
-      if (next.now) { this.offset = steadyOffset(this.clockSet ? this.offset : null, Date.parse(next.now) - Date.now()); this.clockSet = true; }
-      // The last events arrive with the result.
-      const lastEvents: ArenaEvent[] = next.match?.events ?? [];
-      const tick = next.match?.tick;
-      next = withoutSpoilers(next, this.state, Date.now() + this.offset);
       this.state = next;
-      if (typeof next.balanceVersion === 'number' && this.character.character()?.soulTokens !== next.balance) {
-        this.character.applyPatch({ soulTokens: next.balance, stateVersion: next.balanceVersion });
+      this.pollTiming = { sentAt, receivedAt };
+      const serverNow = Date.parse(next.now);
+      if (Number.isFinite(serverNow)) this.offset = serverNow - Date.now();
+      this.prepareArena();
+      if (this.arena && this.playback) {
+        const match = next.match;
+        this.playback.receive(match.tick, match.events, serverNow, sentAt, receivedAt);
+        if (match.phase === 'result' && this.playback.finished(receivedAt)) this.releaseArena();
       }
-      if (next.match?.phase === 'playing') {
-        this.events.push(...lastEvents);
-        this.tick = tick ?? this.tick;
-        await this.drawBattle(next);
-      } else {
-        this.runtime?.setActive(false);
+      if (!this.resultPending) {
+        this.visibleBalance = next.balance;
+        if (typeof next.balanceVersion === 'number' && this.character.character()?.soulTokens !== next.balance) {
+          this.character.applyPatch({ soulTokens: next.balance, stateVersion: next.balanceVersion });
+        }
       }
-      if (next.preparation && next.id !== this.preparationId) {
-        this.preparationId = next.id;
-        this.gear = Object.fromEntries(next.preparation.gear.map((row: any) => [row.slot, row.id]));
-        const selected = next.preparation.courtesy as string[];
-        const potions = selected.filter(id => this.category(id) === 'potions');
-        this.courtesy = [potions[0] ?? '', potions[1] ?? '', selected.find(id => this.category(id) === 'tonics') ?? '',
-          selected.find(id => this.category(id) === 'super_tonics') ?? ''];
-      }
+      this.restorePreparation();
     } catch (error) {
-      if (!this.state) this.showError(error);
+      if (!this.destroyed && !this.state) this.showError(error);
     } finally { this.fetching = false; }
   }
 
-  private async drawBattle(state: any) {
-    const host = this.arena?.nativeElement;
-    if (!host || this.creatingRuntime) return;
-    if (!this.runtime) {
-      this.creatingRuntime = true;
-      try {
-        const { createArenaRuntime } = await import('../arena/arena-runtime');
-        const runtime = await createArenaRuntime(host, { assetBase: '/assets/character/', plainFloor: true, onContextLost: () => this.runtime?.setActive(false) });
-        if (this.destroyed) { runtime.dispose(); return; }
-        this.runtime = runtime;
-      } catch { return; }
-      finally { this.creatingRuntime = false; }
+  protected get resultPending(): boolean {
+    return this.state?.match?.phase === 'result' && !!this.arena;
+  }
+
+  private loadCatalog() {
+    if (this.catalogReady || this.catalogLoading) return;
+    this.catalogLoading = true;
+    void this.catalog.load().then(() => {
+      if (this.destroyed) return;
+      this.catalogReady = true;
+      this.prepareArena();
+      this.restorePreparation();
+    }).catch(error => { if (!this.destroyed) this.showError(error); })
+      .finally(() => { this.catalogLoading = false; });
+  }
+
+  private restorePreparation() {
+    const next = this.state;
+    if (!this.catalogReady || !next?.preparation || next.id === this.preparationId) return;
+    this.preparationId = next.id;
+    this.pickedSlot = null;
+    this.openCourtesySlot = null;
+    this.gear = Object.fromEntries(next.preparation.gear.map((row: { slot: string; id: string }) => [row.slot, row.id]));
+    const selected: string[] = next.preparation.courtesy;
+    const potions = selected.filter(id => this.category(id) === 'potions');
+    this.courtesy = [potions[0] ?? '', potions[1] ?? '', selected.find(id => this.category(id) === 'tonics') ?? '',
+      selected.find(id => this.category(id) === 'super_tonics') ?? ''];
+  }
+
+  private prepareArena() {
+    const match = this.state?.match;
+    const current = !!this.arena && this.arena.battle.id === match?.id;
+    if (!this.catalogReady || !match?.actors || (match.phase !== 'playing' && !(current && match.phase === 'result'))) {
+      this.releaseArena();
+      return;
     }
-    const visuals = new Map<string, ArenaActorVisual>();
-    const match = state.match;
-    const fighters = [...state.roster, ...(state.defending ?? [])];
-    const battle: ArenaBattle = {
-      id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.deadline) + TOURNAMENT_TAIL_MS, tickMs: 500,
-      selfId: '', mapId: '', tournament: true, outcome: null, flee: null, events: [...this.events],
-      actors: match.actors.map((actor: any) => {
-        const fighter = fighters.find(row => row.id === actor.id);
-        const gear: Record<string, string> = Object.fromEntries((fighter?.gear ?? []).map((row: any) => [row.slot, row.itemId]));
-        const look: ArenaCharacterLook | null = fighter?.look?.appearance ? {
-          ...fighter.look, equipment: gear, refinement: null,
-          mainHandType: this.catalog.item(gear['mainHand'])?.weaponType ?? null,
-          offHandType: this.catalog.item(gear['offHand'])?.weaponType ?? null,
-        } : null;
-        const visual = { ...actor, kind: 'character' as const, look, monsterId: null };
-        visuals.set(actor.id, visual);
-        return { ...visual, start: actor.position, attackStyle: look?.mainHandType === 'bow' ? 'bow' : 'melee', moveSpeed: 100 };
-      }),
-    };
-    this.runtime.setSource(nowMs => ({
-      region: 'green_grounds', visuals, scene: arenaScene({
-        nowMs: Math.min(nowMs + this.offset - TOURNAMENT_DELAY_MS, battle.endAtMs - 1), current: battle, previous: null,
-        next: null, nextStartAtMs: null, party: [], selfId: '', gatherAtMs: null,
-      }),
-    }));
-    this.runtime.setActive(true);
+    if (current) return;
+    this.focusedFighterId = null;
+    this.arena = tournamentArena(match, [...this.state.roster, ...(this.state.defending ?? [])], id => this.catalog.item(id));
+    const battle = this.arena.battle;
+    this.playback = new TournamentPlayback(battle.startAtMs, battle.endAtMs, battle.tickMs);
+    this.playback.receive(match.tick, match.events, Date.parse(this.state.now), this.pollTiming.sentAt, this.pollTiming.receivedAt);
+    this.audio.setTournamentEffectsActive(!document.hidden);
+  }
+
+  private releaseArena() {
+    this.arena = null;
+    this.focusedFighterId = null;
+    this.playback = null;
+    this.audio.setTournamentEffectsActive(false);
   }
 
   category(id: string): string {
@@ -149,19 +213,89 @@ export class TournamentComponent implements OnInit, OnDestroy {
   choices(category: string) {
     return this.catalog.items().filter(item => item.type === 'consumable' && !/fairy/i.test(item.id) && this.category(item.id) === category);
   }
-  options(slot: string) {
-    return (this.state?.preparation?.options ?? []).filter((option: any) => {
+  private availableEquipment() {
+    const prep = this.state?.preparation;
+    const options: GearOption[] = prep?.options ?? [];
+    const level = Number(prep?.level ?? 0);
+    if (this.equipmentChoices?.options === options && this.equipmentChoices.level === level) return this.equipmentChoices;
+    const eligible: GearOption[] = [];
+    const byId = new Map<string, GearOption>();
+    const slots = new Map<string, string[]>();
+    for (const option of options) {
       const item = this.catalog.item(option.itemId) as ({ levelReq?: number; slot?: string; secondaryHand?: boolean } | undefined);
-      return !!item && (item.levelReq ?? 1) <= this.state.preparation.level &&
-        (item.slot === slot || (slot === 'offHand' && item.secondaryHand) ||
-          (item.slot === 'accessory' && slot.startsWith('accessory')));
-    });
+      if (!item || (item.levelReq ?? 1) > level) continue;
+      const compatible = this.gearSlots.map(({ id }) => id).filter(slot =>
+        item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) ||
+        (item.slot === 'accessory' && slot.startsWith('accessory')));
+      if (!compatible.length) continue;
+      eligible.push(option);
+      byId.set(option.id, option);
+      slots.set(option.id, compatible);
+    }
+    return this.equipmentChoices = { options, level, eligible, byId, slots };
   }
+
+  protected gearInventory(): GearOption[] { return this.availableEquipment().eligible; }
+  protected equippedOption(slot: string): GearOption | undefined { return this.availableEquipment().byId.get(this.gear[slot]); }
+  protected canEquip(option: GearOption, slot: string): boolean {
+    return this.availableEquipment().slots.get(option.id)?.includes(slot) ?? false;
+  }
+
+  protected equip(option: GearOption, destination = this.pickedSlot): void {
+    if (this.state.preparation.locked) return;
+    const compatible = this.availableEquipment().slots.get(option.id) ?? [];
+    const slot = destination ?? compatible.find(id => !this.gear[id]) ?? compatible[0];
+    if (!slot || !this.canEquip(option, slot)) return;
+    const next = { ...this.gear };
+    for (const { id } of this.gearSlots) if (id !== slot && next[id] === option.id) delete next[id];
+    next[slot] = option.id;
+    const item = (id: string) => {
+      const option = this.availableEquipment().byId.get(id);
+      return option ? this.catalog.item(option.itemId) : undefined;
+    };
+    const main = item(next['mainHand']) as { twoHanded?: boolean } | undefined;
+    if (slot === 'mainHand' && main?.twoHanded) delete next['offHand'];
+    const errors = validateHandLoadout(main, item(next['offHand']));
+    if (errors.length) {
+      this.error = errors.join(' · ');
+      return;
+    }
+    this.error = '';
+    this.gear = next;
+    this.pickedSlot = slot;
+  }
+
+  protected unequip(): void {
+    if (this.pickedSlot && !this.state.preparation.locked) delete this.gear[this.pickedSlot];
+  }
+
+  protected dragGear(event: DragEvent, option: GearOption): void {
+    if (!event.dataTransfer || this.state.preparation.locked) return;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData(GEAR_DRAG_TYPE, option.id);
+  }
+
+  protected allowGearDrop(event: DragEvent): void {
+    if (!this.state.preparation.locked && event.dataTransfer?.types.includes(GEAR_DRAG_TYPE)) event.preventDefault();
+  }
+
+  protected dropGear(event: DragEvent, slot: string): void {
+    event.preventDefault();
+    const option = this.gearInventory().find(row => row.id === event.dataTransfer?.getData(GEAR_DRAG_TYPE));
+    if (option) this.equip(option, slot);
+  }
+
+  protected selectCourtesy(index: number, itemId: string): void {
+    if (this.state.preparation.locked) return;
+    this.courtesy[index] = itemId;
+    this.openCourtesySlot = null;
+  }
+
   selectedItems() { return this.courtesy.filter(Boolean); }
   weaponTypes() {
     return ['mainHand', 'offHand'].map(slot => {
-      const source = this.options(slot).find((option: any) => option.id === this.gear[slot]);
-      return this.catalog.item(source?.itemId)?.weaponType;
+      const source = this.equippedOption(slot);
+      return source ? this.catalog.item(source.itemId)?.weaponType : undefined;
     }).filter((type): type is NonNullable<typeof type> => !!type);
   }
   hasAlert() {
@@ -182,6 +316,22 @@ export class TournamentComponent implements OnInit, OnDestroy {
   fighters(team: string) {
     return team === 'idle-lords' ? this.state?.defending ?? [] : (this.state?.roster ?? []).filter((fighter: any) => fighter.team === team);
   }
+  protected focusedFighter() {
+    const id = this.focusedFighterId;
+    if (!id) return null;
+    return this.state?.roster?.find((fighter: { id: string }) => fighter.id === id) ??
+      this.state?.defending?.find((fighter: { id: string }) => fighter.id === id) ?? null;
+  }
+
+  protected eliminated(team: string): boolean {
+    const bracket = this.state?.bracket ?? [];
+    return bracket.some((round: { winner?: 'a' | 'b'; sideA: string; sideB: string }, index: number) =>
+      !(this.resultPending && index === bracket.length - 1) &&
+      ((round.winner === 'a' && round.sideB === team) || (round.winner === 'b' && round.sideA === team)));
+  }
+
+  protected trackFighter(_index: number, fighter: { id: string }): string { return fighter.id; }
+  protected trackMastery(_index: number, mastery: { category: string }): string { return mastery.category; }
   skillName(id: string) { return this.catalog.skills().find(skill => skill.id === id)?.name ?? id; }
   pool(side: string): number { return Number(this.state?.match?.bets.find((bet: any) => bet.side === side)?.amount ?? 0); }
   odds(side: string) {
@@ -203,8 +353,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     if (this.busy) return;
     this.busy = true;
     this.error = '';
-    try { await firstValueFrom(this.api.post(path, body)); await this.refresh(); }
-    catch (error) { this.showError(error); }
+    try { await firstValueFrom(this.api.post(path, body).pipe(timeout(8000), takeUntil(this.destroyed$))); await this.refresh(); }
+    catch (error) { if (!this.destroyed) this.showError(error); }
     finally { this.busy = false; }
   }
   private showError(error: any) {

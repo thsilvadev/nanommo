@@ -17,6 +17,8 @@ export interface ArenaActorPose {
   /** Fractional grid coordinates (between cells while moving; column < 0 when fleeing off-screen). */
   column: number; row: number;
   facing: 1 | -1;
+  /** Yaw in world coordinates: 0 points down a row (+Z), π/2 points across columns (+X). */
+  headingRad?: number;
   moving: 'walk' | 'dash' | 'slide' | null;
   hp: number; sp: number;
   statuses: ArenaStatusVisual[];
@@ -50,7 +52,7 @@ interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number;
 
 /** One actor's recorded state after an event: everything a pose needs, computed once per battle. */
 interface StatePoint { t: number; hp: number; sp: number; effects: ArenaEffect[]; deadAtMs: number | null }
-interface ActorIndex { steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
+interface ActorIndex { firstDeath: number | null; steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
 interface BattleIndex { actors: Map<string, ActorIndex> }
 const indices = new WeakMap<ArenaBattle, BattleIndex>();
 
@@ -60,11 +62,11 @@ function indexOf(battle: ArenaBattle): BattleIndex {
   if (index) return index;
   const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
   index = { actors: new Map() };
-  for (const def of battle.actors) index.actors.set(def.id, { steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
+  for (const def of battle.actors) index.actors.set(def.id, { firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
   const running = new Map(battle.actors.map((def) => [def.id, { effects: [] as ArenaEffect[], dead: null as number | null }]));
   for (const e of battle.events) {
     const t = timeOf(e.tick);
-    if (e.action === 'target' && e.targetIds[0]) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0] });
+    if (e.action === 'target' && e.targetIds[0] && e.targetIds[0] !== e.actorId) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0] });
     if (ACTS.has(e.action)) index.actors.get(e.actorId)?.acts.push(t);
     if (!e.actorStates) continue;
     for (const [id, state] of Object.entries(e.actorStates)) {
@@ -72,6 +74,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
       if (!actor || !run) continue;
       run.effects = effectsOf(state.statusEffects ?? [], run.effects, t, timeOf);
       run.dead = state.hp <= 0 ? run.dead ?? t : null;
+      actor.firstDeath ??= run.dead;
       actor.states.push({ t, hp: state.hp, sp: state.sp, effects: run.effects, deadAtMs: run.dead });
     }
   }
@@ -102,29 +105,41 @@ function lastAtOrBefore<T extends { t: number }>(items: T[], now: number): numbe
 }
 
 /** Where the steps put an actor at `now`, and whether it is between cells. */
-function placeAt(steps: Step[], start: ArenaCell, nowMs: number): { column: number; row: number; moving: ArenaActorPose['moving'] } {
+function placeAt(steps: Step[], start: ArenaCell, nowMs: number, settled = false): {
+  column: number; row: number; moving: ArenaActorPose['moving']; walkHeading: number | null;
+} {
   let column = start.column, row = start.row;
   let moving: ArenaActorPose['moving'] = null;
+  let walkHeading = null;
   for (const step of steps) {
     if (nowMs < step.startMs) break;
+    if (settled && step.endMs > nowMs) continue;
+    if (step.kind === 'walk' || step.kind === 'dash') {
+      walkHeading = cellHeading(step.from, step.to) ?? walkHeading;
+    }
     if (nowMs >= step.endMs || step.kind === 'snap') { column = step.to.column; row = step.to.row; moving = null; continue; }
     const f = (nowMs - step.startMs) / (step.endMs - step.startMs);
     column = step.from.column + (step.to.column - step.from.column) * f;
     row = step.from.row + (step.to.row - step.from.row) * f;
     moving = step.kind;
   }
-  return { column, row, moving };
+  return { column, row, moving, walkHeading };
+}
+
+function cellHeading(from: ArenaCell, to: ArenaCell): number | null {
+  const dc = to.column - from.column, dr = to.row - from.row;
+  return Math.hypot(dc, dr) > 0.0001 ? Math.atan2(dc, dr) : null;
 }
 
 export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPose[] {
   const index = indexOf(battle);
   return battle.actors.map((def) => {
     const actor = index.actors.get(def.id)!;
-    let { column, row, moving } = placeAt(actor.steps, def.start, nowMs);
+    let { column, row, moving, walkHeading } = placeAt(actor.steps, def.start, nowMs);
     const point = actor.states[lastAtOrBefore(actor.states, nowMs)];
     const hp = point?.hp ?? def.hp, sp = point?.sp ?? def.sp;
     const deadAtMs = point?.deadAtMs ?? null;
-    const firstDeath = firstDeathMs(actor);
+    const firstDeath = actor.firstDeath;
     // Revived since: it stands (or walks) on its own recorded cells again.
     const tail = firstDeath !== null && nowMs >= firstDeath && deadAtMs === null ? null : walkOnBeforeDeath(actor, firstDeath, nowMs);
     if (tail) { column += tail.column; row += tail.row; moving = tail.moving; }
@@ -135,29 +150,30 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
     const statuses = (Object.keys(statusSinceMs) as ArenaStatusVisual[]).sort();
 
     let facing: 1 | -1 = def.team === 'a' ? 1 : -1;
-    const targetId = actor.targets[lastAtOrBefore(actor.targets, nowMs)]?.id;
+    const aimedAt = deadAtMs ?? nowMs;
+    const targetId = actor.targets[lastAtOrBefore(actor.targets, aimedAt)]?.id;
     const target = targetId ? battle.actors.find((a) => a.id === targetId) : null;
+    let aimHeading = null;
     if (target) {
-      // The target's settled cell (the last step it has finished).
-      const settled = placeAt(index.actors.get(target.id)!.steps.filter((s) => s.endMs <= nowMs), target.start, nowMs).column;
-      if (settled !== column) facing = settled > column ? 1 : -1;
+      // Aim at the target's last authoritative cell. Its next step might not have arrived yet.
+      const settled = placeAt(index.actors.get(target.id)!.steps, target.start, aimedAt, true);
+      aimHeading = cellHeading({ row, column }, settled);
     }
+    const followingStep = moving === 'walk' || moving === 'dash';
+    let headingRad = (followingStep ? walkHeading : aimHeading) ?? walkHeading ?? facing * Math.PI / 2;
+    const horizontal = Math.sin(headingRad);
+    if (Math.abs(horizontal) > 0.0001) facing = horizontal > 0 ? 1 : -1;
 
     let fleeing: ArenaActorPose['fleeing'] = null;
     if (battle.flee && def.team === 'a' && nowMs >= battle.flee.atMs && deadAtMs === null) {
-      const atFlee = placeAt(actor.steps.filter((s) => s.endMs <= battle.flee!.atMs), def.start, battle.flee.atMs);
+      const atFlee = placeAt(actor.steps, def.start, battle.flee.atMs, true);
       column = atFlee.column - ((nowMs - battle.flee.atMs) / 1000) * ARENA_FLEE_SPEED_CELLS_PER_S;
       row = atFlee.row;
-      facing = -1; moving = null;
+      facing = -1; headingRad = -Math.PI / 2; moving = null;
       fleeing = { sinceMs: battle.flee.atMs };
     }
-    return { id: def.id, column, row, facing, moving, hp, sp, statuses, statusSinceMs, effects, deadAtMs, fleeing };
+    return { id: def.id, column, row, facing, headingRad, moving, hp, sp, statuses, statusSinceMs, effects, deadAtMs, fleeing };
   });
-}
-
-/** When the actor first went down (null: never). */
-function firstDeathMs(actor: ActorIndex): number | null {
-  return actor.states.find((s) => s.deadAtMs !== null)?.deadAtMs ?? null;
 }
 
 /**
@@ -201,6 +217,15 @@ function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null
   const steps: Step[] = [];
   let previousEnd = battle.startAtMs;
   for (const e of battle.events) {
+    if (e.action === 'tournament_restart') {
+      const position = e.actorStates?.[id]?.position;
+      if (position) {
+        const t = timeOf(e.tick);
+        steps.push({ from: position, to: position, startMs: t, endMs: t, kind: 'snap' });
+        previousEnd = t;
+      }
+      continue;
+    }
     if (e.action !== 'move' || movedActorId(e) !== id) continue;
     const payload = e.payload as { from?: ArenaCell; to?: ArenaCell; reason?: string };
     if (!payload.from || !payload.to) continue;

@@ -46,7 +46,9 @@ export class GameAudioService {
   readonly musicVolume = signal(this.readStoredNumber(this.musicVolumeStorageKey, 1));
   readonly effectsMuted = signal(this.readStoredBoolean(this.effectsMutedStorageKey));
   readonly musicMuted = signal(this.readStoredBoolean(this.musicMutedStorageKey));
-  private readonly effects = new Map<SoundName, string>();
+  private readonly playingEffects = new Set<HTMLAudioElement>();
+  private readonly pendingEffects = new Set<ReturnType<typeof setTimeout>>();
+  private tournamentActive = false;
   private musicController = new MusicController(this.base);
   private eventMusic: EventMusicSource | null = null;
   private lastEnemyHit: SoundName = 'enemy_hit_2';
@@ -95,11 +97,11 @@ export class GameAudioService {
   }
 
   play(name: SoundName): void {
+    if (this.muted() || this.effectsMuted()) return;
     const audio = new Audio(this.base + this.fileName(name));
     audio.preload = 'auto';
-    audio.volume = this.muted() || this.effectsMuted() ? 0 : this.volume() * this.effectsVolume();
-    if (this.muted() || this.effectsMuted()) return;
-    void audio.play().catch(() => {});
+    audio.volume = this.volume() * this.effectsVolume();
+    this.playEffect(audio);
   }
 
   /** An effect at a relative loudness (0–1, e.g. distance falloff) and playback rate (pitch variation). */
@@ -110,7 +112,26 @@ export class GameAudioService {
     audio.volume = Math.max(0, Math.min(1, this.volume() * this.effectsVolume() * opts.volume));
     audio.playbackRate = opts.rate;
     (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
-    void audio.play().catch(() => {});
+    this.playEffect(audio);
+  }
+
+  private playEffect(audio: HTMLAudioElement): void {
+    this.playingEffects.add(audio);
+    const release = () => {
+      this.playingEffects.delete(audio);
+      audio.removeEventListener('ended', release);
+      audio.removeEventListener('error', release);
+    };
+    audio.addEventListener('ended', release);
+    audio.addEventListener('error', release);
+    void audio.play().catch(release);
+  }
+
+  private stopEffects(): void {
+    for (const audio of this.playingEffects) audio.pause();
+    this.playingEffects.clear();
+    for (const timer of this.pendingEffects) clearTimeout(timer);
+    this.pendingEffects.clear();
   }
 
   private fileName(name: SoundName): string {
@@ -205,14 +226,30 @@ export class GameAudioService {
     }, 100));
   }
 
+  setTournamentEffectsActive(active: boolean): void {
+    if (this.tournamentActive === active) return;
+    this.tournamentActive = active;
+    if (!active) this.stopEffects();
+  }
+
+  playTournamentEvent(event: { action: string; payload?: Record<string, any> }, weaponTypes: string[]): void {
+    if (!this.tournamentActive) return;
+    this.playActorEvent(event, 'character', 'opponent', weaponTypes);
+  }
+
   destroy(): void {
     this.started = false;
+    this.tournamentActive = false;
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     this.eventMusic = null;
     this.shared = null;
+    this.lastBattleId = '';
+    this.lastBattleTick = -1;
+    this.lastBattleEventIndex = -1;
     this.lastSharedBattleId = '';
     this.lastSharedEventIndex = -1;
+    this.stopEffects();
     this.musicController.destroy();
   }
 
@@ -302,19 +339,29 @@ export class GameAudioService {
     }
     const kinds = new Map(battle.snapshot.actors.map((actor) => [actor.id, actor.kind]));
     const side = (id: string | undefined) => (id === selfId ? 'character' : kinds.get(String(id)) === 'monster' ? 'monster' : 'ally');
-    const entry = { id: battle.id, log: { header: { characterSnapshot: { equippedWeaponTypes: this.shared!.selfWeaponTypes() } } } };
+    const weaponTypes = this.shared!.selfWeaponTypes();
     for (let i = this.lastSharedEventIndex + 1; i < events.length; i++) {
       const event = events[i];
       if (event.tick > elapsedTick) break;
       this.lastSharedEventIndex = i;
-      const p = event.payload ?? {};
-      this.playBattleEvent({
-        actor: side(event.actorId), target: side(event.targetIds?.[0] ?? event.actorId),
-        action: event.action === 'status_apply' ? 'status_applied' : event.action === 'status_tick' ? 'status_damage' : event.action,
-        damage: p['damage'], hit: p['hit'], damageType: p['damageType'], skillId: p['skillId'] ?? p['sourceSkillId'], status: p['statusId'], itemId: p['itemId'],
-        damageComponents: p['damageComponents'],
-      }, entry);
+      this.playActorEvent(event, side(event.actorId), side(event.targetIds?.[0] ?? event.actorId), weaponTypes, battle.id);
     }
+  }
+
+  private playActorEvent(
+    event: { action: string; payload?: Record<string, any> },
+    actor: string,
+    target: string,
+    weaponTypes: string[],
+    battleId = '',
+  ): void {
+    const p = event.payload ?? {};
+    this.playBattleEvent({
+      actor, target,
+      action: event.action === 'status_apply' ? 'status_applied' : event.action === 'status_tick' ? 'status_damage' : event.action,
+      damage: p['damage'], hit: p['hit'], damageType: p['damageType'], skillId: p['skillId'] ?? p['sourceSkillId'],
+      status: p['statusId'], itemId: p['itemId'], damageComponents: p['damageComponents'],
+    }, { id: battleId, log: { header: { characterSnapshot: { equippedWeaponTypes: weaponTypes } } } });
   }
 
   private playBattleEvent(event: any, entry: any): void {
@@ -338,7 +385,8 @@ export class GameAudioService {
     }
     // Light of Heaven (Holy): the heal sound on whoever it lands (self, an ally, a foe it heals or burns).
     if (actor === 'character' && action === 'use_skill' && skill === 'light_of_heaven') { this.play('heal'); return; }
-    if (actor !== 'character' || event?.target !== 'monster') return;
+    if (actor !== 'character' || (event?.target !== 'monster' && !(this.tournamentActive && event?.target === 'opponent'))) return;
+    if (action === 'tournament_lightning' && Number(event?.damage ?? 0) > 0) { this.play('light_hit_1'); return; }
     if (action === 'use_skill') {
       if (skill.includes('fire_ball') || skill === 'fireball') { this.play('fire_hit_1'); return; }
       if (skill.includes('fire_blast') || skill === 'fireblast') { this.play('fire_hit_2'); return; }
@@ -361,7 +409,10 @@ export class GameAudioService {
     this.play(sound);
     // Double Strike lands two blows in one attack event (damageComponents): one hit sound per blow.
     const blows = Array.isArray(event?.damageComponents) ? event.damageComponents.length : 1;
-    for (let blow = 1; blow < blows; blow++) setTimeout(() => this.play(sound), blow * DOUBLE_HIT_GAP_MS);
+    for (let blow = 1; blow < blows; blow++) {
+      const timer = setTimeout(() => { this.pendingEffects.delete(timer); this.play(sound); }, blow * DOUBLE_HIT_GAP_MS);
+      this.pendingEffects.add(timer);
+    }
   }
 
 

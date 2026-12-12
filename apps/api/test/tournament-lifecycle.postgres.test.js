@@ -103,6 +103,14 @@ async function main() {
         const [running] = await database.query('SELECT phase,winner FROM tournament_matches WHERE id=$1', [opened.id]);
         assert.equal(running.phase, 'playing');
         assert.ok(['a','b'].includes(running.winner));
+        const early = (await service.view(ids[0], -1, opened.id)).match;
+        assert.equal(early.actors.length, 10);
+        assert.ok(early.actors.every(actor => Number.isFinite(actor.moveSpeed)));
+        assert.equal(early.tickDurationMs, 500);
+        assert.ok(early.events.every(event => event.tick <= early.tick));
+        const afterOldMatch = (await service.view(ids[0], 5000, randomUUID())).match;
+        assert.ok(afterOldMatch.events.every(event => event.tick <= afterOldMatch.tick));
+        assert.ok(afterOldMatch.events.length >= early.events.length);
         assert.equal((await service.view(ids[0])).match.winner, undefined);
         await assert.rejects(() => service.bet(ids[0], opened.id, 'a', 100), /closed/i);
         await database.query("UPDATE tournament_matches SET started_at=now()-interval '1 hour',deadline=now()-interval '1 second' WHERE id=$1", [opened.id]);
@@ -115,6 +123,9 @@ async function main() {
         const rest = (await service.view(ids[0], 3)).match;
         assert.deepEqual(rest.events, result.events.filter(event => event.tick > 3));
         assert.ok(rest.events.length > 0 && rest.tick >= rest.events.at(-1).tick);
+        const tail = (await service.view(ids[0], early.tick, opened.id)).match;
+        assert.deepEqual(tail.events, result.events.filter(event => event.tick > early.tick));
+        assert.deepEqual((await service.view(ids[0], 3, randomUUID())).match.events, []);
         await database.query("UPDATE tournament_matches SET deadline=now()-interval '1 second' WHERE id=$1", [opened.id]);
         await service.tick();
       }

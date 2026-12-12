@@ -42,6 +42,28 @@ describe('arenaPositions', () => {
     expect(mid.moving).toBe('walk');
   });
 
+  it('faces along diagonal movement, then aims across rows at the selected opponent', () => {
+    const b = tiny([
+      { tick: 0, actorId: 'a', action: 'target', targetIds: ['b'] },
+      { tick: 2, actorId: 'a', action: 'move', payload: { from: { row: 5, column: 0 }, to: { row: 4, column: 1 } } },
+    ]);
+    b.actors[1].start = { row: 2, column: 1 };
+    const walk = pose(b, 'a', at(b, 1));
+    expect(walk.headingRad).toBeCloseTo(3 * Math.PI / 4);
+    expect(pose(b, 'a', at(b, 2)).headingRad).toBeCloseTo(Math.PI);
+  });
+
+  it('faces each direction of a same-column walk and keeps its heading until it retargets', () => {
+    const b = tiny([
+      { tick: 2, actorId: 'a', action: 'move', payload: { from: { row: 5, column: 0 }, to: { row: 6, column: 0 } } },
+      { tick: 5, actorId: 'a', action: 'move', payload: { from: { row: 6, column: 0 }, to: { row: 5, column: 0 } } },
+      { tick: 6, actorId: 'a', action: 'target', targetIds: ['a'] },
+    ]);
+    expect(pose(b, 'a', at(b, 1)).headingRad).toBeCloseTo(0);
+    expect(pose(b, 'a', at(b, 4)).headingRad).toBeCloseTo(Math.PI);
+    expect(pose(b, 'a', at(b, 6)).headingRad).toBeCloseTo(Math.PI);
+  });
+
   it('the bee ends next to the archer and faces left; the archer faces right', () => {
     const b = solo();
     expect(pose(b, BEE, b.endAtMs).column).toBe(1);

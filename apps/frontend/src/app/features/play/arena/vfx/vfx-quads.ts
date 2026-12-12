@@ -27,7 +27,7 @@ export interface VfxQuad {
 export interface VfxArrow { from: V3; at: V3; ahead: V3; scale: number }
 export interface VfxFrame { quads: VfxQuad[]; arrows: VfxArrow[] }
 /** A drawn actor: where it stands and how tall it is (flyers: `feet` is up in the air). `hands`: a person, who casts from them. */
-export interface VfxBody { hands: boolean; x: number; z: number; facing: 1 | -1; feet: number; head: number; aim: number }
+export interface VfxBody { hands: boolean; x: number; z: number; facing: 1 | -1; headingRad?: number; feet: number; head: number; aim: number }
 export interface VfxWorld { body(id: string): VfxBody | null; cell(cell: ArenaCell): { x: number; z: number } }
 interface V3 { x: number; y: number; z: number }
 
@@ -120,8 +120,15 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
   return { quads, arrows };
 
   function socketAt(b: VfxBody, socket: VfxSocket): V3 {
-    if (socket === 'hand' && !b.hands) return { x: b.x + b.facing * 0.6, y: b.aim, z: b.z + 0.15 };
-    if (socket === 'hand') return { x: b.x + b.facing * 0.5, y: Math.min(b.feet + (b.head - b.feet) * 0.68, b.aim + 0.35), z: b.z + 0.15 };
+    if (socket === 'hand') {
+      const yaw = b.headingRad ?? b.facing * Math.PI / 2;
+      const reach = b.hands ? 0.5 : 0.6;
+      return {
+        x: b.x + Math.sin(yaw) * reach,
+        y: b.hands ? Math.min(b.feet + (b.head - b.feet) * 0.68, b.aim + 0.35) : b.aim,
+        z: b.z + Math.cos(yaw) * reach + 0.15,
+      };
+    }
     return { x: b.x, y: socket === 'head' ? b.head - 0.25 : socket === 'feet' ? b.feet + 0.12 : b.aim, z: b.z };
   }
 

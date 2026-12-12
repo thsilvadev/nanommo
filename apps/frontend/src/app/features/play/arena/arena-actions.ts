@@ -29,20 +29,26 @@ const STRIKES = new Set(['attack', 'use_skill']);
 const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning']);
 const DOT = new Set(['status_tick', 'status_damage']);
 
-interface ActionIndex { battleStartMs: number; actions: Map<string, Action[]>; hits: Map<string, Array<{ t: number; tick: number }>>; feedback: ArenaFeedback[] }
+interface ActionIndex { actions: Map<string, ActorActions>; hits: Map<string, Array<{ t: number; tick: number }>>; feedback: ArenaFeedback[] }
 const indices = new WeakMap<ArenaBattle, ActionIndex>();
 /** Actions, hits taken and every floating number of a battle, built once (the log never changes). */
 function indexOf(battle: ArenaBattle): ActionIndex {
   let index = indices.get(battle);
   if (index) return index;
   const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
-  const actions = new Map(battle.actors.map((def) => [def.id, actionsOf(battle, def.id, timeOf)]));
+  const actions = new Map(battle.actors.map(def => {
+    const actions = actionsOf(battle, def.id, timeOf);
+    const swings = def.kind === 'monster' && def.attackStyle !== 'bow'
+      ? monsterSwings(actions, battle.startAtMs, def)
+      : characterSwings(actions, def.attackStyle);
+    return [def.id, { actions, swings }] as const;
+  }));
   const hits = new Map<string, Array<{ t: number; tick: number }>>(battle.actors.map((def) => [def.id, []]));
   for (const e of battle.events) {
     if (DOT.has(e.action) || Number(e.payload?.['damage'] ?? 0) <= 0) continue;
     for (const id of e.targetIds) if (id !== e.actorId) hits.get(id)?.push({ t: timeOf(e.tick), tick: e.tick });
   }
-  index = { battleStartMs: battle.startAtMs, actions, hits, feedback: allFeedback(battle, timeOf) };
+  index = { actions, hits, feedback: allFeedback(battle, timeOf) };
   indices.set(battle, index);
   return index;
 }
@@ -66,6 +72,8 @@ export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFra
   };
 }
 
+interface Swing { startedAtMs: number; endsAtMs: number; speed: number }
+interface ActorActions { actions: Action[]; swings: Swing[] }
 interface Action { startsAtMs: number; strikesAtMs: number; casts: boolean; strikes: boolean; skillId: string; attack: boolean; targetId: string | null }
 
 /** One actor's attacks and skills in time order: `cast_start` opens a cast resolved by its next use_skill (or cast_fizzle). */
@@ -73,14 +81,14 @@ function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => nu
   const out: Action[] = [];
   let open: { tick: number; skillId: string; resolvesAtTick: number | null } | null = null;
   for (const e of battle.events) {
-    if (e.actorId !== id) continue;
-    if (e.action === 'cast_start') {
-      open = { tick: e.tick, skillId: String(e.payload['skillId'] ?? ''), resolvesAtTick: Number.isFinite(Number(e.payload['resolvesAtTick'])) ? Number(e.payload['resolvesAtTick']) : null };
-      continue;
-    }
-    if (e.action === 'cast_fizzle') {
+    if (e.actorId !== id && e.action !== 'tournament_restart') continue;
+    if (e.action === 'cast_fizzle' || e.action === 'ko' || e.action === 'tournament_restart') {
       if (open && open.tick < e.tick) out.push({ startsAtMs: timeOf(open.tick), strikesAtMs: timeOf(e.tick), casts: true, strikes: false, skillId: open.skillId, attack: false, targetId: null });
       open = null;
+      continue;
+    }
+    if (e.action === 'cast_start') {
+      open = { tick: e.tick, skillId: String(e.payload['skillId'] ?? ''), resolvesAtTick: Number.isFinite(Number(e.payload['resolvesAtTick'])) ? Number(e.payload['resolvesAtTick']) : null };
       continue;
     }
     if (!STRIKES.has(e.action)) continue;
@@ -97,7 +105,7 @@ function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => nu
 }
 
 function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index: ActionIndex): ArenaActorFrame {
-  const actions = index.actions.get(def.id) ?? [];
+  const { actions, swings } = index.actions.get(def.id)!;
   const casting = actions.find((a) => a.casts && a.startsAtMs <= nowMs && nowMs < a.strikesAtMs) ?? null;
   const cast: ArenaCastBar | null = casting && pose.deadAtMs === null ? { startedAtMs: casting.startsAtMs, endsAtMs: casting.strikesAtMs, skillId: casting.skillId } : null;
 
@@ -113,8 +121,8 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
   } else if (cast) {
     anim.cast = { startedAtMs: cast.startedAtMs, endsAtMs: cast.endsAtMs };
   } else if (!pose.fleeing) {
-    const swing = def.kind === 'monster' ? monsterSwing(actions, index.battleStartMs, def, nowMs) : characterSwing(actions, def.attackStyle, nowMs);
-    if (swing) anim.oneShot = swing;
+    const swing = currentSwing(swings, nowMs, def.kind === 'monster' && def.attackStyle !== 'bow');
+    if (swing) anim.oneShot = { clip: 'Attack', startedAtMs: swing.startedAtMs, speed: swing.speed };
   }
 
   const hits = index.hits.get(def.id) ?? [];
@@ -128,9 +136,9 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
 }
 
 /** Character rules (animation-state.ts): a melee swing starts on its hit, sped up to end before the next action; a bow shot opens early so the arrow lands on the hit. */
-function characterSwing(actions: Action[], style: ArenaActorDef['attackStyle'], nowMs: number): AnimationState['oneShot'] | null {
+function characterSwings(actions: Action[], style: ArenaActorDef['attackStyle']): Swing[] {
   const draw = CLIP_SECONDS.Attack * BOW_RELEASE_FRACTION;
-  const shots = actions.filter((a) => a.strikes).map((strike) => {
+  return actions.filter((a) => a.strikes).map((strike) => {
     if (style === 'bow' && !strike.casts) {
       const previous = actions.filter((a) => a.strikesAtMs < strike.strikesAtMs).pop();
       const room = previous ? (strike.strikesAtMs - previous.strikesAtMs) / 1000 - ARROW_FLIGHT_SECONDS : Infinity;
@@ -140,9 +148,7 @@ function characterSwing(actions: Action[], style: ArenaActorDef['attackStyle'], 
     const next = actions.find((a) => a.startsAtMs > strike.strikesAtMs);
     const interval = next ? (next.startsAtMs - strike.strikesAtMs) / 1000 : Infinity;
     return { startedAtMs: strike.strikesAtMs, speed: interval < CLIP_SECONDS.Attack ? CLIP_SECONDS.Attack / interval : 1 };
-  });
-  const shot = shots.filter((s) => s.startedAtMs <= nowMs).pop();
-  return shot && nowMs < shot.startedAtMs + (CLIP_SECONDS.Attack / shot.speed) * 1000 ? { clip: 'Attack', ...shot } : null;
+  }).map(shot => ({ ...shot, endsAtMs: shot.startedAtMs + CLIP_SECONDS.Attack / shot.speed * 1000 }));
 }
 
 /**
@@ -151,24 +157,33 @@ function characterSwing(actions: Action[], style: ArenaActorDef['attackStyle'], 
  * Attack one-shot whose window is [startedAtMs, startedAtMs + Attack/speed]; MonsterModel maps it onto
  * the species' own clip. Bow monsters shoot like characters.
  */
-function monsterSwing(actions: Action[], battleStartMs: number, def: ArenaActorDef, nowMs: number): AnimationState['oneShot'] | null {
-  if (def.attackStyle === 'bow') return characterSwing(actions, def.attackStyle, nowMs);
-  // A species that throws or spits lets go when its projectile leaves, not when it lands.
+function monsterSwings(actions: Action[], battleStartMs: number, def: ArenaActorDef): Swing[] {
+  // A species that throws or spits lets go when its projectile leaves.
   const flight = basicAttackLeadMs(def);
   let previousImpact = battleStartMs;
-  let current: { startedAtMs: number; endsAtMs: number } | null = null;
+  const swings: Swing[] = [];
   for (const a of actions) {
     if (a.strikes && !a.casts) {
       const release = a.attack ? Math.max(a.strikesAtMs - flight, previousImpact) : a.strikesAtMs;
       const start = Math.max(release - MONSTER_ATTACK_LEAD_MS, previousImpact);
       const lead = Math.max(50, release - start);
-      const window = { startedAtMs: release - lead, endsAtMs: release + (lead * (1 - MONSTER_IMPACT_FRACTION)) / MONSTER_IMPACT_FRACTION };
-      if (window.startedAtMs <= nowMs && nowMs < window.endsAtMs) current = window;
+      const startedAtMs = release - lead;
+      const endsAtMs = release + lead * (1 - MONSTER_IMPACT_FRACTION) / MONSTER_IMPACT_FRACTION;
+      swings.push({ startedAtMs, endsAtMs, speed: CLIP_SECONDS.Attack / Math.max(0.05, (endsAtMs - startedAtMs) / 1000) });
     }
     previousImpact = a.strikesAtMs;
   }
-  if (!current) return null;
-  return { clip: 'Attack', startedAtMs: current.startedAtMs, speed: CLIP_SECONDS.Attack / Math.max(0.05, (current.endsAtMs - current.startedAtMs) / 1000) };
+  return swings;
+}
+
+function currentSwing(swings: Swing[], nowMs: number, overlapping: boolean): Swing | null {
+  for (let i = swings.length - 1; i >= 0; --i) {
+    const swing = swings[i];
+    if (swing.startedAtMs > nowMs) continue;
+    if (nowMs < swing.endsAtMs) return swing;
+    if (!overlapping) break;
+  }
+  return null;
 }
 
 /** Every floating number of the battle, in time order. */

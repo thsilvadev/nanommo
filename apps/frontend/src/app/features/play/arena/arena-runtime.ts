@@ -177,11 +177,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.camera.updateProjectionMatrix();
   }
 
-  renderOnce(nowMs: number): void {
+  renderOnce(nowMs: number, frameAt = nowMs): void {
     if (this.disposed) return;
     const input = this.source?.(nowMs);
-    const dt = this.lastMs === null ? 0 : Math.min(250, Math.max(0, nowMs - this.lastMs));
-    this.lastMs = nowMs;
+    const dt = this.lastMs === null ? 0 : Math.min(250, Math.max(0, frameAt - this.lastMs));
+    this.lastMs = frameAt;
     if (input) this.apply(input, nowMs, dt);
     this.renderer.render(this.scene, this.camera);
     this.updateAnchors();
@@ -199,12 +199,13 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.floor?.material.dispose();
     for (const c of this.cleanups) c();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 
   private startLoop(): void {
     if (this.frame !== null || this.disposed) return;
-    const loop = () => { this.renderOnce(this.now()); this.frame = requestAnimationFrame(loop); };
+    const loop = (frameAt: number) => { this.renderOnce(this.now(), frameAt); this.frame = requestAnimationFrame(loop); };
     this.frame = requestAnimationFrame(loop);
   }
 
@@ -221,9 +222,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       const light = arenaLight(input.region);
       this.hemi.color.set(light.sky); this.hemi.groundColor.set(light.ground); this.hemi.intensity = light.hemi;
       this.sun.color.set(light.sun); this.sun.intensity = light.sunIntensity;
-      const background = light.background ?? ARENA_SKY_COLOR;
-      (this.scene.background as THREE.Color).set(background);
-      this.scene.fog = light.fog ? new THREE.Fog(background, light.fog.near, light.fog.far) : null;
+      if (!this.floor) {
+        const background = light.background ?? ARENA_SKY_COLOR;
+        (this.scene.background as THREE.Color).set(background);
+        this.scene.fog = light.fog ? new THREE.Fog(background, light.fog.near, light.fog.far) : null;
+      }
     }
 
     // Views: create for new actors, drop the ones that left the frame.
@@ -249,13 +252,14 @@ class ArenaRuntime implements ArenaRuntimeHandle {
 
   /** Effects of this instant, placed on the bodies as they were just drawn (after the camera: quads face it). */
   private updateVfx(scene: ArenaSceneFrame, nowMs: number): void {
-    const facing = new Map(scene.frame.actors.map((a) => [a.id, a.facing]));
+    const poses = new Map(scene.frame.actors.map(actor => [actor.id, actor]));
     const frame = emitVfx({
       cues: scene.frame.vfx, actors: scene.frame.actors, nowMs,
       world: {
         body: (id): VfxBody | null => {
           const view = this.views.get(id);
-          return view ? { hands: view.visual.kind === 'character', x: view.object3d.position.x, z: view.object3d.position.z, facing: facing.get(id) ?? 1, feet: view.feetHeight(), head: view.headHeight(), aim: view.aimHeight() } : null;
+          const pose = poses.get(id);
+          return view ? { hands: view.visual.kind === 'character', x: view.object3d.position.x, z: view.object3d.position.z, facing: pose?.facing ?? 1, headingRad: pose?.headingRad, feet: view.feetHeight(), head: view.headHeight(), aim: view.aimHeight() } : null;
         },
         cell: (cell) => cellToWorld({ row: cell.row, column: cell.column + scene.origin }),
       },
@@ -267,6 +271,8 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
     const framed = frameCells(cells, this.camera.aspect, scene.origin);
+    // Leave room for the spectator HUD on fighters standing at the edges of the square.
+    if (this.floor) framed.distance *= 1.18;
     // The player's zoom: towards the focused fighter, or their own character when that one is down.
     const focused = living.find((a) => a.id === this.view.focusId) ?? living.find((a) => a.id === this.view.selfId) ?? null;
     const zoomed = this.view.zoom > 0 && !!focused;

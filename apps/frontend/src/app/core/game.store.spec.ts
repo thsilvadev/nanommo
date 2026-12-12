@@ -250,6 +250,47 @@ describe('realtime resource synchronization', () => {
     expect(store.items()[0].quantity).toBe(16);
   });
 
+  it('releases battle events and binds exactly one subscription on each return to Play', () => {
+    const characterStore = TestBed.inject(CharacterStore);
+    const inventoryStore = TestBed.inject(InventoryStore);
+    const battleStore = TestBed.inject(BattleStore);
+    const apply = spyOn(characterStore, 'applyPatch');
+
+    for (let i = 0; i < 5; i++) {
+      battleStore.bindEvents(characterStore, inventoryStore);
+      battleStore.bindEvents(characterStore, inventoryStore);
+      gameSocketEvents.get('character:leveledUp')!.next({ newLevel: i + 2 });
+      expect(apply).toHaveBeenCalledTimes(i + 1);
+      battleStore.ngOnDestroy();
+      gameSocketEvents.get('character:leveledUp')!.next({ newLevel: 100 });
+      expect(apply).toHaveBeenCalledTimes(i + 1);
+    }
+  });
+
+  it('preserves session loot without projecting or refreshing a Grind battle while spectating', () => {
+    const battle = TestBed.inject(BattleStore);
+    const characterStore = TestBed.inject(CharacterStore);
+    const inventoryStore = TestBed.inject(InventoryStore);
+    const sync = spyOn(characterStore, 'applyRealtimeSnapshot');
+    battle.bindEvents(characterStore, inventoryStore);
+    battle.unbindEvents();
+    const loot = battle.observeSessionLoot();
+    const resolutions = gameSocketEvents.get('battle:resolved')!;
+    const event = { entryId: 'away-battle', stateRevision: 2, drops: [{ itemId: 'item', quantity: 1 }], inventoryAfter: [] };
+    resolutions.next(event);
+    resolutions.next(event);
+    expect(battle.sessionDrops()).toEqual([{ itemId: 'item', quantity: 1 }]);
+    expect(battle.lastResolved()).toBeNull();
+    expect(sync).not.toHaveBeenCalled();
+    expect(api.get).not.toHaveBeenCalled();
+    loot?.unsubscribe();
+
+    battle.bindEvents(characterStore, inventoryStore);
+    resolutions.next(event);
+    expect(battle.sessionDrops()).toEqual([{ itemId: 'item', quantity: 1 }]);
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+
   it('does not let an older in-flight queue GET overwrite a newer realtime queue update', async () => {
     const oldResponse = new Subject<any[]>();
     api.get.and.returnValue(oldResponse.asObservable() as any);
