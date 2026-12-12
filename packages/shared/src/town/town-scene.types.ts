@@ -194,13 +194,18 @@ export interface TownSceneDef {
 }
 
 export interface TownSleep { at: number /* epoch ms */ }
-export interface TownWakeFrom { x: number; z: number; at: number /* epoch ms */ }
+export interface TownWakeFrom { x: number; z: number; at: number /* epoch ms */; /** Deck it woke on (absent = the ground). */ level?: string | null }
 /**
  * Click-to-move: walk from (fromX, fromZ) to (toX, toZ) starting at `at`,
  * stand there TOWN_MOVE_RESUME_MS, then wander again from that point.
  * `lookAt`: what to face on arrival (the NPC that was clicked).
  */
-export interface TownMove { fromX: number; fromZ: number; toX: number; toZ: number; at: number /* epoch ms */; lookAt?: [number, number] | null }
+export interface TownMove {
+  fromX: number; fromZ: number; toX: number; toZ: number; at: number /* epoch ms */; lookAt?: [number, number] | null;
+  /** Navigation level of each end (a `TownDeck.id`); absent or null = the ground. */
+  fromLevel?: string | null;
+  toLevel?: string | null;
+}
 export const TOWN_EMOTES = ['dance', 'sit'] as const;
 export type TownEmoteKind = typeof TOWN_EMOTES[number];
 /** `/dance`, `/sit`: held where the character was at `at`, with no time limit. */
@@ -263,5 +268,10 @@ export interface TownPose {
   z: number;
   /** Radians around Y; 0 faces +Z (atan2(dx, dz)). */
   facing: number;
-  state: 'walk' | 'idle' | 'sleep' | TownEmoteKind;
+  /** `stairs`: inside a deck's stair (not drawn). */
+  state: 'walk' | 'idle' | 'sleep' | 'stairs' | TownEmoteKind;
+  /** Height of the feet: the level's `y` (0 on the ground), in between while in the stairs. */
+  y?: number;
+  /** Navigation level (`TownDeck.id`); null = the ground. During `stairs`, the level being left. */
+  level?: string | null;
 }
