@@ -13,6 +13,7 @@ import { TownCharacter, type TownCharacterFactory } from '../town-scene/town-cha
 import type { ArenaFlash } from '../../../shared/battle-feedback-style';
 import type { ArenaActorFrame, ArenaFeedback } from './arena-actions';
 import { arenaHoverM, monsterScale } from './arena-camera';
+import { VFX_PALETTE, statusVfx } from './vfx/vfx-recipes';
 import type { ArenaCharacterLook, ArenaTeam } from './arena.types';
 
 /** What the runtime needs to draw an actor (from ArenaActorDef, or a walking party member). */
@@ -25,6 +26,16 @@ export interface ArenaActorVisual {
 
 const FLASH_COLORS: Record<ArenaFlash, string> = { white: '#ffffff', red: '#ff3b3b', green: '#4dff6a', orange: '#ff9a2e', darkred: '#6b0000' };
 const FLASH_MS = 180;
+/** Rage: the body glows white once a second. */
+export const ARENA_PULSE_MS = 1000;
+const PULSE_STRENGTH = 0.75;
+/** How much of the body the ice covers at 1, 2 and 3 stacks of Freeze: feet, waist, chest. */
+export const ARENA_ICE_COVER = [0.22, 0.48, 0.74] as const;
+const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Glow of a pulsing body at `now`, 0..1 (a steady half glow when the system asks for less motion). */
+export function arenaPulse(nowMs: number, still = false): number {
+  return still ? PULSE_STRENGTH / 2 : PULSE_STRENGTH * Math.pow(0.5 + 0.5 * Math.cos((nowMs / ARENA_PULSE_MS) * Math.PI * 2), 2);
+}
 const TEAM_RING: Record<ArenaTeam, string> = { a: '#ffcf5a', b: '#c070ff' };
 /** Teleport light column: rises from the feet past the top of the view in BEAM_RISE_MS. */
 export const ARENA_BEAM_HEIGHT_M = 16;
@@ -158,6 +169,7 @@ export class ArenaActorView {
   private disposed = false;
   /** Flyers: metres above the ground this frame (the shadow stays on the ground). */
   private hover = 0;
+  private readonly still = reducedMotion();
 
   constructor(readonly visual: ArenaActorVisual, private readonly factory: TownCharacterFactory, manifest: Promise<Record<string, MonsterManifestEntry>> = loadMonsterManifest()) {
     this.object3d.name = `arena:${visual.id}`;
@@ -194,7 +206,9 @@ export class ArenaActorView {
 
   /** Head height above the ground, metres (status effects and the HUD anchor sit there); flyers included. */
   headHeight(): number { return this.hover + this.posable.height(); }
-  /** Where arrows and hit sparks land: the body, flyers included. */
+  /** The feet (flyers: up in the air). */
+  feetHeight(): number { return this.hover; }
+  /** Where projectiles and hits land: the body, flyers included. */
   aimHeight(): number { return this.hover + this.posable.height() * 0.6; }
 
   update(frame: ArenaActorFrame, nowMs: number, feedback: ArenaFeedback[]): void {
@@ -215,13 +229,15 @@ export class ArenaActorView {
 
     this.updateStars(frame.statuses.includes('stun'), head, nowMs);
     this.updateZs(frame.statuses.includes('sleep'), head, nowMs);
-    this.updateIce(frame.statuses.includes('freeze'), this.posable.height());
+    this.updateIce(frame.effects?.find((e) => statusVfx(e.id)?.body === 'ice')?.stacks ?? 0, this.posable.height());
     this.updateBeam(frame.teleport ?? null, nowMs);
 
     // Hit flash: the newest flash on this actor, fading over FLASH_MS.
     const hit = feedback.filter((f) => f.targetId === this.visual.id && f.flash && nowMs - f.atMs < FLASH_MS).pop();
     const strength = hit ? 1 - (nowMs - hit.atMs) / FLASH_MS : 0;
-    this.tint(hit?.flash ? FLASH_COLORS[hit.flash] : '#000000', strength, 1 - exit);
+    const pulsing = hit ? undefined : frame.effects?.find((e) => statusVfx(e.id)?.body === 'pulse');
+    if (pulsing) this.tint(VFX_PALETTE[statusVfx(pulsing.id)!.color][0], arenaPulse(nowMs, this.still), 1 - exit);
+    else this.tint(hit?.flash ? FLASH_COLORS[hit.flash] : '#000000', strength, 1 - exit);
   }
 
   dispose(): void {
@@ -329,21 +345,35 @@ export class ArenaActorView {
   /** Teleport light column shown (tests). */
   beamVisible(): boolean { return !!this.beam?.visible; }
 
-  /** A ~90 % transparent ice-blue crystal block around the body. */
-  /** `body`: the body's own height (a flyer's block sits around it, up in the air). */
-  private updateIce(on: boolean, body: number): void {
-    if (on && !this.ice) {
-      const w = 1.1, h = body + 0.25;
-      const geometry = new THREE.BoxGeometry(w, h, w);
-      const block = new THREE.Mesh(geometry, new THREE.MeshPhysicalMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.12, roughness: 0.08, metalness: 0, clearcoat: 1, depthWrite: false }));
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.45 }));
+  /** Freeze only slows: the ice climbs the body with the stacks and the body keeps moving. */
+  private updateIce(stacks: number, body: number): void {
+    if (stacks > 0 && !this.ice) {
+      const geometry = new THREE.CylinderGeometry(0.5, 0.72, 1, 7, 1);
+      geometry.translate(0, 0.5, 0); // base at the feet, scaled upwards
+      const block = new THREE.Mesh(geometry, new THREE.MeshPhysicalMaterial({ color: '#9fdcff', emissive: '#2a6f9c', emissiveIntensity: 0.35, transparent: true, opacity: 0.5, roughness: 0.12, metalness: 0, clearcoat: 1, flatShading: true, depthWrite: false }));
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: '#f2fcff', transparent: true, opacity: 0.8 }));
+      // Crystals round the base, leaning outwards.
+      const spike = new THREE.ConeGeometry(0.13, 0.6, 5); spike.translate(0, 0.3, 0);
+      const crystals = new THREE.Group();
+      for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(spike, block.material); const a = (i / 6) * Math.PI * 2 + 0.3; c.position.set(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62); c.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); c.scale.setScalar(0.75 + (i % 3) * 0.3); crystals.add(c); }
       this.ice = new THREE.Group();
-      this.ice.add(block, edges);
+      this.ice.name = 'ice';
+      const column = new THREE.Group(); column.add(block, edges);
+      this.ice.add(column, crystals);
       this.ice.renderOrder = 15;
       this.fx.add(this.ice);
     }
-    if (this.ice) { this.ice.visible = on; this.ice.position.y = this.hover + (body + 0.25) / 2; }
+    if (!this.ice) return;
+    this.ice.visible = stacks > 0;
+    if (!stacks) return;
+    const width = Math.max(1, Math.min(1.6, body * 0.5));
+    this.ice.position.y = this.hover;
+    this.ice.scale.set(width, 1, width);
+    this.ice.children[0].scale.y = body * ARENA_ICE_COVER[Math.min(stacks, ARENA_ICE_COVER.length) - 1];
   }
+
+  /** How high the ice reaches, metres above the feet (tests). */
+  iceHeight(): number { return this.ice?.visible ? this.ice.children[0].scale.y : 0; }
 }
 
 interface Authored { emissive: THREE.Color | null; transparent: boolean; opacity: number }

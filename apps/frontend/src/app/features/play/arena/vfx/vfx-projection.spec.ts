@@ -1,0 +1,120 @@
+import type { ArenaActorDef, ArenaBattle, ArenaEvent } from '../arena.types';
+import { VFX_METEOR_MS, VFX_TRAVEL_MS, VFX_WARN_MS } from './vfx-recipes';
+import { areaCells, vfxAt, vfxSeed, type VfxCue } from './vfx-projection';
+
+type Ev = Partial<ArenaEvent> & { tick: number; actorId: string; action: string };
+const START = 100_000, at = (tick: number) => START + tick * 500;
+function battle(events: Ev[], over: { a?: Partial<ArenaActorDef>; b?: Partial<ArenaActorDef>; flee?: ArenaBattle['flee'] } = {}): ArenaBattle {
+  const unit = (id: string, team: 'a' | 'b', column: number, more: Partial<ArenaActorDef> = {}): ArenaActorDef => ({ id, team, kind: team === 'a' ? 'character' : 'monster', name: id, start: { row: 5, column }, maxHp: 100, maxSp: 10, hp: 100, sp: 10, monsterId: team === 'b' ? 'mon_slime' : null, look: null, attackStyle: 'melee', moveSpeed: 100, ...more });
+  return { id: 't', startAtMs: START, endAtMs: START + 60_000, tickMs: 500, flee: over.flee ?? null, outcome: null, selfId: 'a', mapId: 'map_green_grounds_0', actors: [unit('a', 'a', 1, over.a), unit('b', 'b', 5, over.b), unit('c', 'a', 1)], events: events.map((e) => ({ targetIds: [], payload: {}, ...e })) as ArenaEvent[] };
+}
+const cast = (skillId: string, from: number, to: number, hit = true): Ev[] => [
+  { tick: from, actorId: 'a', action: 'cast_start', targetIds: ['b'], payload: { type: 'cast', skillId, resolvesAtTick: to } },
+  { tick: to, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId, damage: 9, hit } },
+];
+const of = <T extends VfxCue['type']>(b: ArenaBattle, now: number, type: T) => vfxAt(b, now).filter((c): c is Extract<VfxCue, { type: T }> => c.type === type);
+const casting = (b: ArenaBattle, now: number) => of(b, now, 'piece').filter((c) => c.casting).length;
+
+describe('vfxAt', () => {
+  it('a spell: prepared in the hand, launched early, landing exactly on the damage', () => {
+    const b = battle(cast('fire_ball', 2, 6));
+    expect(casting(b, at(2) - 1)).toBe(0);
+    expect(casting(b, at(4))).toBeGreaterThan(0);
+    const launch = at(6) - VFX_TRAVEL_MS;
+    expect(of(b, launch - 1, 'travel').length).toBe(0);
+    expect(of(b, launch, 'travel')[0]).toEqual(jasmine.objectContaining({ startMs: launch, hitMs: at(6), endMs: at(6), from: { actorId: 'a', cell: null }, to: { actorId: 'b', cell: null } }));
+    expect(casting(b, launch + 1)).withContext('the hand is empty once the ball has left').toBe(0);
+    expect(of(b, at(6) - 1, 'piece').length).withContext('no impact before the hit').toBe(0);
+    expect(of(b, at(6), 'piece').some((c) => c.to.actorId === 'b')).toBeTrue();
+    expect(of(b, at(6), 'travel').length).toBe(0);
+  });
+
+  it('a projectile never leaves before the cast started', () => {
+    const b = battle(cast('fire_ball', 6, 6.4));
+    expect(of(b, at(6) - 1, 'travel').length).toBe(0);
+    expect(of(b, at(6) + 100, 'travel').length).toBe(1);
+  });
+
+  it('an arrow that misses flies past and marks nobody', () => {
+    const shot = (hit: boolean) => battle([{ tick: 4, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', hit, damage: hit ? 5 : 0 } }], { a: { attackStyle: 'bow' } });
+    expect(of(shot(true), at(4) + 50, 'travel').length).toBe(0);
+    expect(of(shot(true), at(4) + 50, 'piece').length).toBeGreaterThan(0);
+    expect(of(shot(false), at(4) + 50, 'travel')[0].miss).toBeTrue();
+    expect(of(shot(false), at(4) + 50, 'piece').length).toBe(0);
+  });
+
+  it('Fire Blast warns the 3x3 around the target for a second, clipped at the edge of the field', () => {
+    const b = battle(cast('fire_blast', 1, 8));
+    expect(of(b, at(8) - VFX_WARN_MS - 1, 'warn').length).toBe(0);
+    expect(of(b, at(8) - 10, 'warn')[0].cells.length).toBe(9);
+    expect(of(b, at(8) - 10, 'warn')[0].cells).toContain({ row: 5, column: 5 });
+    expect(of(b, at(8) - 10, 'travel')[0].startMs).toBe(at(8) - VFX_METEOR_MS);
+    expect(of(b, at(8), 'warn').length).toBe(0);
+    expect(new Set(of(b, at(8) + 10, 'piece').filter((c) => c.to.cell).map((c) => JSON.stringify(c.to.cell))).size).toBe(9);
+    const corner = battle(cast('fire_blast', 1, 8), { b: { start: { row: 0, column: 9 } } });
+    expect(of(corner, at(8) - 10, 'warn')[0].cells.length).toBe(4);
+    expect(areaCells({ row: 0, column: 9 }, 1).length).toBe(4);
+  });
+
+  it('Ground Slam is centred on the caster', () => {
+    const b = battle(cast('monster_skill_stun', 1, 6));
+    expect(of(b, at(6) - 10, 'warn')[0].cells).toContain({ row: 5, column: 0 });
+    expect(of(b, at(6) - 10, 'warn')[0].cells).not.toContain({ row: 5, column: 5 });
+  });
+
+  it('a splash hits its own target', () => {
+    const b = battle([{ tick: 3, actorId: 'a', action: 'splash', targetIds: ['c'], payload: { type: 'action', skillId: 'fire_blast', damage: 4, hit: true } }]);
+    expect(of(b, at(3) + 10, 'piece').every((c) => c.to.actorId === 'c')).toBeTrue();
+    expect(of(b, at(3) + 10, 'piece').length).toBeGreaterThan(0);
+  });
+
+  it('an interrupted cast ends in smoke, with no projectile and no area', () => {
+    const b = battle([cast('fire_blast', 1, 8)[0], { tick: 5, actorId: 'a', action: 'cast_fizzle', targetIds: ['a'] }]);
+    expect(casting(b, at(4))).toBeGreaterThan(0);
+    expect(of(b, at(5) + 10, 'piece').some((c) => c.color === 'smoke')).toBeTrue();
+    expect(vfxAt(b, at(8) - 100)).toEqual([]);
+  });
+
+  it('a cast still open (the tournament hides the future) keeps preparing and warning, and stops at its time', () => {
+    const b = battle([cast('fire_blast', 1, 8)[0]]);
+    expect(casting(b, at(6))).toBeGreaterThan(0);
+    expect(casting(b, at(8) - VFX_METEOR_MS)).withContext('thrown, even if the hit is not known yet').toBe(0);
+    expect(of(b, at(8) - 10, 'warn').length).toBe(1);
+    expect(of(b, at(8) - 10, 'travel').length).toBe(0);
+    expect(vfxAt(b, at(8))).toEqual([]);
+  });
+
+  it('items: drunk by oneself, thrown as a bottle to someone else', () => {
+    const use = (target: string) => battle([{ tick: 5, actorId: 'a', action: 'use_item', targetIds: [target], payload: { type: 'action', itemId: 'pot_hp_small', healAmount: 9 } }]);
+    expect(of(use('a'), at(5) - 100, 'travel').length).toBe(0);
+    expect(of(use('a'), at(5) - 100, 'piece').some((c) => c.piece.kind === 'sprite' && c.piece.tile === 'bottle')).toBeTrue();
+    expect(of(use('c'), at(5) - 100, 'travel')[0].to.actorId).toBe('c');
+    expect(of(use('c'), at(5) + 10, 'piece').every((c) => c.to.actorId === 'c')).toBeTrue();
+  });
+
+  it('a pushed target is hit where it stood, not where it landed', () => {
+    const b = battle([
+      { tick: 4, actorId: 'a', action: 'move', targetIds: ['b'], payload: { type: 'move', reason: 'push', from: { row: 5, column: 5 }, to: { row: 5, column: 7 } }, actorStates: { b: { hp: 90, sp: 0, position: { row: 5, column: 7 } } } },
+      { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'violent_shot', damage: 10, hit: true } },
+    ], { a: { attackStyle: 'bow' } });
+    expect(of(b, at(4) - 50, 'travel')[0].to.cell).toEqual({ row: 5, column: 5 });
+  });
+
+  it('something unknown still shows: plain hit, nothing thrown, no error', () => {
+    const b = battle([
+      { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'not_made_yet', damage: 10, hit: true } },
+      { tick: 8, actorId: 'a', action: 'status_tick', targetIds: ['b'], payload: { statusId: 'not_made_yet', damage: 1 } },
+      { tick: 9, actorId: 'zz', action: 'attack', targetIds: ['b'], payload: { hit: true } },
+      { tick: 10, actorId: 'a', action: 'what', targetIds: [] },
+    ]);
+    expect(vfxAt(b, at(4) + 10).length).toBeGreaterThan(0);
+    expect(vfxAt(b, at(10) + 10)).toEqual([]);
+  });
+
+  it('nothing starts after a flee, and the same moment always gives the same effects', () => {
+    const b = battle(cast('fire_ball', 2, 6), { flee: { actorId: 'a', atMs: at(4) } as ArenaBattle['flee'] });
+    expect(vfxAt(b, at(6) + 10)).toEqual([]);
+    expect(vfxAt(battle(cast('fire_ball', 2, 6)), at(6) + 20)).toEqual(vfxAt(battle(cast('fire_ball', 2, 6)), at(6) + 20));
+    expect(vfxSeed('a')).not.toBe(vfxSeed('b'));
+  });
+});

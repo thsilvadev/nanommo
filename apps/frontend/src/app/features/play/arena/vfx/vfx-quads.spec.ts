@@ -1,0 +1,77 @@
+import type { ArenaActorFrame } from '../arena-actions';
+import type { VfxCue } from './vfx-projection';
+import { ATLAS_ROWS, ATLAS_TILE_PX, drawAtlas, tileIndex } from './vfx-atlas';
+import { VFX_MAX_AURAS, VFX_MAX_QUADS, emitVfx, shownEffects, type VfxWorld } from './vfx-quads';
+import { SKILL_VFX, STATUS_VFX, VFX_TILES } from './vfx-recipes';
+
+const SPOTS: Record<string, number> = { a: 0, b: 10 };
+const world: VfxWorld = {
+  body: (id) => (id in SPOTS ? { hands: true, x: SPOTS[id], z: 0, facing: id === 'a' ? 1 : -1, feet: 0, head: 2, aim: 1 } : null),
+  cell: (c) => ({ x: c.column * 2.4, z: c.row * 2.4 }),
+};
+const effect = (id: string, stacks = 1, sinceMs = 0) => ({ id, stacks, sinceMs, expiresAtMs: null });
+const actor = (id: string, effects: ReturnType<typeof effect>[]) => ({ id, effects, deadAtMs: null, moving: null }) as unknown as ArenaActorFrame;
+const travel = (over: object): VfxCue => ({ type: 'travel', key: 'k', travel: SKILL_VFX['fire_ball'].travel!, color: 'fire', startMs: 0, hitMs: 400, endMs: 400, from: { actorId: 'a', cell: null }, to: { actorId: 'b', cell: null }, seed: 1, miss: false, power: 0, ...over }) as VfxCue;
+const emit = (nowMs: number, cues: VfxCue[], actors: ArenaActorFrame[] = []) => emitVfx({ cues, actors, world, nowMs });
+
+describe('emitVfx', () => {
+  it('a projectile goes from the hand to the body', () => {
+    const x = (now: number) => Math.max(...emit(now, [travel({})]).quads.map((q) => q.x));
+    expect(x(0)).toBeCloseTo(0.5, 1);
+    expect(x(200)).toBeGreaterThan(4);
+    expect(x(399)).toBeGreaterThan(9.8);
+  });
+
+  it('an arrow is a mesh; a miss carries on past the target', () => {
+    const arrow = SKILL_VFX['violent_shot'].travel!;
+    const { quads, arrows } = emit(200, [travel({ travel: { tile: 'arrow', size: 1, path: 'straight' } })]);
+    expect(arrow.tile).toBe('arrow');
+    expect(quads.length).toBe(0);
+    expect(arrows.length).toBe(1);
+    expect(arrows[0].ahead.x).toBeGreaterThan(arrows[0].at.x);
+    expect(emit(550, [travel({ travel: { tile: 'arrow', size: 1, path: 'straight' }, miss: true, endMs: 580 })]).arrows[0].at.x).toBeGreaterThan(11);
+  });
+
+  it('a target that is gone is skipped', () => {
+    expect(emit(100, [travel({ to: { actorId: 'nobody', cell: null } })]).quads).toEqual([]);
+  });
+
+  it('two auras per body at most: control, then damage over time, then buffs; Rage, Freeze and Stun never count', () => {
+    const ids = (list: ReturnType<typeof effect>[]) => shownEffects(list).map((e) => e.id);
+    const all = Object.keys(STATUS_VFX).map((id) => effect(id));
+    const counted = shownEffects(all).filter((e) => STATUS_VFX[e.id].group !== 'free');
+    expect(counted.length).toBe(VFX_MAX_AURAS);
+    expect(ids([effect('haste_shot'), effect('bleed'), effect('slow')])).toEqual(['slow', 'bleed']);
+    expect(ids([effect('not_made_yet')])).toEqual([]);
+  });
+
+  it('stacks show: more drops with more Bleed', () => {
+    const drops = (n: number) => emit(5000, [], [actor('a', [effect('bleed', n)])]).quads.length;
+    expect(drops(5)).toBeGreaterThan(drops(1));
+  });
+
+  it('a crowd stays under the limit and everything stays a number', () => {
+    const cues = Array.from({ length: 80 }, () => travel({}));
+    const { quads } = emit(250, cues, Array.from({ length: 15 }, () => actor('a', Object.keys(STATUS_VFX).map((id) => effect(id, 5)))));
+    expect(quads.length).toBe(VFX_MAX_QUADS);
+    for (const q of quads) expect([q.x, q.y, q.z, q.w, q.h, q.alpha, q.rot].every(Number.isFinite)).toBeTrue();
+  });
+
+  it('the same instant draws the same thing', () => {
+    const run = () => emit(1234, [travel({ startMs: 1000, hitMs: 1400, endMs: 1400 })], [actor('a', [effect('burn'), effect('poison')])]);
+    expect(run()).toEqual(run());
+  });
+});
+
+describe('the atlas', () => {
+  it('has a picture in every tile', () => {
+    const canvas = drawAtlas(), g = canvas.getContext('2d')!;
+    expect(canvas.height).toBe(ATLAS_ROWS * ATLAS_TILE_PX);
+    for (const tile of VFX_TILES) {
+      const i = tileIndex[tile], data = g.getImageData((i % 8) * 32, Math.floor(i / 8) * 32, 32, 32).data;
+      let solid = 0;
+      for (let p = 3; p < data.length; p += 4) if (data[p] > 40) solid++;
+      expect(solid).withContext(tile).toBeGreaterThan(40);
+    }
+  });
+});

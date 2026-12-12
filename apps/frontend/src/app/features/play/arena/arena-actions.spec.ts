@@ -38,9 +38,9 @@ describe('projectArenaBattle', () => {
     const b = solo();
     const shot = b.events.filter((e) => e.actorId === 'char-self' && e.action === 'attack')[3];
     const hitAt = at(b, shot.tick);
-    const a = actor(b, 'char-self', hitAt - 100);
-    expect(a.projectile).toEqual({ fromId: 'char-self', toId: BEE, launchAtMs: hitAt - ARROW_FLIGHT_SECONDS * 1000, hitAtMs: hitAt });
-    expect(actor(b, 'char-self', hitAt + 1).projectile).toBeNull();
+    const arrow = (now: number) => projectArenaBattle(b, now).vfx.find((c) => c.type === 'travel' && c.from.actorId === 'char-self');
+    expect(arrow(hitAt - 100)).toEqual(jasmine.objectContaining({ startMs: hitAt - ARROW_FLIGHT_SECONDS * 1000, hitMs: hitAt, to: { actorId: BEE, cell: null } }));
+    expect(arrow(hitAt + 200)).toBeUndefined();
   });
 
   it('a monster swing leads its hit', () => {
@@ -104,10 +104,16 @@ describe('projectArenaBattle', () => {
     expect(foe.anim.freezeAtMs).toBe(at(b, 2));
   });
 
-  it('a frozen actor keeps its pose: freezeAtMs at the freeze start', () => {
+  it('Freeze only slows: the body keeps moving', () => {
     const b = tiny([{ tick: 3, actorId: 'a', action: 'status_apply', targetIds: ['b'], payload: { type: 'status', statusId: 'freeze' }, actorStates: { b: { hp: 100, sp: 10, statusEffects: [{ type: 'freeze' }] } } }]);
-    expect(actor(b, 'b', at(b, 6)).anim.freezeAtMs).toBe(at(b, 3));
-    expect(actor(b, 'b', at(b, 6)).anim.oneShot).toBeUndefined();
+    expect(actor(b, 'b', at(b, 6)).anim.freezeAtMs).toBeUndefined();
+    expect(actor(b, 'b', at(b, 6)).effects).toEqual([{ id: 'freeze', stacks: 1, sinceMs: at(b, 3), expiresAtMs: null }]);
+  });
+
+  it('an item that restores both shows the HP, then the SP', () => {
+    const b = tiny([{ tick: 4, actorId: 'a', action: 'use_item', targetIds: ['a'], payload: { type: 'action', itemId: 'x', healAmount: 40, spGain: 12 } }]);
+    expect(projectArenaBattle(b, at(b, 4) + 10).feedback.map((f) => f.text)).toEqual(['+40']);
+    expect(projectArenaBattle(b, at(b, 4) + 400).feedback.map((f) => [f.text, f.style])).toEqual([['+40', 'heal'], ['+12 SP', 'sp']]);
   });
 
   it('the dead play Dead from their death and the battle reports a wipe when all of team a is down', () => {

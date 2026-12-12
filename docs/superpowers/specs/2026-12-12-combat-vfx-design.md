@@ -114,7 +114,7 @@ luta e o resultado precisam respeitar o mesmo atraso. Se ainda faltar o evento, 
 toca na hora.
 
 **Desempenho:** meta de 5×10 sem queda perceptível: projeção total abaixo dos 0,15 ms por quadro do teste atual,
-até 300 partículas vivas (as auras cedem primeiro) e até 12 chamadas de desenho extras por efeito agrupado.
+até 480 partículas vivas (as auras cedem primeiro) e até 12 chamadas de desenho extras por efeito agrupado.
 Com movimento reduzido no sistema, o pulso vira brilho fixo.
 
 ## Mudança de jogo: áreas

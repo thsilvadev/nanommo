@@ -10,6 +10,8 @@
 import type { ArenaBattle, ArenaCell, ArenaEvent } from './arena.types';
 
 export type ArenaStatusVisual = 'stun' | 'freeze' | 'sleep';
+/** A status on an actor right now. */
+export interface ArenaEffect { id: string; stacks: number; sinceMs: number; expiresAtMs: number | null }
 export interface ArenaActorPose {
   id: string;
   /** Fractional grid coordinates (between cells while moving; column < 0 when fleeing off-screen). */
@@ -19,6 +21,8 @@ export interface ArenaActorPose {
   hp: number; sp: number;
   statuses: ArenaStatusVisual[];
   statusSinceMs: Partial<Record<ArenaStatusVisual, number>>;
+  /** Every status on the body (what it looks like: vfx/vfx-recipes.ts). Absent: none. */
+  effects?: ArenaEffect[];
   deadAtMs: number | null;
   fleeing: { sinceMs: number } | null;
 }
@@ -45,7 +49,7 @@ export function moveDurationMs(moveSpeed: number | null, tickMs: number): number
 interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number; kind: 'walk' | 'dash' | 'slide' | 'snap'; paceMs?: number }
 
 /** One actor's recorded state after an event: everything a pose needs, computed once per battle. */
-interface StatePoint { t: number; hp: number; sp: number; statusSinceMs: Partial<Record<ArenaStatusVisual, number>>; statuses: ArenaStatusVisual[]; deadAtMs: number | null }
+interface StatePoint { t: number; hp: number; sp: number; effects: ArenaEffect[]; deadAtMs: number | null }
 interface ActorIndex { steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
 interface BattleIndex { actors: Map<string, ActorIndex> }
 const indices = new WeakMap<ArenaBattle, BattleIndex>();
@@ -57,7 +61,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
   const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
   index = { actors: new Map() };
   for (const def of battle.actors) index.actors.set(def.id, { steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
-  const running = new Map(battle.actors.map((def) => [def.id, { since: {} as Partial<Record<ArenaStatusVisual, number>>, dead: null as number | null }]));
+  const running = new Map(battle.actors.map((def) => [def.id, { effects: [] as ArenaEffect[], dead: null as number | null }]));
   for (const e of battle.events) {
     const t = timeOf(e.tick);
     if (e.action === 'target' && e.targetIds[0]) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0] });
@@ -66,16 +70,28 @@ function indexOf(battle: ArenaBattle): BattleIndex {
     for (const [id, state] of Object.entries(e.actorStates)) {
       const actor = index.actors.get(id), run = running.get(id);
       if (!actor || !run) continue;
-      const ids = (state.statusEffects ?? []).map((x) => String(x.type ?? x.id ?? ''));
-      const since: Partial<Record<ArenaStatusVisual, number>> = {};
-      for (const visual of Object.values(STATUS_VISUALS)) if (ids.some((x) => STATUS_VISUALS[x] === visual)) since[visual] = run.since[visual] ?? t;
-      run.since = since;
+      run.effects = effectsOf(state.statusEffects ?? [], run.effects, t, timeOf);
       run.dead = state.hp <= 0 ? run.dead ?? t : null;
-      actor.states.push({ t, hp: state.hp, sp: state.sp, statusSinceMs: since, statuses: (Object.keys(since) as ArenaStatusVisual[]).sort(), deadAtMs: run.dead });
+      actor.states.push({ t, hp: state.hp, sp: state.sp, effects: run.effects, deadAtMs: run.dead });
     }
   }
   indices.set(battle, index);
   return index;
+}
+
+/** The statuses on a body after an event: stacks counted, `sinceMs` kept while a status stays on, the last stack's end. */
+function effectsOf(raw: Array<{ id?: string; type?: string; expiresAtTick?: number }>, before: ArenaEffect[], t: number, timeOf: (tick: number) => number): ArenaEffect[] {
+  if (!raw.length) return before.length ? [] : before;
+  const out = new Map<string, ArenaEffect>();
+  for (const s of raw) {
+    const id = String(s.type ?? s.id ?? '');
+    const ends = Number.isFinite(Number(s.expiresAtTick ?? NaN)) ? timeOf(Number(s.expiresAtTick)) : null;
+    const same = out.get(id);
+    if (same) { same.stacks++; same.expiresAtMs = same.expiresAtMs === null || ends === null ? null : Math.max(same.expiresAtMs, ends); continue; }
+    const old = before.find((x) => x.id === id && (x.expiresAtMs === null || t <= x.expiresAtMs));
+    out.set(id, { id, stacks: 1, sinceMs: old?.sinceMs ?? t, expiresAtMs: ends });
+  }
+  return [...out.values()];
 }
 
 /** Index of the last item with t ≤ now (−1 when none). */
@@ -112,8 +128,11 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
     // Revived since: it stands (or walks) on its own recorded cells again.
     const tail = firstDeath !== null && nowMs >= firstDeath && deadAtMs === null ? null : walkOnBeforeDeath(actor, firstDeath, nowMs);
     if (tail) { column += tail.column; row += tail.row; moving = tail.moving; }
-    const statuses = point ? point.statuses : [];
-    const statusSinceMs = point ? { ...point.statusSinceMs } : {};
+    // A status ends on its own tick, with or without an event to say so; a fallen body carries none.
+    const effects = point && deadAtMs === null ? point.effects.filter((x) => x.expiresAtMs === null || nowMs < x.expiresAtMs) : [];
+    const statusSinceMs: ArenaActorPose['statusSinceMs'] = {};
+    for (const x of effects) if (STATUS_VISUALS[x.id]) statusSinceMs[STATUS_VISUALS[x.id]] = x.sinceMs;
+    const statuses = (Object.keys(statusSinceMs) as ArenaStatusVisual[]).sort();
 
     let facing: 1 | -1 = def.team === 'a' ? 1 : -1;
     const targetId = actor.targets[lastAtOrBefore(actor.targets, nowMs)]?.id;
@@ -132,7 +151,7 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
       facing = -1; moving = null;
       fleeing = { sinceMs: battle.flee.atMs };
     }
-    return { id: def.id, column, row, facing, moving, hp, sp, statuses: [...statuses], statusSinceMs, deadAtMs, fleeing };
+    return { id: def.id, column, row, facing, moving, hp, sp, statuses, statusSinceMs, effects, deadAtMs, fleeing };
   });
 }
 
