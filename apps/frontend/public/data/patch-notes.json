@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.59",
+    "date": "2026-12-12T18:47:43.738Z",
+    "pr": 14,
+    "notes": {
+      "title": {
+        "pt": "Arena: novo brilho do Fearless Focus e torneios",
+        "en": "Arena: new Fearless Focus glow and tournaments"
+      },
+      "body": {
+        "pt": "- O brilho do **Fearless Focus** agora aparece só na ponta da flecha, em branco e menor.\n- Na arena de torneios, você agora pode ver as equipes, as builds dos lutadores e os campeões.\n- As configurações de equipamento de cortesia agora ficam salvas.",
+        "en": "- The **Fearless Focus** glow now appears only on the arrow tip, in white and smaller.\n- In the tournament arena, you can now see the teams, the fighter builds and the champions.\n- Courtesy equipment setups are now saved."
+      }
+    }
+  },
+  {
     "version": "0.2.58",
     "date": "2026-12-12T16:50:50.232Z",
     "pr": 13,
