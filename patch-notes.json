@@ -1,5 +1,80 @@
 [
   {
+    "version": "0.2.53",
+    "date": "2026-12-11T22:10:06.686Z",
+    "pr": 8,
+    "notes": {
+      "title": {
+        "pt": "Novas tooltips e ilustrações de itens",
+        "en": "New tooltips and item illustrations"
+      },
+      "body": {
+        "pt": "Atualizamos a interface e as tooltips do jogo.\n\n- **Habilidades:** as métricas agora aparecem em linha e o ícone ficou maior na tooltip. Os ícones passivos ganharam contorno preto.\n- **Profissões:** a tooltip mostra as receitas e uma estimativa de coleta. A grade de receitas acompanha a largura da tooltip.\n- **Mapas:** o cabeçalho mostra apenas o nome do mapa.\n- **Itens:** as tooltips ganharam uma caixa com a ilustração do item. Quando não houver ilustração, aparece o ícone. Todos os itens ganharam ilustrações novas, incluindo equipamentos refeitos, elixires e chá de sapopema.",
+        "en": "We've updated the game's interface and tooltips.\n\n- **Skills:** metrics now appear in a single line and the icon is bigger in the tooltip. Passive icons now have a black outline.\n- **Professions:** the tooltip shows recipes and an estimate for gathering. The recipe grid now follows the width of the tooltip.\n- **Maps:** the header now shows only the map name.\n- **Items:** tooltips now have a box with the item's illustration. When there is no illustration, the icon is shown instead. All items have new illustrations, including redone equipment, elixirs and sapopema tea."
+      }
+    }
+  },
+  {
+    "version": "0.2.52",
+    "date": "2026-12-10T07:01:05.650Z",
+    "pr": 7,
+    "notes": {
+      "title": {
+        "pt": "Corrigido o layout da janela de venda",
+        "en": "Fixed the vendor sell window layout"
+      },
+      "body": {
+        "pt": "A janela de venda do vendedor (HUD) teve o layout corrigido.",
+        "en": "The vendor sell window (HUD) has had its layout fixed."
+      }
+    }
+  },
+  {
+    "version": "0.2.51",
+    "date": "2026-12-09T23:39:01.359Z",
+    "pr": 6,
+    "notes": {
+      "title": {
+        "pt": "Ajustes na loja e correção de equipamentos",
+        "en": "Merchant layout and equipment fixes"
+      },
+      "body": {
+        "pt": "**Lojista:** a grade de itens agora usa toda a largura da conversa com o NPC, os ícones ficaram maiores e os 25 espaços e a confirmação continuam fáceis de alcançar, mesmo em telas estreitas.\n\n- Corrigido: trocar equipamento antes de uma batalha podia fazer um item aparecer duplicado depois dela.",
+        "en": "**Merchant:** the item grid now uses the full width of the NPC conversation, the icons are bigger, and all 25 slots and the confirmation stay easy to reach on narrow screens.\n\n- Fixed: swapping equipment before a battle could make an item appear duplicated after it."
+      }
+    }
+  },
+  {
+    "version": "0.2.50",
+    "date": "2026-12-09T23:12:57.218Z",
+    "pr": 5,
+    "notes": {
+      "title": {
+        "pt": "Venda de itens para NPCs melhorada",
+        "en": "Improved selling items to NPCs"
+      },
+      "body": {
+        "pt": "A tela de venda de itens para os NPCs foi melhorada.",
+        "en": "The screen for selling items to NPCs has been improved."
+      }
+    }
+  },
+  {
+    "version": "0.2.49",
+    "date": "2026-12-09T10:10:38.443Z",
+    "pr": 4,
+    "notes": {
+      "title": {
+        "pt": "Correção: dicas sobrepostas e textos de cura",
+        "en": "Fixed overlapping tooltips and healing text"
+      },
+      "body": {
+        "pt": "**Corrigido:** as dicas (tooltips) não se sobrepõem mais quando você troca rapidamente entre itens, habilidades, criação ou ícones de status. Ao abrir uma nova, a anterior fecha.\n\n**Descrições de cura** mais claras:\n- A observação sobre dano em alvos Sombra saiu do card de cura.\n- A descrição de Light of Heaven também não a menciona mais.\n\nOs efeitos de cura e de combate não mudaram.",
+        "en": "**Fixed:** tooltips no longer pile on top of each other when you quickly switch between items, skills, crafting or status icons. Opening a new one now closes the previous one.\n\n**Healing descriptions** are clearer:\n- The Shadow-target damage note is gone from the healing card.\n- The Light of Heaven description no longer mentions it.\n\nHealing and combat effects are unchanged."
+      }
+    }
+  },
+  {
     "version": "0.2.48",
     "date": "2026-12-09T09:24:48.087Z",
     "pr": 3,
