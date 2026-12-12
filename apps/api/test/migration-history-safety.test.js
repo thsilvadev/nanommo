@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { TournamentCourtesy1801400000000 } = require('../dist/apps/api/src/database/migrations/1801400000000-TournamentCourtesy');
 const { assertSafeMigrationHistory, inspectMigrationHistory } = require('../dist/apps/api/src/database/migration-safety');
 
 assert.doesNotThrow(() => assertSafeMigrationHistory({pendingMigrationNames:[],migrationTableExists:false,appliedMigrationCount:0,applicationTablesExist:true}), 'no-op when nothing is pending');
@@ -28,17 +29,22 @@ assert.doesNotThrow(() => assertSafeMigrationHistory({pendingMigrationNames:['Mi
   assert.equal(createAttempted,false,'preflight must not call TypeORM showMigrations or create tables');
   assert.equal(released,true,'read-only query runner is always released');
 
+  const courtesy = new TournamentCourtesy1801400000000();
+  let executed = [{name:'OldMigration'},{name:'TournamentCourtesy1801400000000'}];
   const tracked={
-    options:{}, migrations:[{name:'OldMigration'},{name:'TownReset'}],
+    options:{}, migrations:[{name:'OldMigration'},{name:'TownReset'},courtesy],
     createQueryRunner(){return {
       async connect(){}, async release(){}, async hasTable(){return true;},
-      async query(sql){assert.equal(sql,'SELECT "name" FROM "migrations"');return [{name:'OldMigration'}];},
+      async query(sql){assert.equal(sql,'SELECT "name" FROM "migrations"');return executed;},
       async getTables(){return [{name:'migrations'},{name:'characters'}];},
     };},
   };
   const trackedState=await inspectMigrationHistory(tracked);
-  assert.deepEqual(trackedState.executedMigrationNames,['OldMigration']);
+  assert.deepEqual(trackedState.executedMigrationNames,['OldMigration','TournamentCourtesy1801400000000']);
   assert.deepEqual(trackedState.pendingMigrationNames,['TownReset']);
-  assert.equal(trackedState.appliedMigrationCount,1);
+  assert.equal(trackedState.appliedMigrationCount,2);
+  executed = [{name:'OldMigration'},{name:'TownReset'}];
+  const pendingCourtesy = await inspectMigrationHistory(tracked);
+  assert.deepEqual(pendingCourtesy.pendingMigrationNames,['TournamentCourtesy1801400000000']);
   console.log('migration-history-safety: passed empty/missing baseline refusal, tracked incremental migrations and strictly read-only preflight');
 })().catch(error=>{console.error(error);process.exit(1)});
