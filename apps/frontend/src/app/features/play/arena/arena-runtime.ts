@@ -21,7 +21,7 @@ import { VfxLayer } from './vfx/vfx-layer';
 import { emitVfx, type VfxBody } from './vfx/vfx-quads';
 
 export type { ArenaActorVisual } from './arena-actor-views';
-export interface ArenaFrameInput { scene: ArenaSceneFrame; visuals: Map<string, ArenaActorVisual>; region: ArenaRegionId }
+export interface ArenaFrameInput { scene: ArenaSceneFrame; visuals: Map<string, ArenaActorVisual>; region: ArenaRegionId; /** Tournament: time into the battle on screen (drives the stadium's sunset and night). */ battleElapsedMs?: number }
 export type ArenaFrameSource = (nowMs: number) => ArenaFrameInput | null;
 export interface ArenaAnchor { x: number; y: number; visible: boolean }
 
@@ -226,7 +226,10 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private apply(input: ArenaFrameInput, nowMs: number, dtMs: number): void {
     const { scene } = input;
     this.scenery?.setRegion(input.region, nowMs);
-    this.stadium?.update(nowMs);
+    if (this.stadium) {
+      this.stadium.update(nowMs, input.battleElapsedMs ?? null);
+      (this.scene.background as THREE.Color).set(this.stadium.background);
+    }
     if (this.scenery && input.region !== this.litRegion) {
       this.litRegion = input.region;
       const light = arenaLight(input.region);
