@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.62",
+    "date": "2026-12-15T02:46:53.613Z",
+    "pr": 17,
+    "notes": {
+      "title": {
+        "pt": "Torneio, câmera da arena e praça de Sierra",
+        "en": "Tournament, arena camera and Sierra square"
+      },
+      "body": {
+        "pt": "**Torneio**\n- Aba **Build setup**: salve equipamento, itens de cortesia e Diet por personagem. As mudanças valem a partir do próximo torneio.\n- **Diet de cortesia**: 3 comidas (★★★) para a luta toda.\n- **Apostas** agora ficam sob a chave. Após a luta, um registro público mostra quem ganhou ou perdeu quanto.\n- A casa aposta 20 em cada lado sem aposta de jogador; quem apostou 20+ no lado vencedor divide a aposta dela.\n- Aba **Rankings**: melhores times e jogadores, por temporada (mensal, UTC) e de todos os tempos.\n\n**Arena**\n- **Câmera automática** segue o ponto mais quente da luta.\n- **Seguir personagem**: aperte um número ou clique num lutador para segui-lo.\n- Os números de dano não se sobrepõem mais.\n\n**Sierra**\n- Praça de pedra cinza, moinho mais perto, sino da igreja que toca a cada hora (horário de Brasília) e cata-vento de brinquedo no poço.",
+        "en": "**Tournament**\n- **Build setup** tab: save gear, courtesy items and Diet per character. Changes apply from the next tournament.\n- **Courtesy Diet**: 3 foods (★★★) for the whole fight.\n- **Bets** now sit under the bracket. After a fight, a public ledger shows who won or lost how much.\n- The house bets 20 on each side with no player bet; winners who bet 20+ share its bet.\n- **Rankings** tab: top teams and players, per season (monthly, UTC) and all time.\n\n**Arena**\n- **Auto camera** follows the hottest part of the fight.\n- **Follow character**: press a number key or click a fighter to follow them.\n- Damage numbers no longer overlap.\n\n**Sierra**\n- Gray stone square, a closer mill, a church bell that chimes each hour (Brasília time), and a toy pinwheel at the well."
+      }
+    }
+  },
+  {
     "version": "0.2.61",
     "date": "2026-12-12T20:35:37.874Z",
     "pr": 16,
