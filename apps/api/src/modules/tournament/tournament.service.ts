@@ -14,7 +14,7 @@ import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tourna
 import { drawTournament } from './tournament-draw';
 import { courtesyDiet, courtesyInventory, defaultCourtesyDiet, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
-import { HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
+import { groupBettors, HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
 
 /** `key` names one title run (the tournament it was won in); its defences keep the key. */
 type Champions = { fighters: TournamentFighter[]; streak: number; key?: string };
@@ -508,6 +508,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           ...houseSides.map(side => ({ name: null, house: true, side, amount: HOUSE_BET_ST,
             payout: HOUSE_BET_ST + match.house_gain - match.house_loss })),
         ] : undefined;
+        const bettors = match.phase === 'cancelled' ? undefined : groupBettors(await manager.query(`SELECT c.name, w.side, w.amount FROM tournament_wagers w
+          LEFT JOIN characters c ON c.id=w.character_id WHERE w.match_id=$1`, [match.id]), houseSides, HOUSE_BET_ST);
         const wager = (await manager.query('SELECT side,amount,payout FROM tournament_wagers WHERE match_id=$1 AND character_id=$2', [match.id, characterId]))[0];
         const tickDurationMs = match.input.tickDurationMs;
         const replay = match.result && match.started_at && (match.phase === 'playing' ||
@@ -530,7 +532,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         }
         const cursor = !afterMatchId || afterMatchId === match.id ? afterTick : -1;
         publicMatch = { id: match.id, sideA: match.team_a, sideB: match.team_b, phase: match.phase, deadline: match.deadline,
-          bets, ledger, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
+          bets, bettors, ledger, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
           startedAt: match.started_at, tickDurationMs,
           endsAt: replay ? new Date(match.started_at.getTime() + duration * tickDurationMs) : undefined,
           actors: replay ? match.input.actors.map(({ id, team, position, name, snapshot }) =>

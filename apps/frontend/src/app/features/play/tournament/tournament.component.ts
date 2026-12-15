@@ -35,7 +35,7 @@ import { ArenaCameraPreference } from '../arena/arena-camera-preference.service'
     TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent],
   providers: [TournamentMusicService],
   templateUrl: './tournament.component.html',
-  styleUrls: ['./tournament.component.css', './tournament-bracket.css'],
+  styleUrls: ['./tournament.component.css', './tournament-bracket.css', './tournament-wagers.css'],
 })
 export class TournamentComponent implements OnInit, OnDestroy {
   private readonly destroyed$ = new Subject<void>();
@@ -255,6 +255,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     return (this.state?.match?.bets ?? []).filter((bet: any) => bet.side === side).reduce((sum: number, bet: any) => sum + Number(bet.amount ?? 0), 0);
   }
   /** The house stake on this side, when no player bet there. */
+  /** Soul Tokens for the header: the tournament's own balance once polled, else the Character store. */
+  protected headerBalance(): number | undefined { return this.visibleBalance ?? this.character.character()?.soulTokens; }
   protected houseOn(side: string): boolean { return !!this.state?.match?.bets?.some((bet: any) => bet.side === side && bet.house); }
   /** After a match: every wager with its gain or loss, for everyone to see. */
   protected ledger(): TournamentLedgerRow[] {

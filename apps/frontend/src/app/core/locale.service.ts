@@ -44,7 +44,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Top 8 of the season": "Top 8 da temporada",
     "Top 8 of all time": "Top 8 de todos os tempos",
     "The house": "A casa",
-    "the house": "a casa",
+    "the house": "a casa", "Bettors": "Apostadores", "Unknown": "Desconhecido",
     "Wager results": "Resultado das apostas",
     "Bettor": "Apostador",
     "Bet": "Aposta",

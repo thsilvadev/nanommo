@@ -63,3 +63,16 @@ export function settlePool(bets: TournamentBet[], winner: TournamentSide, rakeBp
   const amounts = new Map(shares.map(share => [share.id, Number(share.amount)]));
   return { rake: Number(rake), payouts: bets.map(bet => ({ betId: bet.id, amount: amounts.get(bet.id) ?? 0 })), houseSides: [], houseLoss: 0, houseGain: 0 };
 }
+
+export interface TournamentBettor { name: string | null; amount: number; house?: true }
+/** The wager window's per-team lists: biggest stake first (ties by name), the house stake last. */
+export function groupBettors(rows: Array<{ name: string | null; side: TournamentSide; amount: number | string }>,
+  houseSides: TournamentSide[], houseStake: number): Record<TournamentSide, TournamentBettor[]> {
+  const grouped: Record<TournamentSide, TournamentBettor[]> = { a: [], b: [] };
+  for (const row of rows) grouped[row.side]?.push({ name: row.name ?? null, amount: Number(row.amount) });
+  for (const side of ['a', 'b'] as TournamentSide[]) {
+    grouped[side].sort((x, y) => y.amount - x.amount || (x.name ?? '').localeCompare(y.name ?? ''));
+    if (houseSides.includes(side)) grouped[side].push({ name: null, amount: houseStake, house: true });
+  }
+  return grouped;
+}
