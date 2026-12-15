@@ -48,3 +48,18 @@ export function crowdSwells(battleId: string, untilMs: number): Array<{ atMs: nu
   if (out.length > 2 && out.every((s) => s.side === out[0].side)) out[1].side = out[0].side === 'a' ? 'b' : 'a';
   return out;
 }
+
+const SWELL_RISE_MS = 400, SWELL_HOLD_MS = 5_000, SWELL_FALL_MS = 1_000;
+
+/** How hard a side's fans are cheering `elapsedMs` into the battle (0..1). */
+export function swellLevel(swells: ReadonlyArray<{ atMs: number; side: 'a' | 'b' }>, elapsedMs: number, side: 'a' | 'b'): number {
+  let level = 0;
+  for (const swell of swells) {
+    if (swell.side !== side) continue;
+    const t = elapsedMs - swell.atMs;
+    if (t < 0) break;
+    const v = t < SWELL_RISE_MS ? t / SWELL_RISE_MS : t < SWELL_RISE_MS + SWELL_HOLD_MS ? 1 : Math.max(0, 1 - (t - SWELL_RISE_MS - SWELL_HOLD_MS) / SWELL_FALL_MS);
+    level = Math.max(level, v);
+  }
+  return level;
+}

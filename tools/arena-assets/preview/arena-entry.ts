@@ -97,7 +97,7 @@ function chainInput(now: number, prev: ArenaBattle, party: ArenaTimelineInput['p
 
 let runtime: ArenaRuntimeHandle | null = null;
 /** The tournament's stadium with two teams of five: standing at the start, or closed in on each other. */
-const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string }> = {
+const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean }> = {
   stadium: { zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_melee: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_left: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -70, pitchDeg: 14 },
@@ -110,6 +110,7 @@ const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: num
   stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 105_000 },
   stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 132_000 },
   stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 132_000 },
+  stadium_cheer: { melee: true, zoom: 0.25, yawDeg: -35, pitchDeg: 14, cheer: true },
 };
 async function shootStadium(name: string): Promise<object> {
   const view = STADIUM_VIEWS[name], kinds = Object.values(looks);
@@ -117,7 +118,7 @@ async function shootStadium(name: string): Promise<object> {
   const row = [5, 4, 6, 3, 7];
   const ids = ['a', 'b'].flatMap((team) => row.map((_, i) => `${team}${i}`));
   const arena = tournamentArena({
-    id: name, startedAt, deadline: new Date(1_800_000_600_000).toISOString(), events: [],
+    id: name, startedAt, deadline: new Date(1_800_000_600_000).toISOString(), events: [], sideA: 'purple', sideB: 'idle-lords',
     actors: ids.map((id, n) => {
       const i = n % 5, a = n < 5;
       return { id, team: a ? 'a' as const : 'b' as const, name: `${a ? 'Purple' : 'Lord'} ${i}`, position: { row: row[i], column: view.melee && i ? (a ? 4 : 5) : a ? 0 : 9 }, hp: 900, maxHp: 1000, sp: 100, maxSp: 100 };
@@ -126,7 +127,7 @@ async function shootStadium(name: string): Promise<object> {
   ids.forEach((id, n) => { arena.visuals.get(id)!.look = view.look ? { ...looks[view.look], dominantHand: n % 2 ? 'left' : 'right' } : kinds[n % kinds.length]; });
   runtime?.dispose();
   runtime = await createArenaRuntime(document.getElementById('host')!, { assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', stadium: true, onContextLost: () => undefined });
-  let clock = Date.parse(startedAt) + (view.atMs ?? 1000);
+  let clock = Date.parse(startedAt) + (view.cheer ? arena.swells[0].atMs + 1500 - 2500 : view.atMs ?? 1000);
   runtime.setSource((now) => tournamentFrame(arena, [], now));
   runtime.setView({ focusId: view.focus ?? null, selfId: 'a0', zoom: view.zoom, yawDeg: view.yawDeg, pitchDeg: view.pitchDeg });
   for (let i = 0; i < 25; i++) { runtime.renderOnce(clock += 100); await new Promise((r) => setTimeout(r, 120)); }

@@ -14,7 +14,13 @@ type SoundName =
   | 'staff_hit_1' | 'sword_hit_1' | 'potion_drink' | 'flee' | 'foodCooked' | 'gather'
   | 'boughtItemFromNpc' | 'soldItemToNpc' | 'putInStorage' | 'takeFromStorage' | 'postItemOnMarket'
   | 'use_fairy_in_a_bottle' | 'use_tonic' | 'mailInbox' | 'saveTown' | 'pot_shatter'
-  | SkillSoundName;
+  | SkillSoundName | CrowdSoundName;
+
+/** The tournament crowd (assets/sounds/tournament/crowd): two takes of each reaction, one picked at random. */
+const CROWD_SOUND_NAMES = ['crowd_bed_a', 'crowd_bed_b', 'crowd_crit_a', 'crowd_crit_b', 'crowd_ko_a', 'crowd_ko_b', 'crowd_swell_a', 'crowd_swell_b', 'crowd_aoe'] as const;
+type CrowdSoundName = typeof CROWD_SOUND_NAMES[number];
+/** Loudness of the murmur under a match, against the effects volume. */
+const CROWD_BED_VOLUME = 0.35;
 
 /** The approved skill sounds (tools/arena-assets/sounds/prepare-sounds.mjs → assets/sounds/tournament/skills). */
 const SKILL_SOUND_NAMES = ['power_strike', 'heavy_swing_whoosh', 'heavy_swing_impact', 'blinkstrike', 'violent_shot_release', 'violent_shot_hit',
@@ -77,6 +83,7 @@ export class GameAudioService {
   private readonly playingEffects = new Set<HTMLAudioElement>();
   private readonly pendingEffects = new Set<ReturnType<typeof setTimeout>>();
   private tournamentActive = false;
+  private crowdBed: HTMLAudioElement | null = null;
   private musicController = new MusicController(this.base);
   private eventMusic: EventMusicSource | null = null;
   private lastEnemyHit: SoundName = 'enemy_hit_2';
@@ -226,6 +233,7 @@ export class GameAudioService {
       saveTown: 'new_packs/5/save.mp3', pot_shatter: 'new_packs/7/potShatter.wav',
       heal: 'new_packs/7/heal.mp3',
       ...Object.fromEntries(SKILL_SOUND_NAMES.map((n) => [n, `tournament/skills/${n}.webm`])) as Record<SkillSoundName, string>,
+      ...Object.fromEntries(CROWD_SOUND_NAMES.map((n) => [n, `tournament/crowd/${n.slice('crowd_'.length)}.webm`])) as Record<CrowdSoundName, string>,
     };
     return files[name];
   }
@@ -235,6 +243,7 @@ export class GameAudioService {
     if (channel === 'effects') {
       this.effectsVolume.set(next); this.effectsMuted.set(next === 0);
       try { localStorage.setItem(this.effectsVolumeStorageKey, String(next)); localStorage.setItem(this.effectsMutedStorageKey, String(this.effectsMuted())); } catch { }
+      this.applyCrowdVolume();
       return;
     }
     if (channel === 'music') {
@@ -245,6 +254,7 @@ export class GameAudioService {
     }
     this.volume.set(next); this.muted.set(next === 0); this.persistAudioSettings();
     this.applyMusicVolume();
+    this.applyCrowdVolume();
   }
 
   toggleMute(channel: 'general' | 'effects' | 'music' = 'general'): void {
@@ -258,6 +268,7 @@ export class GameAudioService {
       if (channel === 'music') {
         this.applyMusicVolume();
       }
+      this.applyCrowdVolume();
       return;
     }
     if (this.muted()) { this.volume.set(this.volume() > 0 ? this.volume() : 0.38); this.muted.set(false); }
@@ -297,7 +308,39 @@ export class GameAudioService {
   setTournamentEffectsActive(active: boolean): void {
     if (this.tournamentActive === active) return;
     this.tournamentActive = active;
-    if (!active) this.stopEffects();
+    if (!active) { this.stopEffects(); this.stopCrowd(); }
+  }
+
+  /** The murmur of the stands under a match (one of two takes), looping until the spectator leaves. */
+  startCrowd(take: 'a' | 'b'): void {
+    if (!this.tournamentActive) return;
+    const src = this.base + this.fileName(take === 'a' ? 'crowd_bed_a' : 'crowd_bed_b');
+    if (this.crowdBed?.src.endsWith(src)) return;
+    this.stopCrowd();
+    const bed = new Audio(src);
+    bed.loop = true;
+    bed.preload = 'auto';
+    this.crowdBed = bed;
+    this.applyCrowdVolume();
+    void bed.play().catch(() => { /* Autoplay can be refused until the spectator interacts. */ });
+  }
+
+  stopCrowd(): void {
+    this.crowdBed?.pause();
+    this.crowdBed = null;
+  }
+
+  /** A reaction of the stands: a cheer on a critical hit, a roar at a kill, a gasp at an area attack, a team cheer. */
+  playCrowd(cue: 'crit' | 'ko' | 'aoe' | 'swell'): void {
+    if (!this.tournamentActive) return;
+    const take = Math.random() < 0.5 ? 'a' : 'b';
+    const name: CrowdSoundName = cue === 'aoe' ? 'crowd_aoe' : `crowd_${cue}_${take}`;
+    this.playAt(name, { volume: cue === 'swell' ? 0.7 : 0.8, rate: 1 });
+  }
+
+  private applyCrowdVolume(): void {
+    if (!this.crowdBed) return;
+    this.crowdBed.volume = this.muted() || this.effectsMuted() ? 0 : Math.max(0, Math.min(1, this.volume() * this.effectsVolume() * CROWD_BED_VOLUME));
   }
 
   playTournamentEvent(event: { action: string; payload?: Record<string, any> }, weaponTypes: string[]): void {
@@ -308,6 +351,7 @@ export class GameAudioService {
   destroy(): void {
     this.started = false;
     this.tournamentActive = false;
+    this.stopCrowd();
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     this.eventMusic = null;

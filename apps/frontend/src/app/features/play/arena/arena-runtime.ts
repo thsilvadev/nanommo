@@ -17,12 +17,12 @@ import type { ArenaRegionId } from './arena-region';
 import { ArenaScenery, arenaLight } from './arena-scenery';
 import { insideStadium, stadiumFrame } from './stadium/stadium-camera';
 import { StadiumDirector } from './stadium/stadium-director';
-import { STADIUM_BACKGROUND, TournamentStadium } from './stadium/tournament-stadium';
+import { STADIUM_BACKGROUND, TournamentStadium, type StadiumCrowdFrame } from './stadium/tournament-stadium';
 import { VfxLayer } from './vfx/vfx-layer';
 import { emitVfx, type VfxBody } from './vfx/vfx-quads';
 
 export type { ArenaActorVisual } from './arena-actor-views';
-export interface ArenaFrameInput { scene: ArenaSceneFrame; visuals: Map<string, ArenaActorVisual>; region: ArenaRegionId; /** Tournament: time into the battle on screen (drives the stadium's sunset and night). */ battleElapsedMs?: number }
+export interface ArenaFrameInput { scene: ArenaSceneFrame; visuals: Map<string, ArenaActorVisual>; region: ArenaRegionId; /** Tournament: time into the battle on screen (drives the stadium's sunset and night). */ battleElapsedMs?: number; /** Tournament: the two sides' colours and cheers in the stands. */ crowd?: StadiumCrowdFrame }
 export type ArenaFrameSource = (nowMs: number) => ArenaFrameInput | null;
 export interface ArenaAnchor { x: number; y: number; visible: boolean }
 
@@ -240,7 +240,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const { scene } = input;
     this.scenery?.setRegion(input.region, nowMs);
     if (this.stadium) {
-      this.stadium.update(nowMs, input.battleElapsedMs ?? null);
+      this.stadium.update(nowMs, input.battleElapsedMs ?? null, input.crowd);
       (this.scene.background as THREE.Color).set(this.stadium.background);
     }
     if (this.scenery && input.region !== this.litRegion) {

@@ -1,4 +1,4 @@
-import { StadiumCrowdCues, crowdSwells } from './stadium-crowd-cues';
+import { StadiumCrowdCues, crowdSwells, swellLevel } from './stadium-crowd-cues';
 
 const crit = { action: 'attack', actorId: 'a1', payload: { type: 'action', hit: true, crit: true, damage: 90 } };
 const ko = { action: 'ko', actorId: 'b2', payload: { type: 'lifecycle', reason: 'damage' } };
@@ -43,5 +43,18 @@ describe('crowdSwells', () => {
 
   it('has nothing for a battle over before the first cheer', () => {
     expect(crowdSwells('short', 7_000)).toEqual([]);
+  });
+});
+
+describe('swellLevel', () => {
+  const swells = [{ atMs: 10_000, side: 'a' as const }, { atMs: 30_000, side: 'b' as const }];
+  it('rises over 0.4 s, holds 5 s and falls over 1 s, for that side only', () => {
+    expect(swellLevel(swells, 9_999, 'a')).toBe(0);
+    expect(swellLevel(swells, 10_200, 'a')).toBeCloseTo(0.5);
+    expect(swellLevel(swells, 12_000, 'a')).toBe(1);
+    expect(swellLevel(swells, 12_000, 'b')).toBe(0);
+    expect(swellLevel(swells, 15_900, 'a')).toBeCloseTo(0.5);
+    expect(swellLevel(swells, 16_500, 'a')).toBe(0);
+    expect(swellLevel(swells, 31_000, 'b')).toBe(1);
   });
 });

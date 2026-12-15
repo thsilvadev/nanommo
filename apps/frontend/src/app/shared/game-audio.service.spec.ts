@@ -605,3 +605,62 @@ describe('GameAudioService Smashing Spree music', () => {
     expect(fresh.eventMusic).toBeNull();
   });
 });
+
+describe('GameAudioService tournament crowd', () => {
+  let audio: GameAudioService;
+  let played: Array<{ src: string; loop: boolean; volume: number; paused: boolean }>;
+  beforeEach(() => {
+    localStorage.clear();
+    audio = new GameAudioService();
+    played = [];
+    spyOn(audio as any, 'playEffect').and.callFake((el: HTMLAudioElement) => played.push({ src: el.src, loop: el.loop, volume: el.volume, paused: false }));
+    spyOn(HTMLMediaElement.prototype, 'play').and.returnValue(Promise.resolve());
+  });
+  afterEach(() => audio.destroy());
+
+  it('loops a murmur under the match while the tournament is on screen, and stops it when the spectator leaves', () => {
+    audio.setTournamentEffectsActive(true);
+    audio.startCrowd('a');
+    const bed = (audio as any).crowdBed as HTMLAudioElement;
+    expect(bed.src).toContain('tournament/crowd/bed_a.webm');
+    expect(bed.loop).toBeTrue();
+    expect(bed.volume).toBeGreaterThan(0);
+    const pause = spyOn(bed, 'pause').and.callThrough();
+    audio.setTournamentEffectsActive(false);
+    expect(pause).toHaveBeenCalled();
+    expect((audio as any).crowdBed).toBeNull();
+  });
+
+  it('silences the murmur at once when effects are muted, and brings it back', () => {
+    audio.setTournamentEffectsActive(true);
+    audio.startCrowd('b');
+    const bed = (audio as any).crowdBed as HTMLAudioElement;
+    audio.toggleMute('effects');
+    expect(bed.volume).toBe(0);
+    audio.toggleMute('effects');
+    expect(bed.volume).toBeGreaterThan(0);
+    audio.setVolume(0);
+    expect(bed.volume).toBe(0);
+  });
+
+  it('does not start a second murmur for the same match', () => {
+    audio.setTournamentEffectsActive(true);
+    audio.startCrowd('a');
+    const bed = (audio as any).crowdBed;
+    audio.startCrowd('a');
+    expect((audio as any).crowdBed).toBe(bed);
+  });
+
+  it('plays crowd reactions only while the tournament is on screen', () => {
+    audio.playCrowd('ko');
+    expect(played.length).toBe(0);
+    audio.setTournamentEffectsActive(true);
+    audio.playCrowd('ko');
+    audio.playCrowd('crit');
+    audio.playCrowd('aoe');
+    audio.playCrowd('swell');
+    expect(played.map((p) => p.src.replace(/.*crowd\//, ''))).toEqual([
+      jasmine.stringMatching(/^ko_[ab]\.webm$/), jasmine.stringMatching(/^crit_[ab]\.webm$/), 'aoe.webm', jasmine.stringMatching(/^swell_[ab]\.webm$/),
+    ]);
+  });
+});

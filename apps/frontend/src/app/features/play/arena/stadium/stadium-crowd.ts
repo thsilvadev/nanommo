@@ -16,7 +16,24 @@ const WALL_M = 2.6;
 /** Stairs between the blocks (world z), kept free. */
 const STAIRS_Z: readonly number[] = [-14, 2, 18], STAIR_HALF_M = 0.75;
 
-export interface StadiumSeat { x: number; y: number; z: number; yaw: number; size: number; phase: number; shirt: string; skin: string; hair: string }
+/** `fan`: 0 neutral, 1 a fan of the match's side A, 2 of side B (they wear the team colour and cheer for it). */
+export interface StadiumSeat { x: number; y: number; z: number; yaw: number; size: number; phase: number; shirt: string; skin: string; hair: string; fan: 0 | 1 | 2 }
+
+/** The match's two sides, as the stands see them: team colours (on: 1 during a match) and each side's cheer (0..1). */
+export interface CrowdFans {
+  on: { value: number }; teamA: { value: THREE.Color }; teamB: { value: THREE.Color };
+  swellA: { value: number }; swellB: { value: number };
+}
+export function crowdFans(): CrowdFans {
+  return { on: { value: 0 }, teamA: { value: new THREE.Color() }, teamB: { value: new THREE.Color() }, swellA: { value: 0 }, swellB: { value: 0 } };
+}
+
+/** About 35% of the seats are each side's fans, scattered over both stands. */
+function fanOf(index: number): 0 | 1 | 2 {
+  let h = Math.imul(index + 0x9e37, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  const u = (h >>> 0) / 4294967296;
+  return u < 0.35 ? 1 : u < 0.7 ? 2 : 0;
+}
 
 const SHIRTS = ['#e8453c', '#f2a33a', '#f6d94f', '#4fae57', '#2f9c95', '#3f7fd8', '#7d5bc7', '#e887b4', '#f5f1e8', '#f5f1e8', '#d9d3c4', '#4c5568', '#a8552f', '#9ccbe8'];
 const SKINS = ['#f6cfae', '#eab992', '#d79a6c', '#b0714a', '#8a5436', '#623a26'];
@@ -32,7 +49,7 @@ export function stadiumSeats(): StadiumSeat[] {
       seats.push({
         x: side * (FIRST_ROW_X + row * ROW_DEPTH_M + (random() - 0.5) * 0.2), y: FIRST_ROW_Y + row * ROW_RISE_M, z: z + (random() - 0.5) * 0.16,
         yaw: side * -Math.PI / 2 + (random() - 0.5) * 0.5, size: 0.92 + random() * 0.22, phase: random(),
-        shirt: pick(SHIRTS), skin: pick(SKINS), hair: pick(HAIRS),
+        shirt: pick(SHIRTS), skin: pick(SKINS), hair: pick(HAIRS), fan: fanOf(seats.length),
       });
     }
   }
@@ -90,7 +107,7 @@ function spectatorGeometry(): THREE.BufferGeometry {
 }
 
 /** The spectators. `time` (seconds) moves them; hold it still and they stand still. */
-export function buildCrowd(time: { value: number }): THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
+export function buildCrowd(time: { value: number }, fans: CrowdFans = crowdFans()): THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
   const seats = stadiumSeats(), geometry = spectatorGeometry();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   const dress = (name: string, of: (seat: StadiumSeat) => string) => {
@@ -100,18 +117,25 @@ export function buildCrowd(time: { value: number }): THREE.InstancedMesh<THREE.B
   };
   dress('shirt', (s) => s.shirt); dress('skin', (s) => s.skin); dress('hair', (s) => s.hair);
   geometry.setAttribute('phase', new THREE.InstancedBufferAttribute(new Float32Array(seats.map((s) => s.phase)), 1));
+  geometry.setAttribute('fan', new THREE.InstancedBufferAttribute(new Float32Array(seats.map((s) => s.fan)), 1));
   material.onBeforeCompile = (shader) => {
     shader.uniforms['uTime'] = time;
+    shader.uniforms['uFansOn'] = fans.on; shader.uniforms['uTeamA'] = fans.teamA; shader.uniforms['uTeamB'] = fans.teamB;
+    shader.uniforms['uSwellA'] = fans.swellA; shader.uniforms['uSwellB'] = fans.swellB;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-attribute float part; attribute float phase; attribute vec3 shirt; attribute vec3 skin; attribute vec3 hair; uniform float uTime;`)
+attribute float part; attribute float phase; attribute float fan; attribute vec3 shirt; attribute vec3 skin; attribute vec3 hair; uniform float uTime;
+uniform float uFansOn; uniform vec3 uTeamA; uniform vec3 uTeamB; uniform float uSwellA; uniform float uSwellB;`)
       .replace('#include <color_vertex>', `#include <color_vertex>
-vColor *= part < 0.5 ? shirt : (part > 1.5 && part < 2.5) ? hair : skin;`)
+vec3 jersey = fan > 1.5 ? uTeamB : fan > 0.5 ? uTeamA : shirt;
+vColor *= part < 0.5 ? mix(shirt, jersey, uFansOn) : (part > 1.5 && part < 2.5) ? hair : skin;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 // Everyone cheers now and then on their own, and together when the wave comes down the stand.
 float own = smoothstep(0.72, 0.9, sin(uTime * (0.35 + 0.5 * phase) + phase * 43.0));
 float wave = smoothstep(0.93, 1.0, sin(uTime * 0.6 - instanceMatrix[3].z * 0.09 + (instanceMatrix[3].x > 0.0 ? 2.0 : 0.0)));
-float cheer = max(own, wave);
+// A team's fans all jump on its cheer.
+float swell = uFansOn * (fan > 1.5 ? uSwellB : fan > 0.5 ? uSwellA : 0.0);
+float cheer = max(max(own, wave), swell);
 if (part > 2.5) transformed.y = mix(transformed.y, ${(2 * SHOULDER_M).toFixed(3)} - transformed.y, cheer);
 transformed.y += 0.015 * sin(uTime * 2.1 + phase * 19.0) + 0.14 * cheer * abs(sin(uTime * 5.5 + phase * 6.3));
 transformed.x += 0.03 * sin(uTime * 1.3 + phase * 31.0) * transformed.y;`);
