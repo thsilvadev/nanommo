@@ -1,3 +1,9 @@
+## Câmera dirigida e noite no estádio: só apresentação, semeadas pela batalha — 2026-12-15
+
+`StadiumDirector` (`arena/stadium/stadium-director.ts`) escolhe os planos da câmera automática do torneio a partir do que a arena já projeta (mortes, críticos, início de Fire Blast/Heavy Swing e de magias de suporte): plano aberto, giro lento em momentos calmos, close em crítico/abate/suporte, ângulo baixo em magia de área. Mínimo de 3 s entre cortes e um close a cada 6 s (abates furam as duas regras e cortam seco). A escolha é semeada pelo id da batalha e pelo número do plano, então quem assiste a mesma batalha vê os mesmos planos. Só roda no estádio, em modo automático e em batalha; o modo seguir manda sempre, e mexer na câmera pausa o diretor por 10 s.
+
+`stadiumDaylight` (`stadium-daylight.ts`) dá as cores do sol, do céu e da luz ambiente pelo tempo de batalha (`ArenaFrameInput.battleElapsedMs`, vindo de `tournamentFrame`): meio-dia até 90 s, pôr do sol até 120 s, noite depois. A posição do sol não muda, porque as sombras do estádio são desenhadas uma vez só. A partir de 120 s as 8 tochas (`stadium-torches.ts`) acendem uma a uma; 4 luzes pontuais nos cantos do ringue levam a luz quente aos lutadores. Nada disso afeta a simulação.
+
 ## Casts interrompíveis e pouso do Blink Strike atrás de `skillRulesVersion` — 2026-12-15
 
 As duas regras ficam no simulador V2 (`group-simulator.ts`) e só valem para entradas com `skillRulesVersion: 1`, que `solo-adapter` (grind), `shared-battle.service` (party) e `tournament.service` passam a gravar. Entradas antigas, na fila ou em replays do torneio, rodam como foram geradas (fixture em `apps/api/test/fixtures/skill-rules-legacy.json`).
