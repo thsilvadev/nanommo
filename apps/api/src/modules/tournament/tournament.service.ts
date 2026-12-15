@@ -31,6 +31,10 @@ export function titleKey(champions: Champions): string {
 const BOT_NAMES = ['Johnson', 'Morgan', 'Carter', 'Reed', 'Parker', 'Hayes', 'Taylor', 'Bennett', 'Ward'];
 const BOT_WEAPONS = ['equip_knife', 'equip_sword_t1', 'equip_greatsword_t1', 'equip_bow_t1', 'equip_staff_t1', 'equip_rod_t1'];
 const ACTIVE = "SELECT * FROM tournaments WHERE phase <> 'completed'";
+/** How long the preparation (Build setup and Gambit lock-in) lasts. */
+const TOURNAMENT_PREPARATION_MS = 200_000;
+/** Bots lock their build this long after the preparation opens. */
+const BOT_LOCK_AFTER_MS = 5_000;
 /** How long a settled match shows its result and wager ledger before the next one opens. */
 export const TOURNAMENT_RESULT_MS = 15_000;
 const LATEST_MATCH = 'SELECT * FROM tournament_matches WHERE tournament_id=$1 ORDER BY ordinal DESC LIMIT 1';
@@ -137,7 +141,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           { appearance: defaultAppearance(), sex: 'male', heightCm: 175, dominantHand: 'right' },
       });
     }
-    const preparationEnd = new Date(now.getTime() + 300_000);
+    const preparationEnd = new Date(now.getTime() + TOURNAMENT_PREPARATION_MS);
     for (const fighter of roster.filter(fighter => fighter.kind === 'player')) {
       await this.notice(manager, `tournament:${seed}:draw:${fighter.id}`, fighter.id,
         'Você foi sorteado para o torneio!', 'You were selected for the tournament!', preparationEnd);
@@ -196,7 +200,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     }
     if (cup.phase === 'preparation') {
       let changed = false;
-      if (cup.deadline.getTime() - now.getTime() <= 295_000) {
+      if (cup.deadline.getTime() - now.getTime() <= TOURNAMENT_PREPARATION_MS - BOT_LOCK_AFTER_MS) {
         for (const bot of cup.roster.filter(fighter => fighter.kind === 'bot' && !fighter.locked)) { bot.locked = true; changed = true; }
       }
       if (now < cup.deadline && cup.roster.some(fighter => !fighter.locked)) {
