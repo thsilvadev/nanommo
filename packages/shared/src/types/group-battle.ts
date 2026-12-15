@@ -42,7 +42,7 @@ export interface BattleActor {
   attackIntervalTicks?: number; damageTakenMultiplier?: Record<string, number>;
   weaponCategoryDamageTakenMultiplier?: Record<string, number>;
 }
-export interface BattleInputV2 { tournamentRulesVersion?: 1; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number }
+export interface BattleInputV2 { tournamentRulesVersion?: 1; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; /** 1: Blink Strike lands behind/sides/front/diagonals or misses; stun, silence and push interrupt a pending cast (absent: legacy inputs, replayed as generated). */ skillRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number }
 export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number }
 export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   id: ActorId; name: string; kind: BattleActorKind; team: TeamId; position: GridPosition;
@@ -53,9 +53,10 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
 export type ActorEventPayload =
   | { type:'target'; previousTargetId?: ActorId }
   | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive' }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked' }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number }
+  | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
   | { type:'regen'; hpGain:number; spGain:number }
   | { type:'lifecycle'; reason:'damage'|'status'|'revive'|'stalemate' };
 export interface BattleActorProjection { hp:number; sp:number; position:GridPosition; statusEffects:NonNullable<CombatantSnapshot['statusEffects']>; targetId?:ActorId }

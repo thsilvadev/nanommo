@@ -18,6 +18,11 @@ import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
+import type { ArenaEvent } from '../arena/arena.types';
+import { SpeechDirector } from './speech-director';
+import { GameSocketService } from '../../../core/game.socket.service';
+import type { ArenaFrameInput } from '../arena/arena-runtime';
 import { TournamentUnitCardComponent } from './tournament-unit-card.component';
 import { TournamentVictoryComponent } from './tournament-victory.component';
 import { TournamentBattleIntroComponent } from './tournament-battle-intro.component';
@@ -28,14 +33,15 @@ import { TournamentPadlockComponent } from './tournament-padlock.component';
 import { ArenaCameraSelectorComponent } from '../arena/arena-camera-selector.component';
 import { ArenaCameraPreference } from '../arena/arena-camera-preference.service';
 
+import { TournamentShowcaseComponent } from './tournament-showcase.component';
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
-    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent],
+    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent],
   providers: [TournamentMusicService],
   templateUrl: './tournament.component.html',
-  styleUrls: ['./tournament.component.css', './tournament-bracket.css'],
+  styleUrls: ['./tournament.component.css', './tournament-bracket.css', './tournament-wagers.css'],
 })
 export class TournamentComponent implements OnInit, OnDestroy {
   private readonly destroyed$ = new Subject<void>();
@@ -48,6 +54,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
   private readonly battles = inject(BattleStore);
+  private readonly socket = inject(GameSocketService);
   private lootSubscription?: Subscription;
   state: any;
   amount = 10;
@@ -73,14 +80,75 @@ export class TournamentComponent implements OnInit, OnDestroy {
     frame: now => {
       const arena = this.arena, playback = this.playback;
       if (!arena || !playback) return null;
-      for (const event of playback.feedback(now)) {
+      const due = playback.feedback(now);
+      for (const event of due) {
         this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
       }
-      return tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
+      this.crowdAudio(arena, due, now);
+      this.speechOf(arena, now).onEvents(due, now);
+      return this.lastFrame = tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
+    },
+    speech: now => {
+      const speech = this.speech;
+      if (!speech || speech.battleId !== this.arena?.battle.id) return [];
+      const pt = this.locale.locale() === 'pt-BR';
+      return speech.director.bubbles(now).map(bubble => ({
+        id: bubble.id, actorId: bubble.actorId, kind: bubble.kind,
+        text: bubble.kind === 'chat' ? bubble.text ?? '' : (pt ? bubble.line!.pt : bubble.line!.en).replace('{item}', this.itemName(bubble.item)),
+      }));
     },
   };
 
+  private crowd: { battleId: string; cues: StadiumCrowdCues; nextSwell: number } | null = null;
+
+  /** The stands: a murmur under the match, reactions to its moments, and each side's cheer on its seeded beat. */
+  private crowdAudio(arena: TournamentArena, due: ReadonlyArray<ArenaEvent>, now: number): void {
+    const battle = arena.battle;
+    if (this.crowd?.battleId !== battle.id) this.crowd = { battleId: battle.id, cues: new StadiumCrowdCues(), nextSwell: 0 };
+    const crowd = this.crowd;
+    if (now >= battle.endAtMs) { this.audio.stopCrowd(); return; }
+    this.audio.startCrowd([...battle.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2 === 0 ? 'a' : 'b');
+    const cue = crowd.cues.onEvents(due, now);
+    if (cue) this.audio.playCrowd(cue);
+    const elapsed = now - battle.startAtMs;
+    for (; crowd.nextSwell < arena.swells.length && arena.swells[crowd.nextSwell].atMs <= elapsed; crowd.nextSwell++) {
+      // A cheer missed while away (tab hidden, late join) is skipped, not played late.
+      if (elapsed - arena.swells[crowd.nextSwell].atMs < 1_500) this.audio.playCrowd('swell');
+    }
+  }
+
+  private speech: { battleId: string; director: SpeechDirector } | null = null;
+  private lastFrame: ArenaFrameInput | null = null;
+
+  /** The fighters' speech for the match on screen; "Battle!" cheers only for those who watch it start. */
+  private speechOf(arena: TournamentArena, now: number): SpeechDirector {
+    const battle = arena.battle;
+    if (this.speech?.battleId !== battle.id) {
+      const director = new SpeechDirector(battle.id, battle.actors.map(actor => ({ id: actor.id, team: actor.team, maxHp: actor.maxHp, position: actor.start })));
+      if (now - battle.startAtMs < 3_000) director.start(now);
+      this.speech = { battleId: battle.id, director };
+    }
+    return this.speech.director;
+  }
+
+  private itemName(itemId: string | undefined): string {
+    const name = itemId ? this.catalog.item(itemId)?.name : undefined;
+    return name ? this.locale.t(name) : '';
+  }
+
+  /** A fighter's owner wrote in the global chat: their fighter says it, if alive in the match on screen. */
+  private chatSpeech(row: { channel?: string; senderCharacterId?: string; message?: string; type?: string }): void {
+    if (row.channel !== 'global' || row.type || !row.senderCharacterId || !row.message) return;
+    const speech = this.speech, playback = this.playback;
+    if (!speech || !playback || speech.battleId !== this.arena?.battle.id) return;
+    const fighter = this.lastFrame?.scene.frame.actors.find(actor => actor.id === row.senderCharacterId);
+    if (!fighter || fighter.deadAtMs !== null) return;
+    speech.director.say(row.senderCharacterId, row.message, playback.now(performance.now()));
+  }
+
   ngOnInit() {
+    this.socket.on<{ channel?: string; senderCharacterId?: string; message?: string; type?: string }>('chat:message')
+      .pipe(takeUntil(this.destroyed$)).subscribe(row => this.chatSpeech(row));
     this.lootSubscription = this.battles.observeSessionLoot();
     void this.loginMusic.fadeOut(500);
     void this.notifications.syncExistingSubscription();
@@ -192,6 +260,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.audio.setTournamentEffectsActive(false);
   }
 
+  /** The server's clock (the deadlines' time base). */
+  protected readonly serverClock = () => Date.now() + this.offset;
   seconds(deadline: string) { return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now() - this.offset) / 1000)); }
   protected previewTeam: string | null = null;
   protected expandedTeams = new Set<string>();
@@ -255,6 +325,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     return (this.state?.match?.bets ?? []).filter((bet: any) => bet.side === side).reduce((sum: number, bet: any) => sum + Number(bet.amount ?? 0), 0);
   }
   /** The house stake on this side, when no player bet there. */
+  /** Soul Tokens for the header: the tournament's own balance once polled, else the Character store. */
+  protected headerBalance(): number | undefined { return this.visibleBalance ?? this.character.character()?.soulTokens; }
   protected houseOn(side: string): boolean { return !!this.state?.match?.bets?.some((bet: any) => bet.side === side && bet.house); }
   /** After a match: every wager with its gain or loss, for everyone to see. */
   protected ledger(): TournamentLedgerRow[] {

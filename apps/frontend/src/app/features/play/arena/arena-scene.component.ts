@@ -26,7 +26,15 @@ import { ArenaCameraSelectorComponent } from './arena-camera-selector.component'
 export interface ArenaSpectatorSource {
   now(): number;
   frame(nowMs: number): ArenaFrameInput | null;
+  /** Speech bubbles over the fighters (tournament): lines, and owners' chat messages. */
+  speech?(nowMs: number): ReadonlyArray<ArenaSpeechBubble>;
 }
+
+export interface ArenaSpeechBubble { id: string; actorId: string; text: string; kind: 'line' | 'chat' }
+
+/** A bubble's centre stays this far from the stage's sides; it sits this far above the head anchor (over the name). */
+const SPEECH_EDGE_PX = 112;
+const SPEECH_ABOVE_PX = 46;
 
 export interface ArenaSceneEnv {
   webglAvailable: () => boolean;
@@ -438,13 +446,39 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       const x = anchor.x, y = anchor.y + 24;
       const spot = placeNumber(this.placedNumbers, x, y, nowMs);
       this.placedNumbers.push({ x: x + spot.dx, y: y + spot.dy, atMs: nowMs });
-      this.showNumber(key, x, y, f.text === 'Miss' ? this.locale.t('Miss') : f.text, f.style, spot.dx, spot.dy, spot.mirror);
+      this.showNumber(key, x, y, f.text === 'Miss' || f.text === 'Interrupted!' ? this.locale.t(f.text) : f.text, f.style, spot.dx, spot.dy, spot.mirror);
     }
     for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
+    this.drawSpeech(spectator?.speech?.(now) ?? [], anchors);
     const white = String(Math.round(arenaMapFade(this.mapChange, now).white * 100) / 100);
     if (this.flash.nativeElement.style.opacity !== white) this.flash.nativeElement.style.opacity = white;
     const fade = String(scene.fade);
     if (this.wipe.nativeElement.style.opacity !== fade) this.wipe.nativeElement.style.opacity = fade;
+  }
+
+  private readonly speechViews = new Map<string, HTMLElement>();
+
+  /** Speech bubbles over their fighters' heads, kept inside the stage; a bubble without a visible fighter is not drawn. */
+  private drawSpeech(speech: ReadonlyArray<ArenaSpeechBubble>, anchors: ReadonlyMap<string, { x: number; y: number; visible: boolean }>): void {
+    const width = this.hudLayer.nativeElement.clientWidth;
+    const shown = new Set<string>();
+    for (const bubble of speech) {
+      const anchor = anchors.get(bubble.actorId);
+      if (!anchor?.visible) continue;
+      shown.add(bubble.id);
+      let el = this.speechViews.get(bubble.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = bubble.kind === 'chat' ? 'arena-speech arena-speech--chat' : 'arena-speech';
+        el.textContent = bubble.text;
+        this.hudLayer.nativeElement.appendChild(el);
+        this.speechViews.set(bubble.id, el);
+      }
+      const x = width > 2 * SPEECH_EDGE_PX ? Math.min(Math.max(anchor.x, SPEECH_EDGE_PX), width - SPEECH_EDGE_PX) : anchor.x;
+      el.style.left = `${Math.round(x)}px`;
+      el.style.top = `${Math.round(anchor.y - SPEECH_ABOVE_PX)}px`;
+    }
+    for (const [id, el] of this.speechViews) if (!shown.has(id)) { el.remove(); this.speechViews.delete(id); }
   }
 
   private hudView(id: string, name: string, team: 'a' | 'b'): HudView {

@@ -1,3 +1,38 @@
+## Balões de fala do torneio: só cliente, mesma fala para todos — 2026-12-15
+
+- `SpeechDirector` é puro e roda em cada espectador a partir dos eventos que cruzam a tela (`playback.feedback`); o servidor não sabe de nada.
+- A escolha da fala é um hash da partida, do tick, do ator e da ação, então todos veem a mesma fala.
+- As mensagens do chat global chegam pelo socket (`chat:message`). O id do remetente é o id do lutador, porque o lutador do torneio é o próprio personagem.
+
+## Plateia e sons do torneio: arquivos aprovados, gerados por ferramenta e só no cliente — 2026-12-15
+
+- Os sons do torneio e das skills saem de uma lista fechada, aprovada pelo usuário. `tools/arena-assets/sounds/prepare-sounds.mjs` corta, normaliza e codifica tudo a partir da pasta de candidatos, que não é versionada. Para trocar um corte, roda-se a ferramenta de novo; nunca se edita à mão.
+- As reações da plateia são apresentação pura:
+  - `StadiumCrowdCues` lê os mesmos eventos que já disparam os sons dos golpes;
+  - `crowdSwells` sorteia a torcida a partir do id da partida, como a câmera dirigida.
+  O servidor não sabe nada disso.
+- A cor dos torcedores e o pulo da torcida são uniforms do shader da plateia (`CrowdFans`), sem reescrever buffers a cada partida.
+
+## Espada de duas mãos procedural e desfile da preparação — 2026-12-15
+
+A espada de duas mãos segue o modelo do arco: `shared/character-viewer/greatsword-pose.ts` posa os braços depois do mixer (IK de dois ossos, agora em `arm-ik.ts`, compartilhado com `bow-shot.ts`). Em repouso, as duas mãos ficam no cabo, na cintura do lado oposto à mão dominante, e a lâmina cai para trás com a ponta no chão: a inclinação é recalculada a cada quadro a partir da posição real da pegada. O ataque é um golpe diagonal de baixo para cima, também procedural (o clipe Attack sai, como no arco), que cruza a frente cedo porque o golpe corpo a corpo começa no tick do dano. Vale no retrato (`CharacterRig`), na arena (`TownCharacter.drive`) e na cidade (`TownCharacter.update`).
+
+O desfile da preparação (`tournament/prep-showcase.ts` + `TournamentShowcaseComponent`) é calculado a partir do prazo da preparação no relógio do servidor: cada caixa mostra o lutador cujo intervalo de 10 s está correndo, então todos veem o mesmo. Como a API só manda o equipamento dos aliados durante a preparação, "tem equipamento" significa aliado; adversários aparecem sem armadura, com `equip_<maestria principal>_t1`. As rotinas de pré-luta usam só clipes que já existem.
+
+## Câmera dirigida e noite no estádio: só apresentação, semeadas pela batalha — 2026-12-15
+
+`StadiumDirector` (`arena/stadium/stadium-director.ts`) escolhe os planos da câmera automática do torneio a partir do que a arena já projeta (mortes, críticos, início de Fire Blast/Heavy Swing e de magias de suporte): plano aberto, giro lento em momentos calmos, close em crítico/abate/suporte, ângulo baixo em magia de área. Mínimo de 3 s entre cortes e um close a cada 6 s (abates furam as duas regras e cortam seco). A escolha é semeada pelo id da batalha e pelo número do plano, então quem assiste a mesma batalha vê os mesmos planos. Só roda no estádio, em modo automático e em batalha; o modo seguir manda sempre, e mexer na câmera pausa o diretor por 10 s.
+
+`stadiumDaylight` (`stadium-daylight.ts`) dá as cores do sol, do céu e da luz ambiente pelo tempo de batalha (`ArenaFrameInput.battleElapsedMs`, vindo de `tournamentFrame`): meio-dia até 90 s, pôr do sol até 120 s, noite depois. A posição do sol não muda, porque as sombras do estádio são desenhadas uma vez só. A partir de 120 s as 8 tochas (`stadium-torches.ts`) acendem uma a uma; 4 luzes pontuais nos cantos do ringue levam a luz quente aos lutadores. Nada disso afeta a simulação.
+
+## Casts interrompíveis e pouso do Blink Strike atrás de `skillRulesVersion` — 2026-12-15
+
+As duas regras ficam no simulador V2 (`group-simulator.ts`) e só valem para entradas com `skillRulesVersion: 1`, que `solo-adapter` (grind), `shared-battle.service` (party) e `tournament.service` passam a gravar. Entradas antigas, na fila ou em replays do torneio, rodam como foram geradas (fixture em `apps/api/test/fixtures/skill-rules-legacy.json`).
+
+- **Interrupção:** stun, silence ou empurrão que de fato move o alvo cancelam o `pendingCast` e registram `cast_interrupted`. Como SP e cooldown só são cobrados na resolução, nada é gasto; o Gambit pode recomeçar o cast. Vale para personagens, bots e monstros.
+- **Blink Strike:** `blinkLandingOrder` (`grid.ts`) dá a ordem atrás → esquerda → direita → frente → diagonais, com esquerda/direita do ponto de vista de quem ataca. Sem casa livre, a skill vira Miss (`hit:false`, `reason:'blink_blocked'`) e ainda gasta SP e cooldown.
+- **Cliente:** `cast_interrupted` fecha a janela de cast como `cast_fizzle` (barra, CastLoop, VFX de fumaça) e mostra "Interrupted!".
+
 ## Estádio do torneio: cenário fechado e estático, câmera que conhece o chat — 2026-12-12
 
 O torneio não usa `ArenaScenery` (uma faixa que rola com a caminhada, escolhida por região), e sim `TournamentStadium` (`arena/stadium/`), um lugar fechado e parado: `ArenaRuntimeInit.stadium` escolhe um ou outro. As peças são caixas e formas com UV em metros e cor por vértice, juntadas por material (menos de 15 chamadas de desenho); as texturas são pintadas em canvas com semente. Por nada ali se mover, o mapa de sombras é calculado uma vez só (`shadowMap.autoUpdate = false`): quem acrescentar algo que se mova e projete sombra precisa rever isso. A plateia é uma `InstancedMesh` animada no vertex shader, sem custo por quadro na CPU. `stadiumFrame` calcula a distância e o deslocamento vertical da imagem (`setViewOffset`) a partir do espaço livre acima do chat (`stadiumChatCover`, em px, ligado a `--chat-height` de `tournament.component.css`).

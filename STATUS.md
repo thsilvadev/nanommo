@@ -1,3 +1,110 @@
+### Espetáculo do torneio, pacote C2: balões de fala e chat na arena — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-C2-speech.md`.
+
+- **Falas aprovadas** (`docs/superpowers/specs/2026-12-15-speech-lines-draft.md`), em en e pt, em `tournament/speech-director.ts`. Os lutadores falam:
+  - nas skills (no início do cast, ou no uso se a skill for instantânea);
+  - nos itens;
+  - em momentos da luta: início da partida (um por lado), crítico (35%), abate (60%), aliado caído (o mais próximo, 60%), HP abaixo de 25% (uma vez por vida), cast interrompido, Blink Strike bloqueado e vitória (um sobrevivente).
+- **Regras dos balões:**
+  - cada balão dura 2,5 s;
+  - um por lutador a cada 6 s;
+  - no máximo 2 balões de fala na tela, e skill ou item tira um comentário do lugar;
+  - a fala é escolhida por hash da partida e do evento, então é a mesma para todos os espectadores.
+- **Chat:**
+  - se o dono de um lutador escreve no chat global durante a partida, o lutador, se estiver vivo, fala a mensagem num balão de estilo chat;
+  - o balão dura 6 s, +1 s a cada 15 caracteres além de 70, até 10 s, e o texto é cortado em 120 com "…";
+  - nada o interrompe, e ele só some se o lutador morrer;
+  - não conta no limite de balões.
+- **Desenho:** os balões ficam na camada de HUD da cena (`ArenaSpectatorSource.speech`), acima do nome, mantidos dentro do palco.
+
+Validação:
+- Karma (SwiftShader): torneio + arena + áudio + chat 390/390, depois cena + falas 28/28.
+- Build de produção ok.
+- Uma página estática com o CSS real dos balões foi fotografada e conferida.
+- **Não verificado no jogo:** o Docker está desligado.
+- Nenhuma migração.
+- O disco encheu durante o build; apaguei o cache `.angular` desta worktree (12 GB).
+
+### Espetáculo do torneio, pacote D: plateia e sons das skills — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-D-audio.md`.
+
+- **Sons aprovados pelo usuário**:
+  - cortados, normalizados e codificados em WebM/Opus por `tools/arena-assets/sounds/prepare-sounds.mjs`, usando o Chromium do Playwright, já que não há ffmpeg aqui;
+  - os arquivos ficam em `apps/frontend/public/assets/sounds/tournament/{crowd,skills}`, com 22 arquivos e cerca de 1 MB;
+  - os créditos estão em `CREDITS.md`: os sons de plateia de Gregor Quendel são **CC-BY 4.0**; o resto é CC0.
+- **Skills com som próprio**, no grind e no torneio:
+  - Power Strike, Heavy Swing (giro + impacto), Blink Strike, Violent Shot (disparo + acerto), Fire Blast (impacto + explosão), Light of Heaven, Wisp Flow, War Cry e Magic Barrier;
+  - **Burn** tem um som único, qualquer que seja a skill de origem;
+  - eventos repetidos dentro de 200 ms tocam uma vez só (uma área com vários alvos, ou vários alvos queimados);
+  - um Blink Strike bloqueado não faz som;
+  - Fire Ball mantém o som antigo;
+  - não há som de cast, de itens nem de miss.
+- **Plateia no torneio**:
+  - murmúrio em loop durante a partida (uma de duas gravações, escolhida pelo id da partida);
+  - reações: vibração no crítico, urro na morte e espanto no Fire Blast ou Heavy Swing, no máximo uma a cada 1,2 s (a morte sempre toca);
+  - torcida de um time a cada 15–30 s, a partir de 8 s, sorteada com a partida como semente, igual para todos os espectadores;
+  - tudo para ao sair da aba e segue o volume e o mudo dos efeitos.
+- **Arquibancada**:
+  - cerca de 35% dos torcedores vestem a cor de cada lado da partida;
+  - os torcedores do time pulam com os braços para cima durante a torcida;
+  - com movimento reduzido, ninguém pula.
+
+Validação:
+- Karma: game-audio 52/52 e torneio + estádio + áudio 110/110; arena com SwiftShader 286/286.
+- Build de produção ok.
+- Preview `stadium_cheer` e `stadium_melee` inspecionados.
+- Os sons foram decodificados de volta no Chromium e todos têm conteúdo. Ninguém ouviu os cortes: o trecho de cada um foi escolhido por análise de RMS.
+- **Não verificado no jogo:** o Docker está desligado.
+- Nenhuma migração.
+
+### Espetáculo do torneio, pacote E: espada de duas mãos e desfile da preparação — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-E-characters.md`.
+
+- **Espada de duas mãos:** segurada com as duas mãos na cintura, do lado oposto à mão dominante (destro à esquerda, canhoto à direita), com a lâmina arrastando no chão, parado ou andando. O ataque é um golpe diagonal de baixo para cima. Vale no retrato, na arena e na cidade; morto, atordoado, ajoelhado, coletando ou dançando, a pose sai.
+- **Desfile na preparação:** nas duas caixas ao lado do chat (telas com 1100 px ou mais), 20 lutadores de cada lado, 10 s cada (esquerda: os 4 primeiros times; direita: os 4 últimos), com nome, time, ícone da arma e contador.
+  - Aliados aparecem com o equipamento real; adversários aparecem sem armadura, com a arma comum da maestria principal.
+  - Rotinas de pré-luta por arma: lâminas afiam ajoelhadas e treinam golpes; cajados e varas "aquecem" conjurando; arcos testam o tiro; quem não tem arma dança.
+- **Sons (pacote D):** pasta de candidatos para aprovação em `~/Documents/Projetos/nanommo-sons-candidatos/` (fora do repositório, com LEIAME); nada ligado ainda.
+
+Validação:
+- Karma com WebGL por software (SwiftShader, config temporária em `.superpowers/karma-gl.conf.js`, porque o ChromeHeadless padrão daqui não cria contexto WebGL): character-viewer + town-scene + arena 561/561, torneio 22/22.
+- Specs novas: `greatsword-pose`, a espada no rig (destro e canhoto), `prep-showcase`, `tournament-showcase`.
+- Build de produção ok.
+- Screenshot de preview da espada no estádio conferida: as duas mãos na cintura e a ponta no chão.
+- **Sem olhar no jogo** para o desfile (Docker parado): o tamanho e a posição das caixas só foram verificados por spec.
+
+### Espetáculo do torneio, pacote C (parte 1): câmera dirigida e noite com tochas — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-C1-camera-night.md`.
+
+- **Câmera automática do torneio:** além de seguir o dano, agora alterna plano aberto e giros lentos, fecha em críticos, abates (corte seco) e magias de suporte, e pega Fire Blast/Heavy Swing de ângulo baixo. Mínimo de 3 s entre cortes, no máximo um close a cada 6 s; todos os espectadores veem os mesmos planos. Girar ou dar zoom pausa o diretor por 10 s; o modo seguir continua igual. Quem pediu menos movimento ao sistema não recebe giros.
+- **Dia e noite:** aos 90 s de batalha o sol começa a se pôr; aos 120 s é noite e as 8 tochas novas (4 cantos do ringue, 2 na borda do fundo, 2 no portão) acendem uma a uma, com 4 luzes quentes nos cantos.
+- **Falas (balões):** rascunho da tabela em `docs/superpowers/specs/2026-12-15-speech-lines-draft.md`, aguardando aprovação; ainda não implementado.
+
+Validação: Karma `arena/**` e `tournament/*` 288/294 (6 skip que já existiam), com specs novas `stadium-daylight` (4), `stadium-director` (8) e 2 casos novos em `tournament-stadium`; build de produção ok. **Sem olhar no jogo** (Docker parado): ângulos, cores da noite e posição das tochas só verificados por specs.
+
+### Espetáculo do torneio, pacotes A e B: bots com skills, fade, 200 s, apostadores, ST no cabeçalho, Blink Strike e casts interrompíveis — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, saída da `develop`, mesclada na `develop` local (sem push). Design: `docs/superpowers/specs/2026-12-15-tournament-spectacle-design.md`; planos em `docs/superpowers/plans/2026-12-15-spectacle-{A-fixes-betting,B-combat-rules}.md`.
+
+- **Gambits padrão por arma:** bots e jogadores sem página de Gambit recebem poções → skills da arma (só as aprendidas) → atacar. Adaga: `foe_furthest → Blink Strike`; espada: Power Strike; espadão: Heavy Swing; arco: Violent Shot; cajado: Fire Blast e Fire Ball; varinha: Light of Heaven em aliado abaixo de 50% e Wisp Flow.
+- **Fade:** quando as apostas fecham (`simulating`) a tela escurece; a cortina da batalha já começa preta e clareia para a arena antes do "Battle!". A arena não aparece mais antes do preto.
+- **Preparação:** 200 s (`TOURNAMENT_PREPARATION_MS`); bots travam 5 s depois de abrir.
+- **Apostas:** botões na cor de cada time; lista "nome — ST" de quem apostou embaixo de cada time (maior aposta primeiro, a casa por último), vinda de `match.bettors`.
+- **Cabeçalho do torneio:** saldo de Soul Tokens ao lado das configurações.
+- **Motor (grind, party e torneio), só em batalhas novas com `skillRulesVersion: 1`:** Blink Strike pousa atrás → esquerda → direita → frente → diagonais, ou vira Miss (gasta SP e cooldown, sem pulo). Stun, silence ou empurrão que move o alvo interrompem o cast sem gastar SP nem cooldown; o cast pode recomeçar. Arena mostra "Interrupted!" e fecha a barra de cast.
+
+Validação:
+- `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build` ok.
+- Novos testes Node: `tournament-default-gambits`, `tournament-bettors`, `blinkstrike-landing`, `cast-interruption` passam; também `packages/shared/test/*`, os `tournament-*` (exceto os que pedem Postgres), `battle-tickrate-500ms`, `potion-immediate-intent`, `violent-shot-edge`, `skill-tooltip-presentation` e 14 testes de batalha.
+- Já falhavam antes desta branch (conferido numa cópia do commit anterior): `mastery-progression-ranks`, `mastery-skill-simulator`, `mastery-snapshot-equipment-gates`, `battle-distance-movement`, `defense-monster-casting-passive-logs`. Não rodaram por falta de Postgres: `tournament-gambit-migration`, `tournament-lifecycle.postgres`.
+- Karma (Chromium headless): arena-actions, arena-camera e torneio 47/47; animação, monstro e VFX 57/57. `node scripts/validate-visual-effects.js` ok. Build de produção do frontend ok.
+- **Sem checagem visual ao vivo** (Docker parado; não subi o ambiente local): fade, cores dos botões, lista de apostadores e ST no cabeçalho só foram verificados pelo build.
+- Sem migration. Batalhas já na fila e replays antigos rodam com as regras antigas.
+
 ### Torneio: times abaixo das abas, ícones de tipo de arma, Sair no menu de configurações — 2026-12-15
 
 Branch `feat/tournament-header-weapon-icons`, saída da `develop` (sem push).

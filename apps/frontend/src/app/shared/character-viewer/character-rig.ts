@@ -16,6 +16,7 @@ import { MIRRORED_CLIPS, SKIN_TEXTURE_SIZE, type BodyAsset } from './body-asset'
 import { CharacterAssetCache } from './character-asset-cache';
 import { gripMatrix } from './grip';
 import { BowShotState, poseBowShot } from './bow-shot';
+import { GreatswordState, greatswordHoldWeight, greatswordTip, itemLength, poseGreatsword, type HeldGreatsword } from './greatsword-pose';
 import { visibleBodyGeometry } from './gear-regions';
 import { gearMaterial, gearMesh, mergedGearGeometry, planBands, planGear, type GearPlan } from './gear-merge';
 import type { LoadedGear } from './gear-manifest';
@@ -75,6 +76,10 @@ export class CharacterRig implements CharacterRigHandle {
   private bow: { side: 'right' | 'left'; item: THREE.Object3D } | null = null;
   private readonly bowShot = new BowShotState();
   private lastBowDrawn = 0;
+  /** A greatsword in hand: held in both hands at the waist, the Attack a procedural rising slash. */
+  private greatsword: HeldGreatsword | null = null;
+  private readonly greatswordState = new GreatswordState();
+  private lastAnimatedMs: number | null = null;
   private animation: AnimationSource = { base: 'Idle' };
   private animationClock: () => number = Date.now;
   private readonly bodies = new Map<Sex, Promise<BodyAsset>>();
@@ -159,6 +164,12 @@ export class CharacterRig implements CharacterRigHandle {
     return body.root.worldToLocal(world).toArray() as [number, number, number];
   }
   bowDrawn(): number { return this.lastBowDrawn; }
+  greatswordTip(): [number, number, number] | null {
+    const body = this.current;
+    if (!body || !this.greatsword) return null;
+    body.root.updateMatrixWorld(true);
+    return body.root.worldToLocal(greatswordTip(body.bones, this.greatsword)).toArray() as [number, number, number];
+  }
   gearVertexCount(): number {
     const gear = this.current?.body.parent?.getObjectByName('Gear') as THREE.SkinnedMesh | undefined;
     return gear ? gear.geometry.getAttribute('position').count : 0;
@@ -584,6 +595,7 @@ export class CharacterRig implements CharacterRigHandle {
     }
     this.handHolder = body;
     this.bow = null;
+    this.greatsword = null;
     (['right', 'left'] as const).forEach((side, i) => {
       const type = hands[side];
       const source = loaded[i];
@@ -593,6 +605,10 @@ export class CharacterRig implements CharacterRigHandle {
       body.bones.get(HAND_BONES[side])!.add(item);
       gripMatrix(body.fists[side], type).decompose(item.position, item.quaternion, item.scale);
       if (type === 'bow') this.bow = { side, item };
+      if (type === 'greatsword') {
+        item.updateMatrix();
+        this.greatsword = { side, grip: item.matrix.clone(), length: itemLength(item), offHandFree: !hands[side === 'right' ? 'left' : 'right'] };
+      }
     });
   }
 
@@ -651,11 +667,16 @@ export class CharacterRig implements CharacterRigHandle {
   private animate(body: BodyAsset, nowMs: number): void {
     const state: AnimationState = typeof this.animation === 'function' ? this.animation(nowMs) : this.animation;
     this.bowShot.restore();
-    // With a bow, Attack keeps the combat guard underneath and the arms are posed procedurally.
-    const bowShot = this.bow && state.oneShot?.clip === 'Attack' ? state.oneShot : null;
-    applyAnimationState(body, bowShot ? { ...state, oneShot: undefined, cast: undefined } : state, nowMs);
-    const progress = bowShot ? ((nowMs - bowShot.startedAtMs) / 1000) * bowShot.speed / CLIP_SECONDS.Attack : null;
-    this.lastBowDrawn = this.poseBowShot(body, progress !== null && progress >= 0 && progress < 1 ? progress : null);
+    this.greatswordState.restore();
+    // With a bow or a greatsword, Attack keeps the combat guard underneath and the arms are posed procedurally.
+    const shot = (this.bow || this.greatsword) && state.oneShot?.clip === 'Attack' ? state.oneShot : null;
+    applyAnimationState(body, shot ? { ...state, oneShot: undefined, cast: undefined } : state, nowMs);
+    const raw = shot ? ((nowMs - shot.startedAtMs) / 1000) * shot.speed / CLIP_SECONDS.Attack : null;
+    const progress = raw !== null && raw >= 0 && raw < 1 ? raw : null;
+    this.lastBowDrawn = this.poseBowShot(body, this.bow ? progress : null);
+    const dt = this.lastAnimatedMs === null ? 0 : nowMs - this.lastAnimatedMs;
+    this.lastAnimatedMs = nowMs;
+    poseGreatsword(this.greatswordState, body.bones, body.root, this.greatsword, progress, greatswordHoldWeight(state), dt);
   }
 
   /** Draw and loose over the animated arms (see bow-shot.ts); returns how far the string is drawn. */

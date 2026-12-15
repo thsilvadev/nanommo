@@ -1,0 +1,12 @@
+/* Wager window extras (bettor lists, team-coloured bet buttons) and the header Soul Token balance. */
+.bettors { list-style:none; margin:4px 0 0; padding:0; max-height:7.5em; overflow-y:auto; font-size:.82rem; }
+.bettors li { display:flex; justify-content:space-between; gap:8px; padding:1px 0; border-bottom:1px solid #ffffff10; }
+.bettors li span { display:inline; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bettors li b { font-weight:600; color:#e9d9b4; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.bettors li.house { color:#a99a80; font-style:italic; }
+.bet-button { background:var(--team); border-color:var(--team); color:#1b1510; font-weight:700; }
+.bet-button[data-team="black"], .bet-button[data-team="purple"], .bet-button[data-team="brown"], .bet-button[data-team="red"] { color:#f8efdf; }
+.bet-button:hover:not(:disabled) { filter:brightness(1.12); }
+.bet-button:disabled { opacity:.45; }
+.tournament-actions .resource { display:flex; align-items:center; gap:5px; font-size:13px; color:#c8ad62; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.tournament-actions .resource img { width:30px; height:30px; }

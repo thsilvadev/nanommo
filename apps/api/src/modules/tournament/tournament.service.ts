@@ -12,9 +12,9 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { DataService } from '../data/data.service';
 import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tournament-bracket';
 import { drawTournament } from './tournament-draw';
-import { courtesyDiet, courtesyInventory, defaultCourtesyDiet, tournamentFoods, DEFAULT_COURTESY, DEFAULT_TOURNAMENT_GAMBITS, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
+import { courtesyDiet, courtesyInventory, defaultCourtesyDiet, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
-import { HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
+import { groupBettors, HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
 
 /** `key` names one title run (the tournament it was won in); its defences keep the key. */
 type Champions = { fighters: TournamentFighter[]; streak: number; key?: string };
@@ -31,6 +31,10 @@ export function titleKey(champions: Champions): string {
 const BOT_NAMES = ['Johnson', 'Morgan', 'Carter', 'Reed', 'Parker', 'Hayes', 'Taylor', 'Bennett', 'Ward'];
 const BOT_WEAPONS = ['equip_knife', 'equip_sword_t1', 'equip_greatsword_t1', 'equip_bow_t1', 'equip_staff_t1', 'equip_rod_t1'];
 const ACTIVE = "SELECT * FROM tournaments WHERE phase <> 'completed'";
+/** How long the preparation (Build setup and Gambit lock-in) lasts. */
+const TOURNAMENT_PREPARATION_MS = 200_000;
+/** Bots lock their build this long after the preparation opens. */
+const BOT_LOCK_AFTER_MS = 5_000;
 /** How long a settled match shows its result and wager ledger before the next one opens. */
 export const TOURNAMENT_RESULT_MS = 15_000;
 const LATEST_MATCH = 'SELECT * FROM tournament_matches WHERE tournament_id=$1 ORDER BY ordinal DESC LIMIT 1';
@@ -127,16 +131,17 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const proficiencies = character ? await manager.getRepository(WeaponProficiency).findBy({ characterId: character.id }) :
         [{ weaponType: this.data.getItemById(gear[0].itemId)?.weaponType ?? 'dagger', level: 10 }];
       const page = character && await manager.getRepository(TournamentGambitPage).findOneBy({ characterId: character.id });
+      const mastery = proficiencies.map(row => rollTournamentMastery(this.data, row.weaponType, row.level, `${seed}:${drawEntry.id}:${row.weaponType}`));
       roster.push({ ...drawEntry, team: TOURNAMENT_COLORS[Math.floor(index / 5)], level: character?.level ?? 99,
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
-        gear, courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
-        onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery: proficiencies.map(row => rollTournamentMastery(this.data, row.weaponType, row.level, `${seed}:${drawEntry.id}:${row.weaponType}`)),
+        gear, courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: page?.lines ?? fighterDefaultGambits(this.data, gear, mastery),
+        onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery,
         selectedEmblem: character?.selectedEmblem ?? null,
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
           { appearance: defaultAppearance(), sex: 'male', heightCm: 175, dominantHand: 'right' },
       });
     }
-    const preparationEnd = new Date(now.getTime() + 300_000);
+    const preparationEnd = new Date(now.getTime() + TOURNAMENT_PREPARATION_MS);
     for (const fighter of roster.filter(fighter => fighter.kind === 'player')) {
       await this.notice(manager, `tournament:${seed}:draw:${fighter.id}`, fighter.id,
         'Você foi sorteado para o torneio!', 'You were selected for the tournament!', preparationEnd);
@@ -159,7 +164,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     const itemIds = new Set(actors.flatMap(actor => Object.keys(actor.inventory)));
     const input: BattleInputV2 = {
       version: 2, tournamentRulesVersion: 1, balanceRulesVersion: 1, elementalRulesVersion: 1,
-      movementRulesVersion: 1, itemRulesVersion: 1, seed: `${cup.seed}:${ordinal}`,
+      movementRulesVersion: 1, itemRulesVersion: 1, skillRulesVersion: 1, seed: `${cup.seed}:${ordinal}`,
       tickDurationMs: 500, maxTicks: 2400, actors: placeBattleActors(actors), definitions: {
         items: Object.fromEntries([...itemIds].map(id => [id, this.data.getItemById(id)])),
         statuses: Object.fromEntries(this.data.getStatusEffects().map(status => [status.id, status])),
@@ -195,7 +200,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     }
     if (cup.phase === 'preparation') {
       let changed = false;
-      if (cup.deadline.getTime() - now.getTime() <= 295_000) {
+      if (cup.deadline.getTime() - now.getTime() <= TOURNAMENT_PREPARATION_MS - BOT_LOCK_AFTER_MS) {
         for (const bot of cup.roster.filter(fighter => fighter.kind === 'bot' && !fighter.locked)) { bot.locked = true; changed = true; }
       }
       if (now < cup.deadline && cup.roster.some(fighter => !fighter.locked)) {
@@ -211,7 +216,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
             if ((fighter.onlineAtDraw || updatedDuringPreparation) && page) {
               fighter.gambits = page.lines;
             } else {
-              fighter.gambits = DEFAULT_TOURNAMENT_GAMBITS;
+              fighter.gambits = fighterDefaultGambits(this.data, fighter.gear, fighter.mastery);
               fighter.courtesy = DEFAULT_COURTESY;
             }
           } else {
@@ -396,7 +401,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       return {
         now, saved: !!saved, gear, courtesy, diet, options,
         foods: tournamentFoods(this.data).map(item => item.id),
-        gambits: fighter?.locked ? fighter.gambits : page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
+        gambits: fighter?.locked ? fighter.gambits : page?.lines ?? fighterDefaultGambits(this.data, gear, fighter?.mastery ?? []),
         preparation: fighter ? { tournamentId: cup!.id, deadline: cup!.deadline, locked: fighter.locked, mastery: fighter.mastery,
           alert: this.gambitAlert(page?.lines ?? fighter.gambits, gear, courtesy, fighter.mastery) } : null,
       };
@@ -431,7 +436,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       fighter.gear = gear;
       fighter.courtesy = courtesy;
       fighter.diet = diet;
-      fighter.gambits = page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS;
+      fighter.gambits = page?.lines ?? fighterDefaultGambits(this.data, gear, fighter.mastery);
       const alert = this.gambitAlert(fighter.gambits, gear, courtesy, fighter.mastery);
       if (body?.lock === true && alert) throw new BadRequestException('Gambit uses a skill or consumable unavailable to this build');
       fighter.locked = body?.lock === true;
@@ -503,6 +508,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           ...houseSides.map(side => ({ name: null, house: true, side, amount: HOUSE_BET_ST,
             payout: HOUSE_BET_ST + match.house_gain - match.house_loss })),
         ] : undefined;
+        const bettors = match.phase === 'cancelled' ? undefined : groupBettors(await manager.query(`SELECT c.name, w.side, w.amount FROM tournament_wagers w
+          LEFT JOIN characters c ON c.id=w.character_id WHERE w.match_id=$1`, [match.id]), houseSides, HOUSE_BET_ST);
         const wager = (await manager.query('SELECT side,amount,payout FROM tournament_wagers WHERE match_id=$1 AND character_id=$2', [match.id, characterId]))[0];
         const tickDurationMs = match.input.tickDurationMs;
         const replay = match.result && match.started_at && (match.phase === 'playing' ||
@@ -525,7 +532,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         }
         const cursor = !afterMatchId || afterMatchId === match.id ? afterTick : -1;
         publicMatch = { id: match.id, sideA: match.team_a, sideB: match.team_b, phase: match.phase, deadline: match.deadline,
-          bets, ledger, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
+          bets, bettors, ledger, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
           startedAt: match.started_at, tickDurationMs,
           endsAt: replay ? new Date(match.started_at.getTime() + duration * tickDurationMs) : undefined,
           actors: replay ? match.input.actors.map(({ id, team, position, name, snapshot }) =>

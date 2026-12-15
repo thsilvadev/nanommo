@@ -7,18 +7,19 @@ import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges } f
   template: `
     @if (delay !== null) {
       <div class="curtain" [style.animation-delay.ms]="delay" aria-hidden="true"></div>
-      <strong [style.animation-delay.ms]="3000 + delay" (animationend)="finish()">Battle!</strong>
+      <strong [style.animation-delay.ms]="2400 + delay" (animationend)="finish()">Battle!</strong>
     }
   `,
   styles: [`
     :host { pointer-events: none; position: absolute; inset: 0; z-index: 8; overflow: hidden; }
-    .curtain { position: absolute; inset: 0; background: black; animation: curtain 3s ease-in-out both; }
+    .curtain { position: absolute; inset: 0; background: black; animation: curtain 2.4s ease-in-out both; }
     strong { position: absolute; inset: 0; display: grid; place-items: center;
       color: #ffdf37; font: bold clamp(3rem, 10vw, 8rem)/1 Georgia, serif;
       text-shadow: 0 0 .35em #482600, 0 3px 8px #000; animation: title 1.5s linear both; }
-    @keyframes curtain { 0%, 100% { opacity: 0; } 52%, 72% { opacity: 1; } }
+    /* Opaque from its first frame (the bracket already faded to black), then black → arena. */
+    @keyframes curtain { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes title { 0% { opacity: 0; } 1%, 75% { opacity: 1; } 100% { opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) { .curtain { display: none; } }
+    @media (prefers-reduced-motion: reduce) { .curtain { animation-duration: .01s; animation-delay: 0s !important; } }
   `],
 })
 export class TournamentBattleIntroComponent implements OnChanges {

@@ -28,6 +28,9 @@
     }
     <app-tournament-tabs class="tabs" [tab]="tab" [pending]="setupPending()" (tabChange)="tab = $event" />
     <div class="tournament-actions">
+      @if (headerBalance() !== undefined) {
+        <span class="resource soul-token" [title]="locale.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{headerBalance() | number}}</span>
+      }
       <a routerLink="/play/grind">{{locale.t('Back to Grind')}}</a>
       <app-game-settings />
     </div>
@@ -44,6 +47,10 @@
     <div class="tab-page"><app-tournament-rankings /></div>
   } @else {
   <div class="broadcast arena" [class.has-match]="state?.match" [class.pre-battle]="preBattle(state?.match)" [attr.aria-label]="locale.t('Tournament arena')">
+    <!-- Betting closed: fade the bracket to black before the arena exists, so the stadium never shows first. -->
+    @if (state?.match?.phase === 'simulating') {
+      <div class="pre-curtain" aria-hidden="true"><span>{{locale.t('Preparing the battle…')}}</span></div>
+    }
     @if (arena) {
       @for (id of [arena.battle.id]; track id) {
         <app-tournament-battle-intro [startedAt]="state.match.startedAt" [serverNow]="state.now" />
@@ -105,12 +112,19 @@
           <div class="bet-team" [attr.data-team]="entry.team">
             <strong>{{teamName(entry.team)}}</strong>
             <span>{{pool(entry.side)}} · {{odds(entry.side)}}@if (houseOn(entry.side)) { <small class="house">· {{locale.t('the house')}}</small> }</span>
+            @if (match.bettors?.[entry.side]?.length) {
+              <ul class="bettors" [attr.aria-label]="locale.t('Bettors')">
+                @for (bettor of match.bettors[entry.side]; track $index) {
+                  <li [class.house]="bettor.house"><span>{{bettor.house ? locale.t('the house') : bettor.name ?? locale.t('Unknown')}}</span> <b>{{bettor.amount | number}} ST</b></li>
+                }
+              </ul>
+            }
           </div>
         }
         <div *ngIf="match.phase === 'betting' && !match.wager" class="bet-controls">
           <label>{{locale.t('Amount')}} <input type="number" [(ngModel)]="amount" min="1" [max]="visibleBalance ?? 0"></label>
-          <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('a')">{{locale.t('Bet on')}} {{teamName(match.sideA)}}</button>
-          <button [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">{{locale.t('Bet on')}} {{teamName(match.sideB)}}</button>
+          <button class="bet-button" [attr.data-team]="match.sideA" [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('a')">{{locale.t('Bet on')}} {{teamName(match.sideA)}}</button>
+          <button class="bet-button" [attr.data-team]="match.sideB" [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">{{locale.t('Bet on')}} {{teamName(match.sideB)}}</button>
         </div>
         <p *ngIf="match.phase === 'betting'">{{locale.t('Betting closes in')}} {{seconds(match.deadline)}} s</p>
         <p *ngIf="match.phase === 'simulating'">{{locale.t('Preparing the battle…')}}</p>
@@ -161,6 +175,10 @@
         </div>
       }
     </div>
+    @if (state?.phase === 'preparation' && state.roster && state.deadline && !state.match) {
+      <app-tournament-showcase side="left" [roster]="state.roster" [colors]="colors" [deadline]="state.deadline" [clock]="serverClock" />
+      <app-tournament-showcase side="right" [roster]="state.roster" [colors]="colors" [deadline]="state.deadline" [clock]="serverClock" />
+    }
     <app-idle-chat *ngIf="state?.enabled" class="arena-chat" />
   </div>
   }

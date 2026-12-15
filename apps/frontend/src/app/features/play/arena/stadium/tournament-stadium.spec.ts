@@ -45,6 +45,42 @@ describe('TournamentStadium', () => {
     expect(draws).toBeLessThan(15);
   });
 
+  it('has eight torches and four torch lights, dark until nightfall, burning after it', () => {
+    const flames = stadium.group.getObjectByName('arena:stadium:torch-flames') as THREE.InstancedMesh;
+    const lights: THREE.PointLight[] = [];
+    stadium.group.traverse((o) => { if ((o as THREE.PointLight).isPointLight) lights.push(o as THREE.PointLight); });
+    expect(flames.count).toBe(8);
+    expect(lights.length).toBe(4);
+    stadium.update(1_000_000, 10_000);
+    expect(flames.visible).toBeFalse();
+    expect(lights.every((l) => l.intensity === 0)).toBeTrue();
+    stadium.update(1_000_000, 130_000);
+    expect(flames.visible).toBeTrue();
+    expect(lights.every((l) => l.intensity > 0)).toBeTrue();
+  });
+
+  it('follows the battle clock from noon to night', () => {
+    stadium.update(1_000_000, 0);
+    const noonSun = stadium.sun.intensity, noonSky = stadium.background;
+    stadium.update(1_000_000, 125_000);
+    expect(stadium.sun.intensity).toBeLessThan(noonSun);
+    expect(stadium.background).not.toBe(noonSky);
+    stadium.update(1_000_000, null);
+    expect(stadium.sun.intensity).toBe(noonSun);
+  });
+
+  it('dresses the fans of each side in their team colour and lifts them on their cheer, only during a match', () => {
+    const fans = (stadium as any).fans;
+    stadium.update(1000, 5000, { teams: ['#c16859', '#79a8ca'], swellA: 1, swellB: 0 });
+    expect(fans.on.value).toBe(1);
+    expect(fans.teamA.value.getHexString()).toBe(new THREE.Color('#c16859').getHexString());
+    expect(fans.teamB.value.getHexString()).toBe(new THREE.Color('#79a8ca').getHexString());
+    expect(fans.swellA.value).toBe(1); expect(fans.swellB.value).toBe(0);
+    stadium.update(2000, null);
+    expect(fans.on.value).toBe(0);
+    expect(fans.swellA.value).toBe(0);
+  });
+
   it('releases its geometries, materials and textures', () => {
     const released: string[] = [];
     stadium.group.traverse((o) => {
