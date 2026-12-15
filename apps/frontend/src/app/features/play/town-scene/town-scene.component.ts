@@ -291,6 +291,8 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       // the Angular zone: inside it, every frame triggered change detection of the whole app.
       const runtime = await this.zone.runOutsideAngular(() => this.env.createRuntime(this.hostRef.nativeElement, {
         def, now: () => this.clock.now(), assetBase: this.env.assetBase ?? '/assets/character/', npcNames, npcIds, selfId: this.selfId(),
+        // Sierra's church strikes the hours (Brasília time from the server clock): each strike is a synthesised bell.
+        onChurchBell: () => this.audio.playChurchBell(),
       }));
       if (generation !== this.generation || this.destroyed) { runtime.dispose(); return; }
       this.runtime.set(runtime);

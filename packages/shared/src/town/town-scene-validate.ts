@@ -85,6 +85,11 @@ export function validateTownScenes(
         } else if (sq.cx - reach < 0 || sq.cx + reach > def.size.w || sq.cz - reach < 0 || sq.cz + reach > def.size.h) {
           errors.push(`${at}: ${label}.square must lie inside the town`);
         }
+        const curb = sq.curb;
+        if (curb != null && (!isNum(curb.width) || curb.width <= 0 || curb.width > 1 || !isNum(curb.height) || curb.height <= 0 || curb.height > 0.4
+          || !isHex(curb.color) || !isNum(curb.gap) || curb.gap < 0 || curb.gap >= sq.side)) {
+          errors.push(`${at}: ${label}.square.curb needs width in (0, 1], height in (0, 0.4], a hex colour and a gap in [0, side)`);
+        }
       }
       for (const paved of ground?.paved ?? []) {
         const poly = paved?.poly;

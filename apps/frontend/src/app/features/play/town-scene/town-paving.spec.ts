@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TOWN_SCREEN_ALIGNED_ROT, townScreenToWorld } from '@nanommo/shared';
-import { buildPaths, buildPaved, buildSquare, cobbleTexture, herringboneTexture } from './town-paving';
+import { buildPaths, buildPaved, buildSquare, buildSquareCurb, cobbleTexture, herringboneTexture } from './town-paving';
 
 const TONES: [string, string, string] = ['#efe3c8', '#e6d6b4', '#d9c7a1'];
 
@@ -54,6 +54,31 @@ describe('town-paving', () => {
       // One block ≈ 0.4 m: 32 cells of 0.2 m per texture tile.
       expect(map.repeat.x).toBeCloseTo(side / 6.4, 5);
     } finally { square.geometry.dispose(); (square.material as THREE.MeshStandardMaterial).map?.dispose(); (square.material as THREE.Material).dispose(); }
+  });
+
+  it('buildSquareCurb: a low border flush with the square, open where the paths come in; none without a curb', () => {
+    const size = { w: 72, h: 72 };
+    const side = 26;
+    const base = { cx: 36, cz: 36, side, rot: TOWN_SCREEN_ALIGNED_ROT, pattern: 'herringbone' as const, tones: TONES };
+    expect(buildSquareCurb(base)).toBeNull();
+    const curb = buildSquareCurb({ ...base, curb: { width: 0.35, height: 0.14, color: '#8a857c', gap: 3 } })!;
+    try {
+      curb.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(curb);
+      expect(box.max.y).toBeCloseTo(0.14, 4);
+      expect(box.min.y).toBeCloseTo(0, 4);
+      const ray = new THREE.Raycaster();
+      const down = new THREE.Vector3(0, -1, 0);
+      const hits = (sx: number, sy: number) => {
+        const p = townScreenToWorld({ size }, sx, sy);
+        ray.set(new THREE.Vector3(p.x, 1, p.z), down);
+        return ray.intersectObject(curb).length > 0;
+      };
+      const edge = side / 2 - 0.35 / 2;
+      // On the border near the corners and between corner and gap; open at each edge's midpoint; nothing inside.
+      for (const [sx, sy] of [[-edge, -edge], [edge, edge], [-6, -edge], [edge, 6], [6, edge], [-edge, -6]]) expect(hits(sx, sy)).withContext(`${sx},${sy}`).toBeTrue();
+      for (const [sx, sy] of [[0, -edge], [edge, 0], [0, edge], [-edge, 0], [0, 0], [5, 5]]) expect(hits(sx, sy)).withContext(`${sx},${sy}`).toBeFalse();
+    } finally { curb.geometry.dispose(); (curb.material as THREE.Material).dispose(); }
   });
 
   it('buildPaths: one ribbon mesh over every path, just under the square', () => {

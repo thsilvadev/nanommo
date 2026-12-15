@@ -24,6 +24,8 @@ export interface TownSceneRuntimeInit {
   /** NPCs of this town (the map's `npcIds` in maps.json). A wanderer (William) is drawn only when listed here. */
   npcIds?: string[];
   selfId: string | null;
+  /** A church bell strike on the hour (church-bell.ts), once per strike as it happens: `strike` of `of`. */
+  onChurchBell?: (strike: number, of: number) => void;
 }
 
 export interface TownSceneRuntimeHandle {

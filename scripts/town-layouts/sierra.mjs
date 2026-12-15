@@ -31,7 +31,7 @@ const obstacles = [];
 const rect = (kind, sx, sy, w, d, extra = {}) => obstacles.push({ kind, ...W(sx, sy), w, d, rot: ROT, ...extra });
 const circle = (kind, sx, sy, extra = {}) => obstacles.push({ kind, ...W(sx, sy), ...extra });
 
-// The well with its bell stays in the centre.
+// The well stays in the centre; a toy pinwheel spins above its roof (the hours ring from the church bell).
 obstacles.push({ kind: 'well', x: 36, z: 36, r: 1.4, height: 3 });
 
 // Church (north): its steps reach the square's north edge; Father Marcelus outside on them.
@@ -134,7 +134,7 @@ const paths = [
 const poly = (...pts) => pts.map(([sx, sy]) => WP(sx, sy));
 const field = (id, pts) => ({ id, shape: { poly: poly(...pts) }, seed: `sierra:${id}`, scatter: [0, 1, 2].map(() => ({ kind: 'wheat', density: 0.2, scale: [1.1, 1.5], minGap: 0.85 })) });
 const zones = [
-  field('wheat_e', [[54, -14], [74, -14], [74, -2], [54, -2]]),
+  field('wheat_e', [[47, -13], [64, -13], [64, -3], [55, -3]]),
   field('wheat_se1', [[40, 14], [58, 14], [58, 26], [40, 26]]),
   field('wheat_se2', [[24, 30], [40, 30], [40, 40], [24, 40]]),
   { id: 'near', shape: { ring: { inner: 2, outer: 22 } }, seed: 'sierra:near', scatter: [
@@ -149,7 +149,8 @@ const zones = [
   ] },
 ];
 const props = [
-  { kind: 'windmill', ...W(62, -18), rot: SCREEN_ROT.down, scale: 1.2 },
+  // Close enough to the square to show from the default zoom (it used to stand at (62, -18), off every view).
+  { kind: 'windmill', ...W(43, -15), rot: SCREEN_ROT.down, scale: 1.2 },
   { kind: 'coop', ...W(30, -33) },
   { kind: 'bridge', ...W(STREAM_SX, 0), rot: SCREEN_ROT.right },
   // The stream bed under the bridge and on into the skirt both ways.
@@ -158,8 +159,8 @@ const props = [
     { kind: 'water', ...W(STREAM_SX, sy), rot: ROT },
     { kind: 'water', ...W(STREAM_SX, -sy), rot: ROT },
   ]),
-  // Bunting: from the well's top to the four corner lamps, and across the north and south sides.
-  ...[[-HALF, -HALF], [HALF, -HALF], [HALF, HALF], [-HALF, HALF]].map(([sx, sy]) => ({ kind: 'bunting', x: 36, z: 36, to: WP(sx, sy), heights: [3.1, 3.4] })),
+  // Bunting: from the pinwheel's stick above the well (its top at 4.4 m) to the four corner lamps, and across the north and south sides.
+  ...[[-HALF, -HALF], [HALF, -HALF], [HALF, HALF], [-HALF, HALF]].map(([sx, sy]) => ({ kind: 'bunting', x: 36, z: 36, to: WP(sx, sy), heights: [3.9, 3.4] })),
   { kind: 'bunting', ...W(-HALF, -HALF), to: WP(HALF, -HALF), heights: [3.4, 3.4] },
   { kind: 'bunting', ...W(-HALF, HALF), to: WP(HALF, HALF), heights: [3.4, 3.4] },
   // Clotheslines between back-row houses.
@@ -177,7 +178,8 @@ scenes.towns[index] = {
     base: '#7c9a4a',
     accent: '#6a8a3e',
     pattern: 'meadow',
-    square: { cx: 36, cz: 36, side: SQUARE, rot: ROT, pattern: 'herringbone', tones: ['#efe3c8', '#e6d6b4', '#d9c7a1'] },
+    // Grey stone, darker than the old cream, so the pale move marker reads on it; a curb rims it, open at the four paths.
+    square: { cx: 36, cz: 36, side: SQUARE, rot: ROT, pattern: 'herringbone', tones: ['#a29d93', '#968f86', '#88837a'], curb: { width: 0.35, height: 0.14, color: '#c4beb2', gap: 3.2 } },
     paths,
   },
   // Lighting kept from the previous Sierra.

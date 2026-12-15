@@ -27,12 +27,16 @@ function sideNormal(o, side) {
   return { s: z, n: [-z[0], -z[1]], e: x, w: [-x[0], -x[1]] }[side];
 }
 
-test('the paved square is screen-aligned on the town centre, 26 m a side, herringbone in the cream tones', () => {
+test('the paved square is screen-aligned on the town centre, 26 m a side, herringbone in grey stone dark enough for the pale move marker, with a curb', () => {
   const sq = def.ground.square;
   assert.ok(sq, 'ground.square');
   assert.equal(sq.rot, TOWN_SCREEN_ALIGNED_ROT);
   assert.equal(sq.pattern, 'herringbone');
-  assert.deepEqual(sq.tones, ['#efe3c8', '#e6d6b4', '#d9c7a1']);
+  assert.deepEqual(sq.tones, ['#a29d93', '#968f86', '#88837a']);
+  // Relative luminance of every tone under 0.4 (the old cream was ~0.75): the #ffe7a0 marker ring needs the contrast.
+  const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  for (const tone of sq.tones) assert.ok(lum(tone) < 0.4, `${tone} luminance ${lum(tone).toFixed(2)}`);
+  assert.deepEqual(sq.curb, { width: 0.35, height: 0.14, color: '#c4beb2', gap: 3.2 });
   assert.ok(Math.abs(sq.cx - 36) < 1e-6 && Math.abs(sq.cz - 36) < 1e-6);
   const r = (sq.rot * Math.PI) / 180;
   const ax = [Math.cos(r), -Math.sin(r)], az = [Math.sin(r), Math.cos(r)];
