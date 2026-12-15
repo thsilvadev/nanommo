@@ -12,7 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { DataService } from '../data/data.service';
 import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tournament-bracket';
 import { drawTournament } from './tournament-draw';
-import { courtesyDiet, courtesyInventory, defaultCourtesyDiet, tournamentFoods, DEFAULT_COURTESY, DEFAULT_TOURNAMENT_GAMBITS, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
+import { courtesyDiet, courtesyInventory, defaultCourtesyDiet, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
 import { HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
 
@@ -127,10 +127,11 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const proficiencies = character ? await manager.getRepository(WeaponProficiency).findBy({ characterId: character.id }) :
         [{ weaponType: this.data.getItemById(gear[0].itemId)?.weaponType ?? 'dagger', level: 10 }];
       const page = character && await manager.getRepository(TournamentGambitPage).findOneBy({ characterId: character.id });
+      const mastery = proficiencies.map(row => rollTournamentMastery(this.data, row.weaponType, row.level, `${seed}:${drawEntry.id}:${row.weaponType}`));
       roster.push({ ...drawEntry, team: TOURNAMENT_COLORS[Math.floor(index / 5)], level: character?.level ?? 99,
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
-        gear, courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
-        onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery: proficiencies.map(row => rollTournamentMastery(this.data, row.weaponType, row.level, `${seed}:${drawEntry.id}:${row.weaponType}`)),
+        gear, courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: page?.lines ?? fighterDefaultGambits(this.data, gear, mastery),
+        onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery,
         selectedEmblem: character?.selectedEmblem ?? null,
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
           { appearance: defaultAppearance(), sex: 'male', heightCm: 175, dominantHand: 'right' },
@@ -211,7 +212,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
             if ((fighter.onlineAtDraw || updatedDuringPreparation) && page) {
               fighter.gambits = page.lines;
             } else {
-              fighter.gambits = DEFAULT_TOURNAMENT_GAMBITS;
+              fighter.gambits = fighterDefaultGambits(this.data, fighter.gear, fighter.mastery);
               fighter.courtesy = DEFAULT_COURTESY;
             }
           } else {
@@ -396,7 +397,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       return {
         now, saved: !!saved, gear, courtesy, diet, options,
         foods: tournamentFoods(this.data).map(item => item.id),
-        gambits: fighter?.locked ? fighter.gambits : page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
+        gambits: fighter?.locked ? fighter.gambits : page?.lines ?? fighterDefaultGambits(this.data, gear, fighter?.mastery ?? []),
         preparation: fighter ? { tournamentId: cup!.id, deadline: cup!.deadline, locked: fighter.locked, mastery: fighter.mastery,
           alert: this.gambitAlert(page?.lines ?? fighter.gambits, gear, courtesy, fighter.mastery) } : null,
       };
@@ -431,7 +432,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       fighter.gear = gear;
       fighter.courtesy = courtesy;
       fighter.diet = diet;
-      fighter.gambits = page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS;
+      fighter.gambits = page?.lines ?? fighterDefaultGambits(this.data, gear, fighter.mastery);
       const alert = this.gambitAlert(fighter.gambits, gear, courtesy, fighter.mastery);
       if (body?.lock === true && alert) throw new BadRequestException('Gambit uses a skill or consumable unavailable to this build');
       fighter.locked = body?.lock === true;
