@@ -17,6 +17,7 @@ export class GameSettingsComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly auth = inject(AuthStore);
   protected readonly localeService = inject(LocaleService);
+  protected logout(): void { this.settingsOpen.set(false); this.auth.logout(); }
   protected readonly browserNotifications = inject(BrowserNotificationsService);
   protected readonly settingsOpen = signal(false);
   protected readonly deleteAccountOpen = signal(false);

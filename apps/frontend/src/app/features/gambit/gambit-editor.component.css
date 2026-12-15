@@ -390,3 +390,4 @@
 
 .page-actions button.activate-page:not(:disabled){background:#285c35;border-color:#60a46c;color:#d4f3d9}
 .page-actions button:disabled{cursor:default;opacity:.55}
+.autosave-status{align-self:center;color:#c9b78f;font-size:12px}.autosave-status[data-status=error]{color:#ffac9c}

@@ -8,6 +8,7 @@ import { CharacterStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { TournamentPadlockComponent } from './tournament-padlock.component';
+import { AutosaveQueue, autosaveLabel, type AutosaveStatus } from './autosave-queue';
 
 export interface GearOption { id: string; itemId: string; location: string; instanceData?: unknown }
 interface SetupMastery { category: string; level?: number; ranks: Record<string, number> }
@@ -32,8 +33,9 @@ const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';
 const POLL_MS = 3000;
 
 /**
- * Build setup: the saved tournament build (gear, courtesy items, courtesy Diet, Gambit). One source with the
- * preparation: while this character is drawn and not locked, saving also updates the running tournament.
+ * Battle Setup: the saved tournament build, in two sub-tabs: Gear (equipment, courtesy items, courtesy Diet)
+ * and Gambit. Every change saves itself, batched (AutosaveQueue). One source with the preparation: while this
+ * character is drawn and not locked, a save also updates the running tournament.
  */
 @Component({
   standalone: true, selector: 'app-tournament-setup',
@@ -54,8 +56,9 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
   protected ready = false;
   protected busy = false;
   protected error = '';
-  protected editing = false;
-  protected dirty = false;
+  protected sub: 'gear' | 'gambit' = 'gear';
+  protected saveStatus: AutosaveStatus = 'idle';
+  private readonly autosave = new AutosaveQueue(() => this.send(), status => { this.saveStatus = status; });
   protected gear: Record<string, string> = {};
   protected courtesy = ['', '', '', ''];
   protected diet = ['', '', ''];
@@ -80,12 +83,15 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       }
       this.fullMastery = [...categories].map(([category, ranks]) => ({ category, ranks }));
       await this.load(true);
-      this.polling = setInterval(() => { if (!this.dirty && !this.busy) void this.load(false); }, POLL_MS);
+      // The refresh never overwrites unsent or failed edits.
+      this.polling = setInterval(() => { if (!this.autosave.busy && !this.busy && this.saveStatus !== 'error') void this.load(false); }, POLL_MS);
     } catch (error) { this.showError(error); }
   }
 
   ngOnDestroy() {
     clearInterval(this.polling);
+    // Leaving the tab: whatever is still pending goes out now.
+    void this.autosave.flush().catch(() => undefined).finally(() => this.autosave.dispose());
     this.destroyed$.next();
     this.destroyed$.complete();
   }
@@ -109,7 +115,6 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     this.courtesy = [potions[0] ?? '', potions[1] ?? '', state.courtesy.find(id => this.category(id) === 'tonics') ?? '',
       state.courtesy.find(id => this.category(id) === 'super_tonics') ?? ''];
     this.diet = [0, 1, 2].map(index => state.diet[index] ?? '');
-    this.dirty = false;
     this.pickedSlot = null;
     this.openCourtesySlot = null;
     this.openDietSlot = null;
@@ -170,10 +175,10 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     this.error = '';
     this.gear = next;
     this.pickedSlot = slot;
-    this.dirty = true;
+    this.autosave.schedule();
   }
   protected unequip(): void {
-    if (this.pickedSlot && !this.locked) { delete this.gear[this.pickedSlot]; this.dirty = true; }
+    if (this.pickedSlot && !this.locked) { delete this.gear[this.pickedSlot]; this.autosave.schedule(); }
   }
   protected dragGear(event: DragEvent, option: GearOption): void {
     if (!event.dataTransfer || this.locked) return;
@@ -192,13 +197,13 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     if (this.locked) return;
     this.courtesy[index] = itemId;
     this.openCourtesySlot = null;
-    this.dirty = true;
+    this.autosave.schedule();
   }
   protected selectFood(index: number, itemId: string): void {
     if (this.locked) return;
     this.diet[index] = itemId;
     this.openDietSlot = null;
-    this.dirty = true;
+    this.autosave.schedule();
   }
 
   protected selectedItems() { return this.courtesy.filter(Boolean); }
@@ -231,22 +236,34 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     return this.locale.t('Lock in');
   }
 
-  protected async save(lock: boolean) {
+  protected saveLabel(): string { return autosaveLabel(this.saveStatus); }
+
+  private payload(lock: boolean) {
+    const gear = Object.entries(this.gear).filter(([, id]) => id).map(([slot, id]) => ({ slot, id }));
+    return { gear, courtesy: this.selectedItems(), diet: this.diet.filter(Boolean), lock };
+  }
+
+  /** One autosave batch: the current Gear sub-tab state. Not cancelled on destroy, so leaving the tab still saves. */
+  private async send() {
+    this.error = '';
+    try {
+      await firstValueFrom(this.api.put('/tournament/setup', this.payload(false)).pipe(timeout(8000)));
+    } catch (error) { this.showError(error); throw error; }
+    this.changed.emit();
+  }
+
+  /** The padlock: pending edits (Gear and Gambit) go out first, then the lock. */
+  protected async lock() {
     if (this.busy) return;
-    if (lock && this.editor?.page() && this.editor.pageDirty('tournament')) {
-      this.error = this.locale.t('Save the Gambit changes before locking.');
-      return;
-    }
     this.busy = true;
     this.error = '';
     try {
-      const gear = Object.entries(this.gear).filter(([, id]) => id).map(([slot, id]) => ({ slot, id }));
-      await firstValueFrom(this.api.put('/tournament/setup', { gear, courtesy: this.selectedItems(), diet: this.diet.filter(Boolean), lock })
-        .pipe(timeout(8000), takeUntil(this.destroyed$)));
-      this.dirty = false;
+      await this.editor?.flushTournament();
+      await this.autosave.flush();
+      await firstValueFrom(this.api.put('/tournament/setup', this.payload(true)).pipe(timeout(8000), takeUntil(this.destroyed$)));
       await this.load(true);
       this.changed.emit();
-    } catch (error) { this.showError(error); }
+    } catch (error) { if (!this.error) this.showError(error); }
     finally { this.busy = false; }
   }
 

@@ -1,3 +1,57 @@
+### Torneio: times abaixo das abas, ícones de tipo de arma, Sair no menu de configurações — 2026-12-15
+
+Branch `feat/tournament-header-weapon-icons`, saída da `develop` (sem push).
+
+- **Cabeçalho do torneio:** as abas (Torneio ao vivo, Preparo de batalha, Rankings) sobem para a primeira linha e os times descem para a segunda. O preview do time abre logo abaixo dos botões, então o mouse chega nele sem sair do hover, e as tooltips dos ícones funcionam.
+- **Tradução:** "Battle Setup" vira "Preparo de batalha" em PT, "Gear" vira "Equipamento" e os 8 tipos de arma ganharam nome em PT.
+- **Sair:** o botão EXIT da barra do jogo foi para dentro do menu de configurações, como "Sair".
+- **Ícones de tipo de arma:** novos SVGs em `apps/frontend/assets/ui/weapon-types/` (espada, espadão, adaga, arco, cajado, varinha, escudo, runa), no mesmo traço de linha dos outros ícones de UI. Helper em `shared/weapon-type-icon.ts`.
+  - A aba Mastery do personagem usa um ícone por tipo.
+  - Os cards do torneio trocam o nome da arma ao lado do nome do lutador pelos ícones do tipo das armas na mão; o nome da arma fica no title do ícone e continua nos equipamentos. Para quem só vê o tipo principal (espectador), o ícone vem do tipo.
+
+Validação: Karma de torneio, arena e personagem 289/289, com 1 spec novo e asserções novas no card; `tsc` do app e dos specs; build de produção ok (só avisos de orçamento CSS que já existiam). Prints com a API simulada em `debug-logs/tournament-header-weapon-icons/`. Nenhuma migration, push ou deploy.
+
+### Torneio: 8 times em 4 × 2 na preparação, apostas alinhadas ao chaveamento, laterais mais largas antes da luta — 2026-12-14
+
+Branch `feat/tournament-layout-tune`, saída da `develop` (sem push).
+
+- **Preparação:** nas telas com 1100 px ou mais, os 8 times ficam em 4 × 2 dentro da área, sem rolar a página. Cada time rola sozinho quando o aliado mostra builds completas.
+  - O card não desenha mais um bloco de build vazio sob quem não tem build visível. Isso era o espaço entre as linhas.
+- **Antes da luta:** o painel de apostas tem a largura do chaveamento (até 820 px).
+  - As laterais crescem para `clamp(220px, 25vw, 460px)` e vão até embaixo.
+  - Os cards ficam grandes: ícones de 50 px, retrato de 64 px, texto maior. Os 8 equipamentos cabem numa linha a partir de ~1800 px de largura.
+  - Durante a luta a largura continua a de antes.
+
+Validação: Karma do torneio e da arena 277/277 com WebGL por software; build de produção ok. Prints com a API simulada em 1867×853 e 1366×768, em `debug-logs/tournament-layout-tune/`. Nenhuma migration, push ou deploy.
+
+### Battle Setup com salvamento automático e sub-abas Gear/Gambit; painéis laterais da luta maiores — 2026-12-14
+
+Branch `feat/battle-setup-tabs`, saída da `develop` (sem push).
+
+- **Battle Setup:** a aba "Build setup" virou "Battle Setup", com as sub-abas Gear (equipamento, consumíveis e Diet de cortesia, Mastery) e Gambit (o editor dentro da aba).
+- **Salvamento automático:** sumiram o "Salvar setup" e o "Save Page" do Gambit do torneio.
+  - Cada alteração salva sozinha, em lotes (`AutosaveQueue`): espera 0,7 s sem mexer, ou no máximo 2,5 s numa sequência longa, e envia só uma requisição por vez.
+  - O que muda durante um envio vai junto no próximo.
+  - Se o servidor recusa, a fila não tenta de novo sozinha: espera a próxima alteração.
+  - Sair da aba envia o que estiver pendente.
+  - O cadeado envia o pendente (Gear e Gambit) antes de travar.
+  - Indicador "Salvando… / Tudo salvo" no cabeçalho e no editor.
+- **Painéis laterais da luta:** em "Seguir personagem", o painel do lutador ocupa a lateral direita inteira, com ícones de 52 px em vez de 26 e textos maiores. Abrir o team-roster da direita recolhe o card, e o seletor de câmera fica.
+  - As apostas durante a luta ocupam a lateral esquerda, com fonte maior, e somem quando o team-roster da esquerda abre. A tabela de resultado continua centralizada.
+- **CSS morto:** saiu do `tournament.component.css` o CSS da antiga tela de preparação. Agora ele está abaixo do aviso de orçamento.
+
+Validação:
+- `autosave-queue.spec` (5 casos).
+- Karma do torneio, do Gambit e da arena 287/287 com WebGL por software.
+- `tsc` do app e dos specs; build de produção ok.
+- Navegador com a API simulada:
+  - três alterações seguidas geraram 1 PUT;
+  - sub-aba Gambit;
+  - luta em "Seguir personagem" em 1600×900 e 1366×660, com e sem team-roster aberto.
+- Prints em `debug-logs/battle-setup-tabs/`.
+
+**Não feito:** conferir com a API real. Nenhuma migration, push ou deploy.
+
 ### Idle Lords: abas, Build setup permanente, aposta da casa, resultado público, câmera automática e Hall of Fame — 2026-12-14
 
 Branch `feat/idle-lords-refines`, saída da `develop` (sem push). Design em `docs/superpowers/specs/2026-12-14-idle-lords-refinements-design.md`; plano em `docs/superpowers/plans/2026-12-14-idle-lords-refinements.md`.

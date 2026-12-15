@@ -1,3 +1,4 @@
+import { weaponTypeIcon } from '../../../shared/weapon-type-icon';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { LocaleService } from '../../../core/locale.service';
@@ -29,10 +30,19 @@ const slots = [
   standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective, TournamentPadlockComponent],
   templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The followed fighter's card in the side panel: icons twice the size, larger text.
+  host: { '[class.big]': 'focused() || large()' },
 })
 export class TournamentUnitCardComponent {
   readonly fighter = input.required<TournamentUnit>();
   readonly focused = input(false);
+  /** Big icons and text without the focused extras (the pre-battle side rosters). */
+  readonly large = input(false);
+  /** A spectator sees only names of other teams: no empty build block under them. */
+  protected hasBuild(): boolean {
+    const f = this.fighter();
+    return !!(f.attributes || f.gear || f.courtesy?.length || f.diet?.length || f.mastery?.length);
+  }
   readonly readOnly = input(false);
   readonly battle = input<ArenaBattle | null>(null);
   readonly now = input<(() => number) | null>(null);
@@ -50,11 +60,15 @@ export class TournamentUnitCardComponent {
     return { id, label: this.locale.t(label), row, name: row ? this.catalog.itemName(row.itemId, row.instanceData) : this.locale.t('Empty'),
       icon: row ? this.catalog.itemIcon(row.itemId) : '/assets/ui/character-slots/' + icon + '.png', empty: !row };
   }));
-  protected readonly weapons = computed(() => {
+  /** The weapon types in hand as icons (the weapon names are on the equipment icons); spectators see the main types. */
+  protected readonly weaponIcons = computed(() => {
     const fighter = this.fighter();
-    if (!fighter.gear) return fighter.main?.join(' / ') || '—';
-    return fighter.gear.filter(gear => gear.slot === 'mainHand' || gear.slot === 'offHand')
-      .map(gear => this.catalog.itemName(gear.itemId, gear.instanceData)).join(' / ') || this.locale.t('Unarmed');
+    const label = (type: string) => this.locale.t(type.charAt(0).toUpperCase() + type.slice(1));
+    if (!fighter.gear) return (fighter.main ?? []).map(type => ({ type, icon: weaponTypeIcon(type), title: label(type) }));
+    return fighter.gear.filter(gear => gear.slot === 'mainHand' || gear.slot === 'offHand').map(gear => {
+      const type = (this.catalog.item(gear.itemId) as { weaponType?: string } | undefined)?.weaponType ?? '';
+      return { type, icon: weaponTypeIcon(type), title: this.catalog.itemName(gear.itemId, gear.instanceData) };
+    });
   });
   /** Weapon categories in the hands: a clone fights only with those Masteries' skills (as the server builds it). */
   private readonly handCategories = computed(() => {

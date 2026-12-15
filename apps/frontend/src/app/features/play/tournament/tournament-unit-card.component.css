@@ -1,5 +1,5 @@
 :host { display:block; min-width:0; color:#d6c9b3; font:13px/1.35 Arial,sans-serif }
-.heading { width:100%; box-sizing:border-box; display:flex; align-items:center; gap:8px; text-align:left; padding:4px 0; color:inherit; background:transparent; border:0; font:inherit }
+.heading { width:100%; box-sizing:border-box; display:flex; align-items:center; gap:8px; text-align:left; padding:2px 0; color:inherit; background:transparent; border:0; font:inherit }
 button.heading { cursor:pointer }
 button.heading:focus-visible { outline:1px solid #cea755; outline-offset:2px }
 .face { flex:none; width:32px; height:32px; display:grid; place-items:center; overflow:hidden; color:#b7a68c; border:1px solid #63513d; background:radial-gradient(ellipse at bottom,#493a2c,#1c1713); font:17px Georgia,serif }
@@ -10,6 +10,9 @@ button.heading:focus-visible { outline:1px solid #cea755; outline-offset:2px }
 .identity strong.bot { color:#b7b4ae }
 .identity small { display:block; color:#a9b493; font-size:10px }
 .weapon,.disclosure { color:#bba78a }
+.weapons { display:inline-flex; gap:3px; margin-left:6px; vertical-align:-3px }
+.weapons img { width:16px; height:16px; opacity:.85 }
+:host(.big) .weapons img { width:22px; height:22px }
 .disclosure { margin-left:auto }
 .build { display:grid; gap:8px; padding:5px 0 9px }
 .attributes { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0 }
@@ -27,3 +30,10 @@ button.heading:focus-visible { outline:1px solid #cea755; outline-offset:2px }
 .lock { display:inline-flex; margin-left:6px; vertical-align:-2px; color:#8e8676; font-size:13px }
 .lock.locked { color:#8fd18b }
 .icons .icon > b.stars { color:#f3c74f; font-size:7px; letter-spacing:-1px }
+:host(.big) { font-size:16px }
+:host(.big) .focused .face { width:64px; height:64px; font-size:26px }
+:host(.big) .identity small, :host(.big) .attributes dt { font-size:13px }
+:host(.big) .icons { gap:4px }
+:host(.big) .icons .icon { width:50px; height:50px }
+:host(.big) .icons .icon > b, :host(.big) .skills .remaining { font-size:13px; line-height:14px; padding:0 3px }
+:host(.big) .icons .icon > b.stars { font-size:11px }

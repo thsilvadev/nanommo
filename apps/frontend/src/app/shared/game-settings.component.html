@@ -16,6 +16,7 @@
     <small *ngIf="browserNotifications.status()==='unavailable'">{{localeService.t('Browser notifications are not configured on this server.')}}</small>
     <small *ngIf="browserNotifications.status()==='unsupported'">{{localeService.t('This browser does not support push notifications.')}}</small>
     <div class="settings-divider"></div>
+    <button type="button" class="exit-setting" (click)="logout()">{{localeService.t('Exit')}}</button>
     <button class="delete-account-setting" (click)="openDeleteAccount()">{{localeService.t('Delete account')}}</button>
   </div>
 </div>

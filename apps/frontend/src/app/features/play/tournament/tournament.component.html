@@ -32,9 +32,9 @@
       <app-game-settings />
     </div>
   </header>
-  <ng-template #roster let-team let-readOnly="readOnly">
+  <ng-template #roster let-team let-readOnly="readOnly" let-large="large">
     @for (fighter of fighters(team); track fighter.id) {
-      <app-tournament-unit-card [fighter]="fighter" [readOnly]="readOnly" />
+      <app-tournament-unit-card [fighter]="fighter" [readOnly]="readOnly" [large]="!!large" />
     }
   </ng-template>
   <p class="error" *ngIf="error" role="alert">{{error}}</p>
@@ -43,7 +43,7 @@
   } @else if (tab === 'rankings') {
     <div class="tab-page"><app-tournament-rankings /></div>
   } @else {
-  <div class="broadcast arena" [class.has-match]="state?.match" [attr.aria-label]="locale.t('Tournament arena')">
+  <div class="broadcast arena" [class.has-match]="state?.match" [class.pre-battle]="preBattle(state?.match)" [attr.aria-label]="locale.t('Tournament arena')">
     @if (arena) {
       @for (id of [arena.battle.id]; track id) {
         <app-tournament-battle-intro [startedAt]="state.match.startedAt" [serverNow]="state.now" />
@@ -57,7 +57,7 @@
             (click)="toggleTeam(team)">{{teamName(team)}} <span aria-hidden="true">{{expandedTeams.has(team) ? '▴' : '▾'}}</span></button>
           @if (expandedTeams.has(team)) {
             <div class="team-roster" [attr.aria-label]="teamName(team)">
-              <ng-container *ngTemplateOutlet="roster; context: {$implicit: team, readOnly: false}" />
+              <ng-container *ngTemplateOutlet="roster; context: {$implicit: team, readOnly: false, large: preBattle(match)}" />
             </div>
           }
         </section>
@@ -92,8 +92,9 @@
           </aside>
         </section>
       }
-      @if (!preBattle(match)) {
-        <aside class="match wagers-panel" [class.result-center]="ledger().length > 0" [attr.aria-label]="locale.t('Tournament wagers')">
+      <!-- During the fight the wagers fill the left side; opening the left team-roster folds them away. The result stays centred. -->
+      @if (!preBattle(match) && (ledger().length > 0 || !expandedTeams.has(match.sideA))) {
+        <aside class="match wagers-panel" [class.result-center]="ledger().length > 0" [class.tall]="ledger().length === 0" [attr.aria-label]="locale.t('Tournament wagers')">
           <ng-container *ngTemplateOutlet="wagerBody; context: {$implicit: match}" />
         </aside>
       }
@@ -124,9 +125,11 @@
       </ng-template>
 
 
-      <aside *ngIf="arena" class="match fighters-panel" [attr.aria-label]="locale.t('Focused fighter')">
+      <!-- The followed fighter fills the right side; opening the right team-roster folds the card (the selector stays). -->
+      @let showFocused = cameraMode() === 'follow' && !!focusedFighter() && !expandedTeams.has(match.sideB);
+      <aside *ngIf="arena" class="match fighters-panel" [class.tall]="showFocused" [attr.aria-label]="locale.t('Focused fighter')">
         <app-arena-camera-selector class="inline" />
-        @if (cameraMode() === 'follow' && focusedFighter(); as fighter) {
+        @if (showFocused && focusedFighter(); as fighter) {
           <app-tournament-unit-card [fighter]="fighter" [focused]="true" [battle]="arena.battle" [now]="spectator.now" />
         }
       </aside>
@@ -145,7 +148,7 @@
 
       @if (state?.phase === 'preparation' && state.roster) {
         <p class="prep-note">{{locale.t('Teams are setting up their builds.')}}
-          <button type="button" class="link" (click)="tab = 'setup'">{{locale.t('Open Build setup')}}</button></p>
+          <button type="button" class="link" (click)="tab = 'setup'">{{locale.t('Open Battle Setup')}}</button></p>
         <div class="prep-teams">
           @for (team of colors; track team) {
             <section class="team-roster prep-team" [attr.data-team]="team">

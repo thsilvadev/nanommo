@@ -6,9 +6,9 @@ h3 { font-size:1rem; color:#efd6a4; }
 .tournament-header h2 { font-size:23px; color:#f1d99e; }
 .tournament-actions { grid-row:1; grid-column:3; justify-self:end; display:flex; align-items:center; gap:6px; }
 .tournament-actions a { color:#e1bd82; }
-.phase-clock, .balance, .keyboard-hint { color:#d4c09d; }
+.phase-clock, .balance { color:#d4c09d; }
 .team-roster, .match { background:rgb(27 21 17 / 94%); border:1px solid #635039; box-shadow:0 3px 16px #0005; }
-.header-teams { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; align-self:stretch; align-content:center; }
+.header-teams { grid-column:1 / -1; grid-row:2; display:flex; flex-wrap:wrap; justify-content:center; gap:5px; align-self:stretch; align-content:center; margin-bottom:6px; }
 .broadcast { position:relative; isolation:isolate; flex:1; min-height:0; border:1px solid #574939;
   background:radial-gradient(ellipse at center,#31291f,#191511 78%); overflow:hidden;
   --chat-height:198px; --inset:clamp(6px,1vw,16px); --wing:clamp(176px,19vw,274px); }
@@ -30,35 +30,14 @@ h3 { font-size:1rem; color:#efd6a4; }
 .fighters-panel { left:auto; right:var(--inset); }
 .arena-chat { position:absolute; z-index:3; bottom:var(--inset); left:50%; transform:translateX(-50%); width:min(620px,calc(100% - 2 * var(--wing) - 4 * var(--inset))); }
 .lobby { position:absolute; inset:var(--inset) var(--inset) calc(var(--chat-height) + 2 * var(--inset)); overflow:auto; overscroll-behavior:contain; }
-.preparation { padding:10px; border:1px solid #53412b; background:#1c1610; display:grid; gap:8px; }
-.wagers,.mastery { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
 button,select,input { border:1px solid #917345; background:#2e2216; color:inherit; padding:4px; font:inherit; }
 button { cursor:pointer; }
 button:disabled { opacity:.5; cursor:default; }
 input { width:85px; }
-.error,.gambit-alert { color:#ffac9c; }
+.error { color:#ffac9c; }
 .bet-controls { display:grid; gap:6px; }
 .bet-team { border-inline-start:3px solid var(--team); padding:3px 8px; }
 .bet-team span { display:block; font-variant-numeric:tabular-nums; }
-
-.preparation h4 { margin: 0 0 6px; color: #d9c9a1; }
-.equipment-setup { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 14px; }
-.equipment-board, .gear-inventory, .courtesy { border: 1px solid #526259; background: #17221e; padding: 10px; }
-.equipment-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
-.equipment-slot, .courtesy-slots button { display: grid; justify-items: center; gap: 3px; min-width: 0; }
-.equipment-slot { background: #202c24; border-color: #586b5a; min-height: 68px; }
-.equipment-slot.picked { border-color: #edc985; }
-.equipment-slot img, .courtesy-slots img, .courtesy-choices img { width: 32px; height: 32px; }
-.empty-slot { display: grid; place-items: center; color: #9fa396; width: 32px; height: 32px; font-size: 22px; }
-.gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin-top: 5px; max-height: 310px; overflow: auto; }
-.gear-tile { aspect-ratio: 1; min-width: 0; border-color: #586b5a; background: #202c24; cursor: grab; }
-.gear-tile img { width: 100%; height: 100%; object-fit: contain; }
-.gear-tile.incompatible { opacity: .55; }
-.courtesy-slots, .courtesy-choices { display: flex; flex-wrap: wrap; gap: 6px; }
-.courtesy-slots button { width: 92px; }
-.courtesy-choices { margin-top: 6px; }
-.courtesy-choices button { display: flex; align-items: center; gap: 6px; }
-@media (max-width: 700px) { .equipment-setup { grid-template-columns: minmax(0, 1fr); } }
 
 @media (max-width:1050px) {
   .tournament-header { grid-template-columns:1fr 1fr; padding:6px 0; }
@@ -80,11 +59,11 @@ input { width:85px; }
 }
 
 /* Tabs: Live tournament, Build setup, Rankings. */
-.tabs { grid-column:1 / -1; grid-row:2; justify-self:center; margin-bottom:6px; }
+.tabs { grid-column:2; grid-row:1; justify-self:center; }
 .tab-page { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding-top:4px; }
 
 /* Wagers: centred under the bracket before the battle, and centred with the ledger after it. */
-.match.wagers-center { position:static; flex:none; width:min(560px, 100%); max-height:none; overflow:visible; grid-template-columns:1fr 1fr; align-items:start; }
+.match.wagers-center { position:static; flex:none; width:min(820px, 100%); max-height:none; overflow:visible; grid-template-columns:1fr 1fr; align-items:start; }
 .wagers-center > :not(.bet-team) { grid-column:1 / -1; }
 .wagers-center .bet-controls { grid-template-columns:auto 1fr 1fr; align-items:end; }
 .match.result-center { left:50%; bottom:calc(var(--chat-height) + 2 * var(--inset)); transform:translateX(-50%); width:min(460px, calc(100% - 2 * var(--inset))); max-height:calc(100% - var(--chat-height) - 4 * var(--inset)); }
@@ -94,7 +73,22 @@ input { width:85px; }
 .prep-note { margin:0 0 8px; color:#e9c77d; }
 .prep-note .link { background:none; border:0; color:#ffd88f; text-decoration:underline; padding:0 4px; }
 .prep-teams { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap:8px; }
-.prep-team { margin:0; align-content:start; }
+/* Wide screens: the 8 teams in 4 × 2 inside the lobby, each scrolling on its own (an ally team shows full builds). */
+@media (min-width:1100px) {
+  .lobby:has(.prep-teams) { display:flex; flex-direction:column; overflow:hidden; }
+  .prep-teams { flex:1; min-height:0; grid-template-columns:repeat(4, minmax(0, 1fr)); grid-template-rows:repeat(2, minmax(0, 1fr)); }
+  .prep-team { overflow:auto; }
+}
+.prep-team { margin:0; align-content:start; gap:0; padding:4px 8px; }
+.prep-team h3 { margin-bottom:2px; }
 .prep-team h3 { color:var(--team); }
-@media (max-width:1050px) { .tabs { grid-row:3; } }
+@media (max-width:1050px) { .tabs { grid-area:3 / 1 / 4 / -1; } }
 .match.wagers-center > h3 { font-size:1rem; }
+.match.tall { top:calc(var(--inset) + 46px); max-height:none; align-content:start; font-size:17px; }
+.wagers-panel.tall h3 { font-size:1.4rem; }
+.wagers-panel.tall .bet-team { padding:6px 10px; }
+.broadcast.pre-battle { --wing:clamp(220px, 25vw, 460px); }
+.pre-battle .side-team { bottom:var(--inset); display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
+.pre-battle .right-roster { align-items:flex-end; }
+.pre-battle .side-team > * { pointer-events:auto; }
+.pre-battle .side-team .team-roster { align-self:stretch; max-height:none; min-height:0; flex:0 1 auto; }

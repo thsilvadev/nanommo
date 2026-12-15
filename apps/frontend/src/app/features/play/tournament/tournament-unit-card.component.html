@@ -5,7 +5,11 @@
   </span>
   <span class="identity">
     <strong [class.bot]="fighter().kind === 'bot'">{{ fighter().name }}</strong>
-    <span class="weapon"> – {{ weapons() }}</span>
+    <span class="weapons">
+      @for (weapon of weaponIcons(); track $index) {
+        <img [src]="weapon.icon" [alt]="weapon.title" [title]="weapon.title" [attr.data-weapon-type]="weapon.type">
+      } @empty { <span class="weapon">{{ locale.t('Unarmed') }}</span> }
+    </span>
     @if (fighter().locked !== undefined) {
       <span class="lock" [class.locked]="fighter().locked" role="img"
         [attr.aria-label]="locale.t(fighter().locked ? 'Setup locked' : 'Still preparing')" [attr.title]="locale.t(fighter().locked ? 'Setup locked' : 'Still preparing')">
@@ -21,7 +25,7 @@
 } @else {
   <div class="heading" [class.focused]="focused()"><ng-container [ngTemplateOutlet]="identity" /></div>
 }
-@if (readOnly() || focused() || expanded()) {
+@if ((readOnly() || focused() || expanded()) && hasBuild()) {
   <section class="build" [attr.aria-label]="'Build de ' + fighter().name">
     @if (fighter().attributes; as attributes) {
       <dl class="attributes">
