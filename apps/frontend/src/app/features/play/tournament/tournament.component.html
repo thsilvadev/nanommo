@@ -122,10 +122,11 @@
           </div>
         }
         <div *ngIf="match.phase === 'betting' && !match.wager" class="bet-controls">
-          <label>{{locale.t('Amount')}} <input type="number" [(ngModel)]="amount" min="1" [max]="visibleBalance ?? 0"></label>
+          <label>{{locale.t('Soul Tokens')}} <input type="number" [(ngModel)]="amount" min="1" [max]="visibleBalance ?? 0"></label>
           <button class="bet-button" [attr.data-team]="match.sideA" [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('a')">{{locale.t('Bet on')}} {{teamName(match.sideA)}}</button>
           <button class="bet-button" [attr.data-team]="match.sideB" [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">{{locale.t('Bet on')}} {{teamName(match.sideB)}}</button>
         </div>
+        <p *ngIf="match.phase === 'betting' && !match.wager">{{locale.t('A wager is placed when you pick a team. Payout depends on the final stakes on both teams.')}}</p>
         <p *ngIf="match.phase === 'betting'">{{locale.t('Betting closes in')}} {{seconds(match.deadline)}} s</p>
         <p *ngIf="match.phase === 'simulating'">{{locale.t('Preparing the battle…')}}</p>
         <p *ngIf="match.wager as wager">{{locale.t('Your wager')}}: {{wager.amount}} {{locale.t('on team')}} {{teamName(wager.side === 'a' ? match.sideA : match.sideB)}}<span *ngIf="wager.payout !== null && !resultPending"> · {{locale.t('Payout')}}: {{wager.payout}}</span></p>

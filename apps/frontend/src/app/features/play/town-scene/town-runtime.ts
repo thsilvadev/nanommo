@@ -151,6 +151,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly nav: TownNav;
   private readonly characters = new Map<string, TownCharacter>();
   private readonly npcs = new Map<string, TownCharacter>();
+  private readonly npcOptionMarkers = new Map<string, THREE.Sprite>();
+  private npcOptionMaterial: THREE.SpriteMaterial | null = null;
   private readonly npcPoses = new Map<string, TownPose>();
   /** NPCs that walk like players (William): posed each frame from positionAt with their own seed. */
   private readonly wanderers = new Set<string>();
@@ -368,6 +370,43 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   isActive(): boolean { return this.active && this.frame !== null; }
 
   /** Blue ring under one player or NPC (null clears it). */
+  setNewOptionNpcIds(ids: readonly string[]): void {
+    const active = new Set(ids);
+    for (const [id, marker] of this.npcOptionMarkers) {
+      if (active.has(id)) continue;
+      marker.removeFromParent();
+      this.npcOptionMarkers.delete(id);
+    }
+    for (const id of active) {
+      const npc = this.npcs.get(id);
+      if (!npc || this.npcOptionMarkers.has(id)) continue;
+      if (!this.npcOptionMaterial) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 64;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        context.font = 'bold 54px Georgia';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.lineJoin = 'round';
+        context.lineWidth = 7;
+        context.strokeStyle = '#27190e';
+        context.fillStyle = '#ffdc79';
+        context.strokeText('!', 32, 35);
+        context.fillText('!', 32, 35);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        this.npcOptionMaterial = new THREE.SpriteMaterial({ map: texture, depthWrite: false, fog: false, alphaTest: 0.1 });
+      }
+      const marker = new THREE.Sprite(this.npcOptionMaterial);
+      marker.name = 'npc-new-option';
+      marker.position.set(0, 2.95, 0);
+      marker.scale.set(0.75, 0.75, 1);
+      npc.object3d.add(marker);
+      this.npcOptionMarkers.set(id, marker);
+    }
+  }
+
   setSelection(target: TownPick | null): void {
     this.selection = target;
     this.applySelection();
@@ -744,6 +783,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     for (const cleanup of this.cleanups.splice(0)) cleanup();
     for (const effect of this.effects.splice(0)) { effect.object.removeFromParent(); effect.done?.(); }
     for (const character of [...this.characters.values(), ...this.npcs.values()]) character.dispose();
+    this.npcOptionMaterial?.map?.dispose();
+    this.npcOptionMaterial?.dispose();
+    this.npcOptionMarkers.clear();
     this.vases.dispose();
     this.characters.clear();
     this.npcs.clear();

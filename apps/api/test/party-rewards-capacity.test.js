@@ -41,5 +41,17 @@ Object.assign(service,{data:{getMonsterById:()=>({id:'mob',xpReward:0,level:1,dr
  assert.match(settledActions[0].sql,/status='failed'/);
  assert.deepEqual(settledActions[0].result,{message:'Inventory is full'});
  assert.deepEqual(events.find(x=>x.event==='party:actionUpdated').payload,{refresh:true,id:'split-1',splitFailure:'Inventory is full'});
+ assert.equal(events.some(event => event.event === 'character:died'), false);
+ queuedSplit = undefined;
+ character.xp = 17;
+ character.savedTownMapId = 'map_town';
+ service.data.getXpToNextLevel = () => 100;
+ row.log.outcome = 'loss';
+ row.log.actorsAfter.a.hp = 0;
+ await service.resolve(ctx,row,async()=>{});
+ const death = events.find(event => event.event === 'character:died');
+ assert.equal(death.payload.deathLog.xpLoss, 2);
+ assert.equal(death.payload.deathLog.respawnTownId, 'map_town');
+ assert.equal(character.xp, 15);
  console.log('party-rewards-capacity passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

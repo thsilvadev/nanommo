@@ -15,12 +15,12 @@
     </div>
     <!-- Kept mounted while in a town: switching map/town only hides it (and pauses its render loop). -->
     <div *ngIf="inTownScene()" class="town-scene-area" [class.town-scene-area--hidden]="viewMode()!=='town'" [attr.aria-hidden]="viewMode()!=='town' ? 'true' : null">
-      <app-town-scene [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" (npcSelected)="onTownNpcSelected($event)" (characterSelected)="onTownCharacterSelected($event)" />
+      <app-town-scene [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [newOptionNpcIds]="npcOptions()" (npcSelected)="onTownNpcSelected($event)" (characterSelected)="onTownCharacterSelected($event)" />
     </div>
     <!-- Battle arena (non-town maps): mounted on first use, then only hidden (it stops rendering). -->
     <app-arena-scene *ngIf="arenaMounted()" [class.arena-hidden]="viewMode()!=='arena'" [attr.aria-hidden]="viewMode()!=='arena' ? 'true' : null" [active]="viewMode()==='arena'" [mapId]="character.character()?.currentMapId ?? null" />
     <app-arena-toggle *ngIf="!inTownScene() && character.character()?.currentMapId" class="arena-view-toggle" [available]="webgl" [mode]="viewMode()==='arena' ? 'arena' : 'map'" (modeChange)="setArenaMode($event)" />
-    <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" (modeChange)="setViewMode($event)" />
+    <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" [highlight]="tripHint() === 'map-button'" (modeChange)="setViewMode($event)" />
     <!-- Kept mounted in the town view (only hidden): recreating it re-requested and re-decoded the map art on every switch. -->
     <div #world class="world" [class.world--hidden]="viewMode()!=='map'" [attr.aria-hidden]="viewMode()!=='map' ? 'true' : null" [style.transform]="'translate3d('+(-cameraX()*zoom())+'px,'+(-cameraY()*zoom())+'px,0) scale('+zoom()+')'">
       <img class="world-art" [src]="mapArtUrl" alt="" draggable="false" decoding="async">
@@ -30,15 +30,25 @@
       <svg *ngIf="destinationRoute().length>1" class="destination-route" viewBox="0 0 2295 1989" preserveAspectRatio="none" aria-hidden="true">
         <polyline [attr.points]="destinationRoutePoints()" />
       </svg>
-      <button *ngFor="let tile of maps; trackBy: trackMap" type="button" class="map-tile" [style.left.px]="gridColumn(tile)*153" [style.top.px]="gridRow(tile)*153" [class.current]="tile.id===character.character()?.currentMapId" [class.destination]="tile.id===displayDestinationMapId()" [attr.aria-label]="tile.name" [attr.data-map-id]="tile.id" [disabled]="tile.isClickable===false || (!gmTeleport.enabled() && (!partyCanTravel() || !isRevealed(tile.coordinates.x,tile.coordinates.y)))" (pointerenter)="showTileTooltip(tile,$event)" (pointermove)="moveTileTooltip($event)" (pointerleave)="hideTileTooltip()" (focus)="showTileTooltip(tile,$event)" (blur)="hideTileTooltip()">
+      <button *ngFor="let tile of maps; trackBy: trackMap" type="button" class="map-tile" [style.left.px]="gridColumn(tile)*153" [style.top.px]="gridRow(tile)*153" [class.trip-destination]="tile.id === firstHuntMap && tripHint() === 'destination'" [attr.aria-describedby]="tile.id === firstHuntMap && tripHint() === 'destination' ? 'first-trip-hint' : null" [class.current]="tile.id===character.character()?.currentMapId" [class.destination]="tile.id===displayDestinationMapId()" [attr.aria-label]="tile.name" [attr.data-map-id]="tile.id" [disabled]="tile.isClickable===false || (!gmTeleport.enabled() && (!partyCanTravel() || !isRevealed(tile.coordinates.x,tile.coordinates.y)))" (pointerenter)="showTileTooltip(tile,$event)" (pointermove)="moveTileTooltip($event)" (pointerleave)="hideTileTooltip()" (focus)="showTileTooltip(tile,$event)" (blur)="hideTileTooltip()">
         <img *ngIf="tile.id===displayDestinationMapId()" class="destination-pinpoint" src="/project/destination_pinpoint.png" alt="Destination">
         <img *ngIf="mapHasNpcNotification(tile)" class="map-notification-dot" src="/assets/ui/notification_dot.png" alt="New NPC available"><img *ngIf="tile.type==='town' && tile.id===character.character()?.savedTownMapId" class="town-waypoint" src="/project/T_waypoint.png" alt="Saved Town waypoint">
         <span class="map-tooltip-content"><strong>{{tile.name}}</strong><small *ngIf="tile.type==='grind'">Recommended level: {{tile.recommendedLevel ?? 1}}</small><small *ngIf="tile.type==='town'">Town</small><small *ngIf="tile.type!=='town' && tile.type!=='grind'">{{tile.type | titlecase}}</small></span>
       </button>
       <img *ngIf="currentMap()" class="location-pin" src="/assets/maps/pinpoint.svg" alt="Current location" [style.animation]="character.character()?.travelIntent ? 'none' : null" [style.left.px]="locationPinPosition().x" [style.top.px]="locationPinRenderY()">
     </div>
+    @if (returnedHungry() || (departureNeedsFood() && character.character()?.hungry)) {
+      <app-hunger-help class="at-map" [leavingTown]="true" [returnedToTown]="returnedHungry()" (pointerdown)="$event.stopPropagation()" />
+    }
+    @if (tripHint(); as hint) {
+      <app-first-trip-hint [step]="hint" [class.by-tile]="hint === 'destination'"
+        [style.left.px]="hint === 'destination' ? tripHintAnchor()?.left : null"
+        [style.top.px]="hint === 'destination' ? tripHintAnchor()?.top : null"
+        [style.bottom]="hint === 'destination' && tripHintAnchor() ? 'auto' : null"
+        (pointerdown)="$event.stopPropagation()" (skip)="finishTripHint()" />
+    }
   </div>
   <p *ngIf="fleeNotice()" class="map-error flee-success">{{fleeNotice()}}</p>
-  <p *ngIf="mapTransitionPending()" class="map-feedback">waiting for battle to end to move...</p>
+  <p *ngIf="mapTransitionPending()" class="map-feedback">{{locale.t('Destination accepted. Waiting for the current battle to resolve.')}}</p>
   <p *ngIf="error()" class="map-error">{{error()}}</p>
 </section>

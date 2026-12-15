@@ -2135,6 +2135,8 @@ export class BattleService {
       monsterId: battle.monsterId,
       mapId: battle.mapId,
       timestamp: new Date().toISOString(),
+      xpLoss,
+      respawnTownId,
       log: battle.log,
     };
     await characterRepo.save(character);

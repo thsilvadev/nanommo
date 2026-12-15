@@ -1,3 +1,4 @@
+import { attributePreview, PREVIEW_STATS } from './attribute-preview';
 import { weaponTypeIcon } from '../../shared/weapon-type-icon';
 import { EmblemIconComponent } from '../../shared/emblem-icon.component';
 import type { Character } from '../../core/game.models';
@@ -6,7 +7,7 @@ import { CombatActionsStore } from '../../core/combat-actions.store';
 import { ActionStateComponent } from '../../shared/action-state.component';
 import { elementalResistances } from '@nanommo/shared';
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnInit, inject, signal, effect } from '@angular/core';
+import { Component, Input, OnInit, computed, inject, signal, effect } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { CdkDrag, CdkDropList, CdkDragDrop, CdkDragStart } from '@angular/cdk/drag-drop';
 import { Router } from '@angular/router';
@@ -90,6 +91,18 @@ export class CharacterPageComponent implements OnInit {
     }
     setTab(t: string) { this.tab = t; if (t === 'professions') void this.loadCookingProgress(); if (t === 'quests') void this.loadQuests(); if (t === 'gambits') this.router.navigate(['/play/character'], { queryParams: { tab: 'gambits' } }); else this.router.navigate(['/play/character'], { queryParams: { tab: t } }) }
     value(k: string) { const c = this.character.character() as any; return (c?.[k] ?? 0) + (this.pending()[k] ?? 0) }
+    readonly statRows = computed(() => {
+        const character = this.character.character();
+        const pending = this.pending();
+        const preview = new Map((character && Object.keys(pending).length ? attributePreview(character, pending) : [])
+            .map(row => [row.key, row]));
+        return PREVIEW_STATS.map(([key, , label]) => ({
+            key, label, change: key === 'moveSpeed' ? undefined : preview.get(key),
+            value: key === 'moveSpeed' ? this.moveSpeed() : character?.[key],
+            resource: key === 'maxHp' ? character?.hpCurrent : key === 'maxSp' ? character?.spCurrent : undefined,
+            suffix: key === 'criticalChance' || key === 'mdefPercent' ? '%' : key.endsWith('PerTenTicks') ? ' / 10 s' : '',
+        }));
+    });
     moveSpeed() { const character:any=this.character.character(); const level=Number(character?.level??0); return level>0 ? Number(character?.moveSpeed ?? (50+level)) : '—' }
     elementalResistanceRows(){const c=this.character.character();const values:Record<string,number>=c?.elementalResistances??elementalResistances(c?.elementalAffinity);return ['water','earth','fire','wind','holy','shadow'].map(element=>({element,label:this.locale.t(`${ELEMENT_NAMES[element]} Resistance`),value:Number(values[element]??0)}))}
     attributeBonus(k: string) { const c = this.character.character() as any; const key = k.toUpperCase(); return Number(c?.attributeBonuses?.[key] ?? 0) }

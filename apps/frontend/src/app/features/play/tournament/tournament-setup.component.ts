@@ -150,6 +150,20 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       return slots.length ? [{ option, slots }] : [];
     });
   }
+  protected gearGuarantee(option: GearOption): string | null {
+    const data = option.instanceData as { rolledAttribute?: string; rolledValue?: number } | undefined;
+    const attribute = data?.rolledAttribute?.toUpperCase() ?? '';
+    const value = Number(data?.rolledValue ?? 0);
+    return ['STR', 'AGI', 'DEX', 'VIT', 'INT', 'LUK'].includes(attribute) && Number.isInteger(value) && value > 0
+      ? '+' + value + ' ' + attribute : null;
+  }
+
+  protected gearLabel(option: GearOption): string {
+    const name = this.catalog.itemName(option.itemId, option.instanceData);
+    const guarantee = this.gearGuarantee(option);
+    return guarantee ? name + ' · ' + this.locale.t('{attribute} reserved in the draw').replace('{attribute}', guarantee) : name;
+  }
+
   protected gearInventory(): GearOption[] { return this.eligibility().map(row => row.option); }
   protected equippedOption(slot: string): GearOption | undefined { return this.state?.options.find(option => option.id === this.gear[slot]); }
   protected canEquip(option: GearOption, slot: string): boolean {

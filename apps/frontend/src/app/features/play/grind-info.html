@@ -6,9 +6,15 @@
     </ng-container>
     <span *ngIf="!isTown()" [class.warn]="battle.state()==='reconnecting'">{{stateLabel()}}</span>
   </div>
+  @if (recentDefeat(); as defeat) {
+    <p class="hunt-context" role="status">{{locale.t('Defeated · −{xp} XP · Returned to {town}').replace('{xp}', '' + defeat.xp).replace('{town}', defeat.town)}}</p>
+  }
   <small *ngIf="townSaveError()" class="town-save-error">{{townSaveError()}}</small>
-  <ng-container *ngIf="isTown();else grindContext"><app-vendor-panel></app-vendor-panel></ng-container>
+  <ng-container *ngIf="isTown();else grindContext"><app-vendor-panel /></ng-container>
   <ng-template #grindContext>
+    @if (earlyHunt()) {
+      <p class="hunt-context">{{locale.t('Your character hunts automatically, even with the browser closed, while food lasts.')}}</p>
+    }
     <app-shared-battle-panel *ngIf="sharedBattleActive(); else legacyBattle" />
     <ng-template #legacyBattle><ng-container *ngIf="battle.active() as b">
       <ng-container *ngIf="isSearching(b); else activeBattle">
@@ -55,7 +61,13 @@
         <div class="monster-skills" *ngIf="monsterSkills(b).length"><div class="section-label">SKILLS</div><div class="skill-icons"><div *ngFor="let skill of monsterSkills(b)" class="monster-skill-icon" tabindex="0" ><img [src]="skillIcon(skill)" [alt]="skill.name"><div class="item-tooltip skill-tooltip" role="tooltip"><app-skill-tooltip [skill]="skill" [rank]="skill.masteryRank || 1" /></div></div></div></div>
       </ng-template>
     </ng-container>
-    <div *ngIf="!battle.active()" class="idle-state"><strong>{{foodLabel()==='HUNGRY'?'HUNGRY':(character.character()?.travelIntent?'TRAVELING':(isGathering()?'Gathering...':'Searching for Monsters...'))}}</strong><small *ngIf="isGathering() && recentFleeNotice()">You fled an aggressive enemy.</small><small *ngIf="foodLabel()!=='HUNGRY'">Waiting for the authoritative encounter queue.</small></div>
+    @if (!battle.active()) {
+      @if (character.character()?.hungry && !character.character()?.travelIntent) {
+        <app-hunger-help />
+      } @else {
+        <div class="idle-state"><strong>{{locale.t(character.character()?.travelIntent ? 'Traveling…' : isGathering() ? 'Gathering…' : 'Searching for monsters…')}}</strong><small *ngIf="isGathering() && recentFleeNotice()">You fled an aggressive enemy.</small></div>
+      }
+    }
     </ng-template>
     <div class="session-drops">
       <div class="section-label">SESSION LOOT</div>

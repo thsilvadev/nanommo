@@ -1,3 +1,7 @@
+import { FirstTripHintComponent } from './first-trip-hint.component';
+import { HungerHelpComponent } from './hunger-help.component';
+import { FirstTrip, FIRST_HUNT_MAP, confirmedDeparture, firstTripHint } from './first-trip';
+import { GamePreloadService } from './game-preload.service';
 import { EmblemIconComponent } from '../../shared/emblem-icon.component';
 import { ItemIllustrationComponent } from '../../shared/item-illustration.component';
 import { SkillTooltipComponent } from '../../shared/skill-tooltip.component';
@@ -56,6 +60,7 @@ import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkD
 
 @Component({ selector: 'app-character-summary', standalone: true, imports: [EmblemIconComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
 export class CharacterSummary implements OnDestroy {
+  readonly locale = inject(LocaleService);
   readonly actions=inject(CombatActionsStore);
   readonly timers = inject(CombatTimersService);
   readonly party = inject(PartyStore);
@@ -172,8 +177,46 @@ export class CharacterSummary implements OnDestroy {
   go(p: string) { void this.router.navigateByUrl(p) } equipped(slot: string) { return this.inventory.equipment().find(x => x.slot === slot) } canEnterEquipmentSlot(slot: string, drag: CdkDrag) { if(this.actions.isSlotBusy(slot))return false; const data: any = drag?.data; if (data?.source !== 'inventory') return false; const item: any = this.catalog.item(data.itemId); return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } itemIcon(slot: string, fallback: string) { const e = this.equipped(slot); return e ? this.catalog.itemIcon(e.itemId) : fallback } slotDropId(slot: string) { return `character-slot-${slot}` } isSlotFocused(slot: string) { const id = this.inventory.draggedItemId(); const item: any = id ? this.catalog.item(id) : null; return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } onEquipmentDragStart(itemId: string) { this.inventory.beginDrag(itemId); document.dispatchEvent(new Event('nm:drag-start')) } onEquipmentDragEnd() { this.inventory.endDrag(); document.dispatchEvent(new Event('nm:drag-end')) } equipDragData(slot: string, it: any) { return { source: 'equipment', slot, ...it } } async dropEquipment(slot: string, ev: CdkDragDrop<any>) { const data = ev.item.data; try { if (data?.source === 'inventory') { await this.inventory.equip(slot, data.itemId, data.id) } } catch { } finally { this.inventory.endDrag() } } async unequip(slot: string) { if(this.actions.isSlotBusy(slot))return; try { await this.inventory.unequip(slot) } catch { } } ngOnDestroy() { clearInterval(this.townTimer) }
 }
 
-@Component({ selector: 'app-map-board', standalone: true, imports: [CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent], templateUrl: './map-board.html', styleUrl: './map-board.css' })
+@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent], templateUrl: './map-board.html', styleUrl: './map-board.css' })
 export class MapBoard implements OnDestroy, AfterViewInit {
+  private readonly firstTrip = inject(FirstTrip);
+  private readonly preload = inject(GamePreloadService);
+  private readonly tripWaited = signal(false);
+  readonly firstHuntMap = FIRST_HUNT_MAP;
+  readonly departureNeedsFood = signal(false);
+  readonly returnedHungry = computed(() => {
+    const character = this.character.character();
+    const resolved = this.battle.lastResolved();
+    return !!character?.hungry && character.status === 'town' && resolved?.outcome === 'win'
+      && resolved.characterAfter?.id === character.id && resolved.characterAfter.hungry
+      && resolved.characterAfter.status === 'town' && resolved.characterAfter.currentMapId === character.currentMapId;
+  });
+
+  private readonly tripCandidate = computed(() => {
+    const c = this.character.character();
+    return !!c && c.currentMapId === TOWN_MAP_ID && !c.travelIntent && !c.pendingMapTransition
+      && this.firstTrip.eligible(c.id, c.level === 1 && (c.discoveredMapIds ?? []).every(id => id === TOWN_MAP_ID));
+  });
+  readonly tripHint = computed(() => {
+    const eligible = this.tripCandidate() && this.partyCanTravel() && !this.gmTeleport.enabled();
+    const ready = this.preload.ready();
+    if (!eligible || !ready) return null;
+    const choice = this.viewMode();
+    return firstTripHint({
+      eligible, ready, choice,
+      busy: (choice === 'town' && !!this.vendor.selectedNpcId()) || !!this.vendor.modal() || this.returnedHungry()
+        || (this.departureNeedsFood() && !!this.character.character()?.hungry),
+      waited: this.tripWaited(),
+    });
+  });
+  finishTripHint() {
+    const id = this.character.character()?.id;
+    if (id) this.firstTrip.finish(id);
+  }
+  readonly npcOptions = computed(() => this.vendor.availableQuestNotifications()
+    .filter(quest => !this.notifications.hasAcknowledged('quest:' + quest.id))
+    .map(quest => quest.giverNpcId));
+
   readonly party = inject(PartyStore);
   readonly gmTeleport = inject(GmTeleportStore);
   // ---- Town scene (map | house toggle) ----
@@ -207,7 +250,36 @@ export class MapBoard implements OnDestroy, AfterViewInit {
   /** A manual map/town choice only lasts while the character stays on that map: arriving anywhere forgets it. */
   forgetViewChoiceOnMapChange(previousMapId: string | null | undefined, nextMapId: string | null | undefined) { if (previousMapId !== nextMapId) this.worldView.townChoice.set(null); }
   private viewChoiceMapId: string | null | undefined = undefined;
-  setViewMode(mode: MapViewMode) { const mapId = this.character.character()?.currentMapId; if (mapId) this.worldView.townChoice.set({ mapId, mode }); }
+  setViewMode(mode: MapViewMode) {
+    const mapId = this.character.character()?.currentMapId;
+    if (!mapId) return;
+    this.worldView.townChoice.set({ mapId, mode });
+    if (mode !== 'map' || this.tripHint() !== 'destination') return;
+    const tile = this.maps.find(map => map.id === FIRST_HUNT_MAP);
+    if (!tile) return;
+    const z = this.zoom();
+    const x = this.gridColumn(tile) * 153 + 76.5;
+    const y = this.gridRow(tile) * 153 + 76.5;
+    const inFrame = (x - this.cameraX()) * z >= 32 && (x - this.cameraX()) * z <= this.viewportWidth - 32
+      && (y - this.cameraY()) * z >= 32 && (y - this.cameraY()) * z <= this.viewportHeight - 32;
+    if (inFrame) return;
+    const position = this.clampCamera(x - this.viewportWidth / z / 2, y - this.viewportHeight / z / 2, z);
+    this.cameraX.set(position.x);
+    this.cameraY.set(position.y);
+  }
+  tripHintAnchor() {
+    const tile = this.maps.find(map => map.id === FIRST_HUNT_MAP);
+    if (!tile || this.viewportHeight < 155 || this.viewportWidth < 265) return null;
+    const z = this.zoom();
+    const x = (this.gridColumn(tile) * 153 - this.cameraX()) * z;
+    const y = (this.gridRow(tile) * 153 - this.cameraY()) * z;
+    const below = y + 153 * z + 8;
+    if (x < -153 * z || x > this.viewportWidth || y < -153 * z || y > this.viewportHeight) return null;
+    return {
+      left: Math.max(8, Math.min(x, this.viewportWidth - 232)),
+      top: below < this.viewportHeight - 80 ? Math.max(8, below) : Math.max(8, y - 80),
+    };
+  }
   /** Clicked in the scene: the scene also walks the character up to the NPC (which wakes it from /sleep). */
   onTownNpcSelected(npcId: string) {
     this.vendor.selectNpc(npcId);
@@ -239,6 +311,12 @@ export class MapBoard implements OnDestroy, AfterViewInit {
   @ViewChild('world') worldElement?: ElementRef<HTMLElement>;
   private readonly worldWidth=2295; private readonly worldHeight=1989; private viewportWidth=0; private viewportHeight=0; private viewportResizeObserver:ResizeObserver|null=null; private readonly zoomMin=.5; private readonly zoomMax=1;
   constructor() {
+    effect(onCleanup => {
+      if (!this.preload.ready() || !this.tripCandidate() || this.viewMode() !== 'town'
+        || this.vendor.selectedNpcId() || this.vendor.modal() || !this.partyCanTravel() || this.gmTeleport.enabled()) return;
+      const timeout = setTimeout(() => this.tripWaited.set(true), 2500);
+      onCleanup(() => { clearTimeout(timeout); this.tripWaited.set(false); });
+    }, { allowSignalWrites: true });
     // lastResolved is a retained store snapshot; don't replay an old FLEE toast
     // merely because Grind was mounted again after navigation.
     this.lastFleeNoticeEntryId=this.battle.lastResolved()?.entryId??null;
@@ -264,6 +342,8 @@ export class MapBoard implements OnDestroy, AfterViewInit {
       const mapId=this.character.character()?.currentMapId;
       if(mapId===undefined)return;
       if(this.viewChoiceMapId!==undefined)this.forgetViewChoiceOnMapChange(this.viewChoiceMapId,mapId);
+      const id = this.character.character()?.id;
+      if (id && this.viewChoiceMapId === TOWN_MAP_ID && mapId !== TOWN_MAP_ID) this.firstTrip.finish(id);
       this.viewChoiceMapId=mapId;
     }, { allowSignalWrites: true });
     // The tile tooltip lives on <body>; leaving the map view (e.g. arriving in a town) removes the
@@ -590,6 +670,8 @@ export class MapBoard implements OnDestroy, AfterViewInit {
     if(!gmTeleport&&this.party.party() && id===current.savedTownMapId && id!==current.currentMapId){void this.party.teleport();return;}
     if(current.currentMapId===id&&!current.pendingMapTransition&&!current.travelIntent)return;
     this.error.set(null);
+    this.departureNeedsFood.set(false);
+    const finishingTrip = !gmTeleport && (current.currentMapId === TOWN_MAP_ID && id !== TOWN_MAP_ID) && this.tripCandidate();
     const requestSequence=++this.mapRequestSequence;
     this.latestMapRequestSequence=requestSequence;
     const previousIntentAt=Date.parse(String(current.pendingMapTransition?.requestedAt??''))||0;
@@ -636,6 +718,10 @@ export class MapBoard implements OnDestroy, AfterViewInit {
         // through the signal effect. Arrival is keyed only by currentMapId and is atomic
         // across Town/Grind/any future location type.
         const acceptedCharacter=this.character.character();
+        if (finishingTrip && acceptedCharacter?.id === current.id) {
+          if (confirmedDeparture(acceptedCharacter, origin)) this.firstTrip.finish(current.id);
+          else if (acceptedCharacter.hungry && this.party.party()) this.departureNeedsFood.set(true);
+        }
         if(acceptedCharacter)this.reconcileDestinationPreview(acceptedCharacter);
         if(result?.deferred||this.mapTransitionPending()){
           // Keep polling only if there is still an active preview. If a newer state
@@ -658,7 +744,7 @@ export class MapBoard implements OnDestroy, AfterViewInit {
           try{await this.socket.emit('map:syncPresence',{mapId:acceptedDestination})}catch{}
         }
       },
-      error:e=>{if(requestSequence===this.latestMapRequestSequence){const message=String(e?.error?.message??'Map entry rejected by server');this.error.set(message.startsWith('Town Guard:')?'':message);this.finishDestinationPreview();if(gmTeleport&&e?.status===403)void this.gmTeleport.refreshFor(current.id);}}
+      error:e=>{if(requestSequence===this.latestMapRequestSequence){const message=String(e?.error?.message??'Map entry rejected by server');const hungry = message.startsWith('Town Guard:');this.departureNeedsFood.set(hungry);if(hungry)void this.character.load();this.error.set(hungry?'':message);this.finishDestinationPreview();if(gmTeleport&&e?.status===403)void this.gmTeleport.refreshFor(current.id);}}
     });
   }
   /**
@@ -1261,7 +1347,7 @@ export class VendorPanel implements OnDestroy {
 @Component({ selector: 'app-battle-progress', standalone: true, imports: [CommonModule], templateUrl: './battle-progress.html', styleUrl: './battle-progress.css' })
 export class BattleProgress { @Input() entry!: any; readonly now = inject(UiClockService).now; progress() { const s = Date.parse(this.entry.startAt), e = Date.parse(this.entry.endAt); return Math.max(0, Math.min(100, (this.now() - s) / Math.max(1, e - s) * 100)) } remaining() { const sec = Math.max(0, Math.ceil((Date.parse(this.entry.endAt) - this.now()) / 1000)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') } }
 
-@Component({ selector: 'app-grind-info', standalone: true, imports: [SkillTooltipComponent, CommonModule, CdkTrapFocus, CombatTimersComponent, BattleProgress, VendorPanel, TooltipPositionDirective, BattleHitFeedbackDirective, SharedBattlePanelComponent, FollowLogDirective, CombatantPortraitComponent, CombatantDetailsComponent, MonsterViewerComponent, CharacterViewerComponent], templateUrl: './grind-info.html', styleUrl: './grind-info.css', styles:[`.foe-mana{height:8px;background:#10131c;border:1px solid #294c70;margin-top:3px}.foe-mana i{display:block;height:100%;background:#3e91df}.mana-label{margin-top:5px}.status-icons,.skill-icons{display:flex;gap:5px;flex-wrap:wrap}.status-icon,.monster-skill-icon{position:relative;width:34px;height:34px;display:grid;place-items:center}.status-icon img,.monster-skill-icon img{width:30px;height:30px;object-fit:contain}.status-icon .status-tooltip,.monster-skill-icon .skill-tooltip{display:none;position:absolute;z-index:100;bottom:calc(100% + 7px);left:0;min-width:180px;max-width:260px;padding:8px;background:#120d09;border:1px solid #80613a;box-shadow:0 4px 14px #000;color:#c9b79a;white-space:normal;pointer-events:none;text-align:left}.monster-skill-icon:hover .skill-tooltip,.monster-skill-icon:focus .skill-tooltip,.monster-skill-icon:focus-within .skill-tooltip{display:flex;flex-direction:column;gap:4px}.status-tooltip strong,.skill-tooltip b{color:#e1cfad;font:15px Georgia}.status-tooltip small,.skill-tooltip small{font:12px Arial;line-height:1.3}.status-icon b{position:absolute;right:-3px;bottom:-3px;font-size:10px}`] })
+@Component({ selector: 'app-grind-info', standalone: true, imports: [HungerHelpComponent, SkillTooltipComponent, CommonModule, CdkTrapFocus, CombatTimersComponent, BattleProgress, VendorPanel, TooltipPositionDirective, BattleHitFeedbackDirective, SharedBattlePanelComponent, FollowLogDirective, CombatantPortraitComponent, CombatantDetailsComponent, MonsterViewerComponent, CharacterViewerComponent], templateUrl: './grind-info.html', styleUrl: './grind-info.css', styles:[`.foe-mana{height:8px;background:#10131c;border:1px solid #294c70;margin-top:3px}.foe-mana i{display:block;height:100%;background:#3e91df}.mana-label{margin-top:5px}.status-icons,.skill-icons{display:flex;gap:5px;flex-wrap:wrap}.status-icon,.monster-skill-icon{position:relative;width:34px;height:34px;display:grid;place-items:center}.status-icon img,.monster-skill-icon img{width:30px;height:30px;object-fit:contain}.status-icon .status-tooltip,.monster-skill-icon .skill-tooltip{display:none;position:absolute;z-index:100;bottom:calc(100% + 7px);left:0;min-width:180px;max-width:260px;padding:8px;background:#120d09;border:1px solid #80613a;box-shadow:0 4px 14px #000;color:#c9b79a;white-space:normal;pointer-events:none;text-align:left}.monster-skill-icon:hover .skill-tooltip,.monster-skill-icon:focus .skill-tooltip,.monster-skill-icon:focus-within .skill-tooltip{display:flex;flex-direction:column;gap:4px}.status-tooltip strong,.skill-tooltip b{color:#e1cfad;font:15px Georgia}.status-tooltip small,.skill-tooltip small{font:12px Arial;line-height:1.3}.status-icon b{position:absolute;right:-3px;bottom:-3px;font-size:10px}`] })
 export class GrindInfo {
   readonly timers = inject(CombatTimersService);
   readonly party = inject(PartyStore);
@@ -1298,6 +1384,18 @@ export class GrindInfo {
     catch(error:any){this.townSaveError.set(error?.error?.message??'Unable to save this Town');}
     finally{this.savingTown.set(false);}
   }
+
+  readonly recentDefeat = computed(() => {
+    const death = this.battle.death()?.deathLog;
+    if (!death?.respawnTownId || death.xpLoss === undefined) return null;
+    if (death.respawnTownId !== this.character.character()?.currentMapId || this.now() - Date.parse(death.timestamp) > 20_000) return null;
+    return { xp: death.xpLoss, town: this.catalog.maps().find(map => map.id === death.respawnTownId)?.name ?? this.locale.t('Saved town') };
+  });
+
+  readonly earlyHunt = computed(() => {
+    const c = this.character.character();
+    return c?.currentMapId === FIRST_HUNT_MAP && c.level === 1 && c.lastGrindStance !== 'gathering' && !this.battle.lastResolved();
+  });
 
   stateLabel() { const b = this.battle.active(); if (this.battle.state() === 'reconnecting') return 'RECONNECTING'; if (b && this.isSearching(b)) return 'SEARCHING'; return b ? 'ACTIVE' : 'IDLE' }
   isSearching(entry: any) { return Date.now() < Date.parse(entry.startAt) }
