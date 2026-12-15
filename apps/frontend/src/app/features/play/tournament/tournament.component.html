@@ -175,6 +175,10 @@
         </div>
       }
     </div>
+    @if (state?.phase === 'preparation' && state.roster && state.deadline && !state.match) {
+      <app-tournament-showcase side="left" [roster]="state.roster" [colors]="colors" [deadline]="state.deadline" [clock]="serverClock" />
+      <app-tournament-showcase side="right" [roster]="state.roster" [colors]="colors" [deadline]="state.deadline" [clock]="serverClock" />
+    }
     <app-idle-chat *ngIf="state?.enabled" class="arena-chat" />
   </div>
   }
