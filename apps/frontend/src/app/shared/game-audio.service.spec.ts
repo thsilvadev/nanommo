@@ -50,8 +50,62 @@ describe('GameAudioService battle event routing', () => {
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'fire_blast', target: 'monster', damage: 20 }, entry);
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'light_wisp', target: 'monster', damage: 20 }, entry);
     expect(audio.play).toHaveBeenCalledWith('fire_hit_1');
-    expect(audio.play).toHaveBeenCalledWith('fire_hit_2');
+    expect(audio.play).toHaveBeenCalledWith('fire_blast_impact');
     expect(audio.play).toHaveBeenCalledWith('light_hit_1');
+  });
+
+  describe('skill sounds', () => {
+    const entry = { log: { header: { characterSnapshot: { equippedWeaponTypes: ['sword'] } } } };
+    const skill = (skillId: string, extra: Record<string, unknown> = {}) =>
+      (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId, target: 'monster', hit: true, damage: 30, ...extra }, entry);
+
+    it('plays a skill its own sound instead of the weapon hit', () => {
+      skill('power_strike');
+      expect(audio.play).toHaveBeenCalledOnceWith('power_strike');
+    });
+
+    it('plays self and ally skills too (War Cry, Magic Barrier), whatever the target', () => {
+      skill('war_cry', { target: 'character', damage: 0 });
+      skill('magic_barrier', { target: 'ally', damage: 0 });
+      expect(audio.play).toHaveBeenCalledWith('war_cry');
+      expect(audio.play).toHaveBeenCalledWith('magic_barrier');
+    });
+
+    it('layers a whoosh and an impact for Heavy Swing, an arrow release and hit for Violent Shot', () => {
+      jasmine.clock().install();
+      try {
+        skill('heavy_swing');
+        expect(audio.play).toHaveBeenCalledOnceWith('heavy_swing_whoosh');
+        jasmine.clock().tick(120);
+        expect(audio.play).toHaveBeenCalledWith('heavy_swing_impact');
+        skill('violent_shot');
+        expect(audio.play).toHaveBeenCalledWith('violent_shot_release');
+        jasmine.clock().tick(250);
+        expect(audio.play).toHaveBeenCalledWith('violent_shot_hit');
+      } finally { jasmine.clock().uninstall(); }
+    });
+
+    it('plays an area skill once even when it reports one event per foe', () => {
+      for (let i = 0; i < 3; i++) skill('war_cry');
+      expect(audio.play).toHaveBeenCalledOnceWith('war_cry');
+    });
+
+    it('stays silent when Blink Strike finds no free cell', () => {
+      skill('blinkstrike', { hit: false, damage: 0, reason: 'blink_blocked' });
+      expect(audio.play).not.toHaveBeenCalled();
+    });
+
+    it('plays the Burn sound once when one blast burns several fighters at the same moment', () => {
+      audio.setTournamentEffectsActive(true);
+      for (let i = 0; i < 4; i++) audio.playTournamentEvent({ action: 'status_apply', payload: { type: 'status', statusId: 'burn', sourceSkillId: 'fire_blast' } }, []);
+      expect(audio.play).toHaveBeenCalledOnceWith('burn');
+    });
+
+    it('maps every approved skill sound to a shipped file', () => {
+      const names = ['power_strike', 'heavy_swing_whoosh', 'heavy_swing_impact', 'blinkstrike', 'violent_shot_release', 'violent_shot_hit',
+        'fire_blast_impact', 'fire_blast_explosion', 'light_of_heaven', 'wisp_flow', 'war_cry', 'magic_barrier', 'burn'];
+      for (const name of names) expect((audio as any).fileName(name)).toBe(`tournament/skills/${name}.webm`);
+    });
   });
 
   it('a Double Strike plays one dagger hit per blow', () => {
@@ -79,11 +133,15 @@ describe('GameAudioService battle event routing', () => {
     expect(play.calls.mostRecent().args[0].damageComponents).toEqual([21, 19]);
   });
 
-  it('plays the heal sound for Light of Heaven on any target', () => {
+  it('plays the Light of Heaven sound on any target', () => {
     const entry = { log: { header: { characterSnapshot: { equippedWeaponTypes: ['rod'] } } } };
-    for (const target of ['character', 'monster']) (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'light_of_heaven', target, damage: 0 }, entry);
-    (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'light_of_heaven', target: 'monster', damage: 120 }, entry);
-    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['heal'], ['heal'], ['heal']]);
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(1_000_000));
+    try {
+      for (const target of ['character', 'monster']) { (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'light_of_heaven', target, damage: 0 }, entry); jasmine.clock().tick(1000); }
+      (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'light_of_heaven', target: 'monster', damage: 120 }, entry);
+      expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['light_of_heaven'], ['light_of_heaven'], ['light_of_heaven']]);
+    } finally { jasmine.clock().uninstall(); }
   });
 
   it('plays poison sounds for poison application and damage events', () => {
