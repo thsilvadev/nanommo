@@ -1,3 +1,20 @@
+### Espetáculo do torneio, pacote E: espada de duas mãos e desfile da preparação — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-E-characters.md`.
+
+- **Espada de duas mãos:** segurada com as duas mãos na cintura, do lado oposto à mão dominante (destro à esquerda, canhoto à direita), com a lâmina arrastando no chão, parado ou andando. O ataque é um golpe diagonal de baixo para cima. Vale no retrato, na arena e na cidade; morto, atordoado, ajoelhado, coletando ou dançando, a pose sai.
+- **Desfile na preparação:** nas duas caixas ao lado do chat (telas com 1100 px ou mais), 20 lutadores de cada lado, 10 s cada (esquerda: os 4 primeiros times; direita: os 4 últimos), com nome, time, ícone da arma e contador.
+  - Aliados aparecem com o equipamento real; adversários aparecem sem armadura, com a arma comum da maestria principal.
+  - Rotinas de pré-luta por arma: lâminas afiam ajoelhadas e treinam golpes; cajados e varas "aquecem" conjurando; arcos testam o tiro; quem não tem arma dança.
+- **Sons (pacote D):** pasta de candidatos para aprovação em `~/Documents/Projetos/nanommo-sons-candidatos/` (fora do repositório, com LEIAME); nada ligado ainda.
+
+Validação:
+- Karma com WebGL por software (SwiftShader, config temporária em `.superpowers/karma-gl.conf.js`, porque o ChromeHeadless padrão daqui não cria contexto WebGL): character-viewer + town-scene + arena 561/561, torneio 22/22.
+- Specs novas: `greatsword-pose`, a espada no rig (destro e canhoto), `prep-showcase`, `tournament-showcase`.
+- Build de produção ok.
+- Screenshot de preview da espada no estádio conferida: as duas mãos na cintura e a ponta no chão.
+- **Sem olhar no jogo** para o desfile (Docker parado): o tamanho e a posição das caixas só foram verificados por spec.
+
 ### Espetáculo do torneio, pacote C (parte 1): câmera dirigida e noite com tochas — 2026-12-15
 
 Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-C1-camera-night.md`.
