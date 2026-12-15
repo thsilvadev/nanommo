@@ -232,6 +232,30 @@ describe('ArenaSceneComponent', () => {
     fixture.destroy();
   });
 
+  it('a spectator sees speech bubbles over the fighters, kept inside the stage, and gone when they end', async () => {
+    let speech: Array<{ id: string; actorId: string; text: string; kind: 'line' | 'chat' }> = [
+      { id: 'l1', actorId: 'char-self', text: 'For glory!!', kind: 'line' },
+      { id: 'c1', actorId: 'monster:mon_mutantbee:0', text: 'gg everyone', kind: 'chat' },
+      { id: 'x1', actorId: 'nobody', text: 'unseen', kind: 'line' },
+    ];
+    const frame = { region: 'green_grounds', visuals: new Map(), scene: { phase: 'battle', battleId: 'm', scroll: 0, fade: 0, hud: false, origin: 0, frame: { actors: [], feedback: [], vfx: [] } } } as any;
+    const fixture = await mount(true, { now: () => now, frame: () => frame, speech: () => speech });
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.display = 'block'; host.style.position = 'relative'; host.style.width = '560px'; host.style.height = '400px';
+    source!(now);
+    fixture.componentInstance.refreshHud();
+    const bubbles = Array.from(host.querySelectorAll('.arena-speech')) as HTMLElement[];
+    expect(bubbles.map((b) => b.textContent)).toEqual(['For glory!!', 'gg everyone']);
+    expect(bubbles[1].classList).toContain('arena-speech--chat');
+    expect(bubbles[0].classList).not.toContain('arena-speech--chat');
+    expect(bubbles[0].style.left).toBe("112px");
+    expect(parseFloat(bubbles[1].style.left)).toBe(560 - 112);
+    speech = [speech[1]];
+    fixture.componentInstance.refreshHud();
+    expect(Array.from(host.querySelectorAll('.arena-speech')).map((b) => b.textContent)).toEqual(['gg everyone']);
+    fixture.destroy();
+  });
+
   it('a click on a fighter follows it; choosing "follow character" starts on my own character', async () => {
     const fixture = await mount();
     const component = fixture.componentInstance;

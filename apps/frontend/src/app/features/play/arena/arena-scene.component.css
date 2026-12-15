@@ -31,3 +31,13 @@ app-arena-scene .arena-name-text { min-width:0; white-space:nowrap; overflow:hid
 app-arena-scene .arena-camera-selector { position: absolute; z-index: 6; bottom: 10px; left: 10px; }
 /* Numbers on the right of a crowded fighter arc to the right (see arena-number-layout). */
 app-arena-scene .arena-number--mirror { --damage-x-start: 14px; --damage-x-mid: 32px; --damage-x-late: 46px; --damage-x-end: 64px; }
+
+/* Speech bubbles (tournament): a fighter's line, or its owner's chat message. */
+app-arena-scene .arena-speech { position: absolute; transform: translate(-50%, -100%); z-index: 3; width: max-content; max-width: 168px; padding: 4px 8px; border-radius: 9px;
+  background: #fffaf0; color: #2a2116; border: 2px solid #2a2116; font: 700 12px/1.2 Arial, sans-serif; text-align: center;
+  overflow-wrap: anywhere; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); animation: arena-speech-in 160ms ease-out; }
+app-arena-scene .arena-speech::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-top-color: #2a2116; border-bottom: 0; }
+app-arena-scene .arena-speech--chat { max-width: 220px; background: #1d2433; color: #e9f1ff; border-color: #7cc4ff; font-weight: 400; text-align: left; border-radius: 6px; }
+app-arena-scene .arena-speech--chat::after { border-top-color: #7cc4ff; }
+@keyframes arena-speech-in { from { opacity: 0; transform: translate(-50%, -80%) scale(0.85); } to { opacity: 1; transform: translate(-50%, -100%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { app-arena-scene .arena-speech { animation: none; } }
