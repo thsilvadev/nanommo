@@ -20,7 +20,15 @@ Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push). De
 - **Desfile da preparação:** todos com equipamento. Os adversários mostram o equipamento do sorteio, exposto pela API só como slot e item.
 - **Ícone de punho fechado** para "Desarmado".
 - **Maestria:** o jogador luta com a maestria do grind (`weapon_proficiencies.skillRanks`), sem sorteio. Os bots continuam com o sorteio. A regra vale a partir do próximo torneio (SPEC.md, adenda de 2026-12-15).
-- **Em aberto:** armadura dos bots (real, só visual ou nada).
+- **Bots:** só uma Scholar's Tunic base, além da arma.
+- **Timer:** contagem regressiva do tempo normal na arena, que passa a ser **240 s** (era 300). Depois aparece "Morte súbita" com o tempo extra. O amanhecer vai de 210 s a 240 s.
+- **Bombas na morte súbita** (regras do torneio v2; os raios ficam para a v1 e um próximo estágio):
+  - a primeira cai 1 s depois do início; as seguintes depois de 28, 14, 7, 4 e 2 s, e daí uma por segundo;
+  - cada uma pisca 3 s e dá 350 de dano puro em 3×3, em todos;
+  - os atingidos são empurrados 2 casas;
+  - som novo a pesquisar, com aprovação do usuário.
+- **Card do lutador:** coluna "Gear influence" com os atributos sorteados do equipamento que o torneio reserva.
+- Plano: `docs/superpowers/plans/2026-12-15-arena-polish.md` (13 tarefas).
 
 Validação: nenhuma (só documentação). Nenhuma migração, push ou deploy.
 

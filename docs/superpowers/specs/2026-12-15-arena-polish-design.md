@@ -10,7 +10,7 @@ O usuário gostou da arena do torneio e quer fechar o acabamento: a pose e o gol
 **Não é objetivo:** mexer em regras de combate, no servidor ou nas animações de outras armas.
 **Anti-objetivo:** qualquer coisa na área de luta que esconda ou atravesse lutadores (por isso as tochas não vão para o meio dos quadrantes).
 
-Mais três itens pedidos depois, na mesma conversa: equipamento no desfile da preparação (9), ícone de "Desarmado" (10) e maestria do grind no torneio, sem sorteio (11).
+Itens pedidos depois, na mesma conversa: equipamento no desfile (9), ícone de "Desarmado" (10), maestria do grind (11), túnica dos bots (12), timer e amanhecer (13), bombas na morte súbita (14) e "Gear influence" no card (15).
 
 ## Os itens
 
@@ -34,7 +34,7 @@ Evidência: vídeo do usuário (BOT Carter 3, 2,1 s / 8,7 s): na espera as duas 
 
 ### 3. Entardecer mais longo e noite iluminada (`stadium-daylight.ts`, `stadium-torches.ts`, `tournament-stadium.ts`)
 
-- Dia até 90 s; o sol se põe de **90 s a 150 s**; noite aos 150 s, e as tochas acendem a partir daí (a mesma sequência de hoje, só que mais tarde).
+- Dia até 90 s; o sol se põe de **90 s a 150 s**; noite aos 150 s, e as tochas acendem a partir daí (a mesma sequência de hoje, só que mais tarde). O amanhecer está no item 13.
 - **Tochas** (luz quente): ficam na borda do ringue, nos 4 cantos e no meio das bordas de trás, da esquerda e da direita. A borda da frente fica livre por causa da câmera. As 2 do portão continuam. As posições acompanham o ringue menor (item 7), e as luzes quentes de ponto continuam nos 4 cantos.
 - **Lua** (luz fria): a luz de cima à noite vem da lua. A luz direcional da cena passa a ser o luar à noite, fria, mais forte que hoje e vinda de onde a lua está, com intensidade ajustada para os lutadores ficarem legíveis no centro. A lua aparece no céu do fundo, atrás do portão: um disco grande e brilhante com halo, que nasce durante o entardecer e fica nítida à noite.
 - **Minha decisão:** a lua é desenhada no shader do domo do céu (`arenaSkyDome`), com direção e brilho como uniforms, em vez de um objeto separado. Assim ela fica sempre atrás de tudo e não custa mais uma chamada de desenho.
@@ -81,7 +81,7 @@ Hoje o desfile mostra os aliados com o equipamento real e os adversários **sem 
 - **Aliados:** o equipamento ao vivo, como hoje.
 - **Adversários:** o equipamento que o lutador tinha **no sorteio**, ou seja, o `gear` do roster no momento do sorteio (o setup salvo do torneio anterior ou, sem ele, o equipado no grind). Vale mesmo que ele ainda não tenha travado. Mudanças feitas durante a preparação continuam secretas até o fim dela.
 - **Minha decisão:** a API passa a mandar, na preparação, um campo `showcaseGear` só com `slot` e `itemId` (sem `instanceData`, atributos, maestria ou cortesia), gravado no roster no sorteio e nunca atualizado depois. O desfile usa `gear` quando existir (aliados) e `showcaseGear` nos outros casos. A arma comum da maestria principal fica só como último recurso.
-- **Bots:** hoje os bots têm só a arma (`BOT_WEAPONS`), então continuariam sem armadura. Ver a pergunta em aberto abaixo.
+- **Bots:** ver o item 12.
 
 ### 10. Ícone de "Desarmado"
 
@@ -93,7 +93,7 @@ Hoje o desfile mostra os aliados com o equipamento real e os adversários **sem 
 Hoje, no sorteio, `rollTournamentMastery` redistribui ao acaso os pontos de cada categoria, inclusive os não gastos (regra do `2026-12-12-tournament-alpha-design.md`, §"Immediately after selection…").
 
 - **Novo:** o jogador luta com a maestria que tem no grind. Por categoria, `level` e `ranks` vêm de `weapon_proficiencies` (`level`, `skillRanks`). Pontos não gastos no grind continuam não gastos no torneio.
-- Só valem ranks de nós que ainda existem no catálogo e não estão ocultos nem descontinuados. Usar o mesmo filtro do snapshot de batalha do grind, para não haver duas regras.
+- A regra é a do snapshot de batalha do grind (`battle.service.ts`), para não haver duas: só valem ranks de skills que ainda estão na árvore da categoria (`getSkillsForWeapon`), com `rank = floor(número)` e mínimo 0.
 - **Quando é lida (minha decisão):** no sorteio. Depois, de novo quando o jogador salva ou trava o preparo, e no fechamento da preparação para quem não travou. É o mesmo ritmo do equipamento: o que vale é a maestria do momento em que a build congela. Depois disso, ela fica congelada pelo torneio inteiro, inclusive nas defesas do campeão.
 - O alerta de Gambit (`gambitAlert`) e os Gambits padrão (`fighterDefaultGambits`) passam a usar essa maestria. Uma skill que o jogador não aprendeu no grind gera alerta.
 - **Bots:** não têm grind, então continuam com a maestria sorteada com semente (nível 10 na categoria da arma), igual a hoje.
@@ -101,12 +101,39 @@ Hoje, no sorteio, `rollTournamentMastery` redistribui ao acaso os pontos de cada
 - Torneios já sorteados não mudam: a regra vale a partir do próximo sorteio.
 - Sem migration: a coluna `skillRanks` já existe.
 
-## Pergunta em aberto
+### 12. Armadura dos bots
 
-- **Armadura dos bots.** São 45 de 50 lutadores e só têm arma, então no desfile e na arena continuariam sem roupa. As opções:
-  - **(a)** dar a cada bot um conjunto de armadura de verdade, escolhido com semente e coerente com a arma. Muda o combate dos bots, que ficam mais fortes.
-  - **(b)** dar só a aparência de armadura, sem efeito em combate. A arena e o desfile ficam iguais, mas o card mostra um equipamento que não conta.
-  - **(c)** deixar como está.
+- Cada bot recebe só uma **Scholar's Tunic** (`equip_body_magic_t1`), base, sem atributo sorteado, sem bota e sem capacete. Isso foi decidido pelo usuário (no catálogo não existe túnica tier 0; esta é a túnica mais fraca).
+- A túnica entra no `gear` de verdade do bot. Aparece no desfile, na arena e no card. O único efeito em combate é o da própria peça, porque os bônus fixos são zerados nos clones do torneio.
+- Vale a partir do próximo sorteio.
+
+### 13. Timer do tempo normal e amanhecer
+
+- **Tempo normal: 240 s** (era 300 s). Ao fim dele começa a morte súbita.
+- Um timer no alto da arena faz a contagem regressiva do tempo normal (4:00 → 0:00), pelo relógio da batalha, igual para todos os espectadores. Ao zerar, vira **"Morte súbita"** / **"Sudden death"** em vermelho, contando o tempo extra (+0:12).
+- Relógio da luz: dia até 90 s, pôr do sol de 90 s a 150 s, noite de 150 s a 210 s, **amanhecer de 210 s a 240 s** e dia pleno na morte súbita. Ao amanhecer, as tochas se apagam (na ordem inversa) e a lua some.
+
+### 14. Bombas da plateia na morte súbita (motor, `group-simulator.ts`)
+
+- Valem só para partidas novas, com `tournamentRulesVersion: 2`. Com a versão 1 (replays e partidas antigas) continuam os raios aos 300 s, sem mudança. **O código dos raios fica** para um próximo estágio.
+- **Ritmo:** a primeira bomba cai 1 s depois do início da morte súbita. As seguintes vêm depois de 28, 14, 7, 4, 2 e 1 s, e daí em diante uma por segundo, até a luta acabar. Em ticks de 500 ms.
+- **Onde cai:** numa casa sorteada entre as 100 da grade, pelo PRNG com semente (`seed + ':bomb:' + n`). As bombas podem se sobrepor.
+- **Explosão:** 3 s depois de pousar (6 ticks), 350 de dano **puro** em todos os vivos na área 3×3 centrada na bomba, aliados e adversários.
+- **Empurrão:** cada atingido é empurrado 2 casas em linha reta para longe do centro, diagonal incluída. Quem está na casa do centro vai numa direção sorteada com semente. Uma borda ou um lutador no caminho para o empurrão antes. O empurrão interrompe o cast, como os empurrões de hoje.
+- **Eventos:** `tournament_bomb_land` (casa e hora da explosão) e `tournament_bomb_explode` (dano por alvo e posições depois do empurrão). Os nomes finais ficam com quem implementa, mas precisam de receita em `vfx-recipes.ts` (regra do repositório). Os lutadores não desviam: os Gambits não mudam.
+- **Visual:**
+  - a bomba é jogada da arquibancada num arco até a casa e pisca em vermelho cada vez mais rápido por 3 s;
+  - a área 3×3 fica marcada no chão;
+  - a explosão usa o efeito de explosão do Fire Blast;
+  - a plateia reage com o "espanto".
+- **Som novo:** pesquisar sons de licença livre (preferência CC0; CC-BY só com crédito em `CREDITS.md`) para o pavio e a explosão. Seguir o processo do pacote D: candidatos numa pasta fora do repositório, aprovação do usuário, depois cortar e codificar com `tools/arena-assets/sounds/prepare-sounds.mjs`. Até a aprovação, nada é ligado.
+
+### 15. "Gear influence" no card do lutador (`tournament-unit-card`)
+
+- O espaço vazio à direita das linhas de ícones (equipamento, consumíveis, dieta e skills) passa a ter um bloco **"Gear influence:"** / **"Influência do equipamento:"**. Abaixo dele vem a lista dos atributos que o equipamento leva para o torneio, como `STR +12`, uma linha por atributo, só os que existem. Sem nenhum, mostra "—".
+- Esses números são os atributos sorteados de cada peça (`instanceData.rolledAttribute`/`rolledValue`), que viram pontos garantidos no pool de 490 (com o mesmo corte proporcional se passarem de 490). Os bônus fixos não contam, porque o torneio os zera.
+- **Minha decisão:** o servidor calcula, numa função pura compartilhada entre `tournamentActor` e a visão, e manda `gearInfluence` junto com `gear`, sob a mesma regra de visibilidade. Assim o card nunca diverge do que o combate usa.
+- Em telas estreitas, o bloco desce para baixo das linhas de ícones.
 
 ## Abordagens consideradas
 
