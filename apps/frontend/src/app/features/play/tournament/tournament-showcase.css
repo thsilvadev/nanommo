@@ -1,0 +1,16 @@
+:host { position:absolute; z-index:3; bottom:var(--inset); height:var(--chat-height);
+  width:calc((100% - min(620px, calc(100% - 2 * var(--wing) - 4 * var(--inset)))) / 2 - 2 * var(--inset)); display:none; }
+:host(.left) { left:var(--inset); }
+:host(.right) { right:var(--inset); }
+@media (min-width:1100px) { :host { display:block; } }
+.showcase { box-sizing:border-box; margin:0; height:100%; display:grid; grid-template-columns:minmax(120px, 42%) 1fr; align-items:end; gap:10px;
+  border:1px solid var(--team); background:linear-gradient(180deg, rgba(20,15,10,.55), rgba(20,15,10,.9)); padding:4px 10px 8px 4px; overflow:hidden; }
+.showcase-stage { height:100%; min-height:0; animation:showcase-in .7s ease-out; }
+@keyframes showcase-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+figcaption { display:grid; gap:4px; align-content:end; padding-bottom:6px; min-width:0; }
+.showcase-team { color:var(--team); font-size:.85rem; text-transform:uppercase; letter-spacing:.06em; }
+.showcase-name { font-size:1.15rem; color:#f4e6c8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.showcase-name.bot { color:#c9b78f; }
+.showcase-weapon { width:26px; height:26px; filter:drop-shadow(0 1px 1px #000); }
+.showcase-count { color:#9c8a69; font-size:.8rem; font-variant-numeric:tabular-nums; }
+@media (prefers-reduced-motion:reduce) { .showcase-stage { animation:none; } }

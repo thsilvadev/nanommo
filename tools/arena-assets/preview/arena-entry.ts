@@ -15,6 +15,7 @@ import { PARTY_V2_VIEW } from '../../../apps/frontend/src/app/features/play/aren
 const looks: Record<string, ArenaCharacterLook> = {
   archer: { sex: 'male', heightCm: 181, appearance: { ...defaultAppearance(), hair: 2, hairColor: 1, facialHair: 1 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', cape: 'equip_cape_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_bow_t1' }, refinement: null, mainHandType: 'bow', offHandType: null },
   knight: { sex: 'male', heightCm: 186, appearance: { ...defaultAppearance(), hair: 1 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', cape: 'equip_cape_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_sword_t3', offHand: 'equip_shield_t2' }, refinement: null, mainHandType: 'sword', offHandType: 'shield' },
+  berserker: { sex: 'male', heightCm: 184, appearance: { ...defaultAppearance(), hair: 4, hairColor: 2, facialHair: 2 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_greatsword_t1' }, refinement: null, mainHandType: 'greatsword', offHandType: null },
   mage: { sex: 'female', heightCm: 168, appearance: { ...defaultAppearance(), hair: 3, hairColor: 4 }, dominantHand: 'right', equipment: { head: 'equip_head_magic_t2', body: 'equip_body_magic_t2', mainHand: 'equip_staff_t2' }, refinement: null, mainHandType: 'staff', offHandType: null },
 };
 
@@ -96,7 +97,7 @@ function chainInput(now: number, prev: ArenaBattle, party: ArenaTimelineInput['p
 
 let runtime: ArenaRuntimeHandle | null = null;
 /** The tournament's stadium with two teams of five: standing at the start, or closed in on each other. */
-const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number }> = {
+const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string }> = {
   stadium: { zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_melee: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_left: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -70, pitchDeg: 14 },
@@ -104,6 +105,8 @@ const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: num
   stadium_high: { melee: true, focus: 'a2', zoom: 0.2, yawDeg: 25, pitchDeg: 55 },
   stadium_low: { melee: true, focus: 'a2', zoom: 0.5, yawDeg: 0, pitchDeg: 5 },
   stadium_close: { melee: true, focus: 'b3', zoom: 1, yawDeg: 20, pitchDeg: STADIUM_PITCH_DEG },
+  stadium_greatsword: { focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'berserker' },
+  stadium_greatsword_back: { focus: 'a0', zoom: 0.9, yawDeg: -150, pitchDeg: 10, look: 'berserker' },
   stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 105_000 },
   stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 132_000 },
   stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 132_000 },
@@ -120,7 +123,7 @@ async function shootStadium(name: string): Promise<object> {
       return { id, team: a ? 'a' as const : 'b' as const, name: `${a ? 'Purple' : 'Lord'} ${i}`, position: { row: row[i], column: view.melee && i ? (a ? 4 : 5) : a ? 0 : 9 }, hp: 900, maxHp: 1000, sp: 100, maxSp: 100 };
     }),
   }, [], () => undefined);
-  ids.forEach((id, n) => { arena.visuals.get(id)!.look = kinds[n % kinds.length]; });
+  ids.forEach((id, n) => { arena.visuals.get(id)!.look = view.look ? { ...looks[view.look], dominantHand: n % 2 ? 'left' : 'right' } : kinds[n % kinds.length]; });
   runtime?.dispose();
   runtime = await createArenaRuntime(document.getElementById('host')!, { assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', stadium: true, onContextLost: () => undefined });
   let clock = Date.parse(startedAt) + (view.atMs ?? 1000);

@@ -28,11 +28,12 @@ import { TournamentPadlockComponent } from './tournament-padlock.component';
 import { ArenaCameraSelectorComponent } from '../arena/arena-camera-selector.component';
 import { ArenaCameraPreference } from '../arena/arena-camera-preference.service';
 
+import { TournamentShowcaseComponent } from './tournament-showcase.component';
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
-    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent],
+    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent],
   providers: [TournamentMusicService],
   templateUrl: './tournament.component.html',
   styleUrls: ['./tournament.component.css', './tournament-bracket.css', './tournament-wagers.css'],
@@ -192,6 +193,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.audio.setTournamentEffectsActive(false);
   }
 
+  /** The server's clock (the deadlines' time base). */
+  protected readonly serverClock = () => Date.now() + this.offset;
   seconds(deadline: string) { return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now() - this.offset) / 1000)); }
   protected previewTeam: string | null = null;
   protected expandedTeams = new Set<string>();

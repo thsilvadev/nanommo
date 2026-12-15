@@ -53,6 +53,8 @@ export interface CharacterRigHandle {
   bonePosition(name: string): [number, number, number];
   /** How far the bow string is drawn on the last frame (0 = at rest, 1 = full draw). */
   bowDrawn(): number;
+  /** Tip of a held greatsword in the body's own space after the last frame (null without one). */
+  greatswordTip(): [number, number, number] | null;
   /** Vertices of the worn gear mesh (0 when none). */
   gearVertexCount(): number;
   /** Triangles of the body left visible under the gear. */
