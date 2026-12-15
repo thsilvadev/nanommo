@@ -6,7 +6,7 @@ import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, Batt
 import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
 import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
-import { BATTLE_GRID_SIZE, findGridPathToRange, gridDistance, gridKey, nearestFreeGridPosition, validGridPosition } from './grid';
+import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, nearestFreeGridPosition, validGridPosition } from './grid';
 import { actionParams, selectGroupGambit, TargetedGambitChoice } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
@@ -42,6 +42,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   // 1: a character's legal use_item resolves on its next free tick (cooldowns limit it);
   // absent: legacy inputs wait for the Cast gauge, replayed as generated.
   const immediateItems = input.itemRulesVersion === 1;
+  // 1: Blink Strike landing order + interruptible casts; absent: legacy inputs, replayed as generated.
+  const skillRules = input.skillRulesVersion === 1;
   const actors=[...input.actors].sort((a,b)=>a.team===b.team?(a.id<b.id?-1:a.id>b.id?1:0):a.team==='a'?-1:1);
   const actorById=new Map(actors.map(a=>[a.id,a]));
   const states=createActorStates(input.actors);const units=actors.map(a=>states[a.id]);const events:ActorEvent[]=[];
@@ -159,7 +161,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     else if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationTicks,{sourceSkillId:skillId,...(e.reflectPercent!==undefined?{reflectPercent:Number(e.reflectPercent)}:{})});
     else if(type!=='arcane_dynamo_passive') {
-      if(type==='blinkstrike') {const path=findGridPathToRange(self.position,target.position,blocked(self),1);if(path?.length){const from={...self.position};self.position={...path[path.length-1]};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}}
+      if(type==='blinkstrike'&&skillRules) {
+        // Behind, left, right, front, then diagonals; nowhere free → a Miss (SP and cooldown already spent, no jump).
+        const occupied=new Set(blocked(self).map(gridKey));const landing=blinkLandingOrder(self.position,target.position).find(p=>!occupied.has(gridKey(p)));
+        if(!landing){record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:0,damageType:def.damageType??'physical',hit:false,crit:false,spSpent:spCost,healAmount:0,reason:'blink_blocked'});return;}
+        if(gridKey(landing)!==gridKey(self.position)){const from={...self.position};self.position={...landing};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}
+      }
+      else if(type==='blinkstrike') {const path=findGridPathToRange(self.position,target.position,blocked(self),1);if(path?.length){const from={...self.position};self.position={...path[path.length-1]};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}}
       let raw=self.atk;
       if(type==='physical_damage')raw=e.multiplierPerRank===true?self.atk*rank:self.atk*Number(e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank;
       if(type==='physical_push')raw=Number(e.damagePerRank??50)*rank;

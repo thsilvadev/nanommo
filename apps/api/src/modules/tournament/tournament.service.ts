@@ -164,7 +164,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     const itemIds = new Set(actors.flatMap(actor => Object.keys(actor.inventory)));
     const input: BattleInputV2 = {
       version: 2, tournamentRulesVersion: 1, balanceRulesVersion: 1, elementalRulesVersion: 1,
-      movementRulesVersion: 1, itemRulesVersion: 1, seed: `${cup.seed}:${ordinal}`,
+      movementRulesVersion: 1, itemRulesVersion: 1, skillRulesVersion: 1, seed: `${cup.seed}:${ordinal}`,
       tickDurationMs: 500, maxTicks: 2400, actors: placeBattleActors(actors), definitions: {
         items: Object.fromEntries([...itemIds].map(id => [id, this.data.getItemById(id)])),
         statuses: Object.fromEntries(this.data.getStatusEffects().map(status => [status.id, status])),
