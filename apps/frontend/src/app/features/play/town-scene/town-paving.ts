@@ -2,6 +2,7 @@
  * Paved squares and dirt paths over a town's ground (`TownSceneDef.ground.square` / `.paths`): visual only.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Mulberry32, type TownSceneDef } from '@nanommo/shared';
 
 type Square = NonNullable<TownSceneDef['ground']['square']>;
@@ -194,6 +195,43 @@ export function buildSquare(square: Square): THREE.Mesh {
   mesh.receiveShadow = true;
   mesh.userData['noShadow'] = true;
   mesh.name = 'town-square';
+  return mesh;
+}
+
+/**
+ * The square's stone curb (meio-fio): low blocks round its border, the outer face flush with the paving's edge,
+ * open for `gap` metres at each edge's midpoint where the paths come in. One merged mesh with flat shading;
+ * null when the square has no curb. Visual only: characters step over it (TownNav never sees it).
+ */
+export function buildSquareCurb(square: Square): THREE.Mesh | null {
+  const curb = square.curb;
+  if (!curb) return null;
+  const half = square.side / 2;
+  const run = (half - curb.gap / 2);
+  const parts: THREE.BufferGeometry[] = [];
+  // Per side: two runs from the corners towards the gap; corners are owned by the x-running sides.
+  for (const side of [0, 1, 2, 3]) {
+    const along = side % 2 === 0;
+    const sign = side < 2 ? 1 : -1;
+    for (const dir of [-1, 1]) {
+      const length = along ? run : run - curb.width;
+      if (length <= 0.05) continue;
+      const g = new THREE.BoxGeometry(along ? length : curb.width, curb.height, along ? curb.width : length);
+      const mid = (along ? half : half - curb.width) - length / 2;
+      const inset = half - curb.width / 2;
+      g.translate(along ? dir * mid : sign * inset, curb.height / 2, along ? sign * inset : dir * mid);
+      parts.push(g);
+    }
+  }
+  const merged = mergeGeometries(parts)!;
+  for (const part of parts) part.dispose();
+  const material = new THREE.MeshStandardMaterial({ color: curb.color, roughness: 0.9, metalness: 0, flatShading: true });
+  const mesh = new THREE.Mesh(merged, material);
+  mesh.position.set(square.cx, 0, square.cz);
+  mesh.rotation.y = (square.rot * Math.PI) / 180;
+  mesh.receiveShadow = true;
+  mesh.userData['noShadow'] = true;
+  mesh.name = 'town-square-curb';
   return mesh;
 }
 

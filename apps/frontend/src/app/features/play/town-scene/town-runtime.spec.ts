@@ -3,7 +3,8 @@ import { TOWN_LEG_MS, TownNav, mulberry32Seed, positionAt } from '@nanommo/share
 import { isWebglAvailable } from '../../../shared/character-viewer/character-viewer.component';
 import * as THREE from 'three';
 import { createTownRuntime, type TownRuntime } from './town-runtime';
-import { WELL_BELL_AMPLITUDE, WELL_BELL_PERIOD_MS, buildTownWorld } from './town-world';
+import { WELL_PINWHEEL_HEIGHT_M, buildTownWorld } from './town-world';
+import { CHURCH_BELL_PIVOT } from './town-buildings';
 import type { TownSceneRuntimeInit } from './town-scene.types';
 
 const appearance = { v: 1, hair: 1, hairColor: 2, skin: 3, face: 0, nose: 0, mouth: 0, mouthDetails: 0, chest: 0, facialHair: 0, piercing: 0, tattoo: 0 } as const;
@@ -217,6 +218,22 @@ describe('TownRuntime (real WebGL)', () => {
       }
       expect(inside).withContext('levels with the camera inside the tower box').toBeGreaterThan(0);
     });
+  });
+
+  it('close-up on Sierra: the well and the low props between the camera and you stay drawn, tall ones still clear the view', async () => {
+    const rt = await start([entry('hero', { move: { fromX: 33.6, fromZ: 33.6, toX: 33.6, toZ: 33.6, at: NOW + 3_600_000 } } as Partial<TownRosterEntry>)], 'hero');
+    const cam = (rt as any).cam;
+    rt.centerOn(33.6, 33.6);
+    cam._level = 1;
+    cam.step(Infinity);
+    for (let i = 0; i < 30; i++) (rt as any).tick(50);
+    const children = (rt as any).world.group.children as THREE.Object3D[];
+    for (const kind of ['well', 'garden_bed', 'bench', 'table_set', 'lamp']) {
+      for (const o of children.filter(c => c.name === `obstacle:${kind}`)) expect(o.visible).withContext(kind).toBeTrue();
+    }
+    // The low-prop rule must not keep the houses: zoomed in on a back-row house from behind another, the near one still hides.
+    const hidden = children.filter(c => !c.visible && c.name.startsWith('obstacle:'));
+    for (const o of hidden) expect(['obstacle:house', 'obstacle:tree', 'obstacle:building', 'obstacle:shed', 'obstacle:hut']).toContain(o.name);
   });
 
   it('sleeper of 60 s is lying on the first frame', async () => {
@@ -526,25 +543,41 @@ describe('TownWorld campfire', () => {
   });
 });
 
-describe('Sierra well bell', () => {
-  it('swings like a pendulum: same amplitude every swing, only ever still at the ends', async () => {
+describe('Sierra well pinwheel and church bell', () => {
+  const sierra = async () => {
     const all = await fetch('/data/town_scenes.json').then(r => r.json());
-    const world = buildTownWorld(all.towns.find((t: TownSceneDef) => t.mapId === 'map_town'));
-    const bell = world.group.getObjectByName('well-bell')!;
-    const T0 = Date.UTC(2026, 10, 21, 3);
+    return { def: all.towns.find((t: TownSceneDef) => t.mapId === 'map_town') as TownSceneDef, world: buildTownWorld(all.towns.find((t: TownSceneDef) => t.mapId === 'map_town')) };
+  };
+
+  it('the well carries a spinning four-colour pinwheel above its roof, no bell; the bunting leaves from its stick', async () => {
+    const { def, world } = await sierra();
+    expect(world.group.getObjectByName('well-bell')).toBeUndefined();
+    const wheel = world.group.getObjectByName('well-pinwheel')!;
+    wheel.updateWorldMatrix(true, false);
+    const at = new THREE.Vector3().setFromMatrixPosition(wheel.matrixWorld);
+    expect(at.y).toBeCloseTo(WELL_PINWHEEL_HEIGHT_M, 1);
+    expect(Math.hypot(at.x - 36, at.z - 36)).toBeLessThan(0.2);
+    const colours = new Set(wheel.children.map(c => ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()));
+    expect(colours.size).toBeGreaterThanOrEqual(4);
+    const turns: number[] = [];
+    for (let t = 0; t <= 10_000; t += 500) { world.update(Date.UTC(2026, 10, 21, 3, 20) + t); turns.push(wheel.rotation.z); }
+    expect(Math.abs(turns.at(-1)! - turns[0])).toBeGreaterThan(Math.PI * 2);
+    const fromWell = (def.decor?.props ?? []).filter(p => p.kind === 'bunting' && p.x === 36 && p.z === 36);
+    expect(fromWell.length).toBe(4);
+    for (const p of fromWell) expect(p.heights![0]).toBeLessThan(WELL_PINWHEEL_HEIGHT_M);
+    for (const p of fromWell) expect(p.heights![0]).toBeGreaterThan(WELL_PINWHEEL_HEIGHT_M - 0.8);
+    world.dispose();
+  });
+
+  it('the church bell swings on the hour and hangs still at half past', async () => {
+    const { world } = await sierra();
+    expect(world.hasChurchBell).toBeTrue();
+    const bell = world.group.getObjectByName(CHURCH_BELL_PIVOT)!;
+    const halfPast = Date.UTC(2026, 10, 21, 13, 30);
+    world.update(halfPast); expect(bell.rotation.x).toBe(0);
     const angles: number[] = [];
-    for (let t = 0; t <= 30_000; t += 10) { world.update(T0 + t); angles.push(bell.rotation.x); }
-    expect(Math.max(...angles)).toBeCloseTo(WELL_BELL_AMPLITUDE, 2);
-    expect(Math.min(...angles)).toBeCloseTo(-WELL_BELL_AMPLITUDE, 2);
-    for (let i = 1; i < angles.length - 1; i++) {
-      const speed = Math.abs(angles[i + 1] - angles[i - 1]) / 20; // rad/ms
-      // Slow only near the turning points (as a pendulum), never in the middle of a swing.
-      if (Math.abs(angles[i]) < 0.8 * WELL_BELL_AMPLITUDE) expect(speed).toBeGreaterThan(0.0005);
-    }
-    let turns = 0;
-    for (let i = 1; i < angles.length - 1; i++) if ((angles[i] - angles[i - 1]) * (angles[i + 1] - angles[i]) < 0) turns++;
-    // Two turning points per period and no extra ones (an extra pair would be a stall/reversal mid-swing).
-    expect(Math.abs(turns - (2 * 30_000) / WELL_BELL_PERIOD_MS)).toBeLessThanOrEqual(1);
+    for (let t = 0; t < 5000; t += 50) { world.update(Date.UTC(2026, 10, 21, 13) + t); angles.push(bell.rotation.x); }
+    expect(Math.max(...angles)).toBeGreaterThan(0.4);
     world.dispose();
   });
 });
@@ -558,7 +591,8 @@ describe('TownWorld animated pieces', () => {
     ['map_emperial_capital_caelum', 'banner-cloth'],
     ['map_kwaioua_taba', 'flame'],
     ['map_aramaia_city', 'altar-pebble'],
-    ['map_town', 'well-bell'],
+    ['map_town', 'well-pinwheel'],
+    ['map_town', CHURCH_BELL_PIVOT],
   ];
   const state = (o: THREE.Object3D) => {
     const mesh = o as THREE.Mesh;

@@ -168,7 +168,11 @@ export interface TownSceneDef {
     /** The square's ground darkens to this colour towards its border (Kwaiouá: into the skirt's own colour, seamless). */
     edge?: string;
     /** A paved square (screen-aligned when `rot` is 45) over the ground. */
-    square?: { cx: number; cz: number; side: number; rot: number; pattern: 'herringbone'; tones: [string, string, string] };
+    square?: {
+      cx: number; cz: number; side: number; rot: number; pattern: 'herringbone'; tones: [string, string, string];
+      /** Visual stone curb (meio-fio) on the square's border, open for `gap` metres at each edge's midpoint (where the paths come in). */
+      curb?: { width: number; height: number; color: string; gap: number };
+    };
     /** Paved polygons (avenues, streets, plazas); `square` is drawn as one more herringbone entry. */
     paved?: TownPaved[];
     /** Dirt paths drawn over the ground. */

@@ -47,6 +47,26 @@ Validação:
 - Rodar a suíte completa do frontend.
 
 Nenhuma migration executada, push ou deploy.
+### Sierra: praça de pedra com meio-fio, sino da igreja nas horas, cata-vento no poço — 2026-12-14
+
+Branch `feat/sierra-refines`, saída da `develop` (sem push). Bloco A do design `docs/superpowers/specs/2026-12-14-idle-lords-refinements-design.md`.
+
+- Piso da praça em pedra cinza (`#a29d93`/`#968f86`/`#88837a`, luminância abaixo de 0,4 contra ~0,75 do creme), para o anel do clique de movimento aparecer.
+- Meio-fio visual novo, `ground.square.curb` (tipo, validador e `buildSquareCurb`): 35 cm × 14 cm, aberto 3,2 m no meio de cada lado, onde chegam os caminhos. O TownNav não o vê.
+- Moinho de (62, −18) para (43, −15), com o trigal leste junto.
+- Sumiço no zoom: o close-up escondia todo obstáculo entre a câmera e os personagens (poço, canteiros, bancos, mesas). Agora só os altos somem (casas, árvores, prédios, galpões), e o poço fica translúcido pelo fade de oclusão.
+- Sino da igreja: o sino da torre fica num pivô e balança no início de cada hora, uma badalada por hora do relógio de 12 h (0 h e 12 h = 12), a cada 2,6 s, no horário de Brasília (`America/Sao_Paulo`) do relógio do servidor (`church-bell.ts`). Badalada com mais de 1 s de atraso, por exemplo ao voltar para a aba, não toca. O som é sintetizado em WebAudio (`GameAudioService.playChurchBell`, canal de efeitos), sem asset novo.
+- Cata-vento de brinquedo de quatro cores numa haste acima do telhado do poço, no lugar do sino. Gira com o relógio e as quatro bandeirolas do centro saem da haste, a 3,9 m.
+
+Validação:
+- Karma com WebGL por software: os 277 specs de `town-scene/` passaram, em dois grupos, porque o Chromium caía com a suíte inteira de uma vez.
+  - Testes novos: close-up do poço (falhou antes da correção), meio-fio, cata-vento, sino e `church-bell.spec`.
+- `tsc` do app e dos specs; build de desenvolvimento.
+- `validate-town-scenes.js`, `town-sierra-layout` (8, com o contrato de tons e meio-fio), `town-scenes-catalog` 29/29 e `town-decor-validate` 21.
+- Prints antes/depois em `debug-logs/sierra-refines/`.
+- Testes `town-*` da API que falham por motivos alheios: `map-leave-town-idempotency`, `npc-town-additions`, `town-canonical-map-unification`, `town-vendor-progression` e os de integração sem banco.
+
+**Não feito:** ouvir o sino num navegador de verdade e ver o jogo rodando. Nenhuma migration, push ou deploy.
 
 ### Estádio do torneio no lugar do plano cinza — 2026-12-12
 
