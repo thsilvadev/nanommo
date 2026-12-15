@@ -96,7 +96,7 @@ function chainInput(now: number, prev: ArenaBattle, party: ArenaTimelineInput['p
 
 let runtime: ArenaRuntimeHandle | null = null;
 /** The tournament's stadium with two teams of five: standing at the start, or closed in on each other. */
-const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number }> = {
+const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number }> = {
   stadium: { zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_melee: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_left: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -70, pitchDeg: 14 },
@@ -104,6 +104,9 @@ const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: num
   stadium_high: { melee: true, focus: 'a2', zoom: 0.2, yawDeg: 25, pitchDeg: 55 },
   stadium_low: { melee: true, focus: 'a2', zoom: 0.5, yawDeg: 0, pitchDeg: 5 },
   stadium_close: { melee: true, focus: 'b3', zoom: 1, yawDeg: 20, pitchDeg: STADIUM_PITCH_DEG },
+  stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 105_000 },
+  stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 132_000 },
+  stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 132_000 },
 };
 async function shootStadium(name: string): Promise<object> {
   const view = STADIUM_VIEWS[name], kinds = Object.values(looks);
@@ -120,7 +123,7 @@ async function shootStadium(name: string): Promise<object> {
   ids.forEach((id, n) => { arena.visuals.get(id)!.look = kinds[n % kinds.length]; });
   runtime?.dispose();
   runtime = await createArenaRuntime(document.getElementById('host')!, { assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', stadium: true, onContextLost: () => undefined });
-  let clock = Date.parse(startedAt) + 1000;
+  let clock = Date.parse(startedAt) + (view.atMs ?? 1000);
   runtime.setSource((now) => tournamentFrame(arena, [], now));
   runtime.setView({ focusId: view.focus ?? null, selfId: 'a0', zoom: view.zoom, yawDeg: view.yawDeg, pitchDeg: view.pitchDeg });
   for (let i = 0; i < 25; i++) { runtime.renderOnce(clock += 100); await new Promise((r) => setTimeout(r, 120)); }
