@@ -16,6 +16,7 @@ import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
 import { ArenaScenery, arenaLight } from './arena-scenery';
 import { insideStadium, stadiumFrame } from './stadium/stadium-camera';
+import { StadiumDirector } from './stadium/stadium-director';
 import { STADIUM_BACKGROUND, TournamentStadium } from './stadium/tournament-stadium';
 import { VfxLayer } from './vfx/vfx-layer';
 import { emitVfx, type VfxBody } from './vfx/vfx-quads';
@@ -61,6 +62,8 @@ const MAX_PIXEL_RATIO = 1.5;
 const CAMERA_FOLLOW_MS = 260;
 /** The automatic camera glides slower, so a burst of hits elsewhere is a pan, not a cut. */
 const AUTO_FOLLOW_MS = 900;
+/** The director's moves (close-ups, sweeps): slower, a broadcast camera operator rather than a snap. */
+const DIRECTOR_FOLLOW_MS = 650;
 /** Clear colour behind the painted sky (regions without painted layers set their own, arenaLight). */
 const ARENA_SKY_COLOR = '#9fc8ec';
 
@@ -92,6 +95,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   /** Camera framing: follows `target` smoothly; re-aimed per battle, and outwards when someone leaves the frame. */
   private readonly heat = new ArenaDamageHeat();
   private cam = { key: '', at: { x: 0, z: 0, d: 30, lens: 0 }, target: { x: 0, z: 0, d: 30, lens: 0 } };
+  /** The tournament's automatic director (stadium, auto mode, in battle), one per battle; and its eased angles. */
+  private director: StadiumDirector | null = null;
+  private directorKey = '';
+  private directorShotStart = -1;
+  private angle = { yaw: 0, pitch: ARENA_CAMERA_PITCH_DEG };
   private readonly now: () => number;
   private warmRun = 0;
 
@@ -173,7 +181,12 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   actorCount(): number { return this.views.size; }
   sceneryReady(region: ArenaRegionId): boolean { return (this.scenery?.ready(region) ?? true); }
   private view: ArenaView = { focusId: null, selfId: '', zoom: 0, yawDeg: 0, pitchDeg: ARENA_CAMERA_PITCH_DEG };
-  setView(view: ArenaView): void { this.view = { ...view }; }
+  setView(view: ArenaView): void {
+    // The viewer turned or zoomed the automatic camera: the director steps aside for a while.
+    const prev = this.view;
+    if (this.director && prev.mode === 'auto' && view.mode === 'auto' && (prev.zoom !== view.zoom || prev.yawDeg !== view.yawDeg || prev.pitchDeg !== view.pitchDeg)) this.director.pause(this.now());
+    this.view = { ...view };
+  }
 
   setActive(active: boolean): void {
     this.active = active;
@@ -290,10 +303,19 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     // Automatic camera: towards the heat of recent damage; none, the whole fight.
     const auto = this.view.mode === 'auto';
     if (auto) this.heat.update(scene.frame.feedback, nowMs);
-    const hot = auto && battle ? this.heat.hotspot(living) : null;
+    // Tournament: the director picks the shot (null while the viewer has the camera, or outside a battle).
+    const directing = !!this.stadium && auto && battle;
+    if (directing && this.directorKey !== key) {
+      this.director = new StadiumDirector(scene.battleId ?? key, { calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false });
+      this.directorKey = key;
+    } else if (!directing) { this.director = null; this.directorKey = ''; }
+    this.director?.observe(scene.frame.actors, scene.frame.feedback, nowMs);
+    const directed = this.director?.shot(nowMs) ?? null;
+    const framing = directed && (directed.kind === 'close' || directed.kind === 'low') && directed.focusId ? this.director!.focusCell(directed.focusId) : null;
+    const hot = auto && battle && directed?.kind !== 'orbit' && !framing ? this.heat.hotspot(living) : null;
     const focused = auto ? null : living.find((a) => a.id === this.view.focusId) ?? living.find((a) => a.id === this.view.selfId) ?? null;
-    const point = hot ?? focused;
-    const zoom = hot ? Math.max(ARENA_AUTO_ZOOM, this.view.zoom) : this.view.zoom;
+    const point = framing ?? hot ?? focused;
+    const zoom = framing ? directed!.zoom : hot ? Math.max(ARENA_AUTO_ZOOM, this.view.zoom) : this.view.zoom;
     const zoomed = zoom > 0 && !!point;
     const want = zoomed ? zoomedFrame(framed, cellToWorld(point!), zoom) : framed;
     // Zoomed in, the focused fighter comes to the middle of the picture.
@@ -309,11 +331,24 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.cam.key = key;
     if (first) this.cam.at = { ...this.cam.target };
     // Critically damped follow: smooth whatever the frame rate.
-    const k = 1 - Math.exp(-dtMs / (hot ? AUTO_FOLLOW_MS : CAMERA_FOLLOW_MS));
+    const k = 1 - Math.exp(-dtMs / (directed ? DIRECTOR_FOLLOW_MS : hot ? AUTO_FOLLOW_MS : CAMERA_FOLLOW_MS));
     const at = this.cam.at, to = this.cam.target;
-    at.x += (to.x - at.x) * k; at.z += (to.z - at.z) * k; at.d += (to.d - at.d) * k;
+    // A kill close-up is a cut: on its first frame the camera is simply there.
+    const cut = !!directed?.cut && directed.startMs !== this.directorShotStart;
+    if (directed) this.directorShotStart = directed.startMs;
+    if (cut) Object.assign(at, to); else { at.x += (to.x - at.x) * k; at.z += (to.z - at.z) * k; at.d += (to.d - at.d) * k; }
     at.lens += (to.lens - at.lens) * k;
-    const { position: orbit, lookAt } = orbitCamera(at, this.view.yawDeg, this.view.pitchDeg);
+    // Angles: the director's eased (an orbit sweeps across its shot); otherwise the viewer's, as they set them.
+    if (directed) {
+      const sweep = directed.yawToDeg === undefined ? 0 : Math.min(1, Math.max(0, (nowMs - directed.startMs) / Math.max(1, directed.untilMs - directed.startMs)));
+      const yaw = directed.yawToDeg === undefined ? directed.yawDeg : directed.yawDeg + (directed.yawToDeg - directed.yawDeg) * (sweep * sweep * (3 - 2 * sweep));
+      const pitch = directed.pitchDeg ?? this.view.pitchDeg;
+      if (cut) this.angle = { yaw, pitch };
+      else { this.angle.yaw += (yaw - this.angle.yaw) * k; this.angle.pitch += (pitch - this.angle.pitch) * k; }
+    } else {
+      this.angle = { yaw: this.view.yawDeg, pitch: this.view.pitchDeg };
+    }
+    const { position: orbit, lookAt } = orbitCamera(at, this.angle.yaw, this.angle.pitch);
     const position = this.stadium ? insideStadium(orbit, lookAt) : orbit;
     this.camera.position.set(position.x, position.y, position.z);
     this.camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
