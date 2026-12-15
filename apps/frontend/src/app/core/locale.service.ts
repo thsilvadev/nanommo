@@ -116,6 +116,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Bet on": "Apostar em",
     "Betting closes in": "Apostas fecham em",
     "Preparing the battle…": "Preparando a batalha…",
+    "Sudden death": "Morte súbita",
     "Your wager": "Sua aposta",
     "on team": "no time",
     "Payout": "Retorno",

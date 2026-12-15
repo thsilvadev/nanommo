@@ -33,12 +33,13 @@ import { TournamentPadlockComponent } from './tournament-padlock.component';
 import { ArenaCameraSelectorComponent } from '../arena/arena-camera-selector.component';
 import { ArenaCameraPreference } from '../arena/arena-camera-preference.service';
 
+import { TournamentMatchClockComponent } from './tournament-match-clock.component';
 import { TournamentShowcaseComponent } from './tournament-showcase.component';
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
-    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent],
+    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent, TournamentMatchClockComponent],
   providers: [TournamentMusicService],
   templateUrl: './tournament.component.html',
   styleUrls: ['./tournament.component.css', './tournament-bracket.css', './tournament-wagers.css'],
