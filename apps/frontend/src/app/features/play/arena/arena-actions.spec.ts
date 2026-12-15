@@ -1,4 +1,4 @@
-import { ARROW_FLIGHT_SECONDS, CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
+import { ARROW_FLIGHT_SECONDS, CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS } from '../../../shared/character-animation/animation-state';
 import { MONSTER_ATTACK_LEAD_MS } from '../../../shared/monster-viewer/monster-animation-state';
 import { flashColor } from '../../../shared/battle-hit-feedback';
 import { fromSoloEntry } from './arena-battle';
@@ -32,6 +32,45 @@ describe('projectArenaBattle', () => {
     const a = actor(b, 'a', at(b, 4) + 300);
     expect(a.anim.oneShot?.clip).toBe('Attack');
     expect(a.anim.oneShot?.startedAtMs).toBe(at(b, 4));
+  });
+
+  describe('Double Attack', () => {
+    const twoHits = { type: 'action', damage: 20, hit: true, damageComponents: [{ damage: 10 }, { damage: 10 }] };
+    const double = (payload: Record<string, unknown> = twoHits, hands?: { main: string | null; off: string | null }, aStyle?: 'melee' | 'bow') => {
+      const b = tiny([
+        { tick: 4, actorId: 'a', action: 'attack', targetIds: ['b'], payload },
+        { tick: 6, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', damage: 5, hit: true } },
+      ], { aStyle });
+      if (hands) b.actors[0].look = { mainHandType: hands.main, offHandType: hands.off, dominantHand: 'right' } as any;
+      return b;
+    };
+
+    it('a basic attack with two damage components strikes again with the off hand, 250 ms later at the swing speed', () => {
+      const b = double(twoHits, { main: 'dagger', off: 'dagger' });
+      const a = actor(b, 'a', at(b, 4) + 300);
+      const swing = a.anim.oneShot!;
+      expect(swing.clip).toBe('Attack');
+      expect(swing.speed).toBeGreaterThan(1);
+      expect(a.anim.offHandStrike).toEqual({ startedAtMs: swing.startedAtMs + DOUBLE_STRIKE_DELAY_MS / swing.speed, speed: swing.speed });
+    });
+
+    it('works without a known look (party battles) and with a shield in the off hand', () => {
+      expect(actor(double(), 'a', at(double(), 4) + 300).anim.offHandStrike).toBeDefined();
+      const b = double(twoHits, { main: 'dagger', off: 'shield' });
+      expect(actor(b, 'a', at(b, 4) + 300).anim.offHandStrike).toBeDefined();
+    });
+
+    it('a single damage component is one strike', () => {
+      const b = double({ type: 'action', damage: 20, hit: true, damageComponents: [{ damage: 20 }] }, { main: 'dagger', off: 'dagger' });
+      expect(actor(b, 'a', at(b, 4) + 300).anim.offHandStrike).toBeUndefined();
+    });
+
+    it('bows and greatswords keep their own attack', () => {
+      const bow = double(twoHits, { main: 'bow', off: null }, 'bow');
+      expect(actor(bow, 'a', at(bow, 4) + 100).anim.offHandStrike).toBeUndefined();
+      const greatsword = double(twoHits, { main: 'greatsword', off: null });
+      expect(actor(greatsword, 'a', at(greatsword, 4) + 300).anim.offHandStrike).toBeUndefined();
+    });
   });
 
   it('a bow arrow lands on the hit', () => {

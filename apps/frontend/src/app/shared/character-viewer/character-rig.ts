@@ -262,6 +262,15 @@ export class CharacterRig implements CharacterRigHandle {
       body.actions.set(name, to);
       body.mirrorActions.set(name, from);
     }
+    // Double Attack: a left-hander's second strike is the authored (right-hand) Attack.
+    if (body.offHandActions) {
+      const to = leftHanded ? body.offHandActions.mirrored : body.offHandActions.normal;
+      const from = body.actions.get('AttackOff')!;
+      to.time = from.time;
+      to.setEffectiveWeight(from.getEffectiveWeight());
+      if (from !== to) from.setEffectiveWeight(0);
+      body.actions.set('AttackOff', to);
+    }
     body.mirrored = leftHanded;
   }
 
@@ -679,7 +688,7 @@ export class CharacterRig implements CharacterRigHandle {
     this.greatswordState.restore();
     // With a bow or a greatsword, Attack keeps the combat guard underneath and the arms are posed procedurally.
     const shot = (this.bow || this.greatsword) && state.oneShot?.clip === 'Attack' ? state.oneShot : null;
-    applyAnimationState(body, shot ? { ...state, oneShot: undefined, cast: undefined } : state, nowMs);
+    applyAnimationState(body, shot ? { ...state, oneShot: undefined, cast: undefined, offHandStrike: undefined } : state, nowMs);
     const raw = shot ? ((nowMs - shot.startedAtMs) / 1000) * shot.speed / CLIP_SECONDS.Attack : null;
     const progress = raw !== null && raw >= 0 && raw < 1 ? raw : null;
     this.lastBowDrawn = this.poseBowShot(body, this.bow ? progress : null);

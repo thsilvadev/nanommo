@@ -99,7 +99,7 @@ describe('CharacterViewerComponent', () => {
     fixture = created.fixture;
     await settle(fixture, created.events);
     const rig = fixture.componentInstance.rig()!;
-    expect(rig.clipNames().sort()).toEqual(['Attack', 'CastLoop', 'CastStart', 'CombatIdle', 'Damage', 'Damage2', 'Dance', 'Dead', 'Gather', 'Idle', 'Sprint', 'Walk']);
+    expect(rig.clipNames().sort()).toEqual(['Attack', 'AttackOff', 'CastLoop', 'CastStart', 'CombatIdle', 'Damage', 'Damage2', 'Dance', 'Dead', 'Gather', 'Idle', 'Sprint', 'Walk']);
     expect(rig.playingClip()).toBe('Idle');
   });
 

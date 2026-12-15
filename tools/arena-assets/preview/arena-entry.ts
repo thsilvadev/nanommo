@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CLIP_SECONDS } from '../../../apps/frontend/src/app/shared/character-animation/animation-state';
+import { CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS } from '../../../apps/frontend/src/app/shared/character-animation/animation-state';
 import { greatswordHilt, greatswordTip, type HeldGreatsword } from '../../../apps/frontend/src/app/shared/character-viewer/greatsword-pose';
 // Arena screenshot harness (bundled by shoot-arena.mjs): real runtime, real battle fixtures.
 import { defaultAppearance } from '@nanommo/shared';
@@ -19,6 +19,7 @@ const looks: Record<string, ArenaCharacterLook> = {
   archer: { sex: 'male', heightCm: 181, appearance: { ...defaultAppearance(), hair: 2, hairColor: 1, facialHair: 1 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', cape: 'equip_cape_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_bow_t1' }, refinement: null, mainHandType: 'bow', offHandType: null },
   knight: { sex: 'male', heightCm: 186, appearance: { ...defaultAppearance(), hair: 1 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', cape: 'equip_cape_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_sword_t3', offHand: 'equip_shield_t2' }, refinement: null, mainHandType: 'sword', offHandType: 'shield' },
   berserker: { sex: 'male', heightCm: 184, appearance: { ...defaultAppearance(), hair: 4, hairColor: 2, facialHair: 2 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_greatsword_t1' }, refinement: null, mainHandType: 'greatsword', offHandType: null },
+  duelist: { sex: 'female', heightCm: 171, appearance: { ...defaultAppearance(), hair: 2, hairColor: 3 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_dagger_t1', offHand: 'equip_dagger_t1' }, refinement: null, mainHandType: 'dagger', offHandType: 'dagger' },
   mage: { sex: 'female', heightCm: 168, appearance: { ...defaultAppearance(), hair: 3, hairColor: 4 }, dominantHand: 'right', equipment: { head: 'equip_head_magic_t2', body: 'equip_body_magic_t2', mainHand: 'equip_staff_t2' }, refinement: null, mainHandType: 'staff', offHandType: null },
 };
 
@@ -100,7 +101,7 @@ function chainInput(now: number, prev: ArenaBattle, party: ArenaTimelineInput['p
 
 let runtime: ArenaRuntimeHandle | null = null;
 /** The tournament's stadium with two teams of five: standing at the start, or closed in on each other. */
-const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean; /** a0 frozen this far (0..1) into an Attack. */ slash?: number }> = {
+const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean; /** a0 frozen this far (0..1) into an Attack. */ slash?: number; /** a0 frozen this far (0..1) into the off-hand strike of a Double Attack. */ double?: number }> = {
   stadium: { zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_melee: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_left: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -70, pitchDeg: 14 },
@@ -115,6 +116,10 @@ const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: num
   stadium_greatsword_guard_back: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: -150, pitchDeg: 10, look: 'berserker' },
   // The slash at the hit (18%): the blade crossing the front at mid height.
   stadium_greatsword_slash: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'berserker', slash: 0.18 },
+  // Double Attack (two daggers): a0 frozen in the middle of the second, off-hand strike.
+  stadium_double_attack: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'duelist', double: 0.5 },
+  stadium_double_attack_front: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 120, pitchDeg: 10, look: 'duelist', double: 0.5 },
+  stadium_double_attack_single: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'duelist', slash: (DOUBLE_STRIKE_DELAY_MS / 1000) / CLIP_SECONDS.Attack + 0.5 },
   stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 105_000 },
   stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 132_000 },
   stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 132_000 },
@@ -140,6 +145,11 @@ async function shootStadium(name: string): Promise<object> {
     const frame = tournamentFrame(arena, [], now);
     const a0 = view.slash === undefined ? null : frame.scene.frame.actors.find((a) => a.id === 'a0');
     if (a0) a0.anim = { ...a0.anim, oneShot: { clip: 'Attack', startedAtMs: now - view.slash! * CLIP_SECONDS.Attack * 1000, speed: 1 } };
+    const d0 = view.double === undefined ? null : frame.scene.frame.actors.find((a) => a.id === 'a0');
+    if (d0) {
+      const offStart = now - view.double! * CLIP_SECONDS.Attack * 1000;
+      d0.anim = { ...d0.anim, oneShot: { clip: 'Attack', startedAtMs: offStart - DOUBLE_STRIKE_DELAY_MS, speed: 1 }, offHandStrike: { startedAtMs: offStart, speed: 1 } };
+    }
     return frame;
   });
   runtime.setView({ focusId: view.focus ?? null, selfId: 'a0', zoom: view.zoom, yawDeg: view.yawDeg, pitchDeg: view.pitchDeg });
