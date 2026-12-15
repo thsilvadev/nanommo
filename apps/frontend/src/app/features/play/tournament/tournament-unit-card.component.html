@@ -21,7 +21,7 @@
 } @else {
   <div class="heading" [class.focused]="focused()"><ng-container [ngTemplateOutlet]="identity" /></div>
 }
-@if (readOnly() || focused() || expanded()) {
+@if ((readOnly() || focused() || expanded()) && hasBuild()) {
   <section class="build" [attr.aria-label]="'Build de ' + fighter().name">
     @if (fighter().attributes; as attributes) {
       <dl class="attributes">

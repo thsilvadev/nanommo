@@ -30,11 +30,18 @@ const slots = [
   templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The followed fighter's card in the side panel: icons twice the size, larger text.
-  host: { '[class.big]': 'focused()' },
+  host: { '[class.big]': 'focused() || large()' },
 })
 export class TournamentUnitCardComponent {
   readonly fighter = input.required<TournamentUnit>();
   readonly focused = input(false);
+  /** Big icons and text without the focused extras (the pre-battle side rosters). */
+  readonly large = input(false);
+  /** A spectator sees only names of other teams: no empty build block under them. */
+  protected hasBuild(): boolean {
+    const f = this.fighter();
+    return !!(f.attributes || f.gear || f.courtesy?.length || f.diet?.length || f.mastery?.length);
+  }
   readonly readOnly = input(false);
   readonly battle = input<ArenaBattle | null>(null);
   readonly now = input<(() => number) | null>(null);
