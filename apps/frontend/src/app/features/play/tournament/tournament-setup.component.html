@@ -2,22 +2,37 @@
 <section class="setup">
   <header class="setup-head">
     <div>
-      <h3>{{locale.t('Build setup')}}</h3>
+      <h3>{{locale.t('Battle Setup')}}</h3>
       <p class="notice" role="note">{{locale.t('Changes apply from the next tournament. While you are drawn and have not locked, they also apply to the current one.')}}</p>
     </div>
     <div class="lock-area">
+      <span class="save-status" role="status" [attr.data-status]="saveStatus">{{locale.t(saveLabel())}}</span>
       @if (state.preparation; as prep) {
         <span class="phase-clock">{{locale.t('Preparation')}} · {{seconds(prep.deadline)}} s</span>
       }
       @let unavailable = unavailableGambitRows();
       <button type="button" class="padlock" [class.ready]="inPreparation && !locked" [class.locked]="locked"
         [disabled]="busy || !inPreparation || locked || unavailable.length > 0"
-        [attr.aria-label]="lockTitle()" [attr.title]="lockTitle()" (click)="save(true)">
+        [attr.aria-label]="lockTitle()" [attr.title]="lockTitle()" (click)="lock()">
         <app-tournament-padlock [closed]="locked" />
       </button>
     </div>
   </header>
   <p class="error" *ngIf="error" role="alert">{{error}}</p>
+  @let alerts = unavailableGambitRows();
+  <nav class="sub-tabs" role="tablist" [attr.aria-label]="locale.t('Battle Setup')">
+    <button type="button" role="tab" [attr.aria-selected]="sub === 'gear'" (click)="sub = 'gear'">{{locale.t('Gear')}}</button>
+    <button type="button" role="tab" [attr.aria-selected]="sub === 'gambit'" (click)="sub = 'gambit'">Gambit
+      @if (alerts.length) { <span class="alert-dot" aria-hidden="true">⚠️</span> }
+    </button>
+  </nav>
+  @if (alerts.length) {
+    <p class="gambit-alert" role="status">⚠️ Gambit · {{alerts.length === 1
+      ? locale.t('Row {row} has an unavailable action').replace('{row}', alerts.join(', '))
+      : locale.t('Rows {rows} have unavailable actions').replace('{rows}', alerts.join(', '))}}</p>
+  }
+
+  @if (sub === 'gear') {
 
   <div class="equipment-setup">
     <div class="equipment-board">
@@ -126,18 +141,14 @@
     </div>
   }
 
-  <div class="actions">
-    <button type="button" (click)="editing = !editing" [attr.aria-expanded]="editing">{{locale.t('Tournament Gambit')}}</button>
-    @let alerts = unavailableGambitRows();
-    @if (alerts.length) {
-      <span class="gambit-alert" role="status">⚠️ Gambit · {{alerts.length === 1
-        ? locale.t('Row {row} has an unavailable action').replace('{row}', alerts.join(', '))
-        : locale.t('Rows {rows} have unavailable actions').replace('{rows}', alerts.join(', '))}}</span>
+  } @else {
+    @if (locked) {
+      <p class="keyboard-hint">{{locale.t('Setup locked for this tournament')}}</p>
+    } @else {
+      <app-gambit-editor [tournament]="true" [tournamentMastery]="mastery"
+        [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" (tournamentSaved)="gambitSaved()" />
     }
-    <button type="button" class="primary" (click)="save(false)" [disabled]="busy || locked || !dirty">{{locale.t('Save setup')}}</button>
-  </div>
-  <app-gambit-editor *ngIf="editing && !locked" [tournament]="true" [tournamentMastery]="mastery"
-    [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" (tournamentSaved)="gambitSaved()" />
+  }
 </section>
 } @else if (error) {
   <p class="error" role="alert">{{error}}</p>
