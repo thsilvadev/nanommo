@@ -307,11 +307,11 @@ function offHandStrikeClip(clip: THREE.AnimationClip, name: string, mainSide: 'l
   const boneOf = (track: THREE.KeyframeTrack) => track.name.slice(0, track.name.lastIndexOf('.'));
   const tracks = clip.tracks.filter((track) => UPPER_BODY_BONES.includes(boneOf(track)) && !boneOf(track).endsWith(`_${mainSide}`)).map((track) => track.clone());
   const additive = THREE.AnimationUtils.makeClipAdditive(new THREE.AnimationClip(name, clip.duration, tracks), 0, undefined, MIRROR_SAMPLES_PER_SECOND);
-  const identity = new THREE.Quaternion(), delta = new THREE.Quaternion();
+  const scaled = new THREE.Quaternion(), delta = new THREE.Quaternion();
   for (const track of additive.tracks) {
     const bone = boneOf(track);
     if (bone.endsWith('_l') || bone.endsWith('_r') || !track.name.endsWith('.quaternion')) continue;
-    for (let k = 0; k < track.values.length; k += 4) identity.clone().slerp(delta.fromArray(track.values, k), OFF_HAND_TORSO_SHARE).toArray(track.values, k);
+    for (let k = 0; k < track.values.length; k += 4) scaled.identity().slerp(delta.fromArray(track.values, k), OFF_HAND_TORSO_SHARE).toArray(track.values, k);
   }
   return additive;
 }

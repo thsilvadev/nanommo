@@ -184,17 +184,19 @@ function monsterSwings(actions: Action[], battleStartMs: number, def: ArenaActor
 
 /**
  * Double Attack: the off-hand strike of the newest double swing whose window holds `now`. It follows
- * its swing by DOUBLE_STRIKE_DELAY_MS at the swing's speed, so its tail may outlast the swing.
+ * its swing by DOUBLE_STRIKE_DELAY_MS (at the swing's speed) and is sped up to end with the swing,
+ * so both strikes fit the attack window. AttackOff is cut from the Attack clip: CLIP_SECONDS.Attack
+ * is its length too.
  */
 function offHandStrikeAt(swings: Swing[], nowMs: number): { startedAtMs: number; speed: number } | null {
-  const longestMs = DOUBLE_STRIKE_DELAY_MS + CLIP_SECONDS.Attack * 1000; // character swings never run slower than speed 1
   for (let i = swings.length - 1; i >= 0; --i) {
     const swing = swings[i];
     if (swing.startedAtMs > nowMs) continue;
-    if (nowMs - swing.startedAtMs > longestMs) break;
-    if (!swing.double) continue;
+    if (nowMs >= swing.endsAtMs) break; // character swings do not overlap: older ones ended earlier
+    if (!swing.double) return null;
     const startedAtMs = swing.startedAtMs + DOUBLE_STRIKE_DELAY_MS / swing.speed;
-    if (nowMs >= startedAtMs && nowMs < startedAtMs + (CLIP_SECONDS.Attack * 1000) / swing.speed) return { startedAtMs, speed: swing.speed };
+    if (nowMs < startedAtMs) return null;
+    return { startedAtMs, speed: (CLIP_SECONDS.Attack * 1000) / (swing.endsAtMs - startedAtMs) };
   }
   return null;
 }

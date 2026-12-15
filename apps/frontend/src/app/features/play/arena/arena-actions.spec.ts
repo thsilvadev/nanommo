@@ -45,13 +45,20 @@ describe('projectArenaBattle', () => {
       return b;
     };
 
-    it('a basic attack with two damage components strikes again with the off hand, 250 ms later at the swing speed', () => {
+    it('a basic attack with two damage components strikes again with the off hand, 250 ms later (at the swing speed), ending with the swing', () => {
       const b = double(twoHits, { main: 'dagger', off: 'dagger' });
       const a = actor(b, 'a', at(b, 4) + 300);
       const swing = a.anim.oneShot!;
       expect(swing.clip).toBe('Attack');
       expect(swing.speed).toBeGreaterThan(1);
-      expect(a.anim.offHandStrike).toEqual({ startedAtMs: swing.startedAtMs + DOUBLE_STRIKE_DELAY_MS / swing.speed, speed: swing.speed });
+      const swingEnd = swing.startedAtMs + (CLIP_SECONDS.Attack * 1000) / swing.speed;
+      expect(swingEnd).toBeCloseTo(at(b, 6), 6);
+      const off = a.anim.offHandStrike!;
+      expect(off.startedAtMs).toBeCloseTo(swing.startedAtMs + DOUBLE_STRIKE_DELAY_MS / swing.speed, 6);
+      expect(off.speed).toBeCloseTo((CLIP_SECONDS.Attack * 1000) / (swingEnd - off.startedAtMs), 6);
+      expect(off.startedAtMs + (CLIP_SECONDS.Attack * 1000) / off.speed).withContext('off-hand strike ends with the swing').toBeCloseTo(swingEnd, 6);
+      expect(actor(b, 'a', at(b, 4) + 100).anim.offHandStrike).withContext('not before its start').toBeUndefined();
+      expect(actor(b, 'a', at(b, 6) + 10).anim.offHandStrike).withContext('not past the attack window').toBeUndefined();
     });
 
     it('works without a known look (party battles) and with a shield in the off hand', () => {
