@@ -55,6 +55,7 @@ const DRAW: Record<VfxTile, (g: Ctx) => void> = {
   shell: (g) => { radial(g, [[0, 0.1], [0.65, 0.22], [0.86, 0.5], [0.95, 1], [1, 0]]); g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.ellipse(10, 9, 4, 2, -0.8, 0, 7); g.fill(); },
   root: (g) => { for (const p of [[3, 31, 8, 20, 5, 12], [12, 31, 13, 18, 19, 8, 16, 2], [22, 31, 21, 20, 27, 12], [29, 31, 26, 24]]) line(g, '#8a5a2b', 4, ...p); for (const [x, y] of [[5, 11], [16, 4], [27, 11], [12, 18], [24, 20]]) disc(g, W, x, y, 3.5); },
   wisp: (g) => { radial(g, [[0, 1], [0.45, 0.9], [0.7, 0.45], [1, 0]]); disc(g, W, 16, 16, 7.5); },
+  bomb: (g) => { line(g, G, 2, 16, 8, 18, 3, 23, 2); disc(g, K, 16, 19, 12); disc(g, G, 16, 19, 10.5); disc(g, W, 12, 15, 3.2); poly(g, D, 12, 5, 20, 5, 20, 9, 12, 9); },
 };
 
 /** Alpha in a handful of steps: soft gradients become bands, edges become pixels. */

@@ -6,7 +6,7 @@ import { defaultAppearance } from '@nanommo/shared';
 import { createArenaRuntime, type ArenaActorVisual, type ArenaRuntimeHandle, type ArenaView } from '../../../apps/frontend/src/app/features/play/arena/arena-runtime';
 import { arenaBattleOffset, arenaScene, arenaWalkColumn, type ArenaTimelineInput } from '../../../apps/frontend/src/app/features/play/arena/arena-phase';
 import { fromSharedBattle, fromSoloEntry } from '../../../apps/frontend/src/app/features/play/arena/arena-battle';
-import type { ArenaBattle, ArenaCharacterLook } from '../../../apps/frontend/src/app/features/play/arena/arena.types';
+import type { ArenaBattle, ArenaCharacterLook, ArenaEvent } from '../../../apps/frontend/src/app/features/play/arena/arena.types';
 import { ARENA_REGIONS, type ArenaRegionId } from '../../../apps/frontend/src/app/features/play/arena/arena-region';
 import { arenaPropLayout } from '../../../apps/frontend/src/app/features/play/arena/arena-prop-layout';
 import { tournamentArena, tournamentFrame } from '../../../apps/frontend/src/app/features/play/tournament/tournament-arena';
@@ -101,7 +101,7 @@ function chainInput(now: number, prev: ArenaBattle, party: ArenaTimelineInput['p
 
 let runtime: ArenaRuntimeHandle | null = null;
 /** The tournament's stadium with two teams of five: standing at the start, or closed in on each other. */
-const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean; /** a0 frozen this far (0..1) into an Attack. */ slash?: number; /** a0 frozen this far (0..1) into the off-hand strike of a Double Attack. */ double?: number }> = {
+const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean; /** a0 frozen this far (0..1) into an Attack. */ slash?: number; /** a0 frozen this far (0..1) into the off-hand strike of a Double Attack. */ double?: number; /** Sudden death with BOMB_EVENTS (the shot is 2.5 s after atMs). */ bombs?: boolean }> = {
   stadium: { zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_melee: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_left: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -70, pitchDeg: 14 },
@@ -126,7 +126,23 @@ const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: num
   stadium_night_low: { melee: true, focus: 'a2', zoom: 0.5, yawDeg: 0, pitchDeg: 5, atMs: 180_000 },
   stadium_dawn: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 225_000 },
   stadium_cheer: { melee: true, zoom: 0.25, yawDeg: -35, pitchDeg: 14, cheer: true },
+  // Sudden death: one bomb blinking 0.7 s before it blows, one just landed, one still in the air from the right-hand stand.
+  stadium_bomb_fuse: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 486.6 * 500 - 2500, bombs: true },
+  stadium_bomb_throw: { melee: true, focus: 'b0', zoom: 0.3, yawDeg: 35, pitchDeg: 14, atMs: 487 * 500 - 300 - 2500, bombs: true },
+  stadium_bomb_fuse_close: { melee: true, focus: 'b4', zoom: 0.6, yawDeg: 10, pitchDeg: 18, atMs: 487.2 * 500 - 2500, bombs: true },
+  // The first one blowing up (Fire Blast's explosion on its 3x3, 350 on the two fighters in it), the others still blinking.
+  stadium_bomb_blast: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 488 * 500 + 150 - 2500, bombs: true },
+  stadium_bomb_blast_close: { melee: true, focus: 'b4', zoom: 0.6, yawDeg: 10, pitchDeg: 18, atMs: 488 * 500 + 150 - 2500, bombs: true },
 };
+/** Tournament rules v2 bombs as the engine logs them (sudden death from tick 480; actor 'stadium'; 6 ticks of fuse). */
+const BOMB_EVENTS: ArenaEvent[] = (() => {
+  const land = (tick: number, bombId: number, cell: { row: number; column: number }): ArenaEvent =>
+    ({ tick, actorId: 'stadium', targetIds: [], action: 'tournament_bomb_land', payload: { type: 'action', bombId, cell, explodesAtTick: tick + 6 } });
+  const blow = (tick: number, bombId: number, cell: { row: number; column: number }, who: string): ArenaEvent =>
+    ({ tick, actorId: who, targetIds: [who], action: 'tournament_bomb_explode', payload: { type: 'action', bombId, cell, damage: 350, damageType: 'pure' }, actorStates: { [who]: { hp: 550, sp: 100 } } });
+  return [land(482, 0, { row: 8, column: 5 }), land(486, 1, { row: 6, column: 1 }), land(487, 2, { row: 1, column: 8 }),
+    blow(488, 0, { row: 8, column: 5 }, 'a4'), blow(488, 0, { row: 8, column: 5 }, 'b4')];
+})();
 async function shootStadium(name: string): Promise<object> {
   const view = STADIUM_VIEWS[name], kinds = Object.values(looks);
   const startedAt = new Date(1_800_000_000_000).toISOString();
@@ -143,8 +159,9 @@ async function shootStadium(name: string): Promise<object> {
   runtime?.dispose();
   runtime = await createArenaRuntime(document.getElementById('host')!, { assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', stadium: true, onContextLost: () => undefined });
   let clock = Date.parse(startedAt) + (view.cheer ? arena.swells[0].atMs + 1500 - 2500 : view.atMs ?? 1000);
+  const events = view.bombs ? BOMB_EVENTS : [];
   runtime.setSource((now) => {
-    const frame = tournamentFrame(arena, [], now);
+    const frame = tournamentFrame(arena, events, now);
     const a0 = view.slash === undefined ? null : frame.scene.frame.actors.find((a) => a.id === 'a0');
     if (a0) a0.anim = { ...a0.anim, oneShot: { clip: 'Attack', startedAtMs: now - view.slash! * CLIP_SECONDS.Attack * 1000, speed: 1 } };
     const d0 = view.double === undefined ? null : frame.scene.frame.actors.find((a) => a.id === 'a0');

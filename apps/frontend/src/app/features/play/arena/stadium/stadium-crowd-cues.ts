@@ -1,6 +1,6 @@
 /**
  * The tournament crowd's reactions, from the battle events crossing the screen: a cheer on a critical hit,
- * a roar at a kill, a gasp at an area attack (at most one reaction every 1.2 s; a kill always gets one),
+ * a roar at a kill, a gasp at an area attack or a bomb from the stands blowing up (at most one reaction every 1.2 s; a kill always gets one),
  * and a team cheer every 15–30 s, seeded by the battle so every spectator hears the same side. Pure.
  */
 import { stadiumRandom } from './stadium-layout';
@@ -21,7 +21,8 @@ export class StadiumCrowdCues {
     for (const event of events) {
       const p = (event.payload ?? {}) as Record<string, unknown>;
       const found: CrowdCue | null = event.action === 'ko' ? 'ko'
-        : (event.action === 'cast_start' && AREA_SKILLS.has(String(p['skillId']))) || (event.action === 'use_skill' && p['skillId'] === 'heavy_swing') ? 'aoe'
+        : (event.action === 'cast_start' && AREA_SKILLS.has(String(p['skillId']))) || (event.action === 'use_skill' && p['skillId'] === 'heavy_swing')
+          || event.action === 'tournament_bomb_explode' ? 'aoe'
         : p['crit'] === true && p['hit'] !== false ? 'crit' : null;
       if (found && (!cue || RANK[found] > RANK[cue])) cue = found;
     }

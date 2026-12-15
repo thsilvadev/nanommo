@@ -5,8 +5,11 @@
  * launched early and lands exactly on the event that deals the damage.
  */
 import type { ArenaBattle, ArenaCell, ArenaEvent } from '../arena.types';
+import { ARENA_CELL_M } from '../arena-camera';
+import { STAND_X } from '../stadium/stadium-layout';
 import {
   ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, REFLECT_VFX, SKILL_VFX, STOLEN_TRAVEL,
+  TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_FUSE, TOURNAMENT_BOMB_LAND, TOURNAMENT_BOMB_THROW,
   VFX_DRINK_MS, VFX_IMPACT_MS, VFX_TRAVEL_MS, VFX_WARN_MS, basicAttackVfx, itemVfx, skillVfx, statusVfx,
   type VfxColor, type VfxPiece, type VfxRecipe, type VfxSocket, type VfxTravel,
 } from './vfx-recipes';
@@ -58,6 +61,26 @@ export function vfxSeed(text: string): number {
   return h >>> 0;
 }
 
+/** A bomb is thrown from a few rows up the stand nearest its cell, level with it (in grid columns, beyond the grid). */
+const THROWER_X_M = STAND_X + 2.5;
+function standCell(cell: ArenaCell): ArenaCell {
+  const side = cell.column < GRID / 2 ? -1 : 1;
+  return { row: cell.row, column: (GRID - 1) / 2 + (side * THROWER_X_M) / ARENA_CELL_M };
+}
+
+/** A bomb's light blinks from 2 Hz this long before it blows to 12 Hz when it does. */
+const BLINK_MS = 3000, BLINK_FROM_HZ = 2, BLINK_TO_HZ = 12;
+/**
+ * How lit a bomb's red light is (0..1) `msLeft` before it blows: blinking faster and faster, from
+ * 2 Hz three seconds before (and earlier) to 12 Hz at the end, lit at both ends. Pure.
+ */
+export function bombBlink(msLeft: number): number {
+  const s = Math.min(BLINK_MS, BLINK_MS - msLeft) / 1000;
+  // The phase is the frequency's integral: it rises linearly over the last BLINK_MS.
+  const phase = s <= 0 ? BLINK_FROM_HZ * s : BLINK_FROM_HZ * s + ((BLINK_TO_HZ - BLINK_FROM_HZ) * s * s * 1000) / (2 * BLINK_MS);
+  return ((1 + Math.cos(2 * Math.PI * phase)) / 2) ** 3;
+}
+
 const SOCKET: Partial<Record<VfxPiece['kind'], VfxSocket>> = { gather: 'hand', sweep: 'body', ground: 'feet', beam: 'feet', icon: 'head' };
 const DURATION: Partial<Record<VfxPiece['kind'], number>> = { flash: 250, slash: 260, bolt: 260, sweep: 420 };
 
@@ -77,6 +100,8 @@ function build(battle: ArenaBattle): VfxIndex {
   const absorb = new Map<string, number>();
   const open = new Map<string, OpenCast>();
   const lastAct = new Map<string, number>();
+  /** Bombs already blown (`tournament_bomb_explode` comes once per fighter hit). */
+  const blown = new Set<number>();
   /** Where someone pushed (or who blinked away) on this tick was standing before. */
   let pushedTick = -1; const pushedFrom = new Map<string, ArenaCell>();
   const fleeMs = battle.flee?.atMs ?? Infinity;
@@ -211,6 +236,26 @@ function build(battle: ArenaBattle): VfxIndex {
       case 'item_stolen': if (targetId) goBack(STOLEN_TRAVEL, 'earth', `${key}l`, t, targetId, id); break;
       case 'sp_refund': pieces(SKILL_VFX['arcane_dynamo'].self, SKILL_VFX['arcane_dynamo'].color, `${key}s`, t, self, self); break;
       case 'tournament_lightning': pieces(LIGHTNING_VFX, 'moon', `${key}z`, t, to, to); break;
+      // A bomb from the stands (the actor is the stadium, no fighter): thrown onto its cell, then blinking there, its 3x3 marked, until it blows.
+      case 'tournament_bomb_land': {
+        const cell = p['cell'] as ArenaCell | undefined, explodes = Number(p['explodesAtTick']);
+        if (!cell || !Number.isFinite(explodes)) break;
+        const at = anchor(null, cell), endMs = timeOf(explodes);
+        travel(TOURNAMENT_BOMB_THROW, 'bomb', `${key}t`, t, battle.startAtMs, anchor(null, standCell(cell)), at);
+        pieces(TOURNAMENT_BOMB_LAND, 'smoke', `${key}l`, t, at, at);
+        add({ type: 'piece', key: `${key}b`, piece: TOURNAMENT_BOMB_FUSE, socket: 'feet', color: 'bomb', casting: false, startMs: t, endMs, from: at, to: at, seed: vfxSeed(`${battle.id}:${key}b`) });
+        add({ type: 'warn', key: `${key}w`, cells: areaCells(cell, TOURNAMENT_BOMB_BLAST.area!.radius), color: 'bomb', startMs: t, endMs, from: at, to: at, seed: vfxSeed(`${battle.id}:${key}w`) });
+        break;
+      }
+      case 'tournament_bomb_explode': {
+        const cell = p['cell'] as ArenaCell | undefined, bombId = Number(p['bombId']);
+        if (!cell || blown.has(bombId)) break;
+        blown.add(bombId);
+        const center = anchor(null, cell), blast = TOURNAMENT_BOMB_BLAST;
+        pieces(blast.impact, blast.color, `${key}i`, t, center, center);
+        areaCells(cell, blast.area!.radius).forEach((c, i) => pieces(blast.area!.pieces, blast.color, `${key}a${i}`, t, anchor(null, c), center));
+        break;
+      }
     }
 
     // The barrier soaking up a hit (its remaining absorption went down).

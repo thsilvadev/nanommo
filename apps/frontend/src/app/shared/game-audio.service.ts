@@ -39,6 +39,8 @@ const SKILL_SOUNDS: Record<string, ReadonlyArray<{ sound: SkillSoundName; delayM
   war_cry: [{ sound: 'war_cry', delayMs: 0 }],
   magic_barrier: [{ sound: 'magic_barrier', delayMs: 0 }],
 };
+/** A bomb from the stands blowing up (tournament sudden death): for now Fire Blast's impact and explosion (Task 12 brings its own). */
+const BOMB_SOUNDS = SKILL_SOUNDS['fire_blast'];
 /** Burn applied to several fighters at once, or an area skill's event per foe, is one sound. */
 const BURN_REPEAT_MS = 200;
 
@@ -489,6 +491,12 @@ export class GameAudioService {
     if ((action === 'status_applied' || action === 'status_stack_applied') && status === 'burn') {
       const now = Date.now();
       if (now - this.lastBurnAt >= BURN_REPEAT_MS) { this.lastBurnAt = now; this.play('burn'); }
+      return;
+    }
+    // One bomb reports one event per fighter it hits: one blast.
+    if (action === 'tournament_bomb_explode') {
+      const now = Date.now();
+      if (now - (this.lastSkillAt.get(action) ?? -Infinity) >= BURN_REPEAT_MS) { this.lastSkillAt.set(action, now); this.playLayers(BOMB_SOUNDS); }
       return;
     }
     if (actor === 'character' && action === 'use_item') {

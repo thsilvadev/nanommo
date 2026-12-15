@@ -101,6 +101,21 @@ describe('GameAudioService battle event routing', () => {
       expect(audio.play).toHaveBeenCalledOnceWith('burn');
     });
 
+    it('blows a bomb from the stands with the Fire Blast impact and explosion, once for everyone it hits', () => {
+      jasmine.clock().install();
+      try {
+        audio.setTournamentEffectsActive(true);
+        const bomb = { action: 'tournament_bomb_explode', payload: { type: 'action', bombId: 0, damage: 350, damageType: 'pure' } };
+        for (let i = 0; i < 3; i++) audio.playTournamentEvent(bomb, []);
+        expect(audio.play).toHaveBeenCalledOnceWith('fire_blast_impact');
+        jasmine.clock().tick(90);
+        expect(audio.play).toHaveBeenCalledWith('fire_blast_explosion');
+        expect(audio.play).toHaveBeenCalledTimes(2);
+        audio.playTournamentEvent({ action: 'tournament_bomb_land', payload: { type: 'action', bombId: 1 } }, []);
+        expect(audio.play).toHaveBeenCalledTimes(2);
+      } finally { jasmine.clock().uninstall(); }
+    });
+
     it('maps every approved skill sound to a shipped file', () => {
       const names = ['power_strike', 'heavy_swing_whoosh', 'heavy_swing_impact', 'blinkstrike', 'violent_shot_release', 'violent_shot_hit',
         'fire_blast_impact', 'fire_blast_explosion', 'light_of_heaven', 'wisp_flow', 'war_cry', 'magic_barrier', 'burn'];

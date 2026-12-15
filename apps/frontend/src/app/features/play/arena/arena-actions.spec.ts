@@ -27,6 +27,22 @@ function tiny(events: Ev[], opts: { aStyle?: 'melee' | 'bow'; ally?: boolean } =
 const hp = (id: string, value: number) => ({ [id]: { hp: value, sp: 10 } });
 
 describe('projectArenaBattle', () => {
+  it('a bomb from the stands: the stadium (no fighter) throws it, the fighter it hits flinches and shows 350', () => {
+    const cell = { row: 5, column: 5 };
+    const b = tiny([
+      { tick: 4, actorId: 'stadium', action: 'tournament_bomb_land', payload: { type: 'action', bombId: 0, cell, explodesAtTick: 10 } },
+      { tick: 10, actorId: 'b', action: 'tournament_bomb_explode', targetIds: ['b'], payload: { type: 'action', bombId: 0, cell, damage: 350, damageType: 'pure' }, actorStates: hp('b', 50) },
+    ]);
+    b.tournament = true;
+    expect(() => projectArenaBattle(b, at(b, 6))).not.toThrow();
+    expect(projectArenaBattle(b, at(b, 6)).actors.map((a) => a.id)).toEqual(['a', 'b']);
+    const frame = projectArenaBattle(b, at(b, 10) + 50);
+    expect(frame.feedback.filter((f) => f.targetId === 'b').map((f) => f.text)).toEqual(['350']);
+    expect(frame.feedback.some((f) => f.targetId === 'stadium')).toBeFalse();
+    expect(actor(b, 'b', at(b, 10) + 50).anim.hit).withContext('flinches').toEqual(jasmine.objectContaining({ startedAtMs: at(b, 10) }));
+    expect(actor(b, 'a', at(b, 10) + 50).anim.hit).toBeUndefined();
+  });
+
   it('a melee swing starts on its hit tick', () => {
     const b = tiny([{ tick: 4, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', damage: 12, hit: true } }]);
     const a = actor(b, 'a', at(b, 4) + 300);

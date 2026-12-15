@@ -69,6 +69,12 @@ for (const [id, recipe] of Object.entries(vfx.BASIC_ATTACK_VFX)) {
   checkRecipe(`basic attack "${id}"`, recipe);
   if (!['melee', 'bow'].includes(id) && !monsters.some((m) => m.id === id)) bad(`basic attack "${id}" is for a monster that does not exist`);
 }
+// The engine's own events, in no catalogue: the tournament's bombs from the stands (tournament_bomb_land / _explode).
+if (!vfx.TOURNAMENT_BOMB_THROW || !vfx.TOURNAMENT_BOMB_FUSE || !list(vfx.TOURNAMENT_BOMB_LAND) || !vfx.TOURNAMENT_BOMB_BLAST) bad('tournament bombs: TOURNAMENT_BOMB_THROW, _LAND, _FUSE and _BLAST are all needed');
+else {
+  checkRecipe('tournament bomb blast', vfx.TOURNAMENT_BOMB_BLAST);
+  checkPieces('tournament bomb', [vfx.TOURNAMENT_BOMB_THROW, vfx.TOURNAMENT_BOMB_FUSE, ...vfx.TOURNAMENT_BOMB_LAND]);
+}
 for (const monster of monsters) if (Number(monster.basicAttackRange ?? 1) > 1 && !vfx.BASIC_ATTACK_VFX[monster.id]?.travel) bad(`monster "${monster.id}" attacks from ${monster.basicAttackRange} cells with nothing flying`);
 for (const [id, status] of Object.entries(vfx.STATUS_VFX)) {
   if (!vfx.VFX_PALETTE[status.color]) bad(`status "${id}": unknown colour "${status.color}"`);
@@ -80,4 +86,4 @@ if (problems.length) {
   console.error(`Visual effects: ${problems.length} problem(s). Guide: VISUAL_EFFECTS.md\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`Visual effects OK: ${skills.length} skills, ${items.length} consumables, ${statuses.length} statuses, ${Object.keys(vfx.BASIC_ATTACK_VFX).length} basic attacks`);
+console.log(`Visual effects OK: ${skills.length} skills, ${items.length} consumables, ${statuses.length} statuses, ${Object.keys(vfx.BASIC_ATTACK_VFX).length} basic attacks, tournament bombs`);

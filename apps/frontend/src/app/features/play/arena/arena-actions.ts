@@ -26,7 +26,9 @@ export interface ArenaFrame { actors: ArenaActorFrame[]; feedback: ArenaFeedback
 export const ARENA_FEEDBACK_MS = 1100;
 const SP_NUMBER_DELAY_MS = 350;
 const STRIKES = new Set(['attack', 'use_skill']);
-const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning']);
+const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning', 'tournament_bomb_explode']);
+/** Damage the log records as the hit fighter's own event (the stadium's bombs): a flinch all the same. */
+const SELF_HIT = new Set(['tournament_bomb_explode']);
 const DOT = new Set(['status_tick', 'status_damage']);
 
 interface ActionIndex { actions: Map<string, ActorActions>; hits: Map<string, Array<{ t: number; tick: number }>>; feedback: ArenaFeedback[] }
@@ -46,7 +48,7 @@ function indexOf(battle: ArenaBattle): ActionIndex {
   const hits = new Map<string, Array<{ t: number; tick: number }>>(battle.actors.map((def) => [def.id, []]));
   for (const e of battle.events) {
     if (DOT.has(e.action) || Number(e.payload?.['damage'] ?? 0) <= 0) continue;
-    for (const id of e.targetIds) if (id !== e.actorId) hits.get(id)?.push({ t: timeOf(e.tick), tick: e.tick });
+    for (const id of e.targetIds) if (id !== e.actorId || SELF_HIT.has(e.action)) hits.get(id)?.push({ t: timeOf(e.tick), tick: e.tick });
   }
   index = { actions, hits, feedback: allFeedback(battle, timeOf) };
   indices.set(battle, index);

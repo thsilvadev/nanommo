@@ -1,6 +1,6 @@
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from '../arena.types';
-import { VFX_METEOR_MS, VFX_TRAVEL_MS, VFX_WARN_MS } from './vfx-recipes';
-import { areaCells, vfxAt, vfxSeed, type VfxCue } from './vfx-projection';
+import { TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_THROW, VFX_METEOR_MS, VFX_TRAVEL_MS, VFX_WARN_MS } from './vfx-recipes';
+import { areaCells, bombBlink, vfxAt, vfxSeed, type VfxCue } from './vfx-projection';
 
 type Ev = Partial<ArenaEvent> & { tick: number; actorId: string; action: string };
 const START = 100_000, at = (tick: number) => START + tick * 500;
@@ -116,5 +116,63 @@ describe('vfxAt', () => {
     expect(vfxAt(b, at(6) + 10)).toEqual([]);
     expect(vfxAt(battle(cast('fire_ball', 2, 6)), at(6) + 20)).toEqual(vfxAt(battle(cast('fire_ball', 2, 6)), at(6) + 20));
     expect(vfxSeed('a')).not.toBe(vfxSeed('b'));
+  });
+
+  describe('bombs from the stands (tournament sudden death)', () => {
+    const land = (tick: number, cell: { row: number; column: number }, explodesAtTick: number, bombId = 0): Ev =>
+      ({ tick, actorId: 'stadium', action: 'tournament_bomb_land', targetIds: [], payload: { type: 'action', bombId, cell, explodesAtTick } });
+    const blow = (tick: number, who: string, cell: { row: number; column: number }, bombId = 0): Ev =>
+      ({ tick, actorId: who, action: 'tournament_bomb_explode', targetIds: [who], payload: { type: 'action', bombId, cell, damage: 350, damageType: 'pure' } });
+    const fuses = (b: ArenaBattle, now: number) => of(b, now, 'piece').filter((c) => c.piece.kind === 'bomb');
+
+    it('is thrown in an arc from the nearest stand onto its cell, landing on the event', () => {
+      const right = battle([land(10, { row: 2, column: 7 }, 16)]);
+      const flying = of(right, at(10) - 100, 'travel');
+      expect(flying.length).toBe(1);
+      expect(flying[0]).toEqual(jasmine.objectContaining({ travel: TOURNAMENT_BOMB_THROW, hitMs: at(10), endMs: at(10), to: { actorId: null, cell: { row: 2, column: 7 } } }));
+      expect(flying[0].startMs).toBe(at(10) - TOURNAMENT_BOMB_THROW.ms!);
+      expect(flying[0].from.actorId).toBeNull();
+      expect(flying[0].from.cell!.row).toBe(2);
+      expect(flying[0].from.cell!.column).withContext('the right-hand stand').toBeGreaterThan(9);
+      const left = of(battle([land(10, { row: 8, column: 2 }, 16)]), at(10) - 100, 'travel')[0];
+      expect(left.from.cell!.column).withContext('the left-hand stand').toBeLessThan(0);
+      expect(of(right, at(10), 'travel').length).toBe(0);
+    });
+
+    it('sits on its cell blinking, its 3x3 marked on the ground, until it blows', () => {
+      const b = battle([land(10, { row: 2, column: 7 }, 16)]);
+      expect(fuses(b, at(10) - 1).length).toBe(0);
+      expect(fuses(b, at(13))).toEqual([jasmine.objectContaining({ startMs: at(10), endMs: at(16), to: { actorId: null, cell: { row: 2, column: 7 } } })]);
+      const mark = of(b, at(13), 'warn');
+      expect(mark.length).toBe(1);
+      expect(mark[0]).toEqual(jasmine.objectContaining({ startMs: at(10), endMs: at(16) }));
+      expect(mark[0].cells.length).toBe(9);
+      expect(mark[0].cells).toContain({ row: 1, column: 8 });
+      expect(fuses(b, at(16)).length).toBe(0);
+      expect(of(b, at(16), 'warn').length).toBe(0);
+      expect(of(battle([land(10, { row: 0, column: 0 }, 16)]), at(13), 'warn')[0].cells.length).withContext('clipped at the corner').toBe(4);
+    });
+
+    it('blows up once per bomb, however many fighters it hits', () => {
+      const impact = TOURNAMENT_BOMB_BLAST.impact!.length, area = TOURNAMENT_BOMB_BLAST.area!.pieces.length;
+      const blasts = (b: ArenaBattle) => of(b, at(16) + 10, 'piece');
+      const one = battle([land(10, { row: 5, column: 4 }, 16), blow(16, 'a', { row: 5, column: 4 }), blow(16, 'b', { row: 5, column: 4 }), blow(16, 'c', { row: 5, column: 4 })]);
+      expect(blasts(one).length).toBe(impact + 9 * area);
+      expect(blasts(one).filter((c) => !c.to.actorId && c.to.cell!.row === 5 && c.to.cell!.column === 4).length).toBeGreaterThanOrEqual(impact);
+      const two = battle([land(10, { row: 5, column: 4 }, 16), land(11, { row: 0, column: 0 }, 16, 1), blow(16, 'a', { row: 5, column: 4 }), blow(16, 'b', { row: 5, column: 4 }), blow(16, 'c', { row: 0, column: 0 }, 1)]);
+      expect(blasts(two).length).toBe(2 * impact + (9 + 4) * area);
+    });
+
+    it('blinks faster and faster: 2 Hz three seconds before, 12 Hz at the end', () => {
+      const peaks = (fromMs: number, toMs: number) => {
+        let n = 0;
+        for (let ms = fromMs - 1; ms > toMs + 1; ms--) if (bombBlink(ms) > bombBlink(ms + 1) && bombBlink(ms) >= bombBlink(ms - 1) && bombBlink(ms) > 0.9) n++;
+        return n;
+      };
+      expect(peaks(3000, 2000)).toBeLessThan(peaks(1000, 0));
+      expect(peaks(3000, 2000)).toBeGreaterThanOrEqual(2);
+      expect(peaks(1000, 0)).toBeGreaterThanOrEqual(9);
+      for (const ms of [5000, 3000, 1500, 400, 0, -10]) { expect(bombBlink(ms)).toBeGreaterThanOrEqual(0); expect(bombBlink(ms)).toBeLessThanOrEqual(1); }
+    });
   });
 });
