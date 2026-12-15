@@ -4,7 +4,7 @@ h2, h3, p { margin:0; }
 h3 { font-size:1rem; color:#efd6a4; }
 .tournament-header { position:relative; z-index:8; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px; min-height:48px; }
 .tournament-header h2 { font-size:23px; color:#f1d99e; }
-.tournament-actions { justify-self:end; display:flex; align-items:center; gap:6px; }
+.tournament-actions { grid-row:1; grid-column:3; justify-self:end; display:flex; align-items:center; gap:6px; }
 .tournament-actions a { color:#e1bd82; }
 .phase-clock, .balance, .keyboard-hint { color:#d4c09d; }
 .team-roster, .match { background:rgb(27 21 17 / 94%); border:1px solid #635039; box-shadow:0 3px 16px #0005; }
@@ -40,15 +40,6 @@ input { width:85px; }
 .bet-controls { display:grid; gap:6px; }
 .bet-team { border-inline-start:3px solid var(--team); padding:3px 8px; }
 .bet-team span { display:block; font-variant-numeric:tabular-nums; }
-[data-team="yellow"] { --team: #dfbd58; }
-[data-team="green"] { --team: #76a877; }
-[data-team="white"] { --team: #c5beb0; }
-[data-team="black"] { --team: #77717d; }
-[data-team="purple"] { --team: #ac86cb; }
-[data-team="brown"] { --team: #a87855; }
-[data-team="blue"] { --team: #79a8ca; }
-[data-team="red"] { --team: #c16859; }
-[data-team="idle-lords"] { --team: #e3a85a; }
 
 .preparation h4 { margin: 0 0 6px; color: #d9c9a1; }
 .equipment-setup { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 14px; }
@@ -87,3 +78,23 @@ input { width:85px; }
   .match { padding:5px; font-size:12px; }
   .team-tab { padding:5px 7px; }
 }
+
+/* Tabs: Live tournament, Build setup, Rankings. */
+.tabs { grid-column:1 / -1; grid-row:2; justify-self:center; margin-bottom:6px; }
+.tab-page { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding-top:4px; }
+
+/* Wagers: centred under the bracket before the battle, and centred with the ledger after it. */
+.match.wagers-center { position:static; flex:none; width:min(560px, 100%); max-height:none; overflow:visible; grid-template-columns:1fr 1fr; align-items:start; }
+.wagers-center > :not(.bet-team) { grid-column:1 / -1; }
+.wagers-center .bet-controls { grid-template-columns:auto 1fr 1fr; align-items:end; }
+.match.result-center { left:50%; bottom:calc(var(--chat-height) + 2 * var(--inset)); transform:translateX(-50%); width:min(460px, calc(100% - 2 * var(--inset))); max-height:calc(100% - var(--chat-height) - 4 * var(--inset)); }
+.house { color:#c9b78f; font-style:italic; }
+
+/* Preparation: every team with live builds (allies) and padlocks. */
+.prep-note { margin:0 0 8px; color:#e9c77d; }
+.prep-note .link { background:none; border:0; color:#ffd88f; text-decoration:underline; padding:0 4px; }
+.prep-teams { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap:8px; }
+.prep-team { margin:0; align-content:start; }
+.prep-team h3 { color:var(--team); }
+@media (max-width:1050px) { .tabs { grid-row:3; } }
+.match.wagers-center > h3 { font-size:1rem; }

@@ -26,6 +26,7 @@
         }
       </div>
     }
+    <app-tournament-tabs class="tabs" [tab]="tab" [pending]="setupPending()" (tabChange)="tab = $event" />
     <div class="tournament-actions">
       <a routerLink="/play/grind">{{locale.t('Back to Grind')}}</a>
       <app-game-settings />
@@ -37,6 +38,11 @@
     }
   </ng-template>
   <p class="error" *ngIf="error" role="alert">{{error}}</p>
+  @if (tab === 'setup') {
+    <div class="tab-page"><app-tournament-setup (changed)="refresh()" /></div>
+  } @else if (tab === 'rankings') {
+    <div class="tab-page"><app-tournament-rankings /></div>
+  } @else {
   <div class="broadcast arena" [class.has-match]="state?.match" [attr.aria-label]="locale.t('Tournament arena')">
     @if (arena) {
       @for (id of [arena.battle.id]; track id) {
@@ -81,15 +87,23 @@
               </section>
             }
           </div>
+          <aside class="match wagers-center" [attr.aria-label]="locale.t('Tournament wagers')">
+            <ng-container *ngTemplateOutlet="wagerBody; context: {$implicit: match}" />
+          </aside>
         </section>
       }
-      <aside class="match" [attr.aria-label]="locale.t('Tournament wagers')">
+      @if (!preBattle(match)) {
+        <aside class="match wagers-panel" [class.result-center]="ledger().length > 0" [attr.aria-label]="locale.t('Tournament wagers')">
+          <ng-container *ngTemplateOutlet="wagerBody; context: {$implicit: match}" />
+        </aside>
+      }
+      <ng-template #wagerBody let-match>
         <h3>{{locale.t('Wagers')}}</h3>
         <p class="balance">{{visibleBalance}} Soul Tokens</p>
         @for (entry of [{side: 'a', team: match.sideA}, {side: 'b', team: match.sideB}]; track entry.side) {
           <div class="bet-team" [attr.data-team]="entry.team">
             <strong>{{teamName(entry.team)}}</strong>
-            <span>{{pool(entry.side)}} · {{odds(entry.side)}}</span>
+            <span>{{pool(entry.side)}} · {{odds(entry.side)}}@if (houseOn(entry.side)) { <small class="house">· {{locale.t('the house')}}</small> }</span>
           </div>
         }
         <div *ngIf="match.phase === 'betting' && !match.wager" class="bet-controls">
@@ -102,14 +116,18 @@
         <p *ngIf="match.wager as wager">{{locale.t('Your wager')}}: {{wager.amount}} {{locale.t('on team')}} {{teamName(wager.side === 'a' ? match.sideA : match.sideB)}}<span *ngIf="wager.payout !== null && !resultPending"> · {{locale.t('Payout')}}: {{wager.payout}}</span></p>
         <p *ngIf="match.winner && !resultPending">{{locale.t('Winner')}}: {{teamName(match.winner === 'a' ? match.sideA : match.sideB)}}</p>
         <p *ngIf="match.phase === 'cancelled'">{{locale.t('Match cancelled. Wagers refunded.')}}</p>
-      </aside>
+        @if (ledger(); as rows) {
+          @if (rows.length) {
+            <app-tournament-ledger [rows]="rows" />
+          }
+        }
+      </ng-template>
 
 
       <aside *ngIf="arena" class="match fighters-panel" [attr.aria-label]="locale.t('Focused fighter')">
-        @if (focusedFighter(); as fighter) {
+        <app-arena-camera-selector class="inline" />
+        @if (cameraMode() === 'follow' && focusedFighter(); as fighter) {
           <app-tournament-unit-card [fighter]="fighter" [focused]="true" [battle]="arena.battle" [now]="spectator.now" />
-        } @else {
-          <p class="keyboard-hint">{{locale.t('Press a number key to focus a fighter')}}</p>
         }
       </aside>
     }
@@ -125,96 +143,23 @@
         <p>{{locale.t('Your character was not drawn for this tournament. You can watch the teams and bet on matches.')}}</p>
       }
 
-      <section *ngIf="catalogReady && state?.preparation as prep" class="preparation">
-        <h3>{{locale.t('Your character')}}</h3>
-        <p *ngIf="prep.locked">{{locale.t('Setup confirmed.')}}</p>
-        <ng-container *ngIf="!prep.locked">
-          <div class="equipment-setup">
-            <div class="equipment-board">
-              <h4>{{locale.t('Equipment')}}</h4>
-              <div class="equipment-slots">
-                @for (slot of gearSlots; track slot.id) {
-                  <button type="button" class="equipment-slot" [class.picked]="pickedSlot === slot.id" [attr.data-slot]="slot.id"
-                    [attr.aria-pressed]="pickedSlot === slot.id" (click)="pickedSlot = pickedSlot === slot.id ? null : slot.id"
-                    (dragover)="allowGearDrop($event)" (drop)="dropGear($event, slot.id)">
-                    @if (equippedOption(slot.id); as option) {
-                      <img [src]="catalog.itemIcon(option.itemId)" [alt]="catalog.itemName(option.itemId, option.instanceData)"
-                        draggable="true" (dragstart)="dragGear($event, option)">
-                    } @else {
-                      <span class="empty-slot" aria-hidden="true">+</span>
-                    }
-                    <span>{{locale.t(slot.label)}}</span>
-                  </button>
-                }
-              </div>
-              <button type="button" *ngIf="pickedSlot && gear[pickedSlot]" (click)="unequip()">{{locale.t('Clear slot')}}</button>
-            </div>
-            <div class="gear-inventory">
-              <h4>{{locale.t('Eligible equipment')}}</h4>
-              <p class="keyboard-hint">{{locale.t('Drag an item to a slot, or select the slot and click the item.')}}</p>
-              <div class="gear-grid">
-                @for (option of gearInventory(); track option.id) {
-                  <button type="button" class="gear-tile" [class.incompatible]="pickedSlot && !canEquip(option, pickedSlot)"
-                    [attr.data-gear]="option.id" [title]="catalog.itemName(option.itemId, option.instanceData) + ' · ' + option.location"
-                    [attr.aria-label]="catalog.itemName(option.itemId, option.instanceData) + ' · ' + option.location"
-                    draggable="true" (dragstart)="dragGear($event, option)" (click)="equip(option)">
-                    <img [src]="catalog.itemIcon(option.itemId)" alt="" loading="lazy" draggable="false">
-                  </button>
-                }
-              </div>
-            </div>
-          </div>
-          <div class="courtesy">
-            <h4>{{locale.t('Courtesy consumables per battle')}}</h4>
-            <div class="courtesy-slots">
-              @for (slot of courtesySlots; track slot.label; let index = $index) {
-                <button type="button" [attr.data-courtesy]="index" [attr.aria-expanded]="openCourtesySlot === index"
-                  (click)="openCourtesySlot = openCourtesySlot === index ? null : index">
-                  @if (courtesy[index]) {
-                    <img [src]="catalog.itemIcon(courtesy[index])" [alt]="catalog.itemName(courtesy[index])" [title]="catalog.itemName(courtesy[index])">
-                  } @else {
-                    <span class="empty-slot" aria-hidden="true">+</span>
-                  }
-                  <span>{{locale.t(slot.label)}}</span>
-                  <strong>{{slot.uses}}×</strong>
-                </button>
+      @if (state?.phase === 'preparation' && state.roster) {
+        <p class="prep-note">{{locale.t('Teams are setting up their builds.')}}
+          <button type="button" class="link" (click)="tab = 'setup'">{{locale.t('Open Build setup')}}</button></p>
+        <div class="prep-teams">
+          @for (team of colors; track team) {
+            <section class="team-roster prep-team" [attr.data-team]="team">
+              <h3>{{teamName(team)}}</h3>
+              @for (fighter of fighters(team); track fighter.id) {
+                <app-tournament-unit-card [fighter]="fighter" [readOnly]="true" />
               }
-            </div>
-            @if (openCourtesySlot !== null) {
-              <div class="courtesy-choices">
-                <button type="button" (click)="selectCourtesy(openCourtesySlot, '')">{{locale.t('None')}}</button>
-                @for (item of choices(courtesySlots[openCourtesySlot].category); track item.id) {
-                  <button type="button" [attr.data-item]="item.id" (click)="selectCourtesy(openCourtesySlot, item.id)">
-                    <img [src]="catalog.itemIcon(item.id)" alt="">
-                    {{catalog.itemName(item.id)}}
-                  </button>
-                }
-              </div>
-            }
-          </div>
-        </ng-container>
-        <div class="mastery">
-          <details *ngFor="let mastery of prep.mastery; trackBy: trackMastery">
-            <summary>{{mastery.category | titlecase}} Lv {{mastery.level}}</summary>
-            <div *ngFor="let skill of mastery.ranks | keyvalue">{{skillName($any(skill.key))}} · {{skill.value}}</div>
-          </details>
-        </div>
-        <div class="wagers" *ngIf="!prep.locked">
-          <button (click)="editing = !editing">{{locale.t('Tournament Gambit')}}</button>
-          @let unavailable = unavailableGambitRows();
-          @if (unavailable.length) {
-            <span class="gambit-alert" role="status">⚠️ Gambit · {{unavailable.length === 1
-              ? locale.t('Row {row} has an unavailable action').replace('{row}', unavailable.join(', '))
-              : locale.t('Rows {rows} have unavailable actions').replace('{rows}', unavailable.join(', '))}}</span>
+            </section>
           }
-          <button (click)="save(false)" [disabled]="busy">{{locale.t('Save preparation')}}</button>
-          <button (click)="save(true)" [disabled]="busy || unavailable.length > 0">{{locale.t('Lock in')}}</button>
         </div>
-        <app-gambit-editor *ngIf="editing && !prep.locked" [tournament]="true" [tournamentMastery]="prep.mastery"
-          [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" (tournamentSaved)="refresh()" />
-      </section>
+      }
     </div>
     <app-idle-chat *ngIf="state?.enabled" class="arena-chat" />
   </div>
+  }
 </section>
 }

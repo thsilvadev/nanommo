@@ -10,12 +10,13 @@ import { SkillTooltipComponent } from '../../../shared/skill-tooltip.component';
 import { ItemIllustrationComponent } from '../../../shared/item-illustration.component';
 import { TooltipPositionDirective } from '../tooltip-position.directive';
 import { TournamentPortraits } from './tournament-portraits';
+import { TournamentPadlockComponent } from './tournament-padlock.component';
 
 interface UnitGear { slot: string; itemId: string; instanceData?: unknown }
 interface TournamentUnit {
   id: string; name: string; kind?: string; team?: string; locked?: boolean;
   main?: string[]; look?: FaceLook | null; gear?: UnitGear[]; attributes?: Record<string, number>;
-  mastery?: { category: string; ranks: Record<string, number> }[]; courtesy?: string[];
+  mastery?: { category: string; ranks: Record<string, number> }[]; courtesy?: string[]; diet?: string[];
 }
 
 const slots = [
@@ -25,7 +26,7 @@ const slots = [
 ] as const;
 
 @Component({
-  standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective],
+  standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective, TournamentPadlockComponent],
   templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -55,11 +56,23 @@ export class TournamentUnitCardComponent {
     return fighter.gear.filter(gear => gear.slot === 'mainHand' || gear.slot === 'offHand')
       .map(gear => this.catalog.itemName(gear.itemId, gear.instanceData)).join(' / ') || this.locale.t('Unarmed');
   });
-  protected readonly skills = computed(() => (this.fighter().mastery ?? []).flatMap(row =>
+  /** Weapon categories in the hands: a clone fights only with those Masteries' skills (as the server builds it). */
+  private readonly handCategories = computed(() => {
+    const gear = this.fighter().gear;
+    if (!gear) return null;
+    const hands = gear.filter(row => row.slot === 'mainHand' || row.slot === 'offHand');
+    const types = hands.map(row => (this.catalog.item(row.itemId) as { weaponType?: string } | undefined)?.weaponType);
+    // Catalogue not loaded yet: do not hide anything rather than guess.
+    if (types.some(type => type === undefined)) return null;
+    return new Set(types);
+  });
+  protected readonly skills = computed(() => (this.fighter().mastery ?? [])
+    .filter(row => this.handCategories()?.has(row.category) ?? true).flatMap(row =>
     Object.entries(row.ranks).filter(([, rank]) => rank > 0).map(([id, rank]) => {
       const definition = this.catalog.skills().find(skill => skill.id === id);
       return { id, rank, definition, name: definition?.name ?? id };
     })));
+  protected readonly diet = computed(() => (this.fighter().diet ?? []).map(id => ({ id, name: this.catalog.itemName(id), icon: this.catalog.itemIcon(id) })));
   protected readonly courtesy = computed(() => (this.fighter().courtesy ?? []).map(id => {
     const item = this.catalog.item(id) as { alchemyCategory?: string } | undefined;
     return { id, name: this.catalog.itemName(id), icon: this.catalog.itemIcon(id),

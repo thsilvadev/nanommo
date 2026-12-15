@@ -1,3 +1,73 @@
+### Idle Lords: abas, Build setup permanente, aposta da casa, resultado público, câmera automática e Hall of Fame — 2026-12-14
+
+Branch `feat/idle-lords-refines`, saída da `develop` (sem push). Design em `docs/superpowers/specs/2026-12-14-idle-lords-refinements-design.md`; plano em `docs/superpowers/plans/2026-12-14-idle-lords-refinements.md`.
+
+- **Abas "Torneio ao vivo", "Build setup" e "Rankings".** A tela de preparação saiu. Na preparação, a aba ao vivo mostra os times; os aliados veem as builds salvas em tempo real, e todo mundo vê os cadeados de quem travou.
+- **Build setup (equipamento, consumíveis de cortesia, Diet de cortesia e Gambit).** Fica sempre disponível, gravado em `tournament_setups` (`GET`/`PUT /tournament/setup`).
+  - O aviso diz que as alterações valem a partir do próximo torneio.
+  - Se você foi sorteado e ainda não travou, salvar também atualiza o torneio atual.
+  - O cadeado só funciona na preparação; fora dela fica cinza, com "Apenas durante preparamento do torneio".
+  - No sorteio, equipamento que o jogador não tem mais sai do setup em silêncio.
+  - Diet de cortesia: escolha de 3 entre todas as comidas, ativas com 3 estrelas a luta toda. Padrão: assado, ensopado e queijo.
+- **Aposta da casa.** `HOUSE_BET_ST = 20` fica em `tournament-settlement.ts`.
+  - A casa põe 20 em cada lado sem aposta de jogador.
+  - Quando perde, os 20 vão para os vencedores que apostaram ≥ 20, na proporção da aposta, com no mínimo 1 ST cada.
+  - O que a casa ganha é destruído.
+  - Com a casa envolvida não há rake.
+- **Resultado de 15 s.** Mostra a tabela de apostas de todos, com o ganho ou a perda de cada um.
+- **Câmera automática.** Segue onde há mais dano. O seletor "Câmera automática / Seguir personagem" fica no torneio e no grind, salvo no localStorage.
+  - Seguir começa no seu personagem (grind) ou no lutador 1 (torneio).
+  - Teclas numéricas ou clique trocam quem é seguido.
+- **Outros ajustes.**
+  - Números de dano não começam sobrepostos.
+  - Apostas centralizadas antes da luta.
+  - Cadeado no lugar de "Lock in".
+  - Tooltips no modal dos times.
+  - Skills só da arma equipada no card. O backend já só conta a arma equipada.
+  - Atributos sorteados sem viés: os pontos que sobram depois das garantias do equipamento são distribuídos uniformemente, nenhum abaixo de 5.
+- **Hall of Fame.** Aba Rankings com Times e Jogadores, top 8 da temporada (mês do calendário, UTC) e de todos os tempos, por defesas seguidas.
+  - Usa a tabela `tournament_titles`. A migration `1801500000000-TournamentRefinements` preenche os torneios passados.
+- Fire Blast e Heavy Swing confirmados em área, com teste.
+
+Migration nova, **escrita e não executada**: `apps/api/src/database/migrations/1801500000000-TournamentRefinements.ts`. Ela cria as colunas da casa em `tournament_matches` e as tabelas `tournament_setups` (copiada de `tournament_courtesy`) e `tournament_titles` (com backfill).
+
+Validação:
+- API: build ok. Testes ok:
+  - `tournament-attributes` (dispersão em 4000 sementes), `-battle`, `-draw`, `-bracket`, `-settlement` (casos da casa) e `-area-skills` (novo).
+  - `-gambit`, `-gambit-new-character`, `-gambit-skill-validation`, `migration-history-safety`, `area-skills` e `heavy-swing-area`.
+  - `tournament-lifecycle.postgres` ok num PostgreSQL 16 descartável, com a migration nova e o backfill.
+  - `tournament-gambit-migration` precisa de um Postgres em :5432 e falha igual na `develop`.
+- Frontend:
+  - `tsc` do app e dos specs; build de produção ok (foi preciso tirar abas e tabela de apostas do CSS do torneio por causa do orçamento de 6 kB).
+  - Karma da arena e do torneio 272/272 com WebGL por software.
+  - Página do torneio no Chromium com a API simulada: preparação, apostas, resultado, modal com tooltip, Build setup dentro e fora da preparação, Rankings e 1366×660. Prints em `debug-logs/idle-lords-refines/`.
+
+**Não feito:**
+- Rodar um torneio de verdade com a API e o banco.
+- Rodar a suíte completa do frontend.
+
+Nenhuma migration executada, push ou deploy.
+### Sierra: praça de pedra com meio-fio, sino da igreja nas horas, cata-vento no poço — 2026-12-14
+
+Branch `feat/sierra-refines`, saída da `develop` (sem push). Bloco A do design `docs/superpowers/specs/2026-12-14-idle-lords-refinements-design.md`.
+
+- Piso da praça em pedra cinza (`#a29d93`/`#968f86`/`#88837a`, luminância abaixo de 0,4 contra ~0,75 do creme), para o anel do clique de movimento aparecer.
+- Meio-fio visual novo, `ground.square.curb` (tipo, validador e `buildSquareCurb`): 35 cm × 14 cm, aberto 3,2 m no meio de cada lado, onde chegam os caminhos. O TownNav não o vê.
+- Moinho de (62, −18) para (43, −15), com o trigal leste junto.
+- Sumiço no zoom: o close-up escondia todo obstáculo entre a câmera e os personagens (poço, canteiros, bancos, mesas). Agora só os altos somem (casas, árvores, prédios, galpões), e o poço fica translúcido pelo fade de oclusão.
+- Sino da igreja: o sino da torre fica num pivô e balança no início de cada hora, uma badalada por hora do relógio de 12 h (0 h e 12 h = 12), a cada 2,6 s, no horário de Brasília (`America/Sao_Paulo`) do relógio do servidor (`church-bell.ts`). Badalada com mais de 1 s de atraso, por exemplo ao voltar para a aba, não toca. O som é sintetizado em WebAudio (`GameAudioService.playChurchBell`, canal de efeitos), sem asset novo.
+- Cata-vento de brinquedo de quatro cores numa haste acima do telhado do poço, no lugar do sino. Gira com o relógio e as quatro bandeirolas do centro saem da haste, a 3,9 m.
+
+Validação:
+- Karma com WebGL por software: os 277 specs de `town-scene/` passaram, em dois grupos, porque o Chromium caía com a suíte inteira de uma vez.
+  - Testes novos: close-up do poço (falhou antes da correção), meio-fio, cata-vento, sino e `church-bell.spec`.
+- `tsc` do app e dos specs; build de desenvolvimento.
+- `validate-town-scenes.js`, `town-sierra-layout` (8, com o contrato de tons e meio-fio), `town-scenes-catalog` 29/29 e `town-decor-validate` 21.
+- Prints antes/depois em `debug-logs/sierra-refines/`.
+- Testes `town-*` da API que falham por motivos alheios: `map-leave-town-idempotency`, `npc-town-additions`, `town-canonical-map-unification`, `town-vendor-progression` e os de integração sem banco.
+
+**Não feito:** ouvir o sino num navegador de verdade e ver o jogo rodando. Nenhuma migration, push ou deploy.
+
 ### Estádio do torneio no lugar do plano cinza — 2026-12-12
 
 Branch `feat/tournament-stadium`, mergeada na `develop` local (sem push); marco `v0.3.0` "Idle Tournament". A luta do torneio acontece num estádio 3D procedural (`arena/stadium/`): ringue de 12 × 12 lajotas alinhadas às células do grid, gramado, muretas de tijolo, portal, salão de palha com a placa Idle Lords, arquibancadas com ~2.400 espectadores animados no shader, palmeiras, velas, arbustos, guarda-sóis, mar e cidade. Nada é baixado: geometria e texturas nascem no navegador, com semente. Design em `docs/superpowers/specs/2026-12-12-tournament-stadium-design.md`.

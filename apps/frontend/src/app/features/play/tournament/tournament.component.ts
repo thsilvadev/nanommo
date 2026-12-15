@@ -1,6 +1,7 @@
+import { TournamentTabsComponent, type TournamentTab } from './tournament-tabs.component';
+import { TournamentLedgerComponent, type TournamentLedgerRow } from './tournament-ledger.component';
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
-import { validateHandLoadout } from '@nanommo/shared';
+import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, Subscription, firstValueFrom, takeUntil, timeout } from 'rxjs';
@@ -13,7 +14,6 @@ import { LoginMusicService } from '../../../shared/login-music.service';
 import { ApiService } from '../../../core/api.service';
 import { BattleStore, CharacterStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
-import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
@@ -22,26 +22,17 @@ import { TournamentUnitCardComponent } from './tournament-unit-card.component';
 import { TournamentVictoryComponent } from './tournament-victory.component';
 import { TournamentBattleIntroComponent } from './tournament-battle-intro.component';
 import { tournamentTeamName } from './tournament-team-name';
-
-interface GearOption {
-  id: string;
-  itemId: string;
-  location: string;
-  instanceData?: unknown;
-}
-
-const GEAR_SLOTS = [
-  { id: 'head', label: 'Head' }, { id: 'cape', label: 'Cape' },
-  { id: 'body', label: 'Body' }, { id: 'shoes', label: 'Boots' },
-  { id: 'mainHand', label: 'Main hand' }, { id: 'offHand', label: 'Off hand' },
-  { id: 'accessoryLeft', label: 'Left accessory' }, { id: 'accessoryRight', label: 'Right accessory' },
-] as const;
-const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';
+import { TournamentSetupComponent } from './tournament-setup.component';
+import { TournamentRankingsComponent } from './tournament-rankings.component';
+import { TournamentPadlockComponent } from './tournament-padlock.component';
+import { ArenaCameraSelectorComponent } from '../arena/arena-camera-selector.component';
+import { ArenaCameraPreference } from '../arena/arena-camera-preference.service';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, GambitEditorComponent, IdleChatComponent, ArenaSceneComponent,
-    TournamentUnitCardComponent, TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent],
+  imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
+    TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
+    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent],
   providers: [TournamentMusicService],
   templateUrl: './tournament.component.html',
   styleUrls: ['./tournament.component.css', './tournament-bracket.css'],
@@ -58,37 +49,21 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private readonly character = inject(CharacterStore);
   private readonly battles = inject(BattleStore);
   private lootSubscription?: Subscription;
-  @ViewChild(GambitEditorComponent) private editor?: GambitEditorComponent;
   state: any;
   amount = 10;
   protected visibleBalance: number | undefined;
   error = '';
   busy = false;
-  editing = false;
-  gear: Record<string, string> = {};
-  courtesy = ['', '', '', ''];
-  protected readonly gearSlots = GEAR_SLOTS;
-  protected readonly courtesySlots = [
-    { category: 'potions', label: 'Potion 1', uses: 4 }, { category: 'potions', label: 'Potion 2', uses: 4 },
-    { category: 'tonics', label: 'Tonic', uses: 1 }, { category: 'super_tonics', label: 'Super tonic', uses: 1 },
-  ];
-  protected pickedSlot: string | null = null;
-  protected openCourtesySlot: number | null = null;
-  private equipmentChoices: {
-    options: GearOption[];
-    level: number;
-    eligible: GearOption[];
-    byId: Map<string, GearOption>;
-    slots: Map<string, string[]>;
-  } | null = null;
+  /** Live tournament, Build setup (always available) and Rankings. */
+  protected tab: TournamentTab = 'live';
   readonly colors = ['yellow', 'green', 'white', 'black', 'purple', 'brown', 'blue', 'red'];
   private polling?: ReturnType<typeof setInterval>;
   private fetching = false;
   private destroyed = false;
-  private preparationId = '';
   private playback: TournamentPlayback | null = null;
   arena: TournamentArena | null = null;
   protected focusedFighterId: string | null = null;
+  protected readonly cameraMode = inject(ArenaCameraPreference).mode;
   protected catalogReady = false;
   private catalogLoading = false;
   private offset = 0;
@@ -165,7 +140,6 @@ export class TournamentComponent implements OnInit, OnDestroy {
         }
       }
       this.syncMusic();
-      this.restorePreparation();
     } catch (error) {
       if (!this.destroyed && !this.state) this.showError(error);
     } finally { this.fetching = false; }
@@ -191,25 +165,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
       if (this.destroyed) return;
       this.catalogReady = true;
       this.prepareArena();
-      this.restorePreparation();
     }).catch(error => { if (!this.destroyed) this.showError(error); })
       .finally(() => { this.catalogLoading = false; });
-  }
-
-  private restorePreparation() {
-    const next = this.state;
-    if (!this.catalogReady || !next?.preparation) return;
-    const preparationId = next.id + '/' + next.preparation.id;
-    if (preparationId === this.preparationId) return;
-    this.preparationId = preparationId;
-    this.editing = false;
-    this.pickedSlot = null;
-    this.openCourtesySlot = null;
-    this.gear = Object.fromEntries(next.preparation.gear.map((row: { slot: string; id: string }) => [row.slot, row.id]));
-    const selected: string[] = next.preparation.courtesy;
-    const potions = selected.filter(id => this.category(id) === 'potions');
-    this.courtesy = [potions[0] ?? '', potions[1] ?? '', selected.find(id => this.category(id) === 'tonics') ?? '',
-      selected.find(id => this.category(id) === 'super_tonics') ?? ''];
   }
 
   private prepareArena() {
@@ -235,113 +192,6 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.audio.setTournamentEffectsActive(false);
   }
 
-  category(id: string): string {
-    const item = this.catalog.item(id) as { alchemyCategory?: string } | undefined;
-    return item?.alchemyCategory ?? (id.startsWith('pot_') ? 'potions' : '');
-  }
-  choices(category: string) {
-    return this.catalog.items().filter(item => item.type === 'consumable' && !/fairy/i.test(item.id) && this.category(item.id) === category);
-  }
-  private availableEquipment() {
-    const prep = this.state?.preparation;
-    const options: GearOption[] = prep?.options ?? [];
-    const level = Number(prep?.level ?? 0);
-    if (this.equipmentChoices?.options === options && this.equipmentChoices.level === level) return this.equipmentChoices;
-    const eligible: GearOption[] = [];
-    const byId = new Map<string, GearOption>();
-    const slots = new Map<string, string[]>();
-    for (const option of options) {
-      const item = this.catalog.item(option.itemId) as ({ levelReq?: number; slot?: string; secondaryHand?: boolean } | undefined);
-      if (!item || (item.levelReq ?? 1) > level) continue;
-      const compatible = this.gearSlots.map(({ id }) => id).filter(slot =>
-        item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) ||
-        (item.slot === 'accessory' && slot.startsWith('accessory')));
-      if (!compatible.length) continue;
-      eligible.push(option);
-      byId.set(option.id, option);
-      slots.set(option.id, compatible);
-    }
-    return this.equipmentChoices = { options, level, eligible, byId, slots };
-  }
-
-  protected gearInventory(): GearOption[] { return this.availableEquipment().eligible; }
-  protected equippedOption(slot: string): GearOption | undefined { return this.availableEquipment().byId.get(this.gear[slot]); }
-  protected canEquip(option: GearOption, slot: string): boolean {
-    return this.availableEquipment().slots.get(option.id)?.includes(slot) ?? false;
-  }
-
-  protected equip(option: GearOption, destination = this.pickedSlot): void {
-    if (this.state.preparation.locked) return;
-    const compatible = this.availableEquipment().slots.get(option.id) ?? [];
-    const slot = destination ?? compatible.find(id => !this.gear[id]) ?? compatible[0];
-    if (!slot || !this.canEquip(option, slot)) return;
-    const next = { ...this.gear };
-    for (const { id } of this.gearSlots) if (id !== slot && next[id] === option.id) delete next[id];
-    next[slot] = option.id;
-    const item = (id: string) => {
-      const option = this.availableEquipment().byId.get(id);
-      return option ? this.catalog.item(option.itemId) : undefined;
-    };
-    const main = item(next['mainHand']) as { twoHanded?: boolean } | undefined;
-    if (slot === 'mainHand' && main?.twoHanded) delete next['offHand'];
-    const errors = validateHandLoadout(main, item(next['offHand']));
-    if (errors.length) {
-      this.error = errors.join(' · ');
-      return;
-    }
-    this.error = '';
-    this.gear = next;
-    this.pickedSlot = slot;
-  }
-
-  protected unequip(): void {
-    if (this.pickedSlot && !this.state.preparation.locked) delete this.gear[this.pickedSlot];
-  }
-
-  protected dragGear(event: DragEvent, option: GearOption): void {
-    if (!event.dataTransfer || this.state.preparation.locked) return;
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData(GEAR_DRAG_TYPE, option.id);
-  }
-
-  protected allowGearDrop(event: DragEvent): void {
-    if (!this.state.preparation.locked && event.dataTransfer?.types.includes(GEAR_DRAG_TYPE)) event.preventDefault();
-  }
-
-  protected dropGear(event: DragEvent, slot: string): void {
-    event.preventDefault();
-    const option = this.gearInventory().find(row => row.id === event.dataTransfer?.getData(GEAR_DRAG_TYPE));
-    if (option) this.equip(option, slot);
-  }
-
-  protected selectCourtesy(index: number, itemId: string): void {
-    if (this.state.preparation.locked) return;
-    this.courtesy[index] = itemId;
-    this.openCourtesySlot = null;
-  }
-
-  selectedItems() { return this.courtesy.filter(Boolean); }
-  weaponTypes() {
-    return ['mainHand', 'offHand'].map(slot => {
-      const source = this.equippedOption(slot);
-      return source ? this.catalog.item(source.itemId)?.weaponType : undefined;
-    }).filter((type): type is NonNullable<typeof type> => !!type);
-  }
-  unavailableGambitRows(): number[] {
-    const mastery = this.state?.preparation?.mastery ?? [];
-    const weapons = this.weaponTypes();
-    const unavailable = (line: any) => {
-      if (line.enabled === false) return false;
-      const action = line.action;
-      if ((action?.id ?? action?.type) === 'use_item') return !this.courtesy.includes(action.params?.itemId ?? action.itemId);
-      if ((action?.id ?? action?.type) !== 'use_skill') return false;
-      const id = action.params?.skillId ?? action.skillId;
-      const skill = this.catalog.skills().find(row => row.id === id);
-      const rank = mastery.find((row: any) => row.category === skill?.category)?.ranks?.[id] ?? 0;
-      return !skill || !weapons.includes(skill.category) || rank < (action.params?.skillRank ?? action.skillRank ?? 1);
-    };
-    return (this.state?.preparation?.gambits ?? []).flatMap((line: any, index: number) => unavailable(line) ? [index + 1] : []);
-  }
   seconds(deadline: string) { return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now() - this.offset) / 1000)); }
   protected previewTeam: string | null = null;
   protected expandedTeams = new Set<string>();
@@ -401,22 +251,30 @@ export class TournamentComponent implements OnInit, OnDestroy {
       ((round.winner === 'a' && round.sideB === team) || (round.winner === 'b' && round.sideA === team)));
   }
 
-  protected trackMastery(_index: number, mastery: { category: string }): string { return mastery.category; }
-  skillName(id: string) { return this.catalog.skills().find(skill => skill.id === id)?.name ?? id; }
-  pool(side: string): number { return Number(this.state?.match?.bets.find((bet: any) => bet.side === side)?.amount ?? 0); }
+  pool(side: string): number {
+    return (this.state?.match?.bets ?? []).filter((bet: any) => bet.side === side).reduce((sum: number, bet: any) => sum + Number(bet.amount ?? 0), 0);
+  }
+  /** The house stake on this side, when no player bet there. */
+  protected houseOn(side: string): boolean { return !!this.state?.match?.bets?.some((bet: any) => bet.side === side && bet.house); }
+  /** After a match: every wager with its gain or loss, for everyone to see. */
+  protected ledger(): TournamentLedgerRow[] {
+    const match = this.state?.match;
+    if (!match?.ledger || this.resultPending) return [];
+    return match.ledger.map((row: any) => ({
+      name: row.house ? this.locale.t('The house') : row.name ?? '—', house: !!row.house,
+      team: row.side === 'a' ? match.sideA : match.sideB, amount: Number(row.amount), net: Number(row.payout) - Number(row.amount),
+    }));
+  }
+  /** Whether a drawn, unlocked player still has setup to do (a dot on the Build setup tab). */
+  protected setupPending(): boolean {
+    const self = this.character.character()?.id;
+    return this.state?.phase === 'preparation' && (this.state?.roster ?? []).some((fighter: any) => fighter.id === self && fighter.locked === false);
+  }
   odds(side: string) {
     const wagered = this.pool(side);
     const other = this.pool(side === 'a' ? 'b' : 'a');
     if (!wagered) return '—';
     return (other ? (wagered + other) * (1 - this.state.match.rakeBps / 10000) / wagered : 1).toFixed(2) + '×';
-  }
-  async save(lock: boolean) {
-    if (lock && this.editor?.page() && this.editor.pageDirty('tournament')) {
-      this.error = 'Salve as alterações do Gambit antes de confirmar.';
-      return;
-    }
-    const gear = Object.entries(this.gear).filter(([, id]) => id).map(([slot, id]) => ({ slot, id }));
-    await this.submit('/tournament/prepare', { tournamentId: this.state.id, gear, courtesy: this.selectedItems(), lock });
   }
   async bet(side: 'a' | 'b') { await this.submit('/tournament/bet', { matchId: this.state.match.id, side, amount: this.amount }); }
   private async submit(path: string, body: unknown) {

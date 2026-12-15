@@ -8,16 +8,22 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Mulberry32, TOWN_STAIRS_LENGTH, obstacleRadius, type TownDeck, type TownObstacle, type TownSceneDef } from '@nanommo/shared';
 import { TOWN_MEADOW, buildTownDecor, groundCanvasTexture } from './town-decor';
 import { applyMeadow } from '../../../shared/scenery/meadow-shader';
-import { buildPaths, buildPaved, buildSquare } from './town-paving';
+import { buildPaths, buildPaved, buildSquare, buildSquareCurb } from './town-paving';
 import { makeFadeable } from './town-fade';
 import { EMBER_EMITTER_MIN_R, TownEmbers } from './town-embers';
-import { BUILDING_BRAZIER_LIGHT, buildBuilding, buildingFadeMaterials } from './town-buildings';
+import { BUILDING_BRAZIER_LIGHT, CHURCH_BELL_PIVOT, buildBuilding, buildingFadeMaterials } from './town-buildings';
+import { churchBellAngle } from './church-bell';
 import { sceneryGeometry } from '../../../shared/scenery/scenery-geometry';
 import { ARENA_TRUNK_HEIGHT_M } from '../arena/arena-prop-layout';
 
-/** Sierra's well bell: a pendulum of constant amplitude (radians) and period. */
-export const WELL_BELL_AMPLITUDE = 0.3;
-export const WELL_BELL_PERIOD_MS = 1600;
+/** Sierra's well pinwheel: a toy on a stick above the roof, its top at this height (m); the bunting leaves from it. */
+export const WELL_PINWHEEL_HEIGHT_M = 4.4;
+export const WELL_PINWHEEL = 'well-pinwheel';
+const WELL_PINWHEEL_COLORS = ['#e8524a', '#f2c230', '#3f8fdc', '#4cb86a'];
+/** Spin (rad) at a moment: a steady turn with a slow gust on top, one deterministic function of the clock. */
+export function pinwheelAngle(nowMs: number): number {
+  return nowMs * 0.0042 + 2.2 * Math.sin(nowMs / 2900) + 0.8 * Math.sin(nowMs / 1170);
+}
 
 export interface TownWorld {
   group: THREE.Group;
@@ -32,6 +38,8 @@ export interface TownWorld {
    * (the interiors' reveal composes with the occlusion fade per building).
    */
   fadeables: Array<{ box: THREE.Box3; materials: THREE.Material[]; buildingId?: string }>;
+  /** A church whose bell strikes the hours (church-bell.ts): the runtime reports the strikes for the sound. */
+  hasChurchBell: boolean;
   /** `city_wall` objects: a click raycasts them first (their `wall-top` walkway is a deck in Caelum). */
   walls: THREE.Object3D[];
   /** Fine-patterned textures (the paved square) that should sample at the renderer's max anisotropy. */
@@ -43,7 +51,10 @@ export interface TownWorld {
 
 const SHADOW_MAP_SIZE = 1024;
 /** Obstacle kinds that dim when they stand between the camera and your character (spec §5.2). */
-const FADEABLE_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'giant_tree', 'building', 'shed']);
+/** Tall obstacles: the close-up camera hides one standing in front of the characters (low props stay drawn). */
+export const CLOSE_UP_HIDDEN_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'giant_tree', 'building', 'shed']);
+/** Obstacles that dither see-through while they hide your character: the tall ones and Sierra's well. */
+const FADEABLE_KINDS: ReadonlySet<string> = new Set([...CLOSE_UP_HIDDEN_KINDS, 'well']);
 /** A shed's roof overhangs its (blocking) footprint by this much at the front: the smith stands under it. */
 export const SHED_OVERHANG_M = 1.8;
 /** How far past the walkable square the shadow box reaches when a town has decor. */
@@ -157,6 +168,11 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     owned.push(square.geometry, square.material as THREE.Material, squareMap);
     anisotropic.push(squareMap);
     group.add(square);
+    const curb = buildSquareCurb(def.ground.square);
+    if (curb) {
+      owned.push(curb.geometry, curb.material as THREE.Material);
+      group.add(curb);
+    }
   }
 
   // Decor (visual only): the skirt of ground beyond the square and the scenery round it. Towns without it are unchanged.
@@ -169,6 +185,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   }
 
   const animators: Animator[] = [];
+  let hasChurchBell = false;
   const own = <T extends { dispose(): void }>(item: T) => { owned.push(item); return item; };
   const fadeables: TownWorld['fadeables'] = [];
   const walls: THREE.Object3D[] = [];
@@ -187,6 +204,11 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
     const object = buildObstacle(obstacle, palette, obstacleMat, geo, own, animators, { x: def.size.w / 2, z: def.size.h / 2 });
     // Fewer draw calls: the obstacle's static meshes merge per material (and building part).
     if (MERGED_KINDS.has(obstacle.kind)) mergeStaticMeshes(object, geo);
+    const churchBell = object.getObjectByName(CHURCH_BELL_PIVOT);
+    if (churchBell) {
+      hasChurchBell = true;
+      animators.push((now) => { churchBell.rotation.x = churchBellAngle(now); });
+    }
     object.position.set(obstacle.x, 0, obstacle.z);
     // TownNav maps world offsets to local with R(+rot); three's rotation.y = +rot is the inverse map, so mesh and grid agree.
     object.rotation.y = ((obstacle.rot ?? 0) * Math.PI) / 180;
@@ -269,7 +291,7 @@ export function buildTownWorld(def: TownSceneDef): TownWorld {
   const fog = new THREE.Fog(def.fog.color, def.fog.near, def.fog.far);
   const background = new THREE.Color(def.fog.color);
   return {
-    group, lights, mainLight, fog, background, fadeables, walls, anisotropic,
+    group, lights, mainLight, fog, background, fadeables, walls, anisotropic, hasChurchBell,
     update: (nowMs: number) => {
       const k = campfireFlicker(nowMs);
       for (const f of flickering) f.light.intensity = f.base * k;
@@ -768,35 +790,31 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
         half.rotation.x = side * 0.6;
         g.add(half);
       }
-      // The bell hangs from an arm off the front post, clear of the roof so the town camera sees it.
-      const armZ = 1.35;
-      const arm = mesh(geo(new THREE.BoxGeometry(0.12, 0.12, armZ)), mat(p.wood), beamY - 0.35);
-      arm.position.set(r + 0.05, beamY - 0.35, armZ / 2);
-      g.add(arm);
-      const pivot = new THREE.Group();
-      pivot.name = 'well-bell';
-      pivot.position.set(r + 0.05, beamY - 0.42, armZ - 0.12);
-      const bellMat = mat('#c9993a', { metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide });
-      pivot.add(mesh(geo(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6)), mat(p.wood), -0.09));
-      pivot.add(mesh(geo(new THREE.CylinderGeometry(0.12, 0.26, 0.36, 14, 1, true)), bellMat, -0.36));
-      pivot.add(mesh(geo(new THREE.SphereGeometry(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2)), bellMat, -0.18));
-      // Clapper: its own little pendulum hung inside the bell's crown.
-      const clapper = new THREE.Group();
-      clapper.name = 'well-bell-clapper';
-      clapper.position.y = -0.2;
-      clapper.add(mesh(geo(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 5)), mat('#6b5530', { metalness: 0.4 }), -0.13));
-      clapper.add(mesh(geo(new THREE.SphereGeometry(0.06, 8, 6)), mat('#6b5530', { metalness: 0.4 }), -0.3));
-      pivot.add(clapper);
-      g.add(pivot);
-      // A steady pendulum: one sine of constant amplitude, so it never stalls mid-swing (the old
-      // sum of two unrelated sines cancelled itself every few seconds). Period from the hanging
-      // length (~0.6 m incl. the strap: 2π√(L/g) ≈ 1.6 s). The clapper lags the bell by a
-      // quarter of a swing and moves a little further, as a free clapper does.
-      animators.push((now) => {
-        const phase = (2 * Math.PI * now) / WELL_BELL_PERIOD_MS;
-        pivot.rotation.x = WELL_BELL_AMPLITUDE * Math.sin(phase);
-        clapper.rotation.x = 0.55 * WELL_BELL_AMPLITUDE * Math.sin(phase - Math.PI / 2);
+      // A colourful toy pinwheel on a stick above the ridge, facing the town camera (yaw 45°); the bunting starts at its stick.
+      const stickH = WELL_PINWHEEL_HEIGHT_M - h;
+      g.add(mesh(geo(new THREE.CylinderGeometry(0.035, 0.045, stickH, 6)), mat(p.wood), h + stickH / 2));
+      const wheel = new THREE.Group();
+      wheel.name = WELL_PINWHEEL;
+      wheel.position.set(0, WELL_PINWHEEL_HEIGHT_M, 0);
+      const facingCamera = new THREE.Group();
+      facingCamera.rotation.y = Math.PI / 4;
+      facingCamera.position.copy(wheel.position);
+      wheel.position.set(0, 0, 0.06);
+      facingCamera.add(wheel);
+      g.add(facingCamera);
+      // Each blade: a triangle from the hub out to the tip and folded back to the next quarter's edge, as a paper pinwheel.
+      const blade = new THREE.BufferGeometry();
+      const R = 0.55;
+      blade.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, R, 0, 0.0, R * 0.72, R * 0.72, -0.12, 0, 0, 0, R * 0.72, R * 0.72, -0.12, 0, R * 0.42, 0], 3));
+      blade.computeVertexNormals();
+      const bladeGeo = geo(blade);
+      WELL_PINWHEEL_COLORS.forEach((color, k) => {
+        const piece = new THREE.Mesh(bladeGeo, mat(color, { side: THREE.DoubleSide, roughness: 0.6 }));
+        piece.rotation.z = (k * Math.PI) / 2;
+        wheel.add(piece);
       });
+      wheel.add(mesh(geo(new THREE.SphereGeometry(0.07, 10, 6)), mat('#f4ead2'), 0));
+      animators.push((now) => { wheel.rotation.z = -pinwheelAngle(now); });
       break;
     }
     case 'fence': {
@@ -815,7 +833,7 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
 /** Kinds whose static meshes merge per material (no animator holds one of their meshes). */
 const MERGED_KINDS: ReadonlySet<string> = new Set(['house', 'table_set', 'bench', 'garden_bed', 'shed', 'building', 'banner', 'parapet']);
 /** Named objects that stay their own meshes: animated (flames, bell, water), looked up by name, or tested. */
-const KEEP_SEPARATE: ReadonlySet<string> = new Set(['well-bell', 'well-bell-clapper', 'fountain-water', 'fountain-ripple', 'flame', 'water-surface', 'door', 'roof', 'checkered-cloth', 'flower-box', 'banner-cloth', 'turret-roof', BUILDING_BRAZIER_LIGHT]);
+const KEEP_SEPARATE: ReadonlySet<string> = new Set([CHURCH_BELL_PIVOT, WELL_PINWHEEL, 'fountain-water', 'fountain-ripple', 'flame', 'water-surface', 'door', 'roof', 'checkered-cloth', 'flower-box', 'banner-cloth', 'turret-roof', BUILDING_BRAZIER_LIGHT]);
 
 /**
  * Merges an obstacle's static meshes that share a material (and, in a building, a part) into one mesh each,

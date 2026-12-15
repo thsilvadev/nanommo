@@ -3,11 +3,12 @@ import { defaultAppearance } from '@nanommo/shared';
 import { TournamentUnitCardComponent } from './tournament-unit-card.component';
 import { TournamentPortraits } from './tournament-portraits';
 import type { ArenaBattle } from '../arena/arena.types';
+import { CatalogService } from '../../../core/catalog.service';
 
 describe('TournamentUnitCardComponent', () => {
   const look = { sex: 'male', heightCm: 175, appearance: defaultAppearance(), dominantHand: 'right' };
   const fighter = {
-    id: 'a', name: 'Aria', main: ['bow'], look, gear: [], attributes: { dex: 32 },
+    id: 'a', name: 'Aria', main: ['bow'], look, gear: [{ slot: 'mainHand', itemId: 'equip_bow_t1' }], attributes: { dex: 32 },
     mastery: [{ category: 'bow', ranks: { violent_shot: 3, other: 0 } }], courtesy: ['pot_hp_large'],
   };
   function create(focused: boolean) {
@@ -28,6 +29,26 @@ describe('TournamentUnitCardComponent', () => {
     expect(el.querySelectorAll('[data-slot]').length).toBe(8);
     expect(el.querySelector('[data-skill="violent_shot"] b')?.textContent).toBe('3');
     expect(el.querySelector('[data-skill="other"]')).toBeNull();
+  });
+  it('lists only the skills of the weapons in hand, with tooltips even when read-only', () => {
+    TestBed.configureTestingModule({ imports: [TournamentUnitCardComponent], providers: [
+      { provide: TournamentPortraits, useValue: { get: async () => null } },
+    ] });
+    const catalog = TestBed.inject(CatalogService);
+    spyOn(catalog, 'item').and.callFake(((id: string) => id === 'equip_staff_t1' ? { id, weaponType: 'staff' } : undefined) as never);
+    const fixture = TestBed.createComponent(TournamentUnitCardComponent);
+    fixture.componentRef.setInput('fighter', { ...fighter, locked: true, gear: [{ slot: 'mainHand', itemId: 'equip_staff_t1' }],
+      mastery: [{ category: 'staff', ranks: { fire_ball: 2, fire_blast: 1 } }, { category: 'dagger', ranks: { double_strike: 2 } }],
+      diet: ['food_stew'] });
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-skill="fire_ball"]')).not.toBeNull();
+    expect(el.querySelector('[data-skill="fire_blast"]')).not.toBeNull();
+    expect(el.querySelector('[data-skill="double_strike"]')).toBeNull();
+    expect(el.querySelectorAll('[role="tooltip"]').length).toBeGreaterThan(0);
+    expect(el.querySelector('.lock.locked app-tournament-padlock')).not.toBeNull();
+    expect(el.textContent).toContain('★★★');
   });
   it('uses spectator time and actor ID for displayed cooldowns', () => {
     const fixture = create(true);

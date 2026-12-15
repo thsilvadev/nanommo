@@ -29,11 +29,17 @@ export interface EventMusicSource { eventMusic(): { key: string; startsAt: numbe
 /** Smashing Spree (Quebra-Quebra) music: replaces the town's tracks from the start of the event to its end. */
 export const EVENT_MUSIC_TRACK = 'new_packs/7/eventMusic.mp3';
 
+/** Bronze-bell partials: [frequency ratio to the strike note, level, decay seconds]. */
+const CHURCH_BELL_PARTIALS: ReadonlyArray<[number, number, number]> = [
+  [0.5, 0.35, 5.5], [1, 0.5, 4], [1.183, 0.32, 3.2], [1.506, 0.22, 2.4], [2, 0.3, 2.2], [2.514, 0.14, 1.6], [2.662, 0.1, 1.3], [3.011, 0.08, 1.1], [4.166, 0.05, 0.7],
+];
+
 @Injectable({ providedIn: 'root' })
 export class GameAudioService {
   /** Null when constructed outside dependency injection (unit tests). */
   private readonly zone: NgZone | null = (() => { try { return inject(NgZone); } catch { return null; } })();
   private readonly base = '/assets/sounds/';
+  private bellContext: AudioContext | null = null;
   private readonly volumeStorageKey = 'nanommo:game-audio-volume';
   private readonly mutedStorageKey = 'nanommo:game-audio-muted';
   private readonly effectsVolumeStorageKey = 'nanommo:game-audio-effects-volume';
@@ -114,6 +120,42 @@ export class GameAudioService {
     audio.playbackRate = opts.rate;
     (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
     this.playEffect(audio);
+  }
+
+  /**
+   * One strike of a church bell, synthesised (no sample): inharmonic partials of a bronze bell (hum, prime,
+   * tierce, quint, nominal…) with long exponential decays, on the effects channel. `volume` 0–1 is relative.
+   */
+  playChurchBell(volume = 0.5): void {
+    if (this.muted() || this.effectsMuted()) return;
+    const gainValue = Math.max(0, Math.min(1, this.volume() * this.effectsVolume() * volume));
+    if (gainValue <= 0) return;
+    const Ctx = (globalThis as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
+      ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    try {
+      this.bellContext ??= new Ctx();
+      const ctx = this.bellContext;
+      // A context made before any click starts suspended; resume() succeeds once the page has had a gesture.
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+      const t0 = ctx.currentTime + 0.02;
+      const master = ctx.createGain();
+      master.gain.value = gainValue * 0.4; // the partials' levels add up to ~2
+      master.connect(ctx.destination);
+      const fundamental = 233; // ~B♭3: a small village bell
+      for (const [ratio, level, decay] of CHURCH_BELL_PARTIALS) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = fundamental * ratio;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t0);
+        g.gain.linearRampToValueAtTime(level, t0 + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
+        osc.connect(g).connect(master);
+        osc.start(t0);
+        osc.stop(t0 + decay + 0.05);
+      }
+    } catch { /* No audio device or a blocked context: the bell is silent. */ }
   }
 
   private playEffect(audio: HTMLAudioElement): void {

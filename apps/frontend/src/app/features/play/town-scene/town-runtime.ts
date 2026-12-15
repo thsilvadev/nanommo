@@ -11,7 +11,8 @@ import { CharacterAssetCache } from '../../../shared/character-viewer/character-
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
 import { TownCharacter, TownCharacterFactory, townLod, type TownPickInfo } from './town-character';
-import { buildTownWorld, type TownWorld } from './town-world';
+import { churchStrikesBetween } from './church-bell';
+import { CLOSE_UP_HIDDEN_KINDS, buildTownWorld, type TownWorld } from './town-world';
 import { TownFader } from './town-fade';
 import { TownInteriors } from './town-interiors';
 import { TOWN_TO_CAMERA } from './npc-occlusion';
@@ -170,6 +171,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private centred = false;
   private frame: number | null = null;
   private lastFrameAt: number | null = null;
+  /** Server time of the last frame that checked the church bell (null before the first). */
+  private bellCheckedAt: number | null = null;
   private disposed = false;
   private active = true;
   /** The render loop waits for the world's shaders (warmUp). */
@@ -815,6 +818,15 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     }
   }
 
+  /** Reports each church-bell strike that fell since the last frame (the sound is the component's: town-scene). */
+  private ringChurchBell(now: number): void {
+    if (!this.world.hasChurchBell || !this.init.onChurchBell) return;
+    const from = this.bellCheckedAt;
+    this.bellCheckedAt = now;
+    if (from === null) return;
+    for (const strike of churchStrikesBetween(from, now)) this.init.onChurchBell(strike.strike, strike.of);
+  }
+
   private tick(dtMs: number): void {
     this.cam.step(dtMs);
     const camera = this.cam.camera;
@@ -844,6 +856,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       npc.update(pose, dtMs, lodOf(pose), now);
     }
     this.world.update(now);
+    this.ringChurchBell(now);
     this.updateEffects();
     this.renderNow();
   }
@@ -891,7 +904,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const closeUp = this.cam.pitchDeg < CLOSE_UP_PITCH_DEG;
     if (!closeUp && !this.obstacleBounds) return;
     this.obstacleBounds ??= this.world.group.children
-      .filter((o) => o.name.startsWith('obstacle:'))
+      // Only tall kinds: a well, a bench or a flower bed never fills the frame, and hiding one made it blink out as you zoomed in.
+      .filter((o) => o.name.startsWith('obstacle:') && CLOSE_UP_HIDDEN_KINDS.has(o.name.slice('obstacle:'.length)))
       .map((object) => ({ object, box: new THREE.Box3().setFromObject(object) }));
     const camera = this.cam.camera;
     const forward = camera.getWorldDirection(new THREE.Vector3());

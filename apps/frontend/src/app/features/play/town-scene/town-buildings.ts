@@ -57,6 +57,9 @@ interface Kit {
   rot: number;
 }
 
+/** Name of the church bell's pivot group (swung by town-world). */
+export const CHURCH_BELL_PIVOT = 'church-bell-pivot';
+
 export function buildBuilding(o: TownObstacle, ctx: BuildingCtx): THREE.Group {
   const g = new THREE.Group();
   g.name = 'obstacle:building';
@@ -376,8 +379,16 @@ function furnishChurch(kit: Kit, g: THREE.Group, s: RectShell): void {
   const cap = kit.add(g, 'wall-back', kit.geo(pyramidRoof(towerW + 0.5, towerW + 0.5, 2.4)), kit.partMat('wall-back', roofColor(kit), DOUBLE), 'belfry-roof');
   cap.position.copy(towerAt).setY(towerH + 1.8);
   cap.rotation.y = north.angle;
-  const bell = kit.add(g, 'wall-back', kit.geo(new THREE.CylinderGeometry(0.25, 0.55, 0.8, 12, 1, true)), kit.partMat('wall-back', '#c9993a', { metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide }), 'church-bell');
-  bell.position.copy(towerAt).setY(belfryY + 0.1);
+  // The bell hangs from a pivot under the belfry roof: town-world swings it (church-bell.ts) when it strikes the hours.
+  const pivot = new THREE.Group();
+  pivot.name = CHURCH_BELL_PIVOT;
+  pivot.position.copy(towerAt).setY(belfryY + 0.62);
+  pivot.rotation.y = north.angle;
+  g.add(pivot);
+  const bellMat = kit.partMat('wall-back', '#c9993a', { metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide });
+  kit.add(pivot, 'wall-back', kit.geo(new THREE.CylinderGeometry(0.25, 0.55, 0.8, 12, 1, true)), bellMat, 'church-bell').position.y = -0.52;
+  kit.add(pivot, 'wall-back', kit.geo(new THREE.SphereGeometry(0.25, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), bellMat, 'church-bell-crown').position.y = -0.12;
+  kit.add(pivot, 'wall-back', kit.geo(new THREE.SphereGeometry(0.1, 8, 6)), kit.partMat('wall-back', '#6b5530', { metalness: 0.4 }), 'church-bell-clapper').position.y = -0.82;
   // Stained glass: two windows on each wall beside the door wall, inside and out.
   const colours = ['#d94a4a', '#4a7ad9', '#e8c040', '#5aa86a'];
   for (const id of [wallAt(door.angle + Math.PI / 2), wallAt(door.angle - Math.PI / 2)]) {
