@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.2.63",
+    "date": "2026-12-15T05:24:10.197Z",
+    "pr": 18,
+    "notes": {
+      "title": {
+        "pt": "Battle Setup automático e telas de torneio",
+        "en": "Auto-saving Battle Setup and tournament screens"
+      },
+      "body": {
+        "pt": "**Battle Setup automático**\n- No torneio, seu setup é salvo sozinho pouco depois que você para de editar. Não há mais botão 'Salvar setup'.\n- 'Build setup' agora se chama **Battle Setup**, com as abas **Gear** e **Gambit**.\n\n**Preparação e luta**\n- A preparação ganhou layout em grade 4 × 2, sem rolagem.\n- As apostas ocupam a largura do chaveamento. Na luta, ficam na lateral esquerda e somem quando o team-roster da esquerda está aberto.\n- O card do lutador em 'Seguir personagem' fica na lateral direita, com ícones e texto maiores. Abrir o team-roster da direita recolhe o card.\n- Os times aparecem abaixo das abas.\n- Ícones de tipo de arma agora aparecem no card e na Mastery.\n- Novo botão **Sair** no menu de configurações.",
+        "en": "**Auto-saving Battle Setup**\n- In tournaments, your setup is saved automatically shortly after you stop editing. There is no more 'Save setup' button.\n- 'Build setup' is now called **Battle Setup**, with **Gear** and **Gambit** tabs.\n\n**Preparation and fights**\n- The preparation screen now uses a 4 × 2 grid, without scrolling.\n- Bets fill the width of the bracket. During a fight, they appear on the left side and hide when the left team-roster is open.\n- The fighter card in 'Follow character' is on the right side, with bigger icons and text. Opening the right team-roster collapses the card.\n- Teams now appear below the tabs.\n- Weapon type icons now appear on the card and in Mastery.\n- New **Sair** button in the settings menu."
+      }
+    }
+  },
+  {
     "version": "0.2.62",
     "date": "2026-12-15T02:46:53.613Z",
     "pr": 17,
