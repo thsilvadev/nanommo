@@ -19,6 +19,8 @@ import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } fro
 import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './arena-runtime';
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
 import { arenaLook } from './arena-battle';
+import { ArenaCameraPreference } from './arena-camera-preference.service';
+import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
 
 export interface ArenaSpectatorSource {
   now(): number;
@@ -40,6 +42,10 @@ const HUD_MS = 33;
 /** One wheel notch of zoom (0…1), and the zoom a focus key brings at least. */
 const ZOOM_STEP = 0.2;
 const FOCUS_ZOOM = 0.6;
+/** A press that moves less than this is a click (follow the fighter under it), not an orbit drag. */
+const CLICK_SLOP_PX = 5;
+/** Click target round a fighter's head anchor (CSS px): the body hangs below it. */
+const PICK_HALF_WIDTH_PX = 36, PICK_ABOVE_PX = 24, PICK_BELOW_PX = 140;
 /** Degrees the camera turns per pixel dragged. */
 const ORBIT_DEG_PER_PX = 0.35;
 /** A key typed into a field (chat, search) is text, not a camera command. */
@@ -52,6 +58,7 @@ const typing = (target: EventTarget | null): boolean => target instanceof HTMLEl
  */
 @Component({
   selector: 'app-arena-scene', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ArenaCameraSelectorComponent],
   templateUrl: './arena-scene.component.html', styleUrl: './arena-scene.component.css',
   // The HUD is written straight to the DOM (no change detection at 30 Hz), so its styles cannot be
   // emulated-encapsulated: every selector is scoped under `app-arena-scene` instead.
@@ -80,7 +87,10 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   /** The player's orbit round the centred fighter (click and drag); the broadcast camera at 0 / the default pitch. */
   private yawDeg = 0;
   private pitchDeg = ARENA_CAMERA_PITCH_DEG;
-  private orbitDrag: { id: number; x: number; y: number } | null = null;
+  private orbitDrag: { id: number; x: number; y: number; startX: number; startY: number } | null = null;
+  /** Automatic camera or follow a character: the player's choice, kept for the next battles. */
+  readonly cameraPrefs = inject(ArenaCameraPreference);
+  private announcedDefault = false;
   private readonly env = inject(ARENA_SCENE_ENV);
   private readonly injector = inject(Injector);
   private get character() { return this.injector.get(CharacterStore); }
@@ -154,6 +164,25 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       const active = this.active();
       untracked(() => this.setActive(active));
     });
+    // Camera mode: automatic frames the hottest action; follow centres one fighter (by default the player's own
+    // character, in the tournament the first fighter) until a key or a click picks another.
+    effect(() => {
+      const mode = this.cameraPrefs.mode();
+      untracked(() => {
+        this.announcedDefault = false;
+        if (mode === 'auto') {
+          this.focusId = null;
+          this.zoom = 0;
+          this.yawDeg = 0;
+          this.pitchDeg = this.restingPitch();
+          this.focusChanged.emit(null);
+        } else {
+          this.zoom = Math.max(this.zoom, FOCUS_ZOOM);
+          this.focusChanged.emit(this.focusId ?? this.defaultFollowId());
+        }
+        this.pushView();
+      });
+    });
     // The species the player can meet soon: textures uploaded and shaders linked before they appear.
     effect(() => {
       if (this.spectator()) return;
@@ -176,7 +205,13 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       this.runtime = runtime;
       runtime.setSource(now => {
         this.latestAtMs = now;
-        return this.latest = spectator ? spectator.frame(now) : this.source.build(this.inputs(now));
+        this.latest = spectator ? spectator.frame(now) : this.source.build(this.inputs(now));
+        // Following in the tournament starts on its first fighter, known once the first frame is drawn.
+        if (spectator && !this.announcedDefault && this.cameraPrefs.mode() === 'follow' && !this.focusId) {
+          const id = this.defaultFollowId();
+          if (id) { this.announcedDefault = true; this.zone.run(() => this.focusChanged.emit(id)); }
+        }
+        return this.latest;
       });
       if (spectator) { this.pitchDeg = this.restingPitch(); this.pushView(); }
       this.setActive(this.active());
@@ -190,7 +225,9 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   onWheel(event: WheelEvent): void {
     if (!this.runtime || !event.deltaY) return;
     event.preventDefault();
-    this.zoom = Math.max(0, Math.min(1, this.zoom + (event.deltaY < 0 ? 1 : -1) * ZOOM_STEP));
+    const follow = this.cameraPrefs.mode() === 'follow';
+    // Following someone never zooms all the way out (that is the automatic camera's job).
+    this.zoom = Math.max(follow ? ZOOM_STEP : 0, Math.min(1, this.zoom + (event.deltaY < 0 ? 1 : -1) * ZOOM_STEP));
     if (this.zoom === 0) {
       this.focusId = null;
       this.yawDeg = 0;
@@ -204,9 +241,8 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   onPointerDown(event: PointerEvent): void {
     if (!this.runtime || event.button !== 0) return;
     event.stopPropagation();
-    this.orbitDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    this.orbitDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY };
     try { (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId); } catch { /* a synthetic pointer cannot be captured */ }
-    if (this.zoom === 0) { this.zoom = FOCUS_ZOOM; this.pushView(); }
   }
 
   onPointerMove(event: PointerEvent): void {
@@ -219,7 +255,47 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   }
 
   onPointerUp(event: PointerEvent): void {
-    if (this.orbitDrag?.id === event.pointerId) this.orbitDrag = null;
+    const drag = this.orbitDrag;
+    if (drag?.id !== event.pointerId) return;
+    this.orbitDrag = null;
+    // A click (no drag) on a fighter follows that fighter.
+    if (event.type !== 'pointerup' || Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > CLICK_SLOP_PX) return;
+    const id = this.fighterAt(event.clientX, event.clientY);
+    if (id) this.follow(id);
+  }
+
+  /** The fighter drawn under a point of the stage (by the head anchors the HUD uses), if any. */
+  private fighterAt(clientX: number, clientY: number): string | null {
+    const runtime = this.runtime;
+    if (!runtime) return null;
+    const rect = this.stage.nativeElement.getBoundingClientRect();
+    const x = clientX - rect.left, y = clientY - rect.top;
+    const living = new Set((this.latest?.scene.frame.actors ?? []).filter((a) => a.deadAtMs === null && !a.fleeing).map((a) => a.id));
+    let best: string | null = null, bestDistance = Infinity;
+    for (const [id, anchor] of runtime.screenAnchors()) {
+      if (!anchor.visible || !living.has(id)) continue;
+      // The anchor sits over the head: the body hangs below it.
+      const dx = Math.abs(x - anchor.x), dy = y - anchor.y;
+      if (dx > PICK_HALF_WIDTH_PX || dy < -PICK_ABOVE_PX || dy > PICK_BELOW_PX) continue;
+      const distance = Math.hypot(dx, dy - PICK_BELOW_PX / 2);
+      if (distance < bestDistance) { bestDistance = distance; best = id; }
+    }
+    return best;
+  }
+
+  /** Follow a fighter: switches the camera to "follow character". */
+  private follow(id: string): void {
+    this.focusId = id;
+    this.zoom = Math.max(this.zoom, FOCUS_ZOOM);
+    if (this.cameraPrefs.mode() !== 'follow') this.cameraPrefs.set('follow');
+    this.focusChanged.emit(id);
+    this.pushView();
+  }
+
+  /** Whom "follow character" starts on: the player's own character, or the tournament's first fighter. */
+  private defaultFollowId(): string | null {
+    if (this.spectator()) return this.latest?.scene.frame.actors.find((a) => a.deadAtMs === null)?.id ?? null;
+    return this.character.character()?.id ?? null;
   }
 
   /** 1…9, 0, -, =, [, ], \\ and Numpad1…5: centre on the 1st…20th living fighter (never while typing). */
@@ -233,10 +309,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     const id = arenaFocusOrder(actors.map((a) => ({ id: a.id, team: team(a.id), deadAtMs: a.deadAtMs, fleeing: a.fleeing })))[slot];
     if (!id) return;
     event.preventDefault();
-    this.focusId = id;
-    this.focusChanged.emit(id);
-    this.zoom = Math.max(this.zoom, FOCUS_ZOOM);
-    this.pushView();
+    this.follow(id);
   }
 
   /** The automatic camera's pitch: the tournament is seen from higher up than a hunt. */
@@ -244,7 +317,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
 
   private pushView(): void {
     const firstLiving = this.spectator() ? this.latest?.scene.frame.actors.find(a => a.deadAtMs === null)?.id ?? '' : null;
-    this.runtime?.setView({ focusId: this.focusId, selfId: firstLiving ?? this.character.character()?.id ?? 'self', zoom: this.zoom, yawDeg: this.yawDeg, pitchDeg: this.pitchDeg });
+    this.runtime?.setView({ focusId: this.focusId, selfId: firstLiving ?? this.character.character()?.id ?? 'self', zoom: this.zoom, yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, mode: this.cameraPrefs.mode() });
   }
 
   /** The GPU dropped the arena: show the message and hand the numbers back to the side panels. */

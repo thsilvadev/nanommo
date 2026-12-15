@@ -141,10 +141,9 @@
 
 
       <aside *ngIf="arena" class="match fighters-panel" [attr.aria-label]="locale.t('Focused fighter')">
-        @if (focusedFighter(); as fighter) {
+        <app-arena-camera-selector class="inline" />
+        @if (cameraMode() === 'follow' && focusedFighter(); as fighter) {
           <app-tournament-unit-card [fighter]="fighter" [focused]="true" [battle]="arena.battle" [now]="spectator.now" />
-        } @else {
-          <p class="keyboard-hint">{{locale.t('Press a number key to focus a fighter')}}</p>
         }
       </aside>
     }

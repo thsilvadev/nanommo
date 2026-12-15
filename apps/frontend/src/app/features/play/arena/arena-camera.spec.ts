@@ -1,4 +1,4 @@
-import { ARENA_CAMERA_PITCH_DEG, ARENA_CELL_M, ARENA_FLYER_FALL_MS, ARENA_FOCUS_DISTANCE_M, ARENA_ORBIT_MAX_YAW_DEG, ARENA_ORBIT_PITCH_RANGE_DEG, clampOrbit, orbitCamera, arenaFocusOrder, arenaFocusSlot, arenaHoverM, cellToWorld, frameCells, monsterScale, zoomedFrame } from './arena-camera';
+import { ArenaDamageHeat, ARENA_CAMERA_PITCH_DEG, ARENA_CELL_M, ARENA_FLYER_FALL_MS, ARENA_FOCUS_DISTANCE_M, ARENA_ORBIT_MAX_YAW_DEG, ARENA_ORBIT_PITCH_RANGE_DEG, clampOrbit, orbitCamera, arenaFocusOrder, arenaFocusSlot, arenaHoverM, cellToWorld, frameCells, monsterScale, zoomedFrame } from './arena-camera';
 
 const all = Array.from({ length: 100 }, (_, i) => ({ row: Math.floor(i / 10), column: i % 10 }));
 
@@ -100,3 +100,42 @@ describe('arena camera', () => {
   });
 });
 
+
+describe('automatic camera heat', () => {
+  const hit = (key: string, targetId: string, atMs: number, text: string, style = 'normal') => ({ key, targetId, atMs, text, style });
+  const actors = [{ id: 'a', row: 2, column: 1 }, { id: 'b', row: 2, column: 8 }, { id: 'c', row: 7, column: 8 }];
+
+  it('has no hotspot without damage, so the whole fight is framed', () => {
+    const heat = new ArenaDamageHeat();
+    heat.update([], 0);
+    expect(heat.hotspot(actors)).toBeNull();
+    heat.update([hit('h', 'a', 0, '+50', 'heal'), hit('m', 'a', 0, 'Miss', 'miss')], 10);
+    expect(heat.hotspot(actors)).toBeNull();
+  });
+
+  it('leans towards where most damage lands, counting each number once', () => {
+    const heat = new ArenaDamageHeat();
+    heat.update([hit('1', 'b', 0, '300'), hit('2', 'a', 0, '100')], 0);
+    heat.update([hit('1', 'b', 0, '300'), hit('2', 'a', 0, '100')], 16);
+    const spot = heat.hotspot(actors)!;
+    expect(spot.column).toBeCloseTo((8 * 300 + 1 * 100) / 400, 1);
+    expect(spot.row).toBeCloseTo(2, 5);
+  });
+
+  it('lets old damage fade so the camera follows the fight as it moves', () => {
+    const heat = new ArenaDamageHeat();
+    heat.update([hit('1', 'a', 0, '500')], 0);
+    heat.update([hit('2', 'c', 6000, '200')], 6000);
+    expect(heat.hotspot(actors)!.row).toBeGreaterThan(6.5);
+    heat.update([], 60_000);
+    expect(heat.hotspot(actors)).toBeNull();
+  });
+
+  it('ignores numbers that have not appeared yet and dead fighters', () => {
+    const heat = new ArenaDamageHeat();
+    heat.update([hit('later', 'a', 5000, '999')], 0);
+    expect(heat.hotspot(actors)).toBeNull();
+    heat.update([hit('x', 'gone', 0, '999')], 10);
+    expect(heat.hotspot(actors)).toBeNull();
+  });
+});

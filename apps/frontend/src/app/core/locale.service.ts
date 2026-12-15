@@ -4,6 +4,10 @@ export type GameLocale = 'pt-BR' | 'en-US';
 
 const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
   'pt-BR': {
+    "Camera": "Câmera",
+    "Automatic camera": "Câmera automática",
+    "Follow character": "Seguir personagem",
+    "Number keys or a click on a fighter follow that fighter.": "As teclas numéricas ou um clique num lutador seguem esse lutador.",
     "Live tournament": "Torneio ao vivo",
     "Build setup": "Build setup",
     "Rankings": "Rankings",

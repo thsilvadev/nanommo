@@ -1,3 +1,4 @@
+import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { defaultAppearance } from '@nanommo/shared';
@@ -30,11 +31,13 @@ describe('ArenaSceneComponent', () => {
     sceneryReady: () => sceneryReady,
     setView: (v) => { views.push(v); },
   };
-  let views: Array<{ focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number }> = [];
+  let views: Array<{ focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number; mode?: string }> = [];
   let sceneryReady = true;
   let inStadium = false;
 
   async function mount(isActive = true, spectator: ArenaSpectatorSource | null = null) {
+    // Every test starts on the automatic camera (the choice is kept in this browser).
+    localStorage.removeItem('nanommo.arenaCamera');
     TestBed.configureTestingModule({
       imports: [ArenaSceneComponent],
       providers: [
@@ -188,7 +191,7 @@ describe('ArenaSceneComponent', () => {
     fixture.destroy();
   });
 
-  it('the mouse wheel zooms on my character; a number key centres on that living fighter', async () => {
+  it('the mouse wheel zooms in; a number key follows that living fighter until the automatic camera is chosen again', async () => {
     const fixture = await mount();
     const component = fixture.componentInstance;
     source!(now); component.refreshHud();
@@ -198,9 +201,14 @@ describe('ArenaSceneComponent', () => {
     expect(views.at(-1)).toEqual(jasmine.objectContaining({ focusId: null, selfId: 'char-self' }));
     expect(views.at(-1)!.zoom).toBeGreaterThan(0);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', code: 'Digit2' }));
-    expect(views.at(-1)!.focusId).toBe('monster:mon_mutantbee:0');
+    expect(views.at(-1)).toEqual(jasmine.objectContaining({ focusId: 'monster:mon_mutantbee:0', mode: 'follow' }));
+    expect(localStorage.getItem('nanommo.arenaCamera')).toBe('follow');
+    // Following never zooms all the way out.
     for (let i = 0; i < 10; i++) stage.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }));
-    expect(views.at(-1)).toEqual(jasmine.objectContaining({ focusId: null, zoom: 0 }));
+    expect(views.at(-1)).toEqual(jasmine.objectContaining({ focusId: 'monster:mon_mutantbee:0', zoom: 0.2 }));
+    TestBed.inject(ArenaCameraPreference).set('auto');
+    fixture.detectChanges();
+    expect(views.at(-1)).toEqual(jasmine.objectContaining({ focusId: null, zoom: 0, mode: 'auto' }));
     // Typing in the chat is not a camera command.
     const input = document.createElement('input'); document.body.appendChild(input);
     const count = views.length;
@@ -224,6 +232,27 @@ describe('ArenaSceneComponent', () => {
     fixture.destroy();
   });
 
+  it('a click on a fighter follows it; choosing "follow character" starts on my own character', async () => {
+    const fixture = await mount();
+    const component = fixture.componentInstance;
+    source!(now); component.refreshHud();
+    const stage = fixture.nativeElement.querySelector('.arena-stage') as HTMLElement;
+    const rect = stage.getBoundingClientRect();
+    const pointer = (type: string, x: number, y: number) => stage.dispatchEvent(new PointerEvent(type, { clientX: rect.left + x, clientY: rect.top + y, button: 0, pointerId: 2, bubbles: true }));
+    pointer('pointerdown', 502, 260); pointer('pointerup', 503, 261);
+    expect(views.at(-1)).toEqual(jasmine.objectContaining({ focusId: 'monster:mon_mutantbee:0', mode: 'follow' }));
+    // A click on empty ground changes nothing.
+    const count = views.length;
+    pointer('pointerdown', 300, 40); pointer('pointerup', 300, 40);
+    expect(views.length).toBe(count);
+    const prefs = TestBed.inject(ArenaCameraPreference);
+    prefs.set('auto'); fixture.detectChanges();
+    prefs.set('follow'); fixture.detectChanges();
+    expect(views.at(-1)).toEqual(jasmine.objectContaining({ focusId: null, selfId: 'char-self', mode: 'follow' }));
+    expect(views.at(-1)!.zoom).toBeGreaterThan(0);
+    fixture.destroy();
+  });
+
   it('click and drag turns the camera around the centred character; zooming all the way out resets it', async () => {
     const fixture = await mount();
     const component = fixture.componentInstance;
@@ -237,7 +266,7 @@ describe('ArenaSceneComponent', () => {
     const turned = views.at(-1)!;
     expect(turned.yawDeg).toBeLessThan(0);
     expect(turned.pitchDeg).toBeGreaterThan(12);
-    expect(turned.zoom).withContext('dragging centres the character').toBeGreaterThan(0);
+    expect(turned.zoom).withContext('the automatic camera keeps the whole fight while it turns').toBe(0);
     expect(turned.focusId).toBeNull();
     pointer('pointermove', 400, 400);
     expect(views.at(-1)).toEqual(turned);

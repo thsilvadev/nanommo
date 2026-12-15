@@ -23,12 +23,14 @@ import { tournamentTeamName } from './tournament-team-name';
 import { TournamentSetupComponent } from './tournament-setup.component';
 import { TournamentRankingsComponent } from './tournament-rankings.component';
 import { TournamentPadlockComponent } from './tournament-padlock.component';
+import { ArenaCameraSelectorComponent } from '../arena/arena-camera-selector.component';
+import { ArenaCameraPreference } from '../arena/arena-camera-preference.service';
 
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
-    TournamentRankingsComponent, TournamentPadlockComponent],
+    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent],
   providers: [TournamentMusicService],
   templateUrl: './tournament.component.html',
   styleUrls: ['./tournament.component.css', './tournament-bracket.css'],
@@ -59,6 +61,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private playback: TournamentPlayback | null = null;
   arena: TournamentArena | null = null;
   protected focusedFighterId: string | null = null;
+  protected readonly cameraMode = inject(ArenaCameraPreference).mode;
   protected catalogReady = false;
   private catalogLoading = false;
   private offset = 0;

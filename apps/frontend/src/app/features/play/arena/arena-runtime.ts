@@ -11,7 +11,7 @@ import { loadAppearanceCatalog } from '../../../shared/character-viewer/appearan
 import { MonsterModel } from '../../../shared/monster-viewer/monster-model';
 import { TownCharacterFactory } from '../town-scene/town-character';
 import { ArenaActorView, type ArenaActorVisual } from './arena-actor-views';
-import { ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, cellToWorld, frameCells, orbitCamera, zoomedFrame } from './arena-camera';
+import { ARENA_AUTO_ZOOM, ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, ArenaDamageHeat, cellToWorld, frameCells, orbitCamera, zoomedFrame } from './arena-camera';
 import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
 import { ArenaScenery, arenaLight } from './arena-scenery';
@@ -50,13 +50,17 @@ export interface ArenaRuntimeHandle {
 }
 
 /** yawDeg / pitchDeg: the player's orbit round the look point (0 / ARENA_CAMERA_PITCH_DEG: the broadcast camera). */
-export interface ArenaView { focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number }
+/** `auto`: the camera drifts to where the most damage is dealt; `follow`: it stays on `focusId` (or `selfId`). */
+export type ArenaCameraMode = 'auto' | 'follow';
+export interface ArenaView { focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number; mode?: ArenaCameraMode }
 
 export interface ArenaRuntimeInit { assetBase: string; catalogUrl?: string; /** The tournament's stadium instead of a region's scenery. */ stadium?: boolean; onContextLost: () => void; now?: () => number }
 
 const MAX_PIXEL_RATIO = 1.5;
 /** Camera follow time constant (≈ 95 % of the way in 3×). */
 const CAMERA_FOLLOW_MS = 260;
+/** The automatic camera glides slower, so a burst of hits elsewhere is a pan, not a cut. */
+const AUTO_FOLLOW_MS = 900;
 /** Clear colour behind the painted sky (regions without painted layers set their own, arenaLight). */
 const ARENA_SKY_COLOR = '#9fc8ec';
 
@@ -86,6 +90,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private disposed = false;
   private lastMs: number | null = null;
   /** Camera framing: follows `target` smoothly; re-aimed per battle, and outwards when someone leaves the frame. */
+  private readonly heat = new ArenaDamageHeat();
   private cam = { key: '', at: { x: 0, z: 0, d: 30, lens: 0 }, target: { x: 0, z: 0, d: 30, lens: 0 } };
   private readonly now: () => number;
   private warmRun = 0;
@@ -247,7 +252,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     }
     for (const [id, view] of this.views) if (!seen.has(id)) { view.dispose(); this.views.delete(id); }
 
-    this.updateCamera(scene, dtMs);
+    this.updateCamera(scene, dtMs, nowMs);
     this.updateVfx(scene, nowMs);
     // The scenery follows the camera along x (the party travels right battle after battle).
     this.scenery?.update(scene.scroll, dtMs, nowMs, this.cam.at.x, (this.view.yawDeg * Math.PI) / 180);
@@ -270,19 +275,26 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.vfx.update(frame, this.camera);
   }
 
-  private updateCamera(scene: ArenaSceneFrame, dtMs: number): void {
+  private updateCamera(scene: ArenaSceneFrame, dtMs: number, nowMs: number): void {
     const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
     const shot = this.stadium ? stadiumFrame(cells, { width: Math.max(1, this.host.clientWidth), height: Math.max(1, this.host.clientHeight) }) : null;
     const framed = shot ?? frameCells(cells, this.camera.aspect, scene.origin);
     // The player's zoom: towards the focused fighter, or their own character when that one is down.
-    const focused = living.find((a) => a.id === this.view.focusId) ?? living.find((a) => a.id === this.view.selfId) ?? null;
-    const zoomed = this.view.zoom > 0 && !!focused;
-    const want = zoomed ? zoomedFrame(framed, cellToWorld(focused!), this.view.zoom) : framed;
-    // Zoomed in, the focused fighter comes to the middle of the picture.
-    const lens = (shot?.lens ?? 0) * (1 - this.view.zoom);
     const battle = scene.phase === 'battle' || scene.phase === 'wipe';
     const key = battle ? `battle:${scene.battleId}` : 'walk';
+    if (key !== this.cam.key) this.heat.reset();
+    // Automatic camera: towards the heat of recent damage; none, the whole fight.
+    const auto = this.view.mode === 'auto';
+    if (auto) this.heat.update(scene.frame.feedback, nowMs);
+    const hot = auto && battle ? this.heat.hotspot(living) : null;
+    const focused = auto ? null : living.find((a) => a.id === this.view.focusId) ?? living.find((a) => a.id === this.view.selfId) ?? null;
+    const point = hot ?? focused;
+    const zoom = hot ? Math.max(ARENA_AUTO_ZOOM, this.view.zoom) : this.view.zoom;
+    const zoomed = zoom > 0 && !!point;
+    const want = zoomed ? zoomedFrame(framed, cellToWorld(point!), zoom) : framed;
+    // Zoomed in, the focused fighter comes to the middle of the picture.
+    const lens = (shot?.lens ?? 0) * (1 - (zoomed ? zoom : 0));
     const first = this.cam.key === '';
     if (key !== this.cam.key || !battle || zoomed) {
       // Walking, entering, leaving: follow the ideal frame. A new battle: aim at its frame.
@@ -294,7 +306,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.cam.key = key;
     if (first) this.cam.at = { ...this.cam.target };
     // Critically damped follow: smooth whatever the frame rate.
-    const k = 1 - Math.exp(-dtMs / CAMERA_FOLLOW_MS);
+    const k = 1 - Math.exp(-dtMs / (hot ? AUTO_FOLLOW_MS : CAMERA_FOLLOW_MS));
     const at = this.cam.at, to = this.cam.target;
     at.x += (to.x - at.x) * k; at.z += (to.z - at.z) * k; at.d += (to.d - at.d) * k;
     at.lens += (to.lens - at.lens) * k;

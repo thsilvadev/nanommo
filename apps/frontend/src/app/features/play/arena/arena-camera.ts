@@ -130,3 +130,52 @@ export function arenaHoverM(monsterId: string | null, deadAtMs: number | null, n
   const f = Math.min(1, (nowMs - deadAtMs) / ARENA_FLYER_FALL_MS);
   return height * (1 - f * f);
 }
+
+/** Automatic camera: how long damage keeps pulling the camera (decay time constant) and how close it frames the action. */
+export const ARENA_AUTO_HEAT_MS = 1800;
+export const ARENA_AUTO_ZOOM = 0.45;
+/** Below this much recent damage the automatic camera shows the whole fight. */
+const AUTO_MIN_HEAT = 1;
+const DAMAGE_STYLES = new Set(['heal', 'sp', 'miss']);
+
+/**
+ * Where the fight is hottest: every floating damage number adds heat to the fighter it lands on, and heat decays,
+ * so the camera drifts towards where most damage is being dealt now instead of jumping from hit to hit.
+ */
+export class ArenaDamageHeat {
+  private readonly heat = new Map<string, number>();
+  private readonly seen = new Set<string>();
+  private lastMs: number | null = null;
+
+  /** Feed the frame's floating numbers (each counted once, by key). */
+  update(feedback: ReadonlyArray<{ key: string; targetId: string; atMs: number; text: string; style: string }>, nowMs: number): void {
+    const dt = this.lastMs === null ? 0 : Math.max(0, nowMs - this.lastMs);
+    this.lastMs = nowMs;
+    const decay = Math.exp(-dt / ARENA_AUTO_HEAT_MS);
+    for (const [id, value] of this.heat) {
+      const next = value * decay;
+      if (next < 0.01) this.heat.delete(id); else this.heat.set(id, next);
+    }
+    for (const entry of feedback) {
+      if (this.seen.has(entry.key) || entry.atMs > nowMs || DAMAGE_STYLES.has(entry.style)) continue;
+      this.seen.add(entry.key);
+      const amount = Number(String(entry.text).replace(/[^0-9.]/g, ''));
+      if (!Number.isFinite(amount) || amount <= 0) continue;
+      this.heat.set(entry.targetId, (this.heat.get(entry.targetId) ?? 0) + amount);
+    }
+    if (this.seen.size > 4000) this.seen.clear();
+  }
+
+  /** The heat-weighted centre of the living fighters (grid cells), or null when nothing is happening. */
+  hotspot(actors: ReadonlyArray<{ id: string; row: number; column: number }>): { row: number; column: number } | null {
+    let total = 0, row = 0, column = 0;
+    for (const actor of actors) {
+      const value = this.heat.get(actor.id) ?? 0;
+      if (!value) continue;
+      total += value; row += actor.row * value; column += actor.column * value;
+    }
+    return total < AUTO_MIN_HEAT ? null : { row: row / total, column: column / total };
+  }
+
+  reset(): void { this.heat.clear(); this.seen.clear(); this.lastMs = null; }
+}

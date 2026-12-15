@@ -28,3 +28,4 @@ app-arena-scene .arena-flash { position: absolute; inset: 0; background: #fff; p
 
 app-arena-scene .arena-emblem { flex:none; width:14px; height:14px; }
 app-arena-scene .arena-name-text { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+app-arena-scene .arena-camera-selector { position: absolute; z-index: 6; bottom: 10px; left: 10px; }
