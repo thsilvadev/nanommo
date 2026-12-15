@@ -19,6 +19,7 @@ import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } fro
 import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './arena-runtime';
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
 import { arenaLook } from './arena-battle';
+import { placeNumber, NUMBER_HOLD_MS, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
 
@@ -79,6 +80,8 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   /** Floating numbers on screen, by feedback key (each removes itself when its animation ends). */
   private readonly announcedNumbers = new Set<string>();
   private readonly shownNumbers = new Map<string, { element: HTMLElement; timer: ReturnType<typeof setTimeout> }>();
+  /** Start spots of the numbers that just appeared, so the next ones do not overlap them. */
+  private placedNumbers: PlacedNumber[] = [];
   readonly locale = inject(LocaleService);
 
   /** The player's camera: zoom 0 (automatic frame) … 1 (close shot), on `focusId` (null: their own character). */
@@ -356,6 +359,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     }
     this.shownNumbers.clear();
     this.announcedNumbers.clear();
+    this.placedNumbers = [];
   }
 
   private updateHudTimer(active: boolean): void {
@@ -423,13 +427,18 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     }
     for (const [id, view] of this.hudViews) if (!seen.has(id)) { view.root.remove(); this.hudViews.delete(id); }
     const feedbackKeys = new Set<string>();
-    for (const [i, f] of scene.frame.feedback.entries()) {
+    const nowMs = performance.now();
+    this.placedNumbers = this.placedNumbers.filter((n) => nowMs - n.atMs < NUMBER_HOLD_MS);
+    for (const f of scene.frame.feedback) {
       const key = `${scene.battleId}:${f.key}`;
       feedbackKeys.add(key);
       const anchor = anchors.get(f.targetId);
       if (!anchor?.visible || this.announcedNumbers.has(key)) continue;
       this.announcedNumbers.add(key);
-      this.showNumber(key, anchor.x, anchor.y + 24, f.text === 'Miss' ? this.locale.t('Miss') : f.text, f.style, ((i % 5) - 2) * 12);
+      const x = anchor.x, y = anchor.y + 24;
+      const spot = placeNumber(this.placedNumbers, x, y, nowMs);
+      this.placedNumbers.push({ x: x + spot.dx, y: y + spot.dy, atMs: nowMs });
+      this.showNumber(key, x, y, f.text === 'Miss' ? this.locale.t('Miss') : f.text, f.style, spot.dx, spot.dy, spot.mirror);
     }
     for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
     const white = String(Math.round(arenaMapFade(this.mapChange, now).white * 100) / 100);
@@ -445,12 +454,14 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   }
 
   /** A floating number at the actor, in the panels' style; its CSS animation carries it and it then removes itself. */
-  private showNumber(key: string, x: number, y: number, text: string, style: string, offset: number): void {
+  private showNumber(key: string, x: number, y: number, text: string, style: string, offsetX: number, offsetY: number, mirror: boolean): void {
     const el = document.createElement('span');
     el.className = `floating-damage arena-number floating-damage--${style}`;
     el.textContent = text;
     el.style.left = `${x}px`; el.style.top = `${y}px`;
-    el.style.setProperty('--damage-offset-x', `${offset}px`);
+    el.style.setProperty('--damage-offset-x', `${offsetX}px`);
+    el.style.setProperty('--damage-offset-y', `${offsetY}px`);
+    if (mirror) el.classList.add('arena-number--mirror');
     this.hudLayer.nativeElement.appendChild(el);
     el.addEventListener('animationend', () => el.remove(), { once: true });
     const timer = setTimeout(() => { el.remove(); this.shownNumbers.delete(key); }, 2000);

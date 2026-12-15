@@ -29,3 +29,5 @@ app-arena-scene .arena-flash { position: absolute; inset: 0; background: #fff; p
 app-arena-scene .arena-emblem { flex:none; width:14px; height:14px; }
 app-arena-scene .arena-name-text { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 app-arena-scene .arena-camera-selector { position: absolute; z-index: 6; bottom: 10px; left: 10px; }
+/* Numbers on the right of a crowded fighter arc to the right (see arena-number-layout). */
+app-arena-scene .arena-number--mirror { --damage-x-start: 14px; --damage-x-mid: 32px; --damage-x-late: 46px; --damage-x-end: 64px; }
