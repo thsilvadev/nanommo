@@ -28,7 +28,7 @@ Success: a match feels like a broadcast — something worth leaving open to watc
 | 11a | Greatsword held with two hands, dragged at the waist, rising diagonal slash | E |
 | 11b | Preparation showcase: 40 fighters in the empty lower corners, 5 s each, with "pre-fight" animations | E |
 
-Packages ship in order A → E, each as its own branch/PR into `develop` (user's patch-notes flow). A and B are independent of each other and could swap.
+Packages ship in order A → E, each on its own branch, **merged into local `develop` at the end — never pushed** (user's decision). A and B are independent of each other and could swap.
 
 ## Non-goals
 
@@ -154,7 +154,11 @@ DOM overlay like the floating numbers (`arena-scene.component.ts`, projected hea
 
 Triggers: `cast_start` / `use_skill` (skill line, e.g. "Mighty Fire Blast… come destroy my enemies!"), `use_item` ("Aaah! Mega-elixir!"), occasionally on a crit or kill ("Take that!"), on low HP ("Not yet!"), on interrupted cast ("My spell!").
 
-Anti-spam (my calls): per-character cooldown ~6 s, at most 2 bubbles on screen, skill/item lines always win over quips; line chosen deterministically from a pool (seeded by event index) so viewers see the same line. Lines live in a new catalogue keyed by skill/item id plus generic pools, each with en/pt text resolved through `LocaleService`. Builder writes ~3 lines per active skill, ~2 per consumable family, ~10 generic quips.
+Anti-spam (my calls): per-character cooldown ~6 s, at most 2 bubbles on screen, skill/item lines always win over quips; line chosen deterministically from a pool (seeded by event index) so viewers see the same line. **Approval gate (user):** before implementing bubbles, send the user a table of every line → skill / item / trigger (en + pt) for approval.
+
+**Chat speech (user's request):** when a fighter's owner sends a message in the global chat during their match, their character — if alive — says it in a bubble. It is never replaced or interrupted by other lines (that character's skill/quip bubbles are suppressed while it shows); it disappears early only if the character dies. Duration: user asked for 6 s; proposed refinement pending user confirmation: 6 s minimum, +1 s per 15 characters beyond 70, capped at 10 s, text cut at 120 characters with "…". Every client maps the chat sender's character id to a fighter in the current match and shows it on receipt (chat moderation already applies). Bubble is visually distinct (chat style) from skill lines.
+
+Lines live in a new catalogue keyed by skill/item id plus generic pools, each with en/pt text resolved through `LocaleService`. Builder writes ~3 lines per active skill, ~2 per consumable family, ~10 generic quips.
 
 ### C3. Day → night with torches — #9
 Driven by battle time from `TournamentPlayback.now()` relative to `startedAt` (so it matches the replay clock, not wall time):
@@ -167,6 +171,8 @@ Torches are new props around the ring (and at the gate). Performance budget (my 
 ---
 
 ## Package D — audio
+
+**Approval gate (user):** before wiring any sound, collect the candidate files in one folder and send the user its path to approve or decline each file.
 
 ### D1. Crowd reactions — #2
 CC0 recordings (Freesound with the CC0 filter verified per file, Kenney), trimmed and normalised into `apps/frontend/public/assets/sounds/crowd/`, played via `game-audio.service.ts`:
@@ -193,7 +199,7 @@ Implementation (approach a): weapon held by the dominant `hand_*` with a new gre
 ### E2. Preparation showcase — #11b
 During tournament preparation, the two empty boxes beside the chat (lower-left and lower-right, ~198 px tall) each host a small three.js stage:
 - left: the 20 fighters of the first 4 teams; right: the 20 of the last 4 (bracket order);
-- one fighter at a time, **5 s each**, cycling; name, team colour and weapon icon under the model; cross-fade between fighters;
+- both boxes run at the same time, one fighter per box at a time, **10 s each** (20 × 10 s = the 200 s preparation, **user's decision**); name, team colour and weapon icon under the model; cross-fade between fighters;
 - a "pre-fight" animation chosen by weapon:
   - sword/dagger/greatsword: inspecting the blade (procedural wrist roll, head follows) or sharpening (`Fixing_Kneeling` + IK hand sliding along the blade);
   - staff/rod: "warming up" the staff (`Spell_Simple_Enter` → `Idle_Loop` + glow VFX on the staff tip);
