@@ -934,3 +934,14 @@ app-map-board .world.fog-baked .fog-cell::after {
 @keyframes shop-text { 50% { color:#b997d1; } }
 .main-tabs .tournament-tab { margin-inline-start:clamp(8px,1.2vw,20px); color:#8abcf7; }
 @media(prefers-reduced-motion:reduce) { .main-tabs .cash-shop-tab { animation:none; } }
+
+/* Tournament team colours (shared by the tournament page and its child components). */
+[data-team="yellow"] { --team: #dfbd58; }
+[data-team="green"] { --team: #76a877; }
+[data-team="white"] { --team: #c5beb0; }
+[data-team="black"] { --team: #77717d; }
+[data-team="purple"] { --team: #ac86cb; }
+[data-team="brown"] { --team: #a87855; }
+[data-team="blue"] { --team: #79a8ca; }
+[data-team="red"] { --team: #c16859; }
+[data-team="idle-lords"] { --team: #e3a85a; }

@@ -26,13 +26,7 @@
         }
       </div>
     }
-    <nav class="tabs" role="tablist" [attr.aria-label]="locale.t('Tournament')">
-      <button type="button" role="tab" [attr.aria-selected]="tab === 'live'" (click)="tab = 'live'">{{locale.t('Live tournament')}}</button>
-      <button type="button" role="tab" [attr.aria-selected]="tab === 'setup'" (click)="tab = 'setup'">{{locale.t('Build setup')}}
-        @if (setupPending()) { <span class="pending-dot" [attr.aria-label]="locale.t('Preparation open')"></span> }
-      </button>
-      <button type="button" role="tab" [attr.aria-selected]="tab === 'rankings'" (click)="tab = 'rankings'">{{locale.t('Rankings')}}</button>
-    </nav>
+    <app-tournament-tabs class="tabs" [tab]="tab" [pending]="setupPending()" (tabChange)="tab = $event" />
     <div class="tournament-actions">
       <a routerLink="/play/grind">{{locale.t('Back to Grind')}}</a>
       <app-game-settings />
@@ -124,17 +118,7 @@
         <p *ngIf="match.phase === 'cancelled'">{{locale.t('Match cancelled. Wagers refunded.')}}</p>
         @if (ledger(); as rows) {
           @if (rows.length) {
-            <table class="ledger" [attr.aria-label]="locale.t('Wager results')">
-              <thead><tr><th>{{locale.t('Bettor')}}</th><th>{{locale.t('Bet')}}</th><th>{{locale.t('Result')}}</th></tr></thead>
-              <tbody>
-                @for (row of rows; track $index) {
-                  <tr [attr.data-team]="row.team" [class.house]="row.house">
-                    <td>{{row.name}}</td><td>{{row.amount}}</td>
-                    <td [class.gain]="row.net > 0" [class.loss]="row.net < 0">{{row.net > 0 ? '+' : ''}}{{row.net}}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+            <app-tournament-ledger [rows]="rows" />
           }
         }
       </ng-template>

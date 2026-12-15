@@ -1,3 +1,5 @@
+import { TournamentTabsComponent, type TournamentTab } from './tournament-tabs.component';
+import { TournamentLedgerComponent, type TournamentLedgerRow } from './tournament-ledger.component';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -28,7 +30,7 @@ import { ArenaCameraPreference } from '../arena/arena-camera-preference.service'
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent,
+  imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
     TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent],
   providers: [TournamentMusicService],
@@ -53,7 +55,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   error = '';
   busy = false;
   /** Live tournament, Build setup (always available) and Rankings. */
-  protected tab: 'live' | 'setup' | 'rankings' = 'live';
+  protected tab: TournamentTab = 'live';
   readonly colors = ['yellow', 'green', 'white', 'black', 'purple', 'brown', 'blue', 'red'];
   private polling?: ReturnType<typeof setInterval>;
   private fetching = false;
@@ -255,7 +257,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   /** The house stake on this side, when no player bet there. */
   protected houseOn(side: string): boolean { return !!this.state?.match?.bets?.some((bet: any) => bet.side === side && bet.house); }
   /** After a match: every wager with its gain or loss, for everyone to see. */
-  protected ledger(): Array<{ name: string; team: string; amount: number; net: number; house: boolean }> {
+  protected ledger(): TournamentLedgerRow[] {
     const match = this.state?.match;
     if (!match?.ledger || this.resultPending) return [];
     return match.ledger.map((row: any) => ({
