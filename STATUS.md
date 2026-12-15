@@ -1,3 +1,31 @@
+### Battle Setup com salvamento automático e sub-abas Gear/Gambit; painéis laterais da luta maiores — 2026-12-14
+
+Branch `feat/battle-setup-tabs`, saída da `develop` (sem push).
+
+- **Battle Setup:** a aba "Build setup" virou "Battle Setup", com as sub-abas Gear (equipamento, consumíveis e Diet de cortesia, Mastery) e Gambit (o editor dentro da aba).
+- **Salvamento automático:** sumiram o "Salvar setup" e o "Save Page" do Gambit do torneio.
+  - Cada alteração salva sozinha, em lotes (`AutosaveQueue`): espera 0,7 s sem mexer, ou no máximo 2,5 s numa sequência longa, e envia só uma requisição por vez.
+  - O que muda durante um envio vai junto no próximo.
+  - Se o servidor recusa, a fila não tenta de novo sozinha: espera a próxima alteração.
+  - Sair da aba envia o que estiver pendente.
+  - O cadeado envia o pendente (Gear e Gambit) antes de travar.
+  - Indicador "Salvando… / Tudo salvo" no cabeçalho e no editor.
+- **Painéis laterais da luta:** em "Seguir personagem", o painel do lutador ocupa a lateral direita inteira, com ícones de 52 px em vez de 26 e textos maiores. Abrir o team-roster da direita recolhe o card, e o seletor de câmera fica.
+  - As apostas durante a luta ocupam a lateral esquerda, com fonte maior, e somem quando o team-roster da esquerda abre. A tabela de resultado continua centralizada.
+- **CSS morto:** saiu do `tournament.component.css` o CSS da antiga tela de preparação. Agora ele está abaixo do aviso de orçamento.
+
+Validação:
+- `autosave-queue.spec` (5 casos).
+- Karma do torneio, do Gambit e da arena 287/287 com WebGL por software.
+- `tsc` do app e dos specs; build de produção ok.
+- Navegador com a API simulada:
+  - três alterações seguidas geraram 1 PUT;
+  - sub-aba Gambit;
+  - luta em "Seguir personagem" em 1600×900 e 1366×660, com e sem team-roster aberto.
+- Prints em `debug-logs/battle-setup-tabs/`.
+
+**Não feito:** conferir com a API real. Nenhuma migration, push ou deploy.
+
 ### Idle Lords: abas, Build setup permanente, aposta da casa, resultado público, câmera automática e Hall of Fame — 2026-12-14
 
 Branch `feat/idle-lords-refines`, saída da `develop` (sem push). Design em `docs/superpowers/specs/2026-12-14-idle-lords-refinements-design.md`; plano em `docs/superpowers/plans/2026-12-14-idle-lords-refinements.md`.
