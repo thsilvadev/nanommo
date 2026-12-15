@@ -1,3 +1,16 @@
+### Torneio: 8 times em 4 × 2 na preparação, apostas alinhadas ao chaveamento, laterais mais largas antes da luta — 2026-12-14
+
+Branch `feat/tournament-layout-tune`, saída da `develop` (sem push).
+
+- **Preparação:** nas telas com 1100 px ou mais, os 8 times ficam em 4 × 2 dentro da área, sem rolar a página. Cada time rola sozinho quando o aliado mostra builds completas.
+  - O card não desenha mais um bloco de build vazio sob quem não tem build visível. Isso era o espaço entre as linhas.
+- **Antes da luta:** o painel de apostas tem a largura do chaveamento (até 820 px).
+  - As laterais crescem para `clamp(220px, 25vw, 460px)` e vão até embaixo.
+  - Os cards ficam grandes: ícones de 50 px, retrato de 64 px, texto maior. Os 8 equipamentos cabem numa linha a partir de ~1800 px de largura.
+  - Durante a luta a largura continua a de antes.
+
+Validação: Karma do torneio e da arena 277/277 com WebGL por software; build de produção ok. Prints com a API simulada em 1867×853 e 1366×768, em `debug-logs/tournament-layout-tune/`. Nenhuma migration, push ou deploy.
+
 ### Battle Setup com salvamento automático e sub-abas Gear/Gambit; painéis laterais da luta maiores — 2026-12-14
 
 Branch `feat/battle-setup-tabs`, saída da `develop` (sem push).

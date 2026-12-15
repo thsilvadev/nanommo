@@ -32,9 +32,9 @@
       <app-game-settings />
     </div>
   </header>
-  <ng-template #roster let-team let-readOnly="readOnly">
+  <ng-template #roster let-team let-readOnly="readOnly" let-large="large">
     @for (fighter of fighters(team); track fighter.id) {
-      <app-tournament-unit-card [fighter]="fighter" [readOnly]="readOnly" />
+      <app-tournament-unit-card [fighter]="fighter" [readOnly]="readOnly" [large]="!!large" />
     }
   </ng-template>
   <p class="error" *ngIf="error" role="alert">{{error}}</p>
@@ -43,7 +43,7 @@
   } @else if (tab === 'rankings') {
     <div class="tab-page"><app-tournament-rankings /></div>
   } @else {
-  <div class="broadcast arena" [class.has-match]="state?.match" [attr.aria-label]="locale.t('Tournament arena')">
+  <div class="broadcast arena" [class.has-match]="state?.match" [class.pre-battle]="preBattle(state?.match)" [attr.aria-label]="locale.t('Tournament arena')">
     @if (arena) {
       @for (id of [arena.battle.id]; track id) {
         <app-tournament-battle-intro [startedAt]="state.match.startedAt" [serverNow]="state.now" />
@@ -57,7 +57,7 @@
             (click)="toggleTeam(team)">{{teamName(team)}} <span aria-hidden="true">{{expandedTeams.has(team) ? '▴' : '▾'}}</span></button>
           @if (expandedTeams.has(team)) {
             <div class="team-roster" [attr.aria-label]="teamName(team)">
-              <ng-container *ngTemplateOutlet="roster; context: {$implicit: team, readOnly: false}" />
+              <ng-container *ngTemplateOutlet="roster; context: {$implicit: team, readOnly: false, large: preBattle(match)}" />
             </div>
           }
         </section>
