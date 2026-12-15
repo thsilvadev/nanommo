@@ -1,3 +1,36 @@
+### Espetáculo do torneio, pacote D: plateia e sons das skills — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-D-audio.md`.
+
+- **Sons aprovados pelo usuário**:
+  - cortados, normalizados e codificados em WebM/Opus por `tools/arena-assets/sounds/prepare-sounds.mjs`, usando o Chromium do Playwright, já que não há ffmpeg aqui;
+  - os arquivos ficam em `apps/frontend/public/assets/sounds/tournament/{crowd,skills}`, com 22 arquivos e cerca de 1 MB;
+  - os créditos estão em `CREDITS.md`: os sons de plateia de Gregor Quendel são **CC-BY 4.0**; o resto é CC0.
+- **Skills com som próprio**, no grind e no torneio:
+  - Power Strike, Heavy Swing (giro + impacto), Blink Strike, Violent Shot (disparo + acerto), Fire Blast (impacto + explosão), Light of Heaven, Wisp Flow, War Cry e Magic Barrier;
+  - **Burn** tem um som único, qualquer que seja a skill de origem;
+  - eventos repetidos dentro de 200 ms tocam uma vez só (uma área com vários alvos, ou vários alvos queimados);
+  - um Blink Strike bloqueado não faz som;
+  - Fire Ball mantém o som antigo;
+  - não há som de cast, de itens nem de miss.
+- **Plateia no torneio**:
+  - murmúrio em loop durante a partida (uma de duas gravações, escolhida pelo id da partida);
+  - reações: vibração no crítico, urro na morte e espanto no Fire Blast ou Heavy Swing, no máximo uma a cada 1,2 s (a morte sempre toca);
+  - torcida de um time a cada 15–30 s, a partir de 8 s, sorteada com a partida como semente, igual para todos os espectadores;
+  - tudo para ao sair da aba e segue o volume e o mudo dos efeitos.
+- **Arquibancada**:
+  - cerca de 35% dos torcedores vestem a cor de cada lado da partida;
+  - os torcedores do time pulam com os braços para cima durante a torcida;
+  - com movimento reduzido, ninguém pula.
+
+Validação:
+- Karma: game-audio 52/52 e torneio + estádio + áudio 110/110; arena com SwiftShader 286/286.
+- Build de produção ok.
+- Preview `stadium_cheer` e `stadium_melee` inspecionados.
+- Os sons foram decodificados de volta no Chromium e todos têm conteúdo. Ninguém ouviu os cortes: o trecho de cada um foi escolhido por análise de RMS.
+- **Não verificado no jogo:** o Docker está desligado.
+- Nenhuma migração.
+
 ### Espetáculo do torneio, pacote E: espada de duas mãos e desfile da preparação — 2026-12-15
 
 Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-E-characters.md`.
