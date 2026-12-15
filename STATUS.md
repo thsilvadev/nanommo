@@ -1,3 +1,16 @@
+### Torneio: times abaixo das abas, ícones de tipo de arma, Sair no menu de configurações — 2026-12-15
+
+Branch `feat/tournament-header-weapon-icons`, saída da `develop` (sem push).
+
+- **Cabeçalho do torneio:** as abas (Torneio ao vivo, Preparo de batalha, Rankings) sobem para a primeira linha e os times descem para a segunda. O preview do time abre logo abaixo dos botões, então o mouse chega nele sem sair do hover, e as tooltips dos ícones funcionam.
+- **Tradução:** "Battle Setup" vira "Preparo de batalha" em PT, "Gear" vira "Equipamento" e os 8 tipos de arma ganharam nome em PT.
+- **Sair:** o botão EXIT da barra do jogo foi para dentro do menu de configurações, como "Sair".
+- **Ícones de tipo de arma:** novos SVGs em `apps/frontend/assets/ui/weapon-types/` (espada, espadão, adaga, arco, cajado, varinha, escudo, runa), no mesmo traço de linha dos outros ícones de UI. Helper em `shared/weapon-type-icon.ts`.
+  - A aba Mastery do personagem usa um ícone por tipo.
+  - Os cards do torneio trocam o nome da arma ao lado do nome do lutador pelos ícones do tipo das armas na mão; o nome da arma fica no title do ícone e continua nos equipamentos. Para quem só vê o tipo principal (espectador), o ícone vem do tipo.
+
+Validação: Karma de torneio, arena e personagem 289/289, com 1 spec novo e asserções novas no card; `tsc` do app e dos specs; build de produção ok (só avisos de orçamento CSS que já existiam). Prints com a API simulada em `debug-logs/tournament-header-weapon-icons/`. Nenhuma migration, push ou deploy.
+
 ### Torneio: 8 times em 4 × 2 na preparação, apostas alinhadas ao chaveamento, laterais mais largas antes da luta — 2026-12-14
 
 Branch `feat/tournament-layout-tune`, saída da `develop` (sem push).
