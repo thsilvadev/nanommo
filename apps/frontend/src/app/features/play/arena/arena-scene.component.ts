@@ -438,7 +438,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       const x = anchor.x, y = anchor.y + 24;
       const spot = placeNumber(this.placedNumbers, x, y, nowMs);
       this.placedNumbers.push({ x: x + spot.dx, y: y + spot.dy, atMs: nowMs });
-      this.showNumber(key, x, y, f.text === 'Miss' ? this.locale.t('Miss') : f.text, f.style, spot.dx, spot.dy, spot.mirror);
+      this.showNumber(key, x, y, f.text === 'Miss' || f.text === 'Interrupted!' ? this.locale.t(f.text) : f.text, f.style, spot.dx, spot.dy, spot.mirror);
     }
     for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
     const white = String(Math.round(arenaMapFade(this.mapChange, now).white * 100) / 100);

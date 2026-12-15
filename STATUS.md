@@ -1,3 +1,22 @@
+### Espetáculo do torneio, pacotes A e B: bots com skills, fade, 200 s, apostadores, ST no cabeçalho, Blink Strike e casts interrompíveis — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, saída da `develop`, mesclada na `develop` local (sem push). Design: `docs/superpowers/specs/2026-12-15-tournament-spectacle-design.md`; planos em `docs/superpowers/plans/2026-12-15-spectacle-{A-fixes-betting,B-combat-rules}.md`.
+
+- **Gambits padrão por arma:** bots e jogadores sem página de Gambit recebem poções → skills da arma (só as aprendidas) → atacar. Adaga: `foe_furthest → Blink Strike`; espada: Power Strike; espadão: Heavy Swing; arco: Violent Shot; cajado: Fire Blast e Fire Ball; varinha: Light of Heaven em aliado abaixo de 50% e Wisp Flow.
+- **Fade:** quando as apostas fecham (`simulating`) a tela escurece; a cortina da batalha já começa preta e clareia para a arena antes do "Battle!". A arena não aparece mais antes do preto.
+- **Preparação:** 200 s (`TOURNAMENT_PREPARATION_MS`); bots travam 5 s depois de abrir.
+- **Apostas:** botões na cor de cada time; lista "nome — ST" de quem apostou embaixo de cada time (maior aposta primeiro, a casa por último), vinda de `match.bettors`.
+- **Cabeçalho do torneio:** saldo de Soul Tokens ao lado das configurações.
+- **Motor (grind, party e torneio), só em batalhas novas com `skillRulesVersion: 1`:** Blink Strike pousa atrás → esquerda → direita → frente → diagonais, ou vira Miss (gasta SP e cooldown, sem pulo). Stun, silence ou empurrão que move o alvo interrompem o cast sem gastar SP nem cooldown; o cast pode recomeçar. Arena mostra "Interrupted!" e fecha a barra de cast.
+
+Validação:
+- `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build` ok.
+- Novos testes Node: `tournament-default-gambits`, `tournament-bettors`, `blinkstrike-landing`, `cast-interruption` passam; também `packages/shared/test/*`, os `tournament-*` (exceto os que pedem Postgres), `battle-tickrate-500ms`, `potion-immediate-intent`, `violent-shot-edge`, `skill-tooltip-presentation` e 14 testes de batalha.
+- Já falhavam antes desta branch (conferido numa cópia do commit anterior): `mastery-progression-ranks`, `mastery-skill-simulator`, `mastery-snapshot-equipment-gates`, `battle-distance-movement`, `defense-monster-casting-passive-logs`. Não rodaram por falta de Postgres: `tournament-gambit-migration`, `tournament-lifecycle.postgres`.
+- Karma (Chromium headless): arena-actions, arena-camera e torneio 47/47; animação, monstro e VFX 57/57. `node scripts/validate-visual-effects.js` ok. Build de produção do frontend ok.
+- **Sem checagem visual ao vivo** (Docker parado; não subi o ambiente local): fade, cores dos botões, lista de apostadores e ST no cabeçalho só foram verificados pelo build.
+- Sem migration. Batalhas já na fila e replays antigos rodam com as regras antigas.
+
 ### Torneio: times abaixo das abas, ícones de tipo de arma, Sair no menu de configurações — 2026-12-15
 
 Branch `feat/tournament-header-weapon-icons`, saída da `develop` (sem push).

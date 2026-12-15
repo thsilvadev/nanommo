@@ -1,3 +1,11 @@
+## Casts interrompíveis e pouso do Blink Strike atrás de `skillRulesVersion` — 2026-12-15
+
+As duas regras ficam no simulador V2 (`group-simulator.ts`) e só valem para entradas com `skillRulesVersion: 1`, que `solo-adapter` (grind), `shared-battle.service` (party) e `tournament.service` passam a gravar. Entradas antigas, na fila ou em replays do torneio, rodam como foram geradas (fixture em `apps/api/test/fixtures/skill-rules-legacy.json`).
+
+- **Interrupção:** stun, silence ou empurrão que de fato move o alvo cancelam o `pendingCast` e registram `cast_interrupted`. Como SP e cooldown só são cobrados na resolução, nada é gasto; o Gambit pode recomeçar o cast. Vale para personagens, bots e monstros.
+- **Blink Strike:** `blinkLandingOrder` (`grid.ts`) dá a ordem atrás → esquerda → direita → frente → diagonais, com esquerda/direita do ponto de vista de quem ataca. Sem casa livre, a skill vira Miss (`hit:false`, `reason:'blink_blocked'`) e ainda gasta SP e cooldown.
+- **Cliente:** `cast_interrupted` fecha a janela de cast como `cast_fizzle` (barra, CastLoop, VFX de fumaça) e mostra "Interrupted!".
+
 ## Estádio do torneio: cenário fechado e estático, câmera que conhece o chat — 2026-12-12
 
 O torneio não usa `ArenaScenery` (uma faixa que rola com a caminhada, escolhida por região), e sim `TournamentStadium` (`arena/stadium/`), um lugar fechado e parado: `ArenaRuntimeInit.stadium` escolhe um ou outro. As peças são caixas e formas com UV em metros e cor por vértice, juntadas por material (menos de 15 chamadas de desenho); as texturas são pintadas em canvas com semente. Por nada ali se mover, o mapa de sombras é calculado uma vez só (`shadowMap.autoUpdate = false`): quem acrescentar algo que se mova e projete sombra precisa rever isso. A plateia é uma `InstancedMesh` animada no vertex shader, sem custo por quadro na CPU. `stadiumFrame` calcula a distância e o deslocamento vertical da imagem (`setViewOffset`) a partir do espaço livre acima do chat (`stadiumChatCover`, em px, ligado a `--chat-height` de `tournament.component.css`).

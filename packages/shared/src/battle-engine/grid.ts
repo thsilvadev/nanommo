@@ -38,3 +38,19 @@ export function gridDistanceField(from:GridPosition,blocked:GridPosition[]):Map<
   }
   return distances;
 }
+
+/** The 8 neighbours, clockwise from up (row −1 is up). */
+const RING: Array<[number, number]> = [[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1]];
+/**
+ * Blink Strike landing cells around `target`, in preference order, off-grid cells removed:
+ * behind, left, right, front, then back-left, back-right, front-left, front-right.
+ * "Front" faces the caster; left/right are the caster's own as it looks at the target.
+ */
+export function blinkLandingOrder(caster: GridPosition, target: GridPosition): GridPosition[] {
+  const front: [number, number] = [Math.sign(caster.row - target.row), Math.sign(caster.column - target.column)];
+  const k = Math.max(0, RING.findIndex(([r, c]) => r === front[0] && c === front[1]));
+  return [4, 2, 6, 0, 3, 5, 1, 7]
+    .map(step => RING[(k + step) % 8])
+    .map(([r, c]) => ({ row: target.row + r, column: target.column + c }))
+    .filter(validGridPosition);
+}

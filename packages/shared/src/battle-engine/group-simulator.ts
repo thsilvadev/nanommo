@@ -6,7 +6,7 @@ import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, Batt
 import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
 import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
-import { BATTLE_GRID_SIZE, findGridPathToRange, gridDistance, gridKey, nearestFreeGridPosition, validGridPosition } from './grid';
+import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, nearestFreeGridPosition, validGridPosition } from './grid';
 import { actionParams, selectGroupGambit, TargetedGambitChoice } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
@@ -42,6 +42,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   // 1: a character's legal use_item resolves on its next free tick (cooldowns limit it);
   // absent: legacy inputs wait for the Cast gauge, replayed as generated.
   const immediateItems = input.itemRulesVersion === 1;
+  // 1: Blink Strike landing order + interruptible casts; absent: legacy inputs, replayed as generated.
+  const skillRules = input.skillRulesVersion === 1;
   const actors=[...input.actors].sort((a,b)=>a.team===b.team?(a.id<b.id?-1:a.id>b.id?1:0):a.team==='a'?-1:1);
   const actorById=new Map(actors.map(a=>[a.id,a]));
   const states=createActorStates(input.actors);const units=actors.map(a=>states[a.id]);const events:ActorEvent[]=[];
@@ -54,6 +56,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const living=(team:string)=>units.filter(s=>s.team===team&&s.hp>0);
   const blocked=(self:BattleActorState)=>units.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position);
   const setTarget=(self:BattleActorState,target:BattleActorState)=>{if(self.targetId!==target.id){const previousTargetId=self.targetId;self.targetId=target.id;record(self,[target],'target',{type:'target',...(previousTargetId?{previousTargetId}:{})});}};
+  // skillRules: a pending cast is cancelled (nothing spent — SP and cooldown are charged on resolution) when its caster is
+  // stunned, silenced or moved by someone else; the caster's Gambit may start it again on its next free tick.
+  const interruptCast=(unit:BattleActorState,cause:'stun'|'silence'|'displaced')=>{
+    if(!skillRules||!unit.pendingCast||unit.hp<=0)return;
+    const skillId=String(actionParams(unit.pendingCast.action).skillId);unit.pendingCast=null;
+    record(unit,[unit],'cast_interrupted',{type:'cast_interrupted',skillId,cause});
+  };
   const applyStatus=(source:BattleActorState,target:BattleActorState,id:string,duration?:number,extra:Record<string,number|string>={})=>{
     const def=definitions.statuses?.[id]??{};
     if(elementalRules&&id==='burn'){extra={...extra,...burnStatusPayload(source.matk+sumStatus(source,'matkBonus'),def,tick)};duration=Number(def.statusDurationTicks??50);}
@@ -63,6 +72,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     else if(existing.length>=Math.max(1,Number(def.maxStacks??1)))return;
     const interval=Number(extra.damageIntervalTicks??def.damageIntervalTicks??10);
     target.statusEffects!.push({type:id,appliedAtTick:tick,...((duration??Number(def.statusDurationTicks??0))>0?{expiresAtTick:tick+Number(duration??def.statusDurationTicks)}:{}),sourceActorId:source.id,...(elementalRules?{sourceActor:source.kind==='monster'?'monster':'character'}:{}),sourceSkillId:String(extra.sourceSkillId??''),...(def.moveSpeedPenalty!==undefined?{moveSpeedPenalty:def.moveSpeedPenalty}:{}),...(def.attackSpeedPenalty!==undefined?{attackSpeedPenalty:def.attackSpeedPenalty}:{}),...(def.damagePerStack!==undefined?{damagePerTick:def.damagePerStack,damageIntervalTicks:interval,nextDamageAtTick:tick+interval}:{}),...extra});
+    if(id==='stun')interruptCast(target,'stun');else if(id==='silence'||id==='silenced')interruptCast(target,'silence');
     record(source,[target],'status_apply',{type:'status',statusId:id,...(elementalRules?{sourceSkillId:String(extra.sourceSkillId??''),...(extra.sourceSkillId==='monster_skill_flaming_pound'?{passiveProc:true}:{})}:{})});
     if(id==='disarm'&&actorById.get(target.id)?.definitionId==='mon_brokensentinel')applyStatus(target,target,'physical_reflection',30,{reflectPercent:30,sourceSkillId:'monster_skill_physical_reflection'});
   };
@@ -159,7 +169,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     else if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationTicks,{sourceSkillId:skillId,...(e.reflectPercent!==undefined?{reflectPercent:Number(e.reflectPercent)}:{})});
     else if(type!=='arcane_dynamo_passive') {
-      if(type==='blinkstrike') {const path=findGridPathToRange(self.position,target.position,blocked(self),1);if(path?.length){const from={...self.position};self.position={...path[path.length-1]};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}}
+      if(type==='blinkstrike'&&skillRules) {
+        // Behind, left, right, front, then diagonals; nowhere free → a Miss (SP and cooldown already spent, no jump).
+        const occupied=new Set(blocked(self).map(gridKey));const landing=blinkLandingOrder(self.position,target.position).find(p=>!occupied.has(gridKey(p)));
+        if(!landing){record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:0,damageType:def.damageType??'physical',hit:false,crit:false,spSpent:spCost,healAmount:0,reason:'blink_blocked'});return;}
+        if(gridKey(landing)!==gridKey(self.position)){const from={...self.position};self.position={...landing};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}
+      }
+      else if(type==='blinkstrike') {const path=findGridPathToRange(self.position,target.position,blocked(self),1);if(path?.length){const from={...self.position};self.position={...path[path.length-1]};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}}
       let raw=self.atk;
       if(type==='physical_damage')raw=e.multiplierPerRank===true?self.atk*rank:self.atk*Number(e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank;
       if(type==='physical_push')raw=Number(e.damagePerRank??50)*rank;
@@ -183,7 +199,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
           : target.position.column>=self.position.column?1:-1;
         const occupied=new Set(blocked(target).map(gridKey));
         while(e.pushToRowEnd===true||gridDistance(self.position,target.position)-1<Number(e.targetDistance??6)) {const next={row:target.position.row,column:target.position.column+direction};if(!validGridPosition(next)||occupied.has(gridKey(next)))break;target.position=next;}
-        if(gridKey(from)!==gridKey(target.position)){record(self,[target],'move',{type:'move',from,to:{...target.position},reason:'push'});if(e.targetDebuffOnSuccessfulPush)applyStatus(self,target,String(e.targetDebuffOnSuccessfulPush),Number(e.targetDebuffDurationTicks??12),{sourceSkillId:skillId,moveSpeedMultiplier:Number(e.targetMoveSpeedMultiplier??0.2)});}
+        if(gridKey(from)!==gridKey(target.position)){record(self,[target],'move',{type:'move',from,to:{...target.position},reason:'push'});interruptCast(target,'displaced');if(e.targetDebuffOnSuccessfulPush)applyStatus(self,target,String(e.targetDebuffOnSuccessfulPush),Number(e.targetDebuffDurationTicks??12),{sourceSkillId:skillId,moveSpeedMultiplier:Number(e.targetMoveSpeedMultiplier??0.2)});}
       }
     }
     record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});

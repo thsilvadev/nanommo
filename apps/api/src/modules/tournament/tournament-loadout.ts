@@ -26,13 +26,38 @@ export interface TournamentFighter {
   actor?: BattleActor;
 }
 export const DEFAULT_COURTESY = ['pot_hp_large', 'pot_sp_large'];
-export const DEFAULT_TOURNAMENT_GAMBITS = [
-  ...['hp', 'sp'].map((resource, index) => ({
-    priority: index + 1, conditions: [{ id: 'self_' + resource, params: { comparator: 'lt', unit: 'percent', value: 50 } }],
-    action: { id: 'use_item', params: { itemId: DEFAULT_COURTESY[index] } }, enabled: true,
-  })),
-  { priority: 3, conditions: [{ id: 'foe_nearest' }], action: { id: 'attack' }, enabled: true },
-];
+const percentBelow50 = { comparator: 'lt', unit: 'percent', value: 50 };
+/** Skill lines of the default page, per weapon, in priority order; a line only when its skill is learned. */
+const WEAPON_SKILL_LINES: Record<string, Array<{ condition: any; skillId: string }>> = {
+  dagger: [{ condition: { id: 'foe_furthest' }, skillId: 'blinkstrike' }],
+  sword: [{ condition: { id: 'foe_nearest' }, skillId: 'power_strike' }],
+  greatsword: [{ condition: { id: 'foe_nearest' }, skillId: 'heavy_swing' }],
+  bow: [{ condition: { id: 'foe_nearest' }, skillId: 'violent_shot' }],
+  staff: [{ condition: { id: 'foe_nearest' }, skillId: 'fire_blast' }, { condition: { id: 'foe_nearest' }, skillId: 'fire_ball' }],
+  rod: [{ condition: { id: 'ally_hp', params: percentBelow50 }, skillId: 'light_of_heaven' }, { condition: { id: 'foe_nearest' }, skillId: 'wisp_flow' }],
+};
+
+/** Potions, the weapon's learned skills, then attack the nearest foe. */
+export function defaultTournamentGambits(category: string | undefined, ranks: Record<string, number>): any[] {
+  const lines = [
+    ...['hp', 'sp'].map((resource, index) => ({
+      conditions: [{ id: 'self_' + resource, params: { ...percentBelow50 } }], action: { id: 'use_item', params: { itemId: DEFAULT_COURTESY[index] } },
+    })),
+    ...(WEAPON_SKILL_LINES[category ?? ''] ?? []).filter(line => (ranks[line.skillId] ?? 0) >= 1).map(line => ({
+      conditions: [structuredClone(line.condition)], action: { id: 'use_skill', params: { skillId: line.skillId } },
+    })),
+    { conditions: [{ id: 'foe_nearest' }], action: { id: 'attack' } },
+  ];
+  return lines.map((line, index) => ({ priority: index + 1, ...line, enabled: true }));
+}
+export const DEFAULT_TOURNAMENT_GAMBITS = defaultTournamentGambits(undefined, {});
+
+/** The default page for a fighter: its main-hand weapon's category and that category's rolled Mastery. */
+export function fighterDefaultGambits(data: DataService, gear: TournamentGear[], mastery: TournamentMastery[]): any[] {
+  const main = gear.find(item => item.slot === 'mainHand');
+  const category = main ? data.getItemById(main.itemId)?.weaponType : undefined;
+  return defaultTournamentGambits(category, mastery.find(row => row.category === category)?.ranks ?? {});
+}
 
 export function rollTournamentMastery(data: DataService, category: string, level: number, seed: string): TournamentMastery {
   const ranks: Record<string, number> = {};

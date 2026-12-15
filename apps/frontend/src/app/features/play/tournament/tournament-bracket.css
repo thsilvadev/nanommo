@@ -33,3 +33,9 @@
   .bracket-view { inset:88px var(--inset) calc(var(--chat-height) + 2 * var(--inset)); }
   .side-team .team-roster { max-height:30dvh; }
 }
+
+/* Black fade between the closed betting window and the arena; the intro curtain takes over opaque. */
+.pre-curtain { position:absolute; inset:0; z-index:8; display:grid; place-items:center; background:#000; animation:pre-curtain .8s ease-in both; }
+.pre-curtain span { color:#8d7d64; font:italic 1rem Georgia, serif; opacity:.7; }
+@keyframes pre-curtain { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .pre-curtain { animation:none; } }

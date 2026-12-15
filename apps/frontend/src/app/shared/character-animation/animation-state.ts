@@ -158,7 +158,7 @@ function characterActions(events: LogEvent[], timeOf: (tick: number) => number):
     if (e.actor !== 'character') continue;
     const tick = Number(e.tick);
     if (e.action === 'cast_start') { openCast = tick; continue; }
-    if (e.action === 'cast_fizzle') {
+    if (e.action === 'cast_fizzle' || e.action === 'cast_interrupted') {
       if (openCast !== null && openCast < tick) actions.push({ startsAtMs: timeOf(openCast), strikesAtMs: timeOf(tick), casts: true, strikes: false });
       openCast = null;
       continue;

@@ -62,6 +62,28 @@ describe('projectArenaBattle', () => {
     expect(actor(b, 'a', at(b, 6) + 1).cast).toBeNull();
   });
 
+  it('an interrupted cast ends its cast bar at the interruption and says Interrupted!', () => {
+    const b = tiny([
+      { tick: 2, actorId: 'a', action: 'cast_start', targetIds: ['b'], payload: { type: 'cast', skillId: 'fire_blast', resolvesAtTick: 18 } },
+      { tick: 5, actorId: 'a', action: 'cast_interrupted', targetIds: ['a'], payload: { type: 'cast_interrupted', skillId: 'fire_blast', cause: 'stun' } },
+    ]);
+    expect(actor(b, 'a', at(b, 4)).cast).toEqual(jasmine.objectContaining({ startedAtMs: at(b, 2), skillId: 'fire_blast' }));
+    expect(actor(b, 'a', at(b, 5) + 1).cast).toBeNull();
+    expect(actor(b, 'a', at(b, 5) + 1).anim.cast).toBeUndefined();
+    const fb = projectArenaBattle(b, at(b, 5) + 10).feedback;
+    expect(fb.map((f) => [f.targetId, f.text, f.style])).toEqual([['a', 'Interrupted!', 'miss']]);
+  });
+
+  it('a blocked Blink Strike is a Miss with no dash', () => {
+    const b = tiny([
+      { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'blinkstrike', damage: 0, hit: false, reason: 'blink_blocked' } },
+    ]);
+    const now = at(b, 4) + 10;
+    expect(projectArenaBattle(b, now).feedback.map((f) => [f.targetId, f.text])).toEqual([['b', 'Miss']]);
+    const a = actor(b, 'a', now);
+    expect([a.row, a.column, a.moving]).toEqual([5, 4, null]);
+  });
+
   it('floating numbers: own side flashes white, the foe red, a crit is critical, a miss says Miss, a heal is green text', () => {
     const b = tiny([
       { tick: 2, actorId: 'b', action: 'attack', targetIds: ['a'], payload: { type: 'action', damage: 7, hit: true }, actorStates: hp('a', 93) },
