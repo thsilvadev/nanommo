@@ -206,6 +206,41 @@ describe('CharacterViewerComponent', () => {
       rig.bonePosition('hand_r').forEach((v, i) => expect(v).withContext('back to the guard').toBeCloseTo(guardHand[i], 3));
     });
 
+    it('holds a greatsword in both hands at the opposite hip, tip on the ground, and slashes upwards', async () => {
+      const created = await create({}, { mainHandType: 'greatsword', equipment: { mainHand: 'equip_greatsword_t1' } });
+      fixture = created.fixture;
+      await settle(fixture, created.events);
+      const rig = fixture.componentInstance.rig()!;
+      let now = 4_000_000;
+      let make: (t: number) => AnimationState = () => ({ base: 'Idle' });
+      rig.setAnimation((t) => make(t), () => now);
+      const sample = (next: (t: number) => AnimationState) => {
+        make = next;
+        for (let i = 0; i < 3; i++) { now += 2000; rig.renderNow(); }
+        return { r: rig.bonePosition('hand_r'), l: rig.bonePosition('hand_l'), tip: rig.greatswordTip()! };
+      };
+      const gap = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      const idle = sample(() => ({ base: 'Idle' }));
+      expect(idle.r[0]).withContext('right-hander holds on the left hip (+X)').toBeGreaterThan(0.03);
+      expect(gap(idle.r, idle.l)).withContext('both hands on the hilt').toBeLessThan(0.2);
+      expect(idle.tip[1]).withContext('tip on the ground').toBeLessThan(0.15);
+      expect(idle.tip[2]).withContext('blade trails behind').toBeLessThan(idle.r[2]);
+      const walk = sample(() => ({ base: 'Walk' }));
+      expect(walk.tip[1]).toBeLessThan(0.15);
+      const slash = sample((t) => ({ base: 'CombatIdle', oneShot: { clip: 'Attack', startedAtMs: t - 0.18 * 1533, speed: 1 } }));
+      expect(rig.clipWeight('Attack')).toBe(0);
+      expect(slash.tip[2]).withContext('the blade crosses the front on the hit').toBeGreaterThan(0.4);
+      const top = sample((t) => ({ base: 'CombatIdle', oneShot: { clip: 'Attack', startedAtMs: t - 0.4 * 1533, speed: 1 } }));
+      expect(top.tip[1]).withContext('raised at the end of the slash').toBeGreaterThan(1.6);
+
+      fixture.componentRef.setInput('dominantHand', 'left');
+      await settle(fixture, created.events, { loaded: 2 });
+      const leftIdle = sample(() => ({ base: 'Idle' }));
+      expect(leftIdle.l[0]).withContext('left-hander holds on the right hip (−X)').toBeLessThan(-0.03);
+      expect(gap(leftIdle.r, leftIdle.l)).toBeLessThan(0.2);
+      expect(leftIdle.tip[1]).toBeLessThan(0.15);
+    });
+
     it('mirrors the sword swing (and guard and cast) for a left-handed character', async () => {
       const created = await create({}, { mainHandType: 'sword', dominantHand: 'right' });
       fixture = created.fixture;

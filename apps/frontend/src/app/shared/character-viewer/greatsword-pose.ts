@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { orientBone, twoBoneIk, worldPosition } from './arm-ik';
+import type { AnimationState } from '../character-animation/animation-state';
 
 /** A greatsword in hand: where it sits in hand-bone space and how long its blade is. */
 export interface HeldGreatsword {
@@ -126,17 +127,24 @@ export function poseGreatsword(state: GreatswordState, bones: Map<string, THREE.
   orientBone(spine, turn.multiply(spine.getWorldQuaternion(new THREE.Quaternion())), weight);
 
   const out = held.side === 'right' ? -1 : 1;
-  const blade = keys.grounded > 0 ? keys.blade.clone().lerp(groundBlade(keys.hand, keys.blade, held.length), keys.grounded).normalize() : keys.blade;
   // Dominant hand to the grip, elbow down and out.
   const shoulder = local(`upperarm_${side}`);
   twoBoneIk(bones, side, toWorld(keys.hand), toWorld(shoulder.clone().add(new THREE.Vector3(out * 0.5, -1, -0.3))), weight);
-  // Turn the hand so the blade points where the keys say.
+  // Turn the hand so the blade points where the keys say; at rest pitched so the tip touches the ground
+  // from where the grip actually is (twice: turning the wrist moves the grip a little).
   const hand = bones.get(`hand_${side}`)!;
   const gripQuat = new THREE.Quaternion().setFromRotationMatrix(held.grip);
-  const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
-  const current = new THREE.Vector3(0, 1, 0).applyQuaternion(gripQuat).applyQuaternion(handWorld).normalize();
-  const wanted = blade.clone().applyQuaternion(rootQuat).normalize();
-  orientBone(hand, new THREE.Quaternion().setFromUnitVectors(current, wanted).multiply(handWorld), weight);
+  const gripAt = new THREE.Vector3().setFromMatrixPosition(held.grip);
+  let blade = keys.blade;
+  for (let pass = 0; pass < 2; pass++) {
+    hand.updateMatrixWorld(true);
+    const gripLocal = root.worldToLocal(gripAt.clone().applyMatrix4(hand.matrixWorld));
+    blade = keys.grounded > 0 ? keys.blade.clone().lerp(groundBlade(gripLocal, keys.blade, held.length), keys.grounded).normalize() : keys.blade;
+    const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
+    const current = new THREE.Vector3(0, 1, 0).applyQuaternion(gripQuat).applyQuaternion(handWorld).normalize();
+    const wanted = blade.clone().applyQuaternion(rootQuat).normalize();
+    orientBone(hand, new THREE.Quaternion().setFromUnitVectors(current, wanted).multiply(handWorld), weight);
+  }
 
   if (!held.offHandFree) return;
   // Off hand on the hilt, towards the pommel; elbow down and out on its own side.
@@ -151,4 +159,26 @@ export function greatswordTip(bones: Map<string, THREE.Bone>, held: HeldGreatswo
   const hand = bones.get(held.side === 'right' ? 'hand_r' : 'hand_l')!;
   hand.updateMatrixWorld(true);
   return new THREE.Vector3(0, held.length, 0).applyMatrix4(held.grip).applyMatrix4(hand.matrixWorld);
+}
+
+/** How much the hold applies in a pose: none while dead, stunned, kneeling, gathering or dancing; lowered by a flinch. */
+export function greatswordHoldWeight(state: AnimationState): number {
+  const clip = state.oneShot?.clip;
+  if (clip === 'Dead' || clip === 'Stun' || clip === 'Kneel' || clip === 'Gather' || state.base === 'Dance') return 0;
+  return state.hit ? 0.6 : 1;
+}
+
+/** Grip-to-tip length of a held item along its +Y (item units), from its meshes. */
+export function itemLength(item: THREE.Object3D): number {
+  item.updateMatrixWorld(true);
+  const toItem = item.matrixWorld.clone().invert();
+  let top = 0;
+  item.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox!.clone().applyMatrix4(toItem.clone().multiply(mesh.matrixWorld));
+    top = Math.max(top, box.max.y);
+  });
+  return top;
 }

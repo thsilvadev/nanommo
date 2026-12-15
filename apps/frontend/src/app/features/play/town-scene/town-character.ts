@@ -21,6 +21,7 @@ import { dressCostume, npcOutfitAsset, type NpcAnimator, type NpcFigure, type Np
 import { visibleBodyGeometry } from '../../../shared/character-viewer/gear-regions';
 import { gearMaterial, gearMesh, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
 import { BowShotState, poseBowShot, type HeldBow } from '../../../shared/character-viewer/bow-shot';
+import { GreatswordState, greatswordHoldWeight, itemLength, poseGreatsword, type HeldGreatsword } from '../../../shared/character-viewer/greatsword-pose';
 import { gripMatrix } from '../../../shared/character-viewer/grip';
 import type { LoadedGear } from '../../../shared/character-viewer/gear-manifest';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
@@ -431,6 +432,10 @@ export class TownCharacter {
   /** Arena: the bow in hand, its own object so the shot can draw the string (see bow-shot.ts). */
   private bow: HeldBow | null = null;
   private readonly bowShot = new BowShotState();
+  /** A greatsword in hand (fused in the gear mesh): held two-handed at the waist, slashing upwards (see greatsword-pose.ts). */
+  private greatsword: HeldGreatsword | null = null;
+  private readonly greatswordState = new GreatswordState();
+  private lastDrivenMs: number | null = null;
 
   constructor(private readonly factory: TownCharacterFactory, entry: TownRosterEntry, readonly opts: { npc?: boolean; self?: boolean; visual?: NpcFigure; arena?: boolean; portrait?: boolean } = {}) {
     this.entry = entry;
@@ -539,6 +544,14 @@ export class TownCharacter {
     const fused = bow && plan ? { ...plan, weapons: plan.weapons.filter((w) => w !== bow) } : plan;
     const geometry = fused && gear ? mergedGearGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
     this.holdBow(root, template, bow && gear ? { gear, ...bow } : null);
+    this.greatswordState.restore();
+    const greatsword = plan && gear ? plan.weapons.find((w) => w.type === 'greatsword' && gear.rigid.has(w.visual)) ?? null : null;
+    this.greatsword = greatsword && gear ? {
+      side: greatsword.side,
+      grip: gripMatrix(template.fists[greatsword.side], 'greatsword'),
+      length: itemLength(gear.rigid.get(greatsword.visual)!),
+      offHandFree: !plan!.weapons.some((w) => w.side !== greatsword.side),
+    } : null;
     if (geometry && gear) {
       const mesh = gearMesh(geometry, gear, body.skeleton, body.bindMatrix);
       mesh.castShadow = TOWN_CHARACTER_SHADOWS;
@@ -577,12 +590,19 @@ export class TownCharacter {
     for (const animate of this.costumeAnimators) animate(nowMs);
     if (!this.animated) return;
     this.bowShot.restore();
-    // With a bow, Attack keeps the combat guard underneath and the arms are posed procedurally (as in the portrait).
-    const shot = this.bow && state.oneShot?.clip === 'Attack' ? state.oneShot : null;
+    this.greatswordState.restore();
+    // With a bow or a greatsword, Attack keeps the combat guard underneath and the arms are posed procedurally (as in the portrait).
+    const shot = (this.bow || this.greatsword) && state.oneShot?.clip === 'Attack' ? state.oneShot : null;
     applyAnimationState(this.animated, shot ? { ...state, oneShot: undefined, cast: undefined } : state, nowMs);
-    if (!this.bow || !this.skeletonBones || !this.gearBody) return;
-    const progress = shot ? (((nowMs - shot.startedAtMs) / 1000) * shot.speed) / CLIP_SECONDS.Attack : null;
-    poseBowShot(this.bowShot, this.skeletonBones, this.gearBody.root, this.bow, progress !== null && progress >= 0 && progress < 1 ? progress : null);
+    if (!this.skeletonBones || !this.gearBody) return;
+    const raw = shot ? (((nowMs - shot.startedAtMs) / 1000) * shot.speed) / CLIP_SECONDS.Attack : null;
+    const progress = raw !== null && raw >= 0 && raw < 1 ? raw : null;
+    if (this.bow) poseBowShot(this.bowShot, this.skeletonBones, this.gearBody.root, this.bow, progress);
+    if (this.greatsword) {
+      const dt = this.lastDrivenMs === null ? 0 : nowMs - this.lastDrivenMs;
+      poseGreatsword(this.greatswordState, this.skeletonBones, this.gearBody.root, this.greatsword, progress, greatswordHoldWeight(state), dt);
+    }
+    this.lastDrivenMs = nowMs;
   }
 
   private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: RefineGlint } | null): void {
@@ -619,9 +639,13 @@ export class TownCharacter {
       actions.set(name, action);
     }
     this.animated = { actions, weights: new Map(), mixer: this.mixer!, animatedAtMs: null };
+    this.skeletonBones = this.collectBones(root);
+  }
+
+  private collectBones(root: THREE.Object3D): Map<string, THREE.Bone> {
     const bones = new Map<string, THREE.Bone>();
     root.traverse((o) => { if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone); });
-    this.skeletonBones = bones;
+    return bones;
   }
 
   update(pose: TownPose, dtMs: number, lod: TownLod, nowMs: number): void {
@@ -666,7 +690,16 @@ export class TownCharacter {
       step = this.lowAccumMs;
     }
     this.lowAccumMs = 0;
+    this.greatswordState.restore();
     this.mixer.update(step / 1000);
+    if (this.greatsword && this.gearBody) {
+      // Town: the swing clip plays underneath; the arms hold or slash with the greatsword.
+      const attack = this.current === 'Attack' ? this.actions.get('Attack') : undefined;
+      const slash = attack ? attack.time / Math.max(0.001, attack.getClip().duration) : null;
+      const hold = pose.state === 'idle' || pose.state === 'walk' || !!attack ? 1 : 0;
+      this.skeletonBones ??= this.collectBones(this.gearBody.root);
+      poseGreatsword(this.greatswordState, this.skeletonBones, this.gearBody.root, this.greatsword, slash !== null && slash < 1 ? slash : null, hold, step);
+    }
     // Asleep: once the fall has played, hold the last frame with the mixer stopped.
     const dead = this.actions.get('Dead');
     if (this.current === 'Dead' && dead && dead.time >= dead.getClip().duration - 1e-3 && dead.getEffectiveWeight() >= 0.999) this.frozen = true;
