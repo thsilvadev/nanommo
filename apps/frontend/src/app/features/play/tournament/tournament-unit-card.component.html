@@ -28,7 +28,7 @@
   <div class="heading" [class.focused]="focused()"><ng-container [ngTemplateOutlet]="identity" /></div>
 }
 @if ((readOnly() || focused() || expanded()) && hasBuild()) {
-  <section class="build" [attr.aria-label]="'Build de ' + fighter().name">
+  <div class="build-box"><section class="build" [attr.aria-label]="'Build de ' + fighter().name">
     @if (fighter().attributes; as attributes) {
       <dl class="attributes">
         @for (stat of attributes | keyvalue; track stat.key) { <div><dt>{{ stat.key | uppercase }}</dt><dd>{{ stat.value }}</dd></div> }
@@ -92,7 +92,7 @@
         } @else { <span class="none">—</span> }
       </aside>
     }
-  </section>
+  </section></div>
 }
 
 <ng-template #itemTooltip let-item let-slot="slot">
