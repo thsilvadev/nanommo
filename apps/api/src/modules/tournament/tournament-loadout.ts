@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { BattleActor, BattleEngine, Mulberry32, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill } from '@nanommo/shared';
+import { BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { tournamentAttributes, TournamentAttributes } from './tournament-attributes';
 
@@ -14,6 +14,8 @@ export interface TournamentFighter {
   mastery: TournamentMastery[];
   gear: TournamentGear[];
   courtesy: string[];
+  /** Courtesy Diet: three distinct foods, active at ★★★ for the whole battle. */
+  diet?: string[];
   gambits: any[];
   locked: boolean;
   configured?: boolean;
@@ -64,6 +66,43 @@ export function courtesyInventory(data: DataService, selections: string[]): Reco
   return inventory;
 }
 
+/** Foods a fighter may pick for the courtesy Diet: every catalogue food. */
+export function tournamentFoods(data: DataService): any[] {
+  return (Object.values(data.getItems() ?? {}) as any[]).flat().filter(item => item?.type === 'food' && item.effect?.type === 'food_buff');
+}
+
+/** Without a saved choice: the three foods with the most total regeneration (ties by id). */
+export function defaultCourtesyDiet(data: DataService): string[] {
+  const total = (item: any) => Number(item.effect.hpRegenPerTenTicks ?? 0) + Number(item.effect.spRegenPerTenTicks ?? 0);
+  return tournamentFoods(data).sort((a, b) => total(b) - total(a) || (a.id < b.id ? -1 : 1)).slice(0, 3).map(item => item.id);
+}
+
+export const COURTESY_DIET_LEVEL = 3;
+/** Long enough to outlast any tournament battle, including extreme sudden death. */
+const COURTESY_DIET_TICKS = 1_000_000;
+
+/** Validate a courtesy Diet (up to three distinct foods) and turn it into the battle snapshot's food state. */
+export function courtesyDiet(data: DataService, selections: string[]) {
+  if (!Array.isArray(selections) || selections.length > 3 || new Set(selections).size !== selections.length) {
+    throw new BadRequestException('Invalid courtesy Diet');
+  }
+  const foods = new Map(tournamentFoods(data).map(item => [item.id, item]));
+  const foodBuffs = selections.map(id => {
+    const item = foods.get(id);
+    if (!item) throw new BadRequestException('Food unavailable in tournament');
+    return {
+      itemId: id, remainingTicks: COURTESY_DIET_TICKS,
+      hpRegenPerTenTicks: effectiveFoodStatValue(Number(item.effect.hpRegenPerTenTicks ?? 0), COURTESY_DIET_LEVEL),
+      spRegenPerTenTicks: effectiveFoodStatValue(Number(item.effect.spRegenPerTenTicks ?? 0), COURTESY_DIET_LEVEL),
+    };
+  });
+  return {
+    foodBuffs,
+    dietLevelByFood: Object.fromEntries(selections.map(id => [id, COURTESY_DIET_LEVEL])),
+    foodDigestRemainingTicksByItem: Object.fromEntries(selections.map(id => [id, COURTESY_DIET_TICKS])),
+  };
+}
+
 export function tournamentActor(data: DataService, fighter: TournamentFighter, seed: string): BattleActor {
   const guaranteed: Partial<TournamentAttributes> = {};
   const skillDefs: Record<string, any> = {};
@@ -97,6 +136,7 @@ export function tournamentActor(data: DataService, fighter: TournamentFighter, s
       skills: Object.fromEntries(Object.entries(skillDefs).filter(([, skill]) => skill.kind === 'active')),
       basicAttackDamageType: weapons.includes('bow') ? 'ranged' : weapons.some(weapon => weapon === 'rod' || weapon === 'staff') ? 'magic' : 'melee',
       basicAttackRange: weapons.includes('bow') ? 8 : 0,
+      ...courtesyDiet(data, fighter.diet ?? defaultCourtesyDiet(data)),
     },
     gambits: fighter.gambits, inventory: courtesyInventory(data, fighter.courtesy),
   };
