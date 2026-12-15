@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.1",
+    "date": "2026-12-15T08:50:28.335Z",
+    "pr": 19,
+    "notes": {
+      "title": {
+        "pt": "Torneio: novo espetáculo na arena",
+        "en": "Tournament: new arena spectacle"
+      },
+      "body": {
+        "pt": "**Novidades no torneio!**\n\n- A preparação agora dura 200 segundos, com uma vitrine 3D dos lutadores ao lado do chat.\n- As estratégias padrão agora usam as habilidades de cada arma.\n- As listas e os botões de aposta têm a cor do time. Os Soul Tokens aparecem no cabeçalho.\n- A espada de duas mãos é empunhada com as duas mãos, com um corte ascendente.\n- Golpe Relâmpago pode acertar por trás, pelos lados, pela frente, na diagonal, ou errar.\n- Atordoar, silenciar e empurrar agora interrompem conjurações.\n- O estádio fica no pôr do sol a partir de 90 s e à noite a partir de 120 s, com tochas acesas.\n- A câmera segue um diretor automático de tomadas: planos abertos, órbitas, close-ups e ângulos baixos.\n- A multidão murmura e reage a críticos, abates e ataques em área. Os torcedores de cada lado torcem pelo seu time.\n- Dez habilidades e o status Queimadura têm sons próprios.\n- Os lutadores falam suas habilidades, itens e momentos em balões de fala e no chat global de seus donos.",
+        "en": "**Tournament spectacle update!**\n\n- Preparation now lasts 200 seconds, with a 3D showcase of the fighters beside the chat.\n- Default gambits now use each weapon's skills.\n- Bet lists and buttons are coloured by team. Soul Tokens show in the header.\n- The greatsword is held two-handed, with a rising slash.\n- Blink Strike can land behind, on the sides, in front, diagonally, or miss.\n- Stun, silence and push now interrupt casts.\n- The stadium turns to sunset at 90 s and to night at 120 s, with torches lit.\n- The camera follows an automatic shot director: wide shots, orbits, close-ups and low angles.\n- The crowd murmurs and reacts to crits, kills and area attacks. Each side's fans cheer for their team.\n- Ten skills and the Burn status have their own sounds.\n- Fighters speak their skills, items and moments in speech bubbles and their owners' global chat."
+      }
+    }
+  },
+  {
     "version": "0.2.63",
     "date": "2026-12-15T05:24:10.197Z",
     "pr": 18,
