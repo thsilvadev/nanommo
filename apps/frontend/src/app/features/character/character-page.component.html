@@ -69,7 +69,7 @@
         <section class="sheet-panel weapons-panel">
             <h2>Weapons</h2><button type="button" *ngFor="let row of weaponRows()" class="weapon-row"
                 [class.selected]="selectedWeapon()===row[0]" (pointerdown)="selectWeapon(row[0])" (click)="selectWeapon(row[0])" [attr.aria-pressed]="selectedWeapon()===row[0]"><img
-                    [src]="row[0]==='shield'?'/assets/ui/shield.svg':'/assets/ui/weapon.svg'"
+                    [src]="weaponIcon(row[0])"
                     alt=""><span>{{row[1]}}</span><img *ngIf="weaponHasAvailablePoints(row[0])" class="notification-dot" src="/assets/ui/notification_dot.png" alt=""><b>Lv {{weaponLevels()[row[0]] || 0}}</b></button>
         </section>
     </div>

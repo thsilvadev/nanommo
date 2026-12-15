@@ -21,6 +21,18 @@ describe('TournamentUnitCardComponent', () => {
     fixture.detectChanges();
     return fixture;
   }
+  it('shows a spectator only the weapon type icons of the main weapons', () => {
+    TestBed.configureTestingModule({ imports: [TournamentUnitCardComponent], providers: [
+      { provide: TournamentPortraits, useValue: { get: async () => null } },
+    ] });
+    const fixture = TestBed.createComponent(TournamentUnitCardComponent);
+    fixture.componentRef.setInput('fighter', { id: 'b', name: 'Bo', main: ['greatsword', 'mystery'] });
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+    const icons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.weapons img')).map(img => img.getAttribute('src'));
+    expect(icons).toEqual(['/assets/ui/weapon-types/greatsword.svg', '/assets/ui/weapon.svg']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.build')).toBeNull();
+  });
   it('shows eight equipment slots, attributes and learned skills in the expanded build', () => {
     const fixture = create(true);
     const el = fixture.nativeElement as HTMLElement;
@@ -48,6 +60,8 @@ describe('TournamentUnitCardComponent', () => {
     expect(el.querySelector('[data-skill="double_strike"]')).toBeNull();
     expect(el.querySelectorAll('[role="tooltip"]').length).toBeGreaterThan(0);
     expect(el.querySelector('.lock.locked app-tournament-padlock')).not.toBeNull();
+    expect(el.querySelector('.weapons img[data-weapon-type="staff"]')?.getAttribute('src')).toBe('/assets/ui/weapon-types/staff.svg');
+    expect(el.querySelector('.weapon')).toBeNull();
     expect(el.textContent).toContain('★★★');
   });
   it('uses spectator time and actor ID for displayed cooldowns', () => {
