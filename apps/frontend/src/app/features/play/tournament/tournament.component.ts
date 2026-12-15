@@ -54,7 +54,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   protected visibleBalance: number | undefined;
   error = '';
   busy = false;
-  /** Live tournament, Build setup (always available) and Rankings. */
+  /** Live tournament, Battle Setup (always available) and Rankings. */
   protected tab: TournamentTab = 'live';
   readonly colors = ['yellow', 'green', 'white', 'black', 'purple', 'brown', 'blue', 'red'];
   private polling?: ReturnType<typeof setInterval>;
@@ -265,7 +265,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
       team: row.side === 'a' ? match.sideA : match.sideB, amount: Number(row.amount), net: Number(row.payout) - Number(row.amount),
     }));
   }
-  /** Whether a drawn, unlocked player still has setup to do (a dot on the Build setup tab). */
+  /** Whether a drawn, unlocked player still has setup to do (a dot on the Battle Setup tab). */
   protected setupPending(): boolean {
     const self = this.character.character()?.id;
     return this.state?.phase === 'preparation' && (this.state?.roster ?? []).some((fighter: any) => fighter.id === self && fighter.locked === false);

@@ -27,3 +27,10 @@ button.heading:focus-visible { outline:1px solid #cea755; outline-offset:2px }
 .lock { display:inline-flex; margin-left:6px; vertical-align:-2px; color:#8e8676; font-size:13px }
 .lock.locked { color:#8fd18b }
 .icons .icon > b.stars { color:#f3c74f; font-size:7px; letter-spacing:-1px }
+:host(.big) { font-size:16px }
+:host(.big) .focused .face { width:64px; height:64px; font-size:26px }
+:host(.big) .identity small, :host(.big) .attributes dt { font-size:13px }
+:host(.big) .icons { gap:5px }
+:host(.big) .icons .icon { width:52px; height:52px }
+:host(.big) .icons .icon > b, :host(.big) .skills .remaining { font-size:13px; line-height:14px; padding:0 3px }
+:host(.big) .icons .icon > b.stars { font-size:11px }

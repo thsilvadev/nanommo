@@ -29,6 +29,8 @@ const slots = [
   standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective, TournamentPadlockComponent],
   templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The followed fighter's card in the side panel: icons twice the size, larger text.
+  host: { '[class.big]': 'focused()' },
 })
 export class TournamentUnitCardComponent {
   readonly fighter = input.required<TournamentUnit>();

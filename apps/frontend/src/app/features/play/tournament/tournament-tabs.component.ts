@@ -3,7 +3,7 @@ import { LocaleService } from '../../../core/locale.service';
 
 export type TournamentTab = 'live' | 'setup' | 'rankings';
 
-/** The tournament page's tabs: Live tournament, Build setup (a dot while your preparation is open), Rankings. */
+/** The tournament page's tabs: Live tournament, Battle Setup (a dot while your preparation is open), Rankings. */
 @Component({
   selector: 'app-tournament-tabs',
   standalone: true,
@@ -11,7 +11,7 @@ export type TournamentTab = 'live' | 'setup' | 'rankings';
   host: { role: 'tablist', '[attr.aria-label]': "locale.t('Tournament')" },
   template: `
     <button type="button" role="tab" [attr.aria-selected]="tab === 'live'" (click)="tabChange.emit('live')">{{locale.t('Live tournament')}}</button>
-    <button type="button" role="tab" [attr.aria-selected]="tab === 'setup'" (click)="tabChange.emit('setup')">{{locale.t('Build setup')}}
+    <button type="button" role="tab" [attr.aria-selected]="tab === 'setup'" (click)="tabChange.emit('setup')">{{locale.t('Battle Setup')}}
       @if (pending) { <span class="pending-dot" [attr.aria-label]="locale.t('Preparation open')"></span> }
     </button>
     <button type="button" role="tab" [attr.aria-selected]="tab === 'rankings'" (click)="tabChange.emit('rankings')">{{locale.t('Rankings')}}</button>

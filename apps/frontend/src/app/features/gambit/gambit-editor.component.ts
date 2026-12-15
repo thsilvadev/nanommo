@@ -4,7 +4,8 @@ import { ActionStateComponent } from '../../shared/action-state.component';
 import { conditionScopeOf, GAMBIT_ITEM_TARGETS, itemTargetError, itemTargetsForScope, legacyItemTarget, normalizeElement, type GambitItemTarget } from '@nanommo/shared';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Component, effect, inject, signal, Input, Output, EventEmitter, OnInit } from '@angular/core';
+import { Component, effect, inject, signal, Input, Output, EventEmitter, OnInit, DoCheck, OnDestroy } from '@angular/core';
+import { AutosaveQueue, autosaveLabel, type AutosaveStatus } from '../play/tournament/autosave-queue';
 import { CdkDrag, CdkDropList, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { combatIntentStatus, CombatIntentResponse } from '../../core/combat-intent';
 import { PartyStore } from '../../core/party.store';
@@ -15,13 +16,31 @@ import { CatalogService } from '../../core/catalog.service';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
 
 @Component({selector:'app-gambit-editor',standalone:true,imports:[CommonModule,ActionStateComponent,FormsModule,CdkDrag,CdkDropList],templateUrl:'./gambit-editor.component.html',styleUrl:'./gambit-editor.component.css'})
-export class GambitEditorComponent implements OnInit {
+export class GambitEditorComponent implements OnInit, DoCheck, OnDestroy {
  @Input() tournament = false;
  @Input() tournamentMastery: any[] = [];
  @Input() tournamentItems: string[] = [];
  @Input() tournamentWeapons: string[] = [];
  @Output() tournamentSaved = new EventEmitter<void>();
  ngOnInit() { void this.load(); }
+ /** Tournament mode saves itself (no Save Page): edits batch into few PUTs, see AutosaveQueue. */
+ readonly autosaveStatus=signal<AutosaveStatus>('idle');
+ private autosave:AutosaveQueue|null=null;
+ autosaveLabel(){return autosaveLabel(this.autosaveStatus());}
+ private lastSeenState:string|null=null;
+ ngDoCheck(){
+   if(!this.tournament)return;
+   const p=this.page();if(!p)return;
+   const state=this.pageState(p);
+   if(state===this.lastSeenState)return;
+   const first=this.lastSeenState===null;this.lastSeenState=state;
+   if(first||!this.pageDirty(p.id))return;
+   this.autosave??=new AutosaveQueue(async()=>{await this.save();if(this.error())throw new Error(this.error()!);},status=>this.autosaveStatus.set(status));
+   this.autosave.schedule();
+ }
+ /** Sends any pending tournament Gambit edits now (before the padlock locks the setup). */
+ async flushTournament():Promise<void>{await this.autosave?.flush();}
+ ngOnDestroy(){const queue=this.autosave;if(queue)void queue.flush().catch(()=>undefined).finally(()=>queue.dispose());}
  readonly locale=inject(LocaleService);
  readonly actions=inject(CombatActionsStore);
  private readonly ownSaveRequests=new Set<string>();
