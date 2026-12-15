@@ -1,6 +1,6 @@
 # Tournament spectacle — design
 
-Date: 2026-12-15 · Status: draft for approval · Base: `develop` @ 0e717542
+Date: 2026-12-15 · Status: approved by user 2026-12-15 · Base: `develop` @ 0e717542
 
 ## Intent
 
@@ -156,7 +156,7 @@ Triggers: `cast_start` / `use_skill` (skill line, e.g. "Mighty Fire Blast… com
 
 Anti-spam (my calls): per-character cooldown ~6 s, at most 2 bubbles on screen, skill/item lines always win over quips; line chosen deterministically from a pool (seeded by event index) so viewers see the same line. **Approval gate (user):** before implementing bubbles, send the user a table of every line → skill / item / trigger (en + pt) for approval.
 
-**Chat speech (user's request):** when a fighter's owner sends a message in the global chat during their match, their character — if alive — says it in a bubble. It is never replaced or interrupted by other lines (that character's skill/quip bubbles are suppressed while it shows); it disappears early only if the character dies. Duration: user asked for 6 s; proposed refinement pending user confirmation: 6 s minimum, +1 s per 15 characters beyond 70, capped at 10 s, text cut at 120 characters with "…". Every client maps the chat sender's character id to a fighter in the current match and shows it on receipt (chat moderation already applies). Bubble is visually distinct (chat style) from skill lines.
+**Chat speech (user's request):** when a fighter's owner sends a message in the global chat during their match, their character — if alive — says it in a bubble. It is never replaced or interrupted by other lines (that character's skill/quip bubbles are suppressed while it shows); it disappears early only if the character dies. Duration (**user-approved**): 6 s minimum, +1 s per 15 characters beyond 70, capped at 10 s, text cut at 120 characters with "…". Every client maps the chat sender's character id to a fighter in the current match and shows it on receipt (chat moderation already applies). Bubble is visually distinct (chat style) from skill lines.
 
 Lines live in a new catalogue keyed by skill/item id plus generic pools, each with en/pt text resolved through `LocaleService`. Builder writes ~3 lines per active skill, ~2 per consumable family, ~10 generic quips.
 
