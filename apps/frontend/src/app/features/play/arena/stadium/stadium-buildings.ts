@@ -3,7 +3,7 @@
  * under the tournament's board.
  */
 import * as THREE from 'three';
-import { BACK_WALL_Z, LAWN_Y, RING_HALF_M, STAND_X, stadiumRandom } from './stadium-layout';
+import { BACK_WALL_Z, LAWN_Y, RING_EDGE_M, STAND_X, stadiumRandom } from './stadium-layout';
 import { box, tinted, type StadiumParts } from './stadium-geometry';
 import { BRICK_TILE_M, STONE_TILE_M, THATCH_TILE_M } from './stadium-textures';
 
@@ -112,7 +112,7 @@ export function buildGate(parts: StadiumParts): void {
     tinted(new THREE.CylinderGeometry(0.75, 0.95, 0.4, 14), BEAM).translate(0, LAWN_Y + height + 3.6, front - 2.9));
 
   // The way: paving, curbs, and steps up to the ring.
-  const from = front + 0.4, to = -RING_HALF_M, length = to - from;
+  const from = front + 0.4, to = -RING_EDGE_M, length = to - from;
   parts.add('stone', box(4.4, 0.12, length, 0, LAWN_Y, (from + to) / 2, { color: '#d8d2c2', tile: STONE_TILE_M }));
   for (let i = 1; i < 5; i++) parts.add('plain', box(4.4, 0.01, 0.07, 0, LAWN_Y + 0.12, from + (i * length) / 5, { color: '#8d8674' }));
   for (const x of [-2.5, 2.5]) parts.add('stone', box(0.6, 0.6, length, x, LAWN_Y, (from + to) / 2, { color: '#efe8d6', tile: STONE_TILE_M, foot: 0.75 }));

@@ -120,9 +120,11 @@ const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: num
   stadium_double_attack: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'duelist', double: 0.5 },
   stadium_double_attack_front: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 120, pitchDeg: 10, look: 'duelist', double: 0.5 },
   stadium_double_attack_single: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'duelist', slash: (DOUBLE_STRIKE_DELAY_MS / 1000) / CLIP_SECONDS.Attack + 0.5 },
-  stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 105_000 },
-  stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 132_000 },
-  stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 132_000 },
+  stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 120_000 },
+  stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 180_000 },
+  stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 180_000 },
+  stadium_night_low: { melee: true, focus: 'a2', zoom: 0.5, yawDeg: 0, pitchDeg: 5, atMs: 180_000 },
+  stadium_dawn: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 225_000 },
   stadium_cheer: { melee: true, zoom: 0.25, yawDeg: -35, pitchDeg: 14, cheer: true },
 };
 async function shootStadium(name: string): Promise<object> {

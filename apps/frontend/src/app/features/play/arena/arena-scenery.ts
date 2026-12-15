@@ -396,6 +396,8 @@ export function arenaSkyDome(dome: ArenaSkyDome, time: { value: number }, fading
       uBelow: { value: new THREE.Color(dome.below ?? dome.horizon) },
       uMid: { value: new THREE.Color(dome.mid ?? dome.zenith).lerp(new THREE.Color(dome.mid ? dome.mid : dome.horizon), dome.mid ? 0 : 0.5) }, uSpread: { value: dome.spread ?? 0.5 },
       uSunDir: { value: new THREE.Vector3(...(dome.sun?.dir ?? [0, 1, 0])).normalize() }, uSunColor: { value: new THREE.Color(dome.sun?.color ?? '#000000') }, uSunSize: { value: dome.sun?.size ?? 0 },
+      // The moon (the stadium's night): where it is and how bright (0: none).
+      uMoonDir: { value: new THREE.Vector3(0, 0.42, -0.9).normalize() }, uMoon: { value: 0 },
     },
     side: THREE.BackSide, depthWrite: false, fog: false, transparent: fading,
     vertexShader: /* glsl */ `
@@ -404,7 +406,10 @@ export function arenaSkyDome(dome: ArenaSkyDome, time: { value: number }, fading
     fragmentShader: /* glsl */ `
       uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uCloud; uniform float uClouds; uniform float uTime; uniform float opacity;
       uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunSize; uniform vec3 uMid; uniform float uSpread; uniform vec3 uBelow;
+      uniform vec3 uMoonDir; uniform float uMoon;
       varying vec3 vDir;
+      // The moon's angular radius (radians).
+      const float MOON_SIZE = 0.085;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -420,6 +425,16 @@ export function arenaSkyDome(dome: ArenaSkyDome, time: { value: number }, fading
           vec2 p = d.xz / (e + 0.15) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
           float n = 0.5 * noise(p) + 0.28 * noise(p * 2.3 + 5.1) + 0.14 * noise(p * 4.7 - 2.3) + 0.08 * noise(p * 9.1);
           float c = smoothstep(0.78 - 0.32 * uClouds, 0.95 - 0.2 * uClouds, n) * smoothstep(0.0, 0.18, e);
+          if (uMoon > 0.0) {
+            // The moon, under the clouds: a wide pale halo and a big bright disc with faint grey seas.
+            float a = acos(clamp(dot(d, uMoonDir), -1.0, 1.0));
+            vec3 side = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0))), up = cross(side, uMoonDir);
+            vec2 q = vec2(dot(d, side), dot(d, up)) / MOON_SIZE;
+            float seas = 0.5 * noise(q * 2.2 + 3.7) + 0.5 * noise(q * 4.9 - 1.3);
+            vec3 disc = mix(vec3(1.0, 0.98, 0.9), vec3(0.72, 0.74, 0.8), smoothstep(0.5, 0.8, seas));
+            col += vec3(0.55, 0.62, 0.85) * uMoon * (0.5 * exp(-a / (MOON_SIZE * 2.5)) + 0.18 * exp(-a / (MOON_SIZE * 9.0)));
+            col = mix(col, disc, uMoon * (1.0 - smoothstep(MOON_SIZE * 0.92, MOON_SIZE, a)));
+          }
           // Clouds melt into the haze near the horizon.
           col = mix(col, mix(uHorizon, uCloud, smoothstep(0.0, 0.25, e)), c * 0.9);
         }
