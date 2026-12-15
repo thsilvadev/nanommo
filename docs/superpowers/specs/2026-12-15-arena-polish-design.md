@@ -10,7 +10,9 @@ O usuário gostou da arena do torneio e quer fechar o acabamento: a pose e o gol
 **Não é objetivo:** mexer em regras de combate, no servidor ou nas animações de outras armas.
 **Anti-objetivo:** qualquer coisa na área de luta que esconda ou atravesse lutadores (por isso as tochas não vão para o meio dos quadrantes).
 
-## Os 8 itens
+Mais três itens pedidos depois, na mesma conversa: equipamento no desfile da preparação (9), ícone de "Desarmado" (10) e maestria do grind no torneio, sem sorteio (11).
+
+## Os itens
 
 ### 1. Espadão (`shared/character-viewer/greatsword-pose.ts`)
 
@@ -70,6 +72,41 @@ Hoje, `tournament.component.ts` desliga a música e os efeitos de propósito (`o
 - Do golpe espelhado, só valem braços, mãos e tronco. Pernas e quadril continuam no primeiro golpe, para a base não trocar e os pés não pularem.
 - Se a mão secundária tiver escudo ou runa, ela "ataca" mesmo assim.
 - Vale no grind e no torneio (mesmo rig e mesmo estado de animação). Arco e espadão não são afetados, porque já têm pose própria e o Double Attack é passiva de adaga.
+
+### 9. Equipamento no desfile da preparação (`tournament/prep-showcase.ts`, `tournament.service.ts`)
+
+Hoje o desfile mostra os aliados com o equipamento real e os adversários **sem armadura**, só com a arma comum da maestria principal. É que, durante a preparação, a API esconde a build dos adversários (`publicFighter` → `visibleBuild`). Na prática, quase todo mundo aparece pelado.
+
+- Todos os lutadores aparecem com equipamento no desfile.
+- **Aliados:** o equipamento ao vivo, como hoje.
+- **Adversários:** o equipamento que o lutador tinha **no sorteio**, ou seja, o `gear` do roster no momento do sorteio (o setup salvo do torneio anterior ou, sem ele, o equipado no grind). Vale mesmo que ele ainda não tenha travado. Mudanças feitas durante a preparação continuam secretas até o fim dela.
+- **Minha decisão:** a API passa a mandar, na preparação, um campo `showcaseGear` só com `slot` e `itemId` (sem `instanceData`, atributos, maestria ou cortesia), gravado no roster no sorteio e nunca atualizado depois. O desfile usa `gear` quando existir (aliados) e `showcaseGear` nos outros casos. A arma comum da maestria principal fica só como último recurso.
+- **Bots:** hoje os bots têm só a arma (`BOT_WEAPONS`), então continuariam sem armadura. Ver a pergunta em aberto abaixo.
+
+### 10. Ícone de "Desarmado"
+
+- Novo `apps/frontend/assets/ui/weapon-types/unarmed.svg`: um punho fechado no mesmo traço de linha dos outros 8 ícones de tipo de arma.
+- `weaponTypeIcon('unarmed')` devolve esse ícone. No card do torneio, o texto "Desarmado" (`@empty`) vira o ícone, com "Desarmado"/"Unarmed" no `title` e no `aria-label`. Onde mais o tipo de arma aparece como ícone e o lutador está sem arma (por exemplo, o desfile), entra o mesmo punho.
+
+### 11. Maestria do grind, sem sorteio (`tournament-loadout.ts`, `tournament.service.ts`)
+
+Hoje, no sorteio, `rollTournamentMastery` redistribui ao acaso os pontos de cada categoria, inclusive os não gastos (regra do `2026-12-12-tournament-alpha-design.md`, §"Immediately after selection…").
+
+- **Novo:** o jogador luta com a maestria que tem no grind. Por categoria, `level` e `ranks` vêm de `weapon_proficiencies` (`level`, `skillRanks`). Pontos não gastos no grind continuam não gastos no torneio.
+- Só valem ranks de nós que ainda existem no catálogo e não estão ocultos nem descontinuados. Usar o mesmo filtro do snapshot de batalha do grind, para não haver duas regras.
+- **Quando é lida (minha decisão):** no sorteio. Depois, de novo quando o jogador salva ou trava o preparo, e no fechamento da preparação para quem não travou. É o mesmo ritmo do equipamento: o que vale é a maestria do momento em que a build congela. Depois disso, ela fica congelada pelo torneio inteiro, inclusive nas defesas do campeão.
+- O alerta de Gambit (`gambitAlert`) e os Gambits padrão (`fighterDefaultGambits`) passam a usar essa maestria. Uma skill que o jogador não aprendeu no grind gera alerta.
+- **Bots:** não têm grind, então continuam com a maestria sorteada com semente (nível 10 na categoria da arma), igual a hoje.
+- O `rollTournamentMastery` fica só para os bots.
+- Torneios já sorteados não mudam: a regra vale a partir do próximo sorteio.
+- Sem migration: a coluna `skillRanks` já existe.
+
+## Pergunta em aberto
+
+- **Armadura dos bots.** São 45 de 50 lutadores e só têm arma, então no desfile e na arena continuariam sem roupa. As opções:
+  - **(a)** dar a cada bot um conjunto de armadura de verdade, escolhido com semente e coerente com a arma. Muda o combate dos bots, que ficam mais fortes.
+  - **(b)** dar só a aparência de armadura, sem efeito em combate. A arena e o desfile ficam iguais, mas o card mostra um equipamento que não conta.
+  - **(c)** deixar como está.
 
 ## Abordagens consideradas
 

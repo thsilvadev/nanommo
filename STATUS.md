@@ -1,3 +1,29 @@
+### Arena do torneio, acabamento: design (sem código) — 2026-12-15
+
+Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push). Design: `docs/superpowers/specs/2026-12-15-arena-polish-design.md`. **Nada implementado ainda**: esta entrada registra só as decisões.
+
+- **Espadão:**
+  - golpe numa curva contínua, sem a parada do meio;
+  - mão principal ao lado do quadril oposto, e a mão livre no cabo também em espera;
+  - tronco torcido para a bainha;
+  - a lâmina passa por fora da coxa até a ponta tocar o chão.
+  - Evidência: vídeo do usuário (BOT Carter 3), com as duas mãos na barriga e a lâmina horizontal atravessando a coxa.
+- **Letreiro da rádio** no cabeçalho do torneio, à esquerda do ST: `♫ Jogo - Faixa`, vindo da API do Rainwave (`api4/info?sid=1`, CORS liberado). Largura fixa, rola da direita para a esquerda quando não cabe e continua mostrando a rádio na tela de campeões.
+- **Noite:**
+  - o sol se põe de 90 s a 150 s (eram 30 s);
+  - tochas quentes na borda do ringue (cantos, meio das bordas de trás e dos lados, e portão);
+  - luar frio vindo de cima e uma lua brilhante no céu do fundo. As tochas no meio dos quadrantes foram descartadas.
+- **Cabeçalho:** `Back to Grind` → `← Grind`.
+- **Aba escondida:** a música, a consulta da partida e os sons do torneio continuam, como no grind. Os sons saem de um timer, não do laço de desenho.
+- **Ringue 10×10:** é a grade exata, com uma faixa lisa de ~25 cm antes do meio-fio. As rachaduras são as mesmas, redistribuídas, e o espaço que sobra vira gramado.
+- **Double Attack:** um segundo golpe com a outra mão, usando o clipe de ataque espelhado (só braços e tronco), no grind e no torneio.
+- **Desfile da preparação:** todos com equipamento. Os adversários mostram o equipamento do sorteio, exposto pela API só como slot e item.
+- **Ícone de punho fechado** para "Desarmado".
+- **Maestria:** o jogador luta com a maestria do grind (`weapon_proficiencies.skillRanks`), sem sorteio. Os bots continuam com o sorteio. A regra vale a partir do próximo torneio (SPEC.md, adenda de 2026-12-15).
+- **Em aberto:** armadura dos bots (real, só visual ou nada).
+
+Validação: nenhuma (só documentação). Nenhuma migração, push ou deploy.
+
 ### Espetáculo do torneio, pacote C2: balões de fala e chat na arena — 2026-12-15
 
 Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-C2-speech.md`.
