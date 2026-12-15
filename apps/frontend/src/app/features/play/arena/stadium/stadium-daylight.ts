@@ -19,7 +19,7 @@ interface Key { sun: [string, number]; hemi: [string, string, number]; sky: [str
 const NOON: Key = { sun: ['#fff3dc', 2.7], hemi: ['#e4f1ff', '#8a9a5c', 1.5], sky: ['#0f63d8', '#3f9cf0', '#a8d8f4'], background: '#a8d8f4' };
 const SUNSET: Key = { sun: ['#ff8c42', 1.7], hemi: ['#f2b089', '#6a5040', 0.95], sky: ['#26358a', '#d9694a', '#ffb070'], background: '#ffb070' };
 /** Moonlight: cold and blue from the moon behind the gate, strong enough to read the fighters; the torches warm the rim. */
-const NIGHT: Key = { sun: ['#9fb4ff', 2.3], hemi: ['#5f6eac', '#3e4560', 1.35], sky: ['#040918', '#0d1838', '#26345a'], background: '#26345a' };
+const NIGHT: Key = { sun: ['#9fb4ff', 1.2], hemi: ['#5a68a4', '#262c40', 0.6], sky: ['#040918', '#0d1838', '#26345a'], background: '#26345a' };
 /** Dawn: cool pinks and pale gold, softer than the sunset's oranges. */
 const DAWN: Key = { sun: ['#ffd9b8', 2.5], hemi: ['#d8c4e4', '#6a6a5a', 1.1], sky: ['#3d5aa8', '#d99ab4', '#ffdcae'], background: '#ffdcae' };
 

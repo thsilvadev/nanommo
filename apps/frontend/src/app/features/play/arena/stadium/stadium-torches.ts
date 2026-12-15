@@ -22,7 +22,7 @@ export function buildTorchPosts(parts: StadiumParts): void {
 }
 
 const LIGHT_COLOR = '#ffab52';
-const LIGHT_INTENSITY = 14;
+const LIGHT_INTENSITY = 22;
 
 export class StadiumTorches {
   readonly group = new THREE.Group();

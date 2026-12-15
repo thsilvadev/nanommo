@@ -87,9 +87,10 @@ describe('TournamentStadium', () => {
     expect(moon.z).toBeLessThan(0);
     expect(Math.abs(moon.x)).toBeLessThan(0.3);
     expect(moon.y).toBeGreaterThan(0);
-    // The moonlight comes from the moon's bearing, higher up (the hall's shadow stays off the ring).
+    // The moonlight comes from behind the gate near the moon's bearing (within 10°), higher up (the hall's shadow stays off the ring).
     const light = stadium.sun.position.clone().sub(stadium.sun.target.position).normalize();
-    expect(new THREE.Vector2(light.x, light.z).normalize().distanceTo(new THREE.Vector2(moon.x, moon.z).normalize())).toBeLessThan(1e-3);
+    expect(light.z).toBeLessThan(0);
+    expect(new THREE.Vector2(light.x, light.z).normalize().dot(new THREE.Vector2(moon.x, moon.z).normalize())).toBeGreaterThan(Math.cos((10 * Math.PI) / 180));
     expect(light.y).toBeGreaterThan(moon.y);
     expect(stadium.sun.color.getHexString()).toBe(new THREE.Color('#9fb4ff').getHexString());
     stadium.update(1_000_000, 300_000);

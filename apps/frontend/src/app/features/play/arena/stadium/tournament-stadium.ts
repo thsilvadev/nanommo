@@ -19,15 +19,15 @@ export const STADIUM_BACKGROUND = '#a8d8f4';
 const SUN_AT = new THREE.Vector3(-34, 62, 44);
 /**
  * The moon, in the sky behind the gate: low enough (degrees over the horizon) to rise over the hall in the broadcast
- * shot, a little right of the horned helm so the helm never covers it.
+ * shot, right of the board, in the gap of sky between the board and the right-hand sail.
  */
 const MOON_ELEVATION_DEG = 10, MOON_BEARING_DEG = 7;
 const MOON_DIR = bearing(MOON_ELEVATION_DEG, MOON_BEARING_DEG);
 /**
- * The moonlight comes from the moon's bearing but from higher up: from the disc's 10° the hall's shadow would cover the
- * whole ring; from here it stops short of it.
+ * The moonlight comes from behind the gate, near the moon's bearing, but from higher up: from the disc's height the
+ * hall's shadow would cover the whole ring; from here it stops short of it.
  */
-const MOONLIGHT_DIR = bearing(35, MOON_BEARING_DEG);
+const MOONLIGHT_DIR = bearing(35, 7);
 function bearing(elevationDeg: number, rightDeg: number): THREE.Vector3 {
   const e = (elevationDeg * Math.PI) / 180, r = (rightDeg * Math.PI) / 180;
   return new THREE.Vector3(Math.cos(e) * Math.sin(r), Math.sin(e), -Math.cos(e) * Math.cos(r));
