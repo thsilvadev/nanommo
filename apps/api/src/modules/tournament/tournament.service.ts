@@ -12,18 +12,27 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { DataService } from '../data/data.service';
 import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tournament-bracket';
 import { drawTournament } from './tournament-draw';
-import { courtesyInventory, DEFAULT_COURTESY, DEFAULT_TOURNAMENT_GAMBITS, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
+import { courtesyDiet, courtesyInventory, defaultCourtesyDiet, tournamentFoods, DEFAULT_COURTESY, DEFAULT_TOURNAMENT_GAMBITS, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
-import { settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
+import { HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
 
-type Champions = { fighters: TournamentFighter[]; streak: number };
+/** `key` names one title run (the tournament it was won in); its defences keep the key. */
+type Champions = { fighters: TournamentFighter[]; streak: number; key?: string };
+type SetupGear = { id: string; slot: string; itemId?: string; instanceData?: unknown };
+type SavedSetup = { gear: SetupGear[]; courtesy: string[]; diet: string[] };
 interface Cup {
   id: string; seed: string; phase: string; deadline: Date; roster: TournamentFighter[];
   defending?: Champions; champion?: Champions; prize: string;
 }
+/** The title run a champion team belongs to; legacy champions (before keys) fall back to their fighter ids. */
+export function titleKey(champions: Champions): string {
+  return champions.key ?? 'legacy:' + champions.fighters.map(fighter => fighter.id).sort().join(',');
+}
 const BOT_NAMES = ['Johnson', 'Morgan', 'Carter', 'Reed', 'Parker', 'Hayes', 'Taylor', 'Bennett', 'Ward'];
 const BOT_WEAPONS = ['equip_knife', 'equip_sword_t1', 'equip_greatsword_t1', 'equip_bow_t1', 'equip_staff_t1', 'equip_rod_t1'];
 const ACTIVE = "SELECT * FROM tournaments WHERE phase <> 'completed'";
+/** How long a settled match shows its result and wager ledger before the next one opens. */
+export const TOURNAMENT_RESULT_MS = 15_000;
 const LATEST_MATCH = 'SELECT * FROM tournament_matches WHERE tournament_id=$1 ORDER BY ordinal DESC LIMIT 1';
 
 @Injectable()
@@ -102,14 +111,17 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     const draw = drawTournament(chars.map(character => ({ id: character.id, online: online.has(character.id) })),
       bots, prior?.champion?.fighters.map(fighter => fighter.id) ?? [], seed);
     const playerIds = draw.filter(entry => entry.kind === 'player').map(entry => entry.id);
-    const savedCourtesy = new Map<string, string[]>((await manager.query(
-      'SELECT character_id, courtesy FROM tournament_courtesy WHERE character_id = ANY($1::uuid[])', [playerIds],
-    )).map(row => [row.character_id, row.courtesy]));
+    const setups = new Map<string, SavedSetup>((await manager.query(
+      'SELECT character_id, gear, courtesy, diet FROM tournament_setups WHERE character_id = ANY($1::uuid[])', [playerIds],
+    )).map(row => [row.character_id, row]));
     const roster: TournamentFighter[] = [];
     for (const [index, drawEntry] of draw.entries()) {
       const character = characters.get(drawEntry.id);
       const botIndex = Number(drawEntry.id.split('-')[1]);
-      const gear = character ? await this.equipped(manager, character.id) : [
+      // A saved Build setup is the starting point; gear the character no longer owns simply drops out.
+      const setup = character ? setups.get(character.id) : undefined;
+      const gear = setup ? this.resolveGear(await this.gearOptions(manager, character!.id), setup.gear) :
+        character ? await this.equipped(manager, character.id) : [
         { id: 'bot-weapon', itemId: BOT_WEAPONS[botIndex % BOT_WEAPONS.length], slot: 'mainHand' },
       ];
       const proficiencies = character ? await manager.getRepository(WeaponProficiency).findBy({ characterId: character.id }) :
@@ -117,7 +129,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const page = character && await manager.getRepository(TournamentGambitPage).findOneBy({ characterId: character.id });
       roster.push({ ...drawEntry, team: TOURNAMENT_COLORS[Math.floor(index / 5)], level: character?.level ?? 99,
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
-        gear, courtesy: savedCourtesy.get(drawEntry.id) ?? DEFAULT_COURTESY, gambits: page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
+        gear, courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
         onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery: proficiencies.map(row => rollTournamentMastery(this.data, row.weaponType, row.level, `${seed}:${drawEntry.id}:${row.weaponType}`)),
         selectedEmblem: character?.selectedEmblem ?? null,
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
@@ -203,11 +215,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
               fighter.courtesy = DEFAULT_COURTESY;
             }
           } else {
-            const options = await this.gearOptions(manager, fighter.id);
-            fighter.gear = fighter.gear.flatMap(selection => {
-              const current = options.find(option => option.id === selection.id);
-              return current ? [{ ...selection, itemId: current.itemId, instanceData: current.instanceData }] : [];
-            });
+            fighter.gear = this.resolveGear(await this.gearOptions(manager, fighter.id), fighter.gear);
             fighter.gambits = page?.lines ?? fighter.gambits;
           }
         }
@@ -240,8 +248,13 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     const teams = nextTournamentMatch(winners, !!cup.defending);
     if (teams) { await this.openMatch(manager, cup, winners.length, teams, now); return; }
     const winner = winners[winners.length - 1];
-    const champion = winner === 'idle-lords' ? { ...cup.defending!, streak: cup.defending!.streak + 1 } :
-      { fighters: cup.roster.filter(fighter => fighter.team === winner), streak: 1 };
+    const defended = winner === 'idle-lords';
+    const champion: Champions = defended ? { ...cup.defending!, key: titleKey(cup.defending!), streak: cup.defending!.streak + 1 } :
+      { fighters: cup.roster.filter(fighter => fighter.team === winner), streak: 1, key: cup.id };
+    await manager.query(`INSERT INTO tournament_titles(tournament_id, team_key, kind, at, player_ids, fighters)
+      VALUES ($1,$2,$3,clock_timestamp(),$4::uuid[],$5) ON CONFLICT (tournament_id) DO NOTHING`,
+      [cup.id, champion.key, defended ? 'defense' : 'title', champion.fighters.filter(fighter => fighter.kind === 'player').map(fighter => fighter.id),
+        JSON.stringify(champion.fighters.map(({ id, name, kind }) => ({ id, name, kind })))]);
     const eligible = (await manager.query('SELECT id FROM characters WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',
       [champion.fighters.filter(fighter => fighter.kind === 'player').map(fighter => fighter.id)])).map(row => row.id);
     const prize = BigInt(cup.prize);
@@ -256,7 +269,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
 
   private async settle(manager: EntityManager, cup: Cup, match: any, cancelled: boolean) {
     const wagers = await manager.query('SELECT * FROM tournament_wagers WHERE match_id=$1 ORDER BY character_id', [match.id]);
-    const settlement: TournamentSettlement = cancelled ? { rake: 0, payouts: wagers.map(wager => ({ betId: wager.id, amount: wager.amount })) } :
+    const settlement: TournamentSettlement = cancelled ? { rake: 0, payouts: wagers.map(wager => ({ betId: wager.id, amount: wager.amount })), houseSides: [], houseLoss: 0, houseGain: 0 } :
       settlePool(wagers.map(wager => ({ id: wager.id, team: wager.side, amount: wager.amount })), match.winner, match.rake_bps);
     const payouts = new Map(settlement.payouts.map(payout => [payout.betId, payout.amount]));
     let unclaimed = 0;
@@ -268,8 +281,10 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       } else if (amount) unclaimed += amount;
     }
     await manager.query('UPDATE tournaments SET prize=prize+$2 WHERE id=$1', [cup.id, settlement.rake + unclaimed]);
-    await manager.query(`UPDATE tournament_matches SET phase=$2,settled_at=clock_timestamp(),
-      deadline=clock_timestamp()+interval '10 seconds' WHERE id=$1`, [match.id, cancelled ? 'cancelled' : 'result']);
+    // The house has no wallet: what it pays is created, what it wins is destroyed; both are recorded on the match.
+    await manager.query(`UPDATE tournament_matches SET phase=$2,settled_at=clock_timestamp(),house_sides=$3,house_loss=$4,house_gain=$5,
+      deadline=clock_timestamp()+$6*interval '1 millisecond' WHERE id=$1`,
+      [match.id, cancelled ? 'cancelled' : 'result', settlement.houseSides.join(''), settlement.houseLoss, settlement.houseGain, TOURNAMENT_RESULT_MS]);
   }
 
   async bet(characterId: string, matchId: string, side: TournamentSide, amount: number) {
@@ -302,57 +317,151 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       .map(({ id, itemId, instanceData, location }) => ({ id, itemId, instanceData, location, slot: this.data.getItemById(itemId).slot }))];
   }
 
-  async prepare(characterId: string, body: { tournamentId: string; gear?: Array<{ id: string; slot: string }>; courtesy?: string[]; lock?: boolean }) {
+  /** Legacy route: the preparation screen now lives in Build setup; same rules, same single source. */
+  async prepare(characterId: string, body: { tournamentId?: string; gear?: SetupGear[]; courtesy?: string[]; diet?: string[]; lock?: boolean }) {
+    const result = await this.saveSetup(characterId, body);
+    return { locked: result.locked, alert: result.alert };
+  }
+
+  /** A saved gear choice, resolved against what the character owns now: by row id, else by the same item and rolls. */
+  private resolveGear(options: Array<TournamentGear & { location?: string }>, saved: SetupGear[]): TournamentGear[] {
+    const used = new Set<string>(), slots = new Set<string>();
+    const fingerprint = (value: unknown) => JSON.stringify(value ?? null);
+    return (saved ?? []).flatMap(selection => {
+      if (!selection || slots.has(selection.slot)) return [];
+      const source = options.find(option => option.id === selection.id && !used.has(option.id)) ??
+        (selection.itemId ? options.find(option => !used.has(option.id) && option.itemId === selection.itemId &&
+          fingerprint(option.instanceData) === fingerprint(selection.instanceData)) : undefined);
+      if (!source) return [];
+      used.add(source.id); slots.add(selection.slot);
+      return [{ id: source.id, slot: selection.slot, itemId: source.itemId, instanceData: source.instanceData }];
+    });
+  }
+
+  /** Strict check of a gear selection the player is saving now. */
+  private validateGear(options: Array<TournamentGear>, selections: SetupGear[], level: number): TournamentGear[] {
+    if (!Array.isArray(selections) || selections.length > 12) throw new BadRequestException('Invalid equipment selection');
+    const slots = new Set<string>(), ids = new Set<string>();
+    const gear = selections.map(selection => {
+      const source = options.find(option => option.id === selection?.id);
+      const item = source && this.data.getItemById(source.itemId);
+      const slot = selection?.slot;
+      const compatible = item && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) ||
+        (item.slot === 'accessory' && ['accessoryLeft', 'accessoryRight'].includes(slot)));
+      if (!source || !compatible || ids.has(source.id) || slots.has(slot) || level < (item.levelReq ?? 1)) throw new BadRequestException('Invalid equipment selection');
+      ids.add(source.id); slots.add(slot);
+      return { id: source.id, slot, itemId: source.itemId, instanceData: source.instanceData };
+    });
+    const handItem = (slot: string) => {
+      const equipped = gear.find(item => item.slot === slot);
+      return equipped ? this.data.getItemById(equipped.itemId) : undefined;
+    };
+    const handErrors = validateHandLoadout(handItem('mainHand'), handItem('offHand'));
+    if (handErrors.length) throw new BadRequestException(handErrors);
+    return gear;
+  }
+
+  /** Whether a Gambit references a consumable or skill this build will not have. */
+  private gambitAlert(gambits: any[], gear: TournamentGear[], courtesy: string[], mastery: TournamentFighter['mastery']) {
+    const inventory = courtesyInventory(this.data, courtesy);
+    const weapons = gear.filter(item => ['mainHand', 'offHand'].includes(item.slot))
+      .map(item => this.data.getItemById(item.itemId)?.weaponType).filter(Boolean);
+    return (gambits ?? []).some(line => {
+      const action = line?.action;
+      if (line?.enabled === false) return false;
+      if ((action?.id ?? action?.type) === 'use_item') return !inventory[action?.params?.itemId ?? action?.itemId];
+      if ((action?.id ?? action?.type) !== 'use_skill') return false;
+      const id = action.params?.skillId ?? action.skillId;
+      const required = action.params?.skillRank ?? action.skillRank ?? 1;
+      return !mastery.some(row => weapons.includes(row.category) && (row.ranks[id] ?? 0) >= required);
+    });
+  }
+
+  private async savedSetup(manager: EntityManager, characterId: string): Promise<SavedSetup | undefined> {
+    return (await manager.query('SELECT gear, courtesy, diet FROM tournament_setups WHERE character_id=$1', [characterId]))[0];
+  }
+
+  /** Build setup: the saved tournament build, the current preparation window and whether this character can lock. */
+  async getSetup(characterId: string) {
+    return this.db.transaction('REPEATABLE READ', async manager => {
+      const saved = await this.savedSetup(manager, characterId);
+      const options = await this.gearOptions(manager, characterId);
+      const cup: Cup | undefined = (await manager.query(ACTIVE))[0];
+      const now: Date = (await manager.query('SELECT clock_timestamp() AS now'))[0].now;
+      const fighter = cup?.phase === 'preparation' && now < cup.deadline ? cup.roster.find(entry => entry.id === characterId) : undefined;
+      const page = await manager.getRepository(TournamentGambitPage).findOneBy({ characterId });
+      const gear = fighter ? fighter.gear : saved ? this.resolveGear(options, saved.gear) : await this.equipped(manager, characterId);
+      const courtesy = fighter ? fighter.courtesy : saved?.courtesy ?? DEFAULT_COURTESY;
+      const diet = fighter?.diet ?? saved?.diet ?? defaultCourtesyDiet(this.data);
+      return {
+        saved: !!saved, gear, courtesy, diet, options,
+        foods: tournamentFoods(this.data).map(item => item.id),
+        gambits: fighter?.locked ? fighter.gambits : page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
+        preparation: fighter ? { tournamentId: cup!.id, deadline: cup!.deadline, locked: fighter.locked, mastery: fighter.mastery,
+          alert: this.gambitAlert(page?.lines ?? fighter.gambits, gear, courtesy, fighter.mastery) } : null,
+      };
+    });
+  }
+
+  /**
+   * Save the Build setup. One source: while this character is in an open preparation and not locked, the same save
+   * updates its tournament build. Lock only inside that window.
+   */
+  async saveSetup(characterId: string, body: { gear?: SetupGear[]; courtesy?: string[]; diet?: string[]; lock?: boolean }) {
     return this.db.transaction(async manager => {
       const cup: Cup | undefined = (await manager.query(ACTIVE + ' FOR UPDATE'))[0];
       const now = (await manager.query('SELECT clock_timestamp() AS now'))[0].now;
-      if (!cup || cup.id !== body?.tournamentId || cup.phase !== 'preparation' || now >= cup.deadline) throw new ConflictException('Preparation is closed');
-      const fighter = cup.roster.find(entry => entry.id === characterId);
-      if (!fighter) throw new NotFoundException('Participant not found');
-      if (fighter.locked) throw new ConflictException('Build is already locked');
+      const fighter = cup?.phase === 'preparation' && now < cup.deadline ? cup.roster.find(entry => entry.id === characterId) : undefined;
+      if (body?.lock === true && !fighter) throw new ConflictException('Only during tournament preparation');
+      const character = (await manager.query('SELECT level FROM characters WHERE id=$1', [characterId]))[0];
+      const saved = await this.savedSetup(manager, characterId);
       const options = await this.gearOptions(manager, characterId);
-      const selections = body.gear ?? fighter.gear;
-      const courtesy = body.courtesy ?? fighter.courtesy;
-      if (!Array.isArray(selections) || selections.length > 12 || !Array.isArray(courtesy) || courtesy.length > 4 || courtesy.some(id => typeof id !== 'string')) throw new BadRequestException('Invalid preparation');
-      const slots = new Set<string>(), ids = new Set<string>();
-      fighter.gear = selections.map(selection => {
-        const source = options.find(option => option.id === selection?.id);
-        const item = source && this.data.getItemById(source.itemId);
-        const slot = selection?.slot;
-        const compatible = item && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) ||
-          (item.slot === 'accessory' && ['accessoryLeft', 'accessoryRight'].includes(slot)));
-        if (!source || !compatible || ids.has(source.id) || slots.has(slot) || fighter.level < (item.levelReq ?? 1)) throw new BadRequestException('Invalid equipment selection');
-        ids.add(source.id); slots.add(slot);
-        return { id: source.id, slot, itemId: source.itemId, instanceData: source.instanceData };
-      });
-      const handItem = (slot: string) => {
-        const equipped = fighter.gear.find(item => item.slot === slot);
-        return equipped ? this.data.getItemById(equipped.itemId) : undefined;
-      };
-      const handErrors = validateHandLoadout(handItem('mainHand'), handItem('offHand'));
-      if (handErrors.length) throw new BadRequestException(handErrors);
-      fighter.courtesy = courtesy;
-      const inventory = courtesyInventory(this.data, courtesy);
+      const gear = body?.gear ? this.validateGear(options, body.gear, fighter?.level ?? Number(character?.level ?? 1)) :
+        saved ? this.resolveGear(options, saved.gear) : await this.equipped(manager, characterId);
+      const courtesy = body?.courtesy ?? saved?.courtesy ?? DEFAULT_COURTESY;
+      if (!Array.isArray(courtesy) || courtesy.length > 4 || courtesy.some(id => typeof id !== 'string')) throw new BadRequestException('Invalid preparation');
+      courtesyInventory(this.data, courtesy);
+      const diet = body?.diet ?? saved?.diet ?? defaultCourtesyDiet(this.data);
+      courtesyDiet(this.data, diet);
+      await manager.query(`INSERT INTO tournament_setups(character_id, gear, courtesy, diet, updated_at) VALUES ($1,$2,$3,$4,clock_timestamp())
+        ON CONFLICT (character_id) DO UPDATE SET gear=EXCLUDED.gear, courtesy=EXCLUDED.courtesy, diet=EXCLUDED.diet, updated_at=EXCLUDED.updated_at`,
+        [characterId, JSON.stringify(gear.map(({ id, slot, itemId, instanceData }) => ({ id, slot, itemId, instanceData }))), JSON.stringify(courtesy), JSON.stringify(diet)]);
+      if (!fighter || fighter.locked) return { saved: true, locked: fighter?.locked ?? false, alert: false };
       const page = await manager.getRepository(TournamentGambitPage).findOneBy({ characterId });
+      fighter.gear = gear;
+      fighter.courtesy = courtesy;
+      fighter.diet = diet;
       fighter.gambits = page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS;
-      const weapons = fighter.gear.filter(item => ['mainHand', 'offHand'].includes(item.slot))
-        .map(item => this.data.getItemById(item.itemId)?.weaponType).filter(Boolean);
-      const alert = fighter.gambits.some(line => {
-        const action = line?.action;
-        if (line?.enabled === false) return false;
-        if ((action?.id ?? action?.type) === 'use_item') return !inventory[action?.params?.itemId ?? action?.itemId];
-        if ((action?.id ?? action?.type) !== 'use_skill') return false;
-        const id = action.params?.skillId ?? action.skillId;
-        const required = action.params?.skillRank ?? action.skillRank ?? 1;
-        return !fighter.mastery.some(row => weapons.includes(row.category) && (row.ranks[id] ?? 0) >= required);
-      });
-      if (body.lock === true && alert) throw new BadRequestException('Gambit uses a skill or consumable unavailable to this build');
-      fighter.locked = body.lock === true;
+      const alert = this.gambitAlert(fighter.gambits, gear, courtesy, fighter.mastery);
+      if (body?.lock === true && alert) throw new BadRequestException('Gambit uses a skill or consumable unavailable to this build');
+      fighter.locked = body?.lock === true;
       fighter.configured = true;
-      await manager.query(`INSERT INTO tournament_courtesy(character_id, courtesy) VALUES ($1, $2)
-        ON CONFLICT (character_id) DO UPDATE SET courtesy = EXCLUDED.courtesy`, [characterId, JSON.stringify(courtesy)]);
-      await manager.query('UPDATE tournaments SET roster=$2 WHERE id=$1', [cup.id, JSON.stringify(cup.roster)]);
-      return { locked: fighter.locked, alert };
+      await manager.query('UPDATE tournaments SET roster=$2 WHERE id=$1', [cup!.id, JSON.stringify(cup!.roster)]);
+      return { saved: true, locked: fighter.locked, alert };
+    });
+  }
+
+  /** Hall of Fame: champion teams by consecutive defences, and players by the defences of the teams they were in. */
+  async rankings() {
+    return this.db.transaction('REPEATABLE READ', async manager => {
+      const season = "date_trunc('month', clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'";
+      const teams = (since: string | null) => manager.query(`
+        SELECT t.team_key AS key, t.fighters, t.at AS "wonAt",
+          count(d.tournament_id) FILTER (WHERE ${since ? `d.at >= ${since}` : 'true'})::int AS defenses
+        FROM tournament_titles t LEFT JOIN tournament_titles d ON d.team_key=t.team_key AND d.kind='defense'
+        WHERE t.kind='title' ${since ? `AND (t.at >= ${since} OR EXISTS (SELECT 1 FROM tournament_titles x
+          WHERE x.team_key=t.team_key AND x.kind='defense' AND x.at >= ${since}))` : ''}
+        GROUP BY t.team_key, t.fighters, t.at ORDER BY defenses DESC, t.at ASC LIMIT 8`);
+      const players = (since: string | null) => manager.query(`
+        SELECT p.id, c.name, count(*) FILTER (WHERE r.kind='defense')::int AS defenses,
+          count(*) FILTER (WHERE r.kind='title')::int AS titles, min(r.at) AS "firstAt"
+        FROM tournament_titles r CROSS JOIN LATERAL unnest(r.player_ids) AS p(id) JOIN characters c ON c.id=p.id
+        ${since ? `WHERE r.at >= ${since}` : ''}
+        GROUP BY p.id, c.name ORDER BY defenses DESC, titles DESC, "firstAt" ASC LIMIT 8`);
+      return {
+        teams: { season: await teams(season), allTime: await teams(null) },
+        players: { season: await players(season), allTime: await players(null) },
+      };
     });
   }
 
@@ -367,11 +476,13 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const publicFighter = (fighter: TournamentFighter, prep: boolean) => {
         const highest = Math.max(0, ...fighter.mastery.map(row => row.level));
         const ally = prep && viewer?.team === fighter.team;
-        const visibleBuild = !prep || (ally && fighter.locked);
+        // During preparation allies follow each other's saved builds live; opponents only after it closes.
+        const visibleBuild = !prep || ally;
         return { id: fighter.id, name: fighter.name, team: fighter.team, kind: fighter.kind, look: fighter.look,
           main: fighter.mastery.filter(row => row.level === highest && highest > 0).map(row => row.category),
-          ...(ally ? { locked: fighter.locked } : {}),
-          ...(visibleBuild ? { gear: fighter.gear, attributes: fighter.attributes, mastery: fighter.mastery, courtesy: fighter.courtesy } : {}),
+          ...(prep ? { locked: fighter.locked } : {}),
+          ...(visibleBuild ? { gear: fighter.gear, attributes: fighter.attributes, mastery: fighter.mastery, courtesy: fighter.courtesy,
+            diet: fighter.diet ?? defaultCourtesyDiet(this.data) } : {}),
         };
       };
       const now: Date = (await manager.query('SELECT clock_timestamp() AS now'))[0].now;
@@ -381,6 +492,17 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       let publicMatch;
       if (match) {
         const bets = await manager.query('SELECT side,sum(amount)::text AS amount FROM tournament_wagers WHERE match_id=$1 GROUP BY side', [match.id]);
+        // The house stake sits on every side without a player bet (fixed at the close once settled).
+        const houseSides: TournamentSide[] = match.settled_at ? [...(match.house_sides ?? '')] as TournamentSide[] :
+          match.phase === 'cancelled' ? [] : (['a', 'b'] as TournamentSide[]).filter(side => !bets.some(row => row.side === side));
+        for (const side of houseSides) bets.push({ side, amount: String(HOUSE_BET_ST), house: true });
+        const ledger = match.settled_at && match.phase === 'result' ? [
+          ...(await manager.query(`SELECT c.name, w.side, w.amount, w.payout::int AS payout FROM tournament_wagers w
+            LEFT JOIN characters c ON c.id=w.character_id WHERE w.match_id=$1 ORDER BY w.payout - w.amount DESC, w.id`, [match.id]))
+            .map(row => ({ name: row.name ?? null, side: row.side, amount: row.amount, payout: row.payout })),
+          ...houseSides.map(side => ({ name: null, house: true, side, amount: HOUSE_BET_ST,
+            payout: HOUSE_BET_ST + match.house_gain - match.house_loss })),
+        ] : undefined;
         const wager = (await manager.query('SELECT side,amount,payout FROM tournament_wagers WHERE match_id=$1 AND character_id=$2', [match.id, characterId]))[0];
         const tickDurationMs = match.input.tickDurationMs;
         const replay = match.result && match.started_at && (match.phase === 'playing' ||
@@ -403,7 +525,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         }
         const cursor = !afterMatchId || afterMatchId === match.id ? afterTick : -1;
         publicMatch = { id: match.id, sideA: match.team_a, sideB: match.team_b, phase: match.phase, deadline: match.deadline,
-          bets, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
+          bets, ledger, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
           startedAt: match.started_at, tickDurationMs,
           endsAt: replay ? new Date(match.started_at.getTime() + duration * tickDurationMs) : undefined,
           actors: replay ? match.input.actors.map(({ id, team, position, name, snapshot }) =>

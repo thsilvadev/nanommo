@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, NotFoundException, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Module, NotFoundException, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Character } from '../../database/entities';
 import { RedisModule } from '../../config/redis.module';
@@ -27,6 +27,21 @@ class TournamentController {
   @Post('bet')
   async bet(@Req() req: any, @Body() body: any) {
     return this.service.bet(await this.character(req), body?.matchId, body?.side, body?.amount);
+  }
+
+  @Get('setup')
+  async setup(@Req() req: any) {
+    return this.service.getSetup(await this.character(req));
+  }
+
+  @Put('setup')
+  async saveSetup(@Req() req: any, @Body() body: any) {
+    return this.service.saveSetup(await this.character(req), body ?? {});
+  }
+
+  @Get('rankings')
+  async rankings() {
+    return this.service.rankings();
   }
 
   @Post('prepare')
