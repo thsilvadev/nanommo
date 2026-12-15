@@ -29,6 +29,22 @@ describe('tournament arena', () => {
   };
   const build = () => tournamentArena(match, [bow], () => ({ weaponType: 'bow' }));
 
+  it('hands the stands both team colours and the cheer of each side, the same for every spectator', () => {
+    const arena = tournamentArena({ ...match, sideA: 'red', sideB: 'blue', endsAt: new Date(now + 300_000).toISOString() }, [bow], () => ({ weaponType: 'bow' }));
+    const crowd = tournamentFrame(arena, events, now + 1000).crowd!;
+    expect(crowd.teams).toEqual(['#c16859', '#79a8ca']);
+    const first = arena.swells[0];
+    expect(first.atMs).toBeGreaterThanOrEqual(8_000);
+    const cheering = tournamentFrame(arena, events, now + first.atMs + 2_000).crowd!;
+    expect(first.side === 'a' ? cheering.swellA : cheering.swellB).toBe(1);
+    expect(first.side === 'a' ? cheering.swellB : cheering.swellA).toBe(0);
+    expect(tournamentArena({ ...match, sideA: 'red', sideB: 'blue', endsAt: new Date(now + 300_000).toISOString() }, [bow], () => ({ weaponType: 'bow' })).swells).toEqual(arena.swells);
+  });
+
+  it('leaves the stands neutral when the match does not name its teams', () => {
+    expect(tournamentFrame(build(), events, now + 1000).crowd).toBeUndefined();
+  });
+
   it('draws a team B bow and caster from the authoritative timeline without a participant identity', () => {
     const arena = build();
     expect(arena.visuals.get('archer')?.look?.offHandType).toBe('bow');

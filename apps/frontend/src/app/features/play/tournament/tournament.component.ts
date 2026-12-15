@@ -18,6 +18,8 @@ import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
+import type { ArenaEvent } from '../arena/arena.types';
 import { TournamentUnitCardComponent } from './tournament-unit-card.component';
 import { TournamentVictoryComponent } from './tournament-victory.component';
 import { TournamentBattleIntroComponent } from './tournament-battle-intro.component';
@@ -74,12 +76,32 @@ export class TournamentComponent implements OnInit, OnDestroy {
     frame: now => {
       const arena = this.arena, playback = this.playback;
       if (!arena || !playback) return null;
-      for (const event of playback.feedback(now)) {
+      const due = playback.feedback(now);
+      for (const event of due) {
         this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
       }
+      this.crowdAudio(arena, due, now);
       return tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
     },
   };
+
+  private crowd: { battleId: string; cues: StadiumCrowdCues; nextSwell: number } | null = null;
+
+  /** The stands: a murmur under the match, reactions to its moments, and each side's cheer on its seeded beat. */
+  private crowdAudio(arena: TournamentArena, due: ReadonlyArray<ArenaEvent>, now: number): void {
+    const battle = arena.battle;
+    if (this.crowd?.battleId !== battle.id) this.crowd = { battleId: battle.id, cues: new StadiumCrowdCues(), nextSwell: 0 };
+    const crowd = this.crowd;
+    if (now >= battle.endAtMs) { this.audio.stopCrowd(); return; }
+    this.audio.startCrowd([...battle.id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2 === 0 ? 'a' : 'b');
+    const cue = crowd.cues.onEvents(due, now);
+    if (cue) this.audio.playCrowd(cue);
+    const elapsed = now - battle.startAtMs;
+    for (; crowd.nextSwell < arena.swells.length && arena.swells[crowd.nextSwell].atMs <= elapsed; crowd.nextSwell++) {
+      // A cheer missed while away (tab hidden, late join) is skipped, not played late.
+      if (elapsed - arena.swells[crowd.nextSwell].atMs < 1_500) this.audio.playCrowd('swell');
+    }
+  }
 
   ngOnInit() {
     this.lootSubscription = this.battles.observeSessionLoot();

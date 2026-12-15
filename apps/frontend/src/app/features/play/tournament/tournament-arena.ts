@@ -1,3 +1,4 @@
+import { crowdSwells, swellLevel } from '../arena/stadium/stadium-crowd-cues';
 import { portraitEquipment, portraitHandTypes, portraitRefinement } from '../character-portrait';
 import { projectArenaBattle } from '../arena/arena-actions';
 import { arenaLook, type SharedActorLook } from '../arena/arena-battle';
@@ -13,6 +14,8 @@ interface TournamentArenaActor {
 
 export interface TournamentArenaMatch {
   id: string; startedAt: string; deadline: string; endsAt?: string; tickDurationMs?: number;
+  /** The two teams' colour names (e.g. 'red'): the stands wear and cheer for them. */
+  sideA?: string; sideB?: string;
   actors: TournamentArenaActor[]; events: ArenaEvent[];
 }
 
@@ -26,7 +29,17 @@ export interface TournamentArena {
   battle: ArenaBattle;
   visuals: Map<string, ArenaActorDef>;
   weapons: Map<string, string[]>;
+  /** The two teams' colours (hex), when the match names them. */
+  teams: [string, string] | null;
+  /** When each side's fans cheer, ms into the battle (seeded by the match). */
+  swells: Array<{ atMs: number; side: 'a' | 'b' }>;
 }
+
+/** The team colours of the tournament UI (styles.css `[data-team]`), for the stands. */
+export const TEAM_HEX: Record<string, string> = {
+  yellow: '#dfbd58', green: '#76a877', white: '#c5beb0', black: '#77717d', purple: '#ac86cb',
+  brown: '#a87855', blue: '#79a8ca', red: '#c16859', 'idle-lords': '#e3a85a',
+};
 
 export function tournamentArena(
   match: TournamentArenaMatch,
@@ -51,8 +64,12 @@ export function tournamentArena(
       attackStyle: actor.basicAttackDamageType === 'ranged' || handTypes.main === 'bow' || handTypes.off === 'bow' ? 'bow' : 'melee',
     };
   });
+  const startAtMs = Date.parse(match.startedAt), endAtMs = Date.parse(match.endsAt ?? match.deadline);
+  const teamA = match.sideA ? TEAM_HEX[match.sideA] : undefined, teamB = match.sideB ? TEAM_HEX[match.sideB] : undefined;
   return {
     weapons, visuals: new Map(actors.map(actor => [actor.id, actor])),
+    teams: teamA && teamB ? [teamA, teamB] : null,
+    swells: crowdSwells(match.id, Math.max(0, endAtMs - startAtMs)),
     battle: {
       id: match.id, startAtMs: Date.parse(match.startedAt), endAtMs: Date.parse(match.endsAt ?? match.deadline),
       tickMs: match.tickDurationMs ?? 500, selfId: '', mapId: '', tournament: true, outcome: null, flee: null,
@@ -66,8 +83,10 @@ export function tournamentFrame(arena: TournamentArena, events: ArenaEvent[], no
   if (arena.battle.events !== events) arena.battle = { ...arena.battle, events };
   const frame = projectArenaBattle(arena.battle, nowMs);
   frame.feedback = frame.feedback.filter(feedback => feedback.atMs > feedbackAfter);
+  const elapsed = Math.max(0, nowMs - arena.battle.startAtMs);
   return {
-    region: 'green_grounds', visuals: arena.visuals, battleElapsedMs: Math.max(0, nowMs - arena.battle.startAtMs),
+    region: 'green_grounds', visuals: arena.visuals, battleElapsedMs: elapsed,
+    crowd: arena.teams ? { teams: arena.teams, swellA: swellLevel(arena.swells, elapsed, 'a'), swellB: swellLevel(arena.swells, elapsed, 'b') } : undefined,
     scene: { phase: 'battle', battleId: arena.battle.id, scroll: 0, fade: 0, hud: true, origin: 0, frame },
   };
 }

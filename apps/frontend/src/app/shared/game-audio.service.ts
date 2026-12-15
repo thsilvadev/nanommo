@@ -13,7 +13,34 @@ type SoundName =
   | 'questCompleted' | 'respec' | 'refineFail' | 'refineSuccess' | 'rod_hit_1'
   | 'staff_hit_1' | 'sword_hit_1' | 'potion_drink' | 'flee' | 'foodCooked' | 'gather'
   | 'boughtItemFromNpc' | 'soldItemToNpc' | 'putInStorage' | 'takeFromStorage' | 'postItemOnMarket'
-  | 'use_fairy_in_a_bottle' | 'use_tonic' | 'mailInbox' | 'saveTown' | 'pot_shatter';
+  | 'use_fairy_in_a_bottle' | 'use_tonic' | 'mailInbox' | 'saveTown' | 'pot_shatter'
+  | SkillSoundName | CrowdSoundName;
+
+/** The tournament crowd (assets/sounds/tournament/crowd): two takes of each reaction, one picked at random. */
+const CROWD_SOUND_NAMES = ['crowd_bed_a', 'crowd_bed_b', 'crowd_crit_a', 'crowd_crit_b', 'crowd_ko_a', 'crowd_ko_b', 'crowd_swell_a', 'crowd_swell_b', 'crowd_aoe'] as const;
+type CrowdSoundName = typeof CROWD_SOUND_NAMES[number];
+/** Loudness of the murmur under a match, against the effects volume. */
+const CROWD_BED_VOLUME = 0.35;
+
+/** The approved skill sounds (tools/arena-assets/sounds/prepare-sounds.mjs → assets/sounds/tournament/skills). */
+const SKILL_SOUND_NAMES = ['power_strike', 'heavy_swing_whoosh', 'heavy_swing_impact', 'blinkstrike', 'violent_shot_release', 'violent_shot_hit',
+  'fire_blast_impact', 'fire_blast_explosion', 'light_of_heaven', 'wisp_flow', 'war_cry', 'magic_barrier', 'burn'] as const;
+type SkillSoundName = typeof SKILL_SOUND_NAMES[number];
+
+/** What a skill sounds like when it resolves: one or two layers (e.g. a whoosh, then the impact). */
+const SKILL_SOUNDS: Record<string, ReadonlyArray<{ sound: SkillSoundName; delayMs: number }>> = {
+  power_strike: [{ sound: 'power_strike', delayMs: 0 }],
+  heavy_swing: [{ sound: 'heavy_swing_whoosh', delayMs: 0 }, { sound: 'heavy_swing_impact', delayMs: 120 }],
+  blinkstrike: [{ sound: 'blinkstrike', delayMs: 0 }],
+  violent_shot: [{ sound: 'violent_shot_release', delayMs: 0 }, { sound: 'violent_shot_hit', delayMs: 250 }],
+  fire_blast: [{ sound: 'fire_blast_impact', delayMs: 0 }, { sound: 'fire_blast_explosion', delayMs: 90 }],
+  light_of_heaven: [{ sound: 'light_of_heaven', delayMs: 0 }],
+  wisp_flow: [{ sound: 'wisp_flow', delayMs: 0 }],
+  war_cry: [{ sound: 'war_cry', delayMs: 0 }],
+  magic_barrier: [{ sound: 'magic_barrier', delayMs: 0 }],
+};
+/** Burn applied to several fighters at once, or an area skill's event per foe, is one sound. */
+const BURN_REPEAT_MS = 200;
 
 /** The party's shared battle as the viewer hears it (null battle or self: not in a party battle). */
 export interface SharedBattleAudioSource {
@@ -56,6 +83,7 @@ export class GameAudioService {
   private readonly playingEffects = new Set<HTMLAudioElement>();
   private readonly pendingEffects = new Set<ReturnType<typeof setTimeout>>();
   private tournamentActive = false;
+  private crowdBed: HTMLAudioElement | null = null;
   private musicController = new MusicController(this.base);
   private eventMusic: EventMusicSource | null = null;
   private lastEnemyHit: SoundName = 'enemy_hit_2';
@@ -70,6 +98,9 @@ export class GameAudioService {
   private seenResolvedId = '';
   private previousLevel: number | null = null;
   private readonly battleItemSoundCounts = new Map<string, Map<string, number>>();
+  private lastBurnAt = -Infinity;
+  /** An area skill reports one event per foe hit: one sound per cast. */
+  private readonly lastSkillAt = new Map<string, number>();
 
   private readStoredVolume(): number {
     try {
@@ -201,6 +232,8 @@ export class GameAudioService {
       mailInbox: 'new_packs/4/mailInbox.mp3',
       saveTown: 'new_packs/5/save.mp3', pot_shatter: 'new_packs/7/potShatter.wav',
       heal: 'new_packs/7/heal.mp3',
+      ...Object.fromEntries(SKILL_SOUND_NAMES.map((n) => [n, `tournament/skills/${n}.webm`])) as Record<SkillSoundName, string>,
+      ...Object.fromEntries(CROWD_SOUND_NAMES.map((n) => [n, `tournament/crowd/${n.slice('crowd_'.length)}.webm`])) as Record<CrowdSoundName, string>,
     };
     return files[name];
   }
@@ -210,6 +243,7 @@ export class GameAudioService {
     if (channel === 'effects') {
       this.effectsVolume.set(next); this.effectsMuted.set(next === 0);
       try { localStorage.setItem(this.effectsVolumeStorageKey, String(next)); localStorage.setItem(this.effectsMutedStorageKey, String(this.effectsMuted())); } catch { }
+      this.applyCrowdVolume();
       return;
     }
     if (channel === 'music') {
@@ -220,6 +254,7 @@ export class GameAudioService {
     }
     this.volume.set(next); this.muted.set(next === 0); this.persistAudioSettings();
     this.applyMusicVolume();
+    this.applyCrowdVolume();
   }
 
   toggleMute(channel: 'general' | 'effects' | 'music' = 'general'): void {
@@ -233,6 +268,7 @@ export class GameAudioService {
       if (channel === 'music') {
         this.applyMusicVolume();
       }
+      this.applyCrowdVolume();
       return;
     }
     if (this.muted()) { this.volume.set(this.volume() > 0 ? this.volume() : 0.38); this.muted.set(false); }
@@ -272,7 +308,39 @@ export class GameAudioService {
   setTournamentEffectsActive(active: boolean): void {
     if (this.tournamentActive === active) return;
     this.tournamentActive = active;
-    if (!active) this.stopEffects();
+    if (!active) { this.stopEffects(); this.stopCrowd(); }
+  }
+
+  /** The murmur of the stands under a match (one of two takes), looping until the spectator leaves. */
+  startCrowd(take: 'a' | 'b'): void {
+    if (!this.tournamentActive) return;
+    const src = this.base + this.fileName(take === 'a' ? 'crowd_bed_a' : 'crowd_bed_b');
+    if (this.crowdBed?.src.endsWith(src)) return;
+    this.stopCrowd();
+    const bed = new Audio(src);
+    bed.loop = true;
+    bed.preload = 'auto';
+    this.crowdBed = bed;
+    this.applyCrowdVolume();
+    void bed.play().catch(() => { /* Autoplay can be refused until the spectator interacts. */ });
+  }
+
+  stopCrowd(): void {
+    this.crowdBed?.pause();
+    this.crowdBed = null;
+  }
+
+  /** A reaction of the stands: a cheer on a critical hit, a roar at a kill, a gasp at an area attack, a team cheer. */
+  playCrowd(cue: 'crit' | 'ko' | 'aoe' | 'swell'): void {
+    if (!this.tournamentActive) return;
+    const take = Math.random() < 0.5 ? 'a' : 'b';
+    const name: CrowdSoundName = cue === 'aoe' ? 'crowd_aoe' : `crowd_${cue}_${take}`;
+    this.playAt(name, { volume: cue === 'swell' ? 0.7 : 0.8, rate: 1 });
+  }
+
+  private applyCrowdVolume(): void {
+    if (!this.crowdBed) return;
+    this.crowdBed.volume = this.muted() || this.effectsMuted() ? 0 : Math.max(0, Math.min(1, this.volume() * this.effectsVolume() * CROWD_BED_VOLUME));
   }
 
   playTournamentEvent(event: { action: string; payload?: Record<string, any> }, weaponTypes: string[]): void {
@@ -283,6 +351,7 @@ export class GameAudioService {
   destroy(): void {
     this.started = false;
     this.tournamentActive = false;
+    this.stopCrowd();
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     this.eventMusic = null;
@@ -403,7 +472,7 @@ export class GameAudioService {
       actor, target,
       action: event.action === 'status_apply' ? 'status_applied' : event.action === 'status_tick' ? 'status_damage' : event.action,
       damage: p['damage'], hit: p['hit'], damageType: p['damageType'], skillId: p['skillId'] ?? p['sourceSkillId'],
-      status: p['statusId'], itemId: p['itemId'], damageComponents: p['damageComponents'],
+      status: p['statusId'], itemId: p['itemId'], damageComponents: p['damageComponents'], reason: p['reason'],
     }, { id: battleId, log: { header: { characterSnapshot: { equippedWeaponTypes: weaponTypes } } } });
   }
 
@@ -417,6 +486,11 @@ export class GameAudioService {
       this.play('poisonApply'); return;
     }
     if (action === 'status_damage' && (status === 'poison' || skill.includes('poison'))) { this.play('poisonDamage'); return; }
+    if ((action === 'status_applied' || action === 'status_stack_applied') && status === 'burn') {
+      const now = Date.now();
+      if (now - this.lastBurnAt >= BURN_REPEAT_MS) { this.lastBurnAt = now; this.play('burn'); }
+      return;
+    }
     if (actor === 'character' && action === 'use_item') {
       this.playConsumedItemSound(itemId, String(entry?.id ?? ''));
       return;
@@ -426,8 +500,15 @@ export class GameAudioService {
       this.lastEnemyHit = this.lastEnemyHit === 'enemy_hit_1' ? 'enemy_hit_2' : 'enemy_hit_1';
       this.play(this.lastEnemyHit); return;
     }
-    // Light of Heaven (Holy): the heal sound on whoever it lands (self, an ally, a foe it heals or burns).
-    if (actor === 'character' && action === 'use_skill' && skill === 'light_of_heaven') { this.play('heal'); return; }
+    // Skills with their own sound play it on whoever they land (self, an ally, a foe); a blocked Blink Strike is silent.
+    if (actor === 'character' && action === 'use_skill' && SKILL_SOUNDS[skill]) {
+      const now = Date.now();
+      if (event?.reason !== 'blink_blocked' && now - (this.lastSkillAt.get(skill) ?? -Infinity) >= BURN_REPEAT_MS) {
+        this.lastSkillAt.set(skill, now);
+        this.playLayers(SKILL_SOUNDS[skill]);
+      }
+      return;
+    }
     if (actor !== 'character' || (event?.target !== 'monster' && !(this.tournamentActive && event?.target === 'opponent'))) return;
     if (action === 'tournament_lightning' && Number(event?.damage ?? 0) > 0) { this.play('light_hit_1'); return; }
     if (action === 'use_skill') {
@@ -458,6 +539,14 @@ export class GameAudioService {
     }
   }
 
+
+  private playLayers(layers: ReadonlyArray<{ sound: SoundName; delayMs: number }>): void {
+    for (const { sound, delayMs } of layers) {
+      if (delayMs <= 0) { this.play(sound); continue; }
+      const timer = setTimeout(() => { this.pendingEffects.delete(timer); this.play(sound); }, delayMs);
+      this.pendingEffects.add(timer);
+    }
+  }
 
   private playConsumedItemSound(itemId: string, battleId = ''): void {
     let sound: SoundName | null = null;

@@ -1,3 +1,12 @@
+## Plateia e sons do torneio: arquivos aprovados, gerados por ferramenta e só no cliente — 2026-12-15
+
+- Os sons do torneio e das skills saem de uma lista fechada, aprovada pelo usuário. `tools/arena-assets/sounds/prepare-sounds.mjs` corta, normaliza e codifica tudo a partir da pasta de candidatos, que não é versionada. Para trocar um corte, roda-se a ferramenta de novo; nunca se edita à mão.
+- As reações da plateia são apresentação pura:
+  - `StadiumCrowdCues` lê os mesmos eventos que já disparam os sons dos golpes;
+  - `crowdSwells` sorteia a torcida a partir do id da partida, como a câmera dirigida.
+  O servidor não sabe nada disso.
+- A cor dos torcedores e o pulo da torcida são uniforms do shader da plateia (`CrowdFans`), sem reescrever buffers a cada partida.
+
 ## Espada de duas mãos procedural e desfile da preparação — 2026-12-15
 
 A espada de duas mãos segue o modelo do arco: `shared/character-viewer/greatsword-pose.ts` posa os braços depois do mixer (IK de dois ossos, agora em `arm-ik.ts`, compartilhado com `bow-shot.ts`). Em repouso, as duas mãos ficam no cabo, na cintura do lado oposto à mão dominante, e a lâmina cai para trás com a ponta no chão: a inclinação é recalculada a cada quadro a partir da posição real da pegada. O ataque é um golpe diagonal de baixo para cima, também procedural (o clipe Attack sai, como no arco), que cruza a frente cedo porque o golpe corpo a corpo começa no tick do dano. Vale no retrato (`CharacterRig`), na arena (`TownCharacter.drive`) e na cidade (`TownCharacter.update`).

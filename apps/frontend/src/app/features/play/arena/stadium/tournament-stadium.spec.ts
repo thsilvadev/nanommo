@@ -69,6 +69,18 @@ describe('TournamentStadium', () => {
     expect(stadium.sun.intensity).toBe(noonSun);
   });
 
+  it('dresses the fans of each side in their team colour and lifts them on their cheer, only during a match', () => {
+    const fans = (stadium as any).fans;
+    stadium.update(1000, 5000, { teams: ['#c16859', '#79a8ca'], swellA: 1, swellB: 0 });
+    expect(fans.on.value).toBe(1);
+    expect(fans.teamA.value.getHexString()).toBe(new THREE.Color('#c16859').getHexString());
+    expect(fans.teamB.value.getHexString()).toBe(new THREE.Color('#79a8ca').getHexString());
+    expect(fans.swellA.value).toBe(1); expect(fans.swellB.value).toBe(0);
+    stadium.update(2000, null);
+    expect(fans.on.value).toBe(0);
+    expect(fans.swellA.value).toBe(0);
+  });
+
   it('releases its geometries, materials and textures', () => {
     const released: string[] = [];
     stadium.group.traverse((o) => {
