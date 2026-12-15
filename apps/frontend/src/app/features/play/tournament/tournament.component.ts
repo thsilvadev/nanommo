@@ -20,6 +20,9 @@ import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
 import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
 import type { ArenaEvent } from '../arena/arena.types';
+import { SpeechDirector } from './speech-director';
+import { GameSocketService } from '../../../core/game.socket.service';
+import type { ArenaFrameInput } from '../arena/arena-runtime';
 import { TournamentUnitCardComponent } from './tournament-unit-card.component';
 import { TournamentVictoryComponent } from './tournament-victory.component';
 import { TournamentBattleIntroComponent } from './tournament-battle-intro.component';
@@ -51,6 +54,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
   private readonly battles = inject(BattleStore);
+  private readonly socket = inject(GameSocketService);
   private lootSubscription?: Subscription;
   state: any;
   amount = 10;
@@ -81,7 +85,17 @@ export class TournamentComponent implements OnInit, OnDestroy {
         this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
       }
       this.crowdAudio(arena, due, now);
-      return tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
+      this.speechOf(arena, now).onEvents(due, now);
+      return this.lastFrame = tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
+    },
+    speech: now => {
+      const speech = this.speech;
+      if (!speech || speech.battleId !== this.arena?.battle.id) return [];
+      const pt = this.locale.locale() === 'pt-BR';
+      return speech.director.bubbles(now).map(bubble => ({
+        id: bubble.id, actorId: bubble.actorId, kind: bubble.kind,
+        text: bubble.kind === 'chat' ? bubble.text ?? '' : (pt ? bubble.line!.pt : bubble.line!.en).replace('{item}', this.itemName(bubble.item)),
+      }));
     },
   };
 
@@ -103,7 +117,38 @@ export class TournamentComponent implements OnInit, OnDestroy {
     }
   }
 
+  private speech: { battleId: string; director: SpeechDirector } | null = null;
+  private lastFrame: ArenaFrameInput | null = null;
+
+  /** The fighters' speech for the match on screen; "Battle!" cheers only for those who watch it start. */
+  private speechOf(arena: TournamentArena, now: number): SpeechDirector {
+    const battle = arena.battle;
+    if (this.speech?.battleId !== battle.id) {
+      const director = new SpeechDirector(battle.id, battle.actors.map(actor => ({ id: actor.id, team: actor.team, maxHp: actor.maxHp, position: actor.start })));
+      if (now - battle.startAtMs < 3_000) director.start(now);
+      this.speech = { battleId: battle.id, director };
+    }
+    return this.speech.director;
+  }
+
+  private itemName(itemId: string | undefined): string {
+    const name = itemId ? this.catalog.item(itemId)?.name : undefined;
+    return name ? this.locale.t(name) : '';
+  }
+
+  /** A fighter's owner wrote in the global chat: their fighter says it, if alive in the match on screen. */
+  private chatSpeech(row: { channel?: string; senderCharacterId?: string; message?: string; type?: string }): void {
+    if (row.channel !== 'global' || row.type || !row.senderCharacterId || !row.message) return;
+    const speech = this.speech, playback = this.playback;
+    if (!speech || !playback || speech.battleId !== this.arena?.battle.id) return;
+    const fighter = this.lastFrame?.scene.frame.actors.find(actor => actor.id === row.senderCharacterId);
+    if (!fighter || fighter.deadAtMs !== null) return;
+    speech.director.say(row.senderCharacterId, row.message, playback.now(performance.now()));
+  }
+
   ngOnInit() {
+    this.socket.on<{ channel?: string; senderCharacterId?: string; message?: string; type?: string }>('chat:message')
+      .pipe(takeUntil(this.destroyed$)).subscribe(row => this.chatSpeech(row));
     this.lootSubscription = this.battles.observeSessionLoot();
     void this.loginMusic.fadeOut(500);
     void this.notifications.syncExistingSubscription();

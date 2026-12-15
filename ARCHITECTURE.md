@@ -1,3 +1,9 @@
+## Balões de fala do torneio: só cliente, mesma fala para todos — 2026-12-15
+
+- `SpeechDirector` é puro e roda em cada espectador a partir dos eventos que cruzam a tela (`playback.feedback`); o servidor não sabe de nada.
+- A escolha da fala é um hash da partida, do tick, do ator e da ação, então todos veem a mesma fala.
+- As mensagens do chat global chegam pelo socket (`chat:message`). O id do remetente é o id do lutador, porque o lutador do torneio é o próprio personagem.
+
 ## Plateia e sons do torneio: arquivos aprovados, gerados por ferramenta e só no cliente — 2026-12-15
 
 - Os sons do torneio e das skills saem de uma lista fechada, aprovada pelo usuário. `tools/arena-assets/sounds/prepare-sounds.mjs` corta, normaliza e codifica tudo a partir da pasta de candidatos, que não é versionada. Para trocar um corte, roda-se a ferramenta de novo; nunca se edita à mão.
