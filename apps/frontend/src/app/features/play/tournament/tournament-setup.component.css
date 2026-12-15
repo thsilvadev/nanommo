@@ -50,4 +50,4 @@ button:disabled { opacity:.55; cursor:default; }
 .gear-rules strong, .gear-guarantee, .gear-tile-attribute { color: #f3d39a; }
 .gear-rules p { margin: .22rem 0; line-height: 1.4; }
 .gear-tile { position: relative; }
-.gear-tile-attribute { position: absolute; inset: auto 0 0; padding: 1px; background: #16130fe8; font-size: .62rem; }
+.gear-tile-attribute { position: absolute; inset: auto 0 0; padding: 2px 0; background: #16130fe8; font-size: .6rem; line-height: 1; white-space: nowrap; pointer-events: none; }
