@@ -76,7 +76,8 @@ function monsterActions(events: Array<{ tick?: number; actor?: string; action?: 
     if (e.actor !== 'monster') continue;
     const tick = Number(e.tick);
     if (e.action === 'cast_start') { openCast = tick; continue; }
-    const resolves = STRIKES.has(String(e.action)) || e.action === 'cast_fizzle';
+    const ends = e.action === 'cast_fizzle' || e.action === 'cast_interrupted';
+    const resolves = STRIKES.has(String(e.action)) || ends;
     if (!resolves) continue;
     const impact = timeOf(tick);
     const castFrom = e.action === 'use_skill' && Number.isFinite(e.castStartedAtTick) && Number(e.castStartedAtTick) < tick ? Number(e.castStartedAtTick)
@@ -89,7 +90,7 @@ function monsterActions(events: Array<{ tick?: number; actor?: string; action?: 
       const speed = room < draw ? draw / Math.max(room, 0.05) : 1;
       const startedAtMs = impact - (draw / speed + ARROW_FLIGHT_SECONDS) * 1000;
       out.push({ clip: 'Attack', startedAtMs, impactAtMs: impact, endsAtMs: startedAtMs + (CLIP_SECONDS.Attack / speed) * 1000 });
-    } else if (e.action !== 'cast_fizzle') {
+    } else if (!ends) {
       const start = Math.max(impact - MONSTER_ATTACK_LEAD_MS, previousImpact);
       const lead = Math.max(50, impact - start);
       out.push({ clip: e.action === 'use_skill' ? 'Cast' : 'Attack', startedAtMs: impact - lead, impactAtMs: impact, endsAtMs: impact + (lead * (1 - MONSTER_IMPACT_FRACTION)) / MONSTER_IMPACT_FRACTION });

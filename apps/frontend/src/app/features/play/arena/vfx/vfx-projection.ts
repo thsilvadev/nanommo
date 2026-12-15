@@ -124,7 +124,8 @@ function build(battle: ArenaBattle): VfxIndex {
         open.set(id, { startMs: t, skillId, targetId, resolvesAtMs: Number.isFinite(resolves) ? timeOf(resolves) : null });
         break;
       }
-      case 'cast_fizzle': {
+      case 'cast_fizzle':
+      case 'cast_interrupted': {
         const cast = open.get(id); open.delete(id);
         if (cast) pieces(skillVfx(cast.skillId).cast, skillVfx(cast.skillId).color, `${key}c`, cast.startMs, self, self, { endMs: t });
         pieces(FIZZLE_VFX, 'smoke', `${key}f`, t, self, self);

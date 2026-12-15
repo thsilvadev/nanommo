@@ -56,6 +56,7 @@ export type ActorEventPayload =
   | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked' }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number }
+  | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
   | { type:'regen'; hpGain:number; spGain:number }
   | { type:'lifecycle'; reason:'damage'|'status'|'revive'|'stalemate' };
 export interface BattleActorProjection { hp:number; sp:number; position:GridPosition; statusEffects:NonNullable<CombatantSnapshot['statusEffects']>; targetId?:ActorId }
