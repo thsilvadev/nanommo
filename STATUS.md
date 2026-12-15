@@ -1,3 +1,31 @@
+### Espetáculo do torneio, pacote C2: balões de fala e chat na arena — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-C2-speech.md`.
+
+- **Falas aprovadas** (`docs/superpowers/specs/2026-12-15-speech-lines-draft.md`), em en e pt, em `tournament/speech-director.ts`. Os lutadores falam:
+  - nas skills (no início do cast, ou no uso se a skill for instantânea);
+  - nos itens;
+  - em momentos da luta: início da partida (um por lado), crítico (35%), abate (60%), aliado caído (o mais próximo, 60%), HP abaixo de 25% (uma vez por vida), cast interrompido, Blink Strike bloqueado e vitória (um sobrevivente).
+- **Regras dos balões:**
+  - cada balão dura 2,5 s;
+  - um por lutador a cada 6 s;
+  - no máximo 2 balões de fala na tela, e skill ou item tira um comentário do lugar;
+  - a fala é escolhida por hash da partida e do evento, então é a mesma para todos os espectadores.
+- **Chat:**
+  - se o dono de um lutador escreve no chat global durante a partida, o lutador, se estiver vivo, fala a mensagem num balão de estilo chat;
+  - o balão dura 6 s, +1 s a cada 15 caracteres além de 70, até 10 s, e o texto é cortado em 120 com "…";
+  - nada o interrompe, e ele só some se o lutador morrer;
+  - não conta no limite de balões.
+- **Desenho:** os balões ficam na camada de HUD da cena (`ArenaSpectatorSource.speech`), acima do nome, mantidos dentro do palco.
+
+Validação:
+- Karma (SwiftShader): torneio + arena + áudio + chat 390/390, depois cena + falas 28/28.
+- Build de produção ok.
+- Uma página estática com o CSS real dos balões foi fotografada e conferida.
+- **Não verificado no jogo:** o Docker está desligado.
+- Nenhuma migração.
+- O disco encheu durante o build; apaguei o cache `.angular` desta worktree (12 GB).
+
 ### Espetáculo do torneio, pacote D: plateia e sons das skills — 2026-12-15
 
 Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-D-audio.md`.
