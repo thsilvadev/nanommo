@@ -1,4 +1,4 @@
-:host { display:block; min-width:0; color:#d6c9b3; font:13px/1.35 Arial,sans-serif }
+:host { display:block; container-type:inline-size; min-width:0; color:#d6c9b3; font:13px/1.35 Arial,sans-serif }
 .heading { width:100%; box-sizing:border-box; display:flex; align-items:center; gap:8px; text-align:left; padding:2px 0; color:inherit; background:transparent; border:0; font:inherit }
 button.heading { cursor:pointer }
 button.heading:focus-visible { outline:1px solid #cea755; outline-offset:2px }
@@ -14,7 +14,16 @@ button.heading:focus-visible { outline:1px solid #cea755; outline-offset:2px }
 .weapons img { width:16px; height:16px; opacity:.85 }
 :host(.big) .weapons img { width:22px; height:22px }
 .disclosure { margin-left:auto }
-.build { display:grid; gap:8px; padding:5px 0 9px }
+.build { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; padding:5px 0 9px }
+.build > * { grid-column:1; min-width:0 }
+.build > .gear-influence { grid-column:2; grid-row:1 / -1; align-self:start; min-width:7.5em }
+.gear-influence h4 { margin:0 0 3px; color:#bca688; font:inherit; font-size:10px }
+.gear-influence ul { margin:0; padding:0; list-style:none; font-weight:bold }
+.gear-influence .none { color:#8e8676 }
+@container (max-width: 380px) {
+  .build { grid-template-columns:minmax(0,1fr) }
+  .build > .gear-influence { grid-column:1; grid-row:auto }
+}
 .attributes { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0 }
 .attributes div { display:flex; align-items:baseline; gap:3px }
 .attributes dt { color:#bca688; font-size:10px }
@@ -37,3 +46,4 @@ button.heading:focus-visible { outline:1px solid #cea755; outline-offset:2px }
 :host(.big) .icons .icon { width:50px; height:50px }
 :host(.big) .icons .icon > b, :host(.big) .skills .remaining { font-size:13px; line-height:14px; padding:0 3px }
 :host(.big) .icons .icon > b.stars { font-size:11px }
+:host(.big) .gear-influence h4 { font-size:13px }

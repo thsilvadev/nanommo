@@ -99,6 +99,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Confirmed": "Confirmado",
     "Empty": "Vazio",
     "Unarmed": "Desarmado",
+    "Gear influence:": "Influência do equipamento:",
     "Skills": "Habilidades",
     "Consumables per battle": "Consumíveis por batalha",
     "Tournament": "Torneio",
