@@ -22,24 +22,28 @@ export function mapViewMode(inTown: boolean, mapId: string | null | undefined, c
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="town-view-button" [attr.aria-label]="locale.t(target() === 'map' ? 'Map' : 'Town')" [attr.title]="locale.t(target() === 'map' ? 'Map' : 'Town')"
+    <button type="button" class="town-view-button" [class.map-highlight]="highlight()" [attr.aria-describedby]="highlight() ? 'first-trip-hint' : null" [attr.aria-label]="locale.t(target() === 'map' ? 'Map' : 'Town')" [attr.title]="locale.t(target() === 'map' ? 'Map' : 'Town')"
       (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation(); go()">
       <img [src]="target() === 'map' ? '/assets/ui/town-view-map.svg' : '/assets/ui/town-view-house.svg'" alt="" draggable="false" />
+      <span>{{locale.t(target() === 'map' ? 'Map' : 'Town')}}</span>
     </button>`,
   styles: [`
     :host { display: inline-flex; }
-    .town-view-button { width: 80px; height: 80px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
+    .town-view-button { width: 80px; height: 80px; padding: 4px; display: grid; place-content: center; justify-items: center; border: 0; border-radius: 50%; cursor: pointer;
       background: radial-gradient(circle at 50% 38%, #53415f 0%, #33283d 62%, #211a2a 100%);
       box-shadow: 0 0 0 2px #d9a441, inset 0 1px 0 rgba(255, 236, 190, 0.35), 0 3px 8px rgba(0, 0, 0, 0.55);
       transition: transform 120ms, box-shadow 120ms; }
     .town-view-button:hover { transform: translateY(-1px); box-shadow: 0 0 0 2px #e8b955, inset 0 1px 0 rgba(255, 236, 190, 0.45), 0 5px 11px rgba(0, 0, 0, 0.6); }
     .town-view-button:active { transform: translateY(0); }
     .town-view-button:focus-visible { outline: 2px solid #ffd36a; outline-offset: 3px; }
-    img { width: 60px; height: 60px; display: block; pointer-events: none; user-select: none; }
+    .town-view-button span { color: #ffdf9e; font: 600 .75rem system-ui, sans-serif; }
+    .town-view-button.map-highlight { outline: 2px solid #ffdd92; outline-offset: 4px; }
+    img { width: 48px; height: 48px; display: block; pointer-events: none; user-select: none; }
   `],
 })
 export class TownViewToggleComponent {
   readonly mode = input.required<MapViewMode>();
+  readonly highlight = input(false);
   @Output() readonly modeChange = new EventEmitter<MapViewMode>();
   readonly locale = inject(LocaleService);
   readonly target = computed<MapViewMode>(() => (this.mode() === 'town' ? 'map' : 'town'));

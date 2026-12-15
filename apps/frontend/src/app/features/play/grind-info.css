@@ -339,3 +339,10 @@
 .foe-sprite-wrap { position: relative; padding-top: 3px; }
 .foe-3d { position: absolute; left: 50%; top: 3px; width: 199px; height: 199px; max-width: 100%; transform: translateX(-50%) scaleX(-1); pointer-events: none; z-index: 1; } /* mirrored: the foe faces the character (left) */
 .foe-sprite-wrap:not(.foe-3d-ready) .foe-3d { visibility: hidden; }
+
+.hunt-context {
+  margin: .35rem .55rem;
+  color: #d5bd97;
+  font-size: .8rem;
+  line-height: 1.4;
+}

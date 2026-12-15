@@ -31,8 +31,6 @@ import { ArenaMonsterWarmup } from './arena/arena-monster-warmup.service';
 import { GameLoadingScreenComponent } from './game-loading-screen.component';
 import { NotificationMessagesComponent } from './notification-messages.component';
 import { ItemObtainedToastComponent } from './item-obtained-toast.component';
-import { ConnectionTipComponent } from './connection-tip.component';
-import { ConnectionTipsService, ConnectionTip } from '../../core/connection-tips.service';
 /**
  * What a party socket event still requires over HTTP. Hydrated events (outbox attaches the
  * recipient's Character/Inventory) need only the battle queue; teammate regeneration notices
@@ -46,7 +44,7 @@ export function partyEventReads(payload: any): { snapshot: boolean; state: boole
 }
 
 @Component({
-    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, ConnectionTipComponent],
+    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent],
     providers: [ArenaMonsterWarmup, CharacterFaceService],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
 })
@@ -54,12 +52,8 @@ export class PlayComponent implements OnInit, OnDestroy {
     private readonly actions=inject(CombatActionsStore);
     readonly party = inject(PartyStore); readonly town = inject(TownStore); readonly auth = inject(AuthStore); readonly vendor = inject(VendorStore); readonly character = inject(CharacterStore); private readonly battle = inject(BattleStore);
     private readonly inventory = inject(InventoryStore); private readonly catalog = inject(CatalogService); private readonly api = inject(ApiService); private readonly socket = inject(GameSocketService); readonly localeService = inject(LocaleService);
-    private readonly router = inject(Router); private readonly connectionTips = inject(ConnectionTipsService); readonly browserNotifications = inject(BrowserNotificationsService); private readonly gameAudio = inject(GameAudioService); private readonly loginMusic = inject(LoginMusicService); readonly gambitPages = signal<any[]>([]); readonly masteryRows = signal<any[]>([]); readonly gambitTitle = computed(() => { const id = this.character.character()?.activeGambitPageId; const page = this.gambitPages().find(p => p.id === id); return page?.title?.trim() || 'No Gambit Active' }); readonly hasMasteryPoints = computed(() => this.masteryRows().some((row: any) => availableMasterySkillPoints(masteryLevelForXp(Number(row?.xp ?? 0)), Number(row?.spentSkillPoints ?? 0)) > 0)); readonly hasAttributePoints = computed(() => Number(this.character.character()?.unspentAttributePoints ?? 0) > 0); readonly hasGambitDiscoveries = computed(() => { const known=new Set((this.character.character() as any)?.knownItemIds??[]); const newItems=this.catalog.items().some((item:any)=>known.has(item.id)&&item.type==='consumable'&&!String(item.id).startsWith('food_')&&!this.browserNotifications.hasAcknowledged('gambit:item:'+item.id)); const newSkills=this.catalog.skills().some((skill:any)=>skill.kind==='active'&&Number(this.masteryRows().find((row:any)=>row.weaponType===skill.category)?.skillRanks?.[skill.id]??0)>0&&!this.browserNotifications.hasAcknowledged('gambit:skill:'+skill.id)); return newItems||newSkills; }); readonly activeGambitEquipmentWarning = computed(() => { const id=this.character.character()?.activeGambitPageId; const page=this.gambitPages().find(p=>p.id===id); if(!page)return false; const ranks=new Map(this.masteryRows().map(row=>[row.weaponType,row.skillRanks??{}])); const equipped=new Set(this.inventory.equipment().map(row=>this.catalog.item(row.itemId)?.weaponType).filter(Boolean)); return (page.lines??[]).some((line:any)=>{ if(line?.action?.id!=='use_skill')return false; const skillId=line.action.params?.skillId??line.action.skillId; const skill=this.catalog.skills().find((row:any)=>row.id===skillId); if(!skill||skill.kind!=='active'||Number((ranks.get(skill.category) as any)?.[skill.id]??0)<1)return false; return !equipped.has(String(skill.requiresWeaponEquipped??skill.category)); }); });
+    private readonly router = inject(Router); readonly browserNotifications = inject(BrowserNotificationsService); private readonly gameAudio = inject(GameAudioService); private readonly loginMusic = inject(LoginMusicService); readonly gambitPages = signal<any[]>([]); readonly masteryRows = signal<any[]>([]); readonly gambitTitle = computed(() => { const id = this.character.character()?.activeGambitPageId; const page = this.gambitPages().find(p => p.id === id); return page?.title?.trim() || 'No Gambit Active' }); readonly hasMasteryPoints = computed(() => this.masteryRows().some((row: any) => availableMasterySkillPoints(masteryLevelForXp(Number(row?.xp ?? 0)), Number(row?.spentSkillPoints ?? 0)) > 0)); readonly hasAttributePoints = computed(() => Number(this.character.character()?.unspentAttributePoints ?? 0) > 0); readonly hasGambitDiscoveries = computed(() => { const known=new Set((this.character.character() as any)?.knownItemIds??[]); const newItems=this.catalog.items().some((item:any)=>known.has(item.id)&&item.type==='consumable'&&!String(item.id).startsWith('food_')&&!this.browserNotifications.hasAcknowledged('gambit:item:'+item.id)); const newSkills=this.catalog.skills().some((skill:any)=>skill.kind==='active'&&Number(this.masteryRows().find((row:any)=>row.weaponType===skill.category)?.skillRanks?.[skill.id]??0)>0&&!this.browserNotifications.hasAcknowledged('gambit:skill:'+skill.id)); return newItems||newSkills; }); readonly activeGambitEquipmentWarning = computed(() => { const id=this.character.character()?.activeGambitPageId; const page=this.gambitPages().find(p=>p.id===id); if(!page)return false; const ranks=new Map(this.masteryRows().map(row=>[row.weaponType,row.skillRanks??{}])); const equipped=new Set(this.inventory.equipment().map(row=>this.catalog.item(row.itemId)?.weaponType).filter(Boolean)); return (page.lines??[]).some((line:any)=>{ if(line?.action?.id!=='use_skill')return false; const skillId=line.action.params?.skillId??line.action.skillId; const skill=this.catalog.skills().find((row:any)=>row.id===skillId); if(!skill||skill.kind!=='active'||Number((ranks.get(skill.category) as any)?.[skill.id]??0)<1)return false; return !equipped.has(String(skill.requiresWeaponEquipped??skill.category)); }); });
     readonly mailArrivalNotice = signal<any|null>(null);
-    readonly connectionTip = signal<ConnectionTip|null>(null);
-    private firstConnectionSeen = false;
-    private tipCharacterId: string | null = null;
-    private tipConnectionSubscription?: Subscription;
     readonly hideFutureMailArrivalNotices = signal(this.readMailArrivalPreference());
     private mailArrivalSubscription?: Subscription;
     private partyResourceSubscription?: Subscription; private pendingPartyStateRead = false; private pendingPartyQueueRead = false;
@@ -75,11 +69,6 @@ export class PlayComponent implements OnInit, OnDestroy {
     ngOnInit() {
       void this.loginMusic.fadeOut(500); void this.browserNotifications.syncExistingSubscription(); void this.patchNotes.load();
       this.socket.connect();
-      this.tipConnectionSubscription = this.socket.onConnectionState().subscribe(state => {
-        if (state !== 'connected' || this.firstConnectionSeen) return;
-        this.firstConnectionSeen = true;
-        this.tryShowConnectionTip();
-      });
       this.party.start(); this.town.start();
       this.actions.start(this.socket,async()=>{
         const [confirmed,inventoryVersion]=await Promise.all([this.character.loadForConfirmation(),this.inventory.loadForConfirmation()]);
@@ -128,17 +117,9 @@ export class PlayComponent implements OnInit, OnDestroy {
         battle: () => (this.party.party() ? this.party.battle() : null), selfId: () => this.character.character()?.id ?? null,
         selfWeaponTypes: () => this.inventory.equipment().map((row) => String((this.catalog.item(row.itemId) as { weaponType?: string } | undefined)?.weaponType ?? '')).filter((type) => !!type),
       });
-      void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { this.tryShowConnectionTip(); void this.loadActiveGambitTitle(); });
+      void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { void this.loadActiveGambitTitle(); });
     }
-    ngOnDestroy() { this.tipConnectionSubscription?.unsubscribe(); this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.battle.unbindEvents(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
-    private tryShowConnectionTip() {
-      if (!this.firstConnectionSeen || this.connectionTip() || this.tipCharacterId) return;
-      const characterId = this.character.character()?.id;
-      if (!characterId) return;
-      const tip = this.connectionTips.takeTip(characterId);
-      if (tip) { this.tipCharacterId = characterId; this.connectionTip.set(tip); }
-    }
-    dismissConnectionTip() { const tip=this.connectionTip(); if(tip&&this.tipCharacterId)this.connectionTips.markDismissed(this.tipCharacterId,tip.id); this.connectionTip.set(null); }
+    ngOnDestroy() { this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.battle.unbindEvents(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
     async loadActiveGambitTitle() { try { const [pages, mastery] = await Promise.all([this.api.get<any[]>('/gambits').toPromise(), this.api.get<any[]>('/characters/weapon-proficiency').toPromise()]); this.gambitPages.set(pages ?? []); this.masteryRows.set(mastery ?? []) } catch { this.gambitPages.set([]); this.masteryRows.set([]) } }
     go(path: string) { void this.router.navigateByUrl(path) } goCharacter() { void this.router.navigate(['/play/character'], { queryParams: { tab: 'character' } }) } is(path: string) { return this.router.url.split('?')[0] === path }
     xpWidth() { const c = this.character.character(); return c?.xpToNext ? Math.max(0, Math.min(100, c.xp / c.xpToNext * 100)) : 0 }

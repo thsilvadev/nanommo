@@ -95,6 +95,7 @@ export class CharacterDto {
   mdefPercent!: number;
   evasion!: number;
   accuracy!: number;
+  attributeAccuracyModifiers?: { accuracyModifier: number; accuracyMultiplier: number };
   hpRegenPerTenTicks!: number;
   spRegenPerTenTicks!: number;
   criticalChance!: number;

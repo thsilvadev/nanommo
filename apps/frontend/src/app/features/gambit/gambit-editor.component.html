@@ -3,7 +3,8 @@
         <h2>Gambits</h2>
         <div class="gambit-desc">
             <small>{{locale.t('Automatic combat rules let your character act without manual commands.')}}</small>
-            <small>{{locale.t('Each line combines a condition and action; higher lines have priority.')}}</small>
+            <small>{{locale.t('Rules run from top to bottom. The first available action wins.')}}</small>
+            <small *ngIf="!tournament">{{locale.t('Use a Gambit to take potions in battle. Outside a fight, use them from the inventory.')}}</small>
             <small *ngIf="!tournament">{{locale.t('Available pages:')}} {{character.character()?.gambitPageCapacity ?? 3}}. {{locale.t('Edit lines and activate a page for combat.')}}</small>
         </div>
     </header>

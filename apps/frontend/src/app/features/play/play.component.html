@@ -19,6 +19,7 @@
       <div class="resource soul-token" [title]="localeService.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{c.soulTokens | number}}</div>
     </div>
     <div class="top-actions">
+      <button type="button" class="game-guide-link" [class.active]="is('/play/guide')" (click)="go('/play/guide')">{{localeService.t('Game guide')}}</button>
       <app-game-settings />
     </div>
   </header>
@@ -41,5 +42,4 @@
 <app-notification-messages />
 <app-item-obtained-toast />
 
-<app-connection-tip *ngIf="connectionTip() as tip" [tip]="tip" (close)="dismissConnectionTip()" />
 <app-party-invite-popup />

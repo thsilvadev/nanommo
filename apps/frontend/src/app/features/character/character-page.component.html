@@ -32,16 +32,21 @@
         </section>
         <section class="sheet-panel derived">
             <h2>Stats</h2>
-            <div class="unknown-stats"><span><b>HP</b><em>{{character.character()?.hpCurrent}} /
-                        {{character.character()?.maxHp}}</em></span><span><b>SP</b><em>{{character.character()?.spCurrent}}
-                        /
-                        {{character.character()?.maxSp}}</em></span><span><b>Attack</b><em>{{character.character()?.attack}}</em></span><span><b>Magic
-                        ATK</b><em>{{character.character()?.magicAttack}}</em></span><span><b>Defense</b><em>{{character.character()?.defense}}</em></span><span><b>MDEF</b><em>{{character.character()?.mdefPercent ?? 0}}%</em></span><span><b>Attack
-                        Speed</b><em>{{character.character()?.attackSpeed}}</em></span><span><b>Cast Time Reduction</b><em>{{character.character()?.castTimeReduction}}</em></span><span><b>Move
-                        Speed</b><em>{{moveSpeed()}}</em></span><span><b>Evasion</b><em>{{character.character()?.evasion}}</em></span><span><b>Accuracy</b><em>{{character.character()?.accuracy}}</em></span><span><b>HP
-                        Regen</b><em>{{character.character()?.hpRegenPerTenTicks}} / 10 seconds</em></span><span><b>SP
-                        Regen</b><em>{{character.character()?.spRegenPerTenTicks}} / 10
-                        seconds</em></span><span><b>Critical</b><em>{{character.character()?.criticalChance}}%</em></span>
+            <div class="unknown-stats">
+                @for (stat of statRows(); track stat.key) {
+                    <span>
+                        <b>{{locale.t(stat.label)}}</b>
+                        <em>
+                            @if (stat.resource !== undefined) { {{stat.resource}} / }
+                            {{stat.value}}{{stat.suffix}}
+                            @if (stat.change; as change) {
+                                <strong class="stat-change" [class.positive]="change.delta > 0">
+                                    → {{change.after | number:'1.0-2'}}{{stat.suffix}} ({{change.delta > 0 ? '+' : ''}}{{change.delta | number:'1.0-2'}})
+                                </strong>
+                            }
+                        </em>
+                    </span>
+                }
                 <span *ngFor="let resistance of elementalResistanceRows()" class="elemental-resistance" [attr.data-element]="resistance.element"><b>{{resistance.label}}</b><em>{{resistance.value}}%</em></span>
             </div>
         </section>

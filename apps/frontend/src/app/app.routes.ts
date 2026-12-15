@@ -17,6 +17,7 @@ export const routes: Routes = [
     path: 'play', loadComponent: () => import('./features/play/play.component').then((m) => m.PlayComponent), canActivate: [characterGuard],
     children: [
       { path: '', redirectTo: 'grind', pathMatch: 'full' },
+      { path: 'guide', loadComponent: () => import('./features/guide/guide.component').then(m => m.GuideComponent) },
       { path: 'grind', loadComponent: () => import('./features/play/grind.component').then((m) => m.GrindComponent) },
       { path: 'tournament', redirectTo: '/tournament', pathMatch: 'full' },
       { path: 'cash-shop', loadComponent: () => import('./features/cash-shop/cash-shop.component').then((m) => m.CashShopComponent) },

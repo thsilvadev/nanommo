@@ -283,3 +283,18 @@
   }
 }
 @media(max-width:899px){.zone-left{display:block;height:auto;max-height:55dvh;overflow:auto}}
+
+.game-guide-link {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: .25rem;
+  color: #dbbf8d;
+  padding: .3rem .45rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.game-guide-link:hover, .game-guide-link.active, .game-guide-link:focus-visible {
+  border-color: #8e7045;
+  background: #2a2019;
+  color: #f8e3ba;
+}

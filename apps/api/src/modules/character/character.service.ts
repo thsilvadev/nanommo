@@ -723,6 +723,10 @@ export class CharacterService {
       castTimeReduction: derived.castTimeReduction,
       evasion: derived.evasion,
       accuracy: derived.accuracy,
+      attributeAccuracyModifiers: {
+        accuracyModifier: equipment.accuracyModifier,
+        accuracyMultiplier: equipment.accuracyMultiplier,
+      },
       hpRegenPerTenTicks: derived.hpRegenPerTenTicks,
       spRegenPerTenTicks: derived.spRegenPerTenTicks,
       criticalChance: derived.critChance,

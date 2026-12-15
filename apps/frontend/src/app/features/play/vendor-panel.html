@@ -435,7 +435,7 @@
         <button *ngFor="let action of interaction.actions" type="button"
           [class.quest-action-button]="action.type==='offer'||action.type==='active'"
           [class.quest-primary-action]="action.type==='offer'||(action.type==='active' && action.interaction?.action==='turn_in')"
-          [disabled]="vendor.questBusy()" (click)="vendor.chooseQuestInteraction(action)">{{vendor.localized(action,'buttonText',action.buttonText)}} <img *ngIf="vendor.questActionHasNotification(action)" class="notification-dot" src="/assets/ui/notification_dot.png" alt="New quest"></button>
+          [disabled]="vendor.questBusy()" (click)="vendor.chooseQuestInteraction(action)">{{vendor.localized(action,'buttonText',action.buttonText)}} <small *ngIf="vendor.questActionHasNotification(action)" class="npc-new-option">{{vendor.t('New')}}</small></button>
       </div>
 
       <div class="quest-choices quest-action-choices" *ngIf="interaction.kind==='offer' && interaction.choices?.length && !interactionTyping()">
@@ -445,15 +445,15 @@
       </div>
       <div class="quest-choices" *ngIf="interaction.kind==='offer' && !interaction.choices?.length && !interactionTyping()">
         <button type="button" class="quest-action-button" [class.quest-primary-action]="interaction.acceptsQuest"
-          [disabled]="vendor.questBusy()" (click)="vendor.chooseQuestInteraction()">{{vendor.localizedInteraction(interaction,'buttonText') || interaction.buttonText}} <img *ngIf="vendor.questActionHasNotification(interaction)" class="notification-dot" src="/assets/ui/notification_dot.png" alt="New quest"></button>
+          [disabled]="vendor.questBusy()" (click)="vendor.chooseQuestInteraction()">{{vendor.localizedInteraction(interaction,'buttonText') || interaction.buttonText}} <small *ngIf="vendor.questActionHasNotification(interaction)" class="npc-new-option">{{vendor.t('New')}}</small></button>
       </div>
       <div class="quest-choices" *ngIf="interaction.kind==='active' && interaction.action==='turn_in' && !interactionTyping()">
         <button type="button" class="quest-action-button quest-primary-action"
-          [disabled]="vendor.questBusy()" (click)="vendor.chooseQuestInteraction()">{{vendor.localizedInteraction(interaction,'buttonText') || interaction.buttonText}} <img *ngIf="vendor.questActionHasNotification(interaction)" class="notification-dot" src="/assets/ui/notification_dot.png" alt="New quest"></button>
+          [disabled]="vendor.questBusy()" (click)="vendor.chooseQuestInteraction()">{{vendor.localizedInteraction(interaction,'buttonText') || interaction.buttonText}} <small *ngIf="vendor.questActionHasNotification(interaction)" class="npc-new-option">{{vendor.t('New')}}</small></button>
       </div>
       <div class="quest-choices" *ngIf="interaction.kind==='completed' && !interactionTyping()">
         <button type="button" class="npc-dialogue-button" [disabled]="vendor.questBusy()"
-          (click)="vendor.chooseQuestInteraction()">{{vendor.localizedInteraction(interaction,'buttonText') || interaction.buttonText}} <img *ngIf="vendor.questActionHasNotification(interaction)" class="notification-dot" src="/assets/ui/notification_dot.png" alt="New quest"></button>
+          (click)="vendor.chooseQuestInteraction()">{{vendor.localizedInteraction(interaction,'buttonText') || interaction.buttonText}} <small *ngIf="vendor.questActionHasNotification(interaction)" class="npc-new-option">{{vendor.t('New')}}</small></button>
       </div>
     </ng-container>
 

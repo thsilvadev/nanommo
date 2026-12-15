@@ -41,6 +41,7 @@ export interface TownSceneRuntimeHandle {
   /** Local marker for a click-to-move (`y`: the height of the level it lands on). */
   markDestination(x: number, z: number, y?: number): void;
   setSelection(target: TownPick | null): void;
+  setNewOptionNpcIds?(ids: readonly string[]): void;
   /** Smashing Spree vases to show (null fades them out). A subset of the shown set hides the missing ones. */
   setVases(vases: TownEventVase[] | null): void;
   /** Break a vase: the attacker swings, the vase shatters at contact. Returns where it stood, or null if unknown/already broken. */
