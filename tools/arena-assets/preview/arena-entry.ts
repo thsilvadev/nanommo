@@ -1,3 +1,6 @@
+import * as THREE from 'three';
+import { CLIP_SECONDS } from '../../../apps/frontend/src/app/shared/character-animation/animation-state';
+import { greatswordHilt, greatswordTip, type HeldGreatsword } from '../../../apps/frontend/src/app/shared/character-viewer/greatsword-pose';
 // Arena screenshot harness (bundled by shoot-arena.mjs): real runtime, real battle fixtures.
 import { defaultAppearance } from '@nanommo/shared';
 import { createArenaRuntime, type ArenaActorVisual, type ArenaRuntimeHandle, type ArenaView } from '../../../apps/frontend/src/app/features/play/arena/arena-runtime';
@@ -97,7 +100,7 @@ function chainInput(now: number, prev: ArenaBattle, party: ArenaTimelineInput['p
 
 let runtime: ArenaRuntimeHandle | null = null;
 /** The tournament's stadium with two teams of five: standing at the start, or closed in on each other. */
-const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean }> = {
+const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean; /** a0 frozen this far (0..1) into an Attack. */ slash?: number }> = {
   stadium: { zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_melee: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_left: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -70, pitchDeg: 14 },
@@ -107,6 +110,11 @@ const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: num
   stadium_close: { melee: true, focus: 'b3', zoom: 1, yawDeg: 20, pitchDeg: STADIUM_PITCH_DEG },
   stadium_greatsword: { focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'berserker' },
   stadium_greatsword_back: { focus: 'a0', zoom: 0.9, yawDeg: -150, pitchDeg: 10, look: 'berserker' },
+  // In the fight (everyone in the crouched combat guard), from the front and from behind.
+  stadium_greatsword_guard: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'berserker' },
+  stadium_greatsword_guard_back: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: -150, pitchDeg: 10, look: 'berserker' },
+  // The slash at the hit (18%): the blade crossing the front at mid height.
+  stadium_greatsword_slash: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'berserker', slash: 0.18 },
   stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 105_000 },
   stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 132_000 },
   stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 132_000 },
@@ -128,11 +136,27 @@ async function shootStadium(name: string): Promise<object> {
   runtime?.dispose();
   runtime = await createArenaRuntime(document.getElementById('host')!, { assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', stadium: true, onContextLost: () => undefined });
   let clock = Date.parse(startedAt) + (view.cheer ? arena.swells[0].atMs + 1500 - 2500 : view.atMs ?? 1000);
-  runtime.setSource((now) => tournamentFrame(arena, [], now));
+  runtime.setSource((now) => {
+    const frame = tournamentFrame(arena, [], now);
+    const a0 = view.slash === undefined ? null : frame.scene.frame.actors.find((a) => a.id === 'a0');
+    if (a0) a0.anim = { ...a0.anim, oneShot: { clip: 'Attack', startedAtMs: now - view.slash! * CLIP_SECONDS.Attack * 1000, speed: 1 } };
+    return frame;
+  });
   runtime.setView({ focusId: view.focus ?? null, selfId: 'a0', zoom: view.zoom, yawDeg: view.yawDeg, pitchDeg: view.pitchDeg });
   for (let i = 0; i < 25; i++) { runtime.renderOnce(clock += 100); await new Promise((r) => setTimeout(r, 120)); }
   const info = (runtime as any).renderer.info, cam = (runtime as any).camera.position;
-  return { triangles: info.render.triangles, calls: info.render.calls, camera: [cam.x, cam.y, cam.z].map((v: number) => +v.toFixed(1)), anchors: [...runtime.screenAnchors()].map(([id, a]) => `${id}:${Math.round(a.x)},${Math.round(a.y)}`).join(' ') };
+  return { ...(view.look === 'berserker' ? { a0: greatswordProbe() } : {}), triangles: info.render.triangles, calls: info.render.calls, camera: [cam.x, cam.y, cam.z].map((v: number) => +v.toFixed(1)), anchors: [...runtime.screenAnchors()].map(([id, a]) => `${id}:${Math.round(a.x)},${Math.round(a.y)}`).join(' ') };
+}
+/** a0's greatsword hold in the arena (body space): off hand's palm to its spot on the hilt, the main hand, the tip. */
+function greatswordProbe(): object {
+  const character = (runtime as any).views.get('a0')?.posable?.character;
+  const held: HeldGreatsword | null = character?.greatsword, bones: Map<string, THREE.Bone> | null = character?.skeletonBones, root: THREE.Object3D | undefined = character?.gearBody?.root;
+  if (!held || !bones || !root) return { held: !!held, bones: !!bones, root: !!root };
+  root.updateMatrixWorld(true);
+  const r = (v: THREE.Vector3) => root.worldToLocal(v.clone()).toArray().map((x) => +x.toFixed(3));
+  const { hilt, offPalm } = greatswordHilt(bones, held);
+  const hand = new THREE.Vector3().setFromMatrixPosition(bones.get(held.side === 'right' ? 'hand_r' : 'hand_l')!.matrixWorld);
+  return { side: held.side, hand: r(hand), offGap: offPalm ? +offPalm.distanceTo(hilt).toFixed(3) : null, tip: r(greatswordTip(bones, held)), pelvis: r(new THREE.Vector3().setFromMatrixPosition(bones.get('pelvis')!.matrixWorld)) };
 }
 (window as any).shoot = async (name: string) => {
   if (name === 'face') return shootFace();

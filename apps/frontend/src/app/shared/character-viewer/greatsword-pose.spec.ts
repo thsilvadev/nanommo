@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { greatswordKeys, groundBlade } from './greatsword-pose';
+import { GREATSWORD_HOLDS, greatswordKeys, groundBlade } from './greatsword-pose';
 
 const BODY = { hipY: 0.95, chestY: 1.3, headY: 1.62, hipX: 0.1 };
 
@@ -36,6 +36,36 @@ describe('greatswordKeys', () => {
     expect(end.hand.distanceTo(hold.hand)).toBeLessThan(1e-6);
     expect(end.blade.distanceTo(hold.blade)).toBeLessThan(1e-6);
     for (let p = 0; p <= 1; p += 0.05) expect(greatswordKeys('right', p, BODY).blade.length()).toBeCloseTo(1, 5);
+  });
+});
+
+describe('the slash', () => {
+  // The sword may only slow down at the start, at the top (the held follow-through) and at the end.
+  it('holds still only in GREATSWORD_HOLDS', () => {
+    expect(GREATSWORD_HOLDS).toEqual([[0, 0.02], [0.32, 0.55], [0.97, 1]]);
+  });
+
+  for (const side of ['right', 'left'] as const) {
+    it(`never stops mid-swing (${side}-handed): the hand keeps at least 25% of the stretch's mean speed`, () => {
+      for (const [from, to] of [[0.03, 0.31], [0.56, 0.96]]) {
+        const dp = 0.005;
+        const speeds: number[] = [];
+        for (let p = from; p < to - 1e-9; p += dp) {
+          speeds.push(greatswordKeys(side, p + dp, BODY).hand.distanceTo(greatswordKeys(side, p, BODY).hand) / dp);
+        }
+        const mean = speeds.reduce((a, b) => a + b, 0) / speeds.length;
+        const slowest = Math.min(...speeds);
+        expect(slowest).withContext(`${from}..${to}: slowest ${slowest.toFixed(3)} vs mean ${mean.toFixed(3)} m/slash`).toBeGreaterThanOrEqual(0.25 * mean);
+      }
+    });
+  }
+
+  it('turns the torso towards the scabbard at rest, and holds the blade back and out (|x| ≥ |z|)', () => {
+    const right = greatswordKeys('right', null, BODY);
+    expect(right.twist).toBeGreaterThan(0.2); // towards +X, the right-hander's left hip
+    expect(Math.abs(right.blade.x)).toBeGreaterThanOrEqual(Math.abs(right.blade.z));
+    expect(right.hand.x).toBeGreaterThanOrEqual(BODY.hipX + 0.1 - 1e-9);
+    expect(greatswordKeys('left', null, BODY).twist).toBeCloseTo(-right.twist, 6);
   });
 });
 

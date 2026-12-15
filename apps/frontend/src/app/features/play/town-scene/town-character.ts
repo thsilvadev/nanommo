@@ -549,6 +549,7 @@ export class TownCharacter {
     this.greatsword = greatsword && gear ? {
       side: greatsword.side,
       grip: gripMatrix(template.fists[greatsword.side], 'greatsword'),
+      offGrip: gripMatrix(template.fists[greatsword.side === 'right' ? 'left' : 'right'], 'greatsword'),
       length: itemLength(gear.rigid.get(greatsword.visual)!),
       offHandFree: !plan!.weapons.some((w) => w.side !== greatsword.side),
     } : null;

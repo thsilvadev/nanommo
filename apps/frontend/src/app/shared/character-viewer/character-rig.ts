@@ -16,7 +16,7 @@ import { MIRRORED_CLIPS, SKIN_TEXTURE_SIZE, type BodyAsset } from './body-asset'
 import { CharacterAssetCache } from './character-asset-cache';
 import { gripMatrix } from './grip';
 import { BowShotState, poseBowShot } from './bow-shot';
-import { GreatswordState, greatswordHoldWeight, greatswordTip, itemLength, poseGreatsword, type HeldGreatsword } from './greatsword-pose';
+import { GreatswordState, greatswordHilt, greatswordHoldWeight, greatswordTip, itemLength, poseGreatsword, type HeldGreatsword } from './greatsword-pose';
 import { visibleBodyGeometry } from './gear-regions';
 import { gearMaterial, gearMesh, mergedGearGeometry, planBands, planGear, type GearPlan } from './gear-merge';
 import type { LoadedGear } from './gear-manifest';
@@ -169,6 +169,14 @@ export class CharacterRig implements CharacterRigHandle {
     if (!body || !this.greatsword) return null;
     body.root.updateMatrixWorld(true);
     return body.root.worldToLocal(greatswordTip(body.bones, this.greatsword)).toArray() as [number, number, number];
+  }
+  greatswordHilt(): { grip: [number, number, number]; hilt: [number, number, number]; offPalm: [number, number, number] | null } | null {
+    const body = this.current;
+    if (!body || !this.greatsword) return null;
+    body.root.updateMatrixWorld(true);
+    const { grip, hilt, offPalm } = greatswordHilt(body.bones, this.greatsword);
+    const inBody = (p: THREE.Vector3) => body.root.worldToLocal(p).toArray() as [number, number, number];
+    return { grip: inBody(grip), hilt: inBody(hilt), offPalm: offPalm ? inBody(offPalm) : null };
   }
   gearVertexCount(): number {
     const gear = this.current?.body.parent?.getObjectByName('Gear') as THREE.SkinnedMesh | undefined;
@@ -607,7 +615,8 @@ export class CharacterRig implements CharacterRigHandle {
       if (type === 'bow') this.bow = { side, item };
       if (type === 'greatsword') {
         item.updateMatrix();
-        this.greatsword = { side, grip: item.matrix.clone(), length: itemLength(item), offHandFree: !hands[side === 'right' ? 'left' : 'right'] };
+        const other = side === 'right' ? 'left' : 'right';
+        this.greatsword = { side, grip: item.matrix.clone(), offGrip: gripMatrix(body.fists[other], 'greatsword'), length: itemLength(item), offHandFree: !hands[other] };
       }
     });
   }

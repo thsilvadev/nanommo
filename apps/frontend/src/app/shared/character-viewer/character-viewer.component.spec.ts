@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import * as THREE from 'three';
 import { APPEARANCE_TRAITS, defaultAppearance, type AppearanceCatalog, type HandWeaponType } from '@nanommo/shared';
 import { CHARACTER_VIEWER_ENV, CharacterViewerComponent, type CharacterViewerEnv } from './character-viewer.component';
 import type { CharacterRigHandle } from './character-viewer.types';
@@ -240,6 +241,78 @@ describe('CharacterViewerComponent', () => {
       expect(gap(leftIdle.r, leftIdle.l)).toBeLessThan(0.2);
       expect(leftIdle.tip[1]).toBeLessThan(0.15);
     });
+
+    /** Closest distance between segments ab and cd. */
+    function segmentGap(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3): number {
+      let best = Infinity;
+      const p = new THREE.Vector3(), q = new THREE.Vector3();
+      const ab = new THREE.Line3(a, b), cd = new THREE.Line3(c, d);
+      for (let i = 0; i <= 200; i++) {
+        ab.at(i / 200, p);
+        cd.closestPointToPoint(p, true, q);
+        best = Math.min(best, p.distanceTo(q));
+      }
+      return best;
+    }
+
+    /** The hold measured on the real rig (body space: +Z forward, +Y up, the character's left is +X). */
+    function measureHold(rig: CharacterRigHandle, side: 'right' | 'left') {
+      const s = side === 'right' ? 'r' : 'l', o = s === 'r' ? 'l' : 'r', out = side === 'right' ? -1 : 1;
+      const at = (name: string) => new THREE.Vector3(...rig.bonePosition(name));
+      const hold = rig.greatswordHilt()!;
+      const grip = new THREE.Vector3(...hold.grip), hilt = new THREE.Vector3(...hold.hilt);
+      const tip = new THREE.Vector3(...rig.greatswordTip()!);
+      const hand = at(`hand_${s}`), pelvis = at('pelvis'), chest = at('spine_03');
+      const axis = pelvis.clone().lerp(chest, (hand.y - pelvis.y) / (chest.y - pelvis.y));
+      const yaw = (v: THREE.Vector3) => Math.atan2(-v.z, v.x);
+      const shoulders = at('upperarm_l').sub(at('upperarm_r')), hips = at('thigh_l').sub(at('thigh_r'));
+      const twistDeg = THREE.MathUtils.radToDeg(yaw(shoulders) - yaw(hips)) * -out;
+      const legGap = Math.min(...(['l', 'r'] as const).map((leg) => segmentGap(grip, tip, at(`thigh_${leg}`), at(`calf_${leg}`))));
+      return {
+        fromAxis: Math.hypot(hand.x - axis.x, hand.z - axis.z),
+        // In front of the scabbard-side thigh, on its side of the body.
+        frontOfThigh: hand.z - at(`thigh_${o}`).z,
+        scabbardSide: -out * hand.x,
+        // The free hand's palm (not its wrist) on the hilt.
+        offHandGap: new THREE.Vector3(...hold.offPalm!).distanceTo(hilt),
+        twistDeg, legGap, tipY: tip.y,
+      };
+    }
+
+    for (const side of ['right', 'left'] as const) {
+      it(`holds a greatsword at the hip with both hands, torso turned, blade clear of the thighs (${side}-handed)`, async () => {
+        const created = await create({}, { dominantHand: side, mainHandType: 'greatsword', equipment: { mainHand: 'equip_greatsword_t1' } });
+        fixture = created.fixture;
+        await settle(fixture, created.events);
+        const rig = fixture.componentInstance.rig()!;
+        let now = 5_000_000;
+        let state: AnimationState = { base: 'Idle' };
+        rig.setAnimation(() => state, () => now);
+        const sample = (next: AnimationState) => {
+          state = next;
+          for (let i = 0; i < 3; i++) { now += 2000; rig.renderNow(); }
+          return measureHold(rig, side);
+        };
+        const walkMs = (rig as unknown as { current: { actions: Map<string, THREE.AnimationAction> } }).current.actions.get('Walk')!.getClip().duration * 1000;
+        const poses: Array<[string, AnimationState]> = [
+          ['Idle', { base: 'Idle' }], ['CombatIdle', { base: 'CombatIdle' }],
+          ...[0, 1, 2, 3].map((k): [string, AnimationState] => [`Walk ${k}/4`, { base: 'Walk', loopOffsetMs: (k * walkMs) / 4 }]),
+        ];
+        for (const [name, pose] of poses) {
+          const m = sample(pose);
+          const says = (what: string) => `${name}: ${what} ${JSON.stringify(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, +v.toFixed(3)])))}`;
+          expect(m.legGap).withContext(says('blade clear of the thighs')).toBeGreaterThanOrEqual(0.06);
+          expect(m.tipY).withContext(says('tip on the ground')).toBeLessThan(0.08);
+          if (name.startsWith('Walk')) continue;
+          expect(m.fromAxis).withContext(says('hand out of the belly')).toBeGreaterThanOrEqual(0.12);
+          expect(m.frontOfThigh).withContext(says('hand in front of the thigh')).toBeGreaterThan(0);
+          expect(m.scabbardSide).withContext(says('hand on the scabbard side')).toBeGreaterThan(0);
+          expect(m.offHandGap).withContext(says('off hand on the hilt')).toBeLessThan(0.05);
+          expect(m.twistDeg).withContext(says('torso turned to the scabbard')).toBeGreaterThanOrEqual(10);
+          expect(m.twistDeg).withContext(says('torso turned to the scabbard')).toBeLessThanOrEqual(25);
+        }
+      });
+    }
 
     it('mirrors the sword swing (and guard and cast) for a left-handed character', async () => {
       const created = await create({}, { mainHandType: 'sword', dominantHand: 'right' });
