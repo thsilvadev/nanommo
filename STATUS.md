@@ -1,3 +1,13 @@
+### Espetáculo do torneio, pacote C (parte 1): câmera dirigida e noite com tochas — 2026-12-15
+
+Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-C1-camera-night.md`.
+
+- **Câmera automática do torneio:** além de seguir o dano, agora alterna plano aberto e giros lentos, fecha em críticos, abates (corte seco) e magias de suporte, e pega Fire Blast/Heavy Swing de ângulo baixo. Mínimo de 3 s entre cortes, no máximo um close a cada 6 s; todos os espectadores veem os mesmos planos. Girar ou dar zoom pausa o diretor por 10 s; o modo seguir continua igual. Quem pediu menos movimento ao sistema não recebe giros.
+- **Dia e noite:** aos 90 s de batalha o sol começa a se pôr; aos 120 s é noite e as 8 tochas novas (4 cantos do ringue, 2 na borda do fundo, 2 no portão) acendem uma a uma, com 4 luzes quentes nos cantos.
+- **Falas (balões):** rascunho da tabela em `docs/superpowers/specs/2026-12-15-speech-lines-draft.md`, aguardando aprovação; ainda não implementado.
+
+Validação: Karma `arena/**` e `tournament/*` 288/294 (6 skip que já existiam), com specs novas `stadium-daylight` (4), `stadium-director` (8) e 2 casos novos em `tournament-stadium`; build de produção ok. **Sem olhar no jogo** (Docker parado): ângulos, cores da noite e posição das tochas só verificados por specs.
+
 ### Espetáculo do torneio, pacotes A e B: bots com skills, fade, 200 s, apostadores, ST no cabeçalho, Blink Strike e casts interrompíveis — 2026-12-15
 
 Branch `worktree-tournament-spectacle-design`, saída da `develop`, mesclada na `develop` local (sem push). Design: `docs/superpowers/specs/2026-12-15-tournament-spectacle-design.md`; planos em `docs/superpowers/plans/2026-12-15-spectacle-{A-fixes-betting,B-combat-rules}.md`.

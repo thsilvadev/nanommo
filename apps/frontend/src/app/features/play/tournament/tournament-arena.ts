@@ -67,7 +67,7 @@ export function tournamentFrame(arena: TournamentArena, events: ArenaEvent[], no
   const frame = projectArenaBattle(arena.battle, nowMs);
   frame.feedback = frame.feedback.filter(feedback => feedback.atMs > feedbackAfter);
   return {
-    region: 'green_grounds', visuals: arena.visuals,
+    region: 'green_grounds', visuals: arena.visuals, battleElapsedMs: Math.max(0, nowMs - arena.battle.startAtMs),
     scene: { phase: 'battle', battleId: arena.battle.id, scroll: 0, fade: 0, hud: true, origin: 0, frame },
   };
 }
