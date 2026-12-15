@@ -32,7 +32,7 @@ import { tournamentTeamName } from './tournament-team-name';
         <figcaption>
           <span class="showcase-team">{{ teamName(s.fighter.team) }}</span>
           <strong class="showcase-name" [class.bot]="s.fighter.kind === 'bot'">{{ s.fighter.name }}</strong>
-          @if (s.loadout.weapon) { <img class="showcase-weapon" [src]="weaponIcon(s.loadout.weapon)" [alt]="s.loadout.weapon"> }
+          <img class="showcase-weapon" [src]="weaponIcon(s.loadout.weapon ?? 'unarmed')" [alt]="s.loadout.weapon ?? 'unarmed'">
           <span class="showcase-count">{{ s.index + 1 }}/{{ s.count }}</span>
         </figcaption>
       </figure>

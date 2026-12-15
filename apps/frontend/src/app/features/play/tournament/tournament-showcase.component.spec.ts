@@ -9,7 +9,7 @@ const look = { appearance: defaultAppearance(), sex: 'male', heightCm: 180, domi
 const roster = COLORS.flatMap((team) => [0, 1, 2, 3, 4].map((i) => ({ id: `${team}-${i}`, name: `${team} ${i}`, team, main: ['bow'], look })));
 
 describe('TournamentShowcaseComponent', () => {
-  async function render(side: 'left' | 'right', secondsLeft: number) {
+  async function render(side: 'left' | 'right', secondsLeft: number, fighters: any[] = roster) {
     await TestBed.configureTestingModule({
       imports: [TournamentShowcaseComponent],
       providers: [
@@ -20,7 +20,7 @@ describe('TournamentShowcaseComponent', () => {
     const fixture = TestBed.createComponent(TournamentShowcaseComponent);
     const now = 9_000_000;
     fixture.componentRef.setInput('side', side);
-    fixture.componentRef.setInput('roster', roster);
+    fixture.componentRef.setInput('roster', fighters);
     fixture.componentRef.setInput('colors', COLORS);
     fixture.componentRef.setInput('deadline', new Date(now + secondsLeft * 1000).toISOString());
     fixture.componentRef.setInput('clock', () => now);
@@ -40,5 +40,11 @@ describe('TournamentShowcaseComponent', () => {
     const right = await render('right', 200);
     expect(right.querySelector('.showcase-name')?.textContent).toContain('purple 0');
     expect(right.querySelector('.showcase-weapon')?.getAttribute('src')).toContain('bow');
+  });
+
+  it('shows the clenched-fist icon for a fighter with no weapon', async () => {
+    const bare = roster.map((fighter) => ({ ...fighter, main: [] }));
+    const right = await render('right', 200, bare);
+    expect(right.querySelector('.showcase-weapon')?.getAttribute('src')).toContain('unarmed');
   });
 });
