@@ -394,7 +394,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const courtesy = fighter ? fighter.courtesy : saved?.courtesy ?? DEFAULT_COURTESY;
       const diet = fighter?.diet ?? saved?.diet ?? defaultCourtesyDiet(this.data);
       return {
-        saved: !!saved, gear, courtesy, diet, options,
+        now, saved: !!saved, gear, courtesy, diet, options,
         foods: tournamentFoods(this.data).map(item => item.id),
         gambits: fighter?.locked ? fighter.gambits : page?.lines ?? DEFAULT_TOURNAMENT_GAMBITS,
         preparation: fighter ? { tournamentId: cup!.id, deadline: cup!.deadline, locked: fighter.locked, mastery: fighter.mastery,

@@ -87,3 +87,31 @@ input { width:85px; }
   .match { padding:5px; font-size:12px; }
   .team-tab { padding:5px 7px; }
 }
+
+/* Tabs: Live tournament, Build setup, Rankings. */
+.tabs { grid-column:1 / -1; display:flex; gap:4px; justify-self:center; margin-bottom:6px; }
+.tabs button { position:relative; padding:5px 12px; background:#211a13; border-color:#6d5638; color:#d8c59f; }
+.tabs button[aria-selected=true] { background:#4e3820; border-color:#e0b66b; color:#ffe7b5; }
+.pending-dot { position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:#f0b54a; box-shadow:0 0 6px #f0b54a; }
+.tab-page { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding-top:4px; }
+
+/* Wagers: centred under the bracket before the battle, and centred with the ledger after it. */
+.match.wagers-center { position:static; width:min(560px, 100%); max-height:none; grid-template-columns:1fr 1fr; align-items:start; }
+.match.wagers-center > h3, .match.wagers-center > .balance, .match.wagers-center > p, .match.wagers-center > .bet-controls { grid-column:1 / -1; }
+.match.wagers-center .bet-controls { grid-template-columns:auto 1fr 1fr; align-items:end; }
+.match.result-center { left:50%; bottom:calc(var(--chat-height) + 2 * var(--inset)); transform:translateX(-50%); width:min(460px, calc(100% - 2 * var(--inset))); max-height:calc(100% - var(--chat-height) - 4 * var(--inset)); }
+.house { color:#c9b78f; font-style:italic; }
+.ledger { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.ledger th { text-align:left; color:#cdb68b; font-weight:600; border-bottom:1px solid #5a4730; padding:2px 4px; }
+.ledger td { padding:2px 4px; border-inline-start:3px solid transparent; }
+.ledger td:first-child { border-inline-start-color:var(--team); }
+.ledger tr.house td:first-child { font-style:italic; color:#c9b78f; }
+.ledger .gain { color:#9fe08e; }
+.ledger .loss { color:#ff9f8f; }
+
+/* Preparation: every team with live builds (allies) and padlocks. */
+.prep-note { margin:0 0 8px; color:#e9c77d; }
+.prep-note .link { background:none; border:none; color:#ffd88f; text-decoration:underline; padding:0 4px; }
+.prep-teams { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap:8px; }
+.prep-team { margin:0; }
+.prep-team h3 { color:var(--team); }
