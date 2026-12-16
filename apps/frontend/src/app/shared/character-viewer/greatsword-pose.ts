@@ -24,6 +24,8 @@ export interface HeldGreatsword {
   length: number;
   /** False when the off hand holds its own item (shield, rune): it is left alone. */
   offHandFree: boolean;
+  /** Finger rotations of the closed fist (bone name → local rotation): the hands close on the hilt. */
+  fist?: Map<string, THREE.Quaternion>;
 }
 
 /** Targets in body space (+Z forward, +Y up, the character's right is −X). */
@@ -35,6 +37,8 @@ export interface GreatswordKeys {
   twist: number;
   /** How much the blade is pitched so its tip rests on the ground (0..1). */
   grounded: number;
+  /** Where the back of the hands (the knuckles) face, before it is squared to the blade. */
+  knuckles: THREE.Vector3;
 }
 
 export interface BodyMeasures { hipY: number; chestY: number; headY: number; hipX: number }
@@ -52,22 +56,23 @@ const SPINE_SHARE: ReadonlyArray<[string, number]> = [['spine_01', 0.25], ['spin
  * A key of the slash. `rest` keys are where the sword stands still (velocity zero, inside a hold);
  * through the others it keeps moving (Catmull-Rom tangents, timed by `at`).
  */
-interface Key { at: number; rest?: boolean; hand: (b: BodyMeasures, out: number) => THREE.Vector3; blade: (out: number) => THREE.Vector3; twist: (out: number) => number; grounded: number }
+interface Key { at: number; rest?: boolean; hand: (b: BodyMeasures, out: number) => THREE.Vector3; blade: (out: number) => THREE.Vector3; knuckles: (out: number) => THREE.Vector3; twist: (out: number) => number; grounded: number }
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-// `out` is the dominant side's sign on X (−1 for a right-hander); the hold is on the other side (the scabbard's).
-// At rest: the grip beside the scabbard hip, in front of the thigh; the blade back and out (|x| ≥ |z|) to the ground;
-// the torso turned towards it, which also brings the off hand to the hilt without crossing the belly.
-const HOLD: Key = { at: 0, rest: true, hand: (b, out) => v(-out * (b.hipX + 0.13), b.hipY - 0.02, 0.21), blade: (out) => v(-out * 0.72, -0.5, -0.48), twist: (out) => -out * 0.3, grounded: 1 };
-const TOP: Key = { at: 0.34, rest: true, hand: (b, out) => v(out * 0.28, b.headY + 0.02, 0.18), blade: (out) => v(out * 0.55, 0.8, -0.15), twist: (out) => out * 0.3, grounded: 0 };
+// `out` is the dominant side's sign on X (−1 for a right-hander).
+// At rest, a low guard in front: the grip before the belly, a little towards the off side; the blade forward,
+// down and out to that side with its tip on the ground. The pommel then points back towards the body, so the off
+// hand closes on it just under the dominant one, without the arms crossing; the backs of the hands face up and out.
+const HOLD: Key = { at: 0, rest: true, hand: (b, out) => v(out * 0.02, b.hipY + 0.22, 0.2), blade: (out) => v(-out * 0.32, -0.55, 0.78), knuckles: (out) => v(out * 0.35, 0.7, 0.6), twist: (out) => -out * 0.12, grounded: 1 };
+const TOP: Key = { at: 0.34, rest: true, hand: (b, out) => v(out * 0.36, b.headY - 0.04, 0.32), blade: (out) => v(out * 0.5, 0.78, -0.35), knuckles: (out) => v(out * 0.55, 0.1, 0.85), twist: (out) => out * 0.3, grounded: 0 };
 const KEYS: Key[] = [
   HOLD,
   // The blow: the blade crosses the front at mid height (the hit is at the start of the swing).
-  { at: 0.18, hand: (b) => v(0, b.chestY - 0.22, 0.42), blade: (out) => v(out * 0.25, 0.15, 0.95), twist: () => 0, grounded: 0 },
+  { at: 0.18, hand: (b) => v(0, b.chestY - 0.22, 0.42), blade: (out) => v(out * 0.25, 0.15, 0.95), knuckles: (out) => v(out * 0.3, 1, 0), twist: () => 0, grounded: 0 },
   // Follow-through: high on the dominant side, blade up, held there.
   TOP,
   { ...TOP, at: 0.53 },
-  // Down in front, then trailing back to the hip.
-  { at: 0.78, hand: (b, out) => v(-out * 0.05, b.chestY - 0.12, 0.3), blade: () => v(0, -0.2, 0.98), twist: () => 0, grounded: 0 },
+  // Down in front, then back to the guard.
+  { at: 0.78, hand: (b, out) => v(-out * 0.05, b.chestY - 0.12, 0.3), blade: () => v(0, -0.2, 0.98), knuckles: (out) => v(out * 0.25, 1, 0.1), twist: () => 0, grounded: 0 },
   { ...HOLD, at: 1 },
 ];
 
@@ -91,7 +96,7 @@ function spline(values: number[], p: number): number {
 export function greatswordKeys(side: 'right' | 'left', slash: number | null, body: BodyMeasures): GreatswordKeys {
   const out = side === 'right' ? -1 : 1;
   const p = slash === null ? 0 : Math.max(0, Math.min(1, slash));
-  const hands = KEYS.map((k) => k.hand(body, out)), blades = KEYS.map((k) => k.blade(out).normalize());
+  const hands = KEYS.map((k) => k.hand(body, out)), blades = KEYS.map((k) => k.blade(out).normalize()), knuckles = KEYS.map((k) => k.knuckles(out).normalize());
   const curve = (pick: (i: number) => number) => spline(KEYS.map((_, i) => pick(i)), p);
   const blade = v(curve((i) => blades[i].x), curve((i) => blades[i].y), curve((i) => blades[i].z));
   if (blade.lengthSq() < 1e-8) blade.copy(blades[0]);
@@ -100,6 +105,7 @@ export function greatswordKeys(side: 'right' | 'left', slash: number | null, bod
     blade: blade.normalize(),
     twist: curve((i) => KEYS[i].twist(out)),
     grounded: Math.max(0, Math.min(1, curve((i) => KEYS[i].grounded))),
+    knuckles: v(curve((i) => knuckles[i].x), curve((i) => knuckles[i].y), curve((i) => knuckles[i].z)),
   };
 }
 
@@ -141,6 +147,14 @@ export function poseGreatsword(state: GreatswordState, bones: Map<string, THREE.
     const bone = bones.get(name)!;
     state.restoreList.push([bone, bone.quaternion.clone()]);
   }
+  // Both hands close on the hilt (the combat clips open them): the fingers take the closed fist's rotations.
+  const closing = held.offHandFree ? [side, other] : [side];
+  for (const [name, fist] of held.fist ?? []) {
+    const bone = bones.get(name);
+    if (!bone || !closing.includes(name.slice(-1))) continue;
+    state.restoreList.push([bone, bone.quaternion.clone()]);
+    bone.quaternion.slerp(fist, weight);
+  }
   root.updateMatrixWorld(true);
   const local = (name: string) => root.worldToLocal(worldPosition(bones.get(name)!));
   const toWorld = (p: THREE.Vector3) => root.localToWorld(p.clone());
@@ -176,10 +190,9 @@ export function poseGreatsword(state: GreatswordState, bones: Map<string, THREE.
     hand.updateMatrixWorld(true);
     const gripLocal = root.worldToLocal(gripAt.clone().applyMatrix4(hand.matrixWorld));
     blade = keys.grounded > 0 ? keys.blade.clone().lerp(groundBlade(gripLocal, keys.blade, held.length), keys.grounded).normalize() : keys.blade;
-    const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
-    const current = new THREE.Vector3(0, 1, 0).applyQuaternion(gripQuat).applyQuaternion(handWorld).normalize();
-    const wanted = blade.clone().applyQuaternion(rootQuat).normalize();
-    orientBone(hand, new THREE.Quaternion().setFromUnitVectors(current, wanted).multiply(handWorld), weight);
+    // The whole hand is turned, not only aimed: the blade along the item's +Y and the backs of the fingers
+    // (the item's −Z, away from the palm) towards `knuckles`, so the wrist never rolls the palm upwards.
+    orientBone(hand, itemFrame(blade.clone().applyQuaternion(rootQuat), keys.knuckles.clone().applyQuaternion(rootQuat)).multiply(gripQuat.clone().invert()), weight);
   }
 
   if (!held.offHandFree) return;
@@ -196,8 +209,21 @@ export function poseGreatsword(state: GreatswordState, bones: Map<string, THREE.
   }
   const turned = hand.getWorldQuaternion(new THREE.Quaternion()).multiply(gripQuat).multiply(new THREE.Quaternion().setFromRotationMatrix(held.offGrip).invert());
   const palm = new THREE.Vector3().setFromMatrixPosition(held.offGrip).multiply(offHand.getWorldScale(new THREE.Vector3())).applyQuaternion(turned);
-  twoBoneIk(bones, other, hilt.clone().sub(palm), pole, weight);
-  orientBone(offHand, turned, weight);
+  // Twice: turning the hand after the IK shifts the wrist a little.
+  for (let pass = 0; pass < 2; pass++) {
+    twoBoneIk(bones, other, hilt.clone().sub(palm), pole, weight);
+    orientBone(offHand, turned, weight);
+  }
+}
+
+/** World rotation of the item: +Y along `blade`, −Z (the back of the hand) towards `knuckles` squared to the blade. */
+export function itemFrame(blade: THREE.Vector3, knuckles: THREE.Vector3): THREE.Quaternion {
+  const y = blade.clone().normalize();
+  const z = knuckles.clone().negate().addScaledVector(y, knuckles.dot(y));
+  if (z.lengthSq() < 1e-8) z.set(0, 0, 1).addScaledVector(y, -y.z);
+  z.normalize();
+  const x = new THREE.Vector3().crossVectors(y, z);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
 /** Where the blade's tip is (world space), for tests and the arena's effects. */
@@ -218,6 +244,13 @@ export function greatswordHilt(bones: Map<string, THREE.Bone>, held: HeldGreatsw
   const blade = greatswordTip(bones, held).sub(grip).normalize();
   const offPalm = held.offHandFree ? new THREE.Vector3().setFromMatrixPosition(held.offGrip ?? new THREE.Matrix4()).applyMatrix4(offHand.matrixWorld) : null;
   return { grip, hilt: grip.clone().addScaledVector(blade, -OFF_HAND_SPACING_M), offPalm };
+}
+
+/** Where the back of the sword hand faces (world space, unit): the item's −Z. */
+export function greatswordBackOfHand(bones: Map<string, THREE.Bone>, held: HeldGreatsword): THREE.Vector3 {
+  const hand = bones.get(held.side === 'right' ? 'hand_r' : 'hand_l')!;
+  const item = hand.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromRotationMatrix(held.grip));
+  return new THREE.Vector3(0, 0, -1).applyQuaternion(item).normalize();
 }
 
 /** How much the hold applies in a pose: none while dead, stunned, kneeling, gathering or dancing; lowered by a flinch. */

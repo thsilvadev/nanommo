@@ -35,8 +35,13 @@
   @if (sub === 'gear') {
 
   <aside class="gear-rules">
-    <strong>{{locale.t('Equipment and the attribute draw')}}</strong>
-    <p>{{locale.t('Rolled equipment attributes reserve points from the draw. The remaining points are distributed at random. Direct equipment stats such as ATK and DEF do not apply.')}}</p>
+    <strong>{{locale.t('How your tournament fighter is built')}}</strong>
+    <ul>
+      <li>{{locale.t('Your character is taken to level 99 for the tournament, whatever their current level.')}}</li>
+      <li>{{locale.t('Attributes are drawn at random for every tournament: 490 points spread over STR, AGI, DEX, VIT, INT and LUK.')}}</li>
+      <li>{{locale.t('Rolled equipment attributes reserve points from the draw. The remaining points are distributed at random. Direct equipment stats such as ATK and DEF do not apply.')}}</li>
+      <li>{{locale.t('Weapon skills come from your Grind Mastery; in battle the fighter follows the tournament Gambit page.')}}</li>
+    </ul>
     <small>{{locale.t('+20 STR reserves 20 points for Strength from the draw pool.')}}</small>
   </aside>
   <div class="equipment-setup">

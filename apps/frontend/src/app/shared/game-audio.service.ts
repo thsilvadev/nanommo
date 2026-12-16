@@ -384,11 +384,12 @@ export class GameAudioService {
     this.crowdBed = null;
   }
 
-  /** A reaction of the stands: a cheer on a critical hit, a roar at a kill, a gasp at an area attack, a team cheer. */
-  playCrowd(cue: 'crit' | 'ko' | 'aoe' | 'swell'): void {
+  /** A reaction of the stands: a cheer on a critical hit, a roar at a kill, a gasp at an area attack, a team cheer, applause at the result. */
+  playCrowd(cue: 'crit' | 'ko' | 'aoe' | 'swell' | 'applause'): void {
     if (!this.tournamentActive) return;
     const take = Math.random() < 0.5 ? 'a' : 'b';
-    const name: CrowdSoundName = cue === 'aoe' ? 'crowd_aoe' : `crowd_${cue}_${take}`;
+    // `ko_b` is the applause take (CREDITS.md: "Applause in a large hall").
+    const name: CrowdSoundName = cue === 'aoe' ? 'crowd_aoe' : cue === 'applause' ? 'crowd_ko_b' : `crowd_${cue}_${take}`;
     this.playAt(name, { volume: cue === 'swell' ? 0.7 : 0.8, rate: 1 });
   }
 

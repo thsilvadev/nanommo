@@ -1,3 +1,30 @@
+### Greatsword: punhos fechados no cabo, giro do pulso controlado, guarda baixa à frente — 2026-12-16
+
+Branch `worktree-tournament-tweaks` (depois de `928738a4`). Origem: gravação de tela de 16/12 01:34 (mãos em concha com as palmas para cima, braços cruzados, dedos abertos).
+
+- **Causas:** (1) a mão era girada com `setFromUnitVectors`, que só aponta a lâmina e deixa solto o giro em torno do cabo; a palma acabava para cima. (2) O `CombatIdle` abre os dedos. (3) No descanso no quadril oposto com a lâmina para trás, o pomo apontava para a frente e a mão de apoio cruzava na frente da dominante. (4) Os alvos ficavam fora do alcance dos braços (alcance 0,495, alvos 0,53–0,60): braços travados retos e a mão de apoio a 6–13 cm do cabo no `Idle`.
+- **Correção (`greatsword-pose.ts`):** orientação completa da mão (`itemFrame`: lâmina no +Y do item, costas da mão no −Z, apontando para `knuckles`, uma chave por quadro do golpe); os dedos das duas mãos fecham com as rotações do punho do `Idle` (`BodyAsset.fistPose`, `HeldGreatsword.fist`); guarda baixa à frente (cabo diante do cinto, lâmina para frente, para baixo e para o lado da mão de apoio, ponta no chão), dentro do alcance; IK da mão de apoio em duas passadas; o alto do golpe saiu da frente do rosto. Novo `greatswordBackOfHand()` no rig para os testes.
+- **Validação:**
+  - screenshots com `tools/character-assets/preview/shoot.mjs` (Idle e CombatIdle em 4 ângulos, closes das mãos, o golpe em 8 pontos, greatswords t1–t3, corpos masculino e feminino) e `tools/arena-assets/preview/shoot-arena.mjs` (`stadium_greatsword*`, `offGap` 0);
+  - `ng test` em character-viewer, character-animation, play/arena e play/tournament: 495/495, com um karma temporário de ChromeHeadless + swiftshader (o launcher padrão não cria contexto WebGL e os specs do viewer falham por isso); specs da pose reescritos para a guarda nova;
+  - `tsc -p tsconfig.spec.json` sem erros.
+- `cloudai-x/threejs-skills` (MIT) foi lido: a skill de animação só cobre prender a arma ao osso, sem IK nem empunhadura; não foi instalado.
+
+### Ajustes do torneio: tempos, Build Setup, resultado sobre a arena, time preto — 2026-12-16
+
+Branch `worktree-tournament-tweaks`, saída da `develop` em `9667a05a`.
+
+- **Tempos (API, `tournament.service.ts`):** apostas 55 s (`TOURNAMENT_BETTING_MS`, antes 60 s; aviso "em 55 segundos"); preparação 100 s (`TOURNAMENT_PREPARATION_MS`, antes 200 s); tela de campeões 18,7 s (`TOURNAMENT_CELEBRATION_MS`, antes 30 s), a duração de `champions.mp3` (18,6 s, contando os frames MPEG). Acabou, abre a próxima preparação.
+- **Showcase da preparação:** `PREPARATION_MS = 100_000` e slots de 5 s (antes 10 s), para os 20 lutadores de cada caixa continuarem aparecendo. A rotina de aquecimento, escrita para 10 s, é comprimida pela metade (`ROUTINE_SCALE`).
+- **Build Setup:** o quadro de regras virou "Como seu lutador do torneio é montado": nível 99, 490 pontos sorteados a cada torneio, atributos rolados reservam pontos, habilidades vindas da Maestria do Grind e página de Gambit do torneio. Fonte de 16 px (antes herdava 14 px, e o exemplo ~11 px).
+- **Fim de partida:** a arena não é mais descartada quando o replay termina. O placar, as apostas e o chat aparecem por cima da arena (último frame), e a torcida aplaude uma vez (`playCrowd('applause')` → `crowd/ko_b`, CC0). A arena só sai quando a partida seguinte abre.
+- **Time preto:** `#1a1a1a` (antes `#77717d`) em `styles.css` e `TEAM_HEX` (arquibancada). Os textos com a cor do time usam `--team-ink`, claro só para o preto, para continuarem legíveis.
+- **Validação:**
+  - `packages/shared` e `apps/api` compilam;
+  - os `apps/api/test/tournament-*.test.js` passam (`tournament-default-gambits` atualizado para 100 s, 55 s e 18,7 s), menos `tournament-gambit-migration.test.js` (precisa de Postgres em :5432, que não estava rodando); `tournament-lifecycle.postgres.test.js` não foi rodado;
+  - frontend: `tsc -p tsconfig.spec.json` sem erros; `ng test --include='**/tournament/**/*.spec.ts'` 82/82; `build --configuration production` OK.
+- Sem migração. Nada foi publicado ou implantado.
+
 ### Partida do torneio pelo socket, 10 s adiantada — 2026-12-16
 
 Branch `worktree-tournament-socket-stream`, saída da `develop` em `4dd2dda7`. Origem: depuração dos lags do torneio por quatro gravações de tela de 15/12. Diagnóstico e decisão em ARCHITECTURE ("Partida do torneio transmitida pelo socket").

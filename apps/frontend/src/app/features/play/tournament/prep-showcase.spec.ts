@@ -18,14 +18,14 @@ describe('prep showcase', () => {
     expect([...left, ...right].some((f) => f.team === 'idle-lords')).toBeFalse();
   });
 
-  it('shows each fighter for 10 s, counted from the start of the 200 s preparation', () => {
+  it('shows each fighter for 5 s, counted from the start of the 100 s preparation', () => {
     const deadline = 1_000_000;
-    expect(showcaseIndex(20, deadline, deadline - 200_000)).toEqual({ index: 0, slotStartMs: deadline - 200_000 });
-    expect(showcaseIndex(20, deadline, deadline - 199_000).index).toBe(0);
-    expect(showcaseIndex(20, deadline, deadline - 137_000)).toEqual({ index: 6, slotStartMs: deadline - 140_000 });
+    expect(showcaseIndex(20, deadline, deadline - 100_000)).toEqual({ index: 0, slotStartMs: deadline - 100_000 });
+    expect(showcaseIndex(20, deadline, deadline - 99_000).index).toBe(0);
+    expect(showcaseIndex(20, deadline, deadline - 68_500)).toEqual({ index: 6, slotStartMs: deadline - 70_000 });
     expect(showcaseIndex(20, deadline, deadline + 5_000).index).toBe(19);
-    expect(showcaseIndex(15, deadline, deadline - 40_000).index).toBe(16 % 15);
-    expect(showcaseIndex(0, deadline, deadline - 40_000).index).toBe(-1);
+    expect(showcaseIndex(15, deadline, deadline - 20_000).index).toBe(16 % 15);
+    expect(showcaseIndex(0, deadline, deadline - 20_000).index).toBe(-1);
   });
 
   it('shows an ally with their own gear, and an opponent with a plain weapon of their main mastery', () => {
@@ -51,17 +51,18 @@ describe('prep showcase', () => {
     expect(none.equipment).toEqual({ mainHand: 'equip_greatsword_t1' });
   });
 
-  it('gives every weapon its own pre-fight routine', () => {
+  it('gives every weapon its own pre-fight routine, inside one 5 s slot', () => {
     const start = 5_000_000;
     const blade = prefightRoutine('greatsword', start, 3);
-    expect(blade(start + 1000).oneShot?.clip).toBe('Gather');
-    expect(blade(start + 5100).oneShot?.clip).toBe('Attack');
-    expect(blade(start + 9500).oneShot).toBeUndefined();
+    expect(blade(start + 500).oneShot?.clip).toBe('Gather');
+    expect(blade(start + 2550).oneShot?.clip).toBe('Attack');
+    expect(blade(start + 3900).oneShot?.clip).toBe('Attack');
+    expect(blade(start + 4990).oneShot).toBeUndefined();
     const staff = prefightRoutine('staff', start, 3);
-    expect(staff(start + 3000).cast).toEqual({ startedAtMs: start + 1500, endsAtMs: start + 6000 });
-    expect(staff(start + 7000).cast).toBeUndefined();
+    expect(staff(start + 1500).cast).toEqual({ startedAtMs: start + 750, endsAtMs: start + 3000 });
+    expect(staff(start + 3500).cast).toBeUndefined();
     const bow = prefightRoutine('bow', start, 3);
-    expect(bow(start + 2600).oneShot?.clip).toBe('Attack');
-    expect(prefightRoutine(null, start, 3)(start + 6000).base).toBe('Dance');
+    expect(bow(start + 1300).oneShot?.clip).toBe('Attack');
+    expect(prefightRoutine(null, start, 3)(start + 3000).base).toBe('Dance');
   });
 });

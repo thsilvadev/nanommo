@@ -33,11 +33,15 @@ export function titleKey(champions: Champions): string {
 const BOT_NAMES = ['Johnson', 'Morgan', 'Carter', 'Reed', 'Parker', 'Hayes', 'Taylor', 'Bennett', 'Ward'];
 const ACTIVE = "SELECT * FROM tournaments WHERE phase <> 'completed'";
 /** How long the preparation (Build setup and Gambit lock-in) lasts. */
-const TOURNAMENT_PREPARATION_MS = 200_000;
+const TOURNAMENT_PREPARATION_MS = 100_000;
 /** Bots lock their build this long after the preparation opens. */
 const BOT_LOCK_AFTER_MS = 5_000;
 /** How long a settled match shows its result and wager ledger before the next one opens. */
 export const TOURNAMENT_RESULT_MS = 15_000;
+/** How long betting stays open before a match is simulated. */
+export const TOURNAMENT_BETTING_MS = 55_000;
+/** The champions screen: as long as champions.mp3 (18.6 s), then the next preparation opens. */
+export const TOURNAMENT_CELEBRATION_MS = 18_700;
 const LATEST_MATCH = 'SELECT * FROM tournament_matches WHERE tournament_id=$1 ORDER BY ordinal DESC LIMIT 1';
 
 @Injectable()
@@ -184,15 +188,15 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     const rake = Number(process.env.TOURNAMENT_RAKE_BPS ?? 200);
     if (!Number.isInteger(rake) || rake < 0 || rake > 10000) throw new Error('Invalid TOURNAMENT_RAKE_BPS');
     const id = randomUUID();
-    const deadline = new Date(now.getTime() + 60_000);
+    const deadline = new Date(now.getTime() + TOURNAMENT_BETTING_MS);
     const colors = { yellow: 'amarelo', green: 'verde', white: 'branco', black: 'preto', purple: 'roxo', brown: 'marrom', blue: 'azul', red: 'vermelho' };
     for (const team of teams) {
       const fighters = team === 'idle-lords' ? cup.defending!.fighters : cup.roster.filter(fighter => fighter.team === team);
       const defendingName = team === 'idle-lords' ? `Idle Lords (${cup.defending!.streak}x)` : null;
       for (const fighter of fighters.filter(fighter => fighter.kind === 'player')) {
         await this.notice(manager, `tournament:${id}:match:${fighter.id}`, fighter.id,
-          `Você lutará no torneio em 1 minuto pelo time ${team === 'idle-lords' ? defendingName : colors[team]}!`,
-          `You'll fight in the tournament in 1 minute for team ${defendingName ?? team}!`, deadline);
+          `Você lutará no torneio em 55 segundos pelo time ${team === 'idle-lords' ? defendingName : colors[team]}!`,
+          `You'll fight in the tournament in 55 seconds for team ${defendingName ?? team}!`, deadline);
       }
     }
     await manager.query(`INSERT INTO tournament_matches (id,tournament_id,ordinal,team_a,team_b,phase,deadline,input,rake_bps)
@@ -248,7 +252,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     if (match.phase === 'betting' || match.phase === 'simulating') {
       if (match.attempts >= 3) {
         await this.settle(manager, cup, match, true);
-        const next = new Date(now.getTime() + 30_000);
+        const next = new Date(now.getTime() + TOURNAMENT_CELEBRATION_MS);
         await manager.query("UPDATE tournaments SET phase='celebration',champion=defending,deadline=$2 WHERE id=$1", [cup.id, next]);
         return;
       }
@@ -282,7 +286,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         [id, (prize / shares + (BigInt(index) < prize % shares ? 1n : 0n)).toString()]);
     }
     await manager.query("UPDATE tournaments SET phase='celebration',deadline=$2,champion=$3,prize=$4 WHERE id=$1",
-      [cup.id, new Date(now.getTime() + 30_000), JSON.stringify(champion), eligible.length ? '0' : cup.prize]);
+      [cup.id, new Date(now.getTime() + TOURNAMENT_CELEBRATION_MS), JSON.stringify(champion), eligible.length ? '0' : cup.prize]);
   }
 
   private async settle(manager: EntityManager, cup: Cup, match: any, cancelled: boolean) {

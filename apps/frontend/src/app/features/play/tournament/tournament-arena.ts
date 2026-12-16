@@ -38,7 +38,7 @@ export interface TournamentArena {
 
 /** The team colours of the tournament UI (styles.css `[data-team]`), for the stands. */
 export const TEAM_HEX: Record<string, string> = {
-  yellow: '#dfbd58', green: '#76a877', white: '#c5beb0', black: '#77717d', purple: '#ac86cb',
+  yellow: '#dfbd58', green: '#76a877', white: '#c5beb0', black: '#1a1a1a', purple: '#ac86cb',
   brown: '#a87855', blue: '#79a8ca', red: '#c16859', 'idle-lords': '#e3a85a',
 };
 
