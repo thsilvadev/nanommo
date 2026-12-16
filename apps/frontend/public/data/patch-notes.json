@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.4",
+    "date": "2026-12-16T05:59:15.355Z",
+    "pr": 22,
+    "notes": {
+      "title": {
+        "pt": "Torneio, tela de campeões e ajustes visuais",
+        "en": "Tournament timers, champions screen and visual fixes"
+      },
+      "body": {
+        "pt": "**Torneio**\n\n- As apostas agora duram 55 segundos, e a preparação, 100 segundos.\n- A tela de Build Setup explica o lutador de nível 99 e o sorteio de atributos, com letra maior.\n- O resultado da partida aparece sobre a arena, com aplausos, em vez de um fundo simples.\n- O time preto ficou mais escuro, com rótulos claros para continuarem legíveis.\n\nA tela de campeões agora dura o mesmo tempo que sua música.\n\n**Corrigido:** as mãos dos lutadores com espada grande estavam viradas para cima, em vez de segurar o cabo. A posição da guarda e dos braços também estava errada. Ambos foram corrigidos.",
+        "en": "**Tournament**\n\n- Betting now lasts 55 seconds, and preparation lasts 100 seconds.\n- The Build Setup screen explains the level-99 fighter and the attribute draw, in a larger font.\n- Match results now appear over the arena, with applause, instead of a plain background.\n- The black team is now darker, with light labels so they stay readable.\n\nThe champions screen now lasts as long as its music.\n\n**Fixed:** greatsword fighters' hands were turned palms-up instead of gripping the hilt. Their guard and arm position also looked wrong. Both are fixed."
+      }
+    }
+  },
+  {
     "version": "0.3.3",
     "date": "2026-12-16T04:26:29.131Z",
     "pr": 21,
