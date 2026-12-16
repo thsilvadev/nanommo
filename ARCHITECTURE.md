@@ -1,3 +1,30 @@
+## Torneio v2: morte súbita aos 240 s com bombas, atrás de `tournamentRulesVersion` — 2026-12-15
+
+- As regras novas ficam no simulador V2 (`group-simulator.ts`) e só valem com `tournamentRulesVersion: 2`, que `tournament.service` passa a gravar. Com `1`, a partida roda como antes, evento por evento (300 s e raios alternados), para os replays.
+- Os números e as funções puras ficam em `packages/shared/src/battle-engine/tournament-bombs.ts` (`TOURNAMENT_SUDDEN_DEATH_SECONDS`, `TOURNAMENT_BOMB_GAPS_SECONDS`, `TOURNAMENT_BOMB`, `tournamentBombLandTicks`, `bombPushTarget`). A casa de cada bomba e a direção do empurrão de quem está no centro saem de `Mulberry32` semeado pela batalha e pelo número da bomba.
+- Os eventos `tournament_bomb_land` vêm de um ator sintético `stadium` (time `none`), sem alvo. `tournament_bomb_explode` sai um por atingido, com `actorId` igual ao alvo; o cliente trata isso com o conjunto `SELF_HIT` em `arena-actions.ts`.
+- Uma bomba numa área vazia não gera evento de explosão no motor. O cliente deriva o estouro, o som e a plateia do `explodesAtTick` do pouso (`dueBombBlasts`, `tournament-arena.ts`), e pula as bombas que venceriam depois do fim da batalha. O motor e os replays ficam iguais.
+- Se uma explosão derruba o último lutador dos dois times, vale o reinício por derrota mútua que o torneio já tinha (agora a closure `restartTournament()`).
+- O relógio da partida e a luz do estádio usam sempre 240 s: os dados da arena não trazem a versão das regras. Só as partidas sorteadas antes do deploy ainda são v1; nelas, a contagem fica errada durante a janela do deploy.
+- Substitui, na entrada "Câmera dirigida e noite no estádio", o relógio da luz (agora: dia até 90 s, pôr do sol até 150 s, noite até 210 s, amanhecer até 240 s) e as 8 tochas (agora 10, na borda do ringue de 10×10). A luz direcional passa do sol ao luar em 8 degraus, e `takeShadowsDirty()` pede um redesenho da sombra estática a cada degrau.
+
+## Maestria do torneio vinda do grind — 2026-12-15
+
+- `grindTournamentMastery` (`tournament-loadout.ts`) usa a mesma regra do snapshot do grind (`BattleService.buildSkillAvailability`): só as skills de `getSkillsForWeapon(categoria)`, com `rank = max(0, floor(Number(x ?? 0)))`. Uma regra só para os dois modos; o design falava em filtrar skills ocultas, mas o grind não filtra.
+- A maestria é lida no sorteio, em cada `saveSetup` de quem não travou e no fechamento da preparação para quem não travou. Depois disso fica congelada com o resto da build. Os bots continuam com `rollTournamentMastery` e a mesma semente.
+- Torneios já sorteados e ainda em preparação no deploy trocam para a maestria do grind no próximo salvamento ou no fechamento. Quem já tinha travado antes fica com a maestria sorteada.
+
+## `showcaseGear` e `gearInfluence` na visão pública do torneio — 2026-12-15
+
+- `showcaseGear` é o equipamento do sorteio reduzido a `{slot, itemId}`. A API só o manda durante a preparação e só quando a build não está visível (adversários), para o desfile vestir todo mundo sem expor `instanceData` nem as trocas feitas na preparação. Substitui a regra "adversários sem armadura" da entrada "Espada de duas mãos procedural e desfile da preparação".
+- `gearInfluence` são os atributos sorteados do equipamento, já reservados dentro do teto de 490 (`reservedAttributePoints`, tirado de `tournamentAttributes`). Vai junto de `gear`, com a mesma regra de visibilidade. `tournamentActor` passa a usar a mesma função; reservar duas vezes dá o mesmo resultado, então as builds antigas não mudam (fixadas em 3 sementes). Valores não inteiros ou inválidos viram 0 antes da soma.
+
+## Som do torneio fora do laço de desenho — 2026-12-15
+
+- Os sons das partidas do torneio saem de um timer de 100 ms fora da zona do Angular (`TournamentComponent.audioTick`), como o timer de 10 Hz do grind, e não do `requestAnimationFrame`, que o navegador para numa aba escondida. A música, a consulta da partida e o timer continuam com a aba escondida; o laço de desenho cuida só do visual.
+- `TournamentAudioClock` é o único cursor: entrega cada evento uma vez, com até 1,5 s de atraso (era 1,1 s, para não perder os lotes de ~1 s do timer numa aba escondida). Numa batalha nova, o primeiro `due()` só marca o tempo, então entrar no meio da partida não toca o que já passou.
+- O relógio dos sons, o relógio da partida e a luz seguem o tempo da batalha na tela (`playback.now`), não o relógio do servidor, que corre uns 2,8 s à frente.
+
 ## Balões de fala do torneio: só cliente, mesma fala para todos — 2026-12-15
 
 - `SpeechDirector` é puro e roda em cada espectador a partir dos eventos que cruzam a tela (`playback.feedback`); o servidor não sabe de nada.

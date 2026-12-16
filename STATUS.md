@@ -1,36 +1,56 @@
-### Arena do torneio, acabamento: design (sem código) — 2026-12-15
+### Arena do torneio, acabamento — 2026-12-15
 
-Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push). Design: `docs/superpowers/specs/2026-12-15-arena-polish-design.md`. **Nada implementado ainda**: esta entrada registra só as decisões.
+Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push nem merge). Design: `docs/superpowers/specs/2026-12-15-arena-polish-design.md`. Plano: `docs/superpowers/plans/2026-12-15-arena-polish.md` (Tasks 1–11 e 13 feitas; a 12 espera o usuário).
 
+- **Morte súbita aos 240 s com bombas** (regras do torneio v2, `tournamentRulesVersion: 2`; a v1 continua com 300 s e raios, para os replays):
+  - a primeira bomba cai 1 s depois do início; as seguintes depois de 28, 14, 7, 4 e 2 s, e daí uma por segundo;
+  - cada uma pisca 3 s, dá 350 de dano puro em 3×3 (aliados também) e empurra os atingidos 2 casas; o empurrão interrompe o cast;
+  - toda bomba estoura na hora, acertando alguém ou não, e nenhuma cai depois do fim da partida;
+  - se uma explosão derruba os últimos dos dois times, vale o reinício por derrota mútua do torneio.
+- **Maestria do grind no torneio:** o jogador luta com a maestria do grind, lida no sorteio, ao salvar e no fechamento da preparação. Os bots continuam com o sorteio. **Torneios que já estiverem em preparação no deploy** trocam para a maestria do grind no próximo salvamento ou no fechamento; quem já tinha travado fica com a sorteada.
+- **Bots:** só a Scholar's Tunic base, além da arma.
+- **Card do lutador:** coluna "Gear influence" / "Influência do equipamento" e ícone de punho fechado para "Desarmado".
+- **Desfile da preparação:** todos com equipamento; os adversários mostram o do sorteio (a API manda só slot e item).
 - **Espadão:**
-  - golpe numa curva contínua, sem a parada do meio;
-  - mão principal ao lado do quadril oposto, e a mão livre no cabo também em espera;
-  - tronco torcido para a bainha;
-  - a lâmina passa por fora da coxa até a ponta tocar o chão.
-  - Evidência: vídeo do usuário (BOT Carter 3), com as duas mãos na barriga e a lâmina horizontal atravessando a coxa.
-- **Letreiro da rádio** no cabeçalho do torneio, à esquerda do ST: `♫ Jogo - Faixa`, vindo da API do Rainwave (`api4/info?sid=1`, CORS liberado). Largura fixa, rola da direita para a esquerda quando não cabe e continua mostrando a rádio na tela de campeões.
-- **Noite:**
-  - o sol se põe de 90 s a 150 s (eram 30 s);
-  - tochas quentes na borda do ringue (cantos, meio das bordas de trás e dos lados, e portão);
-  - luar frio vindo de cima e uma lua brilhante no céu do fundo. As tochas no meio dos quadrantes foram descartadas.
-- **Cabeçalho:** `Back to Grind` → `← Grind`.
-- **Aba escondida:** a música, a consulta da partida e os sons do torneio continuam, como no grind. Os sons saem de um timer, não do laço de desenho.
-- **Ringue 10×10:** é a grade exata, com uma faixa lisa de ~25 cm antes do meio-fio. As rachaduras são as mesmas, redistribuídas, e o espaço que sobra vira gramado.
-- **Double Attack:** um segundo golpe com a outra mão, usando o clipe de ataque espelhado (só braços e tronco), no grind e no torneio.
-- **Desfile da preparação:** todos com equipamento. Os adversários mostram o equipamento do sorteio, exposto pela API só como slot e item.
-- **Ícone de punho fechado** para "Desarmado".
-- **Maestria:** o jogador luta com a maestria do grind (`weapon_proficiencies.skillRanks`), sem sorteio. Os bots continuam com o sorteio. A regra vale a partir do próximo torneio (SPEC.md, adenda de 2026-12-15).
-- **Bots:** só uma Scholar's Tunic base, além da arma.
-- **Timer:** contagem regressiva do tempo normal na arena, que passa a ser **240 s** (era 300). Depois aparece "Morte súbita" com o tempo extra. O amanhecer vai de 210 s a 240 s.
-- **Bombas na morte súbita** (regras do torneio v2; os raios ficam para a v1 e um próximo estágio):
-  - a primeira cai 1 s depois do início; as seguintes depois de 28, 14, 7, 4 e 2 s, e daí uma por segundo;
-  - cada uma pisca 3 s e dá 350 de dano puro em 3×3, em todos;
-  - os atingidos são empurrados 2 casas;
-  - som novo a pesquisar, com aprovação do usuário.
-- **Card do lutador:** coluna "Gear influence" com os atributos sorteados do equipamento que o torneio reserva.
-- Plano: `docs/superpowers/plans/2026-12-15-arena-polish.md` (13 tarefas).
+  - em espera, as duas mãos no cabo junto ao quadril, e o tronco torcido para a bainha;
+  - a lâmina passa por fora da coxa;
+  - o golpe é uma curva contínua, sem a parada do meio.
+- **Double Attack:** segundo golpe com a outra mão (clipe de ataque espelhado, só braços e 35% do tronco), acelerado para caber na janela do ataque, no grind e no torneio.
+- **Estádio:**
+  - ringue com a grade exata de 10×10 e uma faixa lisa de 25 cm;
+  - pôr do sol de 90 a 150 s, noite de luar até 210 s, amanhecer até 240 s;
+  - 10 tochas na borda e uma lua no céu do fundo.
+  - O commit `2e9b4094` diz que o luar vem "um pouco fora da direção da lua", mas está errado: o luar vem da mesma direção (7°), só que de mais alto (35° de elevação).
+- **Relógio da partida:** contagem regressiva dos 240 s e, depois, "Morte súbita" com o tempo extra. Segue a batalha que está na tela, não o relógio do servidor.
+- **Letreiro da rádio** `♫ Álbum - Faixa` (Rainwave) à esquerda do ST. `Back to Grind` virou `← Grind`.
+- **Aba escondida:**
+  - a música, a consulta da partida e os sons do torneio continuam, como no grind; os sons saem de um timer de 100 ms, não do laço de desenho;
+  - a janela de atraso dos sons passou de 1,1 s para 1,5 s;
+  - entrar no meio da partida não toca os sons que já passaram;
+  - ao voltar para a aba, a partida é recarregada na hora.
+- **Som da bomba:** provisório, usa o impacto e a explosão do Fire Blast e não há som de pavio. A Task 12 está parada: 13 candidatos CC0 em `~/Documents/Projetos/nanommo-sons-candidatos/bomba/` (`LEIAME.md`) esperam a aprovação do usuário.
 
-Validação: nenhuma (só documentação). Nenhuma migração, push ou deploy.
+Validação:
+- `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`: ok.
+- Testes de Node: 17/17 passaram.
+  - Os `tournament-*` foram 14: area-skills, attributes, battle, bettors, bombs, bracket, default-gambits, draw, gambit-new-character, gambit-skill-validation, gambit, gear-influence, grind-mastery e settlement.
+  - Mais `battle-tickrate-500ms`, `blinkstrike-landing` e `cast-interruption`.
+  - Não rodaram `tournament-lifecycle.postgres` e `tournament-gambit-migration`, que pedem Postgres.
+- Karma com SwiftShader (`.superpowers/karma-gl.conf.js`): 539/539.
+  - `arena/**` 310/310, `tournament/**` 75/75;
+  - `shared/character-viewer/**` 60/60, `shared/character-animation/**` 41/41;
+  - `game-audio` 53/53.
+- `node scripts/validate-visual-effects.js`: ok (34 skills, 24 consumíveis, 22 status, 6 ataques básicos, bombas do torneio).
+- Build de produção do frontend: ok, só com os avisos conhecidos de CSS budget.
+- **Não verificado no jogo:** o Docker está desligado.
+- Nenhuma migração escrita. Nenhuma migração, push ou deploy.
+
+Pendente (decisão do usuário):
+- **Lua:** não se lê como disco na câmera de transmissão, onde sobra menos de 1° de céu aberto. Aparece inteira nos planos baixos e do diretor. As opções são manter, fazer uma lua enorme e estilizada, ou subir o enquadramento à noite.
+- **Espadão:** a lâmina corre ~1,5 m para o lado no golpe.
+- **Double Attack:** a parte do tronco no golpe da outra mão (`OFF_HAND_TORSO_SHARE` = 0,35) precisa de uma olhada no jogo.
+- **Noite:** o gramado e a plateia ainda ficam bem claros.
+- **Task 12:** escolher os sons da bomba (pavio, tique e explosão).
 
 ### Espetáculo do torneio, pacote C2: balões de fala e chat na arena — 2026-12-15
 
