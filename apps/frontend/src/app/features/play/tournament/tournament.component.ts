@@ -17,7 +17,7 @@ import { CatalogService } from '../../../core/catalog.service';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
-import { dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { burningBombs, dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
 import { TOURNAMENT_AUDIO_LATE_MS, TournamentAudioClock } from './tournament-audio-clock';
 import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
 import type { ArenaEvent } from '../arena/arena.types';
@@ -108,7 +108,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   private crowd: { battleId: string; cues: StadiumCrowdCues; nextSwell: number } | null = null;
 
-  /** The match's sounds at the match clock: events, bomb blasts, the murmur, reactions and cheers, each once. */
+  /** The match's sounds at the match clock: events, bomb blasts, the bombs' fuses, the murmur, reactions and cheers, each once. */
   private audioTick(): void {
     const arena = this.arena, playback = this.playback;
     if (!arena || !playback) return;
@@ -121,6 +121,9 @@ export class TournamentComponent implements OnInit, OnDestroy {
     for (const event of due) {
       this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
     }
+    // The bombs' fuses: a state (how many burn now), so a late join hears the ones already on the ground, and a hidden tab
+    // (this timer at ~1/s) stops them within a second of their blast or the end of the match.
+    this.audio.setBombFuses(burningBombs(battle, now));
     this.crowdAudio(arena, due, now);
   }
 

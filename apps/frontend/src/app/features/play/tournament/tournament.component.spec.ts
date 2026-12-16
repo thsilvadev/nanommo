@@ -24,7 +24,7 @@ describe('TournamentComponent with the tab hidden', () => {
     gets = 0;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
     music = jasmine.createSpyObj<TournamentMusicService>('music', ['setScene']);
-    audio = jasmine.createSpyObj<GameAudioService>('audio', ['setTournamentEffectsActive', 'playTournamentEvent', 'startCrowd', 'stopCrowd', 'playCrowd']);
+    audio = jasmine.createSpyObj<GameAudioService>('audio', ['setTournamentEffectsActive', 'playTournamentEvent', 'startCrowd', 'stopCrowd', 'playCrowd', 'setBombFuses']);
     TestBed.configureTestingModule({
       providers: [
         { provide: ApiService, useValue: { get: () => (gets++, of({ id: 't1', enabled: true, phase: 'preparation', now: new Date().toISOString(), roster: [], balance: 0 })) } },
@@ -166,6 +166,32 @@ describe('TournamentComponent with the tab hidden', () => {
     (component as any).audioTick();
     expect(audio.playTournamentEvent.calls.allArgs().map(([event]) => (event as unknown as { tick: number }).tick)).toEqual([102]);
     component.ngOnDestroy();
+  });
+
+  it('lights the bomb fuse from the same timer, from landing to the blast, and lets it go when the match ends', () => {
+    const component = create();
+    const start = Date.now() - 60_000;
+    const arena = battleArena(start);
+    const playback = new TournamentPlayback(arena.battle.startAtMs, arena.battle.endAtMs, 500);
+    playback.events = [{ tick: 10, actorId: 'stadium', targetIds: [], action: 'tournament_bomb_land', payload: { type: 'action', bombId: 0, cell: { row: 1, column: 2 }, explodesAtTick: 16 } }];
+    playback.throughTick = 20;
+    let now = start + 4_900;
+    spyOn(playback, 'now').and.callFake(() => now);
+    (component as any).arena = arena;
+    (component as any).playback = playback;
+    (component as any).audioTick();
+    expect(audio.setBombFuses).toHaveBeenCalledWith(0);
+    now = start + 5_100;
+    component.spectator.frame(now);
+    (component as any).audioTick();
+    expect(audio.setBombFuses).toHaveBeenCalledWith(1);
+    expect(audio.playTournamentEvent.calls.allArgs().map(([event]) => event.action)).toEqual(['tournament_bomb_land']);
+    now = start + 8_000;
+    (component as any).audioTick();
+    expect(audio.setBombFuses.calls.mostRecent().args).toEqual([0]);
+    expect(audio.playTournamentEvent.calls.allArgs().map(([event]) => event.action)).toEqual(['tournament_bomb_land', 'tournament_bomb_blast']);
+    component.ngOnDestroy();
+    expect(audio.setTournamentEffectsActive).toHaveBeenCalledWith(false);
   });
 
   it('runs the match clock on the battle on screen (the playback), not on the server clock', () => {

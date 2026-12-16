@@ -1,5 +1,5 @@
 import { defaultAppearance } from '@nanommo/shared';
-import { dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArenaMatch } from './tournament-arena';
+import { burningBombs, dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArenaMatch } from './tournament-arena';
 
 describe('tournament arena', () => {
   const now = 10_000;
@@ -110,6 +110,22 @@ describe('tournament arena', () => {
     it('no blast for a bomb timed after the end of the match', () => {
       const battle = withEvents([land(2, 0), { tick: 5, actorId: 'mage', targetIds: ['archer'], action: 'ko', payload: {}, actorStates: { archer: { hp: 0, sp: 0 } } }]);
       expect(dueBombBlasts(battle, at(7), at(9))).toEqual([]);
+    });
+
+    it('counts the fuses burning: from landing to the blast, overlapping bombs each, none after the match', () => {
+      const battle = withEvents([land(2, 0), land(4, 1)]);
+      expect(burningBombs(battle, at(2) - 1)).toBe(0);
+      expect(burningBombs(battle, at(2))).toBe(1);
+      expect(burningBombs(battle, at(5))).toBe(2);
+      expect(burningBombs(battle, at(8))).withContext('bomb 0 blew at tick 8').toBe(1);
+      expect(burningBombs(battle, at(10))).toBe(0);
+      expect(burningBombs({ ...battle, endAtMs: at(5) }, at(5))).withContext('the match is over').toBe(0);
+    });
+
+    it('a fuse the end of the match defused stops with the match', () => {
+      const battle = withEvents([land(2, 0), { tick: 5, actorId: 'mage', targetIds: ['archer'], action: 'ko', payload: {}, actorStates: { archer: { hp: 0, sp: 0 } } }]);
+      expect(burningBombs(battle, at(4))).toBe(1);
+      expect(burningBombs(battle, at(5))).toBe(0);
     });
   });
 });

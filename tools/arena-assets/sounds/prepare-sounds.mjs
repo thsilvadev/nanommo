@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Cuts, normalises and encodes the tournament's approved sounds (crowd and skills) with Chromium's Web Audio and MediaRecorder.
-//   node tools/arena-assets/sounds/prepare-sounds.mjs [source-dir]
+//   node tools/arena-assets/sounds/prepare-sounds.mjs [source-dir] [--only <prefix>]
 // source-dir: the approved candidates (default ~/Documents/Projetos/nanommo-sons-candidatos, not versioned).
-// Writes apps/frontend/public/assets/sounds/tournament/{crowd,skills}/*.webm (Opus). Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium).
+// --only bomb/ re-encodes just those outputs (Opus encoding is not byte-stable: the others would change for nothing).
+// Writes apps/frontend/public/assets/sounds/tournament/{crowd,skills,bomb}/*.webm (Opus). Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium).
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -12,11 +13,18 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../..');
-const source = path.resolve(process.argv[2] ?? path.join(os.homedir(), 'Documents/Projetos/nanommo-sons-candidatos'));
+const args = process.argv.slice(2);
+const onlyAt = args.indexOf('--only');
+const only = onlyAt >= 0 ? args.splice(onlyAt, 2)[1] : '';
+const source = path.resolve(args[0] ?? path.join(os.homedir(), 'Documents/Projetos/nanommo-sons-candidatos'));
 const out = path.join(repo, 'apps/frontend/public/assets/sounds/tournament');
 const { chromium } = createRequire(path.join(repo, 'package.json'))('playwright');
 
-/** name → [source file, how to cut]. pick: 'steady' (a loopable bed), 'loudest' (a reaction), 'whole' (a one-shot, silence trimmed). */
+/**
+ * name → [source file, how to cut]. pick: 'steady' (a loopable bed), 'loudest' (a reaction), 'whole' (a one-shot, silence
+ * trimmed; fadeOut in seconds), 'flatLoop' (the first `seconds` of a decaying noise, its envelope evened out, then played
+ * forwards and backwards: a short hiss made into a seamless loop twice as long).
+ */
 const JOBS = {
   'crowd/bed_a': ['1-plateia/01-fundo-continuo_A_quendel-ambiencia.mp3', { pick: 'steady', seconds: 24, peak: 0.6 }],
   'crowd/bed_b': ['1-plateia/01-fundo-continuo_B_quendel-conversa.mp3', { pick: 'steady', seconds: 24, peak: 0.6 }],
@@ -40,7 +48,14 @@ const JOBS = {
   'skills/war_cry': ['3-skills/war_cry_A_urro.ogg', { pick: 'whole' }],
   'skills/magic_barrier': ['3-skills/magic_barrier_B_campo-de-forca-2.ogg', { pick: 'whole' }],
   'skills/burn': ['3-skills/fire_ball_C_feitico-fogo.ogg', { pick: 'whole' }],
+  // Tournament sudden death (Task 12, approved 2026-12-15): the bomb's thud on landing (the punch, without the long tail),
+  // its fuse (a steam hiss looped from landing to the blast) and the blast.
+  'bomb/land': ['bomba/explosao-01-oga-nenadsimic-muffled-distant.wav', { pick: 'whole', seconds: 0.9, fadeOut: 0.3, peak: 0.8 }],
+  'bomb/fuse': ['bomba/pavio-02-oga-bart-steam-hiss-1.wav', { pick: 'flatLoop', seconds: 0.75, peak: 0.6 }],
+  'bomb/blast': ['bomba/explosao-02-oga-joth-chunky-explosion.mp3', { pick: 'whole', seconds: 3, fadeOut: 0.6 }],
 };
+const jobs = Object.fromEntries(Object.entries(JOBS).filter(([name]) => name.startsWith(only)));
+if (!Object.keys(jobs).length) throw new Error(`no job starts with "${only}"`);
 
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
@@ -68,10 +83,25 @@ const results = await page.evaluate(async (jobs) => {
     for (let i = 0; i + frame <= data.length; i += frame) { let s = 0; for (let j = i; j < i + frame; j++) s += data[j] * data[j]; out.push(Math.sqrt(s / frame)); }
     return out;
   };
-  function cut(data, { pick, seconds, peak = 0.89 }) {
+  function cut(data, { pick, seconds, peak = 0.89, fadeOut: fadeOutSeconds }) {
     const frame = RATE / 20; // 50 ms
     const env = rms(data, frame);
     let from = 0, to = data.length;
+    if (pick === 'flatLoop') {
+      // Even out the decay (gain = 1 / the 50 ms RMS, interpolated sample by sample), then forwards + backwards: both seams
+      // (the turn and the loop's restart) join a sample to itself, so there is no click and no crossfade.
+      const clip = data.slice(0, Math.min(data.length, Math.round(seconds * RATE)));
+      const level = rms(clip, frame), target = Math.max(...level);
+      for (let i = 0; i < clip.length; i++) {
+        const at = i / frame - 0.5, k = Math.max(0, Math.min(level.length - 1, Math.floor(at))), k2 = Math.min(level.length - 1, k + 1), f = Math.max(0, Math.min(1, at - k));
+        clip[i] *= target / Math.max(1e-4, level[k] * (1 - f) + level[k2] * f);
+      }
+      const body = new Float32Array(clip.length * 2);
+      body.set(clip); body.set(clip.slice().reverse(), clip.length);
+      let max = 0; for (const v of body) max = Math.max(max, Math.abs(v));
+      for (let i = 0; i < body.length; i++) body[i] *= max > 0 ? peak / max : 1;
+      return body;
+    }
     if (pick === 'whole') {
       const top = Math.max(...env), floor = top * 0.03;
       const first = env.findIndex((v) => v > floor), last = env.length - 1 - [...env].reverse().findIndex((v) => v > floor);
@@ -99,7 +129,7 @@ const results = await page.evaluate(async (jobs) => {
       for (let i = 0; i < x; i++) { const t = i / x; body[body.length - x + i] = body[body.length - x + i] * Math.cos(t * Math.PI / 2) + head[i] * Math.sin(t * Math.PI / 2); }
       clip = body;
     } else {
-      const fadeIn = Math.round(RATE * (pick === 'whole' ? 0.005 : 0.12)), fadeOut = Math.round(RATE * (pick === 'whole' ? 0.06 : 0.12));
+      const fadeIn = Math.round(RATE * (pick === 'whole' ? 0.005 : 0.12)), fadeOut = Math.round(RATE * (fadeOutSeconds ?? (pick === 'whole' ? 0.06 : 0.12)));
       for (let i = 0; i < fadeIn && i < clip.length; i++) clip[i] *= i / fadeIn;
       for (let i = 0; i < fadeOut && i < clip.length; i++) clip[clip.length - 1 - i] *= i / fadeOut;
     }
@@ -133,7 +163,7 @@ const results = await page.evaluate(async (jobs) => {
     let peak = 0; for (const v of clip) peak = Math.max(peak, Math.abs(v));
     return { name, seconds: clip.length / RATE, peak, data: await encode(clip) };
   }));
-}, JOBS);
+}, jobs);
 
 await browser.close();
 server.close();

@@ -1,6 +1,6 @@
 ### Arena do torneio, acabamento — 2026-12-15
 
-Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push nem merge). Design: `docs/superpowers/specs/2026-12-15-arena-polish-design.md`. Plano: `docs/superpowers/plans/2026-12-15-arena-polish.md` (Tasks 1–11 e 13 feitas; a 12 espera o usuário).
+Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push nem merge). Design: `docs/superpowers/specs/2026-12-15-arena-polish-design.md`. Plano: `docs/superpowers/plans/2026-12-15-arena-polish.md` (Tasks 1–13 feitas).
 
 - **Morte súbita aos 240 s com bombas** (regras do torneio v2, `tournamentRulesVersion: 2`; a v1 continua com 300 s e raios, para os replays):
   - a primeira bomba cai 1 s depois do início; as seguintes depois de 28, 14, 7, 4 e 2 s, e daí uma por segundo;
@@ -28,7 +28,12 @@ Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push nem 
   - a janela de atraso dos sons passou de 1,1 s para 1,5 s;
   - entrar no meio da partida não toca os sons que já passaram;
   - ao voltar para a aba, a partida é recarregada na hora.
-- **Som da bomba:** provisório, usa o impacto e a explosão do Fire Blast e não há som de pavio. A Task 12 está parada: 13 candidatos CC0 em `~/Documents/Projetos/nanommo-sons-candidatos/bomba/` (`LEIAME.md`) esperam a aprovação do usuário.
+- **Som da bomba** (Task 12, sons escolhidos pelo usuário entre 13 candidatos CC0 do OpenGameArt; `assets/sounds/tournament/bomb/`, gerados por `prepare-sounds.mjs --only bomb/`):
+  - **pouso:** o estouro abafado do NenadSimic, cortado no soco seco (0,9 s, sem a cauda), uma vez quando a bomba toca o chão;
+  - **pavio:** o chiado de vapor do bart, com o decaimento igualado e tocado para frente e para trás num loop de 1,5 s, do pouso até a explosão; para antes se a partida acabar. As bombas no chão dividem um loop só, um pouco mais alto por bomba até 3, para o fim da morte súbita (uma bomba por segundo) não empilhar loops. Vem do mesmo timer de 100 ms dos outros sons, como estado ("quantas queimam agora"): quem entra no meio ouve as que já estão no chão, e na aba escondida (timer a ~1/s) o chiado para até ~1 s depois. Sair da tela para na hora;
+  - **explosão:** a explosão "gorda" do Joth (3 s), uma por bomba, com o dedupe de 200 ms; o Fire Blast provisório saiu;
+  - sem tique de alerta nem camada de fogo. Todos seguem o volume e o mudo dos efeitos.
+  - Ninguém ouviu os cortes finais; conferidos só por decodificação no Chromium (duração e RMS): pouso 0,90 s / RMS 0,17, pavio 1,50 s / 0,16 (envelope plano), explosão 3,00 s / 0,13.
 
 Validação:
 - `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`: ok.
@@ -36,12 +41,14 @@ Validação:
   - Os `tournament-*` foram 14: area-skills, attributes, battle, bettors, bombs, bracket, default-gambits, draw, gambit-new-character, gambit-skill-validation, gambit, gear-influence, grind-mastery e settlement.
   - Mais `battle-tickrate-500ms`, `blinkstrike-landing` e `cast-interruption`.
   - Não rodaram `tournament-lifecycle.postgres` e `tournament-gambit-migration`, que pedem Postgres.
-- Karma com SwiftShader (`.superpowers/karma-gl.conf.js`): 539/539.
-  - `arena/**` 310/310, `tournament/**` 75/75;
+- Karma com SwiftShader (`.superpowers/karma-gl.conf.js`): 539/539 antes da Task 12.
+  - Depois da Task 12: `game-audio` + `tournament/**` 135/135 (57 + 78; RED antes: 8 falhas), `arena/**` 310/310;
+  - antes dela: `arena/**` 310/310, `tournament/**` 75/75;
   - `shared/character-viewer/**` 60/60, `shared/character-animation/**` 41/41;
   - `game-audio` 53/53.
+- `tsc` spec e app: ok depois da Task 12.
 - `node scripts/validate-visual-effects.js`: ok (34 skills, 24 consumíveis, 22 status, 6 ataques básicos, bombas do torneio).
-- Build de produção do frontend: ok, só com os avisos conhecidos de CSS budget.
+- Build de produção do frontend: ok, só com os avisos conhecidos de CSS budget (antes da Task 12; não rodado de novo).
 - **Não verificado no jogo:** o Docker está desligado.
 - Nenhuma migração escrita. Nenhuma migração, push ou deploy.
 
@@ -50,7 +57,7 @@ Pendente (decisão do usuário):
 - **Espadão:** a lâmina corre ~1,5 m para o lado no golpe.
 - **Double Attack:** a parte do tronco no golpe da outra mão (`OFF_HAND_TORSO_SHARE` = 0,35) precisa de uma olhada no jogo.
 - **Noite:** o gramado e a plateia ainda ficam bem claros.
-- **Task 12:** escolher os sons da bomba (pavio, tique e explosão).
+- **Sons da bomba:** ouvir no jogo o pouso, o loop do pavio (emenda e volume) e a explosão.
 
 ### Espetáculo do torneio, pacote C2: balões de fala e chat na arena — 2026-12-15
 
