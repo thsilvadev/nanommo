@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { GREATSWORD_HOLDS, greatswordKeys, groundBlade, itemFrame } from './greatsword-pose';
+import { GREATSWORD_HOLDS, greatswordKeys, groundBlade, itemFrame, offHandShare } from './greatsword-pose';
 
 const BODY = { hipY: 0.95, chestY: 1.3, headY: 1.62, hipX: 0.1 };
 
 describe('greatswordKeys', () => {
-  it('rests in a low guard in front: grip before the belly, blade forward, down and out to the off side, tip grounded', () => {
+  it('drags the sword at rest: the hand beside the dominant hip, the blade back, down and out, tip grounded', () => {
     const right = greatswordKeys('right', null, BODY);
-    // The character's left is +X in body space: a right-hander's blade goes out to the left.
-    expect(Math.abs(right.hand.x)).toBeLessThan(0.1);
-    expect(right.hand.z).toBeGreaterThan(0.15);
+    // The character's right is −X in body space.
+    expect(right.hand.x).toBeLessThan(-BODY.hipX);
+    expect(right.hand.z).toBeLessThanOrEqual(0);
     expect(right.blade.y).toBeLessThan(-0.3);
-    expect(right.blade.z).toBeGreaterThan(0.5);
-    expect(right.blade.x).toBeGreaterThan(0);
+    expect(right.blade.z).toBeLessThan(-0.5);
+    expect(right.blade.x).toBeLessThan(0);
     expect(right.grounded).toBe(1);
     const left = greatswordKeys('left', null, BODY);
     expect(left.hand.x).toBeCloseTo(-right.hand.x, 5);
@@ -19,10 +19,16 @@ describe('greatswordKeys', () => {
     expect(left.knuckles.x).toBeCloseTo(-right.knuckles.x, 5);
   });
 
-  it('keeps the backs of the hands up and out at rest, never the palms (the wrist roll is set, not left to chance)', () => {
-    const right = greatswordKeys('right', null, BODY);
-    expect(right.knuckles.y).toBeGreaterThan(0.3);
-    expect(right.knuckles.x).toBeLessThan(0); // out to the right-hander's right
+  it('turns the back of the dragging hand out, never its palm (the wrist roll is set, not left to chance)', () => {
+    expect(greatswordKeys('right', null, BODY).knuckles.x).toBeLessThan(-0.5);
+  });
+
+  it('frees the off hand while dragging and puts it on the hilt for the swing', () => {
+    expect(offHandShare(null)).toBe(0);
+    expect(offHandShare(0)).toBe(0);
+    expect(offHandShare(1)).toBe(0);
+    expect(offHandShare(0.18)).toBe(1);
+    expect(offHandShare(0.45)).toBe(1);
   });
 
   it('rises across the body: in front early (the hit), high on the dominant side at the top', () => {
@@ -67,10 +73,10 @@ describe('the slash', () => {
     });
   }
 
-  it('turns the torso only a little at rest, towards the blade', () => {
+  it('turns the torso only a little at rest, towards the dragged blade', () => {
     const right = greatswordKeys('right', null, BODY);
-    expect(right.twist).toBeGreaterThan(0);
-    expect(right.twist).toBeLessThan(0.25);
+    expect(right.twist).toBeLessThan(0);
+    expect(right.twist).toBeGreaterThan(-0.25);
     expect(greatswordKeys('left', null, BODY).twist).toBeCloseTo(-right.twist, 6);
   });
 });
