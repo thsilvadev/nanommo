@@ -21,6 +21,19 @@ describe('StadiumCrowdCues', () => {
     expect(cues.onEvents([crit], 2600)).toBe('crit');
   });
 
+  it('gasps when a bomb from the stands blows up (hitting someone or not), at most once every 1.2 s', () => {
+    const blast = (bombId: number) => ({ action: 'tournament_bomb_blast', actorId: 'stadium', payload: { type: 'action', bombId, cell: { row: 5, column: 5 } } });
+    const cues = new StadiumCrowdCues();
+    expect(cues.onEvents([blast(0), blast(1)], 1000)).toBe('aoe');
+    expect(cues.onEvents([blast(2)], 1800)).toBeNull();
+    expect(cues.onEvents([blast(3)], 2200)).toBe('aoe');
+    const quiet = [
+      { action: 'tournament_bomb_land', actorId: 'stadium', payload: { type: 'action', bombId: 0, cell: { row: 5, column: 5 }, explodesAtTick: 488 } },
+      { action: 'tournament_bomb_explode', actorId: 'a1', payload: { type: 'action', bombId: 0, cell: { row: 5, column: 5 }, damage: 350, damageType: 'pure' } },
+    ];
+    expect(new StadiumCrowdCues().onEvents(quiet, 1000)).withContext('the per-fighter damage is not a second gasp').toBeNull();
+  });
+
   it('prefers the kill when several moments land together', () => {
     expect(new StadiumCrowdCues().onEvents([crit, ko, blastCast], 1000)).toBe('ko');
   });

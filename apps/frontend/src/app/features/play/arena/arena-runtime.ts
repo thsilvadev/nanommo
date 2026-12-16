@@ -125,7 +125,8 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       this.stadium = new TournamentStadium(this.renderer.capabilities.getMaxAnisotropy());
       this.scene.add(this.stadium.group);
       (this.scene.background as THREE.Color).set(STADIUM_BACKGROUND);
-      // Nothing in the stadium that casts a shadow ever moves: one pass, on the first frame.
+      // Nothing in the stadium that casts a shadow ever moves: one pass on the first frame, and one each time the
+      // light turns between the sun and the moon (`takeShadowsDirty`).
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.shadowMap.autoUpdate = false;
@@ -242,6 +243,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     if (this.stadium) {
       this.stadium.update(nowMs, input.battleElapsedMs ?? null, input.crowd);
       (this.scene.background as THREE.Color).set(this.stadium.background);
+      if (this.stadium.takeShadowsDirty()) this.renderer.shadowMap.needsUpdate = true;
     }
     if (this.scenery && input.region !== this.litRegion) {
       this.litRegion = input.region;

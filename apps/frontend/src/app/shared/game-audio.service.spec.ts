@@ -101,6 +101,52 @@ describe('GameAudioService battle event routing', () => {
       expect(audio.play).toHaveBeenCalledOnceWith('burn');
     });
 
+    it('thuds once when a bomb from the stands lands, blows it once per bomb with the approved blast, and plays no alert tick', () => {
+      jasmine.clock().install();
+      try {
+        jasmine.clock().mockDate(new Date(1_000_000));
+        const playAt = spyOn(audio, 'playAt');
+        audio.setTournamentEffectsActive(true);
+        const cell = { row: 5, column: 5 };
+        audio.playTournamentEvent({ action: 'tournament_bomb_land', payload: { type: 'action', bombId: 0, cell, explodesAtTick: 9 } }, []);
+        expect(playAt).toHaveBeenCalledOnceWith('bomb_land' as any, { volume: jasmine.any(Number), rate: 1 });
+        expect(audio.play).not.toHaveBeenCalled();
+        jasmine.clock().tick(3000);
+        for (const who of ['a1', 'b2']) audio.playTournamentEvent({ action: 'tournament_bomb_explode', payload: { type: 'action', bombId: 0, cell, damage: 350, damageType: 'pure' } }, []);
+        expect(audio.play).withContext('its per-fighter damage is silent').not.toHaveBeenCalled();
+        audio.playTournamentEvent({ action: 'tournament_bomb_blast', payload: { type: 'action', bombId: 0, cell } }, []);
+        jasmine.clock().tick(100);
+        audio.playTournamentEvent({ action: 'tournament_bomb_blast', payload: { type: 'action', bombId: 0, cell } }, []);
+        jasmine.clock().tick(500);
+        expect(audio.play).withContext('one blast, the 200 ms dedupe kept').toHaveBeenCalledOnceWith('bomb_blast' as any);
+        jasmine.clock().tick(400);
+        audio.playTournamentEvent({ action: 'tournament_bomb_blast', payload: { type: 'action', bombId: 1, cell } }, []);
+        jasmine.clock().tick(1000);
+        expect((audio.play as jasmine.Spy).calls.allArgs()).withContext('the next bomb blows too; no Fire Blast layer, no tick').toEqual([['bomb_blast'], ['bomb_blast']]);
+        expect(playAt).withContext('the thud only on landing').toHaveBeenCalledTimes(1);
+      } finally { jasmine.clock().uninstall(); }
+    });
+
+    it('plays every bomb handed over in one batch, once per bombId, and again for the next match', () => {
+      const playAt = spyOn(audio, 'playAt');
+      audio.setTournamentEffectsActive(true);
+      const cell = { row: 5, column: 5 };
+      const blast = (bombId: number, match = 'm1') => audio.playTournamentEvent({ action: 'tournament_bomb_blast', payload: { type: 'action', bombId, cell } }, [], match);
+      const land = (bombId: number, match = 'm1') => audio.playTournamentEvent({ action: 'tournament_bomb_land', payload: { type: 'action', bombId, cell, explodesAtTick: 20 } }, [], match);
+      blast(3); blast(4);
+      expect((audio.play as jasmine.Spy).calls.allArgs()).withContext('two bombs in one tick of the audio timer').toEqual([['bomb_blast'], ['bomb_blast']]);
+      blast(4);
+      expect(audio.play).withContext('the same bomb twice').toHaveBeenCalledTimes(2);
+      land(5); land(6); land(6);
+      expect(playAt).toHaveBeenCalledTimes(2);
+      blast(3, 'm2');
+      expect(audio.play).withContext('bomb ids start over in the next match').toHaveBeenCalledTimes(3);
+    });
+
+    it('maps the approved bomb sounds to shipped files', () => {
+      for (const name of ['land', 'fuse', 'blast']) expect((audio as any).fileName(`bomb_${name}`)).toBe(`tournament/bomb/${name}.webm`);
+    });
+
     it('maps every approved skill sound to a shipped file', () => {
       const names = ['power_strike', 'heavy_swing_whoosh', 'heavy_swing_impact', 'blinkstrike', 'violent_shot_release', 'violent_shot_hit',
         'fire_blast_impact', 'fire_blast_explosion', 'light_of_heaven', 'wisp_flow', 'war_cry', 'magic_barrier', 'burn'];
@@ -662,5 +708,68 @@ describe('GameAudioService tournament crowd', () => {
     expect(played.map((p) => p.src.replace(/.*crowd\//, ''))).toEqual([
       jasmine.stringMatching(/^ko_[ab]\.webm$/), jasmine.stringMatching(/^crit_[ab]\.webm$/), 'aoe.webm', jasmine.stringMatching(/^swell_[ab]\.webm$/),
     ]);
+  });
+});
+
+describe('GameAudioService tournament bomb fuse', () => {
+  let audio: GameAudioService;
+  beforeEach(() => {
+    localStorage.clear();
+    audio = new GameAudioService();
+    spyOn(HTMLMediaElement.prototype, 'play').and.returnValue(Promise.resolve());
+  });
+  afterEach(() => audio.destroy());
+  const fuse = () => (audio as any).bombFuse as HTMLAudioElement | null;
+
+  it('hisses one shared loop while bombs burn, louder with more of them up to a cap, and stops when none is left', () => {
+    audio.setTournamentEffectsActive(true);
+    audio.setBombFuses(1);
+    const loop = fuse()!;
+    expect(loop.src).toContain('tournament/bomb/fuse.webm');
+    expect(loop.loop).toBeTrue();
+    const one = loop.volume;
+    expect(one).toBeGreaterThan(0);
+    audio.setBombFuses(3);
+    expect(fuse()).withContext('overlapping bombs share the loop').toBe(loop);
+    const three = loop.volume;
+    expect(three).toBeGreaterThan(one);
+    audio.setBombFuses(12);
+    expect(loop.volume).withContext('capped').toBe(three);
+    const pause = spyOn(loop, 'pause').and.callThrough();
+    audio.setBombFuses(0);
+    expect(pause).toHaveBeenCalled();
+    expect(fuse()).toBeNull();
+  });
+
+  it('stops the fuse when the spectator leaves, and never starts one off the tournament', () => {
+    audio.setBombFuses(1);
+    expect(fuse()).toBeNull();
+    audio.setTournamentEffectsActive(true);
+    audio.setBombFuses(2);
+    const pause = spyOn(fuse()!, 'pause').and.callThrough();
+    audio.setTournamentEffectsActive(false);
+    expect(pause).toHaveBeenCalled();
+    expect(fuse()).toBeNull();
+    audio.setTournamentEffectsActive(true);
+    audio.setBombFuses(1);
+    const again = spyOn(fuse()!, 'pause').and.callThrough();
+    audio.destroy();
+    expect(again).toHaveBeenCalled();
+    expect(fuse()).toBeNull();
+  });
+
+  it('follows the effects volume and mute at once', () => {
+    audio.setTournamentEffectsActive(true);
+    audio.setBombFuses(1);
+    const loop = fuse()!;
+    audio.toggleMute('effects');
+    expect(loop.volume).toBe(0);
+    audio.toggleMute('effects');
+    expect(loop.volume).toBeGreaterThan(0);
+    const full = loop.volume;
+    audio.setVolume(0.5, 'effects');
+    expect(loop.volume).toBeCloseTo(full / 2, 5);
+    audio.setVolume(0);
+    expect(loop.volume).toBe(0);
   });
 });

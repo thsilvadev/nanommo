@@ -3,7 +3,7 @@
  * Every painter covers a square of the given side; the geometry's UVs count those squares.
  */
 import * as THREE from 'three';
-import { RING_SLABS, stadiumRandom } from './stadium-layout';
+import { RING_EDGE_M, RING_MARGIN_M, RING_SLABS, stadiumRandom } from './stadium-layout';
 
 type Random = () => number;
 
@@ -57,12 +57,31 @@ function crack(ctx: CanvasRenderingContext2D, random: Random, x: number, y: numb
   }
 }
 
-/** The ring's floor, one picture for the whole of it: pale slabs, dark joints, cracks, and a worn band across the middle. */
+/** How worn the ring's floor is, whatever its size: cracks, chipped joint corners, worn patches and grime at the rim. */
+export const RING_WEAR = { cracks: 46, chips: 42, worn: 70, grime: 120 } as const;
+
+/**
+ * Where the slabs lie in a ring picture `size` px wide: from `from` to `to` on both axes, the plain margin round them,
+ * and the RING_SLABS + 1 joints (the first and last on the battle grid's edge).
+ */
+export function ringSlabArea(size: number): { from: number; to: number; slab: number; joints: number[] } {
+  const from = (size * RING_MARGIN_M) / (2 * RING_EDGE_M), to = size - from, slab = (to - from) / RING_SLABS;
+  return { from, to, slab, joints: Array.from({ length: RING_SLABS + 1 }, (_, i) => from + i * slab) };
+}
+
+/**
+ * The ring's floor, one picture for the whole of it: pale slabs, dark joints, cracks, a worn band across the middle,
+ * and past the grid's last joint a plain strip of the same stone up to the curb.
+ */
 export function ringTexture(anisotropy: number): THREE.CanvasTexture {
-  const size = 2048, slab = size / RING_SLABS, random = stadiumRandom(0x51ab);
+  const size = 2048, random = stadiumRandom(0x51ab);
+  const { from, to, slab, joints } = ringSlabArea(size), span = to - from;
   const ctx = canvas(size, size);
+  // The margin: the slabs' stone, a touch darker, no joints.
+  ctx.fillStyle = 'hsl(45 11% 77%)';
+  ctx.fillRect(0, 0, size, size);
   for (let row = 0; row < RING_SLABS; row++) for (let column = 0; column < RING_SLABS; column++) {
-    const x = column * slab, y = row * slab, l = 76 + random() * 8;
+    const x = from + column * slab, y = from + row * slab, l = 76 + random() * 8;
     ctx.fillStyle = `hsl(${42 + random() * 8} ${9 + random() * 6}% ${l}%)`;
     ctx.fillRect(x, y, slab + 1, slab + 1);
     ctx.save();
@@ -71,8 +90,8 @@ export function ringTexture(anisotropy: number): THREE.CanvasTexture {
     ctx.restore();
   }
   // Worn slabs: pale plaster showing where fights have chipped the surface, mostly along one band.
-  for (let i = 0; i < 70; i++) {
-    const x = random() * size, y = i < 48 ? size * (0.3 + 0.11 * random()) : random() * size;
+  for (let i = 0; i < RING_WEAR.worn; i++) {
+    const x = from + random() * span, y = i < 48 ? from + span * (0.3 + 0.11 * random()) : from + random() * span;
     const w = 12 + random() * 46, h = 5 + random() * 12;
     ctx.fillStyle = `rgba(250,247,236,${0.35 + random() * 0.4})`;
     ctx.beginPath();
@@ -82,22 +101,21 @@ export function ringTexture(anisotropy: number): THREE.CanvasTexture {
     }
     ctx.closePath(); ctx.fill();
   }
-  // Joints: a dark groove with a lit edge; corners chipped off here and there.
-  for (let i = 0; i <= RING_SLABS; i++) {
-    const at = Math.min(size - 2, Math.max(2, i * slab));
+  // Joints: a dark groove with a lit edge, only across the slabs; corners chipped off here and there.
+  for (const at of joints) {
     for (const [color, shift, line] of [['rgba(255,253,244,.55)', 4, 3], ['rgba(74,68,56,.9)', 0, 5]] as const) {
       ctx.strokeStyle = color; ctx.lineWidth = line;
-      ctx.beginPath(); ctx.moveTo(at + shift, 0); ctx.lineTo(at + shift, size); ctx.moveTo(0, at + shift); ctx.lineTo(size, at + shift); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(at + shift, from); ctx.lineTo(at + shift, to); ctx.moveTo(from, at + shift); ctx.lineTo(to, at + shift); ctx.stroke();
     }
   }
-  for (let i = 0; i < 42; i++) {
-    const x = Math.floor(random() * (RING_SLABS + 1)) * slab, y = Math.floor(random() * (RING_SLABS + 1)) * slab, r = 6 + random() * 15;
+  for (let i = 0; i < RING_WEAR.chips; i++) {
+    const x = joints[Math.floor(random() * joints.length)], y = joints[Math.floor(random() * joints.length)], r = 6 + random() * 15;
     ctx.fillStyle = 'rgba(88,80,66,.85)';
     ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x, y - r * random()); ctx.lineTo(x + r, y); ctx.lineTo(x + r * 0.2, y + r); ctx.closePath(); ctx.fill();
   }
-  for (let i = 0; i < 46; i++) crack(ctx, random, random() * size, i < 26 ? size * (0.28 + 0.16 * random()) : random() * size, random() * Math.PI * 2, 40 + random() * 150, 2 + random() * 2.5);
+  for (let i = 0; i < RING_WEAR.cracks; i++) crack(ctx, random, from + random() * span, i < 26 ? from + span * (0.28 + 0.16 * random()) : from + random() * span, random() * Math.PI * 2, 40 + random() * 150, 2 + random() * 2.5);
   // Grime gathers at the rim.
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < RING_WEAR.grime; i++) {
     const along = random() * size, side = Math.floor(random() * 4), in_ = random() * 34;
     const [x, y] = side === 0 ? [along, in_] : side === 1 ? [along, size - in_] : side === 2 ? [in_, along] : [size - in_, along];
     blotch(ctx, x, y, 30 + random() * 70, '96,98,66', 0.1 + random() * 0.14);

@@ -2,7 +2,7 @@ import { actionSkillDefinition } from './action-skill';
 import { consumableCooldownKey } from './combat-timers';
 import { elementalMultiplier, basicAttackElementMultiplier, normalizeElement } from '../elements';
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
-import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, BattleInputV2, BattleResultV2, CombatEffectDefinition, CombatSkillDefinition, GroupGambitAction } from '../types/group-battle';
+import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, GridPosition, BattleInputV2, BattleResultV2, CombatEffectDefinition, CombatSkillDefinition, GroupGambitAction } from '../types/group-battle';
 import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
 import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
@@ -11,6 +11,7 @@ import { actionParams, selectGroupGambit, TargetedGambitChoice } from './targeti
 import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
+import { BOMB_PUSH_DIRECTIONS, bombPushTarget, TOURNAMENT_BOMB, TOURNAMENT_SUDDEN_DEATH_SECONDS, tournamentBombGapTicks } from './tournament-bombs';
 
 const statusId=(s:any):string=>String(s.type??s.id??'');
 const hasStatus=(s:BattleActorState,id:string):boolean=>(s.statusEffects??[]).some(x=>statusId(x)===id);
@@ -32,8 +33,16 @@ function assertInput(input:BattleInputV2):void {
 /** One timeline, one immutable input. Replay uses this exact executor and stops at a completed tick. */
 function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   assertInput(input);
-  const tournament = input.tournamentRulesVersion === 1;
-  const suddenDeathTick = secondsToBattleTicks(300);
+  // Every tournament rule holds for v1 and v2; only the sudden death differs (v1: lightning at 300 s, v2: bombs at 240 s).
+  const tournamentVersion = input.tournamentRulesVersion === 1 || input.tournamentRulesVersion === 2 ? input.tournamentRulesVersion : null;
+  const tournament = tournamentVersion !== null;
+  const suddenDeathTick = secondsToBattleTicks(TOURNAMENT_SUDDEN_DEATH_SECONDS[tournamentVersion ?? 1]);
+  const bombs = tournamentVersion === 2;
+  const bombFuseTicks = secondsToBattleTicks(TOURNAMENT_BOMB.fuseSeconds);
+  let bombCount = 0;
+  let nextBombLandTick = suddenDeathTick + tournamentBombGapTicks(0);
+  const pendingBombs: Array<{ id: number; cell: GridPosition; explodesAtTick: number }> = [];
+  const stadium = { id: 'stadium', team: 'none' } as unknown as BattleActorState;
   const lightningInterval = secondsToBattleTicks(5);
   let lightningDamage = 100;
   let nextLightningTeam: 'a' | 'b' = new Mulberry32(input.seed + ':lightning').chance(0.5) ? 'a' : 'b';
@@ -282,8 +291,69 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   }));
   if(!tournament && immobileMeleeOnly)return {version:2,outcome:'loss',events,actorsAfter:states,durationTicks:0,ended:true,termination:'stalemate'};
   if(!tournament && !anyActions&&units.every(s=>!(s.statusEffects??[]).some(x=>Number(x.damagePerTick??0)>0)))return {version:2,outcome:'loss',events,actorsAfter:states,durationTicks:0,ended:true,termination:'stalemate'};
+  // Tournament mutual defeat: everyone back to the start, full HP and SP; the fight goes on.
+  const restartTournament = () => {
+    for (const unit of units) {
+      const actor = actorById.get(unit.id)!;
+      unit.position = { ...actor.position };
+      unit.hp = unit.maxHp;
+      unit.sp = unit.maxSp;
+      unit.cooldowns = {};
+      unit.statusEffects = [];
+      unit.pendingCast = null;
+      unit.targetId = undefined;
+      unit.attackGauge = 0;
+      unit.castGauge = 0;
+      unit.movementGauge = 0;
+      unit.attackLockTicks = 0;
+      unit.castLockTicks = 0;
+      unit.attackPreparationStartsAtTick = tick + 1;
+    }
+    record(units[0], units, 'tournament_restart', { type: 'lifecycle', reason: 'revive' });
+  };
+  // Rules v2 sudden death: bombs explode (damage to everyone alive in the 3x3, then pushes from the rim inwards), then
+  // the next bomb lands. Fighters do not dodge them.
+  const resolveBombs = () => {
+    for (const bomb of pendingBombs.filter(b => b.explodesAtTick === tick)) {
+      pendingBombs.splice(pendingBombs.indexOf(bomb), 1);
+      const inArea = (unit: BattleActorState) => unit.hp > 0 && gridDistance(unit.position, bomb.cell) <= TOURNAMENT_BOMB.radius;
+      const hit = units.filter(inArea);
+      for (const unit of hit) {
+        unit.hp = Math.max(0, unit.hp - TOURNAMENT_BOMB.damage);
+        record(unit, [unit], 'tournament_bomb_explode', { type: 'action', bombId: bomb.id, cell: { ...bomb.cell }, damage: TOURNAMENT_BOMB.damage, damageType: 'pure' });
+        if (unit.hp === 0) death(unit);
+      }
+      // Farthest first, so the rim moves out of the way of those nearer the centre (stable on ties).
+      const pushed = hit.filter(unit => unit.hp > 0).map((unit, order) => ({ unit, order }))
+        .sort((x, y) => gridDistance(y.unit.position, bomb.cell) - gridDistance(x.unit.position, bomb.cell) || x.order - y.order)
+        .map(({ unit }) => unit);
+      for (const unit of pushed) {
+        const occupied = new Set(units.filter(other => other.hp > 0 && other.id !== unit.id).map(other => gridKey(other.position)));
+        const from = { ...unit.position };
+        const to = bombPushTarget(bomb.cell, from, occupied,
+          () => [...new Mulberry32(`${input.seed}:bomb:${bomb.id}:push:${unit.id}`).pick([...BOMB_PUSH_DIRECTIONS])] as [number, number]);
+        if (gridKey(from) === gridKey(to)) continue;
+        unit.position = to;
+        record(unit, [unit], 'move', { type: 'move', from, to: { ...to }, reason: 'push' });
+        interruptCast(unit, 'displaced');
+      }
+      durationTicks = tick + 1;
+      if (!living('a').length && !living('b').length) restartTournament();
+      if (!living('a').length || !living('b').length) return;
+    }
+    if (tick === nextBombLandTick) {
+      const id = bombCount++;
+      const rng = new Mulberry32(`${input.seed}:bomb:${id}`);
+      const cell = { row: rng.nextInt(0, BATTLE_GRID_SIZE), column: rng.nextInt(0, BATTLE_GRID_SIZE) };
+      const explodesAtTick = tick + bombFuseTicks;
+      pendingBombs.push({ id, cell, explodesAtTick });
+      record(stadium, [], 'tournament_bomb_land', { type: 'action', bombId: id, cell: { ...cell }, explodesAtTick });
+      nextBombLandTick += tournamentBombGapTicks(bombCount);
+      durationTicks = tick + 1;
+    }
+  };
   for(tick=0;tick<maxTicks&&tick<=throughTick;tick++) {
-    if (tournament && tick >= suddenDeathTick && (tick - suddenDeathTick) % lightningInterval === 0) {
+    if (tournamentVersion === 1 && tick >= suddenDeathTick && (tick - suddenDeathTick) % lightningInterval === 0) {
       const ordered = (team: string) => living(team).sort((a, b) =>
         (actorById.get(a.id)?.orderIndex ?? 0) - (actorById.get(b.id)?.orderIndex ?? 0));
       const queues = { a: ordered('a'), b: ordered('b') };
@@ -300,6 +370,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       }
       durationTicks = tick + 1;
     }
+    if (bombs && tick >= suddenDeathTick) resolveBombs();
     // A dead team still gets its immediate Fairy opportunity from the death handler.
     if(!living('a').length||!living('b').length){ended=true;termination=living('a').length?'victory':'defeat';break;}
     for(const self of units) {
@@ -363,26 +434,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.hp>0&&(tick+Number(input.regenTickOffset??0))%20===19){const hp=self.hp,sp=self.sp;const food=(self.foodBuffs??[]).filter(buff=>buff.remainingTicks>1);self.hp=Math.min(self.maxHp,self.hp+self.hpRegenPerTenTicks+food.reduce((n,b)=>n+b.hpRegenPerTenTicks,0));self.sp=Math.min(self.maxSp,self.sp+self.spRegenPerTenTicks+food.reduce((n,b)=>n+b.spRegenPerTenTicks,0));if(self.hp!==hp||self.sp!==sp)record(self,[self],'regen',{type:'regen',hpGain:self.hp-hp,spGain:self.sp-sp});}
 for(const key of Object.keys(self.foodDigestRemainingTicksByItem!))self.foodDigestRemainingTicksByItem![key]=Math.max(0,self.foodDigestRemainingTicksByItem![key]-1);self.foodBuffs=(self.foodBuffs??[]).map(b=>({...b,remainingTicks:b.remainingTicks-1})).filter(b=>b.remainingTicks>0);self.foodBuffTicksRemaining=Math.max(0,Number(self.foodBuffTicksRemaining??0)-1);}
     durationTicks=tick+1;
-    if (tournament && !living('a').length && !living('b').length) {
-      // Mutual defeat can still happen through effects resolved on the same tick.
-      for (const unit of units) {
-        const actor = actorById.get(unit.id)!;
-        unit.position = { ...actor.position };
-        unit.hp = unit.maxHp;
-        unit.sp = unit.maxSp;
-        unit.cooldowns = {};
-        unit.statusEffects = [];
-        unit.pendingCast = null;
-        unit.targetId = undefined;
-        unit.attackGauge = 0;
-        unit.castGauge = 0;
-        unit.movementGauge = 0;
-        unit.attackLockTicks = 0;
-        unit.castLockTicks = 0;
-        unit.attackPreparationStartsAtTick = tick + 1;
-      }
-      record(units[0], units, 'tournament_restart', { type: 'lifecycle', reason: 'revive' });
-    }
+    // Mutual defeat can still happen through effects resolved on the same tick.
+    if (tournament && !living('a').length && !living('b').length) restartTournament();
     if(!living('a').length||!living('b').length){ended=true;termination=living('a').length?'victory':'defeat';break;}
   }
   if(!ended) {if(durationTicks>=maxTicks){ended=false;termination='limit';}else termination='checkpoint';}

@@ -14,3 +14,6 @@ Cut, normalised and encoded by `tools/arena-assets/sounds/prepare-sounds.mjs` fr
 | `skills/violent_shot_hit` | Kenney — Impact Sounds | CC0 |
 | `skills/light_of_heaven` | *Cure Magic* (OpenGameArt) | CC0 |
 | `skills/war_cry`, `burn` | *80 CC0 RPG SFX* (OpenGameArt) | CC0 |
+| `bomb/land` | NenadSimic — *Muffled Distant Explosion* (OpenGameArt, https://opengameart.org/content/muffled-distant-explosion) | CC0 |
+| `bomb/fuse` | bart — *Steam Release Sounds*, hiss 1 (OpenGameArt, https://opengameart.org/content/steam-release-sounds) | CC0 |
+| `bomb/blast` | Joth — *Chunky Explosion* (OpenGameArt, https://opengameart.org/content/chunky-explosion) | CC0 |

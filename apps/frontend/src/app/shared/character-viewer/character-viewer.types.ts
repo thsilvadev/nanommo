@@ -55,6 +55,8 @@ export interface CharacterRigHandle {
   bowDrawn(): number;
   /** Tip of a held greatsword in the body's own space after the last frame (null without one). */
   greatswordTip(): [number, number, number] | null;
+  /** A held greatsword's main grip, the off hand's spot on its hilt and the off hand's palm (body space; null without one). */
+  greatswordHilt(): { grip: [number, number, number]; hilt: [number, number, number]; offPalm: [number, number, number] | null } | null;
   /** Vertices of the worn gear mesh (0 when none). */
   gearVertexCount(): number;
   /** Triangles of the body left visible under the gear. */

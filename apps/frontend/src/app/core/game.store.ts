@@ -216,6 +216,7 @@ private reconcileMissingBattleQueue(){const character=this.recoveryCharacter?.ch
     this.queueRecoveryTimer = null;
     this.recoveryCharacter = null;
     this.hasConnectedOnce = false;
+    this._death.set(null);
     this._mapPresence.set(null);
   }
 

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, NotFoundException, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Module, NotFoundException, Post, Put, Query, Req, Res, Logger, UseGuards } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Character } from '../../database/entities';
 import { RedisModule } from '../../config/redis.module';
@@ -7,10 +7,13 @@ import { ChatModule } from '../chat/chat.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TournamentService } from './tournament.service';
+import { TournamentDiagnostics } from './tournament-diagnostics';
+import { randomUUID } from 'node:crypto';
 
 @Controller('tournament')
 @UseGuards(JwtAuthGuard)
 class TournamentController {
+  private readonly log = new Logger(TournamentController.name);
   constructor(private readonly service: TournamentService, private readonly db: DataSource) {}
 
   private async character(req: any) {
@@ -20,8 +23,22 @@ class TournamentController {
   }
 
   @Get()
-  async view(@Req() req: any, @Query('afterTick') afterTick?: string, @Query('matchId') matchId?: string) {
-    return this.service.view(await this.character(req), Number(afterTick ?? -1), matchId);
+  async view(@Req() req: any, @Res({ passthrough: true }) res: any, @Query('afterTick') afterTick?: string, @Query('matchId') matchId?: string) {
+    const id = randomUUID();
+    const timing = new TournamentDiagnostics(id, line => this.log.log(line));
+    res.setHeader('X-Tournament-Request-Id', id);
+    res.once('close', () => timing.closed(res.writableFinished));
+    try {
+      const start = timing.now();
+      const characterId = await this.character(req);
+      timing.markCharacter(timing.now() - start);
+      const result = await this.service.view(characterId, Number(afterTick ?? -1), matchId, timing);
+      timing.complete('ok');
+      return result;
+    } catch (error) {
+      timing.complete('error');
+      throw error;
+    }
   }
 
   @Post('bet')

@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { defaultAppearance, type TownRosterEntry, type VisibleEquipment } from '@nanommo/shared';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
-import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
+import { CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS, type AnimationState } from '../../../shared/character-animation/animation-state';
 import { TOWN_LOD_DISTANCE, TownCharacter, TownCharacterFactory, townLod } from './town-character';
 import { NPC_VISUALS } from './npc-visuals';
 
@@ -147,6 +147,51 @@ describe('TownCharacter gear', () => {
       expect(l.y).withContext('y').toBeCloseTo(r.y, 2);
       expect(l.z).withContext('z').toBeCloseTo(r.z, 2);
     }
+  });
+
+  describe('arena Double Attack', () => {
+    const DAGGERS: VisibleEquipment = { body: 'equip_body_phys_t3', mainHand: 'equip_dagger_t1', offHand: 'equip_dagger_t1' };
+    const mid = CLIP_SECONDS.Attack * 500;
+    const swing = (t: number): AnimationState => ({ base: 'CombatIdle', oneShot: { clip: 'Attack', startedAtMs: t - DOUBLE_STRIKE_DELAY_MS - mid, speed: 1 } });
+    const twice = (t: number): AnimationState => ({ ...swing(t), offHandStrike: { startedAtMs: t - mid, speed: 1 } });
+    /** Body-space bone positions after driving `make` (relative to the frame time; 2 s jumps let crossfades settle). */
+    const sampler = (c: TownCharacter) => {
+      let now = 1_000_000;
+      const at = (bone: string) => {
+        c.object3d.updateMatrixWorld(true);
+        return c.object3d.worldToLocal(new THREE.Vector3().setFromMatrixPosition(c.bones()!.get(bone)!.matrixWorld));
+      };
+      return (make: (t: number) => AnimationState) => {
+        for (let i = 0; i < 3; i++) { now += 2000; c.drive(make(now), now, 0, 0, 0); }
+        return { l: at('hand_l'), r: at('hand_r'), foot: at('foot_l'), pelvis: at('pelvis') };
+      };
+    };
+
+    it('the off hand strikes again over the swing; the main hand and the legs stay on the first strike', async () => {
+      const c = character({ ...entry('arena-dagger', DAGGERS), dominantHand: 'right' }, { arena: true });
+      await settle(c);
+      expect(c.hasClip('AttackOff')).toBeTrue();
+      const sample = sampler(c);
+      const idle = sample(() => ({ base: 'CombatIdle' }));
+      const single = sample(swing);
+      const double = sample(twice);
+      expect(c.clipWeight('AttackOff')).toBeCloseTo(1, 5);
+      expect(c.clipWeight('Attack')).toBeCloseTo(1, 5);
+      expect(double.l.distanceTo(idle.l)).withContext('off hand away from the guard').toBeGreaterThanOrEqual(0.3);
+      expect(double.l.distanceTo(single.l)).withContext('off hand strikes').toBeGreaterThanOrEqual(0.3);
+      expect(double.r.distanceTo(single.r)).withContext('main hand stays on the first strike (the torso carries it a little)').toBeLessThan(double.l.distanceTo(single.l) * 0.7);
+      expect(double.foot.distanceTo(single.foot)).withContext('legs stay on the first strike').toBeLessThan(0.005);
+      expect(double.pelvis.distanceTo(single.pelvis)).withContext('pelvis stays on the first strike').toBeLessThan(0.005);
+    });
+
+    it('a left-hander strikes again with the right hand, the mirror of a right-hander', async () => {
+      const right = character({ ...entry('arena-dagger-r', DAGGERS), dominantHand: 'right' }, { arena: true });
+      const left = character({ ...entry('arena-dagger-l', DAGGERS), dominantHand: 'left' }, { arena: true });
+      await Promise.all([settle(right), settle(left)]);
+      const r = sampler(right)(twice), l = sampler(left)(twice);
+      expect(Math.hypot(l.r.x + r.l.x, l.r.y - r.l.y, l.r.z - r.l.z)).withContext('striking off hand').toBeLessThan(0.03);
+      expect(Math.hypot(l.l.x + r.r.x, l.l.y - r.r.y, l.l.z - r.r.z)).withContext('main hand').toBeLessThan(0.03);
+    });
   });
 
   it('town characters do not load the arena clips', async () => {

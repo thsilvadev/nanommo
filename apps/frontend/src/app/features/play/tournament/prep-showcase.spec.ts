@@ -3,7 +3,7 @@ import { prefightRoutine, showcaseIndex, showcaseLoadout, showcaseSides, type Sh
 const COLORS = ['yellow', 'green', 'white', 'black', 'purple', 'brown', 'blue', 'red'];
 const roster: ShowcaseFighter[] = COLORS.flatMap((team) => [0, 1, 2, 3, 4].map((i) => ({ id: `${team}-${i}`, name: `${team} ${i}`, team })));
 const items: Record<string, { weaponType?: string }> = {
-  equip_greatsword_t1: { weaponType: 'greatsword' }, equip_bow_t1: { weaponType: 'bow' }, equip_sword_t3: { weaponType: 'sword' }, equip_shield_t2: { weaponType: 'shield' },
+  equip_greatsword_t1: { weaponType: 'greatsword' }, equip_bow_t1: { weaponType: 'bow' }, equip_sword_t3: { weaponType: 'sword' }, equip_shield_t2: { weaponType: 'shield' }, equip_knife: { weaponType: 'dagger' },
 };
 const item = (id: string) => items[id];
 
@@ -38,6 +38,17 @@ describe('prep showcase', () => {
     expect(foe.hands).toEqual({ main: 'greatsword', off: null });
     const novice = showcaseLoadout({ id: 'c', name: 'C', team: 'blue', main: [] }, item);
     expect(novice).toEqual({ equipment: {}, hands: { main: null, off: null }, weapon: null });
+  });
+
+  it('dresses an opponent in their draw-time gear; real gear wins over it; with neither it falls back to a plain weapon', () => {
+    const showcaseGear = [{ slot: 'body', itemId: 'equip_body_magic_t1' }, { slot: 'mainHand', itemId: 'equip_knife' }];
+    const foe = showcaseLoadout({ id: 'b', name: 'B', team: 'blue', main: ['greatsword'], showcaseGear }, item);
+    expect(foe.equipment.body).toBe('equip_body_magic_t1');
+    expect(foe.hands.main).toBe('dagger');
+    const both = showcaseLoadout({ id: 'a', name: 'A', team: 'red', gear: [{ slot: 'mainHand', itemId: 'equip_sword_t3' }], showcaseGear }, item);
+    expect(both.equipment).toEqual({ mainHand: 'equip_sword_t3' });
+    const none = showcaseLoadout({ id: 'c', name: 'C', team: 'blue', main: ['greatsword'], showcaseGear: [] }, item);
+    expect(none.equipment).toEqual({ mainHand: 'equip_greatsword_t1' });
   });
 
   it('gives every weapon its own pre-fight routine', () => {

@@ -20,6 +20,8 @@ export interface ShowcaseFighter {
   look?: { appearance?: unknown; sex?: string; heightCm?: number; dominantHand?: 'right' | 'left' } | null;
   /** Only an ally's build is public during preparation. */
   gear?: ReadonlyArray<{ slot: string; itemId: string; instanceData?: unknown }>;
+  /** An opponent's gear as drawn (bare ids), sent only while their build is hidden. */
+  showcaseGear?: ReadonlyArray<{ slot: string; itemId: string }>;
 }
 
 /** Left: the fighters of the first four teams; right: the last four (bracket colour order). Idle Lords are not drawn. */
@@ -36,12 +38,13 @@ export function showcaseIndex(count: number, deadlineMs: number, nowMs: number):
   return { index: slot % count, slotStartMs: startMs + slot * SHOWCASE_SLOT_MS };
 }
 
-/** What the model wears: an ally's real build; otherwise only a plain weapon of the fighter's main mastery. */
+/** What the model wears: an ally's real build, else an opponent's draw-time gear; otherwise only a plain weapon of the fighter's main mastery. */
 export function showcaseLoadout(fighter: ShowcaseFighter, item: (id: string) => { weaponType?: string } | undefined):
   { equipment: VisibleEquipment; hands: { main: HandWeaponType | null; off: HandWeaponType | null }; weapon: HandWeaponType | null } {
-  if (fighter.gear?.length) {
-    const hands = portraitHandTypes(fighter.gear, item);
-    return { equipment: portraitEquipment(fighter.gear), hands, weapon: hands.main };
+  const worn = fighter.gear?.length ? fighter.gear : fighter.showcaseGear?.length ? fighter.showcaseGear : null;
+  if (worn) {
+    const hands = portraitHandTypes(worn, item);
+    return { equipment: portraitEquipment(worn), hands, weapon: hands.main };
   }
   const category = (fighter.main ?? []).find((c) => SHOWN_CATEGORIES.has(c));
   if (!category) return { equipment: {}, hands: { main: null, off: null }, weapon: null };

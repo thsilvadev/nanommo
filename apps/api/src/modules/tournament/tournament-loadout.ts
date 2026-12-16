@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
-import { tournamentAttributes, TournamentAttributes } from './tournament-attributes';
+import { reservedAttributePoints, tournamentAttributes, TournamentAttributes } from './tournament-attributes';
 
 export interface TournamentMastery { category: string; level: number; ranks: Record<string, number> }
 export interface TournamentGear { id: string; slot: string; itemId: string; instanceData?: any }
@@ -13,6 +13,8 @@ export interface TournamentFighter {
   level: number;
   mastery: TournamentMastery[];
   gear: TournamentGear[];
+  /** Slot and item of the gear at the draw, shown to opponents during the preparation; never updated. */
+  showcaseGear?: Array<{ slot: string; itemId: string }>;
   courtesy: string[];
   /** Courtesy Diet: three distinct foods, active at ★★★ for the whole battle. */
   diet?: string[];
@@ -26,6 +28,16 @@ export interface TournamentFighter {
   actor?: BattleActor;
 }
 export const DEFAULT_COURTESY = ['pot_hp_large', 'pot_sp_large'];
+export const BOT_WEAPONS = ['equip_knife', 'equip_sword_t1', 'equip_greatsword_t1', 'equip_bow_t1', 'equip_staff_t1', 'equip_rod_t1'];
+/** Bots wear only the base Scholar's Tunic (the weakest tunic in the catalogue), with no rolled attribute. */
+export const BOT_BODY_ITEM = 'equip_body_magic_t1';
+
+export function botGear(botIndex: number): TournamentGear[] {
+  return [
+    { id: 'bot-weapon', itemId: BOT_WEAPONS[botIndex % BOT_WEAPONS.length], slot: 'mainHand' },
+    { id: 'bot-body', itemId: BOT_BODY_ITEM, slot: 'body' },
+  ];
+}
 const percentBelow50 = { comparator: 'lt', unit: 'percent', value: 50 };
 /** Skill lines of the default page, per weapon, in priority order; a line only when its skill is learned. */
 const WEAPON_SKILL_LINES: Record<string, Array<{ condition: any; skillId: string }>> = {
@@ -59,6 +71,22 @@ export function fighterDefaultGambits(data: DataService, gear: TournamentGear[],
   return defaultTournamentGambits(category, mastery.find(row => row.category === category)?.ranks ?? {});
 }
 
+/**
+ * A player's Grind Mastery, read with the grind battle snapshot's rule (BattleService.buildSkillAvailability):
+ * only skills still in the category's tree count, rank = max(0, floor(number)); ranks below 1 are left out.
+ */
+export function grindTournamentMastery(data: DataService, rows: Array<{ weaponType: string; level: number; skillRanks?: Record<string, unknown> }>): TournamentMastery[] {
+  return rows.map(row => {
+    const ranks: Record<string, number> = {};
+    for (const skill of data.getSkillsForWeapon(row.weaponType)) {
+      const rank = Math.max(0, Math.floor(Number(row.skillRanks?.[skill.id] ?? 0)));
+      if (rank >= 1) ranks[skill.id] = rank;
+    }
+    return { category: row.weaponType, level: Number(row.level ?? 0), ranks };
+  });
+}
+
+/** Seeded Mastery for bots, which have no grind. */
 export function rollTournamentMastery(data: DataService, category: string, level: number, seed: string): TournamentMastery {
   const ranks: Record<string, number> = {};
   const rng = new Mulberry32(seed);
@@ -128,15 +156,24 @@ export function courtesyDiet(data: DataService, selections: string[]) {
   };
 }
 
+/** Rolled attributes of each piece, as guaranteed points of the 490 pool (fixed bonuses are zeroed in the tournament). */
+export function gearInfluence(gear: TournamentGear[]): Partial<TournamentAttributes> {
+  const bonuses: Partial<TournamentAttributes> = {};
+  for (const item of gear) {
+    const bonus = item.instanceData?.rolledAttribute?.toLowerCase();
+    if (['str', 'agi', 'dex', 'vit', 'int', 'luk'].includes(bonus)) {
+      // Whole points only, and a bad row (NaN, Infinity, "abc") counts 0: one broken item must not 500 the public view.
+      const rolled = Math.floor(Number(item.instanceData?.rolledValue ?? 0));
+      bonuses[bonus] = (bonuses[bonus] ?? 0) + (Number.isFinite(rolled) ? Math.max(0, rolled) : 0);
+    }
+  }
+  return Object.fromEntries(Object.entries(reservedAttributePoints(bonuses)).filter(([, value]) => value > 0));
+}
+
 export function tournamentActor(data: DataService, fighter: TournamentFighter, seed: string): BattleActor {
-  const guaranteed: Partial<TournamentAttributes> = {};
   const skillDefs: Record<string, any> = {};
   const masteryEquipment = [];
   for (const gear of fighter.gear) {
-    const bonus = gear.instanceData?.rolledAttribute?.toLowerCase();
-    if (['str', 'agi', 'dex', 'vit', 'int', 'luk'].includes(bonus)) {
-      guaranteed[bonus] = (guaranteed[bonus] ?? 0) + Math.max(0, Number(gear.instanceData?.rolledValue ?? 0));
-    }
     const item = data.getItemById(gear.itemId);
     if (!item?.weaponType || !['mainHand', 'offHand'].includes(gear.slot)) continue;
     masteryEquipment.push({ slot: gear.slot as 'mainHand' | 'offHand', category: item.weaponType, twoHanded: item.twoHanded === true });
@@ -149,7 +186,7 @@ export function tournamentActor(data: DataService, fighter: TournamentFighter, s
   for (const skill of Object.values(skillDefs)) {
     if (skill.kind === 'active') Object.assign(skill, resolveRankScaledSkill(skill, skill.masteryRank, skillDefs.stored_essence?.masteryRank ?? 0));
   }
-  fighter.attributes = tournamentAttributes(guaranteed, seed);
+  fighter.attributes = tournamentAttributes(gearInfluence(fighter.gear), seed);
   const attributes = applyAttributeBonuses(fighter.attributes, sumAttributeBonuses(masteryPassiveAttributeBonuses(skillDefs)));
   const stats = BattleEngine.calculateDerivedStats(99, attributes, {});
   const weapons = masteryEquipment.map(item => item.category);

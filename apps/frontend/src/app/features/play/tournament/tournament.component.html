@@ -28,10 +28,11 @@
     }
     <app-tournament-tabs class="tabs" [tab]="tab" [pending]="setupPending()" (tabChange)="tab = $event" />
     <div class="tournament-actions">
+      <app-now-playing-ticker />
       @if (headerBalance() !== undefined) {
         <span class="resource soul-token" [title]="locale.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{headerBalance() | number}}</span>
       }
-      <a routerLink="/play/grind">{{locale.t('Back to Grind')}}</a>
+      <a routerLink="/play/grind">← Grind</a>
       <app-game-settings />
     </div>
   </header>
@@ -55,6 +56,8 @@
       @for (id of [arena.battle.id]; track id) {
         <app-tournament-battle-intro [startedAt]="state.match.startedAt" [serverNow]="state.now" />
         <app-arena-scene [active]="true" [spectator]="spectator" (focusChanged)="focusedFighterId = $event" />
+        <!-- The arena lives through 'result' until the playback has finished, and the clock with it. -->
+        <app-tournament-match-clock [startAtMs]="arena.battle.startAtMs" [clock]="matchClock" />
       }
     }
     @if (state?.match; as match) {
@@ -122,10 +125,11 @@
           </div>
         }
         <div *ngIf="match.phase === 'betting' && !match.wager" class="bet-controls">
-          <label>{{locale.t('Amount')}} <input type="number" [(ngModel)]="amount" min="1" [max]="visibleBalance ?? 0"></label>
+          <label>{{locale.t('Soul Tokens')}} <input type="number" [(ngModel)]="amount" min="1" [max]="visibleBalance ?? 0"></label>
           <button class="bet-button" [attr.data-team]="match.sideA" [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('a')">{{locale.t('Bet on')}} {{teamName(match.sideA)}}</button>
           <button class="bet-button" [attr.data-team]="match.sideB" [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">{{locale.t('Bet on')}} {{teamName(match.sideB)}}</button>
         </div>
+        <p *ngIf="match.phase === 'betting' && !match.wager">{{locale.t('A wager is placed when you pick a team. Payout depends on the final stakes on both teams.')}}</p>
         <p *ngIf="match.phase === 'betting'">{{locale.t('Betting closes in')}} {{seconds(match.deadline)}} s</p>
         <p *ngIf="match.phase === 'simulating'">{{locale.t('Preparing the battle…')}}</p>
         <p *ngIf="match.wager as wager">{{locale.t('Your wager')}}: {{wager.amount}} {{locale.t('on team')}} {{teamName(wager.side === 'a' ? match.sideA : match.sideB)}}<span *ngIf="wager.payout !== null && !resultPending"> · {{locale.t('Payout')}}: {{wager.payout}}</span></p>

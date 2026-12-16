@@ -4,7 +4,7 @@
  * same timing rules as the Character Summary portrait and the grind-panel
  * monster, generalised to any actor of a V2 log. Pure, like arena-positions.
  */
-import { ARROW_FLIGHT_SECONDS, BOW_RELEASE_FRACTION, CLIP_SECONDS, type AnimationState, type HitClip } from '../../../shared/character-animation/animation-state';
+import { ARROW_FLIGHT_SECONDS, BOW_RELEASE_FRACTION, CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS, type AnimationState, type HitClip } from '../../../shared/character-animation/animation-state';
 import { MONSTER_ATTACK_LEAD_MS, MONSTER_IMPACT_FRACTION } from '../../../shared/monster-viewer/monster-animation-state';
 import { damageFeedbackStyle, flashColor, type ArenaFlash, type DamageFeedbackStyle } from '../../../shared/battle-feedback-style';
 import { arenaPositions, type ArenaActorPose } from './arena-positions';
@@ -26,7 +26,9 @@ export interface ArenaFrame { actors: ArenaActorFrame[]; feedback: ArenaFeedback
 export const ARENA_FEEDBACK_MS = 1100;
 const SP_NUMBER_DELAY_MS = 350;
 const STRIKES = new Set(['attack', 'use_skill']);
-const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning']);
+const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning', 'tournament_bomb_explode']);
+/** Damage the log records as the hit fighter's own event (the stadium's bombs): a flinch all the same. */
+const SELF_HIT = new Set(['tournament_bomb_explode']);
 const DOT = new Set(['status_tick', 'status_damage']);
 
 interface ActionIndex { actions: Map<string, ActorActions>; hits: Map<string, Array<{ t: number; tick: number }>>; feedback: ArenaFeedback[] }
@@ -46,7 +48,7 @@ function indexOf(battle: ArenaBattle): ActionIndex {
   const hits = new Map<string, Array<{ t: number; tick: number }>>(battle.actors.map((def) => [def.id, []]));
   for (const e of battle.events) {
     if (DOT.has(e.action) || Number(e.payload?.['damage'] ?? 0) <= 0) continue;
-    for (const id of e.targetIds) if (id !== e.actorId) hits.get(id)?.push({ t: timeOf(e.tick), tick: e.tick });
+    for (const id of e.targetIds) if (id !== e.actorId || SELF_HIT.has(e.action)) hits.get(id)?.push({ t: timeOf(e.tick), tick: e.tick });
   }
   index = { actions, hits, feedback: allFeedback(battle, timeOf) };
   indices.set(battle, index);
@@ -72,9 +74,10 @@ export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFra
   };
 }
 
-interface Swing { startedAtMs: number; endsAtMs: number; speed: number }
+interface Swing { startedAtMs: number; endsAtMs: number; speed: number; double?: boolean }
 interface ActorActions { actions: Action[]; swings: Swing[] }
-interface Action { startsAtMs: number; strikesAtMs: number; casts: boolean; strikes: boolean; skillId: string; attack: boolean; targetId: string | null }
+/** `double`: a basic attack that landed two blows (Double Strike, `damageComponents` > 1, the VFX `double_strike` signal). */
+interface Action { startsAtMs: number; strikesAtMs: number; casts: boolean; strikes: boolean; skillId: string; attack: boolean; targetId: string | null; double?: boolean }
 
 /** One actor's attacks and skills in time order: `cast_start` opens a cast resolved by its next use_skill (or cast_fizzle). */
 function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => number): Action[] {
@@ -97,6 +100,7 @@ function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => nu
     out.push({
       startsAtMs: timeOf(castFrom?.tick ?? e.tick), strikesAtMs: timeOf(e.tick), casts: !!castFrom, strikes: true,
       skillId: String(e.payload['skillId'] ?? castFrom?.skillId ?? ''), attack: e.action === 'attack', targetId: e.targetIds[0] ?? null,
+      double: e.action === 'attack' && Array.isArray(e.payload['damageComponents']) && e.payload['damageComponents'].length > 1,
     });
   }
   // A cast still open at the end of the log (or of what is known) resolves at its announced tick.
@@ -123,6 +127,10 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
   } else if (!pose.fleeing) {
     const swing = currentSwing(swings, nowMs, def.kind === 'monster' && def.attackStyle !== 'bow');
     if (swing) anim.oneShot = { clip: 'Attack', startedAtMs: swing.startedAtMs, speed: swing.speed };
+    // Bows and greatswords have their own attack poses; Double Strike is a dagger passive anyway.
+    const ownStyle = def.attackStyle === 'bow' || def.look?.mainHandType === 'greatsword' || def.look?.offHandType === 'greatsword';
+    const offHand = def.kind === 'character' && !ownStyle ? offHandStrikeAt(swings, nowMs) : null;
+    if (offHand) anim.offHandStrike = offHand;
   }
 
   const hits = index.hits.get(def.id) ?? [];
@@ -147,7 +155,7 @@ function characterSwings(actions: Action[], style: ArenaActorDef['attackStyle'])
     }
     const next = actions.find((a) => a.startsAtMs > strike.strikesAtMs);
     const interval = next ? (next.startsAtMs - strike.strikesAtMs) / 1000 : Infinity;
-    return { startedAtMs: strike.strikesAtMs, speed: interval < CLIP_SECONDS.Attack ? CLIP_SECONDS.Attack / interval : 1 };
+    return { startedAtMs: strike.strikesAtMs, speed: interval < CLIP_SECONDS.Attack ? CLIP_SECONDS.Attack / interval : 1, double: strike.double };
   }).map(shot => ({ ...shot, endsAtMs: shot.startedAtMs + CLIP_SECONDS.Attack / shot.speed * 1000 }));
 }
 
@@ -174,6 +182,25 @@ function monsterSwings(actions: Action[], battleStartMs: number, def: ArenaActor
     previousImpact = a.strikesAtMs;
   }
   return swings;
+}
+
+/**
+ * Double Attack: the off-hand strike of the newest double swing whose window holds `now`. It follows
+ * its swing by DOUBLE_STRIKE_DELAY_MS (at the swing's speed) and is sped up to end with the swing,
+ * so both strikes fit the attack window. AttackOff is cut from the Attack clip: CLIP_SECONDS.Attack
+ * is its length too.
+ */
+function offHandStrikeAt(swings: Swing[], nowMs: number): { startedAtMs: number; speed: number } | null {
+  for (let i = swings.length - 1; i >= 0; --i) {
+    const swing = swings[i];
+    if (swing.startedAtMs > nowMs) continue;
+    if (nowMs >= swing.endsAtMs) break; // character swings do not overlap: older ones ended earlier
+    if (!swing.double) return null;
+    const startedAtMs = swing.startedAtMs + DOUBLE_STRIKE_DELAY_MS / swing.speed;
+    if (nowMs < startedAtMs) return null;
+    return { startedAtMs, speed: (CLIP_SECONDS.Attack * 1000) / (swing.endsAtMs - startedAtMs) };
+  }
+  return null;
 }
 
 function currentSwing(swings: Swing[], nowMs: number, overlapping: boolean): Swing | null {

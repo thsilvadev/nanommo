@@ -1,4 +1,4 @@
-import { ARROW_FLIGHT_SECONDS, CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
+import { ARROW_FLIGHT_SECONDS, CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS } from '../../../shared/character-animation/animation-state';
 import { MONSTER_ATTACK_LEAD_MS } from '../../../shared/monster-viewer/monster-animation-state';
 import { flashColor } from '../../../shared/battle-hit-feedback';
 import { fromSoloEntry } from './arena-battle';
@@ -27,11 +27,73 @@ function tiny(events: Ev[], opts: { aStyle?: 'melee' | 'bow'; ally?: boolean } =
 const hp = (id: string, value: number) => ({ [id]: { hp: value, sp: 10 } });
 
 describe('projectArenaBattle', () => {
+  it('a bomb from the stands: the stadium (no fighter) throws it, the fighter it hits flinches and shows 350', () => {
+    const cell = { row: 5, column: 5 };
+    const b = tiny([
+      { tick: 4, actorId: 'stadium', action: 'tournament_bomb_land', payload: { type: 'action', bombId: 0, cell, explodesAtTick: 10 } },
+      { tick: 10, actorId: 'b', action: 'tournament_bomb_explode', targetIds: ['b'], payload: { type: 'action', bombId: 0, cell, damage: 350, damageType: 'pure' }, actorStates: hp('b', 50) },
+    ]);
+    b.tournament = true;
+    expect(() => projectArenaBattle(b, at(b, 6))).not.toThrow();
+    expect(projectArenaBattle(b, at(b, 6)).actors.map((a) => a.id)).toEqual(['a', 'b']);
+    const frame = projectArenaBattle(b, at(b, 10) + 50);
+    expect(frame.feedback.filter((f) => f.targetId === 'b').map((f) => f.text)).toEqual(['350']);
+    expect(frame.feedback.some((f) => f.targetId === 'stadium')).toBeFalse();
+    expect(actor(b, 'b', at(b, 10) + 50).anim.hit).withContext('flinches').toEqual(jasmine.objectContaining({ startedAtMs: at(b, 10) }));
+    expect(actor(b, 'a', at(b, 10) + 50).anim.hit).toBeUndefined();
+  });
+
   it('a melee swing starts on its hit tick', () => {
     const b = tiny([{ tick: 4, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', damage: 12, hit: true } }]);
     const a = actor(b, 'a', at(b, 4) + 300);
     expect(a.anim.oneShot?.clip).toBe('Attack');
     expect(a.anim.oneShot?.startedAtMs).toBe(at(b, 4));
+  });
+
+  describe('Double Attack', () => {
+    const twoHits = { type: 'action', damage: 20, hit: true, damageComponents: [{ damage: 10 }, { damage: 10 }] };
+    const double = (payload: Record<string, unknown> = twoHits, hands?: { main: string | null; off: string | null }, aStyle?: 'melee' | 'bow') => {
+      const b = tiny([
+        { tick: 4, actorId: 'a', action: 'attack', targetIds: ['b'], payload },
+        { tick: 6, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', damage: 5, hit: true } },
+      ], { aStyle });
+      if (hands) b.actors[0].look = { mainHandType: hands.main, offHandType: hands.off, dominantHand: 'right' } as any;
+      return b;
+    };
+
+    it('a basic attack with two damage components strikes again with the off hand, 250 ms later (at the swing speed), ending with the swing', () => {
+      const b = double(twoHits, { main: 'dagger', off: 'dagger' });
+      const a = actor(b, 'a', at(b, 4) + 300);
+      const swing = a.anim.oneShot!;
+      expect(swing.clip).toBe('Attack');
+      expect(swing.speed).toBeGreaterThan(1);
+      const swingEnd = swing.startedAtMs + (CLIP_SECONDS.Attack * 1000) / swing.speed;
+      expect(swingEnd).toBeCloseTo(at(b, 6), 6);
+      const off = a.anim.offHandStrike!;
+      expect(off.startedAtMs).toBeCloseTo(swing.startedAtMs + DOUBLE_STRIKE_DELAY_MS / swing.speed, 6);
+      expect(off.speed).toBeCloseTo((CLIP_SECONDS.Attack * 1000) / (swingEnd - off.startedAtMs), 6);
+      expect(off.startedAtMs + (CLIP_SECONDS.Attack * 1000) / off.speed).withContext('off-hand strike ends with the swing').toBeCloseTo(swingEnd, 6);
+      expect(actor(b, 'a', at(b, 4) + 100).anim.offHandStrike).withContext('not before its start').toBeUndefined();
+      expect(actor(b, 'a', at(b, 6) + 10).anim.offHandStrike).withContext('not past the attack window').toBeUndefined();
+    });
+
+    it('works without a known look (party battles) and with a shield in the off hand', () => {
+      expect(actor(double(), 'a', at(double(), 4) + 300).anim.offHandStrike).toBeDefined();
+      const b = double(twoHits, { main: 'dagger', off: 'shield' });
+      expect(actor(b, 'a', at(b, 4) + 300).anim.offHandStrike).toBeDefined();
+    });
+
+    it('a single damage component is one strike', () => {
+      const b = double({ type: 'action', damage: 20, hit: true, damageComponents: [{ damage: 20 }] }, { main: 'dagger', off: 'dagger' });
+      expect(actor(b, 'a', at(b, 4) + 300).anim.offHandStrike).toBeUndefined();
+    });
+
+    it('bows and greatswords keep their own attack', () => {
+      const bow = double(twoHits, { main: 'bow', off: null }, 'bow');
+      expect(actor(bow, 'a', at(bow, 4) + 100).anim.offHandStrike).toBeUndefined();
+      const greatsword = double(twoHits, { main: 'greatsword', off: null });
+      expect(actor(greatsword, 'a', at(greatsword, 4) + 300).anim.offHandStrike).toBeUndefined();
+    });
   });
 
   it('a bow arrow lands on the hit', () => {

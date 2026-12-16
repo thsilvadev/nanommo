@@ -28,6 +28,11 @@ export interface AnimationState {
   cast?: { startedAtMs: number; endsAtMs: number };
   /** Short flinch blended over whatever plays; it never cuts an Attack or a cast. */
   hit?: { clip: HitClip; startedAtMs: number };
+  /**
+   * Double Attack: a second strike with the other hand (the mirrored Attack, arms and torso only),
+   * laid over the swing from `startedAtMs` at the swing's speed. Arena only (grind and tournament).
+   */
+  offHandStrike?: { startedAtMs: number; speed: number };
   /** Frozen (freeze / stun): every clip is evaluated at min(now, freezeAtMs). */
   freezeAtMs?: number;
 }
@@ -50,6 +55,8 @@ export const CLIP_SECONDS = {
  */
 export const BOW_RELEASE_FRACTION = 0.62;
 export const ARROW_FLIGHT_SECONDS = 0.25;
+/** Double Attack: the off-hand strike follows the main one by this much (at speed 1), the rhythm of the two `double_strike` slashes. */
+export const DOUBLE_STRIKE_DELAY_MS = 250;
 export type AttackStyle = 'melee' | 'bow';
 
 /** The parts of a battle queue entry the pose depends on. */

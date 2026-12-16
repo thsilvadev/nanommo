@@ -2001,6 +2001,7 @@ export * from './grid';
 export * from './actors';
 export * from './targeting';
 export * from './group-simulator';
+export * from './tournament-bombs';
 export * from './encounter-composition';
 export * from './group-rewards';
 export * from './group-flee';

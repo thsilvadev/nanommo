@@ -34,6 +34,11 @@
 
   @if (sub === 'gear') {
 
+  <aside class="gear-rules">
+    <strong>{{locale.t('Equipment and the attribute draw')}}</strong>
+    <p>{{locale.t('Rolled equipment attributes reserve points from the draw. The remaining points are distributed at random. Direct equipment stats such as ATK and DEF do not apply.')}}</p>
+    <small>{{locale.t('+20 STR reserves 20 points for Strength from the draw pool.')}}</small>
+  </aside>
   <div class="equipment-setup">
     <div class="equipment-board">
       <h4>{{locale.t('Equipment')}}</h4>
@@ -44,11 +49,16 @@
             (dragover)="allowGearDrop($event)" (drop)="dropGear($event, slot.id)">
             @if (equippedOption(slot.id); as option) {
               <img [src]="catalog.itemIcon(option.itemId)" [alt]="catalog.itemName(option.itemId, option.instanceData)"
-                [title]="catalog.itemName(option.itemId, option.instanceData)" draggable="true" (dragstart)="dragGear($event, option)">
+                [title]="gearLabel(option)" draggable="true" (dragstart)="dragGear($event, option)">
             } @else {
               <span class="empty-slot" aria-hidden="true">+</span>
             }
             <span>{{locale.t(slot.label)}}</span>
+            @if (equippedOption(slot.id); as equipped) {
+              @if (gearGuarantee(equipped); as guarantee) {
+                <small class="gear-guarantee">{{locale.t('{attribute} reserved in the draw').replace('{attribute}', guarantee)}}</small>
+              }
+            }
           </button>
         }
       </div>
@@ -60,10 +70,11 @@
       <div class="gear-grid">
         @for (option of gearInventory(); track option.id) {
           <button type="button" class="gear-tile" [class.incompatible]="pickedSlot && !canEquip(option, pickedSlot)" [disabled]="locked"
-            [attr.data-gear]="option.id" [title]="catalog.itemName(option.itemId, option.instanceData) + ' · ' + option.location"
-            [attr.aria-label]="catalog.itemName(option.itemId, option.instanceData) + ' · ' + option.location"
+            [attr.data-gear]="option.id" [title]="gearLabel(option) + ' · ' + option.location"
+            [attr.aria-label]="gearLabel(option) + ' · ' + option.location"
             draggable="true" (dragstart)="dragGear($event, option)" (click)="equip(option)">
             <img [src]="catalog.itemIcon(option.itemId)" alt="" loading="lazy" draggable="false">
+            @if (gearGuarantee(option); as guarantee) { <small class="gear-tile-attribute" aria-hidden="true">{{guarantee}}</small> }
           </button>
         }
       </div>

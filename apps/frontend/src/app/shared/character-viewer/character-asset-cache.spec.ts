@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ANIMATIONS_ASSET, CharacterAssetCache } from './character-asset-cache';
+import { UPPER_BODY_BONES } from './body-asset';
 
 const BASE = '/assets/character/';
 
@@ -60,6 +61,21 @@ describe('CharacterAssetCache', () => {
     expect(clips.map(c => c.name)).toEqual(jasmine.arrayContaining(['Idle', 'Walk', 'Dead']));
     expect(body.actions.has('Idle')).toBeTrue();
     expect(body.actions.has('Dead')).toBeTrue();
+  });
+
+  it('builds the off-hand strike (Double Attack) from the Attack clip, upper body only, additive', async () => {
+    const body = await cache.body('male');
+    const { normal, mirrored } = body.offHandActions!;
+    expect(normal.getClip().name).toBe('AttackOff');
+    expect(mirrored.getClip().name).toBe('AttackOffMirror');
+    expect(body.actions.get('AttackOff')).toBe(normal);
+    for (const action of [normal, mirrored]) {
+      const bones = action.getClip().tracks.map((t) => t.name.split('.')[0]);
+      expect(bones.length).toBeGreaterThan(10);
+      expect(bones.filter((b) => !UPPER_BODY_BONES.includes(b))).withContext(action.getClip().name).toEqual([]);
+      expect(bones.filter((b) => b === 'pelvis' || /^(thigh|calf|foot|ball)_/.test(b))).toEqual([]);
+      expect(action.blendMode).toBe(THREE.AdditiveAnimationBlendMode);
+    }
   });
 
   it('an older animations.glb without the town emotes still loads every body (stale browser cache)', async () => {

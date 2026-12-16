@@ -81,4 +81,36 @@ describe('TournamentUnitCardComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-skill="violent_shot"] .remaining')).toBeNull();
   });
+  describe('gear influence and unarmed', () => {
+    function card(f: object) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ imports: [TournamentUnitCardComponent], providers: [
+        { provide: TournamentPortraits, useValue: { get: async () => null } },
+      ] });
+      const fixture = TestBed.createComponent(TournamentUnitCardComponent);
+      fixture.componentRef.setInput('fighter', f);
+      fixture.componentRef.setInput('focused', true);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+    it('lists the gear influence in the fixed attribute order', () => {
+      const el = card({ ...fighter, gearInfluence: { dex: 4, str: 12 } });
+      const box = el.querySelector('.gear-influence');
+      expect(box?.textContent).toContain('Gear influence:');
+      expect(Array.from(box!.querySelectorAll('li')).map(li => li.textContent?.trim())).toEqual(['STR +12', 'DEX +4']);
+    });
+    it('shows a dash when the gear adds nothing', () => {
+      expect(card({ ...fighter, gearInfluence: {} }).querySelector('.gear-influence')?.textContent).toContain('—');
+    });
+    it('has no gear influence block when the build is hidden', () => {
+      expect(card({ ...fighter }).querySelector('.gear-influence')).toBeNull();
+    });
+    it('shows the clenched-fist icon when no weapon is in hand', () => {
+      const el = card({ ...fighter, gear: [] });
+      const img = el.querySelector('.weapons img[data-weapon-type="unarmed"]');
+      expect(img?.getAttribute('src')).toBe('/assets/ui/weapon-types/unarmed.svg');
+      expect(img?.getAttribute('title')).toBe('Unarmed');
+      expect(el.querySelector('.weapons .weapon')).toBeNull();
+    });
+  });
 });

@@ -25,6 +25,19 @@ export const LIBRARY_CLIPS: string[] = [...ANIMATED_CLIPS, ...TOWN_CLIPS];
 export const MIRRORED_CLIPS = ['Attack', 'CombatIdle', 'CastStart', 'CastLoop'];
 export const MIRROR_SAMPLES_PER_SECOND = 30;
 export const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const;
+/**
+ * Bones the off-hand strike (Double Attack) takes from the mirrored Attack: torso, head, arms,
+ * hands and fingers. Pelvis and legs stay on the main strike, so the stance does not switch.
+ */
+export const UPPER_BODY_BONES: readonly string[] = [
+  'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head',
+  ...(['l', 'r'] as const).flatMap((side) => [
+    `clavicle_${side}`, `upperarm_${side}`, `lowerarm_${side}`, `hand_${side}`,
+    ...[...FINGERS, 'thumb'].flatMap((finger) => [1, 2, 3].map((n) => `${finger}_0${n}_${side}`)),
+  ]),
+];
+/** How much of the off-hand strike's torso motion Double Attack adds over the main swing's (see offHandStrikeClip). */
+export const OFF_HAND_TORSO_SHARE = 0.35;
 
 export interface BodyAsset {
   sex: Sex;
@@ -58,6 +71,12 @@ export interface BodyAsset {
   animatedAtMs: number | null;
   /** The other handedness of MIRRORED_CLIPS; swapped with `actions` when it is in use. */
   mirrorActions: Map<string, THREE.AnimationAction>;
+  /**
+   * Double Attack, additive over the swing (see offHandStrikeClip): `normal` (AttackOff, from the
+   * mirrored Attack) strikes with the left hand of a right-hander; `mirrored` (AttackOffMirror, from
+   * the authored Attack) with the right hand of a left-hander. The one in use is `actions.get('AttackOff')`.
+   */
+  offHandActions?: { normal: THREE.AnimationAction; mirrored: THREE.AnimationAction };
   /** Whether `actions` currently holds the left-handed (mirrored) variants. */
   mirrored: boolean;
   /** Closed-fist frame of each hand in the Idle pose, in hand-bone space. */
@@ -191,6 +210,14 @@ export function prepareBody(sex: Sex, root: THREE.Object3D, sourceClips: THREE.A
   const actions = new Map<string, THREE.AnimationAction>(clips.filter((clip) => ANIMATED_CLIPS.includes(clip.name)).map((clip) => [clip.name, makeAction(clip)]));
   const mirrorActions = new Map<string, THREE.AnimationAction>(mirrorSources.map((clip) => [clip.name, makeAction(clip)]));
   for (const action of mirrorActions.values()) action.setEffectiveWeight(0);
+  // Double Attack: the other hand's strike, arms and torso only, laid additively over the swing.
+  const attack = clips.find((clip) => clip.name === 'Attack');
+  const attackMirror = mirrorSources.find((clip) => clip.name === 'Attack');
+  let offHandActions: BodyAsset['offHandActions'];
+  if (attack && attackMirror) {
+    offHandActions = { normal: makeAction(offHandStrikeClip(attackMirror, 'AttackOff', 'r')), mirrored: makeAction(offHandStrikeClip(attack, 'AttackOffMirror', 'l')) };
+    actions.set('AttackOff', offHandActions.normal);
+  }
 
   // Measure the closed fist in the Idle pose (in the bind pose the fingers are straight).
   mixer.update(0);
@@ -200,7 +227,7 @@ export function prepareBody(sex: Sex, root: THREE.Object3D, sourceClips: THREE.A
   return {
     sex, root, body: bodyMesh, brows: browsMesh, bones, bind, originalBody, originalBrows, surface,
     baseSkin, skinReference: averageSkinColor(baseSkin.data), skinCanvas, skinTexture,
-    noseTip, chestCenters: chest, jaw, chin, cheeks, earLobes: ears, mixer, clips, actions, mirrorActions, mirrored: false,
+    noseTip, chestCenters: chest, jaw, chin, cheeks, earLobes: ears, mixer, clips, actions, mirrorActions, offHandActions, mirrored: false,
     weights: new Map(ANIMATED_CLIPS.map((name) => [name, name === 'Idle' ? 1 : 0])), animatedAtMs: null,
     fists, deformKey: '', skinKey: '',
   };
@@ -267,6 +294,26 @@ function mirrorClip(clip: THREE.AnimationClip, root: THREE.Object3D, bones: Map<
   const tracks: THREE.KeyframeTrack[] = targets.map((bone) => new THREE.QuaternionKeyframeTrack(`${bone.name}.quaternion`, times, rotations.get(bone.name)!));
   if (movesPelvis) tracks.push(new THREE.VectorKeyframeTrack('pelvis.position', times, pelvisPositions));
   return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+}
+
+/**
+ * The off-hand strike of a Double Attack, to play additively over the main swing: `clip` (a strike
+ * with the off hand) relative to its first frame, the guard it swings from. It keeps only
+ * UPPER_BODY_BONES, so the legs and pelvis stay on the main swing, and of those it drops the main
+ * arm (`mainSide`), which stays on the main swing. The torso joins in at OFF_HAND_TORSO_SHARE:
+ * added in full on top of the main swing's own twist, it throws the chest wide open.
+ */
+function offHandStrikeClip(clip: THREE.AnimationClip, name: string, mainSide: 'l' | 'r'): THREE.AnimationClip {
+  const boneOf = (track: THREE.KeyframeTrack) => track.name.slice(0, track.name.lastIndexOf('.'));
+  const tracks = clip.tracks.filter((track) => UPPER_BODY_BONES.includes(boneOf(track)) && !boneOf(track).endsWith(`_${mainSide}`)).map((track) => track.clone());
+  const additive = THREE.AnimationUtils.makeClipAdditive(new THREE.AnimationClip(name, clip.duration, tracks), 0, undefined, MIRROR_SAMPLES_PER_SECOND);
+  const scaled = new THREE.Quaternion(), delta = new THREE.Quaternion();
+  for (const track of additive.tracks) {
+    const bone = boneOf(track);
+    if (bone.endsWith('_l') || bone.endsWith('_r') || !track.name.endsWith('.quaternion')) continue;
+    for (let k = 0; k < track.values.length; k += 4) scaled.identity().slerp(delta.fromArray(track.values, k), OFF_HAND_TORSO_SHARE).toArray(track.values, k);
+  }
+  return additive;
 }
 
 /** Closed-fist frame of one hand, from its finger bones in the current pose, in hand-bone space. */

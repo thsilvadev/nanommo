@@ -108,7 +108,17 @@ function crowdBench(): Bench {
   const ids = ['bleed', 'burn', 'poison', 'web_pack', 'magic_barrier', 'prowess', 'haste_shot', 'disarm', 'freeze', 'rage'];
   return { battle: make('crowd', actors, events, actors.map((a, i) => ({ tick: 0, actor: a.id, effects: [0, 1, 2].map((k) => ({ type: ids[(i + k * 3) % ids.length] })) }))), from: 8000, to: 11000 };
 }
-const benches: Record<string, () => Bench> = { crowd: crowdBench };
+/** Tournament sudden death: a bomb from the stands lands between two fighters, blinks for 3 s and blows up on both. */
+function bombBench(): Bench {
+  const cell = { row: 5, column: 5 };
+  const actors = [hero('sword', 4), actor('foe', 'b', 4, 6), actor('out', 'b', 2, 8)];
+  const blow = (who: string): Ev => ({ tick: 8, actorId: who, action: 'tournament_bomb_explode', targetIds: [who], payload: { type: 'action', bombId: 0, cell, damage: 350, damageType: 'pure' } });
+  return {
+    battle: make('bomb', actors, [{ tick: 2, actorId: 'stadium', action: 'tournament_bomb_land', targetIds: [], payload: { type: 'action', bombId: 0, cell, explodesAtTick: 8 } }, blow('hero'), blow('foe')]),
+    from: 2 * TICK - 800, to: 8 * TICK + 900,
+  };
+}
+const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }

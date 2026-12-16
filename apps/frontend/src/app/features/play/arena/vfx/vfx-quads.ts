@@ -6,7 +6,7 @@
 import type { ArenaActorFrame } from '../arena-actions';
 import type { ArenaEffect } from '../arena-positions';
 import type { ArenaCell } from '../arena.types';
-import type { VfxAnchor, VfxCue } from './vfx-projection';
+import { bombBlink, type VfxAnchor, type VfxCue } from './vfx-projection';
 import { VFX_PALETTE, statusVfx, type StatusVfx, type VfxColor, type VfxPiece, type VfxSocket, type VfxTile } from './vfx-recipes';
 
 export interface VfxQuad {
@@ -45,6 +45,8 @@ const GROUP_ORDER: Record<StatusVfx['group'], number> = { free: 0, control: 1, d
 const LIGHT: Partial<Record<VfxTile, number>> = { glow: 0.35, spark: 0.5, ember: 0.5, flame: 0.35, wisp: 0.45, ring: 0.45, beam: 0.6, bolt: 0.5, rune: 0.4, fairy: 0.2, star: 0.2, shell: 0.35, slash: 0.3, cell: 0.35 };
 /** Tiles that fall. */
 const HEAVY = new Set<VfxTile>(['drop', 'rock', 'shard', 'ember', 'plate']);
+/** Where a bomb leaves the thrower's hand, a few rows up the stand (metres). */
+const LOB_FROM_Y = 4;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
@@ -68,7 +70,7 @@ export function shownEffects(effects: readonly ArenaEffect[]): ArenaEffect[] {
 }
 
 /** What a piece is played with: how far along it is, and whether it repeats. */
-interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean }
+interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean; /** ms until the cue ends. */ left: number }
 
 export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly ArenaActorFrame[]; world: VfxWorld; nowMs: number }): VfxFrame {
   const { cues, actors, world, nowMs } = input;
@@ -105,7 +107,7 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     if (cue.type === 'travel') { if (from) fly(cue, from, to); continue; }
     const t = clamp((nowMs - cue.startMs) / Math.max(1, cue.endMs - cue.startMs));
     const age = (Math.floor((nowMs - cue.startMs) / STEP_MS) * STEP_MS) / Math.max(1, cue.endMs - cue.startMs);
-    play(cue.piece, to, from ?? to, { now: nowMs, t: cue.casting ? t : clamp(age), loop: cue.casting, seed: cue.seed, stacks: 1, color: cue.color, socket: cue.socket, icon: 0, moving: false });
+    play(cue.piece, to, from ?? to, { now: nowMs, t: cue.casting ? t : clamp(age), loop: cue.casting, seed: cue.seed, stacks: 1, color: cue.color, socket: cue.socket, icon: 0, moving: false, left: cue.endMs - nowMs });
   }
 
   for (const actor of actors) {
@@ -116,7 +118,7 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     for (const effect of shownEffects(actor.effects)) {
       const vfx = statusVfx(effect.id)!;
       for (const [i, piece] of vfx.aura!.entries()) {
-        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null });
+        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, left: Infinity });
         if (piece.kind === 'icon') icon++;
       }
     }
@@ -141,8 +143,10 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     const a = socketAt(from, 'hand'), b: V3 = { x: to.x, y: to.aim, z: to.z };
     if (cue.miss) { b.y += 0.45; b.z += 0.5; }
     if (travel.path === 'meteor') { const side = Math.sign(to.x - from.x) || from.facing; a.x = to.x - side * 4.5; a.y = to.aim + 9; a.z = to.z - 2; b.y = 0.5; }
+    if (travel.path === 'lob') { a.x = from.x; a.y = LOB_FROM_Y; a.z = from.z; b.y = to.feet + travel.size * 0.45; }
     // The further, the higher.
-    const lift = travel.path === 'arc' ? Math.min(travel.tile === 'arrow' ? 1 : 1.6, Math.hypot(b.x - a.x, b.z - a.z) * (travel.tile === 'arrow' ? 0.07 : 0.18)) : 0;
+    const lift = travel.path === 'arc' ? Math.min(travel.tile === 'arrow' ? 1 : 1.6, Math.hypot(b.x - a.x, b.z - a.z) * (travel.tile === 'arrow' ? 0.07 : 0.18))
+      : travel.path === 'lob' ? 3 + Math.hypot(b.x - a.x, b.z - a.z) * 0.15 : 0;
     const at = (f: number): V3 => {
       const p = lerp(a, b, f);
       const arc = clamp(f);
@@ -178,9 +182,10 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
         continue;
       }
       if (LIGHT[travel.tile] || travel.trail === 'flame') push({ ...p, w: travel.size * 2, tile: 'glow', color: main, alpha: 0.55 });
+      if (travel.tile === 'bomb') push({ ...p, w: travel.size * 1.7, tile: 'glow', color: main, alpha: 0.4 });
       const spin = travel.spin ? { rot: -nowMs / 70 } : { axis: dir };
       const round = travel.tile === 'wisp';
-      push({ ...p, w: travel.size * (round ? 0.94 + 0.06 * Math.sin(nowMs / 40) : 1), tile: travel.tile, color: travel.tile === 'rock' ? dark : main, ...(round ? {} : spin) });
+      push({ ...p, w: travel.size * (round ? 0.94 + 0.06 * Math.sin(nowMs / 40) : 1), tile: travel.tile, color: travel.tile === 'rock' || travel.tile === 'bomb' ? dark : main, ...(round ? {} : spin) });
       if (round) push({ ...p, w: travel.size * 0.55, tile: 'wisp', color: light, pull: 0.75 });
     }
   }
@@ -319,6 +324,17 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
           const p = joints[i - 1], q = joints[i], dir = { x: q.x - p.x, y: q.y - p.y, z: q.z - p.z };
           push({ ...lerp(p, q, 0.5), w: Math.hypot(dir.x, dir.y, dir.z) * 1.15, h: piece.tile === 'web' ? 0.22 : 0.34, tile: 'bolt', color: i % 2 ? light : main, alpha: clamp((1 - o.t) / 0.5), axis: dir });
         }
+        break;
+      }
+      case 'bomb': {
+        // The dark ball on the ground; its red light (and the fuse's spark) blinks faster and faster until it blows.
+        const lit = bombBlink(o.left), y = b.feet + piece.size * 0.45;
+        push({ x: b.x, y: 0.04, z: b.z, w: piece.size * 1.2, h: piece.size * 0.7, tile: 'glow', color: '#000000', alpha: 0.45, flat: true, add: 0, pull: 0 });
+        push({ x: b.x, y, z: b.z, w: piece.size, tile: 'bomb', color: dark, pull: 0.2 });
+        push({ x: b.x, y: 0.05, z: b.z, w: piece.size * 3.2, tile: 'glow', color: main, alpha: 0.55 * lit, flat: true, pull: 0 });
+        push({ x: b.x, y, z: b.z, w: piece.size * (1.3 + 1.6 * lit), tile: 'glow', color: main, alpha: 0.05 + 0.85 * lit, pull: 0.3 });
+        push({ x: b.x, y, z: b.z, w: piece.size * 0.55, tile: 'glow', color: light, alpha: 0.9 * lit, pull: 0.35 });
+        push({ x: b.x + piece.size * 0.2, y: y + piece.size * 0.62, z: b.z, w: 0.18 + 0.14 * lit, tile: 'spark', color: VFX_PALETTE.crit[0], alpha: 0.7 + 0.3 * lit, rot: step / 90, pull: 0.35 });
         break;
       }
       case 'streaks':

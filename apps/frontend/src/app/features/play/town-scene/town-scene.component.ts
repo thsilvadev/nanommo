@@ -52,6 +52,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   readonly active = input(true);
   /** Player or NPC wearing the blue selection ring. */
   readonly selection = input<TownPick | null>(null);
+  readonly newOptionNpcIds = input<readonly string[]>([]);
   @Output() readonly npcSelected = new EventEmitter<string>();
   @Output() readonly characterSelected = new EventEmitter<{ entry: TownRosterEntry; screen: [number, number] }>();
   @ViewChild('host', { static: true }) private hostRef!: ElementRef<HTMLDivElement>;
@@ -107,6 +108,11 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       const runtime = this.runtime();
       const selection = this.selection();
       runtime?.setSelection(selection);
+    });
+    effect(() => {
+      const runtime = this.runtime();
+      const ids = this.newOptionNpcIds();
+      runtime?.setNewOptionNpcIds?.(ids);
     });
     // Smashing Spree: the live vases follow the store; the store reads where I stand from the scene.
     effect(() => {

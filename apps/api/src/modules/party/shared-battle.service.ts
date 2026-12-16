@@ -135,7 +135,20 @@ export class SharedBattleService {
       awards[c.id].drops=grantedDrops;
       if(grantedDrops.length)await this.event(ctx.manager,c.id,'inventory:obtained',{items:grantedDrops.map((d:any)=>({itemId:d.itemId,quantity:Number(d.quantity??1)})),source:'party_battle'});
       if(win&&alive.includes(c.id))for(const monster of input.actors.filter(a=>a.kind==='monster'))await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true);
-      if(c.hpCurrent<=0){c.xp=Math.max(0,Number(c.xp)-Shared.deathXpLoss(this.data.getXpToNextLevel(c.level),Number(c.xp)));c.hpCurrent=1;c.spCurrent=0;c.currentMapId=c.savedTownMapId??TOWN_MAP_ID;c.status='town';c.travelIntent=null;c.lastDeathLog={version:2,battleId:locked.id,log:locked.log};await remove(c.id,'death');}
+      if (c.hpCurrent <= 0) {
+        const xpLoss = Shared.deathXpLoss(this.data.getXpToNextLevel(c.level), Number(c.xp));
+        const respawnTownId = c.savedTownMapId ?? TOWN_MAP_ID;
+        c.xp = Math.max(0, Number(c.xp) - xpLoss);
+        c.hpCurrent = 1;
+        c.spCurrent = 0;
+        c.currentMapId = respawnTownId;
+        c.status = 'town';
+        c.travelIntent = null;
+        const deathLog = { mapId: locked.mapId, timestamp: new Date(ctx.now).toISOString(), xpLoss, respawnTownId };
+        c.lastDeathLog = { version: 2, battleId: locked.id, log: locked.log, ...deathLog };
+        await remove(c.id, 'death');
+        await this.event(ctx.manager, c.id, 'character:died', { deathLog });
+      }
       await ctx.manager.getRepository(Character).save(c);
       await ctx.manager.query('UPDATE shared_battle_participants SET result=$3 WHERE "battleId"=$1 AND "characterId"=$2',[locked.id,c.id,JSON.stringify({...awards[c.id],hp:c.hpCurrent,sp:c.spCurrent})]);
       await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved'});

@@ -52,7 +52,7 @@ describe('TownSceneComponent', () => {
     speech = new Subject();
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['playAt', 'play']);
     init = null;
-    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf']);
+    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setNewOptionNpcIds', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf']);
     moveTo = jasmine.createSpy('moveTo').and.resolveTo();
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
@@ -119,6 +119,17 @@ describe('TownSceneComponent', () => {
     expect(init!.def.mapId).toBe('map_town');
     expect(init!.now()).toBe(123);
     expect(init!.npcNames['blacksmith_loren']).toBe('Loren');
+  });
+
+  it('updates new NPC options on the mounted scene when the player reads them', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('newOptionNpcIds', ['william']);
+    fixture.detectChanges();
+    expect(runtime.setNewOptionNpcIds).toHaveBeenCalledWith(['william']);
+    fixture.componentRef.setInput('newOptionNpcIds', []);
+    fixture.detectChanges();
+    expect((runtime.setNewOptionNpcIds as jasmine.Spy).calls.mostRecent().args).toEqual([[]]);
+    expect(runtime.dispose).not.toHaveBeenCalled();
   });
 
   it('renders exactly 100 of 150 entries, always including the own character', async () => {
