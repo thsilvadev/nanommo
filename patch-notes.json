@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.2",
+    "date": "2026-12-16T02:26:58.101Z",
+    "pr": 20,
+    "notes": {
+      "title": {
+        "pt": "Arena do torneio ganhou polimento",
+        "en": "Tournament arena got a polish pass"
+      },
+      "body": {
+        "pt": "**Novidades na arena do torneio!**\n\n- A morte súbita agora começa aos 240 segundos. Bombas são jogadas das arquibancadas e piscam antes de explodir.\n- O cronômetro conta o tempo normal e depois passa para a morte súbita.\n- Os lutadores usam sua Maestria de Grind, e os bots vestem a Túnica do Erudito.\n- A tela de preparação mostra cada lutador com o equipamento que ele está usando. Os cards de lutadores agora têm uma coluna de influência do equipamento.\n- A arena é um ringue 10x10 sob uma noite de lua, com tochas nas bordas.\n- Um letreiro com a música atual, da Rainwave, fica ao lado dos Soul Tokens. ‘Back to Grind’ agora é ‘← Grind’.\n- O ataque com espada grande ficou mais natural, e o Ataque Duplo volta a atacar com a mão livre.\n- Novos sons para o pavio e as explosões das bombas.\n- A música e os sons de batalha continuam tocando com a aba minimizada.\n- **Corrigido:** algumas bombas não explodiam na hora certa. Agora cada bomba explode no seu tempo e nenhuma explode depois do fim da partida.\n- **Corrigido:** alguns sons de bombas podiam ser pulados quando o jogo travava.",
+        "en": "**New in the tournament arena!**\n\n- Sudden death now starts at 240 seconds. Bombs are thrown from the stands and blink before they explode.\n- The match clock counts down normal time, then switches to sudden death.\n- Fighters use your Grind Mastery, and bots wear the Scholar’s Tunic.\n- The preparation view shows each fighter in the gear they’re wearing. Fighter cards now have a gear influence column.\n- The arena is a 10x10 ring under a moonlit night, with torches around the edge.\n- A now-playing ticker from Rainwave sits beside your Soul Tokens. ‘Back to Grind’ is now ‘← Grind’.\n- The greatsword attack looks smoother, and Double Attack strikes again with your off hand.\n- New sounds for bomb fuses and blasts.\n- Music and battle sounds keep playing when the tab is hidden.\n- **Fixed:** some bombs didn’t explode on time. Now each bomb explodes at its time, and none explode after the match ends.\n- **Fixed:** some bomb sounds could be skipped when the game stalled."
+      }
+    }
+  },
+  {
     "version": "0.3.1",
     "date": "2026-12-15T08:50:28.335Z",
     "pr": 19,
