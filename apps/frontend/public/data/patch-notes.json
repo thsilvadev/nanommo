@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.5",
+    "date": "2026-12-16T07:09:46.031Z",
+    "pr": 23,
+    "notes": {
+      "title": {
+        "pt": "Espada de duas mãos: nova pose em repouso",
+        "en": "Greatsword: new resting pose"
+      },
+      "body": {
+        "pt": "A espada de duas mãos agora fica arrastada atrás do seu personagem, com a ponta para trás, quando está em repouso.\n\n- A mão livre só se junta ao movimento do golpe.",
+        "en": "The greatsword now rests dragged behind your character, tip pointing back, when you're not attacking.\n\n- Your off hand only joins in for the swing."
+      }
+    }
+  },
+  {
     "version": "0.3.4",
     "date": "2026-12-16T05:59:15.355Z",
     "pr": 22,
