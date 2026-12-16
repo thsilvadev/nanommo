@@ -18,10 +18,21 @@ describe('TournamentComponent with the tab hidden', () => {
   let music: jasmine.SpyObj<TournamentMusicService>;
   let audio: jasmine.SpyObj<GameAudioService>;
   let gets = 0;
+  let connection: Subject<'connected' | 'disconnected' | 'reconnecting'>;
+  let liveFeed: Subject<unknown>;
+  let socket: { connected: boolean; connect: jasmine.Spy; on: (event: string) => Subject<unknown>; onConnectionState: () => Subject<string>; emit: jasmine.Spy };
 
   beforeEach(() => {
     hidden = false;
     gets = 0;
+    connection = new Subject();
+    liveFeed = new Subject();
+    socket = {
+      connected: true, connect: jasmine.createSpy('connect'),
+      on: (event: string) => event === 'tournament:live' ? liveFeed : new Subject(),
+      onConnectionState: () => connection as Subject<string>,
+      emit: jasmine.createSpy('emit').and.resolveTo({ ok: true }),
+    };
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
     music = jasmine.createSpyObj<TournamentMusicService>('music', ['setScene']);
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['setTournamentEffectsActive', 'playTournamentEvent', 'startCrowd', 'stopCrowd', 'playCrowd', 'setBombFuses']);
@@ -32,7 +43,7 @@ describe('TournamentComponent with the tab hidden', () => {
         { provide: CatalogService, useValue: { load: () => new Promise(() => {}), item: () => undefined } },
         { provide: CharacterStore, useValue: { character: () => null, applyPatch: () => {} } },
         { provide: BattleStore, useValue: { observeSessionLoot: () => ({ unsubscribe() {} }) } },
-        { provide: GameSocketService, useValue: { on: () => new Subject() } },
+        { provide: GameSocketService, useValue: socket },
         { provide: GameAudioService, useValue: audio },
         { provide: LoginMusicService, useValue: { fadeOut: () => Promise.resolve() } },
       ],
@@ -205,6 +216,68 @@ describe('TournamentComponent with the tab hidden', () => {
     (component as any).arena = arena;
     (component as any).playback = playback;
     expect(matchClock()).toBe(start + 57_200);
+    component.ngOnDestroy();
+  });
+  it('joins the tournament room on connecting and polls slowly while the stream is live', async () => {
+    const component = create();
+    const refresh = spyOn(component, 'refresh').and.resolveTo();
+    connection.next('connected');
+    expect(socket.emit).toHaveBeenCalledWith('tournament:watch');
+    await Promise.resolve(); await Promise.resolve();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    refresh.calls.reset();
+    (component as any).lastFetchAt = performance.now();
+    (component as any).poll();
+    expect(refresh).not.toHaveBeenCalled();
+    connection.next('disconnected');
+    (component as any).poll();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    component.ngOnDestroy();
+    expect(socket.emit).toHaveBeenCalledWith('tournament:unwatch');
+  });
+
+  it('extends the playback with each slice from the stream, and refetches on a gap or a phase change', () => {
+    const component = create();
+    const refresh = spyOn(component, 'refresh').and.resolveTo();
+    const start = Date.now() - 60_000;
+    const arena = battleArena(start);
+    const playback = new TournamentPlayback(arena.battle.startAtMs, arena.battle.endAtMs, 500);
+    playback.throughTick = 100;
+    (component as any).arena = arena;
+    (component as any).playback = playback;
+    const hit = { tick: 105, actorId: 'a', targetIds: ['b'], action: 'attack', payload: { damage: 5 } };
+    liveFeed.next({ kind: 'events', matchId: arena.battle.id, from: 98, through: 120, events: [hit] });
+    expect(playback.throughTick).toBe(120);
+    expect(playback.events).toEqual([hit]);
+    expect(refresh).not.toHaveBeenCalled();
+    liveFeed.next({ kind: 'events', matchId: arena.battle.id, from: 125, through: 140, events: [] });
+    expect(playback.throughTick).toBe(120);
+    expect(refresh).toHaveBeenCalledOnceWith(true);
+    liveFeed.next({ kind: 'events', matchId: 'another-match', from: -1, through: 20, events: [] });
+    liveFeed.next({ kind: 'changed' });
+    expect(refresh).toHaveBeenCalledTimes(3);
+    component.ngOnDestroy();
+  });
+  it('shows the scoreboard from the poll timer once the result is in and the last fall has played, not at the next fetch', () => {
+    const component = create();
+    const refresh = spyOn(component, 'refresh').and.resolveTo();
+    const start = Date.now() - 60_000;
+    const arena = battleArena(start);
+    const playback = new TournamentPlayback(arena.battle.startAtMs, arena.battle.endAtMs, 500);
+    let finished = false;
+    spyOn(playback, 'finished').and.callFake(() => finished);
+    (component as any).arena = arena;
+    (component as any).playback = playback;
+    (component as any).live = true;
+    (component as any).lastFetchAt = performance.now();
+    component.state = { match: { id: arena.battle.id, phase: 'result' } };
+    (component as any).poll();
+    expect(component.arena).toBe(arena);
+    expect(refresh).not.toHaveBeenCalled();
+    finished = true;
+    (component as any).poll();
+    expect(component.arena).toBeNull();
+    expect(refresh).toHaveBeenCalledTimes(1);
     component.ngOnDestroy();
   });
 });

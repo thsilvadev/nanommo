@@ -42,4 +42,16 @@ describe('TournamentPlayback', () => {
     expect(playback.now(9000)).toBeGreaterThan(held);
     expect(playback.finished(20_000)).toBeTrue();
   });
+  it('appends a stream slice that continues the log, and refuses one that would leave a hole', () => {
+    const playback = new TournamentPlayback(0, 100_000, 500);
+    const at = (tick: number) => ({ tick, actorId: 'a', targetIds: ['b'], action: 'attack', payload: {} });
+    expect(playback.append(-1, 10, [at(3), at(10)])).toBeTrue();
+    expect(playback.append(8, 20, [at(10), at(15)])).toBeTrue();
+    expect(playback.events.map(event => event.tick)).toEqual([3, 10, 15]);
+    expect(playback.append(5, 18, [at(16)])).toBeTrue();
+    expect(playback.throughTick).toBe(20);
+    expect(playback.append(25, 30, [at(28)])).toBeFalse();
+    expect(playback.throughTick).toBe(20);
+    expect(playback.events.map(event => event.tick)).toEqual([3, 10, 15]);
+  });
 });
