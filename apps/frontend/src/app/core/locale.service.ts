@@ -104,7 +104,6 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Consumables per battle": "Consumíveis por batalha",
     "Tournament": "Torneio",
     "Preparation": "Preparação",
-    "Back to Grind": "Voltar ao Grind",
     "Tournament teams": "Equipes do torneio",
     "Tournament arena": "Arena do torneio",
     "Bracket": "Chaveamento",

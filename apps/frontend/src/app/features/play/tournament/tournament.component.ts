@@ -35,13 +35,15 @@ import { ArenaCameraSelectorComponent } from '../arena/arena-camera-selector.com
 import { ArenaCameraPreference } from '../arena/arena-camera-preference.service';
 
 import { TournamentMatchClockComponent } from './tournament-match-clock.component';
+import { NowPlayingService } from './now-playing.service';
+import { NowPlayingTickerComponent } from './now-playing-ticker.component';
 import { TournamentShowcaseComponent } from './tournament-showcase.component';
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
-    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent, TournamentMatchClockComponent],
-  providers: [TournamentMusicService],
+    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent, TournamentMatchClockComponent, NowPlayingTickerComponent],
+  providers: [TournamentMusicService, NowPlayingService],
   templateUrl: './tournament.component.html',
   styleUrls: ['./tournament.component.css', './tournament-bracket.css', './tournament-wagers.css'],
 })
@@ -50,6 +52,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private readonly notifications = inject(BrowserNotificationsService);
   private readonly audio = inject(GameAudioService);
   private readonly music = inject(TournamentMusicService);
+  private readonly nowPlaying = inject(NowPlayingService);
   protected readonly locale = inject(LocaleService);
   private readonly loginMusic = inject(LoginMusicService);
   private readonly api = inject(ApiService);
@@ -170,6 +173,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.destroyed$.next();
     this.destroyed$.complete();
     clearInterval(this.polling);
+    this.nowPlaying.stop();
     this.audio.setTournamentEffectsActive(false);
   }
 
@@ -228,6 +232,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   }
 
   private syncMusic(): void {
+    if (this.state?.enabled && !this.destroyed) this.nowPlaying.start(); else this.nowPlaying.stop();
     this.music.setScene(!this.state?.enabled || document.hidden ? null : this.celebrating ? 'champions' : 'radio');
   }
 

@@ -28,10 +28,11 @@
     }
     <app-tournament-tabs class="tabs" [tab]="tab" [pending]="setupPending()" (tabChange)="tab = $event" />
     <div class="tournament-actions">
+      <app-now-playing-ticker />
       @if (headerBalance() !== undefined) {
         <span class="resource soul-token" [title]="locale.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{headerBalance() | number}}</span>
       }
-      <a routerLink="/play/grind">{{locale.t('Back to Grind')}}</a>
+      <a routerLink="/play/grind">← Grind</a>
       <app-game-settings />
     </div>
   </header>
