@@ -16,7 +16,7 @@ import { BattleStore, CharacterStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
-import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
+import { TOURNAMENT_LIVE_POLL_MS, TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { burningBombs, dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
 import { TOURNAMENT_AUDIO_LATE_MS, TournamentAudioClock } from './tournament-audio-clock';
 import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
@@ -38,6 +38,11 @@ import { TournamentMatchClockComponent } from './tournament-match-clock.componen
 import { NowPlayingService } from './now-playing.service';
 import { NowPlayingTickerComponent } from './now-playing-ticker.component';
 import { TournamentShowcaseComponent } from './tournament-showcase.component';
+/** What the gateway relays from the tournament's live feed (apps/api tournament-live.ts). */
+type TournamentLiveMessage =
+  | { kind: 'changed' }
+  | { kind: 'events'; matchId: string; from: number; through: number; events: ArenaEvent[] };
+
 @Component({
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
@@ -76,6 +81,10 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private readonly audioClock = new TournamentAudioClock();
   private fetching = false;
   private destroyed = false;
+  /** In the socket's `tournament` room: the match arrives as a stream and the view is polled slowly. */
+  private live = false;
+  private lastFetchAt = -Infinity;
+  private refetch = false;
   private playback: TournamentPlayback | null = null;
   arena: TournamentArena | null = null;
   protected focusedFighterId: string | null = null;
@@ -172,7 +181,38 @@ export class TournamentComponent implements OnInit, OnDestroy {
     speech.director.say(row.senderCharacterId, row.message, playback.now(performance.now()));
   }
 
+  /** The socket stream: a phase change refetches the view; a slice of the log extends the playback, or refetches on a gap. */
+  private onLive(message: TournamentLiveMessage): void {
+    if (message?.kind === 'changed') { void this.refresh(true); return; }
+    if (message?.kind !== 'events') return;
+    const playback = this.playback;
+    if (!playback || this.arena?.battle.id !== message.matchId || !playback.append(message.from, message.through, message.events)) {
+      void this.refresh(true);
+    }
+  }
+
+  private watchLive(): void {
+    this.socket.onConnectionState().pipe(takeUntil(this.destroyed$)).subscribe(state => {
+      if (state !== 'connected') { this.live = false; return; }
+      // Joined again on every (re)connect; the view is refetched so the stream continues from where it stands.
+      void this.socket.emit<{ ok?: boolean }>('tournament:watch')
+        .then(answer => { this.live = !this.destroyed && answer?.ok === true; void this.refresh(); })
+        .catch(() => { this.live = false; });
+    });
+    this.socket.on<TournamentLiveMessage>('tournament:live').pipe(takeUntil(this.destroyed$)).subscribe(message => this.onLive(message));
+  }
+
+  /** The poll timer: every tick without the stream, every few seconds with it. */
+  private poll(): void {
+    // The result is known; the scoreboard (and the settled balance) shows as soon as the last fall has played.
+    if (this.resultPending && this.playback?.finished(performance.now())) { this.releaseArena(); void this.refresh(); return; }
+    if (this.live && performance.now() - this.lastFetchAt < TOURNAMENT_LIVE_POLL_MS) return;
+    void this.refresh();
+  }
+
   ngOnInit() {
+    this.socket.connect();
+    this.watchLive();
     this.socket.on<{ channel?: string; senderCharacterId?: string; message?: string; type?: string }>('chat:message')
       .pipe(takeUntil(this.destroyed$)).subscribe(row => this.chatSpeech(row));
     this.lootSubscription = this.battles.observeSessionLoot();
@@ -180,7 +220,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     void this.notifications.syncExistingSubscription();
     // Polling, music and sounds keep going in a hidden tab, like the Grind.
     void this.refresh();
-    this.polling = setInterval(() => void this.refresh(), TOURNAMENT_POLL_MS);
+    this.polling = setInterval(() => this.poll(), TOURNAMENT_POLL_MS);
     this.audioTimer = this.zone.runOutsideAngular(() => setInterval(() => this.audioTick(), 100));
   }
 
@@ -191,6 +231,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.destroyed$.complete();
     clearInterval(this.polling);
     clearInterval(this.audioTimer);
+    if (this.socket.connected) void this.socket.emit('tournament:unwatch').catch(() => undefined);
     this.nowPlaying.stop();
     this.audio.setTournamentEffectsActive(false);
   }
@@ -203,12 +244,14 @@ export class TournamentComponent implements OnInit, OnDestroy {
     if (!document.hidden) void this.refresh();
   }
 
-  async refresh() {
-    if (this.fetching || this.destroyed) return;
+  /** `queue`: the stream saw a change; if a fetch is in flight its answer may predate it, so fetch again once it lands. */
+  async refresh(queue = false) {
+    if (this.destroyed) return;
+    if (this.fetching) { if (queue) this.refetch = true; return; }
     this.loadCatalog();
     this.fetching = true;
     try {
-      const sentAt = performance.now();
+      const sentAt = this.lastFetchAt = performance.now();
       const matchId = this.arena?.battle.id ?? '';
       const cursor = this.playback?.throughTick ?? -1;
       const next = await firstValueFrom(this.api.get<any>(`/tournament?afterTick=${cursor}&matchId=${encodeURIComponent(matchId)}`).pipe(timeout(8000), takeUntil(this.destroyed$)));
@@ -237,7 +280,10 @@ export class TournamentComponent implements OnInit, OnDestroy {
       this.syncMusic();
     } catch (error) {
       if (!this.destroyed && !this.state) this.showError(error);
-    } finally { this.fetching = false; }
+    } finally {
+      this.fetching = false;
+      if (this.refetch && !this.destroyed) { this.refetch = false; void this.refresh(); }
+    }
   }
 
   protected get celebrating(): boolean {

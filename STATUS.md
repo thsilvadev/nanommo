@@ -1,3 +1,18 @@
+### Partida do torneio pelo socket, 10 s adiantada — 2026-12-16
+
+Branch `worktree-tournament-socket-stream`, saída da `develop` em `4dd2dda7`. Origem: depuração dos lags do torneio por quatro gravações de tela de 15/12. Diagnóstico e decisão em ARCHITECTURE ("Partida do torneio transmitida pelo socket").
+
+- **API:** `tournament-live.ts` (`TournamentLiveFeed`, `publishedThrough`, `TOURNAMENT_LOOKAHEAD_TICKS = 20`). O `tick()` do torneio publica a partida em `gateway:tournament:live`. `view()` revela até 10 s à frente do relógio da batalha.
+- **Gateway:** sala `tournament` (`tournament:watch` / `tournament:unwatch`) e retransmissão de `tournament:live`.
+- **Frontend:** `TournamentPlayback.append(from, through, events)`. O componente entra na sala a cada (re)conexão, aplica as fatias, busca a visualização quando falta uma fatia ou a fase muda, e consulta a cada 5 s com o socket ativo (850 ms sem ele). O timer do poll libera o placar assim que a última queda termina, sem esperar a próxima busca.
+- **Validação:**
+  - `packages/shared` e `apps/api` compilam (`tsc`, `nest build`);
+  - `node apps/api/test/tournament-live.test.js` passa (novo);
+  - os demais `apps/api/test/tournament-*.test.js` passam, menos `tournament-gambit-migration.test.js`, que precisa de um Postgres em :5432 que não estava rodando, e `tournament-lifecycle.postgres.test.js`, que não foi rodado;
+  - `tsc -p tsconfig.app.json` e `tsc -p tsconfig.spec.json` do frontend sem erros;
+  - `ng test --include='**/tournament/*.spec.ts'` no Chromium headless: 82 de 82, incluindo 4 novos (fatias do socket, buraco no log, polling lento com o socket e placar liberado pelo timer).
+- **Não feito:** nenhum teste no navegador contra uma API rodando, nenhuma migração (não há), nenhum push nem deploy.
+
 ### Arena do torneio, acabamento — 2026-12-15
 
 Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push nem merge). Design: `docs/superpowers/specs/2026-12-15-arena-polish-design.md`. Plano: `docs/superpowers/plans/2026-12-15-arena-polish.md` (Tasks 1–13 feitas).

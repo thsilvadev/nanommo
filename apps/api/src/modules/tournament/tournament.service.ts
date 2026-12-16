@@ -15,6 +15,7 @@ import { drawTournament } from './tournament-draw';
 import { botGear, courtesyDiet, courtesyInventory, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
 import { TournamentDiagnostics } from './tournament-diagnostics';
+import { publishedThrough, TOURNAMENT_LIVE_CHANNEL, TournamentLiveFeed } from './tournament-live';
 import { groupBettors, HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
 
 /** `key` names one title run (the tournament it was won in); its defences keep the key. */
@@ -45,6 +46,9 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private advancing = false;
   private delivering = false;
+  private streaming = false;
+  private readonly live = new TournamentLiveFeed((sql, params) => this.db.query(sql, params),
+    message => this.redis.publish(TOURNAMENT_LIVE_CHANNEL, JSON.stringify(message)));
   constructor(@InjectDataSource() private readonly db: DataSource,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     private readonly data: DataService, private readonly journal: IdleJournalService,
@@ -63,6 +67,10 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     this.advancing = true;
     try {
       const job = await this.db.transaction(manager => this.advance(manager));
+      if (!this.streaming) {
+        this.streaming = true;
+        void this.live.step().catch(error => this.log.error(String(error))).finally(() => { this.streaming = false; });
+      }
       if (!this.delivering) {
         this.delivering = true;
         void this.deliverNotices().catch(error => this.log.error(String(error))).finally(() => { this.delivering = false; });
@@ -530,6 +538,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         const elapsed = replay
           ? match.phase === 'result' ? duration : Math.min(duration, Math.floor((now.getTime() - match.started_at.getTime()) / tickDurationMs))
           : -1;
+        // A playing match is revealed a little ahead of its clock (tournament-live.ts), like the socket stream.
+        const published = replay && match.phase === 'playing' ? publishedThrough(elapsed, duration) : elapsed;
         const emblems = new Map<string, string | null>();
         if (replay) {
           const fighters = [...cup.roster, ...(cup.defending?.fighters ?? [])];
@@ -554,8 +564,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
               basicAttackDamageType: snapshot.basicAttackDamageType,
               passives: Object.keys(snapshot.skillDefs ?? {}),
             })) : undefined,
-          events: replay ? match.result.events.filter(event => event.tick > cursor && event.tick <= elapsed) : [],
-          tick: replay ? elapsed : undefined,
+          events: replay ? match.result.events.filter(event => event.tick > cursor && event.tick <= published) : [],
+          tick: replay ? published : undefined,
         };
       }
       const wallet = (await manager.query('SELECT u.soul_tokens,c."stateVersion" FROM characters c JOIN users u ON u.id=c."userId" WHERE c.id=$1', [characterId]))[0];
