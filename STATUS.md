@@ -1,3 +1,14 @@
+### Greatsword arrastada atrás, mão de apoio só no golpe — 2026-12-16
+
+Branch `worktree-tournament-tweaks` (depois de `4761698a`). Origem: gravação de 16/12 02:47 e dois prints (cidade e grind): espada para frente e "mão sumida".
+
+- **Mão sumida:** a mão continuava lá, escondida atrás da guarda da greatsword t3, que na guarda baixa à frente ficava bem na frente do punho direito.
+- **Pose nova (`greatsword-pose.ts`):** no descanso a espada é arrastada. Só a mão dominante segura, ao lado do quadril e um pouco atrás, com o braço quase reto; a lâmina vai para trás e para fora, com a ponta no chão. A mão de apoio fica livre, em punho, e entra no cabo durante o golpe (`offHandShare`: de 5 % a 17 % do golpe, sai nos últimos 15 %). O golpe sai de trás, varre a frente na altura do meio, sobe sobre o ombro dominante, desce na frente e volta a arrastar.
+- **Validação:**
+  - screenshots com `tools/character-assets/preview/shoot.mjs` (sem armadura e com a armadura do print, Idle/CombatIdle/Walk, golpe em 8 pontos) e `shoot-arena.mjs` (`stadium_greatsword*`: ponta atrás no chão; mão de apoio a 1,4 cm do cabo no golpe);
+  - `ng test` em character-viewer, character-animation, play/arena e play/tournament: 496/496 (karma temporário com swiftshader). Specs da pose reescritos: arrasto, lâmina longe das pernas, costas da mão para fora, mão de apoio no cabo aos 18 % e aos 45 % do golpe;
+  - `tsc -p tsconfig.spec.json` e `build --configuration production` OK.
+
 ### Greatsword: punhos fechados no cabo, giro do pulso controlado, guarda baixa à frente — 2026-12-16
 
 Branch `worktree-tournament-tweaks` (depois de `928738a4`). Origem: gravação de tela de 16/12 01:34 (mãos em concha com as palmas para cima, braços cruzados, dedos abertos).
