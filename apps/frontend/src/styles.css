@@ -939,7 +939,8 @@ app-map-board .world.fog-baked .fog-cell::after {
 [data-team="yellow"] { --team: #dfbd58; }
 [data-team="green"] { --team: #76a877; }
 [data-team="white"] { --team: #c5beb0; }
-[data-team="black"] { --team: #77717d; }
+/* Black is #1a1a1a; its name and labels use a light ink so they stay readable on the dark UI. */
+[data-team="black"] { --team: #1a1a1a; --team-ink: #e6e0d6; }
 [data-team="purple"] { --team: #ac86cb; }
 [data-team="brown"] { --team: #a87855; }
 [data-team="blue"] { --team: #79a8ca; }

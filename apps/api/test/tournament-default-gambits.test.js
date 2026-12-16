@@ -1,5 +1,5 @@
 // Default tournament Gambit pages use each weapon's skills (bots and players who never configured a page),
-// and the preparation lasts 200 s.
+// and the preparation lasts 100 s.
 // Run: pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build && node apps/api/test/tournament-default-gambits.test.js
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -58,9 +58,13 @@ const result = shared.simulateBattleV2({ ...input, maxTicks: 120 });
 const casts = result.events.filter(event => event.actorId === 'mage' && event.action === 'use_skill').map(event => event.payload.skillId);
 assert.ok(casts.some(id => id === 'fire_blast' || id === 'fire_ball'), `staff bot never cast: ${JSON.stringify(casts)}`);
 
-// 200 s preparation, bots lock 5 s in.
+// 100 s preparation, bots lock 5 s in.
 const service = fs.readFileSync(path.join(root, 'apps/api/src/modules/tournament/tournament.service.ts'), 'utf8');
-assert.match(service, /TOURNAMENT_PREPARATION_MS = 200_000/);
-assert.doesNotMatch(service, /300_000|295_000/);
+assert.match(service, /TOURNAMENT_PREPARATION_MS = 100_000/);
+assert.doesNotMatch(service, /300_000|295_000|200_000/);
+// Betting lasts 55 s; the champions screen lasts as long as champions.mp3 (~18.6 s).
+assert.match(service, /TOURNAMENT_BETTING_MS = 55_000/);
+assert.match(service, /TOURNAMENT_CELEBRATION_MS = 18_700/);
+assert.doesNotMatch(service, /now\.getTime\(\) \+ (30_000|60_000)/);
 
 console.log('tournament default gambits passed');

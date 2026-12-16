@@ -1,3 +1,18 @@
+### Ajustes do torneio: tempos, Build Setup, resultado sobre a arena, time preto — 2026-12-16
+
+Branch `worktree-tournament-tweaks`, saída da `develop` em `9667a05a`.
+
+- **Tempos (API, `tournament.service.ts`):** apostas 55 s (`TOURNAMENT_BETTING_MS`, antes 60 s; aviso "em 55 segundos"); preparação 100 s (`TOURNAMENT_PREPARATION_MS`, antes 200 s); tela de campeões 18,7 s (`TOURNAMENT_CELEBRATION_MS`, antes 30 s), a duração de `champions.mp3` (18,6 s, contando os frames MPEG). Acabou, abre a próxima preparação.
+- **Showcase da preparação:** `PREPARATION_MS = 100_000` e slots de 5 s (antes 10 s), para os 20 lutadores de cada caixa continuarem aparecendo. A rotina de aquecimento, escrita para 10 s, é comprimida pela metade (`ROUTINE_SCALE`).
+- **Build Setup:** o quadro de regras virou "Como seu lutador do torneio é montado": nível 99, 490 pontos sorteados a cada torneio, atributos rolados reservam pontos, habilidades vindas da Maestria do Grind e página de Gambit do torneio. Fonte de 16 px (antes herdava 14 px, e o exemplo ~11 px).
+- **Fim de partida:** a arena não é mais descartada quando o replay termina. O placar, as apostas e o chat aparecem por cima da arena (último frame), e a torcida aplaude uma vez (`playCrowd('applause')` → `crowd/ko_b`, CC0). A arena só sai quando a partida seguinte abre.
+- **Time preto:** `#1a1a1a` (antes `#77717d`) em `styles.css` e `TEAM_HEX` (arquibancada). Os textos com a cor do time usam `--team-ink`, claro só para o preto, para continuarem legíveis.
+- **Validação:**
+  - `packages/shared` e `apps/api` compilam;
+  - os `apps/api/test/tournament-*.test.js` passam (`tournament-default-gambits` atualizado para 100 s, 55 s e 18,7 s), menos `tournament-gambit-migration.test.js` (precisa de Postgres em :5432, que não estava rodando); `tournament-lifecycle.postgres.test.js` não foi rodado;
+  - frontend: `tsc -p tsconfig.spec.json` sem erros; `ng test --include='**/tournament/**/*.spec.ts'` 82/82; `build --configuration production` OK.
+- Sem migração. Nada foi publicado ou implantado.
+
 ### Partida do torneio pelo socket, 10 s adiantada — 2026-12-16
 
 Branch `worktree-tournament-socket-stream`, saída da `develop` em `4dd2dda7`. Origem: depuração dos lags do torneio por quatro gravações de tela de 15/12. Diagnóstico e decisão em ARCHITECTURE ("Partida do torneio transmitida pelo socket").

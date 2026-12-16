@@ -9,7 +9,7 @@ import { tournamentTeamName } from './tournament-team-name';
 
 /**
  * One box of the preparation showcase (left: the first four teams, right: the last four): the fighter
- * whose 10 s slot is running, in 3D, warming up for the fight.
+ * whose 5 s slot is running, in 3D, warming up for the fight.
  */
 @Component({
   selector: 'app-tournament-showcase',

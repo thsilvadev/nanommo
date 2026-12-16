@@ -13,7 +13,7 @@ h3 { font-size:1rem; color:#efd6a4; }
   background:radial-gradient(ellipse at center,#31291f,#191511 78%); overflow:hidden;
   --chat-height:198px; --inset:clamp(6px,1vw,16px); --wing:clamp(176px,19vw,274px); }
 .team-tab { border-color:var(--team); border-inline-start:3px solid var(--team); padding:6px 8px; font-weight:600; background:#201b17f2; white-space:nowrap; }
-.team-tab span { color:var(--team); margin-left:4px; }
+.team-tab span { color:var(--team-ink, var(--team)); margin-left:4px; }
 .team-tab[aria-expanded=true] { outline:1px solid var(--team); }
 .side-team { position:absolute; top:var(--inset); left:var(--inset); z-index:6; width:var(--wing); }
 .right-roster { left:auto; right:var(--inset); text-align:right; }
@@ -81,7 +81,7 @@ input { width:85px; }
 }
 .prep-team { margin:0; align-content:start; gap:0; padding:4px 8px; }
 .prep-team h3 { margin-bottom:2px; }
-.prep-team h3 { color:var(--team); }
+.prep-team h3 { color:var(--team-ink, var(--team)); }
 @media (max-width:1050px) { .tabs { grid-area:3 / 1 / 4 / -1; } }
 .match.wagers-center > h3 { font-size:1rem; }
 .match.tall { top:calc(var(--inset) + 46px); max-height:none; align-content:start; font-size:17px; }

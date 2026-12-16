@@ -205,7 +205,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
   /** The poll timer: every tick without the stream, every few seconds with it. */
   private poll(): void {
     // The result is known; the scoreboard (and the settled balance) shows as soon as the last fall has played.
-    if (this.resultPending && this.playback?.finished(performance.now())) { this.releaseArena(); void this.refresh(); return; }
+    if (this.resultPending && this.playback?.finished(performance.now())) { this.revealResult(); void this.refresh(); return; }
     if (this.live && performance.now() - this.lastFetchAt < TOURNAMENT_LIVE_POLL_MS) return;
     void this.refresh();
   }
@@ -269,7 +269,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
       if (this.arena && this.playback) {
         const match = next.match;
         this.playback.receive(match.tick, match.events, serverNow, sentAt, receivedAt);
-        if (match.phase === 'result' && this.playback.finished(receivedAt)) this.releaseArena();
+        if (match.phase === 'result' && this.playback.finished(receivedAt)) this.revealResult();
       }
       if (!this.resultPending) {
         this.visibleBalance = next.balance;
@@ -296,8 +296,20 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.music.setScene(!this.state?.enabled ? null : this.celebrating ? 'champions' : 'radio');
   }
 
+  /** The match still playing back on screen: its result (winner, payouts, ledger) waits for the last fall. */
   protected get resultPending(): boolean {
-    return this.state?.match?.phase === 'result' && !!this.arena;
+    return this.state?.match?.phase === 'result' && !!this.arena && this.resultShownFor !== this.arena.battle.id;
+  }
+
+  /** The match whose result is on screen: its arena stays behind the scoreboard until the next match opens. */
+  private resultShownFor: string | null = null;
+
+  /** The playback has finished: show the result over the arena, to the stands' applause. */
+  private revealResult() {
+    const id = this.arena?.battle.id;
+    if (!id || this.resultShownFor === id) return;
+    this.resultShownFor = id;
+    this.audio.playCrowd('applause');
   }
 
   private loadCatalog() {
@@ -329,6 +341,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   private releaseArena() {
     this.arena = null;
+    this.resultShownFor = null;
     this.focusedFighterId = null;
     this.playback = null;
     this.audio.setTournamentEffectsActive(false);

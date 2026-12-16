@@ -28,8 +28,8 @@ describe('TournamentShowcaseComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('shows the fighter whose 10 s slot is running, on its side', async () => {
-    const left = await render('left', 137);
+  it('shows the fighter whose 5 s slot is running, on its side', async () => {
+    const left = await render('left', 68.5);
     expect(left.querySelector('.showcase-name')?.textContent).toContain('green 1');
     expect(left.querySelector('app-character-viewer')).not.toBeNull();
     expect(left.querySelector('.showcase-count')?.textContent).toContain('7/20');
@@ -37,14 +37,14 @@ describe('TournamentShowcaseComponent', () => {
   });
 
   it('starts the right box with the first fighter of the fifth team', async () => {
-    const right = await render('right', 200);
+    const right = await render('right', 100);
     expect(right.querySelector('.showcase-name')?.textContent).toContain('purple 0');
     expect(right.querySelector('.showcase-weapon')?.getAttribute('src')).toContain('bow');
   });
 
   it('shows the clenched-fist icon for a fighter with no weapon', async () => {
     const bare = roster.map((fighter) => ({ ...fighter, main: [] }));
-    const right = await render('right', 200, bare);
+    const right = await render('right', 100, bare);
     expect(right.querySelector('.showcase-weapon')?.getAttribute('src')).toContain('unarmed');
   });
 });

@@ -258,7 +258,7 @@ describe('TournamentComponent with the tab hidden', () => {
     expect(refresh).toHaveBeenCalledTimes(3);
     component.ngOnDestroy();
   });
-  it('shows the scoreboard from the poll timer once the result is in and the last fall has played, not at the next fetch', () => {
+  it('shows the scoreboard over the arena, to applause, from the poll timer once the result is in and the last fall has played', () => {
     const component = create();
     const refresh = spyOn(component, 'refresh').and.resolveTo();
     const start = Date.now() - 60_000;
@@ -275,9 +275,14 @@ describe('TournamentComponent with the tab hidden', () => {
     expect(component.arena).toBe(arena);
     expect(refresh).not.toHaveBeenCalled();
     finished = true;
+    expect((component as any).resultPending).toBeTrue();
     (component as any).poll();
-    expect(component.arena).toBeNull();
+    expect(component.arena).toBe(arena);
+    expect((component as any).resultPending).toBeFalse();
+    expect(audio.playCrowd).toHaveBeenCalledOnceWith('applause');
     expect(refresh).toHaveBeenCalledTimes(1);
+    (component as any).poll();
+    expect(audio.playCrowd).toHaveBeenCalledTimes(1);
     component.ngOnDestroy();
   });
 });
