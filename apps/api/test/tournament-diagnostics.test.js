@@ -1,0 +1,20 @@
+const assert = require('node:assert/strict');
+const { TournamentDiagnostics } = require('../dist/apps/api/src/modules/tournament/tournament-diagnostics');
+(async () => {
+  let now = 0; const lines = [];
+  const d = new TournamentDiagnostics('test-id', line => lines.push(line), () => now);
+  const manager = { async query(sql) { now += sql === 'slow' ? 400 : 20; if (sql === 'fail') throw new Error('private sql data'); return 42; } };
+  d.trackQueries(manager);
+  assert.equal(await manager.query('slow'), 42);
+  await assert.rejects(manager.query('fail'));
+  now = 1200; d.complete('ok');
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /id=test-id/);
+  assert.match(lines[0], /queries=2/);
+  assert.match(lines[0], /queryMs=420/);
+  assert.doesNotMatch(lines[0], /private sql data|outcome=fail/);
+  d.closed(false); assert.equal(lines.length, 2); assert.match(lines[1], /aborted/);
+  const quick = []; now = 0; const q = new TournamentDiagnostics('quick', x => quick.push(x), () => now);
+  now = 20; q.complete('ok'); q.closed(true); assert.equal(quick.length, 1);
+  console.log('tournament diagnostics passed');
+})().catch(e => { console.error(e); process.exitCode = 1; });

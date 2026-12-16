@@ -14,6 +14,7 @@ import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tourna
 import { drawTournament } from './tournament-draw';
 import { courtesyDiet, courtesyInventory, defaultCourtesyDiet, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
+import { TournamentDiagnostics } from './tournament-diagnostics';
 import { groupBettors, HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
 
 /** `key` names one title run (the tournament it was won in); its defences keep the key. */
@@ -470,9 +471,14 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async view(characterId: string, afterTick = -1, afterMatchId?: string) {
+  async view(characterId: string, afterTick = -1, afterMatchId?: string, timing?: TournamentDiagnostics) {
     if (process.env.TOURNAMENT_ALPHA_ENABLED !== 'true') return { enabled: false };
+    const transactionStart = timing?.now();
     return this.db.transaction('REPEATABLE READ', async manager => {
+      if (timing && transactionStart !== undefined) {
+        timing.markTransactionWait(timing.now() - transactionStart);
+        timing.trackQueries(manager);
+      }
       const cup: Cup | undefined = (await manager.query(ACTIVE))[0];
       if (!cup) return { enabled: true };
       const viewer = cup.roster.find(fighter => fighter.id === characterId);
