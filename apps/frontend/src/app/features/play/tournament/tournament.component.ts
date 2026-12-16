@@ -18,7 +18,7 @@ import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
-import { TournamentAudioClock } from './tournament-audio-clock';
+import { TOURNAMENT_AUDIO_LATE_MS, TournamentAudioClock } from './tournament-audio-clock';
 import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
 import type { ArenaEvent } from '../arena/arena.types';
 import { SpeechDirector } from './speech-director';
@@ -117,7 +117,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const battle = arena.battle;
     this.audioClock.reset(battle.id, battle);
     // A bomb blows up at its time whoever it hits: its moment is not an event of the log.
-    const due = this.audioClock.due([...playback.events, ...dueBombBlasts(battle, -Infinity, now)], now);
+    const due = this.audioClock.due(playback.events, now, dueBombBlasts(battle, now - TOURNAMENT_AUDIO_LATE_MS - 1, now));
     for (const event of due) {
       this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
     }
@@ -196,6 +196,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
   onVisibilityChange(): void {
     // The first frame back skips the visual feedback of the time away; sounds kept their own clock meanwhile.
     this.playback?.suppressOnNextFrame();
+    // Back on the tab: fetch at once rather than waiting for the next poll (`fetching` keeps it from overlapping).
+    if (!document.hidden) void this.refresh();
   }
 
   async refresh() {
@@ -283,6 +285,11 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.audio.setTournamentEffectsActive(false);
   }
 
+  /**
+   * The match clock follows the battle on screen (the playback's delayed, monotonic time), like the light, the bombs
+   * and the sounds; the server's clock only stands in before the playback exists.
+   */
+  protected readonly matchClock = () => this.playback?.now(performance.now()) ?? this.serverClock();
   /** The server's clock (the deadlines' time base). */
   protected readonly serverClock = () => Date.now() + this.offset;
   seconds(deadline: string) { return Math.max(0, Math.ceil((Date.parse(deadline) - Date.now() - this.offset) / 1000)); }

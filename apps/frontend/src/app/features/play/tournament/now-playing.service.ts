@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy, signal } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, inject, signal } from '@angular/core';
 
 const RAINWAVE_URL = 'https://rainwave.cc/api4/info?sid=1';
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -29,11 +29,13 @@ export class NowPlayingService implements OnDestroy {
   private running = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private abort: AbortController | null = null;
+  private readonly zone = inject(NgZone);
 
+  /** The timers and the fetch run outside Angular's zone: writing the signal is all the page needs to update. */
   start(): void {
     if (this.running) return;
     this.running = true;
-    void this.poll();
+    this.zone.runOutsideAngular(() => void this.poll());
   }
 
   stop(): void {

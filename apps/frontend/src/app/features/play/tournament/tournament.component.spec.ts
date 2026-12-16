@@ -17,15 +17,17 @@ describe('TournamentComponent with the tab hidden', () => {
   let hidden = false;
   let music: jasmine.SpyObj<TournamentMusicService>;
   let audio: jasmine.SpyObj<GameAudioService>;
+  let gets = 0;
 
   beforeEach(() => {
     hidden = false;
+    gets = 0;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
     music = jasmine.createSpyObj<TournamentMusicService>('music', ['setScene']);
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['setTournamentEffectsActive', 'playTournamentEvent', 'startCrowd', 'stopCrowd', 'playCrowd']);
     TestBed.configureTestingModule({
       providers: [
-        { provide: ApiService, useValue: { get: () => of({ id: 't1', enabled: true, phase: 'preparation', now: new Date().toISOString(), roster: [], balance: 0 }) } },
+        { provide: ApiService, useValue: { get: () => (gets++, of({ id: 't1', enabled: true, phase: 'preparation', now: new Date().toISOString(), roster: [], balance: 0 })) } },
         { provide: BrowserNotificationsService, useValue: { syncExistingSubscription: () => Promise.resolve() } },
         { provide: CatalogService, useValue: { load: () => new Promise(() => {}), item: () => undefined } },
         { provide: CharacterStore, useValue: { character: () => null, applyPatch: () => {} } },
@@ -71,13 +73,31 @@ describe('TournamentComponent with the tab hidden', () => {
     expect(music.setScene).not.toHaveBeenCalledWith(null);
     expect(audio.setTournamentEffectsActive).not.toHaveBeenCalledWith(false);
     expect(window.clearInterval).not.toHaveBeenCalled();
+    const getsWhileHidden = gets;
     await component.refresh();
     expect(music.setScene.calls.allArgs()).toEqual([['radio']]);
 
     hidden = false;
     music.setScene.calls.reset();
+    const before = gets;
     component.onVisibilityChange();
-    expect(music.setScene).not.toHaveBeenCalled();
+    expect(gets).toBe(before + 1);
+    expect(before).toBe(getsWhileHidden + 1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(music.setScene.calls.allArgs().every(([scene]) => scene === 'radio')).toBeTrue();
+    component.ngOnDestroy();
+  });
+
+  it('refreshes at once on returning to the tab, not on leaving it', () => {
+    const component = create();
+    const refresh = spyOn(component, 'refresh').and.resolveTo();
+    hidden = true;
+    component.onVisibilityChange();
+    expect(refresh).not.toHaveBeenCalled();
+    hidden = false;
+    component.onVisibilityChange();
+    expect(refresh).toHaveBeenCalledTimes(1);
     component.ngOnDestroy();
   });
 
@@ -96,10 +116,12 @@ describe('TournamentComponent with the tab hidden', () => {
     const attack = { tick: 10, actorId: 'a', targetIds: ['b'], action: 'attack', payload: { damage: 5 } };
     playback.events = [attack];
     playback.throughTick = 12;
-    let now = start + 5_200;
+    let now = start + 4_900;
     spyOn(playback, 'now').and.callFake(() => now);
     (component as any).arena = arena;
     (component as any).playback = playback;
+    (component as any).audioTick();
+    now = start + 5_200;
 
     component.spectator.frame(now);
     expect(audio.playTournamentEvent).not.toHaveBeenCalled();
@@ -111,6 +133,52 @@ describe('TournamentComponent with the tab hidden', () => {
     component.spectator.frame(now);
     (component as any).audioTick();
     expect(audio.playTournamentEvent).toHaveBeenCalledTimes(1);
+    component.ngOnDestroy();
+  });
+
+  function battleArena(start: number) {
+    return tournamentArena({
+      id: 'm1', startedAt: new Date(start).toISOString(), deadline: new Date(start + 300_000).toISOString(), tickDurationMs: 500,
+      actors: [
+        { id: 'a', team: 'a', name: 'A', position: { row: 1, column: 1 }, hp: 100, maxHp: 100, sp: 10, maxSp: 10 },
+        { id: 'b', team: 'b', name: 'B', position: { row: 1, column: 4 }, hp: 100, maxHp: 100, sp: 10, maxSp: 10 },
+      ],
+      events: [],
+    }, [], () => undefined);
+  }
+
+  it('plays nothing old when joining mid-match, then each new sound at its time', () => {
+    const component = create();
+    const start = Date.now() - 60_000;
+    const arena = battleArena(start);
+    const playback = new TournamentPlayback(arena.battle.startAtMs, arena.battle.endAtMs, 500);
+    const hit = (tick: number) => ({ tick, actorId: 'a', targetIds: ['b'], action: 'attack', payload: { damage: 5 } });
+    playback.events = [hit(96), hit(98), hit(99), hit(102)];
+    playback.throughTick = 104;
+    let now = start + 50_000;
+    spyOn(playback, 'now').and.callFake(() => now);
+    (component as any).arena = arena;
+    (component as any).playback = playback;
+
+    (component as any).audioTick();
+    expect(audio.playTournamentEvent).not.toHaveBeenCalled();
+    now = start + 51_000;
+    (component as any).audioTick();
+    expect(audio.playTournamentEvent.calls.allArgs().map(([event]) => (event as unknown as { tick: number }).tick)).toEqual([102]);
+    component.ngOnDestroy();
+  });
+
+  it('runs the match clock on the battle on screen (the playback), not on the server clock', () => {
+    const component = create();
+    const start = Date.now() - 60_000;
+    const arena = battleArena(start);
+    const playback = new TournamentPlayback(arena.battle.startAtMs, arena.battle.endAtMs, 500);
+    spyOn(playback, 'now').and.returnValue(start + 57_200);
+    const matchClock = (component as any).matchClock as () => number;
+    expect(Math.abs(matchClock() - (component as any).serverClock())).toBeLessThan(1_000);
+    (component as any).arena = arena;
+    (component as any).playback = playback;
+    expect(matchClock()).toBe(start + 57_200);
     component.ngOnDestroy();
   });
 });

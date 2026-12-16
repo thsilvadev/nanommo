@@ -27,7 +27,7 @@ export function matchClockLabel(elapsedMs: number, suddenDeathMs: number): { tex
 export class TournamentMatchClockComponent implements OnInit, OnDestroy {
   /** Server-time start of the battle (ms). */
   @Input({ required: true }) startAtMs!: number;
-  /** The server's clock, as the rest of the tournament reads it. */
+  /** The battle's clock on screen (server-time ms): the playback's, so sudden death shows when the light and bombs do. */
   @Input({ required: true }) clock!: () => number;
   /** Sudden death arrives at 240 s in v2 matches (the battle data does not expose the rules version here). */
   @Input() suddenDeathMs = TOURNAMENT_SUDDEN_DEATH_SECONDS[2] * 1000;

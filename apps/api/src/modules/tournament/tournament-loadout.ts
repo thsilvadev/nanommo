@@ -162,7 +162,9 @@ export function gearInfluence(gear: TournamentGear[]): Partial<TournamentAttribu
   for (const item of gear) {
     const bonus = item.instanceData?.rolledAttribute?.toLowerCase();
     if (['str', 'agi', 'dex', 'vit', 'int', 'luk'].includes(bonus)) {
-      bonuses[bonus] = (bonuses[bonus] ?? 0) + Math.max(0, Number(item.instanceData?.rolledValue ?? 0));
+      // Whole points only, and a bad row (NaN, Infinity, "abc") counts 0: one broken item must not 500 the public view.
+      const rolled = Math.floor(Number(item.instanceData?.rolledValue ?? 0));
+      bonuses[bonus] = (bonuses[bonus] ?? 0) + (Number.isFinite(rolled) ? Math.max(0, rolled) : 0);
     }
   }
   return Object.fromEntries(Object.entries(reservedAttributePoints(bonuses)).filter(([, value]) => value > 0));

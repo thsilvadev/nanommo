@@ -6,6 +6,7 @@ describe('TournamentAudioClock', () => {
   const clock = () => {
     const c = new TournamentAudioClock();
     c.reset('m1', { startAtMs: start, tickMs: 500 });
+    expect(c.due([hit(0)], start)).toEqual([]); // the first call of a battle only marks the time
     return c;
   };
 
@@ -38,6 +39,22 @@ describe('TournamentAudioClock', () => {
     c.reset('m1', { startAtMs: start, tickMs: 500 });
     expect(c.due([hit(2)], start + 1_000)).toEqual([]);
     c.reset('m2', { startAtMs: start, tickMs: 500 });
-    expect(c.due([hit(2)], start + 1_000)).toEqual([hit(2)]);
+    expect(c.due([hit(2)], start + 1_000)).toEqual([]);
+    expect(c.due([hit(2), hit(3)], start + 1_500)).toEqual([hit(3)]);
+  });
+
+  it('plays nothing old when joining mid-match (or coming back from the Grind), then each new event at its time', () => {
+    const c = new TournamentAudioClock();
+    c.reset('m1', { startAtMs: start, tickMs: 500 });
+    const events = [hit(96), hit(98), hit(99), hit(102)];
+    expect(c.due(events, start + 50_000)).toEqual([]);
+    expect(c.due(events, start + 51_000)).toEqual([hit(102)]);
+  });
+
+  it('hands the extra events (bomb blasts) after the log, under the same rules', () => {
+    const c = clock();
+    const blast = { tick: 4, actorId: 'stadium', targetIds: [], action: 'tournament_bomb_blast', payload: {} };
+    expect(c.due([hit(3), hit(9)], start + 2_100, [blast, { ...blast, tick: 9 }])).toEqual([hit(3), blast]);
+    expect(c.due([hit(3)], start + 2_200, [blast])).toEqual([]);
   });
 });

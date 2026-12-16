@@ -19,6 +19,14 @@ assert.deepEqual(gearInfluence([
   { id: 'd', itemId: 'w', slot: 'legs', instanceData: { rolledAttribute: 'vit', rolledValue: -3 } },
 ]), { str: 12 });
 assert.deepEqual(gearInfluence([{ id: 'a', itemId: 'x', slot: 'body' }]), {});
+// A bad row never throws: fractions are floored, NaN / Infinity / text count 0.
+assert.deepEqual(gearInfluence([
+  { id: 'a', itemId: 'x', slot: 'body', instanceData: { rolledAttribute: 'str', rolledValue: 4.7 } },
+  { id: 'b', itemId: 'y', slot: 'head', instanceData: { rolledAttribute: 'agi', rolledValue: Number.NaN } },
+  { id: 'c', itemId: 'z', slot: 'feet', instanceData: { rolledAttribute: 'dex', rolledValue: Infinity } },
+  { id: 'd', itemId: 'w', slot: 'legs', instanceData: { rolledAttribute: 'int', rolledValue: 'abc' } },
+  { id: 'e', itemId: 'v', slot: 'hands', instanceData: { rolledAttribute: 'luk', rolledValue: '3' } },
+]), { str: 4, luk: 3 });
 assert.deepEqual(gearInfluence([]), {});
 
 // Over 490: the same proportional cut as the pool.
