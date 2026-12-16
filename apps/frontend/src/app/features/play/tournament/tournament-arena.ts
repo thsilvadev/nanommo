@@ -1,6 +1,7 @@
 import { crowdSwells, swellLevel } from '../arena/stadium/stadium-crowd-cues';
 import { portraitEquipment, portraitHandTypes, portraitRefinement } from '../character-portrait';
 import { projectArenaBattle } from '../arena/arena-actions';
+import { tournamentBombs } from '../arena/vfx/vfx-projection';
 import { arenaLook, type SharedActorLook } from '../arena/arena-battle';
 import type { ArenaFrameInput } from '../arena/arena-runtime';
 import type { ArenaActorDef, ArenaBattle, ArenaCell, ArenaEvent, ArenaTeam } from '../arena/arena.types';
@@ -89,4 +90,26 @@ export function tournamentFrame(arena: TournamentArena, events: ArenaEvent[], no
     crowd: arena.teams ? { teams: arena.teams, swellA: swellLevel(arena.swells, elapsed, 'a'), swellB: swellLevel(arena.swells, elapsed, 'b') } : undefined,
     scene: { phase: 'battle', battleId: arena.battle.id, scroll: 0, fade: 0, hud: true, origin: 0, frame },
   };
+}
+
+/**
+ * How many bombs from the stands have their fuse burning at `nowMs`: landed, not yet blown up, the match not over (a
+ * bomb the end of the match defused stops there, like its picture). The fuse sound follows this count.
+ */
+export function burningBombs(battle: ArenaBattle, nowMs: number): number {
+  if (nowMs >= battle.endAtMs) return 0;
+  const at = (tick: number) => battle.startAtMs + tick * battle.tickMs;
+  return tournamentBombs(battle).filter(bomb => at(bomb.landTick) <= nowMs && nowMs < at(bomb.untilTick)).length;
+}
+
+/**
+ * The bombs from the stands blowing up in (afterMs, nowMs], as events for the sound and the crowd: one
+ * `tournament_bomb_blast` per bomb (actor 'stadium'), whoever it hits, none for a bomb the end of the match defused.
+ */
+export function dueBombBlasts(battle: ArenaBattle, afterMs: number, nowMs: number): ArenaEvent[] {
+  return tournamentBombs(battle)
+    .filter(bomb => bomb.blasts)
+    .map(bomb => ({ bomb, atMs: battle.startAtMs + bomb.explodesAtTick * battle.tickMs }))
+    .filter(({ atMs }) => atMs > afterMs && atMs <= nowMs)
+    .map(({ bomb }) => ({ tick: bomb.explodesAtTick, actorId: 'stadium', targetIds: [], action: 'tournament_bomb_blast', payload: { type: 'action', bombId: bomb.bombId, cell: { ...bomb.cell } } }));
 }

@@ -28,10 +28,11 @@
     }
     <app-tournament-tabs class="tabs" [tab]="tab" [pending]="setupPending()" (tabChange)="tab = $event" />
     <div class="tournament-actions">
+      <app-now-playing-ticker />
       @if (headerBalance() !== undefined) {
         <span class="resource soul-token" [title]="locale.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{headerBalance() | number}}</span>
       }
-      <a routerLink="/play/grind">{{locale.t('Back to Grind')}}</a>
+      <a routerLink="/play/grind">← Grind</a>
       <app-game-settings />
     </div>
   </header>
@@ -55,6 +56,8 @@
       @for (id of [arena.battle.id]; track id) {
         <app-tournament-battle-intro [startedAt]="state.match.startedAt" [serverNow]="state.now" />
         <app-arena-scene [active]="true" [spectator]="spectator" (focusChanged)="focusedFighterId = $event" />
+        <!-- The arena lives through 'result' until the playback has finished, and the clock with it. -->
+        <app-tournament-match-clock [startAtMs]="arena.battle.startAtMs" [clock]="matchClock" />
       }
     }
     @if (state?.match; as match) {

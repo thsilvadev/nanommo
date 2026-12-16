@@ -4,7 +4,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { sceneryGeometry } from '../../../../shared/scenery/scenery-geometry';
 import { HALL_FRONT_Z } from './stadium-buildings';
 import { box, tinted, type StadiumParts } from './stadium-geometry';
-import { BACK_WALL_Z, LAWN_Y, RING_HALF_M, stadiumRandom } from './stadium-layout';
+import { BACK_WALL_Z, LAWN_Y, RING_EDGE_M, stadiumRandom } from './stadium-layout';
 
 /** Clipped bushes between the low wall and the hall. */
 function buildBushes(parts: StadiumParts): void {
@@ -97,7 +97,7 @@ const HALL_TOP_Y = 9;
 /** Parasols with a bench on the lawn, by the back wall. */
 function buildParasols(parts: StadiumParts): void {
   for (const x of [-12.5, 12.5]) {
-    const z = -(RING_HALF_M + 6.5), top = LAWN_Y + 2.7;
+    const z = -(RING_EDGE_M + 6.5), top = LAWN_Y + 2.7;
     const cover = new THREE.ConeGeometry(1.7, 0.85, 12, 1, false);
     parts.add('plain', tinted(cover, '#ffc928', (p, n) => (n.y < -0.5 ? 0.5 : Math.floor((Math.atan2(p.z, p.x) / Math.PI + 1) * 6) % 2 ? 1 : 0.86)).translate(x, top, z));
     parts.add('plain', tinted(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), '#efe7d4').translate(x, LAWN_Y + 1.3, z));

@@ -1,19 +1,14 @@
 /**
  * Torches round the ring: dark wooden posts with an iron bowl (static, merged with the stadium), and the flames,
- * lit one after another at nightfall (`torchLight`). Flames are two instanced meshes (fire and glow); four point
- * lights at the ring's corners carry the warm light onto the fighters.
+ * lit one after another at nightfall and put out in reverse order at dawn (`torchLight`). Flames are two instanced
+ * meshes (fire and glow); four point lights at the ring's corners carry the warm light onto the fighters.
  */
 import * as THREE from 'three';
-import { BACK_WALL_Z, LAWN_Y } from './stadium-layout';
+import { LAWN_Y, TORCH_SPOTS } from './stadium-layout';
 import { box, tinted, type StadiumParts } from './stadium-geometry';
 import { torchLight } from './stadium-daylight';
 
-/** Corners, the back edge of the ring, and the gate; the front edge stays clear so no torch hides a fighter. */
-export const TORCH_SPOTS: ReadonlyArray<{ x: number; z: number; light: boolean }> = [
-  { x: -15.6, z: 15.6, light: true }, { x: 15.6, z: 15.6, light: true }, { x: -15.6, z: -15.6, light: true }, { x: 15.6, z: -15.6, light: true },
-  { x: -7.2, z: -15.6, light: false }, { x: 7.2, z: -15.6, light: false },
-  { x: -5.2, z: BACK_WALL_Z + 1.4, light: false }, { x: 5.2, z: BACK_WALL_Z + 1.4, light: false },
-];
+export { TORCH_SPOTS };
 /** The bowl's rim, above the ring floor (y = 0). */
 const BOWL_Y = 2.5;
 const POST_H = BOWL_Y - LAWN_Y - 0.25;
@@ -27,7 +22,7 @@ export function buildTorchPosts(parts: StadiumParts): void {
 }
 
 const LIGHT_COLOR = '#ffab52';
-const LIGHT_INTENSITY = 9;
+const LIGHT_INTENSITY = 22;
 
 export class StadiumTorches {
   readonly group = new THREE.Group();
@@ -49,7 +44,7 @@ export class StadiumTorches {
     this.glow.name = 'arena:stadium:torch-glow';
     for (const mesh of [this.flames, this.glow]) { mesh.frustumCulled = false; mesh.visible = false; this.group.add(mesh); }
     for (const spot of TORCH_SPOTS.filter((s) => s.light)) {
-      const light = new THREE.PointLight(LIGHT_COLOR, 0, 22, 1.6);
+      const light = new THREE.PointLight(LIGHT_COLOR, 0, 26, 1.6);
       light.position.set(spot.x * 0.94, BOWL_Y + 0.6, spot.z * 0.94);
       this.lights.push(light);
       this.group.add(light);

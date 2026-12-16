@@ -70,8 +70,8 @@ keeps moving) and `pulse` (Rage: white glow once a second).
 ### Pieces
 
 `burst`, `flash`, `ring`, `slash`, `sweep`, `beam`, `rise`, `drip`, `spiral`, `orbit`, `shell`, `gather`, `sprite`,
-`icon`, `ground`, `threads`, `bolt`, `streaks`: each one is documented at its type in `vfx-recipes.ts`. Paths:
-`straight`, `arc`, `zigzag`, `meteor`. Sizes are metres; a cell is 2.4 m and a character 1.8 m. `perStack`
+`icon`, `ground`, `threads`, `bolt`, `streaks`, `bomb`: each one is documented at its type in `vfx-recipes.ts`. Paths:
+`straight`, `arc`, `zigzag`, `meteor`, `lob` (from the stands). Sizes are metres; a cell is 2.4 m and a character 1.8 m. `perStack`
 multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas.ts`) before adding a kind.
 
 ## Rules of target
@@ -96,3 +96,7 @@ multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas
 Only the past is revealed, in polls of 850 ms, so it is watched 1.8 s late (`tournament-playback.ts`): enough for
 the poll, the slowest flight and the network. If something ever flies for longer than 600 ms, raise that delay;
 `tournament-playback.spec.ts` compares the polled fight with the fully known one.
+
+Sudden death (rules v2) has bombs from the stands, with no fighter behind them (`TOURNAMENT_BOMB_*`): the bomb is
+lobbed from the nearest stand onto its cell, sits there blinking faster and faster (`bombBlink`, 2 Hz to 12 Hz) with
+its 3×3 marked, and blows up with Fire Blast's explosion, once per bomb however many fighters it hits.

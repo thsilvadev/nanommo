@@ -12,7 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { DataService } from '../data/data.service';
 import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tournament-bracket';
 import { drawTournament } from './tournament-draw';
-import { courtesyDiet, courtesyInventory, defaultCourtesyDiet, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
+import { botGear, courtesyDiet, courtesyInventory, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
 import { TournamentDiagnostics } from './tournament-diagnostics';
 import { groupBettors, HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
@@ -30,7 +30,6 @@ export function titleKey(champions: Champions): string {
   return champions.key ?? 'legacy:' + champions.fighters.map(fighter => fighter.id).sort().join(',');
 }
 const BOT_NAMES = ['Johnson', 'Morgan', 'Carter', 'Reed', 'Parker', 'Hayes', 'Taylor', 'Bennett', 'Ward'];
-const BOT_WEAPONS = ['equip_knife', 'equip_sword_t1', 'equip_greatsword_t1', 'equip_bow_t1', 'equip_staff_t1', 'equip_rod_t1'];
 const ACTIVE = "SELECT * FROM tournaments WHERE phase <> 'completed'";
 /** How long the preparation (Build setup and Gambit lock-in) lasts. */
 const TOURNAMENT_PREPARATION_MS = 200_000;
@@ -126,16 +125,15 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       // A saved Build setup is the starting point; gear the character no longer owns simply drops out.
       const setup = character ? setups.get(character.id) : undefined;
       const gear = setup ? this.resolveGear(await this.gearOptions(manager, character!.id), setup.gear) :
-        character ? await this.equipped(manager, character.id) : [
-        { id: 'bot-weapon', itemId: BOT_WEAPONS[botIndex % BOT_WEAPONS.length], slot: 'mainHand' },
-      ];
-      const proficiencies = character ? await manager.getRepository(WeaponProficiency).findBy({ characterId: character.id }) :
-        [{ weaponType: this.data.getItemById(gear[0].itemId)?.weaponType ?? 'dagger', level: 10 }];
+        character ? await this.equipped(manager, character.id) : botGear(botIndex);
       const page = character && await manager.getRepository(TournamentGambitPage).findOneBy({ characterId: character.id });
-      const mastery = proficiencies.map(row => rollTournamentMastery(this.data, row.weaponType, row.level, `${seed}:${drawEntry.id}:${row.weaponType}`));
+      // Players fight with their Grind Mastery; bots have no grind and keep the seeded roll (level 10 in their weapon).
+      const botCategory = this.data.getItemById(gear[0]?.itemId)?.weaponType ?? 'dagger';
+      const mastery = character ? grindTournamentMastery(this.data, await this.proficiencies(manager, character.id)) :
+        [rollTournamentMastery(this.data, botCategory, 10, `${seed}:${drawEntry.id}:${botCategory}`)];
       roster.push({ ...drawEntry, team: TOURNAMENT_COLORS[Math.floor(index / 5)], level: character?.level ?? 99,
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
-        gear, courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: page?.lines ?? fighterDefaultGambits(this.data, gear, mastery),
+        gear, showcaseGear: gear.map(({ slot, itemId }) => ({ slot, itemId })), courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: page?.lines ?? fighterDefaultGambits(this.data, gear, mastery),
         onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery,
         selectedEmblem: character?.selectedEmblem ?? null,
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
@@ -152,6 +150,10 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       [seed, preparationEnd, JSON.stringify(roster), prior?.champion ? JSON.stringify(prior.champion) : null, prior?.prize ?? '0']);
   }
 
+  private async proficiencies(manager: EntityManager, characterId: string) {
+    return manager.getRepository(WeaponProficiency).find({ select: ['weaponType', 'level', 'skillRanks'], where: { characterId } });
+  }
+
   private async equipped(manager: EntityManager, characterId: string): Promise<TournamentGear[]> {
     return (await manager.getRepository(EquippedItem).findBy({ characterId }))
       .map(({ id, slot, itemId, instanceData }) => ({ id, slot, itemId, instanceData }));
@@ -164,7 +166,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     });
     const itemIds = new Set(actors.flatMap(actor => Object.keys(actor.inventory)));
     const input: BattleInputV2 = {
-      version: 2, tournamentRulesVersion: 1, balanceRulesVersion: 1, elementalRulesVersion: 1,
+      version: 2, tournamentRulesVersion: 2, balanceRulesVersion: 1, elementalRulesVersion: 1,
       movementRulesVersion: 1, itemRulesVersion: 1, skillRulesVersion: 1, seed: `${cup.seed}:${ordinal}`,
       tickDurationMs: 500, maxTicks: 2400, actors: placeBattleActors(actors), definitions: {
         items: Object.fromEntries([...itemIds].map(id => [id, this.data.getItemById(id)])),
@@ -211,6 +213,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       for (const fighter of cup.roster) {
         if (!fighter.locked && fighter.kind === 'player') {
           const page = await manager.getRepository(TournamentGambitPage).findOneBy({ characterId: fighter.id });
+          // The build freezes now: the Grind Mastery of this moment, like the gear.
+          fighter.mastery = grindTournamentMastery(this.data, await this.proficiencies(manager, fighter.id));
           if (!fighter.configured) {
             fighter.gear = await this.equipped(manager, fighter.id);
             const updatedDuringPreparation = page && JSON.stringify(page.lines) !== JSON.stringify(fighter.gambits);
@@ -437,6 +441,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       fighter.gear = gear;
       fighter.courtesy = courtesy;
       fighter.diet = diet;
+      fighter.mastery = grindTournamentMastery(this.data, await this.proficiencies(manager, characterId));
       fighter.gambits = page?.lines ?? fighterDefaultGambits(this.data, gear, fighter.mastery);
       const alert = this.gambitAlert(fighter.gambits, gear, courtesy, fighter.mastery);
       if (body?.lock === true && alert) throw new BadRequestException('Gambit uses a skill or consumable unavailable to this build');
@@ -492,7 +497,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         return { id: fighter.id, name: fighter.name, team: fighter.team, kind: fighter.kind, look: fighter.look,
           main: fighter.mastery.filter(row => row.level === highest && highest > 0).map(row => row.category),
           ...(prep ? { locked: fighter.locked } : {}),
-          ...(visibleBuild ? { gear: fighter.gear, attributes: fighter.attributes, mastery: fighter.mastery, courtesy: fighter.courtesy,
+          ...(prep && !visibleBuild && fighter.showcaseGear ? { showcaseGear: fighter.showcaseGear } : {}),
+          ...(visibleBuild ? { gear: fighter.gear, gearInfluence: gearInfluence(fighter.gear), attributes: fighter.attributes, mastery: fighter.mastery, courtesy: fighter.courtesy,
             diet: fighter.diet ?? defaultCourtesyDiet(this.data) } : {}),
         };
       };

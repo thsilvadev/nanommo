@@ -10,7 +10,7 @@
 
 /** Colour = element of the skill. The last ones are for what is not elemental. */
 export type VfxColor = 'fire' | 'holy' | 'water' | 'earth' | 'wind' | 'shadow' | 'steel'
-  | 'poison' | 'nature' | 'hp' | 'sp' | 'blood' | 'web' | 'smoke' | 'crit' | 'rage' | 'moon';
+  | 'poison' | 'nature' | 'hp' | 'sp' | 'blood' | 'web' | 'smoke' | 'crit' | 'rage' | 'moon' | 'bomb';
 /** [light, main, dark] */
 export const VFX_PALETTE: Record<VfxColor, readonly [string, string, string]> = {
   fire: ['#ffe27a', '#ff8a1f', '#c9320c'], holy: ['#fffbe0', '#ffd84d', '#d9920f'], water: ['#f0fcff', '#7fd6ff', '#2f7fd0'],
@@ -19,6 +19,8 @@ export const VFX_PALETTE: Record<VfxColor, readonly [string, string, string]> = 
   hp: ['#ffd0d0', '#ff4d5a', '#b3162c'], sp: ['#d3ecff', '#4da3ff', '#1c55c9'], blood: ['#e0303a', '#a80f1c', '#5c0610'],
   web: ['#ffffff', '#e9e6da', '#b8b3a0'], smoke: ['#e6e2da', '#b3ada3', '#7a746b'], crit: ['#fffbd0', '#ffe23d', '#f0a010'],
   rage: ['#ffffff', '#ffffff', '#d8d8d8'], moon: ['#ffffff', '#c9d4ff', '#7f8fe0'],
+  /** The tournament's bombs: [red light, red, the dark iron of the ball]. */
+  bomb: ['#ffd0c4', '#ff2a1a', '#4a4250'],
 };
 
 /** 32 px tiles of the atlas (vfx-atlas.ts draws them). */
@@ -27,7 +29,7 @@ export const VFX_TILES = [
   'leaf', 'ring', 'slash', 'beam', 'rock', 'bolt', 'bottle', 'hand',
   'pouch', 'spear', 'dagger', 'stinger', 'web', 'plate', 'rune', 'fairy',
   'claw', 'disarm', 'silence', 'shield', 'mud', 'cell', 'star', 'crack',
-  'shell', 'root', 'wisp',
+  'shell', 'root', 'wisp', 'bomb',
 ] as const;
 export type VfxTile = typeof VFX_TILES[number];
 export type VfxSocket = 'hand' | 'body' | 'head' | 'feet';
@@ -77,11 +79,14 @@ export type VfxPiece = Common & (
   | { kind: 'bolt'; tile?: 'bolt' | 'web' }
   /** Wind (or runes) streaking at the arms. */
   | { kind: 'streaks'; tile: VfxTile; n: number; size: number }
+  /** A bomb sitting on the ground, its red light blinking faster and faster until it blows (bombBlink). */
+  | { kind: 'bomb'; size: number }
 );
 
 export interface VfxTravel {
   tile: VfxTile | 'arrow'; color?: VfxColor; size: number;
-  path: 'straight' | 'arc' | 'zigzag' | 'meteor';
+  /** `lob`: thrown high from the stands (the start is up in the seats). */
+  path: 'straight' | 'arc' | 'zigzag' | 'meteor' | 'lob';
   /** Flight time (default VFX_TRAVEL_MS). */
   ms?: number;
   trail?: VfxTile;
@@ -336,6 +341,16 @@ export const FIZZLE_VFX: readonly VfxPiece[] = [{ kind: 'burst', tile: 'puff', n
 export const ABSORB_VFX: readonly VfxPiece[] = [{ kind: 'shell', alpha: 0.75, ms: 300, color: 'sp' }, { kind: 'burst', tile: 'spark', n: 5, size: 0.24, spread: 1, ms: 300, color: 'sp' }];
 export const LIGHTNING_VFX: readonly VfxPiece[] = [{ kind: 'beam', width: 0.7, ms: 220, color: 'moon' }, { kind: 'flash', size: 2.6, ms: 180, color: 'moon' }, { kind: 'burst', tile: 'spark', n: 9, size: 0.3, spread: 1.3, color: 'moon' }];
 export const STOLEN_TRAVEL: VfxTravel = { tile: 'pouch', size: 0.5, path: 'arc', color: 'earth' };
+
+// Tournament rules v2 sudden death: bombs from the stands (`tournament_bomb_land`, `tournament_bomb_explode`).
+/** Thrown from the nearest stand in a high arc, landing on the `tournament_bomb_land` event (no longer than a meteor: the tournament's delay, VISUAL_EFFECTS.md). */
+export const TOURNAMENT_BOMB_THROW: VfxTravel = { tile: 'bomb', size: 0.75, path: 'lob', ms: VFX_METEOR_MS, spin: true, color: 'bomb' };
+/** The thud of the landing. */
+export const TOURNAMENT_BOMB_LAND: readonly VfxPiece[] = [{ kind: 'burst', tile: 'puff', n: 5, size: 0.45, spread: 0.7, rise: 0.2, at: 'feet', ms: 400, color: 'smoke' }];
+/** On its cell until it blows; its 3x3 is marked on the ground (in its colour) for as long. */
+export const TOURNAMENT_BOMB_FUSE: VfxPiece = { kind: 'bomb', size: 0.8, color: 'bomb' };
+/** The blast: Fire Blast's explosion on the bomb's cell, and its flames on each cell of the 3x3. */
+export const TOURNAMENT_BOMB_BLAST: VfxRecipe = { color: 'fire', impact: SKILL_VFX['fire_blast'].impact, area: { center: 'target', radius: 1, pieces: SKILL_VFX['fire_blast'].area!.pieces } };
 
 /** A skill or item nobody wrote a recipe for yet: a plain hit, so the arena never breaks (the validator reports it). */
 export const FALLBACK_VFX: VfxRecipe = { color: 'steel', impact: [{ kind: 'flash', size: 1.4, ms: 220 }, HIT] };

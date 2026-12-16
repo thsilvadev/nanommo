@@ -549,6 +549,7 @@ export class TownCharacter {
     this.greatsword = greatsword && gear ? {
       side: greatsword.side,
       grip: gripMatrix(template.fists[greatsword.side], 'greatsword'),
+      offGrip: gripMatrix(template.fists[greatsword.side === 'right' ? 'left' : 'right'], 'greatsword'),
       length: itemLength(gear.rigid.get(greatsword.visual)!),
       offHandFree: !plan!.weapons.some((w) => w.side !== greatsword.side),
     } : null;
@@ -593,7 +594,7 @@ export class TownCharacter {
     this.greatswordState.restore();
     // With a bow or a greatsword, Attack keeps the combat guard underneath and the arms are posed procedurally (as in the portrait).
     const shot = (this.bow || this.greatsword) && state.oneShot?.clip === 'Attack' ? state.oneShot : null;
-    applyAnimationState(this.animated, shot ? { ...state, oneShot: undefined, cast: undefined } : state, nowMs);
+    applyAnimationState(this.animated, shot ? { ...state, oneShot: undefined, cast: undefined, offHandStrike: undefined } : state, nowMs);
     if (!this.skeletonBones || !this.gearBody) return;
     const raw = shot ? (((nowMs - shot.startedAtMs) / 1000) * shot.speed) / CLIP_SECONDS.Attack : null;
     const progress = raw !== null && raw >= 0 && raw < 1 ? raw : null;
@@ -637,6 +638,17 @@ export class TownCharacter {
       action.setEffectiveWeight(name === 'Idle' ? 1 : 0);
       action.play();
       actions.set(name, action);
+    }
+    // Double Attack: the other hand's strike, additive over the swing (a left-hander's is the authored Attack).
+    const offHand = template.offHandActions && (leftHanded ? template.offHandActions.mirrored : template.offHandActions.normal).getClip();
+    if (offHand) {
+      const action = this.mixer!.clipAction(offHand);
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      action.timeScale = 0;
+      action.setEffectiveWeight(0);
+      action.play();
+      actions.set('AttackOff', action);
     }
     this.animated = { actions, weights: new Map(), mixer: this.mixer!, animatedAtMs: null };
     this.skeletonBones = this.collectBones(root);

@@ -15,6 +15,23 @@ import { LAWN_TILE_M, brickTexture, emblemTexture, lawnTexture, ringTexture, sig
 
 /** Clear colour: the sky's haze, also what shows where nothing is drawn. */
 export const STADIUM_BACKGROUND = '#a8d8f4';
+/** Where the sun shines from at noon (relative to the middle of the ring). */
+const SUN_AT = new THREE.Vector3(-34, 62, 44);
+/**
+ * The moon, in the sky behind the gate: low enough (degrees over the horizon) to rise over the hall in the broadcast
+ * shot, right of the board, in the gap of sky between the board and the right-hand sail.
+ */
+const MOON_ELEVATION_DEG = 10, MOON_BEARING_DEG = 7;
+const MOON_DIR = bearing(MOON_ELEVATION_DEG, MOON_BEARING_DEG);
+/**
+ * The moonlight comes from behind the gate, near the moon's bearing, but from higher up: from the disc's height the
+ * hall's shadow would cover the whole ring; from here it stops short of it.
+ */
+const MOONLIGHT_DIR = bearing(35, 7);
+function bearing(elevationDeg: number, rightDeg: number): THREE.Vector3 {
+  const e = (elevationDeg * Math.PI) / 180, r = (rightDeg * Math.PI) / 180;
+  return new THREE.Vector3(Math.cos(e) * Math.sin(r), Math.sin(e), -Math.cos(e) * Math.cos(r));
+}
 /** Flat things that catch shadows but are too low to throw any. */
 const NO_CAST: ReadonlySet<StadiumMaterial> = new Set(['lawn', 'ring']);
 
@@ -38,6 +55,9 @@ export class TournamentStadium {
   /** Clear colour of the scene for the current light (the runtime paints it). */
   background = STADIUM_BACKGROUND;
   private lastLight = '';
+  /** The directional light has moved since the shadows were last drawn. */
+  private shadowsDirty = false;
+  private readonly lightDir = new THREE.Vector3();
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
   private readonly textures: THREE.Texture[] = [];
@@ -78,10 +98,11 @@ export class TournamentStadium {
     this.group.add(crowd);
 
     const sky = this.sky = arenaSkyDome({ zenith: '#0f63d8', mid: '#3f9cf0', horizon: '#a8d8f4', below: '#a6d488', spread: 0.4, clouds: 0.75, cloudColor: '#ffffff' }, this.time);
+    sky.material.uniforms['uMoonDir'].value.copy(MOON_DIR);
     this.geometries.push(sky.geometry); this.materials.push(sky.material);
     this.group.add(sky);
 
-    this.sun.position.set(-34, 62, 44);
+    this.sun.position.copy(SUN_AT);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.normalBias = 0.06;
@@ -103,7 +124,8 @@ export class TournamentStadium {
   }
 
   /**
-   * `elapsedMs`: time into the battle on screen (null outside a battle): noon → sunset at 90 s → night at 120 s.
+   * `elapsedMs`: time into the battle on screen (null outside a battle): noon → sunset from 90 s → moonlit night
+   * from 150 s → dawn from 210 s → noon again in sudden death (240 s on).
    * `crowd`: the match's team colours and each side's cheer (0..1); the fans of each side wear and cheer for it.
    */
   update(nowMs: number, elapsedMs: number | null = null, crowd?: StadiumCrowdFrame): void {
@@ -125,8 +147,19 @@ export class TournamentStadium {
       u['uCloud'].value.set('#ffffff').lerp(new THREE.Color('#3a4466'), light.dusk);
       u['uBelow'].value.set('#a6d488').lerp(new THREE.Color('#1c2a22'), light.dusk);
       this.background = light.background;
+      u['uMoon'].value = light.moon.visible;
+      // By night the light comes from the moon; it turns in steps, each one asking for the shadows again.
+      const dir = this.lightDir.copy(SUN_AT).normalize().lerp(MOONLIGHT_DIR, light.moon.intensity).normalize().multiplyScalar(SUN_AT.length());
+      if (!dir.equals(this.sun.position)) { this.sun.position.copy(dir); this.shadowsDirty = true; }
     }
     this.torches.update(elapsedMs, this.time.value);
+  }
+
+  /** Whether the stadium's shadows need drawing again (the light has moved); resets the request. */
+  takeShadowsDirty(): boolean {
+    const dirty = this.shadowsDirty;
+    this.shadowsDirty = false;
+    return dirty;
   }
 
   dispose(): void {

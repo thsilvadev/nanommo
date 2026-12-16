@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { LAWN_Y, RING_HALF_M, stadiumRandom } from './stadium-layout';
+import { LAWN_Y, RING_EDGE_M, stadiumRandom } from './stadium-layout';
 
 /** Which texture a part wears ('plain': its vertex colours only; 'foliage': the same on both sides, for leaves and cloth). */
 export type StadiumMaterial = 'stone' | 'lawn' | 'ring' | 'brick' | 'thatch' | 'plain' | 'foliage';
@@ -58,9 +58,9 @@ export function box(w: number, h: number, d: number, x: number, y: number, z: nu
   return out.rotateY(yaw).translate(x, y + h / 2, z);
 }
 
-/** The raised ring: the slab floor (one picture), its lip and the stone body under it. */
+/** The raised ring: the slab floor with its plain margin (one picture), the curb round it and the stone body under it. */
 export function buildRing(parts: StadiumParts): void {
-  const side = RING_HALF_M * 2;
+  const side = RING_EDGE_M * 2;
   const floor = new THREE.PlaneGeometry(side, side);
   parts.add('ring', tinted(floor.rotateX(-Math.PI / 2), '#fffaf0'));
   parts.add('stone',
@@ -76,7 +76,7 @@ export function buildLawn(parts: StadiumParts, tile: number): void {
   const wave = (x: number, z: number) => 0.5 * Math.sin(0.21 * x + 0.13 * z + 1.1) + 0.3 * Math.sin(0.47 * z - 0.33 * x) + 0.2 * Math.sin(0.9 * x + 0.71 * z + 2.3);
   parts.add('lawn', tinted(g, '#ffffff', (p) => {
     // The ring and the lawn meet in a soft shade.
-    const out = Math.max(Math.abs(p.x), Math.abs(p.z)) - RING_HALF_M;
+    const out = Math.max(Math.abs(p.x), Math.abs(p.z)) - RING_EDGE_M;
     return (0.95 + 0.09 * wave(p.x, p.z)) * (0.72 + 0.28 * Math.min(1, Math.max(0, out) / 2.2));
   }));
 }
@@ -85,7 +85,7 @@ export function buildLawn(parts: StadiumParts, tile: number): void {
 export function buildRubble(parts: StadiumParts): void {
   const random = stadiumRandom(0xc41b);
   for (let i = 0; i < 46; i++) {
-    const around = random() * Math.PI * 2, reach = RING_HALF_M + 0.8 + random() * 4;
+    const around = random() * Math.PI * 2, reach = RING_EDGE_M + 0.8 + random() * 4;
     const k = reach / Math.max(Math.abs(Math.cos(around)), Math.abs(Math.sin(around)));
     const w = 0.16 + random() * 0.5, g = new THREE.BoxGeometry(w, w * 0.35, w * (0.5 + random() * 0.4));
     g.rotateY(random() * 3).rotateZ((random() - 0.5) * 0.5);

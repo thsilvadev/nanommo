@@ -1,3 +1,64 @@
+### Arena do torneio, acabamento — 2026-12-15
+
+Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push nem merge). Design: `docs/superpowers/specs/2026-12-15-arena-polish-design.md`. Plano: `docs/superpowers/plans/2026-12-15-arena-polish.md` (Tasks 1–13 feitas).
+
+- **Morte súbita aos 240 s com bombas** (regras do torneio v2, `tournamentRulesVersion: 2`; a v1 continua com 300 s e raios, para os replays):
+  - a primeira bomba cai 1 s depois do início; as seguintes depois de 28, 14, 7, 4 e 2 s, e daí uma por segundo;
+  - cada uma pisca 3 s, dá 350 de dano puro em 3×3 (aliados também) e empurra os atingidos 2 casas; o empurrão interrompe o cast;
+  - toda bomba estoura na hora, acertando alguém ou não, e nenhuma cai depois do fim da partida;
+  - se uma explosão derruba os últimos dos dois times, vale o reinício por derrota mútua do torneio.
+- **Maestria do grind no torneio:** o jogador luta com a maestria do grind, lida no sorteio, ao salvar e no fechamento da preparação. Os bots continuam com o sorteio. **Torneios que já estiverem em preparação no deploy** trocam para a maestria do grind no próximo salvamento ou no fechamento; quem já tinha travado fica com a sorteada.
+- **Bots:** só a Scholar's Tunic base, além da arma.
+- **Card do lutador:** coluna "Gear influence" / "Influência do equipamento" e ícone de punho fechado para "Desarmado".
+- **Desfile da preparação:** todos com equipamento; os adversários mostram o do sorteio (a API manda só slot e item).
+- **Espadão:**
+  - em espera, as duas mãos no cabo junto ao quadril, e o tronco torcido para a bainha;
+  - a lâmina passa por fora da coxa;
+  - o golpe é uma curva contínua, sem a parada do meio.
+- **Double Attack:** segundo golpe com a outra mão (clipe de ataque espelhado, só braços e 35% do tronco), acelerado para caber na janela do ataque, no grind e no torneio.
+- **Estádio:**
+  - ringue com a grade exata de 10×10 e uma faixa lisa de 25 cm;
+  - pôr do sol de 90 a 150 s, noite de luar até 210 s, amanhecer até 240 s;
+  - 10 tochas na borda e uma lua no céu do fundo.
+  - O commit `2e9b4094` diz que o luar vem "um pouco fora da direção da lua", mas está errado: o luar vem da mesma direção (7°), só que de mais alto (35° de elevação).
+- **Relógio da partida:** contagem regressiva dos 240 s e, depois, "Morte súbita" com o tempo extra. Segue a batalha que está na tela, não o relógio do servidor.
+- **Letreiro da rádio** `♫ Álbum - Faixa` (Rainwave) à esquerda do ST. `Back to Grind` virou `← Grind`.
+- **Aba escondida:**
+  - a música, a consulta da partida e os sons do torneio continuam, como no grind; os sons saem de um timer de 100 ms, não do laço de desenho;
+  - a janela de atraso dos sons passou de 1,1 s para 1,5 s;
+  - entrar no meio da partida não toca os sons que já passaram;
+  - ao voltar para a aba, a partida é recarregada na hora.
+- **Som da bomba** (Task 12, sons escolhidos pelo usuário entre 13 candidatos CC0 do OpenGameArt; `assets/sounds/tournament/bomb/`, gerados por `prepare-sounds.mjs --only bomb/`):
+  - **pouso:** o estouro abafado do NenadSimic, cortado no soco seco (0,9 s, sem a cauda), uma vez quando a bomba toca o chão (uma vez por `bombId` da partida);
+  - **pavio:** o chiado de vapor do bart, com o decaimento igualado e tocado para frente e para trás num loop de 1,5 s, do pouso até a explosão; para antes se a partida acabar. As bombas no chão dividem um loop só, um pouco mais alto por bomba até 3, para o fim da morte súbita (uma bomba por segundo) não empilhar loops. Vem do mesmo timer de 100 ms dos outros sons, como estado ("quantas queimam agora"): quem entra no meio ouve as que já estão no chão, e na aba escondida (timer a ~1/s) o chiado para até ~1 s depois. Sair da tela para na hora;
+  - **explosão:** a explosão "gorda" do Joth (3 s), uma por `bombId` da partida (duas bombas entregues no mesmo tique do timer tocam as duas); o Fire Blast provisório saiu;
+  - sem tique de alerta nem camada de fogo. Todos seguem o volume e o mudo dos efeitos.
+  - Ninguém ouviu os cortes finais; conferidos só por decodificação no Chromium (duração e RMS): pouso 0,90 s / RMS 0,17, pavio 1,50 s / 0,16 (envelope plano), explosão 3,00 s / 0,13.
+
+Validação:
+- `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`: ok.
+- Testes de Node: 17/17 passaram.
+  - Os `tournament-*` foram 14: area-skills, attributes, battle, bettors, bombs, bracket, default-gambits, draw, gambit-new-character, gambit-skill-validation, gambit, gear-influence, grind-mastery e settlement.
+  - Mais `battle-tickrate-500ms`, `blinkstrike-landing` e `cast-interruption`.
+  - Não rodaram `tournament-lifecycle.postgres` e `tournament-gambit-migration`, que pedem Postgres.
+- Karma com SwiftShader (`.superpowers/karma-gl.conf.js`): 539/539 antes da Task 12.
+  - Depois da Task 12: `game-audio` + `tournament/**` 136/136 (58 + 78; RED antes: 8 falhas), `arena/**` 310/310;
+  - antes dela: `arena/**` 310/310, `tournament/**` 75/75;
+  - `shared/character-viewer/**` 60/60, `shared/character-animation/**` 41/41;
+  - `game-audio` 53/53.
+- `tsc` spec e app: ok depois da Task 12.
+- `node scripts/validate-visual-effects.js`: ok (34 skills, 24 consumíveis, 22 status, 6 ataques básicos, bombas do torneio).
+- Build de produção do frontend: ok, só com os avisos conhecidos de CSS budget (antes da Task 12; não rodado de novo).
+- **Não verificado no jogo:** o Docker está desligado.
+- Nenhuma migração escrita. Nenhuma migração, push ou deploy.
+
+Pendente (decisão do usuário):
+- **Lua:** não se lê como disco na câmera de transmissão, onde sobra menos de 1° de céu aberto. Aparece inteira nos planos baixos e do diretor. As opções são manter, fazer uma lua enorme e estilizada, ou subir o enquadramento à noite.
+- **Espadão:** a lâmina corre ~1,5 m para o lado no golpe.
+- **Double Attack:** a parte do tronco no golpe da outra mão (`OFF_HAND_TORSO_SHARE` = 0,35) precisa de uma olhada no jogo.
+- **Noite:** o gramado e a plateia ainda ficam bem claros.
+- **Sons da bomba:** ouvir no jogo o pouso, o loop do pavio (emenda e volume) e a explosão.
+
 ### Espetáculo do torneio, pacote C2: balões de fala e chat na arena — 2026-12-15
 
 Branch `worktree-tournament-spectacle-design`, mesclada na `develop` local (sem push). Plano: `docs/superpowers/plans/2026-12-15-spectacle-C2-speech.md`.

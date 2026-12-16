@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { applyAnimationState, KNEEL_HOLD_SECONDS, STUN_HOLD_SECONDS, type AnimatedBody } from './apply-animation-state';
-import { CLIP_SECONDS, type AnimationState } from './animation-state';
+import { CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS, type AnimationState } from './animation-state';
 
 const LENGTHS: Record<string, number> = {
   Dance: 4, Idle: 2.5, Walk: 1.333, CombatIdle: 1.667, Sprint: 0.667,
   Attack: CLIP_SECONDS.Attack, Dead: CLIP_SECONDS.Dead, Gather: 5.2, CastStart: 0.533, CastLoop: 2.1,
   Damage: CLIP_SECONDS.Damage, Damage2: CLIP_SECONDS.Damage2,
+  AttackOff: CLIP_SECONDS.Attack,
 };
 const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Dance'];
 
 /** A one-bone skeleton with one rotation track per clip, built like body-asset.ts builds its actions. */
-function makeBody(names = Object.keys(LENGTHS)): AnimatedBody {
+function makeBody(names = Object.keys(LENGTHS).filter((n) => n !== 'AttackOff')): AnimatedBody {
   const root = new THREE.Object3D();
   const bone = new THREE.Bone();
   bone.name = 'pelvis';
@@ -106,6 +107,36 @@ describe('applyAnimationState', () => {
     expect(time(body, 'Gather')).toBeCloseTo(KNEEL_HOLD_SECONDS, 6);
     expect(weight(body, 'Gather')).toBeCloseTo(1, 6);
     expect(weight(body, 'Idle')).toBeCloseTo(0, 6);
+  });
+
+  it('offHandStrike plays AttackOff over the swing during its window only, easing in and out', () => {
+    const body = makeBody([...Object.keys(LENGTHS)]);
+    const start = 10_000;
+    const off = start + DOUBLE_STRIKE_DELAY_MS;
+    const state: AnimationState = { base: 'CombatIdle', oneShot: { clip: 'Attack', startedAtMs: start, speed: 1 }, offHandStrike: { startedAtMs: off, speed: 1 } };
+    applyAnimationState(body, state, start + 100);
+    expect(weight(body, 'AttackOff')).toBe(0);
+    applyAnimationState(body, state, off + 30);
+    expect(weight(body, 'AttackOff')).toBeGreaterThan(0.2);
+    expect(weight(body, 'AttackOff')).toBeLessThan(0.8);
+    applyAnimationState(body, state, off + 700);
+    expect(weight(body, 'AttackOff')).toBeCloseTo(1, 6);
+    expect(time(body, 'AttackOff')).toBeCloseTo(0.7, 3);
+    expect(weight(body, 'Attack')).toBeCloseTo(1, 6);
+    applyAnimationState(body, state, off + CLIP_SECONDS.Attack * 1000 + 10);
+    expect(weight(body, 'AttackOff')).toBe(0);
+    applyAnimationState(body, { base: 'CombatIdle' }, off + 700);
+    expect(weight(body, 'AttackOff')).toBe(0);
+  });
+
+  it('a sped-up offHandStrike runs its window at the swing speed', () => {
+    const body = makeBody([...Object.keys(LENGTHS)]);
+    const state: AnimationState = { base: 'CombatIdle', offHandStrike: { startedAtMs: 10_000, speed: 2 } };
+    applyAnimationState(body, state, 10_500);
+    expect(time(body, 'AttackOff')).toBeCloseTo(1, 3);
+    expect(weight(body, 'AttackOff')).toBeCloseTo(1, 6);
+    applyAnimationState(body, state, 10_000 + CLIP_SECONDS.Attack * 500 + 10);
+    expect(weight(body, 'AttackOff')).toBe(0);
   });
 
   it('a body without the arena clips falls back instead of throwing', () => {

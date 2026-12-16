@@ -38,6 +38,8 @@ const HIT_PEAK = 0.4;
 export const STUN_HOLD_SECONDS = 0.17;
 /** Kneel (teleport) plays the Gather take (Fixing_Kneeling) down to this instant and holds: the pelvis is lowest from ~0.9 s to ~3.7 s. */
 export const KNEEL_HOLD_SECONDS = 2.0;
+/** Double Attack: the off-hand strike (AttackOff, additive) fades in and out over this long at the ends of its window. */
+const OFF_HAND_EASE_MS = 60;
 
 export function applyAnimationState(body: AnimatedBody, state: AnimationState, nowMs: number): void {
   const snap = body.animatedAtMs === null;
@@ -114,5 +116,19 @@ export function applyAnimationState(body: AnimatedBody, state: AnimationState, n
     // Stun shares Damage2 with the flinch: its weight adds to whatever the flinch set.
     action(target).setEffectiveWeight(target === name ? w : action(target).getEffectiveWeight() + w);
   });
+  // Double Attack: the off-hand strike adds onto whatever plays, at full weight inside its window.
+  if (has('AttackOff')) {
+    const strike = state.offHandStrike;
+    let offWeight = 0;
+    if (strike) {
+      const elapsedMs = t - strike.startedAtMs;
+      const lengthMs = (duration('AttackOff') * 1000) / strike.speed;
+      if (elapsedMs >= 0 && elapsedMs < lengthMs) {
+        offWeight = Math.min(1, elapsedMs / OFF_HAND_EASE_MS, (lengthMs - elapsedMs) / OFF_HAND_EASE_MS);
+        hold('AttackOff', (elapsedMs / 1000) * strike.speed);
+      }
+    }
+    action('AttackOff').setEffectiveWeight(offWeight);
+  }
   body.mixer.update(0);
 }

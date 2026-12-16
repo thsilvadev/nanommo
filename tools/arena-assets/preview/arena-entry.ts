@@ -1,9 +1,12 @@
+import * as THREE from 'three';
+import { CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS } from '../../../apps/frontend/src/app/shared/character-animation/animation-state';
+import { greatswordHilt, greatswordTip, type HeldGreatsword } from '../../../apps/frontend/src/app/shared/character-viewer/greatsword-pose';
 // Arena screenshot harness (bundled by shoot-arena.mjs): real runtime, real battle fixtures.
 import { defaultAppearance } from '@nanommo/shared';
 import { createArenaRuntime, type ArenaActorVisual, type ArenaRuntimeHandle, type ArenaView } from '../../../apps/frontend/src/app/features/play/arena/arena-runtime';
 import { arenaBattleOffset, arenaScene, arenaWalkColumn, type ArenaTimelineInput } from '../../../apps/frontend/src/app/features/play/arena/arena-phase';
 import { fromSharedBattle, fromSoloEntry } from '../../../apps/frontend/src/app/features/play/arena/arena-battle';
-import type { ArenaBattle, ArenaCharacterLook } from '../../../apps/frontend/src/app/features/play/arena/arena.types';
+import type { ArenaBattle, ArenaCharacterLook, ArenaEvent } from '../../../apps/frontend/src/app/features/play/arena/arena.types';
 import { ARENA_REGIONS, type ArenaRegionId } from '../../../apps/frontend/src/app/features/play/arena/arena-region';
 import { arenaPropLayout } from '../../../apps/frontend/src/app/features/play/arena/arena-prop-layout';
 import { tournamentArena, tournamentFrame } from '../../../apps/frontend/src/app/features/play/tournament/tournament-arena';
@@ -16,6 +19,7 @@ const looks: Record<string, ArenaCharacterLook> = {
   archer: { sex: 'male', heightCm: 181, appearance: { ...defaultAppearance(), hair: 2, hairColor: 1, facialHair: 1 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', cape: 'equip_cape_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_bow_t1' }, refinement: null, mainHandType: 'bow', offHandType: null },
   knight: { sex: 'male', heightCm: 186, appearance: { ...defaultAppearance(), hair: 1 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', cape: 'equip_cape_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_sword_t3', offHand: 'equip_shield_t2' }, refinement: null, mainHandType: 'sword', offHandType: 'shield' },
   berserker: { sex: 'male', heightCm: 184, appearance: { ...defaultAppearance(), hair: 4, hairColor: 2, facialHair: 2 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_greatsword_t1' }, refinement: null, mainHandType: 'greatsword', offHandType: null },
+  duelist: { sex: 'female', heightCm: 171, appearance: { ...defaultAppearance(), hair: 2, hairColor: 3 }, dominantHand: 'right', equipment: { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', shoes: 'equip_shoes_holy_t4', mainHand: 'equip_dagger_t1', offHand: 'equip_dagger_t1' }, refinement: null, mainHandType: 'dagger', offHandType: 'dagger' },
   mage: { sex: 'female', heightCm: 168, appearance: { ...defaultAppearance(), hair: 3, hairColor: 4 }, dominantHand: 'right', equipment: { head: 'equip_head_magic_t2', body: 'equip_body_magic_t2', mainHand: 'equip_staff_t2' }, refinement: null, mainHandType: 'staff', offHandType: null },
 };
 
@@ -97,7 +101,7 @@ function chainInput(now: number, prev: ArenaBattle, party: ArenaTimelineInput['p
 
 let runtime: ArenaRuntimeHandle | null = null;
 /** The tournament's stadium with two teams of five: standing at the start, or closed in on each other. */
-const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean }> = {
+const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: number; yawDeg: number; pitchDeg: number; /** Battle time on screen (sunset from 90 s, night from 120 s). */ atMs?: number; /** Every fighter wears this look (alternating dominant hands). */ look?: string; /** 1.5 s into the first team cheer. */ cheer?: boolean; /** a0 frozen this far (0..1) into an Attack. */ slash?: number; /** a0 frozen this far (0..1) into the off-hand strike of a Double Attack. */ double?: number; /** Sudden death with BOMB_EVENTS (the shot is 2.5 s after atMs). */ bombs?: boolean }> = {
   stadium: { zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_melee: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG },
   stadium_left: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -70, pitchDeg: 14 },
@@ -107,11 +111,38 @@ const STADIUM_VIEWS: Record<string, { melee?: boolean; focus?: string; zoom: num
   stadium_close: { melee: true, focus: 'b3', zoom: 1, yawDeg: 20, pitchDeg: STADIUM_PITCH_DEG },
   stadium_greatsword: { focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'berserker' },
   stadium_greatsword_back: { focus: 'a0', zoom: 0.9, yawDeg: -150, pitchDeg: 10, look: 'berserker' },
-  stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 105_000 },
-  stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 132_000 },
-  stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 132_000 },
+  // In the fight (everyone in the crouched combat guard), from the front and from behind.
+  stadium_greatsword_guard: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'berserker' },
+  stadium_greatsword_guard_back: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: -150, pitchDeg: 10, look: 'berserker' },
+  // The slash at the hit (18%): the blade crossing the front at mid height.
+  stadium_greatsword_slash: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'berserker', slash: 0.18 },
+  // Double Attack (two daggers): a0 frozen in the middle of the second, off-hand strike.
+  stadium_double_attack: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'duelist', double: 0.5 },
+  stadium_double_attack_front: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 120, pitchDeg: 10, look: 'duelist', double: 0.5 },
+  stadium_double_attack_single: { melee: true, focus: 'a0', zoom: 0.9, yawDeg: 35, pitchDeg: 10, look: 'duelist', slash: (DOUBLE_STRIKE_DELAY_MS / 1000) / CLIP_SECONDS.Attack + 0.5 },
+  stadium_sunset: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 120_000 },
+  stadium_night: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 180_000 },
+  stadium_night_side: { melee: true, focus: 'a2', zoom: 0.4, yawDeg: -60, pitchDeg: 14, atMs: 180_000 },
+  stadium_night_low: { melee: true, focus: 'a2', zoom: 0.5, yawDeg: 0, pitchDeg: 5, atMs: 180_000 },
+  stadium_dawn: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 225_000 },
   stadium_cheer: { melee: true, zoom: 0.25, yawDeg: -35, pitchDeg: 14, cheer: true },
+  // Sudden death: one bomb blinking 0.7 s before it blows, one just landed, one still in the air from the right-hand stand.
+  stadium_bomb_fuse: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 486.6 * 500 - 2500, bombs: true },
+  stadium_bomb_throw: { melee: true, focus: 'b0', zoom: 0.3, yawDeg: 35, pitchDeg: 14, atMs: 487 * 500 - 300 - 2500, bombs: true },
+  stadium_bomb_fuse_close: { melee: true, focus: 'b4', zoom: 0.6, yawDeg: 10, pitchDeg: 18, atMs: 487.2 * 500 - 2500, bombs: true },
+  // The first one blowing up (Fire Blast's explosion on its 3x3, 350 on the two fighters in it), the others still blinking.
+  stadium_bomb_blast: { melee: true, zoom: 0, yawDeg: 0, pitchDeg: STADIUM_PITCH_DEG, atMs: 488 * 500 + 150 - 2500, bombs: true },
+  stadium_bomb_blast_close: { melee: true, focus: 'b4', zoom: 0.6, yawDeg: 10, pitchDeg: 18, atMs: 488 * 500 + 150 - 2500, bombs: true },
 };
+/** Tournament rules v2 bombs as the engine logs them (sudden death from tick 480; actor 'stadium'; 6 ticks of fuse). */
+const BOMB_EVENTS: ArenaEvent[] = (() => {
+  const land = (tick: number, bombId: number, cell: { row: number; column: number }): ArenaEvent =>
+    ({ tick, actorId: 'stadium', targetIds: [], action: 'tournament_bomb_land', payload: { type: 'action', bombId, cell, explodesAtTick: tick + 6 } });
+  const blow = (tick: number, bombId: number, cell: { row: number; column: number }, who: string): ArenaEvent =>
+    ({ tick, actorId: who, targetIds: [who], action: 'tournament_bomb_explode', payload: { type: 'action', bombId, cell, damage: 350, damageType: 'pure' }, actorStates: { [who]: { hp: 550, sp: 100 } } });
+  return [land(482, 0, { row: 8, column: 5 }), land(486, 1, { row: 6, column: 1 }), land(487, 2, { row: 1, column: 8 }),
+    blow(488, 0, { row: 8, column: 5 }, 'a4'), blow(488, 0, { row: 8, column: 5 }, 'b4')];
+})();
 async function shootStadium(name: string): Promise<object> {
   const view = STADIUM_VIEWS[name], kinds = Object.values(looks);
   const startedAt = new Date(1_800_000_000_000).toISOString();
@@ -128,11 +159,33 @@ async function shootStadium(name: string): Promise<object> {
   runtime?.dispose();
   runtime = await createArenaRuntime(document.getElementById('host')!, { assetBase: '/assets/character/', catalogUrl: '/data/appearance_catalog.json', stadium: true, onContextLost: () => undefined });
   let clock = Date.parse(startedAt) + (view.cheer ? arena.swells[0].atMs + 1500 - 2500 : view.atMs ?? 1000);
-  runtime.setSource((now) => tournamentFrame(arena, [], now));
+  const events = view.bombs ? BOMB_EVENTS : [];
+  runtime.setSource((now) => {
+    const frame = tournamentFrame(arena, events, now);
+    const a0 = view.slash === undefined ? null : frame.scene.frame.actors.find((a) => a.id === 'a0');
+    if (a0) a0.anim = { ...a0.anim, oneShot: { clip: 'Attack', startedAtMs: now - view.slash! * CLIP_SECONDS.Attack * 1000, speed: 1 } };
+    const d0 = view.double === undefined ? null : frame.scene.frame.actors.find((a) => a.id === 'a0');
+    if (d0) {
+      const offStart = now - view.double! * CLIP_SECONDS.Attack * 1000;
+      d0.anim = { ...d0.anim, oneShot: { clip: 'Attack', startedAtMs: offStart - DOUBLE_STRIKE_DELAY_MS, speed: 1 }, offHandStrike: { startedAtMs: offStart, speed: 1 } };
+    }
+    return frame;
+  });
   runtime.setView({ focusId: view.focus ?? null, selfId: 'a0', zoom: view.zoom, yawDeg: view.yawDeg, pitchDeg: view.pitchDeg });
   for (let i = 0; i < 25; i++) { runtime.renderOnce(clock += 100); await new Promise((r) => setTimeout(r, 120)); }
   const info = (runtime as any).renderer.info, cam = (runtime as any).camera.position;
-  return { triangles: info.render.triangles, calls: info.render.calls, camera: [cam.x, cam.y, cam.z].map((v: number) => +v.toFixed(1)), anchors: [...runtime.screenAnchors()].map(([id, a]) => `${id}:${Math.round(a.x)},${Math.round(a.y)}`).join(' ') };
+  return { ...(view.look === 'berserker' ? { a0: greatswordProbe() } : {}), triangles: info.render.triangles, calls: info.render.calls, camera: [cam.x, cam.y, cam.z].map((v: number) => +v.toFixed(1)), anchors: [...runtime.screenAnchors()].map(([id, a]) => `${id}:${Math.round(a.x)},${Math.round(a.y)}`).join(' ') };
+}
+/** a0's greatsword hold in the arena (body space): off hand's palm to its spot on the hilt, the main hand, the tip. */
+function greatswordProbe(): object {
+  const character = (runtime as any).views.get('a0')?.posable?.character;
+  const held: HeldGreatsword | null = character?.greatsword, bones: Map<string, THREE.Bone> | null = character?.skeletonBones, root: THREE.Object3D | undefined = character?.gearBody?.root;
+  if (!held || !bones || !root) return { held: !!held, bones: !!bones, root: !!root };
+  root.updateMatrixWorld(true);
+  const r = (v: THREE.Vector3) => root.worldToLocal(v.clone()).toArray().map((x) => +x.toFixed(3));
+  const { hilt, offPalm } = greatswordHilt(bones, held);
+  const hand = new THREE.Vector3().setFromMatrixPosition(bones.get(held.side === 'right' ? 'hand_r' : 'hand_l')!.matrixWorld);
+  return { side: held.side, hand: r(hand), offGap: offPalm ? +offPalm.distanceTo(hilt).toFixed(3) : null, tip: r(greatswordTip(bones, held)), pelvis: r(new THREE.Vector3().setFromMatrixPosition(bones.get('pelvis')!.matrixWorld)) };
 }
 (window as any).shoot = async (name: string) => {
   if (name === 'face') return shootFace();

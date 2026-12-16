@@ -16,7 +16,7 @@ import { TournamentPadlockComponent } from './tournament-padlock.component';
 interface UnitGear { slot: string; itemId: string; instanceData?: unknown }
 interface TournamentUnit {
   id: string; name: string; kind?: string; team?: string; locked?: boolean;
-  main?: string[]; look?: FaceLook | null; gear?: UnitGear[]; attributes?: Record<string, number>;
+  main?: string[]; look?: FaceLook | null; gear?: UnitGear[]; gearInfluence?: Partial<Record<'str' | 'agi' | 'dex' | 'vit' | 'int' | 'luk', number>>; attributes?: Record<string, number>;
   mastery?: { category: string; ranks: Record<string, number> }[]; courtesy?: string[]; diet?: string[];
 }
 
@@ -41,7 +41,7 @@ export class TournamentUnitCardComponent {
   /** A spectator sees only names of other teams: no empty build block under them. */
   protected hasBuild(): boolean {
     const f = this.fighter();
-    return !!(f.attributes || f.gear || f.courtesy?.length || f.diet?.length || f.mastery?.length);
+    return !!(f.attributes || f.gearInfluence || f.gear || f.courtesy?.length || f.diet?.length || f.mastery?.length);
   }
   readonly readOnly = input(false);
   readonly battle = input<ArenaBattle | null>(null);
@@ -69,6 +69,13 @@ export class TournamentUnitCardComponent {
       const type = (this.catalog.item(gear.itemId) as { weaponType?: string } | undefined)?.weaponType ?? '';
       return { type, icon: weaponTypeIcon(type), title: this.catalog.itemName(gear.itemId, gear.instanceData) };
     });
+  });
+  /** What the worn gear adds per attribute (fixed order); an empty list means the gear adds nothing, null a hidden build. */
+  protected readonly gearInfluence = computed(() => {
+    const influence = this.fighter().gearInfluence;
+    if (!influence) return null;
+    return (['str', 'agi', 'dex', 'vit', 'int', 'luk'] as const)
+      .filter(key => (influence[key] ?? 0) > 0).map(key => ({ key, label: key.toUpperCase(), value: influence[key]! }));
   });
   /** Weapon categories in the hands: a clone fights only with those Masteries' skills (as the server builds it). */
   private readonly handCategories = computed(() => {
