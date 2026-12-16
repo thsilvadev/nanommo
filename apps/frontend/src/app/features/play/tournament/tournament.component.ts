@@ -1,7 +1,7 @@
 import { TournamentTabsComponent, type TournamentTab } from './tournament-tabs.component';
 import { TournamentLedgerComponent, type TournamentLedgerRow } from './tournament-ledger.component';
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, HostListener, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, Subscription, firstValueFrom, takeUntil, timeout } from 'rxjs';
@@ -18,7 +18,7 @@ import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
 import { dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
-import { ARENA_FEEDBACK_MS } from '../arena/arena-actions';
+import { TournamentAudioClock } from './tournament-audio-clock';
 import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
 import type { ArenaEvent } from '../arena/arena.types';
 import { SpeechDirector } from './speech-director';
@@ -69,7 +69,11 @@ export class TournamentComponent implements OnInit, OnDestroy {
   /** Live tournament, Battle Setup (always available) and Rankings. */
   protected tab: TournamentTab = 'live';
   readonly colors = ['yellow', 'green', 'white', 'black', 'purple', 'brown', 'blue', 'red'];
+  private readonly zone = inject(NgZone);
   private polling?: ReturnType<typeof setInterval>;
+  /** The match's sounds, 10 Hz like the Grind's: a timer keeps going in a hidden tab (~1/s), the drawing does not. */
+  private audioTimer?: ReturnType<typeof setInterval>;
+  private readonly audioClock = new TournamentAudioClock();
   private fetching = false;
   private destroyed = false;
   private playback: TournamentPlayback | null = null;
@@ -85,16 +89,9 @@ export class TournamentComponent implements OnInit, OnDestroy {
     frame: now => {
       const arena = this.arena, playback = this.playback;
       if (!arena || !playback) return null;
+      // Visuals only: the sounds come from audioTick.
       const logged = playback.feedback(now);
       const frame = tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
-      // A bomb blows up at its time whoever it hits: its moment is not an event of the log.
-      const after = Math.max(this.blasts?.battleId === arena.battle.id ? this.blasts.untilMs : -Infinity, playback.feedbackAfter, now - ARENA_FEEDBACK_MS);
-      this.blasts = { battleId: arena.battle.id, untilMs: Math.max(after, now) };
-      const due = [...logged, ...dueBombBlasts(arena.battle, after, now)];
-      for (const event of due) {
-        this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
-      }
-      this.crowdAudio(arena, due, now);
       this.speechOf(arena, now).onEvents(logged, now);
       return this.lastFrame = frame;
     },
@@ -110,8 +107,22 @@ export class TournamentComponent implements OnInit, OnDestroy {
   };
 
   private crowd: { battleId: string; cues: StadiumCrowdCues; nextSwell: number } | null = null;
-  /** Bomb blasts already heard, up to this battle time. */
-  private blasts: { battleId: string; untilMs: number } | null = null;
+
+  /** The match's sounds at the match clock: events, bomb blasts, the murmur, reactions and cheers, each once. */
+  private audioTick(): void {
+    const arena = this.arena, playback = this.playback;
+    if (!arena || !playback) return;
+    const now = playback.now(performance.now());
+    if (arena.battle.events !== playback.events) arena.battle = { ...arena.battle, events: playback.events };
+    const battle = arena.battle;
+    this.audioClock.reset(battle.id, battle);
+    // A bomb blows up at its time whoever it hits: its moment is not an event of the log.
+    const due = this.audioClock.due([...playback.events, ...dueBombBlasts(battle, -Infinity, now)], now);
+    for (const event of due) {
+      this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
+    }
+    this.crowdAudio(arena, due, now);
+  }
 
   /** The stands: a murmur under the match, reactions to its moments, and each side's cheer on its seeded beat. */
   private crowdAudio(arena: TournamentArena, due: ReadonlyArray<ArenaEvent>, now: number): void {
@@ -164,7 +175,10 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.lootSubscription = this.battles.observeSessionLoot();
     void this.loginMusic.fadeOut(500);
     void this.notifications.syncExistingSubscription();
-    this.onVisibilityChange();
+    // Polling, music and sounds keep going in a hidden tab, like the Grind.
+    void this.refresh();
+    this.polling = setInterval(() => void this.refresh(), TOURNAMENT_POLL_MS);
+    this.audioTimer = this.zone.runOutsideAngular(() => setInterval(() => this.audioTick(), 100));
   }
 
   ngOnDestroy() {
@@ -173,20 +187,15 @@ export class TournamentComponent implements OnInit, OnDestroy {
     this.destroyed$.next();
     this.destroyed$.complete();
     clearInterval(this.polling);
+    clearInterval(this.audioTimer);
     this.nowPlaying.stop();
     this.audio.setTournamentEffectsActive(false);
   }
 
   @HostListener('document:visibilitychange')
   onVisibilityChange(): void {
-    clearInterval(this.polling);
+    // The first frame back skips the visual feedback of the time away; sounds kept their own clock meanwhile.
     this.playback?.suppressOnNextFrame();
-    this.audio.setTournamentEffectsActive(!document.hidden && !!this.arena);
-    if (document.hidden) this.music.setScene(null);
-    else {
-      void this.refresh();
-      this.polling = setInterval(() => void this.refresh(), TOURNAMENT_POLL_MS);
-    }
   }
 
   async refresh() {
@@ -233,7 +242,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
 
   private syncMusic(): void {
     if (this.state?.enabled && !this.destroyed) this.nowPlaying.start(); else this.nowPlaying.stop();
-    this.music.setScene(!this.state?.enabled || document.hidden ? null : this.celebrating ? 'champions' : 'radio');
+    this.music.setScene(!this.state?.enabled ? null : this.celebrating ? 'champions' : 'radio');
   }
 
   protected get resultPending(): boolean {
@@ -264,7 +273,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const battle = this.arena.battle;
     this.playback = new TournamentPlayback(battle.startAtMs, battle.endAtMs, battle.tickMs);
     this.playback.receive(match.tick, match.events, Date.parse(this.state.now), this.pollTiming.sentAt, this.pollTiming.receivedAt);
-    this.audio.setTournamentEffectsActive(!document.hidden);
+    this.audio.setTournamentEffectsActive(true);
   }
 
   private releaseArena() {
