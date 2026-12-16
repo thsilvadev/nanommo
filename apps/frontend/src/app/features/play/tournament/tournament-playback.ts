@@ -3,6 +3,8 @@ import { ARENA_FEEDBACK_MS } from '../arena/arena-actions';
 import type { ArenaEvent } from '../arena/arena.types';
 
 export const TOURNAMENT_POLL_MS = 850;
+/** While the socket streams the match, the view is only polled for what is the viewer's own (wager, balance). */
+export const TOURNAMENT_LIVE_POLL_MS = 5_000;
 const BOW_LEAD_MS = Math.ceil((CLIP_SECONDS.Attack * BOW_RELEASE_FRACTION + ARROW_FLIGHT_SECONDS) * 1000);
 const CLOCK_NOISE_MS = 250;
 const DEATH_TAIL_MS = Math.ceil(CLIP_SECONDS.Dead * 1000);
@@ -30,6 +32,19 @@ export class TournamentPlayback {
     const fresh = events.filter(event => event.tick > this.throughTick && event.tick <= through);
     if (fresh.length) this.events = [...this.events, ...fresh];
     this.throughTick = through;
+  }
+
+  /**
+   * A slice of the log from the socket stream, published after tick `from`. False when it starts past what this
+   * playback holds (a slice was missed): the caller refetches the view instead of leaving a hole.
+   */
+  append(from: number, through: number, events: ArenaEvent[]): boolean {
+    if (through <= this.throughTick) return true;
+    if (from > this.throughTick) return false;
+    const fresh = events.filter(event => event.tick > this.throughTick && event.tick <= through);
+    if (fresh.length) this.events = [...this.events, ...fresh];
+    this.throughTick = through;
+    return true;
   }
 
   now(localNow: number): number {

@@ -30,6 +30,7 @@ import type { TownEmoteKind } from '@nanommo/shared';
 import { REDIS_CLIENT } from '../../config/redis.provider';
 import { Redis } from 'ioredis';
 import { randomUUID } from 'crypto';
+import { TOURNAMENT_LIVE_CHANNEL } from '../tournament/tournament-live';
 import { PartyService } from '../party/party.service';
 import { ChatService } from '../chat/chat.service';
 import { GmService, type GmCommandResult } from '../gm/gm.service';
@@ -135,6 +136,10 @@ export class NanommoGateway
         } else if (channel === 'gateway:map:presence' && payload?.mapId) {
           this.server.to(`map:${payload.mapId}`).emit('map:presence', payload);
         }
+        if (channel === TOURNAMENT_LIVE_CHANNEL && payload?.kind) {
+          // The playing tournament match, one slice for every spectator (TournamentLiveFeed).
+          this.server.to('tournament').emit('tournament:live', payload);
+        }
         if (channel === 'gateway:chat:global' && payload?.message) {
           this.server.to('chat:global').emit('chat:message', payload);
         }
@@ -157,7 +162,7 @@ export class NanommoGateway
         // Ignore malformed internal presence payloads; gameplay remains server-authoritative.
       }
     });
-    this.mapPresenceSubscriber.subscribe('gateway:map:presence', 'gateway:map:transition', 'gateway:chat:global');
+    this.mapPresenceSubscriber.subscribe('gateway:map:presence', 'gateway:map:transition', 'gateway:chat:global', TOURNAMENT_LIVE_CHANNEL);
 
     this.logger.log(
       `Gateway initialized on namespace ${process.env.WEBSOCKET_NAMESPACE || '/game'}`,
@@ -525,6 +530,19 @@ export class NanommoGateway
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
+  }
+
+  /** The Tournament page streams the playing match from the `tournament` room while it is open. */
+  @SubscribeMessage('tournament:watch')
+  async handleTournamentWatch(@ConnectedSocket() client: Socket): Promise<{ ok: true }> {
+    await client.join('tournament');
+    return { ok: true };
+  }
+
+  @SubscribeMessage('tournament:unwatch')
+  async handleTournamentUnwatch(@ConnectedSocket() client: Socket): Promise<{ ok: true }> {
+    await client.leave('tournament');
+    return { ok: true };
   }
 
   /** Server clock sample for the client's offset estimate (ping stays a plain keep-alive). */
