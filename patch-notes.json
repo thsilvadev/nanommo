@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.3",
+    "date": "2026-12-16T04:26:29.131Z",
+    "pr": 21,
+    "notes": {
+      "title": {
+        "pt": "Arena de torneio mais estável",
+        "en": "More stable tournament arena"
+      },
+      "body": {
+        "pt": "**Corrigido:** a arena de torneio podia travar por vários segundos quando a conexão perdia pacotes.\n\n- A partida agora é mostrada 10 segundos antes, para a luta continuar fluida mesmo com a conexão instável.\n- Durante torneios ao vivo, a partida é atualizada com mais frequência.",
+        "en": "**Fixed:** the tournament arena could freeze for several seconds when the connection lost packets.\n\n- Matches are now shown 10 seconds ahead, so the battle keeps playing smoothly even on a shaky connection.\n- During live tournaments, the match updates more often."
+      }
+    }
+  },
+  {
     "version": "0.3.2",
     "date": "2026-12-16T02:26:58.101Z",
     "pr": 20,
