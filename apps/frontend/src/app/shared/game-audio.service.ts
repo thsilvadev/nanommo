@@ -99,6 +99,9 @@ export class GameAudioService {
   /** One hiss for every bomb burning on the ground (see setBombFuses). */
   private bombFuse: HTMLAudioElement | null = null;
   private burningBombs = 0;
+  /** The bombs already heard (landed, blown) in the match `bombSoundsBattleId`: `${action}:${bombId}`. */
+  private readonly bombSoundsPlayed = new Set<string>();
+  private bombSoundsBattleId = '';
   private musicController = new MusicController(this.base);
   private eventMusic: EventMusicSource | null = null;
   private lastEnemyHit: SoundName = 'enemy_hit_2';
@@ -329,7 +332,7 @@ export class GameAudioService {
   setTournamentEffectsActive(active: boolean): void {
     if (this.tournamentActive === active) return;
     this.tournamentActive = active;
-    if (!active) { this.stopEffects(); this.stopCrowd(); this.setBombFuses(0); }
+    if (!active) { this.stopEffects(); this.stopCrowd(); this.setBombFuses(0); this.bombSoundsPlayed.clear(); }
   }
 
   /**
@@ -361,7 +364,6 @@ export class GameAudioService {
     const level = BOMB_FUSE_VOLUME + BOMB_FUSE_STEP * (Math.min(this.burningBombs, BOMB_FUSE_MAX_BOMBS) - 1);
     this.bombFuse.volume = this.muted() || this.effectsMuted() ? 0 : Math.max(0, Math.min(1, this.volume() * this.effectsVolume() * level));
   }
-
 
   /** The murmur of the stands under a match (one of two takes), looping until the spectator leaves. */
   startCrowd(take: 'a' | 'b'): void {
@@ -395,8 +397,20 @@ export class GameAudioService {
     this.crowdBed.volume = this.muted() || this.effectsMuted() ? 0 : Math.max(0, Math.min(1, this.volume() * this.effectsVolume() * CROWD_BED_VOLUME));
   }
 
-  playTournamentEvent(event: { action: string; payload?: Record<string, any> }, weaponTypes: string[]): void {
+  playTournamentEvent(event: { action: string; payload?: Record<string, any> }, weaponTypes: string[], battleId = ''): void {
     if (!this.tournamentActive) return;
+    // A bomb's thud as it lands and its blast: once per bomb of the match, however many one audio tick hands over at once
+    // (a hidden tab's ~1/s timer, a stall): not the 200 ms rule, which would drop a bomb landing 1 s after another.
+    const bombId = Number(event.payload?.['bombId']);
+    if ((event.action === 'tournament_bomb_land' || event.action === 'tournament_bomb_blast') && Number.isFinite(bombId)) {
+      if (battleId !== this.bombSoundsBattleId) { this.bombSoundsBattleId = battleId; this.bombSoundsPlayed.clear(); }
+      const key = `${event.action}:${bombId}`;
+      if (this.bombSoundsPlayed.has(key)) return;
+      this.bombSoundsPlayed.add(key);
+      if (event.action === 'tournament_bomb_blast') this.play('bomb_blast');
+      else this.playAt('bomb_land', { volume: BOMB_LAND_VOLUME, rate: 1 });
+      return;
+    }
     this.playActorEvent(event, 'character', 'opponent', weaponTypes);
   }
 
@@ -544,8 +558,7 @@ export class GameAudioService {
       if (now - this.lastBurnAt >= BURN_REPEAT_MS) { this.lastBurnAt = now; this.play('burn'); }
       return;
     }
-    // A bomb's thud as it lands, and one blast per bomb (the tournament's own `tournament_bomb_blast`, at its time,
-    // whoever it hits); the fuse between them is setBombFuses.
+    // A bomb event without its id (playTournamentEvent dedupes the others per bomb): the 200 ms rule. The fuse is setBombFuses.
     if (action === 'tournament_bomb_land' || action === 'tournament_bomb_blast') {
       const now = Date.now();
       if (now - (this.lastSkillAt.get(action) ?? -Infinity) < BURN_REPEAT_MS) return;

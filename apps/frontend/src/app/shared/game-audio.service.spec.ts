@@ -127,6 +127,22 @@ describe('GameAudioService battle event routing', () => {
       } finally { jasmine.clock().uninstall(); }
     });
 
+    it('plays every bomb handed over in one batch, once per bombId, and again for the next match', () => {
+      const playAt = spyOn(audio, 'playAt');
+      audio.setTournamentEffectsActive(true);
+      const cell = { row: 5, column: 5 };
+      const blast = (bombId: number, match = 'm1') => audio.playTournamentEvent({ action: 'tournament_bomb_blast', payload: { type: 'action', bombId, cell } }, [], match);
+      const land = (bombId: number, match = 'm1') => audio.playTournamentEvent({ action: 'tournament_bomb_land', payload: { type: 'action', bombId, cell, explodesAtTick: 20 } }, [], match);
+      blast(3); blast(4);
+      expect((audio.play as jasmine.Spy).calls.allArgs()).withContext('two bombs in one tick of the audio timer').toEqual([['bomb_blast'], ['bomb_blast']]);
+      blast(4);
+      expect(audio.play).withContext('the same bomb twice').toHaveBeenCalledTimes(2);
+      land(5); land(6); land(6);
+      expect(playAt).toHaveBeenCalledTimes(2);
+      blast(3, 'm2');
+      expect(audio.play).withContext('bomb ids start over in the next match').toHaveBeenCalledTimes(3);
+    });
+
     it('maps the approved bomb sounds to shipped files', () => {
       for (const name of ['land', 'fuse', 'blast']) expect((audio as any).fileName(`bomb_${name}`)).toBe(`tournament/bomb/${name}.webm`);
     });

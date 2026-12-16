@@ -93,10 +93,6 @@ export function tournamentFrame(arena: TournamentArena, events: ArenaEvent[], no
 }
 
 /**
- * The bombs from the stands blowing up in (afterMs, nowMs], as events for the sound and the crowd: one
- * `tournament_bomb_blast` per bomb (actor 'stadium'), whoever it hits, none for a bomb the end of the match defused.
- */
-/**
  * How many bombs from the stands have their fuse burning at `nowMs`: landed, not yet blown up, the match not over (a
  * bomb the end of the match defused stops there, like its picture). The fuse sound follows this count.
  */
@@ -106,6 +102,10 @@ export function burningBombs(battle: ArenaBattle, nowMs: number): number {
   return tournamentBombs(battle).filter(bomb => at(bomb.landTick) <= nowMs && nowMs < at(bomb.untilTick)).length;
 }
 
+/**
+ * The bombs from the stands blowing up in (afterMs, nowMs], as events for the sound and the crowd: one
+ * `tournament_bomb_blast` per bomb (actor 'stadium'), whoever it hits, none for a bomb the end of the match defused.
+ */
 export function dueBombBlasts(battle: ArenaBattle, afterMs: number, nowMs: number): ArenaEvent[] {
   return tournamentBombs(battle)
     .filter(bomb => bomb.blasts)

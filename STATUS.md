@@ -29,9 +29,9 @@ Branch `worktree-arena-polish`, saída da `develop` em `3df24b23` (sem push nem 
   - entrar no meio da partida não toca os sons que já passaram;
   - ao voltar para a aba, a partida é recarregada na hora.
 - **Som da bomba** (Task 12, sons escolhidos pelo usuário entre 13 candidatos CC0 do OpenGameArt; `assets/sounds/tournament/bomb/`, gerados por `prepare-sounds.mjs --only bomb/`):
-  - **pouso:** o estouro abafado do NenadSimic, cortado no soco seco (0,9 s, sem a cauda), uma vez quando a bomba toca o chão;
+  - **pouso:** o estouro abafado do NenadSimic, cortado no soco seco (0,9 s, sem a cauda), uma vez quando a bomba toca o chão (uma vez por `bombId` da partida);
   - **pavio:** o chiado de vapor do bart, com o decaimento igualado e tocado para frente e para trás num loop de 1,5 s, do pouso até a explosão; para antes se a partida acabar. As bombas no chão dividem um loop só, um pouco mais alto por bomba até 3, para o fim da morte súbita (uma bomba por segundo) não empilhar loops. Vem do mesmo timer de 100 ms dos outros sons, como estado ("quantas queimam agora"): quem entra no meio ouve as que já estão no chão, e na aba escondida (timer a ~1/s) o chiado para até ~1 s depois. Sair da tela para na hora;
-  - **explosão:** a explosão "gorda" do Joth (3 s), uma por bomba, com o dedupe de 200 ms; o Fire Blast provisório saiu;
+  - **explosão:** a explosão "gorda" do Joth (3 s), uma por `bombId` da partida (duas bombas entregues no mesmo tique do timer tocam as duas); o Fire Blast provisório saiu;
   - sem tique de alerta nem camada de fogo. Todos seguem o volume e o mudo dos efeitos.
   - Ninguém ouviu os cortes finais; conferidos só por decodificação no Chromium (duração e RMS): pouso 0,90 s / RMS 0,17, pavio 1,50 s / 0,16 (envelope plano), explosão 3,00 s / 0,13.
 
@@ -42,7 +42,7 @@ Validação:
   - Mais `battle-tickrate-500ms`, `blinkstrike-landing` e `cast-interruption`.
   - Não rodaram `tournament-lifecycle.postgres` e `tournament-gambit-migration`, que pedem Postgres.
 - Karma com SwiftShader (`.superpowers/karma-gl.conf.js`): 539/539 antes da Task 12.
-  - Depois da Task 12: `game-audio` + `tournament/**` 135/135 (57 + 78; RED antes: 8 falhas), `arena/**` 310/310;
+  - Depois da Task 12: `game-audio` + `tournament/**` 136/136 (58 + 78; RED antes: 8 falhas), `arena/**` 310/310;
   - antes dela: `arena/**` 310/310, `tournament/**` 75/75;
   - `shared/character-viewer/**` 60/60, `shared/character-animation/**` 41/41;
   - `game-audio` 53/53.

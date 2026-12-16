@@ -119,7 +119,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     // A bomb blows up at its time whoever it hits: its moment is not an event of the log.
     const due = this.audioClock.due(playback.events, now, dueBombBlasts(battle, now - TOURNAMENT_AUDIO_LATE_MS - 1, now));
     for (const event of due) {
-      this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
+      this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? [], battle.id);
     }
     // The bombs' fuses: a state (how many burn now), so a late join hears the ones already on the ground, and a hidden tab
     // (this timer at ~1/s) stops them within a second of their blast or the end of the match.
