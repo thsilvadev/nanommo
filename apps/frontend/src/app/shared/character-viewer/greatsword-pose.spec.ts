@@ -1,21 +1,28 @@
 import * as THREE from 'three';
-import { GREATSWORD_HOLDS, greatswordKeys, groundBlade } from './greatsword-pose';
+import { GREATSWORD_HOLDS, greatswordKeys, groundBlade, itemFrame } from './greatsword-pose';
 
 const BODY = { hipY: 0.95, chestY: 1.3, headY: 1.62, hipX: 0.1 };
 
 describe('greatswordKeys', () => {
-  it('holds the sword at the hip opposite the dominant hand, blade down and back', () => {
+  it('rests in a low guard in front: grip before the belly, blade forward, down and out to the off side, tip grounded', () => {
     const right = greatswordKeys('right', null, BODY);
-    // The character's left is +X in body space: a right-hander holds on the left hip.
-    expect(right.hand.x).toBeGreaterThan(0.05);
-    expect(right.hand.z).toBeGreaterThan(0);
+    // The character's left is +X in body space: a right-hander's blade goes out to the left.
+    expect(Math.abs(right.hand.x)).toBeLessThan(0.1);
+    expect(right.hand.z).toBeGreaterThan(0.15);
     expect(right.blade.y).toBeLessThan(-0.3);
-    expect(right.blade.z).toBeLessThan(0);
-    expect(right.blade.x).toBeGreaterThan(0); // trailing on that same side
+    expect(right.blade.z).toBeGreaterThan(0.5);
+    expect(right.blade.x).toBeGreaterThan(0);
     expect(right.grounded).toBe(1);
     const left = greatswordKeys('left', null, BODY);
     expect(left.hand.x).toBeCloseTo(-right.hand.x, 5);
     expect(left.blade.x).toBeCloseTo(-right.blade.x, 5);
+    expect(left.knuckles.x).toBeCloseTo(-right.knuckles.x, 5);
+  });
+
+  it('keeps the backs of the hands up and out at rest, never the palms (the wrist roll is set, not left to chance)', () => {
+    const right = greatswordKeys('right', null, BODY);
+    expect(right.knuckles.y).toBeGreaterThan(0.3);
+    expect(right.knuckles.x).toBeLessThan(0); // out to the right-hander's right
   });
 
   it('rises across the body: in front early (the hit), high on the dominant side at the top', () => {
@@ -60,12 +67,22 @@ describe('the slash', () => {
     });
   }
 
-  it('turns the torso towards the scabbard at rest, and holds the blade back and out (|x| ≥ |z|)', () => {
+  it('turns the torso only a little at rest, towards the blade', () => {
     const right = greatswordKeys('right', null, BODY);
-    expect(right.twist).toBeGreaterThan(0.2); // towards +X, the right-hander's left hip
-    expect(Math.abs(right.blade.x)).toBeGreaterThanOrEqual(Math.abs(right.blade.z));
-    expect(right.hand.x).toBeGreaterThanOrEqual(BODY.hipX + 0.1 - 1e-9);
+    expect(right.twist).toBeGreaterThan(0);
+    expect(right.twist).toBeLessThan(0.25);
     expect(greatswordKeys('left', null, BODY).twist).toBeCloseTo(-right.twist, 6);
+  });
+});
+
+describe('itemFrame', () => {
+  it('puts the item +Y on the blade and its −Z (the back of the hand) towards the knuckles, squared', () => {
+    const blade = new THREE.Vector3(0.3, -0.5, 0.8).normalize();
+    const q = itemFrame(blade, new THREE.Vector3(-0.3, 0.8, 0.5));
+    const y = new THREE.Vector3(0, 1, 0).applyQuaternion(q), back = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+    expect(y.distanceTo(blade)).toBeLessThan(1e-6);
+    expect(back.dot(blade)).toBeCloseTo(0, 6);
+    expect(back.y).toBeGreaterThan(0.5);
   });
 });
 

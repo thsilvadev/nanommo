@@ -207,7 +207,7 @@ describe('CharacterViewerComponent', () => {
       rig.bonePosition('hand_r').forEach((v, i) => expect(v).withContext('back to the guard').toBeCloseTo(guardHand[i], 3));
     });
 
-    it('holds a greatsword in both hands at the opposite hip, tip on the ground, and slashes upwards', async () => {
+    it('holds a greatsword in both hands in a low guard, tip on the ground in front, and slashes upwards', async () => {
       const created = await create({}, { mainHandType: 'greatsword', equipment: { mainHand: 'equip_greatsword_t1' } });
       fixture = created.fixture;
       await settle(fixture, created.events);
@@ -222,10 +222,10 @@ describe('CharacterViewerComponent', () => {
       };
       const gap = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
       const idle = sample(() => ({ base: 'Idle' }));
-      expect(idle.r[0]).withContext('right-hander holds on the left hip (+X)').toBeGreaterThan(0.03);
+      expect(idle.tip[0]).withContext('a right-hander\'s blade goes out to the left (+X)').toBeGreaterThan(idle.r[0]);
       expect(gap(idle.r, idle.l)).withContext('both hands on the hilt').toBeLessThan(0.2);
       expect(idle.tip[1]).withContext('tip on the ground').toBeLessThan(0.15);
-      expect(idle.tip[2]).withContext('blade trails behind').toBeLessThan(idle.r[2]);
+      expect(idle.tip[2]).withContext('blade forward').toBeGreaterThan(idle.r[2] + 0.4);
       const walk = sample(() => ({ base: 'Walk' }));
       expect(walk.tip[1]).toBeLessThan(0.15);
       const slash = sample((t) => ({ base: 'CombatIdle', oneShot: { clip: 'Attack', startedAtMs: t - 0.18 * 1533, speed: 1 } }));
@@ -237,7 +237,7 @@ describe('CharacterViewerComponent', () => {
       fixture.componentRef.setInput('dominantHand', 'left');
       await settle(fixture, created.events, { loaded: 2 });
       const leftIdle = sample(() => ({ base: 'Idle' }));
-      expect(leftIdle.l[0]).withContext('left-hander holds on the right hip (−X)').toBeLessThan(-0.03);
+      expect(leftIdle.tip[0]).withContext('a left-hander\'s blade goes out to the right (−X)').toBeLessThan(leftIdle.l[0]);
       expect(gap(leftIdle.r, leftIdle.l)).toBeLessThan(0.2);
       expect(leftIdle.tip[1]).toBeLessThan(0.15);
     });
@@ -270,9 +270,10 @@ describe('CharacterViewerComponent', () => {
       const legGap = Math.min(...(['l', 'r'] as const).map((leg) => segmentGap(grip, tip, at(`thigh_${leg}`), at(`calf_${leg}`))));
       return {
         fromAxis: Math.hypot(hand.x - axis.x, hand.z - axis.z),
-        // In front of the scabbard-side thigh, on its side of the body.
-        frontOfThigh: hand.z - at(`thigh_${o}`).z,
-        scabbardSide: -out * hand.x,
+        // In front of the body.
+        frontOfThigh: hand.z - Math.max(at('thigh_l').z, at('thigh_r').z),
+        // The back of the dominant hand faces up (its palm never turned to the sky).
+        backUp: rig.greatswordBackOfHand()![1],
         // The free hand's palm (not its wrist) on the hilt.
         offHandGap: new THREE.Vector3(...hold.offPalm!).distanceTo(hilt),
         twistDeg, legGap, tipY: tip.y,
@@ -280,7 +281,7 @@ describe('CharacterViewerComponent', () => {
     }
 
     for (const side of ['right', 'left'] as const) {
-      it(`holds a greatsword at the hip with both hands, torso turned, blade clear of the thighs (${side}-handed)`, async () => {
+      it(`holds a greatsword in a low guard with both hands, palms on the hilt, blade clear of the thighs (${side}-handed)`, async () => {
         const created = await create({}, { dominantHand: side, mainHandType: 'greatsword', equipment: { mainHand: 'equip_greatsword_t1' } });
         fixture = created.fixture;
         await settle(fixture, created.events);
@@ -305,11 +306,10 @@ describe('CharacterViewerComponent', () => {
           expect(m.tipY).withContext(says('tip on the ground')).toBeLessThan(0.08);
           if (name.startsWith('Walk')) continue;
           expect(m.fromAxis).withContext(says('hand out of the belly')).toBeGreaterThanOrEqual(0.12);
-          expect(m.frontOfThigh).withContext(says('hand in front of the thigh')).toBeGreaterThan(0);
-          expect(m.scabbardSide).withContext(says('hand on the scabbard side')).toBeGreaterThan(0);
+          expect(m.frontOfThigh).withContext(says('hand in front of the thighs')).toBeGreaterThan(0.05);
+          expect(m.backUp).withContext(says('back of the hand up')).toBeGreaterThan(0.2);
           expect(m.offHandGap).withContext(says('off hand on the hilt')).toBeLessThan(0.05);
-          expect(m.twistDeg).withContext(says('torso turned to the scabbard')).toBeGreaterThanOrEqual(10);
-          expect(m.twistDeg).withContext(says('torso turned to the scabbard')).toBeLessThanOrEqual(25);
+          expect(Math.abs(m.twistDeg)).withContext(says('torso barely turned')).toBeLessThanOrEqual(15);
         }
       });
     }

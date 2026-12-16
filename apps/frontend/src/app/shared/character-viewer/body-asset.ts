@@ -81,6 +81,8 @@ export interface BodyAsset {
   mirrored: boolean;
   /** Closed-fist frame of each hand in the Idle pose, in hand-bone space. */
   fists: Record<'right' | 'left', Fist>;
+  /** The fingers' local rotations in that closed fist (Idle), to close a hand on a hilt whatever the clip does. */
+  fistPose: Map<string, THREE.Quaternion>;
   deformKey: string;
   skinKey: string;
 }
@@ -223,13 +225,18 @@ export function prepareBody(sex: Sex, root: THREE.Object3D, sourceClips: THREE.A
   mixer.update(0);
   root.updateMatrixWorld(true);
   const fists = { right: measureFist(bones, 'r'), left: measureFist(bones, 'l') };
+  const fistPose = new Map<string, THREE.Quaternion>();
+  for (const side of ['r', 'l']) for (const finger of [...FINGERS, 'thumb']) for (const n of [1, 2, 3]) {
+    const bone = bones.get(`${finger}_0${n}_${side}`);
+    if (bone) fistPose.set(bone.name, bone.quaternion.clone());
+  }
 
   return {
     sex, root, body: bodyMesh, brows: browsMesh, bones, bind, originalBody, originalBrows, surface,
     baseSkin, skinReference: averageSkinColor(baseSkin.data), skinCanvas, skinTexture,
     noseTip, chestCenters: chest, jaw, chin, cheeks, earLobes: ears, mixer, clips, actions, mirrorActions, offHandActions, mirrored: false,
     weights: new Map(ANIMATED_CLIPS.map((name) => [name, name === 'Idle' ? 1 : 0])), animatedAtMs: null,
-    fists, deformKey: '', skinKey: '',
+    fists, fistPose, deformKey: '', skinKey: '',
   };
 }
 

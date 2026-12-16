@@ -1,3 +1,15 @@
+### Greatsword: punhos fechados no cabo, giro do pulso controlado, guarda baixa à frente — 2026-12-16
+
+Branch `worktree-tournament-tweaks` (depois de `928738a4`). Origem: gravação de tela de 16/12 01:34 (mãos em concha com as palmas para cima, braços cruzados, dedos abertos).
+
+- **Causas:** (1) a mão era girada com `setFromUnitVectors`, que só aponta a lâmina e deixa solto o giro em torno do cabo; a palma acabava para cima. (2) O `CombatIdle` abre os dedos. (3) No descanso no quadril oposto com a lâmina para trás, o pomo apontava para a frente e a mão de apoio cruzava na frente da dominante. (4) Os alvos ficavam fora do alcance dos braços (alcance 0,495, alvos 0,53–0,60): braços travados retos e a mão de apoio a 6–13 cm do cabo no `Idle`.
+- **Correção (`greatsword-pose.ts`):** orientação completa da mão (`itemFrame`: lâmina no +Y do item, costas da mão no −Z, apontando para `knuckles`, uma chave por quadro do golpe); os dedos das duas mãos fecham com as rotações do punho do `Idle` (`BodyAsset.fistPose`, `HeldGreatsword.fist`); guarda baixa à frente (cabo diante do cinto, lâmina para frente, para baixo e para o lado da mão de apoio, ponta no chão), dentro do alcance; IK da mão de apoio em duas passadas; o alto do golpe saiu da frente do rosto. Novo `greatswordBackOfHand()` no rig para os testes.
+- **Validação:**
+  - screenshots com `tools/character-assets/preview/shoot.mjs` (Idle e CombatIdle em 4 ângulos, closes das mãos, o golpe em 8 pontos, greatswords t1–t3, corpos masculino e feminino) e `tools/arena-assets/preview/shoot-arena.mjs` (`stadium_greatsword*`, `offGap` 0);
+  - `ng test` em character-viewer, character-animation, play/arena e play/tournament: 495/495, com um karma temporário de ChromeHeadless + swiftshader (o launcher padrão não cria contexto WebGL e os specs do viewer falham por isso); specs da pose reescritos para a guarda nova;
+  - `tsc -p tsconfig.spec.json` sem erros.
+- `cloudai-x/threejs-skills` (MIT) foi lido: a skill de animação só cobre prender a arma ao osso, sem IK nem empunhadura; não foi instalado.
+
 ### Ajustes do torneio: tempos, Build Setup, resultado sobre a arena, time preto — 2026-12-16
 
 Branch `worktree-tournament-tweaks`, saída da `develop` em `9667a05a`.
