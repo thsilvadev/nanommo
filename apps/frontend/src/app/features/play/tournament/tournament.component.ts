@@ -17,7 +17,8 @@ import { CatalogService } from '../../../core/catalog.service';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
-import { tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { ARENA_FEEDBACK_MS } from '../arena/arena-actions';
 import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
 import type { ArenaEvent } from '../arena/arena.types';
 import { SpeechDirector } from './speech-director';
@@ -81,13 +82,18 @@ export class TournamentComponent implements OnInit, OnDestroy {
     frame: now => {
       const arena = this.arena, playback = this.playback;
       if (!arena || !playback) return null;
-      const due = playback.feedback(now);
+      const logged = playback.feedback(now);
+      const frame = tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
+      // A bomb blows up at its time whoever it hits: its moment is not an event of the log.
+      const after = Math.max(this.blasts?.battleId === arena.battle.id ? this.blasts.untilMs : -Infinity, playback.feedbackAfter, now - ARENA_FEEDBACK_MS);
+      this.blasts = { battleId: arena.battle.id, untilMs: Math.max(after, now) };
+      const due = [...logged, ...dueBombBlasts(arena.battle, after, now)];
       for (const event of due) {
         this.audio.playTournamentEvent(event, arena.weapons.get(event.actorId) ?? []);
       }
       this.crowdAudio(arena, due, now);
-      this.speechOf(arena, now).onEvents(due, now);
-      return this.lastFrame = tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
+      this.speechOf(arena, now).onEvents(logged, now);
+      return this.lastFrame = frame;
     },
     speech: now => {
       const speech = this.speech;
@@ -101,6 +107,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
   };
 
   private crowd: { battleId: string; cues: StadiumCrowdCues; nextSwell: number } | null = null;
+  /** Bomb blasts already heard, up to this battle time. */
+  private blasts: { battleId: string; untilMs: number } | null = null;
 
   /** The stands: a murmur under the match, reactions to its moments, and each side's cheer on its seeded beat. */
   private crowdAudio(arena: TournamentArena, due: ReadonlyArray<ArenaEvent>, now: number): void {

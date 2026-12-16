@@ -101,17 +101,18 @@ describe('GameAudioService battle event routing', () => {
       expect(audio.play).toHaveBeenCalledOnceWith('burn');
     });
 
-    it('blows a bomb from the stands with the Fire Blast impact and explosion, once for everyone it hits', () => {
+    it('blows a bomb from the stands with the Fire Blast impact and explosion, once per blast; its per-fighter damage is silent', () => {
       jasmine.clock().install();
       try {
         audio.setTournamentEffectsActive(true);
-        const bomb = { action: 'tournament_bomb_explode', payload: { type: 'action', bombId: 0, damage: 350, damageType: 'pure' } };
-        for (let i = 0; i < 3; i++) audio.playTournamentEvent(bomb, []);
+        const cell = { row: 5, column: 5 };
+        for (const who of ['a1', 'b2']) audio.playTournamentEvent({ action: 'tournament_bomb_explode', payload: { type: 'action', bombId: 0, cell, damage: 350, damageType: 'pure' } }, []);
+        audio.playTournamentEvent({ action: 'tournament_bomb_land', payload: { type: 'action', bombId: 1, cell, explodesAtTick: 9 } }, []);
+        expect(audio.play).not.toHaveBeenCalled();
+        audio.playTournamentEvent({ action: 'tournament_bomb_blast', payload: { type: 'action', bombId: 0, cell } }, []);
         expect(audio.play).toHaveBeenCalledOnceWith('fire_blast_impact');
         jasmine.clock().tick(90);
         expect(audio.play).toHaveBeenCalledWith('fire_blast_explosion');
-        expect(audio.play).toHaveBeenCalledTimes(2);
-        audio.playTournamentEvent({ action: 'tournament_bomb_land', payload: { type: 'action', bombId: 1 } }, []);
         expect(audio.play).toHaveBeenCalledTimes(2);
       } finally { jasmine.clock().uninstall(); }
     });

@@ -63,6 +63,7 @@ export function vfxSeed(text: string): number {
 
 /** A bomb is thrown from a few rows up the stand nearest its cell, level with it (in grid columns, beyond the grid). */
 const THROWER_X_M = STAND_X + 2.5;
+/** Deliberately off the grid and fractional: cell anchors are only turned into metres (cellToWorld is linear). */
 function standCell(cell: ArenaCell): ArenaCell {
   const side = cell.column < GRID / 2 ? -1 : 1;
   return { row: cell.row, column: (GRID - 1) / 2 + (side * THROWER_X_M) / ARENA_CELL_M };
@@ -79,6 +80,43 @@ export function bombBlink(msLeft: number): number {
   // The phase is the frequency's integral: it rises linearly over the last BLINK_MS.
   const phase = s <= 0 ? BLINK_FROM_HZ * s : BLINK_FROM_HZ * s + ((BLINK_TO_HZ - BLINK_FROM_HZ) * s * s * 1000) / (2 * BLINK_MS);
   return ((1 + Math.cos(2 * Math.PI * phase)) / 2) ** 3;
+}
+
+/** A bomb from the stands: where and when it lands, until when it is on screen, and whether (and when) it blows up. */
+export interface TournamentBomb { bombId: number; cell: ArenaCell; landTick: number; explodesAtTick: number; untilTick: number; blasts: boolean }
+const bombIndex = new WeakMap<ArenaBattle, TournamentBomb[]>();
+/**
+ * The bombs of a battle (tournament rules v2), from `tournament_bomb_land`. Every bomb blows up at its
+ * `explodesAtTick`, hitting someone or not (the engine only logs `tournament_bomb_explode` per fighter hit),
+ * unless the match is over first. The engine resolves a tick's bombs (in id order) before the fighters act and stops
+ * at the first wiped team: a bomb timed for the wipe's tick still blows unless an earlier bomb of that tick did the
+ * wiping. A bomb timed after the end never blows, and leaves the screen at the end. Pure, memoised per battle.
+ */
+export function tournamentBombs(battle: ArenaBattle): TournamentBomb[] {
+  let bombs = bombIndex.get(battle);
+  if (bombs) return bombs;
+  bombs = [];
+  const team = new Map(battle.actors.map((a) => [a.id, a.team]));
+  const hp = new Map(battle.actors.map((a) => [a.id, a.hp]));
+  const wiped = () => (['a', 'b'] as const).some((side) => battle.actors.some((a) => a.team === side) && battle.actors.every((a) => a.team !== side || (hp.get(a.id) ?? 0) <= 0));
+  const hit = new Set<number>();
+  let endTick = Infinity, wiper: number | null = null, tick = -1;
+  for (const e of battle.events) {
+    if (e.tick !== tick) { if (tick >= 0 && wiped()) { endTick = tick; break; } tick = e.tick; wiper = null; }
+    if (e.actorStates) for (const [id, state] of Object.entries(e.actorStates)) if (team.has(id)) hp.set(id, state.hp);
+    const p = e.payload ?? {};
+    if (e.action === 'tournament_bomb_land' && p['cell'] && Number.isFinite(Number(p['explodesAtTick']))) {
+      bombs.push({ bombId: Number(p['bombId']), cell: { ...p['cell'] }, landTick: e.tick, explodesAtTick: Number(p['explodesAtTick']), untilTick: Number(p['explodesAtTick']), blasts: true });
+    }
+    if (e.action === 'tournament_bomb_explode') { hit.add(Number(p['bombId'])); if (wiper === null && wiped()) wiper = Number(p['bombId']); }
+  }
+  if (endTick === Infinity && tick >= 0 && wiped()) endTick = tick;
+  for (const bomb of bombs) {
+    bomb.blasts = hit.has(bomb.bombId) || bomb.explodesAtTick < endTick || (bomb.explodesAtTick === endTick && (wiper === null || bomb.bombId < wiper));
+    if (!bomb.blasts) bomb.untilTick = Math.min(bomb.explodesAtTick, endTick);
+  }
+  bombIndex.set(battle, bombs);
+  return bombs;
 }
 
 const SOCKET: Partial<Record<VfxPiece['kind'], VfxSocket>> = { gather: 'hand', sweep: 'body', ground: 'feet', beam: 'feet', icon: 'head' };
@@ -100,8 +138,7 @@ function build(battle: ArenaBattle): VfxIndex {
   const absorb = new Map<string, number>();
   const open = new Map<string, OpenCast>();
   const lastAct = new Map<string, number>();
-  /** Bombs already blown (`tournament_bomb_explode` comes once per fighter hit). */
-  const blown = new Set<number>();
+  const bombs = new Map(tournamentBombs(battle).map((b) => [b.bombId, b]));
   /** Where someone pushed (or who blinked away) on this tick was standing before. */
   let pushedTick = -1; const pushedFrom = new Map<string, ArenaCell>();
   const fleeMs = battle.flee?.atMs ?? Infinity;
@@ -238,22 +275,19 @@ function build(battle: ArenaBattle): VfxIndex {
       case 'tournament_lightning': pieces(LIGHTNING_VFX, 'moon', `${key}z`, t, to, to); break;
       // A bomb from the stands (the actor is the stadium, no fighter): thrown onto its cell, then blinking there, its 3x3 marked, until it blows.
       case 'tournament_bomb_land': {
-        const cell = p['cell'] as ArenaCell | undefined, explodes = Number(p['explodesAtTick']);
-        if (!cell || !Number.isFinite(explodes)) break;
-        const at = anchor(null, cell), endMs = timeOf(explodes);
-        travel(TOURNAMENT_BOMB_THROW, 'bomb', `${key}t`, t, battle.startAtMs, anchor(null, standCell(cell)), at);
+        const bomb = bombs.get(Number(p['bombId']));
+        if (!bomb || bomb.landTick !== e.tick) break;
+        const at = anchor(null, bomb.cell), endMs = timeOf(bomb.untilTick);
+        travel(TOURNAMENT_BOMB_THROW, 'bomb', `${key}t`, t, battle.startAtMs, anchor(null, standCell(bomb.cell)), at);
         pieces(TOURNAMENT_BOMB_LAND, 'smoke', `${key}l`, t, at, at);
         add({ type: 'piece', key: `${key}b`, piece: TOURNAMENT_BOMB_FUSE, socket: 'feet', color: 'bomb', casting: false, startMs: t, endMs, from: at, to: at, seed: vfxSeed(`${battle.id}:${key}b`) });
-        add({ type: 'warn', key: `${key}w`, cells: areaCells(cell, TOURNAMENT_BOMB_BLAST.area!.radius), color: 'bomb', startMs: t, endMs, from: at, to: at, seed: vfxSeed(`${battle.id}:${key}w`) });
-        break;
-      }
-      case 'tournament_bomb_explode': {
-        const cell = p['cell'] as ArenaCell | undefined, bombId = Number(p['bombId']);
-        if (!cell || blown.has(bombId)) break;
-        blown.add(bombId);
-        const center = anchor(null, cell), blast = TOURNAMENT_BOMB_BLAST;
-        pieces(blast.impact, blast.color, `${key}i`, t, center, center);
-        areaCells(cell, blast.area!.radius).forEach((c, i) => pieces(blast.area!.pieces, blast.color, `${key}a${i}`, t, anchor(null, c), center));
+        add({ type: 'warn', key: `${key}w`, cells: areaCells(bomb.cell, TOURNAMENT_BOMB_BLAST.area!.radius), color: 'bomb', startMs: t, endMs, from: at, to: at, seed: vfxSeed(`${battle.id}:${key}w`) });
+        // The blast at its time, once, whoever it hits (tournament_bomb_explode only carries the per-fighter damage).
+        if (bomb.blasts) {
+          const blast = TOURNAMENT_BOMB_BLAST, blowsMs = timeOf(bomb.explodesAtTick);
+          pieces(blast.impact, blast.color, `${key}i`, blowsMs, at, at);
+          areaCells(bomb.cell, blast.area!.radius).forEach((c, i) => pieces(blast.area!.pieces, blast.color, `${key}a${i}`, blowsMs, anchor(null, c), at));
+        }
         break;
       }
     }

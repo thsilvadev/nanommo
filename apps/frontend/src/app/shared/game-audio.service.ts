@@ -493,8 +493,8 @@ export class GameAudioService {
       if (now - this.lastBurnAt >= BURN_REPEAT_MS) { this.lastBurnAt = now; this.play('burn'); }
       return;
     }
-    // One bomb reports one event per fighter it hits: one blast.
-    if (action === 'tournament_bomb_explode') {
+    // One blast per bomb (the tournament's own `tournament_bomb_blast`, at its time, whoever it hits).
+    if (action === 'tournament_bomb_blast') {
       const now = Date.now();
       if (now - (this.lastSkillAt.get(action) ?? -Infinity) >= BURN_REPEAT_MS) { this.lastSkillAt.set(action, now); this.playLayers(BOMB_SOUNDS); }
       return;

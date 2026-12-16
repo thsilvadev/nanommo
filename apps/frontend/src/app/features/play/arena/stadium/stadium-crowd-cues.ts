@@ -22,7 +22,7 @@ export class StadiumCrowdCues {
       const p = (event.payload ?? {}) as Record<string, unknown>;
       const found: CrowdCue | null = event.action === 'ko' ? 'ko'
         : (event.action === 'cast_start' && AREA_SKILLS.has(String(p['skillId']))) || (event.action === 'use_skill' && p['skillId'] === 'heavy_swing')
-          || event.action === 'tournament_bomb_explode' ? 'aoe'
+          || event.action === 'tournament_bomb_blast' ? 'aoe'
         : p['crit'] === true && p['hit'] !== false ? 'crit' : null;
       if (found && (!cue || RANK[found] > RANK[cue])) cue = found;
     }

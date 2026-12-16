@@ -1,6 +1,6 @@
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from '../arena.types';
 import { TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_THROW, VFX_METEOR_MS, VFX_TRAVEL_MS, VFX_WARN_MS } from './vfx-recipes';
-import { areaCells, bombBlink, vfxAt, vfxSeed, type VfxCue } from './vfx-projection';
+import { areaCells, bombBlink, tournamentBombs, vfxAt, vfxSeed, type VfxCue } from './vfx-projection';
 
 type Ev = Partial<ArenaEvent> & { tick: number; actorId: string; action: string };
 const START = 100_000, at = (tick: number) => START + tick * 500;
@@ -161,6 +161,32 @@ describe('vfxAt', () => {
       expect(blasts(one).filter((c) => !c.to.actorId && c.to.cell!.row === 5 && c.to.cell!.column === 4).length).toBeGreaterThanOrEqual(impact);
       const two = battle([land(10, { row: 5, column: 4 }, 16), land(11, { row: 0, column: 0 }, 16, 1), blow(16, 'a', { row: 5, column: 4 }), blow(16, 'b', { row: 5, column: 4 }), blow(16, 'c', { row: 0, column: 0 }, 1)]);
       expect(blasts(two).length).toBe(2 * impact + (9 + 4) * area);
+    });
+
+    it('blows up at its time even when it hits nobody', () => {
+      const impact = TOURNAMENT_BOMB_BLAST.impact!.length, area = TOURNAMENT_BOMB_BLAST.area!.pieces.length;
+      const b = battle([land(10, { row: 8, column: 8 }, 16)]);
+      expect(of(b, at(16) - 10, 'piece').filter((c) => c.piece.kind !== 'bomb').length).toBe(0);
+      expect(of(b, at(16) + 10, 'piece').length).toBe(impact + 9 * area);
+      expect(tournamentBombs(b)).toEqual([jasmine.objectContaining({ bombId: 0, explodesAtTick: 16, untilTick: 16, blasts: true })]);
+    });
+
+    it('a bomb timed after the end of the match never blows, and leaves with the end', () => {
+      const ko: Ev = { tick: 12, actorId: 'a', action: 'ko', targetIds: ['b'], payload: {}, actorStates: { b: { hp: 0, sp: 0 } } };
+      const b = battle([land(10, { row: 8, column: 8 }, 16), ko]);
+      expect(fuses(b, at(12) - 10).length).toBe(1);
+      expect(fuses(b, at(12)).length).withContext('the fuse ends with the match').toBe(0);
+      expect(of(b, at(12), 'warn').length).toBe(0);
+      expect(vfxAt(b, at(16) + 10)).toEqual([]);
+      expect(tournamentBombs(b)[0]).toEqual(jasmine.objectContaining({ untilTick: 12, blasts: false }));
+    });
+
+    it('on the tick of the wipe, a bomb before the one that wiped a team still blows; one after it does not', () => {
+      const wipe: Ev = { ...blow(16, 'b', { row: 5, column: 5 }, 1), actorStates: { b: { hp: 0, sp: 0 } } };
+      const b = battle([land(10, { row: 0, column: 0 }, 16, 0), land(10, { row: 5, column: 5 }, 16, 1), land(10, { row: 9, column: 9 }, 16, 2), wipe]);
+      expect(tournamentBombs(b).map((x) => x.blasts)).toEqual([true, true, false]);
+      const byActions = battle([land(10, { row: 0, column: 0 }, 16, 0), { tick: 16, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', damage: 100, hit: true }, actorStates: { b: { hp: 0, sp: 0 } } }]);
+      expect(tournamentBombs(byActions)[0].blasts).withContext('the fighters act after the bombs').toBeTrue();
     });
 
     it('blinks faster and faster: 2 Hz three seconds before, 12 Hz at the end', () => {

@@ -1,5 +1,5 @@
 import { defaultAppearance } from '@nanommo/shared';
-import { tournamentArena, tournamentFrame, type TournamentArenaMatch } from './tournament-arena';
+import { dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArenaMatch } from './tournament-arena';
 
 describe('tournament arena', () => {
   const now = 10_000;
@@ -90,5 +90,26 @@ describe('tournament arena', () => {
     ]);
     expect(frame.actors.find(a => a.id === 'archer')?.anim.oneShot?.clip).toBe('Dead');
     expect(frame.actors.find(a => a.id === 'knight')?.anim.oneShot?.clip).toBe('Attack');
+  });
+
+  describe('bomb blasts for the sound and the crowd', () => {
+    const cell = { row: 2, column: 2 };
+    const land = (tick: number, bombId: number) => ({ tick, actorId: 'stadium', targetIds: [], action: 'tournament_bomb_land', payload: { type: 'action', bombId, cell, explodesAtTick: tick + 6 } });
+    const withEvents = (list: any[]) => ({ ...build().battle, events: list });
+    const at = (tick: number) => now + tick * 500;
+
+    it('one blast per bomb at its time, even when it hits nobody', () => {
+      const battle = withEvents([land(2, 0), land(3, 1),
+        { tick: 9, actorId: 'knight', targetIds: ['knight'], action: 'tournament_bomb_explode', payload: { type: 'action', bombId: 1, cell, damage: 350 } },
+        { tick: 9, actorId: 'mage', targetIds: ['mage'], action: 'tournament_bomb_explode', payload: { type: 'action', bombId: 1, cell, damage: 350 } }]);
+      expect(dueBombBlasts(battle, at(8) - 1, at(8)).map((e) => [e.action, e.actorId, e.payload['bombId']])).toEqual([['tournament_bomb_blast', 'stadium', 0]]);
+      expect(dueBombBlasts(battle, at(8), at(9)).map((e) => e.payload['bombId'])).withContext('once, however many it hits').toEqual([1]);
+      expect(dueBombBlasts(battle, at(8), at(8) + 400)).toEqual([]);
+    });
+
+    it('no blast for a bomb timed after the end of the match', () => {
+      const battle = withEvents([land(2, 0), { tick: 5, actorId: 'mage', targetIds: ['archer'], action: 'ko', payload: {}, actorStates: { archer: { hp: 0, sp: 0 } } }]);
+      expect(dueBombBlasts(battle, at(7), at(9))).toEqual([]);
+    });
   });
 });
