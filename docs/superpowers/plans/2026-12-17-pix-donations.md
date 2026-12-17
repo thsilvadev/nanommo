@@ -284,7 +284,7 @@ UI (copy exact; en keys, pt values added):
 
 **Files:**
 - Create: `docs/deployment/pix-donations.md`
-- Create: `openspec/changes/add-pix-donations/` (proposal.md, tasks.md, `specs/soul-shop/spec.md` delta — follow an existing change folder's shape)
+- Create: `openspec/changes/add-pix-donations/` (proposal.md, tasks.md, `specs/pix-donations/spec.md` as a new capability (ADDED requirements) — follow an existing change folder's shape)
 - Modify: `STATUS.md` (new dated entry at the top), `ARCHITECTURE.md` (dated decision entry), `SPEC.md` (Soul Tokens section: "There is no income … path" now has the PIX donation exception), `ENGINEERING_NOTES.md` (append: "PIX credits only via `settlePixPayment` after re-fetching from MP; webhook is `@SkipThrottle`; never log the MP token")
 
 Guide contents (Portuguese, step by step): Checkpoint U1 steps verbatim; the three `.env` keys and where to put them (server `~/nanommo/.env`, and `apps/api/.env` locally with the `TEST-` token); local test procedure (Checkpoint U2); production go-live (Checkpoint U3); reading `[pix]` log lines with `scripts/fetch-server-logs.sh`; handling `credit_failed`, orphan and `refunded` rows (SQL to list them: `SELECT id, user_id, package_id, status, last_provider_status, created_at FROM pix_payments WHERE status IN ('credit_failed','refunded') ORDER BY created_at DESC;`; credit by hand with `/give-st <amount> <charName>`; refunds done in the MP panel).
