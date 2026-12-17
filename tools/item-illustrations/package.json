@@ -6,7 +6,8 @@
   "scripts": {
     "prompts": "node prompts.mjs",
     "import": "node import.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "import:soul-shop": "node import-soul-shop.mjs"
   },
   "devDependencies": {
     "sharp": "0.33.5"
