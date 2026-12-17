@@ -174,7 +174,7 @@
           0,
           0
         ],
-        "baseCastTicks": 4,
+        "baseCastTicks": 0,
         "cooldownTicks": 200,
         "cooldownTicksByRank": [
           100,

@@ -22,10 +22,13 @@ function battle(actors, { skillRulesVersion, maxTicks = 60, seed = 'skill-rules'
     definitions: { statuses: Object.fromEntries(statuses.map(s => [s.id, s])) }, actors };
 }
 
-const blinker = (row, column) => unit('blinker', 'a', row, column, { skills: { blinkstrike: skill('dagger', 'blinkstrike') }, gambits: [line('blinkstrike')] });
-/** Blink scenarios: target at (5,5), blinker west at (5,2); `blocked` cells get idle allies of the blinker. */
-function blinkScenario(blocked, options) {
-  return battle([blinker(5, 2), unit('target', 'b', 5, 5), ...blocked.map(([row, column], i) => unit(`wall${i}`, 'a', row, column))], { maxTicks: 8, ...options });
+const blinker = (row, column, overrides = {}) => unit('blinker', 'a', row, column, { skills: { blinkstrike: { ...skill('dagger', 'blinkstrike'), ...overrides } }, gambits: [line('blinkstrike')] });
+/**
+ * Blink scenarios: target at (5,5), blinker west at (5,2); `blocked` cells get idle allies of the blinker.
+ * `blinkOverrides` replace fields of the catalogue's Blink Strike (e.g. the cast time a fixture was captured with).
+ */
+function blinkScenario(blocked, { blinkOverrides, ...options } = {}) {
+  return battle([blinker(5, 2, blinkOverrides), unit('target', 'b', 5, 5), ...blocked.map(([row, column], i) => unit(`wall${i}`, 'a', row, column))], { maxTicks: 8, ...options });
 }
 
 const instant = (id, effect) => ({ id, kind: 'active', target: 'foe', spCost: 0, cooldownTicks: 200, baseCastTicks: 2, maxRange: 10, ranged: true, effect, masteryRank: 1 });
