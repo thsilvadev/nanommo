@@ -1,3 +1,10 @@
+## PIX donations settle only from a Mercado Pago re-fetch — 2026-12-17
+
+- Soul Tokens can now be bought with PIX (R$ 1 = 1,000 ST, bonus on bigger packages from `@nanommo/shared`). The only credit path is `settlePixPayment` (`modules/payments/pix-settlement.ts`): it runs after the server re-fetches `GET /v1/payments/{id}` from Mercado Pago, whatever triggered it (webhook, status poll, 5-minute sweep). The webhook body and the client never decide an outcome; the signature check (`MERCADOPAGO_WEBHOOK_SECRET`) only filters noise.
+- Exactly-once is a conditional `UPDATE pix_payments ... WHERE status IN ('pending','expired')` claim in the same transaction as `creditSoulTokens`. An approved payment credits rows we expired or cancelled (the money arrived). Transient errors leave the row unsettled; Mercado Pago's redelivery (webhook answers 500) or the sweep (session advisory lock `pix_reconcile`) retries.
+- `pix_payments.user_id` is `ON DELETE SET NULL` so a paid charge always leaves a trace; a paid orphan becomes `credit_failed`. Refunds mark `refunded` with no automatic clawback (manual decision).
+- The feature is off when `MERCADOPAGO_ACCESS_TOKEN` is unset; the keys are not in the deploy's `require_env`. Operator guide: `docs/deployment/pix-donations.md`. Tournament wagers stay ST-denominated (accepted gateway-ToS risk, user decision).
+
 ## Partida do torneio transmitida pelo socket, 10 s adiantada — 2026-12-16
 
 - **Por quê:** os vídeos de 15/12 mostraram a arena parando 2 a 16 s. O curl, fora do navegador, também travou nos mesmos momentos: handshake TCP de 1,1 a 4,2 s, com DNS sempre abaixo de 0,03 s. É perda de pacotes no caminho até a API, não o Node nem o banco: os jobs continuaram registrando e cada visualização levou cerca de 100 ms. O cliente só tinha cerca de 2 s de folga, porque a API revelava só até o relógio da batalha. O Grind não sofre porque recebe a luta inteira antes.

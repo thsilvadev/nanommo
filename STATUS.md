@@ -1,3 +1,14 @@
+### Doações por PIX → Soul Tokens (Mercado Pago) — 2026-12-17
+
+Branch `worktree-pix-donations`. A migration `1801600000000-PixPayments` foi escrita mas **NÃO foi executada** em nenhum banco real (só no Postgres descartável dos testes). **Nada foi enviado (push) nem implantado.** Sem `MERCADOPAGO_ACCESS_TOKEN` a feature fica desligada.
+
+- **O que muda:** botão "Donate and redeem STs" na Soul Shop abre um diálogo PIX (QR + copia-e-cola, polling a cada 4 s). Pacotes em `@nanommo/shared`: R$ 5→5.000, 10→11.000, 25→30.000, 50→61.500, 100→125.000, 500→700.000 ST. API em `modules/payments` (`GET /payments/pix/config`, `POST /payments/pix`, `GET /payments/pix/:id`, webhook público `POST /payments/mercadopago/webhook`).
+- **Garantias:** crédito só depois de rebuscar o pagamento no MP; reivindicação exatamente-uma-vez; pagamento aprovado também credita linhas `expired`/`cancelled`; erro transitório deixa a linha sem liquidar (reentrega do webhook ou varredura de 5 min com advisory lock `pix_reconcile`); cobrança morta (sem id do provedor após 60 s) é cancelada; reembolso marca `refunded` sem retirar ST; conta excluída mantém a linha (`user_id` NULL) e órfã paga vira `credit_failed` com `[pix] orphan payment`.
+- **Correção junto:** `creditSoulTokens` agora usa a forma CTE (`UPDATE … RETURNING` solto sob TypeORM devolve `[rows, rowCount]`), o que também conserta a mensagem de saldo do `/give-st`.
+- **Operação:** `MERCADOPAGO_WEBHOOK_SECRET` é obrigatório em produção (sem ele a API loga `[pix] MERCADOPAGO_WEBHOOK_SECRET is not set: …`); as chaves não estão no `require_env` do deploy. Webhook no painel do MP: só o evento "Pagamentos". Guia passo a passo: `docs/deployment/pix-donations.md`. OpenSpec: `openspec/changes/add-pix-donations`.
+- **Validação (rodada em 2026-12-17):** `pnpm exec openspec validate add-pix-donations --strict` → valid. Com `TEST_DATABASE_URL` apontando para o Postgres descartável: `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build && for t in pix-packages pix-payments-migration mercadopago-client pix-settlement pix-donation-service payments-controller-contract account-wallet-credit; do node apps/api/test/$t.test.js || exit 1; done` → os sete imprimiram "passed". Não testado: pagamento real no MP (as credenciais de teste nunca aprovam PIX; o teste ponta a ponta é a doação de R$ 5 do go-live) nem o diálogo num navegador logado.
+- **Próximo:** etapa 2, painel `/admin` no jogo (doações + saúde do servidor), planejada à parte. Go-live: checkpoints U2/U3 do guia.
+
 ### Torneio: tochas 5 s antes, chat transparente; Cash Shop → Soul Shop; GM `/give-st` — 2026-12-17
 
 Branch `worktree-ui-batch-1216`. Nada de migration; nada executado em banco; sem deploy.
