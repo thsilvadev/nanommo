@@ -261,6 +261,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
       if (this.state?.id !== next.id) this.previewTeam = null;
       if (this.state?.match?.id !== next.match?.id || this.preBattle(this.state?.match) !== this.preBattle(next.match)) {
         this.expandedTeams = this.preBattle(next.match) ? new Set([next.match.sideA, next.match.sideB]) : new Set();
+        this.foldForNextMatch();
       }
       this.state = next;
       this.pollTiming = { sentAt, receivedAt };
@@ -367,9 +368,20 @@ export class TournamentComponent implements OnInit, OnDestroy {
   protected teamName(team: string): string {
     return tournamentTeamName(team, this.state?.defendingStreak);
   }
+  /** The wagers tab at the bottom left during the fight: folded when a match opens; it shares the left side with team A's roster. */
+  protected wagersOpen = false;
+  protected foldForNextMatch(): void { this.wagersOpen = false; }
+  protected toggleWagers(): void {
+    this.wagersOpen = !this.wagersOpen;
+    const left = this.state?.match?.sideA;
+    if (this.wagersOpen && left) this.expandedTeams.delete(left);
+  }
   protected toggleTeam(team: string): void {
     if (this.expandedTeams.has(team)) this.expandedTeams.delete(team);
-    else this.expandedTeams.add(team);
+    else {
+      this.expandedTeams.add(team);
+      if (team === this.state?.match?.sideA) this.wagersOpen = false;
+    }
   }
   @HostListener('document:keydown.escape')
   protected closeTeam(): void {

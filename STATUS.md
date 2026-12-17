@@ -1,3 +1,11 @@
+### HUD do torneio: apostas numa aba recolhível; chat no chão, alinhado à coluna central — 2026-12-16
+
+Branch `worktree-ui-batch-1216`. Só frontend; nada de migration, banco ou deploy.
+
+- **Apostas durante a luta:** viram uma aba `Wagers △/▽` embaixo à esquerda (mesmo estilo das abas de time), minimizada a cada luta nova. Aberta, o painel preenche a lateral esquerda acima da aba; abrir as apostas fecha o time da esquerda e abrir o time da esquerda minimiza as apostas. O resultado (ledger) continua centralizado e aberto.
+- **Chat:** ocupa a coluna central inteira (mesmas bordas do bracket/apostas do pré-battle; sem o limite de 620 px), e no celular vai de borda a borda. Encosta no chão: a página do torneio perdeu o padding de 12 px embaixo, e painéis, abas e vitrine da preparação desceram junto.
+- **Validação:** spec novo da alternância apostas ↔ time A; `ng test` play/tournament 85/85; `tsc -p tsconfig.spec.json` e `build --configuration production` OK; screenshots Playwright de um harness com o CSS real (desktop 1440×860 e celular 390×844: chat em 402–1038 px = bracket, rente ao chão). Não visto num torneio real.
+
 ### Torneio: arena viva durante o resultado; Kwaiouá Forest ↔ Caetê trocam de cenário — 2026-12-16
 
 Branch `worktree-ui-batch-1216`. Nada de migration; nada executado em banco; sem deploy.

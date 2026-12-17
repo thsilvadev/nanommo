@@ -1,5 +1,5 @@
 .bracket-view {
-  position:absolute; inset:var(--inset) calc(var(--wing) + 2 * var(--inset)) calc(var(--chat-height) + 2 * var(--inset));
+  position:absolute; inset:var(--inset) calc(var(--wing) + 2 * var(--inset)) calc(var(--chat-height) + var(--inset));
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
 }
 .bracket-view h3 { font-size:clamp(18px,2.5vw,34px); }
@@ -30,7 +30,7 @@
 }
 .round.last-round .pair-slot { padding-right:0; }
 @media (max-width:820px) {
-  .bracket-view { inset:88px var(--inset) calc(var(--chat-height) + 2 * var(--inset)); }
+  .bracket-view { inset:88px var(--inset) calc(var(--chat-height) + var(--inset)); }
   .side-team .team-roster { max-height:30dvh; }
 }
 
