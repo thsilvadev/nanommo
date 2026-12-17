@@ -21,3 +21,4 @@ export const VENDOR_TRADE_SLOTS = 12 as const;
 export * from './death-penalty';
 export * from './profession-progression';
 export * from './npc-price-policy';
+export * from './pix-donations';
