@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.7",
+    "date": "2026-12-17T07:39:07.306Z",
+    "pr": 25,
+    "notes": {
+      "title": {
+        "pt": "Soul Shop, doações via PIX e ajustes no torneio",
+        "en": "Soul Shop, PIX donations and tournament tweaks"
+      },
+      "body": {
+        "pt": "A **Cash Shop** agora se chama **Soul Shop**. Você a encontra no menu de navegação, e o endereço antigo ainda leva até ela.\n\n- **Novo: doe via PIX.** Na Soul Shop você pode comprar Soul Tokens (ST) com pagamento PIX. Há pacotes com bônus: por exemplo, R$ 50 dão 61.500 ST (+23%).\n- **Corrigido:** se um pagamento PIX for aprovado depois que a doação expirou ou foi cancelada, os Soul Tokens agora são creditados.\n- **Corrigido:** fechar a janela de doação enquanto ela ainda carrega não deixa mais o jogo verificando o pagamento em segundo plano.\n\n- **Torneio:** a primeira tocha agora acende 5 segundos antes, aos 145 s.\n- **Chat da arena:** o fundo só aparece quando você passa o mouse sobre o chat ou o seleciona.",
+        "en": "The **Cash Shop** is now called the **Soul Shop**. You'll find it in the navigation menu, and the old address still takes you there.\n\n- **New: donate via PIX.** In the Soul Shop you can now buy Soul Tokens (ST) with a PIX payment. Bonus packages are included: for example, R$ 50 gives 61,500 ST (+23%).\n- **Fixed:** if a PIX payment was approved after its donation had expired or been cancelled, the Soul Tokens are now credited.\n- **Fixed:** closing the donation window while it was still loading no longer keeps checking the payment in the background.\n\n- **Tournament:** the first torch now lights 5 seconds earlier, at 145 s.\n- **Arena chat:** the background now only appears when you hover over or select the chat."
+      }
+    }
+  },
+  {
     "version": "0.3.6",
     "date": "2026-12-17T02:21:30.125Z",
     "pr": 24,
