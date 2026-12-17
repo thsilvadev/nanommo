@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.6",
+    "date": "2026-12-17T02:21:30.125Z",
+    "pr": 24,
+    "notes": {
+      "title": {
+        "pt": "Atualização: habilidades, criador e torneios",
+        "en": "Patch notes: skills, creator and tournaments"
+      },
+      "body": {
+        "pt": "- **Blink Strike** não tem mais tempo de conjuração; vale só o recarregamento.\n- **Ícones de habilidades** redesenhados, com cores mais fortes e formas maiores.\n- **Criador de personagem:** 8 penteados por tipo de corpo, 10 cores de cabelo, mais formatos de rosto, narizes, peitos e bocas. A câmera aproxima na parte que você edita.\n- **Configurações:** a chave de notificações do navegador mostra o estado real, permite desativar o push e explica quando está bloqueada.\n- **Login e cadastro** se ajustam a qualquer tamanho de tela.\n- **Torneios:** a arena continua após o resultado, com a torcida aplaudindo. Floresta Kwaioua agora é de dia; Caete, à luz da lua.\n- **Apostas** começam recolhidas no canto inferior esquerdo; o chat ocupa a coluna central até o chão.\n- Corrigido: as sombras dos lutadores ficavam onde estavam; as do estádio pulavam em blocos.\n- Corrigido: a placa de uma loja ficava escondida depois que o dono passava por perto.\n- Corrigido: o marcador de movimento ficava escondido na praça pavimentada de Sierra.",
+        "en": "- **Blink Strike** has no cast time now; only its cooldown applies.\n- **Skill icons** are redrawn with bolder colours and bigger shapes.\n- **Character creator:** 8 hairstyles per body type, 10 hair colours, more face shapes, noses, chests and mouths. The camera zooms to the part you edit.\n- **Settings:** the browser notifications switch shows the real state, lets you turn push off, and explains when it's blocked.\n- **Login and register** fit any screen size.\n- **Tournaments:** the arena keeps going after the result, with the crowd cheering. Kwaioua Forest is now in daylight; Caete is moonlit.\n- **Wagers** start folded at the bottom left; the chat spans the centre column down to the floor.\n- Fixed: fighters' shadows stayed where they stood, and the stadium's shadows jumped in blocks.\n- Fixed: a shop sign stayed hidden after its owner walked by.\n- Fixed: the move marker was hidden on Sierra's paved square."
+      }
+    }
+  },
+  {
     "version": "0.3.5",
     "date": "2026-12-16T07:09:46.031Z",
     "pr": 23,
