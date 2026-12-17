@@ -34,7 +34,8 @@ async function withPixSchema(fn) {
   const { PixPayments1801600000000 } = require(
     path.join(__dirname, '../dist/apps/api/src/database/migrations/1801600000000-PixPayments'),
   );
-  const client = new Client({ connectionString: process.env.TEST_DATABASE_URL ?? DEFAULT_URL });
+  const connectionString = process.env.TEST_DATABASE_URL ?? DEFAULT_URL;
+  const client = new Client({ connectionString });
   await client.connect();
   const schema = `pix_test_${process.pid}_${++counter}`;
   try {
@@ -42,7 +43,7 @@ async function withPixSchema(fn) {
     await client.query(`SET search_path TO ${schema}`);
     await client.query(`CREATE TABLE users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email varchar NOT NULL, soul_tokens int NOT NULL DEFAULT 0)`);
     await client.query(`CREATE TABLE characters (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), "userId" uuid UNIQUE, "stateVersion" int NOT NULL DEFAULT 0)`);
-    const shim = makeShim(client);
+    const shim = Object.assign(makeShim(client), { schema, connectionString });
     await new PixPayments1801600000000().up(shim);
     await fn(shim);
   } finally {
@@ -52,4 +53,4 @@ async function withPixSchema(fn) {
   }
 }
 
-module.exports = { withPixSchema };
+module.exports = { withPixSchema, makeShim };
