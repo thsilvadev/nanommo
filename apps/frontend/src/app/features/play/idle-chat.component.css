@@ -7,8 +7,12 @@
 
 :host(.arena-chat) .idle-chat {
   min-height:0; height:var(--chat-height,198px); max-height:none;
-  background:linear-gradient(0deg,#100d0bef, #100d0bb8 60%, #100d0b74);
+  background:transparent; transition:background .2s ease;
   border-color:#c8af854d; text-shadow:0 1px 2px #000;
+}
+/* Over the arena the chat is see-through; the pointer (or typing in it) brings its backdrop back. */
+:host(.arena-chat) .idle-chat:hover, :host(.arena-chat) .idle-chat:focus-within {
+  background:linear-gradient(0deg,#100d0bef, #100d0bb8 60%, #100d0b74);
 }
 :host(.arena-chat) .chat-heading { flex-wrap:wrap; flex-basis:auto; gap:2px 6px; }
 :host(.arena-chat) .chat-title-group { gap:4px; }

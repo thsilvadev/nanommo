@@ -10,10 +10,10 @@ import { CharacterViewerComponent, loadAppearanceCatalog } from '../../shared/ch
 
 type Product = 'inventory' | 'warehouse' | 'gambit' | 'rename' | 'stylist';
 @Component({
-  selector: 'app-cash-shop', standalone: true, imports: [CommonModule, CharacterViewerComponent],
-  templateUrl: './cash-shop.component.html', styleUrl: './cash-shop.component.css',
+  selector: 'app-soul-shop', standalone: true, imports: [CommonModule, CharacterViewerComponent],
+  templateUrl: './soul-shop.component.html', styleUrl: './soul-shop.component.css',
 })
-export class CashShopComponent {
+export class SoulShopComponent {
   readonly character = inject(CharacterStore); readonly locale = inject(LocaleService); private readonly api = inject(ApiService);
   readonly product = signal<Product | null>(null); readonly busy = signal(false); readonly error = signal(''); readonly notice = signal('');
   readonly name = signal(''); readonly hair = signal(0); readonly hairColor = signal(0); readonly catalog = signal<AppearanceCatalog | null>(null); readonly previewFailed = signal(false);

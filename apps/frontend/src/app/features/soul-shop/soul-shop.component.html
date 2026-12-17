@@ -1,5 +1,5 @@
 <section class="shop" *ngIf="character.character() as c">
-  <header><div><small>SOUL TOKENS</small><h1>{{locale.t('Cash Shop')}}</h1><p>{{locale.t('Permanent account upgrades and character services')}}</p></div><strong class="balance"><img src="/assets/ui/soul-token.svg" alt=""> {{c.soulTokens | number}} ST</strong></header>
+  <header><div><small>SOUL TOKENS</small><h1>{{locale.t('Soul Shop')}}</h1><p>{{locale.t('Permanent account upgrades and character services')}}</p></div><strong class="balance"><img src="/assets/ui/soul-token.svg" alt=""> {{c.soulTokens | number}} ST</strong></header>
   <p class="success" role="status" *ngIf="notice()">{{notice()}}</p>
   <div class="products">
     <article><div class="product-icon">▦</div><h2>{{locale.t('Inventory expansion')}}</h2><p>{{locale.t('Add 5 inventory slots to your account.')}}</p><small>{{c.inventoryCapacity}} / 75 {{locale.t('slots')}}</small><button (click)="open('inventory')" [disabled]="c.inventoryCapacity>=75">{{c.inventoryCapacity>=75 ? locale.t('Maximum reached') : '5,000 ST'}}</button></article>

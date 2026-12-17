@@ -1,13 +1,15 @@
 /**
  * The tournament's clock of light: noon for the first 90 s of a battle, the sun sets until 150 s while the moon rises
- * behind the gate, then it is a moonlit night and the torches round the ring light up one after another; from 210 s
+ * behind the gate, then it is a moonlit night; the torches round the ring light up one after another from 145 s; from 210 s
  * the day dawns, the torches go out in reverse order and the moon fades, and sudden death (240 s on) is fought at
  * noon. Driven by battle time, so every spectator sees the same sky at the same moment of the fight. Pure (no three.js).
  */
 import { TORCH_SPOTS } from './stadium-layout';
 
 const DUSK_FROM_MS = 90_000, NIGHT_AT_MS = 150_000, DAWN_FROM_MS = 210_000, DAY_AT_MS = 240_000;
-/** Torch `i` starts to burn this long after nightfall and needs IGNITE_MS to reach full flame. */
+/** The first torch is lit 5 s before nightfall (145 s), while the sunset's last light fades. */
+const TORCHES_FROM_MS = NIGHT_AT_MS - 5_000;
+/** Torch `i` starts to burn this long after the first and needs IGNITE_MS to reach full flame. */
 const TORCH_STAGGER_MS = 150, IGNITE_MS = 500;
 /** At dawn the torches go out in reverse order: the last lit first, one every OUT_STAGGER_MS, each over OUT_MS. */
 const OUT_FROM_MS = 225_000, OUT_STAGGER_MS = 1_200, OUT_MS = 1_000;
@@ -79,7 +81,7 @@ export function stadiumDaylight(elapsedMs: number | null): StadiumDaylight {
 /** How lit torch `index` is (0..1) at `elapsedMs` of battle. */
 export function torchLight(elapsedMs: number | null, index: number): number {
   if (elapsedMs === null || !Number.isFinite(elapsedMs)) return 0;
-  const on = clamp01((elapsedMs - NIGHT_AT_MS - index * TORCH_STAGGER_MS) / IGNITE_MS);
+  const on = clamp01((elapsedMs - TORCHES_FROM_MS - index * TORCH_STAGGER_MS) / IGNITE_MS);
   const off = clamp01((elapsedMs - OUT_FROM_MS - (TORCH_SPOTS.length - 1 - index) * OUT_STAGGER_MS) / OUT_MS);
   return Math.min(on, 1 - off);
 }

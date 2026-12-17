@@ -1020,10 +1020,10 @@ app-map-board .world.fog-baked .fog-cell::after {
 .nm-floating-tooltip.has-illustration > strong + span,
 .nm-floating-tooltip.has-illustration > strong + span + span { grid-column: 2; min-width: 0; }
 
-.main-tabs .cash-shop-tab { animation:shop-text 6s ease-in-out infinite; }
+.main-tabs .soul-shop-tab { animation:shop-text 6s ease-in-out infinite; }
 @keyframes shop-text { 50% { color:#b997d1; } }
 .main-tabs .tournament-tab { margin-inline-start:clamp(8px,1.2vw,20px); color:#8abcf7; }
-@media(prefers-reduced-motion:reduce) { .main-tabs .cash-shop-tab { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .main-tabs .soul-shop-tab { animation:none; } }
 
 /* Tournament team colours (shared by the tournament page and its child components). */
 [data-team="yellow"] { --team: #dfbd58; }

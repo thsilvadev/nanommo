@@ -7,6 +7,7 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { SmashingSpreeGmEvent } from '../town-event/smashing-spree.gm-event';
 import { TownEventModule } from '../town-event/town-event.module';
 import { GrantEquipCommand, GrantFoodsCommand, ResetDietCommand, UpgradeDietCommand } from './commands/inventory-cheat.commands';
+import { GiveSoulTokensCommand } from './commands/give-soul-tokens.command';
 import { ResetSkillTreeCommand } from './commands/reset-skilltree.command';
 import { StartEventCommand } from './commands/start-event.command';
 import { GmTeleportModeModule } from './gm-teleport-mode.module';
@@ -15,7 +16,7 @@ import { GmService } from './gm.service';
 import { GM_COMMANDS, GM_EVENTS } from './gm.types';
 
 /** Every GM command; a new one is a class in ./commands added here (and its module to `imports`). */
-const GM_COMMAND_CLASSES = [TeleportCommand, StartEventCommand, GrantEquipCommand, GrantFoodsCommand, ResetDietCommand, UpgradeDietCommand, ResetSkillTreeCommand];
+const GM_COMMAND_CLASSES = [TeleportCommand, StartEventCommand, GrantEquipCommand, GrantFoodsCommand, ResetDietCommand, UpgradeDietCommand, ResetSkillTreeCommand, GiveSoulTokensCommand];
 /** Every event `/start-event` can start; each comes from its own module. */
 const GM_EVENT_CLASSES = [SmashingSpreeGmEvent];
 

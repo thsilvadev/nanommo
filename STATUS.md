@@ -1,3 +1,13 @@
+### Torneio: tochas 5 s antes, chat transparente; Cash Shop → Soul Shop; GM `/give-st` — 2026-12-17
+
+Branch `worktree-ui-batch-1216`. Nada de migration; nada executado em banco; sem deploy.
+
+- **Tochas:** a primeira acende em 145 s (5 s antes do anoitecer, `TORCHES_FROM_MS` em `stadium-daylight.ts`); a escadinha de 150 ms e o apagar no amanhecer não mudaram.
+- **Chat do torneio:** fundo 100 % transparente; o degradê volta no `:hover` e enquanto se digita (`:focus-within`). Borda e sombra do texto mantidas.
+- **Soul Shop:** aba do navbar, título da página e rota renomeados (`/play/soul-shop`; `/play/cash-shop` redireciona). Componente virou `features/soul-shop/SoulShopComponent`. Em pt o nome fica "Soul Shop" (era "Loja de ST"), como "Soul Tokens".
+- **`/give-st <valor> [charName]`:** valor obrigatório (1 a 1.000.000); sem nome = o personagem do GM. Crédito num único `UPDATE ... soul_tokens = soul_tokens + $2` (`creditSoulTokens`, recusado se passar do limite do `int`), `stateVersion` + 1 na mesma transação, e `battle:queueUpdated` com o snapshot para o saldo aparecer na hora. Sem relog: o saldo só existe no banco (`User.soulTokens` é `update: false`), então não há cópia em memória para sobrescrever ou duplicar. Auditado pelo log `[gm]` como os outros comandos.
+- **Validação:** `gm-commands.test.js` OK (casos novos do `/give-st` e do SQL do crédito); `ng test` stadium-daylight, tournament-stadium, soul-shop, idle-chat 32/32; `tsc -p tsconfig.app.json` e `tsconfig.spec.json` OK; `nest build` OK. Não visto no jogo.
+
 ### HUD do torneio: apostas numa aba recolhível; chat no chão, alinhado à coluna central — 2026-12-16
 
 Branch `worktree-ui-batch-1216`. Só frontend; nada de migration, banco ou deploy.
