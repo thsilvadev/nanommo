@@ -1,6 +1,6 @@
 /**
  * Torches round the ring: dark wooden posts with an iron bowl (static, merged with the stadium), and the flames,
- * lit one after another at nightfall and put out in reverse order at dawn (`torchLight`). Flames are two instanced
+ * lit one after another just before nightfall and put out in reverse order at dawn (`torchLight`). Flames are two instanced
  * meshes (fire and glow); four point lights at the ring's corners carry the warm light onto the fighters.
  */
 import * as THREE from 'three';

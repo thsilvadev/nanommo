@@ -5,6 +5,7 @@ import { paidStylist } from './account-paid-stylist';
 import { TownRosterService } from '../presence/town-roster.service';
 import { purchaseExpansion, type ExpansionKind } from './account-expansions';
 import { grantIntroTokens } from './account-intro-grant';
+import { creditSoulTokens } from './account-wallet';
 import { User } from '@/database/entities/user.entity';
 import { professionLevelForXp } from '@nanommo/shared';
 import { containsProhibitedLanguage } from '../moderation/language-filter';
@@ -440,6 +441,27 @@ export class CharacterService {
       this.logger.warn(`Mastery tree reset for ${character.name}; XP and levels preserved`);
       return { characterName: character.name, categoriesReset: rows.length, preservedProgress: true as const };
     });
+  }
+
+  /**
+   * GM grant (`/give-st`): credits the account of the character with that exact name and pushes its snapshot, so an
+   * open game shows the new balance at once. No relog needed: the balance lives only in the database and the credit is
+   * one atomic UPDATE (see `creditSoulTokens`); there is no in-memory copy that a later save could overwrite or replay.
+   */
+  async grantSoulTokensForCharacterName(characterName: string, amount: number): Promise<{ characterName: string; balance: number }> {
+    const matches = await this.characterRepository.find({ where: { name: characterName }, take: 2 });
+    if (matches.length === 0) throw new NotFoundException('Character not found');
+    if (matches.length > 1) throw new BadRequestException('Character name is ambiguous; no data was changed');
+    const character = matches[0];
+    const balance = await this.characterRepository.manager.transaction(async (manager) => {
+      const credited = await creditSoulTokens(manager, character.userId, amount);
+      await manager.query('UPDATE characters SET "stateVersion"="stateVersion"+1 WHERE id=$1', [character.id]);
+      return credited;
+    });
+    this.logger.warn(`Soul Tokens granted by GM: ${character.name} (${character.id}) +${amount} -> ${balance}`);
+    try { await this.battleService.publishQueueUpdated(character.id); }
+    catch (error) { this.logger.warn(`Soul Token grant snapshot not pushed for ${character.id}: ${error instanceof Error ? error.message : String(error)}`); }
+    return { characterName: character.name, balance };
   }
 
   async setAutoFeed(characterId: string, enabled: boolean): Promise<CharacterDto> {

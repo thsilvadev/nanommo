@@ -1,6 +1,7 @@
 <section class="shop" *ngIf="character.character() as c">
-  <header><div><small>SOUL TOKENS</small><h1>{{locale.t('Cash Shop')}}</h1><p>{{locale.t('Permanent account upgrades and character services')}}</p></div><strong class="balance"><img src="/assets/ui/soul-token.svg" alt=""> {{c.soulTokens | number}} ST</strong></header>
+  <header><div><small>SOUL TOKENS</small><h1>{{locale.t('Soul Shop')}}</h1><p>{{locale.t('Permanent account upgrades and character services')}}</p></div><strong class="balance"><img src="/assets/ui/soul-token.svg" alt=""> {{c.soulTokens | number}} ST</strong></header>
   <p class="success" role="status" *ngIf="notice()">{{notice()}}</p>
+  <article class="donate" *ngIf="donation()?.enabled"><div><h2>{{locale.t('Donate and redeem STs')}}</h2><p>{{locale.t('Idle Lords is free. Donations help pay for the server.')}}</p></div><button (click)="donating.set(true)">{{locale.t('Donate and redeem STs')}}</button></article>
   <div class="products">
     <article><div class="product-icon">▦</div><h2>{{locale.t('Inventory expansion')}}</h2><p>{{locale.t('Add 5 inventory slots to your account.')}}</p><small>{{c.inventoryCapacity}} / 75 {{locale.t('slots')}}</small><button (click)="open('inventory')" [disabled]="c.inventoryCapacity>=75">{{c.inventoryCapacity>=75 ? locale.t('Maximum reached') : '5,000 ST'}}</button></article>
     <article><div class="product-icon">▤</div><h2>{{locale.t('Warehouse expansion')}}</h2><p>{{locale.t('Add 5 warehouse slots to your account.')}}</p><small>{{c.warehouseCapacity}} / 40 {{locale.t('slots')}}</small><button (click)="open('warehouse')" [disabled]="c.warehouseCapacity>=40">{{c.warehouseCapacity>=40 ? locale.t('Maximum reached') : '5,000 ST'}}</button></article>
@@ -20,3 +21,4 @@
   <p class="error" *ngIf="error()" role="alert">{{error()}}</p><p *ngIf="(character.character()?.soulTokens ?? 0) < cost()" class="error">{{locale.t('Not enough Soul Tokens.')}}</p>
   <footer><button class="secondary" (click)="close()" [disabled]="busy()">{{locale.t('Cancel')}}</button><button (click)="confirm()" [disabled]="busy()||!valid()">{{busy()?locale.t('Working...'):locale.t('Confirm purchase')}} · {{cost() | number}} ST</button></footer>
 </section></div>
+<app-pix-donation-dialog *ngIf="donating() && donation() as d" [packages]="d.packages" (closed)="donating.set(false)" />

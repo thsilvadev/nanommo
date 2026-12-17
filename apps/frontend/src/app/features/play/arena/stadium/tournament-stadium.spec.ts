@@ -47,7 +47,7 @@ describe('TournamentStadium', () => {
     expect(draws).toBeLessThan(15);
   });
 
-  it('has a torch per spot and four torch lights, dark until nightfall (150 s), burning at night, out again at dawn', () => {
+  it('has a torch per spot and four torch lights, dark until just before nightfall (145 s), burning at night, out again at dawn', () => {
     const flames = stadium.group.getObjectByName('arena:stadium:torch-flames') as THREE.InstancedMesh;
     const lights: THREE.PointLight[] = [];
     stadium.group.traverse((o) => { if ((o as THREE.PointLight).isPointLight) lights.push(o as THREE.PointLight); });

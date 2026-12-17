@@ -17,6 +17,8 @@ const { GmCommandError, tokenizeGmLine } = require(`${dist}/modules/gm/gm.types`
 const { StartEventCommand } = require(`${dist}/modules/gm/commands/start-event.command`);
 const { GrantEquipCommand, GrantFoodsCommand, ResetDietCommand, UpgradeDietCommand } = require(`${dist}/modules/gm/commands/inventory-cheat.commands`);
 const { ResetSkillTreeCommand } = require(`${dist}/modules/gm/commands/reset-skilltree.command`);
+const { GiveSoulTokensCommand } = require(`${dist}/modules/gm/commands/give-soul-tokens.command`);
+const { creditSoulTokens } = require(`${dist}/modules/character/account-wallet`);
 
 const cfg = require(path.join(root, 'town_events.json')).smashingSpree;
 const towns = require(path.join(root, 'town_scenes.json')).towns;
@@ -118,6 +120,27 @@ const silence = (svc) => { svc.logger = { log() {}, warn() {}, error() {} }; ret
       ['upgrade', 'Ana'],
     ]);
     assert.deepEqual(resets, ['thiagosauro']);
+  }
+
+  // /give-st <amount> [charName]: amount required, the GM's own character by default; one atomic UPDATE credits it.
+  {
+    const ctx = { userId: 'user-gm', characterId: 'char-gm', characterName: 'thiagosauro' };
+    const grants = [];
+    const give = new GiveSoulTokensCommand({ grantSoulTokensForCharacterName: async (n, amount) => { grants.push([n, amount]); return { characterName: n, balance: 1500 }; } });
+    assert.equal(await give.run(['500'], ctx), 'Gave thiagosauro 500 Soul Tokens (balance 1,500 ST).');
+    await give.run(['1000000', 'Ana'], ctx);
+    for (const bad of [[], ['0'], ['-5'], ['2.5'], ['Ana'], ['1000001']]) await assert.rejects(give.run(bad, ctx), GmCommandError);
+    assert.deepEqual(grants, [['thiagosauro', 500], ['Ana', 1000000]]);
+
+    const queries = [];
+    const manager = (rows) => ({ query: async (sql, params) => { queries.push([sql, params]); return rows; } });
+    assert.equal(await creditSoulTokens(manager([{ soul_tokens: 1500 }]), 'u1', 500), 1500);
+    assert.match(queries[0][0], /SET "soul_tokens" = "soul_tokens" \+ \$2::int WHERE id = \$1 AND "soul_tokens"::bigint \+ \$2::bigint <= \$3 RETURNING/);
+    assert.deepEqual(queries[0][1], ['u1', 500, 2147483647]);
+    await assert.rejects(creditSoulTokens(manager([]), 'u1', 500), /balance limit/);
+    await assert.rejects(creditSoulTokens(manager([]), 'u1', 0), /Invalid Soul Token amount/);
+    const entity = fs.readFileSync(path.join(__dirname, '../src/database/entities/user.entity.ts'), 'utf8');
+    assert.match(entity, /name: 'soul_tokens'[^}]*update: false/, 'no ORM save may write a stale balance over a credit');
   }
 
   // GmAccessService: the role comes from the database; a missing column (pre-migration) means no GM.

@@ -56,12 +56,12 @@ describe('stadiumDaylight', () => {
 });
 
 describe('torchLight', () => {
-  it('lights the torches one after another from 150 s, each over half a second', () => {
-    expect(torchLight(149_900, 0)).toBe(0);
-    expect(torchLight(150_300, 0)).toBeGreaterThan(0);
-    expect(torchLight(150_250, 0)).toBeCloseTo(0.5, 5);
-    expect(torchLight(150_500, 0)).toBe(1);
-    expect(torchLight(150_300, 3)).toBe(0);
+  it('lights the torches one after another from 145 s (5 s before nightfall), each over half a second', () => {
+    expect(torchLight(144_900, 0)).toBe(0);
+    expect(torchLight(145_300, 0)).toBeGreaterThan(0);
+    expect(torchLight(145_250, 0)).toBeCloseTo(0.5, 5);
+    expect(torchLight(145_500, 0)).toBe(1);
+    expect(torchLight(145_300, 3)).toBe(0);
     expect(torchLight(null, 0)).toBe(0);
     for (let i = 0; i < TORCH_SPOTS.length; i++) expect(torchLight(200_000, i)).toBe(1);
   });
