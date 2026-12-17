@@ -1,3 +1,14 @@
+### Soul Shop e modal de doação redesenhados ("Cofre arcano") — 2026-12-17
+
+Branch `worktree-soul-shop-redesign`. Só frontend + arte; nada de migration, banco ou deploy.
+
+- **Arte:** 16 ilustrações pintadas (pilhas de ST que crescem por pacote até o baú-tesouro de 700.000, ícones dos produtos, moeda grande, sigilo de fundo) recortadas de uma folha 4×4 por `tools/item-illustrations/import-soul-shop.mjs` (`npm run import:soul-shop -- <folha.png>`; a folha fica em `source/`, fora do git). Saída em `apps/frontend/public/assets/ui/soul-shop/*.webp` (328 KB no total).
+- **Soul Shop:** paleta índigo/violeta própria, sigilo girando bem transparente ao fundo, sem o rótulo "SOUL TOKENS" nem a pílula de saldo; banner "Apoie o Idle Lords / Doe e resgate ST" com botão dourado "Doar com PIX"; seções "Melhorias da conta" (barra de progresso) e "Serviços do personagem"; cards com arte flutuando, hover com brilho, preço numa linha só. Layout por container query (largura real da página dentro do jogo).
+- **Modal de doação:** 880 px, 3→2→1 colunas (no celular, cards horizontais), "11.000 ST" numa linha, "10.000 + 1.000 de bônus", fita "+N%", preço como botão, CTA "Gerar PIX · R$ X,XX"; passo de pagamento com moeda grande, QR com moldura brilhante, pontinhos de espera; painel de obrigado. Comportamento (polling, timers, API) inalterado.
+- **Barra superior:** o saldo de ST virou uma pílula com o botão "Obter ST" que leva à Soul Shop (`SoulTokenPillComponent`); Gold e ST no formato do idioma (`LocaleService.formatNumber`).
+- **Texto:** "ST" em todo lugar (nunca "STs"). Animações desligam com `prefers-reduced-motion`.
+- **Validação (rodada em 2026-12-17):** `ng test` soul-shop/*, soul-token-pill, locale-format → 30/30 (inclui checagens de que nada transborda nem quebra linha a 390/768/1024/1440 px); `tsc -p tsconfig.spec.json` e `tsc -p tsconfig.app.json` OK; `build --configuration production` OK (só os avisos de orçamento de CSS já conhecidos). Visual conferido em screenshots headless do componente; falta a olhada no jogo real.
+
 ### Doações por PIX → Soul Tokens (Mercado Pago) — 2026-12-17
 
 Branch `worktree-pix-donations`. A migration `1801600000000-PixPayments` foi escrita mas **NÃO foi executada** em nenhum banco real (só no Postgres descartável dos testes). **Nada foi enviado (push) nem implantado.** Sem `MERCADOPAGO_ACCESS_TOKEN` a feature fica desligada.

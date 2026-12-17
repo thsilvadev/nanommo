@@ -10,11 +10,23 @@ import { PixDonationDialogComponent } from './pix-donation-dialog.component';
 import { CharacterViewerComponent, loadAppearanceCatalog } from '../../shared/character-viewer/character-viewer.component';
 
 type Product = 'inventory' | 'warehouse' | 'gambit' | 'rename' | 'stylist';
+const COSTS: Record<Product, number> = { inventory: 5000, warehouse: 5000, gambit: 2000, rename: 25000, stylist: 10000 };
+interface ShopItem { id: Product; title: string; text: string; max?: number; unit?: string; current?: (c: Character) => number; }
+const UPGRADES: readonly ShopItem[] = [
+  { id: 'inventory', title: 'Inventory expansion', text: 'Add 5 inventory slots to your account.', max: 75, unit: 'slots', current: (c) => c.inventoryCapacity ?? 50 },
+  { id: 'warehouse', title: 'Warehouse expansion', text: 'Add 5 warehouse slots to your account.', max: 40, unit: 'slots', current: (c) => c.warehouseCapacity ?? 15 },
+  { id: 'gambit', title: 'Gambit page', text: 'Add one Gambit page to your account.', max: 25, unit: 'pages', current: (c) => c.gambitPageCapacity ?? 3 },
+];
+const SERVICES: readonly ShopItem[] = [
+  { id: 'rename', title: 'Change name', text: 'Choose a new name for your character.' },
+  { id: 'stylist', title: 'Stylist', text: 'Change your hairstyle and hair colour.' },
+];
 @Component({
   selector: 'app-soul-shop', standalone: true, imports: [CommonModule, CharacterViewerComponent, PixDonationDialogComponent],
-  templateUrl: './soul-shop.component.html', styleUrl: './soul-shop.component.css',
+  templateUrl: './soul-shop.component.html', styleUrls: ['./arcane.css', './soul-shop.component.css'],
 })
 export class SoulShopComponent {
+  readonly upgrades = UPGRADES; readonly services = SERVICES;
   readonly character = inject(CharacterStore); readonly locale = inject(LocaleService); private readonly api = inject(ApiService);
   readonly product = signal<Product | null>(null); readonly busy = signal(false); readonly error = signal(''); readonly notice = signal('');
   readonly name = signal(''); readonly hair = signal(0); readonly hairColor = signal(0); readonly catalog = signal<AppearanceCatalog | null>(null); readonly previewFailed = signal(false);
@@ -24,7 +36,11 @@ export class SoulShopComponent {
   readonly appearance = computed<CharacterAppearance | null>(() => { const base = this.character.character()?.appearance; return base ? { ...base, hair: this.hair(), hairColor: this.hairColor() } : null; });
   readonly current = computed(() => { const c = this.character.character(); const p = this.product(); return p === 'inventory' ? c?.inventoryCapacity ?? 50 : p === 'warehouse' ? c?.warehouseCapacity ?? 15 : p === 'gambit' ? c?.gambitPageCapacity ?? 3 : 0; });
   readonly maximum = computed(() => this.product() === 'inventory' ? 75 : this.product() === 'warehouse' ? 40 : this.product() === 'gambit' ? 25 : 0);
-  readonly cost = computed(() => this.product() === 'rename' ? 25000 : this.product() === 'stylist' ? 10000 : this.product() === 'gambit' ? 2000 : 5000);
+  readonly cost = computed(() => COSTS[this.product() ?? 'inventory']);
+  price(p: Product) { return `${this.locale.formatNumber(COSTS[p])} ST`; }
+  count(item: ShopItem, c: Character) { return item.current?.(c) ?? 0; }
+  atMax(item: ShopItem, c: Character) { return item.max !== undefined && this.count(item, c) >= item.max; }
+  fill(item: ShopItem, c: Character) { return item.max ? Math.min(100, (this.count(item, c) / item.max) * 100) : 0; }
   readonly valid = computed(() => {
     const c = this.character.character(), p = this.product(); if (!c || !p || c.soulTokens < this.cost()) return false;
     if (p === 'rename') return /^[a-zA-Z0-9]{3,16}$/.test(this.name()) && this.name() !== c.name;

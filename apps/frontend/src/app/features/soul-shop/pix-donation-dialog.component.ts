@@ -5,10 +5,13 @@ import { ApiService } from '../../core/api.service';
 import { LocaleService } from '../../core/locale.service';
 
 const POLL_INTERVAL_MS = 4000;
+const ART_IDS = new Set(['brl_5', 'brl_10', 'brl_25', 'brl_50', 'brl_100', 'brl_500']);
+/** R$ 1 = 1000 ST before the bonus. */
+const BASE_ST_PER_CENT = 10;
 
 @Component({
   selector: 'app-pix-donation-dialog', standalone: true,
-  templateUrl: './pix-donation-dialog.component.html', styleUrl: './pix-donation-dialog.component.css',
+  templateUrl: './pix-donation-dialog.component.html', styleUrls: ['./arcane.css', './pix-donation-dialog.component.css', './pix-pay.css'],
 })
 export class PixDonationDialogComponent {
   readonly packages = input.required<readonly PixPackage[]>();
@@ -26,7 +29,6 @@ export class PixDonationDialogComponent {
   /** Set on close or destroy: a create still in flight must not start timers afterwards. */
   private done = false;
 
-  readonly intlLocale = computed(() => this.locale.locale() === 'pt-BR' ? 'pt-BR' : 'en-US');
   readonly remaining = computed(() => {
     const p = this.payment(); if (!p) return '';
     const secs = Math.max(0, Math.floor((new Date(p.expiresAt).getTime() - this.now()) / 1000));
@@ -35,8 +37,19 @@ export class PixDonationDialogComponent {
 
   constructor() { inject(DestroyRef).onDestroy(() => { this.done = true; this.stopTimers(); }); }
 
-  money(cents: number) { return new Intl.NumberFormat(this.intlLocale(), { style: 'currency', currency: 'BRL' }).format(cents / 100); }
-  number(n: number) { return new Intl.NumberFormat(this.intlLocale()).format(n); }
+  money(cents: number) { return this.locale.formatMoneyBRL(cents); }
+  number(n: number) { return this.locale.formatNumber(n); }
+  art(id: string) { return `/assets/ui/soul-shop/pack-${ART_IDS.has(id) ? id : 'brl_25'}.webp`; }
+  /** One more sparkle per pack, from 1 on the smallest to 6 on the treasure. */
+  sparkles(index: number) { return Array.from({ length: Math.min(6, index + 1) }, (_, i) => i); }
+  baseLine(p: PixPackage) {
+    const base = p.amountCents * BASE_ST_PER_CENT;
+    return this.locale.t('{base} + {bonus} bonus').replace('{base}', this.number(base)).replace('{bonus}', this.number(p.soulTokens - base));
+  }
+  readonly ctaLabel = computed(() => {
+    const p = this.packages().find((x) => x.id === this.selected());
+    return p ? this.locale.t('Generate PIX · {price}').replace('{price}', this.money(p.amountCents)) : this.locale.t('Generate PIX');
+  });
   credited(p: PixPaymentView) { return this.locale.t('Thank you! +{n} ST added.').replace('{n}', this.number(p.soulTokens)); }
 
   async generate() {

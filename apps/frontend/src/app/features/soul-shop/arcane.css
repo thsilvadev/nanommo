@@ -1,0 +1,122 @@
+/* "Cofre arcano" skin shared by the Soul Shop page, its purchase modal and the PIX donate modal. */
+:host {
+  --ar-bg: linear-gradient(160deg, #1a1530, #120f1d 55%, #0e0b12);
+  --ar-card: linear-gradient(160deg, #211a3c, #15112a);
+  --ar-line: #4c3f78;
+  --ar-line-strong: #6a5cb8;
+  --ar-title: #f2dfa6;
+  --ar-text: #a9a0c2;
+  --ar-accent: #8f86ff;
+  --ar-chip: #1d1838;
+  --ar-gold: linear-gradient(#f8e3a6, #c99a46);
+  --ar-gold-ink: #1b1208;
+  --ar-ease: cubic-bezier(.2, .7, .3, 1);
+}
+
+/* ---------- Buttons ---------- */
+.cta {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #f3d58e;
+  border-radius: 8px;
+  background: var(--ar-gold);
+  color: var(--ar-gold-ink);
+  font: 700 15px/1 Arial, sans-serif;
+  letter-spacing: .02em;
+  padding: 13px 22px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 0 0 #f3d58e55, 0 6px 18px #0008;
+  transition: transform 180ms var(--ar-ease), filter 180ms;
+  animation: ar-pulse 3.2s ease-in-out infinite;
+}
+.cta::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -60%;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, #fff8 50%, transparent);
+  transform: skewX(-18deg);
+  animation: ar-sweep 3.2s ease-in-out infinite;
+}
+.cta:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
+.cta:disabled { filter: grayscale(.7) brightness(.6); cursor: not-allowed; animation: none; }
+.cta:disabled::after { display: none; }
+
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #f2dfa6; outline-offset: 2px; }
+
+/* ---------- Sparkles ---------- */
+.spark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  background: radial-gradient(circle, #fff 0 18%, #d9d4ff 30%, transparent 70%);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  opacity: 0;
+  animation: ar-twinkle 2.6s ease-in-out infinite;
+}
+
+/* ---------- Modal skin ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 40%, #1a143acc, #000d 70%);
+}
+.shop-modal {
+  position: relative;
+  box-sizing: border-box;
+  width: min(580px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 22px 24px;
+  color: var(--ar-text);
+  font: 14px/1.45 Arial, sans-serif;
+  background: var(--ar-bg);
+  border: 1px solid var(--ar-line-strong);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px #000, 0 24px 80px #000, 0 0 60px #6a5cb822;
+  animation: ar-rise 220ms var(--ar-ease);
+}
+.shop-modal > header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.shop-modal h2 { flex: 1; margin: 0; font: 400 24px/1.2 Georgia, serif; color: var(--ar-title); }
+.shop-modal .close {
+  width: 34px; height: 34px; flex: none;
+  border: 1px solid transparent; border-radius: 50%;
+  background: transparent; color: var(--ar-text); font-size: 24px; line-height: 1; cursor: pointer;
+}
+.shop-modal .close:hover { border-color: var(--ar-line); color: var(--ar-title); }
+.shop-modal small { color: #8d84a8; }
+.shop-modal footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.ghost {
+  border: 1px solid var(--ar-line); border-radius: 8px; background: transparent; color: var(--ar-text);
+  padding: 11px 16px; cursor: pointer; transition: border-color 180ms, color 180ms;
+}
+.ghost:hover:not(:disabled) { border-color: var(--ar-accent); color: #e6e1ff; }
+.ghost:disabled { opacity: .45; cursor: not-allowed; }
+
+.error { color: #ff9d9d; }
+.success { color: #bce5ab; }
+.nowrap { white-space: nowrap; }
+
+/* Every animation using the ar-* keyframes is declared here: Angular scopes keyframe names per
+   stylesheet, so an animation in another file would not find them. Delays stay in the components. */
+.sigil { animation: ar-spin 120s linear infinite; }
+.donate-art img, .product-art img, .pay .hero, .success-panel img { animation: ar-float 3.4s ease-in-out infinite; }
+.dots i { animation: ar-twinkle 1.2s ease-in-out infinite; }
+
+@keyframes ar-pulse { 0%, 100% { box-shadow: 0 0 0 0 #f3d58e00, 0 6px 18px #0008; } 50% { box-shadow: 0 0 22px 2px #f3d58e55, 0 6px 18px #0008; } }
+@keyframes ar-sweep { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+@keyframes ar-twinkle { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes ar-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes ar-spin { to { transform: rotate(360deg); } }
+@keyframes ar-rise { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .spark { opacity: .7; }
+}
