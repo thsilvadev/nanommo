@@ -98,14 +98,11 @@ describe('TournamentStadium', () => {
     expect(stadium.sun.position.clone().normalize().distanceTo(noonDir)).toBeLessThan(1e-3);
   });
 
-  it('asks for the shadows to be drawn again only when the light moves', () => {
-    stadium.update(1_000_000, 0);
-    stadium.takeShadowsDirty();
-    stadium.update(1_001_000, 10_000);
-    expect(stadium.takeShadowsDirty()).toBeFalse();
-    stadium.update(1_001_000, 180_000);
-    expect(stadium.takeShadowsDirty()).toBeTrue();
-    expect(stadium.takeShadowsDirty()).toBeFalse();
+  it('turns the light towards the moon smoothly, without steps', () => {
+    const seen = new Set<string>();
+    for (let ms = 90_000; ms <= 150_000; ms += 500) { stadium.update(1_000_000 + ms, ms); seen.add(stadium.sun.position.toArray().map((v) => v.toFixed(2)).join()); }
+    // Turning in 8 steps gave at most 9 positions; a smooth turn moves on almost every frame sampled.
+    expect(seen.size).toBeGreaterThan(30);
   });
 
   it('dresses the fans of each side in their team colour and lifts them on their cheer, only during a match', () => {

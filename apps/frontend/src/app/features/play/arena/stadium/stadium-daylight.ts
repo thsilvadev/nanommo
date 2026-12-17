@@ -11,8 +11,6 @@ const DUSK_FROM_MS = 90_000, NIGHT_AT_MS = 150_000, DAWN_FROM_MS = 210_000, DAY_
 const TORCH_STAGGER_MS = 150, IGNITE_MS = 500;
 /** At dawn the torches go out in reverse order: the last lit first, one every OUT_STAGGER_MS, each over OUT_MS. */
 const OUT_FROM_MS = 225_000, OUT_STAGGER_MS = 1_200, OUT_MS = 1_000;
-/** The directional light turns towards the moon in this many steps (the stadium's shadows are drawn once per step). */
-const MOON_TURN_STEPS = 8;
 
 interface Key { sun: [string, number]; hemi: [string, string, number]; sky: [string, string, string]; background: string }
 /** Noon is the stadium as it was built (`TournamentStadium`): bright, high sun over the left shoulder. */
@@ -35,7 +33,7 @@ export interface StadiumDaylight {
   background: string;
   /**
    * `visible`: how bright the moon's disc is in the sky (0..1); `intensity`: how much the directional light comes
-   * from the moon rather than the sun (0..1, in MOON_TURN_STEPS steps).
+   * from the moon rather than the sun (0..1, eased).
    */
   moon: { visible: number; intensity: number };
 }
@@ -48,7 +46,8 @@ function mixHex(a: string, b: string, t: number): string {
 const mix = (a: number, b: number, t: number) => Math.round((a + (b - a) * t) * 1000) / 1000;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (v: number) => v * v * (3 - 2 * v);
-const stepped = (v: number) => Math.round(clamp01(v) * MOON_TURN_STEPS) / MOON_TURN_STEPS;
+/** The light turns towards the moon smoothly: the shadows are drawn again on every frame. */
+const eased = (v: number) => Math.round(smooth(clamp01(v)) * 1000) / 1000;
 
 function between(a: Key, b: Key, t: number): Omit<StadiumDaylight, 'dusk' | 'night' | 'moon'> {
   if (t <= 0) return between(a, a, 1);
@@ -68,13 +67,13 @@ export function stadiumDaylight(elapsedMs: number | null): StadiumDaylight {
     // Smooth: slow at both ends, the dawn colours peak half way (225 s).
     const ease = smooth(dawn);
     const light = ease <= 0.5 ? between(NIGHT, DAWN, ease * 2) : between(DAWN, NOON, ease * 2 - 1);
-    return { dusk: 1 - dawn, night: 0, ...light, moon: { visible: Math.round(smooth(clamp01(1 - dawn / 0.6)) * 1000) / 1000, intensity: stepped(1 - ease * 2) } };
+    return { dusk: 1 - dawn, night: 0, ...light, moon: { visible: Math.round(smooth(clamp01(1 - dawn / 0.6)) * 1000) / 1000, intensity: eased(1 - ease * 2) } };
   }
   const dusk = clamp01((t - DUSK_FROM_MS) / (NIGHT_AT_MS - DUSK_FROM_MS));
   const ease = smooth(dusk);
   const light = ease <= 0.5 ? between(NOON, SUNSET, ease * 2) : between(SUNSET, NIGHT, ease * 2 - 1);
   // The moon rises in the second half of the sunset and the light turns to it as the sun's colours fade.
-  return { dusk, night: dusk >= 1 ? 1 : 0, ...light, moon: { visible: Math.round(smooth(clamp01((dusk - 0.3) / 0.7)) * 1000) / 1000, intensity: stepped(ease * 2 - 1) } };
+  return { dusk, night: dusk >= 1 ? 1 : 0, ...light, moon: { visible: Math.round(smooth(clamp01((dusk - 0.3) / 0.7)) * 1000) / 1000, intensity: eased(ease * 2 - 1) } };
 }
 
 /** How lit torch `index` is (0..1) at `elapsedMs` of battle. */

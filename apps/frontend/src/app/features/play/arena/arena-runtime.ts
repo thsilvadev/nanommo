@@ -125,12 +125,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       this.stadium = new TournamentStadium(this.renderer.capabilities.getMaxAnisotropy());
       this.scene.add(this.stadium.group);
       (this.scene.background as THREE.Color).set(STADIUM_BACKGROUND);
-      // Nothing in the stadium that casts a shadow ever moves: one pass on the first frame, and one each time the
-      // light turns between the sun and the moon (`takeShadowsDirty`).
+      // The fighters cast shadows too, so the map is drawn on every frame: a map drawn once stayed painted on the
+      // ring where they had stood, and redrawn only when the light turned it jumped in blocks.
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      this.renderer.shadowMap.autoUpdate = false;
-      this.renderer.shadowMap.needsUpdate = true;
+      this.renderer.shadowMap.autoUpdate = true;
     } else {
       this.sun.position.set(-8, 16, 12);
       this.scene.add(this.hemi, this.sun);
@@ -243,7 +242,6 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     if (this.stadium) {
       this.stadium.update(nowMs, input.battleElapsedMs ?? null, input.crowd);
       (this.scene.background as THREE.Color).set(this.stadium.background);
-      if (this.stadium.takeShadowsDirty()) this.renderer.shadowMap.needsUpdate = true;
     }
     if (this.scenery && input.region !== this.litRegion) {
       this.litRegion = input.region;
