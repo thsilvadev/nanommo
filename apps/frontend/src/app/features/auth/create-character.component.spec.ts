@@ -105,6 +105,27 @@ describe('CreateCharacterComponent', () => {
     expect(component.heightCm()).toBe(190);
   });
 
+  it('the preview zooms to the face for face traits, to head and shoulders for hair, back out for the body', async () => {
+    await setup(null);
+    expect(component.framing()).toBe('full');
+    for (const trait of ['face', 'nose', 'mouth', 'mouthDetails', 'facialHair', 'piercing'] as const) {
+      component.framing.set('full');
+      component.step(trait, 1);
+      expect(component.framing()).withContext(trait).toBe('face');
+    }
+    component.pick('hair', 1);
+    expect(component.framing()).toBe('bust');
+    component.pick('chest', 1);
+    expect(component.framing()).toBe('full');
+    component.pick('nose', 1);
+    component.setHeight(180);
+    expect(component.framing()).toBe('full');
+    component.toggleFraming();
+    expect(component.framing()).toBe('face');
+    component.toggleFraming();
+    expect(component.framing()).toBe('full');
+  });
+
   it('steps wrap around within the options available for the current sex', async () => {
     await setup(null);
     const hairCount = component.options('hair').length;

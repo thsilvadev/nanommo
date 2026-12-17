@@ -5,7 +5,7 @@
       <app-character-viewer
         [sex]="sex()" [heightCm]="heightCm()" [appearance]="appearance()"
         [dominantHand]="dominantHand()" [mainHandType]="hands().main" [offHandType]="hands().off"
-        [interactive]="true"
+        [interactive]="true" [framing]="framing()"
         (failed)="previewFailed.set(true)" (loaded)="previewFailed.set(false)" />
       @if (previewFailed()) {
         <div class="preview-fallback">
@@ -13,6 +13,9 @@
           <button type="button" class="ghost" data-test="preview-retry" (click)="retryPreview()">{{ locale.t('Try again') }}</button>
         </div>
       } @else {
+        <button type="button" class="zoom-toggle" data-test="zoom-toggle" (click)="toggleFraming()" [attr.aria-pressed]="framing() !== 'full'">
+          {{ locale.t(framing() === 'full' ? 'Zoom to face' : 'Whole body') }}
+        </button>
         <p class="preview-hint">{{ locale.t('Drag to rotate') }}</p>
       }
     </section>
