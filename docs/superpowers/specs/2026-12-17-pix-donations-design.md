@@ -1,6 +1,6 @@
 # PIX donations → Soul Tokens — design
 
-Date: 2026-12-17 · Status: draft, builder-checked, awaiting user approval · Base: `develop` @ 5a97320b
+Date: 2026-12-17 · Status: approved by user 2026-12-17 (packages revised, admin panel added as stage 2) · Base: `develop` @ 5a97320b
 
 ## Intent
 
@@ -17,10 +17,10 @@ Success: a player picks a package, pays the QR from their bank app, and within s
 
 ## Non-goals
 
-- Card, boleto, subscriptions, recurring Pix Automático (needs a CNPJ).
+- Card (user decision 2026-12-17: PIX only for now — card via Checkout Pro would reuse the settle path but brings chargeback fraud risk on virtual goods), boleto, subscriptions, recurring Pix Automático (needs a CNPJ).
 - Invoices / nota fiscal, CNPJ, tax reporting tooling.
 - A refund flow in the UI. Refunds/chargebacks (PIX MED) are handled by hand (see Edge cases).
-- An admin/finance dashboard. Logs + the `pix_payments` table are enough.
+- An admin dashboard **in stage 1**. It is stage 2 (below), planned separately.
 - Changing tournament wagers. **User decision:** keep ST wagerable as today and accept the gateway-ToS risk (option 3 of the discussion).
 
 ## Anti-goals (a failure even if it "works")
@@ -49,16 +49,18 @@ Success: a player picks a package, pays the QR from their bank app, and within s
 
 ## Design
 
-### Packages (builder's call, adjustable)
+### Packages (user decision)
 
-Fixed packages, priced to line up with Soul Shop prices:
+Fixed packages; larger ones carry a bonus over the base R$ 1 = 1,000 ST:
 
-| Package | Price | ST |
-|---|---|---|
-| `st_5k` | R$ 5,00 | 5,000 |
-| `st_10k` | R$ 10,00 | 10,000 |
-| `st_25k` | R$ 25,00 | 25,000 |
-| `st_50k` | R$ 50,00 | 50,000 |
+| Package | Price | ST | Bonus |
+|---|---|---|---|
+| `brl_5` | R$ 5,00 | 5,000 | — |
+| `brl_10` | R$ 10,00 | 11,000 | +10% |
+| `brl_25` | R$ 25,00 | 30,000 | +20% |
+| `brl_50` | R$ 50,00 | 60,000 | +20% |
+| `brl_100` | R$ 100,00 | 125,000 | +25% |
+| `brl_500` | R$ 500,00 | 700,000 | +40% |
 
 Defined once in `@nanommo/shared` (id, `amountCents`, `soulTokens`) so the API and the frontend agree; the server only accepts a package id, never an amount from the client.
 
@@ -107,10 +109,11 @@ Expiry sweep: rows past `expires_at` still `pending` flip to `expired` lazily (o
 ```
 ┌ Donate and redeem STs ─────────────────────────┐
 │ Idle Lords is free. Donations help pay for the │
-│ server. You get 1,000 ST for every R$ 1.        │
+│ server. 1,000 ST per R$ 1, bonus on bigger ones.│
 │                                                 │
-│  [ R$ 5 · 5,000 ST ]  [ R$ 10 · 10,000 ST ]     │
-│  [ R$ 25 · 25,000 ST ] [ R$ 50 · 50,000 ST ]    │
+│  [ R$ 5 · 5,000 ]    [ R$ 10 · 11,000 +10% ]    │
+│  [ R$ 25 · 30,000 +20% ] [ R$ 50 · 60,000 +20% ]│
+│  [ R$ 100 · 125,000 +25% ] [ R$ 500 · 700,000 +40% ]│
 │                                                 │
 │  ST are not refundable or exchangeable for      │
 │  money.                     [ Generate PIX ]    │
@@ -132,6 +135,10 @@ Expiry sweep: rows past `expires_at` still `pending` flip to `expired` lazily (o
 ### Operator guide
 
 `docs/deployment/pix-donations.md`, step by step for the user: create/upgrade the Mercado Pago account (CPF) and register a PIX key in it; create an application in "Suas integrações" (Checkout Transparente / payments); copy test and production access tokens; configure the webhook URL `https://api.idlelords.com/payments/mercadopago/webhook` for the "Pagamentos" event and copy its secret; add `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `PUBLIC_API_URL` to the server `.env` (not added to the deploy's `require_env`); run the migration; make a R$ 5 test donation from a game account whose e-mail is **different** from the Mercado Pago account's (MP refuses a payer equal to the collector; its test credentials never approve a PIX, so this real donation is the end-to-end test); how to read the `[pix]` log lines; what to do on a refund/MED or `credit_failed` (`/give-st` or a manual SQL).
+
+## Stage 2 — in-game admin panel (user decision, separate plan)
+
+Ships after stage 1 is tested. Decided by the user: an `/admin` route inside idlelords.com, for the owner's account only, covering **donations and server health**. Security shape (agreed): every `/admin/*` endpoint checks the role in the database on each request (like `GmAccessService`), answers 404 to anyone else, logs each access, and is read-only in its first version; any later mutating action re-asks the password. Content proposed: donation totals (day / month / all-time), a filterable list (status, player, package, date), alerts (`credit_failed`, orphan, refunded), and health (players online, battle-queue depth, recent errors). Open for its own design pass: whether admin is a new `role` value (a superset of `gm`) or `gm` itself, the exact health metrics and where they are read from.
 
 ## Edge cases
 
