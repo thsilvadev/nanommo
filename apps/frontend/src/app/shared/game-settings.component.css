@@ -41,6 +41,38 @@
   background: #302015;
   color: #e0bd70;
 }
+.settings-menu .settings-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.settings-menu .settings-switch-row:disabled { cursor: default; opacity: 0.55; }
+.settings-menu .settings-switch-row:disabled:hover { background: transparent; color: #c6b18e; }
+/* The switch: a track with a knob that slides right and turns gold when on. */
+.settings-switch {
+  position: relative;
+  flex: 0 0 30px;
+  height: 16px;
+  border-radius: 8px;
+  background: #3a2d20;
+  border: 1px solid #6f5638;
+  transition: background 0.15s, border-color 0.15s;
+}
+.settings-switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #a99780;
+  transition: transform 0.15s, background 0.15s;
+}
+.settings-switch-row.on .settings-switch { background: #8a6326; border-color: #e0bd70; }
+.settings-switch-row.on .settings-switch span { transform: translateX(14px); background: #ffe6a8; }
+.settings-note { display: block; padding: 0 8px; font: 10px/1.4 Arial; color: #a99780; }
+.settings-note.warn { color: #f0a878; }
 .account-modal-backdrop {
   position: fixed;
   inset: 0;
