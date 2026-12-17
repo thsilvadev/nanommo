@@ -10,7 +10,7 @@
   width: 440px;
   opacity: .06;
   pointer-events: none;
-  animation: ar-spin 120s linear infinite;
+
 }
 .shop-modal.pix h2 { font-size: 28px; }
 .intro { margin: -6px 0 20px; max-width: 620px; font-size: 14px; line-height: 1.5; }

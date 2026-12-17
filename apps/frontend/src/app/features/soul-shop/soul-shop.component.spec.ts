@@ -73,4 +73,12 @@ describe('SoulShopComponent', () => {
       host.remove();TestBed.inject(LocaleService).locale.set('en-US');
     });
   }
+  it('really animates the art and the sigil (keyframes resolve across stylesheets)', () => {
+    const fixture=mount({inventoryCapacity:50});const host:HTMLElement=fixture.nativeElement;document.body.appendChild(host);fixture.detectChanges();
+    const names=(el:Element|null)=>(el as HTMLElement).getAnimations().length;
+    expect(names(host.querySelector('.product-art img'))).toBeGreaterThan(0);
+    expect(names(host.querySelector('.sigil'))).toBeGreaterThan(0);
+    expect(names(host.querySelector('.donate-art img'))).toBeGreaterThan(0);
+    host.remove();
+  });
 });
