@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, Inject, Injectable, Logger, NotFoundException, forwardRef } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Inject, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
@@ -13,6 +13,10 @@ export const MERCADOPAGO_CLIENT = Symbol('MERCADOPAGO_CLIENT');
 const CHARGE_TTL_MINUTES = 30;
 const MAX_OPEN_CHARGES = 3;
 const RECONCILE_MIN_INTERVAL = `interval '5 seconds'`;
+const RECONCILE_INTERVAL_MS = 5 * 60_000;
+const RECONCILE_BATCH = 50;
+/** A pending row with no provider id this old lost its process between the commit and the Mercado Pago call. */
+const DEAD_CHARGE = `status = 'pending' AND provider_payment_id IS NULL AND created_at < now() - interval '60 seconds'`;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Mercado Pago payment ids are numeric; anything else in a notification is not ours to look up. */
 const PROVIDER_ID_RE = /^\d{1,32}$/;
@@ -37,8 +41,9 @@ const OPEN = `status = 'pending' AND expires_at > now()`;
 
 /** PIX donations that buy Soul Tokens. Off (404 for players, webhook ignored) when MERCADOPAGO_ACCESS_TOKEN is unset. */
 @Injectable()
-export class PixDonationService {
+export class PixDonationService implements OnModuleInit, OnModuleDestroy {
   private logger: SettleLogger = new Logger(PixDonationService.name);
+  private timer: NodeJS.Timeout | null = null;
 
   constructor(
     @InjectDataSource() private readonly db: DataSource,
@@ -46,6 +51,22 @@ export class PixDonationService {
     @Inject(MERCADOPAGO_CLIENT) private readonly client: MercadoPagoClient | null,
     @Inject(forwardRef(() => BattleService)) private readonly battle: Pick<BattleService, 'publishQueueUpdated'>,
   ) {}
+
+  onModuleInit(): void {
+    if (!this.client) return;
+    if (!(this.configService.get<string>('MERCADOPAGO_WEBHOOK_SECRET') ?? '').trim()) {
+      this.logger.warn('[pix] MERCADOPAGO_WEBHOOK_SECRET is not set: webhook signatures are not verified');
+    }
+    this.timer = setInterval(() => {
+      this.reconcilePending().catch((err) => this.logger.error(`[pix] sweep failed: ${describe(err)}`));
+    }, RECONCILE_INTERVAL_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
 
   isEnabled(): boolean {
     return this.client !== null;
@@ -64,6 +85,8 @@ export class PixDonationService {
     const prepared = await this.db.transaction(async (m) => {
       const [user] = await m.query('SELECT email FROM users WHERE id = $1 FOR UPDATE', [userId]);
       if (!user) throw new NotFoundException('Account not found');
+      // A charge that never reached Mercado Pago has no QR code to hand back: retire it and start fresh.
+      await m.query(`UPDATE pix_payments SET status = 'cancelled', updated_at = now() WHERE user_id = $1 AND ${DEAD_CHARGE}`, [userId]);
       const [existing] = (await m.query(
         `SELECT ${ROW_COLUMNS} FROM pix_payments WHERE user_id = $1 AND package_id = $2 AND ${OPEN} ORDER BY created_at DESC LIMIT 1`,
         [userId, pkg.id],
@@ -150,6 +173,46 @@ export class PixDonationService {
       throw err;
     }
     await this.settle(payment);
+  }
+
+  /** Settles charges whose webhook was lost. One instance at a time (advisory lock); returns how many rows were credited. */
+  async reconcilePending(): Promise<number> {
+    const client = this.client;
+    if (!client) return 0;
+    const runner = this.db.createQueryRunner();
+    await runner.connect();
+    let locked = false;
+    try {
+      const [{ locked: got }] = await runner.query(`SELECT pg_try_advisory_lock(hashtext('pix_reconcile')) AS locked`);
+      locked = got === true;
+      if (!locked) return 0;
+
+      await this.db.query(`UPDATE pix_payments SET status = 'cancelled', updated_at = now() WHERE ${DEAD_CHARGE}`);
+      const rows = (await this.db.query(
+        `SELECT id, provider_payment_id FROM pix_payments
+         WHERE status = 'pending' AND provider_payment_id IS NOT NULL AND created_at > now() - interval '24 hours'
+         ORDER BY created_at ASC LIMIT ${RECONCILE_BATCH}`,
+      )) as Array<{ id: string; provider_payment_id: string }>;
+
+      let credited = 0;
+      for (const row of rows) {
+        try {
+          const outcome = await this.settle(await client.getPayment(row.provider_payment_id));
+          if (outcome.kind === 'credited') credited += 1;
+          // MP still says pending (or similar) past the expiry: the charge is dead.
+          await this.db.query(`UPDATE pix_payments SET status = 'expired', updated_at = now() WHERE id = $1 AND status = 'pending' AND expires_at < now()`, [row.id]);
+        } catch (err) {
+          this.logger.warn(`[pix] sweep failed payment ${row.id}: ${describe(err)}`);
+        }
+      }
+      return credited;
+    } finally {
+      try {
+        if (locked) await runner.query(`SELECT pg_advisory_unlock(hashtext('pix_reconcile'))`);
+      } finally {
+        await runner.release();
+      }
+    }
   }
 
   private async settle(payment: MpPayment): Promise<SettleOutcome> {

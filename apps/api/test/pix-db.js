@@ -13,6 +13,21 @@ function makeShim(client) {
       const result = await client.query(sql, args);
       return result.command === 'UPDATE' || result.command === 'DELETE' ? [result.rows, result.rowCount] : result.rows;
     },
+    // A dedicated connection (fresh client on the same schema), like TypeORM's QueryRunner.
+    createQueryRunner() {
+      let own = null;
+      return {
+        async connect() {
+          own = new Client({ connectionString: shim.connectionString });
+          await own.connect();
+          await own.query(`SET search_path TO ${shim.schema}`);
+        },
+        query: (sql, args) => makeShim(own).query(sql, args),
+        async release() {
+          await own.end();
+        },
+      };
+    },
     async transaction(fn) {
       if (shim._inTx) return fn(shim);
       await client.query('BEGIN');

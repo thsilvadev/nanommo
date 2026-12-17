@@ -264,6 +264,113 @@ async function rejects(promise, Type) {
     }
   });
 
+  // reconcile sweep
+  await withPixSchema(async (db) => {
+    const a = await seedUser(db, 'a@x.y');
+    const b = await seedUser(db, 'b@x.y');
+    const fake = makeFakeClient();
+    const battle = makeBattle();
+    const service = makeService(db, fake, battle);
+    const va = await service.create(a.userId, 'brl_25');
+    const vb = await service.create(b.userId, 'brl_5');
+    fake.approve((await rowOf(db, va.id)).provider_payment_id);
+    await db.query(`UPDATE pix_payments SET expires_at = now() - interval '1 minute' WHERE id = $1`, [vb.id]);
+    assert.strictEqual(await service.reconcilePending(), 1);
+    assert.strictEqual((await rowOf(db, va.id)).status, 'credited');
+    assert.strictEqual((await rowOf(db, vb.id)).status, 'expired');
+    assert.strictEqual(await balanceOf(db, a.userId), 30000);
+    assert.deepStrictEqual(battle.pushes, [a.characterId]);
+    assert.strictEqual(await service.reconcilePending(), 0);
+  });
+
+  // sweep: a failing row is skipped, the other still settles
+  await withPixSchema(async (db) => {
+    const a = await seedUser(db, 'a@x.y');
+    const b = await seedUser(db, 'b@x.y');
+    const fake = makeFakeClient();
+    const service = makeService(db, fake);
+    const va = await service.create(a.userId, 'brl_5');
+    const vb = await service.create(b.userId, 'brl_5');
+    const failId = (await rowOf(db, va.id)).provider_payment_id;
+    fake.approve((await rowOf(db, vb.id)).provider_payment_id);
+    const realGet = fake.getPayment;
+    fake.getPayment = async (id) => {
+      if (String(id) === failId) throw new TypeError('fetch failed');
+      return realGet(id);
+    };
+    assert.strictEqual(await service.reconcilePending(), 1);
+    assert.strictEqual((await rowOf(db, va.id)).status, 'pending');
+    assert.strictEqual((await rowOf(db, vb.id)).status, 'credited');
+  });
+
+  // sweep: lock held elsewhere -> skipped, MP untouched; lock released afterwards
+  await withPixSchema(async (db) => {
+    const a = await seedUser(db, 'a@x.y');
+    const fake = makeFakeClient();
+    const service = makeService(db, fake);
+    const v = await service.create(a.userId, 'brl_5');
+    fake.approve((await rowOf(db, v.id)).provider_payment_id);
+    const other = new Client({ connectionString: db.connectionString });
+    await other.connect();
+    try {
+      await other.query(`SELECT pg_advisory_lock(hashtext('pix_reconcile'))`);
+      assert.strictEqual(await service.reconcilePending(), 0);
+      assert.strictEqual(fake.gets.length, 0);
+      await other.query(`SELECT pg_advisory_unlock(hashtext('pix_reconcile'))`);
+      assert.strictEqual(await service.reconcilePending(), 1);
+      // the sweep unlocked: another client can take the lock now
+      const [{ ok }] = (await other.query(`SELECT pg_try_advisory_lock(hashtext('pix_reconcile')) AS ok`)).rows;
+      assert.strictEqual(ok, true);
+    } finally {
+      await other.end();
+    }
+  });
+
+  // dead charges (no provider id, older than 60 s): cancelled by the sweep and ignored by create
+  await withPixSchema(async (db) => {
+    const u = await seedUser(db, 'a@x.y');
+    const fake = makeFakeClient();
+    const service = makeService(db, fake);
+    const insertDead = async (age) => (await db.query(
+      `INSERT INTO pix_payments (id, user_id, character_id, package_id, amount_cents, soul_tokens, status, expires_at, created_at)
+       VALUES (gen_random_uuid(), $1, $2, 'brl_10', 1000, 10000, 'pending', now() + interval '20 minutes', now() - make_interval(secs => $3)) RETURNING id`,
+      [u.userId, u.characterId, age],
+    ))[0].id;
+    const dead = await insertDead(120);
+    const fresh = await insertDead(5);
+    assert.strictEqual(await service.reconcilePending(), 0);
+    assert.strictEqual((await rowOf(db, dead)).status, 'cancelled');
+    assert.strictEqual((await rowOf(db, fresh)).status, 'pending'); // still within the grace period
+    assert.strictEqual(fake.gets.length, 0);
+
+    await db.query(`DELETE FROM pix_payments WHERE id = $1`, [fresh]);
+    const dead2 = await insertDead(300);
+    const view = await service.create(u.userId, 'brl_10'); // the dead row is not handed back
+    assert.notStrictEqual(view.id, dead2);
+    assert.strictEqual((await rowOf(db, dead2)).status, 'cancelled');
+    assert.strictEqual(fake.created.length, 1);
+    assert.strictEqual(view.status, 'pending');
+  });
+
+  // onModuleInit: warns without a webhook secret, starts an unref'd timer, destroy clears it; disabled does nothing
+  await withPixSchema(async (db) => {
+    const warnings = [];
+    const service = makeService(db, makeFakeClient());
+    service.logger = { log() {}, error() {}, warn: (m) => warnings.push(m) };
+    service.onModuleInit();
+    assert.deepStrictEqual(warnings, ['[pix] MERCADOPAGO_WEBHOOK_SECRET is not set: webhook signatures are not verified']);
+    assert.ok(service.timer && service.timer.hasRef() === false);
+    service.onModuleDestroy();
+    assert.strictEqual(service.timer, null);
+
+    const off = makeService(db, null);
+    off.logger = { log() {}, error() {}, warn: (m) => warnings.push(m) };
+    off.onModuleInit();
+    assert.strictEqual(off.timer, null);
+    assert.strictEqual(warnings.length, 1);
+    assert.strictEqual(await off.reconcilePending(), 0);
+  });
+
   console.log('pix-donation-service.test.js passed');
 })().catch((err) => {
   console.error(err);
