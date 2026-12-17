@@ -34,17 +34,18 @@ R$ 1 = 1.000 ST, com bônus nos maiores. Definidos em `packages/shared/src/pix-d
 
 - Servidor: `~/nanommo/.env`. Local: `apps/api/.env`, com o token `TEST-`.
 - **`MERCADOPAGO_WEBHOOK_SECRET` é obrigatório em produção.** Sem ele as assinaturas do webhook não são verificadas, e a API loga na subida: `[pix] MERCADOPAGO_WEBHOOK_SECRET is not set: webhook signatures are not verified`. Mesmo assim o servidor nunca confia no corpo do webhook (veja "Como funciona"), mas não deixe sem o segredo.
-- Estas chaves **não** estão no `require_env` do workflow de deploy: sem o token a feature simplesmente fica desligada (botão escondido, endpoints 404). Nunca ponha o token em logs, commits ou no frontend.
+- Estas chaves **não** estão no `require_env` do workflow de deploy: sem o token a feature simplesmente fica desligada (botão escondido; `GET /payments/pix/config` responde 200 `{enabled:false}`, criar e consultar cobrança respondem 404, o webhook responde 204 e ignora). Nunca ponha o token em logs, commits ou no frontend.
 
 ## Checkpoint U2: teste local com credenciais de teste
 
 1. Em `apps/api/.env` (só local): `MERCADOPAGO_ACCESS_TOKEN=TEST-…` e `PUBLIC_API_URL=` (vazio).
 2. `pnpm dev:local` (aplica a migration nova só no banco **local**), entre como `p1@dev.test`, abra a Soul Shop → o card aparece → escolha R$ 5 → o QR e o código copia-e-cola aparecem.
-3. Esperado: as credenciais de teste do MP criam a cobrança mas nunca a aprovam; o status fica "Waiting…" e, depois de 30 min, vira expirado. Confira a linha em `pix_payments` no banco local. Um webhook forjado devolve 204 e não credita nada:
+3. Esperado: as credenciais de teste do MP criam a cobrança mas nunca a aprovam; o status fica "Waiting…" e, depois de 30 min, vira expirado. **Confirme o prazo nesse primeiro QR:** o servidor manda ao MP `date_of_expiration` = expiração + 2 min (ISO, p. ex. `2026-12-17T15:32:00.000Z`), porque o mínimo do PIX no MP é de cerca de 30 min. Se o MP recusar o formato ou o prazo, a criação falha e o log mostra o motivo em `[pix] create failed 400 …`. Confira a linha em `pix_payments` no banco local. Um webhook forjado devolve 204 e não credita nada:
    ```bash
    curl -X POST localhost:3000/payments/mercadopago/webhook -H 'content-type: application/json' -d '{"type":"payment","data":{"id":"1"}}'
    ```
 4. Remova o token → o card some.
+5. Se você testar com `PUBLIC_API_URL` preenchido (túnel), olhe os logs: notificações do webhook recusadas com 401 significam que as notificações por pagamento (`notification_url`) chegam sem assinatura. Nesse caso deixe `PUBLIC_API_URL` vazio: o servidor para de mandar `notification_url` e fica só com o webhook do painel (o polling e a varredura cobrem o resto).
 
 ## Checkpoint U3: go-live
 
@@ -52,14 +53,15 @@ R$ 1 = 1.000 ST, com bônus nos maiores. Definidos em `packages/shared/src/pix-d
 2. No `.env` do servidor: `MERCADOPAGO_ACCESS_TOKEN=APP_USR-…`, `MERCADOPAGO_WEBHOOK_SECRET=…`, `PUBLIC_API_URL=https://api.idlelords.com`.
 3. Rode a migration pelo procedimento guardado de sempre (`db:migrate` com os consumidores parados).
 4. Numa conta de jogo cujo e-mail seja diferente do da conta MP: doe R$ 5 → saldo +5.000 ST em segundos; linha de log `[pix] credited …`; o pagamento aparece no painel do MP. (As credenciais de teste nunca aprovam PIX, então esta doação real é o teste ponta a ponta.)
-5. Se algo falhar: screenshots + saída de `scripts/fetch-server-logs.sh`.
+5. Nos logs, procure webhooks respondidos com 401. Se as notificações por pagamento do MP (`notification_url`) chegarem sem assinatura e levarem 401, tire `PUBLIC_API_URL` do `.env` do servidor: ele deixa de mandar `notification_url` e passa a depender só do webhook configurado no painel (assinado).
+6. Se algo falhar: screenshots + saída de `scripts/fetch-server-logs.sh`.
 
 ## Como funciona (o que importa para operar)
 
 - O crédito só acontece depois que o servidor **busca o pagamento de novo no Mercado Pago** (`GET /v1/payments/{id}`) e ele vem `approved`, com o valor, a moeda (BRL) e o id esperados. O corpo do webhook e o cliente nunca decidem nada.
 - Crédito **exatamente uma vez**: um UPDATE condicional "reivindica" a linha na mesma transação que soma os ST. Webhook duplicado, polling e varredura ao mesmo tempo creditam uma vez só.
 - Pagamento aprovado também credita linhas que nós já tínhamos marcado `expired` ou `cancelled` (o dinheiro chegou).
-- Erro transitório (Mercado Pago fora, banco) deixa a linha sem liquidar: o MP reenvia o webhook (a API responde 500) ou a varredura de 5 minutos pega. A varredura roda sob um advisory lock de sessão (`pix_reconcile`), então só uma instância trabalha por vez, e reconcilia as linhas `pending` das últimas 24 h.
+- Erro transitório (Mercado Pago fora, banco) deixa a linha sem liquidar: o MP reenvia o webhook (a API responde 500) ou a varredura de 5 minutos pega. A varredura roda sob um advisory lock de sessão (`pix_reconcile`), então só uma instância trabalha por vez, e consulta no MP as linhas `pending`, `expired` e `cancelled` com id do provedor das últimas 24 h, até o MP dar um status final. Assim um pagamento feito depois da expiração, cujo webhook se perdeu, ainda credita. Uma linha só vira `expired` depois de uma consulta bem-sucedida ao MP.
 - Cobrança morta (`pending` sem id do provedor após 60 s, p. ex. o processo caiu antes de chamar o MP) é cancelada.
 - Reembolso/estorno (`refunded`/`charged_back` numa linha já creditada) marca `refunded`. **Os ST não são retirados automaticamente.**
 - Excluir a conta mantém as linhas (`user_id` vira NULL). Se uma cobrança órfã for paga depois, ela vira `credit_failed` e o log traz `[pix] orphan payment`.
@@ -78,12 +80,15 @@ grep '\[pix\]' debug-logs/<pasta>/*.log
 | `[pix] credited <userId> +<st> payment <id>` | crédito feito |
 | `[pix] MERCADOPAGO_WEBHOOK_SECRET is not set: …` | segredo ausente, assinatura não verificada (corrigir) |
 | `[pix] orphan payment <id>` | pago após a conta ser excluída; ficou `credit_failed` |
-| `[pix] amount mismatch …` / `provider id mismatch …` | o MP devolveu valor/moeda/id diferente do esperado; `credit_failed`, sem crédito |
+| `[pix] amount mismatch …` | o MP devolveu valor/moeda diferente do esperado; `credit_failed`, sem crédito |
+| `[pix] provider id mismatch payment <id>: …` | o MP devolveu um pagamento com outro id para a nossa linha; a linha fica **inalterada**, sem crédito (só o log de erro). Investigue no painel do MP |
 | `[pix] credit failed payment <id> user <u>: …` | o crédito falhou (p. ex. teto de saldo); `credit_failed` |
 | `[pix] refunded after credit <id> user <u> st <n>` | reembolso/estorno; nada foi retirado |
 | `[pix] webhook for unknown payment <id>` | notificação de um pagamento que não é nosso; ignorada |
 | `[pix] create failed … payment <id>` | o MP recusou a criação (o detalhe vem no log, nunca o token); linha `cancelled`, o jogador vê 502 |
 | `[pix] reconcile failed` / `[pix] sweep failed` | erro transitório; será tentado de novo |
+| `[pix] sweep skipped: another instance holds the lock` | outra instância está varrendo; normal |
+| `[pix] sweep unlock failed: …` | falhou soltar o advisory lock; a conexão foi descartada (o lock some com ela) |
 | `[pix] push failed character …` | crédito feito, mas o aviso em tempo real falhou (o saldo aparece ao recarregar) |
 
 ## Tratando `credit_failed`, órfãos e `refunded`

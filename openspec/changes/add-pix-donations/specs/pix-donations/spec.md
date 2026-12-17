@@ -28,7 +28,7 @@ A charge SHALL be a PIX payment created at Mercado Pago with the row id as `exte
 
 ### Requirement: Credit only after confirmation by Mercado Pago
 
-Soul Tokens SHALL be credited only after the server re-fetches the payment from Mercado Pago and finds status `approved`, currency BRL, the expected amount and the stored provider id. The webhook body and the client SHALL NOT decide the outcome. A mismatch SHALL mark the row `credit_failed` and credit nothing.
+Soul Tokens SHALL be credited only after the server re-fetches the payment from Mercado Pago and finds status `approved`, currency BRL, the expected amount and the stored provider id. The webhook body and the client SHALL NOT decide the outcome. An amount or currency mismatch SHALL mark the row `credit_failed` and credit nothing. A provider id mismatch SHALL leave the row unchanged, credit nothing and log an error.
 
 #### Scenario: Forged webhook
 - WHEN a notification names a payment id that Mercado Pago does not report as approved for one of our rows
@@ -36,7 +36,7 @@ Soul Tokens SHALL be credited only after the server re-fetches the payment from 
 
 ### Requirement: Exactly-once credit
 
-The credit SHALL happen in the same transaction as a conditional claim of the row (`pending` or `expired` to `credited`), so duplicate webhooks, polling and sweeps credit once. An approved payment SHALL also credit a row the server had marked `expired` or `cancelled`. After commit the character SHALL receive a realtime snapshot, and the server SHALL log `[pix] credited <userId> +<st> payment <id>`.
+The credit SHALL happen in the same transaction as a conditional claim of the row (`pending`, `expired` or `cancelled` to `credited`), so duplicate webhooks, polling and sweeps credit once. An approved payment SHALL also credit a row the server had marked `expired` or `cancelled`. After commit the character SHALL receive a realtime snapshot, and the server SHALL log `[pix] credited <userId> +<st> payment <id>`.
 
 #### Scenario: Webhook and polling race
 - WHEN the webhook and a status poll settle the same approved payment concurrently
@@ -44,7 +44,7 @@ The credit SHALL happen in the same transaction as a conditional claim of the ro
 
 ### Requirement: Recovery from transient failure
 
-A transient error while looking up or settling a payment SHALL leave the row unsettled, so Mercado Pago's redelivery or the 5-minute sweep (single worker through the `pix_reconcile` advisory lock, rows created in the last 24 hours) settles it later. A `pending` row with no provider id older than 60 seconds SHALL be cancelled.
+A transient error while looking up or settling a payment SHALL leave the row unsettled, so Mercado Pago's redelivery or the 5-minute sweep (single worker through the `pix_reconcile` advisory lock, rows created in the last 24 hours) settles it later. The sweep SHALL poll `pending`, `expired` and `cancelled` rows that have a provider id until Mercado Pago reports a final status, so a payment approved after expiry whose webhook was lost is still credited. A `pending` row SHALL become `expired` only after a successful Mercado Pago check past `expires_at`. A `pending` row with no provider id older than 60 seconds SHALL be cancelled.
 
 #### Scenario: Mercado Pago unreachable during the webhook
 - WHEN the lookup fails
