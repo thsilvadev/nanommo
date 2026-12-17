@@ -1,4 +1,5 @@
 import { EmblemIconComponent } from '../../shared/emblem-icon.component';
+import { SoulTokenPillComponent } from './soul-token-pill.component';
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
@@ -44,7 +45,7 @@ export function partyEventReads(payload: any): { snapshot: boolean; state: boole
 }
 
 @Component({
-    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent],
+    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, SoulTokenPillComponent],
     providers: [ArenaMonsterWarmup, CharacterFaceService],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
 })

@@ -15,8 +15,8 @@
     <div class="top-character" *ngIf="character.character() as c">
       <div class="avatar-mini">{{c.name.slice(0,1).toUpperCase()}}</div>
       <div><strong><app-emblem-icon [emblem]="c.selectedEmblem" /> {{c.name}}</strong><small>Lv. {{c.level}}</small></div>
-      <div class="resource gold"><img src="/assets/ui/coin.svg" alt="Gold"> {{c.gold | number}}</div>
-      <div class="resource soul-token" [title]="localeService.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{c.soulTokens | number}}</div>
+      <div class="resource gold"><img src="/assets/ui/coin.svg" alt="Gold"> {{localeService.formatNumber(c.gold)}}</div>
+      <app-soul-token-pill class="resource soul-token" [balance]="c.soulTokens" />
     </div>
     <div class="top-actions">
       <button type="button" class="game-guide-link" [class.active]="is('/play/guide')" (click)="go('/play/guide')">{{localeService.t('Game guide')}}</button>

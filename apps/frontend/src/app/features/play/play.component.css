@@ -156,11 +156,9 @@
   align-items: center;
   gap: 5px;
 }
-/* Soul Token is a colored currency sprite too; the top-actions icon rule turns SVGs white. */
-.resource.soul-token img {
-  filter: none !important;
-  mix-blend-mode: normal;
-  opacity: 1;
+/* The Soul Token balance is a pill with its own styles (soul-token-pill.component). */
+.resource.soul-token {
+  display: inline-flex;
 }
 .game-board {
   height: calc(100dvh - var(--nm-topbar-height));
