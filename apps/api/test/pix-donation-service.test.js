@@ -352,6 +352,30 @@ async function rejects(promise, Type) {
     assert.strictEqual(view.status, 'pending');
   });
 
+  // row cancelled between commit and QR store: view is cancelled, row stays cancelled; a later approval credits
+  await withPixSchema(async (db) => {
+    const u = await seedUser(db, 'a@x.y');
+    const fake = makeFakeClient();
+    const battle = makeBattle();
+    const service = makeService(db, fake, battle);
+    const realCreate = fake.createPixPayment;
+    fake.createPixPayment = async (input) => {
+      const payment = await realCreate(input);
+      await db.query(`UPDATE pix_payments SET status = 'cancelled' WHERE id = $1`, [input.externalReference]);
+      return payment;
+    };
+    const view = await service.create(u.userId, 'brl_10');
+    assert.strictEqual(view.status, 'cancelled');
+    assert.strictEqual((await rowOf(db, view.id)).status, 'cancelled');
+    assert.strictEqual((await rowOf(db, view.id)).provider_payment_id, null);
+    const providerId = String(fake.remote.keys().next().value);
+    fake.approve(providerId);
+    await service.handleWebhook(providerId);
+    assert.strictEqual((await rowOf(db, view.id)).status, 'credited');
+    assert.strictEqual(await balanceOf(db, u.userId), 11000);
+    assert.deepStrictEqual(battle.pushes, [u.characterId]);
+  });
+
   // onModuleInit: warns without a webhook secret, starts an unref'd timer, destroy clears it; disabled does nothing
   await withPixSchema(async (db) => {
     const warnings = [];

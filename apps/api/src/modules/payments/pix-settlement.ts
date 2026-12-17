@@ -30,6 +30,8 @@ interface PixRow {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UNSETTLED = `status IN ('pending','expired')`;
+/** MP never approves a payment it cancelled, so a row we cancelled ourselves (gave up on) that MP approves still owes the credit. */
+const APPROVABLE = `status IN ('pending','expired','cancelled')`;
 const MP_TERMINAL: Record<string, PixPaymentStatus> = { cancelled: 'cancelled', rejected: 'rejected', expired: 'expired' };
 
 /** The account was deleted between the read and the claim. */
@@ -74,16 +76,17 @@ export async function settlePixPayment(
   };
 
   const unsettled = row.status === 'pending' || row.status === 'expired';
+  const approvable = unsettled || row.status === 'cancelled';
 
   if (payment.status === 'approved') {
-    if (!unsettled) return { kind: 'unchanged', paymentId: id, status: row.status, reason: 'payment already settled' };
+    if (!approvable) return { kind: 'unchanged', paymentId: id, status: row.status, reason: 'payment already settled' };
     if (payment.currency_id !== 'BRL' || Math.round(payment.transaction_amount * 100) !== Number(row.amount_cents)) {
       logger.error(`[pix] amount mismatch payment ${id}: expected ${row.amount_cents} BRL cents, got ${payment.transaction_amount} ${payment.currency_id}`);
-      return transition('credit_failed', UNSETTLED, 'amount mismatch');
+      return transition('credit_failed', APPROVABLE, 'amount mismatch');
     }
     if (row.user_id === null) {
       logger.error(`[pix] orphan payment ${id}`);
-      return transition('credit_failed', UNSETTLED, 'account no longer exists');
+      return transition('credit_failed', APPROVABLE, 'account no longer exists');
     }
 
     let credited: { userId: string; characterId: string | null; soulTokens: number; balance: number } | null;
@@ -92,7 +95,7 @@ export async function settlePixPayment(
         const [claimed] = await m.query(
           `WITH claimed AS (UPDATE pix_payments SET status = 'credited', credited_at = now(), updated_at = now(),
              provider_payment_id = COALESCE(provider_payment_id, $2), last_provider_status = 'approved'
-           WHERE id = $1 AND ${UNSETTLED} RETURNING user_id, character_id, soul_tokens) SELECT * FROM claimed`,
+           WHERE id = $1 AND ${APPROVABLE} RETURNING user_id, character_id, soul_tokens) SELECT * FROM claimed`,
           [id, providerId],
         );
         if (!claimed) return null;
@@ -108,7 +111,7 @@ export async function settlePixPayment(
       // with the claim rolled back, so the row stays unsettled and a redelivery or sweep can retry it.
       if (!(err instanceof BadRequestException) && !(err instanceof OrphanedAtClaimError)) throw err;
       logger.error(`[pix] credit failed payment ${id} user ${row.user_id}: ${err instanceof Error ? err.message : String(err)}`);
-      return transition('credit_failed', UNSETTLED, 'credit refused');
+      return transition('credit_failed', APPROVABLE, 'credit refused');
     }
     if (!credited) return { kind: 'unchanged', paymentId: id, reason: 'payment already settled' };
     logger.log(`[pix] credited ${credited.userId} +${credited.soulTokens} payment ${id}`);

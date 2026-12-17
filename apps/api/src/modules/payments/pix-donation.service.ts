@@ -125,9 +125,11 @@ export class PixDonationService implements OnModuleInit, OnModuleDestroy {
     const tx = payment.point_of_interaction?.transaction_data;
     const [stored] = (await this.db.query(
       `WITH stored AS (UPDATE pix_payments SET provider_payment_id = $2, qr_code = $3, qr_code_base64 = $4, ticket_url = $5,
-         last_provider_status = $6, updated_at = now() WHERE id = $1 RETURNING ${ROW_COLUMNS}) SELECT * FROM stored`,
+         last_provider_status = $6, updated_at = now() WHERE id = $1 AND status = 'pending' RETURNING ${ROW_COLUMNS}) SELECT * FROM stored`,
       [row.id, String(payment.id), tx?.qr_code ?? null, tx?.qr_code_base64 ?? null, tx?.ticket_url ?? null, payment.status],
     )) as PixRow[];
+    // Cancelled meanwhile (dead-charge sweep): leave it cancelled; a later approval still credits through settle.
+    if (!stored) return toView((await this.db.query(`SELECT ${ROW_COLUMNS} FROM pix_payments WHERE id = $1`, [row.id]))[0]);
     return toView(stored);
   }
 

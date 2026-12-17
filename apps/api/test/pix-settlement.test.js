@@ -127,6 +127,15 @@ async function withUserAndPayment(fn, { balance = 0, payment = {} } = {}) {
     assert.strictEqual(await balanceOf(db, u.userId), 11000);
   }, { payment: { status: 'expired' } });
 
+  // cancelled by us, then approved by MP: credited once
+  await withUserAndPayment(async (db, u, id) => {
+    assert.strictEqual((await settle(db, mp(id))).kind, 'credited');
+    assert.strictEqual(await balanceOf(db, u.userId), 11000);
+    assert.strictEqual(await statusOf(db, id), 'credited');
+    assert.strictEqual((await settle(db, mp(id))).kind, 'unchanged');
+    assert.strictEqual(await balanceOf(db, u.userId), 11000);
+  }, { payment: { status: 'cancelled' } });
+
   // amount mismatch
   await withUserAndPayment(async (db, u, id) => {
     const r = await settle(db, mp(id, { transaction_amount: 1.0 }));
