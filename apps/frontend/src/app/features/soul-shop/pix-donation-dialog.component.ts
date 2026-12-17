@@ -11,7 +11,7 @@ const BASE_ST_PER_CENT = 10;
 
 @Component({
   selector: 'app-pix-donation-dialog', standalone: true,
-  templateUrl: './pix-donation-dialog.component.html', styleUrls: ['./arcane.css', './pix-donation-dialog.component.css'],
+  templateUrl: './pix-donation-dialog.component.html', styleUrls: ['./arcane.css', './pix-donation-dialog.component.css', './pix-pay.css'],
 })
 export class PixDonationDialogComponent {
   readonly packages = input.required<readonly PixPackage[]>();
