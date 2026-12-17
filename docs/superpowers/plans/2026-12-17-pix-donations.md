@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Packages, exactly: `brl_5` R$ 5 → 5,000 ST · `brl_10` R$ 10 → 11,000 · `brl_25` R$ 25 → 30,000 · `brl_50` R$ 50 → 60,000 · `brl_100` R$ 100 → 125,000 · `brl_500` R$ 500 → 700,000. The client only ever sends a package id.
+- Packages, exactly: `brl_5` R$ 5 → 5,000 ST · `brl_10` R$ 10 → 11,000 · `brl_25` R$ 25 → 30,000 · `brl_50` R$ 50 → 61,500 · `brl_100` R$ 100 → 125,000 · `brl_500` R$ 500 → 700,000. The client only ever sends a package id.
 - Credit only after `GET /v1/payments/{id}` from Mercado Pago returns `status: "approved"`, `currency_id: "BRL"`, and an amount equal to the row's `amount_cents`. Never from the webhook body or the client.
 - Every credit goes through `creditSoulTokens()` (`apps/api/src/modules/character/account-wallet.ts`) inside the same transaction as the conditional status claim; then bump `characters."stateVersion"` and call `BattleService.publishQueueUpdated(characterId)` (failure only logged).
 - Feature off when `MERCADOPAGO_ACCESS_TOKEN` is unset: button hidden, `POST`/`GET /payments/pix/:id` answer 404, webhook answers 204 and does nothing. Do **not** add the keys to the deploy workflow's `require_env`.
@@ -70,7 +70,7 @@ const assert = require('node:assert/strict');
 const { PIX_PACKAGES, findPixPackage } = require('../../../packages/shared/dist');
 assert.deepEqual(PIX_PACKAGES.map(p => [p.id, p.amountCents, p.soulTokens, p.bonusPercent]), [
   ['brl_5', 500, 5000, 0], ['brl_10', 1000, 11000, 10], ['brl_25', 2500, 30000, 20],
-  ['brl_50', 5000, 60000, 20], ['brl_100', 10000, 125000, 25], ['brl_500', 50000, 700000, 40],
+  ['brl_50', 5000, 61500, 23], ['brl_100', 10000, 125000, 25], ['brl_500', 50000, 700000, 40],
 ]);
 assert.equal(findPixPackage('brl_25').soulTokens, 30000);
 for (const bad of ['brl_1', '', null, undefined, 5, { id: 'brl_5' }, '__proto__']) assert.equal(findPixPackage(bad), null);

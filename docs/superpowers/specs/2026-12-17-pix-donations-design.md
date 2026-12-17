@@ -58,7 +58,7 @@ Fixed packages; larger ones carry a bonus over the base R$ 1 = 1,000 ST:
 | `brl_5` | R$ 5,00 | 5,000 | — |
 | `brl_10` | R$ 10,00 | 11,000 | +10% |
 | `brl_25` | R$ 25,00 | 30,000 | +20% |
-| `brl_50` | R$ 50,00 | 60,000 | +20% |
+| `brl_50` | R$ 50,00 | 61,500 | +23% |
 | `brl_100` | R$ 100,00 | 125,000 | +25% |
 | `brl_500` | R$ 500,00 | 700,000 | +40% |
 
@@ -112,7 +112,7 @@ Expiry sweep: rows past `expires_at` still `pending` flip to `expired` lazily (o
 │ server. 1,000 ST per R$ 1, bonus on bigger ones.│
 │                                                 │
 │  [ R$ 5 · 5,000 ]    [ R$ 10 · 11,000 +10% ]    │
-│  [ R$ 25 · 30,000 +20% ] [ R$ 50 · 60,000 +20% ]│
+│  [ R$ 25 · 30,000 +20% ] [ R$ 50 · 61,500 +23% ]│
 │  [ R$ 100 · 125,000 +25% ] [ R$ 500 · 700,000 +40% ]│
 │                                                 │
 │  ST are not refundable or exchangeable for      │
