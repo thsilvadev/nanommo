@@ -1,3 +1,11 @@
+### Torneio: arena viva durante o resultado; Kwaiouá Forest ↔ Caetê trocam de cenário — 2026-12-16
+
+Branch `worktree-ui-batch-1216`. Nada de migration; nada executado em banco; sem deploy.
+
+- **Arena travada no resultado:** o relógio da reprodução (`TournamentPlayback.now`) para em `endAt + DEATH_TAIL_MS`, e a cena 3D inteira (poses, torcida via `uTime`, tochas, falas) andava por ele, então o último quadro ficava congelado com o painel de apostas por cima. Agora a cena usa `sceneNow`, que segue correndo depois da última queda; o relógio da luta (cronômetro, sons, falas) continua parando no fim. Depois do fim, `tournamentAfterMatch`: quem está de pé fica em `Idle` (sem golpe, cast ou stun preso), os caídos ficam no chão, a luz fica a do fim da luta e a torcida do vencedor segue pulando até a arena sair (pré-battle da próxima luta).
+- **Cenários:** `arenaRegionOf` troca `kwaioua_forest` ↔ `caete` (`ARENA_SCENERY_SWAP`): Kwaiouá Forest luta na floresta de dia, Caetê na floresta de noite. Luz, props, atmosfera, terreno e camadas trocam juntos; a música continua a de cada mapa.
+- **Validação:** specs novos em `tournament-playback`, `tournament-arena` e `arena-region` (escritos antes da mudança); `ng test` em play/tournament, arena-region, arena-map-fade, arena-scene*, arena-v2-regions: 158/158 (karma temporário com swiftshader); `tsc -p tsconfig.spec.json` OK. Não visto num torneio real.
+
 ### Lote de UI 16/12: Blink Strike sem cast, sombras da arena, notificações, login, ícones, criador — 2026-12-16
 
 Branch `worktree-ui-batch-1216` (a partir de `1cd8f7f5`). Nada de migration; nada executado em banco; sem deploy.

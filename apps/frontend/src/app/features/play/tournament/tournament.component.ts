@@ -17,7 +17,7 @@ import { CatalogService } from '../../../core/catalog.service';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_LIVE_POLL_MS, TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
-import { burningBombs, dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { burningBombs, dueBombBlasts, tournamentArena, tournamentAfterMatch, tournamentFrame, type TournamentArena } from './tournament-arena';
 import { TOURNAMENT_AUDIO_LATE_MS, TournamentAudioClock } from './tournament-audio-clock';
 import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
 import type { ArenaEvent } from '../arena/arena.types';
@@ -94,7 +94,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private offset = 0;
   private pollTiming = { sentAt: 0, receivedAt: 0 };
   readonly spectator: ArenaSpectatorSource = {
-    now: () => this.playback?.now(performance.now()) ?? 0,
+    // The scene's clock runs on after the last fall (the fighters rest, the stands cheer) until the next pre-battle.
+    now: () => this.playback?.sceneNow(performance.now()) ?? 0,
     frame: now => {
       const arena = this.arena, playback = this.playback;
       if (!arena || !playback) return null;
@@ -102,7 +103,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
       const logged = playback.feedback(now);
       const frame = tournamentFrame(arena, playback.events, now, playback.feedbackAfter);
       this.speechOf(arena, now).onEvents(logged, now);
-      return this.lastFrame = frame;
+      return this.lastFrame = playback.finished(performance.now()) ? tournamentAfterMatch(frame, arena, this.state?.match?.winner) : frame;
     },
     speech: now => {
       const speech = this.speech;

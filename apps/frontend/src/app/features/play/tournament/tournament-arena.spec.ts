@@ -1,5 +1,5 @@
 import { defaultAppearance } from '@nanommo/shared';
-import { burningBombs, dueBombBlasts, tournamentArena, tournamentFrame, type TournamentArenaMatch } from './tournament-arena';
+import { burningBombs, dueBombBlasts, tournamentAfterMatch, tournamentArena, tournamentFrame, type TournamentArenaMatch } from './tournament-arena';
 
 describe('tournament arena', () => {
   const now = 10_000;
@@ -39,6 +39,22 @@ describe('tournament arena', () => {
     expect(first.side === 'a' ? cheering.swellA : cheering.swellB).toBe(1);
     expect(first.side === 'a' ? cheering.swellB : cheering.swellA).toBe(0);
     expect(tournamentArena({ ...match, sideA: 'red', sideB: 'blue', endsAt: new Date(now + 300_000).toISOString() }, [bow], () => ({ weaponType: 'bow' })).swells).toEqual(arena.swells);
+  });
+
+  it('after the match everyone standing rests in Idle, the fallen stay down and the winners\' fans keep cheering', () => {
+    const teamed = { ...match, sideA: 'red', sideB: 'blue', deadline: new Date(now + 3_500).toISOString() };
+    const arena = tournamentArena(teamed, [bow], () => ({ weaponType: 'bow' }));
+    const end = arena.battle.endAtMs;
+    const atEnd = tournamentFrame(arena, events, end + 10_000);
+    const after = tournamentAfterMatch(atEnd, arena, 'a');
+    const pose = (id: string) => after.scene.frame.actors.find(a => a.id === id)!;
+    expect(pose('knight').anim).toEqual({ base: 'Idle' });
+    expect(pose('mage').anim).toEqual({ base: 'Idle' });
+    expect(pose('mage').cast).toBeNull();
+    expect(pose('archer').anim.oneShot?.clip).toBe('Dead');
+    expect(after.battleElapsedMs).toBe(end - arena.battle.startAtMs);
+    expect(after.crowd!.swellA).toBe(1);
+    expect(after.crowd!.swellB).toBe(0);
   });
 
   it('leaves the stands neutral when the match does not name its teams', () => {

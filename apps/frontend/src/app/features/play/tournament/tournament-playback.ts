@@ -18,6 +18,7 @@ export class TournamentPlayback {
   private frameAt: number;
   private nextFeedback = 0;
   private suppress = true;
+  private restingSince: number | null = null;
 
   constructor(readonly startAt: number, readonly endAt: number, readonly tickMs: number) {
     this.frameAt = startAt;
@@ -74,6 +75,18 @@ export class TournamentPlayback {
       if (!suppress && at > this.feedbackAfter && now - at < ARENA_FEEDBACK_MS) due.push(event);
     }
     return due;
+  }
+
+  /**
+   * The clock of the 3D scene: the match's clock while it plays, then running on from the end (the fighters rest and
+   * the stands cheer while the result shows) instead of holding the last frame. The match clock, the sounds and the
+   * lines stay on `now`, which stops at the end.
+   */
+  sceneNow(localNow: number): number {
+    const now = this.now(localNow);
+    if (now < this.endAt + DEATH_TAIL_MS) { this.restingSince = null; return now; }
+    this.restingSince ??= localNow;
+    return now + Math.max(0, localNow - this.restingSince);
   }
 
   finished(localNow: number): boolean {
