@@ -364,6 +364,96 @@ select:focus-visible,
     min-height: 42px;
   }
 }
+/*
+ * Login / register: the panel sits inside the stone arch of login-background.png (2048 x 1152). The picture is drawn
+ * with `cover`, centred, so one pixel of it is --u CSS pixels and its point (x, y) lands at
+ * (50% + (x - 1024) * u, 50% + (y - 576) * u). Everything inside is sized in em off a font-size in u, so the panel
+ * keeps to the arch at any window size and browser zoom. The arch's dark opening, kept clear: x 740..1340, y 684..960.
+ */
+.auth-panel.auth-cave {
+  --u: max(calc(100vw / 2048), calc(100vh / 1152));
+  left: calc(50% + (740 - 1024) * var(--u));
+  top: calc(50% + (684 - 576) * var(--u));
+  width: calc(600 * var(--u));
+  height: calc(276 * var(--u));
+  transform: none;
+  padding: 0;
+  font-size: calc(17 * var(--u));
+  line-height: 1.25;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.8em 12.6em;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "notice notice notice" "form or side";
+  align-items: center;
+}
+.auth-cave .auth-input,
+.auth-cave .auth-button,
+.auth-cave .google-auth-button {
+  font-size: 1em;
+  min-height: 0;
+  height: 2.55em;
+  padding: 0 0.8em;
+}
+.auth-cave .auth-button { font-size: 1.1em; height: 2.4em; }
+.auth-cave .google-auth-button { font-size: 0.9em; height: 2.8em; gap: 0.7em; padding: 0 0.6em; white-space: nowrap; }
+.auth-cave .google-logo { width: 1.25em; height: 1.25em; flex-basis: 1.25em; }
+.auth-cave .auth-spinner { width: 1.2em; height: 1.2em; }
+.auth-cave-notice {
+  grid-area: notice;
+  margin-bottom: 0.5em;
+  padding: 0.35em 0.7em;
+  font-size: 0.85em;
+  color: #ffd2c2;
+  background: rgba(40, 16, 10, 0.72);
+  border: 1px solid #9e503b;
+  border-radius: 3px;
+}
+.auth-cave-form { grid-area: form; display: flex; flex-direction: column; gap: 0.55em; }
+.auth-cave-field label { display: block; margin-bottom: 0.2em; font-size: 0.85em; }
+.auth-panel .auth-cave-error { margin: 0.15em 0 0; font-size: 0.8em; color: #ffa58c !important; }
+.auth-cave-loading { display: inline-flex; align-items: center; gap: 0.5em; }
+/* The "or" between the form and Google: a thin rule standing on both sides of the word. */
+.auth-cave-or {
+  grid-area: or;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  color: #c9b38e;
+  font-size: 0.9em;
+}
+.auth-cave-or::before,
+.auth-cave-or::after { content: ""; flex: 1; width: 1px; max-height: 5em; background: linear-gradient(transparent, rgba(207, 164, 91, 0.6), transparent); }
+.auth-cave-side { grid-area: side; display: flex; flex-direction: column; align-items: stretch; gap: 1em; text-align: center; font-size: 1em; }
+.auth-cave-side .auth-link { font-size: 0.95em; }
+.auth-cave-switch { margin: 0; font-size: 0.9em; color: #d0bea0; line-height: 1.5; }
+/* Tall, narrow windows (phones): the arch is wider than the screen; one column under the logo, in plain pixels. */
+@media (max-aspect-ratio: 5/4) {
+  .auth-panel.auth-cave {
+    --u: calc(100vh / 1152);
+    left: 50%;
+    top: calc(50% + (640 - 576) * var(--u));
+    transform: translateX(-50%);
+    width: min(420px, calc(100vw - 32px));
+    height: auto;
+    font-size: 15px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6em;
+  }
+  .auth-cave-side { display: contents; }
+  .auth-cave-notice { order: 0; margin: 0; }
+  .auth-cave-side .google-auth-button { order: 1; }
+  .auth-cave-or { order: 2; flex-direction: row; }
+  .auth-cave-form { order: 3; }
+  .auth-cave-side .auth-link { order: 4; }
+  .auth-cave-switch { order: 5; }
+  .auth-cave-or::before,
+  .auth-cave-or::after { width: auto; height: 1px; max-height: none; background: linear-gradient(90deg, transparent, rgba(207, 164, 91, 0.6), transparent); }
+}
 .diet-rain {
   position: absolute;
   bottom: 0px;
