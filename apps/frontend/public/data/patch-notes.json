@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.8",
+    "date": "2026-12-17T09:13:12.166Z",
+    "pr": 26,
+    "notes": {
+      "title": {
+        "pt": "Loja de Almas e doações redesenhadas",
+        "en": "Soul Shop and donate window redesigned"
+      },
+      "body": {
+        "pt": "Redesenhamos a **Loja de Almas** com um visual de cofre arcano.\n\n- Os produtos têm arte pintada, organizados por seções, com barras de progresso.\n- Os preços aparecem em uma linha, no formato da sua região.\n- Um banner de doação com botão dourado facilita apoiar o jogo.\n- A janela de doação foi refeita: as pilhas de tokens crescem conforme o valor escolhido, e o botão mostra o preço selecionado.\n- Seu saldo de **ST** aparece na barra superior, com o atalho **Obter ST**, que leva direto à Loja de Almas.\n- Corrigido: as animações da Loja de Almas não apareciam.",
+        "en": "We redesigned the **Soul Shop** with an arcane vault look.\n\n- Products now have painted art, grouped into sections, with progress bars.\n- Prices appear on one line, in your region's format.\n- A donate banner with a gold button makes it easier to support the game.\n- The donate window is redone: token piles grow with the amount you choose, and the button shows the selected price.\n- Your **ST** balance now shows in the top bar, with a **Get ST** shortcut that takes you straight to the Soul Shop.\n- Fixed: the Soul Shop's animations weren't playing."
+      }
+    }
+  },
+  {
     "version": "0.3.7",
     "date": "2026-12-17T07:39:07.306Z",
     "pr": 25,
