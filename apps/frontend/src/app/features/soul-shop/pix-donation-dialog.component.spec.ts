@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { PIX_PACKAGES, type PixPaymentView } from '@nanommo/shared';
 import { PixDonationDialogComponent } from './pix-donation-dialog.component';
 import { ApiService } from '../../core/api.service';
@@ -62,6 +62,19 @@ describe('PixDonationDialogComponent', () => {
     f.componentInstance.selected.set('brl_10'); await f.componentInstance.generate();
     f.componentInstance.close(); jasmine.clock().tick(4000);
     expect(closed).toHaveBeenCalled(); expect(get).not.toHaveBeenCalled();
+  });
+
+  it('does not start polling when closed or destroyed while the create is in flight', async () => {
+    for (const end of ['close', 'destroy'] as const) {
+      const pending = new Subject<PixPaymentView>(); post.and.returnValue(pending); get.calls.reset();
+      const f = setup(); f.componentInstance.selected.set('brl_10');
+      const generating = f.componentInstance.generate();
+      if (end === 'close') f.componentInstance.close(); else f.destroy();
+      pending.next(view()); pending.complete(); await generating;
+      jasmine.clock().tick(4000);
+      expect(get).not.toHaveBeenCalled();
+      TestBed.resetTestingModule();
+    }
   });
 
   it('shows the server error message', async () => {

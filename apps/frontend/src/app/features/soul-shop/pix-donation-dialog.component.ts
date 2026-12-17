@@ -23,6 +23,8 @@ export class PixDonationDialogComponent {
   private clockTimer: ReturnType<typeof setInterval> | null = null;
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
   private polling = false;
+  /** Set on close or destroy: a create still in flight must not start timers afterwards. */
+  private done = false;
 
   readonly intlLocale = computed(() => this.locale.locale() === 'pt-BR' ? 'pt-BR' : 'en-US');
   readonly remaining = computed(() => {
@@ -31,7 +33,7 @@ export class PixDonationDialogComponent {
     return `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   });
 
-  constructor() { inject(DestroyRef).onDestroy(() => this.stopTimers()); }
+  constructor() { inject(DestroyRef).onDestroy(() => { this.done = true; this.stopTimers(); }); }
 
   money(cents: number) { return new Intl.NumberFormat(this.intlLocale(), { style: 'currency', currency: 'BRL' }).format(cents / 100); }
   number(n: number) { return new Intl.NumberFormat(this.intlLocale()).format(n); }
@@ -41,7 +43,9 @@ export class PixDonationDialogComponent {
     const packageId = this.selected(); if (!packageId || this.busy()) return;
     this.busy.set(true); this.error.set('');
     try {
-      this.payment.set(await firstValueFrom(this.api.post<PixPaymentView>('/payments/pix', { packageId })));
+      const created = await firstValueFrom(this.api.post<PixPaymentView>('/payments/pix', { packageId }));
+      if (this.done) return;
+      this.payment.set(created);
       this.startTimers();
     } catch (e: any) {
       const msg = e?.error?.message;
@@ -57,11 +61,11 @@ export class PixDonationDialogComponent {
     this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
   }
 
-  close() { this.stopTimers(); this.closed.emit(); }
+  close() { this.done = true; this.stopTimers(); this.closed.emit(); }
 
   private startTimers() {
     this.stopTimers();
-    if (this.payment()?.status !== 'pending') return;
+    if (this.done || this.payment()?.status !== 'pending') return;
     this.now.set(Date.now());
     this.clockTimer = setInterval(() => this.now.set(Date.now()), 1000);
     this.pollTimer = setInterval(() => void this.poll(), POLL_INTERVAL_MS);
