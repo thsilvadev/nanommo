@@ -40,6 +40,46 @@
             "en-US": "Bald"
           }
         }
+      },
+      {
+        "id": "mohawk",
+        "name": {
+          "locales": {
+            "pt-BR": "Moicano",
+            "en-US": "Mohawk"
+          }
+        },
+        "asset": "hair/mohawk.glb"
+      },
+      {
+        "id": "topknot",
+        "name": {
+          "locales": {
+            "pt-BR": "Coque samurai",
+            "en-US": "Top knot"
+          }
+        },
+        "asset": "hair/topknot.glb"
+      },
+      {
+        "id": "spiky",
+        "name": {
+          "locales": {
+            "pt-BR": "Espetado",
+            "en-US": "Spiky"
+          }
+        },
+        "asset": "hair/spiky.glb"
+      },
+      {
+        "id": "afro",
+        "name": {
+          "locales": {
+            "pt-BR": "Black power",
+            "en-US": "Afro"
+          }
+        },
+        "asset": "hair/afro.glb"
       }
     ],
     "hairColor": [
@@ -92,6 +132,56 @@
           }
         },
         "color": "#d9d6cf"
+      },
+      {
+        "id": "light_brown",
+        "name": {
+          "locales": {
+            "pt-BR": "Castanho claro",
+            "en-US": "Light brown"
+          }
+        },
+        "color": "#8a5e36"
+      },
+      {
+        "id": "auburn",
+        "name": {
+          "locales": {
+            "pt-BR": "Acobreado",
+            "en-US": "Auburn"
+          }
+        },
+        "color": "#b5562a"
+      },
+      {
+        "id": "platinum",
+        "name": {
+          "locales": {
+            "pt-BR": "Platinado",
+            "en-US": "Platinum"
+          }
+        },
+        "color": "#efe3bd"
+      },
+      {
+        "id": "blue",
+        "name": {
+          "locales": {
+            "pt-BR": "Azul",
+            "en-US": "Blue"
+          }
+        },
+        "color": "#2f5fb8"
+      },
+      {
+        "id": "pink",
+        "name": {
+          "locales": {
+            "pt-BR": "Rosa",
+            "en-US": "Pink"
+          }
+        },
+        "color": "#d8679c"
       }
     ],
     "skin": [
@@ -221,6 +311,81 @@
           "chinWidth": 1,
           "cheeks": 0
         }
+      },
+      {
+        "id": "angular",
+        "name": {
+          "locales": {
+            "pt-BR": "Angular",
+            "en-US": "Angular"
+          }
+        },
+        "params": {
+          "jaw": 0.8,
+          "chin": 0.5,
+          "chinWidth": -0.5,
+          "cheeks": -0.8
+        }
+      },
+      {
+        "id": "wide",
+        "name": {
+          "locales": {
+            "pt-BR": "Largo",
+            "en-US": "Wide"
+          }
+        },
+        "params": {
+          "jaw": 0.9,
+          "chin": -0.4,
+          "chinWidth": 0.8,
+          "cheeks": 0.6
+        }
+      },
+      {
+        "id": "narrow",
+        "name": {
+          "locales": {
+            "pt-BR": "Estreito",
+            "en-US": "Narrow"
+          }
+        },
+        "params": {
+          "jaw": -0.9,
+          "chin": 0.3,
+          "chinWidth": -0.8,
+          "cheeks": -0.4
+        }
+      },
+      {
+        "id": "soft",
+        "name": {
+          "locales": {
+            "pt-BR": "Suave",
+            "en-US": "Soft"
+          }
+        },
+        "params": {
+          "jaw": -0.3,
+          "chin": -0.4,
+          "chinWidth": 0.2,
+          "cheeks": 0.8
+        }
+      },
+      {
+        "id": "heart",
+        "name": {
+          "locales": {
+            "pt-BR": "Coração",
+            "en-US": "Heart"
+          }
+        },
+        "params": {
+          "jaw": -0.8,
+          "chin": 0.5,
+          "chinWidth": -0.9,
+          "cheeks": 0.5
+        }
       }
     ],
     "nose": [
@@ -293,6 +458,76 @@
           "length": -1,
           "bridge": 0
         }
+      },
+      {
+        "id": "narrow",
+        "name": {
+          "locales": {
+            "pt-BR": "Fino",
+            "en-US": "Narrow"
+          }
+        },
+        "params": {
+          "width": -1,
+          "length": 0,
+          "bridge": 0
+        }
+      },
+      {
+        "id": "button",
+        "name": {
+          "locales": {
+            "pt-BR": "Arrebitado",
+            "en-US": "Button"
+          }
+        },
+        "params": {
+          "width": -0.4,
+          "length": -1,
+          "bridge": -0.6
+        }
+      },
+      {
+        "id": "roman",
+        "name": {
+          "locales": {
+            "pt-BR": "Romano",
+            "en-US": "Roman"
+          }
+        },
+        "params": {
+          "width": 0.1,
+          "length": 0.8,
+          "bridge": 0.8
+        }
+      },
+      {
+        "id": "flat",
+        "name": {
+          "locales": {
+            "pt-BR": "Achatado",
+            "en-US": "Flat"
+          }
+        },
+        "params": {
+          "width": 1,
+          "length": -0.8,
+          "bridge": -1
+        }
+      },
+      {
+        "id": "big",
+        "name": {
+          "locales": {
+            "pt-BR": "Grande",
+            "en-US": "Big"
+          }
+        },
+        "params": {
+          "width": 0.9,
+          "length": 1,
+          "bridge": 0.5
+        }
       }
     ],
     "mouth": [
@@ -333,6 +568,45 @@
         "params": {
           "width": -0.6,
           "thickness": 1
+        }
+      },
+      {
+        "id": "wide",
+        "name": {
+          "locales": {
+            "pt-BR": "Larga",
+            "en-US": "Wide"
+          }
+        },
+        "params": {
+          "width": 1,
+          "thickness": 0
+        }
+      },
+      {
+        "id": "full",
+        "name": {
+          "locales": {
+            "pt-BR": "Carnuda",
+            "en-US": "Full"
+          }
+        },
+        "params": {
+          "width": 0.3,
+          "thickness": 1
+        }
+      },
+      {
+        "id": "small",
+        "name": {
+          "locales": {
+            "pt-BR": "Pequena",
+            "en-US": "Small"
+          }
+        },
+        "params": {
+          "width": -0.8,
+          "thickness": -0.5
         }
       }
     ],
@@ -476,6 +750,66 @@
         },
         "params": {
           "size": -0.5
+        }
+      },
+      {
+        "id": "athletic",
+        "name": {
+          "locales": {
+            "pt-BR": "Atlético",
+            "en-US": "Athletic"
+          }
+        },
+        "params": {
+          "size": 0.75
+        }
+      },
+      {
+        "id": "colossal",
+        "name": {
+          "locales": {
+            "pt-BR": "Colossal",
+            "en-US": "Colossal"
+          }
+        },
+        "params": {
+          "size": 1.6
+        }
+      },
+      {
+        "id": "heavy",
+        "name": {
+          "locales": {
+            "pt-BR": "Robusto",
+            "en-US": "Heavy"
+          }
+        },
+        "params": {
+          "size": 1.3
+        }
+      },
+      {
+        "id": "wiry",
+        "name": {
+          "locales": {
+            "pt-BR": "Franzino",
+            "en-US": "Wiry"
+          }
+        },
+        "params": {
+          "size": -1.3
+        }
+      },
+      {
+        "id": "toned",
+        "name": {
+          "locales": {
+            "pt-BR": "Definido",
+            "en-US": "Toned"
+          }
+        },
+        "params": {
+          "size": 0.25
         }
       }
     ],
@@ -670,6 +1004,46 @@
           }
         },
         "asset": "hair/parted.glb"
+      },
+      {
+        "id": "ponytail",
+        "name": {
+          "locales": {
+            "pt-BR": "Rabo de cavalo",
+            "en-US": "Ponytail"
+          }
+        },
+        "asset": "hair/ponytail.glb"
+      },
+      {
+        "id": "bob",
+        "name": {
+          "locales": {
+            "pt-BR": "Chanel",
+            "en-US": "Bob"
+          }
+        },
+        "asset": "hair/bob.glb"
+      },
+      {
+        "id": "afro",
+        "name": {
+          "locales": {
+            "pt-BR": "Black power",
+            "en-US": "Afro"
+          }
+        },
+        "asset": "hair/afro_female.glb"
+      },
+      {
+        "id": "braids",
+        "name": {
+          "locales": {
+            "pt-BR": "Tranças",
+            "en-US": "Braids"
+          }
+        },
+        "asset": "hair/braids.glb"
       }
     ],
     "hairColor": [
@@ -722,6 +1096,56 @@
           }
         },
         "color": "#d9d6cf"
+      },
+      {
+        "id": "light_brown",
+        "name": {
+          "locales": {
+            "pt-BR": "Castanho claro",
+            "en-US": "Light brown"
+          }
+        },
+        "color": "#8a5e36"
+      },
+      {
+        "id": "auburn",
+        "name": {
+          "locales": {
+            "pt-BR": "Acobreado",
+            "en-US": "Auburn"
+          }
+        },
+        "color": "#b5562a"
+      },
+      {
+        "id": "platinum",
+        "name": {
+          "locales": {
+            "pt-BR": "Platinado",
+            "en-US": "Platinum"
+          }
+        },
+        "color": "#efe3bd"
+      },
+      {
+        "id": "blue",
+        "name": {
+          "locales": {
+            "pt-BR": "Azul",
+            "en-US": "Blue"
+          }
+        },
+        "color": "#2f5fb8"
+      },
+      {
+        "id": "pink",
+        "name": {
+          "locales": {
+            "pt-BR": "Rosa",
+            "en-US": "Pink"
+          }
+        },
+        "color": "#d8679c"
       }
     ],
     "skin": [
@@ -851,6 +1275,81 @@
           "chinWidth": -0.3,
           "cheeks": -0.6
         }
+      },
+      {
+        "id": "angular",
+        "name": {
+          "locales": {
+            "pt-BR": "Angular",
+            "en-US": "Angular"
+          }
+        },
+        "params": {
+          "jaw": 0.6,
+          "chin": 0.5,
+          "chinWidth": -0.5,
+          "cheeks": -0.8
+        }
+      },
+      {
+        "id": "wide",
+        "name": {
+          "locales": {
+            "pt-BR": "Largo",
+            "en-US": "Wide"
+          }
+        },
+        "params": {
+          "jaw": 0.7,
+          "chin": -0.4,
+          "chinWidth": 0.7,
+          "cheeks": 0.6
+        }
+      },
+      {
+        "id": "narrow",
+        "name": {
+          "locales": {
+            "pt-BR": "Estreito",
+            "en-US": "Narrow"
+          }
+        },
+        "params": {
+          "jaw": -0.9,
+          "chin": 0.3,
+          "chinWidth": -0.8,
+          "cheeks": -0.4
+        }
+      },
+      {
+        "id": "soft",
+        "name": {
+          "locales": {
+            "pt-BR": "Suave",
+            "en-US": "Soft"
+          }
+        },
+        "params": {
+          "jaw": -0.3,
+          "chin": -0.4,
+          "chinWidth": 0.2,
+          "cheeks": 0.8
+        }
+      },
+      {
+        "id": "strong_chin",
+        "name": {
+          "locales": {
+            "pt-BR": "Queixo forte",
+            "en-US": "Strong chin"
+          }
+        },
+        "params": {
+          "jaw": 0.4,
+          "chin": 0.6,
+          "chinWidth": 0.9,
+          "cheeks": 0
+        }
       }
     ],
     "nose": [
@@ -923,6 +1422,76 @@
           "length": 1,
           "bridge": 0.3
         }
+      },
+      {
+        "id": "short",
+        "name": {
+          "locales": {
+            "pt-BR": "Curto",
+            "en-US": "Short"
+          }
+        },
+        "params": {
+          "width": 0.2,
+          "length": -1,
+          "bridge": 0
+        }
+      },
+      {
+        "id": "hooked",
+        "name": {
+          "locales": {
+            "pt-BR": "Adunco",
+            "en-US": "Hooked"
+          }
+        },
+        "params": {
+          "width": 0.3,
+          "length": 0.6,
+          "bridge": 1
+        }
+      },
+      {
+        "id": "roman",
+        "name": {
+          "locales": {
+            "pt-BR": "Romano",
+            "en-US": "Roman"
+          }
+        },
+        "params": {
+          "width": 0,
+          "length": 0.8,
+          "bridge": 0.8
+        }
+      },
+      {
+        "id": "flat",
+        "name": {
+          "locales": {
+            "pt-BR": "Achatado",
+            "en-US": "Flat"
+          }
+        },
+        "params": {
+          "width": 0.9,
+          "length": -0.8,
+          "bridge": -1
+        }
+      },
+      {
+        "id": "petite",
+        "name": {
+          "locales": {
+            "pt-BR": "Delicado",
+            "en-US": "Petite"
+          }
+        },
+        "params": {
+          "width": -0.8,
+          "length": -0.6,
+          "bridge": -0.3
+        }
       }
     ],
     "mouth": [
@@ -963,6 +1532,45 @@
         "params": {
           "width": -0.8,
           "thickness": -0.4
+        }
+      },
+      {
+        "id": "wide",
+        "name": {
+          "locales": {
+            "pt-BR": "Larga",
+            "en-US": "Wide"
+          }
+        },
+        "params": {
+          "width": 1,
+          "thickness": 0
+        }
+      },
+      {
+        "id": "thin",
+        "name": {
+          "locales": {
+            "pt-BR": "Fina",
+            "en-US": "Thin"
+          }
+        },
+        "params": {
+          "width": 0,
+          "thickness": -0.9
+        }
+      },
+      {
+        "id": "pouty",
+        "name": {
+          "locales": {
+            "pt-BR": "Volumosa",
+            "en-US": "Pouty"
+          }
+        },
+        "params": {
+          "width": -0.4,
+          "thickness": 1
         }
       }
     ],
@@ -1106,6 +1714,66 @@
         },
         "params": {
           "size": -0.5
+        }
+      },
+      {
+        "id": "medium",
+        "name": {
+          "locales": {
+            "pt-BR": "Médio-cheio",
+            "en-US": "Medium"
+          }
+        },
+        "params": {
+          "size": 0.25
+        }
+      },
+      {
+        "id": "ample",
+        "name": {
+          "locales": {
+            "pt-BR": "Farto",
+            "en-US": "Ample"
+          }
+        },
+        "params": {
+          "size": 1.3
+        }
+      },
+      {
+        "id": "voluptuous",
+        "name": {
+          "locales": {
+            "pt-BR": "Voluptuoso",
+            "en-US": "Voluptuous"
+          }
+        },
+        "params": {
+          "size": 1.6
+        }
+      },
+      {
+        "id": "athletic",
+        "name": {
+          "locales": {
+            "pt-BR": "Atlético",
+            "en-US": "Athletic"
+          }
+        },
+        "params": {
+          "size": -0.25
+        }
+      },
+      {
+        "id": "slender",
+        "name": {
+          "locales": {
+            "pt-BR": "Esguio",
+            "en-US": "Slender"
+          }
+        },
+        "params": {
+          "size": -1.3
         }
       }
     ],

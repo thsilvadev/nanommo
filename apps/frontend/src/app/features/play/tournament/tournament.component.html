@@ -102,11 +102,22 @@
           </aside>
         </section>
       }
-      <!-- During the fight the wagers fill the left side; opening the left team-roster folds them away. The result stays centred. -->
-      @if (!preBattle(match) && (ledger().length > 0 || !expandedTeams.has(match.sideA))) {
-        <aside class="match wagers-panel" [class.result-center]="ledger().length > 0" [class.tall]="ledger().length === 0" [attr.aria-label]="locale.t('Tournament wagers')">
+      <!-- The result stays centred, open. During the fight the wagers are a tab at the bottom left (folded when the match
+           opens): opened, they fill the left side and fold team A's roster, and opening that roster folds them. -->
+      @if (!preBattle(match) && ledger().length > 0) {
+        <aside class="match wagers-panel result-center" [attr.aria-label]="locale.t('Tournament wagers')">
           <ng-container *ngTemplateOutlet="wagerBody; context: {$implicit: match}" />
         </aside>
+      } @else if (!preBattle(match)) {
+        <div class="wagers-dock" [class.open]="wagersOpen">
+          @if (wagersOpen) {
+            <aside id="wagers-panel" class="match wagers-panel tall" [attr.aria-label]="locale.t('Tournament wagers')">
+              <ng-container *ngTemplateOutlet="wagerBody; context: {$implicit: match}" />
+            </aside>
+          }
+          <button type="button" class="team-tab wagers-toggle" aria-controls="wagers-panel" [attr.aria-expanded]="wagersOpen"
+            (click)="toggleWagers()">{{locale.t('Wagers')}} <span aria-hidden="true">{{wagersOpen ? '▽' : '△'}}</span></button>
+        </div>
       }
       <ng-template #wagerBody let-match>
         <h3>{{locale.t('Wagers')}}</h3>

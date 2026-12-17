@@ -49,14 +49,19 @@ assert.deepEqual(heightAttributeAdjustment(2), { str: -1, luk: 1 });
 assert.deepEqual(heightAttributeAdjustment(3), { str: 1, luk: -1 });
 assert.deepEqual(heightAttributeAdjustment(4), { str: 2, luk: -2 });
 
-assert.equal(MAX_APPEARANCE_OPTIONS, 8);
+assert.equal(MAX_APPEARANCE_OPTIONS, 16);
 assert.deepEqual([...APPEARANCE_TRAITS], ['hair', 'hairColor', 'skin', 'face', 'nose', 'mouth', 'mouthDetails', 'chest', 'facialHair', 'piercing', 'tattoo']);
 for (const sex of ['male', 'female']) {
   assert.equal(catalog[sex].mouthDetails.length, 8, `${sex} has eight mouth details`);
-  assert.equal(catalog[sex].mouth.length, 3, `${sex} has three mouth shapes`);
+  assert.equal(catalog[sex].mouth.length, 6, `${sex} has six mouth shapes`);
+  for (const [trait, count] of [['hair', 8], ['hairColor', 10], ['face', 10], ['nose', 10], ['chest', 10]]) {
+    assert.equal(catalog[sex][trait].length, count, `${sex} has ${count} ${trait} options`);
+  }
   for (const option of catalog[sex].mouth) for (const key of ['width', 'thickness']) assert.equal(typeof option.params?.[key], 'number', `${sex}.mouth.${option.id}.${key}`);
   assert.ok(catalog[sex].mouth.every((option) => !option.asset), `${sex} mouth shapes are geometry only`);
-  assert.equal(catalog[sex].face.length, 5, `${sex} has five face shapes`);
+  for (const option of catalog[sex].hair.filter((o) => o.asset)) {
+    assert.ok(fs.existsSync(path.join(root, 'apps/frontend/public/assets/character', option.asset)), `${sex} hair ${option.id}: ${option.asset} exists`);
+  }
   for (const option of catalog[sex].face) for (const key of ['jaw', 'chin', 'chinWidth', 'cheeks']) assert.equal(typeof option.params?.[key], 'number', `${sex}.face.${option.id}.${key}`);
 }
 
@@ -166,7 +171,7 @@ assert.ok(brokenCatalog((c) => { delete c.female; }).length > 0, 'missing sex');
 assert.ok(brokenCatalog((c) => { delete c.male.nose; }).length > 0, 'missing trait');
 assert.ok(brokenCatalog((c) => { c.male.wings = []; }).length > 0, 'unknown trait');
 assert.ok(brokenCatalog((c) => { c.male.hair = []; }).length > 0, 'empty list');
-assert.ok(brokenCatalog((c) => { for (let i = c.male.mouthDetails.length; i <= MAX_APPEARANCE_OPTIONS; i++) c.male.mouthDetails.push({ ...c.male.mouthDetails[0], id: `extra${i}` }); }).length > 0, 'more than eight options');
+assert.ok(brokenCatalog((c) => { for (let i = c.male.mouthDetails.length; i <= MAX_APPEARANCE_OPTIONS; i++) c.male.mouthDetails.push({ ...c.male.mouthDetails[0], id: `extra${i}` }); }).length > 0, 'more than sixteen options');
 assert.ok(brokenCatalog((c) => { c.male.skin[1].id = c.male.skin[0].id; }).length > 0, 'duplicate id');
 assert.ok(brokenCatalog((c) => { delete c.female.mouth[0].name.locales['pt-BR']; }).length > 0, 'missing pt name');
 assert.ok(brokenCatalog((c) => { c.male.skin[0].color = 'red'; }).length > 0, 'invalid colour');

@@ -1,0 +1,406 @@
+#!/usr/bin/env node
+/**
+ * Skill icons: writes apps/frontend/assets/ui/skill-icons/<skillId>.svg (128 x 128).
+ *
+ * Look: a full-bleed background in one strong colour per skill (bright in the middle, deep at the corners), a large
+ * motif filling most of the square with a thick dark outline and warm highlights. Every skill gets its own dominant
+ * colour and silhouette so icons tell apart at 16-24 px (arena timers, gambit rows). Active skills wear a thin gilded
+ * frame; passive skills (kind 'passive' in skill_trees.json) only a 2 px black outline.
+ *
+ * Run: node tools/skill-icons/build.mjs [--out <dir>]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const catalog = JSON.parse(fs.readFileSync(path.resolve(here, '../../skill_trees.json'), 'utf8'));
+const PASSIVE = new Set();
+(function walk(node) {
+  if (Array.isArray(node)) return node.forEach(walk);
+  if (!node || typeof node !== 'object') return;
+  if (node.kind === 'passive' && typeof node.id === 'string') PASSIVE.add(node.id);
+  Object.values(node).forEach(walk);
+})([catalog.trees, catalog.monsterSkills]);
+const outArg = process.argv.indexOf('--out');
+const OUT = outArg > 0 ? path.resolve(process.argv[outArg + 1]) : path.resolve(here, '../../apps/frontend/assets/ui/skill-icons');
+
+/** Outline colour and widths: drawn under the fill (paint-order), so half of it shows outside the shape. */
+const INK = '#160a06';
+const O = `stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"`;
+const O_THIN = `stroke="${INK}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"`;
+
+let defs = [];
+let uid = 0;
+/** A linear gradient (top-left light to bottom-right dark by default); returns `url(#id)`. */
+function lg(stops, x1 = 0, y1 = 0, x2 = 1, y2 = 1) {
+  const id = `g${uid++}`;
+  defs.push(`<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`);
+  return `url(#${id})`;
+}
+/** A radial gradient; colours fade to transparent when the last stop is 'none'. */
+function rg(stops, cx = 0.5, cy = 0.5, r = 0.5) {
+  const id = `g${uid++}`;
+  // 'none' fades the previous colour out (fading to transparent black would grey the halo on the way).
+  defs.push(`<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map((c, i) => c === 'none'
+    ? `<stop offset="${i / (stops.length - 1)}" stop-color="${stops[i - 1]}" stop-opacity="0"/>`
+    : `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</radialGradient>`);
+  return `url(#${id})`;
+}
+
+/** Background: bright core, the skill's colour, deep corners. */
+const bg = (core, mid, edge, cx = 0.5, cy = 0.45) => `<rect width="128" height="128" fill="${rg([core, mid, edge], cx, cy, 0.78)}"/>`;
+/** A soft glow behind the motif. */
+const glow = (color, x = 64, y = 64, r = 48, opacity = 0.85) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${rg([color, 'none'])}" opacity="${opacity}"/>`;
+/** Rays from a point. */
+function rays(x, y, n, inner, outer, color, width = 5, opacity = 0.7, offset = 0) {
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const a = offset + (i / n) * Math.PI * 2;
+    s += `<path d="M${(x + Math.cos(a) * inner).toFixed(1)} ${(y + Math.sin(a) * inner).toFixed(1)}L${(x + Math.cos(a) * outer).toFixed(1)} ${(y + Math.sin(a) * outer).toFixed(1)}"/>`;
+  }
+  return `<g stroke="${color}" stroke-width="${width}" stroke-linecap="round" opacity="${opacity}">${s}</g>`;
+}
+/** Sparkle: a four-pointed star. */
+const spark = (x, y, r, color = '#fffbe6') => `<path d="M${x} ${y - r}Q${x + r * 0.16} ${y - r * 0.16} ${x + r} ${y}Q${x + r * 0.16} ${y + r * 0.16} ${x} ${y + r}Q${x - r * 0.16} ${y + r * 0.16} ${x - r} ${y}Q${x - r * 0.16} ${y - r * 0.16} ${x} ${y - r}Z" fill="${color}"/>`;
+/** Rim over everything: filled in by render() per kind (see ACTIVE_RIM / PASSIVE_RIM). */
+const rim = '<!--rim-->';
+/** Active skills: a thin gilded frame. */
+const ACTIVE_RIM = '<rect x="1.5" y="1.5" width="125" height="125" rx="9" fill="none" stroke="#000" stroke-opacity=".8" stroke-width="3"/>'
+  + '<rect x="4.5" y="4.5" width="119" height="119" rx="7" fill="none" stroke="#f0c45a" stroke-width="3"/>'
+  + '<rect x="6.5" y="6.5" width="115" height="115" rx="6" fill="none" stroke="#fff3c4" stroke-opacity=".45" stroke-width="1"/>';
+/** Passive skills: no frame, only a 2 px black outline (contract: apps/api/test/passive-skill-icons.test.js). */
+const PASSIVE_RIM = '<rect x="1" y="1" width="126" height="126" rx="9" fill="none" stroke="#000" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+
+// ---- Shapes (drawn upright around (64, 64); place them with transform) -------------------------------------------
+
+/** A sword pointing up, ~104 tall. */
+function sword({ blade = ['#ffffff', '#c9d6e6', '#6d7d94'], guard = ['#ffe69a', '#d48a1e'], grip = '#6b3a1c', long = 0 } = {}) {
+  const b = lg(blade, 0, 0, 1, 0), g = lg(guard, 0, 0, 0, 1);
+  return `<path d="M64 ${8 - long}L74 ${22 - long}L73 80H55L54 ${22 - long}Z" fill="${b}" ${O}/>`
+    + `<path d="M64 ${16 - long}V76" stroke="#ffffff" stroke-opacity=".75" stroke-width="2.5"/>`
+    + `<rect x="58" y="88" width="12" height="22" rx="3" fill="${grip}" ${O_THIN}/>`
+    + `<path d="M36 80H92Q96 86 92 92H36Q32 86 36 80Z" fill="${g}" ${O_THIN}/>`
+    + `<circle cx="64" cy="115" r="7" fill="${g}" ${O_THIN}/>`;
+}
+/** A dagger pointing up, ~80 tall. */
+function dagger({ blade = ['#ffffff', '#bfe9ff', '#5d7fa6'], guard = ['#f6d2ff', '#9a3fd1'] } = {}) {
+  const b = lg(blade, 0, 0, 1, 0), g = lg(guard, 0, 0, 0, 1);
+  return `<path d="M64 18Q76 40 72 76H56Q52 40 64 18Z" fill="${b}" ${O}/>`
+    + `<path d="M64 26Q68 46 66 72" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.5"/>`
+    + `<rect x="59" y="82" width="10" height="18" rx="3" fill="#3b2140" ${O_THIN}/>`
+    + `<path d="M44 76H84Q88 80 84 84H44Q40 80 44 76Z" fill="${g}" ${O_THIN}/>`
+    + `<circle cx="64" cy="104" r="6" fill="${g}" ${O_THIN}/>`;
+}
+/** An arrow pointing up, ~110 long. */
+function arrow({ head = ['#ffffff', '#b8c4d4', '#56657a'], shaft = '#a9692e', fletch = ['#ff7b6b', '#b51f2a'] } = {}) {
+  const h = lg(head, 0, 0, 1, 0), f = lg(fletch, 0, 0, 0, 1);
+  return `<rect x="60" y="30" width="8" height="76" rx="3" fill="${shaft}" ${O_THIN}/>`
+    + `<path d="M64 6L80 36L64 30L48 36Z" fill="${h}" ${O}/>`
+    + `<path d="M60 92L46 104L46 120L60 108Z M68 92L82 104L82 120L68 108Z" fill="${f}" ${O_THIN}/>`;
+}
+/** A heater shield. */
+function shield(face, rimC = ['#ffe9a8', '#c27a1c'], emblem = '') {
+  return `<path d="M64 12L106 24C106 70 92 98 64 116C36 98 22 70 22 24Z" fill="${lg(rimC)}" ${O}/>`
+    + `<path d="M64 22L96 31C96 68 86 90 64 104C42 90 32 68 32 31Z" fill="${face}"/>`
+    + emblem
+    + `<path d="M40 34Q64 27 88 34" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>`;
+}
+/** A flame, base at y≈112, ~100 tall. */
+function flame(outer = ['#fff27a', '#ff8a1e', '#d9260f'], inner = ['#ffffff', '#ffe36b']) {
+  return `<path d="M64 10C80 32 102 46 98 78C96 102 80 114 64 114C46 114 30 102 30 80C30 62 42 54 44 38C52 48 54 56 58 60C58 42 56 28 64 10Z" fill="${lg(outer, 0.5, 0, 0.5, 1)}" ${O}/>`
+    + `<path d="M64 52C72 64 82 72 80 88C78 100 72 106 64 106C55 106 48 99 48 89C48 79 56 74 58 66C60 70 62 72 63 74C63 66 62 60 64 52Z" fill="${lg(inner, 0.5, 0, 0.5, 1)}"/>`;
+}
+/** A clenched fist seen from the front. */
+function fist(skin = ['#ffd6a8', '#d98a52'], cuff = '') {
+  const s = lg(skin);
+  return (cuff ? `<path d="M40 96H88L92 124H36Z" fill="${cuff}" ${O}/>` : '')
+    + `<rect x="34" y="44" width="62" height="56" rx="16" fill="${s}" ${O}/>`
+    + [36, 51, 66, 81].map((x) => `<rect x="${x}" y="34" width="15" height="34" rx="7.5" fill="${s}" ${O_THIN}/>`).join('')
+    + `<path d="M30 70Q30 60 42 62L74 70Q82 74 76 82L44 84Q30 84 30 70Z" fill="${s}" ${O_THIN}/>`
+    + `<path d="M40 40V52M55 40V52M70 40V52M85 40V52" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/>`;
+}
+/** A crystal shard pointing up. */
+function shard(fill, light = '#ffffff') {
+  return `<path d="M64 8L86 42L74 116H54L42 42Z" fill="${fill}" ${O}/>`
+    + `<path d="M64 8L64 116M42 42H86" stroke="${light}" stroke-opacity=".55" stroke-width="2.5"/>`
+    + `<path d="M64 8L42 42L54 116L64 42Z" fill="${light}" opacity=".35"/>`;
+}
+/** A heart. */
+const heart = (fill) => `<path d="M64 108C30 84 18 64 22 46C26 28 50 24 64 42C78 24 102 28 106 46C110 64 98 84 64 108Z" fill="${fill}" ${O}/>`;
+
+// ---- The icons ----------------------------------------------------------------------------------------------------
+
+const ICONS = {
+  /** Sword passive: bleed. Crimson, blade dripping. */
+  swordsmanship: () => bg('#ff5a5a', '#b3121f', '#2a0208')
+    + glow('#ffb0a0', 64, 60, 52, 0.55)
+    + `<g transform="rotate(35 64 64)">${sword({ blade: ['#ffffff', '#dbe3ee', '#7a8799'] })}</g>`
+    + `<path d="M84 30Q90 44 84 50Q78 44 84 30Z M94 52Q99 63 94 68Q89 63 94 52Z M78 60Q82 69 78 73Q74 69 78 60Z" fill="#c8001a" ${O_THIN}/>`
+    + `<path d="M83 38Q84 43 82 45" stroke="#ff9aa0" stroke-width="2" fill="none"/>`
+    + rim,
+  /** Sword active: a downward strike with an impact burst. Hot orange. */
+  power_strike: () => bg('#ffe066', '#ff7a00', '#4a1300', 0.5, 0.7)
+    + rays(64, 96, 12, 18, 58, '#fff6b0', 6, 0.8)
+    + glow('#ffffff', 64, 96, 30, 0.9)
+    + `<g transform="translate(64 60) scale(.86) rotate(180) translate(-64 -64)">${sword({ blade: ['#ffffff', '#e8eef7', '#8091a8'], guard: ['#ffffff', '#ffb020'] })}</g>`
+    + spark(30, 34, 10) + spark(100, 46, 8)
+    + rim,
+  /** Greatsword passive: +STR. A huge clenched fist, deep red-brown with a war-paint glow. */
+  brutality: () => bg('#ff8a3d', '#a3260c', '#240600')
+    + glow('#ffd07a', 64, 66, 54, 0.6)
+    + fist(['#ffcc99', '#c46a35'], lg(['#6d3315', '#331405']))
+    + `<path d="M48 58l6 10M70 56l-4 12" stroke="#8a1205" stroke-width="3" stroke-linecap="round" opacity=".7"/>`
+    + rays(64, 64, 8, 54, 64, '#fff0b0', 4, 0.6, 0.39)
+    + rim,
+  /** Greatsword AoE: a wide circular swing. Steel cyan swoosh on amber. */
+  heavy_swing: () => bg('#ffd166', '#d9730d', '#3a1400')
+    + `<path d="M18 74A48 48 0 1 1 64 112" fill="none" stroke="${lg(['#ffffff', '#7ff3ff'], 0, 0, 1, 1)}" stroke-width="12" stroke-linecap="round" opacity=".95"/>`
+    + `<path d="M18 74A48 48 0 1 1 64 112" fill="none" stroke="#0b6f8a" stroke-width="3" opacity=".6"/>`
+    + `<g transform="rotate(-50 64 64) scale(.92) translate(5 6)">${sword({ blade: ['#ffffff', '#cfe0f0', '#5f7590'], guard: ['#ffe9a8', '#a9601a'], long: 6 })}</g>`
+    + `<path d="M10 70l10 10M12 84l8-4" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`
+    + rim,
+  /** Dagger passive: an extra hit. Two crossed daggers, violet. */
+  double_strike: () => bg('#d48bff', '#6a1fb8', '#16042e')
+    + glow('#ffe0ff', 64, 62, 46, 0.7)
+    + `<g transform="rotate(-32 64 64) translate(-4 0)">${dagger()}</g>`
+    + `<g transform="rotate(32 64 64) translate(4 0)">${dagger({ guard: ['#fff3b0', '#d48a1e'] })}</g>`
+    + `<path d="M18 28L40 50M110 28L88 50" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/>`
+    + rim,
+  /** Dagger active: a blink with after-images. Magenta to deep purple, cyan streaks. */
+  blinkstrike: () => bg('#ff6bd6', '#9b1a8a', '#1b0330', 0.65, 0.4)
+    + `<g opacity=".28" transform="translate(-34 22) rotate(45 64 64)">${dagger({ blade: ['#9ff', '#9ff', '#9ff'], guard: ['#9ff', '#9ff'] })}</g>`
+    + `<g opacity=".5" transform="translate(-17 11) rotate(45 64 64)">${dagger({ blade: ['#bff', '#bff', '#bff'], guard: ['#bff', '#bff'] })}</g>`
+    + `<path d="M8 104L46 66M14 118L56 78M4 88L34 60" stroke="#7ff7ff" stroke-width="4" stroke-linecap="round" opacity=".85"/>`
+    + `<g transform="translate(6 -4) rotate(45 64 64)">${dagger({ blade: ['#ffffff', '#c8fbff', '#3fa6c8'], guard: ['#fff', '#20c4e8'] })}</g>`
+    + spark(98, 26, 12, '#ffffff')
+    + rim,
+  /** Bow passive: focus. An eye in a crosshair, emerald. */
+  fearless_focus: () => bg('#7dffa8', '#0f9a4c', '#02260f')
+    + `<circle cx="64" cy="64" r="44" fill="none" stroke="${INK}" stroke-width="9"/><circle cx="64" cy="64" r="44" fill="none" stroke="#e8fff0" stroke-width="4"/>`
+    + `<path d="M64 8V30M64 98V120M8 64H30M98 64H120" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><path d="M64 10V30M64 98V118M10 64H30M98 64H118" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`
+    + `<path d="M28 64Q64 30 100 64Q64 98 28 64Z" fill="#fffbe8" ${O}/>`
+    + `<circle cx="64" cy="64" r="15" fill="${rg(['#ffe27a', '#e07b00', '#6a2a00'])}" stroke="${INK}" stroke-width="3"/><circle cx="64" cy="64" r="6" fill="${INK}"/><circle cx="59" cy="59" r="3.5" fill="#fff"/>`
+    + rim,
+  /** Bow active: a blasting arrow with a shock ring. Lime on dark olive. */
+  violent_shot: () => bg('#e9ff5a', '#6fae00', '#142400', 0.62, 0.38)
+    + `<ellipse cx="86" cy="42" rx="30" ry="12" transform="rotate(-45 86 42)" fill="none" stroke="#fff" stroke-width="5" opacity=".85"/>`
+    + `<ellipse cx="72" cy="56" rx="22" ry="8" transform="rotate(-45 72 56)" fill="none" stroke="#fffbd0" stroke-width="3.5" opacity=".7"/>`
+    + `<path d="M14 98L40 72M20 114L52 82M8 84L28 66" stroke="#fffde0" stroke-width="4" stroke-linecap="round" opacity=".8"/>`
+    + `<g transform="rotate(45 64 64) translate(0 -6)">${arrow({ fletch: ['#ffe14a', '#d96a00'] })}</g>`
+    + rim,
+  /** Staff: fire ball. An orange comet over a deep night blue (tells apart from Fire Blast). */
+  fire_ball: () => bg('#3d6bff', '#152a8c', '#040a26', 0.7, 0.3)
+    + `<path d="M84 44C58 50 30 74 12 116C34 92 52 84 70 80C62 92 58 104 58 116C70 96 84 84 98 72Z" fill="${lg(['#ffe680', '#ff6a00', '#d91c00'], 1, 0, 0, 1)}" opacity=".95"/>`
+    + glow('#fff1a0', 84, 48, 34, 0.9)
+    + `<circle cx="84" cy="46" r="22" fill="${rg(['#ffffff', '#ffe066', '#ff7a00', '#c21800'], 0.42, 0.4, 0.6)}" ${O}/>`
+    + `<path d="M74 38Q80 30 90 32" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>`
+    + spark(30, 30, 7, '#cfe0ff') + spark(108, 104, 6, '#cfe0ff')
+    + rim,
+  /** Staff: fire blast (area). A big explosion, yellow core on red. */
+  fire_blast: () => bg('#ffef6b', '#ff3d00', '#3d0000')
+    + `<path d="M64 6L74 34L100 14L94 44L124 42L100 62L122 84L92 82L96 112L72 92L64 122L54 92L30 112L34 82L6 84L28 62L4 42L34 44L28 14L54 34Z" fill="${rg(['#ffffff', '#ffe14d', '#ff7a00', '#c81400'], 0.5, 0.5, 0.55)}" ${O}/>`
+    + `<circle cx="64" cy="64" r="20" fill="#fffbe0"/>`
+    + glow('#ffffff', 64, 64, 30, 0.9)
+    + rim,
+  /** Rod: heal. A golden beam on a glowing heart, warm cream-gold. */
+  light_of_heaven: () => bg('#fff7c2', '#f0b31a', '#5a3200', 0.5, 0.2)
+    + `<path d="M40 0H88L78 128H50Z" fill="${lg(['#ffffff', '#fff3a8'], 0, 0, 0, 1)}" opacity=".65"/>`
+    + rays(64, 70, 14, 40, 60, '#fffbe0', 4, 0.8)
+    + heart(lg(['#ffd3d9', '#ff4f78', '#b8103f']))
+    + `<path d="M58 54h12v-12h12v12h12v12h-12v12h-12v-12h-12z" transform="translate(-12 6) scale(.9) translate(6 2)" fill="#fff" ${O_THIN}/>`
+    + spark(26, 30, 8) + spark(102, 24, 10)
+    + rim,
+  /** Rod: holy damage. Swirling wisps of light, turquoise. */
+  wisp_flow: () => bg('#8affef', '#0aa6a0', '#012a2e')
+    + `<path d="M20 98C30 60 70 92 64 60C58 30 96 36 104 22" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round"/>`
+    + `<path d="M20 98C30 60 70 92 64 60C58 30 96 36 104 22" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>`
+    + `<path d="M26 112C46 92 78 112 92 84" fill="none" stroke="#dffff9" stroke-width="5" stroke-linecap="round" opacity=".8"/>`
+    + glow('#ffffff', 104, 22, 22, 1) + `<circle cx="104" cy="22" r="9" fill="#fff" ${O_THIN}/>`
+    + glow('#fffbd0', 64, 60, 20, 0.9) + `<circle cx="64" cy="60" r="7" fill="#fffde8" ${O_THIN}/>`
+    + glow('#ffffff', 20, 98, 18, 0.9) + `<circle cx="20" cy="98" r="6" fill="#fff" ${O_THIN}/>`
+    + spark(40, 34, 8) + spark(96, 96, 7)
+    + rim,
+  /** Shield passive: stun on block. A blue shield with impact stars. */
+  shield_bash: () => bg('#6fc3ff', '#1464d1', '#03163d')
+    + rays(64, 64, 10, 50, 62, '#e0f4ff', 4, 0.7)
+    + shield(lg(['#4aa8ff', '#0d3f9e']), ['#f2f6ff', '#7a8aa6'], `<path d="M64 36L70 56L90 56L74 68L80 88L64 76L48 88L54 68L38 56L58 56Z" fill="#ffe14a" ${O_THIN}/>`)
+    + spark(104, 22, 10, '#fff36b') + spark(22, 104, 8, '#fff36b')
+    + rim,
+  /** Shield active: +DEF shout. A war horn with sound waves, bronze on crimson. */
+  war_cry: () => bg('#ff8f6b', '#b8240f', '#2e0500', 0.35, 0.5)
+    + `<path d="M84 34A34 34 0 0 1 84 94M96 24A48 48 0 0 1 96 104M108 16A60 60 0 0 1 108 112" fill="none" stroke="#fff4d6" stroke-width="5" stroke-linecap="round" opacity=".85"/>`
+    + `<path d="M14 92C20 60 44 44 74 40L82 40L82 88L74 88C54 86 34 92 24 104Q14 106 14 92Z" fill="${lg(['#ffe9b0', '#d9952e', '#7a4610'])}" ${O}/>`
+    + `<ellipse cx="80" cy="64" rx="8" ry="25" fill="${lg(['#fff7d6', '#c47d1c'])}" ${O_THIN}/>`
+    + `<path d="M36 56L40 84M54 46L56 86" stroke="#6b3a10" stroke-width="4" stroke-linecap="round"/>`
+    + `<path d="M24 76Q40 54 70 48" stroke="#fff" stroke-opacity=".6" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    + rim,
+  /** Rune passive: SP refund. A rune stone in a ring of returning arrows, indigo and cyan. */
+  arcane_dynamo: () => bg('#7f8bff', '#2a2ab8', '#070630')
+    + `<path d="M64 16A48 48 0 0 1 110 52" fill="none" stroke="#7ff4ff" stroke-width="7" stroke-linecap="round"/><path d="M112 40L112 58L96 52Z" fill="#7ff4ff"/>`
+    + `<path d="M64 112A48 48 0 0 1 18 76" fill="none" stroke="#7ff4ff" stroke-width="7" stroke-linecap="round"/><path d="M16 88L16 70L32 76Z" fill="#7ff4ff"/>`
+    + glow('#bff8ff', 64, 64, 40, 0.75)
+    + `<path d="M64 26L92 44L88 92L64 104L40 92L36 44Z" fill="${lg(['#c9ccdd', '#6c708a', '#2e3146'])}" ${O}/>`
+    + `<path d="M64 42V88M52 52L76 64M76 52L52 76" stroke="#7ff4ff" stroke-width="5" stroke-linecap="round"/>`
+    + rim,
+  /** Rune active: absorbs magic. A glowing dome bubble, violet and pink. */
+  magic_barrier: () => bg('#ff8bf0', '#8a27d6', '#1a0436', 0.5, 0.75)
+    + `<circle cx="64" cy="66" r="48" fill="${rg(['#ffffff', '#ffb8f6', '#b04ce8', '#4b0b8a'], 0.38, 0.32, 0.7)}" fill-opacity=".55" ${O}/>`
+    + `<path d="M64 18L105 42V90L64 114L23 90V42Z" fill="none" stroke="#ffe8ff" stroke-width="3" opacity=".7"/>`
+    + `<path d="M64 18V114M23 42L105 90M105 42L23 90" stroke="#ffe8ff" stroke-width="2" opacity=".4"/>`
+    + `<path d="M34 46Q46 26 70 24" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/>`
+    + spark(98, 30, 9) + spark(36, 98, 7)
+    + rim,
+
+  /** Legacy (no longer learnable): a stoppered vial of essence, muted amber. */
+  stored_essence: () => bg('#e8c98a', '#8a6a3a', '#1e1408')
+    + glow('#fff0c0', 64, 76, 40, 0.7)
+    + `<path d="M52 18H76V44C96 52 102 74 94 92C86 112 42 112 34 92C26 74 32 52 52 44Z" fill="${lg(['#ffffff', '#e8f0f4', '#8aa0ac'])}" fill-opacity=".9" ${O}/>`
+    + `<path d="M36 80C44 72 84 72 92 80C92 104 36 104 36 80Z" fill="${lg(['#ffe9a0', '#e0a020', '#8a5000'], 0, 0, 0, 1)}"/>`
+    + `<rect x="48" y="10" width="32" height="14" rx="4" fill="#8a5a2e" ${O_THIN}/>`
+    + `<path d="M44 58Q48 50 56 48" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    + spark(64, 84, 8)
+    + rim,
+
+  // ---- Monster skills ----
+  /** Enraged Strike: three claw slashes, red on black. */
+  monster_skill_massive_damage: () => bg('#5a0a0a', '#200304', '#050000')
+    + glow('#ff2a1a', 64, 64, 56, 0.7)
+    + [-22, 0, 22].map((dx) => `<path d="M${40 + dx} 14Q${70 + dx} 64 ${52 + dx} 116Q${84 + dx} 62 ${48 + dx} 14Z" fill="${lg(['#ffffff', '#ffb59e', '#ff2a00'], 0, 0, 0, 1)}" ${O}/>`).join('')
+    + rim,
+  /** Regenerate: a leaf with a green cross. */
+  monster_skill_self_heal: () => bg('#b6ff7a', '#2f9e1a', '#062605')
+    + glow('#f4ffd0', 64, 64, 50, 0.7)
+    + `<path d="M24 104C18 54 56 18 108 20C110 72 76 108 24 104Z" fill="${lg(['#d6ff8a', '#4bc42a', '#16620f'])}" ${O}/>`
+    + `<path d="M28 100C50 76 70 56 98 30" stroke="#0c4a08" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    + `<path d="M74 70h12v-12h12v12h12v12h-12v12h-12v-12h-12z" transform="translate(-36 -10)" fill="#ffffff" ${O_THIN}/>`
+    + rim,
+  /** Ground Slam: a fist cracking the ground, ochre earth. */
+  monster_skill_stun: () => bg('#ffc46b', '#a8620f', '#2a1400', 0.5, 0.25)
+    + `<path d="M0 100L34 92L48 104L70 90L96 102L128 94V128H0Z" fill="${lg(['#8a5a2b', '#3d230c'], 0, 0, 0, 1)}" ${O_THIN}/>`
+    + `<path d="M64 98L50 118M64 98L82 122M64 98L30 110M64 98L102 112" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`
+    + `<g transform="translate(0 -8) scale(.86) translate(10 0)">${fist(['#e8c9a0', '#9c6a3a'])}</g>`
+    + spark(22, 30, 10, '#fff36b') + spark(108, 26, 12, '#fff36b') + spark(100, 64, 7, '#fff36b')
+    + rim,
+  /** Ice Bolt: an ice shard, icy blue. */
+  monster_skill_ice_bolt: () => bg('#dff8ff', '#3aa6e8', '#04213f', 0.5, 0.4)
+    + `<path d="M14 118L44 88M28 122L54 96M8 104L36 80" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".85"/>`
+    + `<g transform="rotate(45 64 64) translate(0 -4) scale(.95) translate(3 0)">${shard(lg(['#ffffff', '#9fe6ff', '#2a7fd1']))}</g>`
+    + spark(100, 24, 10) + spark(24, 30, 6)
+    + rim,
+  /** Pickpocket: a coin pouch spilling coins, dark teal and gold. */
+  monster_skill_pickpocket: () => bg('#3fe0c0', '#0a6b66', '#011e20', 0.5, 0.35)
+    + `<path d="M38 50C26 66 24 104 64 110C104 104 102 66 90 50Z" fill="${lg(['#c98a4a', '#7a4416', '#3a1d06'])}" ${O}/>`
+    + `<path d="M44 50Q64 40 84 50L90 40Q64 30 38 40Z" fill="#a86a2e" ${O_THIN}/>`
+    + `<path d="M48 36L56 22L64 32L72 20L80 34" fill="none" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/><path d="M48 36L56 22L64 32L72 20L80 34" fill="none" stroke="#a86a2e" stroke-width="3.5" stroke-linejoin="round"/>`
+    + [[92, 96, 12], [104, 76, 10], [80, 112, 9], [26, 98, 9]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${rg(['#fff6b0', '#ffc21a', '#b06a00'], 0.4, 0.35)}" ${O_THIN}/>`).join('')
+    + `<path d="M50 70Q56 62 64 64" stroke="#e8b070" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    + rim,
+  /** Poison Sting: a stinger dripping green venom on purple. */
+  monster_skill_poison_sting: () => bg('#c06bff', '#5a128f', '#14022a')
+    + `<path d="M98 14C86 30 64 60 44 88L36 82C58 56 84 28 98 14Z" fill="${lg(['#fff6c8', '#e0b04a', '#7a4a10'])}" ${O}/>`
+    + `<path d="M48 84Q40 96 38 104Q34 96 40 82Z" fill="#2a1a0a" ${O_THIN}/>`
+    + `<path d="M38 104Q28 116 34 124Q44 126 44 116Q44 110 38 104Z" fill="#7dff3a" ${O_THIN}/>`
+    + `<path d="M70 66Q62 80 66 88Q74 88 74 78Z M86 46Q80 56 83 62Q90 62 89 54Z" fill="#7dff3a" ${O_THIN}/>`
+    + glow('#b8ff5a', 38, 112, 22, 0.7)
+    + rim,
+  /** Prowess: a golden horned helm, crimson. */
+  monster_skill_prowess: () => bg('#ff6b5a', '#a8101c', '#2a0004')
+    + rays(64, 60, 12, 40, 62, '#ffe0a0', 4, 0.6)
+    + `<path d="M30 56C12 46 10 22 20 10C22 30 32 40 44 44Z M98 56C116 46 118 22 108 10C106 30 96 40 84 44Z" fill="${lg(['#fffbe8', '#e8d6b0', '#8a7350'])}" ${O}/>`
+    + `<path d="M30 64C30 36 98 36 98 64V96L84 104V80H44V104L30 96Z" fill="${lg(['#fff0a0', '#e0a41a', '#7a4a00'])}" ${O}/>`
+    + `<path d="M58 80V112L64 118L70 112V80Z" fill="#c88a14" ${O_THIN}/>`
+    + `<path d="M40 56Q64 42 88 56" stroke="#fff" stroke-opacity=".7" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    + rim,
+  /** Physical Reflection: a sword bouncing off a steel shield, grey with orange sparks. */
+  monster_skill_physical_reflection: () => bg('#e6edf5', '#7a8a9e', '#161d28', 0.4, 0.4)
+    + `<g transform="translate(-14 4) scale(.82) translate(8 6)">${shield(lg(['#cfd8e3', '#5a6b80']), ['#ffffff', '#6d7a8c'])}</g>`
+    + `<g transform="translate(24 -18) rotate(-135 64 64) scale(.62) translate(40 30)">${sword({ blade: ['#ffffff', '#ffd9a0', '#c26a1a'] })}</g>`
+    + `<path d="M96 30L112 18M100 44L120 40M86 22L90 6" stroke="#ff9a2a" stroke-width="5" stroke-linecap="round"/>`
+    + spark(92, 44, 11, '#ffe36b')
+    + rim,
+  /** Magic Reflection: a mirror throwing back a magic bolt, magenta. */
+  monster_skill_magic_reflection: () => bg('#ff7bd0', '#a0157a', '#2a0322', 0.55, 0.45)
+    + `<ellipse cx="54" cy="64" rx="26" ry="38" fill="${lg(['#ffd0f4', '#b96ae0'])}" stroke="${INK}" stroke-width="15"/><ellipse cx="54" cy="64" rx="26" ry="38" fill="${lg(['#e8fbff', '#9ad6ff', '#5a7be0'])}" stroke="#e8c260" stroke-width="7"/>`
+    + `<path d="M42 44Q46 36 56 34" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>`
+    + `<path d="M120 20L72 58L120 96" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M120 20L72 58L120 96" fill="none" stroke="#fff2a0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<path d="M108 88L120 96L108 104" fill="none" stroke="#fff2a0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`
+    + spark(72, 58, 12)
+    + rim,
+  /** Rage: an anger mark over flames, fiery red-orange. */
+  monster_skill_rage: () => bg('#ffb03a', '#e0300a', '#3d0400', 0.5, 0.7)
+    + `<g transform="translate(-6 6)">${flame(['#ffe680', '#ff5a00', '#a01000'], ['#ffd0a0', '#ff8a3a'])}</g>`
+    + `<g transform="translate(74 6) scale(.62)">`
+    + `<path d="M4 10Q28 10 28 34M68 10Q44 10 44 34M4 66Q28 66 28 42M68 66Q44 66 44 42" fill="none" stroke="${INK}" stroke-width="19" stroke-linecap="round"/>`
+    + `<path d="M4 10Q28 10 28 34M68 10Q44 10 44 34M4 66Q28 66 28 42M68 66Q44 66 44 42" fill="none" stroke="#ff1a1a" stroke-width="9" stroke-linecap="round"/></g>`
+    + rim,
+  /** Opening Spear: a spear thrust with a wind trail, sky blue. */
+  monster_skill_opening_spear: () => bg('#bfe8ff', '#2f8fe0', '#04203f', 0.7, 0.3)
+    + `<path d="M8 120L46 82M2 104L34 76M22 126L56 92" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".8"/>`
+    + `<g transform="rotate(45 64 64)"><rect x="60" y="34" width="8" height="92" rx="3" fill="${lg(['#c48a4a', '#6b3a12'], 0, 0, 1, 0)}" ${O_THIN}/><path d="M64 0L78 30L64 42L50 30Z" fill="${lg(['#ffffff', '#c9d6e6', '#5d6d84'], 0, 0, 1, 0)}" ${O}/><path d="M54 40H74" stroke="#c8102e" stroke-width="7" stroke-linecap="round"/></g>`
+    + spark(104, 22, 12)
+    + rim,
+  /** Arcane Surge: a radiant orb with lightning, teal-blue and gold. */
+  monster_skill_arcane_surge: () => bg('#7ff0ff', '#0d6fb3', '#021733')
+    + rays(64, 64, 16, 30, 62, '#fffbd0', 4, 0.8)
+    + glow('#ffffff', 64, 64, 40, 0.9)
+    + `<circle cx="64" cy="64" r="26" fill="${rg(['#ffffff', '#fff1a0', '#ffb020', '#c06000'], 0.4, 0.38, 0.62)}" ${O}/>`
+    + `<path d="M70 44L56 66H68L58 86" fill="none" stroke="${INK}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/><path d="M70 44L56 66H68L58 86" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`
+    + rim,
+  /** Sting: a bee's black-and-yellow striped stinger on yellow. */
+  monster_skill_sting: () => bg('#fff45a', '#e0a000', '#3a2400', 0.4, 0.4)
+    + `<ellipse cx="44" cy="34" rx="24" ry="11" transform="rotate(-35 44 34)" fill="#f0fbff" fill-opacity=".9" ${O_THIN}/>`
+    + `<ellipse cx="34" cy="50" rx="18" ry="8" transform="rotate(-70 34 50)" fill="#e0f4ff" fill-opacity=".8" ${O_THIN}/>`
+    + `<g transform="rotate(-45 64 64)"><path d="M64 120L56 100H72Z" fill="#2a1a0a" ${O}/>`
+    + `<ellipse cx="64" cy="62" rx="27" ry="40" fill="#ffd21a" ${O}/>`
+    + `<path d="M38 50Q64 58 90 50M37 70Q64 78 91 70M42 88Q64 96 86 88" fill="none" stroke="${INK}" stroke-width="9"/>`
+    + `<path d="M50 34Q56 26 66 26" stroke="#fff6c0" stroke-width="4" fill="none" stroke-linecap="round"/></g>`
+    + spark(104, 104, 9, '#ffffff')
+    + rim,
+  /** Silk Prey: a white web with a spider on dark slate. */
+  monster_skill_silk_prey: () => bg('#8a8fb3', '#2f3250', '#06070f')
+    + `<g stroke="#f4f6ff" stroke-width="3" fill="none" stroke-linecap="round">`
+    + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i / 8) * Math.PI * 2; return `<path d="M64 64L${(64 + Math.cos(a) * 70).toFixed(1)} ${(64 + Math.sin(a) * 70).toFixed(1)}"/>`; }).join('')
+    + [18, 32, 46].map((r) => `<path d="${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => { const a = (i / 8) * Math.PI * 2; return `${i ? 'Q' + (64 + Math.cos(a - Math.PI / 8) * r * 0.82).toFixed(1) + ' ' + (64 + Math.sin(a - Math.PI / 8) * r * 0.82).toFixed(1) + ' ' : 'M'}${(64 + Math.cos(a) * r).toFixed(1)} ${(64 + Math.sin(a) * r).toFixed(1)}`; }).join('')}"/>`).join('')
+    + `</g>`
+    + `<path d="M64 34V54" stroke="#f4f6ff" stroke-width="2"/>`
+    + `<g stroke="${INK}" stroke-width="5" stroke-linecap="round" fill="none"><path d="M56 66L40 56L34 44M56 72L36 72L28 64M58 78L44 90L40 102M72 66L88 56L94 44M72 72L92 72L100 64M70 78L84 90L88 102"/></g>`
+    + `<g stroke="#c42a2a" stroke-width="2" stroke-linecap="round" fill="none"><path d="M56 66L40 56L34 44M56 72L36 72L28 64M58 78L44 90L40 102M72 66L88 56L94 44M72 72L92 72L100 64M70 78L84 90L88 102"/></g>`
+    + `<ellipse cx="64" cy="76" rx="12" ry="15" fill="${rg(['#ff6b6b', '#8a0a14', '#2a0004'], 0.4, 0.3)}" ${O_THIN}/><circle cx="64" cy="58" r="8" fill="#2a0a0e" ${O_THIN}/>`
+    + `<circle cx="61" cy="57" r="1.8" fill="#ffe14a"/><circle cx="67" cy="57" r="1.8" fill="#ffe14a"/>`
+    + rim,
+  /** Psychic Overload: a brain bursting with waves, purple and gold. */
+  monster_skill_psychic_overload: () => bg('#b98bff', '#4a17a8', '#0e0430')
+    + `<path d="M20 64A44 44 0 0 1 108 64M10 64A54 54 0 0 1 118 64" fill="none" stroke="#ffe680" stroke-width="4" stroke-linecap="round" opacity=".8"/>`
+    + `<path d="M34 72C24 60 30 40 44 38C48 26 66 24 72 32C84 26 100 36 96 50C108 56 104 76 92 78C90 90 76 94 68 88C58 96 40 92 40 82C34 80 32 76 34 72Z" fill="${lg(['#ffe0f0', '#ff8ac8', '#b8287a'])}" ${O}/>`
+    + `<path d="M64 34V86M46 50Q54 54 52 64M80 46Q74 52 78 62M48 74Q56 70 60 76M84 72Q76 70 72 76" fill="none" stroke="#8a1a5a" stroke-width="3" stroke-linecap="round"/>`
+    + `<path d="M24 100L40 88M104 100L88 88M64 104V120" stroke="#ffe680" stroke-width="5" stroke-linecap="round"/>`
+    + spark(104, 22, 10, '#fff4b0') + spark(22, 24, 7, '#fff4b0')
+    + rim,
+  /** Channel: a unicorn horn with spiralling energy, lavender and pink. */
+  monster_skill_channel: () => bg('#ffd0ff', '#c04ad6', '#2a0836', 0.5, 0.3)
+    + glow('#ffffff', 64, 30, 40, 0.8)
+    + `<path d="M64 6L82 112H46Z" fill="${lg(['#ffffff', '#f2e6ff', '#b08ad6'], 0, 0, 1, 0)}" ${O}/>`
+    + `<path d="M58 34L72 28M54 56L76 48M50 78L80 68M48 100L82 90" stroke="#9a6ac8" stroke-width="3.5" stroke-linecap="round"/>`
+    + `<path d="M30 110C10 84 30 60 64 66C96 72 116 50 98 22" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M30 110C10 84 30 60 64 66C96 72 116 50 98 22" fill="none" stroke="#7ff4ff" stroke-width="4.5" stroke-linecap="round"/>`
+    + spark(100, 20, 10) + spark(28, 30, 7)
+    + rim,
+  /** Flaming Pound: a burning fist on charcoal (tells apart from the fire spells). */
+  monster_skill_flaming_pound: () => bg('#6b4a3a', '#2a1a14', '#080403', 0.5, 0.6)
+    + `<g transform="translate(0 -4)">${flame(['#ffe680', '#ff6a00', '#c41a00'], ['#fff6c0', '#ffb030'])}</g>`
+    + `<g transform="translate(0 18) scale(.78) translate(18 6)">${fist(['#ffcf9a', '#b05a2a'])}</g>`
+    + rim,
+};
+
+function render(id, build) {
+  defs = []; uid = 0;
+  const body = build().replace(rim, PASSIVE.has(id) ? PASSIVE_RIM : ACTIVE_RIM);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs>${defs.join('')}<clipPath id="clip"><rect width="128" height="128" rx="10"/></clipPath></defs><g clip-path="url(#clip)">${body}</g></svg>\n`;
+}
+
+fs.mkdirSync(OUT, { recursive: true });
+const existing = fs.readdirSync(OUT).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4));
+const missing = existing.filter((id) => !ICONS[id]);
+if (missing.length) { console.error('No icon defined for: ' + missing.join(', ')); process.exitCode = 1; }
+for (const [id, build] of Object.entries(ICONS)) fs.writeFileSync(path.join(OUT, `${id}.svg`), render(id, build));
+console.log(`wrote ${Object.keys(ICONS).length} icons to ${path.relative(process.cwd(), OUT)}`);

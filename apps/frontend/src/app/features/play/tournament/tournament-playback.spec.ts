@@ -42,6 +42,16 @@ describe('TournamentPlayback', () => {
     expect(playback.now(9000)).toBeGreaterThan(held);
     expect(playback.finished(20_000)).toBeTrue();
   });
+  it('keeps the scene clock running after the last fall, while the match clock stays on the end', () => {
+    const playback = new TournamentPlayback(start, start + 5000, 500);
+    playback.receive(10, [attack(10)], start + 6000, 8800, 9000);
+    expect(playback.finished(20_000)).toBeTrue();
+    const end = playback.now(20_000);
+    expect(playback.sceneNow(20_000)).toBe(end);
+    expect(playback.now(23_000)).toBe(end);
+    expect(playback.sceneNow(23_000)).toBe(end + 3_000);
+  });
+
   it('appends a stream slice that continues the log, and refuses one that would leave a hole', () => {
     const playback = new TournamentPlayback(0, 100_000, 500);
     const at = (tick: number) => ({ tick, actorId: 'a', targetIds: ['b'], action: 'attack', payload: {} });

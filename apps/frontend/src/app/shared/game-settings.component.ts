@@ -30,8 +30,14 @@ export class GameSettingsComponent {
     void this.browserNotifications.syncExistingSubscription();
   }
 
-  protected enableBrowserNotifications(): void {
-    void this.browserNotifications.enable();
+  protected toggleSettings(): void {
+    const open = !this.settingsOpen();
+    this.settingsOpen.set(open);
+    if (open) void this.browserNotifications.refresh();
+  }
+
+  protected toggleBrowserNotifications(): void {
+    void this.browserNotifications.toggle();
   }
 
   @HostListener('document:click', ['$event'])

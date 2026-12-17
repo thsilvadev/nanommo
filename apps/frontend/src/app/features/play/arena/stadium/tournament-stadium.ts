@@ -1,6 +1,6 @@
 /**
  * The tournament's scenery: a martial arts stadium round the battle grid. Static and procedural; nothing
- * here knows about the battle. Its shadows are drawn once, since nothing that casts them moves.
+ * here knows about the battle. Its shadows are drawn every frame, so the fighters' follow them.
  */
 import * as THREE from 'three';
 import { arenaSkyDome } from '../arena-scenery';
@@ -55,8 +55,6 @@ export class TournamentStadium {
   /** Clear colour of the scene for the current light (the runtime paints it). */
   background = STADIUM_BACKGROUND;
   private lastLight = '';
-  /** The directional light has moved since the shadows were last drawn. */
-  private shadowsDirty = false;
   private readonly lightDir = new THREE.Vector3();
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
@@ -148,18 +146,10 @@ export class TournamentStadium {
       u['uBelow'].value.set('#a6d488').lerp(new THREE.Color('#1c2a22'), light.dusk);
       this.background = light.background;
       u['uMoon'].value = light.moon.visible;
-      // By night the light comes from the moon; it turns in steps, each one asking for the shadows again.
-      const dir = this.lightDir.copy(SUN_AT).normalize().lerp(MOONLIGHT_DIR, light.moon.intensity).normalize().multiplyScalar(SUN_AT.length());
-      if (!dir.equals(this.sun.position)) { this.sun.position.copy(dir); this.shadowsDirty = true; }
+      // By night the light comes from the moon; it turns there smoothly (the shadows are drawn on every frame).
+      this.sun.position.copy(this.lightDir.copy(SUN_AT).normalize().lerp(MOONLIGHT_DIR, light.moon.intensity).normalize().multiplyScalar(SUN_AT.length()));
     }
     this.torches.update(elapsedMs, this.time.value);
-  }
-
-  /** Whether the stadium's shadows need drawing again (the light has moved); resets the request. */
-  takeShadowsDirty(): boolean {
-    const dirty = this.shadowsDirty;
-    this.shadowsDirty = false;
-    return dirty;
   }
 
   dispose(): void {

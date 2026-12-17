@@ -1,4 +1,4 @@
-import { ARENA_REGIONS, arenaRegionAssets, arenaRegionOf } from './arena-region';
+import { ARENA_REGIONS, ARENA_SCENERY_SWAP, arenaRegionAssets, arenaRegionOf } from './arena-region';
 
 describe('arenaRegionOf', () => {
   it('every grind map in the catalogue resolves to one of the eight regions by its own prefix', async () => {
@@ -7,14 +7,21 @@ describe('arenaRegionOf', () => {
     expect(grind.length).toBeGreaterThan(30);
     for (const map of grind) {
       const region = arenaRegionOf(map.id);
-      expect(map.id.startsWith(`map_${region}`)).withContext(map.id).toBeTrue();
+      const own = ARENA_SCENERY_SWAP[region] ?? region;
+      expect(map.id.startsWith(`map_${own}`)).withContext(map.id).toBeTrue();
     }
   });
 
   it('strips the map_ prefix and the numeric suffix', () => {
     expect(arenaRegionOf('map_menace_hills_2')).toBe('menace_hills');
     expect(arenaRegionOf('map_gods_bridge')).toBe('gods_bridge');
-    expect(arenaRegionOf('map_kwaioua_forest_7')).toBe('kwaioua_forest');
+    expect(arenaRegionOf('map_wastelands_7')).toBe('wastelands');
+  });
+
+  it('Kwaiouá Forest fights in the daylight forest and Caetê in the moonlit one (sceneries swapped)', () => {
+    expect(arenaRegionOf('map_kwaioua_forest_7')).toBe('caete');
+    expect(arenaRegionOf('map_caete_2')).toBe('kwaioua_forest');
+    expect(arenaRegionOf('map_kwaioua_taba')).toBe('green_grounds');
   });
 
   it('falls back to Green Grounds', () => {

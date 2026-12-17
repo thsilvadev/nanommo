@@ -93,6 +93,22 @@ export function tournamentFrame(arena: TournamentArena, events: ArenaEvent[], no
 }
 
 /**
+ * The stadium after the match, while the result shows: the scene's clock runs on (see TournamentPlayback.sceneNow),
+ * everyone still standing rests in Idle (no swing, cast or stun held from the last moment), the fallen stay down,
+ * the light stays where the match ended and the winners' fans keep cheering until the next match's pre-battle.
+ */
+export function tournamentAfterMatch(input: ArenaFrameInput, arena: TournamentArena, winner: 'a' | 'b' | null | undefined): ArenaFrameInput {
+  const frame = input.scene.frame;
+  const actors = frame.actors.map(actor => actor.deadAtMs !== null ? actor : { ...actor, anim: { base: 'Idle' as const }, cast: null, moving: null });
+  return {
+    ...input,
+    battleElapsedMs: Math.max(0, arena.battle.endAtMs - arena.battle.startAtMs),
+    crowd: input.crowd && winner ? { ...input.crowd, swellA: winner === 'a' ? 1 : 0, swellB: winner === 'b' ? 1 : 0 } : input.crowd,
+    scene: { ...input.scene, frame: { ...frame, actors, vfx: [], feedback: [] } },
+  };
+}
+
+/**
  * How many bombs from the stands have their fuse burning at `nowMs`: landed, not yet blown up, the match not over (a
  * bomb the end of the match defused stops there, like its picture). The fuse sound follows this count.
  */

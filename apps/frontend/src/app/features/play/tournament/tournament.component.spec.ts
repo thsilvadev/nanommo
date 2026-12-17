@@ -285,4 +285,23 @@ describe('TournamentComponent with the tab hidden', () => {
     expect(audio.playCrowd).toHaveBeenCalledTimes(1);
     component.ngOnDestroy();
   });
+
+  it('starts each match with the wagers folded; opening them folds the left team and the other way round', () => {
+    const component = create() as any;
+    component.state = { match: { id: 'm1', phase: 'playing', sideA: 'red', sideB: 'blue' } };
+    expect(component.wagersOpen).toBeFalse();
+    component.toggleTeam('red');
+    component.toggleWagers();
+    expect(component.wagersOpen).toBeTrue();
+    expect(component.expandedTeams.has('red')).toBeFalse();
+    component.toggleTeam('blue');
+    expect(component.wagersOpen).withContext('the right team does not share the left side').toBeTrue();
+    component.toggleTeam('red');
+    expect(component.wagersOpen).toBeFalse();
+    expect(component.expandedTeams.has('red')).toBeTrue();
+    component.toggleWagers();
+    component.foldForNextMatch();
+    expect(component.wagersOpen).toBeFalse();
+    component.ngOnDestroy();
+  });
 });

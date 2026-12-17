@@ -1,3 +1,33 @@
+### HUD do torneio: apostas numa aba recolhível; chat no chão, alinhado à coluna central — 2026-12-16
+
+Branch `worktree-ui-batch-1216`. Só frontend; nada de migration, banco ou deploy.
+
+- **Apostas durante a luta:** viram uma aba `Wagers △/▽` embaixo à esquerda (mesmo estilo das abas de time), minimizada a cada luta nova. Aberta, o painel preenche a lateral esquerda acima da aba; abrir as apostas fecha o time da esquerda e abrir o time da esquerda minimiza as apostas. O resultado (ledger) continua centralizado e aberto.
+- **Chat:** ocupa a coluna central inteira (mesmas bordas do bracket/apostas do pré-battle; sem o limite de 620 px), e no celular vai de borda a borda. Encosta no chão: a página do torneio perdeu o padding de 12 px embaixo, e painéis, abas e vitrine da preparação desceram junto.
+- **Validação:** spec novo da alternância apostas ↔ time A; `ng test` play/tournament 85/85; `tsc -p tsconfig.spec.json` e `build --configuration production` OK; screenshots Playwright de um harness com o CSS real (desktop 1440×860 e celular 390×844: chat em 402–1038 px = bracket, rente ao chão). Não visto num torneio real.
+
+### Torneio: arena viva durante o resultado; Kwaiouá Forest ↔ Caetê trocam de cenário — 2026-12-16
+
+Branch `worktree-ui-batch-1216`. Nada de migration; nada executado em banco; sem deploy.
+
+- **Arena travada no resultado:** o relógio da reprodução (`TournamentPlayback.now`) para em `endAt + DEATH_TAIL_MS`, e a cena 3D inteira (poses, torcida via `uTime`, tochas, falas) andava por ele, então o último quadro ficava congelado com o painel de apostas por cima. Agora a cena usa `sceneNow`, que segue correndo depois da última queda; o relógio da luta (cronômetro, sons, falas) continua parando no fim. Depois do fim, `tournamentAfterMatch`: quem está de pé fica em `Idle` (sem golpe, cast ou stun preso), os caídos ficam no chão, a luz fica a do fim da luta e a torcida do vencedor segue pulando até a arena sair (pré-battle da próxima luta).
+- **Cenários:** `arenaRegionOf` troca `kwaioua_forest` ↔ `caete` (`ARENA_SCENERY_SWAP`): Kwaiouá Forest luta na floresta de dia, Caetê na floresta de noite. Luz, props, atmosfera, terreno e camadas trocam juntos; a música continua a de cada mapa.
+- **Validação:** specs novos em `tournament-playback`, `tournament-arena` e `arena-region` (escritos antes da mudança); `ng test` em play/tournament, arena-region, arena-map-fade, arena-scene*, arena-v2-regions: 158/158 (karma temporário com swiftshader); `tsc -p tsconfig.spec.json` OK. Não visto num torneio real.
+
+### Lote de UI 16/12: Blink Strike sem cast, sombras da arena, notificações, login, ícones, criador — 2026-12-16
+
+Branch `worktree-ui-batch-1216` (a partir de `1cd8f7f5`). Nada de migration; nada executado em banco; sem deploy.
+
+- **Blink Strike:** `baseCastTicks` 4 → 0 (só cooldown). `blinkstrike-landing.test.js` ganhou asserção de golpe no tick 0 sem `cast_start`; o replay "legacy" fixa o cast de 4 ticks com que o fixture foi gravado.
+- **Sombras do estádio:** o shadow map era desenhado uma vez e só redesenhado quando a luz girava (em 8 degraus), então a sombra dos lutadores ficava "pintada" no ringue e a geral pulava em blocos. Agora `shadowMap.autoUpdate = true` e a luz gira suave para a lua (`stadium-daylight.ts`).
+- **Notificações (Settings):** depois de inscrito, o botão virava `disabled` sem estilo de desabilitado (parecia clicável e não fazia nada) e não havia como desligar; erros eram texto apagado. Virou um switch liga/desliga que lê permissão + inscrição ao abrir o menu, desliga com `unsubscribe()` + `POST /notifications/push/unsubscribe`, e explica bloqueio/servidor sem VAPID.
+- **Login/cadastro:** painel posicionado nas coordenadas da imagem de fundo (mesma escala do `cover`), dentro do arco de pedra em qualquer tamanho/zoom; duas colunas (formulário | ou | Google, esqueci a senha, criar conta); celular em uma coluna.
+- **Ícones de skill:** 34 SVGs redesenhados por `tools/skill-icons/build.mjs` (fundo saturado próprio por skill, silhueta grande com contorno grosso; ativas com aro dourado, passivas com contorno preto de 2 px). `passive-skill-icons.test.js` agora checa os aros e que os arquivos batem com o gerador.
+- **Criador:** 8 cabelos por corpo (novos: moicano, coque samurai, espetado, black power; rabo de cavalo, chanel, black power, tranças — `tools/character-assets/build-hair-styles.mjs`, a partir das calotas versionadas), 10 cores de cabelo, 10 rostos, 10 narizes, 10 tórax (extremos até ±1,6), 6 bocas; `MAX_APPEARANCE_OPTIONS` 8 → 16. Câmera aproxima no rosto para traços do rosto, busto para cabelo, corpo inteiro para corpo, com transição de 450 ms e botão de zoom.
+- **Balão da lojinha:** some enquanto o dono anda por clique e volta quando o personagem volta a vagar sozinho (chegada + `TOWN_MOVE_RESUME_MS`, 30 s); o runtime guarda esse prazo por registro de movimento.
+- **Marcador de destino na praça de Sierra:** o piso da praça/calçamento usa `polygonOffset` (−3, −4−camada) e cobria o anel, que ficava só 2 cm acima sem offset. O anel ganhou `polygonOffset` −24 e y+0,05. Spec com pixels reais: na praça falhava com o marcador antigo (0 px) e passa agora; na grama passa nos dois.
+- **Validação:** `blinkstrike-landing`, `skill-tooltip-presentation`, `tournament-default-gambits`, `passive-skill-icons` (36/36), `character-appearance-rules`, `elemental-catalog` OK (`mastery-progression-ranks`, `mastery-skill-simulator`, `mastery-snapshot-equipment-gates`, `grind-monster-expansion-chat-journal` já falhavam antes; `account-paid-stylist` precisa de Postgres). `ng test` stadium + notificações 21/21; criador + character-viewer 75/75; town-runtime 54/54 e town-shop-bubble/town-character (karma temporário com swiftshader). `tsc -p tsconfig.spec.json` e `build --configuration production` OK. Screenshots Playwright do login (100 %, 60 %, 150 %, 1366×768, celular), folhas de ícones e renders do rig dos cabelos/rostos/tórax. Não testado: switch de notificações num navegador logado de verdade; sombras e criador no jogo.
+
 ### Greatsword arrastada atrás, mão de apoio só no golpe — 2026-12-16
 
 Branch `worktree-tournament-tweaks` (depois de `4761698a`). Origem: gravação de 16/12 02:47 e dois prints (cidade e grind): espada para frente e "mão sumida".

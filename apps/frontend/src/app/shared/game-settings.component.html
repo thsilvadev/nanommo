@@ -1,4 +1,4 @@
-<div class="settings-wrap"><button type="button" class="settings-trigger" [attr.aria-label]="localeService.t('Settings')" [attr.aria-expanded]="settingsOpen()" (click)="settingsOpen.set(!settingsOpen())"><img
+<div class="settings-wrap"><button type="button" class="settings-trigger" [attr.aria-label]="localeService.t('Settings')" [attr.aria-expanded]="settingsOpen()" (click)="toggleSettings()"><img
       src="/assets/ui/settings.svg" alt=""></button>
   <div class="settings-menu" *ngIf="settingsOpen()">
     <small class="settings-section-title">{{localeService.t('Sound')}}</small>
@@ -11,10 +11,15 @@
     </div>
     <div class="settings-divider"></div>
     <small class="settings-section-title">{{localeService.t('Notifications')}}</small>
-    <button type="button" (click)="enableBrowserNotifications()" [disabled]="browserNotifications.status()==='enabled'">{{localeService.t(browserNotifications.status()==='enabled' ? 'Browser notifications enabled' : 'Enable browser notifications')}}</button>
-    <small *ngIf="browserNotifications.status()==='denied'">{{localeService.t('Permission denied in browser settings.')}}</small>
-    <small *ngIf="browserNotifications.status()==='unavailable'">{{localeService.t('Browser notifications are not configured on this server.')}}</small>
-    <small *ngIf="browserNotifications.status()==='unsupported'">{{localeService.t('This browser does not support push notifications.')}}</small>
+    <button type="button" class="settings-switch-row" role="switch" [attr.aria-checked]="browserNotifications.status()==='enabled'"
+      [class.on]="browserNotifications.status()==='enabled'" [disabled]="browserNotifications.busy() || browserNotifications.status()==='unsupported'"
+      (click)="toggleBrowserNotifications()">
+      <span>{{localeService.t('Browser notifications')}}</span><span class="settings-switch" aria-hidden="true"><span></span></span>
+    </button>
+    <small class="settings-note warn" *ngIf="browserNotifications.status()==='denied'">{{localeService.t('Notifications are blocked for this site: allow them in the browser (padlock in the address bar), then try again.')}}</small>
+    <small class="settings-note warn" *ngIf="browserNotifications.status()==='unavailable'">{{localeService.t('Browser notifications are not configured on this server.')}}</small>
+    <small class="settings-note warn" *ngIf="browserNotifications.status()==='failed'">{{localeService.t('Could not change browser notifications. Try again.')}}</small>
+    <small class="settings-note" *ngIf="browserNotifications.status()==='unsupported'">{{localeService.t('This browser does not support push notifications.')}}</small>
     <div class="settings-divider"></div>
     <button type="button" class="exit-setting" (click)="logout()">{{localeService.t('Exit')}}</button>
     <button class="delete-account-setting" (click)="openDeleteAccount()">{{localeService.t('Delete account')}}</button>

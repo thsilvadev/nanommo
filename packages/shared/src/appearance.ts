@@ -14,7 +14,7 @@ export const APPEARANCE_TRAITS = [
 ] as const;
 
 /** Most options any single trait may list. */
-export const MAX_APPEARANCE_OPTIONS = 8;
+export const MAX_APPEARANCE_OPTIONS = 16;
 export type AppearanceTrait = typeof APPEARANCE_TRAITS[number];
 
 /** Traits whose option list is identical for both sexes. */

@@ -11,7 +11,50 @@ export class BrowserNotificationsService {
   readonly enabled = signal(false);
   readonly acknowledged = signal<string[]>([]);
   readonly supported = typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
-  readonly status = signal<'idle' | 'enabled' | 'denied' | 'unsupported' | 'unavailable'>('idle');
+  /** 'idle': off (not subscribed on this browser); 'failed': the last switch on/off threw. */
+  readonly status = signal<'idle' | 'enabled' | 'denied' | 'unsupported' | 'unavailable' | 'failed'>('idle');
+  /** A switch on/off is in flight. */
+  readonly busy = signal(false);
+
+  /**
+   * Reads what this browser really has (permission + push subscription), without asking for anything: the settings
+   * switch shows it when the menu opens.
+   */
+  async refresh(): Promise<void> {
+    if (!this.supported) { this.status.set('unsupported'); return; }
+    if (Notification.permission === 'denied') { this.status.set('denied'); return; }
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      const subscription = Notification.permission === 'granted' ? await registration?.pushManager.getSubscription() : null;
+      this.enabled.set(!!subscription);
+      this.status.set(subscription ? 'enabled' : 'idle');
+    } catch { /* Keep the last known state. */ }
+  }
+
+  /** The settings switch. */
+  async toggle(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try { await (this.status() === 'enabled' ? this.disable() : this.enable()); } finally { this.busy.set(false); }
+  }
+
+  /** Unsubscribes this browser and tells the server to forget its endpoint. */
+  async disable(): Promise<void> {
+    if (!this.supported) { this.status.set('unsupported'); return; }
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/');
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        const endpoint = subscription.endpoint;
+        await subscription.unsubscribe();
+        await this.api.post('/notifications/push/unsubscribe', { endpoint }).toPromise();
+      }
+      this.enabled.set(false); this.status.set('idle');
+    } catch (error) {
+      console.error('Unable to disable browser notifications', error);
+      this.status.set('failed');
+    }
+  }
 
   async syncExistingSubscription(): Promise<void> {
     try {
@@ -30,7 +73,7 @@ export class BrowserNotificationsService {
     if (Notification.permission === 'denied') { this.status.set('denied'); return; }
     try {
       const permission = await Notification.requestPermission();
-      if (permission !== 'granted') { this.status.set('denied'); return; }
+      if (permission !== 'granted') { this.status.set(permission === 'denied' ? 'denied' : 'idle'); return; }
       const bootstrap = await this.api.get<PushBootstrap>('/notifications').toPromise();
       this.acknowledged.set(bootstrap?.acknowledged ?? []);
       if (!bootstrap?.push.enabled || !bootstrap.push.publicKey) { this.status.set('unavailable'); return; }
@@ -42,7 +85,7 @@ export class BrowserNotificationsService {
       this.enabled.set(true); this.status.set('enabled');
     } catch (error) {
       console.error('Unable to enable browser notifications', error);
-      this.status.set('unavailable');
+      this.status.set('failed');
     }
   }
 

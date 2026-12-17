@@ -66,6 +66,9 @@ function disposeObject(object: THREE.Object3D): void {
   });
 }
 
+/** How long the camera takes to glide to a new framing (the creator zooming to the face and back). */
+const CAMERA_GLIDE_MS = 450;
+
 export class CharacterRig implements CharacterRigHandle {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -93,6 +96,11 @@ export class CharacterRig implements CharacterRigHandle {
   private current: BodyAsset | null = null;
   private handHolder: BodyAsset | null = null;
   private framing: ViewerFraming = 'full';
+  /** Where the camera looks (kept so a change of framing can glide from it). */
+  private readonly look = new THREE.Vector3();
+  private cameraPlaced = false;
+  /** A change of framing in progress: camera and yaw glide from these over CAMERA_GLIDE_MS. */
+  private glide: { fromPos: THREE.Vector3; fromLook: THREE.Vector3; fromYaw: number; toYaw: number; startMs: number } | null = null;
   private yawKey = '';
   private frame: number | null = null;
   private visible = true;
@@ -246,10 +254,17 @@ export class CharacterRig implements CharacterRigHandle {
     // Turn the dominant side towards the camera. Not reset while the user can drag,
     // unless the framing or the dominant hand changes.
     const yawKey = `${config.framing}|${config.dominantHand}`;
+    // A new framing on a body already on screen (the creator zooming to the face and back) glides there.
+    const glide = this.cameraPlaced && !!this.current && config.framing !== this.framing;
+    const fromYaw = this.model.rotation.y;
     if (yawKey !== this.yawKey) {
       this.yawKey = yawKey;
       // portrait: whole body facing the screen; otherwise a slight turn towards the dominant side.
       this.model.rotation.y = config.framing === 'portrait' || config.framing === 'face' ? 0 : (config.dominantHand === 'left' ? -1 : 1) * 0.32;
+    }
+    if (glide) {
+      this.glide = { fromPos: this.camera.position.clone(), fromLook: this.look.clone(), fromYaw, toYaw: this.model.rotation.y, startMs: performance.now() };
+      this.model.rotation.y = fromYaw;
     }
     this.framing = config.framing;
     this.interactive = config.interactive;
@@ -639,10 +654,12 @@ export class CharacterRig implements CharacterRigHandle {
 
   // ---- Rendering ---------------------------------------------------------------
 
-  private updateCamera(aspect?: number): void {
+  /** `instant`: no glide (snapshots). */
+  private updateCamera(aspect?: number, instant = false): void {
     const { clientWidth: w, clientHeight: h } = this.host;
     this.camera.aspect = aspect ?? (w > 0 && h > 0 ? w / h : 0.75);
     const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    const position = new THREE.Vector3(), look = new THREE.Vector3();
     if ((this.framing === 'bust' || this.framing === 'face') && this.current) {
       // Follow the animated head (the idle pose lowers it a few centimetres).
       const head = this.current.bones.get('Head')!;
@@ -653,22 +670,34 @@ export class CharacterRig implements CharacterRigHandle {
       // face: the whole head at eye level (the arena toggle); bust: head and shoulders seen slightly from above.
       const [half, centreBelowEyes, above] = this.framing === 'face' ? [0.19, 0.01, -0.05] : [0.36, 0.17, 0.12];
       const distance = Math.max(half, half * 0.62 / this.camera.aspect) / Math.tan(halfFov);
-      this.camera.position.set(0, eyes - centreBelowEyes + above, distance);
-      this.camera.lookAt(0, eyes - centreBelowEyes, 0);
+      position.set(0, eyes - centreBelowEyes + above, distance);
+      look.set(0, eyes - centreBelowEyes, 0);
     } else {
       // full and portrait: fixed frame (2.24 m), so a shorter character really looks shorter.
       const half = 1.12;
       const distance = Math.max(half, half * 0.62 / this.camera.aspect) / Math.tan(halfFov);
-      this.camera.position.set(0, 1.12, distance);
-      this.camera.lookAt(0, 1.02, 0);
+      position.set(0, 1.12, distance);
+      look.set(0, 1.02, 0);
     }
+    const glide = instant ? null : this.glide;
+    if (glide) {
+      const t = Math.min(1, (performance.now() - glide.startMs) / CAMERA_GLIDE_MS);
+      const e = t * t * (3 - 2 * t);
+      position.lerpVectors(glide.fromPos, position, e);
+      look.lerpVectors(glide.fromLook, look, e);
+      this.model.rotation.y = glide.fromYaw + (glide.toYaw - glide.fromYaw) * e;
+      if (t >= 1) this.glide = null;
+    }
+    this.camera.position.copy(position);
+    this.camera.lookAt(look);
+    if (!instant) { this.look.copy(look); this.cameraPlaced = true; }
     this.camera.updateProjectionMatrix();
   }
 
   snapshot(size: number): string {
     this.renderer.setSize(size, size, false);
     const aspect = this.camera.aspect;
-    this.updateCamera(1);
+    this.updateCamera(1, true);
     this.renderOnce();
     // Read in the same task as the render: no preserveDrawingBuffer needed.
     const png = this.renderer.domElement.toDataURL('image/png');
@@ -681,6 +710,7 @@ export class CharacterRig implements CharacterRigHandle {
   private renderOnce(): void {
     if (this.disposed) return;
     if (this.current) this.animate(this.current, this.animationClock());
+    if (this.glide) this.updateCamera();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -763,6 +793,8 @@ export class CharacterRig implements CharacterRigHandle {
     const move = (event: PointerEvent) => {
       if (this.dragX === null) return;
       this.model.rotation.y += (event.clientX - this.dragX) * 0.012;
+      // Dragging during a glide: the turn is the user's from here on, the camera keeps gliding.
+      if (this.glide) this.glide.fromYaw = this.glide.toYaw = this.model.rotation.y;
       this.dragX = event.clientX;
     };
     const up = () => {

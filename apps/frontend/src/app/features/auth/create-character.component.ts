@@ -12,6 +12,7 @@ import { CatalogService } from '../../core/catalog.service';
 import { LocaleService } from '../../core/locale.service';
 import { CharacterViewerComponent, loadAppearanceCatalog } from '../../shared/character-viewer/character-viewer.component';
 import { LoginMusicControlComponent } from '../../shared/login-music-control.component';
+import type { ViewerFraming } from '../../shared/character-viewer/character-viewer.types';
 
 /** Traits whose option lists differ by sex: switching sex resets them to the first option. */
 const SEX_DEPENDENT: readonly AppearanceTrait[] = ['hair', 'face', 'nose', 'mouth', 'mouthDetails', 'chest', 'facialHair'];
@@ -19,6 +20,13 @@ const NAME_PATTERN = /^[a-zA-Z0-9]{3,16}$/;
 const DEFAULT_HEIGHT: Record<Sex, number> = { male: 178, female: 168 };
 
 interface ControlGroup { title: string; traits: AppearanceTrait[] }
+
+/** Where the preview camera goes while a trait is edited: close on the face, head and shoulders for hair. */
+const FRAMING_BY_TRAIT: Record<AppearanceTrait, ViewerFraming> = {
+  face: 'face', nose: 'face', mouth: 'face', mouthDetails: 'face', facialHair: 'face', piercing: 'face',
+  hair: 'bust', hairColor: 'bust',
+  skin: 'full', chest: 'full', tattoo: 'full',
+};
 
 /**
  * Character creator. Two modes:
@@ -56,6 +64,8 @@ export class CreateCharacterComponent {
   readonly catalog = signal<AppearanceCatalog | null>(null);
   readonly equipped = signal<{ main: HandWeaponType | null; off: HandWeaponType | null }>({ main: null, off: null });
   readonly previewFailed = signal(false);
+  /** Preview camera: follows the trait being edited; the zoom button flips between face and whole body. */
+  readonly framing = signal<ViewerFraming>('full');
   readonly confirming = signal(false);
   readonly submitting = signal(false);
   readonly error = signal<string | null>(null);
@@ -131,6 +141,7 @@ export class CreateCharacterComponent {
   setSex(sex: Sex): void {
     if (sex === this.sex()) return;
     this.sex.set(sex);
+    this.framing.set('full');
     const next = { ...this.appearance() };
     for (const trait of SEX_DEPENDENT) next[trait] = 0;
     this.appearance.set(next);
@@ -139,10 +150,16 @@ export class CreateCharacterComponent {
   setHeight(cm: number): void {
     const value = Math.round(Number(cm));
     if (Number.isFinite(value)) this.heightCm.set(Math.min(HEIGHT_CM_MAX, Math.max(HEIGHT_CM_MIN, value)));
+    this.framing.set('full');
   }
 
   pick(trait: AppearanceTrait, index: number): void {
     this.appearance.update((current) => ({ ...current, [trait]: index }));
+    this.framing.set(FRAMING_BY_TRAIT[trait]);
+  }
+
+  toggleFraming(): void {
+    this.framing.set(this.framing() === 'full' ? 'face' : 'full');
   }
 
   step(trait: AppearanceTrait, delta: number): void {

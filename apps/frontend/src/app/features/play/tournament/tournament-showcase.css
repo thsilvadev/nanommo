@@ -1,5 +1,5 @@
-:host { position:absolute; z-index:3; bottom:var(--inset); height:var(--chat-height);
-  width:calc((100% - min(620px, calc(100% - 2 * var(--wing) - 4 * var(--inset)))) / 2 - 2 * var(--inset)); display:none; }
+:host { position:absolute; z-index:3; bottom:0; height:var(--chat-height);
+  width:var(--wing); display:none; }
 :host(.left) { left:var(--inset); }
 :host(.right) { right:var(--inset); }
 @media (min-width:1100px) { :host { display:block; } }
