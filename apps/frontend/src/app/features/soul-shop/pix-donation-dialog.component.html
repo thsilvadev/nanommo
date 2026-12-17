@@ -1,0 +1,32 @@
+<div class="modal-backdrop" (click)="close()"><section class="shop-modal pix" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+  <header><h2>{{locale.t('Donate and redeem STs')}}</h2><button class="close" (click)="close()" [attr.aria-label]="locale.t('Close')">×</button></header>
+  @if (!payment()) {
+    <div class="pix-packages">
+      @for (p of packages(); track p.id) {
+        <button class="pix-package" [class.active]="selected() === p.id" [attr.aria-pressed]="selected() === p.id" (click)="selected.set(p.id)">
+          {{money(p.amountCents)}} · {{number(p.soulTokens)}} ST @if (p.bonusPercent > 0) { <span class="pix-bonus">+{{p.bonusPercent}}%</span> }
+        </button>
+      }
+    </div>
+    <small>{{locale.t('ST are not refundable or exchangeable for money.')}}</small>
+    @if (error()) { <p class="error" role="alert">{{error()}}</p> }
+    <footer><button (click)="generate()" [disabled]="!selected() || busy()">{{locale.t('Generate PIX')}}</button></footer>
+  } @else {
+    @let p = payment()!;
+    <p class="pix-amount">{{money(p.amountCents)}} → {{number(p.soulTokens)}} ST</p>
+    @switch (p.status) {
+      @case ('pending') {
+        @if (p.qrCodeBase64 && p.qrCode) {
+          <img class="pix-qr" [src]="'data:image/png;base64,' + p.qrCodeBase64" alt="PIX QR code">
+          <p>{{locale.t('Expires in')}} {{remaining()}}</p>
+          <button (click)="copy()">{{copied() ? locale.t('Copied!') : locale.t('Copy PIX code')}}</button>
+          <p>{{locale.t('Waiting for payment…')}}</p>
+          <small>{{locale.t('You can close this window; the ST arrive as soon as the payment is confirmed.')}}</small>
+        } @else { <p>{{locale.t('Generating PIX…')}}</p> }
+      }
+      @case ('credited') { <p class="success" role="status">{{credited(p)}}</p> }
+      @case ('expired') { <p class="error" role="alert">{{locale.t('This PIX expired. Generate a new one.')}}</p> }
+      @default { <p class="error" role="alert">{{locale.t('Something went wrong with this payment. If you were charged, contact us.')}}</p> }
+    }
+  }
+</section></div>

@@ -10,7 +10,7 @@ describe('SoulShopComponent', () => {
     const current = signal<any>({ id:'c', name:'Hero', soulTokens:5000, inventoryCapacity:50, warehouseCapacity:15, gambitPageCapacity:3, appearance:{hair:0,hairColor:0} });
     const apply = jasmine.createSpy('apply');
     const post = jasmine.createSpy('post').and.returnValue(of({ ...current(), soulTokens:0, inventoryCapacity:55, stateVersion:2 }));
-    TestBed.configureTestingModule({imports:[SoulShopComponent],providers:[{provide:CharacterStore,useValue:{character:current,applyRealtimeSnapshot:apply}},{provide:ApiService,useValue:{post}}]});
+    TestBed.configureTestingModule({imports:[SoulShopComponent],providers:[{provide:CharacterStore,useValue:{character:current,applyRealtimeSnapshot:apply}},{provide:ApiService,useValue:{post,get:()=>of({enabled:false,packages:[]})}}]});
     const fixture=TestBed.createComponent(SoulShopComponent);fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('50 / 75');
     await fixture.componentInstance.open('inventory');fixture.detectChanges();
@@ -22,8 +22,16 @@ describe('SoulShopComponent', () => {
   it('does not charge a name that is unchanged', async () => {
     const current=signal<any>({name:'Hero',soulTokens:25000,inventoryCapacity:50,warehouseCapacity:15,gambitPageCapacity:3});
     const post=jasmine.createSpy('post');
-    TestBed.configureTestingModule({imports:[SoulShopComponent],providers:[{provide:CharacterStore,useValue:{character:current}},{provide:ApiService,useValue:{post}}]});
+    TestBed.configureTestingModule({imports:[SoulShopComponent],providers:[{provide:CharacterStore,useValue:{character:current}},{provide:ApiService,useValue:{post,get:()=>of({enabled:false,packages:[]})}}]});
     const component=TestBed.createComponent(SoulShopComponent).componentInstance;
     await component.open('rename');await component.confirm();expect(post).not.toHaveBeenCalled();
   });
+  for (const enabled of [true, false]) {
+    it(`${enabled ? 'shows' : 'hides'} the donation card when donations are ${enabled ? 'enabled' : 'disabled'}`, () => {
+      const current=signal<any>({name:'Hero',soulTokens:0,inventoryCapacity:50,warehouseCapacity:15,gambitPageCapacity:3});
+      TestBed.configureTestingModule({imports:[SoulShopComponent],providers:[{provide:CharacterStore,useValue:{character:current}},{provide:ApiService,useValue:{post:jasmine.createSpy('post'),get:()=>of({enabled,packages:[]})}}]});
+      const fixture=TestBed.createComponent(SoulShopComponent);fixture.detectChanges();
+      expect(fixture.nativeElement.textContent.includes('Donate and redeem STs')).toBe(enabled);
+    });
+  }
 });
