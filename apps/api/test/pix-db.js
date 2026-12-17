@@ -26,6 +26,10 @@ function makeShim(client) {
         async release() {
           await own.end();
         },
+        // TypeORM's PostgresQueryRunner hands the error to pg-pool, which destroys the connection; here: close it.
+        async releasePostgresConnection() {
+          await own.end();
+        },
       };
     },
     async transaction(fn) {

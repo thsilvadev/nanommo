@@ -2,7 +2,7 @@ import { BadGatewayException, BadRequestException, Inject, Injectable, Logger, N
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, QueryRunner } from 'typeorm';
 import { PIX_PACKAGES, PixConfigView, PixPackageId, PixPaymentStatus, PixPaymentView, findPixPackage } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { MercadoPagoClient, MercadoPagoError, MpPayment } from './mercadopago.client';
@@ -11,6 +11,8 @@ import { SettleLogger, SettleOutcome, settlePixPayment } from './pix-settlement'
 export const MERCADOPAGO_CLIENT = Symbol('MERCADOPAGO_CLIENT');
 
 const CHARGE_TTL_MINUTES = 30;
+/** Mercado Pago gets a little more time than the player sees, so a charge is never refused for sitting at MP's PIX minimum. */
+const PROVIDER_EXPIRY_MARGIN_MS = 2 * 60_000;
 const MAX_OPEN_CHARGES = 3;
 const RECONCILE_MIN_INTERVAL = `interval '5 seconds'`;
 const RECONCILE_INTERVAL_MS = 5 * 60_000;
@@ -38,6 +40,9 @@ interface PixRow {
 
 const ROW_COLUMNS = 'id, package_id, amount_cents, soul_tokens, status, provider_payment_id, qr_code, qr_code_base64, ticket_url, expires_at, credited_at';
 const OPEN = `status = 'pending' AND expires_at > now()`;
+const EXPIRE_IF_PAST = `UPDATE pix_payments SET status = 'expired', updated_at = now() WHERE id = $1 AND status = 'pending' AND expires_at < now()`;
+/** Statuses after which Mercado Pago never changes its mind about approval; such rows leave the sweep. */
+const MP_FINAL = `('approved','cancelled','rejected','expired','refunded','charged_back')`;
 
 /** PIX donations that buy Soul Tokens. Off (404 for players, webhook ignored) when MERCADOPAGO_ACCESS_TOKEN is unset. */
 @Injectable()
@@ -114,7 +119,7 @@ export class PixDonationService implements OnModuleInit, OnModuleDestroy {
         payerEmail: email,
         externalReference: row.id,
         notificationUrl: this.webhookUrl(),
-        expiresAt: new Date(row.expires_at),
+        expiresAt: new Date(new Date(row.expires_at).getTime() + PROVIDER_EXPIRY_MARGIN_MS),
       });
     } catch (err) {
       await this.db.query(`UPDATE pix_payments SET status = 'cancelled', updated_at = now() WHERE id = $1 AND status = 'pending'`, [row.id]);
@@ -148,6 +153,8 @@ export class PixDonationService implements OnModuleInit, OnModuleDestroy {
       if (claimed) {
         try {
           await this.settle(await client.getPayment(claimed.provider_payment_id));
+          // Only a fresh Mercado Pago answer may expire the row: a throttled or failed check leaves it pending for the sweep.
+          await this.db.query(EXPIRE_IF_PAST, [row.id]);
         } catch (err) {
           // MP down or a transient settle error: the webhook or the sweep retries; the player still gets an answer.
           this.logger.warn(`[pix] reconcile failed payment ${row.id}: ${describe(err)}`);
@@ -155,7 +162,6 @@ export class PixDonationService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    await this.db.query(`UPDATE pix_payments SET status = 'expired', updated_at = now() WHERE id = $1 AND status = 'pending' AND expires_at < now()`, [row.id]);
     return toView(await this.findOwned(userId, paymentId));
   }
 
@@ -187,12 +193,17 @@ export class PixDonationService implements OnModuleInit, OnModuleDestroy {
     try {
       const [{ locked: got }] = await runner.query(`SELECT pg_try_advisory_lock(hashtext('pix_reconcile')) AS locked`);
       locked = got === true;
-      if (!locked) return 0;
+      if (!locked) {
+        this.logger.log('[pix] sweep skipped: another instance holds the lock');
+        return 0;
+      }
 
       await this.db.query(`UPDATE pix_payments SET status = 'cancelled', updated_at = now() WHERE ${DEAD_CHARGE}`);
+      // Expired and our-cancelled rows stay in until Mercado Pago gives a final answer: a late payment whose webhook was lost still credits.
       const rows = (await this.db.query(
         `SELECT id, provider_payment_id FROM pix_payments
-         WHERE status = 'pending' AND provider_payment_id IS NOT NULL AND created_at > now() - interval '24 hours'
+         WHERE status IN ('pending','expired','cancelled') AND provider_payment_id IS NOT NULL AND created_at > now() - interval '24 hours'
+           AND (last_provider_status IS NULL OR last_provider_status NOT IN ${MP_FINAL})
          ORDER BY created_at ASC LIMIT ${RECONCILE_BATCH}`,
       )) as Array<{ id: string; provider_payment_id: string }>;
 
@@ -202,18 +213,21 @@ export class PixDonationService implements OnModuleInit, OnModuleDestroy {
           const outcome = await this.settle(await client.getPayment(row.provider_payment_id));
           if (outcome.kind === 'credited') credited += 1;
           // MP still says pending (or similar) past the expiry: the charge is dead.
-          await this.db.query(`UPDATE pix_payments SET status = 'expired', updated_at = now() WHERE id = $1 AND status = 'pending' AND expires_at < now()`, [row.id]);
+          await this.db.query(EXPIRE_IF_PAST, [row.id]);
         } catch (err) {
           this.logger.warn(`[pix] sweep failed payment ${row.id}: ${describe(err)}`);
         }
       }
       return credited;
     } finally {
+      let unlockError: Error | null = null;
       try {
         if (locked) await runner.query(`SELECT pg_advisory_unlock(hashtext('pix_reconcile'))`);
-      } finally {
-        await runner.release();
+      } catch (err) {
+        unlockError = err instanceof Error ? err : new Error(String(err));
+        this.logger.error(`[pix] sweep unlock failed: ${describe(err)}`);
       }
+      await releaseRunner(runner, unlockError);
     }
   }
 
@@ -245,6 +259,16 @@ export class PixDonationService implements OnModuleInit, OnModuleDestroy {
     const base = (this.configService.get<string>('PUBLIC_API_URL') ?? '').trim().replace(/\/+$/, '');
     return base ? `${base}/payments/mercadopago/webhook` : null;
   }
+}
+
+/**
+ * Returns the runner's connection to the pool, or, after `err`, destroys it so the session advisory lock it may still
+ * hold dies with it. TypeORM 0.3's public `release()` drops the error; `releasePostgresConnection(err)` hands it to pg-pool.
+ */
+async function releaseRunner(runner: QueryRunner, err: Error | null): Promise<void> {
+  const pg = runner as QueryRunner & { releasePostgresConnection?: (err?: Error) => Promise<void> };
+  if (err && typeof pg.releasePostgresConnection === 'function') await pg.releasePostgresConnection(err);
+  else await runner.release();
 }
 
 function toView(row: PixRow): PixPaymentView {

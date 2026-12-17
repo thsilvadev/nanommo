@@ -95,7 +95,7 @@ export async function settlePixPayment(
         const [claimed] = await m.query(
           `WITH claimed AS (UPDATE pix_payments SET status = 'credited', credited_at = now(), updated_at = now(),
              provider_payment_id = COALESCE(provider_payment_id, $2), last_provider_status = 'approved'
-           WHERE id = $1 AND ${APPROVABLE} RETURNING user_id, character_id, soul_tokens) SELECT * FROM claimed`,
+           WHERE id = $1 AND ${APPROVABLE} RETURNING user_id, soul_tokens) SELECT * FROM claimed`,
           [id, providerId],
         );
         if (!claimed) return null;
@@ -103,8 +103,12 @@ export async function settlePixPayment(
         if (claimed.user_id === null) throw new OrphanedAtClaimError('account no longer exists');
         const soulTokens = Number(claimed.soul_tokens);
         const balance = await creditSoulTokens(m, claimed.user_id, soulTokens);
-        await m.query('UPDATE characters SET "stateVersion" = "stateVersion" + 1 WHERE "userId" = $1', [claimed.user_id]);
-        return { userId: claimed.user_id as string, characterId: (claimed.character_id as string | null) ?? null, soulTokens, balance };
+        // The push goes to the account's current character, not the one captured at create (it may have been recreated).
+        const [character] = await m.query(
+          'WITH v AS (UPDATE characters SET "stateVersion" = "stateVersion" + 1 WHERE "userId" = $1 RETURNING id) SELECT id FROM v',
+          [claimed.user_id],
+        );
+        return { userId: claimed.user_id as string, characterId: (character?.id as string | undefined) ?? null, soulTokens, balance };
       });
     } catch (err) {
       // Only a definitive refusal is permanent; anything else (deadlock, lost connection, failed COMMIT) is rethrown

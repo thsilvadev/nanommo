@@ -236,6 +236,33 @@ async function withUserAndPayment(fn, { balance = 0, payment = {} } = {}) {
     assert.ok(logs.some(([l, m]) => l === 'error' && m.includes(id)));
   }, { payment: { provider_payment_id: '111' } });
 
+  // the push targets the account's current character: recreated after create → the new id; none → null
+  await withUserAndPayment(async (db, u, id) => {
+    await db.query('DELETE FROM characters WHERE id = $1', [u.characterId]);
+    const [fresh] = await db.query('INSERT INTO characters ("userId") VALUES ($1) RETURNING id', [u.userId]);
+    const r = await settle(db, mp(id));
+    assert.strictEqual(r.kind, 'credited');
+    assert.strictEqual(r.characterId, fresh.id);
+    const [ch] = await db.query('SELECT "stateVersion" FROM characters WHERE id = $1', [fresh.id]);
+    assert.strictEqual(ch.stateVersion, 1);
+  });
+  await withUserAndPayment(async (db, u, id) => {
+    await db.query('DELETE FROM characters WHERE id = $1', [u.characterId]);
+    const r = await settle(db, mp(id));
+    assert.strictEqual(r.kind, 'credited');
+    assert.strictEqual(r.characterId, null);
+    assert.strictEqual(await balanceOf(db, u.userId), 11000);
+  });
+
+  // a final MP status on a row we cancelled is recorded, so the sweep stops polling it
+  await withUserAndPayment(async (db, u, id) => {
+    const r = await settle(db, mp(id, { status: 'rejected' }));
+    assert.strictEqual(r.kind, 'unchanged');
+    const [row] = await db.query('SELECT status, last_provider_status FROM pix_payments WHERE id = $1', [id]);
+    assert.strictEqual(row.status, 'cancelled');
+    assert.strictEqual(row.last_provider_status, 'rejected');
+  }, { payment: { status: 'cancelled', provider_payment_id: '9001' } });
+
   console.log('pix-settlement: passed');
 })().catch((err) => {
   console.error(err);

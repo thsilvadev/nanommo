@@ -114,8 +114,10 @@ async function rejects(promise, Type) {
     assert.strictEqual(input.payerEmail, 'player@x.y');
     assert.strictEqual(input.description, 'Idle Lords — 30,000 Soul Tokens');
     assert.strictEqual(input.notificationUrl, 'https://api.example/payments/mercadopago/webhook');
-    assert.ok(Math.abs(input.expiresAt.getTime() - (before + 30 * 60_000)) < 5000, String(input.expiresAt));
-    assert.ok(Math.abs(new Date(view.expiresAt).getTime() - input.expiresAt.getTime()) < 5000);
+    // Mercado Pago gets 2 minutes past the 30 the player sees
+    assert.ok(Math.abs(input.expiresAt.getTime() - (before + 32 * 60_000)) < 5000, String(input.expiresAt));
+    assert.ok(Math.abs(new Date(view.expiresAt).getTime() - (before + 30 * 60_000)) < 5000, view.expiresAt);
+    assert.strictEqual(input.expiresAt.getTime() - new Date(view.expiresAt).getTime(), 2 * 60_000);
     assert.strictEqual(providerId, String(fake.remote.keys().next().value));
     assert.strictEqual(row.user_id, u.userId);
     assert.strictEqual(row.character_id, u.characterId);
@@ -209,6 +211,22 @@ async function rejects(promise, Type) {
     assert.notStrictEqual(fresh.id, view.id);
   });
 
+  // get: past expiry but the check is throttled or fails → stays pending (only a fresh MP answer expires it)
+  await withPixSchema(async (db) => {
+    const u = await seedUser(db, 'a@x.y');
+    const fake = makeFakeClient();
+    const service = makeService(db, fake);
+    const view = await service.create(u.userId, 'brl_5');
+    await db.query(`UPDATE pix_payments SET expires_at = now() - interval '1 minute', last_reconciled_at = now() WHERE id = $1`, [view.id]);
+    assert.strictEqual((await service.get(u.userId, view.id)).status, 'pending');
+    assert.strictEqual(fake.gets.length, 0);
+
+    await db.query(`UPDATE pix_payments SET last_reconciled_at = now() - interval '10 seconds' WHERE id = $1`, [view.id]);
+    fake.getError = new TypeError('fetch failed');
+    assert.strictEqual((await service.get(u.userId, view.id)).status, 'pending');
+    assert.strictEqual(fake.gets.length, 1);
+  });
+
   // webhook: credits once, pushes once; unknown ids are ignored
   await withPixSchema(async (db) => {
     const u = await seedUser(db, 'a@x.y');
@@ -283,6 +301,88 @@ async function rejects(promise, Type) {
     assert.strictEqual(await service.reconcilePending(), 0);
   });
 
+  // sweep: a late payment on an expired or our-cancelled row is credited; rows MP finalized are not polled
+  await withPixSchema(async (db) => {
+    const a = await seedUser(db, 'a@x.y');
+    const b = await seedUser(db, 'b@x.y');
+    const c = await seedUser(db, 'c@x.y');
+    const fake = makeFakeClient();
+    const battle = makeBattle();
+    const service = makeService(db, fake, battle);
+    const va = await service.create(a.userId, 'brl_5');
+    const vb = await service.create(b.userId, 'brl_10');
+    const vc = await service.create(c.userId, 'brl_25');
+    const pa = (await rowOf(db, va.id)).provider_payment_id;
+    const pb = (await rowOf(db, vb.id)).provider_payment_id;
+    const pc = (await rowOf(db, vc.id)).provider_payment_id;
+    await db.query(`UPDATE pix_payments SET status = 'expired', expires_at = now() - interval '5 minutes' WHERE id = $1`, [va.id]);
+    await db.query(`UPDATE pix_payments SET status = 'cancelled' WHERE id = $1`, [vb.id]);
+    await db.query(`UPDATE pix_payments SET status = 'cancelled', last_provider_status = 'rejected' WHERE id = $1`, [vc.id]);
+    assert.strictEqual((await rowOf(db, va.id)).last_provider_status, 'pending');
+    assert.strictEqual((await rowOf(db, vb.id)).last_provider_status, 'pending');
+    fake.approve(pa);
+    fake.approve(pb);
+    fake.approve(pc);
+
+    assert.strictEqual(await service.reconcilePending(), 2);
+    assert.strictEqual((await rowOf(db, va.id)).status, 'credited');
+    assert.strictEqual((await rowOf(db, vb.id)).status, 'credited');
+    assert.strictEqual((await rowOf(db, vc.id)).status, 'cancelled');
+    assert.ok(!fake.gets.includes(pc), 'a row MP rejected is not fetched');
+    assert.strictEqual(await balanceOf(db, a.userId), 5000);
+    assert.strictEqual(await balanceOf(db, b.userId), 11000);
+    assert.strictEqual(await balanceOf(db, c.userId), 0);
+    assert.deepStrictEqual(battle.pushes.sort(), [a.characterId, b.characterId].sort());
+
+    // an expired row MP still reports pending is re-polled; once MP expires it, it leaves the sweep
+    const d = await seedUser(db, 'd@x.y');
+    const vd = await service.create(d.userId, 'brl_5');
+    const pd = (await rowOf(db, vd.id)).provider_payment_id;
+    await db.query(`UPDATE pix_payments SET status = 'expired' WHERE id = $1`, [vd.id]);
+    fake.gets.length = 0;
+    assert.strictEqual(await service.reconcilePending(), 0);
+    assert.deepStrictEqual(fake.gets, [pd]);
+    fake.remote.get(pd).status = 'expired';
+    await service.reconcilePending();
+    assert.strictEqual((await rowOf(db, vd.id)).last_provider_status, 'expired');
+    fake.gets.length = 0;
+    await service.reconcilePending();
+    assert.deepStrictEqual(fake.gets, []);
+  });
+
+  // sweep: a failing unlock destroys the connection instead of returning it to the pool
+  await withPixSchema(async (db) => {
+    const errors = [];
+    const released = [];
+    const wrapped = {
+      ...db,
+      createQueryRunner() {
+        const runner = db.createQueryRunner();
+        const query = runner.query;
+        runner.query = async (sql, args) => {
+          if (sql.includes('pg_advisory_unlock')) throw new Error('connection reset');
+          return query(sql, args);
+        };
+        const destroy = runner.releasePostgresConnection;
+        runner.releasePostgresConnection = async (err) => {
+          released.push(['destroy', err && err.message]);
+          return destroy(err);
+        };
+        const release = runner.release;
+        runner.release = async () => {
+          released.push(['release']);
+          return release();
+        };
+        return runner;
+      },
+    };
+    const service = makeService(wrapped, makeFakeClient());
+    service.logger = { log() {}, warn() {}, error: (m) => errors.push(m) };
+    assert.strictEqual(await service.reconcilePending(), 0);
+    assert.deepStrictEqual(released, [['destroy', 'connection reset']]);
+    assert.ok(errors.some((m) => m.startsWith('[pix] sweep unlock failed')), errors.join('\n'));
+  });
+
   // sweep: a failing row is skipped, the other still settles
   await withPixSchema(async (db) => {
     const a = await seedUser(db, 'a@x.y');
@@ -313,8 +413,11 @@ async function rejects(promise, Type) {
     const other = new Client({ connectionString: db.connectionString });
     await other.connect();
     try {
+      const logs = [];
+      service.logger = { ...quietLogger, log: (m) => logs.push(m) };
       await other.query(`SELECT pg_advisory_lock(hashtext('pix_reconcile'))`);
       assert.strictEqual(await service.reconcilePending(), 0);
+      assert.deepStrictEqual(logs, ['[pix] sweep skipped: another instance holds the lock']);
       assert.strictEqual(fake.gets.length, 0);
       await other.query(`SELECT pg_advisory_unlock(hashtext('pix_reconcile'))`);
       assert.strictEqual(await service.reconcilePending(), 1);
