@@ -1,17 +1,55 @@
 <section class="shop" *ngIf="character.character() as c">
-  <header><div><small>SOUL TOKENS</small><h1>{{locale.t('Soul Shop')}}</h1><p>{{locale.t('Permanent account upgrades and character services')}}</p></div><strong class="balance"><img src="/assets/ui/soul-token.svg" alt=""> {{c.soulTokens | number}} ST</strong></header>
+  <img class="sigil" src="/assets/ui/soul-shop/sigil.webp" alt="" aria-hidden="true">
+  <header class="shop-head">
+    <h1>{{locale.t('Soul Shop')}}</h1>
+    <p>{{locale.t('Permanent account upgrades and character services')}}</p>
+  </header>
   <p class="success" role="status" *ngIf="notice()">{{notice()}}</p>
-  <article class="donate" *ngIf="donation()?.enabled"><div><h2>{{locale.t('Donate and redeem STs')}}</h2><p>{{locale.t('Idle Lords is free. Donations help pay for the server.')}}</p></div><button (click)="donating.set(true)">{{locale.t('Donate and redeem STs')}}</button></article>
-  <div class="products">
-    <article><div class="product-icon">▦</div><h2>{{locale.t('Inventory expansion')}}</h2><p>{{locale.t('Add 5 inventory slots to your account.')}}</p><small>{{c.inventoryCapacity}} / 75 {{locale.t('slots')}}</small><button (click)="open('inventory')" [disabled]="c.inventoryCapacity>=75">{{c.inventoryCapacity>=75 ? locale.t('Maximum reached') : '5,000 ST'}}</button></article>
-    <article><div class="product-icon">▤</div><h2>{{locale.t('Warehouse expansion')}}</h2><p>{{locale.t('Add 5 warehouse slots to your account.')}}</p><small>{{c.warehouseCapacity}} / 40 {{locale.t('slots')}}</small><button (click)="open('warehouse')" [disabled]="c.warehouseCapacity>=40">{{c.warehouseCapacity>=40 ? locale.t('Maximum reached') : '5,000 ST'}}</button></article>
-    <article><div class="product-icon">✦</div><h2>{{locale.t('Gambit page')}}</h2><p>{{locale.t('Add one Gambit page to your account.')}}</p><small>{{c.gambitPageCapacity}} / 25 {{locale.t('pages')}}</small><button (click)="open('gambit')" [disabled]="c.gambitPageCapacity>=25">{{c.gambitPageCapacity>=25 ? locale.t('Maximum reached') : '2,000 ST'}}</button></article>
-    <article><div class="product-icon">✎</div><h2>{{locale.t('Change name')}}</h2><p>{{locale.t('Choose a new name for your character.')}}</p><button (click)="open('rename')">25,000 ST</button></article>
-    <article><div class="product-icon">✧</div><h2>{{locale.t('Stylist')}}</h2><p>{{locale.t('Change your hairstyle and hair colour.')}}</p><button (click)="open('stylist')">10,000 ST</button></article>
-  </div>
+
+  <article class="donate" *ngIf="donation()?.enabled">
+    <div class="donate-copy">
+      <small class="eyebrow">{{locale.t('Support Idle Lords')}}</small>
+      <h2>{{locale.t('Donate and redeem ST')}}</h2>
+      <p>{{locale.t('The game is free. Your donation helps pay for the server — and you get ST, with a bonus on bigger packs.')}}</p>
+      <button class="cta" (click)="donating.set(true)">{{locale.t('Donate with PIX')}}</button>
+    </div>
+    <div class="donate-art" aria-hidden="true">
+      <img src="/assets/ui/soul-shop/banner-hoard.webp" alt="">
+      <i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i>
+    </div>
+  </article>
+
+  <ng-container *ngTemplateOutlet="section; context: { title: 'Account upgrades', items: upgrades, c: c }" />
+  <ng-container *ngTemplateOutlet="section; context: { title: 'Character services', items: services, c: c }" />
+
+  <ng-template #section let-title="title" let-items="items" let-c="c">
+    <h2 class="section-title"><span>{{locale.t(title)}}</span></h2>
+    <div class="products" [class.services]="items === services">
+      <article class="product" *ngFor="let item of items" [attr.data-product]="item.id" [class.maxed]="atMax(item, c)">
+        <div class="product-art" aria-hidden="true"><img [src]="'/assets/ui/soul-shop/product-' + item.id + '.webp'" alt=""></div>
+        <div class="product-body">
+          <h3>{{locale.t(item.title)}}</h3>
+          <p>{{locale.t(item.text)}}</p>
+          <div class="meter" *ngIf="item.max">
+            <span class="bar"><span [style.width.%]="fill(item, c)"></span></span>
+            <small>{{count(item, c)}} / {{item.max}} {{locale.t(item.unit)}}</small>
+          </div>
+          <button class="buy" (click)="open(item.id)" [disabled]="atMax(item, c)">
+            <ng-container *ngIf="atMax(item, c); else priced">{{locale.t('Maximum reached')}}</ng-container>
+            <ng-template #priced><img src="/assets/ui/soul-token.svg" alt=""><span class="price">{{price(item.id)}}</span></ng-template>
+          </button>
+        </div>
+      </article>
+    </div>
+  </ng-template>
 </section>
+
 <div class="modal-backdrop" *ngIf="product() as p" (click)="close()"><section class="shop-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-  <header><h2>{{locale.t(p==='inventory'?'Inventory expansion':p==='warehouse'?'Warehouse expansion':p==='gambit'?'Gambit page':p==='rename'?'Change name':'Stylist')}}</h2><button class="close" (click)="close()" [disabled]="busy()" [attr.aria-label]="locale.t('Close')">×</button></header>
+  <header>
+    <img class="modal-art" [src]="'/assets/ui/soul-shop/product-' + p + '.webp'" alt="">
+    <h2>{{locale.t(p==='inventory'?'Inventory expansion':p==='warehouse'?'Warehouse expansion':p==='gambit'?'Gambit page':p==='rename'?'Change name':'Stylist')}}</h2>
+    <button class="close" (click)="close()" [disabled]="busy()" [attr.aria-label]="locale.t('Close')">×</button>
+  </header>
   <ng-container *ngIf="p==='rename'"><label>{{locale.t('New name')}} <input maxlength="16" autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)"></label><small>{{locale.t('Use 3 to 16 letters or numbers')}}</small></ng-container>
   <div class="stylist" *ngIf="p==='stylist' && character.character() as c">
     <div class="preview" *ngIf="appearance() as a"><app-character-viewer *ngIf="c.sex && c.heightCm" [sex]="c.sex" [heightCm]="c.heightCm" [appearance]="a" [dominantHand]="c.dominantHand" [interactive]="true" (failed)="previewFailed.set(true)" /><p *ngIf="previewFailed()">{{locale.t('The 3D preview is not available on this device.')}}</p></div>
@@ -19,6 +57,6 @@
   </div>
   <p *ngIf="p==='inventory'||p==='warehouse'||p==='gambit'">{{locale.t('After purchase')}}: {{current()}} → {{current() + (p==='gambit'?1:5)}} / {{maximum()}}</p>
   <p class="error" *ngIf="error()" role="alert">{{error()}}</p><p *ngIf="(character.character()?.soulTokens ?? 0) < cost()" class="error">{{locale.t('Not enough Soul Tokens.')}}</p>
-  <footer><button class="secondary" (click)="close()" [disabled]="busy()">{{locale.t('Cancel')}}</button><button (click)="confirm()" [disabled]="busy()||!valid()">{{busy()?locale.t('Working...'):locale.t('Confirm purchase')}} · {{cost() | number}} ST</button></footer>
+  <footer><button class="ghost" (click)="close()" [disabled]="busy()">{{locale.t('Cancel')}}</button><button class="confirm" (click)="confirm()" [disabled]="busy()||!valid()">{{busy()?locale.t('Working...'):locale.t('Confirm purchase')}} · <span class="nowrap">{{price(p)}}</span></button></footer>
 </section></div>
 <app-pix-donation-dialog *ngIf="donating() && donation() as d" [packages]="d.packages" (closed)="donating.set(false)" />
