@@ -1,0 +1,55 @@
+// Shared helper for PIX DB tests (not a test itself). Runs against a disposable schema.
+const { Client } = require('pg');
+const path = require('path');
+
+const DEFAULT_URL = 'postgres://nanommo:nanommo_dev_password@127.0.0.1:5434/nanommo';
+let counter = 0;
+
+function makeShim(client) {
+  const shim = {
+    client,
+    async query(sql, args) {
+      return (await client.query(sql, args)).rows;
+    },
+    async transaction(fn) {
+      if (shim._inTx) return fn(shim);
+      await client.query('BEGIN');
+      shim._inTx = true;
+      try {
+        const result = await fn(shim);
+        await client.query('COMMIT');
+        return result;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        shim._inTx = false;
+      }
+    },
+  };
+  return shim;
+}
+
+async function withPixSchema(fn) {
+  const { PixPayments1801600000000 } = require(
+    path.join(__dirname, '../dist/apps/api/src/database/migrations/1801600000000-PixPayments'),
+  );
+  const client = new Client({ connectionString: process.env.TEST_DATABASE_URL ?? DEFAULT_URL });
+  await client.connect();
+  const schema = `pix_test_${process.pid}_${++counter}`;
+  try {
+    await client.query(`CREATE SCHEMA ${schema}`);
+    await client.query(`SET search_path TO ${schema}`);
+    await client.query(`CREATE TABLE users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email varchar NOT NULL, soul_tokens int NOT NULL DEFAULT 0)`);
+    await client.query(`CREATE TABLE characters (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), "userId" uuid UNIQUE, "stateVersion" int NOT NULL DEFAULT 0)`);
+    const shim = makeShim(client);
+    await new PixPayments1801600000000().up(shim);
+    await fn(shim);
+  } finally {
+    await client.query('ROLLBACK').catch(() => {});
+    await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`).catch(() => {});
+    await client.end();
+  }
+}
+
+module.exports = { withPixSchema };
