@@ -1,3 +1,15 @@
+### Lote de UI 16/12: Blink Strike sem cast, sombras da arena, notificações, login, ícones, criador — 2026-12-16
+
+Branch `worktree-ui-batch-1216` (a partir de `1cd8f7f5`). Nada de migration; nada executado em banco; sem deploy.
+
+- **Blink Strike:** `baseCastTicks` 4 → 0 (só cooldown). `blinkstrike-landing.test.js` ganhou asserção de golpe no tick 0 sem `cast_start`; o replay "legacy" fixa o cast de 4 ticks com que o fixture foi gravado.
+- **Sombras do estádio:** o shadow map era desenhado uma vez e só redesenhado quando a luz girava (em 8 degraus), então a sombra dos lutadores ficava "pintada" no ringue e a geral pulava em blocos. Agora `shadowMap.autoUpdate = true` e a luz gira suave para a lua (`stadium-daylight.ts`).
+- **Notificações (Settings):** depois de inscrito, o botão virava `disabled` sem estilo de desabilitado (parecia clicável e não fazia nada) e não havia como desligar; erros eram texto apagado. Virou um switch liga/desliga que lê permissão + inscrição ao abrir o menu, desliga com `unsubscribe()` + `POST /notifications/push/unsubscribe`, e explica bloqueio/servidor sem VAPID.
+- **Login/cadastro:** painel posicionado nas coordenadas da imagem de fundo (mesma escala do `cover`), dentro do arco de pedra em qualquer tamanho/zoom; duas colunas (formulário | ou | Google, esqueci a senha, criar conta); celular em uma coluna.
+- **Ícones de skill:** 34 SVGs redesenhados por `tools/skill-icons/build.mjs` (fundo saturado próprio por skill, silhueta grande com contorno grosso; ativas com aro dourado, passivas com contorno preto de 2 px). `passive-skill-icons.test.js` agora checa os aros e que os arquivos batem com o gerador.
+- **Criador:** 8 cabelos por corpo (novos: moicano, coque samurai, espetado, black power; rabo de cavalo, chanel, black power, tranças — `tools/character-assets/build-hair-styles.mjs`, a partir das calotas versionadas), 10 cores de cabelo, 10 rostos, 10 narizes, 10 tórax (extremos até ±1,6), 6 bocas; `MAX_APPEARANCE_OPTIONS` 8 → 16. Câmera aproxima no rosto para traços do rosto, busto para cabelo, corpo inteiro para corpo, com transição de 450 ms e botão de zoom.
+- **Validação:** `blinkstrike-landing`, `skill-tooltip-presentation`, `tournament-default-gambits`, `passive-skill-icons` (36/36), `character-appearance-rules`, `elemental-catalog` OK (`mastery-progression-ranks`, `mastery-skill-simulator`, `mastery-snapshot-equipment-gates`, `grind-monster-expansion-chat-journal` já falhavam antes; `account-paid-stylist` precisa de Postgres). `ng test` stadium + notificações 21/21; criador + character-viewer 75/75 (karma temporário com swiftshader). `tsc -p tsconfig.spec.json` e `build --configuration production` OK. Screenshots Playwright do login (100 %, 60 %, 150 %, 1366×768, celular), folhas de ícones e renders do rig dos cabelos/rostos/tórax. Não testado: switch de notificações num navegador logado de verdade; sombras e criador no jogo.
+
 ### Greatsword arrastada atrás, mão de apoio só no golpe — 2026-12-16
 
 Branch `worktree-tournament-tweaks` (depois de `4761698a`). Origem: gravação de 16/12 02:47 e dois prints (cidade e grind): espada para frente e "mão sumida".
