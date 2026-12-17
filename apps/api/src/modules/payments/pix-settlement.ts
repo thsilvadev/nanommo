@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { PixPaymentStatus } from '@nanommo/shared';
 import { creditSoulTokens } from '../character/account-wallet';
@@ -32,6 +32,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const UNSETTLED = `status IN ('pending','expired')`;
 const MP_TERMINAL: Record<string, PixPaymentStatus> = { cancelled: 'cancelled', rejected: 'rejected', expired: 'expired' };
 
+/** The account was deleted between the read and the claim. */
+class OrphanedAtClaimError extends Error {}
+
 /**
  * Applies a Mercado Pago payment (as fetched from MP, never from the webhook body) to its pix_payments row.
  * Exactly-once credit: the conditional UPDATE that moves the row to `credited` is the claim, and the Soul Token credit
@@ -57,11 +60,12 @@ export async function settlePixPayment(
     return { kind: 'unchanged', paymentId: id, status: row.status, reason: 'payment belongs to a different provider payment' };
   }
 
+  // UPDATE ... RETURNING always goes through a CTE: bare, TypeORM resolves it to [rows, rowCount], not rows.
   /** Moves an unsettled (or, for refunds, credited) row to `next`; a row that moved meanwhile is left alone. */
   const transition = async (next: PixPaymentStatus, guard: string, reason: string): Promise<SettleOutcome> => {
     const rows = await db.query(
-      `UPDATE pix_payments SET status = $2, updated_at = now(), last_provider_status = $3, provider_payment_id = COALESCE(provider_payment_id, $4)
-       WHERE id = $1 AND ${guard} RETURNING id`,
+      `WITH moved AS (UPDATE pix_payments SET status = $2, updated_at = now(), last_provider_status = $3, provider_payment_id = COALESCE(provider_payment_id, $4)
+       WHERE id = $1 AND ${guard} RETURNING id) SELECT id FROM moved`,
       [id, next, payment.status, providerId],
     );
     return rows.length
@@ -86,20 +90,23 @@ export async function settlePixPayment(
     try {
       credited = await db.transaction(async (m) => {
         const [claimed] = await m.query(
-          `UPDATE pix_payments SET status = 'credited', credited_at = now(), updated_at = now(),
+          `WITH claimed AS (UPDATE pix_payments SET status = 'credited', credited_at = now(), updated_at = now(),
              provider_payment_id = COALESCE(provider_payment_id, $2), last_provider_status = 'approved'
-           WHERE id = $1 AND ${UNSETTLED} RETURNING user_id, character_id, soul_tokens`,
+           WHERE id = $1 AND ${UNSETTLED} RETURNING user_id, character_id, soul_tokens) SELECT * FROM claimed`,
           [id, providerId],
         );
         if (!claimed) return null;
         // The account was deleted after the read above: throwing rolls the claim back so the row ends credit_failed.
-        if (claimed.user_id === null) throw new Error('account no longer exists');
+        if (claimed.user_id === null) throw new OrphanedAtClaimError('account no longer exists');
         const soulTokens = Number(claimed.soul_tokens);
         const balance = await creditSoulTokens(m, claimed.user_id, soulTokens);
         await m.query('UPDATE characters SET "stateVersion" = "stateVersion" + 1 WHERE "userId" = $1', [claimed.user_id]);
         return { userId: claimed.user_id as string, characterId: (claimed.character_id as string | null) ?? null, soulTokens, balance };
       });
     } catch (err) {
+      // Only a definitive refusal is permanent; anything else (deadlock, lost connection, failed COMMIT) is rethrown
+      // with the claim rolled back, so the row stays unsettled and a redelivery or sweep can retry it.
+      if (!(err instanceof BadRequestException) && !(err instanceof OrphanedAtClaimError)) throw err;
       logger.error(`[pix] credit failed payment ${id} user ${row.user_id}: ${err instanceof Error ? err.message : String(err)}`);
       return transition('credit_failed', UNSETTLED, 'credit refused');
     }

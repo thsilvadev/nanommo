@@ -163,6 +163,22 @@ async function withUserAndPayment(fn, { balance = 0, payment = {} } = {}) {
     assert.strictEqual(ch.stateVersion, 0, 'rolled back with the credit');
   }, { balance: 2147483647 - 100 });
 
+  // transient failure inside the transaction: rethrown, claim rolled back, row stays retryable
+  await withUserAndPayment(async (db, u, id) => {
+    const flaky = {
+      query: db.query,
+      transaction: (fn) => db.transaction(async (m) => {
+        await fn(m);
+        throw new Error('connection terminated unexpectedly');
+      }),
+    };
+    await assert.rejects(settle(flaky, mp(id)), /connection terminated/);
+    assert.strictEqual(await statusOf(db, id), 'pending');
+    assert.strictEqual(await balanceOf(db, u.userId), 0);
+    assert.strictEqual((await settle(db, mp(id))).kind, 'credited', 'a retry still credits');
+    assert.strictEqual(await balanceOf(db, u.userId), 11000);
+  });
+
   // rejected / cancelled
   await withUserAndPayment(async (db, u, id) => {
     const r = await settle(db, mp(id, { status: 'rejected' }));

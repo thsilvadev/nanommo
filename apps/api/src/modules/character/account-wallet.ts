@@ -19,7 +19,8 @@ export const SOUL_TOKEN_BALANCE_MAX = 2147483647;
  */
 export async function creditSoulTokens(manager: EntityManager, userId: string, amount: number): Promise<number> {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new BadRequestException('Invalid Soul Token amount');
-  const rows = await manager.query(`UPDATE "users" SET "soul_tokens" = "soul_tokens" + $2::int WHERE id = $1 AND "soul_tokens"::bigint + $2::bigint <= $3 RETURNING "soul_tokens"`, [userId, amount, SOUL_TOKEN_BALANCE_MAX]);
+  // CTE form: a bare UPDATE ... RETURNING resolves to [rows, rowCount] under TypeORM, not rows.
+  const rows = await manager.query(`WITH credited AS (UPDATE "users" SET "soul_tokens" = "soul_tokens" + $2::int WHERE id = $1 AND "soul_tokens"::bigint + $2::bigint <= $3 RETURNING "soul_tokens") SELECT "soul_tokens" FROM credited`, [userId, amount, SOUL_TOKEN_BALANCE_MAX]);
   if (!rows.length) throw new BadRequestException('Soul Token balance limit reached');
   return Number(rows[0].soul_tokens);
 }

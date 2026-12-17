@@ -8,8 +8,10 @@ let counter = 0;
 function makeShim(client) {
   const shim = {
     client,
+    // Mirrors TypeORM's PostgresQueryRunner.query: UPDATE/DELETE resolve to [rows, rowCount], everything else to rows.
     async query(sql, args) {
-      return (await client.query(sql, args)).rows;
+      const result = await client.query(sql, args);
+      return result.command === 'UPDATE' || result.command === 'DELETE' ? [result.rows, result.rowCount] : result.rows;
     },
     async transaction(fn) {
       if (shim._inTx) return fn(shim);
