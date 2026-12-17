@@ -262,6 +262,58 @@ describe('TownRuntime (real WebGL)', () => {
     expect(rt.stoolShownFor('dancer')).toBeFalse();
   });
 
+  it('the shop bubble hides while its owner walks by click, and comes back once they wander again', async () => {
+    const shop = { title: 'Poções da Ana', until: NOW + 3_600_000 };
+    const walking = { fromX: 40, fromZ: 46, toX: 46, toZ: 46, at: NOW - 1_000 };
+    const resumed = { ...walking, at: NOW - 10 * 60_000 };
+    const rt = await start([entry('hero'), entry('ana', { shop, move: walking }), entry('bia', { shop, move: resumed })], 'hero');
+    rt.renderNow();
+    expect(rt.shopShownOf('ana')).withContext('walking by click').toBeFalse();
+    expect(rt.shopShownOf('bia')).withContext('wandering again').toBeTrue();
+  });
+
+  /** Yellow-ish pixels the move marker adds around screen point (sx, sy), with the camera on (cx, cz). */
+  async function markerPixels(cx: number, cz: number, sx: number, sy: number): Promise<{ marked: number; onSquare: boolean }> {
+    const rt = await start([], null);
+    rt.centerOn(cx, cz);
+    const canvas = host.querySelector('canvas')!;
+    const grab = () => {
+      rt.renderNow();
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width; copy.height = canvas.height;
+      const ctx = copy.getContext('2d')!;
+      ctx.drawImage(canvas, 0, 0);
+      const k = canvas.width / 640;
+      return ctx.getImageData((sx - 40) * k, (sy - 40) * k, 80 * k, 80 * k).data;
+    };
+    const before = grab();
+    const { x, z } = rt.walkPoint(sx, sy)!;
+    rt.markDestination(x, z);
+    const after = grab();
+    let marked = 0;
+    for (let i = 0; i < after.length; i += 4) {
+      const brighter = after[i] - before[i] + after[i + 1] - before[i + 1];
+      if (brighter > 80 && after[i] > 190 && after[i + 1] > 170) marked++;
+    }
+    const sq = def.ground.square!;
+    const half = sq.side / 2, a = (-sq.rot * Math.PI) / 180;
+    const lx = (x - sq.cx) * Math.cos(a) - (z - sq.cz) * Math.sin(a), lz = (x - sq.cx) * Math.sin(a) + (z - sq.cz) * Math.cos(a);
+    return { marked, onSquare: Math.abs(lx) < half && Math.abs(lz) < half };
+  }
+
+  it("the move marker shows on Sierra's paved square, not hidden under the paving", async () => {
+    // Between the café tables, clear of the well in the middle of the square.
+    const { marked, onSquare } = await markerPixels(def.ground.square!.cx, def.ground.square!.cz, 300, 345);
+    expect(onSquare).withContext('the click lands on the square').toBeTrue();
+    expect(marked).toBeGreaterThan(40);
+  });
+
+  it('the move marker shows on the grass (control)', async () => {
+    const { marked, onSquare } = await markerPixels(10, 60, 320, 240);
+    expect(onSquare).toBeFalse();
+    expect(marked).toBeGreaterThan(40);
+  });
+
   it('the ground point under the screen centre is the camera target', async () => {
     const rt = await start([], null);
     rt.centerOn(30, 25);

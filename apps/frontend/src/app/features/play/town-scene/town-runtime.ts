@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, type TownDeck, type TownEventVase, type TownPose, type TownRosterEntry } from '@nanommo/shared';
+import { TOWN_MOVE_RESUME_MS, TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, townMoveArrival, type TownDeck, type TownMove, type TownEventVase, type TownPose, type TownRosterEntry } from '@nanommo/shared';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
@@ -32,6 +32,8 @@ export const TOWN_AURA_MS = 500;
 /** A roster entry that joined less than this long ago still gets the spawn aura when first drawn. */
 const JOIN_AURA_WINDOW_MS = 1500;
 /** Ground marker where a click-to-move was sent. */
+/** Depth pull of the move marker: stronger than every ground layer's polygonOffset (paving goes to -4 - layer). */
+export const MARKER_POLYGON_OFFSET = -24;
 const MARKER_MS = 700;
 /** Shards fly and fade for this long after the swing lands. */
 const SHATTER_MS = 950;
@@ -156,6 +158,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly npcPoses = new Map<string, TownPose>();
   /** NPCs that walk like players (William): posed each frame from positionAt with their own seed. */
   private readonly wanderers = new Set<string>();
+  /** Per click-to-move record: until when it holds the character (arrival + the stand before wandering again). */
+  private readonly manualUntil = new WeakMap<TownMove, number>();
   private readonly npcProps: Promise<void>[] = [];
   private readonly raycaster = new THREE.Raycaster();
   private readonly frustum = new THREE.Frustum();
@@ -721,10 +725,15 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   markDestination(x: number, z: number, y = 0): void {
     if (this.disposed) return;
     markerGeometry ??= new THREE.RingGeometry(0.28, 0.4, 28);
-    const material = new THREE.MeshBasicMaterial({ color: '#ffe7a0', transparent: true, opacity: 0.9, depthWrite: false, fog: false });
+    // Paved ground (Sierra's square, paths) is pulled towards the camera with polygonOffset so it wins over the
+    // grass; the ring needs a stronger pull than any ground layer or the paving covers it.
+    const material = new THREE.MeshBasicMaterial({
+      color: '#ffe7a0', transparent: true, opacity: 0.9, depthWrite: false, fog: false,
+      polygonOffset: true, polygonOffsetFactor: MARKER_POLYGON_OFFSET, polygonOffsetUnits: MARKER_POLYGON_OFFSET,
+    });
     const ring = new THREE.Mesh(markerGeometry, material);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, y + 0.04, z);
+    ring.position.set(x, y + 0.05, z);
     ring.name = 'move-marker';
     this.addEffect(ring, MARKER_MS, (t) => {
       ring.scale.setScalar(1.4 - 0.6 * t);
@@ -891,7 +900,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       character.object3d.visible = show;
       if (!show) continue;
       const pose = positionAt(this.init.def, this.nav, character.entry, now);
-      character.update(pose, dtMs, lodOf(pose), now);
+      character.update(pose, dtMs, lodOf(pose), now, this.walkingByHand(character.entry.move, now));
     }
     for (const [id, npc] of this.npcs) {
       const pose = this.wanderers.has(id) ? positionAt(this.init.def, this.nav, npc.entry, now) : this.npcPoses.get(id)!;
@@ -983,6 +992,20 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       this.perf?.frame(at, performance.now() - started, this.renderer.info.render, this.drawnCount(), this.characters.size);
     };
     this.frame = requestAnimationFrame(step);
+  }
+
+  /**
+   * Whether a click-to-move still drives the character: from the click until it wanders on its own again
+   * (TOWN_MOVE_RESUME_MS after arriving). The player shop sign hides meanwhile.
+   */
+  private walkingByHand(move: TownMove | null | undefined, now: number): boolean {
+    if (!move) return false;
+    let until = this.manualUntil.get(move);
+    if (until === undefined) {
+      until = townMoveArrival(this.nav, move) + TOWN_MOVE_RESUME_MS;
+      this.manualUntil.set(move, until);
+    }
+    return now < until;
   }
 
   private stopLoop(): void {

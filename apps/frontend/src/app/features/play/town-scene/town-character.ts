@@ -660,7 +660,8 @@ export class TownCharacter {
     return bones;
   }
 
-  update(pose: TownPose, dtMs: number, lod: TownLod, nowMs: number): void {
+  /** `walkingByHand`: the owner clicked to walk and the character has not gone back to wandering (no shop sign). */
+  update(pose: TownPose, dtMs: number, lod: TownLod, nowMs: number, walkingByHand = false): void {
     // On a deck (Caelum's wall top) the pose carries its height; inside a deck's stair nobody is drawn.
     this.object3d.position.set(pose.x, pose.y ?? this.elevation, pose.z);
     this.object3d.visible = pose.state !== 'stairs';
@@ -671,8 +672,8 @@ export class TownCharacter {
       this.bubble.dispose();
       this.bubble = null;
     }
-    // The shop sign steps aside while a chat bubble is up, and hides by itself once `until` passes.
-    if (this.shopBubble?.visible(nowMs, this.entry.shop, !!this.bubble)) {
+    // The shop sign steps aside while a chat bubble is up or the owner walks by hand, and hides by itself once `until` passes.
+    if (this.shopBubble?.visible(nowMs, this.entry.shop, !!this.bubble || walkingByHand)) {
       this.shopBubble.step(this.bubbleScale, this.plateY() + 0.32 * this.plateScale);
     }
     this.firstSeenAt ??= nowMs;
