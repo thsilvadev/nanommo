@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.12",
+    "date": "2026-12-18T22:55:57.846Z",
+    "pr": 30,
+    "notes": {
+      "title": {
+        "pt": "Batalhas em grupo: alimentação, som, logs e painel",
+        "en": "Party battles: feeding, sound, logs and panel"
+      },
+      "body": {
+        "pt": "- **Auto Feed** continua comendo em batalhas em grupo mesmo depois que a comida acaba. Corrigido: membros passavam fome e voltavam para a Cidade mesmo com pão na bolsa.\n- Batalhas em grupo agora têm som completo: você ouve os golpes dos aliados com as armas e itens deles, e cada golpe inimigo que acerta qualquer membro do grupo.\n- Batalhas em grupo agora aparecem nos **Logs de Batalha**, com todos os inimigos, seu XP e seus drops, além dos aliados envolvidos.\n- O painel do grupo mostra um retrato 3D do rosto de cada membro e um selo Manual/Auto ao lado de GRUPO.\n- Quando um membro vai sair depois da batalha, o card dele e a aba GRUPO mostram um aviso com spinner.\n- Removida uma borda extra na árvore de habilidades.",
+        "en": "- **Auto Feed** keeps eating in party battles even after a food runs out. Fixed: members went hungry and were sent to Town even with bread in their bag.\n- Party battles now have full sound: you hear allies' blows with their own weapons and items, and every enemy hit that lands on any party member.\n- Party battles now appear in **Battle Logs**, with every foe, your XP and drops, and the allies involved.\n- The party panel shows a 3D face portrait for each member, plus a Manual/Auto badge next to GROUP.\n- When a member is leaving after the battle, their card and the GROUP tab show a spinner notice.\n- Removed an extra border in the skill tree."
+      }
+    }
+  },
+  {
     "version": "0.3.11",
     "date": "2026-12-18T17:59:35.731Z",
     "pr": 29,
