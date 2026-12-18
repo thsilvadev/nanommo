@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.11",
+    "date": "2026-12-18T17:59:35.731Z",
+    "pr": 29,
+    "notes": {
+      "title": {
+        "pt": "Cidade: galinha, macaco e animais corrigidos",
+        "en": "Town: chicken, monkey and animal fixes"
+      },
+      "body": {
+        "pt": "Corrigimos alguns problemas na cidade:\n\n- **Galinha:** ela não é mais clicável. Agora só foge quando você se aproxima dela andando.\n- **Animais:** não ficam mais congelados ou sumidos até você recarregar a página.\n- **Contador de jogadores:** corrigido o mapa que mostrava 0 jogadores mesmo com gente nele.\n- **Macaco:** novo visual animado, com corrida mais natural, escalada e uma pose sentado em um monociclo.",
+        "en": "We fixed a few problems in the town:\n\n- **Chicken:** it can no longer be clicked. Now it only runs away when you walk up to it.\n- **Animals:** they no longer freeze or disappear until you reload the page.\n- **Player counter:** fixed the map showing 0 players even when people were in it.\n- **Monkey:** new animated look, with a more natural run, climbing, and a seated pose on a unicycle."
+      }
+    }
+  },
+  {
     "version": "0.3.10",
     "date": "2026-12-18T07:36:31.120Z",
     "pr": 28,
