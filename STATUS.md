@@ -1,3 +1,12 @@
+### Battle Logs mostram as batalhas de party — 2026-12-18
+
+Branch `worktree-fix-party-battle-logs`. Migration `1801700000000-SharedBattleParticipantHistoryIndex` **escrita, não executada**. Sem banco de produção alterado, sem push nem deploy.
+
+- **Bug:** o painel Battle Logs não mostrava nenhuma batalha de party. As batalhas eram guardadas (`shared_battles` nunca é apagada; `shared_battle_participants` tem uma linha por personagem com XP/drops/HP), mas `GET /battles/history` e `GET /battles/:id` só liam `battle_queue_entries` (a fila solo).
+- **Correção:** `battle/party-battle-history.ts` apresenta uma batalha de party do lado de um participante no formato do log solo: todos os inimigos agrupados ("Wolf ×2, Boar"), nível do mais forte, XP/drops do próprio jogador, FLED quando a party fugiu, aliados, e eventos V2 com lado (`character`/`ally`/`monster`) e nome de cada ator (monstros repetidos numerados). `BattleService` mescla com o histórico solo (mais recentes primeiro, limite 100) e só abre o detalhe para quem participou (senão 404). No front, o texto usa os nomes vindos do log, golpe de aliado conta como dano causado, e o cabeçalho mostra "Party with …".
+- **Índice:** o histórico busca participantes por `"characterId"`, que a PK (`battleId`,`characterId`) não cobre → migration cria `shared_battle_participants_character` (também declarado na entidade).
+- **Validação (rodada em 2026-12-18):** shared + API compilados; `node apps/api/test/party-battle-history.test.js` falhava antes (módulo inexistente) e passa; demais `party-*.test.js` não-integração passam, exceto `party-reward-cutover` (falha pré-existente). Front: `ng test --include=**/battle-event-text*.spec.ts` 8/8; `tsc` app e spec limpos. SQL do histórico rodado **só leitura** em produção para o personagem do usuário: devolve as batalhas de party do dia com resultado e XP por participante (191 linhas de participante no total).
+
 ### Party: Auto Feed volta a funcionar depois que a comida acaba numa batalha de grupo; som de todas as unidades — 2026-12-18
 
 Branch `worktree-fix-party-autofeed`. Sem migration, sem banco de produção, sem push nem deploy.

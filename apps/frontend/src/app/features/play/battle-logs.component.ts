@@ -28,7 +28,9 @@ export class BattleLogsComponent {
     const log:any=this.selected()?.log;
     const player=String(log?.header?.characterSnapshot?.characterName??this.character.character()?.name??'Character');
     const enemy=String(this.selected()?.monsterName??'Enemy');
-    return battleEventText(event,event.actor==='character'?player:enemy,event.target==='character'?player:enemy,
+    // Party battles name every actor themselves (allies, numbered foes).
+    const actor=event.actorName??(event.actor==='character'?player:enemy), target=event.targetName??(event.target==='character'?player:enemy);
+    return battleEventText(event,actor,target,
       (id,kind)=>String(kind==='item'?this.catalog.itemName(id):kind==='status'?this.catalog.statusEffect(id)?.name??id.replace(/_/g,' '):this.catalog.skills().find((s:any)=>s.id===id)?.name??id.replace(/_/g,' ')));
   }
 }

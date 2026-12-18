@@ -17,7 +17,7 @@
 <div class="log-backdrop" *ngIf="selected() || detailLoading() || detailError()" (click)="close()">
   <section class="log-modal" role="dialog" aria-modal="true" aria-labelledby="battle-log-title" (click)="$event.stopPropagation()">
     <header class="log-modal-header" *ngIf="selected() as battle">
-      <div><div class="eyebrow">BATTLE LOG</div><h2 id="battle-log-title">{{battle.monsterName}} <small>Lv. {{battle.monsterLevel}}</small></h2><div class="battle-meta">{{battle.mapName}} · {{formatDate(battle.startAt)}} · {{formatDuration(battle.startAt,battle.endAt)}}</div></div>
+      <div><div class="eyebrow">BATTLE LOG</div><h2 id="battle-log-title">{{battle.monsterName}} <small>Lv. {{battle.monsterLevel}}</small></h2><div class="battle-meta">{{battle.mapName}} · {{formatDate(battle.startAt)}} · {{formatDuration(battle.startAt,battle.endAt)}}<ng-container *ngIf="battle.allies?.length"> · Party with {{battle.allies!.join(', ')}}</ng-container></div></div>
       <div class="modal-result" [class.win]="battle.outcome==='win'" [class.loss]="battle.outcome==='loss'">{{battle.cancellationReason==='flee'?'FLED':(battle.outcome==='win'?'VICTORY':'DEFEAT')}}</div>
       <button type="button" class="close" (click)="close()" aria-label="Close battle log">×</button>
     </header>
