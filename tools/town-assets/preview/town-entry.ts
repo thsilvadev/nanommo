@@ -1,13 +1,13 @@
 // Town screenshot harness (bundled by shoot-town.mjs): the real TownRuntime, the real
 // town_scenes.json and a synthetic roster (the self plus `stress` wanderers from the dev stress
 // feed, town-stress.ts), on a fixed clock. `perf()` runs the real render loop on a live clock.
-import { defaultAppearance, Mulberry32, mulberry32Seed, type AppearanceCatalog, type TownRosterEntry, type TownSceneDef } from '@nanommo/shared';
+import { defaultAppearance, Mulberry32, mulberry32Seed, type AppearanceCatalog, type TownFaunaGait, type TownFaunaLeg, type TownRosterEntry, type TownSceneDef } from '@nanommo/shared';
 import { createTownRuntime, type TownRuntime } from '../../../apps/frontend/src/app/features/play/town-scene/town-runtime';
 import { townStressEntries } from '../../../apps/frontend/src/app/features/play/town-scene/town-stress';
 import { TOWN_TO_CAMERA } from '../../../apps/frontend/src/app/features/play/town-scene/npc-occlusion';
 import { TownPerfMeter } from '../../../apps/frontend/src/app/features/play/town-scene/town-perf';
 
-interface Setup { mapId: string; now: number; stress: number; cap?: number }
+interface Setup { mapId: string; now: number; stress: number; cap?: number; noFauna?: boolean }
 
 const SELF_ID = 'self';
 /** Gear the synthetic characters wear (a few looks, so a crowd isn't one uniform). */
@@ -24,6 +24,8 @@ let clock = 0;
 /** Set while `perf()` runs: the clock then advances in real time from `clock`. */
 let liveSince: number | null = null;
 let walkers: TownRosterEntry[] = [];
+/** --no-fauna: the town without its animals (perf baseline). */
+let noFauna = false;
 
 function entry(id: string, name: string, seedKey: string): TownRosterEntry {
   const prng = new Mulberry32(mulberry32Seed(seedKey));
@@ -44,6 +46,23 @@ function selfAt(x: number, z: number): TownRosterEntry {
   return { ...entry(SELF_ID, 'You', 'harness:self'), equipment: OUTFITS[1], move: { fromX: x, fromZ: z, toX: x, toZ: z, at: clock + 3_600_000, fromLevel: level, toLevel: level } };
 }
 
+/**
+ * The town's animals (cidades vivas §10) at home: every one idle, except `focus` which takes `gait`
+ * (a moving gait crosses 3 m east of home, mid-leg at the shot's clock).
+ */
+let faunaRev = 0;
+function faunaLegs(focus?: string, gait: TownFaunaGait = 'idle'): TownFaunaLeg[] {
+  // A new rev every shot: the runtime keeps the newest leg per animal.
+  faunaRev++;
+  return (def?.fauna ?? []).map((a) => {
+    const g: TownFaunaGait = a.id === focus ? gait : 'idle';
+    const moving = g !== 'idle' && g !== 'lie' && g !== 'hidden';
+    const from = { x: a.home.x - (moving ? 1.5 : 0), z: a.home.z };
+    const to = { x: a.home.x + (moving ? 1.5 : 0), z: a.home.z };
+    return { animalId: a.id, species: a.species, rev: faunaRev, from, to, startAt: clock - 1000, endAt: clock + 1000 + (moving ? 0 : 60_000), gait: g, sound: null, followId: null };
+  });
+}
+
 /** The deck (Caelum's wall top) over (x, z): a self shot there stands on it. */
 function deckOver(x: number, z: number) {
   return def?.decks?.find((d) => d.rects.some((r) => x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d)) ?? null;
@@ -51,6 +70,7 @@ function deckOver(x: number, z: number) {
 
 (window as any).setup = async (opts: Setup) => {
   clock = opts.now;
+  noFauna = !!opts.noFauna;
   const [scenes, maps, npcs, catalog, items] = await Promise.all(['town_scenes.json', 'maps.json', 'npc_catalog.json', 'appearance_catalog.json', 'items.json'].map((f) => fetch(`/data/${f}`).then((r) => r.json())));
   walkers = townStressEntries(opts.stress, clock, catalog as AppearanceCatalog, items.equipment ?? []);
   def = (scenes.towns as TownSceneDef[]).find((t) => t.mapId === opts.mapId) ?? null;
@@ -82,13 +102,22 @@ function deckOver(x: number, z: number) {
   let self: [number, number] = [d.spawn.x, d.spawn.z];
   const m = /^(self:|close(\d?)@)(-?[\d.]+),(-?[\d.]+)$/.exec(name);
   if (m) self = [Number(m[3]), Number(m[4])];
+  // fauna:<animalId>[:<gait>] — that animal (in that gait) under a close-up camera; every other shot shows them all idle at home.
+  const f = /^fauna:([\w-]+)(?::(\w+))?$/.exec(name);
+  const animal = f ? d.fauna?.find((a) => a.id === f[1]) : undefined;
+  if (f && !animal) throw new Error(`No animal ${f[1]} in ${d.mapId}`);
+  (rt as any).setFauna(noFauna ? [] : faunaLegs(f?.[1], (f?.[2] as TownFaunaGait) ?? 'idle'));
+  await (rt as any).faunaLoaded();
   const roster = [selfAt(self[0], self[1]), ...walkers];
   // Same ids every shot: entries update in place (no spawn aura after the first roster).
   rt.setCharacters(roster, SELF_ID);
   await rt.settled();
   // Camera: top-down at a distance, or the close-up level 1.
   cam._level = null;
-  if (name === 'close' || m?.[1].startsWith('close')) {
+  if (animal) {
+    cam.centerOn(animal.home.x, animal.home.z);
+    cam._level = 0;
+  } else if (name === 'close' || m?.[1].startsWith('close')) {
     cam.centerOn(self[0], self[1]);
     cam._level = m?.[2] ? Number(m[2]) : 1;
   } else {

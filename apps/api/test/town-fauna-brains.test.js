@@ -3,7 +3,7 @@
 // Town fauna (S11): the pure chicken and dog brains, no I/O.
 const assert = require('node:assert/strict');
 const { TownNav, Mulberry32, faunaPoseAt } = require('../../../packages/shared/dist');
-const { chickenBrain, CHICKEN_PEN_MS } = require('../dist/apps/api/src/modules/town-fauna/brains/chicken.brain');
+const { chickenBrain, CHICKEN_PEN_MS, CHICKEN_FLY_SPEED } = require('../dist/apps/api/src/modules/town-fauna/brains/chicken.brain');
 const { dogBrain } = require('../dist/apps/api/src/modules/town-fauna/brains/dog.brain');
 const { initialFaunaState } = require('../dist/apps/api/src/modules/town-fauna/brains/brain.types');
 
@@ -119,6 +119,21 @@ const T0 = 1_000_000;
   assert.ok(t - T0 < 20_000);
   assert.deepEqual(gaits, ['run', 'run', 'fly']);
   assert.equal(state.mode, 'penned');
+}
+
+{
+  // A far coop (Sierra's is ~39 m from the garden): the flight lasts distance / CHICKEN_FLY_SPEED, between 2.5 and 6 s.
+  const far = { ...chicken, pen: { x: -30, z: 20 } }; // 50 m away
+  let state = initialFaunaState();
+  for (let i = 0; i < 3; i++) {
+    const pos = posOf(state, far, T0 + i * 4000);
+    state = chickenBrain(state, ctxOf(open, openNav, far, state, T0 + i * 4000, [{ id: 'p1', x: pos.x + 1.5, z: pos.z }]));
+  }
+  assert.equal(state.mode, 'penned');
+  const ms = state.leg.endAt - state.leg.startAt;
+  const d = dist(state.leg.from, state.leg.to);
+  assert.equal(ms, Math.round(Math.min(6000, Math.max(2500, (d / CHICKEN_FLY_SPEED) * 1000))));
+  assert.ok(ms > 3000, `a long flight takes longer, got ${ms}`);
 }
 
 // --- dog -------------------------------------------------------------------

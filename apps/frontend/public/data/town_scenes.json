@@ -2538,7 +2538,22 @@
             ]
           }
         ]
-      }
+      },
+      "fauna": [
+        {
+          "id": "sierra_chicken",
+          "species": "chicken",
+          "home": {
+            "x": 33.74,
+            "z": 30.34,
+            "radius": 8
+          },
+          "pen": {
+            "x": 33.88,
+            "z": -8.55
+          }
+        }
+      ]
     },
     {
       "mapId": "map_kwaioua_taba",
@@ -4397,7 +4412,21 @@
       "spawn": {
         "x": 36,
         "z": 56
-      }
+      },
+      "fauna": [
+        {
+          "id": "outpost_dog",
+          "species": "dog",
+          "home": {
+            "x": 44,
+            "z": 44,
+            "radius": 6
+          },
+          "follows": {
+            "itemId": "mat_meat"
+          }
+        }
+      ]
     }
   ]
 }

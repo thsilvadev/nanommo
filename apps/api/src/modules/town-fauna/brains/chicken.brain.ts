@@ -11,7 +11,11 @@ const NEAR_M = 6;
 const FLEE_MIN_M = 6;
 const FLEE_MAX_M = 9;
 const CORNER_WINDOW_MS = 20_000;
-const FLY_MS = 3_000;
+/** Flights (into and out of the coop) last distance / speed, clamped to a few seconds. */
+export const CHICKEN_FLY_SPEED = 9;
+const FLY_MIN_MS = 2_500;
+const FLY_MAX_MS = 6_000;
+const flyMs = (from: Pt, to: Pt): number => Math.round(Math.min(FLY_MAX_MS, Math.max(FLY_MIN_MS, (dist(from, to) / CHICKEN_FLY_SPEED) * 1000)));
 const WALK_SPEED = 1.0;
 const RUN_SPEED = 4.2;
 /** Flee headings tried, in degrees off "straight away from the nearest player". */
@@ -31,7 +35,7 @@ export const chickenBrain: FaunaBrain = (state, ctx) => {
     const target = third ? null : fleeTarget(ctx, pos, threats);
     if (!target) {
       const pen = ctx.animal.pen!;
-      const next = withLeg(state, ctx, { x: pen.x, z: pen.z }, 'fly', { ms: FLY_MS, sound: 'squawk' });
+      const next = withLeg(state, ctx, { x: pen.x, z: pen.z }, 'fly', { ms: flyMs(pos, pen), sound: 'squawk' });
       const { fleeA: _a, fleeB: _b, ...rest } = next.data ?? {};
       return { ...next, mode: 'penned', until: next.leg!.endAt + CHICKEN_PEN_MS, data: rest };
     }
@@ -77,6 +81,6 @@ function flyOut(state: Parameters<FaunaBrain>[0], ctx: FaunaCtx) {
   const edge = { x: Math.min(w - 0.5, Math.max(0.5, pen.x)), z: Math.min(h - 0.5, Math.max(0.5, pen.z)) };
   const spot = ctx.nav.nearestReachable(edge.x, edge.z, ctx.def.spawn.x, ctx.def.spawn.z);
   const to = spot ? { x: spot[0], z: spot[1] } : { x: ctx.animal.home.x, z: ctx.animal.home.z };
-  const next = withLeg(state, ctx, to, 'fly', { ms: FLY_MS, from: { x: pen.x, z: pen.z } });
+  const next = withLeg(state, ctx, to, 'fly', { ms: flyMs(pen, to), from: { x: pen.x, z: pen.z } });
   return { ...next, mode: 'out', until: next.leg!.endAt };
 }

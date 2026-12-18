@@ -14,7 +14,7 @@ export const FAUNA = {
   },
   dog: {
     uid: '18d8fbe184c5448283762893b6ea9752', // "Stylized Low Poly German Shepherd" by DreamNoms, CC-BY 4.0
-    size: { len: 1.0 },
+    size: { len: 1.25 },
     rotY: 0,
     clips: { idle: 'Idle1', walk: 'WalkCycle', run: 'RunCycle', lie: 'IdleLieDown', sit: 'IdleSit', scratch: 'SitScratchEar', twitch: 'IdleEarTwitch' },
   },

@@ -219,3 +219,18 @@ momento com o cenário da S9 (`town-world.ts` e `town_scenes.json` de `5dc89540`
 
 A porta, as passagens do portão e os postos de arqueiro são **uma** malha com cor por vértice (1 call); a mureta de dentro
 entrou na malha do corpo do muro (−1 call por muralha), então a praça vazia ficou em 205 (206 na S9). O cenário subiu ~3k triângulos.
+
+## Animais da cidade (S11, 2026-12-18)
+
+Mesmo harness (`shoot-town.mjs default --gpu --perf`, Intel UHD iGPU, 1600×900, sem personagens), com os animais parados
+em casa e com `--no-fauna` (base), na mesma sessão. Duas rodadas na Sierra.
+
+| Cidade | Animais | fps | cpu ms | render ms | calls | tris | sombra calls / tris |
+|---|---|---|---|---|---|---|---|
+| Sierra | galinha | 59,9 / 59,8 | 3,95 / 3,88 | 3,61 / 3,56 | 264 | 434,5k | 318 / 95,5k |
+| Sierra | nenhum | 59,8 / 59,9 | 3,73 / 3,72 | 3,42 / 3,42 | 257 | 433,7k | 311 / 94,8k |
+| Outpost | cachorro | 60,0 | 2,09 | 1,80 | 128 | 246,7k | 228 / 91,3k |
+| Outpost | nenhum | 59,9 | 2,00 | 1,72 | 123 | 245,9k | 223 / 90,5k |
+
+A galinha custa 7 calls (as 7 malhas do modelo) e ~0,7k triângulos; o cachorro, 5 calls e ~0,9k. O tick fica ~0,1–0,2 ms
+mais caro (mixer + pose). Desprezível perto do orçamento.
