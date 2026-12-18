@@ -19,6 +19,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
+    // Only access tokens (15 min) open REST routes; the refresh token (7 days) is only for POST /auth/refresh.
+    if (payload?.type !== 'access') {
+      throw new UnauthorizedException('Invalid token type');
+    }
+
     // Validate that sessionId exists in token
     if (!payload.sessionId) {
       throw new UnauthorizedException('SESSION_INVALIDATED');
