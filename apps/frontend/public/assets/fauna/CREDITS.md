@@ -7,7 +7,7 @@ Models built by `tools/fauna-assets/build.mjs`, sounds by `tools/fauna-assets/so
 | `fauna/chicken.glb` | "Chicken - rigged" by Maf'j Alvarez (blujay) — https://sketchfab.com/3d-models/chicken-rigged-6e3b93c078114c52bfe4cfa08b9843eb | **CC-BY 4.0** — attribution: "Chicken - rigged by Maf'j Alvarez" |
 | `fauna/dog.glb` | "Stylized Low Poly German Shepherd" by DreamNoms — https://sketchfab.com/3d-models/stylized-low-poly-german-shepherd-18d8fbe184c5448283762893b6ea9752 | **CC-BY 4.0** — attribution: "Stylized Low Poly German Shepherd by DreamNoms" |
 | `fauna/cat.glb` | "Tuxedo Cat Animated 2.0" by DreamNoms — https://sketchfab.com/3d-models/tuxedo-cat-animated-20-783fcb78b55b4394a212c2b6392e1113 | **CC-BY 4.0** — attribution: "Tuxedo Cat Animated 2.0 by DreamNoms" |
-| `fauna/macaw.glb` | "Scarlet Macaw" by Mateus Schwaab (Mehrus) — https://sketchfab.com/3d-models/scarlet-macaw-0bb61160866b4811bd79b6d11e3d8907 | **CC-BY 4.0** — attribution: "Scarlet Macaw by Mateus Schwaab" |
+| `fauna/macaw.glb` | "Scarlet Macaw" by Mateus Schwaab (Mehrus) — https://sketchfab.com/3d-models/scarlet-macaw-0bb61160866b4811bd79b6d11e3d8907 | **CC-BY 4.0** — attribution: "Scarlet Macaw by Mateus Schwaab"; changed: recoloured to a hyacinth (blue) macaw by `build.mjs`, cut to our clips |
 | `fauna/monkey.glb` | "Monkey Low Poly Rigged" by Henrique.Fregona — https://sketchfab.com/3d-models/monkey-low-poly-rigged-31b6fe0b092d4608b69a51b6b51f9ded | **CC-BY 4.0** — attribution: "Monkey Low Poly Rigged by Henrique.Fregona" |
 | `sounds/fauna_cluck.mp3`, `sounds/fauna_squawk.mp3` | "Hen announcing shes lain an egg.ogg" by alys (Wikimedia Commons) | Public domain |
 | `sounds/fauna_bark.mp3` | "Dog barking (mono)" (OpenGameArt) | CC0 |

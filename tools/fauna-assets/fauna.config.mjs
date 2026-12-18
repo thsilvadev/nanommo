@@ -25,8 +25,9 @@ export const FAUNA = {
     clips: { idle: 'IdleNorm', walk: 'WalkCycle', sit: 'IdleSit', swoosh: 'IdleTailSwoosh', sitdown: 'SitDown', standup: 'StandUp' },
   },
   macaw: {
-    uid: '0bb61160866b4811bd79b6d11e3d8907', // "Scarlet Macaw" by Mateus Schwaab, CC-BY 4.0
+    uid: '0bb61160866b4811bd79b6d11e3d8907', // "Scarlet Macaw" by Mateus Schwaab, CC-BY 4.0, recoloured blue
     size: { len: 0.8 },
+    recolor: 'hyacinth', // Kwaiouá's are araras-azuis (spec §10.2)
     rotY: 0,
     clips: { idle: 'Armature|Iddle', preen: 'Armature|Iddle01', fly: 'Armature|Fly01' },
   },
