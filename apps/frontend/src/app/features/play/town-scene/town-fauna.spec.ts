@@ -1,0 +1,142 @@
+import * as THREE from 'three';
+import { faunaPoseAt, type TownFaunaLeg } from '@nanommo/shared';
+import { TownFauna, faunaSoundVolume, type FaunaAudio } from './town-fauna';
+
+const CLIPS: Record<string, string[]> = {
+  chicken: ['idle', 'walk', 'peck', 'sit'],
+  dog: ['idle', 'walk', 'run', 'lie', 'sit'],
+};
+/** Stand-in for GLTFLoader: an empty rig with the species' named clips. */
+const load = async (url: string) => {
+  const species = Object.keys(CLIPS).find((s) => url.endsWith(`${s}.glb`))!;
+  const scene = new THREE.Group();
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial()));
+  return { scene, animations: CLIPS[species].map((n) => new THREE.AnimationClip(n, 1, [])) };
+};
+
+const T = 1_000_000;
+const leg = (over: Partial<TownFaunaLeg> = {}): TownFaunaLeg => ({
+  animalId: 'hen', species: 'chicken', rev: 1, from: { x: 10, z: 10 }, to: { x: 20, z: 10 },
+  startAt: T, endAt: T + 2000, gait: 'walk', sound: null, followId: null, ...over,
+});
+
+describe('TownFauna', () => {
+  let scene: THREE.Scene;
+  let sounds: Array<{ name: string; opts: { volume: number; rate: number } }>;
+  let fauna: TownFauna;
+  const audio: FaunaAudio = { playAt: (name, opts) => sounds.push({ name, opts }) };
+
+  beforeEach(() => {
+    scene = new THREE.Scene();
+    sounds = [];
+    fauna = new TownFauna(scene, '/assets/fauna/', audio, load);
+  });
+  afterEach(() => fauna.dispose());
+
+  it('places the chicken where faunaPoseAt says, facing its way', async () => {
+    const l = leg();
+    fauna.setLegs([l]);
+    await fauna.whenLoaded();
+    fauna.update(T + 1000, 16, { x: 15, z: 10 });
+    const seen = fauna.inspect('hen')!;
+    const pose = faunaPoseAt(l, T + 1000);
+    expect(seen.position.x).toBeCloseTo(pose.x, 5);
+    expect(seen.position.z).toBeCloseTo(pose.z, 5);
+    expect(seen.visible).toBeTrue();
+    expect(seen.clip).toBe('walk');
+    expect(scene.getObjectByName('fauna:hen')).toBeTruthy();
+  });
+
+  it('a run leg plays the run clip (the chicken, which has none, runs its walk faster)', async () => {
+    fauna.setLegs([leg({ gait: 'run' }), leg({ animalId: 'rex', species: 'dog', gait: 'run' })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 500, 16, { x: 15, z: 10 });
+    expect(fauna.inspect('rex')!.clip).toBe('run');
+    const hen = fauna.inspect('hen')!;
+    expect(hen.clip).toBe('walk');
+    expect(hen.timeScale).toBeGreaterThan(1.5);
+  });
+
+  it('a lying dog lies; a hidden animal is not drawn; an ended leg idles', async () => {
+    fauna.setLegs([leg({ animalId: 'rex', species: 'dog', gait: 'lie', to: { x: 10, z: 10 } }), leg({ gait: 'hidden' })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 500, 16, { x: 10, z: 10 });
+    expect(fauna.inspect('rex')!.clip).toBe('lie');
+    expect(fauna.inspect('hen')!.visible).toBeFalse();
+    fauna.setLegs([leg({ animalId: 'rex', species: 'dog', rev: 2, gait: 'walk' })]);
+    fauna.update(T + 9000, 16, { x: 10, z: 10 });
+    expect(fauna.inspect('rex')!.clip).toBe('idle');
+  });
+
+  it('keeps the newest leg: an older rev handed later is ignored', async () => {
+    fauna.setLegs([leg({ rev: 5, to: { x: 30, z: 10 } })]);
+    fauna.setLegs([leg({ rev: 4, to: { x: 0, z: 10 } })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 2000, 16, { x: 15, z: 10 });
+    expect(fauna.inspect('hen')!.position.x).toBeCloseTo(30, 5);
+  });
+
+  it('plays a leg sound exactly once, when its moment passes', async () => {
+    fauna.setLegs([leg({ sound: { kind: 'cluck', at: T + 300 } })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 100, 16, { x: 12, z: 10 });
+    expect(sounds.length).toBe(0);
+    fauna.update(T + 320, 16, { x: 12, z: 10 });
+    fauna.update(T + 400, 16, { x: 12, z: 10 });
+    fauna.update(T + 1400, 16, { x: 12, z: 10 });
+    expect(sounds.map((s) => s.name)).toEqual(['fauna_cluck']);
+    // The same leg handed again (a snapshot) does not replay it; the next leg's sound plays.
+    fauna.setLegs([leg({ sound: { kind: 'cluck', at: T + 300 } })]);
+    fauna.update(T + 1500, 16, { x: 12, z: 10 });
+    expect(sounds.length).toBe(1);
+    fauna.setLegs([leg({ rev: 2, startAt: T + 2000, endAt: T + 3000, sound: { kind: 'squawk', at: T + 2000 } })]);
+    fauna.update(T + 2010, 16, { x: 12, z: 10 });
+    expect(sounds.map((s) => s.name)).toEqual(['fauna_cluck', 'fauna_squawk']);
+  });
+
+  it('skips a sound heard much later (a tab coming back) instead of playing it late', async () => {
+    fauna.setLegs([leg({ sound: { kind: 'bark', at: T } })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 5000, 16, { x: 12, z: 10 });
+    expect(sounds.length).toBe(0);
+  });
+
+  it('the volume falls off with the distance to the camera target', async () => {
+    expect(faunaSoundVolume(0)).toBe(1);
+    expect(faunaSoundVolume(5)).toBeGreaterThan(faunaSoundVolume(20));
+    expect(faunaSoundVolume(20)).toBeGreaterThan(faunaSoundVolume(35));
+    expect(faunaSoundVolume(80)).toBe(0);
+    fauna.setLegs([
+      leg({ animalId: 'near', sound: { kind: 'cluck', at: T + 10 } }),
+      leg({ animalId: 'far', from: { x: 40, z: 10 }, to: { x: 40, z: 10 }, sound: { kind: 'cluck', at: T + 10 } }),
+    ]);
+    await fauna.whenLoaded();
+    fauna.update(T + 20, 16, { x: 10, z: 10 });
+    expect(sounds.length).toBe(2);
+    const near = sounds[0].opts.volume;
+    const far = sounds[1].opts.volume;
+    expect(near).toBeGreaterThan(far);
+    expect(far).toBeGreaterThan(0);
+  });
+
+  it('a silent animal far away makes no sound call at all', async () => {
+    fauna.setLegs([leg({ from: { x: 90, z: 90 }, to: { x: 90, z: 90 }, sound: { kind: 'cluck', at: T + 10 } })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 20, 16, { x: 0, z: 0 });
+    expect(sounds.length).toBe(0);
+  });
+
+  it('an animal missing from the legs is removed', async () => {
+    fauna.setLegs([leg(), leg({ animalId: 'rex', species: 'dog' })]);
+    await fauna.whenLoaded();
+    fauna.setLegs([leg({ animalId: 'rex', species: 'dog' })]);
+    expect(fauna.inspect('hen')).toBeNull();
+    expect(scene.getObjectByName('fauna:hen')).toBeFalsy();
+  });
+
+  it('animals are never pick targets', async () => {
+    fauna.setLegs([leg()]);
+    await fauna.whenLoaded();
+    scene.traverse((o) => expect(o.userData['pick']).toBeUndefined());
+  });
+});

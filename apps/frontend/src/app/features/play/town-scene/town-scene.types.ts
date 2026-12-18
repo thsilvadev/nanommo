@@ -3,7 +3,8 @@
  * Must not import three.js: the component is eager, the runtime is lazy.
  */
 import { InjectionToken } from '@angular/core';
-import type { TownEventVase, TownRosterEntry, TownSceneDef } from '@nanommo/shared';
+import type { FaunaSoundName } from './town-fauna';
+import type { TownEventVase, TownFaunaLeg, TownRosterEntry, TownSceneDef } from '@nanommo/shared';
 import { isWebglAvailable } from '../../../shared/character-viewer/character-viewer.component';
 
 /** A click-to-move destination: world (x, z), its level (a deck id, null = the ground) and that level's height. */
@@ -26,6 +27,10 @@ export interface TownSceneRuntimeInit {
   selfId: string | null;
   /** A church bell strike on the hour (church-bell.ts), once per strike as it happens: `strike` of `of`. */
   onChurchBell?: (strike: number, of: number) => void;
+  /** A town animal's sound (town-fauna), already scaled by its distance to the camera target. */
+  onFaunaSound?: (name: FaunaSoundName, opts: { volume: number; rate: number }) => void;
+  /** Where the animal models live (default: `assetBase` with `character/` → `fauna/`). */
+  faunaBase?: string;
 }
 
 export interface TownSceneRuntimeHandle {
@@ -44,6 +49,8 @@ export interface TownSceneRuntimeHandle {
   setNewOptionNpcIds?(ids: readonly string[]): void;
   /** Smashing Spree vases to show (null fades them out). A subset of the shown set hides the missing ones. */
   setVases(vases: TownEventVase[] | null): void;
+  /** Town animals' current legs (server-driven, TownStore.fauna); never pickable. */
+  setFauna?(legs: readonly TownFaunaLeg[]): void;
   /** Break a vase: the attacker swings, the vase shatters at contact. Returns where it stood, or null if unknown/already broken. */
   breakVase(vaseId: string, byCharacterId: string, prize: boolean): [number, number] | null;
   setHoveredVase(vaseId: string | null): void;
