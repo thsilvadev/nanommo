@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.10",
+    "date": "2026-12-18T07:36:31.120Z",
+    "pr": 28,
+    "notes": {
+      "title": {
+        "pt": "Cidade: animais mais interativos e correções",
+        "en": "Town: more interactive animals and fixes"
+      },
+      "body": {
+        "pt": "Os animais da cidade ganharam novidades:\n\n- **Galinha:** clique nela para ela cacarejar e se afastar. Se você clicar 10 vezes em 30 segundos, ela voa devagar até o galinheiro. Os cliques contam uma vez por segundo.\n- **Gato:** agora fica arisco só por 15 a 30 segundos depois que você o segue, e tem 60% de chance de seguir você. Ele não tira sonecas longas enquanto houver um carregador de leite por perto.\n- **Araras:** não se escondem mais.\n- **Todos os animais** aparecem 1,8x maiores.\n\n**Corrigido:**\n- Animais podiam sumir ao chegar em uma cidade calma.\n- Teleportar de volta para a cidade de onde você partiu numa viagem podia congelar os animais até recarregar o jogo.",
+        "en": "Animals in town got some love:\n\n- **Chicken:** click it to make it squawk and dodge away. If you click it 10 times within 30 seconds, it slowly flies off to the coop. Clicks count once per second.\n- **Cat:** now stays aloof only 15 to 30 seconds after you follow it, with a 60% chance to follow you. It won't take long naps while a milk carrier is nearby.\n- **Macaws:** they no longer hide from you.\n- **All animals** are drawn 1.8x bigger.\n\n**Fixed:**\n- Animals could be missing when you arrived in a quiet town.\n- Teleporting back into the town you started a trip from could freeze its animals until you reloaded the game."
+      }
+    }
+  },
+  {
     "version": "0.3.9",
     "date": "2026-12-18T06:14:36.301Z",
     "pr": 27,
