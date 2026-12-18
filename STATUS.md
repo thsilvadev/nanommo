@@ -1,3 +1,12 @@
+### Party: Auto Feed volta a funcionar depois que a comida acaba numa batalha de grupo — 2026-12-18
+
+Branch `worktree-fix-party-autofeed`. Sem migration, sem banco de produção, sem push nem deploy.
+
+- **Bug (relato de 2026-12-18):** em party, um membro com Auto Feed ligado e 20 pães na bolsa saiu do grupo na 2ª batalha "com fome" e foi mandado para a cidade.
+- **Causa:** o Auto Feed só re-come comidas que estão na lista `diet` do personagem. No solo, `normalizeDietState` mantém a comida que terminou de digerir na lista (só deixa de digerir). Na party, `SharedBattleService` reescrevia `c.diet` só com as comidas que ainda digeriam no fim da batalha. Quando o pão acabava durante uma batalha de grupo, ele sumia da `diet`; na fronteira seguinte, `preparePartyFood` → `tryAutoFeed` não achava nada para comer, e o membro era removido com motivo `hunger`.
+- **Correção:** `party/party-diet.ts` (`dietAfterSharedBattle`) parte da `diet` anterior: atualiza quem ainda digere, encerra (sem apagar) quem acabou, mantém o `consumedAt` (ordem FIFO, que a party também zerava a cada batalha) e acrescenta uma comida comida durante a batalha.
+- **Validação (rodada em 2026-12-18):** shared + API compilados; `node apps/api/test/party-diet-autofeed.test.js` falhava antes da correção ("a food that finished digesting stays in the Diet") e passa depois; os demais `party-*.test.js` não-integração passam, exceto `party-reward-cutover.test.js`, que já falhava sem esta mudança (rolagem de material, sem relação).
+
 ### Painel /admin do GM: online agora, doações PIX, saúde do servidor — 2026-12-18
 
 Branch `feat/admin-panel` (etapa 2 do spec `2026-12-17-pix-donations-design.md`; plano `docs/superpowers/plans/2026-12-18-admin-panel.md`). Só leitura. Sem migration, sem banco de produção, sem push nem deploy.
