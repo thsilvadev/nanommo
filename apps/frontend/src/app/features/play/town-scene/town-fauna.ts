@@ -66,10 +66,32 @@ interface Animal {
   loading: Promise<void>;
 }
 
+function releaseMixer(animal: Animal): void {
+  if (!animal.mixer) return;
+  animal.mixer.stopAllAction();
+  if (animal.model) animal.mixer.uncacheRoot(animal.model);
+}
+
+/** Disposes every geometry, material and texture under `root`. */
+function freeObject(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry?.dispose();
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (!material) continue;
+      for (const value of Object.values(material)) if ((value as THREE.Texture)?.isTexture) (value as THREE.Texture).dispose();
+      material.dispose();
+    }
+  });
+}
+
 export class TownFauna {
   readonly group = new THREE.Group();
   private readonly animals = new Map<string, Animal>();
   private readonly models = new Map<TownFaunaSpecies, Promise<GltfLike>>();
+  /** Models that finished loading (their GPU resources are freed on dispose). */
+  private readonly loaded = new Set<GltfLike>();
   private disposed = false;
 
   constructor(
@@ -95,7 +117,7 @@ export class TownFauna {
     for (const [id, animal] of this.animals) {
       if (listed.has(id)) continue;
       this.group.remove(animal.root);
-      animal.mixer?.stopAllAction();
+      releaseMixer(animal);
       this.animals.delete(id);
     }
   }
@@ -130,13 +152,14 @@ export class TownFauna {
 
   dispose(): void {
     this.disposed = true;
-    for (const a of this.animals.values()) a.mixer?.stopAllAction();
+    for (const a of this.animals.values()) releaseMixer(a);
     this.animals.clear();
     this.group.removeFromParent();
-    this.group.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) mesh.geometry?.dispose();
-    });
+    // Clones share the templates' geometries, materials and textures: free them
+    // once from each loaded model (one still loading is freed when it lands).
+    for (const gltf of this.loaded) freeObject(gltf.scene);
+    this.loaded.clear();
+    this.models.clear();
   }
 
   private create(leg: TownFaunaLeg): Animal {
@@ -169,6 +192,7 @@ export class TownFauna {
     let pending = this.models.get(species);
     if (!pending) {
       pending = this.load(`${this.assetBase}${species}.glb`);
+      pending.then((gltf) => (this.disposed ? freeObject(gltf.scene) : this.loaded.add(gltf))).catch(() => undefined);
       this.models.set(species, pending);
     }
     return pending;

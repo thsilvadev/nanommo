@@ -29,7 +29,7 @@ export interface FaunaState {
   data?: Record<string, number>;
 }
 
-/** Returns the same object when nothing changes; a new leg replaces `state.leg` with `rev + 1`. */
+/** Returns the same object when nothing changes; a new leg replaces `state.leg` with a higher rev (`nextRev`). */
 export type FaunaBrain = (state: FaunaState, ctx: FaunaCtx) => FaunaState;
 
 export function initialFaunaState(): FaunaState {
@@ -70,6 +70,13 @@ export interface LegOpts {
   from?: TownFaunaPoint;
 }
 
+/**
+ * A leg's rev: grows with every leg and is at least the server clock, so it
+ * keeps growing even when the stored state is lost (Redis flush, an older
+ * snapshot): clients drop a leg whose rev is not newer than the one they hold.
+ */
+export const nextRev = (state: FaunaState, now: number): number => Math.max((state.leg?.rev ?? 0) + 1, now);
+
 /** The next state with a new leg from the current pose to `to`. */
 export function withLeg(state: FaunaState, ctx: FaunaCtx, to: TownFaunaPoint, gait: TownFaunaGait, opts: LegOpts = {}): FaunaState {
   const here = opts.from ?? faunaPos(state, ctx);
@@ -85,7 +92,7 @@ export function withLeg(state: FaunaState, ctx: FaunaCtx, to: TownFaunaPoint, ga
     data.nextSoundAt = at + FAUNA_SOUND_GAP_MS + Math.floor(ctx.rng.next() * FAUNA_SOUND_JITTER_MS);
   }
   const leg: TownFaunaLeg = {
-    animalId: ctx.animal.id, species: ctx.animal.species, rev: (state.leg?.rev ?? 0) + 1,
+    animalId: ctx.animal.id, species: ctx.animal.species, rev: nextRev(state, ctx.now),
     from, to: target, startAt: ctx.now, endAt: ctx.now + ms, gait, sound, followId: opts.followId ?? null,
   };
   return { ...state, leg, decision: state.decision + 1, data };

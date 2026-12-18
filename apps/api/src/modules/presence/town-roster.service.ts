@@ -114,28 +114,32 @@ export class TownRosterService {
   }
 
   /**
-   * Online, awake characters standing on the ground of a town, posed at `now`
-   * (town fauna reacts to them). Offline, sleeping, in-stairs and deck-top
-   * characters are left out.
+   * Town fauna's view of a town at `now`: whether anyone online is in it (the
+   * loop runs), and the online, awake characters on the ground, posed (the
+   * animals react to them). Sleeping, in-stairs and deck-top characters count
+   * as online but are not players; offline ones are neither.
    */
-  async onlinePoses(mapId: string, now: number): Promise<{ id: string; x: number; z: number }[]> {
+  async onlinePoses(mapId: string, now: number): Promise<{ anyOnline: boolean; players: { id: string; x: number; z: number }[] }> {
+    const none = { anyOnline: false, players: [] };
     const def = this.dataService.getTownScene(mapId);
-    if (!def) return [];
+    if (!def) return none;
     const states = await this.redis.hgetall(stateKey(mapId));
     const ids = Object.keys(states);
-    if (ids.length === 0) return [];
+    if (ids.length === 0) return none;
     const online = new Set(await this.redis.smembers(ONLINE_SET));
     const nav = this.nav(mapId, def);
-    const out: { id: string; x: number; z: number }[] = [];
+    let anyOnline = false;
+    const players: { id: string; x: number; z: number }[] = [];
     for (const id of ids) {
       if (!online.has(id)) continue;
+      anyOnline = true;
       const state = this.parseState(mapId, states[id]);
       if (!state) continue;
       const pose = positionAt(def, nav, state, now);
       if (pose.state === 'sleep' || pose.state === 'stairs' || pose.level != null) continue;
-      out.push({ id, x: pose.x, z: pose.z });
+      players.push({ id, x: pose.x, z: pose.z });
     }
-    return out;
+    return { anyOnline, players };
   }
 
   /** Where a town-present character stands right now (server clock), or null when not in a town scene. */

@@ -93,7 +93,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   assert.deepEqual((await svc.snapshot('map_town')).legs, [out]);
   // One leg per decision even with two instances ticking.
   const revs = legsOf('map_town', 'sierra_chicken').map(l => l.rev);
-  assert.deepEqual(revs, revs.map((_, i) => revs[0] + i), 'revs are consecutive: no instance doubled a leg');
+  assert.ok(revs.every((r, i) => i === 0 || r > revs[i - 1]), 'revs strictly grow: no instance doubled a leg');
 
   // ---- Outpost --------------------------------------------------------------
   const dog = outpost.fauna[0];

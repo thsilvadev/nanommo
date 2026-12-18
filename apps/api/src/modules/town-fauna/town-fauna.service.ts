@@ -86,8 +86,10 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
   async tickTown(mapId: string, now: number): Promise<void> {
     const def = this.dataService.getTownScene(mapId);
     if (!def?.fauna?.length) return;
-    const players = await this.townRoster.onlinePoses(mapId, now);
-    if (players.length === 0) return;
+    // The loop runs while anyone is online in the town (a sleeper still watches);
+    // the brains only react to the awake, on-the-ground ones.
+    const { anyOnline, players } = await this.townRoster.onlinePoses(mapId, now);
+    if (!anyOnline) return;
     if (!(await this.claim(mapId))) return;
     const nav = this.nav(mapId, def);
     const stored = await this.redis.hgetall(stateKey(mapId));

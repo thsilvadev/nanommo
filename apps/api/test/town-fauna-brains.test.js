@@ -103,7 +103,7 @@ const T0 = 1_000_000;
   const reach = nav.reachableFrom(pocket.spawn.x, pocket.spawn.z);
   assert.ok(reach.has(Math.floor(out.leg.to.z) * 40 + Math.floor(out.leg.to.x)), 'lands on a reachable cell');
   assert.ok(out.leg.to.x <= 3 + 1e-9, `lands within 3 m of the west edge, got x=${out.leg.to.x}`);
-  assert.equal(out.leg.rev, next.leg.rev + 1);
+  assert.ok(out.leg.rev > next.leg.rev, 'rev grows');
 }
 {
   // Three flees within 20 s also send it to the pen, even in the open.

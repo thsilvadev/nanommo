@@ -48,16 +48,25 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   await standAt(redis, 'map_town', 'off', HOME.x + 1, HOME.z);
   await standAt(redis, 'map_town', 'zzz', HOME.x - 1, HOME.z, { sleeping: { at: clock.t - 500 }, sleptByCommand: true });
   await redis.sadd('players:online', 'zzz');
-  assert.deepEqual(await roster.onlinePoses('map_town', clock.t), [], 'a sleeping character does not count');
+  assert.deepEqual((await roster.onlinePoses('map_town', clock.t)).players, [], 'a sleeping character is not a player the animals react to');
+  assert.equal((await roster.onlinePoses('map_town', clock.t)).anyOnline, true, 'but it is online in the town');
 
+  // Only a sleeping character online: the town still ticks (its player watches the animals), nobody is fled from.
+  await a.tickTown('map_town', clock.t);
+  assert.equal(redis.strings.get('town:fauna:lock:map_town'), a.owner, 'a sleeper online keeps the loop running');
+  assert.ok(faunaEvents(redis).every(e => e.payload.leg.gait !== 'run'), 'the chicken does not flee a sleeper');
   // Nobody online in Sierra: nothing published, the lock is not taken.
+  await redis.srem('players:online', 'zzz');
+  redis.strings.delete('town:fauna:lock:map_town');
+  redis.hashes.delete('town:fauna:map_town');
+  redis.published.length = 0;
   await a.tickTown('map_town', clock.t);
   assert.equal(faunaEvents(redis).length, 0);
   assert.equal(redis.strings.has('town:fauna:lock:map_town'), false, 'no lock without online characters');
 
   // One online player 2 m from the chicken: a `town:fauna` run leg.
   await redis.sadd('players:online', 'p1');
-  const poses = await roster.onlinePoses('map_town', clock.t);
+  const poses = (await roster.onlinePoses('map_town', clock.t)).players;
   assert.deepEqual(poses.map(p => p.id), ['p1']);
   assert.ok(Math.abs(poses[0].x - (HOME.x + 2)) < 1e-6);
   await a.tickTown('map_town', clock.t);
@@ -85,6 +94,12 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   clock.t += 500;
   await Promise.all([a.tickTown('map_town', clock.t), b.tickTown('map_town', clock.t)]);
   assert.equal(faunaEvents(redis).length, 2, 'one publish per tick, not two');
+  // The stored state was wiped (Redis flush / old snapshot): the new leg still has a HIGHER rev,
+  // or every connected client would drop it as older and freeze the animal.
+  {
+    const ev = faunaEvents(redis);
+    assert.ok(ev[1].payload.leg.rev > ev[0].payload.leg.rev, `rev after a reset (${ev[1].payload.leg.rev}) beats the old one (${ev[0].payload.leg.rev})`);
+  }
   // The lock expires after PX (a stops ticking) and b takes over; a then stays out.
   clock.t += FAUNA_LOCK_PX + 1;
   redis.hashes.delete('town:fauna:map_town');

@@ -134,6 +134,35 @@ describe('TownFauna', () => {
     expect(scene.getObjectByName('fauna:hen')).toBeFalsy();
   });
 
+  it('dispose frees the models: geometries, materials and textures (no GPU leak per town visit)', async () => {
+    const map = new THREE.Texture();
+    const geometry = new THREE.BoxGeometry(0.3, 0.3, 0.3);
+    const material = new THREE.MeshStandardMaterial({ map });
+    const freed: string[] = [];
+    map.addEventListener('dispose', () => freed.push('texture'));
+    geometry.addEventListener('dispose', () => freed.push('geometry'));
+    material.addEventListener('dispose', () => freed.push('material'));
+    const own = new TownFauna(new THREE.Scene(), '/assets/fauna/', audio, async () => {
+      const root = new THREE.Group();
+      root.add(new THREE.Mesh(geometry, material));
+      return { scene: root, animations: [new THREE.AnimationClip('idle', 1, [])] };
+    });
+    own.setLegs([leg()]);
+    await own.whenLoaded();
+    own.dispose();
+    expect(freed).toContain('geometry');
+    expect(freed).toContain('material');
+    expect(freed).toContain('texture');
+  });
+
+  it('a removed animal releases its animation mixer', async () => {
+    const uncache = spyOn(THREE.AnimationMixer.prototype, 'uncacheRoot').and.callThrough();
+    fauna.setLegs([leg(), leg({ animalId: 'rex', species: 'dog' })]);
+    await fauna.whenLoaded();
+    fauna.setLegs([leg({ animalId: 'rex', species: 'dog' })]);
+    expect(uncache).toHaveBeenCalledTimes(1);
+  });
+
   it('animals are never pick targets', async () => {
     fauna.setLegs([leg()]);
     await fauna.whenLoaded();
