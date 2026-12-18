@@ -2,7 +2,7 @@
 // (after `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`).
 // Town fauna (S11) end to end on the real catalogue: the real service, roster poses and brains,
 // with a fake Redis/DB and a simulated clock, ticking every 500 ms like production.
-// Sierra: walking by does nothing; each click makes the chicken dodge; the 10th in 30 s sends it into the coop; 2 min later it comes out.
+// Sierra: walking at the chicken pushes it away; each click makes it dodge; the 10th push or dodge in 30 s sends it into the coop; 2 min later it comes out.
 // Outpost: the meat holder is followed; meat gone → no follow; holder offline → no follow.
 // S12 — Caelum: the milk carrier is sometimes followed, then ignored a while. Kwaiouá: the macaw pair flies
 // tree to tree. Aramaia: the monkey climbs columns; a click from one player makes it flee and climb, published
@@ -60,22 +60,30 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   assert.ok(pecking.length >= 1, 'it pecks round the garden while players are far');
   assert.ok(pecking.every(l => dist(l.to, hen.home) <= hen.home.radius + 1e-9 && l.gait === 'walk'));
 
-  // p1 walks right up to it: nothing (walking by no longer scares it).
+  // p1 walks right up to it: the next leg is a run, ending farther from p1 (it is pushed away).
   let hereLeg = pecking[pecking.length - 1];
   let at = poseNow(hereLeg);
   await standAt('map_town', 'p1', at.x + 1.5, at.z);
-  const quiet = legsOf('map_town', 'sierra_chicken').length;
-  for (let i = 0; i < 4; i++) await tick('map_town');
-  assert.ok(legsOf('map_town', 'sierra_chicken').slice(quiet).every(l => l.gait !== 'run'), 'standing next to it does not make it run');
+  await tick('map_town');
+  const pushed = legsOf('map_town', 'sierra_chicken').at(-1);
+  assert.equal(pushed.gait, 'run', 'walk at the chicken: it runs');
+  assert.ok(dist(pushed.to, { x: at.x + 1.5, z: at.z }) > dist(pushed.from, { x: at.x + 1.5, z: at.z }));
+  assert.ok(nav.lineClear(pushed.from.x, pushed.from.z, pushed.to.x, pushed.to.z), 'the run never crosses a wall');
+  // Let the push window (30 s) pass, with p1 far away, before the clicks.
+  await standAt('map_town', 'p1', sierra.spawn.x, sierra.spawn.z);
+  const calm = clock.t + 31_000;
+  while (clock.t < calm) await tick('map_town');
 
   // p1 clicks it every 3 s (the other API instance takes the clicks): a dodge each time, and the 10th
   // within 30 s sends it flying, unhurried, into the coop.
   characters.p1 = { id: 'p1', name: 'p1', currentMapId: 'map_town', travelIntent: null, pendingMapTransition: null };
   const gaits = [];
   let penned = null;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 10 && !penned; i++) {
     at = poseNow(legsOf('map_town', 'sierra_chicken').at(-1));
-    await standAt('map_town', 'p1', at.x + 1.2, at.z + 0.4);
+    // Clicking from the spawn, far from the garden: out of push range, so only the clicks count.
+    await standAt('map_town', 'p1', sierra.spawn.x, sierra.spawn.z);
+    assert.ok(dist(at, sierra.spawn) > 8, 'the clicker stands well away');
     const n = legsOf('map_town', 'sierra_chicken').length;
     assert.equal(await other.click('p1', 'sierra_chicken'), true, `click ${i + 1} accepted`);
     await tick('map_town');
@@ -86,7 +94,9 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     else assert.ok(nav.lineClear(leg.from.x, leg.from.z, leg.to.x, leg.to.z), 'a dodge never crosses a wall');
     while (clock.t < leg.startAt + 3000) await tick('map_town');
   }
-  assert.deepEqual(gaits, [...Array(9).fill('run'), 'fly'], 'nine dodges, then the coop');
+  // Pushes from earlier still inside the 30 s window count too: the coop comes at the 10th action at the latest.
+  assert.equal(gaits.at(-1), 'fly', 'then the coop');
+  assert.ok(gaits.slice(0, -1).every(g => g === 'run') && gaits.length >= 8, `dodges, then the coop (${gaits})`);
   assert.deepEqual({ x: penned.to.x, z: penned.to.z }, hen.pen, 'into the coop');
   assert.equal(penned.sound?.kind, 'squawk');
   assert.ok(penned.endAt - penned.startAt >= 4000, `an unhurried flight (${penned.endAt - penned.startAt} ms)`);

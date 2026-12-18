@@ -64,9 +64,48 @@ const T0 = 1_000_000;
 // Chicken click helpers: a click from `p` lands on the next decision (as the service hands it over).
 const clickCtx = (def, nav, animal, state, now, p) => ({ ...ctxOf(def, nav, animal, state, now, [p]), clickedBy: p.id });
 {
-  // Players walking right up to it do nothing any more: only a click makes it dodge.
-  const { legs } = run(chickenBrain, open, openNav, chicken, initialFaunaState(), T0, 60_000, (t, p) => [{ id: 'p1', x: p.x + 1, z: p.z }]);
-  assert.ok(legs.every(l => l.gait === 'walk' || l.gait === 'idle'), `no flee from a near player (${[...new Set(legs.map(l => l.gait))]})`);
+  // A player 2 m away (no click): the next leg is a run that ends farther from the player (it is pushed away).
+  const state = initialFaunaState();
+  const player = { id: 'p1', x: 22, z: 20 };
+  const next = chickenBrain(state, ctxOf(open, openNav, chicken, state, T0, [player]));
+  assert.notEqual(next, state);
+  assert.equal(next.leg.gait, 'run');
+  assert.equal(next.mode, 'flee');
+  assert.ok(dist(next.leg.to, player) > dist(chicken.home, player) + 3, `flees: ${dist(next.leg.to, player)}`);
+  assert.ok(openNav.lineClear(next.leg.from.x, next.leg.from.z, next.leg.to.x, next.leg.to.z), 'runs a clear line');
+  const away = (next.leg.to.x - next.leg.from.x) * (player.x - next.leg.from.x) + (next.leg.to.z - next.leg.from.z) * (player.z - next.leg.from.z);
+  assert.ok(away < 0, 'never passes closer to the player');
+  assert.equal(next.leg.followId ?? null, null);
+  // A flee runs to its end: the player still close mid-run changes nothing.
+  const mid = chickenBrain(next, ctxOf(open, openNav, chicken, next, T0 + 500, [{ id: 'p1', x: posOf(next, chicken, T0 + 500).x + 1, z: posOf(next, chicken, T0 + 500).z }]));
+  assert.equal(mid, next);
+}
+{
+  // Chasing it: every push counts toward the 10 within 30 s, like a click; then the coop.
+  let state = initialFaunaState();
+  let t = T0;
+  const gaits = [];
+  for (let i = 0; i < 10 && t - T0 < 30_000; i++) {
+    const pos = posOf(state, chicken, t);
+    state = chickenBrain(state, ctxOf(open, openNav, chicken, state, t, [{ id: 'p1', x: pos.x + 1.5, z: pos.z }]));
+    gaits.push(state.leg.gait);
+    t = state.leg.endAt + 100;
+  }
+  assert.ok(t - T0 < 30_000, `ten pushes fit in 30 s (${t - T0} ms)`);
+  assert.deepEqual(gaits, [...Array(9).fill('run'), 'fly']);
+  assert.equal(state.mode, 'penned');
+}
+{
+  // Pushes and clicks share the count: 5 pushes then 5 clicks within 30 s → the coop.
+  let state = initialFaunaState();
+  let t = T0;
+  for (let i = 0; i < 10; i++) {
+    const pos = posOf(state, chicken, t);
+    const p = { id: 'p1', x: pos.x + 1.5, z: pos.z };
+    state = chickenBrain(state, i < 5 ? ctxOf(open, openNav, chicken, state, t, [p]) : clickCtx(open, openNav, chicken, state, t, p));
+    t = Math.max(state.leg.endAt + 100, t + 2500);
+  }
+  assert.equal(state.mode, 'penned');
 }
 {
   // A click from a player 1.5 m away: a short dodge run away from them, with a squawk.

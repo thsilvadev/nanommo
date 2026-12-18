@@ -69,7 +69,7 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   assert.equal(faunaEvents(redis).length, 0);
   assert.equal(redis.strings.has('town:fauna:lock:map_town'), false, 'no lock without online characters');
 
-  // One online player 2 m from the chicken: a `town:fauna` leg (a stroll: walking by no longer scares it).
+  // One online player 2 m from the chicken: a `town:fauna` run leg (it is pushed away).
   await redis.sadd('players:online', 'p1');
   const poses = (await roster.onlinePoses('map_town', clock.t)).players;
   assert.deepEqual(poses.map(p => p.id), ['p1']);
@@ -81,7 +81,7 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   assert.equal(events[0].payload.kind, 'town');
   assert.equal(events[0].payload.mapId, 'map_town');
   assert.equal(events[0].payload.leg.animalId, 'sierra_chicken');
-  assert.equal(events[0].payload.leg.gait, 'walk');
+  assert.equal(events[0].payload.leg.gait, 'run');
   assert.equal(redis.strings.get('town:fauna:lock:map_town'), a.owner);
   // The state is stored and the snapshot gives the current leg.
   const snap = await b.snapshot('map_town');
