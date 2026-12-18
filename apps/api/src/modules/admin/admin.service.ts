@@ -33,7 +33,7 @@ export class AdminService {
     @InjectDataSource() private readonly db: Db,
     @Inject(REDIS_CLIENT) private readonly redis: RedisLike,
     @InjectQueue('battle-queue') private readonly queue: QueueLike,
-    private readonly config: ConfigLike,
+    @Inject(ConfigService) private readonly config: ConfigLike,
     @Inject(RECENT_LOGS) private readonly logs: RecentLogBuffer,
   ) {}
 

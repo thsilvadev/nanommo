@@ -9,9 +9,14 @@ function ctx(user, path = '/admin/overview') {
   const req = { user, originalUrl: path, ip: '1.2.3.4' };
   return { headers, context: { switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }) } };
 }
-function guard(isGm) {
+function guard(isGm, jwtOk = true) {
   const lines = [];
   const g = new AdminGuard({ isGm: async (id) => isGm(id) });
+  // Stand-in for passport's JWT check: a valid token leaves req.user; a missing/invalid one throws 401.
+  g.authenticate = async (context) => {
+    const req = context.switchToHttp().getRequest();
+    if (!jwtOk || !req.user) { const { UnauthorizedException } = require('@nestjs/common'); throw new UnauthorizedException(); }
+  };
   g.logger = { log: (m) => lines.push(['log', m]), warn: (m) => lines.push(['warn', m]) };
   return { g, lines };
 }
@@ -37,6 +42,12 @@ function guard(isGm) {
   assert.deepEqual(calls.filter((c) => c === 'gm-1').length, 1);
   await g.canActivate(ctx({ userId: 'gm-1' }).context);
   assert.equal(calls.filter((c) => c === 'gm-1').length, 2);
+
+  // No or bad token: 404 too, never 401 — the route must look like any unknown path.
+  const { g: noJwt, lines: noJwtLines } = guard(() => true, false);
+  const anon = ctx({ userId: 'gm-1' });
+  await assert.rejects(noJwt.canActivate(anon.context), NotFoundException);
+  assert.match(noJwtLines.at(-1)[1], /\[admin\] access denied user - .*unauthenticated/);
 
   const { g: broken } = guard(() => { throw new Error('db down'); });
   await assert.rejects(broken.canActivate(ctx({ userId: 'gm-1' }).context), NotFoundException);
