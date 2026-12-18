@@ -1,3 +1,10 @@
+## Animais: salas de mapa movidas pelo gateway, heartbeat de 1 s e retry com semente nova — 2026-12-18
+
+- **Contexto:** em produção o contador "Players in map" ficava em 0 e os animais paravam ao chegar numa cidade até dar reload; a galinha e o macaco congelavam de vez.
+- **Decisão:** (1) uma transição de mapa move todos os sockets do personagem (sala `char:<id>`) para a sala `map:<novo>` e lhes manda o `map:presence`; o `town:syncRoster` entra na sala antes de ler o snapshot (assinar, depois ler). (2) O dono da cidade publica, além das pernas novas, o conjunto inteiro das pernas a cada 1 s (`town:fauna:snapshot`). (3) Uma decisão sem destino tenta de novo com uma semente nova (`retryLater`). A galinha deixou de ser clicável (reage só a quem chega perto).
+- **Por quê:** a entrada na sala dependia de um lookup que nunca funcionou no gateway com namespace; deltas sem reenvio deixam o cliente errado até a próxima perna; a mesma semente repete a mesma falha para sempre. É o modelo dos jogos .io: estado completo frequente e sala = presença no mundo.
+- **Custo:** um publish extra por cidade ocupada por segundo (poucas centenas de bytes); um write no Redis a cada 2 s quando um animal não acha destino.
+
 ## Animais clicáveis só por intenção ao dono da cidade; araras em par numa perna — 2026-12-18
 
 - **Contexto:** S12 trouxe o gato de Caelum, o par de araras de Kwaiouá e o macaco de Aramaia, o primeiro animal clicável.

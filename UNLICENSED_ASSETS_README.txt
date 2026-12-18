@@ -13,3 +13,10 @@ Town animal sounds (tools/fauna-assets/sounds.mjs) — CC BY-SA 4.0 (ShareAlike:
   - apps/frontend/public/assets/sounds/fauna_macaw_scream.mp3 — "Scarlet macaw 01.wav" by Ganesh Mohan T (Wikimedia Commons)
   - apps/frontend/public/assets/sounds/fauna_monkey_{scream,hoot,chatter}.mp3 — "Brown woolly monkey alarm call.wav" by Kai Medina (Wikimedia Commons)
   Credits: apps/frontend/public/assets/fauna/CREDITS.md. Replace with CC0 recordings or confirm ShareAlike is fine before release.
+
+Town animal models (tools/fauna-assets) — PAY BEFORE RELEASE (decided 2026-12-18):
+  - apps/frontend/public/assets/fauna/monkey.glb (Aramaia's monkey) — "Macaque Monkey – Toon Animated" by ToonWorks
+    https://sketchfab.com/3d-models/macaque-monkey-toon-animated-c0c8366b35894aafbcde2ee15759a480
+    Sketchfab licence: CC BY-NC (personal use only). Commercial use needs the version bought on the author's
+    Patreon shop (https://www.patreon.com/ToonWorks/shop, "Animated Animals Stylized Pack"). The game takes PIX
+    donations, so treat it as commercial: buy that licence (or replace the model) before release.

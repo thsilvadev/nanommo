@@ -32,9 +32,9 @@ export const FAUNA = {
     clips: { idle: 'Armature|Iddle', preen: 'Armature|Iddle01', fly: 'Armature|Fly01' },
   },
   monkey: {
-    uid: '31b6fe0b092d4608b69a51b6b51f9ded', // "Monkey Low Poly Rigged" by Henrique.Fregona, CC-BY 4.0
-    size: { h: 0.55 },
+    uid: 'c0c8366b35894aafbcde2ee15759a480', // "Macaque Monkey – Toon Animated" by ToonWorks, CC BY-NC (commercial licence to buy: UNLICENSED_ASSETS_README.txt)
+    size: { h: 0.5 },
     rotY: 0,
-    clips: { idle: 'Armature|iDLE', walk: 'Armature|wALK', poke: 'Armature|pUNCH1', jump: 'Armature|jUMP' },
+    clips: { idle: 'Idle', walk: 'Walk', run: 'Run', jump: 'Jump', sit: 'Sit', happy: 'Happy', eat: 'Eat' },
   },
 };

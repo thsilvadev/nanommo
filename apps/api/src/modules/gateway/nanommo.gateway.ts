@@ -133,7 +133,7 @@ export class NanommoGateway
           const { kind: _kind, event, ...body } = payload;
           if (event === 'town:join' || event === 'town:leave' || event === 'town:update'
             || event === 'town:event:vases' || event === 'town:event:vaseBroken' || event === 'town:event:ended'
-            || event === 'town:fauna') {
+            || event === 'town:fauna' || event === 'town:fauna:snapshot') {
             this.server.to(`map:${payload.mapId}`).emit(event, body);
           }
         } else if (channel === 'gateway:map:presence' && payload?.mapId) {
@@ -147,22 +147,14 @@ export class NanommoGateway
           this.server.to('chat:global').emit('chat:message', payload);
         }
         if (channel === 'gateway:map:transition' && payload?.characterId) {
-          const socketId = this.connectedSockets.get(payload.characterId);
-          if (socketId) {
-            const socket = this.server.sockets.sockets.get(socketId);
-            if (socket) {
-              if (payload.previousMapId) socket.leave(`map:${payload.previousMapId}`);
-              if (payload.nextMapId) {
-                socket.join(`map:${payload.nextMapId}`);
-                void this.mapPresenceService.getPlayersOnMap(payload.nextMapId).then(playersOnMap => {
-                  socket.emit('map:presence', { mapId: payload.nextMapId, playersOnMap });
-                });
-              }
-            }
-          }
+          void this.moveToMapRoom(payload.characterId, payload.nextMapId ?? null).catch(error => {
+            this.logger.warn(`Map room move failed for ${payload.characterId}: ${error instanceof Error ? error.message : String(error)}`);
+          });
         }
-      } catch {
-        // Ignore malformed internal presence payloads; gameplay remains server-authoritative.
+      } catch (error) {
+        // Malformed internal payloads are skipped, never silently: a swallowed TypeError here once
+        // kept every Town arrival out of its map room (no map:presence, no town deltas).
+        this.logger.warn(`Gateway pub/sub message on ${channel} failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     });
     this.mapPresenceSubscriber.subscribe('gateway:map:presence', 'gateway:map:transition', 'gateway:chat:global', TOURNAMENT_LIVE_CHANNEL);
@@ -170,6 +162,28 @@ export class NanommoGateway
     this.logger.log(
       `Gateway initialized on namespace ${process.env.WEBSOCKET_NAMESPACE || '/game'}`,
     );
+  }
+
+  /**
+   * Puts every socket of a character (each open tab) in `map:<nextMapId>` and out of
+   * any other map room, then tells them the new population. null: out of every map room.
+   * Works from the character's private room, so it never depends on which socket
+   * `connectedSockets` remembers.
+   */
+  async moveToMapRoom(characterId: string, nextMapId: string | null): Promise<void> {
+    const sockets = await this.server.in(`char:${characterId}`).fetchSockets();
+    for (const socket of sockets) this.placeInMapRoom(socket, nextMapId);
+    if (nextMapId && sockets.length) {
+      const playersOnMap = await this.mapPresenceService.getPlayersOnMap(nextMapId);
+      this.server.to(`char:${characterId}`).emit('map:presence', { mapId: nextMapId, playersOnMap });
+    }
+  }
+
+  /** One socket in exactly one map room (or none). */
+  private placeInMapRoom(socket: { rooms: Set<string>; join(room: string): unknown; leave(room: string): unknown }, mapId: string | null): void {
+    const room = mapId ? `map:${mapId}` : null;
+    for (const joined of [...socket.rooms]) if (joined.startsWith('map:') && joined !== room) socket.leave(joined);
+    if (room && !socket.rooms.has(room)) socket.join(room);
   }
 
   async handleConnection(client: AuthenticatedSocket) {
@@ -453,6 +467,11 @@ export class NanommoGateway
   async handleTownSyncRoster(@ConnectedSocket() client: AuthenticatedSocket) {
     if (!client.characterId) throw new WsException('Character not found');
     const character = await this.characterRepo.findOne({ where: { id: client.characterId } });
+    // Join the map room BEFORE reading the snapshot: every delta after the snapshot then
+    // reaches this socket (subscribe, then snapshot). This also heals a missed room move.
+    const activeMapId = character ? this.mapPresenceService.getActiveMapId(character) : null;
+    this.placeInMapRoom(client, activeMapId);
+    if (activeMapId) client.emit('map:presence', { mapId: activeMapId, playersOnMap: await this.mapPresenceService.getPlayersOnMap(activeMapId) });
     const mapId = character ? this.townRoster.isTownPresent(character) : null;
     if (!mapId) return { mapId: null, serverNow: Date.now(), entries: [] };
     return this.townSnapshot(mapId, client.characterId);
@@ -484,7 +503,7 @@ export class NanommoGateway
     }
   }
 
-  /** Clicking a town animal (the monkey flees, the chicken dodges; everyone sees it). Errors are logged, never thrown. */
+  /** Clicking a town animal (only the monkey reacts: it flees, seen by everyone). Errors are logged, never thrown. */
   @SubscribeMessage('town:faunaClick')
   async handleTownFaunaClick(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { animalId?: unknown }) {
     if (!client.characterId || typeof body?.animalId !== 'string') return { accepted: false };

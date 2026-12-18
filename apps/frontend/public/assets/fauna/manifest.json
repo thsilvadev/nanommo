@@ -45,12 +45,15 @@
   },
   "monkey": {
     "file": "monkey.glb",
-    "height": 0.55,
+    "height": 0.5,
     "clips": [
       "idle",
       "walk",
-      "poke",
-      "jump"
+      "run",
+      "jump",
+      "sit",
+      "happy",
+      "eat"
     ]
   }
 }

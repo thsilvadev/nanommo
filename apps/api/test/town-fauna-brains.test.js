@@ -3,7 +3,7 @@
 // Town fauna (S11): the pure chicken and dog brains, no I/O.
 const assert = require('node:assert/strict');
 const { TownNav, Mulberry32, faunaPoseAt, TOWN_FAUNA_SCALE } = require('../../../packages/shared/dist');
-const { chickenBrain, CHICKEN_PEN_MS, CHICKEN_FLY_SPEED, CHICKEN_FLY_MIN_MS, CHICKEN_DODGE_MIN_M, CHICKEN_DODGE_MAX_M, CHICKEN_DODGES_TO_PEN, CHICKEN_DODGE_WINDOW_MS } = require('../dist/apps/api/src/modules/town-fauna/brains/chicken.brain');
+const { chickenBrain, CHICKEN_PEN_MS, CHICKEN_FLY_SPEED, CHICKEN_FLY_MIN_MS, CHICKEN_PUSHES_TO_PEN, CHICKEN_PUSH_WINDOW_MS } = require('../dist/apps/api/src/modules/town-fauna/brains/chicken.brain');
 const { dogBrain } = require('../dist/apps/api/src/modules/town-fauna/brains/dog.brain');
 const { initialFaunaState } = require('../dist/apps/api/src/modules/town-fauna/brains/brain.types');
 const { catBrain } = require('../dist/apps/api/src/modules/town-fauna/brains/cat.brain');
@@ -61,7 +61,7 @@ const T0 = 1_000_000;
   const sounds = legs.filter(l => l.sound).map(l => l.sound.at);
   for (let i = 1; i < sounds.length; i++) assert.ok(sounds[i] - sounds[i - 1] >= 20_000, 'sounds at least 20 s apart');
 }
-// Chicken click helpers: a click from `p` lands on the next decision (as the service hands it over).
+// A click from `p` as the service would hand it over (the chicken ignores it).
 const clickCtx = (def, nav, animal, state, now, p) => ({ ...ctxOf(def, nav, animal, state, now, [p]), clickedBy: p.id });
 {
   // A player 2 m away (no click): the next leg is a run that ends farther from the player (it is pushed away).
@@ -81,7 +81,7 @@ const clickCtx = (def, nav, animal, state, now, p) => ({ ...ctxOf(def, nav, anim
   assert.equal(mid, next);
 }
 {
-  // Chasing it: every push counts toward the 10 within 30 s, like a click; then the coop.
+  // Chasing it: every push counts toward the 10 within 30 s; then the coop.
   let state = initialFaunaState();
   let t = T0;
   const gaits = [];
@@ -96,61 +96,37 @@ const clickCtx = (def, nav, animal, state, now, p) => ({ ...ctxOf(def, nav, anim
   assert.equal(state.mode, 'penned');
 }
 {
-  // Pushes and clicks share the count: 5 pushes then 5 clicks within 30 s → the coop.
-  let state = initialFaunaState();
-  let t = T0;
-  for (let i = 0; i < 10; i++) {
-    const pos = posOf(state, chicken, t);
-    const p = { id: 'p1', x: pos.x + 1.5, z: pos.z };
-    state = chickenBrain(state, i < 5 ? ctxOf(open, openNav, chicken, state, t, [p]) : clickCtx(open, openNav, chicken, state, t, p));
-    t = Math.max(state.leg.endAt + 100, t + 2500);
-  }
-  assert.equal(state.mode, 'penned');
-}
-{
-  // A click from a player 1.5 m away: a short dodge run away from them, with a squawk.
+  // A click does nothing: the chicken only reacts to players walking up to it (the clicker here stands far away).
   const state = initialFaunaState();
-  const p = { id: 'p1', x: 21.5, z: 20 };
-  const next = chickenBrain(state, clickCtx(open, openNav, chicken, state, T0, p));
-  assert.equal(next.leg.gait, 'run');
-  assert.equal(next.mode, 'dodge');
-  const step = dist(next.leg.from, next.leg.to);
-  assert.ok(step >= CHICKEN_DODGE_MIN_M - 1e-9 && step <= CHICKEN_DODGE_MAX_M + 1e-9, `dodges ${step} m`);
-  assert.ok(dist(next.leg.to, p) > dist(next.leg.from, p), 'away from the clicker');
-  assert.ok(openNav.lineClear(next.leg.from.x, next.leg.from.z, next.leg.to.x, next.leg.to.z));
-  assert.equal(next.leg.sound?.kind, 'squawk');
-  // A second click right after (inside the sound gap): it dodges again, and squawks again.
-  const t2 = T0 + 1000;
-  const pos = posOf(next, chicken, t2);
-  const again = chickenBrain(next, clickCtx(open, openNav, chicken, next, t2, { id: 'p1', x: pos.x + 1.5, z: pos.z }));
-  assert.equal(again.leg.gait, 'run', 'a click mid-dodge dodges again');
-  assert.equal(again.leg.sound?.kind, 'squawk', 'every dodge squawks');
-  assert.ok(again.leg.rev > next.leg.rev);
+  const far = { id: 'p1', x: 35, z: 20 };
+  const next = chickenBrain(state, clickCtx(open, openNav, chicken, state, T0, far));
+  assert.ok(!next.leg || next.leg.gait !== 'run', 'no dodge on a click');
+  assert.notEqual(next.mode, 'dodge');
 }
-/** Clicks every `gapMs` from a player 1.5 m east; returns the gaits and the final state. */
-function dodgeRun(animal, count, gapMs) {
+/** A player walks up to 1.5 m east of it every `gapMs`; returns the gaits and the final state. */
+function pushRun(animal, count, gapMs) {
   let state = initialFaunaState();
   const gaits = [];
   for (let i = 0; i < count; i++) {
     const t = T0 + i * gapMs;
     const pos = posOf(state, animal, t);
-    state = chickenBrain(state, clickCtx(open, openNav, animal, state, t, { id: 'p1', x: pos.x + 1.5, z: pos.z }));
+    state = chickenBrain(state, ctxOf(open, openNav, animal, state, t, [{ id: 'p1', x: pos.x + 1.5, z: pos.z }]));
     gaits.push(state.leg.gait);
   }
   return { state, gaits };
 }
 {
-  // 10 dodges within 30 s (one every 3 s): the 10th sends it flying into the coop.
-  const { state, gaits } = dodgeRun(chicken, 10, 3000);
+  // 10 pushes within 30 s (one every 3 s): the 10th sends it flying into the coop.
+  const { state, gaits } = pushRun(chicken, 10, 3000);
   assert.deepEqual(gaits, [...Array(9).fill('run'), 'fly']);
-  assert.equal(CHICKEN_DODGES_TO_PEN, 10);
-  assert.equal(CHICKEN_DODGE_WINDOW_MS, 30_000);
+  assert.equal(CHICKEN_PUSHES_TO_PEN, 10);
+  assert.equal(CHICKEN_PUSH_WINDOW_MS, 30_000);
   assert.equal(state.mode, 'penned');
   assert.deepEqual({ x: state.leg.to.x, z: state.leg.to.z }, chicken.pen);
   assert.equal(state.until, state.leg.endAt + CHICKEN_PEN_MS, 'pen time is counted from landing in the coop');
   assert.equal(CHICKEN_PEN_MS, 120_000);
-  // Penned: clicks and players are ignored.
-  const inPen = chickenBrain(state, clickCtx(open, openNav, chicken, state, state.until - 1, { id: 'p1', x: 0.5, z: 20 }));
+  // Penned: players are ignored.
+  const inPen = chickenBrain(state, ctxOf(open, openNav, chicken, state, state.until - 1, [{ id: 'p1', x: 0.5, z: 20 }]));
   assert.equal(inPen, state, 'nothing changes while penned');
   // At `until`: a (slow) flight back to a reachable cell near the square edge closest to the pen.
   const out = chickenBrain(state, ctxOf(open, openNav, chicken, state, state.until, []));
@@ -160,9 +136,9 @@ function dodgeRun(animal, count, gapMs) {
   assert.ok(out.leg.endAt - out.leg.startAt >= CHICKEN_FLY_MIN_MS, 'the flight out is unhurried too');
 }
 {
-  // One click every 3.5 s never gets 10 within 30 s: it keeps dodging, never penned.
-  const { state, gaits } = dodgeRun(chicken, 20, 3500);
-  assert.ok(gaits.every(g => g === 'run'), `only dodges (${gaits})`);
+  // One push every 3.5 s never gets 10 within 30 s: it keeps running, never penned.
+  const { state, gaits } = pushRun(chicken, 20, 3500);
+  assert.ok(gaits.every(g => g === 'run'), `only pushes (${gaits})`);
   assert.notEqual(state.mode, 'penned');
 }
 {
@@ -171,7 +147,7 @@ function dodgeRun(animal, count, gapMs) {
   assert.equal(CHICKEN_FLY_MIN_MS, 4000);
   for (const pen of [{ x: -4, z: 20 }, { x: -30, z: 20 }]) {
     const hen = { ...chicken, pen };
-    const { state } = dodgeRun(hen, 10, 3000);
+    const { state } = pushRun(hen, 10, 3000);
     assert.equal(state.mode, 'penned');
     const ms = state.leg.endAt - state.leg.startAt;
     const d = dist(state.leg.from, state.leg.to);
@@ -179,7 +155,7 @@ function dodgeRun(animal, count, gapMs) {
   }
 }
 {
-  // Cornered in a pocket (walls on three sides, the clicker in the opening): it still dodges, in place.
+  // Cornered in a pocket (walls on three sides, the player in the opening): it still hops, in place.
   const pocket = makeDef([
     { kind: 'house', x: 20, z: 15.5, w: 8, d: 1 },
     { kind: 'house', x: 16.5, z: 19.5, w: 1, d: 7 },
@@ -188,9 +164,9 @@ function dodgeRun(animal, count, gapMs) {
   const nav = new TownNav(pocket);
   const hen = { ...chicken, home: { x: 20, z: 17, radius: 0.5 } };
   const state = initialFaunaState();
-  const next = chickenBrain(state, clickCtx(pocket, nav, hen, state, T0, { id: 'p1', x: 20, z: 17.4 }));
-  assert.notEqual(next, state, 'the click is never lost');
-  assert.equal(next.mode, 'dodge');
+  const next = chickenBrain(state, ctxOf(pocket, nav, hen, state, T0, [{ id: 'p1', x: 20, z: 17.4 }]));
+  assert.notEqual(next, state, 'the push is never lost');
+  assert.equal(next.mode, 'flee');
   assert.equal(next.leg.sound?.kind, 'squawk');
   assert.ok(nav.lineClear(next.leg.from.x, next.leg.from.z, next.leg.to.x, next.leg.to.z));
 }

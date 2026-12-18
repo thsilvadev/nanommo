@@ -1,4 +1,4 @@
-import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, strollTarget, withLeg } from './brain.types';
+import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, strollTarget, withLeg, retryLater } from './brain.types';
 
 /**
  * The Outpost's dog (cidades vivas §10.2): always follows the online character
@@ -64,7 +64,7 @@ function wander(state: FaunaState, ctx: FaunaCtx): FaunaState {
     return { ...next, mode: 'rest', until: next.leg!.endAt };
   }
   const to = strollTarget(ctx, pos);
-  if (!to) return { ...state, mode: 'idle', until: now + 2000 };
+  if (!to) return retryLater(state, 'idle', now + 2000);
   const next = withLeg(state, ctx, to, 'walk', { speed: WALK_SPEED, sound: bark(ctx), soundDelayMs: 400 });
   return { ...next, mode: 'idle', until: Math.max(next.leg!.endAt, now + between(ctx, 5000, 12_000)) };
 }

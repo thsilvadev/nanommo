@@ -2,7 +2,7 @@
 // (after `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`).
 // Town fauna (S11) end to end on the real catalogue: the real service, roster poses and brains,
 // with a fake Redis/DB and a simulated clock, ticking every 500 ms like production.
-// Sierra: walking at the chicken pushes it away; each click makes it dodge; the 10th push or dodge in 30 s sends it into the coop; 2 min later it comes out.
+// Sierra: walking at the chicken pushes it away; a click does nothing; the 10th push in 30 s sends it into the coop; 2 min later it comes out.
 // Outpost: the meat holder is followed; meat gone → no follow; holder offline → no follow.
 // S12 — Caelum: the milk carrier is sometimes followed, then ignored a while. Kwaiouá: the macaw pair flies
 // tree to tree. Aramaia: the monkey climbs columns; a click from one player makes it flee and climb, published
@@ -69,34 +69,40 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   assert.equal(pushed.gait, 'run', 'walk at the chicken: it runs');
   assert.ok(dist(pushed.to, { x: at.x + 1.5, z: at.z }) > dist(pushed.from, { x: at.x + 1.5, z: at.z }));
   assert.ok(nav.lineClear(pushed.from.x, pushed.from.z, pushed.to.x, pushed.to.z), 'the run never crosses a wall');
-  // Let the push window (30 s) pass, with p1 far away, before the clicks.
+  // Let the push window (30 s) pass, with p1 far away, before the next pushes.
   await standAt('map_town', 'p1', sierra.spawn.x, sierra.spawn.z);
   const calm = clock.t + 31_000;
   while (clock.t < calm) await tick('map_town');
 
-  // p1 clicks it every 3 s (the other API instance takes the clicks): a dodge each time, and the 10th
-  // within 30 s sends it flying, unhurried, into the coop.
+  // A click on the chicken does nothing (it only reacts to players walking up to it).
   characters.p1 = { id: 'p1', name: 'p1', currentMapId: 'map_town', travelIntent: null, pendingMapTransition: null };
+  {
+    const n = legsOf('map_town', 'sierra_chicken').length;
+    assert.equal(await other.click('p1', 'sierra_chicken'), false, 'a click on the chicken is refused');
+    await tick('map_town');
+    assert.ok(legsOf('map_town', 'sierra_chicken').slice(n).every(l => l.gait !== 'run'), 'no dodge on a click');
+  }
+
+  // p1 walks up to it every 3 s: a push each time, and the 10th within 30 s sends it flying, unhurried, into the coop.
   const gaits = [];
   let penned = null;
   for (let i = 0; i < 10 && !penned; i++) {
     at = poseNow(legsOf('map_town', 'sierra_chicken').at(-1));
-    // Clicking from the spawn, far from the garden: out of push range, so only the clicks count.
-    await standAt('map_town', 'p1', sierra.spawn.x, sierra.spawn.z);
-    assert.ok(dist(at, sierra.spawn) > 8, 'the clicker stands well away');
     const n = legsOf('map_town', 'sierra_chicken').length;
-    assert.equal(await other.click('p1', 'sierra_chicken'), true, `click ${i + 1} accepted`);
+    await standAt('map_town', 'p1', at.x + 1.5, at.z);
     await tick('map_town');
     const leg = legsOf('map_town', 'sierra_chicken').at(-1);
-    assert.equal(legsOf('map_town', 'sierra_chicken').length, n + 1, `click ${i + 1}: one new leg`);
+    assert.equal(legsOf('map_town', 'sierra_chicken').length, n + 1, `push ${i + 1}: one new leg`);
     gaits.push(leg.gait);
     if (leg.gait === 'fly') penned = leg;
-    else assert.ok(nav.lineClear(leg.from.x, leg.from.z, leg.to.x, leg.to.z), 'a dodge never crosses a wall');
+    else assert.ok(nav.lineClear(leg.from.x, leg.from.z, leg.to.x, leg.to.z), 'a push never crosses a wall');
+    // Step back out of reach while it runs, so the next approach is a new push.
+    await standAt('map_town', 'p1', sierra.spawn.x, sierra.spawn.z);
     while (clock.t < leg.startAt + 3000) await tick('map_town');
   }
   // Pushes from earlier still inside the 30 s window count too: the coop comes at the 10th action at the latest.
   assert.equal(gaits.at(-1), 'fly', 'then the coop');
-  assert.ok(gaits.slice(0, -1).every(g => g === 'run') && gaits.length >= 8, `dodges, then the coop (${gaits})`);
+  assert.ok(gaits.slice(0, -1).every(g => g === 'run') && gaits.length >= 8, `pushes, then the coop (${gaits})`);
   assert.deepEqual({ x: penned.to.x, z: penned.to.z }, hen.pen, 'into the coop');
   assert.equal(penned.sound?.kind, 'squawk');
   assert.ok(penned.endAt - penned.startAt >= 4000, `an unhurried flight (${penned.endAt - penned.startAt} ms)`);

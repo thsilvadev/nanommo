@@ -21,7 +21,7 @@ export interface FaunaCtx {
 
 export interface FaunaState {
   leg: TownFaunaLeg | null;
-  /** Grows with every new leg; seeds the next decision's rng. */
+  /** Grows with every new leg AND every retry (`retryLater`); seeds the next decision's rng. */
   decision: number;
   mode: string;
   /** Mode-specific deadline (epoch ms): next stroll, end of a rest, end of the pen time... */
@@ -33,6 +33,15 @@ export interface FaunaState {
 
 /** Returns the same object when nothing changes; a new leg replaces `state.leg` with a higher rev (`nextRev`). */
 export type FaunaBrain = (state: FaunaState, ctx: FaunaCtx) => FaunaState;
+
+/**
+ * Nothing fit this time (no stroll target): try again at `until`, with a NEW seed. The rng is seeded
+ * by `decision`; retrying without growing it repeats the same draw and fails the same way forever
+ * (the chicken and the monkey froze for good like that).
+ */
+export function retryLater(state: FaunaState, mode: string, until: number): FaunaState {
+  return { ...state, mode, until, decision: state.decision + 1 };
+}
 
 export function initialFaunaState(): FaunaState {
   return { leg: null, decision: 0, mode: 'idle', until: 0, data: {} };
