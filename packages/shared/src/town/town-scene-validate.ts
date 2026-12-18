@@ -235,6 +235,10 @@ function validateFauna(
         errors.push(`${where} pen (${a.pen.x},${a.pen.z}) must lie outside the walkable square`);
       }
     } else if (a.species === 'chicken') errors.push(`${where}: a chicken needs a pen to fly into`);
+    if (a.follows == null && a.species === 'cat') errors.push(`${where}: a cat needs follows (the item it is drawn to)`);
+    if ((a.species === 'macaw' || a.species === 'monkey') && (!Array.isArray(a.perches) || a.perches.length < 3)) {
+      errors.push(`${where}: a ${a.species} needs at least 3 perches`);
+    }
     if (a.follows != null) {
       if (typeof a.follows.itemId !== 'string' || !a.follows.itemId) errors.push(`${where} follows needs an itemId`);
       else if (itemIds && !itemIds.has(a.follows.itemId)) errors.push(`${where} follows ${a.follows.itemId}, which is not in items.json`);

@@ -96,4 +96,21 @@ const chicken = over => ({ id: 'c1', species: 'chicken', home: { x: 20, z: 20, r
   assert.deepEqual(validateTownScenes({ towns: [makeDef([{ ...dog, follows: { itemId: 'mat_nope' } }])] }, maps), []);
 }
 
+// S12: macaws and monkeys need >= 3 perches; a cat needs something to follow; pair is a macaw option.
+{
+  const perches = [{ x: 10, z: 10, y: 5 }, { x: 30, z: 10, y: 5 }, { x: 10, z: 50, y: 4 }];
+  const macaw = over => ({ id: 'm1', species: 'macaw', pair: true, home: { x: 20, z: 20, radius: 10 }, perches, ...over });
+  assert.deepEqual(check([macaw()]), [], 'a macaw pair with 3 perches is valid');
+  assert.deepEqual(check([macaw({ pair: false })]), [], 'pair: false is accepted');
+  assert.match(check([macaw({ perches: undefined })]).join(';'), /macaw .*perches/i, 'a macaw without perches is rejected');
+  assert.match(check([macaw({ perches: perches.slice(0, 2) })]).join(';'), /perches/i, 'two perches are not enough');
+  assert.match(check([macaw({ pair: 'yes' })]).join(';'), /pair/i);
+  const monkey = over => ({ id: 'k1', species: 'monkey', home: { x: 20, z: 20, radius: 10 }, perches, ...over });
+  assert.deepEqual(check([monkey()]), []);
+  assert.match(check([monkey({ perches: [] })]).join(';'), /monkey .*perches/i, 'a monkey without perches is rejected');
+  const cat = over => ({ id: 't1', species: 'cat', home: { x: 20, z: 20, radius: 10 }, follows: { itemId: 'mat_meat' }, ...over });
+  assert.deepEqual(check([cat()]), []);
+  assert.match(check([cat({ follows: undefined })]).join(';'), /cat .*follows/i, 'a cat without follows is rejected');
+}
+
 console.log('town-fauna-shared: OK');
