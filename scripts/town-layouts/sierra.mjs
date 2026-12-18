@@ -18,6 +18,8 @@ const round = (v) => Math.round(v * 100) / 100;
 /** Screen offset → rounded world point. */
 const W = (sx, sy) => { const p = townScreenToWorld({ size: SIZE }, sx, sy); return { x: round(p.x), z: round(p.z) }; };
 const WP = (sx, sy) => { const p = W(sx, sy); return [p.x, p.z]; };
+/** The coop in the skirt (screen north-east): a prop, and the chicken's pen. */
+const COOP = W(30, -33);
 /** Facing (deg, 0 = +z) of a screen direction. */
 const facing = (dsx, dsy) => { const a = townScreenToWorld({ size: SIZE }, dsx, dsy); return round((Math.atan2(a.x - 36, a.z - 36) * 180) / Math.PI); };
 /** `rot` that turns a rect's local +z to a screen direction (ROT: +z = screen down). */
@@ -151,7 +153,7 @@ const zones = [
 const props = [
   // Close enough to the square to show from the default zoom (it used to stand at (62, -18), off every view).
   { kind: 'windmill', ...W(43, -15), rot: SCREEN_ROT.down, scale: 1.2 },
-  { kind: 'coop', ...W(30, -33) },
+  { kind: 'coop', ...COOP },
   { kind: 'bridge', ...W(STREAM_SX, 0), rot: SCREEN_ROT.right },
   // The stream bed under the bridge and on into the skirt both ways.
   { kind: 'water', ...W(STREAM_SX, 0), rot: ROT, scale: 0.8 },
@@ -166,6 +168,12 @@ const props = [
   // Clotheslines between back-row houses.
   { kind: 'clothesline', ...W(25.6, -4), to: WP(25.6, 4.5) },
   { kind: 'clothesline', ...W(-20, -25), to: WP(-12, -25) },
+];
+
+// Town animals (cidades vivas §10): the chicken pecks round the garden at the square's edge and,
+// when cornered, flies into the coop out in the skirt (off the walk grid, so nobody reaches it).
+const fauna = [
+  { id: 'sierra_chicken', species: 'chicken', home: { ...W(2.4, -5.6), radius: 8 }, pen: { ...COOP } },
 ];
 
 const scenes = JSON.parse(fs.readFileSync(path.join(root, 'town_scenes.json'), 'utf8'));
@@ -194,6 +202,7 @@ scenes.towns[index] = {
     zones,
     props,
   },
+  fauna,
 };
 fs.writeFileSync(path.join(root, 'town_scenes.json'), `${JSON.stringify(scenes, null, 2)}\n`);
 console.log(`map_town: ${obstacles.length} obstacles, ${pointsOfInterest.length} POIs, ${props.length} decor props`);

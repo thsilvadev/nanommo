@@ -1,11 +1,11 @@
 import { EffectRef, Injectable, Injector, computed, effect, inject, signal } from '@angular/core';
 import { Observable, Subject, Subscription } from 'rxjs';
-import type { TownEmoteKind, TownEventSnapshot, TownEventVase, TownEventVaseBroken, TownRosterEntry } from '@nanommo/shared';
+import type { TownEmoteKind, TownEventSnapshot, TownEventVase, TownEventVaseBroken, TownFaunaLeg, TownRosterEntry } from '@nanommo/shared';
 import { GameSocketService } from './game.socket.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { ServerClockService } from './server-clock.service';
 
-export interface TownRosterSnapshot { mapId: string | null; serverNow: number; entries: TownRosterEntry[]; townEvent?: TownEventSnapshot | null; event?: TownEventSnapshot | null }
+export interface TownRosterSnapshot { mapId: string | null; serverNow: number; entries: TownRosterEntry[]; townEvent?: TownEventSnapshot | null; event?: TownEventSnapshot | null; /** Every town animal's current leg (absent on older servers). */ fauna?: TownFaunaLeg[] }
 type TownAck = { success: boolean; entry?: TownRosterEntry; error?: string };
 type HitVaseAck = { success: boolean; vaseId?: string; error?: string; prize?: { itemId: string; quantity: number; via: 'bag' | 'mail' | 'pending' } | null };
 export interface TownVaseEvent { eventKey: string; startsAt: number; endsAt: number; vases: TownEventVase[] }
@@ -59,6 +59,9 @@ export class TownStore {
   }
 
   /** Smashing Spree (Quebra-Quebra): the live vases of this town, or null. */
+  /** Town animals: each one's latest leg (highest rev), decided by the server; the scene poses them with faunaPoseAt. */
+  private readonly _fauna = signal<TownFaunaLeg[]>([]);
+  readonly fauna = this._fauna.asReadonly();
   private readonly _vaseEvent = signal<TownVaseEvent | null>(null);
   readonly vaseEvent = this._vaseEvent.asReadonly();
   private readonly breaks = new Subject<TownEventVaseBroken>();
@@ -94,6 +97,7 @@ export class TownStore {
           // I left (trip started): my town scene closes now, not when currentMapId changes later.
           this._mapId.set(null);
           this._entries.set([]);
+          this._fauna.set([]);
           this._selectedCharacterId.set(null);
           // Out of town: its event (vases, music) is no longer mine.
           this.setVaseEvent(null);
@@ -104,6 +108,12 @@ export class TownStore {
       }),
       this.socket.on<{ mapId: string } & TownVaseEvent>('town:event:vases').subscribe(d => {
         if (d?.mapId && d.mapId === this._mapId()) this.setVaseEvent({ eventKey: d.eventKey, startsAt: eventStart(d), endsAt: d.endsAt, vases: d.vases ?? [] });
+      }),
+      this.socket.on<{ mapId: string; leg: TownFaunaLeg }>('town:fauna').subscribe(d => {
+        if (d?.leg && d.mapId === this._mapId()) this.mergeFauna([d.leg]);
+      }),
+      this.socket.on<{ mapId: string; legs: TownFaunaLeg[] }>('town:fauna:snapshot').subscribe(d => {
+        if (d?.mapId && d.mapId === this._mapId() && Array.isArray(d.legs)) this.mergeFauna(d.legs);
       }),
       this.socket.on<TownEventVaseBroken>('town:event:vaseBroken').subscribe(d => {
         const current = this._vaseEvent();
@@ -192,6 +202,15 @@ export class TownStore {
    * Click on a vase: hit it now when in range and off cooldown; otherwise walk
    * up to it and hit on arrival. A newer vase click or a ground click replaces it.
    */
+  /** Clicking a town animal (the monkey): the server decides; an ignored click or a failure is silent. */
+  async clickFauna(animalId: string): Promise<void> {
+    try {
+      await this.socket.emit<{ accepted: boolean }>('town:faunaClick', { animalId });
+    } catch {
+      // Offline or refused: nothing to show.
+    }
+  }
+
   async breakVase(vaseId: string): Promise<void> {
     if (!this._vaseEvent()?.vases.some(v => v.id === vaseId)) return;
     this.pendingHit = { vaseId, since: Date.now(), reapproached: false };
@@ -272,13 +291,31 @@ export class TownStore {
     if (!snapshot) return;
     this.syncSequence++; // a pushed snapshot supersedes any in-flight sync
     if (Number.isFinite(snapshot.serverNow)) this.clock.seed(snapshot.serverNow);
-    if ((snapshot.mapId ?? null) !== this._mapId()) this._selectedCharacterId.set(null);
+    const townChanged = (snapshot.mapId ?? null) !== this._mapId();
+    if (townChanged) { this._selectedCharacterId.set(null); this._fauna.set([]); }
     this._mapId.set(snapshot.mapId ?? null);
+    if (snapshot.mapId && Array.isArray(snapshot.fauna)) this.mergeFauna(snapshot.fauna);
     this._entries.set(Array.isArray(snapshot.entries) ? snapshot.entries : []);
     // Accept old pushed snapshots during rollout; new responses avoid Nest's reserved `event` key.
     const candidate = 'townEvent' in snapshot ? snapshot.townEvent : snapshot.event;
     const event = snapshot.mapId && candidate?.mapId === snapshot.mapId ? candidate : null;
     this.setVaseEvent(event ? { eventKey: event.eventKey, startsAt: eventStart(event), endsAt: event.endsAt, vases: event.vases ?? [] } : null);
+  }
+
+  /** Keeps, per animal, the leg with the highest rev: a late or replayed older leg never rolls an animal back. */
+  private mergeFauna(legs: TownFaunaLeg[]): void {
+    this._fauna.update(current => {
+      const byId = new Map(current.map(l => [l.animalId, l]));
+      let changed = false;
+      for (const leg of legs) {
+        if (!leg?.animalId) continue;
+        const have = byId.get(leg.animalId);
+        if (have && have.rev >= leg.rev) continue;
+        byId.set(leg.animalId, leg);
+        changed = true;
+      }
+      return changed ? [...byId.values()] : current;
+    });
   }
 
   private upsert(delta: { mapId: string | null; entry: TownRosterEntry } | null | undefined): void {

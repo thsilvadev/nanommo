@@ -2,7 +2,8 @@
 // Development aid: reproducible screenshots of a town scene with the real runtime and catalogue.
 //   node tools/town-assets/preview/shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=<epoch ms>] [--gpu] [--perf] [--cap=N]
 // Shots: default, max, max_n, max_s, max_e, max_w, close, self:<x>,<z>, close[N]@<x>,<z> (self there, close-up level N on it,
-// default 1, 0 = closest)
+// default 1, 0 = closest), fauna:<animalId>[:<gait>] (that town animal in that gait under the closest close-up; the
+// other shots show every animal idle at home)
 // (default: default + max_* + close).
 // --perf: after each shot, ~2 s warm-up then ~5 s of the real render loop on a live clock: average fps.
 // Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium) and a built @nanommo/shared.
@@ -21,7 +22,7 @@ const { chromium } = createRequire(path.join(repo, 'package.json'))('playwright'
 
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? 'true']; }));
 const [outDir, mapId, ...only] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu] [--perf] [--cap=N]'); process.exit(2); }
+if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu] [--perf] [--cap=N] [--no-fauna]'); process.exit(2); }
 const shots = only.length ? only : ['default', 'max_n', 'max_s', 'max_e', 'max_w', 'close'];
 const stress = Number(flags.stress ?? 0);
 const cap = flags.cap ? Number(flags.cap) : undefined;
@@ -64,7 +65,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => typeof window.setup === 'function', null, { timeout: 60000 }).catch((e) => { console.error(errors.join('\n')); throw e; });
-const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap }).catch((e) => { console.error(errors.join('\n')); throw e; });
+const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap, noFauna: !!flags['no-fauna'] }).catch((e) => { console.error(errors.join('\n')); throw e; });
 console.log('setup', JSON.stringify(setup));
 if (flags.perf) console.log('gpu', await page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2');

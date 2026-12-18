@@ -38,6 +38,7 @@ describe('TownSceneComponent', () => {
   let moveTo: jasmine.Spy;
   let navigate: jasmine.Spy;
   let breakVase: jasmine.Spy;
+  let clickFauna: jasmine.Spy;
   let setSelfPosition: jasmine.Spy;
   let vaseEvent: ReturnType<typeof signal<any>>;
   let vaseBreaks: Subject<any>;
@@ -46,6 +47,7 @@ describe('TownSceneComponent', () => {
 
   beforeEach(() => {
     breakVase = jasmine.createSpy('breakVase').and.resolveTo();
+    clickFauna = jasmine.createSpy('clickFauna').and.resolveTo();
     setSelfPosition = jasmine.createSpy('setSelfPosition');
     vaseEvent = signal<any>(null);
     vaseBreaks = new Subject();
@@ -71,7 +73,7 @@ describe('TownSceneComponent', () => {
           loadScene: async () => def,
           createRuntime: async (_host: HTMLElement, i: TownSceneRuntimeInit) => { init = i; return runtime; },
         } },
-        { provide: TownStore, useValue: { entries, mapId: signal('map_town'), moveTo, breakVase, setSelfPosition, vaseEvent, vaseBreaks, speech } },
+        { provide: TownStore, useValue: { entries, mapId: signal('map_town'), moveTo, breakVase, clickFauna, setSelfPosition, vaseEvent, vaseBreaks, speech } },
         { provide: GameAudioService, useValue: audio },
         { provide: Router, useValue: { navigate } },
         { provide: CharacterStore, useValue: { character: signal({ id: 'hero' }) } },
@@ -344,6 +346,17 @@ describe('TownSceneComponent', () => {
     const fixture = await create();
     fixture.destroy();
     expect(runtime.dispose).toHaveBeenCalled();
+  });
+
+  it('a click on the monkey tells the server (town:faunaClick through the store) and does not walk', async () => {
+    const fixture = await create();
+    runtime.pick.and.returnValue({ kind: 'fauna', id: 'aramaia_monkey' });
+    const host: HTMLElement = fixture.nativeElement.querySelector('.town-scene');
+    host.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    host.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    expect(clickFauna).toHaveBeenCalledOnceWith('aramaia_monkey');
+    expect(moveTo).not.toHaveBeenCalled();
+    expect(runtime.markDestination).not.toHaveBeenCalled();
   });
 
   it('a click on a vase asks the store to break it (no ground walk)', async () => {

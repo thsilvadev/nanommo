@@ -1,5 +1,6 @@
 import { UseInterceptors } from '@nestjs/common';
 import { TownEventService, HitVaseResult } from '../town-event/town-event.service';
+import { TownFaunaService } from '../town-fauna/town-fauna.service';
 import { AllowWithoutAppearance, AppearanceRequiredInterceptor } from '../character/appearance-required.interceptor';
 import {
   WebSocketGateway,
@@ -79,6 +80,7 @@ export class NanommoGateway
     private readonly partyService: PartyService,
     private readonly townEvents: TownEventService,
     private readonly gm: GmService,
+    private readonly townFauna: TownFaunaService,
   ) {}
 
   afterInit(server: Server) {
@@ -130,7 +132,8 @@ export class NanommoGateway
           // Town scene deltas share the presence channel; never re-emit them as map:presence.
           const { kind: _kind, event, ...body } = payload;
           if (event === 'town:join' || event === 'town:leave' || event === 'town:update'
-            || event === 'town:event:vases' || event === 'town:event:vaseBroken' || event === 'town:event:ended') {
+            || event === 'town:event:vases' || event === 'town:event:vaseBroken' || event === 'town:event:ended'
+            || event === 'town:fauna') {
             this.server.to(`map:${payload.mapId}`).emit(event, body);
           }
         } else if (channel === 'gateway:map:presence' && payload?.mapId) {
@@ -225,7 +228,10 @@ export class NanommoGateway
       try {
         await this.townRoster.setOnline(character.id, true);
         const townMapId = this.townRoster.isTownPresent(character);
-        if (townMapId) client.emit('town:roster', await this.townSnapshot(townMapId, character.id));
+        if (townMapId) {
+          client.emit('town:roster', await this.townSnapshot(townMapId, character.id));
+          client.emit('town:fauna:snapshot', await this.townFauna.snapshot(townMapId));
+        }
       } catch (error) {
         this.logger.warn(`Town roster connect failed for ${character.id}: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -454,13 +460,15 @@ export class NanommoGateway
 
   /** Roster plus the town's live Smashing Spree (late joiners and reconnects see the current vases). */
   private async townSnapshot(mapId: string, viewerId: string) {
-    const [snapshot, event] = await Promise.all([
+    const [snapshot, event, fauna] = await Promise.all([
       this.townRoster.snapshot(mapId, viewerId),
       this.townEvents.activeEvent(mapId).catch(() => null),
+      this.townFauna.snapshot(mapId).then(f => f.legs).catch(() => []),
     ]);
     // `event` is reserved by Nest's IoAdapter for WsResponse routing. A live event object
     // there becomes the Socket.IO event name instead of an ack, causing "invalid payload".
-    return { ...snapshot, townEvent: event };
+    // `fauna`: every animal's current leg, so a town (re)join draws them mid-leg (town:fauna:snapshot carries the same).
+    return { ...snapshot, townEvent: event, fauna };
   }
 
   /** Smashing Spree: break a vase (server checks presence, event, cooldown, range, first hit). */
@@ -473,6 +481,18 @@ export class NanommoGateway
     } catch (error) {
       this.logger.error(`town:hitVase failed for ${client.characterId}: ${error instanceof Error ? error.message : String(error)}`);
       return { success: false, error: 'NO_EVENT' };
+    }
+  }
+
+  /** Clicking a town animal (only the monkey reacts; everyone sees it flee). Errors are logged, never thrown. */
+  @SubscribeMessage('town:faunaClick')
+  async handleTownFaunaClick(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { animalId?: unknown }) {
+    if (!client.characterId || typeof body?.animalId !== 'string') return { accepted: false };
+    try {
+      return { accepted: await this.townFauna.click(client.characterId, body.animalId) };
+    } catch (error) {
+      this.logger.warn(`town:faunaClick failed for ${client.characterId}: ${error instanceof Error ? error.message : String(error)}`);
+      return { accepted: false };
     }
   }
 

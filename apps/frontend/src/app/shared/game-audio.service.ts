@@ -14,6 +14,8 @@ type SoundName =
   | 'staff_hit_1' | 'sword_hit_1' | 'potion_drink' | 'flee' | 'foodCooked' | 'gather'
   | 'boughtItemFromNpc' | 'soldItemToNpc' | 'putInStorage' | 'takeFromStorage' | 'postItemOnMarket'
   | 'use_fairy_in_a_bottle' | 'use_tonic' | 'mailInbox' | 'saveTown' | 'pot_shatter'
+  | 'fauna_cluck' | 'fauna_squawk' | 'fauna_bark' | 'fauna_meow' | 'fauna_macaw_scream'
+  | 'fauna_monkey_scream' | 'fauna_monkey_hoot' | 'fauna_monkey_chatter'
   | SkillSoundName | CrowdSoundName | BombSoundName;
 
 /** The tournament crowd (assets/sounds/tournament/crowd): two takes of each reaction, one picked at random. */
@@ -249,6 +251,9 @@ export class GameAudioService {
       use_tonic: 'new_packs/3/useTonic.mp3',
       mailInbox: 'new_packs/4/mailInbox.mp3',
       saveTown: 'new_packs/5/save.mp3', pot_shatter: 'new_packs/7/potShatter.wav',
+      fauna_cluck: 'fauna_cluck.mp3', fauna_squawk: 'fauna_squawk.mp3', fauna_bark: 'fauna_bark.mp3',
+      fauna_meow: 'fauna_meow.mp3', fauna_macaw_scream: 'fauna_macaw_scream.mp3', fauna_monkey_scream: 'fauna_monkey_scream.mp3',
+      fauna_monkey_hoot: 'fauna_monkey_hoot.mp3', fauna_monkey_chatter: 'fauna_monkey_chatter.mp3',
       heal: 'new_packs/7/heal.mp3',
       ...Object.fromEntries(SKILL_SOUND_NAMES.map((n) => [n, `tournament/skills/${n}.webm`])) as Record<SkillSoundName, string>,
       ...Object.fromEntries(BOMB_SOUND_NAMES.map((n) => [n, `tournament/bomb/${n.slice('bomb_'.length)}.webm`])) as Record<BombSoundName, string>,

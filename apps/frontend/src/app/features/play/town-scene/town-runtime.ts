@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { TOWN_MOVE_RESUME_MS, TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, townMoveArrival, type TownDeck, type TownMove, type TownEventVase, type TownPose, type TownRosterEntry } from '@nanommo/shared';
+import { TOWN_MOVE_RESUME_MS, TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, townMoveArrival, type TownDeck, type TownMove, type TownEventVase, type TownPose, type TownRosterEntry, type TownFaunaLeg } from '@nanommo/shared';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
@@ -19,6 +19,7 @@ import { TOWN_TO_CAMERA } from './npc-occlusion';
 import { NPC_VISUALS, NPC_PROPS_ASSET, buildNpcVisual, npcAppearance, npcOutfitAsset } from './npc-visuals';
 import { VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle, type TownSceneRuntimeInit, type TownWalkPoint } from './town-scene.types';
 import { TownVases, buildShards } from './town-vases';
+import { TownFauna } from './town-fauna';
 import { loadBubbleFont } from './town-speech-bubble';
 import { TOWN_DRAW_CAP, drawnCharacterIds, townDeviceTier } from './town-draw-cap';
 import { loadTownStress, townStressCount } from './town-stress';
@@ -169,6 +170,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly effects: TownEffect[] = [];
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly vases: TownVases;
+  /** Server-driven town animals (never pick targets). */
+  private readonly fauna: TownFauna;
   private hasVases = false;
   /** False until the first roster is drawn: who is already there when the scene opens gets no aura. */
   private populated = false;
@@ -223,6 +226,14 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.scene.fog = this.world.fog;
     this.scene.background = this.world.background;
     this.vases = new TownVases(this.scene);
+    const faunaLoader = new GLTFLoader();
+    this.fauna = new TownFauna(
+      this.scene,
+      init.faunaBase ?? init.assetBase.replace(/character\/?$/, 'fauna/'),
+      init.onFaunaSound ? { playAt: (name, opts) => init.onFaunaSound?.(name, opts) } : undefined,
+      (url) => faunaLoader.loadAsync(url),
+      new Set((init.def.fauna ?? []).filter((a) => a.pair).map((a) => a.id)),
+    );
 
     const { w, h } = this.size();
     this.cam = new TownCamera(w, h, init.def);
@@ -482,7 +493,36 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     if (npc) return npc;
     const vaseHit = this.raycaster.intersectObjects(this.vases.pickTargets(), false).find((hit) => this.vases.idOf(hit));
     if (vaseHit && (!hits.length || vaseHit.distance <= hits[0].distance)) return { kind: 'vase', id: this.vases.idOf(vaseHit)! };
+    // The monkey (the only clickable animal) comes after NPCs and before characters; a closed shell still stops it.
+    const faunaHit = this.raycaster.intersectObjects(this.fauna.pickTargets(), false)
+      .find((hit) => !shellHit || hit.distance <= shellHit.distance);
+    if (faunaHit) return { kind: 'fauna', id: faunaHit.object.userData['faunaId'] as string };
     return infos[0] ?? null;
+  }
+
+  // ---- Town animals ------------------------------------------------------------
+
+  setFauna(legs: readonly TownFaunaLeg[]): void {
+    if (this.disposed) return;
+    this.fauna.setLegs(legs);
+  }
+
+  /** Resolves once every animal handed so far has its model, posed at the current clock (tests). */
+  async faunaLoaded(): Promise<void> {
+    await this.fauna.whenLoaded();
+    this.fauna.update(this.init.now(), 0, this.cam.target);
+  }
+
+  /** What is drawn for an animal (tests). */
+  faunaInspect(id: string) { return this.fauna.inspect(id); }
+
+  /** Screen pixel of an animal's middle (tests). */
+  faunaScreenPosition(id: string): [number, number] | null {
+    const seen = this.fauna.inspect(id);
+    if (!seen) return null;
+    const point = seen.position.clone().setY(seen.position.y + 0.2).project(this.cam.camera);
+    const { w, h } = this.size();
+    return [((point.x + 1) / 2) * w, ((1 - point.y) / 2) * h];
   }
 
   // ---- Smashing Spree vases ---------------------------------------------------
@@ -796,6 +836,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.npcOptionMaterial?.dispose();
     this.npcOptionMarkers.clear();
     this.vases.dispose();
+    this.fauna.dispose();
     this.characters.clear();
     this.npcs.clear();
     this.factory.dispose();
@@ -906,6 +947,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const pose = this.wanderers.has(id) ? positionAt(this.init.def, this.nav, npc.entry, now) : this.npcPoses.get(id)!;
       npc.update(pose, dtMs, lodOf(pose), now);
     }
+    this.fauna.update(now, dtMs, target);
     this.world.update(now);
     this.ringChurchBell(now);
     this.updateEffects();

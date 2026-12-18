@@ -71,6 +71,45 @@ describe('TownStore', () => {
     expect(said).toEqual([{ characterId: 'a', message: 'olá!' }, { characterId: 'hero', message: 'oi' }]);
   });
 
+  const leg = (animalId: string, rev: number, extra: Record<string, unknown> = {}) => ({
+    animalId, species: 'chicken', rev, from: { x: 1, z: 1 }, to: { x: 2, z: 2 }, startAt: 10, endAt: 20, gait: 'walk', ...extra,
+  });
+
+  it('keeps the highest fauna rev per animal and drops an older leg that arrives late', () => {
+    events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1, entries: [entry('hero')], fauna: [leg('hen', 3)] });
+    expect(store.fauna().map(l => [l.animalId, l.rev])).toEqual([['hen', 3]]);
+    events.get('town:fauna')!.next({ mapId: 'map_town', leg: leg('hen', 5, { gait: 'run' }) });
+    events.get('town:fauna')!.next({ mapId: 'map_town', leg: leg('hen', 4, { gait: 'fly' }) });
+    expect(store.fauna().length).toBe(1);
+    expect(store.fauna()[0].rev).toBe(5);
+    expect(store.fauna()[0].gait).toBe('run');
+    events.get('town:fauna')!.next({ mapId: 'map_town', leg: leg('dog', 1, { species: 'dog' }) });
+    expect(store.fauna().map(l => l.animalId).sort()).toEqual(['dog', 'hen']);
+    // Another town's animals are not mine.
+    events.get('town:fauna')!.next({ mapId: 'map_outpost', leg: leg('other', 9) });
+    expect(store.fauna().some(l => l.animalId === 'other')).toBeFalse();
+    // A snapshot merges by rev too: it never rolls an animal back.
+    events.get('town:fauna:snapshot')!.next({ mapId: 'map_town', serverNow: 2, legs: [leg('hen', 4), leg('dog', 2, { species: 'dog' })] });
+    expect(store.fauna().find(l => l.animalId === 'hen')!.rev).toBe(5);
+    expect(store.fauna().find(l => l.animalId === 'dog')!.rev).toBe(2);
+  });
+
+  it('clickFauna sends town:faunaClick with the animal and swallows a failure (no toast)', async () => {
+    socket.emit.calls.reset();
+    await store.clickFauna('aramaia_monkey');
+    expect(socket.emit).toHaveBeenCalledWith('town:faunaClick', { animalId: 'aramaia_monkey' });
+    socket.emit.and.rejectWith(new Error('offline'));
+    await expectAsync(store.clickFauna('aramaia_monkey')).toBeResolved();
+  });
+
+  it('a town change clears the animals; the new roster brings its own', () => {
+    events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1, entries: [entry('hero')], fauna: [leg('hen', 3)] });
+    events.get('town:roster')!.next({ mapId: 'map_outpost', serverNow: 2, entries: [entry('hero')], fauna: [leg('dog', 7, { species: 'dog' })] });
+    expect(store.fauna().map(l => l.animalId)).toEqual(['dog']);
+    events.get('town:roster')!.next({ mapId: null, serverNow: 3, entries: [] });
+    expect(store.fauna()).toEqual([]);
+  });
+
   it('applies roster → join → update(sleep) → leave in order', () => {
     events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1000, entries: [entry('hero'), entry('a')] });
     expect(store.mapId()).toBe('map_town');

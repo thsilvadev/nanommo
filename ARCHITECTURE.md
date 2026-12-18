@@ -1,3 +1,10 @@
+## Animais clicáveis só por intenção ao dono da cidade; araras em par numa perna — 2026-12-18
+
+- **Contexto:** S12 trouxe o gato de Caelum, o par de araras de Kwaiouá e o macaco de Aramaia, o primeiro animal clicável.
+- **Decisão:** o clique é só uma intenção (`town:faunaClick` → `{accepted}`), filtrada por personagem (1 a cada 2 s, online na cidade, só macaco) e guardada no Redis `town:fauna:clicks:<mapId>`; quem tem o lock da cidade a consome no próximo tick e o cérebro decide (fugir só no chão, 1 vez a cada 5 s). O par de araras é um animal no catálogo e no servidor (uma perna), desenhado como dois modelos no cliente.
+- **Por quê:** mantém a autoridade e o determinismo do motor de S11 (um dono por cidade, cérebros puros) com várias instâncias; um par em uma perna não dobra o tráfego nem cria sincronia entre dois cérebros.
+- **Custo:** o macaco reage no tick seguinte (até ~500 ms); as duas araras sempre voam juntas.
+
 ## PIX donations settle only from a Mercado Pago re-fetch — 2026-12-17
 
 - Soul Tokens can now be bought with PIX (R$ 1 = 1,000 ST, bonus on bigger packages from `@nanommo/shared`). The only credit path is `settlePixPayment` (`modules/payments/pix-settlement.ts`): it runs after the server re-fetches `GET /v1/payments/{id}` from Mercado Pago, whatever triggered it (webhook, status poll, 5-minute sweep). The webhook body and the client never decide an outcome; the signature check (`MERCADOPAGO_WEBHOOK_SECRET`) only filters noise.
@@ -1324,3 +1331,7 @@ Craft modals share a tooltip template backed by CatalogService.craftItemTooltipL
 # Chat notifications and Market listings — 2026-11-24
 
 Market listing creation publishes a best-effort announcement after the order transaction commits, using a bounded Redis history and the existing chat gateway. Craft and Market live events feed upper notifications in the persistent play shell. System errors feed lower notifications. `server_announce` is a System message stored in a bounded Redis history; its upper notifications are queued for ten seconds each, and Craft/Market overlays arriving during one are suppressed while their channel histories remain available. No producer for server announcements is enabled yet. Market seller mail records the sold item and quantity in its body while retaining gold as the only attachment.
+
+### Town animals: server-driven legs — 2026-12-18
+
+Town animals (cidades vivas §10, OpenSpec `town-fauna`) are decided on the server and only drawn by clients, so every player sees the same animal in the same place. `TownFaunaService` (`modules/town-fauna`) ticks every 500 ms each Town that declares `fauna` and has at least one online character (`TownRosterService.onlinePoses`: online, awake, on the ground). One API instance owns a Town at a time through the Redis lock `town:fauna:lock:<mapId>` (`SET NX PX 2000`, renewed every tick); state lives in the hash `town:fauna:<mapId>`. Each species has a pure brain `(FaunaState, FaunaCtx) → FaunaState` with a Mulberry32 seeded `${animalId}:${decision}`; it returns the same object when nothing changes. A new decision is a `TownFaunaLeg` (`from`, `to`, `startAt`, `endAt`, `gait`, optional `sound` and `followId`, growing `rev`) published as `town:fauna` on the presence channel and relayed to the Town room; joiners get the current legs in the roster snapshot (`fauna`) and in `town:fauna:snapshot`. Clients pose with the shared `faunaPoseAt` and keep the highest `rev` per animal. Followers ask `FaunaHolders` for the online character carrying the most of an item (inventory only, ≤ once per 10 s per Town); only the id is ever published. Animals are never pick targets.

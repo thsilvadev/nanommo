@@ -116,6 +116,12 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     });
     // Smashing Spree: the live vases follow the store; the store reads where I stand from the scene.
     effect(() => {
+      // Town animals: the server's legs (TownStore) drawn by the runtime.
+      const runtime = this.runtime();
+      const legs = this.town.fauna();
+      if (runtime?.setFauna) this.zone.runOutsideAngular(() => runtime.setFauna!(legs));
+    });
+    effect(() => {
       const runtime = this.runtime();
       const event = this.town.vaseEvent();
       if (runtime) this.zone.runOutsideAngular(() => runtime.setVases(event?.vases ?? null));
@@ -247,6 +253,11 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       void this.town.breakVase(hit.id).catch(() => undefined);
       return;
     }
+    if (hit.kind === 'fauna') {
+      // Only the monkey is clickable: the server makes it flee for everyone. The character stays put.
+      void this.town.clickFauna(hit.id).catch(() => undefined);
+      return;
+    }
     if (hit.kind === 'shop') {
       // A shop sign opens the Market showing only that seller's listings.
       const name = this.town.entries().find((e) => e.characterId === hit.id)?.name ?? '';
@@ -299,6 +310,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
         def, now: () => this.clock.now(), assetBase: this.env.assetBase ?? '/assets/character/', npcNames, npcIds, selfId: this.selfId(),
         // Sierra's church strikes the hours (Brasília time from the server clock): each strike is a synthesised bell.
         onChurchBell: () => this.audio.playChurchBell(),
+        onFaunaSound: (name, opts) => this.audio.playAt(name, opts),
       }));
       if (generation !== this.generation || this.destroyed) { runtime.dispose(); return; }
       this.runtime.set(runtime);

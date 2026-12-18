@@ -132,6 +132,38 @@ describe('TownRuntime (real WebGL)', () => {
     expect(rt.pick(2, 2)).toBeNull();
   });
 
+  it('draws the town animals from their legs, with the real models, and never picks them', async () => {
+    const rt = await start([], null);
+    const at = { x: def.spawn.x + 2, z: def.spawn.z };
+    rt.setFauna([{ animalId: 'hen', species: 'chicken', rev: 1, from: at, to: at, startAt: NOW - 1000, endAt: NOW + 5000, gait: 'idle', sound: null }]);
+    await rt.faunaLoaded();
+    rt.renderNow();
+    const seen = rt.faunaInspect('hen')!;
+    expect(seen.visible).toBeTrue();
+    expect(seen.position.x).toBeCloseTo(at.x, 5);
+    expect(seen.clip).toBeTruthy();
+    const [sx, sy] = rt.faunaScreenPosition('hen')!;
+    expect(rt.pick(sx, sy)).toBeNull();
+    rt.setFauna([]);
+    expect(rt.faunaInspect('hen')).toBeNull();
+  });
+
+  it('the monkey is clickable (kind fauna); the cat is not', async () => {
+    const rt = await start([], null);
+    const monkeyAt = { x: def.spawn.x + 2, z: def.spawn.z };
+    const catAt = { x: def.spawn.x - 2, z: def.spawn.z };
+    rt.setFauna([
+      { animalId: 'mico', species: 'monkey', rev: 1, from: monkeyAt, to: monkeyAt, startAt: NOW - 1000, endAt: NOW + 5000, gait: 'idle', sound: null },
+      { animalId: 'tom', species: 'cat', rev: 1, from: catAt, to: catAt, startAt: NOW - 1000, endAt: NOW + 5000, gait: 'idle', sound: null },
+    ]);
+    await rt.faunaLoaded();
+    rt.renderNow();
+    const [mx, my] = rt.faunaScreenPosition('mico')!;
+    expect(rt.pick(mx, my)).toEqual({ kind: 'fauna', id: 'mico' });
+    const [cx, cy] = rt.faunaScreenPosition('tom')!;
+    expect(rt.pick(cx, cy)).toBeNull();
+  });
+
   it('an NPC inside a closed building is not pickable until the building opens; others are unaffected', async () => {
     const spot = def.npcSpots['blacksmith_loren'];
     // Another NPC standing outside (Sierra's Cecília is inside the closed bar, never pickable here).

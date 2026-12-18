@@ -1,0 +1,56 @@
+{
+  "chicken": {
+    "file": "chicken.glb",
+    "height": 0.42,
+    "clips": [
+      "idle",
+      "walk",
+      "peck",
+      "sit"
+    ]
+  },
+  "dog": {
+    "file": "dog.glb",
+    "height": 0.79,
+    "clips": [
+      "idle",
+      "walk",
+      "run",
+      "lie",
+      "sit",
+      "scratch",
+      "twitch"
+    ]
+  },
+  "cat": {
+    "file": "cat.glb",
+    "height": 0.34,
+    "clips": [
+      "idle",
+      "walk",
+      "sit",
+      "swoosh",
+      "sitdown",
+      "standup"
+    ]
+  },
+  "macaw": {
+    "file": "macaw.glb",
+    "height": 0.48,
+    "clips": [
+      "idle",
+      "preen",
+      "fly"
+    ]
+  },
+  "monkey": {
+    "file": "monkey.glb",
+    "height": 0.55,
+    "clips": [
+      "idle",
+      "walk",
+      "poke",
+      "jump"
+    ]
+  }
+}

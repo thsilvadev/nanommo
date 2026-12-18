@@ -1,4 +1,5 @@
 import { TownNav, balconyContains, balconyStairsFoot, deckContains } from './town-nav';
+import { TOWN_FAUNA_SPECIES } from './town-fauna';
 import { buildingContains, buildingDoorFacesCamera, buildingOf } from './town-building';
 import {
   TOWN_DECK_PROP_KINDS, TOWN_DECOR_KINDS, TOWN_DECOR_LOW_KINDS, TOWN_GIANT_TREE_VARIANTS, TOWN_HOUSE_VARIANTS, TOWN_PARAPET_MAX_HEIGHT, TOWN_PAVED_PATTERNS, TOWN_TABLE_SET_VARIANTS, TOWN_GROUND_PATTERNS, TOWN_OBSTACLE_KINDS, TOWN_WANDERER_NPC_IDS,
@@ -23,6 +24,8 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 export interface ValidateTownScenesOptions {
   /** NPC ids that give quests (quests.json giverNpcId); only they may stand in a building. Omitted: that rule is skipped. */
   questGiverIds?: ReadonlySet<string>;
+  /** Item ids of items.json; fauna `follows.itemId` must be one. Omitted: that rule is skipped. */
+  itemIds?: ReadonlySet<string>;
 }
 
 export function validateTownScenes(
@@ -201,6 +204,49 @@ export function validateTownScenes(
       }
     }
     for (const npcId of Object.keys(spots)) if (!npcIds.has(npcId)) errors.push(`${at}: npcSpot ${npcId} is not an NPC of this town`);
+    errors.push(...validateFauna(def, at, free, (x, z) => reach.has(cell(x, z)), opts.itemIds));
+  }
+  return errors;
+}
+
+function validateFauna(
+  def: TownSceneDef, at: string,
+  free: (x: number, z: number) => boolean, reachable: (x: number, z: number) => boolean,
+  itemIds: ReadonlySet<string> | undefined,
+): string[] {
+  const errors: string[] = [];
+  if (def.fauna === undefined) return errors;
+  if (!Array.isArray(def.fauna)) return [`${at}: fauna must be an array`];
+  const ids = new Set<string>();
+  for (const a of def.fauna) {
+    const where = `${at}: fauna ${a?.id}`;
+    if (typeof a?.id !== 'string' || !a.id) { errors.push(`${at}: a fauna entry needs an id`); continue; }
+    if (ids.has(a.id)) errors.push(`${at}: duplicate fauna id ${a.id}`);
+    ids.add(a.id);
+    if (!(TOWN_FAUNA_SPECIES as readonly unknown[]).includes(a.species)) errors.push(`${where} has an unknown species ${a.species}`);
+    const home = a.home;
+    if (!isNum(home?.x) || !isNum(home?.z) || !isNum(home?.radius) || home.radius <= 0) {
+      errors.push(`${where} home needs numeric x/z and a radius > 0`);
+    } else if (!free(home.x, home.z)) errors.push(`${where} home (${home.x},${home.z}) is blocked (must be a free cell)`);
+    else if (!reachable(home.x, home.z)) errors.push(`${where} home (${home.x},${home.z}) is unreachable from spawn`);
+    if (a.pen != null) {
+      if (!isNum(a.pen.x) || !isNum(a.pen.z)) errors.push(`${where} pen needs numeric x/z`);
+      else if (a.pen.x >= 0 && a.pen.x <= def.size.w && a.pen.z >= 0 && a.pen.z <= def.size.h) {
+        errors.push(`${where} pen (${a.pen.x},${a.pen.z}) must lie outside the walkable square`);
+      }
+    } else if (a.species === 'chicken') errors.push(`${where}: a chicken needs a pen to fly into`);
+    if (a.follows == null && a.species === 'cat') errors.push(`${where}: a cat needs follows (the item it is drawn to)`);
+    if ((a.species === 'macaw' || a.species === 'monkey') && (!Array.isArray(a.perches) || a.perches.length < 3)) {
+      errors.push(`${where}: a ${a.species} needs at least 3 perches`);
+    }
+    if (a.follows != null) {
+      if (typeof a.follows.itemId !== 'string' || !a.follows.itemId) errors.push(`${where} follows needs an itemId`);
+      else if (itemIds && !itemIds.has(a.follows.itemId)) errors.push(`${where} follows ${a.follows.itemId}, which is not in items.json`);
+    }
+    if (a.perches !== undefined && (!Array.isArray(a.perches) || a.perches.some(p => !isNum(p?.x) || !isNum(p?.z) || !isNum(p?.y) || p.y < 0))) {
+      errors.push(`${where} perches need numeric x/z and y >= 0`);
+    }
+    if (a.pair !== undefined && typeof a.pair !== 'boolean') errors.push(`${where} pair must be a boolean`);
   }
   return errors;
 }

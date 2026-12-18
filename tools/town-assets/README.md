@@ -17,6 +17,7 @@ Usa o `TownRuntime` de verdade (empacotado com esbuild), o `town_scenes.json` e 
 | `max` | distância 70 (zoom máximo), no spawn |
 | `max_n`, `max_s`, `max_e`, `max_w` | distância 70 (zoom máximo), alvo no canto do quadrado nessa direção da tela (norte = `(0,0)`, sul = `(72,72)`, leste = `(72,0)`, oeste = `(0,72)`) |
 | `close` | close-up nível 1 no spawn |
+| `fauna:<animalId>[:<gait>]` | o animal da cidade (cidades vivas §10) nesse passo (`idle`, `walk`, `run`, `fly`, `lie`…), câmera no close-up mais próximo nele. Nos outros shots todos os animais ficam parados em casa |
 | `self:<x>,<z>` | o seu personagem parado em `(x, z)` (em cima do muro, se o ponto cair num deck), câmera nele (distância 40): fade de oclusão, interiores |
 
 Sem shots, tira `default`, os quatro `max_*` e `close`. Opções:
@@ -34,6 +35,7 @@ Sem shots, tira `default`, os quatro `max_*` e `close`. Opções:
   `calls`/`triangles` (passe principal, do `renderer.info`), `shadowCalls`/`shadowTriangles` (passe de sombra) e
   personagens desenhados/total. O rAF do Chromium headless é limitado a 60 Hz. Use com `--gpu`.
 - `--cap=N`: força o limite de personagens desenhados (60 = o do celular).
+- `--no-fauna`: a cidade sem os animais (base de comparação de desempenho; por padrão eles ficam parados em casa).
 
 Cada shot imprime `calls`, `triangles` (do `renderer.info` do último quadro), a posição da câmera, o alvo
 e a distância. Os quadros dos prints são avançados pelo script (30 × 50 ms), nunca por `requestAnimationFrame` (só o `--perf` usa o loop real).

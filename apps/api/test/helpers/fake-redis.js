@@ -1,12 +1,12 @@
 /** Minimal in-memory ioredis stand-in for direct-execution tests (strings, hashes, lists, pub/sub capture). */
 function createFakeRedis(now = () => Date.now()) {
-  const strings = new Map(); const hashes = new Map(); const lists = new Map(); const expiries = new Map();
+  const strings = new Map(); const hashes = new Map(); const lists = new Map(); const sets = new Map(); const expiries = new Map();
   const published = [];
   const alive = (key) => { const e = expiries.get(key); if (e !== undefined && e <= now()) { strings.delete(key); hashes.delete(key); lists.delete(key); expiries.delete(key); } };
   const hash = (key) => { alive(key); if (!hashes.has(key)) hashes.set(key, new Map()); return hashes.get(key); };
   const tick = () => new Promise((resolve) => setImmediate(resolve));
   const redis = {
-    published, strings, hashes, lists,
+    published, strings, hashes, lists, sets,
     async set(key, value, ...args) {
       await tick(); alive(key);
       const upper = args.map((a) => String(a).toUpperCase());
@@ -31,6 +31,11 @@ function createFakeRedis(now = () => Date.now()) {
     async lpush(key, ...values) { await tick(); alive(key); if (!lists.has(key)) lists.set(key, []); lists.get(key).unshift(...values.map(String)); return lists.get(key).length; },
     async lrange(key, start, stop) { await tick(); const l = lists.get(key) ?? []; return l.slice(start, stop < 0 ? undefined : stop + 1); },
     async ltrim(key, start, stop) { await tick(); const l = lists.get(key) ?? []; lists.set(key, l.slice(start, stop + 1)); return 'OK'; },
+    async sadd(key, ...members) { await tick(); if (!sets.has(key)) sets.set(key, new Set()); let n = 0; for (const m of members.flat()) { if (!sets.get(key).has(String(m))) { sets.get(key).add(String(m)); n++; } } return n; },
+    async srem(key, ...members) { await tick(); const set = sets.get(key); let n = 0; for (const m of members.flat()) n += set?.delete(String(m)) ? 1 : 0; return n; },
+    async smembers(key) { await tick(); return [...(sets.get(key) ?? [])]; },
+    async pexpire(key, ms) { await tick(); expiries.set(key, now() + Number(ms)); return 1; },
+    async sismember(key, member) { await tick(); return sets.get(key)?.has(String(member)) ? 1 : 0; },
     async publish(channel, message) { await tick(); published.push({ channel, payload: JSON.parse(message) }); return 1; },
     multi() {
       const ops = [];
