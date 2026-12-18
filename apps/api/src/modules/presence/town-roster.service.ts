@@ -113,6 +113,31 @@ export class TownRosterService {
     return this.dataService.getTownScene(c.currentMapId) ? c.currentMapId : null;
   }
 
+  /**
+   * Online, awake characters standing on the ground of a town, posed at `now`
+   * (town fauna reacts to them). Offline, sleeping, in-stairs and deck-top
+   * characters are left out.
+   */
+  async onlinePoses(mapId: string, now: number): Promise<{ id: string; x: number; z: number }[]> {
+    const def = this.dataService.getTownScene(mapId);
+    if (!def) return [];
+    const states = await this.redis.hgetall(stateKey(mapId));
+    const ids = Object.keys(states);
+    if (ids.length === 0) return [];
+    const online = new Set(await this.redis.smembers(ONLINE_SET));
+    const nav = this.nav(mapId, def);
+    const out: { id: string; x: number; z: number }[] = [];
+    for (const id of ids) {
+      if (!online.has(id)) continue;
+      const state = this.parseState(mapId, states[id]);
+      if (!state) continue;
+      const pose = positionAt(def, nav, state, now);
+      if (pose.state === 'sleep' || pose.state === 'stairs' || pose.level != null) continue;
+      out.push({ id, x: pose.x, z: pose.z });
+    }
+    return out;
+  }
+
   /** Where a town-present character stands right now (server clock), or null when not in a town scene. */
   async poseOf(characterId: string): Promise<{ mapId: string; x: number; z: number; name: string } | null> {
     const character = await this.characterRepo.findOne({ where: { id: characterId } });

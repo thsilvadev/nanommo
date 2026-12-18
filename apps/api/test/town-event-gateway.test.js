@@ -63,6 +63,7 @@ const stored = (redis) => JSON.parse(redis.hashes.get('town:state:map_town').get
       vasePosition: async (mapId, vaseId) => (vaseId === 'v1' ? { x: 5, z: 6 } : null) },
     dataService: { getSmashingSpreeConfig: () => ({ approachDistance: 0.6 }) },
     characterRepo: { findOne: async () => ({ id: 'c1', currentMapId: 'map_town' }) },
+    townFauna: { snapshot: async (mapId) => ({ mapId, serverNow: 1, legs: [] }) },
   });
   const client = { characterId: 'c1' };
   const snap = await gw.handleTownSyncRoster(client);

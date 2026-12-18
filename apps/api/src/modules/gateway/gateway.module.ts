@@ -14,6 +14,7 @@ import { PartyModule } from '../party/party.module';
 import { ChatModule } from '../chat/chat.module';
 import { TownEventModule } from '../town-event/town-event.module';
 import { GmModule } from '../gm/gm.module';
+import { TownFaunaModule } from '../town-fauna/town-fauna.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { GmModule } from '../gm/gm.module';
     PartyModule,
     TownEventModule,
     GmModule,
+    TownFaunaModule,
   ],
   providers: [NanommoGateway],
   exports: [NanommoGateway],
