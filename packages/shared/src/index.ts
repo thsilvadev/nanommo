@@ -22,3 +22,4 @@ export * from './death-penalty';
 export * from './profession-progression';
 export * from './npc-price-policy';
 export * from './pix-donations';
+export * from './admin';
