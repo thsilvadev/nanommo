@@ -29,6 +29,7 @@ import { GatewayModule } from './modules/gateway/gateway.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { TournamentModule } from './modules/tournament/tournament.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { getMasteryXpPolicy } from './config/mastery-xp-policy';
 import { getRedisConnectionOptions } from './config/redis.config';
 import { getBattleRuntimeConfig } from './config/battle-runtime.config';
@@ -104,6 +105,7 @@ import { getBattleRuntimeConfig } from './config/battle-runtime.config';
     NotificationsModule,
     TournamentModule,
     PaymentsModule,
+    AdminModule,
   ],
   providers: [
     {

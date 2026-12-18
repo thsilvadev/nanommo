@@ -1,3 +1,17 @@
+### Painel /admin do GM: online agora, doações PIX, saúde do servidor — 2026-12-18
+
+Branch `feat/admin-panel` (etapa 2 do spec `2026-12-17-pix-donations-design.md`; plano `docs/superpowers/plans/2026-12-18-admin-panel.md`). Só leitura. Sem migration, sem banco de produção, sem push nem deploy.
+
+- **Acesso:** `GET /admin/overview` atrás de um único `AdminGuard`, que roda o JWT e lê `users.role` no banco a cada requisição (`GmAccessService`). Qualquer um que não seja GM, com ou sem login, recebe **404**, igual a uma rota inexistente (até um token inválido dá 404, nunca 401). Cada tentativa vai para o log: `[admin] access granted|denied user <id> <path> ip <ip> (motivo)`. Resposta com `Cache-Control: no-store`; os segredos do PIX aparecem só como "configurado sim/não".
+- **Página `/admin`** (só `authGuard` no front; quem decide é a API, e um 404 manda para `/play`). Não tem link no jogo: o GM digita `/admin`. Atualiza sozinha a cada 30 s.
+  - **Online agora:** quem está no set `players:online` do Redis (o mesmo do "Connected Users" do chat), com personagem, nível, mapa, email da conta e visto por último.
+  - **Doações:** total creditado hoje (dia de Brasília), nos últimos 30 dias e desde sempre; contagem por status; cobranças abertas; "Precisa de atenção" (`credit_failed`, incluindo órfãs e valor divergente, e `refunded`); últimas 50 cobranças.
+  - **Saúde:** latência do Postgres e do Redis, contagem de jobs da fila Bull `battle-queue`, batalhas não resolvidas com `endAt` passado há mais de 1 min, uptime, memória, versão do Node, chaves do PIX configuradas, e os últimos 100 ERROR/WARN do processo (buffer em memória `logging/recent-log-buffer.ts`, que zera quando a API reinicia).
+  - Uma seção que falha mostra o erro e não derruba as outras.
+- **Validação (rodada em 2026-12-18):** shared + API compilados; `node apps/api/test/` `admin-guard`, `admin-service` (Postgres local de dev, `TEST_DATABASE_URL=…:5434/nanommo_dev`), `admin-controller-contract`, `recent-log-buffer` → OK; `pix-donation-service` continua OK; `ng test --include=**/admin.component.spec.ts` 2/2; `tsc -p tsconfig.app.json` e `tsconfig.spec.json` limpos. **API ao vivo no banco de dev:** sem token, token inválido, player e POST → 404; GM → 200 com `no-store`; as quatro tentativas aparecem no log. **No navegador (frontend local):** um player que abre `/admin` acaba em `/play/grind`; o GM vê a página; com um personagem no set de online, a lista mostra nome, nível, mapa e email.
+- **Refresh token não abre mais rotas (todas, não só /admin):** `JwtStrategy.validate` recusa token com `type` diferente de `access` (401). O refresh token (7 dias) só serve em `POST /auth/refresh`, que verifica o token por conta própria. O único lugar que emite tokens sempre põe `type`, e o front só manda o access token no cabeçalho. Teste `jwt-access-only` (falhava antes). Ao vivo: access → `/characters` 200; refresh como Bearer → 401; `/auth/refresh` → access novo → 200.
+- **Notas:** no `dev:local` o socket do jogo deu `Auth failed: invalid signature` (o gateway lê o segredo JWT por outro caminho, problema que já existia e não vem desta mudança), então a lista de online foi conferida pondo o id no Redis à mão, e removido depois. O `AdminModule` registra a fila `battle-queue` de novo, só para ler as contagens.
+
 ### Animais da cidade: sync sólido, contador do mapa, galinha sem clique, macaco novo — 2026-12-18
 
 Branch `fix/fauna-sync-monkey`. Nada de migration, banco de produção, push ou deploy (só o banco local do `dev:local` foi mexido para as sondas).
