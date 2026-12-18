@@ -8,6 +8,8 @@ import { PartyMember, PartyStore } from '../../core/party.store';
 import { sharedActorResources, sharedActorStatuses, isSharedBattleCurrent } from '../../core/party-projection';
 import { CharacterSummary } from './components';
 import { UiClockService } from '../../core/ui-clock.service';
+import { CharacterFaceService } from './arena/character-face.service';
+import { PartyFaceService } from './arena/party-face.service';
 
 @Component({
   selector: 'app-party-panel', standalone: true, imports: [CommonModule, CharacterSummary, CombatTimersComponent],
@@ -21,6 +23,15 @@ export class PartyPanelComponent {
   readonly tab = signal<'character'|'group'>('group');
   readonly now = inject(UiClockService).now;
   trackIndex(index: number) { return index; }
+  private readonly ownFace = inject(CharacterFaceService);
+  private readonly partyFaces = inject(PartyFaceService);
+  /** Someone leaves at the end of this battle: shown on the GROUP tab too, for whoever is on CHARACTER. */
+  readonly anyoneLeaving = computed(() => this.party.members().some(member => member.pendingLeave));
+  /** The member's 3D face: mine is the one the arena toggle already rendered; an ally's renders from their look. */
+  portrait(member: PartyMember): string | null {
+    if (member.characterId === this.character.character()?.id) return this.ownFace.url() ?? this.partyFaces.face(member.look);
+    return this.partyFaces.face(member.look);
+  }
   readonly isLeader = computed(() => this.party.party()?.leaderCharacterId === this.character.character()?.id);
   readonly ownMember = computed(() => this.party.members().find(member => member.characterId === this.character.character()?.id));
   /** Invites I sent, and accepted ones waiting for a battle boundary; an offer to me is the popup (PartyInvitePopupComponent). */

@@ -1,3 +1,12 @@
+### Painel de grupo: retratos, selo Manual/Auto e aviso de saída — 2026-12-18
+
+Branch `worktree-party-panel-portraits`. Só frontend; sem migration, sem push nem deploy.
+
+- **Retratos (opção A do usuário):** cada membro tem um retrato retangular (40×52, recorte da imagem quadrada) ao lado do nome. O meu é o rosto 3D que o botão da arena já gerou (`CharacterFaceService`); o de cada aliado é renderizado pelo mesmo renderizador a partir do `look` que o estado da party já traz (`arena/party-face.service.ts`: uma renderização por vez, uma vez por visual na sessão, sem nova tentativa se falhar; sem WebGL fica a moldura vazia).
+- **Selo Manual/Auto** colado em "GRUPO", no botão da aba e no cabeçalho do painel (antes era um texto pequeno "· AutoParty/Manual" à direita).
+- **Saindo do grupo:** o membro com saída pendente (pediu para sair durante uma batalha) ganha no topo do card "Saindo do grupo após esta batalha" com spinner e o card esmaecido; a aba GRUPO também mostra um spinner, para quem está na aba PERSONAGEM. (Fora de batalha a saída é imediata, então não há o que esperar.)
+- **Validação (rodada em 2026-12-18):** `ng test` com `party-panel.component.spec.ts` (novo: selo, aviso de saída, retratos), `party-face.service.spec.ts` (novo), `party-rendering.spec.ts` e `party-invite-popup.component.spec.ts` → 12/12; `tsc -p tsconfig.app.json` e `tsconfig.spec.json` limpos. Não olhado no jogo ainda.
+
 ### Battle Logs mostram as batalhas de party — 2026-12-18
 
 Branch `worktree-fix-party-battle-logs`. Migration `1801700000000-SharedBattleParticipantHistoryIndex` **escrita, não executada**. Sem banco de produção alterado, sem push nem deploy.
