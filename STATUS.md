@@ -1,10 +1,13 @@
-### Party: Auto Feed volta a funcionar depois que a comida acaba numa batalha de grupo — 2026-12-18
+### Party: Auto Feed volta a funcionar depois que a comida acaba numa batalha de grupo; som de todas as unidades — 2026-12-18
 
 Branch `worktree-fix-party-autofeed`. Sem migration, sem banco de produção, sem push nem deploy.
 
 - **Bug (relato de 2026-12-18):** em party, um membro com Auto Feed ligado e 20 pães na bolsa saiu do grupo na 2ª batalha "com fome" e foi mandado para a cidade.
 - **Causa:** o Auto Feed só re-come comidas que estão na lista `diet` do personagem. No solo, `normalizeDietState` mantém a comida que terminou de digerir na lista (só deixa de digerir). Na party, `SharedBattleService` reescrevia `c.diet` só com as comidas que ainda digeriam no fim da batalha. Quando o pão acabava durante uma batalha de grupo, ele sumia da `diet`; na fronteira seguinte, `preparePartyFood` → `tryAutoFeed` não achava nada para comer, e o membro era removido com motivo `hunger`.
 - **Correção:** `party/party-diet.ts` (`dietAfterSharedBattle`) parte da `diet` anterior: atualiza quem ainda digere, encerra (sem apagar) quem acabou, mantém o `consumedAt` (ordem FIFO, que a party também zerava a cada batalha) e acrescenta uma comida comida durante a batalha.
+- **Confirmado em produção (consulta só leitura, 22:19 UTC):** a `diet` do membro afetado tinha só `food_bread` com `consumedAt` = fim da última batalha de grupo (a regravação antiga), 21 pães e 20 queijos na bolsa.
+- **Som da party (escolha do usuário: opção A, como no torneio):** `GameAudioService.updateSharedBattleAudio` agora toca todas as unidades: golpes e itens dos aliados (com o som da arma **do aliado**, lida do `look.equipment` mainHand/offHand do ator via catálogo em `play.component`) e todo golpe de monstro que acerta qualquer membro. Antes só tocava o que era do próprio jogador (desde c2838a1b). Spec "stays quiet for an ally" trocado por "plays an ally's blows with the ally's own weapon" (falhava antes, passa depois); `ng test --include=**/game-audio.service.spec.ts` 58/58; `tsc -p tsconfig.app.json` e `tsconfig.spec.json` limpos.
+- **Autoparty que "não juntou" (sem mudança de código):** logs de minuto + consulta só leitura mostraram que o parceiro ficou coletando na **Wastelands 0** de 21:44 a 21:57 UTC, enquanto o outro estava na **Wastelands 2**; nenhum convite automático foi criado porque nunca estiveram no mesmo mapa com autoparty ligado (regra do matchmaking). Funcionou como projetado.
 - **Validação (rodada em 2026-12-18):** shared + API compilados; `node apps/api/test/party-diet-autofeed.test.js` falhava antes da correção ("a food that finished digesting stays in the Diet") e passa depois; os demais `party-*.test.js` não-integração passam, exceto `party-reward-cutover.test.js`, que já falhava sem esta mudança (rolagem de material, sem relação).
 
 ### Painel /admin do GM: online agora, doações PIX, saúde do servidor — 2026-12-18
