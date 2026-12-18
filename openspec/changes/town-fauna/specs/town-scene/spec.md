@@ -8,7 +8,7 @@ Server-driven animals in Town scenes: every player sees the same animal in the s
 
 ### Requirement: Server-driven town animals
 
-A Town scene MAY declare animals (`fauna`). The server MUST decide every animal's movement and broadcast it as legs on the Town's socket room; clients MUST only draw them, posing each animal from its latest leg and the server clock. Each leg MUST carry a `rev` that grows with every new leg of that animal, and a client MUST ignore a leg older than the one it holds. A client joining a Town MUST receive every animal's current leg, MUST keep a leg for the Town it is arriving in that reaches it before its roster does, and MUST ask for the Town's legs again (`town:faunaSync`) shortly after arriving and every 15 s while there, so a missed leg heals on its own. Clients MUST draw every animal 1.8× the size of its model. The animals of a Town MUST only be decided while at least one character is online in it, by a single API instance at a time. Brains MUST be deterministic from their state and inputs (Mulberry32, never `Math.random()`). The catalogue validation MUST refuse duplicate animal ids, an unknown species, a home that is blocked or unreachable from the spawn, a pen inside the walkable square, a chicken without a pen and a followed item that is not in the item catalogue.
+A Town scene MAY declare animals (`fauna`). The server MUST decide every animal's movement and broadcast it as legs on the Town's socket room; clients MUST only draw them, posing each animal from its latest leg and the server clock. Each leg MUST carry a `rev` that grows with every new leg of that animal, and a client MUST ignore a leg older than the one it holds. A client joining a Town MUST receive every animal's current leg, an animal that has not decided anything yet included (standing at home); it MUST keep legs for the Town it is arriving in that reach it before its roster does, and MUST ask for the Town's legs again (`town:faunaSync`) shortly after arriving and every 15 s while there. While a Town is decided, its owner MUST also broadcast every animal's current leg at least once a second (`town:fauna:snapshot`), so a missed leg heals within a second. An animal MUST never stop deciding: a decision that finds nothing to do MUST retry with a new random draw, never the same one. Clients MUST draw every animal 1.8× the size of its model. The animals of a Town MUST only be decided while at least one character is online in it, by a single API instance at a time. Brains MUST be deterministic from their state and inputs (Mulberry32, never `Math.random()`). The catalogue validation MUST refuse duplicate animal ids, an unknown species, a home that is blocked or unreachable from the spawn, a pen inside the walkable square, a chicken without a pen and a followed item that is not in the item catalogue.
 
 #### Scenario: Two players see the same animal
 - **WHEN** two players are in Sierra at the same time
@@ -22,9 +22,29 @@ A Town scene MAY declare animals (`fauna`). The server MUST decide every animal'
 - **WHEN** a player arrives in a Town that was empty, and the animals' first new legs go out before the player's roster arrives
 - **THEN** the player still sees every animal moving, without reloading
 
+#### Scenario: A lost leg
+- **WHEN** a player's client misses one of the chicken's new legs
+- **THEN** within a second it draws the chicken where every other player sees it
+
+#### Scenario: Two hours of life
+- **WHEN** any Town animal is simulated for two hours, alone or with a player standing near its home
+- **THEN** it never goes more than 75 s without a new leg
+
 #### Scenario: Nobody online
 - **WHEN** no character is online in a Town
 - **THEN** its animals take no new decisions and nothing is broadcast for it
+
+### Requirement: Every socket of a character is in its map's room
+
+When a character's map changes (a Town arrival included), every socket of that character (each open tab) MUST leave any other map room, join the new map's room and receive that map's population (`map:presence`), so the "Players in map" counter and the Town's realtime deltas (players, animals, events) reach it without a reload. A roster sync (`town:syncRoster`) MUST put the socket in its map's room before reading the snapshot, so every delta after the snapshot reaches it.
+
+#### Scenario: Arriving in a Town
+- **WHEN** a player teleports from the Outpost to Sierra
+- **THEN** their "Players in map" counter shows Sierra's population and they see the chicken move, without reloading
+
+#### Scenario: Two tabs
+- **WHEN** a player has the game open in two tabs and travels to another Town
+- **THEN** both tabs follow the new Town's players and animals
 
 ### Requirement: Only online characters and carried items count
 
@@ -38,12 +58,12 @@ Fleeing, following and the choice of whom to follow MUST consider online charact
 - **WHEN** the character the dog follows goes offline
 - **THEN** on its next decision the dog stops following them
 
-### Requirement: Only the monkey and the chicken are clickable
+### Requirement: Only the monkey is clickable
 
-Clicking a Town animal other than a monkey or a chicken MUST do nothing: it MUST NOT select, target or walk to it, and MUST NOT block a click on what is behind it. Clicking a monkey or a chicken MUST send `town:faunaClick` with its id and MUST NOT move the character. The server MUST accept a click only from an online character in the animal's Town, at most once per character every 1 s, and MUST answer ignored clicks silently. Clicks taken by any API instance MUST reach the Town's owner; two clicks before its next decision MUST produce one reaction.
+Clicking a Town animal other than a monkey MUST do nothing: it MUST NOT select, target or walk to it, and MUST NOT block a click on what is behind it. Clicking a monkey MUST send `town:faunaClick` with its id and MUST NOT move the character. The server MUST accept a click only from an online character in the animal's Town, at most once per character every 1 s, MUST ignore a click on any other animal, and MUST answer ignored clicks silently. Clicks taken by any API instance MUST reach the Town's owner; two clicks before its next decision MUST produce one reaction.
 
-#### Scenario: Clicking the dog
-- **WHEN** a player clicks the Outpost's dog
+#### Scenario: Clicking the dog or the chicken
+- **WHEN** a player clicks the Outpost's dog or Sierra's chicken
 - **THEN** nothing is selected and no request is sent
 
 #### Scenario: Two players click the monkey at once
@@ -52,18 +72,18 @@ Clicking a Town animal other than a monkey or a chicken MUST do nothing: it MUST
 
 ### Requirement: Sierra's chicken
 
-Sierra's chicken MUST ignore players walking by. A click MUST make it dodge: squawk and run 1.5–2.5 m along a clear line away from the clicker (in place when there is none). The 10th dodge within 30 s MUST instead make it fly, unhurried (at most 3 m/s, 4–10 s), into its coop outside the walkable square; it MUST ignore clicks while flying and while in the coop, and MUST fly back (as slowly) to the walkable cell nearest the square's edge closest to the coop exactly 2 minutes after landing.
+Sierra's chicken MUST peck around its home. An online, awake character within 4 m MUST push it away: a squawk and a 6–9 m run along a clear line away from everyone near (a hop in place when cornered). It MUST NOT react to clicks. The 10th push within 30 s MUST instead make it fly, unhurried (at most 3 m/s, 4–10 s), into its coop outside the walkable square; it MUST ignore players while flying and while in the coop, and MUST fly back (as slowly) to the walkable cell nearest the square's edge closest to the coop exactly 2 minutes after landing.
 
 #### Scenario: Walking at the chicken
 - **WHEN** a player walks up to the chicken
-- **THEN** it keeps pecking
+- **THEN** every player sees it squawk and run away from them
 
 #### Scenario: Clicking the chicken
 - **WHEN** a player clicks the chicken
-- **THEN** every player sees it squawk and dodge away from them
+- **THEN** nothing happens
 
-#### Scenario: Ten dodges
-- **WHEN** players make the chicken dodge 10 times within 30 s
+#### Scenario: Ten pushes
+- **WHEN** players push the chicken 10 times within 30 s
 - **THEN** it flies into the coop, stays there for 2 minutes and then flies back into the Town
 
 ### Requirement: The Outpost's dog

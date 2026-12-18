@@ -127,8 +127,14 @@ export class TownStore {
         if (this.pendingFauna?.mapId !== d.mapId) this.pendingFauna = { mapId: d.mapId, legs: [] };
         this.pendingFauna.legs = [...this.pendingFauna.legs.filter(l => l.animalId !== d.leg.animalId), d.leg].slice(-32);
       }),
+      // The full legs of a town: on connect, and the server's heartbeat once a second (heals any missed `town:fauna`).
       this.socket.on<{ mapId: string; legs: TownFaunaLeg[] }>('town:fauna:snapshot').subscribe(d => {
-        if (d?.mapId && d.mapId === this._mapId() && Array.isArray(d.legs)) this.mergeFauna(d.legs);
+        if (!d?.mapId || !Array.isArray(d.legs)) return;
+        if (d.mapId === this._mapId()) { this.mergeFauna(d.legs); return; }
+        // Arriving there (the room move beats the roster): keep them like a delta.
+        if (this.pendingFauna?.mapId !== d.mapId) this.pendingFauna = { mapId: d.mapId, legs: [] };
+        const ids = new Set(d.legs.map(l => l.animalId));
+        this.pendingFauna.legs = [...this.pendingFauna.legs.filter(l => !ids.has(l.animalId)), ...d.legs].slice(-32);
       }),
       this.socket.on<TownEventVaseBroken>('town:event:vaseBroken').subscribe(d => {
         const current = this._vaseEvent();

@@ -1,4 +1,4 @@
-import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, strollTarget, withLeg } from './brain.types';
+import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, strollTarget, withLeg, retryLater } from './brain.types';
 
 /**
  * Caelum's cat (cidades vivas §10.2): wanders around its home; when an online
@@ -87,7 +87,7 @@ function wander(state: FaunaState, ctx: FaunaCtx, eager = false): FaunaState {
     return { ...next, mode, until: next.leg!.endAt };
   }
   const to = strollTarget(ctx, pos);
-  if (!to) return { ...state, mode, until: now + 2000 };
+  if (!to) return retryLater(state, mode, now + 2000);
   const next = withLeg(state, ctx, to, 'walk', { speed: WALK_SPEED, sound: meow(ctx), soundDelayMs: 300 });
   return { ...next, mode, until: Math.max(next.leg!.endAt, now + (eager ? between(ctx, 1500, 4000) : between(ctx, 4000, 10_000))) };
 }

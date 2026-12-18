@@ -7,9 +7,9 @@
  * Models: assets/fauna/<species>.glb (tools/fauna-assets), lowercase clips.
  * What a model lacks is done here: the chicken runs and flies on its walk clip
  * (faster, with a flutter), the dog barks by opening its jaw bone, the cat
- * runs on a faster walk, the monkey climbs on its walk clip and rides a
- * unicycle built here. A `pair` entry (the macaws) is drawn as two birds.
- * Only the monkey (flees) and the chicken (dodges) can be clicked (`pickTargets`), seen by everyone.
+ * runs on a faster walk, the monkey (a four-legged macaque) climbs on its walk
+ * clip pitched nose-up against the column and rides, sitting, a unicycle built here. A `pair` entry (the macaws) is drawn as two birds.
+ * Only the monkey can be clicked (`pickTargets`): it flees, seen by everyone. The chicken reacts only to players walking up to it.
  * Every animal is drawn at FAUNA_SCALE: its root is scaled, so models, the pair's second bird,
  * the hit box and the unicycle grow together; positions (the leg's) are world metres.
  */
@@ -44,8 +44,8 @@ const SOUND_LEVEL: Record<string, number> = {
 
 /** How much bigger than their models the animals are drawn (cidades vivas feedback: +80%). */
 export const FAUNA_SCALE = TOWN_FAUNA_SCALE;
-/** Species with a hit box: a click makes the monkey flee and the chicken dodge. */
-const CLICKABLE = new Set<TownFaunaSpecies>(['monkey', 'chicken']);
+/** Species with a hit box: a click makes the monkey flee. */
+const CLICKABLE = new Set<TownFaunaSpecies>(['monkey']);
 
 /** The second bird of a pair, in the leg's local frame (model units, scaled with the root) (x right, y up, z ahead), and its flap phase shift. */
 export const FAUNA_PAIR_OFFSET = new THREE.Vector3(0.9, 0.3, 0.6);
@@ -53,6 +53,8 @@ const PAIR_PHASE = 0.25;
 /** The monkey's unicycle: wheel radius and the seat height it stands on. */
 const WHEEL_R = 0.17;
 const SEAT_Y = 0.5;
+/** Model units the climbing monkey is lifted by, about half its body length (it pivots at its feet). */
+const MONKEY_CLIMB_LIFT = 0.3;
 
 /** Clip and playback speed per gait (missing clips fall back to walk, then idle). */
 const GAIT_CLIPS: Record<TownFaunaSpecies, Partial<Record<TownFaunaGait, [string, number]>>> = {
@@ -60,7 +62,7 @@ const GAIT_CLIPS: Record<TownFaunaSpecies, Partial<Record<TownFaunaGait, [string
   dog: { idle: ['idle', 1], walk: ['walk', 1], run: ['run', 1.05], fly: ['run', 1.2], lie: ['lie', 1], poke: ['sit', 1] },
   cat: { idle: ['idle', 1], walk: ['walk', 1.1], run: ['walk', 2.3], lie: ['sit', 1], poke: ['swoosh', 1] },
   macaw: { idle: ['idle', 1], fly: ['fly', 1], walk: ['idle', 1], run: ['fly', 1.3] },
-  monkey: { idle: ['idle', 1], walk: ['walk', 1.25], run: ['walk', 2.2], climb: ['walk', 1.5], unicycle: ['idle', 1], poke: ['poke', 1] },
+  monkey: { idle: ['idle', 1], walk: ['walk', 1], run: ['run', 1], climb: ['walk', 1.3], unicycle: ['sit', 1], poke: ['happy', 1] },
 };
 /** How fast an animal turns to face its way (radians per second). */
 const TURN_SPEED = 9;
@@ -86,7 +88,7 @@ interface Animal {
   clips: Map<string, THREE.AnimationClip>;
   clip: string | null;
   timeScale: number;
-  /** Clickable box (monkey and chicken). */
+  /** Clickable box (the monkey). */
   hit: THREE.Mesh | null;
   /** The monkey's unicycle and its wheel's turn (radians). */
   unicycle: THREE.Group | null;
@@ -236,7 +238,7 @@ export class TownFauna {
     return a?.unicycle ? a.wheelAngle : null;
   }
 
-  /** Click targets: the visible monkeys' and chickens' hit boxes (`userData.faunaId`). Other animals are never clickable. */
+  /** Click targets: the visible monkeys' hit boxes (`userData.faunaId`). Other animals are never clickable. */
   pickTargets(): THREE.Object3D[] {
     const out: THREE.Object3D[] = [];
     for (const a of this.animals.values()) if (a.hit && a.root.visible) out.push(a.hit);
@@ -369,8 +371,16 @@ export class TownFauna {
       model.rotation.x = -0.45;
       model.position.y = Math.abs(Math.sin(nowMs / 45)) * 0.06;
       model.rotation.z = Math.sin(nowMs / 30) * 0.12;
+    } else if (animal.species === 'monkey' && climbingUp(animal.leg, nowMs)) {
+      // On all fours up (or, backwards, down) the column face: nose up, paws on the stone (every climb leg
+      // steps a little inward, so the animal already faces the column), lifted so the hind legs clear the floor.
+      model.rotation.x = -Math.PI / 2;
+      model.rotation.y = 0;
+      model.rotation.z = 0;
+      model.position.y = MONKEY_CLIMB_LIFT;
     } else {
       model.rotation.x = 0;
+      model.rotation.y = 0;
       model.rotation.z = 0;
       model.position.y = 0;
     }
@@ -395,6 +405,16 @@ export class TownFauna {
     const rate = 0.93 + (((leg.rev % 1_000_003) * 7919) % 1000) / 1000 * 0.14;
     this.audio.playAt(`fauna_${sound.kind}` as FaunaSoundName, { volume, rate });
   }
+}
+
+/** The vertical part of a climb leg: across done, height still changing (faunaPoseAt climbs after crossing). */
+function climbingUp(leg: TownFaunaLeg, nowMs: number): boolean {
+  if (leg.gait !== 'climb' || nowMs >= leg.endAt || nowMs < leg.startAt) return false;
+  const fy = leg.from.y ?? 0;
+  const ty = leg.to.y ?? 0;
+  if (Math.abs(ty - fy) < 0.05) return false;
+  const pose = faunaPoseAt(leg, nowMs);
+  return Math.hypot(pose.x - leg.to.x, pose.z - leg.to.z) < 1e-6;
 }
 
 function turnToward(from: number, to: number, maxStep: number): number {

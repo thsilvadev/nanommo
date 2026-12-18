@@ -1,5 +1,5 @@
 import { TOWN_FAUNA_SCALE, TownFaunaGait } from '@nanommo/shared';
-import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, Pt, strollTarget, withLeg } from './brain.types';
+import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, Pt, strollTarget, withLeg, retryLater } from './brain.types';
 
 /**
  * Aramaia's monkey (cidades vivas §10.2). From `roam`, each decision picks:
@@ -82,7 +82,7 @@ function roam(state: FaunaState, ctx: FaunaCtx, pos: Pt): FaunaState {
     return unicycle(started, ctx, pos);
   }
   const to = strollTarget(ctx, pos);
-  if (!to) return { ...state, mode: 'roam', until: now + 2000 };
+  if (!to) return retryLater(state, 'roam', now + 2000);
   const next = withLeg(state, ctx, to, 'walk', { speed: WALK_SPEED, sound: chatter(ctx), soundDelayMs: 300 });
   return { ...next, mode: 'roam', until: Math.max(next.leg!.endAt, now + between(ctx, 2000, 5000)) };
 }

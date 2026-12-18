@@ -7,7 +7,7 @@ const CLIPS: Record<string, string[]> = {
   dog: ['idle', 'walk', 'run', 'lie', 'sit'],
   cat: ['idle', 'walk', 'sit'],
   macaw: ['idle', 'fly'],
-  monkey: ['idle', 'walk', 'poke'],
+  monkey: ['idle', 'walk', 'run', 'sit', 'happy', 'jump', 'eat'],
 };
 /** Stand-in for GLTFLoader: an empty rig with the species' named clips. */
 const load = async (url: string) => {
@@ -206,15 +206,44 @@ describe('TownFauna', () => {
     expect(fauna.inspect('mico')!.unicycle).toBeFalse();
   });
 
-  it('the monkey and the chicken have hit boxes (a click makes them flee / dodge); the others never catch a click', async () => {
+  it('the four-legged monkey runs its run clip, sits on the unicycle, stands up to poke, and climbs nose-up', async () => {
+    fauna.setLegs([leg({ animalId: 'mico', species: 'monkey', gait: 'run' })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 500, 16, { x: 0, z: 0 });
+    expect(fauna.inspect('mico')!.clip).toBe('run');
+    fauna.setLegs([leg({ animalId: 'mico', species: 'monkey', gait: 'unicycle', rev: 2 })]);
+    fauna.update(T + 600, 16, { x: 0, z: 0 });
+    expect(fauna.inspect('mico')!.clip).toBe('sit');
+    fauna.setLegs([leg({ animalId: 'mico', species: 'monkey', gait: 'poke', rev: 3, to: { x: 10, z: 10 } })]);
+    fauna.update(T + 700, 16, { x: 0, z: 0 });
+    expect(fauna.inspect('mico')!.clip).toBe('happy');
+    // A climb: 1 m across to the column's foot, then 4 m up. Across: level; up: pitched nose-up.
+    const climb = leg({ animalId: 'mico', species: 'monkey', gait: 'climb', rev: 4, from: { x: 10, z: 10 }, to: { x: 11, z: 10, y: 4 }, startAt: T, endAt: T + 5000 });
+    fauna.setLegs([climb]);
+    const model = () => scene.getObjectByName('fauna:mico')!.children.find((c) => c.type === 'Group' && c.name !== 'unicycle')!;
+    fauna.update(T + 500, 16, { x: 0, z: 0 });
+    expect(model().rotation.x).withContext('crossing the floor').toBe(0);
+    fauna.update(T + 3000, 16, { x: 0, z: 0 });
+    expect(model().rotation.x).withContext('up the column').toBeCloseTo(-Math.PI / 2, 5);
+    expect(model().rotation.y).toBe(0);
+    fauna.update(T + 5000, 16, { x: 0, z: 0 });
+    expect(model().rotation.x).withContext('on top').toBe(0);
+    // Climbing down: nose up too (it backs down, still facing the stone).
+    fauna.setLegs([{ ...climb, rev: 5, from: { x: 11, z: 10, y: 4 }, to: { x: 11.0001, z: 10 } }]);
+    fauna.update(T + 3000, 16, { x: 0, z: 0 });
+    expect(model().rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+    expect(model().rotation.y).toBe(0);
+  });
+
+  it('only the monkey has a hit box (a click makes it flee); the chicken and the others never catch a click', async () => {
     fauna.setLegs([leg(), leg({ animalId: 'mico', species: 'monkey' }), leg({ animalId: 'tom', species: 'cat' })]);
     await fauna.whenLoaded();
     const targets = fauna.pickTargets();
-    expect(targets.map((t) => t.userData['faunaId']).sort()).toEqual(['hen', 'mico']);
+    expect(targets.map((t) => t.userData['faunaId']).sort()).toEqual(['mico']);
     fauna.update(T + 3000, 16, { x: 0, z: 0 });
     fauna.setLegs([leg(), leg({ animalId: 'mico', species: 'monkey', gait: 'hidden', rev: 5 })]);
     fauna.update(T + 3100, 16, { x: 0, z: 0 });
-    expect(fauna.pickTargets().map((t) => t.userData['faunaId'])).withContext('a hidden monkey cannot be clicked').toEqual(['hen']);
+    expect(fauna.pickTargets().map((t) => t.userData['faunaId'])).withContext('a hidden monkey cannot be clicked').toEqual([]);
   });
 
   it('every animal is drawn at FAUNA_SCALE (1.8×), its hit box and unicycle with it', async () => {

@@ -112,6 +112,18 @@ describe('TownStore', () => {
     expect(store.fauna().map(l => [l.animalId, l.rev, l.gait])).toEqual([['dog', 9, 'run']]);
   });
 
+  it('a heartbeat (town:fauna:snapshot) heals a missed leg, and one for the town I am arriving in waits for its roster', () => {
+    events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1, entries: [entry('hero')], fauna: [leg('hen', 3)] });
+    // The hen's rev 5 delta was lost; the heartbeat carries it.
+    events.get('town:fauna:snapshot')!.next({ mapId: 'map_town', serverNow: 2, legs: [leg('hen', 5, { gait: 'run' })] });
+    expect(store.fauna().map(l => [l.animalId, l.rev])).toEqual([['hen', 5]]);
+    // Moved into the Outpost room before the roster answers: the heartbeat is kept, not dropped.
+    events.get('town:fauna:snapshot')!.next({ mapId: 'map_outpost', serverNow: 3, legs: [leg('dog', 9, { species: 'dog' })] });
+    expect(store.fauna().some(l => l.animalId === 'dog')).toBeFalse();
+    events.get('town:roster')!.next({ mapId: 'map_outpost', serverNow: 4, entries: [entry('hero')], fauna: [leg('dog', 0, { species: 'dog', gait: 'idle' })] });
+    expect(store.fauna().map(l => [l.animalId, l.rev])).toEqual([['dog', 9]]);
+  });
+
   it('in a town, the animals are fetched again shortly after arriving and then every few seconds', async () => {
     jasmine.clock().install();
     try {

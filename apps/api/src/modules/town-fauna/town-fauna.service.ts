@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { Redis } from 'ioredis';
 import { Mulberry32, TownNav } from '@nanommo/shared';
-import type { TownFaunaLeg, TownFaunaSpecies } from '@nanommo/shared';
+import type { TownFaunaDef, TownFaunaLeg, TownFaunaSpecies } from '@nanommo/shared';
 import { REDIS_CLIENT } from '../../config/redis.provider';
 import { DataService } from '../data/data.service';
 import { TOWN_EVENTS_CHANNEL, TownRosterService } from '../presence/town-roster.service';
@@ -18,6 +18,11 @@ import { monkeyBrain } from './brains/monkey.brain';
 
 export const FAUNA_TICK_MS = 500;
 export const FAUNA_LOCK_PX = 2000;
+/**
+ * The owner re-sends every animal's current leg this often (`town:fauna:snapshot`), so a
+ * client that missed a `town:fauna` delta (a reconnect, a room move) is right again within it.
+ */
+export const FAUNA_HEARTBEAT_MS = 1000;
 export { FAUNA_HOLDER_TTL_MS } from './fauna-holders';
 
 const stateKey = (mapId: string) => `town:fauna:${mapId}`;
@@ -30,7 +35,7 @@ export const FAUNA_CLICK_GAP_MS = 1000;
 /** A click nobody applied (its town stopped ticking) is dropped after this long. */
 const FAUNA_CLICK_TTL_MS = 2000;
 /** Species that react to a click (the others are not clickable at all). */
-const CLICKABLE: ReadonlySet<TownFaunaSpecies> = new Set(['monkey', 'chicken']);
+const CLICKABLE: ReadonlySet<TownFaunaSpecies> = new Set(['monkey']);
 
 export const FAUNA_BRAINS: Partial<Record<TownFaunaSpecies, FaunaBrain>> = {
   chicken: chickenBrain,
@@ -39,6 +44,12 @@ export const FAUNA_BRAINS: Partial<Record<TownFaunaSpecies, FaunaBrain>> = {
   macaw: macawBrain,
   monkey: monkeyBrain,
 };
+
+/** An animal that has not decided anything yet: standing at home, rev 0 (any real leg replaces it). */
+export function homeLeg(animal: TownFaunaDef): TownFaunaLeg {
+  const at = { x: animal.home.x, z: animal.home.z };
+  return { animalId: animal.id, species: animal.species, rev: 0, from: at, to: { ...at }, startAt: 0, endAt: 0, gait: 'idle', sound: null, followId: null };
+}
 
 export interface TownFaunaSnapshot { mapId: string; serverNow: number; legs: TownFaunaLeg[] }
 
@@ -57,6 +68,8 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
   private ticking = false;
   private readonly navs = new Map<string, TownNav>();
   private readonly holders: FaunaHolders;
+  /** When this instance last sent each town's heartbeat. */
+  private readonly lastHeartbeatAt = new Map<string, number>();
   /** Last accepted click per character (rate limit; size-capped like the roster's lastMoveAt). */
   private readonly lastClickAt = new Map<string, number>();
 
@@ -113,6 +126,7 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
     const clicked = Object.keys(clicks);
     if (clicked.length) await this.redis.hdel(clicksKey(mapId), ...clicked);
     const onlineIds = players.map(p => p.id);
+    const legs: TownFaunaLeg[] = [];
     for (const animal of def.fauna) {
       const brain = FAUNA_BRAINS[animal.species];
       if (!brain) continue;
@@ -122,17 +136,23 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
         now, def, nav, animal, players, holderId, clickedBy: clicks[animal.id] ?? null,
         rng: new Mulberry32(`${animal.id}:${state.decision}`),
       });
+      legs.push(next.leg ?? homeLeg(animal));
       if (next === state) continue;
       await this.redis.hset(stateKey(mapId), animal.id, JSON.stringify(next));
       if (next.leg && next.leg !== state.leg) {
         await this.redis.publish(TOWN_EVENTS_CHANNEL, JSON.stringify({ kind: 'town', event: 'town:fauna', mapId, leg: next.leg }));
       }
     }
+    // Heartbeat: the whole town's legs once a second, after this tick's deltas.
+    if (now - (this.lastHeartbeatAt.get(mapId) ?? -Infinity) >= FAUNA_HEARTBEAT_MS) {
+      this.lastHeartbeatAt.set(mapId, now);
+      await this.redis.publish(TOWN_EVENTS_CHANNEL, JSON.stringify({ kind: 'town', event: 'town:fauna:snapshot', mapId, serverNow: now, legs }));
+    }
   }
 
   /**
    * `town:faunaClick`: an online character clicked an animal of the town they
-   * are in. Only the monkey (flees) and the chicken (dodges) react; the click
+   * are in. Only the monkey reacts (it flees; the chicken only reacts to players walking up to it); the click
    * waits in Redis for the town owner's next tick (two clicks before it make
    * one reaction). Returns whether the click was accepted; ignored clicks are silent.
    */
@@ -158,9 +178,8 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
     const def = this.dataService.getTownScene(mapId);
     if (!def?.fauna?.length) return { mapId, serverNow, legs: [] };
     const stored = await this.redis.hgetall(stateKey(mapId));
-    const legs = def.fauna
-      .map(a => this.parse(stored[a.id])?.leg ?? null)
-      .filter((leg): leg is TownFaunaLeg => leg != null);
+    // An animal that never decided yet still stands at home: it is never missing from a snapshot.
+    const legs = def.fauna.map(a => this.parse(stored[a.id])?.leg ?? homeLeg(a));
     return { mapId, serverNow, legs };
   }
 

@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '../../..');
 const { createFakeRedis } = require('./helpers/fake-redis');
 const { TownRosterService } = require('../dist/apps/api/src/modules/presence/town-roster.service');
-const { TownFaunaService, FAUNA_LOCK_PX, FAUNA_CLICK_GAP_MS } = require('../dist/apps/api/src/modules/town-fauna/town-fauna.service');
+const { TownFaunaService, FAUNA_LOCK_PX, FAUNA_CLICK_GAP_MS, FAUNA_HEARTBEAT_MS } = require('../dist/apps/api/src/modules/town-fauna/town-fauna.service');
 const { FaunaHolders, topHolderSql, FAUNA_HOLDER_TTL_MS } = require('../dist/apps/api/src/modules/town-fauna/fauna-holders');
 
 const towns = require(path.join(root, 'town_scenes.json')).towns;
@@ -39,6 +39,7 @@ async function standAt(redis, mapId, id, x, z, extra = {}) {
   await redis.hset(`town:state:${mapId}`, id, JSON.stringify({ seed: 1, sleeping: null, wakeFrom: null, move: { fromX: x, fromZ: z, toX: x, toZ: z, at: clock.t - 1000, lookAt: null }, ...extra }));
 }
 const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 'town:fauna');
+const heartbeats = redis => redis.published.filter(p => p.payload?.event === 'town:fauna:snapshot');
 
 (async () => {
   const redis = createFakeRedis(() => clock.t);
@@ -69,7 +70,7 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   assert.equal(faunaEvents(redis).length, 0);
   assert.equal(redis.strings.has('town:fauna:lock:map_town'), false, 'no lock without online characters');
 
-  // One online player 2 m from the chicken: a `town:fauna` leg (a stroll: walking by no longer scares it).
+  // One online player 2 m from the chicken: a `town:fauna` run leg (it is pushed away).
   await redis.sadd('players:online', 'p1');
   const poses = (await roster.onlinePoses('map_town', clock.t)).players;
   assert.deepEqual(poses.map(p => p.id), ['p1']);
@@ -81,18 +82,43 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   assert.equal(events[0].payload.kind, 'town');
   assert.equal(events[0].payload.mapId, 'map_town');
   assert.equal(events[0].payload.leg.animalId, 'sierra_chicken');
-  assert.equal(events[0].payload.leg.gait, 'walk');
+  assert.equal(events[0].payload.leg.gait, 'run');
   assert.equal(redis.strings.get('town:fauna:lock:map_town'), a.owner);
   // The state is stored and the snapshot gives the current leg.
   const snap = await b.snapshot('map_town');
   assert.equal(snap.mapId, 'map_town');
   assert.equal(snap.serverNow, clock.t);
   assert.deepEqual(snap.legs, [events[0].payload.leg]);
-  assert.deepEqual((await b.snapshot('map_outpost')).legs, []);
+  // A town that never ticked still has its animals: an idle leg at home with rev 0 (any real leg wins).
+  {
+    const [idle] = (await b.snapshot('map_outpost')).legs;
+    assert.equal(idle.animalId, 'outpost_dog');
+    assert.equal(idle.gait, 'idle');
+    assert.equal(idle.rev, 0);
+    assert.deepEqual([idle.from.x, idle.from.z, idle.to.x, idle.to.z], [44, 44, 44, 44]);
+  }
+  // Heartbeat: the owner re-sends every animal's current leg at least once a second (a lost
+  // `town:fauna` heals within a second). The first tick sent one, the next within 1 s does not.
+  // (The sleeper tick above, at this same instant, already sent one: the next waits FAUNA_HEARTBEAT_MS.)
+  assert.equal(heartbeats(redis).length, 0, 'at most one heartbeat per FAUNA_HEARTBEAT_MS');
   // Nothing changes while the flee runs: no new publish on the next tick.
   clock.t += 500;
   await a.tickTown('map_town', clock.t);
   assert.equal(faunaEvents(redis).length, 1);
+  assert.equal(heartbeats(redis).length, 0, 'no heartbeat 500 ms after the last one');
+  clock.t += FAUNA_HEARTBEAT_MS - 500;
+  await a.tickTown('map_town', clock.t);
+  assert.equal(faunaEvents(redis).length, 1);
+  {
+    const beats = heartbeats(redis);
+    assert.equal(beats.length, 1, 'a heartbeat once FAUNA_HEARTBEAT_MS passed, even with no new leg');
+    assert.equal(beats[0].channel, 'gateway:map:presence');
+    assert.equal(beats[0].payload.kind, 'town');
+    assert.equal(beats[0].payload.mapId, 'map_town');
+    assert.equal(beats[0].payload.serverNow, clock.t);
+    assert.deepEqual(beats[0].payload.legs, [events[0].payload.leg], 'every animal of the town, at its current leg');
+  }
+  assert.equal(FAUNA_HEARTBEAT_MS, 1000);
 
   // Two instances on one Redis: only the lock owner decides and publishes.
   redis.hashes.delete('town:fauna:map_town');
@@ -176,11 +202,11 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
     assert.equal(FAUNA_CLICK_GAP_MS, 1000);
     clock.t += 1000;
     assert.equal(await a.click('k1', 'aramaia_monkey'), true, 'after 1 s the character may click again');
-    // The chicken is clickable too (from Sierra).
+    // The chicken is not clickable (it only reacts to players walking up to it).
     at('s1', 'map_town');
     await standAt(redis, 'map_town', 's1', HOME.x + 1, HOME.z);
     await redis.sadd('players:online', 's1');
-    assert.equal(await a.click('s1', 'sierra_chicken'), true, 'a click on the chicken is accepted');
+    assert.equal(await a.click('s1', 'sierra_chicken'), false, 'a click on the chicken is ignored');
     await redis.srem('players:online', 's1');
     for (const id of ['k1', 'k2', 'far']) await redis.srem('players:online', id);
   }

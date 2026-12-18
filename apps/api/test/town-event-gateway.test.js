@@ -65,11 +65,25 @@ const stored = (redis) => JSON.parse(redis.hashes.get('town:state:map_town').get
     characterRepo: { findOne: async () => ({ id: 'c1', currentMapId: 'map_town' }) },
     townFauna: { snapshot: async (mapId) => { if (mapId === 'boom') throw new Error('redis down'); return { mapId, serverNow: 1, legs: [] }; },
       click: async (id, animalId) => { calls.push(['faunaClick', id, animalId]); if (animalId === 'boom') throw new Error('redis down'); return animalId === 'mico'; } },
+    mapPresenceService: { getActiveMapId: c => c.currentMapId, getPlayersOnMap: async () => 4 },
     logger: { warn: () => {}, error: () => {}, log: () => {} },
   });
-  const client = { characterId: 'c1' };
+  // town:syncRoster puts the socket in its map room (out of a stale one) BEFORE reading the snapshot,
+  // and tells it the map's population (the "Players in map" counter).
+  const order = [];
+  const client = {
+    characterId: 'c1', rooms: new Set(['c1-socket', 'char:c1', 'map:map_outpost']),
+    join(room) { order.push(['join', room]); this.rooms.add(room); },
+    leave(room) { order.push(['leave', room]); this.rooms.delete(room); },
+    emit(event, body) { order.push(['emit', event, body]); },
+  };
+  const realSnapshot = gw.townRoster.snapshot;
+  gw.townRoster.snapshot = async (...args) => { order.push(['snapshot']); return realSnapshot(...args); };
   const snap = await gw.handleTownSyncRoster(client);
+  gw.townRoster.snapshot = realSnapshot;
   assert.equal(snap.townEvent.vases.length, 3);
+  assert.deepEqual([...client.rooms].sort(), ['c1-socket', 'char:c1', 'map:map_town']);
+  assert.deepEqual(order, [['leave', 'map:map_outpost'], ['join', 'map:map_town'], ['emit', 'map:presence', { mapId: 'map_town', playersOnMap: 4 }], ['snapshot']]);
   // Exercise Nest's real response routing and Socket.IO's wire decoder, not just the handler.
   const { EventEmitter } = require('node:events');
   const { IoAdapter } = require('../node_modules/@nestjs/platform-socket.io');
