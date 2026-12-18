@@ -1,3 +1,11 @@
+### Arena: nome sobre a cabeça inteiro, sem "…" — 2026-12-18
+
+Branch `worktree-fix-arena-nameplates`. Só CSS do frontend; sem push nem deploy.
+
+- **Antes:** o nome de personagens e monstros na arena (e no estádio do torneio, mesma plaquinha) era cortado com "…" na largura das barras de HP/SP (76 px).
+- **Agora:** `.arena-hud-name` tem a largura do próprio nome (`width:max-content`), centrado no eixo das barras (`align-self:center`), e cresce igualmente para os dois lados; `.arena-name-text` não corta mais. O emblema entra no grupo centralizado. A cidade já desenhava o nome inteiro (canvas) e não mudou.
+- **Validação (rodada em 2026-12-18):** foto num Chromium com o `arena-scene.component.css` real e a mesma estrutura DOM do `HudView` (Wolf, thiagoarcher com emblema, "Ridgebreaker Matriarch 2"): antes "thiagoar…" e "Ridgebreak…", depois nomes inteiros centrados no eixo das barras. `ng test --include=**/arena-scene.component.spec.ts` 15/15. Um teste de layout no Karma foi descartado: ali o CSS do componente não é aplicado (o HUD mede 735 px, `display:block`), então não mediria nada real.
+
 ### Rosto 3D (botão da arena e retratos do grupo) voltou a ser rosto, não corpo inteiro — 2026-12-18
 
 Branch `worktree-fix-face-snapshot`. Só frontend; sem push nem deploy.
