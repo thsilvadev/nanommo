@@ -1,0 +1,110 @@
+<main class="admin">
+  <header class="admin-top">
+    <h1>{{locale.t('Admin')}}</h1>
+    @if (overview(); as o) { <span class="muted">{{locale.t('Updated')}} {{o.generatedAt | date:'HH:mm:ss'}}</span> }
+    <span class="spacer"></span>
+    <label class="auto"><input type="checkbox" [checked]="autoRefresh()" (change)="toggleAuto()"> {{locale.t('Auto-refresh (30 s)')}}</label>
+    <button type="button" (click)="refresh()" [disabled]="loading()">{{loading() ? locale.t('Loading…') : locale.t('Refresh')}}</button>
+    <a class="back" href="/play">{{locale.t('Back to game')}}</a>
+  </header>
+  @if (error()) { <p class="banner bad">{{error()}}</p> }
+
+  @if (overview(); as o) {
+    <!-- Online now -->
+    <section class="card admin-online">
+      @if (o.online.ok) {
+        <h2>{{locale.t('Online now')}} <span class="pill">{{o.online.data.count}}</span></h2>
+        @if (o.online.data.unknownIds) { <p class="muted">{{o.online.data.unknownIds}} {{locale.t('ids without a character (deleted)')}}</p> }
+        @if (o.online.data.players.length) {
+          <table>
+            <thead><tr><th>{{locale.t('Character')}}</th><th>{{locale.t('Level')}}</th><th>{{locale.t('Map')}}</th><th>{{locale.t('Account')}}</th><th>{{locale.t('Last seen')}}</th></tr></thead>
+            <tbody>
+              @for (p of o.online.data.players; track p.characterId) {
+                <tr><td><strong>{{p.name}}</strong></td><td>{{p.level}}</td><td><code>{{p.mapId}}</code></td><td>{{p.email}}</td><td>{{p.lastSeenAt ? (p.lastSeenAt | date:'dd/MM HH:mm') : '—'}}</td></tr>
+              }
+            </tbody>
+          </table>
+        } @else { <p class="muted">{{locale.t('Nobody online.')}}</p> }
+      } @else { <h2>{{locale.t('Online now')}}</h2><p class="banner bad">{{o.online.error}}</p> }
+    </section>
+
+    <!-- Donations -->
+    <section class="card admin-donations">
+      <h2>{{locale.t('Donations (PIX)')}}</h2>
+      @if (o.donations.ok) {
+        @let d = o.donations.data;
+        <div class="tiles">
+          <div class="tile"><span>{{locale.t('Today')}}</span><strong>{{money(d.totals.today.amountCents)}}</strong><small>{{d.totals.today.count}} · {{num(d.totals.today.soulTokens)}} ST</small></div>
+          <div class="tile"><span>{{locale.t('Last 30 days')}}</span><strong>{{money(d.totals.last30Days.amountCents)}}</strong><small>{{d.totals.last30Days.count}} · {{num(d.totals.last30Days.soulTokens)}} ST</small></div>
+          <div class="tile"><span>{{locale.t('All time')}}</span><strong>{{money(d.totals.allTime.amountCents)}}</strong><small>{{d.totals.allTime.count}} · {{num(d.totals.allTime.soulTokens)}} ST</small></div>
+          <div class="tile" [class.warn]="d.openPending > 0"><span>{{locale.t('Waiting for payment')}}</span><strong>{{d.openPending}}</strong><small>{{locale.t('open charges')}}</small></div>
+        </div>
+        <p class="statuses">
+          @for (s of statuses(d.byStatus); track s[0]) { <span class="status" [attr.data-status]="s[0]">{{s[0]}} <b>{{s[1]}}</b></span> }
+        </p>
+
+        <div class="admin-alerts">
+          <h3>{{locale.t('Needs attention')}} <span class="pill" [class.bad]="d.alerts.length > 0">{{d.alerts.length}}</span></h3>
+          @if (d.alerts.length) {
+            <table>
+              <thead><tr><th>{{locale.t('Date')}}</th><th>{{locale.t('Status')}}</th><th>{{locale.t('Player')}}</th><th>{{locale.t('Package')}}</th><th>{{locale.t('Value')}}</th><th>MP id</th><th>{{locale.t('MP status')}}</th></tr></thead>
+              <tbody>
+                @for (r of d.alerts; track r.id) {
+                  <tr><td>{{r.createdAt | date:'dd/MM HH:mm'}}</td><td><span class="status" [attr.data-status]="r.status">{{r.status}}</span></td><td>{{r.characterName ?? '—'}}<br><small class="muted">{{r.email ?? locale.t('account deleted')}}</small></td><td>{{r.packageId}}</td><td>{{money(r.amountCents)}}</td><td><code>{{r.providerPaymentId ?? '—'}}</code></td><td>{{r.lastProviderStatus ?? '—'}}</td></tr>
+                }
+              </tbody>
+            </table>
+          } @else { <p class="muted">{{locale.t('Nothing to check.')}}</p> }
+        </div>
+
+        <h3>{{locale.t('Latest charges')}}</h3>
+        @if (d.recent.length) {
+          <table>
+            <thead><tr><th>{{locale.t('Date')}}</th><th>{{locale.t('Status')}}</th><th>{{locale.t('Player')}}</th><th>{{locale.t('Package')}}</th><th>{{locale.t('Value')}}</th><th>ST</th><th>{{locale.t('Credited')}}</th></tr></thead>
+            <tbody>
+              @for (r of d.recent; track r.id) {
+                <tr><td>{{r.createdAt | date:'dd/MM HH:mm'}}</td><td><span class="status" [attr.data-status]="r.status">{{r.status}}</span></td><td>{{r.characterName ?? '—'}}<br><small class="muted">{{r.email ?? locale.t('account deleted')}}</small></td><td>{{r.packageId}}</td><td>{{money(r.amountCents)}}</td><td>{{num(r.soulTokens)}}</td><td>{{r.creditedAt ? (r.creditedAt | date:'dd/MM HH:mm') : '—'}}</td></tr>
+              }
+            </tbody>
+          </table>
+        } @else { <p class="muted">{{locale.t('No charges yet.')}}</p> }
+      } @else { <p class="banner bad">{{o.donations.error}}</p> }
+    </section>
+
+    <!-- Health -->
+    <section class="card admin-health">
+      <h2>{{locale.t('Server health')}}</h2>
+      @if (o.health.ok) {
+        @let h = o.health.data;
+        <div class="tiles">
+          <div class="tile" [class.bad]="!h.database.ok"><span>Postgres</span><strong>{{h.database.ok ? ms(h.database.latencyMs) : 'DOWN'}}</strong>@if (h.database.error) {<small>{{h.database.error}}</small>}</div>
+          <div class="tile" [class.bad]="!h.redis.ok"><span>Redis</span><strong>{{h.redis.ok ? ms(h.redis.latencyMs) : 'DOWN'}}</strong>@if (h.redis.error) {<small>{{h.redis.error}}</small>}</div>
+          <div class="tile" [class.warn]="(h.battleQueue.overdueEntries ?? 0) > 0"><span>{{locale.t('Overdue battles')}}</span><strong>{{num(h.battleQueue.overdueEntries)}}</strong><small>{{num(h.battleQueue.pendingEntries)}} {{locale.t('queued')}}</small></div>
+          <div class="tile"><span>{{locale.t('Uptime')}}</span><strong>{{uptime(h.uptimeSeconds)}}</strong><small>Node {{h.nodeVersion}}</small></div>
+          <div class="tile"><span>{{locale.t('Memory')}}</span><strong>{{h.memory.rssMb}} MB</strong><small>heap {{h.memory.heapUsedMb}}/{{h.memory.heapTotalMb}} MB</small></div>
+        </div>
+        <h3>{{locale.t('Bull queue (battle-queue)')}}</h3>
+        @if (h.battleQueue.jobs; as j) {
+          <p class="statuses">
+            <span class="status">waiting <b>{{j.waiting}}</b></span><span class="status">active <b>{{j.active}}</b></span><span class="status">delayed <b>{{j.delayed}}</b></span>
+            <span class="status" [attr.data-status]="j.failed ? 'credit_failed' : null">failed <b>{{j.failed}}</b></span><span class="status">completed <b>{{j.completed}}</b></span>
+          </p>
+        } @else { <p class="banner bad">{{h.battleQueue.jobsError}}</p> }
+        <h3>PIX</h3>
+        <p class="statuses">
+          <span class="status" [attr.data-status]="h.pix.enabled ? 'credited' : 'credit_failed'">{{locale.t('Access token')}} <b>{{h.pix.enabled ? 'OK' : '—'}}</b></span>
+          <span class="status" [attr.data-status]="h.pix.webhookSecretSet ? 'credited' : 'credit_failed'">{{locale.t('Webhook secret')}} <b>{{h.pix.webhookSecretSet ? 'OK' : '—'}}</b></span>
+          <span class="status" [attr.data-status]="h.pix.publicApiUrlSet ? 'credited' : 'credit_failed'">PUBLIC_API_URL <b>{{h.pix.publicApiUrlSet ? 'OK' : '—'}}</b></span>
+        </p>
+        <h3>{{locale.t('Recent errors and warnings')}} <span class="muted">({{h.logs.totals.ERROR}} ERROR · {{h.logs.totals.WARN}} WARN {{locale.t('since')}} {{h.logs.since | date:'dd/MM HH:mm'}})</span></h3>
+        @if (h.logs.recent.length) {
+          <ol class="logs">
+            @for (l of h.logs.recent; track $index) { <li [class.err]="l.level === 'ERROR'"><time>{{l.at | date:'dd/MM HH:mm:ss'}}</time> {{l.text}}</li> }
+          </ol>
+        } @else { <p class="muted">{{locale.t('No errors since the server started.')}}</p> }
+      } @else { <p class="banner bad">{{o.health.error}}</p> }
+    </section>
+  } @else if (!error()) {
+    <p class="muted">{{locale.t('Loading…')}}</p>
+  }
+</main>

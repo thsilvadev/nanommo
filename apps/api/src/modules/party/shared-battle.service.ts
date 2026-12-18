@@ -16,6 +16,7 @@ import { QuestService } from '../quests/quest.service';
 import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 import type { PartyContext } from './party.service';
 import { loadArenaLooks } from './party-arena';
+import { dietAfterSharedBattle } from './party-diet';
 import { cancelStaleEncounterClocks } from './encounter-clock-reconciliation';
 
 @Injectable()
@@ -115,8 +116,7 @@ export class SharedBattleService {
       c.hpCurrent=Math.max(0,Number(after.hp));c.spCurrent=Math.max(0,Number(after.sp));
       c.statusEffects=persistStatusEffectsAtCheckpoint(after.statusEffects??[],Math.max(0,result.durationTicks-1),at,500,fled?new Date(locked.startAt).getTime():undefined);
       c.consumableCooldowns=Object.fromEntries(Object.entries(after.cooldowns??{}).flatMap(([key,ticks])=>Number(ticks)>0?[[key,new Date(at+Number(ticks)*500).toISOString()]]:[]));
-      c.diet=(after.foodBuffs??[]).filter(food=>food.remainingTicks>0).map(food=>({itemId:food.itemId,consumedAt:new Date(at).toISOString(),digestUntil:new Date(at+food.remainingTicks*500).toISOString(),dietLevel:Number(after.dietLevelByFood?.[food.itemId]??0)}));
-      c.dietLevels={...c.dietLevels,...Object.fromEntries(Object.entries(after.dietLevelByFood??{}).map(([id,level])=>[id,{level:Number(level),lastDigestUntil:new Date(at+Number(after.foodDigestRemainingTicksByItem?.[id]??0)*500).toISOString()}]))};
+      Object.assign(c,dietAfterSharedBattle(c,after,at));
       c.activeFoodBuff=null;c.resourceRegenAt=new Date(at);
       if(awards[c.id].xp){const xp=applyLevelXpResolution(Number(c.xp),c.level,awards[c.id].xp,level=>this.data.getXpToNextLevel(level));c.xp=xp.xp;c.level=xp.level;c.unspentAttributePoints+=xp.levelsGained*5;c.hpCurrent=Math.min(actor.snapshot.maxHp+xp.levelsGained*5,c.hpCurrent+xp.levelsGained*5);c.spCurrent=Math.min(actor.snapshot.maxSp+xp.levelsGained*2,c.spCurrent+xp.levelsGained*2);}
       if(!fled){

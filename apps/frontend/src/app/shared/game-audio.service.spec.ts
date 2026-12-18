@@ -326,14 +326,19 @@ describe('GameAudioService party battles', () => {
     expect(audio.play).toHaveBeenCalledTimes(3);
   });
 
-  it("stays quiet for an ally's blows and the hits allies take", () => {
+  it("plays an ally's blows with the ally's own weapon and the hits allies take, like the tournament", () => {
+    (audio as any).shared.weaponTypesOf = (id: string) => (id === 'ally' ? ['sword'] : id === 'me' ? ['bow'] : []);
     battle = view([
       { tick: 1, actorId: 'ally', targetIds: ['wolf'], action: 'attack', payload: { type: 'action', damage: 30, hit: true } },
-      { tick: 1, actorId: 'wolf', targetIds: ['ally'], action: 'attack', payload: { type: 'action', damage: 9, hit: true } },
+      { tick: 2, actorId: 'wolf', targetIds: ['ally'], action: 'attack', payload: { type: 'action', damage: 9, hit: true } },
+      { tick: 3, actorId: 'ally', targetIds: ['ally'], action: 'use_item', payload: { type: 'action', itemId: 'potion_red' } },
     ]);
     (audio as any).updateSharedBattleAudio(1_000_000);
-    (audio as any).updateSharedBattleAudio(1_000_000 + 1000);
-    expect(audio.play).not.toHaveBeenCalled();
+    (audio as any).updateSharedBattleAudio(1_000_000 + 2000);
+    expect(audio.play).toHaveBeenCalledWith('sword_hit_1');
+    expect(audio.play).toHaveBeenCalledWith('enemy_hit_1');
+    expect(audio.play).toHaveBeenCalledWith('potion_drink');
+    expect(audio.play).not.toHaveBeenCalledWith('arrow_hit_1');
   });
 
   it('does not replay a battle that was over before it was first seen', () => {

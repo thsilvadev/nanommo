@@ -62,6 +62,8 @@ export interface SharedBattleAudioSource {
   selfId(): string | null;
   /** The viewer's equipped weapon types (bow, sword…): which hit sound their blows make. */
   selfWeaponTypes(): string[];
+  /** Any character's weapon types in the current party battle (an ally's blows sound like their weapon). */
+  weaponTypesOf?(actorId: string): string[];
 }
 
 /** A town event playing over the region's music (see TownStore.eventMusic). */
@@ -506,8 +508,8 @@ export class GameAudioService {
   }
 
   /**
-   * Party battles (V2 log): the same sounds as a solo battle, from the viewer's side — their own blows and
-   * items, the blows they take. Allies' blows are not theirs to hear.
+   * Party battles (V2 log): every unit is heard, as in the tournament — my blows and items, my allies'
+   * blows (with their own weapon's sound) and items, and every monster blow that lands on any of us.
    */
   private updateSharedBattleAudio(now = Date.now()): void {
     const battle = this.shared?.battle() ?? null;
@@ -523,13 +525,14 @@ export class GameAudioService {
       this.lastSharedEventIndex = Number.isFinite(endAt) && now >= endAt ? events.length - 1 : events.reduce((last, event, index) => event.tick < elapsedTick ? index : last, -1);
     }
     const kinds = new Map(battle.snapshot.actors.map((actor) => [actor.id, actor.kind]));
-    const side = (id: string | undefined) => (id === selfId ? 'character' : kinds.get(String(id)) === 'monster' ? 'monster' : 'ally');
-    const weaponTypes = this.shared!.selfWeaponTypes();
+    // Every party member is heard as "the character": their blows on monsters and the blows they take.
+    const side = (id: string | undefined) => (kinds.get(String(id)) === 'monster' ? 'monster' : 'character');
+    const weaponsOf = (id: string) => (id === selfId ? this.shared!.selfWeaponTypes() : this.shared!.weaponTypesOf?.(id) ?? []);
     for (let i = this.lastSharedEventIndex + 1; i < events.length; i++) {
       const event = events[i];
       if (event.tick > elapsedTick) break;
       this.lastSharedEventIndex = i;
-      this.playActorEvent(event, side(event.actorId), side(event.targetIds?.[0] ?? event.actorId), weaponTypes, battle.id);
+      this.playActorEvent(event, side(event.actorId), side(event.targetIds?.[0] ?? event.actorId), weaponsOf(String(event.actorId)), battle.id);
     }
   }
 

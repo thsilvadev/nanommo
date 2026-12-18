@@ -36,6 +36,7 @@ import {
 import { effectiveFoodStatValue, secondsToBattleTicks, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, calculateFleeChancePercent, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { EncounterClockService } from './encounter-clock.service';
+import { partyBattleDetail, partyHistoryEntry, type PartyBattleRow } from './party-battle-history';
 import { CharacterService } from '../character/character.service';
 import { InventoryService, buildDietStateAfterFoodConsumption, normalizeDietState } from '../inventory/inventory.service';
 import { EquipmentService } from '../equipment/equipment.service';
@@ -383,24 +384,47 @@ export class BattleService {
     const rows = await this.battleQueueRepo.find({
       where: { characterId, resolved: true }, order: { startAt: 'DESC' }, take: safeLimit,
     });
-    return rows.filter((battle) => !battle.cancelledAt && !battle.cancellationReason).map((battle) => {
+    const solo = rows.filter((battle) => !battle.cancelledAt && !battle.cancellationReason).map((battle) => {
       const monster = this.dataService.getMonsterById(battle.monsterId);
       const map = this.dataService.getMapById(battle.mapId);
       return { id:battle.id, outcome:battle.outcome, monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId,
         monsterLevel:Number(monster?.level ?? 0), mapId:battle.mapId, mapName:map?.name ?? battle.mapId,
         startAt:battle.startAt, endAt:battle.endAt, tickDurationMs:Number(battle.tickDurationMs ?? BATTLE_TICK_DURATION_MS), xpGain:Number(battle.xpGain ?? 0), goldGain:Number(battle.goldGain ?? 0) };
     });
+    // Party battles live in shared_battles, one participant row per character.
+    const party = (await this.partyBattleRows(characterId, null, safeLimit)).map((row) => partyHistoryEntry(row, characterId, this.dataService));
+    return [...solo, ...party]
+      .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime())
+      .slice(0, safeLimit);
   }
 
   async getResolvedBattleDetail(characterId: string, battleId: string): Promise<any | null> {
     const battle = await this.battleQueueRepo.findOne({ where: { id:battleId, characterId, resolved:true } });
-    if (!battle || battle.cancelledAt || battle.cancellationReason) return null;
+    if (!battle) {
+      const [row] = await this.partyBattleRows(characterId, battleId, 1);
+      return row ? partyBattleDetail(row, characterId, this.dataService) : null;
+    }
+    if (battle.cancelledAt || battle.cancellationReason) return null;
     const monster = this.dataService.getMonsterById(battle.monsterId);
     const map = this.dataService.getMapById(battle.mapId);
     return { id:battle.id, outcome:battle.outcome, monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId,
       monsterLevel:Number(monster?.level ?? 0), mapId:battle.mapId, mapName:map?.name ?? battle.mapId, startAt:battle.startAt,
       endAt:battle.endAt, tickDurationMs:Number(battle.tickDurationMs ?? BATTLE_TICK_DURATION_MS), xpGain:Number(battle.xpGain ?? 0), goldGain:Number(battle.goldGain ?? 0), drops:battle.drops ?? [],
       itemsConsumed:battle.itemsConsumed ?? [], hpAfter:battle.hpAfter, spAfter:battle.spAfter, seedUsed:battle.seedUsed, log:battle.log };
+  }
+
+  /** Finished party battles this character took part in (ownership is the participant row). */
+  private async partyBattleRows(characterId: string, battleId: string | null, limit: number): Promise<PartyBattleRow[]> {
+    const list = battleId === null;
+    const rows = await this.battleQueueRepo.manager.query(
+      `SELECT b.id, b."mapId", b.state, b."startAt", b."endAt", b.result, b.snapshot->'actors' AS actors,
+              ${list ? `jsonb_build_object('outcome', b.log->'outcome')` : 'b.log'} AS log, p.result AS "participantResult"
+         FROM shared_battle_participants p JOIN shared_battles b ON b.id = p."battleId"
+        WHERE p."characterId"=$1 ${list ? '' : 'AND p."battleId"=$2'} AND b.state IN ('resolved','fled')
+        ORDER BY b."startAt" DESC LIMIT ${Math.max(1, Math.min(100, Math.floor(limit)))}`,
+      list ? [characterId] : [characterId, battleId],
+    );
+    return rows.map((row: any) => ({ ...row, snapshot: row.snapshot ?? { actors: row.actors ?? [] } }));
   }
 
   /**

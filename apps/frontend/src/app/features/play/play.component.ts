@@ -117,6 +117,13 @@ export class PlayComponent implements OnInit, OnDestroy {
       this.battle.bindEvents(this.character, this.inventory); this.gameAudio.start(this.character, this.battle, this.inventory, this.town, {
         battle: () => (this.party.party() ? this.party.battle() : null), selfId: () => this.character.character()?.id ?? null,
         selfWeaponTypes: () => this.inventory.equipment().map((row) => String((this.catalog.item(row.itemId) as { weaponType?: string } | undefined)?.weaponType ?? '')).filter((type) => !!type),
+        // An ally's weapons come from the look the shared battle carries for each character (main and off hand).
+        weaponTypesOf: (actorId: string) => {
+          const actor = (this.party.battle()?.snapshot.actors ?? []).find((value: any) => value.id === actorId) as { look?: { equipment?: Record<string, string> | null } | null } | undefined;
+          const equipment = actor?.look?.equipment ?? {};
+          return [equipment['mainHand'], equipment['offHand']].filter((id): id is string => !!id)
+            .map((id) => String((this.catalog.item(id) as { weaponType?: string } | undefined)?.weaponType ?? '')).filter((type) => !!type);
+        },
       });
       void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { void this.loadActiveGambitTitle(); });
     }

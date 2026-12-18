@@ -1,0 +1,61 @@
+import { computed, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { CharacterStore } from '../../core/game.store';
+import { LocaleService } from '../../core/locale.service';
+import { PartyStore, PartyView } from '../../core/party.store';
+import { UiClockService } from '../../core/ui-clock.service';
+import { CharacterFaceService } from './arena/character-face.service';
+import { PartyFaceService } from './arena/party-face.service';
+import { CombatTimersService } from './combat-timers.service';
+import { PartyPanelComponent } from './party-panel.component';
+
+describe('PartyPanelComponent', () => {
+  const allyLook = { sex: 'female', heightCm: 165, appearance: { hair: 'a' } } as any;
+  const party = signal<PartyView | null>(null);
+  const store = { party, battle: signal(null), members: computed(() => party()?.members ?? []), invites: signal([]), actions: signal([]), autoPartyEnabled: signal(false), busy: signal(false), error: signal(''), connection: signal('connected'), leave: jasmine.createSpy('leave'), kick: jasmine.createSpy('kick'), reorder: jasmine.createSpy('reorder'), setAuto: jasmine.createSpy('setAuto'), transferLeader: jasmine.createSpy('transferLeader'), lastErrorCode: signal('') };
+  const setParty = (kind: 'manual' | 'auto', allyLeaving = false) => party.set({ id: 'p', revision: 1, kind, leaderCharacterId: 'hero', mapId: 'map', members: [
+    { characterId: 'hero', name: 'Hero', orderIndex: 0, pendingLeave: false, hp: 10, sp: 5, maxHp: 10, maxSp: 5, statusEffects: [], look: { sex: 'male', heightCm: 180, appearance: { hair: 'b' } } as any },
+    { characterId: 'ally', name: 'Ally', orderIndex: 1, pendingLeave: allyLeaving, hp: 10, sp: 5, maxHp: 10, maxSp: 5, statusEffects: [], look: allyLook },
+  ] } as any);
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [PartyPanelComponent], providers: [
+      { provide: PartyStore, useValue: store },
+      { provide: CharacterStore, useValue: { character: () => ({ id: 'hero', name: 'Hero' }) } },
+      { provide: LocaleService, useValue: { t: (value: string) => value } },
+      { provide: UiClockService, useValue: { now: signal(Date.now()) } },
+      { provide: CombatTimersService, useValue: { member: () => [] } },
+      { provide: CharacterFaceService, useValue: { url: () => 'data:image/png;base64,ME' } },
+      { provide: PartyFaceService, useValue: { face: (look: unknown) => (look === allyLook ? 'data:image/png;base64,ALLY' : null) } },
+    ] }).compileComponents();
+  });
+
+  it('marks the group Manual or Auto right next to GROUP, on the tab and the header', () => {
+    setParty('manual');
+    const fixture = TestBed.createComponent(PartyPanelComponent); fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.party-tabs .kind-badge')?.textContent?.trim()).toBe('Manual');
+    expect(el.querySelector('.party-panel header .kind-badge')?.textContent?.trim()).toBe('Manual');
+    setParty('auto'); fixture.detectChanges();
+    expect(el.querySelector('.party-panel header .kind-badge')?.textContent?.trim()).toBe('Auto');
+  });
+
+  it('shows a leaving spinner on the member leaving after this battle, and on the GROUP tab', () => {
+    setParty('manual', true);
+    const fixture = TestBed.createComponent(PartyPanelComponent); fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const cards = el.querySelectorAll('.party-member');
+    expect(cards[1].classList).toContain('leaving');
+    expect(cards[1].querySelector('.leaving-notice .spinner')).not.toBeNull();
+    expect(cards[1].querySelector('.leaving-notice')?.textContent).toContain('Leaving group after this battle');
+    expect(cards[0].querySelector('.leaving-notice')).toBeNull();
+    expect(el.querySelector('.party-tabs .spinner')).not.toBeNull();
+  });
+
+  it('puts a rectangular portrait on every member: my own face, and each ally rendered from their look', () => {
+    setParty('manual');
+    const fixture = TestBed.createComponent(PartyPanelComponent); fixture.detectChanges();
+    const portraits = [...fixture.nativeElement.querySelectorAll('.party-member .member-portrait')] as HTMLImageElement[];
+    expect(portraits.map(img => img.getAttribute('src'))).toEqual(['data:image/png;base64,ME', 'data:image/png;base64,ALLY']);
+  });
+});

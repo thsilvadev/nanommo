@@ -30,3 +30,11 @@ describe('battle movement text', () => {
   });
 });
 
+
+describe('party battle log tones', () => {
+  it("an ally's blow is outgoing and a foe's blow on an ally is incoming", () => {
+    expect(battleEventTone({ action: 'attack', actor: 'ally', target: 'monster', damage: 30 })).toBe('outgoing');
+    expect(battleEventTone({ action: 'attack', actor: 'monster', target: 'ally', damage: 9 })).toBe('incoming');
+    expect(battleEventTone({ action: 'attack', actor: 'character', target: 'monster', damage: 5 })).toBe('outgoing');
+  });
+});

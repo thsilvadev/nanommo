@@ -47,3 +47,16 @@
 .party-member > app-combat-timers { margin-top: 6px; }
 
 .auto-party-paused{display:block;color:#b9a78e;font:12px/1.35 Arial;margin-top:5px}
+
+/* Group kind next to GROUP (tab and header), and the leaving notice. */
+.kind-badge{display:inline-block;margin-left:6px;padding:1px 5px;font:bold 9px/1.4 Arial;letter-spacing:.5px;text-transform:uppercase;color:#e3cfaa;background:#2c2116;border:1px solid #78603f;border-radius:2px;vertical-align:middle}
+.kind-badge.auto{color:#bfe3a8;border-color:#5d7b45;background:#1c2414}
+.party-tabs button .spinner{margin-left:6px;vertical-align:middle}
+.group-title{display:flex;align-items:center}
+.party-member.leaving{opacity:.75}
+.leaving-notice{display:flex;align-items:center;gap:5px;margin-top:3px;color:#f5d58d}
+/* Member portrait: the 3D face, cropped to a portrait rectangle. */
+.member-head{display:flex;gap:8px;align-items:flex-start}
+.member-head-text{flex:1;min-width:0}
+.member-portrait{flex-shrink:0;width:40px;height:52px;object-fit:cover;object-position:center 30%;border:1px solid #78603f;border-radius:2px;background:#0d0a08}
+.member-portrait.empty{display:block}

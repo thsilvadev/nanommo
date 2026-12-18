@@ -42,7 +42,7 @@ export function battleEventTone(event: any): string {
   const e = { ...event, ...(event.payload ?? {}) };
   if (e.actor === 'monster' && ['regen', 'sp_regen'].includes(e.action)) return 'foe-regen';
   if (['regen', 'sp_regen', 'revive'].includes(e.action) || Number(e.healAmount) > 0 && !Number(e.damage)) return 'healing';
-  if (['attack', 'use_skill', 'splash', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return e.actor === 'character' ? 'outgoing' : 'incoming';
+  if (['attack', 'use_skill', 'splash', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return e.actor === 'monster' ? 'incoming' : 'outgoing'; // my blows and my allies' (party) are outgoing
   if (String(e.action).startsWith('status')) return 'status';
   if (['cast_start', 'use_skill', 'use_item'].includes(e.action)) return 'skill';
   return 'muted';

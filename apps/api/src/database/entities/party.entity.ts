@@ -99,6 +99,7 @@ export class SharedBattle {
   @Column({ type: 'bigint', default: 1 }) revision!: string;
 }
 
+@Index('shared_battle_participants_character', ['characterId'])
 @Entity('shared_battle_participants')
 export class SharedBattleParticipant {
   @PrimaryColumn('uuid') battleId!: string;
