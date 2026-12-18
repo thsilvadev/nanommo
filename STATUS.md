@@ -1,3 +1,15 @@
+### Animais da cidade: ajustes da primeira olhada (dessincronia, galinha clicável, gato, araras, tamanho) — 2026-12-18
+
+Branch `feat/cidades-vivas-fauna`. Nada de migration, banco, push ou deploy.
+
+- **Dessincronia ao chegar numa cidade (o animal sumido ou parado até dar reload):** ao chegar numa cidade vazia, o primeiro tick dos animais (parados enquanto ninguém estava lá) publicava as pernas novas antes de o cliente receber o roster; o `TownStore` descartava `town:fauna` de uma cidade que ainda não era a sua, e o snapshot do roster, lido antes desse tick, trazia as pernas velhas. Agora o store guarda as pernas da cidade de chegada até o roster dela, e pede `town:faunaSync` (novo, só o snapshot dos animais, sem banco) 1,5 s depois de chegar e a cada 15 s: uma perna perdida se cura sozinha.
+- **Galinha (Sierra):** não foge mais de quem chega perto; **é clicável**: cada clique a faz cacarejar e desviar 1,5–2,5 m para longe de quem clicou; o 10º desvio em 30 s a manda voando para o galinheiro (2 min lá). Os voos ficaram bem mais lentos (3 m/s, 4–10 s, antes 9 m/s e 2,5–6 s). Cliques aceitos: 1 por personagem a cada 1 s (antes 2 s).
+- **Gato (Caelum):** fica bem menos “desinteressado”: depois de seguir, ignora quem tem leite por só 15–30 s (antes 60–180 s), a chance de começar a seguir subiu de 30% para 60%, e com alguém de leite por perto ele não deita por 15–40 s.
+- **Araras (Kwaiouá):** não somem mais; sempre na cidade, voando em par entre as copas. Um par salvo como escondido (servidor antigo) volta voando na próxima decisão.
+- **Tamanho:** todos os animais 1,8× maiores (`TOWN_FAUNA_SCALE` no shared); o macaco sobe a coluna um pouco mais afastado para o corpo maior não entrar na pedra. Visto no harness: galinha, gato, macaco no monociclo e subindo.
+- **Validação (rodada em 2026-12-18):** `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`; `node scripts/validate-town-scenes.js`; `node apps/api/test/` `town-fauna-shared`, `town-fauna-brains`, `town-fauna-service`, `town-fauna-scenario`, `town-event-gateway`, `town-roster` 41/41, `town-scenes-catalog` 29/29 → OK; `ng test` town-*, npc-* 298/298 e `town.store` + `town-fauna` 46/46 SUCCESS; `tsc` app e spec limpos; `openspec validate town-fauna --strict` válido.
+- **Não visto no jogo rodando:** sem Docker aqui; a correção da dessincronia está coberta pelos testes do store e do gateway, mas falta confirmar chegando de viagem numa cidade de verdade.
+
 ### Cidades vivas S12: gato de Caelum, araras de Kwaiouá, macaco de Aramaia — 2026-12-18
 
 Branch `feat/cidades-vivas-fauna` (mesmo worktree de S11). Nada de migration, banco, push ou deploy: o estado continua só no Redis.

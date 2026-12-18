@@ -27,6 +27,8 @@ export interface FaunaState {
   /** Mode-specific deadline (epoch ms): next stroll, end of a rest, end of the pen time... */
   until: number;
   data?: Record<string, number>;
+  /** Recent event times (epoch ms), e.g. the chicken's dodges inside its window. */
+  marks?: number[];
 }
 
 /** Returns the same object when nothing changes; a new leg replaces `state.leg` with a higher rev (`nextRev`). */

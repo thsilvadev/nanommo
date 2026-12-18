@@ -2,7 +2,7 @@
 // (after `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`).
 // Town fauna (S11) end to end on the real catalogue: the real service, roster poses and brains,
 // with a fake Redis/DB and a simulated clock, ticking every 500 ms like production.
-// Sierra: walk at the chicken → it runs; keep cornering it → it flies into the coop; 2 min later it comes out.
+// Sierra: walking by does nothing; each click makes the chicken dodge; the 10th in 30 s sends it into the coop; 2 min later it comes out.
 // Outpost: the meat holder is followed; meat gone → no follow; holder offline → no follow.
 // S12 — Caelum: the milk carrier is sometimes followed, then ignored a while. Kwaiouá: the macaw pair flies
 // tree to tree. Aramaia: the monkey climbs columns; a click from one player makes it flee and climb, published
@@ -60,30 +60,36 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   assert.ok(pecking.length >= 1, 'it pecks round the garden while players are far');
   assert.ok(pecking.every(l => dist(l.to, hen.home) <= hen.home.radius + 1e-9 && l.gait === 'walk'));
 
-  // p1 walks right up to it: the next leg is a run, ending farther from p1.
+  // p1 walks right up to it: nothing (walking by no longer scares it).
   let hereLeg = pecking[pecking.length - 1];
   let at = poseNow(hereLeg);
   await standAt('map_town', 'p1', at.x + 1.5, at.z);
-  await tick('map_town');
-  const run = legsOf('map_town', 'sierra_chicken').at(-1);
-  assert.equal(run.gait, 'run', 'walk at the chicken: it runs');
-  assert.ok(dist(run.to, { x: at.x + 1.5, z: at.z }) > dist(run.from, { x: at.x + 1.5, z: at.z }));
-  assert.ok(nav.lineClear(run.from.x, run.from.z, run.to.x, run.to.z), 'the run never crosses a wall');
+  const quiet = legsOf('map_town', 'sierra_chicken').length;
+  for (let i = 0; i < 4; i++) await tick('map_town');
+  assert.ok(legsOf('map_town', 'sierra_chicken').slice(quiet).every(l => l.gait !== 'run'), 'standing next to it does not make it run');
 
-  // Both keep cornering it: within 20 s it flies into the coop.
+  // p1 clicks it every 3 s (the other API instance takes the clicks): a dodge each time, and the 10th
+  // within 30 s sends it flying, unhurried, into the coop.
+  characters.p1 = { id: 'p1', name: 'p1', currentMapId: 'map_town', travelIntent: null, pendingMapTransition: null };
+  const gaits = [];
   let penned = null;
-  for (let i = 0; i < 60 && !penned; i++) {
-    const last = legsOf('map_town', 'sierra_chicken').at(-1);
-    at = poseNow(last);
+  for (let i = 0; i < 10; i++) {
+    at = poseNow(legsOf('map_town', 'sierra_chicken').at(-1));
     await standAt('map_town', 'p1', at.x + 1.2, at.z + 0.4);
-    await standAt('map_town', 'p2', at.x - 0.4, at.z + 1.2);
+    const n = legsOf('map_town', 'sierra_chicken').length;
+    assert.equal(await other.click('p1', 'sierra_chicken'), true, `click ${i + 1} accepted`);
     await tick('map_town');
-    const now = legsOf('map_town', 'sierra_chicken').at(-1);
-    if (now.gait === 'fly') penned = now;
+    const leg = legsOf('map_town', 'sierra_chicken').at(-1);
+    assert.equal(legsOf('map_town', 'sierra_chicken').length, n + 1, `click ${i + 1}: one new leg`);
+    gaits.push(leg.gait);
+    if (leg.gait === 'fly') penned = leg;
+    else assert.ok(nav.lineClear(leg.from.x, leg.from.z, leg.to.x, leg.to.z), 'a dodge never crosses a wall');
+    while (clock.t < leg.startAt + 3000) await tick('map_town');
   }
-  assert.ok(penned, 'cornered again and again, it flies off');
+  assert.deepEqual(gaits, [...Array(9).fill('run'), 'fly'], 'nine dodges, then the coop');
   assert.deepEqual({ x: penned.to.x, z: penned.to.z }, hen.pen, 'into the coop');
-  assert.equal(penned.sound?.kind ?? 'squawk', 'squawk');
+  assert.equal(penned.sound?.kind, 'squawk');
+  assert.ok(penned.endAt - penned.startAt >= 4000, `an unhurried flight (${penned.endAt - penned.startAt} ms)`);
   const landed = penned.endAt;
   // Penned: nothing new for 2 minutes, even with both players standing at the coop side of the square.
   const before = legsOf('map_town', 'sierra_chicken').length;
@@ -199,7 +205,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     climbed = legsOf('map_aramaia_city', 'aramaia_monkey').slice(monkeyBefore).find(l => l.gait === 'climb' && l.to.y > 0);
   }
   assert.ok(climbed, 'and climbs a column');
-  assert.ok(monkey.perches.some(p => Math.hypot(p.x - climbed.to.x, p.z - climbed.to.z) < 1 && p.y === climbed.to.y), 'to its top');
+  assert.ok(monkey.perches.some(p => Math.hypot(p.x - climbed.to.x, p.z - climbed.to.z) < 1.5 && p.y === climbed.to.y), 'to its top');
   // Up there, clicks are ignored by the monkey (the server may accept the click, but nothing changes).
   const upCount = legsOf('map_aramaia_city', 'aramaia_monkey').length;
   clock.t += 2500;

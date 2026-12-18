@@ -5,7 +5,7 @@ import type { TownRosterEntry } from '@nanommo/shared';
 import { GameSocketService } from './game.socket.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { ServerClockService } from './server-clock.service';
-import { TownStore } from './town.store';
+import { FAUNA_RESYNC_EVERY_MS, FAUNA_RESYNC_FIRST_MS, TownStore } from './town.store';
 
 const entry = (characterId: string, extra: Partial<TownRosterEntry> = {}): TownRosterEntry => ({
   characterId, name: characterId.toUpperCase(), level: 1, appearance: null, sex: null, heightCm: null, seed: 1, online: true,
@@ -100,6 +100,45 @@ describe('TownStore', () => {
     expect(socket.emit).toHaveBeenCalledWith('town:faunaClick', { animalId: 'aramaia_monkey' });
     socket.emit.and.rejectWith(new Error('offline'));
     await expectAsync(store.clickFauna('aramaia_monkey')).toBeResolved();
+  });
+
+  it('an animal leg for the town I am arriving in, sent before its roster, is kept for it', () => {
+    events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1, entries: [entry('hero')], fauna: [leg('hen', 3)] });
+    // Arriving in the Outpost: its first tick goes out before my roster sync answers.
+    events.get('town:fauna')!.next({ mapId: 'map_outpost', leg: leg('dog', 9, { species: 'dog', gait: 'run' }) });
+    expect(store.fauna().some(l => l.animalId === 'dog')).toBeFalse();
+    // The roster (read just before that tick) still carries the older leg: the newer one wins.
+    events.get('town:roster')!.next({ mapId: 'map_outpost', serverNow: 2, entries: [entry('hero')], fauna: [leg('dog', 7, { species: 'dog' })] });
+    expect(store.fauna().map(l => [l.animalId, l.rev, l.gait])).toEqual([['dog', 9, 'run']]);
+  });
+
+  it('in a town, the animals are fetched again shortly after arriving and then every few seconds', async () => {
+    jasmine.clock().install();
+    try {
+      socket.emit.calls.reset();
+      socket.emit.and.callFake(async (event: string, body: any) =>
+        event === 'town:faunaSync' ? { mapId: body.mapId, serverNow: 5, legs: [leg('hen', 8, { gait: 'run' })] } : {});
+      events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1, entries: [entry('hero')], fauna: [leg('hen', 3)] });
+      const syncs = () => socket.emit.calls.allArgs().filter((a: any[]) => a[0] === 'town:faunaSync');
+      jasmine.clock().tick(FAUNA_RESYNC_FIRST_MS - 1);
+      expect(syncs().length).toBe(0);
+      jasmine.clock().tick(1);
+      expect(syncs()).toEqual([['town:faunaSync', { mapId: 'map_town' }]]);
+      await Promise.resolve(); await Promise.resolve();
+      expect(store.fauna().map(l => [l.animalId, l.rev])).toEqual([['hen', 8]]);
+      jasmine.clock().tick(FAUNA_RESYNC_EVERY_MS);
+      expect(syncs().length).toBe(2);
+      // An answer for a town I already left is dropped; out of town nothing is asked.
+      socket.emit.and.callFake(async (event: string) =>
+        event === 'town:faunaSync' ? { mapId: 'map_town', serverNow: 6, legs: [leg('ghost', 1)] } : {});
+      events.get('town:roster')!.next({ mapId: null, serverNow: 7, entries: [] });
+      jasmine.clock().tick(FAUNA_RESYNC_EVERY_MS * 3);
+      await Promise.resolve(); await Promise.resolve();
+      expect(syncs().length).toBe(2);
+      expect(store.fauna()).toEqual([]);
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
   it('a town change clears the animals; the new roster brings its own', () => {

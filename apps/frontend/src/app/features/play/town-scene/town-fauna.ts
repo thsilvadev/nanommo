@@ -9,11 +9,13 @@
  * (faster, with a flutter), the dog barks by opening its jaw bone, the cat
  * runs on a faster walk, the monkey climbs on its walk clip and rides a
  * unicycle built here. A `pair` entry (the macaws) is drawn as two birds.
- * Only the monkey can be clicked (`pickTargets`): it flees, seen by everyone.
+ * Only the monkey (flees) and the chicken (dodges) can be clicked (`pickTargets`), seen by everyone.
+ * Every animal is drawn at FAUNA_SCALE: its root is scaled, so models, the pair's second bird,
+ * the hit box and the unicycle grow together; positions (the leg's) are world metres.
  */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { faunaPoseAt, type TownFaunaGait, type TownFaunaLeg, type TownFaunaSpecies } from '@nanommo/shared';
+import { TOWN_FAUNA_SCALE, faunaPoseAt, type TownFaunaGait, type TownFaunaLeg, type TownFaunaSpecies } from '@nanommo/shared';
 
 export type FaunaSoundName = 'fauna_cluck' | 'fauna_squawk' | 'fauna_bark' | 'fauna_meow' | 'fauna_macaw_scream'
   | 'fauna_monkey_scream' | 'fauna_monkey_hoot' | 'fauna_monkey_chatter';
@@ -40,7 +42,12 @@ const SOUND_LEVEL: Record<string, number> = {
   cluck: 0.45, squawk: 0.6, bark: 0.6, meow: 0.5, macaw_scream: 0.75, monkey_scream: 0.7, monkey_hoot: 0.55, monkey_chatter: 0.5,
 };
 
-/** The second bird of a pair, in the leg's local frame (x right, y up, z ahead), and its flap phase shift. */
+/** How much bigger than their models the animals are drawn (cidades vivas feedback: +80%). */
+export const FAUNA_SCALE = TOWN_FAUNA_SCALE;
+/** Species with a hit box: a click makes the monkey flee and the chicken dodge. */
+const CLICKABLE = new Set<TownFaunaSpecies>(['monkey', 'chicken']);
+
+/** The second bird of a pair, in the leg's local frame (model units, scaled with the root) (x right, y up, z ahead), and its flap phase shift. */
 export const FAUNA_PAIR_OFFSET = new THREE.Vector3(0.9, 0.3, 0.6);
 const PAIR_PHASE = 0.25;
 /** The monkey's unicycle: wheel radius and the seat height it stands on. */
@@ -79,7 +86,7 @@ interface Animal {
   clips: Map<string, THREE.AnimationClip>;
   clip: string | null;
   timeScale: number;
-  /** Clickable box (monkey only). */
+  /** Clickable box (monkey and chicken). */
   hit: THREE.Mesh | null;
   /** The monkey's unicycle and its wheel's turn (radians). */
   unicycle: THREE.Group | null;
@@ -229,7 +236,7 @@ export class TownFauna {
     return a?.unicycle ? a.wheelAngle : null;
   }
 
-  /** Click targets: the visible monkeys' hit boxes (`userData.faunaId`). Other animals are never clickable. */
+  /** Click targets: the visible monkeys' and chickens' hit boxes (`userData.faunaId`). Other animals are never clickable. */
   pickTargets(): THREE.Object3D[] {
     const out: THREE.Object3D[] = [];
     for (const a of this.animals.values()) if (a.hit && a.root.visible) out.push(a.hit);
@@ -254,6 +261,7 @@ export class TownFauna {
   private create(leg: TownFaunaLeg): Animal {
     const root = new THREE.Group();
     root.name = `fauna:${leg.animalId}`;
+    root.scale.setScalar(FAUNA_SCALE);
     const start = faunaPoseAt(leg, leg.startAt);
     const animal: Animal = {
       id: leg.animalId, species: leg.species, leg, root, model: null, rigs: [], clips: new Map(), clip: null, timeScale: 1,
@@ -261,11 +269,13 @@ export class TownFauna {
       facing: start.facing, soundRev: 0, jaw: null, jawRest: 0, loading: Promise.resolve(),
     };
     this.group.add(root);
-    if (leg.species === 'monkey') {
+    if (CLICKABLE.has(leg.species)) {
       animal.hit = new THREE.Mesh(this.hitGeometry, this.hitMaterial);
       animal.hit.name = `fauna-hit:${leg.animalId}`;
       animal.hit.userData['faunaId'] = leg.animalId;
       root.add(animal.hit);
+    }
+    if (leg.species === 'monkey') {
       const { group, wheel } = buildUnicycle();
       animal.unicycle = group;
       animal.wheel = wheel;
@@ -346,7 +356,7 @@ export class TownFauna {
     animal.lastX = pose.x;
     animal.lastZ = pose.z;
     if (riding && moved < 5) {
-      animal.wheelAngle += moved / WHEEL_R;
+      animal.wheelAngle += moved / (WHEEL_R * FAUNA_SCALE);
       if (animal.wheel) animal.wheel.rotation.x = animal.wheelAngle;
     }
   }

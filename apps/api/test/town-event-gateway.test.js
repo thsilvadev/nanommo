@@ -63,7 +63,7 @@ const stored = (redis) => JSON.parse(redis.hashes.get('town:state:map_town').get
       vasePosition: async (mapId, vaseId) => (vaseId === 'v1' ? { x: 5, z: 6 } : null) },
     dataService: { getSmashingSpreeConfig: () => ({ approachDistance: 0.6 }) },
     characterRepo: { findOne: async () => ({ id: 'c1', currentMapId: 'map_town' }) },
-    townFauna: { snapshot: async (mapId) => ({ mapId, serverNow: 1, legs: [] }),
+    townFauna: { snapshot: async (mapId) => { if (mapId === 'boom') throw new Error('redis down'); return { mapId, serverNow: 1, legs: [] }; },
       click: async (id, animalId) => { calls.push(['faunaClick', id, animalId]); if (animalId === 'boom') throw new Error('redis down'); return animalId === 'mico'; } },
     logger: { warn: () => {}, error: () => {}, log: () => {} },
   });
@@ -102,6 +102,12 @@ const stored = (redis) => JSON.parse(redis.hashes.get('town:state:map_town').get
   assert.deepEqual(await gw.handleTownFaunaClick(client, { animalId: 7 }), { accepted: false });
   assert.deepEqual(await gw.handleTownFaunaClick(client, { animalId: 'boom' }), { accepted: false });
   assert.deepEqual(await gw.handleTownFaunaClick({}, { animalId: 'mico' }), { accepted: false });
+  // town:faunaSync answers a town's animal snapshot (public, cosmetic); bad bodies and failures answer no legs.
+  assert.deepEqual(await gw.handleTownFaunaSync(client, { mapId: 'map_town' }), { mapId: 'map_town', serverNow: 1, legs: [] });
+  assert.deepEqual((await gw.handleTownFaunaSync(client, { mapId: 7 })).legs, []);
+  assert.equal((await gw.handleTownFaunaSync(client, { mapId: 7 })).mapId, null);
+  assert.deepEqual((await gw.handleTownFaunaSync({}, { mapId: 'map_town' })).legs, []);
+  assert.deepEqual((await gw.handleTownFaunaSync(client, { mapId: 'boom' })).legs, [], 'a failing snapshot answers no legs');
   const moved = await gw.handleTownMove(client, { vaseId: 'v1' });
   assert.equal(moved.success, true);
   assert.deepEqual(calls.find((c) => c[0] === 'move'), ['move', 'c1', { approach: { x: 5, z: 6, distance: 0.6 } }]);

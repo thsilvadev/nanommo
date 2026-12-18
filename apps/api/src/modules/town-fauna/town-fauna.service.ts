@@ -26,11 +26,11 @@ const lockKey = (mapId: string) => `town:fauna:lock:${mapId}`;
 const clicksKey = (mapId: string) => `town:fauna:clicks:${mapId}`;
 const ONLINE_SET = 'players:online';
 /** One accepted click per character this often. */
-export const FAUNA_CLICK_GAP_MS = 2000;
+export const FAUNA_CLICK_GAP_MS = 1000;
 /** A click nobody applied (its town stopped ticking) is dropped after this long. */
 const FAUNA_CLICK_TTL_MS = 2000;
 /** Species that react to a click (the others are not clickable at all). */
-const CLICKABLE: ReadonlySet<TownFaunaSpecies> = new Set(['monkey']);
+const CLICKABLE: ReadonlySet<TownFaunaSpecies> = new Set(['monkey', 'chicken']);
 
 export const FAUNA_BRAINS: Partial<Record<TownFaunaSpecies, FaunaBrain>> = {
   chicken: chickenBrain,
@@ -132,9 +132,9 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * `town:faunaClick`: an online character clicked an animal of the town they
-   * are in. Only the monkey reacts; the click waits in Redis for the town
-   * owner's next tick (two clicks before it make one flee). Returns whether
-   * the click was accepted; ignored clicks are silent.
+   * are in. Only the monkey (flees) and the chicken (dodges) react; the click
+   * waits in Redis for the town owner's next tick (two clicks before it make
+   * one reaction). Returns whether the click was accepted; ignored clicks are silent.
    */
   async click(characterId: string, animalId: string): Promise<boolean> {
     if (typeof animalId !== 'string' || !animalId) return false;

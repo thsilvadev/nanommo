@@ -2,8 +2,8 @@
 // (after `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`).
 // Town fauna (S11): the pure chicken and dog brains, no I/O.
 const assert = require('node:assert/strict');
-const { TownNav, Mulberry32, faunaPoseAt } = require('../../../packages/shared/dist');
-const { chickenBrain, CHICKEN_PEN_MS, CHICKEN_FLY_SPEED } = require('../dist/apps/api/src/modules/town-fauna/brains/chicken.brain');
+const { TownNav, Mulberry32, faunaPoseAt, TOWN_FAUNA_SCALE } = require('../../../packages/shared/dist');
+const { chickenBrain, CHICKEN_PEN_MS, CHICKEN_FLY_SPEED, CHICKEN_FLY_MIN_MS, CHICKEN_DODGE_MIN_M, CHICKEN_DODGE_MAX_M, CHICKEN_DODGES_TO_PEN, CHICKEN_DODGE_WINDOW_MS } = require('../dist/apps/api/src/modules/town-fauna/brains/chicken.brain');
 const { dogBrain } = require('../dist/apps/api/src/modules/town-fauna/brains/dog.brain');
 const { initialFaunaState } = require('../dist/apps/api/src/modules/town-fauna/brains/brain.types');
 const { catBrain } = require('../dist/apps/api/src/modules/town-fauna/brains/cat.brain');
@@ -61,84 +61,100 @@ const T0 = 1_000_000;
   const sounds = legs.filter(l => l.sound).map(l => l.sound.at);
   for (let i = 1; i < sounds.length; i++) assert.ok(sounds[i] - sounds[i - 1] >= 20_000, 'sounds at least 20 s apart');
 }
+// Chicken click helpers: a click from `p` lands on the next decision (as the service hands it over).
+const clickCtx = (def, nav, animal, state, now, p) => ({ ...ctxOf(def, nav, animal, state, now, [p]), clickedBy: p.id });
 {
-  // A player 2 m away: the next leg is a run that ends farther from the player.
-  const state = initialFaunaState();
-  const player = { id: 'p1', x: 22, z: 20 };
-  const next = chickenBrain(state, ctxOf(open, openNav, chicken, state, T0, [player]));
-  assert.notEqual(next, state);
-  assert.equal(next.leg.gait, 'run');
-  assert.equal(next.mode, 'flee');
-  assert.ok(dist(next.leg.to, player) > dist(chicken.home, player) + 3, `flees: ${dist(next.leg.to, player)}`);
-  assert.ok(openNav.lineClear(next.leg.from.x, next.leg.from.z, next.leg.to.x, next.leg.to.z), 'runs a clear line');
-  // The run never passes closer to the player than where it started.
-  const away = (next.leg.to.x - next.leg.from.x) * (player.x - next.leg.from.x) + (next.leg.to.z - next.leg.from.z) * (player.z - next.leg.from.z);
-  assert.ok(away < 0);
-  assert.equal(next.leg.followId ?? null, null);
+  // Players walking right up to it do nothing any more: only a click makes it dodge.
+  const { legs } = run(chickenBrain, open, openNav, chicken, initialFaunaState(), T0, 60_000, (t, p) => [{ id: 'p1', x: p.x + 1, z: p.z }]);
+  assert.ok(legs.every(l => l.gait === 'walk' || l.gait === 'idle'), `no flee from a near player (${[...new Set(legs.map(l => l.gait))]})`);
 }
 {
-  // Cornered in a pocket (walls behind and on both sides, the player in the opening): it flies to the pen.
+  // A click from a player 1.5 m away: a short dodge run away from them, with a squawk.
+  const state = initialFaunaState();
+  const p = { id: 'p1', x: 21.5, z: 20 };
+  const next = chickenBrain(state, clickCtx(open, openNav, chicken, state, T0, p));
+  assert.equal(next.leg.gait, 'run');
+  assert.equal(next.mode, 'dodge');
+  const step = dist(next.leg.from, next.leg.to);
+  assert.ok(step >= CHICKEN_DODGE_MIN_M - 1e-9 && step <= CHICKEN_DODGE_MAX_M + 1e-9, `dodges ${step} m`);
+  assert.ok(dist(next.leg.to, p) > dist(next.leg.from, p), 'away from the clicker');
+  assert.ok(openNav.lineClear(next.leg.from.x, next.leg.from.z, next.leg.to.x, next.leg.to.z));
+  assert.equal(next.leg.sound?.kind, 'squawk');
+  // A second click right after (inside the sound gap): it dodges again, and squawks again.
+  const t2 = T0 + 1000;
+  const pos = posOf(next, chicken, t2);
+  const again = chickenBrain(next, clickCtx(open, openNav, chicken, next, t2, { id: 'p1', x: pos.x + 1.5, z: pos.z }));
+  assert.equal(again.leg.gait, 'run', 'a click mid-dodge dodges again');
+  assert.equal(again.leg.sound?.kind, 'squawk', 'every dodge squawks');
+  assert.ok(again.leg.rev > next.leg.rev);
+}
+/** Clicks every `gapMs` from a player 1.5 m east; returns the gaits and the final state. */
+function dodgeRun(animal, count, gapMs) {
+  let state = initialFaunaState();
+  const gaits = [];
+  for (let i = 0; i < count; i++) {
+    const t = T0 + i * gapMs;
+    const pos = posOf(state, animal, t);
+    state = chickenBrain(state, clickCtx(open, openNav, animal, state, t, { id: 'p1', x: pos.x + 1.5, z: pos.z }));
+    gaits.push(state.leg.gait);
+  }
+  return { state, gaits };
+}
+{
+  // 10 dodges within 30 s (one every 3 s): the 10th sends it flying into the coop.
+  const { state, gaits } = dodgeRun(chicken, 10, 3000);
+  assert.deepEqual(gaits, [...Array(9).fill('run'), 'fly']);
+  assert.equal(CHICKEN_DODGES_TO_PEN, 10);
+  assert.equal(CHICKEN_DODGE_WINDOW_MS, 30_000);
+  assert.equal(state.mode, 'penned');
+  assert.deepEqual({ x: state.leg.to.x, z: state.leg.to.z }, chicken.pen);
+  assert.equal(state.until, state.leg.endAt + CHICKEN_PEN_MS, 'pen time is counted from landing in the coop');
+  assert.equal(CHICKEN_PEN_MS, 120_000);
+  // Penned: clicks and players are ignored.
+  const inPen = chickenBrain(state, clickCtx(open, openNav, chicken, state, state.until - 1, { id: 'p1', x: 0.5, z: 20 }));
+  assert.equal(inPen, state, 'nothing changes while penned');
+  // At `until`: a (slow) flight back to a reachable cell near the square edge closest to the pen.
+  const out = chickenBrain(state, ctxOf(open, openNav, chicken, state, state.until, []));
+  assert.equal(out.leg.gait, 'fly');
+  assert.notEqual(out.mode, 'penned');
+  assert.ok(out.leg.to.x <= 3 + 1e-9, `lands within 3 m of the west edge, got x=${out.leg.to.x}`);
+  assert.ok(out.leg.endAt - out.leg.startAt >= CHICKEN_FLY_MIN_MS, 'the flight out is unhurried too');
+}
+{
+  // One click every 3.5 s never gets 10 within 30 s: it keeps dodging, never penned.
+  const { state, gaits } = dodgeRun(chicken, 20, 3500);
+  assert.ok(gaits.every(g => g === 'run'), `only dodges (${gaits})`);
+  assert.notEqual(state.mode, 'penned');
+}
+{
+  // The flight into the coop is unhurried: distance / CHICKEN_FLY_SPEED (≤ 3 m/s), between 4 and 10 s.
+  assert.ok(CHICKEN_FLY_SPEED <= 3, `fly speed ${CHICKEN_FLY_SPEED}`);
+  assert.equal(CHICKEN_FLY_MIN_MS, 4000);
+  for (const pen of [{ x: -4, z: 20 }, { x: -30, z: 20 }]) {
+    const hen = { ...chicken, pen };
+    const { state } = dodgeRun(hen, 10, 3000);
+    assert.equal(state.mode, 'penned');
+    const ms = state.leg.endAt - state.leg.startAt;
+    const d = dist(state.leg.from, state.leg.to);
+    assert.equal(ms, Math.round(Math.min(10_000, Math.max(4000, (d / CHICKEN_FLY_SPEED) * 1000))), `flight of ${d} m`);
+  }
+}
+{
+  // Cornered in a pocket (walls on three sides, the clicker in the opening): it still dodges, in place.
   const pocket = makeDef([
     { kind: 'house', x: 20, z: 15.5, w: 8, d: 1 },
     { kind: 'house', x: 16.5, z: 19.5, w: 1, d: 7 },
     { kind: 'house', x: 23.5, z: 19.5, w: 1, d: 7 },
   ]);
   const nav = new TownNav(pocket);
-  const hen = { ...chicken, home: { x: 20, z: 18, radius: 1 } };
-  assert.ok(!nav.blocked(20, 18), 'pocket is free inside');
+  const hen = { ...chicken, home: { x: 20, z: 17, radius: 0.5 } };
   const state = initialFaunaState();
-  const now = T0;
-  const next = chickenBrain(state, ctxOf(pocket, nav, hen, state, now, [{ id: 'p1', x: 20, z: 20.5 }]));
-  assert.equal(next.leg.gait, 'fly');
-  assert.deepEqual({ x: next.leg.to.x, z: next.leg.to.z }, hen.pen);
-  assert.equal(next.mode, 'penned');
-  assert.equal(next.until, next.leg.endAt + CHICKEN_PEN_MS, 'pen time is counted from landing in the coop');
-  assert.equal(CHICKEN_PEN_MS, 120_000);
-  assert.ok(next.leg.endAt - next.leg.startAt >= 2000 && next.leg.endAt - next.leg.startAt <= 4000, 'the flight takes ~3 s');
-
-  // Penned: players right next to the coop are ignored.
-  const inPen = chickenBrain(next, ctxOf(pocket, nav, hen, next, next.until - 1, [{ id: 'p1', x: 0.5, z: 20 }]));
-  assert.equal(inPen, next, 'nothing changes while penned');
-  // At `until`: a flight back to a reachable cell near the square edge closest to the pen.
-  const out = chickenBrain(next, ctxOf(pocket, nav, hen, next, next.until, []));
-  assert.equal(out.leg.gait, 'fly');
-  assert.notEqual(out.mode, 'penned');
-  const reach = nav.reachableFrom(pocket.spawn.x, pocket.spawn.z);
-  assert.ok(reach.has(Math.floor(out.leg.to.z) * 40 + Math.floor(out.leg.to.x)), 'lands on a reachable cell');
-  assert.ok(out.leg.to.x <= 3 + 1e-9, `lands within 3 m of the west edge, got x=${out.leg.to.x}`);
-  assert.ok(out.leg.rev > next.leg.rev, 'rev grows');
+  const next = chickenBrain(state, clickCtx(pocket, nav, hen, state, T0, { id: 'p1', x: 20, z: 17.4 }));
+  assert.notEqual(next, state, 'the click is never lost');
+  assert.equal(next.mode, 'dodge');
+  assert.equal(next.leg.sound?.kind, 'squawk');
+  assert.ok(nav.lineClear(next.leg.from.x, next.leg.from.z, next.leg.to.x, next.leg.to.z));
 }
-{
-  // Three flees within 20 s also send it to the pen, even in the open.
-  let state = initialFaunaState();
-  let t = T0;
-  const gaits = [];
-  for (let i = 0; i < 3; i++) {
-    const pos = posOf(state, chicken, t);
-    state = chickenBrain(state, ctxOf(open, openNav, chicken, state, t, [{ id: 'p1', x: pos.x + 1.5, z: pos.z }]));
-    gaits.push(state.leg.gait);
-    t = state.leg.endAt + 100;
-  }
-  assert.ok(t - T0 < 20_000);
-  assert.deepEqual(gaits, ['run', 'run', 'fly']);
-  assert.equal(state.mode, 'penned');
-}
-
-{
-  // A far coop (Sierra's is ~39 m from the garden): the flight lasts distance / CHICKEN_FLY_SPEED, between 2.5 and 6 s.
-  const far = { ...chicken, pen: { x: -30, z: 20 } }; // 50 m away
-  let state = initialFaunaState();
-  for (let i = 0; i < 3; i++) {
-    const pos = posOf(state, far, T0 + i * 4000);
-    state = chickenBrain(state, ctxOf(open, openNav, far, state, T0 + i * 4000, [{ id: 'p1', x: pos.x + 1.5, z: pos.z }]));
-  }
-  assert.equal(state.mode, 'penned');
-  const ms = state.leg.endAt - state.leg.startAt;
-  const d = dist(state.leg.from, state.leg.to);
-  assert.equal(ms, Math.round(Math.min(6000, Math.max(2500, (d / CHICKEN_FLY_SPEED) * 1000))));
-  assert.ok(ms > 3000, `a long flight takes longer, got ${ms}`);
-}
-
 // --- dog -------------------------------------------------------------------
 {
   // The holder `a` is online and present: the dog goes to within 2 m of them, following them.
@@ -191,17 +207,34 @@ const cat = { id: 'cat', species: 'cat', home: { x: 20, z: 20, radius: 8 }, foll
   for (let i = 1; i < sounds.length; i++) assert.ok(sounds[i] - sounds[i - 1] >= 20_000, 'meows at least 20 s apart');
 }
 {
-  // The holder stands still near home: the cat sometimes follows them, then goes aloof for 60-180 s.
+  // The holder stands still near home: the cat follows them most of the time; after a 30-90 s follow
+  // it goes aloof only briefly (15-30 s) before it can follow again.
   const p = { id: 'milk', x: 24, z: 22 };
   const { legs } = run(catBrain, open, openNav, cat, initialFaunaState(), T0, 30 * 60_000, () => [p], () => 'milk');
   const firstFollow = legs.findIndex(l => l.followId === 'milk');
   assert.ok(firstFollow >= 0, 'the cat follows the milk holder at some point');
+  assert.ok(legs[firstFollow].startAt - T0 <= 30_000, `it starts following soon (${legs[firstFollow].startAt - T0} ms)`);
   const drop = legs.findIndex((l, i) => i > firstFollow && !l.followId);
   assert.ok(drop > firstFollow, 'and later stops');
   const followMs = legs[drop].startAt - legs[firstFollow].startAt;
   assert.ok(followMs >= 29_000 && followMs <= 92_000, `follow lasted ${followMs} ms (30-90 s)`);
-  const back = legs.findIndex((l, i) => i > drop && l.followId === 'milk');
-  if (back > 0) assert.ok(legs[back].startAt - legs[drop].startAt >= 60_000, 'aloof for at least 60 s before following again');
+  // Every stretch without following, between two follows: at least the aloof 15 s, at most ~1 min.
+  const end = T0 + 30 * 60_000;
+  let gaps = 0;
+  let followingMs = 0;
+  for (let i = 0; i < legs.length; i++) {
+    const next = legs[i + 1]?.startAt ?? end;
+    if (legs[i].followId) { followingMs += next - legs[i].startAt; continue; }
+    if (i === 0 || !legs[i - 1].followId) continue;
+    const back = legs.findIndex((l, j) => j > i && l.followId === 'milk');
+    if (back < 0) continue;
+    const gap = legs[back].startAt - legs[i].startAt;
+    gaps++;
+    assert.ok(gap >= 15_000, `aloof at least 15 s (got ${gap})`);
+    assert.ok(gap <= 70_000, `uninterested for at most ~1 min (got ${gap})`);
+  }
+  assert.ok(gaps >= 5, `it comes back to the holder again and again (${gaps})`);
+  assert.ok(followingMs / (end - T0) >= 0.6, `follows ${Math.round((followingMs / (end - T0)) * 100)}% of the time`);
   const followLegs = legs.filter(l => l.followId);
   assert.ok(followLegs.every(l => dist(l.to, p) <= 2.5 || openNav.lineClear(l.from.x, l.from.z, l.to.x, l.to.z)), 'follow legs head to the holder');
 }
@@ -242,26 +275,23 @@ const onPerch = (pt) => perches.some(p => Math.abs(p.x - pt.x) < 1e-9 && Math.ab
   assert.ok(legs.filter(l => l.sound).every(l => l.gait === 'fly'), 'screams only on take-off');
 }
 {
-  // Over a few hours the 2% hide happens: a hidden leg 1-4 h long, kept until `until`, then a flight in from the outskirts.
-  let state = initialFaunaState();
-  let t = T0;
-  for (; t < T0 + 6 * 3600_000 && !(state.leg && state.leg.gait === 'hidden'); t += 500) state = macawBrain(state, ctxOf(open, openNav, macaws, state, t));
-  assert.equal(state.leg.gait, 'hidden', 'the pair hides at some point');
-  const hideMs = state.until - t;
-  assert.ok(hideMs >= 3600_000 && hideMs <= 4 * 3600_000, `hidden for ${hideMs} ms (1-4 h)`);
-  assert.ok(state.leg.endAt >= state.until, 'the hidden leg covers the whole time');
-  // The loop paused (nobody online) and comes back before `until`: still hidden, nothing changes.
-  const mid = macawBrain(state, ctxOf(open, openNav, macaws, state, state.until - 1000));
-  assert.equal(mid, state, 'still hidden before until');
-  // ...and long after: they fly in from 20 m beyond the square to a perch.
-  const late = state.until + 5 * 3600_000;
-  const back = macawBrain(state, ctxOf(open, openNav, macaws, state, late));
+  // The pair never goes away: over six hours, every leg is a perch or a flight between perches.
+  const { legs } = run(macawBrain, open, openNav, macaws, initialFaunaState(), T0, 6 * 3600_000);
+  assert.ok(legs.every(l => l.gait === 'idle' || l.gait === 'fly'), `gaits ${[...new Set(legs.map(l => l.gait))]}`);
+  assert.ok(legs.every(l => onPerch(l.to)), 'always back on a perch');
+  // A pair stored hidden (an older server) comes back on the next decision, flying in from the outskirts.
+  const hidden = { leg: { animalId: 'arara', species: 'macaw', rev: T0, from: { x: -20, z: 10, y: 13 }, to: { x: -20, z: 10, y: 13 }, startAt: T0, endAt: T0 + 3600_000, gait: 'hidden' }, decision: 5, mode: 'hidden', until: T0 + 3600_000, data: { perch: 0 } };
+  const back = macawBrain(hidden, ctxOf(open, openNav, macaws, hidden, T0 + 1000));
   assert.equal(back.leg.gait, 'fly');
-  assert.equal(back.leg.startAt, late);
   assert.ok(onPerch(back.leg.to), 'lands on a perch');
   const f = back.leg.from;
   const outside = Math.max(-f.x, -f.z, f.x - open.size.w, f.z - open.size.h);
   assert.ok(Math.abs(outside - MACAW_OUTSKIRTS_M) < 1e-6, `comes from ${MACAW_OUTSKIRTS_M} m beyond the edge (got ${outside})`);
+  // One stored mid-departure ('leaving') turns back to a perch at the end of that flight instead of hiding.
+  const leaving = { ...hidden, leg: { ...hidden.leg, gait: 'fly', from: perches[0], endAt: T0 + 4000 }, mode: 'leaving', until: T0 + 4000 };
+  const turned = macawBrain(leaving, ctxOf(open, openNav, macaws, leaving, T0 + 4000));
+  assert.equal(turned.leg.gait, 'fly');
+  assert.ok(onPerch(turned.leg.to), 'flies back to a perch');
 }
 {
   const a = run(macawBrain, open, openNav, macaws, initialFaunaState(), T0, 300_000).legs;
@@ -305,7 +335,8 @@ function runMonkey(state, t0, ms, playersAt = () => [], stop = () => false) {
   for (const l of ups) {
     const p = axis(l);
     const d = Math.hypot(p.x - l.to.x, p.z - l.to.z);
-    assert.ok(d > 0.8 * 1.1 && d < 0.8 + 0.2, `climbs outside the column and its cap (${d.toFixed(2)} m from the axis)`);
+    // The animals are drawn at TOWN_FAUNA_SCALE: the bigger body keeps a scaled gap off the column.
+    assert.ok(d >= 0.8 + 0.15 * TOWN_FAUNA_SCALE - 1e-9 && d < 0.8 + 0.2 * TOWN_FAUNA_SCALE, `climbs outside the column and its cap (${d.toFixed(2)} m from the axis)`);
     assert.equal(l.to.y, p.y, 'up to the perch height');
     const df = Math.hypot(p.x - l.from.x, p.z - l.from.z);
     assert.ok(df > 0.8, `starts outside the column base (${df.toFixed(2)} m)`);

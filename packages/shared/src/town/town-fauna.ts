@@ -46,6 +46,13 @@ export interface TownFaunaLeg {
 
 export interface TownFaunaPose { x: number; z: number; y: number; facing: number; gait: TownFaunaGait }
 
+/**
+ * Clients draw every animal this much bigger than its model (cidades vivas
+ * feedback: +80%). The server keeps body-sized gaps (a monkey climbing outside
+ * a column) in step with it.
+ */
+export const TOWN_FAUNA_SCALE = 1.8;
+
 /** Highest point of a flight above the straight line between its ends. */
 export const TOWN_FAUNA_FLY_MAX_ARC = 6;
 export const TOWN_FAUNA_FLY_ARC_PER_M = 0.35;
