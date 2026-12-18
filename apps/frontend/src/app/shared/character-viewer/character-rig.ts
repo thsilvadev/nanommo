@@ -231,6 +231,8 @@ export class CharacterRig implements CharacterRigHandle {
     ]);
     if (this.disposed) return;
 
+    // Whether a body was already on screen before this apply: only then may a new framing glide.
+    const bodyOnScreen = !!this.current;
     if (this.current !== body) {
       if (this.current) this.model.remove(this.current.root);
       this.model.add(body.root);
@@ -255,7 +257,9 @@ export class CharacterRig implements CharacterRigHandle {
     // unless the framing or the dominant hand changes.
     const yawKey = `${config.framing}|${config.dominantHand}`;
     // A new framing on a body already on screen (the creator zooming to the face and back) glides there.
-    const glide = this.cameraPlaced && !!this.current && config.framing !== this.framing;
+    // (Read before the swap above: on the first apply this.current is already the new body, and a glide
+    // from the default full-body camera made every renderFace snapshot a full body.)
+    const glide = this.cameraPlaced && bodyOnScreen && config.framing !== this.framing;
     const fromYaw = this.model.rotation.y;
     if (yawKey !== this.yawKey) {
       this.yawKey = yawKey;

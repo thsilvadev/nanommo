@@ -94,6 +94,35 @@ describe('CharacterViewerComponent', () => {
     expect(fixture.nativeElement.querySelector('canvas')).toBeNull();
   });
 
+  it('a face snapshot taken right after the first apply is framed on the face, not the whole body', async () => {
+    // renderFace (arena toggle, party panel) creates a rig, applies framing 'face' and snapshots at once.
+    // A glide from the default full-body camera on that first apply made every new face a full body.
+    const { CharacterRig } = await import('./character-rig');
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+    const { CharacterAssetCache } = await import('./character-asset-cache');
+    const { loadAppearanceCatalog } = await import('./appearance-catalog');
+    const loader = new GLTFLoader();
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:128px;height:128px';
+    document.body.appendChild(host);
+    const rig = await CharacterRig.create(host, {
+      assetBase: ASSETS, catalog: () => loadAppearanceCatalog(), load: (url: string) => loader.loadAsync(url),
+      cache: CharacterAssetCache.shared(ASSETS, (url: string) => loader.loadAsync(url)), onContextLost: () => undefined,
+    }) as any;
+    try {
+      await rig.apply({ sex: 'male', heightCm: 181, appearance: defaultAppearance(), hands: { right: null, left: null }, dominantHand: 'right', interactive: false, framing: 'face', equipment: null, refinement: null });
+      const at: number[] = [];
+      const render = rig.renderer.render.bind(rig.renderer);
+      rig.renderer.render = (scene: THREE.Scene, camera: THREE.Camera) => { at.push(camera.position.z); render(scene, camera); };
+      rig.snapshot(64);
+      expect(at.length).toBeGreaterThan(0);
+      expect(Math.max(...at)).toBeLessThan(2.5);
+    } finally {
+      rig.dispose();
+      host.remove();
+    }
+  });
+
   it('plays Idle and ships the named clips', async () => {
     const created = await create();
     fixture = created.fixture;

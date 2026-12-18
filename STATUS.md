@@ -1,3 +1,12 @@
+### Rosto 3D (botão da arena e retratos do grupo) voltou a ser rosto, não corpo inteiro — 2026-12-18
+
+Branch `worktree-fix-face-snapshot`. Só frontend; sem push nem deploy.
+
+- **Bug:** todo rosto gerado depois de 2026-12-16 saía de **corpo inteiro, só de roupa de baixo**, apesar de `framing: 'face'`. Apareceu nos retratos do painel de grupo (aliados são renderizados na hora); o botão da arena parecia certo só para quem tinha o rosto guardado no navegador de antes.
+- **Causa (medida num Chromium headless com o renderizador real):** em `CharacterRig.apply`, a condição do glide de câmera (d4deaa28, zoom do criador) era lida depois de `this.current = body`; no primeiro `apply` de um rig novo isso parecia "corpo já na tela mudando de enquadramento" e armava um glide partindo do corpo inteiro. `renderFace` tira o snapshot logo em seguida, e `renderOnce()` reaplicava o glide no começo → câmera a 4,6 m.
+- **Correção:** o glide só acontece se já havia um corpo na tela **antes** deste `apply`. A chave do rosto guardado (`nanommo.face`) passou para `v: 2`, para quem tem a imagem errada guardada renderizar de novo.
+- **Validação (rodada em 2026-12-18):** spec novo em `character-viewer.component.spec.ts` (rig novo, `apply` com rosto, snapshot imediato: câmera < 2,5 m) falhava (4,63) e passa; `character-viewer` 28/28, specs do rosto, do botão, do serviço de retratos e do painel passam; `tsc` app e spec limpos. Render headless antes/depois conferido a olho: antes corpo inteiro, depois rosto no botão (68 px) e no retrato do painel (40×52). Os specs com WebGL precisam de um ChromeHeadless com swiftshader (ver ENGINEERING_NOTES).
+
 ### Painel de grupo: retratos, selo Manual/Auto e aviso de saída — 2026-12-18
 
 Branch `worktree-party-panel-portraits`. Só frontend; sem migration, sem push nem deploy.

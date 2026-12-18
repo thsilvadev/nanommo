@@ -81,7 +81,8 @@ export class CharacterFaceService {
   }
 
   private keyOf(look: FaceLook): string {
-    return JSON.stringify({ v: 1, sex: look.sex, heightCm: look.heightCm, appearance: look.appearance });
+    // v2: pictures stored before the 2026-12-18 framing fix were full bodies; render them again.
+    return JSON.stringify({ v: 2, sex: look.sex, heightCm: look.heightCm, appearance: look.appearance });
   }
 
   private read(): { key: string; url: string } | null {
