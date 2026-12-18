@@ -96,7 +96,7 @@ export class PartyService {
           const durations = combatCooldownDurations(snapshot ?? {});
           const cooldowns = Object.fromEntries(Object.entries(c?.consumableCooldowns ?? {}).filter(([key, until]) =>
             Number(durations[key])>0 && Date.parse(String(until))>Date.now()));
-          members.push({characterId:row.characterId,name:row.name,selectedEmblem:c?.selectedEmblem??null,orderIndex:row.orderIndex,pendingLeave:row.pendingLeave,
+          members.push({characterId:row.characterId,name:row.name,level:Number(row.level??0),selectedEmblem:c?.selectedEmblem??null,orderIndex:row.orderIndex,pendingLeave:row.pendingLeave,
             hp:row.hpCurrent,sp:row.spCurrent,maxHp:snapshot?.maxHp??row.hpCurrent,maxSp:snapshot?.maxSp??row.spCurrent,
             statusEffects:row.statusEffects,consumableCooldowns:cooldowns,
             cooldownDurations:Object.fromEntries(Object.entries(durations).filter(([key])=>key in cooldowns))});
@@ -281,6 +281,22 @@ export class PartyService {
       await this.changed(ctx);
     });return this.get(characterId);
   }
+  /**
+   * A party fights in its leader's stance (SharedBattleService reads the leader's). Members who joined
+   * with another stance, or whose leader changed, take it here so their own panel shows the truth.
+   */
+  async syncMemberStances(ctx:PartyContext):Promise<void>{
+    const leader=ctx.characters.find(c=>c.id===ctx.party?.leaderCharacterId);
+    const stance=leader?.lastGrindStance;
+    if(stance!=='hunting'&&stance!=='gathering')return;
+    let synced=false;
+    for(const m of ctx.members){
+      const c=ctx.characters.find(c=>c.id===m.characterId);
+      if(!c||c.id===leader!.id||c.lastGrindStance===stance)continue;
+      c.lastGrindStance=stance;await ctx.manager.getRepository(Character).save(c);synced=true;
+    }
+    if(synced)await this.changed(ctx);
+  }
   canUseAutoParty(character:Pick<Character, 'currentMapId'|'travelIntent'|'pendingMapTransition'>){return this.data.getMapById(character.currentMapId)?.type==='grind'&&!character.travelIntent&&!character.pendingMapTransition;}
   async setAuto(characterId:string,enabled:boolean){
     await this.serialized([characterId],async ctx=>{const c=ctx.characters.find(c=>c.id===characterId)!;c.autoPartyEnabled=enabled;c.autoPartyEnabledAt=enabled?(c.autoPartyEnabledAt??new Date(ctx.now)):null;await ctx.manager.getRepository(Character).save(c);if(!enabled)await ctx.manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE mode='auto' AND status IN ('offered','accepted') AND ("inviterId"=$1 OR "candidateId"=$1)`,[characterId]);});
@@ -353,6 +369,7 @@ export class PartyService {
       // Changes made through legacy world routes are reconciled at the same safe boundary.
       for(const m of [...ctx.members]){const c=ctx.characters.find(c=>c.id===m.characterId)!;if(c.currentMapId!==p.mapId)await this.remove(ctx,c.id,'map');}
       if(!ctx.party)return;
+      await this.syncMemberStances(ctx);
       for(const member of [...ctx.members]){const c=ctx.characters.find(c=>c.id===member.characterId)!;if(c.status==='grinding'&&!await this.battle.preparePartyFood(c,ctx.now,ctx.manager)){await this.moveCharacter(ctx,c,c.savedTownMapId??TOWN_MAP_ID);await this.remove(ctx,c.id,'hunger');}}
       if(!ctx.party)return;
       await this.shared.drain(ctx);

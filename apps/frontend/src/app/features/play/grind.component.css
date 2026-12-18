@@ -264,4 +264,4 @@
   box-shadow: inset 0 0 40px #e07a5f55;
 }
 
-.stance-owner { display: block; color: #d7bd97; margin: .25rem 0 .45rem; font-size: .75rem; }
+.stance-owner { display: block; color: #d7bd97; margin: .25rem 0 .45rem; font-size: .75rem; text-align: center; }

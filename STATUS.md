@@ -1,3 +1,12 @@
+### Party: postura do líder para todos, level no painel, dica Auto/Manual; espinhos do Needleback — 2026-12-18
+
+Branch `worktree-party-ui-round`. Sem migration, sem banco alterado, sem push nem deploy.
+
+- **Postura (bug):** a party luta na postura do líder (`SharedBattleService` lê a do líder), mas entrar num grupo (manual ou AutoParty) ou trocar de líder não copiava a postura para os membros. Em produção (consulta só leitura, 23:30 UTC) uma AutoParty tinha o líder em `hunting` e os dois membros em `gathering`: os membros viam Gathering enquanto lutavam direto. Agora `PartyService.syncMemberStances` copia a postura do líder para cada membro no intervalo seguro da party (`tickParty`, antes do próximo encontro) e avisa com `party:updated` (o snapshot do personagem sobe de `stateVersion`). Corrige também as parties já dessincronizadas. Teste `party-stance-follows-leader` (falhava antes).
+- **Painel de grupo:** level ao lado do nick (`level` agora vem no membro da party); dica ao passar o mouse/focar no selo AUTO/MANUAL (mesmo tooltip flutuante das posturas) explicando a diferença; "O líder do grupo controla sua postura e viagem." centralizado.
+- **Needleback Stalker:** os espinhos flutuavam ~0,2 m acima das costas. A base agora fica no nível dos ossos da coluna (dentro da pele) e as fileiras/pares estão um pouco mais espaçados (`z` ±0,15, `spread` 0,09). GLB regerado com `tools/monster-assets/build.mjs needlebackstalker`; conferido em fotos do `preview/shoot.mjs` (lado, 3/4 e três quadros do ataque): presos às costas o tempo todo.
+- **Validação (rodada em 2026-12-18):** shared + API compilados; `party-stance-follows-leader` passa; demais `party-*.test.js` não-integração passam, exceto `party-reward-cutover` (pré-existente). Front: `party-panel`, `party-rendering`, `grind*` 15/15; `monster-model` + `arena-runtime` (Chrome com WebGL) 16/16; `tsc` app e spec limpos. `scripts/validate-monster-catalog.js` falha em `map_green_grounds_0 mapLength` (catálogo de mapas, não tocado aqui).
+
 ### Arena: nome sobre a cabeça inteiro, sem "…" — 2026-12-18
 
 Branch `worktree-fix-arena-nameplates`. Só CSS do frontend; sem push nem deploy.

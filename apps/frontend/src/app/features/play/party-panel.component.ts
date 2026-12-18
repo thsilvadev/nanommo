@@ -1,5 +1,6 @@
 import { CombatTimersComponent } from './combat-timers.component';
 import { CombatTimersService } from './combat-timers.service';
+import { TooltipPositionDirective } from './tooltip-position.directive';
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { CharacterStore } from '../../core/game.store';
@@ -12,7 +13,7 @@ import { CharacterFaceService } from './arena/character-face.service';
 import { PartyFaceService } from './arena/party-face.service';
 
 @Component({
-  selector: 'app-party-panel', standalone: true, imports: [CommonModule, CharacterSummary, CombatTimersComponent],
+  selector: 'app-party-panel', standalone: true, imports: [CommonModule, CharacterSummary, CombatTimersComponent, TooltipPositionDirective],
   templateUrl: './party-panel.component.html', styleUrl: './party-panel.component.css',
 })
 export class PartyPanelComponent {
