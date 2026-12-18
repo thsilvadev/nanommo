@@ -3,10 +3,12 @@ const assert = require('node:assert/strict');
 const { NotFoundException } = require('@nestjs/common');
 const { AdminGuard } = require('../dist/apps/api/src/modules/admin/admin.guard');
 
-function ctx(user, path = '/admin/overview') {
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const bearer = (type) => `Bearer ${b64({ alg: 'HS256' })}.${b64({ userId: 'x', type })}.sig`;
+function ctx(user, path = '/admin/overview', type = 'access') {
   const headers = {};
   const res = { setHeader: (k, v) => { headers[k.toLowerCase()] = v; } };
-  const req = { user, originalUrl: path, ip: '1.2.3.4' };
+  const req = { user, originalUrl: path, ip: '1.2.3.4', method: 'GET', headers: { authorization: bearer(type) } };
   return { headers, context: { switchToHttp: () => ({ getRequest: () => req, getResponse: () => res }) } };
 }
 function guard(isGm, jwtOk = true) {
@@ -48,6 +50,12 @@ function guard(isGm, jwtOk = true) {
   const anon = ctx({ userId: 'gm-1' });
   await assert.rejects(noJwt.canActivate(anon.context), NotFoundException);
   assert.match(noJwtLines.at(-1)[1], /\[admin\] access denied user - .*unauthenticated/);
+
+  // A refresh token (7 days) must not open /admin even though passport accepts it.
+  await assert.rejects(g.canActivate(ctx({ userId: 'gm-1' }, '/admin/overview', 'refresh').context), NotFoundException);
+  // The 404 body matches Nest's unknown-route 404, so the route can't be told apart.
+  const e = await g.canActivate(ctx({ userId: 'p-1' }).context).catch((x) => x);
+  assert.deepEqual(e.getResponse(), { message: 'Cannot GET /admin/overview', error: 'Not Found', statusCode: 404 });
 
   const { g: broken } = guard(() => { throw new Error('db down'); });
   await assert.rejects(broken.canActivate(ctx({ userId: 'gm-1' }).context), NotFoundException);
