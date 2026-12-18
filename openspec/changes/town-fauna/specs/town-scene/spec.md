@@ -34,13 +34,17 @@ Fleeing, following and the choice of whom to follow MUST consider online charact
 - **WHEN** the character the dog follows goes offline
 - **THEN** on its next decision the dog stops following them
 
-### Requirement: Animals are not clickable
+### Requirement: Only the monkey is clickable
 
-Clicking a Town animal MUST do nothing: it MUST NOT select, target or walk to it, and MUST NOT block a click on what is behind it.
+Clicking a Town animal other than a monkey MUST do nothing: it MUST NOT select, target or walk to it, and MUST NOT block a click on what is behind it. Clicking a monkey MUST send `town:faunaClick` with its id and MUST NOT move the character. The server MUST accept a click only from an online character in the monkey's Town, at most once per character every 2 s, and MUST answer ignored clicks silently. Clicks taken by any API instance MUST reach the Town's owner; two clicks before its next decision MUST produce one reaction.
 
 #### Scenario: Clicking the chicken
 - **WHEN** a player clicks the chicken
 - **THEN** nothing is selected and no request is sent
+
+#### Scenario: Two players click the monkey at once
+- **WHEN** two players click Aramaia's monkey within the same half second
+- **THEN** every player sees it flee once
 
 ### Requirement: Sierra's chicken
 
@@ -61,3 +65,28 @@ The Outpost's dog MUST follow the online character carrying the most `mat_meat`,
 #### Scenario: Carrying meat
 - **WHEN** an online character in the Outpost carries more `mat_meat` than anyone else online there
 - **THEN** every player sees the dog following that character
+
+### Requirement: Caelum's cat
+
+Caelum's cat MUST wander around the fountain plaza. When an online character in Caelum carries the most `mat_milk`, each of the cat's decisions MAY start following them (30% chance) for 30-90 s; after a follow it MUST ignore them for 60-180 s. When the carrier no longer holds the most milk or goes offline, it MUST stop following on its next decision. It MAY meow, at most once every 20 s.
+
+#### Scenario: Carrying milk
+- **WHEN** a player carries milk in Caelum for a few minutes
+- **THEN** every player sees the cat follow them for a while and then lose interest
+
+### Requirement: Kwaiouá's macaw pair
+
+Kwaiouá's macaws MUST be drawn as two birds sharing one server leg. They MUST perch on tree crowns for 8-25 s and fly to another crown, screaming on take-off now and then. On a perch decision there MUST be a 2% chance they fly off and hide for 1-4 hours; the deadline MUST be absolute, so they stay hidden while the Town is empty and come back flying in from beyond the square only after it.
+
+#### Scenario: Back after hiding
+- **WHEN** the pair hid for 2 hours and nobody was in Kwaiouá meanwhile
+- **THEN** the next player to arrive after the 2 hours sees them fly in from outside the Town
+
+### Requirement: Aramaia's monkey
+
+Aramaia's monkey MUST roam and, on its own, climb columns (climbing outside the column and its cap) and sit on top, hide up a column for 3-8 s, ride a unicycle around the Town at 4 m/s, and follow a random online player for 20-40 s, re-aiming at their current position each decision and poking them within 1.2 m. A click while it is on the ground MUST make it scream, run to the nearest column and climb it, at most once every 5 s; a click while it is on or climbing a column MUST change nothing.
+
+#### Scenario: Clicking the monkey
+- **WHEN** a player clicks the monkey while it walks on the ground
+- **THEN** every player hears it scream and sees it run to a column and climb it
+

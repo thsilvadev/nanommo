@@ -1,3 +1,16 @@
+### Cidades vivas S12: gato de Caelum, araras de Kwaiouá, macaco de Aramaia — 2026-12-18
+
+Branch `feat/cidades-vivas-fauna` (mesmo worktree de S11). Nada de migration, banco, push ou deploy: o estado continua só no Redis.
+
+- **Gato (Caelum):** passeia pela praça da fonte; quando alguém online carrega mais `mat_milk`, às vezes o segue por 30–90 s e depois o ignora por 60–180 s; mia.
+- **Araras (Kwaiouá):** um par (dois modelos, uma perna) voando entre seis copas de árvores gigantes, gritando ao decolar; de vez em quando somem por 1–4 h (prazo absoluto, valem com a cidade vazia).
+- **Macaco (Aramaia):** passeia, sobe colunas por fora e senta no capitel, se esconde lá em cima, anda de monociclo, segue um jogador e cutuca; **é o primeiro animal clicável**: clicar com ele no chão o faz gritar, correr e subir na coluna mais perto, para todos (1 clique aceito por personagem a cada 2 s, 1 fuga a cada 5 s).
+- **Arte e som:** modelos Sketchfab CC-BY (créditos em `assets/fauna/CREDITS.md`); miado CC0; gritos de arara e de macaco CC BY-SA 4.0, listados em `UNLICENSED_ASSETS_README.txt`. Os cortes de som foram escolhidos pelo envelope de volume em `sounds.mjs`, não de ouvido.
+- **Visto no harness das cidades** (`debug-logs/cidades-vivas/s12/`, não versionado): gato parado/andando/deitado, macaco parado/andando/monociclo/cutucando/subindo, araras nas copas. Ajustes feitos depois de olhar: monociclo menor (assento 0,5 m), poleiros das araras nas árvores gigantes (os das árvores comuns ficavam escondidos debaixo delas), macaco subindo por fora da coluna e do capitel.
+- **Desempenho:** `docs/validation/2026-12-town-perf.md` (seção S12): 60 fps nas três cidades, com e sem os animais.
+- **Validação (rodada em 2026-12-18):** `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`; `node scripts/validate-town-scenes.js`; `node apps/api/test/` `town-fauna-shared`, `town-fauna-brains`, `town-fauna-service`, `town-fauna-scenario`, `town-event-gateway`, `town-roster`, `town-scenes-catalog`, `town-caelum-layout`, `town-sierra-layout`, `town-decor-validate`, `town-building` → OK; `ng test` town-*, npc-* → todos SUCCESS; `tsc -p tsconfig.app.json` e `tsconfig.spec.json --noEmit` limpos; `openspec validate town-fauna --strict` válido.
+- **Não visto no jogo rodando:** sem Docker nesta máquina, o E2E com dois clientes foi trocado por `town-fauna-scenario.test.js` (catálogo real, duas instâncias da API num Redis falso, clique numa instância que não é a dona); continua pendente a tarefa 6 do OpenSpec.
+
 ### Cidades vivas S11: animais da cidade (galinha de Sierra, cachorro do Outpost) — 2026-12-18
 
 Branch `feat/cidades-vivas-fauna` (worktree `.claude/worktrees/cidades-vivas-fauna`). Nada de migration, banco, push ou deploy: o estado dos animais fica no Redis.

@@ -56,10 +56,22 @@ function faunaLegs(focus?: string, gait: TownFaunaGait = 'idle'): TownFaunaLeg[]
   faunaRev++;
   return (def?.fauna ?? []).map((a) => {
     const g: TownFaunaGait = a.id === focus ? gait : 'idle';
+    const base = { animalId: a.id, species: a.species, rev: faunaRev, sound: null, followId: null };
+    const p0 = a.perches?.[0];
+    // Macaws sit on their first perch (a tree crown) or fly from it to the second; a monkey climbing is halfway up its first column.
+    if (p0 && a.species === 'macaw') {
+      const p1 = a.perches![1] ?? p0;
+      return g === 'fly'
+        ? { ...base, from: { ...p0 }, to: { ...p1 }, startAt: clock - 4000, endAt: clock + 4000, gait: g }
+        : { ...base, from: { ...p0 }, to: { ...p0 }, startAt: clock - 1000, endAt: clock + 60_000, gait: g };
+    }
+    if (p0 && g === 'climb') {
+      return { ...base, from: { x: p0.x, z: p0.z + 0.97 }, to: { x: p0.x, z: p0.z + 0.95, y: p0.y }, startAt: clock - 2000, endAt: clock + 2000, gait: g };
+    }
     const moving = g !== 'idle' && g !== 'lie' && g !== 'hidden';
     const from = { x: a.home.x - (moving ? 1.5 : 0), z: a.home.z };
     const to = { x: a.home.x + (moving ? 1.5 : 0), z: a.home.z };
-    return { animalId: a.id, species: a.species, rev: faunaRev, from, to, startAt: clock - 1000, endAt: clock + 1000 + (moving ? 0 : 60_000), gait: g, sound: null, followId: null };
+    return { ...base, from, to, startAt: clock - 1000, endAt: clock + 1000 + (moving ? 0 : 60_000), gait: g };
   });
 }
 
@@ -115,8 +127,11 @@ function deckOver(x: number, z: number) {
   // Camera: top-down at a distance, or the close-up level 1.
   cam._level = null;
   if (animal) {
-    cam.centerOn(animal.home.x, animal.home.z);
-    cam._level = 0;
+    // Up high (a crown, a column): a wider view of where it is now; on the ground, the close-up.
+    const seen = (rt as any).faunaInspect(animal.id);
+    const high = seen && seen.position.y > 1;
+    cam.centerOn(high ? seen.position.x : animal.home.x, high ? seen.position.z : animal.home.z);
+    if (high) cam.goalDistance = seen.position.y > 9 ? 24 : 20; else cam._level = 0;
   } else if (name === 'close' || m?.[1].startsWith('close')) {
     cam.centerOn(self[0], self[1]);
     cam._level = m?.[2] ? Number(m[2]) : 1;

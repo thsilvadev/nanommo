@@ -206,6 +206,11 @@ const props = [
   ...[[-70, -62, 22], [-40, -80, 26], [-8, -92, 30], [26, -84, 24], [58, -66, 22], [-90, -40, 18], [86, -42, 18]].map(([sx, sy, scale]) => ({ kind: 'peak', ...W(sx, sy), scale })),
 ];
 
+// Town animals (cidades vivas §10.2): a cat around the fountain plaza, drawn to whoever carries the most milk.
+const fauna = [
+  { id: 'caelum_cat', species: 'cat', home: { ...W(0, 9), radius: 10 }, follows: { itemId: 'mat_milk' } },
+];
+
 const scenes = JSON.parse(fs.readFileSync(path.join(root, 'town_scenes.json'), 'utf8'));
 const index = scenes.towns.findIndex((t) => t.mapId === MAP_ID);
 const previous = scenes.towns[index];
@@ -231,6 +236,7 @@ scenes.towns[index] = {
     zones,
     props,
   },
+  fauna,
 };
 fs.writeFileSync(path.join(root, 'town_scenes.json'), `${JSON.stringify(scenes, null, 2)}\n`);
 console.log(`${MAP_ID}: ${obstacles.length} obstacles, ${pointsOfInterest.length} POIs, ${props.length} decor props`);

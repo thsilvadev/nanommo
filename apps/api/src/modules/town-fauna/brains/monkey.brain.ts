@@ -10,8 +10,10 @@ import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, 
  * is on the ground makes it scream, run to the nearest column and climb it,
  * at most once every 5 s; clicks while it is up a column are ignored.
  *
- * A column trip: walk to the free cell by it (F), to its foot on the face (G),
- * climb to its top rim (T), stay, climb down, walk back to F.
+ * A column trip: walk to the free cell by it (F), to its foot (G), climb up
+ * outside the column and its cap (columns taper from r and carry a cap of
+ * half-width 1.1·r) to the rim (R), step onto the cap (T), stay, step back to
+ * the rim, climb down, walk back to F. Perch `y` is the top of the cap.
  */
 export const MONKEY_UNICYCLE_SPEED = 4;
 export const MONKEY_FLEE_COOLDOWN_MS = 5000;
@@ -25,7 +27,7 @@ const REDECIDE_MS = 1000;
 const CHATTER_CHANCE = 0.2;
 const PILLAR_R = 0.8;
 /** Modes in which the monkey is up a column (or on its way up/down): clicks are ignored. */
-const UP_HIGH = new Set(['climbUp', 'top', 'hidden', 'topRest', 'climbDown']);
+const UP_HIGH = new Set(['climbUp', 'onTop', 'top', 'hidden', 'topRest', 'toEdge', 'climbDown']);
 
 /** What to do once up the column. */
 const THEN_SIT = 0;
@@ -42,7 +44,7 @@ export const monkeyBrain: FaunaBrain = (state, ctx) => {
     return flee(state, ctx, pos);
   }
   switch (state.mode) {
-    case 'flee': case 'toPerch': case 'toBase': case 'climbUp': case 'top': case 'hidden': case 'topRest': case 'climbDown': case 'leaveBase':
+    case 'flee': case 'toPerch': case 'toBase': case 'climbUp': case 'onTop': case 'top': case 'hidden': case 'topRest': case 'toEdge': case 'climbDown': case 'leaveBase':
       return column(state, ctx, pos);
     case 'follow':
       return follow(state, ctx, pos);
@@ -105,8 +107,9 @@ function flee(state: FaunaState, ctx: FaunaCtx, pos: Pt): FaunaState {
   return columnStep(fleeing, ctx, pos, true);
 }
 
+type High = { x: number; z: number; y: number };
 /** The points of a column trip for perch `i`. */
-function columnPoints(ctx: FaunaCtx, i: number): { f: Pt; g: Pt; top: { x: number; z: number; y: number }; down: Pt } {
+function columnPoints(ctx: FaunaCtx, i: number): { f: Pt; g: Pt; rim: High; top: High; down: Pt } {
   const p = ctx.animal.perches![i];
   const cell = ctx.nav.nearestReachable(p.x, p.z, ctx.def.spawn.x, ctx.def.spawn.z) ?? [p.x, p.z + PILLAR_R + 0.6];
   const f = { x: cell[0], z: cell[1] };
@@ -116,7 +119,8 @@ function columnPoints(ctx: FaunaCtx, i: number): { f: Pt; g: Pt; top: { x: numbe
   const pillar = ctx.def.obstacles.find(o => Math.abs(o.x - p.x) < 0.01 && Math.abs(o.z - p.z) < 0.01) as { r?: number } | undefined;
   const r = typeof pillar?.r === 'number' ? pillar.r : PILLAR_R;
   const at = (k: number) => ({ x: p.x + ux * k, z: p.z + uz * k });
-  return { f, g: at(r + 0.12), top: { ...at(r - 0.04), y: p.y }, down: at(r - 0.05) };
+  // Outside the base (r) and the cap (1.1·r); each climb steps 0.02 m inward first, so clients turn it to face the column.
+  return { f, g: at(r + 0.17), rim: { ...at(r + 0.15), y: p.y }, top: { ...at(Math.max(0, r - 0.35)), y: p.y }, down: at(r + 0.14) };
 }
 
 function column(state: FaunaState, ctx: FaunaCtx, pos: Pt): FaunaState {
@@ -149,14 +153,18 @@ function columnStep(state: FaunaState, ctx: FaunaCtx, pos: Pt, scream: boolean):
     }
     case 'toBase':
       return climbUp(state, ctx, pts);
-    case 'climbUp': {
+    case 'climbUp':
+      return as(withLeg(state, ctx, pts.top, 'walk', { from: pts.rim, ms: 700 }), 'onTop');
+    case 'onTop': {
       if (data.then === THEN_HIDE) return as(withLeg(state, ctx, pts.top, 'hidden', { from: pts.top, ms: between(ctx, 3000, 8000) }), 'hidden');
       return as(withLeg(state, ctx, pts.top, 'idle', { from: pts.top, ms: between(ctx, 5000, 15_000), sound: chatter(ctx), soundDelayMs: 1000 }), 'top');
     }
     case 'hidden':
       return as(withLeg(state, ctx, pts.top, 'idle', { from: pts.top, ms: between(ctx, 2000, 4000) }), 'topRest');
     case 'top': case 'topRest':
-      return as(withLeg(state, ctx, pts.down, 'climb', { from: pts.top, ms: (pts.top.y / CLIMB_SPEED) * 1000 + 200 }), 'climbDown');
+      return as(withLeg(state, ctx, pts.rim, 'walk', { from: pts.top, ms: 700 }), 'toEdge');
+    case 'toEdge':
+      return as(withLeg(state, ctx, pts.down, 'climb', { from: pts.rim, ms: (pts.rim.y / CLIMB_SPEED) * 1000 + 200 }), 'climbDown');
     case 'climbDown':
       return as(withLeg(state, ctx, pts.f, 'walk', { from: pts.down, speed: WALK_SPEED }), 'leaveBase');
     default: { // leaveBase
@@ -168,7 +176,7 @@ function columnStep(state: FaunaState, ctx: FaunaCtx, pos: Pt, scream: boolean):
 
 function climbUp(state: FaunaState, ctx: FaunaCtx, pts: ReturnType<typeof columnPoints>): FaunaState {
   // A short step onto the face (so it turns to the column), then straight up to the rim.
-  const next = withLeg(state, ctx, pts.top, 'climb', { from: pts.g, ms: (pts.top.y / CLIMB_SPEED) * 1000 + 200 });
+  const next = withLeg(state, ctx, pts.rim, 'climb', { from: pts.g, ms: (pts.rim.y / CLIMB_SPEED) * 1000 + 200 });
   return { ...next, mode: 'climbUp', until: next.leg!.endAt };
 }
 

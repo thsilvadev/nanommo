@@ -4,6 +4,9 @@
 // with a fake Redis/DB and a simulated clock, ticking every 500 ms like production.
 // Sierra: walk at the chicken → it runs; keep cornering it → it flies into the coop; 2 min later it comes out.
 // Outpost: the meat holder is followed; meat gone → no follow; holder offline → no follow.
+// S12 — Caelum: the milk carrier is sometimes followed, then ignored a while. Kwaiouá: the macaw pair flies
+// tree to tree. Aramaia: the monkey climbs columns; a click from one player makes it flee and climb, published
+// once for everyone (two API instances).
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const root = path.join(__dirname, '../../..');
@@ -30,7 +33,13 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const roster = Object.create(TownRosterService.prototype);
   Object.assign(roster, { redis, navs: new Map(), lastMoveAt: new Map(), dataService });
   let meatHolder = null;
-  const dataSource = { query: async (_sql, [, ids]) => (meatHolder && ids.includes(meatHolder) ? [{ characterId: meatHolder }] : []) };
+  let milkHolder = null;
+  const dataSource = { query: async (_sql, [item, ids]) => {
+    const h = item === 'mat_milk' ? milkHolder : meatHolder;
+    return h && ids.includes(h) ? [{ characterId: h }] : [];
+  } };
+  const characters = {};
+  Object.assign(roster, { characterRepo: { findOne: async ({ where }) => characters[where.id] ?? null } });
   const svc = new TownFaunaService(redis, dataService, roster, dataSource);
   // A second instance, as a second API: it must never double the legs.
   const other = new TownFaunaService(redis, dataService, roster, dataSource);
@@ -125,6 +134,78 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const count = redis.published.length;
   for (let i = 0; i < 10; i++) await tick('map_outpost');
   assert.equal(redis.published.length, count, 'nobody online: the animals wait');
+
+  // ---- S12: Caelum's cat ----------------------------------------------------
+  const caelum = scenes.map_emperial_capital_caelum;
+  const cat = caelum.fauna.find(a => a.id === 'caelum_cat');
+  assert.equal(cat.follows.itemId, 'mat_milk');
+  await redis.sadd('players:online', 'm1');
+  await standAt('map_emperial_capital_caelum', 'm1', cat.home.x + 3, cat.home.z);
+  milkHolder = 'm1';
+  for (let i = 0; i < 2 * 60 * 15; i++) await tick('map_emperial_capital_caelum');
+  const catLegs = legsOf('map_emperial_capital_caelum', 'caelum_cat');
+  const follows = catLegs.filter(l => l.followId === 'm1');
+  assert.ok(follows.length > 0, 'the milk carrier is followed at some point');
+  assert.ok(catLegs.some((l, i) => i > catLegs.indexOf(follows[0]) && !l.followId), 'and later ignored');
+  const caelumNav = new TownNav(caelum);
+  for (const l of catLegs) assert.ok(caelumNav.lineClear(l.from.x, l.from.z, l.to.x, l.to.z), 'the cat never crosses a wall');
+  await redis.srem('players:online', 'm1');
+
+  // ---- S12: Kwaiouá's macaws ------------------------------------------------
+  const taba = scenes.map_kwaioua_taba;
+  const macaws = taba.fauna.find(a => a.id === 'taba_macaws');
+  assert.equal(macaws.pair, true);
+  assert.equal(macaws.perches.length, 6, 'one perch per documented tree');
+  await redis.sadd('players:online', 'k1');
+  await standAt('map_kwaioua_taba', 'k1', taba.spawn.x, taba.spawn.z);
+  for (let i = 0; i < 2 * 60 * 5; i++) await tick('map_kwaioua_taba');
+  const birdLegs = legsOf('map_kwaioua_taba', 'taba_macaws');
+  assert.ok(birdLegs.filter(l => l.gait === 'fly').length >= 3, 'the pair flies between the trees');
+  for (const l of birdLegs.filter(l => l.gait === 'idle')) {
+    assert.ok(macaws.perches.some(p => p.x === l.to.x && p.z === l.to.z && p.y === l.to.y), 'perched on a crown');
+  }
+  await redis.srem('players:online', 'k1');
+
+  // ---- S12: Aramaia's monkey ------------------------------------------------
+  const aramaia = scenes.map_aramaia_city;
+  const monkey = aramaia.fauna.find(a => a.id === 'aramaia_monkey');
+  assert.ok(monkey.perches.length >= 3);
+  for (const id of ['a1', 'a2']) {
+    characters[id] = { id, name: id, currentMapId: 'map_aramaia_city', travelIntent: null, pendingMapTransition: null };
+    await redis.sadd('players:online', id);
+  }
+  await standAt('map_aramaia_city', 'a1', aramaia.spawn.x, aramaia.spawn.z);
+  await standAt('map_aramaia_city', 'a2', aramaia.spawn.x + 1, aramaia.spawn.z);
+  // Roam until it is on the ground and not mid-climb, then a1 clicks it (on the instance that does NOT own the town).
+  let clicked = false;
+  for (let i = 0; i < 2 * 60 * 10 && !clicked; i++) {
+    await tick('map_aramaia_city');
+    const last = legsOf('map_aramaia_city', 'aramaia_monkey').at(-1);
+    if (!last || last.gait === 'climb' || last.gait === 'hidden' || (poseNow(last).y ?? 0) > 0.01) continue;
+    const owner = redis.strings.get('town:fauna:lock:map_aramaia_city');
+    const notOwner = owner === svc.owner ? other : svc;
+    clicked = await notOwner.click('a1', 'aramaia_monkey');
+  }
+  assert.ok(clicked, 'a click on the monkey on the ground is accepted');
+  const monkeyBefore = legsOf('map_aramaia_city', 'aramaia_monkey').length;
+  await tick('map_aramaia_city');
+  const fleeLeg = legsOf('map_aramaia_city', 'aramaia_monkey')[monkeyBefore];
+  assert.equal(fleeLeg.gait, 'run', 'it flees');
+  assert.equal(fleeLeg.sound.kind, 'monkey_scream', 'screaming');
+  assert.equal(legsOf('map_aramaia_city', 'aramaia_monkey').length, monkeyBefore + 1, 'one leg for everyone (published once)');
+  let climbed = null;
+  for (let i = 0; i < 2 * 30 && !climbed; i++) {
+    await tick('map_aramaia_city');
+    climbed = legsOf('map_aramaia_city', 'aramaia_monkey').slice(monkeyBefore).find(l => l.gait === 'climb' && l.to.y > 0);
+  }
+  assert.ok(climbed, 'and climbs a column');
+  assert.ok(monkey.perches.some(p => Math.hypot(p.x - climbed.to.x, p.z - climbed.to.z) < 1 && p.y === climbed.to.y), 'to its top');
+  // Up there, clicks are ignored by the monkey (the server may accept the click, but nothing changes).
+  const upCount = legsOf('map_aramaia_city', 'aramaia_monkey').length;
+  clock.t += 2500;
+  await svc.click('a2', 'aramaia_monkey');
+  await tick('map_aramaia_city');
+  assert.ok(legsOf('map_aramaia_city', 'aramaia_monkey').slice(upCount).every(l => l.sound?.kind !== 'monkey_scream'), 'no flee from up the column');
 
   console.log('town-fauna-scenario: OK');
 })().catch(err => { console.error(err); process.exit(1); });

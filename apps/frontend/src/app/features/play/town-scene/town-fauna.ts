@@ -44,8 +44,8 @@ const SOUND_LEVEL: Record<string, number> = {
 export const FAUNA_PAIR_OFFSET = new THREE.Vector3(0.9, 0.3, 0.6);
 const PAIR_PHASE = 0.25;
 /** The monkey's unicycle: wheel radius and the seat height it stands on. */
-const WHEEL_R = 0.2;
-const SEAT_Y = 0.62;
+const WHEEL_R = 0.17;
+const SEAT_Y = 0.5;
 
 /** Clip and playback speed per gait (missing clips fall back to walk, then idle). */
 const GAIT_CLIPS: Record<TownFaunaSpecies, Partial<Record<TownFaunaGait, [string, number]>>> = {

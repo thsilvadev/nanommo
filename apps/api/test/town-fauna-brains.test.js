@@ -297,8 +297,24 @@ function runMonkey(state, t0, ms, playersAt = () => [], stop = () => false) {
   const { legs } = runMonkey(initialFaunaState(), T0, 20 * 60_000);
   const gaits = new Set(legs.map(l => l.gait));
   for (const g of ['walk', 'climb', 'hidden', 'unicycle']) assert.ok(gaits.has(g), `the monkey ${g}s (${[...gaits]})`);
-  for (const l of legs.filter(l => l.gait === 'climb' && (l.to.y ?? 0) > 0)) {
-    assert.ok(monkey.perches.some(p => Math.hypot(p.x - l.to.x, p.z - l.to.z) < 0.8 && p.y === l.to.y), 'climbs end on a column top');
+  // Columns taper from r and carry a wider cap (half-width 1.1·r): it climbs OUTSIDE both (r..r+0.2 from the axis),
+  // then steps onto the cap (a walk at the perch height, within r of the axis), and back to the edge before climbing down.
+  const axis = (l) => monkey.perches.find(p => Math.hypot(p.x - l.to.x, p.z - l.to.z) < 1.2);
+  const ups = legs.filter(l => l.gait === 'climb' && (l.to.y ?? 0) > 0);
+  assert.ok(ups.length > 0);
+  for (const l of ups) {
+    const p = axis(l);
+    const d = Math.hypot(p.x - l.to.x, p.z - l.to.z);
+    assert.ok(d > 0.8 * 1.1 && d < 0.8 + 0.2, `climbs outside the column and its cap (${d.toFixed(2)} m from the axis)`);
+    assert.equal(l.to.y, p.y, 'up to the perch height');
+    const df = Math.hypot(p.x - l.from.x, p.z - l.from.z);
+    assert.ok(df > 0.8, `starts outside the column base (${df.toFixed(2)} m)`);
+  }
+  const onCap = legs.filter(l => l.gait === 'walk' && (l.to.y ?? 0) > 0 && (l.from.y ?? 0) > 0);
+  assert.ok(onCap.some(l => Math.hypot(axis(l).x - l.to.x, axis(l).z - l.to.z) < 0.8), 'steps onto the cap');
+  for (const l of legs.filter(l => l.gait === 'climb' && (l.to.y ?? 0) === 0)) {
+    const p = monkey.perches.find(q => Math.hypot(q.x - l.from.x, q.z - l.from.z) < 1.2);
+    assert.ok(Math.hypot(p.x - l.from.x, p.z - l.from.z) > 0.88, 'climbs down from the edge, outside the cap');
   }
   for (const l of legs.filter(l => l.gait === 'unicycle')) {
     const ms = l.endAt - l.startAt;

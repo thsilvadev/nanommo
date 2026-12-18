@@ -234,3 +234,20 @@ em casa e com `--no-fauna` (base), na mesma sessão. Duas rodadas na Sierra.
 
 A galinha custa 7 calls (as 7 malhas do modelo) e ~0,7k triângulos; o cachorro, 5 calls e ~0,9k. O tick fica ~0,1–0,2 ms
 mais caro (mixer + pose). Desprezível perto do orçamento.
+
+## Gato, araras e macaco (S12, 2026-12-18)
+
+Mesmo harness (`shoot-town.mjs default --gpu --perf`, Intel UHD iGPU, 1600×900, sem personagens), com os animais e com
+`--no-fauna`, na mesma sessão (uma rodada).
+
+| Cidade | Animais | fps | cpu ms | render ms | calls | tris | sombra calls / tris |
+|---|---|---|---|---|---|---|---|
+| Caelum | gato | 60,0 | 2,65 | 2,39 | 139 | 223,6k | 262 / 70,1k |
+| Caelum | nenhum | 59,9 | 2,48 | 2,28 | 131 | 217,2k | 254 / 63,7k |
+| Kwaiouá | par de araras | 59,8 | 2,31 | 2,07 | 130 | 494,3k | 115 / 91,6k |
+| Kwaiouá | nenhum | 60,0 | 2,08 | 1,87 | 126 | 489,8k | 113 / 89,3k |
+| Aramaia | macaco | 60,0 | 2,17 | 1,92 | 122 | 132,1k | 128 / 75,6k |
+| Aramaia | nenhum | 59,9 | 2,18 | 1,95 | 121 | 120,6k | 127 / 64,2k |
+
+O gato custa 8 calls (malhas do modelo) e ~6k triângulos; o par de araras 4 calls (2 modelos) e ~2,3k; o macaco 1 call
+e ~11,5k triângulos (o modelo mais pesado; o monociclo só existe nos trechos de monociclo). fps igual em todas.

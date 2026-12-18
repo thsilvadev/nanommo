@@ -1,3 +1,10 @@
+## Animais clicáveis só por intenção ao dono da cidade; araras em par numa perna — 2026-12-18
+
+- **Contexto:** S12 trouxe o gato de Caelum, o par de araras de Kwaiouá e o macaco de Aramaia, o primeiro animal clicável.
+- **Decisão:** o clique é só uma intenção (`town:faunaClick` → `{accepted}`), filtrada por personagem (1 a cada 2 s, online na cidade, só macaco) e guardada no Redis `town:fauna:clicks:<mapId>`; quem tem o lock da cidade a consome no próximo tick e o cérebro decide (fugir só no chão, 1 vez a cada 5 s). O par de araras é um animal no catálogo e no servidor (uma perna), desenhado como dois modelos no cliente.
+- **Por quê:** mantém a autoridade e o determinismo do motor de S11 (um dono por cidade, cérebros puros) com várias instâncias; um par em uma perna não dobra o tráfego nem cria sincronia entre dois cérebros.
+- **Custo:** o macaco reage no tick seguinte (até ~500 ms); as duas araras sempre voam juntas.
+
 ## PIX donations settle only from a Mercado Pago re-fetch — 2026-12-17
 
 - Soul Tokens can now be bought with PIX (R$ 1 = 1,000 ST, bonus on bigger packages from `@nanommo/shared`). The only credit path is `settlePixPayment` (`modules/payments/pix-settlement.ts`): it runs after the server re-fetches `GET /v1/payments/{id}` from Mercado Pago, whatever triggered it (webhook, status poll, 5-minute sweep). The webhook body and the client never decide an outcome; the signature check (`MERCADOPAGO_WEBHOOK_SECRET`) only filters noise.
