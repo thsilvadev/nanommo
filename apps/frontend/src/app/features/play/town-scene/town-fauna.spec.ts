@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { faunaPoseAt, type TownFaunaLeg } from '@nanommo/shared';
-import { TownFauna, faunaSoundVolume, type FaunaAudio } from './town-fauna';
+import { FAUNA_SCALE, TownFauna, faunaSoundVolume, type FaunaAudio } from './town-fauna';
 
 const CLIPS: Record<string, string[]> = {
   chicken: ['idle', 'walk', 'peck', 'sit'],
@@ -181,7 +181,7 @@ describe('TownFauna', () => {
       expect(birds[0].x).toBeCloseTo(pose.x, 5);
       expect(birds[0].z).toBeCloseTo(pose.z, 5);
     }
-    const expected = Math.hypot(0.9, 0.3, 0.6);
+    const expected = Math.hypot(0.9, 0.3, 0.6) * FAUNA_SCALE;
     for (const g of gaps) expect(g).toBeCloseTo(expected, 4);
     pair.dispose();
   });
@@ -206,16 +206,32 @@ describe('TownFauna', () => {
     expect(fauna.inspect('mico')!.unicycle).toBeFalse();
   });
 
-  it('only the monkey has hit boxes (clicking it makes it flee); the others never catch a click', async () => {
+  it('the monkey and the chicken have hit boxes (a click makes them flee / dodge); the others never catch a click', async () => {
     fauna.setLegs([leg(), leg({ animalId: 'mico', species: 'monkey' }), leg({ animalId: 'tom', species: 'cat' })]);
     await fauna.whenLoaded();
     const targets = fauna.pickTargets();
-    expect(targets.length).toBe(1);
-    expect(targets[0].userData['faunaId']).toBe('mico');
+    expect(targets.map((t) => t.userData['faunaId']).sort()).toEqual(['hen', 'mico']);
     fauna.update(T + 3000, 16, { x: 0, z: 0 });
     fauna.setLegs([leg(), leg({ animalId: 'mico', species: 'monkey', gait: 'hidden', rev: 5 })]);
     fauna.update(T + 3100, 16, { x: 0, z: 0 });
-    expect(fauna.pickTargets().length).withContext('a hidden monkey cannot be clicked').toBe(0);
+    expect(fauna.pickTargets().map((t) => t.userData['faunaId'])).withContext('a hidden monkey cannot be clicked').toEqual(['hen']);
+  });
+
+  it('every animal is drawn at FAUNA_SCALE (1.8×), its hit box and unicycle with it', async () => {
+    expect(FAUNA_SCALE).toBe(1.8);
+    fauna.setLegs([leg(), leg({ animalId: 'mico', species: 'monkey', gait: 'unicycle' })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 500, 16, { x: 0, z: 0 });
+    for (const id of ['hen', 'mico']) {
+      const model = scene.getObjectByName(`fauna:${id}`)!;
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model.children.find((c) => c.type === 'Group' && c.name !== 'unicycle')!);
+      expect(box.max.x - box.min.x).withContext(id).toBeCloseTo(0.3 * FAUNA_SCALE, 3);
+    }
+    const hit = fauna.pickTargets().find((t) => t.userData['faunaId'] === 'mico')!;
+    const hitBox = new THREE.Box3().setFromObject(hit);
+    expect(hitBox.max.y - hitBox.min.y).toBeCloseTo(0.85 * FAUNA_SCALE, 3);
+    expect(scene.getObjectByName('unicycle')!.getWorldScale(new THREE.Vector3()).y).toBeCloseTo(FAUNA_SCALE, 5);
   });
 
   it('animals are never pick targets', async () => {

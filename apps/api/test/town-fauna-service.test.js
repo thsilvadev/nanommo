@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '../../..');
 const { createFakeRedis } = require('./helpers/fake-redis');
 const { TownRosterService } = require('../dist/apps/api/src/modules/presence/town-roster.service');
-const { TownFaunaService, FAUNA_LOCK_PX } = require('../dist/apps/api/src/modules/town-fauna/town-fauna.service');
+const { TownFaunaService, FAUNA_LOCK_PX, FAUNA_CLICK_GAP_MS } = require('../dist/apps/api/src/modules/town-fauna/town-fauna.service');
 const { FaunaHolders, topHolderSql, FAUNA_HOLDER_TTL_MS } = require('../dist/apps/api/src/modules/town-fauna/fauna-holders');
 
 const towns = require(path.join(root, 'town_scenes.json')).towns;
@@ -69,7 +69,7 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   assert.equal(faunaEvents(redis).length, 0);
   assert.equal(redis.strings.has('town:fauna:lock:map_town'), false, 'no lock without online characters');
 
-  // One online player 2 m from the chicken: a `town:fauna` run leg.
+  // One online player 2 m from the chicken: a `town:fauna` leg (a stroll: walking by no longer scares it).
   await redis.sadd('players:online', 'p1');
   const poses = (await roster.onlinePoses('map_town', clock.t)).players;
   assert.deepEqual(poses.map(p => p.id), ['p1']);
@@ -81,7 +81,7 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   assert.equal(events[0].payload.kind, 'town');
   assert.equal(events[0].payload.mapId, 'map_town');
   assert.equal(events[0].payload.leg.animalId, 'sierra_chicken');
-  assert.equal(events[0].payload.leg.gait, 'run');
+  assert.equal(events[0].payload.leg.gait, 'walk');
   assert.equal(redis.strings.get('town:fauna:lock:map_town'), a.owner);
   // The state is stored and the snapshot gives the current leg.
   const snap = await b.snapshot('map_town');
@@ -144,7 +144,7 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   assert.doesNotMatch(sql, /warehouse/);
   assert.match(sql, /ORDER BY q DESC, "characterId" ASC LIMIT 1/);
 
-  // S12: `town:faunaClick` — only the monkey, only from its town, one accepted click per character per 2 s,
+  // S12: `town:faunaClick` — the monkey and the chicken, only from their town, one accepted click per character per 1 s,
   // and two clicks before a tick make ONE flee (applied by the lock owner on its next tick).
   {
     const at = (id, mapId) => { characters[id] = { id, name: id, currentMapId: mapId, travelIntent: null, pendingMapTransition: null }; };
@@ -163,7 +163,7 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
     const before = faunaEvents(redis).length;
     assert.equal(await a.click('k1', 'aramaia_monkey'), true, 'a click on the monkey (on any instance) is accepted');
     assert.equal(await b.click('k2', 'aramaia_monkey'), true, 'a second character in the same tick too');
-    assert.equal(await a.click('k1', 'aramaia_monkey'), false, 'the same character again within 2 s: ignored');
+    assert.equal(await a.click('k1', 'aramaia_monkey'), false, 'the same character again within 1 s: ignored');
     clock.t += 500;
     await b.tickTown('map_aramaia_city', clock.t);
     const after = faunaEvents(redis).slice(before);
@@ -173,8 +173,15 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
     clock.t += 500;
     await b.tickTown('map_aramaia_city', clock.t);
     assert.ok(faunaEvents(redis).slice(before + 1).every(e => e.payload.leg.sound?.kind !== 'monkey_scream'), 'the clicks were used up: no second flee');
-    clock.t += 2000;
-    assert.equal(await a.click('k1', 'aramaia_monkey'), true, 'after 2 s the character may click again');
+    assert.equal(FAUNA_CLICK_GAP_MS, 1000);
+    clock.t += 1000;
+    assert.equal(await a.click('k1', 'aramaia_monkey'), true, 'after 1 s the character may click again');
+    // The chicken is clickable too (from Sierra).
+    at('s1', 'map_town');
+    await standAt(redis, 'map_town', 's1', HOME.x + 1, HOME.z);
+    await redis.sadd('players:online', 's1');
+    assert.equal(await a.click('s1', 'sierra_chicken'), true, 'a click on the chicken is accepted');
+    await redis.srem('players:online', 's1');
     for (const id of ['k1', 'k2', 'far']) await redis.srem('players:online', id);
   }
 

@@ -484,7 +484,7 @@ export class NanommoGateway
     }
   }
 
-  /** Clicking a town animal (only the monkey reacts; everyone sees it flee). Errors are logged, never thrown. */
+  /** Clicking a town animal (the monkey flees, the chicken dodges; everyone sees it). Errors are logged, never thrown. */
   @SubscribeMessage('town:faunaClick')
   async handleTownFaunaClick(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { animalId?: unknown }) {
     if (!client.characterId || typeof body?.animalId !== 'string') return { accepted: false };
@@ -493,6 +493,23 @@ export class NanommoGateway
     } catch (error) {
       this.logger.warn(`town:faunaClick failed for ${client.characterId}: ${error instanceof Error ? error.message : String(error)}`);
       return { accepted: false };
+    }
+  }
+
+  /**
+   * A town's animals right now (the client re-asks after arriving and every few
+   * seconds, so a missed `town:fauna` heals). The legs are public and cosmetic:
+   * any town may be asked; errors answer no legs.
+   */
+  @SubscribeMessage('town:faunaSync')
+  async handleTownFaunaSync(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { mapId?: unknown }) {
+    const none = { mapId: null, serverNow: Date.now(), legs: [] };
+    if (!client.characterId || typeof body?.mapId !== 'string') return none;
+    try {
+      return await this.townFauna.snapshot(body.mapId);
+    } catch (error) {
+      this.logger.warn(`town:faunaSync failed for ${client.characterId}: ${error instanceof Error ? error.message : String(error)}`);
+      return none;
     }
   }
 

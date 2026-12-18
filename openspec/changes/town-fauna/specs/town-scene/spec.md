@@ -8,7 +8,7 @@ Server-driven animals in Town scenes: every player sees the same animal in the s
 
 ### Requirement: Server-driven town animals
 
-A Town scene MAY declare animals (`fauna`). The server MUST decide every animal's movement and broadcast it as legs on the Town's socket room; clients MUST only draw them, posing each animal from its latest leg and the server clock. Each leg MUST carry a `rev` that grows with every new leg of that animal, and a client MUST ignore a leg older than the one it holds. A client joining a Town MUST receive every animal's current leg. The animals of a Town MUST only be decided while at least one character is online in it, by a single API instance at a time. Brains MUST be deterministic from their state and inputs (Mulberry32, never `Math.random()`). The catalogue validation MUST refuse duplicate animal ids, an unknown species, a home that is blocked or unreachable from the spawn, a pen inside the walkable square, a chicken without a pen and a followed item that is not in the item catalogue.
+A Town scene MAY declare animals (`fauna`). The server MUST decide every animal's movement and broadcast it as legs on the Town's socket room; clients MUST only draw them, posing each animal from its latest leg and the server clock. Each leg MUST carry a `rev` that grows with every new leg of that animal, and a client MUST ignore a leg older than the one it holds. A client joining a Town MUST receive every animal's current leg, MUST keep a leg for the Town it is arriving in that reaches it before its roster does, and MUST ask for the Town's legs again (`town:faunaSync`) shortly after arriving and every 15 s while there, so a missed leg heals on its own. Clients MUST draw every animal 1.8× the size of its model. The animals of a Town MUST only be decided while at least one character is online in it, by a single API instance at a time. Brains MUST be deterministic from their state and inputs (Mulberry32, never `Math.random()`). The catalogue validation MUST refuse duplicate animal ids, an unknown species, a home that is blocked or unreachable from the spawn, a pen inside the walkable square, a chicken without a pen and a followed item that is not in the item catalogue.
 
 #### Scenario: Two players see the same animal
 - **WHEN** two players are in Sierra at the same time
@@ -17,6 +17,10 @@ A Town scene MAY declare animals (`fauna`). The server MUST decide every animal'
 #### Scenario: Joining mid-leg
 - **WHEN** a player enters the Outpost while the dog is halfway through a walk
 - **THEN** the dog is drawn halfway through that walk, not at its home
+
+#### Scenario: Arriving while the animals wake up
+- **WHEN** a player arrives in a Town that was empty, and the animals' first new legs go out before the player's roster arrives
+- **THEN** the player still sees every animal moving, without reloading
 
 #### Scenario: Nobody online
 - **WHEN** no character is online in a Town
@@ -34,12 +38,12 @@ Fleeing, following and the choice of whom to follow MUST consider online charact
 - **WHEN** the character the dog follows goes offline
 - **THEN** on its next decision the dog stops following them
 
-### Requirement: Only the monkey is clickable
+### Requirement: Only the monkey and the chicken are clickable
 
-Clicking a Town animal other than a monkey MUST do nothing: it MUST NOT select, target or walk to it, and MUST NOT block a click on what is behind it. Clicking a monkey MUST send `town:faunaClick` with its id and MUST NOT move the character. The server MUST accept a click only from an online character in the monkey's Town, at most once per character every 2 s, and MUST answer ignored clicks silently. Clicks taken by any API instance MUST reach the Town's owner; two clicks before its next decision MUST produce one reaction.
+Clicking a Town animal other than a monkey or a chicken MUST do nothing: it MUST NOT select, target or walk to it, and MUST NOT block a click on what is behind it. Clicking a monkey or a chicken MUST send `town:faunaClick` with its id and MUST NOT move the character. The server MUST accept a click only from an online character in the animal's Town, at most once per character every 1 s, and MUST answer ignored clicks silently. Clicks taken by any API instance MUST reach the Town's owner; two clicks before its next decision MUST produce one reaction.
 
-#### Scenario: Clicking the chicken
-- **WHEN** a player clicks the chicken
+#### Scenario: Clicking the dog
+- **WHEN** a player clicks the Outpost's dog
 - **THEN** nothing is selected and no request is sent
 
 #### Scenario: Two players click the monkey at once
@@ -48,14 +52,18 @@ Clicking a Town animal other than a monkey MUST do nothing: it MUST NOT select, 
 
 ### Requirement: Sierra's chicken
 
-Sierra's chicken MUST flee any online character within 4 m, running 6–9 m along a clear line that takes it away from every character within 6 m. When it finds no such way, or has fled three times within 20 s, it MUST fly into its coop outside the walkable square, MUST ignore players while there, and MUST fly back to the walkable cell nearest the square's edge closest to the coop exactly 2 minutes after landing.
+Sierra's chicken MUST ignore players walking by. A click MUST make it dodge: squawk and run 1.5–2.5 m along a clear line away from the clicker (in place when there is none). The 10th dodge within 30 s MUST instead make it fly, unhurried (at most 3 m/s, 4–10 s), into its coop outside the walkable square; it MUST ignore clicks while flying and while in the coop, and MUST fly back (as slowly) to the walkable cell nearest the square's edge closest to the coop exactly 2 minutes after landing.
 
 #### Scenario: Walking at the chicken
 - **WHEN** a player walks up to the chicken
-- **THEN** it runs away from them
+- **THEN** it keeps pecking
 
-#### Scenario: Cornered
-- **WHEN** players keep cornering the chicken
+#### Scenario: Clicking the chicken
+- **WHEN** a player clicks the chicken
+- **THEN** every player sees it squawk and dodge away from them
+
+#### Scenario: Ten dodges
+- **WHEN** players make the chicken dodge 10 times within 30 s
 - **THEN** it flies into the coop, stays there for 2 minutes and then flies back into the Town
 
 ### Requirement: The Outpost's dog
@@ -68,19 +76,19 @@ The Outpost's dog MUST follow the online character carrying the most `mat_meat`,
 
 ### Requirement: Caelum's cat
 
-Caelum's cat MUST wander around the fountain plaza. When an online character in Caelum carries the most `mat_milk`, each of the cat's decisions MAY start following them (30% chance) for 30-90 s; after a follow it MUST ignore them for 60-180 s. When the carrier no longer holds the most milk or goes offline, it MUST stop following on its next decision. It MAY meow, at most once every 20 s.
+Caelum's cat MUST wander around the fountain plaza. When an online character in Caelum carries the most `mat_milk`, each of the cat's decisions MAY start following them (60% chance) for 30-90 s; after a follow it MUST ignore them for only 15-30 s, and with a carrier around it MUST NOT nap for long. When the carrier no longer holds the most milk or goes offline, it MUST stop following on its next decision. It MAY meow, at most once every 20 s.
 
 #### Scenario: Carrying milk
 - **WHEN** a player carries milk in Caelum for a few minutes
-- **THEN** every player sees the cat follow them for a while and then lose interest
+- **THEN** every player sees the cat follow them most of the time, losing interest only briefly
 
 ### Requirement: Kwaiouá's macaw pair
 
-Kwaiouá's macaws MUST be drawn as two birds sharing one server leg. They MUST perch on tree crowns for 8-25 s and fly to another crown, screaming on take-off now and then. On a perch decision there MUST be a 2% chance they fly off and hide for 1-4 hours; the deadline MUST be absolute, so they stay hidden while the Town is empty and come back flying in from beyond the square only after it.
+Kwaiouá's macaws MUST be drawn as two birds sharing one server leg. They MUST perch on tree crowns for 8-25 s and fly together to another crown, screaming on take-off now and then. They MUST never leave the Town: a pair stored as hidden or leaving MUST fly back in from beyond the square on its next decision.
 
-#### Scenario: Back after hiding
-- **WHEN** the pair hid for 2 hours and nobody was in Kwaiouá meanwhile
-- **THEN** the next player to arrive after the 2 hours sees them fly in from outside the Town
+#### Scenario: Always there
+- **WHEN** a player arrives in Kwaiouá at any time
+- **THEN** they see the pair on a crown or flying between crowns
 
 ### Requirement: Aramaia's monkey
 

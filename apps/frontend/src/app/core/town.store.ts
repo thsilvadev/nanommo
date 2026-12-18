@@ -12,6 +12,14 @@ export interface TownVaseEvent { eventKey: string; startsAt: number; endsAt: num
 /** What the event music needs: which event (a new one restarts it), when it began and the server time now. */
 export interface TownEventMusic { key: string; startsAt: number; now: number }
 
+/**
+ * Town animals are re-fetched (`town:faunaSync`) this long after arriving in a
+ * town (the server's first tick after a quiet spell lands then) and every
+ * FAUNA_RESYNC_EVERY_MS while there: a missed `town:fauna` heals on its own.
+ */
+export const FAUNA_RESYNC_FIRST_MS = 1500;
+export const FAUNA_RESYNC_EVERY_MS = 15_000;
+
 /** Event start; a payload from an older server has none (the music then starts from the top). */
 const eventStart = (e: { startsAt?: number; endsAt: number }): number => (Number.isFinite(e.startsAt) ? Number(e.startsAt) : Date.now());
 
@@ -62,6 +70,9 @@ export class TownStore {
   /** Town animals: each one's latest leg (highest rev), decided by the server; the scene poses them with faunaPoseAt. */
   private readonly _fauna = signal<TownFaunaLeg[]>([]);
   readonly fauna = this._fauna.asReadonly();
+  /** Legs for a town I am not (yet) in, kept until its roster lands: arriving, its first tick may beat my roster sync. */
+  private pendingFauna: { mapId: string; legs: TownFaunaLeg[] } | null = null;
+  private faunaResyncTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly _vaseEvent = signal<TownVaseEvent | null>(null);
   readonly vaseEvent = this._vaseEvent.asReadonly();
   private readonly breaks = new Subject<TownEventVaseBroken>();
@@ -110,7 +121,11 @@ export class TownStore {
         if (d?.mapId && d.mapId === this._mapId()) this.setVaseEvent({ eventKey: d.eventKey, startsAt: eventStart(d), endsAt: d.endsAt, vases: d.vases ?? [] });
       }),
       this.socket.on<{ mapId: string; leg: TownFaunaLeg }>('town:fauna').subscribe(d => {
-        if (d?.leg && d.mapId === this._mapId()) this.mergeFauna([d.leg]);
+        if (!d?.leg || !d.mapId) return;
+        if (d.mapId === this._mapId()) { this.mergeFauna([d.leg]); return; }
+        // Not my town yet (or any more): keep the newest legs of one other town, in case I am arriving there.
+        if (this.pendingFauna?.mapId !== d.mapId) this.pendingFauna = { mapId: d.mapId, legs: [] };
+        this.pendingFauna.legs = [...this.pendingFauna.legs.filter(l => l.animalId !== d.leg.animalId), d.leg].slice(-32);
       }),
       this.socket.on<{ mapId: string; legs: TownFaunaLeg[] }>('town:fauna:snapshot').subscribe(d => {
         if (d?.mapId && d.mapId === this._mapId() && Array.isArray(d.legs)) this.mergeFauna(d.legs);
@@ -152,6 +167,8 @@ export class TownStore {
     this.mapWatch?.destroy();
     this.mapWatch = null;
     this.syncSequence++;
+    this.stopFaunaResync();
+    this.pendingFauna = null;
     this._mapId.set(null);
     this._entries.set([]);
     this._selectedCharacterId.set(null);
@@ -295,11 +312,34 @@ export class TownStore {
     if (townChanged) { this._selectedCharacterId.set(null); this._fauna.set([]); }
     this._mapId.set(snapshot.mapId ?? null);
     if (snapshot.mapId && Array.isArray(snapshot.fauna)) this.mergeFauna(snapshot.fauna);
+    if (snapshot.mapId && this.pendingFauna?.mapId === snapshot.mapId) this.mergeFauna(this.pendingFauna.legs);
+    if (snapshot.mapId) this.pendingFauna = null;
+    if (townChanged) this.scheduleFaunaResync(snapshot.mapId ? FAUNA_RESYNC_FIRST_MS : null);
     this._entries.set(Array.isArray(snapshot.entries) ? snapshot.entries : []);
     // Accept old pushed snapshots during rollout; new responses avoid Nest's reserved `event` key.
     const candidate = 'townEvent' in snapshot ? snapshot.townEvent : snapshot.event;
     const event = snapshot.mapId && candidate?.mapId === snapshot.mapId ? candidate : null;
     this.setVaseEvent(event ? { eventKey: event.eventKey, startsAt: eventStart(event), endsAt: event.endsAt, vases: event.vases ?? [] } : null);
+  }
+
+  /** Arms the next `town:faunaSync` (null: none, out of town). */
+  private scheduleFaunaResync(delayMs: number | null): void {
+    this.stopFaunaResync();
+    if (delayMs == null) return;
+    this.faunaResyncTimer = setTimeout(() => {
+      this.faunaResyncTimer = null;
+      const mapId = this._mapId();
+      if (!mapId) return;
+      void this.socket.emit<{ mapId: string; legs: TownFaunaLeg[] }>('town:faunaSync', { mapId })
+        .then(d => { if (d?.mapId && d.mapId === this._mapId() && Array.isArray(d.legs)) this.mergeFauna(d.legs); })
+        .catch(() => undefined);
+      this.scheduleFaunaResync(FAUNA_RESYNC_EVERY_MS);
+    }, delayMs);
+  }
+
+  private stopFaunaResync(): void {
+    if (this.faunaResyncTimer) clearTimeout(this.faunaResyncTimer);
+    this.faunaResyncTimer = null;
   }
 
   /** Keeps, per animal, the leg with the highest rev: a late or replayed older leg never rolls an animal back. */

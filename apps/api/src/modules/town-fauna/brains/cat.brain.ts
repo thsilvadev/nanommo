@@ -2,11 +2,13 @@ import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, 
 
 /**
  * Caelum's cat (cidades vivas §10.2): wanders around its home; when an online
- * character carries the most `follows.itemId` (milk), each decision has a 30%
+ * character carries the most `follows.itemId` (milk), each decision has a 60%
  * chance to follow them for 30-90 s, after which it "changes its mind" and
- * ignores them for 60-180 s. Meows now and then.
+ * ignores them for 15-30 s (a short sit, then pottering about). With a holder
+ * around it never naps for long. Meows now and then.
  */
-export const CAT_FOLLOW_CHANCE = 0.3;
+export const CAT_FOLLOW_CHANCE = 0.6;
+export const CAT_ALOOF_MS: [number, number] = [15_000, 30_000];
 const FOLLOW_GAP_M = 1.2;
 const REDECIDE_MS = 1000;
 const RUN_FROM_M = 6;
@@ -29,8 +31,8 @@ export const catBrain: FaunaBrain = (state, ctx) => {
     }
     if (now >= (data.followUntil ?? 0)) {
       // Changed its mind: sits down and ignores the holder for a while.
-      const next = withLeg(state, ctx, pos, 'lie', { ms: between(ctx, 6000, 15_000), sound: meow(ctx) });
-      return { ...next, mode: 'aloof', until: next.leg!.endAt, data: { ...next.data, aloofUntil: now + between(ctx, 60_000, 180_000) } };
+      const next = withLeg(state, ctx, pos, 'lie', { ms: between(ctx, 4000, 8000), sound: meow(ctx) });
+      return { ...next, mode: 'aloof', until: next.leg!.endAt, data: { ...next.data, aloofUntil: now + between(ctx, CAT_ALOOF_MS[0], CAT_ALOOF_MS[1]) } };
     }
     return follow(state, ctx, holder);
   }
@@ -42,7 +44,7 @@ export const catBrain: FaunaBrain = (state, ctx) => {
     const next = follow(started, ctx, holder, true);
     return next === started ? { ...started, until: now + 1000 } : next;
   }
-  return wander(current, ctx);
+  return wander(current, ctx, !!holder);
 };
 
 function meow(ctx: FaunaCtx): string | null {
@@ -75,16 +77,17 @@ function follow(state: FaunaState, ctx: FaunaCtx, holder: Player, fresh = false)
   return { ...next, until: 0 };
 }
 
-function wander(state: FaunaState, ctx: FaunaCtx): FaunaState {
+/** `eager`: a milk holder is around: short sits and short pauses, so the next follow decision comes soon. */
+function wander(state: FaunaState, ctx: FaunaCtx, eager = false): FaunaState {
   const { now } = ctx;
   const pos = faunaPos(state, ctx);
   const mode = state.mode === 'aloof' ? 'aloof' : 'wander';
   if (ctx.rng.chance(0.2)) {
-    const next = withLeg(state, ctx, pos, 'lie', { ms: between(ctx, 15_000, 40_000), sound: meow(ctx), soundDelayMs: 800 });
+    const next = withLeg(state, ctx, pos, 'lie', { ms: eager ? between(ctx, 3000, 6000) : between(ctx, 15_000, 40_000), sound: meow(ctx), soundDelayMs: 800 });
     return { ...next, mode, until: next.leg!.endAt };
   }
   const to = strollTarget(ctx, pos);
   if (!to) return { ...state, mode, until: now + 2000 };
   const next = withLeg(state, ctx, to, 'walk', { speed: WALK_SPEED, sound: meow(ctx), soundDelayMs: 300 });
-  return { ...next, mode, until: Math.max(next.leg!.endAt, now + between(ctx, 4000, 10_000)) };
+  return { ...next, mode, until: Math.max(next.leg!.endAt, now + (eager ? between(ctx, 1500, 4000) : between(ctx, 4000, 10_000))) };
 }

@@ -1,4 +1,4 @@
-import { TownFaunaGait } from '@nanommo/shared';
+import { TOWN_FAUNA_SCALE, TownFaunaGait } from '@nanommo/shared';
 import { between, dist, FaunaBrain, FaunaCtx, faunaPos, FaunaState, legRunning, Pt, strollTarget, withLeg } from './brain.types';
 
 /**
@@ -119,8 +119,10 @@ function columnPoints(ctx: FaunaCtx, i: number): { f: Pt; g: Pt; rim: High; top:
   const pillar = ctx.def.obstacles.find(o => Math.abs(o.x - p.x) < 0.01 && Math.abs(o.z - p.z) < 0.01) as { r?: number } | undefined;
   const r = typeof pillar?.r === 'number' ? pillar.r : PILLAR_R;
   const at = (k: number) => ({ x: p.x + ux * k, z: p.z + uz * k });
-  // Outside the base (r) and the cap (1.1·r); each climb steps 0.02 m inward first, so clients turn it to face the column.
-  return { f, g: at(r + 0.17), rim: { ...at(r + 0.15), y: p.y }, top: { ...at(Math.max(0, r - 0.35)), y: p.y }, down: at(r + 0.14) };
+  // Outside the base (r) and the cap (1.1·r), by a gap that grows with the drawn body (TOWN_FAUNA_SCALE);
+  // each climb steps a little inward first, so clients turn it to face the column.
+  const k = TOWN_FAUNA_SCALE;
+  return { f, g: at(r + 0.17 * k), rim: { ...at(r + 0.15 * k), y: p.y }, top: { ...at(Math.max(0, r - 0.35)), y: p.y }, down: at(r + 0.14 * k) };
 }
 
 function column(state: FaunaState, ctx: FaunaCtx, pos: Pt): FaunaState {

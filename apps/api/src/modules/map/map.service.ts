@@ -768,9 +768,15 @@ export class MapService {
     }
     if (result.kind === 'wait') { await this.enqueueTravelSchedule(characterId, result.intent, result.delayMs); return; }
     if ('cancelledBattleIds' in result && result.cancelledBattleIds?.length) await this.battleService.removeBattleQueueJobs(result.cancelledBattleIds);
-    if ('previousMapId' in result && result.previousMapId && result.currentMapId && result.previousMapId !== result.currentMapId) {
+    const mapChanged = 'previousMapId' in result && !!result.previousMapId && !!result.currentMapId && result.previousMapId !== result.currentMapId;
+    if (mapChanged) {
       try { await this.mapPresenceService.syncCharacter(characterId, result.previousMapId); }
       catch (error) { this.logger.warn(`Map presence sync failed during travel for ${characterId}: ${error instanceof Error ? error.message : String(error)}`); }
+    } else if (result.kind === 'finished' || result.kind === 'cancelled' || (result.kind === 'committed' && !result.continue)) {
+      // A trip that ends on the map it started from (the saved-town teleport asked inside that town):
+      // starting it left the town roster, and no map presence sync will bring the character back.
+      try { await this.townRoster.syncCharacter(characterId, null); }
+      catch (error) { this.logger.warn(`Town roster sync failed after travel for ${characterId}: ${error instanceof Error ? error.message : String(error)}`); }
     }
     if (result.kind === 'committed' && result.continue && result.intent) {
       await this.publishTravelSnapshot(characterId);
