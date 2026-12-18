@@ -6,6 +6,9 @@ const { TownNav, Mulberry32, faunaPoseAt } = require('../../../packages/shared/d
 const { chickenBrain, CHICKEN_PEN_MS, CHICKEN_FLY_SPEED } = require('../dist/apps/api/src/modules/town-fauna/brains/chicken.brain');
 const { dogBrain } = require('../dist/apps/api/src/modules/town-fauna/brains/dog.brain');
 const { initialFaunaState } = require('../dist/apps/api/src/modules/town-fauna/brains/brain.types');
+const { catBrain } = require('../dist/apps/api/src/modules/town-fauna/brains/cat.brain');
+const { macawBrain, MACAW_OUTSKIRTS_M } = require('../dist/apps/api/src/modules/town-fauna/brains/macaw.brain');
+const { monkeyBrain, MONKEY_UNICYCLE_SPEED, MONKEY_FLEE_COOLDOWN_MS } = require('../dist/apps/api/src/modules/town-fauna/brains/monkey.brain');
 
 function makeDef(obstacles = []) {
   return {
@@ -173,6 +176,196 @@ const T0 = 1_000_000;
   const c1 = run(chickenBrain, open, openNav, chicken, initialFaunaState(), T0, 60_000, (t, p) => (t % 10_000 < 500 ? [{ id: 'p', x: p.x + 2, z: p.z }] : []));
   const c2 = run(chickenBrain, open, openNav, chicken, initialFaunaState(), T0, 60_000, (t, p) => (t % 10_000 < 500 ? [{ id: 'p', x: p.x + 2, z: p.z }] : []));
   assert.deepEqual(c1, c2);
+}
+
+// --- S12: cat ----------------------------------------------------------------
+const cat = { id: 'cat', species: 'cat', home: { x: 20, z: 20, radius: 8 }, follows: { itemId: 'mat_milk' } };
+{
+  // Nobody carries milk: it wanders around home and never follows anyone.
+  const p = { id: 'p1', x: 24, z: 20 };
+  const { legs } = run(catBrain, open, openNav, cat, initialFaunaState(), T0, 600_000, () => [p], () => null);
+  assert.ok(legs.length >= 20, `the cat wanders (${legs.length} legs)`);
+  assert.ok(legs.every(l => !l.followId), 'no follow without a holder');
+  const sounds = legs.filter(l => l.sound).map(l => l.sound.at);
+  assert.ok(sounds.length > 0 && legs.filter(l => l.sound).every(l => l.sound.kind === 'meow'), 'it meows');
+  for (let i = 1; i < sounds.length; i++) assert.ok(sounds[i] - sounds[i - 1] >= 20_000, 'meows at least 20 s apart');
+}
+{
+  // The holder stands still near home: the cat sometimes follows them, then goes aloof for 60-180 s.
+  const p = { id: 'milk', x: 24, z: 22 };
+  const { legs } = run(catBrain, open, openNav, cat, initialFaunaState(), T0, 30 * 60_000, () => [p], () => 'milk');
+  const firstFollow = legs.findIndex(l => l.followId === 'milk');
+  assert.ok(firstFollow >= 0, 'the cat follows the milk holder at some point');
+  const drop = legs.findIndex((l, i) => i > firstFollow && !l.followId);
+  assert.ok(drop > firstFollow, 'and later stops');
+  const followMs = legs[drop].startAt - legs[firstFollow].startAt;
+  assert.ok(followMs >= 29_000 && followMs <= 92_000, `follow lasted ${followMs} ms (30-90 s)`);
+  const back = legs.findIndex((l, i) => i > drop && l.followId === 'milk');
+  if (back > 0) assert.ok(legs[back].startAt - legs[drop].startAt >= 60_000, 'aloof for at least 60 s before following again');
+  const followLegs = legs.filter(l => l.followId);
+  assert.ok(followLegs.every(l => dist(l.to, p) <= 2.5 || openNav.lineClear(l.from.x, l.from.z, l.to.x, l.to.z)), 'follow legs head to the holder');
+}
+{
+  // Following, the holder drops the milk (holder becomes null): the follow ends on the next decision.
+  const p = { id: 'milk', x: 26, z: 20 };
+  let state = initialFaunaState();
+  let t = T0;
+  for (; t < T0 + 30 * 60_000 && !(state.leg && state.leg.followId); t += 500) state = catBrain(state, ctxOf(open, openNav, cat, state, t, [p], 'milk'));
+  assert.ok(state.leg.followId === 'milk', 'got the cat following');
+  const next = catBrain(state, ctxOf(open, openNav, cat, state, t, [p], null));
+  assert.notEqual(next.leg, state.leg, 'a new leg right away');
+  assert.equal(next.leg.followId, null, 'that drops the follow');
+}
+{
+  const a = run(catBrain, open, openNav, cat, initialFaunaState(), T0, 300_000, () => [{ id: 'm', x: 22, z: 22 }], () => 'm').legs;
+  const b = run(catBrain, open, openNav, cat, initialFaunaState(), T0, 300_000, () => [{ id: 'm', x: 22, z: 22 }], () => 'm').legs;
+  assert.deepEqual(a, b, 'the cat is deterministic');
+}
+
+// --- S12: macaws ---------------------------------------------------------------
+const perches = [{ x: -3, z: 10, y: 9 }, { x: 43, z: 12, y: 8 }, { x: 20, z: 44, y: 10 }, { x: 10, z: -4, y: 9 }];
+const macaws = { id: 'arara', species: 'macaw', pair: true, home: { x: 20, z: 20, radius: 15 }, perches };
+const onPerch = (pt) => perches.some(p => Math.abs(p.x - pt.x) < 1e-9 && Math.abs(p.z - pt.z) < 1e-9 && Math.abs(p.y - (pt.y ?? 0)) < 1e-9);
+{
+  const { legs } = run(macawBrain, open, openNav, macaws, initialFaunaState(), T0, 10 * 60_000);
+  const flights = legs.filter(l => l.gait === 'fly');
+  assert.ok(flights.length >= 5, `the pair flies between perches (${flights.length} flights)`);
+  for (const l of legs.filter(l => l.gait !== 'hidden')) {
+    assert.ok(onPerch(l.to) || l.gait === 'fly', `legs end on a perch (${JSON.stringify(l.to)})`);
+  }
+  for (const l of flights.filter(l => onPerch(l.from))) assert.ok(!(l.from.x === l.to.x && l.from.z === l.to.z), 'a flight goes to a different perch');
+  for (const l of legs.filter(l => l.gait === 'idle')) {
+    const ms = l.endAt - l.startAt;
+    assert.ok(ms >= 8000 && ms <= 25_000, `perched for ${ms} ms (8-25 s)`);
+  }
+  assert.ok(flights.some(l => l.sound && l.sound.kind === 'macaw_scream'), 'they scream on take-off');
+  assert.ok(legs.filter(l => l.sound).every(l => l.gait === 'fly'), 'screams only on take-off');
+}
+{
+  // Over a few hours the 2% hide happens: a hidden leg 1-4 h long, kept until `until`, then a flight in from the outskirts.
+  let state = initialFaunaState();
+  let t = T0;
+  for (; t < T0 + 6 * 3600_000 && !(state.leg && state.leg.gait === 'hidden'); t += 500) state = macawBrain(state, ctxOf(open, openNav, macaws, state, t));
+  assert.equal(state.leg.gait, 'hidden', 'the pair hides at some point');
+  const hideMs = state.until - t;
+  assert.ok(hideMs >= 3600_000 && hideMs <= 4 * 3600_000, `hidden for ${hideMs} ms (1-4 h)`);
+  assert.ok(state.leg.endAt >= state.until, 'the hidden leg covers the whole time');
+  // The loop paused (nobody online) and comes back before `until`: still hidden, nothing changes.
+  const mid = macawBrain(state, ctxOf(open, openNav, macaws, state, state.until - 1000));
+  assert.equal(mid, state, 'still hidden before until');
+  // ...and long after: they fly in from 20 m beyond the square to a perch.
+  const late = state.until + 5 * 3600_000;
+  const back = macawBrain(state, ctxOf(open, openNav, macaws, state, late));
+  assert.equal(back.leg.gait, 'fly');
+  assert.equal(back.leg.startAt, late);
+  assert.ok(onPerch(back.leg.to), 'lands on a perch');
+  const f = back.leg.from;
+  const outside = Math.max(-f.x, -f.z, f.x - open.size.w, f.z - open.size.h);
+  assert.ok(Math.abs(outside - MACAW_OUTSKIRTS_M) < 1e-6, `comes from ${MACAW_OUTSKIRTS_M} m beyond the edge (got ${outside})`);
+}
+{
+  const a = run(macawBrain, open, openNav, macaws, initialFaunaState(), T0, 300_000).legs;
+  const b = run(macawBrain, open, openNav, macaws, initialFaunaState(), T0, 300_000).legs;
+  assert.deepEqual(a, b, 'the macaws are deterministic');
+}
+
+// --- S12: monkey ---------------------------------------------------------------
+const pillars = [{ x: 10, z: 10 }, { x: 30, z: 10 }, { x: 10, z: 30 }].map(p => ({ kind: 'pillar', ...p, r: 0.8, height: 7 }));
+const temple = makeDef(pillars);
+const templeNav = new TownNav(temple);
+const monkey = { id: 'mico', species: 'monkey', home: { x: 20, z: 20, radius: 12 }, perches: pillars.map(p => ({ x: p.x, z: p.z, y: p.height })) };
+const mctx = (state, now, players = [], clickedBy = null) => ({ ...ctxOf(temple, templeNav, monkey, state, now, players), clickedBy });
+const onGround = (state) => {
+  const r = monkeyBrain(state, mctx(state, T0));
+  return r;
+};
+void onGround;
+/** Runs the monkey; stops early when `until(state, t)` is true. */
+function runMonkey(state, t0, ms, playersAt = () => [], stop = () => false) {
+  const legs = [];
+  let t = t0;
+  for (; t <= t0 + ms; t += 500) {
+    const next = monkeyBrain(state, mctx(state, t, playersAt(t, posOf(state, monkey, t))));
+    if (next.leg && next.leg !== state.leg) legs.push(next.leg);
+    state = next;
+    if (stop(state, t)) break;
+  }
+  return { state, legs, t };
+}
+{
+  // On its own, in 20 minutes it climbs, hides on a column top, rides the unicycle and roams.
+  const { legs } = runMonkey(initialFaunaState(), T0, 20 * 60_000);
+  const gaits = new Set(legs.map(l => l.gait));
+  for (const g of ['walk', 'climb', 'hidden', 'unicycle']) assert.ok(gaits.has(g), `the monkey ${g}s (${[...gaits]})`);
+  for (const l of legs.filter(l => l.gait === 'climb' && (l.to.y ?? 0) > 0)) {
+    assert.ok(monkey.perches.some(p => Math.hypot(p.x - l.to.x, p.z - l.to.z) < 0.8 && p.y === l.to.y), 'climbs end on a column top');
+  }
+  for (const l of legs.filter(l => l.gait === 'unicycle')) {
+    const ms = l.endAt - l.startAt;
+    if (ms <= 300) continue;
+    const v = dist(l.from, l.to) / (ms / 1000);
+    assert.ok(Math.abs(v - MONKEY_UNICYCLE_SPEED) < 0.05, `unicycle at ${v} m/s`);
+  }
+  assert.equal(MONKEY_UNICYCLE_SPEED, 4);
+  const hidden = legs.filter(l => l.gait === 'hidden');
+  for (const l of hidden) {
+    const ms = l.endAt - l.startAt;
+    assert.ok(ms >= 3000 && ms <= 8000, `hidden ${ms} ms (3-8 s)`);
+    assert.ok((l.to.y ?? 0) > 0, 'hides up on a column');
+  }
+  for (const l of legs.filter(l => l.sound)) assert.ok(['monkey_chatter', 'monkey_hoot'].includes(l.sound.kind), `idle sound ${l.sound.kind}`);
+}
+{
+  // A click on the ground: it screams and runs to a column, then climbs it.
+  let state = initialFaunaState();
+  state = monkeyBrain(state, mctx(state, T0));
+  const t = T0 + 500;
+  const fled = monkeyBrain(state, mctx(state, t, [{ id: 'p1', x: 21, z: 21 }], 'p1'));
+  assert.equal(fled.leg.gait, 'run', 'flees running');
+  assert.equal(fled.leg.sound && fled.leg.sound.kind, 'monkey_scream', 'always screams');
+  assert.equal(fled.mode, 'flee');
+  // A second click within 5 s changes nothing.
+  const quiet = monkeyBrain(fled, mctx(fled, t + 1000, [], null));
+  const again = monkeyBrain(fled, mctx(fled, t + 1000, [], 'p2'));
+  assert.deepEqual(again, quiet, 'a click within 5 s of a flee is ignored');
+  assert.equal(MONKEY_FLEE_COOLDOWN_MS, 5000);
+  // It keeps going and climbs.
+  const rest = runMonkey(fled, t + 500, 60_000, () => [], (s) => s.leg && s.leg.gait === 'climb');
+  assert.equal(rest.state.leg.gait, 'climb', 'then climbs');
+  assert.ok(rest.state.leg.to.y > 0);
+  // A click while climbing (or up on the column) changes nothing at all.
+  const clicked = monkeyBrain(rest.state, mctx(rest.state, rest.t + 500, [], 'p1'));
+  const plain = monkeyBrain(rest.state, mctx(rest.state, rest.t + 500, [], null));
+  assert.deepEqual(clicked, plain, 'a click on a climbing monkey is ignored');
+  const top = runMonkey(rest.state, rest.t + 500, 30_000, () => [], (s, tt) => s.leg && s.leg.gait === 'climb' && tt >= s.leg.endAt).state;
+  void top;
+}
+{
+  // Follow: it chases one online player (chosen by the rng), re-aiming at their CURRENT pose, and pokes them.
+  // The player is mid click-to-move: walking east at 1.2 m/s from (12, 20).
+  const walker = (t) => ({ id: 'w', x: Math.min(32, 12 + 1.2 * ((t - T0) / 1000) % 20), z: 20 });
+  // (A follow may start right beside the player and poke at once: run until a poke ends a real chase.)
+  let chased = false;
+  const { legs } = runMonkey(initialFaunaState(), T0, 60 * 60_000, (t) => [walker(t)], (s) => {
+    if (s.leg && s.leg.followId === 'w' && s.leg.gait !== 'poke') chased = true;
+    return chased && s.leg && s.leg.gait === 'poke';
+  });
+  const follows = legs.filter(l => l.followId === 'w' && l.gait !== 'poke');
+  assert.ok(follows.length > 0, 'the monkey follows the player');
+  for (const l of follows) {
+    const p = walker(l.startAt);
+    assert.ok(dist(l.to, p) <= 1.6 || !templeNav.lineClear(l.from.x, l.from.z, p.x, p.z), `follow leg aims at the current pose (${dist(l.to, p).toFixed(2)} m off)`);
+  }
+  const poke = legs[legs.length - 1];
+  assert.equal(poke.gait, 'poke', 'and pokes them');
+  assert.equal(poke.endAt - poke.startAt, 1200);
+  assert.ok(dist(poke.from, walker(poke.startAt)) <= 1.2 + 1e-9, 'within 1.2 m');
+}
+{
+  const ps = (t) => [{ id: 'a', x: 15, z: 18 }, { id: 'b', x: 25, z: 25 }];
+  const a = runMonkey(initialFaunaState(), T0, 300_000, ps).legs;
+  const b = runMonkey(initialFaunaState(), T0, 300_000, ps).legs;
+  assert.deepEqual(a, b, 'the monkey is deterministic');
 }
 
 console.log('town-fauna-brains: OK');

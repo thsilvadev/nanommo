@@ -64,6 +64,8 @@ export interface LegOpts {
   speed?: number;
   /** Wanted sound: dropped when the animal made one too recently. */
   sound?: string | null;
+  /** Play the sound even inside the gap since the last one (the monkey's click scream). */
+  forceSound?: boolean;
   /** Ms after the start the sound plays at (default 0). */
   soundDelayMs?: number;
   followId?: string | null;
@@ -86,7 +88,7 @@ export function withLeg(state: FaunaState, ctx: FaunaCtx, to: TownFaunaPoint, ga
   const ms = Math.round(opts.ms ?? Math.max(300, (d / (opts.speed ?? 1)) * 1000));
   const data = { ...(state.data ?? {}) };
   let sound: TownFaunaLeg['sound'] = null;
-  if (opts.sound && ctx.now >= (data.nextSoundAt ?? 0)) {
+  if (opts.sound && (opts.forceSound || ctx.now >= (data.nextSoundAt ?? 0))) {
     const at = ctx.now + Math.round(opts.soundDelayMs ?? 0);
     sound = { kind: opts.sound, at };
     data.nextSoundAt = at + FAUNA_SOUND_GAP_MS + Math.floor(ctx.rng.next() * FAUNA_SOUND_JITTER_MS);

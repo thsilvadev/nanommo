@@ -12,6 +12,9 @@ import { FaunaHolders } from './fauna-holders';
 import { FaunaBrain, FaunaState, initialFaunaState } from './brains/brain.types';
 import { chickenBrain } from './brains/chicken.brain';
 import { dogBrain } from './brains/dog.brain';
+import { catBrain } from './brains/cat.brain';
+import { macawBrain } from './brains/macaw.brain';
+import { monkeyBrain } from './brains/monkey.brain';
 
 export const FAUNA_TICK_MS = 500;
 export const FAUNA_LOCK_PX = 2000;
@@ -23,6 +26,9 @@ const lockKey = (mapId: string) => `town:fauna:lock:${mapId}`;
 export const FAUNA_BRAINS: Partial<Record<TownFaunaSpecies, FaunaBrain>> = {
   chicken: chickenBrain,
   dog: dogBrain,
+  cat: catBrain,
+  macaw: macawBrain,
+  monkey: monkeyBrain,
 };
 
 export interface TownFaunaSnapshot { mapId: string; serverNow: number; legs: TownFaunaLeg[] }
