@@ -13,7 +13,9 @@ const scenes = read('town_scenes.json');
 const maps = read('maps.json');
 
 const questGiverIds = new Set(read('quests.json').quests.map(q => q.giverNpcId).filter(Boolean));
-const errors = validateTownScenes(scenes, maps, { questGiverIds });
+const itemsCatalog = read('items.json');
+const itemIds = new Set(Object.values(itemsCatalog).filter(Array.isArray).flat().map(item => item && item.id).filter(Boolean));
+const errors = validateTownScenes(scenes, maps, { questGiverIds, itemIds });
 if (errors.length) {
   console.error(`town_scenes.json is invalid:\n- ${errors.join('\n- ')}`);
   process.exit(1);

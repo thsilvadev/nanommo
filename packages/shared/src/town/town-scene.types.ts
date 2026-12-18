@@ -1,3 +1,4 @@
+import type { TownFaunaDef } from './town-fauna';
 import type { CharacterAppearance, Sex } from '../appearance';
 
 export const TOWN_OBSTACLE_KINDS = [
@@ -201,6 +202,8 @@ export interface TownSceneDef {
   decks?: TownDeck[];
   /** Visual-only scenery around the square; never in TownNav, POIs or the API. */
   decor?: TownDecor;
+  /** Server-driven animals (cidades vivas §10); absent = none. */
+  fauna?: TownFaunaDef[];
 }
 
 export interface TownSleep { at: number /* epoch ms */ }
