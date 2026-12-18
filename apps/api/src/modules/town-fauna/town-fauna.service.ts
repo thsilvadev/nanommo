@@ -22,6 +22,15 @@ export { FAUNA_HOLDER_TTL_MS } from './fauna-holders';
 
 const stateKey = (mapId: string) => `town:fauna:${mapId}`;
 const lockKey = (mapId: string) => `town:fauna:lock:${mapId}`;
+/** Clicks waiting for the town owner's next tick: animalId → first clicker (HSETNX). */
+const clicksKey = (mapId: string) => `town:fauna:clicks:${mapId}`;
+const ONLINE_SET = 'players:online';
+/** One accepted click per character this often. */
+export const FAUNA_CLICK_GAP_MS = 2000;
+/** A click nobody applied (its town stopped ticking) is dropped after this long. */
+const FAUNA_CLICK_TTL_MS = 2000;
+/** Species that react to a click (the others are not clickable at all). */
+const CLICKABLE: ReadonlySet<TownFaunaSpecies> = new Set(['monkey']);
 
 export const FAUNA_BRAINS: Partial<Record<TownFaunaSpecies, FaunaBrain>> = {
   chicken: chickenBrain,
@@ -48,8 +57,8 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
   private ticking = false;
   private readonly navs = new Map<string, TownNav>();
   private readonly holders: FaunaHolders;
-  /** One-shot inputs waiting for the next tick (S12: clicks). */
-  protected readonly pending = new Map<string, Record<string, string>>();
+  /** Last accepted click per character (rate limit; size-capped like the roster's lastMoveAt). */
+  private readonly lastClickAt = new Map<string, number>();
 
   constructor(
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
@@ -99,16 +108,18 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
     if (!(await this.claim(mapId))) return;
     const nav = this.nav(mapId, def);
     const stored = await this.redis.hgetall(stateKey(mapId));
+    // Clicks may have been taken by any instance: the owner drains them here, under the lock.
+    const clicks = await this.redis.hgetall(clicksKey(mapId));
+    const clicked = Object.keys(clicks);
+    if (clicked.length) await this.redis.hdel(clicksKey(mapId), ...clicked);
     const onlineIds = players.map(p => p.id);
     for (const animal of def.fauna) {
       const brain = FAUNA_BRAINS[animal.species];
       if (!brain) continue;
       const state = this.parse(stored[animal.id]) ?? initialFaunaState();
       const holderId = animal.follows ? await this.holders.top(mapId, animal.follows.itemId, onlineIds, now) : null;
-      const inputs = this.pending.get(`${mapId}:${animal.id}`);
-      this.pending.delete(`${mapId}:${animal.id}`);
       const next = brain(state, {
-        now, def, nav, animal, players, holderId, clickedBy: inputs?.clickedBy ?? null,
+        now, def, nav, animal, players, holderId, clickedBy: clicks[animal.id] ?? null,
         rng: new Mulberry32(`${animal.id}:${state.decision}`),
       });
       if (next === state) continue;
@@ -117,6 +128,28 @@ export class TownFaunaService implements OnModuleInit, OnModuleDestroy {
         await this.redis.publish(TOWN_EVENTS_CHANNEL, JSON.stringify({ kind: 'town', event: 'town:fauna', mapId, leg: next.leg }));
       }
     }
+  }
+
+  /**
+   * `town:faunaClick`: an online character clicked an animal of the town they
+   * are in. Only the monkey reacts; the click waits in Redis for the town
+   * owner's next tick (two clicks before it make one flee). Returns whether
+   * the click was accepted; ignored clicks are silent.
+   */
+  async click(characterId: string, animalId: string): Promise<boolean> {
+    if (typeof animalId !== 'string' || !animalId) return false;
+    const now = Date.now();
+    if (now - (this.lastClickAt.get(characterId) ?? -Infinity) < FAUNA_CLICK_GAP_MS) return false;
+    const pose = await this.townRoster.poseOf(characterId);
+    if (!pose) return false;
+    const animal = this.dataService.getTownScene(pose.mapId)?.fauna?.find(a => a.id === animalId);
+    if (!animal || !CLICKABLE.has(animal.species)) return false;
+    if ((await this.redis.sismember(ONLINE_SET, characterId)) !== 1) return false;
+    this.lastClickAt.set(characterId, now);
+    if (this.lastClickAt.size > 10_000) this.lastClickAt.clear();
+    await this.redis.hsetnx(clicksKey(pose.mapId), animalId, characterId);
+    await this.redis.pexpire(clicksKey(pose.mapId), FAUNA_CLICK_TTL_MS);
+    return true;
   }
 
   /** The current leg of every animal of a town, for a client joining mid-leg. */

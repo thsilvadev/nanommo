@@ -484,6 +484,18 @@ export class NanommoGateway
     }
   }
 
+  /** Clicking a town animal (only the monkey reacts; everyone sees it flee). Errors are logged, never thrown. */
+  @SubscribeMessage('town:faunaClick')
+  async handleTownFaunaClick(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { animalId?: unknown }) {
+    if (!client.characterId || typeof body?.animalId !== 'string') return { accepted: false };
+    try {
+      return { accepted: await this.townFauna.click(client.characterId, body.animalId) };
+    } catch (error) {
+      this.logger.warn(`town:faunaClick failed for ${client.characterId}: ${error instanceof Error ? error.message : String(error)}`);
+      return { accepted: false };
+    }
+  }
+
   @SubscribeMessage('town:sleep')
   async handleTownSleep(@ConnectedSocket() client: AuthenticatedSocket) {
     if (!client.characterId) throw new WsException('Character not found');

@@ -34,6 +34,7 @@ function createFakeRedis(now = () => Date.now()) {
     async sadd(key, ...members) { await tick(); if (!sets.has(key)) sets.set(key, new Set()); let n = 0; for (const m of members.flat()) { if (!sets.get(key).has(String(m))) { sets.get(key).add(String(m)); n++; } } return n; },
     async srem(key, ...members) { await tick(); const set = sets.get(key); let n = 0; for (const m of members.flat()) n += set?.delete(String(m)) ? 1 : 0; return n; },
     async smembers(key) { await tick(); return [...(sets.get(key) ?? [])]; },
+    async pexpire(key, ms) { await tick(); expiries.set(key, now() + Number(ms)); return 1; },
     async sismember(key, member) { await tick(); return sets.get(key)?.has(String(member)) ? 1 : 0; },
     async publish(channel, message) { await tick(); published.push({ channel, payload: JSON.parse(message) }); return 1; },
     multi() {

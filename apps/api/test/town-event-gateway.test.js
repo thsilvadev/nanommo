@@ -63,7 +63,9 @@ const stored = (redis) => JSON.parse(redis.hashes.get('town:state:map_town').get
       vasePosition: async (mapId, vaseId) => (vaseId === 'v1' ? { x: 5, z: 6 } : null) },
     dataService: { getSmashingSpreeConfig: () => ({ approachDistance: 0.6 }) },
     characterRepo: { findOne: async () => ({ id: 'c1', currentMapId: 'map_town' }) },
-    townFauna: { snapshot: async (mapId) => ({ mapId, serverNow: 1, legs: [] }) },
+    townFauna: { snapshot: async (mapId) => ({ mapId, serverNow: 1, legs: [] }),
+      click: async (id, animalId) => { calls.push(['faunaClick', id, animalId]); if (animalId === 'boom') throw new Error('redis down'); return animalId === 'mico'; } },
+    logger: { warn: () => {}, error: () => {}, log: () => {} },
   });
   const client = { characterId: 'c1' };
   const snap = await gw.handleTownSyncRoster(client);
@@ -93,6 +95,13 @@ const stored = (redis) => JSON.parse(redis.hashes.get('town:state:map_town').get
   assert.equal(acks[0].townEvent.vases.length, 3);
   assert.deepEqual(await gw.handleTownHitVase(client, { vaseId: 'v1' }), { success: true, vaseId: 'v1', prize: null });
   assert.deepEqual(await gw.handleTownHitVase(client, { vaseId: 42 }), { success: false, error: 'UNKNOWN_VASE' });
+  // town:faunaClick delegates to the fauna service; bad bodies and failures answer { accepted: false }, never throw.
+  assert.deepEqual(await gw.handleTownFaunaClick(client, { animalId: 'mico' }), { accepted: true });
+  assert.deepEqual(calls[calls.length - 1], ['faunaClick', 'c1', 'mico']);
+  assert.deepEqual(await gw.handleTownFaunaClick(client, { animalId: 'rex' }), { accepted: false });
+  assert.deepEqual(await gw.handleTownFaunaClick(client, { animalId: 7 }), { accepted: false });
+  assert.deepEqual(await gw.handleTownFaunaClick(client, { animalId: 'boom' }), { accepted: false });
+  assert.deepEqual(await gw.handleTownFaunaClick({}, { animalId: 'mico' }), { accepted: false });
   const moved = await gw.handleTownMove(client, { vaseId: 'v1' });
   assert.equal(moved.success, true);
   assert.deepEqual(calls.find((c) => c[0] === 'move'), ['move', 'c1', { approach: { x: 5, z: 6, distance: 0.6 } }]);

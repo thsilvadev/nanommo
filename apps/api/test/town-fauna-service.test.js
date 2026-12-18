@@ -17,7 +17,12 @@ const HOME = { x: garden.x, z: garden.z };
 sierra.fauna = [{ id: 'sierra_chicken', species: 'chicken', home: { ...HOME, radius: 6 }, pen: { x: 33.88, z: -8.55 } }];
 const outpost = clone(towns.find(t => t.mapId === 'map_outpost'));
 outpost.fauna = [{ id: 'outpost_dog', species: 'dog', home: { x: 44, z: 44, radius: 6 }, follows: { itemId: 'mat_meat' } }];
-const scenes = { map_town: sierra, map_outpost: outpost };
+const aramaia = clone(towns.find(t => t.mapId === 'map_aramaia_city'));
+const columns = aramaia.obstacles.filter(o => o.kind === 'pillar');
+aramaia.fauna = [{ id: 'aramaia_monkey', species: 'monkey', home: { x: 36, z: 36, radius: 16 }, perches: columns.map(o => ({ x: o.x, z: o.z, y: o.height })) }];
+const scenes = { map_town: sierra, map_outpost: outpost, map_aramaia_city: aramaia };
+/** Character rows the roster resolves a clicker's town from. */
+const characters = {};
 
 const clock = { t: 1_800_000_000_000 };
 const realNow = Date.now;
@@ -26,7 +31,7 @@ Date.now = () => clock.t;
 const dataService = { getTownScene: id => scenes[id] ?? null, getTownSceneMapIds: () => Object.keys(scenes) };
 function makeRoster(redis) {
   const svc = Object.create(TownRosterService.prototype);
-  Object.assign(svc, { redis, navs: new Map(), lastMoveAt: new Map(), dataService });
+  Object.assign(svc, { redis, navs: new Map(), lastMoveAt: new Map(), dataService, characterRepo: { findOne: async ({ where }) => characters[where.id] ?? null } });
   return svc;
 }
 /** Stores a town state that stands the character at (x, z) since a second ago. */
@@ -138,6 +143,40 @@ const faunaEvents = redis => redis.published.filter(p => p.payload?.event === 't
   assert.match(sql, /location\s*=\s*'inventory'/);
   assert.doesNotMatch(sql, /warehouse/);
   assert.match(sql, /ORDER BY q DESC, "characterId" ASC LIMIT 1/);
+
+  // S12: `town:faunaClick` — only the monkey, only from its town, one accepted click per character per 2 s,
+  // and two clicks before a tick make ONE flee (applied by the lock owner on its next tick).
+  {
+    const at = (id, mapId) => { characters[id] = { id, name: id, currentMapId: mapId, travelIntent: null, pendingMapTransition: null }; };
+    at('k1', 'map_aramaia_city'); at('k2', 'map_aramaia_city'); at('k3', 'map_aramaia_city'); at('far', 'map_outpost');
+    await standAt(redis, 'map_aramaia_city', 'k1', 36, 40);
+    await standAt(redis, 'map_aramaia_city', 'k2', 37, 40);
+    await standAt(redis, 'map_aramaia_city', 'k3', 35, 41);
+    await standAt(redis, 'map_outpost', 'far', 40, 40);
+    for (const id of ['k1', 'k2', 'far']) await redis.sadd('players:online', id);
+    // Let the monkey take its first (roaming) decision on the ground.
+    await b.tickTown('map_aramaia_city', clock.t);
+    assert.equal(await b.click('far', 'outpost_dog'), false, 'clicking the dog does nothing');
+    assert.equal(await b.click('far', 'aramaia_monkey'), false, 'the monkey cannot be clicked from another town');
+    assert.equal(await b.click('k3', 'aramaia_monkey'), false, 'an offline character cannot click');
+    assert.equal(await b.click('k1', 'nope'), false, 'unknown animal');
+    const before = faunaEvents(redis).length;
+    assert.equal(await a.click('k1', 'aramaia_monkey'), true, 'a click on the monkey (on any instance) is accepted');
+    assert.equal(await b.click('k2', 'aramaia_monkey'), true, 'a second character in the same tick too');
+    assert.equal(await a.click('k1', 'aramaia_monkey'), false, 'the same character again within 2 s: ignored');
+    clock.t += 500;
+    await b.tickTown('map_aramaia_city', clock.t);
+    const after = faunaEvents(redis).slice(before);
+    assert.equal(after.length, 1, 'one leg for two clicks');
+    assert.equal(after[0].payload.leg.gait, 'run', 'the monkey flees');
+    assert.equal(after[0].payload.leg.sound.kind, 'monkey_scream');
+    clock.t += 500;
+    await b.tickTown('map_aramaia_city', clock.t);
+    assert.ok(faunaEvents(redis).slice(before + 1).every(e => e.payload.leg.sound?.kind !== 'monkey_scream'), 'the clicks were used up: no second flee');
+    clock.t += 2000;
+    assert.equal(await a.click('k1', 'aramaia_monkey'), true, 'after 2 s the character may click again');
+    for (const id of ['k1', 'k2', 'far']) await redis.srem('players:online', id);
+  }
 
   // onModuleInit / onModuleDestroy start and clear the timer.
   const c = new TownFaunaService(redis, dataService, roster, dataSource);
