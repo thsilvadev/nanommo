@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.9",
+    "date": "2026-12-18T06:14:36.301Z",
+    "pr": 27,
+    "notes": {
+      "title": {
+        "pt": "Novos animais nas cidades",
+        "en": "New animals in towns"
+      },
+      "body": {
+        "pt": "Suas cidades ganharam novos moradores!\n\n- **Sierra**: uma galinha\n- **Outpost**: um cachorro\n- **Caelum**: um gato\n- **Kwaiouá**: um par de araras-azuis\n- **Aramaia**: um macaco\n\nFique de olho nas ruas para encontrá-los.",
+        "en": "Your towns have new residents!\n\n- **Sierra**: a chicken\n- **Outpost**: a dog\n- **Caelum**: a cat\n- **Kwaiouá**: a pair of blue macaws\n- **Aramaia**: a monkey\n\nKeep an eye on the streets to find them."
+      }
+    }
+  },
+  {
     "version": "0.3.8",
     "date": "2026-12-17T09:13:12.166Z",
     "pr": 26,
