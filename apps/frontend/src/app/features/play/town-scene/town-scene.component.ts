@@ -253,6 +253,11 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       void this.town.breakVase(hit.id).catch(() => undefined);
       return;
     }
+    if (hit.kind === 'fauna') {
+      // Only the monkey is clickable: the server makes it flee for everyone. The character stays put.
+      void this.town.clickFauna(hit.id).catch(() => undefined);
+      return;
+    }
     if (hit.kind === 'shop') {
       // A shop sign opens the Market showing only that seller's listings.
       const name = this.town.entries().find((e) => e.characterId === hit.id)?.name ?? '';

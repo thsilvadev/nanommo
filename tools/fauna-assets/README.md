@@ -21,7 +21,10 @@ Output contract: root node `Fauna`, feet at y = 0, facing +Z, metres; lowercase 
 | Species | Model | Clips | Missing clips, done in the client (`town-fauna.ts`) |
 |---|---|---|---|
 | chicken | "Chicken - rigged" (Maf'j Alvarez), 0.42 m tall | idle, walk, peck, sit | `run` = walk ×2.6; `fly` = walk ×3.4 with a pitch-up flutter (the rig has no wing bones) |
-| dog | "Stylized Low Poly German Shepherd" (DreamNoms), 1 m long | idle, walk, run, lie, sit, scratch, twitch | `bark` = the `SnoutLower` jaw bone opens with the bark sound |
+| dog | "Stylized Low Poly German Shepherd" (DreamNoms), 1.25 m long | idle, walk, run, lie, sit, scratch, twitch | `bark` = the `SnoutLower` jaw bone opens with the bark sound |
+| cat | "Tuxedo Cat Animated 2.0" (DreamNoms), 0.34 m tall | idle, walk, sit, swoosh, sitdown, standup | `run` = walk ×2.3; `lie` = sit; tail swish on some idle legs |
+| macaw | "Scarlet Macaw" (Mateus Schwaab), 0.8 m long | idle, preen, fly | a `pair` entry draws two birds, the second offset (0.9, 0.3, 0.6) and flapping a quarter-cycle out of step |
+| monkey | "Monkey Low Poly Rigged" (Henrique.Fregona), 0.55 m tall | idle, walk, poke (punch), jump | `run` = walk ×2.2; `climb` = walk ×1.5 rising against the column; `unicycle` = a wheel, fork and seat built in code under it |
 
 Licences: read on each model page before use; CC-BY needs the credit in `CREDITS.md`. Anything that is
 neither CC0 nor CC-BY goes in the root `UNLICENSED_ASSETS_README.txt`.

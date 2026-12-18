@@ -18,4 +18,22 @@ export const FAUNA = {
     rotY: 0,
     clips: { idle: 'Idle1', walk: 'WalkCycle', run: 'RunCycle', lie: 'IdleLieDown', sit: 'IdleSit', scratch: 'SitScratchEar', twitch: 'IdleEarTwitch' },
   },
+  cat: {
+    uid: '783fcb78b55b4394a212c2b6392e1113', // "Tuxedo Cat Animated 2.0" by DreamNoms, CC-BY 4.0
+    size: { h: 0.34 },
+    rotY: 0,
+    clips: { idle: 'IdleNorm', walk: 'WalkCycle', sit: 'IdleSit', swoosh: 'IdleTailSwoosh', sitdown: 'SitDown', standup: 'StandUp' },
+  },
+  macaw: {
+    uid: '0bb61160866b4811bd79b6d11e3d8907', // "Scarlet Macaw" by Mateus Schwaab, CC-BY 4.0
+    size: { len: 0.8 },
+    rotY: 0,
+    clips: { idle: 'Armature|Iddle', preen: 'Armature|Iddle01', fly: 'Armature|Fly01' },
+  },
+  monkey: {
+    uid: '31b6fe0b092d4608b69a51b6b51f9ded', // "Monkey Low Poly Rigged" by Henrique.Fregona, CC-BY 4.0
+    size: { h: 0.55 },
+    rotY: 0,
+    clips: { idle: 'Armature|iDLE', walk: 'Armature|wALK', poke: 'Armature|pUNCH1', jump: 'Armature|jUMP' },
+  },
 };

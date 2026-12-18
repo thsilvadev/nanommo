@@ -94,6 +94,14 @@ describe('TownStore', () => {
     expect(store.fauna().find(l => l.animalId === 'dog')!.rev).toBe(2);
   });
 
+  it('clickFauna sends town:faunaClick with the animal and swallows a failure (no toast)', async () => {
+    socket.emit.calls.reset();
+    await store.clickFauna('aramaia_monkey');
+    expect(socket.emit).toHaveBeenCalledWith('town:faunaClick', { animalId: 'aramaia_monkey' });
+    socket.emit.and.rejectWith(new Error('offline'));
+    await expectAsync(store.clickFauna('aramaia_monkey')).toBeResolved();
+  });
+
   it('a town change clears the animals; the new roster brings its own', () => {
     events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1, entries: [entry('hero')], fauna: [leg('hen', 3)] });
     events.get('town:roster')!.next({ mapId: 'map_outpost', serverNow: 2, entries: [entry('hero')], fauna: [leg('dog', 7, { species: 'dog' })] });

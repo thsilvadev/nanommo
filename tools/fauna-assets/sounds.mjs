@@ -14,11 +14,19 @@ const COMMONS = (file) => `https://commons.wikimedia.org/wiki/Special:FilePath/$
 export const SOURCES = {
   'Hen_announcing_shes_lain_an_egg.ogg': COMMONS('Hen announcing shes lain an egg.ogg'), // alys, public domain
   'dog_barking_mono.wav': 'https://opengameart.org/sites/default/files/dog_barking_mono.wav', // OpenGameArt "Dog barking (mono)", CC0
+  'Meow_of_a_Siamese_cat_-_freemaster2.wav': COMMONS('Meow of a Siamese cat - freemaster2.wav'), // freemaster2, CC0
+  'Scarlet_macaw_01.wav': COMMONS('Scarlet macaw 01.wav'), // Ganesh Mohan T, CC BY-SA 4.0 (UNLICENSED_ASSETS_README.txt)
+  'Brown_woolly_monkey_alarm_call.wav': COMMONS('Brown woolly monkey alarm call.wav'), // Kai Medina, CC BY-SA 4.0 (UNLICENSED_ASSETS_README.txt)
 };
 export const CUTS = [
   ['fauna_cluck.mp3', 'Hen_announcing_shes_lain_an_egg.ogg', 0, 1.4],
   ['fauna_squawk.mp3', 'Hen_announcing_shes_lain_an_egg.ogg', 4.3, 1.25],
   ['fauna_bark.mp3', 'dog_barking_mono.wav', 0, 0.8],
+  ['fauna_meow.mp3', 'Meow_of_a_Siamese_cat_-_freemaster2.wav', 0, 1.1],
+  ['fauna_macaw_scream.mp3', 'Scarlet_macaw_01.wav', 12.2, 0.8],
+  ['fauna_monkey_scream.mp3', 'Brown_woolly_monkey_alarm_call.wav', 5.5, 0.65],
+  ['fauna_monkey_hoot.mp3', 'Brown_woolly_monkey_alarm_call.wav', 0.95, 0.35],
+  ['fauna_monkey_chatter.mp3', 'Brown_woolly_monkey_alarm_call.wav', 2.0, 1.35],
 ];
 
 fs.mkdirSync(SRC, { recursive: true });

@@ -5,6 +5,9 @@ import { TownFauna, faunaSoundVolume, type FaunaAudio } from './town-fauna';
 const CLIPS: Record<string, string[]> = {
   chicken: ['idle', 'walk', 'peck', 'sit'],
   dog: ['idle', 'walk', 'run', 'lie', 'sit'],
+  cat: ['idle', 'walk', 'sit'],
+  macaw: ['idle', 'fly'],
+  monkey: ['idle', 'walk', 'poke'],
 };
 /** Stand-in for GLTFLoader: an empty rig with the species' named clips. */
 const load = async (url: string) => {
@@ -161,6 +164,58 @@ describe('TownFauna', () => {
     await fauna.whenLoaded();
     fauna.setLegs([leg({ animalId: 'rex', species: 'dog' })]);
     expect(uncache).toHaveBeenCalledTimes(1);
+  });
+
+  it('a pair entry draws two birds sharing the leg, the second at a constant offset', async () => {
+    const pair = new TownFauna(new THREE.Scene(), '/assets/fauna/', audio, load, new Set(['araras']));
+    const fly = leg({ animalId: 'araras', species: 'macaw', gait: 'fly', from: { x: 10, z: 10, y: 8 }, to: { x: 30, z: 20, y: 9 } });
+    pair.setLegs([fly]);
+    await pair.whenLoaded();
+    const gaps: number[] = [];
+    for (const t of [T + 300, T + 1100, T + 1900]) {
+      pair.update(t, 16, { x: 0, z: 0 });
+      const birds = pair.inspect('araras')!.birds;
+      expect(birds.length).toBe(2);
+      gaps.push(birds[0].distanceTo(birds[1]));
+      const pose = faunaPoseAt(fly, t);
+      expect(birds[0].x).toBeCloseTo(pose.x, 5);
+      expect(birds[0].z).toBeCloseTo(pose.z, 5);
+    }
+    const expected = Math.hypot(0.9, 0.3, 0.6);
+    for (const g of gaps) expect(g).toBeCloseTo(expected, 4);
+    pair.dispose();
+  });
+
+  it('a macaw that is not a pair is one bird', async () => {
+    fauna.setLegs([leg({ animalId: 'solo', species: 'macaw', gait: 'idle' })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 100, 16, { x: 0, z: 0 });
+    expect(fauna.inspect('solo')!.birds.length).toBe(1);
+  });
+
+  it('the monkey rides a unicycle only on unicycle legs', async () => {
+    fauna.setLegs([leg({ animalId: 'mico', species: 'monkey', gait: 'unicycle' })]);
+    await fauna.whenLoaded();
+    fauna.update(T + 500, 16, { x: 0, z: 0 });
+    expect(fauna.inspect('mico')!.unicycle).toBeTrue();
+    const wheelAt = fauna.unicycleWheelAngle('mico')!;
+    fauna.update(T + 1000, 16, { x: 0, z: 0 });
+    expect(fauna.unicycleWheelAngle('mico')!).not.toBeCloseTo(wheelAt, 3);
+    fauna.setLegs([leg({ animalId: 'mico', species: 'monkey', gait: 'walk', rev: 2 })]);
+    fauna.update(T + 1100, 16, { x: 0, z: 0 });
+    expect(fauna.inspect('mico')!.unicycle).toBeFalse();
+  });
+
+  it('only the monkey has hit boxes (clicking it makes it flee); the others never catch a click', async () => {
+    fauna.setLegs([leg(), leg({ animalId: 'mico', species: 'monkey' }), leg({ animalId: 'tom', species: 'cat' })]);
+    await fauna.whenLoaded();
+    const targets = fauna.pickTargets();
+    expect(targets.length).toBe(1);
+    expect(targets[0].userData['faunaId']).toBe('mico');
+    fauna.update(T + 3000, 16, { x: 0, z: 0 });
+    fauna.setLegs([leg(), leg({ animalId: 'mico', species: 'monkey', gait: 'hidden', rev: 5 })]);
+    fauna.update(T + 3100, 16, { x: 0, z: 0 });
+    expect(fauna.pickTargets().length).withContext('a hidden monkey cannot be clicked').toBe(0);
   });
 
   it('animals are never pick targets', async () => {

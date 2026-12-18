@@ -6,13 +6,17 @@
  *
  * Models: assets/fauna/<species>.glb (tools/fauna-assets), lowercase clips.
  * What a model lacks is done here: the chicken runs and flies on its walk clip
- * (faster, with a flutter), the dog barks by opening its jaw bone.
+ * (faster, with a flutter), the dog barks by opening its jaw bone, the cat
+ * runs on a faster walk, the monkey climbs on its walk clip and rides a
+ * unicycle built here. A `pair` entry (the macaws) is drawn as two birds.
+ * Only the monkey can be clicked (`pickTargets`): it flees, seen by everyone.
  */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { faunaPoseAt, type TownFaunaGait, type TownFaunaLeg, type TownFaunaSpecies } from '@nanommo/shared';
 
-export type FaunaSoundName = 'fauna_cluck' | 'fauna_squawk' | 'fauna_bark';
+export type FaunaSoundName = 'fauna_cluck' | 'fauna_squawk' | 'fauna_bark' | 'fauna_meow' | 'fauna_macaw_scream'
+  | 'fauna_monkey_scream' | 'fauna_monkey_hoot' | 'fauna_monkey_chatter';
 export interface FaunaAudio { playAt(name: FaunaSoundName, opts: { volume: number; rate: number }): void }
 type GltfLike = { scene: THREE.Object3D; animations: THREE.AnimationClip[] };
 type Loader = (url: string) => Promise<GltfLike>;
@@ -32,31 +36,57 @@ export function faunaSoundVolume(distance: number): number {
 }
 
 /** Loudness of each sound kind before the distance falloff. */
-const SOUND_LEVEL: Record<string, number> = { cluck: 0.45, squawk: 0.6, bark: 0.6 };
+const SOUND_LEVEL: Record<string, number> = {
+  cluck: 0.45, squawk: 0.6, bark: 0.6, meow: 0.5, macaw_scream: 0.75, monkey_scream: 0.7, monkey_hoot: 0.55, monkey_chatter: 0.5,
+};
+
+/** The second bird of a pair, in the leg's local frame (x right, y up, z ahead), and its flap phase shift. */
+export const FAUNA_PAIR_OFFSET = new THREE.Vector3(0.9, 0.3, 0.6);
+const PAIR_PHASE = 0.25;
+/** The monkey's unicycle: wheel radius and the seat height it stands on. */
+const WHEEL_R = 0.2;
+const SEAT_Y = 0.62;
 
 /** Clip and playback speed per gait (missing clips fall back to walk, then idle). */
 const GAIT_CLIPS: Record<TownFaunaSpecies, Partial<Record<TownFaunaGait, [string, number]>>> = {
   chicken: { idle: ['idle', 1], walk: ['walk', 1.1], run: ['walk', 2.6], fly: ['walk', 3.4], lie: ['sit', 1], poke: ['peck', 1] },
   dog: { idle: ['idle', 1], walk: ['walk', 1], run: ['run', 1.05], fly: ['run', 1.2], lie: ['lie', 1], poke: ['sit', 1] },
-  cat: { idle: ['idle', 1], walk: ['walk', 1], run: ['run', 1], lie: ['lie', 1], climb: ['run', 0.8], poke: ['idle', 1] },
+  cat: { idle: ['idle', 1], walk: ['walk', 1.1], run: ['walk', 2.3], lie: ['sit', 1], poke: ['swoosh', 1] },
   macaw: { idle: ['idle', 1], fly: ['fly', 1], walk: ['idle', 1], run: ['fly', 1.3] },
-  monkey: { idle: ['idle', 1], walk: ['walk', 1], run: ['run', 1], climb: ['climb', 1], unicycle: ['idle', 1], poke: ['poke', 1] },
+  monkey: { idle: ['idle', 1], walk: ['walk', 1.25], run: ['walk', 2.2], climb: ['walk', 1.5], unicycle: ['idle', 1], poke: ['poke', 1] },
 };
 /** How fast an animal turns to face its way (radians per second). */
 const TURN_SPEED = 9;
 const CROSSFADE_S = 0.18;
+
+/** One drawn model with its own mixer (a pair has two). */
+interface Rig {
+  model: THREE.Object3D;
+  mixer: THREE.AnimationMixer;
+  action: THREE.AnimationAction | null;
+  /** Fraction of a clip this rig runs ahead (the second bird flaps out of step). */
+  phase: number;
+}
 
 interface Animal {
   id: string;
   species: TownFaunaSpecies;
   leg: TownFaunaLeg;
   root: THREE.Group;
+  /** The main model (and the pair's first bird); rigs[1] is the second bird. */
   model: THREE.Object3D | null;
-  mixer: THREE.AnimationMixer | null;
+  rigs: Rig[];
   clips: Map<string, THREE.AnimationClip>;
-  action: THREE.AnimationAction | null;
   clip: string | null;
   timeScale: number;
+  /** Clickable box (monkey only). */
+  hit: THREE.Mesh | null;
+  /** The monkey's unicycle and its wheel's turn (radians). */
+  unicycle: THREE.Group | null;
+  wheel: THREE.Object3D | null;
+  wheelAngle: number;
+  lastX: number;
+  lastZ: number;
   facing: number;
   /** Rev whose sound already played (or was skipped). */
   soundRev: number;
@@ -67,9 +97,44 @@ interface Animal {
 }
 
 function releaseMixer(animal: Animal): void {
-  if (!animal.mixer) return;
-  animal.mixer.stopAllAction();
-  if (animal.model) animal.mixer.uncacheRoot(animal.model);
+  for (const rig of animal.rigs) {
+    rig.mixer.stopAllAction();
+    rig.mixer.uncacheRoot(rig.model);
+  }
+}
+
+/** A small circus unicycle (wheel, fork, seat), feet of the rider at SEAT_Y. */
+function buildUnicycle(): { group: THREE.Group; wheel: THREE.Object3D } {
+  const group = new THREE.Group();
+  group.name = 'unicycle';
+  const red = new THREE.MeshStandardMaterial({ color: 0xc8372d, roughness: 0.55 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.6, roughness: 0.35 });
+  const tyre = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9 });
+  const wheel = new THREE.Group();
+  wheel.position.y = WHEEL_R;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R - 0.02, 0.025, 8, 24), tyre);
+  rim.rotation.y = Math.PI / 2;
+  wheel.add(rim);
+  for (let i = 0; i < 4; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.012, (WHEEL_R - 0.03) * 2, 0.012), steel);
+    spoke.rotation.x = (i * Math.PI) / 4;
+    wheel.add(spoke);
+  }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 10), red);
+  hub.rotation.z = Math.PI / 2;
+  wheel.add(hub);
+  group.add(wheel);
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.018, SEAT_Y - WHEEL_R, 0.018), red);
+    leg.position.set(side * 0.04, WHEEL_R + (SEAT_Y - WHEEL_R) / 2 - 0.03, 0);
+    group.add(leg);
+  }
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 0.2), red);
+  seat.position.y = SEAT_Y - 0.03;
+  group.add(seat);
+  group.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; });
+  group.visible = false;
+  return { group, wheel };
 }
 
 /** Disposes every geometry, material and texture under `root`. */
@@ -93,12 +158,16 @@ export class TownFauna {
   /** Models that finished loading (their GPU resources are freed on dispose). */
   private readonly loaded = new Set<GltfLike>();
   private disposed = false;
+  private readonly hitGeometry = new THREE.BoxGeometry(0.6, 0.85, 0.6).translate(0, 0.42, 0);
+  private readonly hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
 
   constructor(
     scene: THREE.Object3D,
     private readonly assetBase: string,
     private readonly audio?: FaunaAudio,
     private readonly load: Loader = defaultLoader(),
+    /** Entries drawn as a pair (`TownFaunaDef.pair`). */
+    private readonly pairs: ReadonlySet<string> = new Set(),
   ) {
     this.group.name = 'fauna';
     scene.add(this.group);
@@ -138,16 +207,33 @@ export class TownFauna {
       if (moving && pose.gait !== 'idle') animal.facing = turnToward(animal.facing, pose.facing, TURN_SPEED * dt);
       animal.root.rotation.y = animal.facing;
       this.playGait(animal, pose.gait, leg.rev);
-      animal.mixer?.update(dt);
+      for (const rig of animal.rigs) rig.mixer.update(dt);
       this.procedural(animal, pose.gait, nowMs);
+      this.ride(animal, pose);
       this.sound(animal, nowMs, pose, camTarget);
     }
   }
 
-  /** What is drawn for an animal (tests and the dev perf readout). */
-  inspect(id: string): { position: THREE.Vector3; visible: boolean; clip: string | null; timeScale: number } | null {
+  /** What is drawn for an animal (tests and the dev perf readout); `birds`: world positions of each drawn model. */
+  inspect(id: string): { position: THREE.Vector3; visible: boolean; clip: string | null; timeScale: number; birds: THREE.Vector3[]; unicycle: boolean } | null {
     const a = this.animals.get(id);
-    return a ? { position: a.root.position.clone(), visible: a.root.visible, clip: a.clip, timeScale: a.timeScale } : null;
+    if (!a) return null;
+    a.root.updateMatrixWorld(true);
+    const birds = a.rigs.map((r) => r.model.getWorldPosition(new THREE.Vector3()));
+    return { position: a.root.position.clone(), visible: a.root.visible, clip: a.clip, timeScale: a.timeScale, birds, unicycle: !!a.unicycle?.visible };
+  }
+
+  /** The unicycle wheel's turn in radians (tests), or null without a unicycle. */
+  unicycleWheelAngle(id: string): number | null {
+    const a = this.animals.get(id);
+    return a?.unicycle ? a.wheelAngle : null;
+  }
+
+  /** Click targets: the visible monkeys' hit boxes (`userData.faunaId`). Other animals are never clickable. */
+  pickTargets(): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [];
+    for (const a of this.animals.values()) if (a.hit && a.root.visible) out.push(a.hit);
+    return out;
   }
 
   dispose(): void {
@@ -160,6 +246,9 @@ export class TownFauna {
     for (const gltf of this.loaded) freeObject(gltf.scene);
     this.loaded.clear();
     this.models.clear();
+    freeObject(this.group);
+    this.hitGeometry.dispose();
+    this.hitMaterial.dispose();
   }
 
   private create(leg: TownFaunaLeg): Animal {
@@ -167,23 +256,38 @@ export class TownFauna {
     root.name = `fauna:${leg.animalId}`;
     const start = faunaPoseAt(leg, leg.startAt);
     const animal: Animal = {
-      id: leg.animalId, species: leg.species, leg, root, model: null, mixer: null, clips: new Map(), action: null, clip: null, timeScale: 1,
+      id: leg.animalId, species: leg.species, leg, root, model: null, rigs: [], clips: new Map(), clip: null, timeScale: 1,
+      hit: null, unicycle: null, wheel: null, wheelAngle: 0, lastX: start.x, lastZ: start.z,
       facing: start.facing, soundRev: 0, jaw: null, jawRest: 0, loading: Promise.resolve(),
     };
     this.group.add(root);
+    if (leg.species === 'monkey') {
+      animal.hit = new THREE.Mesh(this.hitGeometry, this.hitMaterial);
+      animal.hit.name = `fauna-hit:${leg.animalId}`;
+      animal.hit.userData['faunaId'] = leg.animalId;
+      root.add(animal.hit);
+      const { group, wheel } = buildUnicycle();
+      animal.unicycle = group;
+      animal.wheel = wheel;
+      root.add(group);
+    }
+    const copies = this.pairs.has(leg.animalId) ? 2 : 1;
     animal.loading = this.model(leg.species).then((gltf) => {
       if (this.disposed || this.animals.get(animal.id) !== animal) return;
-      const model = cloneSkinned(gltf.scene);
-      model.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = false; mesh.frustumCulled = false; }
-      });
-      animal.model = model;
-      animal.mixer = new THREE.AnimationMixer(model);
       for (const clip of gltf.animations) animal.clips.set(clip.name, clip);
-      animal.jaw = model.getObjectByName('SnoutLower_metarig') ?? null;
+      for (let i = 0; i < copies; i++) {
+        const model = cloneSkinned(gltf.scene);
+        model.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = false; mesh.frustumCulled = false; }
+        });
+        if (i === 1) model.position.copy(FAUNA_PAIR_OFFSET);
+        animal.rigs.push({ model, mixer: new THREE.AnimationMixer(model), action: null, phase: i === 1 ? PAIR_PHASE : 0 });
+        root.add(model);
+      }
+      animal.model = animal.rigs[0].model;
+      animal.jaw = animal.model.getObjectByName('SnoutLower_metarig') ?? null;
       animal.jawRest = animal.jaw?.rotation.x ?? 0;
-      root.add(model);
     }).catch(() => { /* A missing model only hides this animal. */ });
     return animal;
   }
@@ -198,25 +302,53 @@ export class TownFauna {
     return pending;
   }
 
-  /** Crossfades to the gait's clip; the chicken pecks on every other idle leg. */
+  /**
+   * Crossfades every rig to the gait's clip. Idle variety, the same on every
+   * client (from the leg's rev): the chicken pecks on every other idle leg, a
+   * macaw preens on every third, the cat swishes its tail on every third.
+   */
   private playGait(animal: Animal, gait: TownFaunaGait, rev: number): void {
-    if (!animal.mixer) return;
+    if (!animal.rigs.length) return;
     let [name, timeScale] = GAIT_CLIPS[animal.species][gait] ?? ['idle', 1];
-    if (animal.species === 'chicken' && gait === 'idle' && rev % 2 === 1 && animal.clips.has('peck')) name = 'peck';
+    if (gait === 'idle') {
+      const variant = animal.species === 'chicken' && rev % 2 === 1 ? 'peck'
+        : animal.species === 'macaw' && rev % 3 === 0 ? 'preen'
+        : animal.species === 'cat' && rev % 3 === 0 ? 'swoosh' : null;
+      if (variant && animal.clips.has(variant)) name = variant;
+    }
     if (!animal.clips.has(name)) name = animal.clips.has('walk') && gait !== 'idle' && gait !== 'lie' ? 'walk' : 'idle';
     const clip = animal.clips.get(name);
     if (!clip) return;
     if (animal.clip === name) {
-      if (animal.action && animal.timeScale !== timeScale) animal.action.setEffectiveTimeScale(timeScale);
+      if (animal.timeScale !== timeScale) for (const rig of animal.rigs) rig.action?.setEffectiveTimeScale(timeScale);
       animal.timeScale = timeScale;
       return;
     }
-    const next = animal.mixer.clipAction(clip);
-    next.reset().setEffectiveTimeScale(timeScale).setEffectiveWeight(1).play();
-    if (animal.action) next.crossFadeFrom(animal.action, CROSSFADE_S, false);
-    animal.action = next;
+    for (const rig of animal.rigs) {
+      const next = rig.mixer.clipAction(clip);
+      next.reset().setEffectiveTimeScale(timeScale).setEffectiveWeight(1).play();
+      next.time = (rig.phase * clip.duration) % Math.max(clip.duration, 1e-6);
+      if (rig.action) next.crossFadeFrom(rig.action, CROSSFADE_S, false);
+      rig.action = next;
+    }
     animal.clip = name;
     animal.timeScale = timeScale;
+  }
+
+  /** The monkey on its unicycle: shown only on unicycle legs, the wheel turning with the distance ridden. */
+  private ride(animal: Animal, pose: { x: number; z: number; gait: TownFaunaGait }): void {
+    if (!animal.unicycle) return;
+    const riding = pose.gait === 'unicycle';
+    animal.unicycle.visible = riding;
+    if (animal.model) animal.model.position.y = riding ? SEAT_Y : animal.model.position.y;
+    if (animal.hit) animal.hit.position.y = riding ? SEAT_Y : 0;
+    const moved = Math.hypot(pose.x - animal.lastX, pose.z - animal.lastZ);
+    animal.lastX = pose.x;
+    animal.lastZ = pose.z;
+    if (riding && moved < 5) {
+      animal.wheelAngle += moved / WHEEL_R;
+      if (animal.wheel) animal.wheel.rotation.x = animal.wheelAngle;
+    }
   }
 
   /** Motion the models have no clip for: a flutter while flying, the dog's jaw while barking. */
@@ -249,8 +381,8 @@ export class TownFauna {
     if (nowMs - sound.at > FAUNA_SOUND_LATE_MS || !this.audio || !animal.root.visible) return;
     const volume = faunaSoundVolume(Math.hypot(pose.x - camTarget.x, pose.z - camTarget.z)) * (SOUND_LEVEL[sound.kind] ?? 0.5);
     if (volume <= 0) return;
-    // A little pitch variation, the same on every client (from the leg's rev).
-    const rate = 0.93 + ((leg.rev * 2654435761) % 1000) / 1000 * 0.14;
+    // A little pitch variation, the same on every client (from the leg's rev, which is clock-sized: keep it in safe integers).
+    const rate = 0.93 + (((leg.rev % 1_000_003) * 7919) % 1000) / 1000 * 0.14;
     this.audio.playAt(`fauna_${sound.kind}` as FaunaSoundName, { volume, rate });
   }
 }

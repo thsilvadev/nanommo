@@ -202,6 +202,15 @@ export class TownStore {
    * Click on a vase: hit it now when in range and off cooldown; otherwise walk
    * up to it and hit on arrival. A newer vase click or a ground click replaces it.
    */
+  /** Clicking a town animal (the monkey): the server decides; an ignored click or a failure is silent. */
+  async clickFauna(animalId: string): Promise<void> {
+    try {
+      await this.socket.emit<{ accepted: boolean }>('town:faunaClick', { animalId });
+    } catch {
+      // Offline or refused: nothing to show.
+    }
+  }
+
   async breakVase(vaseId: string): Promise<void> {
     if (!this._vaseEvent()?.vases.some(v => v.id === vaseId)) return;
     this.pendingHit = { vaseId, since: Date.now(), reapproached: false };

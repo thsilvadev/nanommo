@@ -10,7 +10,7 @@ import { isWebglAvailable } from '../../../shared/character-viewer/character-vie
 /** A click-to-move destination: world (x, z), its level (a deck id, null = the ground) and that level's height. */
 export interface TownWalkPoint { x: number; z: number; level: string | null; y: number }
 
-export interface TownPick { kind: 'npc' | 'character' | 'vase' | 'shop'; id: string }
+export interface TownPick { kind: 'npc' | 'character' | 'vase' | 'shop' | 'fauna'; id: string }
 
 /** Time from the start of the attack swing to its contact frame: the vase shatters (and sounds) then. */
 export const VASE_CONTACT_MS = 280;

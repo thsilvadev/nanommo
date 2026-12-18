@@ -232,6 +232,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       init.faunaBase ?? init.assetBase.replace(/character\/?$/, 'fauna/'),
       init.onFaunaSound ? { playAt: (name, opts) => init.onFaunaSound?.(name, opts) } : undefined,
       (url) => faunaLoader.loadAsync(url),
+      new Set((init.def.fauna ?? []).filter((a) => a.pair).map((a) => a.id)),
     );
 
     const { w, h } = this.size();
@@ -492,6 +493,10 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     if (npc) return npc;
     const vaseHit = this.raycaster.intersectObjects(this.vases.pickTargets(), false).find((hit) => this.vases.idOf(hit));
     if (vaseHit && (!hits.length || vaseHit.distance <= hits[0].distance)) return { kind: 'vase', id: this.vases.idOf(vaseHit)! };
+    // The monkey (the only clickable animal) comes after NPCs and before characters; a closed shell still stops it.
+    const faunaHit = this.raycaster.intersectObjects(this.fauna.pickTargets(), false)
+      .find((hit) => !shellHit || hit.distance <= shellHit.distance);
+    if (faunaHit) return { kind: 'fauna', id: faunaHit.object.userData['faunaId'] as string };
     return infos[0] ?? null;
   }
 
