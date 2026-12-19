@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { OnlineCountStore } from '../../core/online-count.store';
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { ApiService } from '../../core/api.service';
@@ -35,7 +36,8 @@ type ChatRow = {
 export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('history') history?: ElementRef<HTMLDivElement>;
   readonly messages = signal<ChatRow[]>([]);
-  readonly connectedUsersOnline = signal(0);
+  private readonly onlineCount = inject(OnlineCountStore);
+  readonly connectedUsersOnline = this.onlineCount.count;
   readonly craftsEnabled = signal(localStorage.getItem('nanommo.chat.crafts.enabled') !== 'false');
   setCraftsEnabled(enabled: boolean): void { this.craftsEnabled.set(enabled); localStorage.setItem('nanommo.chat.crafts.enabled', String(enabled)); if (enabled) this.scrollToBottom(); }
   readonly journalEnabled = signal(localStorage.getItem('nanommo.chat.journal.enabled') !== 'false');
@@ -67,8 +69,7 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     this.socket.connect();
     this.subscriptions.push(this.socket.on<ChatRow>('chat:message').subscribe(row => this.append(row)));
     this.subscriptions.push(this.socket.on<{ connectedUsersOnline: number }>('chat:connectedUsers').subscribe(payload => {
-      const count = Number(payload?.connectedUsersOnline);
-      if (Number.isFinite(count) && count >= 0) this.connectedUsersOnline.set(Math.floor(count));
+      this.onlineCount.set(Number(payload?.connectedUsersOnline));
     }));
     this.subscriptions.push(this.socket.on<ChatRow>('chat:journal').subscribe(row => this.append({ ...row, channel: 'journal' })));
     this.subscriptions.push(this.notices.notices$.subscribe(notice => this.appendLocalError(notice.message)));

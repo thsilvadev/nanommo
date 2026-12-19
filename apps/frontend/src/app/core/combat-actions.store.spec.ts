@@ -17,6 +17,15 @@ describe('durable combat action feedback',()=>{
     respond({intent:{id:'a',status:'pending'}});await request;
     expect(store.item('food_test')?.phase).toBe('queued');
   });
+  it('queues a party discard on its own stack and clears an immediate (solo) one',async()=>{
+    const stack={itemId:'potion',inventoryItemId:'row-1'};
+    await store.run('discard_stack',stack,async()=>({intent:{id:'d',status:'pending',target:stack}}));
+    expect(store.item('potion','row-1')?.phase).toBe('queued');
+    expect(store.isItemBusy('potion','row-2')).toBeFalse();
+    await expectAsync(store.run('discard_stack',stack,async()=>({}))).toBeRejected();
+    await store.run('discard_stack',{itemId:'potion',inventoryItemId:'row-2'},async()=>({items:[],stateVersion:9}));
+    expect(store.feedback().some(row=>row.target.inventoryItemId==='row-2')).toBeFalse();
+  });
   it('restores exact equipment and Gambit targets from server pending actions',async()=>{
     api.get.and.returnValue(of([{id:'a',kind:'equip',status:'pending',target:{itemId:'sword',inventoryItemId:'row',slot:'mainHand',slots:['mainHand','offHand']}},{id:'b',kind:'gambit_activate',status:'pending',target:{pageId:'page'}}]));
     await store.refresh();expect(store.slot('offHand')?.id).toBe('a');expect(store.item('sword','other')).toBeNull();expect(store.page('page','gambit_activate')?.id).toBe('b');

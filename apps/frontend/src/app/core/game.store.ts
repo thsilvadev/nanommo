@@ -129,9 +129,15 @@ export class InventoryStore {
  }
  async equip(slot:string,itemId:string,inventoryItemId?:string){const target={slot,slots:slot==='mainHand'&&(this.catalog.item(itemId) as any)?.twoHanded?['mainHand','offHand']:[slot],itemId,...(inventoryItemId?{inventoryItemId}:{})};const snapshot=await this.actions.run('equip',target,id=>this.api.put<EquipmentMutationResponse>('/equipment/equip',{slot,itemId,...(inventoryItemId?{inventoryItemId}:{}),clientRequestId:id}).toPromise());if(snapshot){combatIntentStatus(snapshot as any);this.applyMutationSnapshot(snapshot);}}
  async unequip(slot:string){const snapshot=await this.actions.run('unequip',{slot,slots:[slot]},id=>this.api.delete<EquipmentMutationResponse>('/equipment/slot/'+slot,{body:{clientRequestId:id}}).toPromise());if(snapshot){combatIntentStatus(snapshot as any);this.applyMutationSnapshot(snapshot);}}
+ /** In a party the server queues the discard until the battle ends (spinner on the item); solo it is immediate. */
  async discardStack(itemId:string){
-  const snapshot=await this.api.post<{items:InventoryItem[];character:Character;stateVersion:number}>('/inventory/discard',{itemId}).toPromise();
-  if(snapshot)this.applyInventoryLayoutSnapshot(snapshot);
+  const row=this.items().find(item=>item.id===itemId);
+  const target={itemId:row?.itemId??itemId,inventoryItemId:itemId};
+  const snapshot:any=await this.actions.run('discard_stack',target,clientRequestId=>
+    this.api.post<any>('/inventory/discard',{itemId,clientRequestId}).toPromise());
+  if(!snapshot||typeof snapshot.stateVersion!=='number')return;
+  if(Array.isArray(snapshot.inventory))this.applyMutationSnapshot(snapshot);
+  else this.applyInventoryLayoutSnapshot(snapshot);
  }
  beginDrag(itemId:string){this._draggedItemId.set(itemId)}
  endDrag(){this._draggedItemId.set(null)}

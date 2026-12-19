@@ -1,6 +1,6 @@
 import { CallHandler, ExecutionContext, HttpException, Injectable, NestInterceptor, NotFoundException } from '@nestjs/common';
 // Resolve Nest's declared Observable peer in this pnpm workspace.
-const { from } = require(require.resolve('rxjs', { paths: [require.resolve('@nestjs/common')] }));
+const { from, lastValueFrom } = require(require.resolve('rxjs', { paths: [require.resolve('@nestjs/common')] }));
 import { randomUUID } from 'crypto';
 import { CharacterService } from '../character/character.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -20,6 +20,9 @@ export class PartyActionInterceptor implements NestInterceptor {
    case 'EquipmentController.equipItem':kind='equip';payload=body;break;
    case 'EquipmentController.unequipItem':kind='unequip';payload={slot:req.params.slot};break;
    case 'InventoryController.useConsumable':kind='use_item';payload=body;break;
+   // Party members only: their party fights back to back, so an immediate discard would almost always
+   // hit a shared battle. Solo discards stay immediate (InventoryController.discardStack).
+   case 'InventoryController.discardStack':kind='discard_stack';payload={inventoryItemId:String(body.itemId??'')};break;
    case 'InventoryController.splitStack':kind='split_stack';payload={inventoryItemId:body.itemId,quantity:body.quantity};break;
    case 'GambitController.updateGambitPage':if(body.lines===undefined)return next.handle();kind='gambit_update';payload={pageId:req.params.pageId,...body};break;
    case 'GambitController.activateGambitPage':kind='gambit_activate';payload={pageId:req.params.pageId};break;
@@ -28,6 +31,7 @@ export class PartyActionInterceptor implements NestInterceptor {
   }
   return from((async()=>{
    const c=await this.characters.getCharacterByUserId(req.user.userId);if(!c)throw new NotFoundException('Character not found');
+   if(kind==='discard_stack'&&!await this.party.member(c.id))return lastValueFrom(next.handle());
    const requestId=String(body.clientRequestId??req.headers['idempotency-key']??randomUUID());
    if(kind==='gambit_update')delete payload.clientRequestId;
    const state=await this.party.enqueue(c.id,requestId,kind,payload).catch(async (error: unknown)=>{

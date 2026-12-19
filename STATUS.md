@@ -1,3 +1,46 @@
+### Party: descartar item espera o fim da batalha (spinner no item) em vez de falhar — 2026-12-18
+
+Branch `worktree-party-queued-discard`. Sem migration (`character_action_intents.kind` é varchar livre), sem banco alterado, sem push nem deploy.
+
+- **Bug:** em party, arrastar um item para o chão respondia "Items are reserved during a shared battle" e a mensagem ficava para sempre. Equipar, usar e separar pilha viram ações na fila (`PartyActionInterceptor` → `character_action_intents`, aplicadas no intervalo da party, com o marcador no item), mas o descarte nunca entrou na lista: como a party luta sem parar, praticamente nunca havia janela livre.
+- **Correção:** `InventoryController.discardStack` de um membro de party vira a ação `discard_stack` (validada na hora: pilha própria, não quest-only; `InventoryService.validateQueuedDiscard`), aplicada por `SharedBattleService.apply` com `discardStack` no mesmo intervalo das outras ações. Fora de party o descarte continua imediato, como antes. No front, `GameStore.discardStack` usa `CombatActionsStore.run('discard_stack', …)`: o item mostra o marcador de fila até a batalha acabar, e uma falha aparece no próprio item. Erros do inventário (descartar, ordenar, mover, transferir) somem sozinhos após 6 s.
+- **Validação (2026-12-18):** shared + API compilados; `party-queued-discard` (novo; falhava antes) passa; demais `party-*.test.js` não-integração passam, exceto `party-reward-cutover` (pré-existente). Front: `combat-actions.store` (novo caso), `party-intent-behavior`, `inventory-grid*`, `game.store`: 48/49 — a falha, "restores a locally queued draft when another editor instance mounts", também falha na develop sem esta mudança. `tsc` app e spec limpos.
+
+### Chat global: "Connected Users" nunca mais mostra 0 — 2026-12-18
+
+Branch `worktree-chat-online-count`. Só frontend; sem migration, sem push nem deploy.
+
+- **Causa:** o servidor só emite `chat:connectedUsers` quando alguém conecta/desconecta, e o `IdleChatComponent` (dentro da rota `/play/grind`) começava em `signal(0)`. Sair da tela de caça e voltar recriava o chat com 0 até alguém entrar ou sair; o reload "consertava" porque a própria conexão nova dispara o envio.
+- **Correção:** novo `OnlineCountStore` (root) guarda o último número recebido, também em `localStorage` (`nanommo.onlineCount`); o chat grava nele e lê dele. Ao voltar à tela ou recarregar, aparece o último número conhecido; nunca menos que 1 (quem lê está online). Valores inválidos do socket ou do storage são ignorados.
+- **Limite conhecido:** quem entra/sai enquanto você está fora da tela de caça só aparece no próximo aviso do servidor (o número pode ficar desatualizado, mas não zera).
+- **Validação (2026-12-18):** `online-count.store.spec.ts` (3, falhava antes por não existir) + `idle-chat.component.spec.ts`: 17/17; `tsc` app e spec limpos.
+
+### Party: postura do líder para todos, level no painel, dica Auto/Manual; espinhos do Needleback — 2026-12-18
+
+Branch `worktree-party-ui-round`. Sem migration, sem banco alterado, sem push nem deploy.
+
+- **Postura (bug):** a party luta na postura do líder (`SharedBattleService` lê a do líder), mas entrar num grupo (manual ou AutoParty) ou trocar de líder não copiava a postura para os membros. Em produção (consulta só leitura, 23:30 UTC) uma AutoParty tinha o líder em `hunting` e os dois membros em `gathering`: os membros viam Gathering enquanto lutavam direto. Agora `PartyService.syncMemberStances` copia a postura do líder para cada membro no intervalo seguro da party (`tickParty`, antes do próximo encontro) e avisa com `party:updated` (o snapshot do personagem sobe de `stateVersion`). Corrige também as parties já dessincronizadas. Teste `party-stance-follows-leader` (falhava antes).
+- **Painel de grupo:** level ao lado do nick (`level` agora vem no membro da party); dica ao passar o mouse/focar no selo AUTO/MANUAL (mesmo tooltip flutuante das posturas) explicando a diferença; "O líder do grupo controla sua postura e viagem." centralizado.
+- **Needleback Stalker:** os espinhos flutuavam ~0,2 m acima das costas. A base agora fica no nível dos ossos da coluna (dentro da pele) e as fileiras/pares estão um pouco mais espaçados (`z` ±0,15, `spread` 0,09). GLB regerado com `tools/monster-assets/build.mjs needlebackstalker`; conferido em fotos do `preview/shoot.mjs` (lado, 3/4 e três quadros do ataque): presos às costas o tempo todo.
+- **Validação (rodada em 2026-12-18):** shared + API compilados; `party-stance-follows-leader` passa; demais `party-*.test.js` não-integração passam, exceto `party-reward-cutover` (pré-existente). Front: `party-panel`, `party-rendering`, `grind*` 15/15; `monster-model` + `arena-runtime` (Chrome com WebGL) 16/16; `tsc` app e spec limpos. `scripts/validate-monster-catalog.js` falha em `map_green_grounds_0 mapLength` (catálogo de mapas, não tocado aqui).
+
+### Arena: nome sobre a cabeça inteiro, sem "…" — 2026-12-18
+
+Branch `worktree-fix-arena-nameplates`. Só CSS do frontend; sem push nem deploy.
+
+- **Antes:** o nome de personagens e monstros na arena (e no estádio do torneio, mesma plaquinha) era cortado com "…" na largura das barras de HP/SP (76 px).
+- **Agora:** `.arena-hud-name` tem a largura do próprio nome (`width:max-content`), centrado no eixo das barras (`align-self:center`), e cresce igualmente para os dois lados; `.arena-name-text` não corta mais. O emblema entra no grupo centralizado. A cidade já desenhava o nome inteiro (canvas) e não mudou.
+- **Validação (rodada em 2026-12-18):** foto num Chromium com o `arena-scene.component.css` real e a mesma estrutura DOM do `HudView` (Wolf, thiagoarcher com emblema, "Ridgebreaker Matriarch 2"): antes "thiagoar…" e "Ridgebreak…", depois nomes inteiros centrados no eixo das barras. `ng test --include=**/arena-scene.component.spec.ts` 15/15. Um teste de layout no Karma foi descartado: ali o CSS do componente não é aplicado (o HUD mede 735 px, `display:block`), então não mediria nada real.
+
+### Rosto 3D (botão da arena e retratos do grupo) voltou a ser rosto, não corpo inteiro — 2026-12-18
+
+Branch `worktree-fix-face-snapshot`. Só frontend; sem push nem deploy.
+
+- **Bug:** todo rosto gerado depois de 2026-12-16 saía de **corpo inteiro, só de roupa de baixo**, apesar de `framing: 'face'`. Apareceu nos retratos do painel de grupo (aliados são renderizados na hora); o botão da arena parecia certo só para quem tinha o rosto guardado no navegador de antes.
+- **Causa (medida num Chromium headless com o renderizador real):** em `CharacterRig.apply`, a condição do glide de câmera (d4deaa28, zoom do criador) era lida depois de `this.current = body`; no primeiro `apply` de um rig novo isso parecia "corpo já na tela mudando de enquadramento" e armava um glide partindo do corpo inteiro. `renderFace` tira o snapshot logo em seguida, e `renderOnce()` reaplicava o glide no começo → câmera a 4,6 m.
+- **Correção:** o glide só acontece se já havia um corpo na tela **antes** deste `apply`. A chave do rosto guardado (`nanommo.face`) passou para `v: 2`, para quem tem a imagem errada guardada renderizar de novo.
+- **Validação (rodada em 2026-12-18):** spec novo em `character-viewer.component.spec.ts` (rig novo, `apply` com rosto, snapshot imediato: câmera < 2,5 m) falhava (4,63) e passa; `character-viewer` 28/28, specs do rosto, do botão, do serviço de retratos e do painel passam; `tsc` app e spec limpos. Render headless antes/depois conferido a olho: antes corpo inteiro, depois rosto no botão (68 px) e no retrato do painel (40×52). Os specs com WebGL precisam de um ChromeHeadless com swiftshader (ver ENGINEERING_NOTES).
+
 ### Painel de grupo: retratos, selo Manual/Auto e aviso de saída — 2026-12-18
 
 Branch `worktree-party-panel-portraits`. Só frontend; sem migration, sem push nem deploy.

@@ -14,7 +14,7 @@ describe('PartyPanelComponent', () => {
   const party = signal<PartyView | null>(null);
   const store = { party, battle: signal(null), members: computed(() => party()?.members ?? []), invites: signal([]), actions: signal([]), autoPartyEnabled: signal(false), busy: signal(false), error: signal(''), connection: signal('connected'), leave: jasmine.createSpy('leave'), kick: jasmine.createSpy('kick'), reorder: jasmine.createSpy('reorder'), setAuto: jasmine.createSpy('setAuto'), transferLeader: jasmine.createSpy('transferLeader'), lastErrorCode: signal('') };
   const setParty = (kind: 'manual' | 'auto', allyLeaving = false) => party.set({ id: 'p', revision: 1, kind, leaderCharacterId: 'hero', mapId: 'map', members: [
-    { characterId: 'hero', name: 'Hero', orderIndex: 0, pendingLeave: false, hp: 10, sp: 5, maxHp: 10, maxSp: 5, statusEffects: [], look: { sex: 'male', heightCm: 180, appearance: { hair: 'b' } } as any },
+    { characterId: 'hero', name: 'Hero', level: 47, orderIndex: 0, pendingLeave: false, hp: 10, sp: 5, maxHp: 10, maxSp: 5, statusEffects: [], look: { sex: 'male', heightCm: 180, appearance: { hair: 'b' } } as any },
     { characterId: 'ally', name: 'Ally', orderIndex: 1, pendingLeave: allyLeaving, hp: 10, sp: 5, maxHp: 10, maxSp: 5, statusEffects: [], look: allyLook },
   ] } as any);
 
@@ -34,10 +34,27 @@ describe('PartyPanelComponent', () => {
     setParty('manual');
     const fixture = TestBed.createComponent(PartyPanelComponent); fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.party-tabs .kind-badge')?.textContent?.trim()).toBe('Manual');
-    expect(el.querySelector('.party-panel header .kind-badge')?.textContent?.trim()).toBe('Manual');
+    expect(el.querySelector('.party-tabs .kind-badge .kind-label')?.textContent?.trim()).toBe('Manual');
+    expect(el.querySelector('.party-panel header .kind-badge .kind-label')?.textContent?.trim()).toBe('Manual');
     setParty('auto'); fixture.detectChanges();
-    expect(el.querySelector('.party-panel header .kind-badge')?.textContent?.trim()).toBe('Auto');
+    expect(el.querySelector('.party-panel header .kind-badge .kind-label')?.textContent?.trim()).toBe('Auto');
+  });
+
+  it('explains Manual and Auto in a hover hint on the badge', () => {
+    setParty('manual');
+    const fixture = TestBed.createComponent(PartyPanelComponent); fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.party-panel header .kind-badge .item-tooltip')?.textContent).toContain('the whole group goes along');
+    setParty('auto'); fixture.detectChanges();
+    expect(el.querySelector('.party-panel header .kind-badge .item-tooltip')?.textContent).toContain('they leave alone');
+  });
+
+  it('shows each member level next to the name', () => {
+    setParty('manual');
+    const fixture = TestBed.createComponent(PartyPanelComponent); fixture.detectChanges();
+    const titles = [...fixture.nativeElement.querySelectorAll('.member-title')] as HTMLElement[];
+    expect(titles[0].querySelector('.member-level')?.textContent?.trim()).toBe('Lv 47');
+    expect(titles[1].querySelector('.member-level')).toBeNull();
   });
 
   it('shows a leaving spinner on the member leaving after this battle, and on the GROUP tab', () => {

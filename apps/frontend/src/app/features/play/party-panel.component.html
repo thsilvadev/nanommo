@@ -1,16 +1,16 @@
 <div class="party-tabs" *ngIf="party.party()" role="tablist" [attr.aria-label]="locale.t('Character and group')">
   <button type="button" role="tab" [attr.aria-selected]="tab()==='character'" [class.active]="tab()==='character'" (click)="tab.set('character')">{{locale.t('CHARACTER')}}</button>
-  <button type="button" role="tab" [attr.aria-selected]="tab()==='group'" [class.active]="tab()==='group'" (click)="tab.set('group')">{{locale.t('GROUP')}}<span class="kind-badge" [class.auto]="party.party()?.kind==='auto'">{{party.party()?.kind==='auto'?'Auto':locale.t('Manual')}}</span><i class="spinner" *ngIf="anyoneLeaving()" [attr.aria-label]="locale.t('Leaving group after this battle')"></i></button>
+  <button type="button" role="tab" [attr.aria-selected]="tab()==='group'" [class.active]="tab()==='group'" (click)="tab.set('group')">{{locale.t('GROUP')}}<ng-container *ngTemplateOutlet="kindBadge"></ng-container><i class="spinner" *ngIf="anyoneLeaving()" [attr.aria-label]="locale.t('Leaving group after this battle')"></i></button>
 </div>
 <app-character-summary [class.solo-summary]="!party.party()" *ngIf="!party.party() || tab()==='character'" />
 <section class="party-panel" *ngIf="party.party() && tab()==='group'" [attr.aria-label]="locale.t('Group members')">
-  <header><span class="group-title"><strong>{{locale.t('GROUP')}}</strong><span class="kind-badge" [class.auto]="party.party()?.kind==='auto'">{{party.party()?.kind==='auto'?'Auto':locale.t('Manual')}}</span></span><small>{{party.members().length}} / 5</small></header>
+  <header><span class="group-title"><strong>{{locale.t('GROUP')}}</strong><ng-container *ngTemplateOutlet="kindBadge"></ng-container></span><small>{{party.members().length}} / 5</small></header>
   <article class="party-member" [class.leaving]="member.pendingLeave" *ngFor="let member of party.members(); let index=index">
     <div class="member-head">
       <img class="member-portrait" *ngIf="portrait(member) as picture; else noPortrait" [src]="picture" alt="" draggable="false" />
       <ng-template #noPortrait><span class="member-portrait empty" aria-hidden="true"></span></ng-template>
       <div class="member-head-text">
-        <div class="member-title"><strong>{{member.name}}</strong><span class="leader" *ngIf="member.characterId===party.party()?.leaderCharacterId">{{locale.t('Leader')}}</span></div>
+        <div class="member-title"><span class="member-name"><strong>{{member.name}}</strong><small class="member-level" *ngIf="member.level">Lv {{member.level}}</small></span><span class="leader" *ngIf="member.characterId===party.party()?.leaderCharacterId">{{locale.t('Leader')}}</span></div>
         <small class="leaving-notice" *ngIf="member.pendingLeave" role="status"><i class="spinner" aria-hidden="true"></i>{{locale.t('Leaving group after this battle')}}</small>
       </div>
     </div>
@@ -48,3 +48,15 @@
   </article>
   <p class="party-error" role="alert" *ngIf="party.error()">{{locale.t(party.lastErrorCode() || party.error())}} <button type="button" (click)="party.refresh()">{{locale.t('Retry')}}</button></p>
 </section>
+
+<ng-template #kindBadge>
+  <span class="kind-badge" [class.auto]="party.party()?.kind==='auto'" tabindex="0">
+    <span class="kind-label">{{party.party()?.kind==='auto'?'Auto':locale.t('Manual')}}</span>
+    <span class="item-tooltip" role="tooltip">
+      <strong>{{locale.t(party.party()?.kind==='auto'?'AutoParty':'Manual group')}}</strong>
+      <span>{{locale.t(party.party()?.kind==='auto'
+        ?'Formed automatically with solo players on the same hunting map who also have AutoParty on. When the leader travels, they leave alone: the others stay on the map with a new leader. It breaks up in town.'
+        :'Formed by invitation. When the leader travels or teleports, the whole group goes along. It stays together until members leave or are removed.')}}</span>
+    </span>
+  </span>
+</ng-template>
