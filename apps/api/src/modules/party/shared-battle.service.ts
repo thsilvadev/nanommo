@@ -250,7 +250,7 @@ export class SharedBattleService {
     return success;
   }
   async enqueue(ctx:PartyContext,id:string,requestId:string,kind:string,payload:any){
-    if(!['equip','unequip','use_item','split_stack','gambit_update','gambit_activate','attributes'].includes(kind))throw new BadRequestException('Unsupported action');
+    if(!['equip','unequip','use_item','split_stack','discard_stack','gambit_update','gambit_activate','attributes'].includes(kind))throw new BadRequestException('Unsupported action');
     if(!requestId||requestId.length>100||!payload||typeof payload!=='object'||Array.isArray(payload))throw new BadRequestException('Invalid action');
     const exists=await ctx.manager.query('SELECT id FROM character_action_intents WHERE "characterId"=$1 AND "clientRequestId"=$2',[id,requestId]);if(exists.length)return;
     if(kind==='use_item'){
@@ -260,6 +260,7 @@ export class SharedBattleService {
       await this.inventory.validateQueuedConsumable(id,String(payload.itemId??''),ctx.manager,ctx.now,payload.inventoryItemId);
     }
     if(kind==='gambit_update' && payload.lines!==undefined)await this.gambits.assertValidGambitPage(payload.lines,id,ctx.manager);
+    if(kind==='discard_stack')payload=await this.inventory.validateQueuedDiscard(id,String(payload.inventoryItemId??''),ctx.manager);
     if(kind==='split_stack')payload=await this.inventory.validateQueuedSplit(id,payload.inventoryItemId,payload.quantity,ctx.manager);
     const count=Number((await ctx.manager.query(`SELECT count(*) AS n FROM character_action_intents WHERE "characterId"=$1 AND status='pending'`,[id]))[0].n);if(count>=32)throw new BadRequestException({code:'ACTION_QUEUE_FULL',message:'Too many pending actions'});
     const sequence=Number((await ctx.manager.query('SELECT coalesce(max(sequence),0)+1 AS n FROM character_action_intents WHERE "characterId"=$1',[id]))[0].n);
@@ -329,6 +330,7 @@ export class SharedBattleService {
   }
   private async apply(ctx:PartyContext,intent:any){
     const id=intent.characterId,p=intent.payload,c=await ctx.manager.getRepository(Character).findOneBy({id});if(!c)throw new BadRequestException('Character missing');
+    if(intent.kind==='discard_stack'){await this.inventory.discardStack(id,String(p.inventoryItemId??''),ctx.manager);return;}
     if(intent.kind==='use_item'){await this.inventory.useConsumable(id,String(p.itemId??''),ctx.manager,ctx.now,p.inventoryItemId);return;}
     if(intent.kind==='gambit_activate'||intent.kind==='gambit_update'){
       const page=await ctx.manager.getRepository(GambitPage).findOneBy({id:String(p.pageId??''),characterId:id});if(!page)throw new BadRequestException('Gambit page not found');

@@ -303,6 +303,15 @@ export class InventoryService {
     }
   }
 
+  /** Up-front checks for a discard queued behind a party battle; discardStack re-checks everything when it runs. */
+  async validateQueuedDiscard(characterId: string, inventoryItemId: string, manager: EntityManager): Promise<{ inventoryItemId: string; itemId: string }> {
+    if (!inventoryItemId) throw new BadRequestException('Inventory stack is required');
+    const row = await manager.getRepository(InventoryItem).findOne({ where: { id: inventoryItemId, characterId, location: 'inventory' } });
+    if (!row) throw new NotFoundException('Inventory stack not found; reload and retry');
+    if (this.dataService.getItemById(row.itemId)?.questOnly === true) throw new BadRequestException('Quest-only items cannot be discarded');
+    return { inventoryItemId, itemId: row.itemId };
+  }
+
   /**
    * Permanently destroy one whole inventory stack (drag-to-ground discard). The row is
    * deleted, never moved anywhere, so the items leave the game. Ownership is part of the

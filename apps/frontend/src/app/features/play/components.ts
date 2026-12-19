@@ -885,6 +885,13 @@ export class InventoryGrid implements OnDestroy {
   readonly highlightedSlot = signal<number | null>(null);
   readonly sorting = signal(false);
   readonly sortError = signal<string | null>(null);
+  private sortErrorTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Inventory errors fade after a few seconds instead of staying under the title forever. */
+  private showInventoryError(message: string) {
+    this.sortError.set(message);
+    if (this.sortErrorTimer) clearTimeout(this.sortErrorTimer);
+    this.sortErrorTimer = setTimeout(() => { this.sortError.set(null); this.sortErrorTimer = null; }, 6000);
+  }
   private readonly notices = inject(ChatNoticeService);
   readonly menuItemId = signal<string | null>(null);
   private readonly splitItemId = signal<string | null>(null);
@@ -1023,7 +1030,7 @@ export class InventoryGrid implements OnDestroy {
     this.setGroundTarget(null);
   }
 
-  ngOnDestroy() { this.stopDragTracking(); }
+  ngOnDestroy() { this.stopDragTracking(); if (this.sortErrorTimer) clearTimeout(this.sortErrorTimer); }
 
   private readonly trackDragPointer = (event: PointerEvent) => this.onPointerMove(event);
 
@@ -1062,7 +1069,7 @@ export class InventoryGrid implements OnDestroy {
     this.discardItemId.set(null);
     this.discarding.set(true);
     try { await this.inventory.discardStack(item.id); }
-    catch (error: any) { this.sortError.set(this.locale.t(error?.error?.message ?? 'Unable to discard item')); }
+    catch (error: any) { if (!error?.combatActionUncertain) this.showInventoryError(this.locale.t(error?.error?.message ?? error?.message ?? 'Unable to discard item')); }
     finally { this.discarding.set(false); }
   }
 
@@ -1090,7 +1097,7 @@ export class InventoryGrid implements OnDestroy {
     try {
       await this.inventory.sortInventory(ordered.map(item => item.id));
     } catch (error: any) {
-      this.sortError.set(error?.error?.message ?? 'Unable to sort inventory');
+      this.showInventoryError(error?.error?.message ?? 'Unable to sort inventory');
     } finally {
       this.sorting.set(false);
     }
@@ -1126,7 +1133,7 @@ export class InventoryGrid implements OnDestroy {
     } catch (error: any) {
       // Queued combat actions (equip/unequip) reject with a plain Error carrying the server reason.
       if (error?.name === 'TimeoutError' || error?.status === 0) this.itemActionError(error, 'Unable to move inventory item');
-      else if (!error?.combatActionUncertain) this.sortError.set(this.locale.t(error?.error?.message ?? error?.message ?? 'Unable to move inventory item'));
+      else if (!error?.combatActionUncertain) this.showInventoryError(this.locale.t(error?.error?.message ?? error?.message ?? 'Unable to move inventory item'));
     } finally {
       this.onDragEnd();
     }
@@ -1146,7 +1153,7 @@ export class InventoryGrid implements OnDestroy {
     this.sortError.set(null);
     if (this.vendor.selectedNpc()?.types.includes('storage')) {
       try { await this.vendor.transferWarehouseRow(it.id, 'deposit'); }
-      catch (error: any) { this.sortError.set(error?.error?.message ?? 'Unable to transfer item'); }
+      catch (error: any) { this.showInventoryError(error?.error?.message ?? 'Unable to transfer item'); }
       return;
     }
     if (this.canUse(it)) await this.useFromMenu(it);

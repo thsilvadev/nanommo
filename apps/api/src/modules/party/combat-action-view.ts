@@ -11,7 +11,8 @@ export function publicCombatAction(action: any, item?: {twoHanded?: boolean}): a
       break;
     case 'use_item':
       target = {itemId:payload.itemId,...(typeof payload.inventoryItemId==='string'?{inventoryItemId:payload.inventoryItemId}:{})}; break;
-    case 'split_stack': target = {itemId:payload.itemId,inventoryItemId:payload.inventoryItemId}; break;
+    case 'split_stack':
+    case 'discard_stack': target = {itemId:payload.itemId,inventoryItemId:payload.inventoryItemId}; break;
     case 'gambit_update':
       target = {pageId:payload.pageId, draft:{...(typeof payload.title==='string'?{title:payload.title}:{}),...(Array.isArray(payload.lines)?{lines:payload.lines}:{})}};
       break;

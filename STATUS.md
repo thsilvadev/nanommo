@@ -1,3 +1,11 @@
+### Party: descartar item espera o fim da batalha (spinner no item) em vez de falhar — 2026-12-18
+
+Branch `worktree-party-queued-discard`. Sem migration (`character_action_intents.kind` é varchar livre), sem banco alterado, sem push nem deploy.
+
+- **Bug:** em party, arrastar um item para o chão respondia "Items are reserved during a shared battle" e a mensagem ficava para sempre. Equipar, usar e separar pilha viram ações na fila (`PartyActionInterceptor` → `character_action_intents`, aplicadas no intervalo da party, com o marcador no item), mas o descarte nunca entrou na lista: como a party luta sem parar, praticamente nunca havia janela livre.
+- **Correção:** `InventoryController.discardStack` de um membro de party vira a ação `discard_stack` (validada na hora: pilha própria, não quest-only; `InventoryService.validateQueuedDiscard`), aplicada por `SharedBattleService.apply` com `discardStack` no mesmo intervalo das outras ações. Fora de party o descarte continua imediato, como antes. No front, `GameStore.discardStack` usa `CombatActionsStore.run('discard_stack', …)`: o item mostra o marcador de fila até a batalha acabar, e uma falha aparece no próprio item. Erros do inventário (descartar, ordenar, mover, transferir) somem sozinhos após 6 s.
+- **Validação (2026-12-18):** shared + API compilados; `party-queued-discard` (novo; falhava antes) passa; demais `party-*.test.js` não-integração passam, exceto `party-reward-cutover` (pré-existente). Front: `combat-actions.store` (novo caso), `party-intent-behavior`, `inventory-grid*`, `game.store`: 48/49 — a falha, "restores a locally queued draft when another editor instance mounts", também falha na develop sem esta mudança. `tsc` app e spec limpos.
+
 ### Chat global: "Connected Users" nunca mais mostra 0 — 2026-12-18
 
 Branch `worktree-chat-online-count`. Só frontend; sem migration, sem push nem deploy.
