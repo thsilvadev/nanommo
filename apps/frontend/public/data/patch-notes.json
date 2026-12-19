@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.13",
+    "date": "2026-12-19T01:52:34.129Z",
+    "pr": 31,
+    "notes": {
+      "title": {
+        "pt": "Correções: rostos, grupo e mais",
+        "en": "Fixes: faces, party stances and more"
+      },
+      "body": {
+        "pt": "- **Corrigido:** as imagens de rosto mostravam corpos inteiros de roupa íntima (painel do grupo e rostos da arena). Agora são rostos de novo.\n- **Corrigido:** os nomes sobre as cabeças na arena não são mais cortados com \"...\".\n- **Corrigido:** membros do grupo agora seguem a postura do líder, então um líder caçando não deixa os membros em Coleta.\n- **Painel do grupo:** mostra o nível de cada membro, e passar o mouse sobre Auto ou Manual explica cada modo.\n- **Corrigido:** os espinhos do Needleback Stalker agora ficam nas costas, e não flutuando acima delas.\n- **Corrigido:** Connected Users não mostra mais 0 ao voltar para a tela de farm.\n- **Corrigido:** no grupo, descartar um item agora espera o fim da batalha, em vez de falhar com erro. Mensagens de erro do inventário somem após 6 segundos.",
+        "en": "- **Fixed:** face pictures showed full bodies in underwear (party panel and arena faces). They're faces again.\n- **Fixed:** names over heads in the arena are no longer cut off with \"...\".\n- **Fixed:** party members now follow the leader's stance, so a leader hunting no longer leaves members on Gathering.\n- **Party panel:** shows each member's level, and hovering over Auto or Manual explains each mode.\n- **Fixed:** Needleback Stalker spines now sit on its back instead of floating above it.\n- **Fixed:** Connected Users no longer shows 0 after you return to the grind screen.\n- **Fixed:** in a party, discarding an item now waits until the battle ends instead of failing with an error. Inventory errors fade after 6 seconds."
+      }
+    }
+  },
+  {
     "version": "0.3.12",
     "date": "2026-12-18T22:55:57.846Z",
     "pr": 30,
