@@ -1,3 +1,12 @@
+### Chat global: "Connected Users" nunca mais mostra 0 — 2026-12-18
+
+Branch `worktree-chat-online-count`. Só frontend; sem migration, sem push nem deploy.
+
+- **Causa:** o servidor só emite `chat:connectedUsers` quando alguém conecta/desconecta, e o `IdleChatComponent` (dentro da rota `/play/grind`) começava em `signal(0)`. Sair da tela de caça e voltar recriava o chat com 0 até alguém entrar ou sair; o reload "consertava" porque a própria conexão nova dispara o envio.
+- **Correção:** novo `OnlineCountStore` (root) guarda o último número recebido, também em `localStorage` (`nanommo.onlineCount`); o chat grava nele e lê dele. Ao voltar à tela ou recarregar, aparece o último número conhecido; nunca menos que 1 (quem lê está online). Valores inválidos do socket ou do storage são ignorados.
+- **Limite conhecido:** quem entra/sai enquanto você está fora da tela de caça só aparece no próximo aviso do servidor (o número pode ficar desatualizado, mas não zera).
+- **Validação (2026-12-18):** `online-count.store.spec.ts` (3, falhava antes por não existir) + `idle-chat.component.spec.ts`: 17/17; `tsc` app e spec limpos.
+
 ### Party: postura do líder para todos, level no painel, dica Auto/Manual; espinhos do Needleback — 2026-12-18
 
 Branch `worktree-party-ui-round`. Sem migration, sem banco alterado, sem push nem deploy.
