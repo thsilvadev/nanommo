@@ -14,7 +14,7 @@ import { InventoryItem } from '../../database/entities/inventory-item.entity';
 import { DataService } from '../data/data.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { CharacterService } from '../character/character.service';
-import { TOWN_MAP_ID, VENDOR_TRADE_SLOTS } from '@nanommo/shared';
+import { isNpcInSeason, TOWN_MAP_ID, VENDOR_TRADE_SLOTS } from '@nanommo/shared';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { createHash, randomUUID } from 'crypto';
@@ -365,7 +365,7 @@ export class TownService {
     const character = await this.assertTown(characterId);
     const map = this.dataService.getMapById(character.currentMapId);
     const ids: string[] = Array.isArray(map?.npcIds) ? map.npcIds : (character.currentMapId === TOWN_MAP_ID ? ['william', ...this.npcCatalog().map((npc: any) => npc.id)] : []);
-    return ids.map(id => {
+    return ids.filter(id => isNpcInSeason(this.npcCatalog(), id, Date.now())).map(id => {
       if (id === 'william') { const william = this.vendor(); return { id: william.id, name: william.name, locales: this.dataService.getNpcVendor()?.locales ?? null, location: william.location, types: ['vendor'], greeting: this.dataService.getNpcVendor()?.greeting, greetingLocales: this.dataService.getNpcVendor()?.locales?.greeting ?? null }; }
       const npc = this.npcCatalog().find((entry: any) => entry.id === id && entry.location === 'town');
       return npc ? this.npcPublic(npc) : null;

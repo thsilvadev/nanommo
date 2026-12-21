@@ -1616,5 +1616,15 @@
     "rarity": "common",
     "svg": "svg/consumables/elixir.svg",
     "svg_noframe": "svg-noframe/consumables/elixir.svg"
+  },
+  "equip_head_santa_hat": {
+    "name": "Santa's Hat",
+    "category": "equipment",
+    "rarity": "common",
+    "svg": "svg/equipment/equip_head_santa_hat.svg",
+    "svg_noframe": "svg-noframe/equipment/equip_head_santa_hat.svg",
+    "png64": "png/64/equip_head_santa_hat.png",
+    "png128": "png/128/equip_head_santa_hat.png",
+    "png256": "png/256/equip_head_santa_hat.png"
   }
 }

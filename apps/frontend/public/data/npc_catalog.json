@@ -444,6 +444,24 @@
           "monologue": "Six attributes return to their beginnings. Your spent points will be restored; 600 Soul Tokens are required."
         }
       }
+    },
+    {
+      "id": "santa_claus",
+      "name": "Santa Claus",
+      "location": "town",
+      "availableUntil": "2027-01-16T00:00:00-03:00",
+      "types": [],
+      "greeting": "Ho, ho, ho! Merry Christmas, adventurer! Come in, come in… well, we are already outside. Warm your hands by the lights of the tree and tell me: have you been good this year? The slimes said no, but I don’t believe everything I hear.",
+      "locales": {
+        "pt-BR": {
+          "name": "Papai Noel",
+          "greeting": "Ho, ho, ho! Feliz Natal, aventureiro! Entre, entre… quer dizer, já estamos do lado de fora. Aqueça as mãos nas luzes da árvore e me conte: você foi bonzinho este ano? Os slimes disseram que não, mas eu não acredito em tudo o que ouço."
+        },
+        "en-US": {
+          "name": "Santa Claus",
+          "greeting": "Ho, ho, ho! Merry Christmas, adventurer! Come in, come in… well, we are already outside. Warm your hands by the lights of the tree and tell me: have you been good this year? The slimes said no, but I don’t believe everything I hear."
+        }
+      }
     }
   ]
 }

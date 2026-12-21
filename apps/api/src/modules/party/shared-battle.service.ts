@@ -69,6 +69,12 @@ export class SharedBattleService {
     if(!result.ended)throw new Error('Battle simulation exceeded execution limit; refusing terminal result');
     for(const actor of input.actors)actor.name=result.actorsAfter[actor.id].name;
     const id=randomUUID(),endAt=startAt+Math.max(500,result.durationTicks*500);
+    // Drop-chance bonuses (Santa's Hat) are frozen with the battle, like the gear that gives them.
+    input.dropMultipliers={};
+    for(const actor of actors.filter(a=>a.team==='a')){
+      const worn=await ctx.manager.getRepository(EquippedItem).findBy({characterId:actor.id});
+      input.dropMultipliers[actor.id]=Shared.equippedDropMultiplier(worn.map(row=>this.data.getItemById(row.itemId)),endAt);
+    }
     await ctx.manager.query(`INSERT INTO shared_battles(id,"partyId","mapId",seed,"startAt","endAt",state,snapshot,log,result) VALUES($1,$2,$3,$4,to_timestamp($5/1000.0),to_timestamp($6/1000.0),'started',$7,$8,$9)`,[id,p.id,p.mapId,clock.seed,startAt,endAt,JSON.stringify(input),JSON.stringify(result),JSON.stringify({roster})]);
     for(const actor of actors.filter(a=>a.team==='a')){
       await ctx.manager.query('INSERT INTO shared_battle_participants("battleId","characterId",snapshot) VALUES($1,$2,$3)',[id,actor.id,JSON.stringify(input.actors.find((a:any)=>a.id===actor.id))]);
@@ -98,11 +104,21 @@ export class SharedBattleService {
       for(const monster of input.actors.filter((a:any)=>a.kind==='monster')){
         const frozen=input.rewardSnapshot ?? (!input.balanceRulesVersion ? legacyRewards : null);
         const definition=frozen?.monsters?.[monster.definitionId] ?? this.data.getMonsterById(monster.definitionId);totalXp+=Number(definition.xpReward??0);
-        const rewards=resolveRewards({monster:definition,mapId:locked.mapId,outcome:'win',items:frozen?.items??this.data.getItems(),killIndex:Number(locked.result?.roster?.find(r=>monster.id.includes(r.characterId))?.killIndex??0),seed:`${locked.seed}:${monster.id}:drops`,characterLevel:Math.max(...participants.map(a=>a.snapshot.level)),globalItemDrops:frozen?.globalItemDrops??this.data.getGlobalItemDrops()?.drops??[]});
+        const rewardInput={monster:definition,mapId:locked.mapId,outcome:'win' as const,items:frozen?.items??this.data.getItems(),killIndex:Number(locked.result?.roster?.find(r=>monster.id.includes(r.characterId))?.killIndex??0),seed:`${locked.seed}:${monster.id}:drops`,characterLevel:Math.max(...participants.map(a=>a.snapshot.level)),globalItemDrops:frozen?.globalItemDrops??this.data.getGlobalItemDrops()?.drops??[]};
+        const rewards=resolveRewards(rewardInput);
         let dropIndex=0;for(const drop of rewards.drops??[])for(let unit=0;unit<drop.quantity;unit++){
           const extra = ['mat_leather','mat_wood','mat_silkthread','mat_glue'].includes(drop.itemId) || (drop.itemId==='mat_meat' && ['mon_mudflatcrocodile','mon_unicorn'].includes(definition.id));
           const domain=extra?`${locked.seed}:${monster.id}:balance-loot:${drop.itemId}:${unit}`:`${locked.seed}:${monster.id}:loot:${dropIndex++}`;
           const recipient=new Mulberry32(domain).pick(alive);awards[recipient].drops.push({...drop,quantity:1});}
+        // The bonus belongs to its wearer, not to the group: what only the bonus dropped is raffled among everyone
+        // as usual and lands only when a wearer wins it. A wearer gets twice their own share; nobody gets less.
+        const best=Math.max(1,...alive.map(id=>Number(input.dropMultipliers?.[id]??1)));
+        if(best>1)resolveRewards({...rewardInput,dropWindow:{from:1,to:best}}).drops.forEach((drop,index)=>{
+          for(let unit=0;unit<drop.quantity;unit++){
+            const recipient=new Mulberry32(`${locked.seed}:${monster.id}:bonus-loot:${drop.itemId}:${index}:${unit}`).pick(alive);
+            if(Number(input.dropMultipliers?.[recipient]??1)>=best)awards[recipient].drops.push({...drop,quantity:1});
+          }
+        });
       }
       alive.forEach((id,index)=>awards[id].xp=Math.floor(totalXp/alive.length)+(index<totalXp%alive.length?1:0));
     }
@@ -134,7 +150,7 @@ export class SharedBattleService {
       // Results and outbox reflect grants, not rolls discarded for capacity.
       awards[c.id].drops=grantedDrops;
       if(grantedDrops.length)await this.event(ctx.manager,c.id,'inventory:obtained',{items:grantedDrops.map((d:any)=>({itemId:d.itemId,quantity:Number(d.quantity??1)})),source:'party_battle'});
-      if(win&&alive.includes(c.id))for(const monster of input.actors.filter(a=>a.kind==='monster'))await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true);
+      if(win&&alive.includes(c.id))for(const monster of input.actors.filter(a=>a.kind==='monster'))await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1));
       if (c.hpCurrent <= 0) {
         const xpLoss = Shared.deathXpLoss(this.data.getXpToNextLevel(c.level), Number(c.xp));
         const respawnTownId = c.savedTownMapId ?? TOWN_MAP_ID;

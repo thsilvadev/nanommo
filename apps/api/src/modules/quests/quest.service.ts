@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { professionLevelForXp } from '@nanommo/shared';
+import { isNpcInSeason, isSeasonallyAvailable, professionLevelForXp } from '@nanommo/shared';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '../../config/redis.provider';
@@ -35,6 +35,15 @@ export class QuestService {
 
   private definitions(): any[] { const rows = this.data.getQuests()?.quests; if (!Array.isArray(rows)) throw new NotFoundException('Quest catalogue unavailable'); return rows; }
   private definition(id: string): any { const row = this.definitions().find(q => q.id === id); if (!row) throw new NotFoundException('Quest not found'); return row; }
+  /** When an accepted quest runs out: its own time limit or the end of its season, whichever comes first. */
+  private expiryFor(quest: any, acceptedAt: Date): Date | null {
+    const limits = [
+      quest.timeLimitSeconds ? acceptedAt.getTime() + Number(quest.timeLimitSeconds) * 1000 : Infinity,
+      quest.availableUntil ? Date.parse(quest.availableUntil) : Infinity,
+    ];
+    const at = Math.min(...limits);
+    return Number.isFinite(at) ? new Date(at) : null;
+  }
   isQuestOnlyItem(itemId: string): boolean { return this.data.getItemById(itemId)?.questOnly === true; }
   isQuestRewardInstance(instanceData: any): boolean { return instanceData?.questReward?.marketTradable === false && typeof instanceData?.questReward?.questId === 'string'; }
   private async characterAtTown(manager: EntityManager, characterId: string, npcId?: string): Promise<Character> {
@@ -43,7 +52,7 @@ export class QuestService {
     if (!character) throw new NotFoundException('Character not found');
     const map: any = this.data.getMapById(character.currentMapId);
     if (map?.type !== 'town' || character.status !== 'town' || character.pendingMapTransition != null || character.travelIntent != null) throw new BadRequestException('Quest NPC interactions are only available while settled in Town');
-    if (npcId && !(map.npcIds ?? []).includes(npcId)) throw new BadRequestException('That NPC is not present in this Town');
+    if (npcId && !((map.npcIds ?? []).includes(npcId) && isNpcInSeason(this.data.getNpcCatalog()?.npcs, npcId, Date.now()))) throw new BadRequestException('That NPC is not present in this Town');
     return character;
   }
   private activeRows(characterId: string, manager?: EntityManager) { return (manager?.getRepository(QuestInstance) ?? this.instances).find({ where: { characterId, status: 'active' } }); }
@@ -61,6 +70,7 @@ export class QuestService {
     for (const row of rows) if (row.expiresAt && row.expiresAt.getTime() <= now) { row.status = 'expired'; await repo.save(row); await this.removeOwnedQuestItems(manager, row); }
   }
   private async eligible(character: Character, quest: any, manager: EntityManager): Promise<boolean> {
+    if (!isSeasonallyAvailable(quest, Date.now())) return false;
     if (Number(character.level) < Number(quest.minLevel ?? 1)) return false;
     const rows = await manager.getRepository(QuestInstance).find({ where: { characterId: character.id } });
     const completed = new Set(rows.filter(r => r.status === 'completed').map(r => r.questId));
@@ -80,6 +90,7 @@ export class QuestService {
     const out: any[] = [];
     for (const quest of this.definitions()) {
       if (npcId && quest.giverNpcId !== npcId) continue;
+      if (!isSeasonallyAvailable(quest, Date.now())) continue;
       if (Number(character.level) < Number(quest.minLevel ?? 1) || (quest.requiresCompletedQuestIds ?? []).some((id: string) => !completed.has(id))) continue;
       if (rows.some(r => r.questId === quest.id && r.status === 'active')) continue;
       if (rows.some(r => r.questId === quest.id && r.status === 'completed') && !quest.repeatable) continue;
@@ -263,7 +274,7 @@ export class QuestService {
           const active = await manager.getRepository(QuestInstance).find({ where: { characterId, status: 'active' }, lock: { mode: 'pessimistic_write' } });
           if (active.length >= this.activeQuestLimit) throw new BadRequestException('You can have at most ' + this.activeQuestLimit + ' active quests');
           const acceptedAt = new Date();
-          const instance = manager.getRepository(QuestInstance).create({ characterId, questId, status: 'active', progress: {}, acceptedAt, expiresAt: quest.timeLimitSeconds ? new Date(acceptedAt.getTime() + Number(quest.timeLimitSeconds) * 1000) : null, completedAt: null });
+          const instance = manager.getRepository(QuestInstance).create({ characterId, questId, status: 'active', progress: {}, acceptedAt, expiresAt: this.expiryFor(quest, acceptedAt), completedAt: null });
           const saved = await manager.getRepository(QuestInstance).save(instance);
           delete sessions[questId]; character.questOfferProgress = sessions; await manager.getRepository(Character).save(character);
           return { accepted: true, instanceId: saved.id, questId, title: quest.title, titleLocales: quest.titleLocales,
@@ -280,7 +291,7 @@ export class QuestService {
         const active = await manager.getRepository(QuestInstance).find({ where: { characterId, status: 'active' }, lock: { mode: 'pessimistic_write' } });
         if (active.length >= this.activeQuestLimit) throw new BadRequestException(`You can have at most ${this.activeQuestLimit} active quests`);
         const acceptedAt = new Date();
-        const instance = manager.getRepository(QuestInstance).create({ characterId, questId, status: 'active', progress: {}, acceptedAt, expiresAt: quest.timeLimitSeconds ? new Date(acceptedAt.getTime() + Number(quest.timeLimitSeconds) * 1000) : null, completedAt: null });
+        const instance = manager.getRepository(QuestInstance).create({ characterId, questId, status: 'active', progress: {}, acceptedAt, expiresAt: this.expiryFor(quest, acceptedAt), completedAt: null });
         const saved = await manager.getRepository(QuestInstance).save(instance);
         delete sessions[questId]; character.questOfferProgress = sessions; await manager.getRepository(Character).save(character);
         return { accepted: true, instanceId: saved.id, questId, title: quest.title,
@@ -465,7 +476,7 @@ export class QuestService {
     await this.grantItem(manager, character, reward);
     return collected + quantity;
   }
-  async recordBattleVictory(manager: EntityManager, character: Character, battle: { id: string; monsterId: string; mapId: string; endAt: Date }, sharedDropRoll = false): Promise<void> {
+  async recordBattleVictory(manager: EntityManager, character: Character, battle: { id: string; monsterId: string; mapId: string; endAt: Date }, sharedDropRoll = false, dropMultiplier = 1): Promise<void> {
     // The enclosing battle-resolution transaction is the event idempotency boundary;
     // use its authoritative end timestamp for expiry, so stale quests receive no progress.
     await this.expire(manager, character.id, battle.endAt.getTime());
@@ -481,7 +492,7 @@ export class QuestService {
         }
         if (objective.type === 'monster_drop' && (!objective.monsterIds?.length || objective.monsterIds.includes(battle.monsterId))) {
           const rollBytes = createHash('sha256').update(`${battle.id}:${sharedDropRoll ? row.questId : row.id}:${objective.id}`).digest();
-          const roll = rollBytes.readUInt32BE(0) % 10000; const chance = Math.floor(Number(objective.chancePercent ?? 0) * 100);
+          const roll = rollBytes.readUInt32BE(0) % 10000; const chance = Math.floor(Number(objective.chancePercent ?? 0) * 100 * dropMultiplier);
           if (roll < chance) {
             const batchSize = Number(objective.itemQuantity ?? 1);
             const required = Number(objective.quantity ?? 1) * batchSize;

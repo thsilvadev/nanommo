@@ -56,6 +56,7 @@ export function validateTownScenes(
       || (o.kind === 'table_set' && o.variant !== undefined && !(TOWN_TABLE_SET_VARIANTS as readonly unknown[]).includes(o.variant))
       || (o.kind === 'house' && o.variant !== undefined && !(TOWN_HOUSE_VARIANTS as readonly unknown[]).includes(o.variant))
       || (o.kind === 'banner' && ((o.variant !== undefined && !isHex(o.variant)) || o.w !== undefined || o.d !== undefined))
+      || (o.availableUntil !== undefined && !Number.isFinite(Date.parse(o.availableUntil)))
       || (o.kind === 'city_wall' && o.variant !== undefined && o.variant !== 'gate')
       || (o.towers !== undefined && typeof o.towers !== 'boolean' && o.towers !== 'start' && o.towers !== 'end')
       || (o.roofColor !== undefined && !isHex(o.roofColor))

@@ -80,7 +80,8 @@ test('every NPC spot is inside the walls and reachable; none is interior; no bal
   assert.ok(s('storage').sy > 0 && Math.hypot(s('storage').sx, s('storage').sy) < 14, 'storage by the plaza, south side');
   assert.ok(s('mailbox').sy > 0 && Math.hypot(s('mailbox').sx, s('mailbox').sy) < 14, 'mailbox by the plaza, south side');
   const givers = new Set(quests.quests.map((q) => q.giverNpcId).filter(Boolean));
-  for (const id of Object.keys(def.npcSpots)) assert.ok(!givers.has(id), `${id} gives no quest`);
+  // Santa (Christmas 2026) brings the same quest to every town; the town's own residents give none.
+  for (const id of Object.keys(def.npcSpots).filter((id) => id !== 'santa_claus')) assert.ok(!givers.has(id), `${id} gives no quest`);
 });
 
 test('a wanderer finds a way from the gate to the south gate around the fountain', () => {

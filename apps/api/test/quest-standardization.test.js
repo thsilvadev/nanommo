@@ -60,7 +60,7 @@ async function run() {
   // Full production catalogue boot validation catches dangling IDs and malformed data.
   const bootData = new DataService();
   bootData.onModuleInit();
-  assert.strictEqual(bootData.getQuests().quests.length, 2);
+  assert.strictEqual(bootData.getQuests().quests.length, 3);
 
   // Pajé's existing Portuguese dialogue remains intact: asking about the tears
   // leads to an explanation, and the explicit follow-up choice accepts the quest.
@@ -372,7 +372,7 @@ async function run() {
   // Losses never invoke the victory hook, and battle resolution's existing row lock/guard is the retry boundary.
   const battleSource = fs.readFileSync(path.join(root, 'apps/api/src/modules/battle/battle.service.ts'), 'utf8');
   const lossBranch = battleSource.indexOf("if (battle.outcome === 'loss')");
-  const victoryHook = battleSource.indexOf('await this.questService.recordBattleVictory(manager, character, battle)');
+  const victoryHook = battleSource.indexOf('await this.questService.recordBattleVictory(manager, character, battle,');
   assert.ok(lossBranch >= 0 && victoryHook > lossBranch);
   assert.ok(battleSource.slice(lossBranch, victoryHook).includes("kind: 'survived-loss' as const"));
   assert.ok(battleSource.indexOf('if (battle.resolved) return { alreadyResolved: true as const }') < victoryHook);

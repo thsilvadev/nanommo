@@ -102,7 +102,11 @@ for (const [sx, sy, variant] of [
   [-LAMP_SX, TOP + 19, BLUE], [LAMP_SX, TOP + 19, BLUE],
 ]) circle('banner', sx, sy, { height: 6.5, variant, rot: SCREEN_ROT.down });
 
-// NPCs (none gives a quest: all outside).
+// Christmas 2026: Santa's tree beside him, on the plaza (remove with his spot and POI after the season).
+circle('christmas_tree', 10.6, 4.6, { r: 1.1, height: 5.2, availableUntil: '2027-01-16T00:00:00-03:00' });
+
+// NPCs (all outside; only Santa gives a quest).
+const SANTA = [8, 5];
 const SPITZ = [SMITHY.sx, SMITHY.sy + SMITHY.d / 2 + 2.1];
 const MARCELUS = [CHAPEL.sx, CHAPEL.sy + CHAPEL.d / 2 + 1.6];
 const ORACLE = [TENT.sx - 1.6, TENT.sy + 2.4];
@@ -114,6 +118,7 @@ const npcSpots = {
   father_marcelus: { ...W(...MARCELUS), facing: facing(0, 1) },
   whitesmith_spitz: { ...W(...SPITZ), facing: facing(0, 1) },
   oracle: { ...W(...ORACLE), facing: facing(-0.5, 1) },
+  santa_claus: { ...W(...SANTA), facing: facing(0, 1) },
 };
 
 // Points of interest.
@@ -125,6 +130,7 @@ const pointsOfInterest = [
   poi('npc_father_marcelus', ...below(MARCELUS, 2), 3, 1.2, MARCELUS),
   poi('npc_whitesmith_spitz', ...below(SPITZ, 2), 3, 1.2, SPITZ),
   poi('npc_oracle', ...below(ORACLE, 2, -0.8), 3, 1.2, ORACLE),
+  poi('npc_santa_claus', ...below(SANTA, 2), 3, 1.2, SANTA),
   poi('fountain_n', 0, -7, 2, 1, [0, 0]),
   poi('fountain_e', 7, 0, 2, 1, [0, 0]),
   poi('fountain_s', 0, 7, 2, 1, [0, 0]),

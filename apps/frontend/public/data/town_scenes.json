@@ -618,6 +618,14 @@
           "height": 6.5,
           "variant": "#2a4a8a",
           "rot": 45
+        },
+        {
+          "kind": "christmas_tree",
+          "x": 46.75,
+          "z": 31.76,
+          "r": 1.1,
+          "height": 5.2,
+          "availableUntil": "2027-01-16T00:00:00-03:00"
         }
       ],
       "npcSpots": {
@@ -645,6 +653,11 @@
           "x": 63.44,
           "z": 38.83,
           "facing": 18.43
+        },
+        "santa_claus": {
+          "x": 45.19,
+          "z": 33.88,
+          "facing": 45
         }
       },
       "pointsOfInterest": [
@@ -701,6 +714,17 @@
           "lookAt": [
             63.44,
             38.83
+          ]
+        },
+        {
+          "id": "npc_santa_claus",
+          "x": 46.61,
+          "z": 35.29,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            45.19,
+            33.88
           ]
         },
         {
@@ -1838,6 +1862,14 @@
           "w": 2.6,
           "d": 14,
           "rot": 45
+        },
+        {
+          "kind": "christmas_tree",
+          "x": 39.54,
+          "z": 41.8,
+          "r": 1.1,
+          "height": 5.2,
+          "availableUntil": "2027-01-16T00:00:00-03:00"
         }
       ],
       "npcSpots": {
@@ -1875,6 +1907,11 @@
         "mailbox": {
           "x": 28.79,
           "z": 33.88,
+          "facing": 45
+        },
+        "santa_claus": {
+          "x": 41.66,
+          "z": 40.24,
           "facing": 45
         }
       },
@@ -1954,6 +1991,17 @@
           "lookAt": [
             28.79,
             33.88
+          ]
+        },
+        {
+          "id": "npc_santa_claus",
+          "x": 43.07,
+          "z": 41.66,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            41.66,
+            40.24
           ]
         },
         {
@@ -2791,6 +2839,14 @@
           "x": 36,
           "z": 36,
           "r": 4.8
+        },
+        {
+          "kind": "christmas_tree",
+          "x": 29.64,
+          "z": 45.33,
+          "r": 1.1,
+          "height": 5.2,
+          "availableUntil": "2027-01-16T00:00:00-03:00"
         }
       ],
       "npcSpots": {
@@ -2819,6 +2875,11 @@
           "x": 25.38,
           "z": 31.6,
           "facing": 67
+        },
+        "santa_claus": {
+          "x": 31.76,
+          "z": 43.78,
+          "facing": 45
         }
       },
       "pointsOfInterest": [
@@ -2875,6 +2936,17 @@
           "lookAt": [
             25.38,
             31.6
+          ]
+        },
+        {
+          "id": "npc_santa_claus",
+          "x": 33.17,
+          "z": 45.19,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            31.76,
+            43.78
           ]
         },
         {
@@ -3635,6 +3707,14 @@
           "z": 36,
           "r": 4.5,
           "height": 5
+        },
+        {
+          "kind": "christmas_tree",
+          "x": 39.89,
+          "z": 46.39,
+          "r": 1.1,
+          "height": 5.2,
+          "availableUntil": "2027-01-16T00:00:00-03:00"
         }
       ],
       "npcSpots": {
@@ -3657,6 +3737,11 @@
           "x": 35.5,
           "z": 26.01,
           "facing": 0
+        },
+        "santa_claus": {
+          "x": 42.01,
+          "z": 44.84,
+          "facing": 45
         }
       },
       "pointsOfInterest": [
@@ -3702,6 +3787,17 @@
           "lookAt": [
             35.5,
             26.01
+          ]
+        },
+        {
+          "id": "npc_santa_claus",
+          "x": 43.43,
+          "z": 46.25,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            42.01,
+            44.84
           ]
         },
         {
@@ -4319,6 +4415,14 @@
           "x": 67,
           "z": 27,
           "r": 1.2
+        },
+        {
+          "kind": "christmas_tree",
+          "x": 40.24,
+          "z": 50.28,
+          "r": 1.1,
+          "height": 5.2,
+          "availableUntil": "2027-01-16T00:00:00-03:00"
         }
       ],
       "npcSpots": {
@@ -4335,6 +4439,11 @@
         "father_marcelus": {
           "x": 39.96,
           "z": 43.08,
+          "facing": 45
+        },
+        "santa_claus": {
+          "x": 42.36,
+          "z": 48.73,
           "facing": 45
         }
       },
@@ -4370,6 +4479,17 @@
           "lookAt": [
             39.96,
             43.08
+          ]
+        },
+        {
+          "id": "npc_santa_claus",
+          "x": 43.78,
+          "z": 50.14,
+          "radius": 1.2,
+          "weight": 3,
+          "lookAt": [
+            42.36,
+            48.73
           ]
         },
         {

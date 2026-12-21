@@ -184,7 +184,9 @@
         {
           "id": "collect_tears",
           "type": "monster_drop",
-          "monsterIds": ["mon_flamingtreant"],
+          "monsterIds": [
+            "mon_flamingtreant"
+          ],
           "itemId": "part_flamingtreant_common",
           "itemQuantity": 1,
           "quantity": 5,
@@ -247,6 +249,152 @@
         "locales": {
           "pt-BR": "Sobre as lágrimas dos ancestrais da floresta...",
           "en-US": "About the forest ancestors' tears..."
+        }
+      }
+    },
+    {
+      "id": "santa_sleigh_repair",
+      "title": "Santa’s Bumpy Landing",
+      "titleLocales": {
+        "pt-BR": "O Pouso Forçado do Papai Noel",
+        "en-US": "Santa’s Bumpy Landing"
+      },
+      "description": {
+        "locales": {
+          "pt-BR": "Ajude o Papai Noel a salvar o Natal: traga uma cenoura para o alce, madeira para o trenó, Silkthread para a sacola de brinquedos, mel para os elfos e leite para o bom velhinho.",
+          "en-US": "Help Santa save Christmas: bring a carrot for the moose, wood for the sleigh, Silkthread for the toy sack, honey for the elves and milk for the jolly old man himself."
+        }
+      },
+      "giverNpcId": "santa_claus",
+      "turnInNpcId": "santa_claus",
+      "minLevel": 1,
+      "requiresCompletedQuestIds": [],
+      "repeatable": false,
+      "allowReacceptAfterAbandon": true,
+      "timeLimitSeconds": null,
+      "availableUntil": "2027-01-16T00:00:00-03:00",
+      "offerDialogue": [
+        {
+          "npcText": {
+            "locales": {
+              "pt-BR": "Ho, ho… ai, minhas costas! Que pouso, meu amigo, que pouso! Um morcego resolveu apostar corrida com o trenó, o alce aceitou o desafio e, bom… nós ganhamos. O trenó é que perdeu.",
+              "en-US": "Ho, ho… ow, my back! What a landing, my friend, what a landing! A bat decided to race the sleigh, the moose took the challenge and, well… we won. It was the sleigh that lost."
+            }
+          },
+          "buttonText": {
+            "locales": {
+              "pt-BR": "O senhor está bem?",
+              "en-US": "Are you all right?"
+            }
+          }
+        },
+        {
+          "npcText": {
+            "locales": {
+              "pt-BR": "Eu? Fofinho por natureza, quico que é uma beleza! Mas o trenó rachou, a sacola rasgou, o alce está emburrado e os elfos ameaçaram fazer greve. Greve! Na semana do Natal!",
+              "en-US": "Me? Padded by nature, I bounce beautifully! But the sleigh cracked, the sack ripped, the moose is sulking and the elves are threatening to go on strike. A strike! At Christmas!"
+            }
+          },
+          "buttonText": {
+            "locales": {
+              "pt-BR": "Como posso ajudar?",
+              "en-US": "How can I help?"
+            }
+          }
+        },
+        {
+          "npcText": {
+            "locales": {
+              "pt-BR": "Anote aí, é uma listinha, e de lista eu entendo: 1 cenoura para o alce fazer as pazes comigo, 1 madeira para consertar o trenó, 1 Silkthread para costurar a sacola de brinquedos, 1 mel para adoçar os elfos… e 1 garrafa de leite. O leite é para mim mesmo. Eu adoro! Traga tudo e lhe darei um presente quentinho.",
+              "en-US": "Write this down, it’s a little list, and I know my lists: 1 carrot so the moose forgives me, 1 wood to mend the sleigh, 1 Silkthread to sew up the toy sack, 1 honey to sweeten the elves… and 1 bottle of milk. The milk is just for me. I love it! Bring it all and I’ll give you a nice warm present."
+            }
+          },
+          "buttonText": {
+            "locales": {
+              "pt-BR": "Deixa comigo, Papai Noel!",
+              "en-US": "Leave it to me, Santa!"
+            }
+          },
+          "acceptsQuest": true
+        }
+      ],
+      "objectives": [
+        {
+          "id": "deliver_christmas_list",
+          "type": "deliver_items",
+          "items": [
+            {
+              "itemId": "mat_carrot",
+              "quantity": 1
+            },
+            {
+              "itemId": "mat_wood",
+              "quantity": 1
+            },
+            {
+              "itemId": "mat_silkthread",
+              "quantity": 1
+            },
+            {
+              "itemId": "food_honey",
+              "quantity": 1
+            },
+            {
+              "itemId": "mat_milk",
+              "quantity": 1
+            }
+          ]
+        }
+      ],
+      "rewards": {
+        "gold": 0,
+        "characterXp": 0,
+        "items": [
+          {
+            "itemId": "equip_head_santa_hat",
+            "quantity": 1
+          }
+        ],
+        "professionXp": []
+      },
+      "activeDialogue": {
+        "npcText": {
+          "locales": {
+            "pt-BR": "E então, achou tudo? 1 cenoura, 1 madeira, 1 Silkthread, 1 mel e 1 garrafa de leite. Sem pressa! Quer dizer… com um pouquinho de pressa. O alce está me olhando torto de novo.",
+            "en-US": "So, did you find everything? 1 carrot, 1 wood, 1 Silkthread, 1 honey and 1 bottle of milk. No rush! Well… a tiny bit of a rush. The moose is giving me that look again."
+          }
+        },
+        "handleItemsButtonText": {
+          "locales": {
+            "pt-BR": "[Entregar itens]",
+            "en-US": "[Handle items]"
+          }
+        }
+      },
+      "completionDialogue": {
+        "npcText": {
+          "locales": {
+            "pt-BR": "Glub, glub… aaah! Que leite! O alce sorriu, os elfos estão cantando e o trenó ficou melhor que novo. Você salvou o Natal, meu amigo! Tome, este gorro é seu: até 15 de janeiro ele dobra a sua chance de encontrar itens nas batalhas. Depois disso, continua sendo um gorro lindo. Feliz Natal! Ho, ho, ho!",
+            "en-US": "Glug, glug… aaah! What a milk! The moose smiled, the elves are singing and the sleigh is better than new. You saved Christmas, my friend! Here, this hat is yours: until January 15 it doubles your chance of finding items in battle. After that, it’s still a lovely hat. Merry Christmas! Ho, ho, ho!"
+          }
+        },
+        "buttonText": {
+          "locales": {
+            "pt-BR": "Feliz Natal!",
+            "en-US": "Merry Christmas!"
+          }
+        }
+      },
+      "npcActionButtonText": {
+        "locales": {
+          "pt-BR": "Precisa de ajuda, Papai Noel?",
+          "en-US": "Need a hand, Santa?"
+        }
+      },
+      "activeActionButtonText": {
+        "locales": {
+          "pt-BR": "Volto já com a sua lista!",
+          "en-US": "I’ll be back with your list!"
         }
       }
     }
