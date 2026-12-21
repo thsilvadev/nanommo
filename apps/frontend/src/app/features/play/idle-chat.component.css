@@ -8,25 +8,27 @@
 :host(.arena-chat) .idle-chat {
   min-height:0; height:var(--chat-height,198px); max-height:none;
   background:transparent; transition:background .2s ease;
-  border-color:#c8af854d; text-shadow:0 1px 2px #000;
+  border-color:transparent; text-shadow:0 1px 2px #000;
+}
+:host(.arena-chat) :is(.chat-history, .chat-row) { border-color:transparent; }
+:host(.arena-chat) .chat-history {
+  -webkit-mask-image:linear-gradient(#0000, #000 6px); mask-image:linear-gradient(#0000, #000 6px);
 }
 /* Over the arena the chat is see-through; the pointer (or typing in it) brings its backdrop back. */
 :host(.arena-chat) .idle-chat:hover, :host(.arena-chat) .idle-chat:focus-within {
-  background:linear-gradient(0deg,#100d0bef, #100d0bb8 60%, #100d0b74);
+  background:linear-gradient(0deg,#100d0bef, #100d0bb8 60%, #100d0b74) border-box;
 }
 :host(.arena-chat) .chat-heading { flex-wrap:wrap; flex-basis:auto; gap:2px 6px; }
 :host(.arena-chat) .chat-title-group { gap:4px; }
 :host(.arena-chat) .chat-row { min-height:21px; }
 
-/* At rest the arena chat is only text on the floor: no frame, no rules, no boxes. Borders turn transparent
-   instead of going away, so nothing shifts when the pointer brings the full chat back. */
+/* The arena chat has no frame or rules; at rest it is only text on the floor. Borders are transparent, not
+   removed, so nothing shifts when the pointer brings the backdrop back. */
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) {
-  border-color:transparent; text-shadow:0 0 2px #000, 0 0 2px #000, 0 1px 3px #000, 0 0 6px #000c;
+  text-shadow:0 0 2px #000, 0 0 2px #000, 0 1px 3px #000, 0 0 6px #000c;
 }
-:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) :is(.chat-history, .chat-row) { border-color:transparent; }
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-history {
   scrollbar-color:transparent transparent;
-  -webkit-mask-image:linear-gradient(#0000, #000 6px); mask-image:linear-gradient(#0000, #000 6px);
 }
 /* Brighter ink, since there is no backdrop to read it against. Event, market and System colours stay. */
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row time { color:#f3e9d6; }
