@@ -113,6 +113,9 @@
     "head-rogue-hood": {
       "triangles": 490
     },
+    "head-santa-hat": {
+      "triangles": 1488
+    },
     "head-skeleton-mage-hat": {
       "triangles": 308
     },
@@ -171,10 +174,10 @@
   "files": {
     "gear-male.glb": 2563828,
     "gear-female.glb": 2683144,
-    "gear-rigid.glb": 1694712,
-    "gear-atlas.webp": 1532644,
-    "manifest.json": 31189
+    "gear-rigid.glb": 1730484,
+    "gear-atlas.webp": 1533252,
+    "manifest.json": 32538
   },
   "atlas": 2048,
-  "totalBytes": 8505517
+  "totalBytes": 8543246
 }

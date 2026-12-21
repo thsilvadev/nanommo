@@ -1,3 +1,22 @@
+### Evento de Natal 2026: Papai Noel, árvore e Gorro de Natal nas cinco cidades — 2026-12-20
+
+Branch `feat/christmas-event`. Sem migration, sem banco alterado, sem push nem deploy.
+
+- **Temporada:** tudo termina em `2027-01-16T00:00:00-03:00` (15/jan inclusive, horário de Brasília). As datas ficam só nos catálogos: `availableUntil` (NPC, quest, árvore) e `dropChanceBonus.until` (gorro). Depois dela somem o Papai Noel, a árvore e a quest (inclusive a aceita e não entregue, que expira); o gorro fica, só cosmético.
+- **Cidades:** `santa_claus` ao lado de uma árvore de 5,2 m com luzes piscando, estrela girando e presentes. Ele dança 7 s a cada 20 s pelo relógio do servidor (todos veem igual).
+- **Quest `santa_sleigh_repair`** (uma vez por personagem, nível 1): 1 cenoura, 1 madeira, 1 Silkthread, 1 mel (`food_honey`, o cozido) e 1 leite → **Gorro de Natal** (`equip_head_santa_hat`, slot da cabeça, sem atributos, não negociável no mercado).
+- **Gorro:** dobra a chance de cada drop, incluindo globais e itens de quest. Vale pelo fim da batalha; bônus não acumulam. O sorteio não muda, só a faixa aceita: nenhum drop que sairia sem o gorro se perde. **Em party o bônus é de quem veste:** quem usa recebe cerca do dobro da própria parte e os outros recebem exatamente o mesmo de antes.
+- **Arte:** modelo, ícone e ilustração próprios (`tools/character-assets/gear/lib/santa-hat.mjs`, `preview/render-illustration.mjs`). `gear.config.mjs` ganhou as entradas T4 que só existiam no `manifest.json` publicado (um rebuild as apagaria); `make-icons.mjs <item>` agora respeita o filtro e aceita item novo.
+- **Validação (2026-12-20):** shared + API compilados; `node apps/api/test/*.test.js` (exceto `*integration*` e `town-reset*`): nenhuma falha nova em relação à develop `bcd64c68` rodada na mesma máquina (as antigas dependem de Postgres local ou já falhavam). Novo `christmas-event.test.js`: datas iguais nos catálogos, chance ≈ ×2, party, expiração. Front: `town-scene/**`, `core/**`, `shared/**`, `features/character/**` e `features/play/*` com swiftshader, 12 falhas, todas já presentes na develop ("restores a locally queued draft…" e 11 em `play/*`: teleporte GM, rota do mapa, party-resource-refresh…); `tsc` app e spec limpos; build de produção OK; `validate-town-scenes` OK. Fotos do runtime real nas cinco cidades. **Não visto em jogo.**
+
+### Chat da arena em repouso: só texto sobre o piso — 2026-12-20
+
+Só CSS do frontend (`idle-chat.component.css`, regras `:host(.arena-chat)`); sem push nem deploy.
+
+- **Em repouso (sem mouse e sem foco):** sem moldura e sem linhas entre mensagens; contorno escuro e cores mais claras no texto; campo de mensagem translúcido e sem borda; barra de rolagem invisível. Tamanho do texto, filtros e Send só aparecem com o mouse/foco (em telas de toque ficam sempre visíveis).
+- **Com mouse ou digitando:** volta o fundo escuro, também sem moldura nem linhas; campo e botões como antes. O chat da tela de caça não mudou.
+- **Validação (2026-12-20):** fotos num Chromium com o CSS real sobre piso claro de teste (não no jogo): nenhum deslocamento de layout entre repouso e hover; build de produção do Angular passa; `idle-chat.component.spec.ts` 14/14.
+
 ### Party: descartar item espera o fim da batalha (spinner no item) em vez de falhar — 2026-12-18
 
 Branch `worktree-party-queued-discard`. Sem migration (`character_action_intents.kind` é varchar livre), sem banco alterado, sem push nem deploy.

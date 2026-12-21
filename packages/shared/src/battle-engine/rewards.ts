@@ -117,6 +117,19 @@ export function rollEquipmentInstance(item: any, rng: Mulberry32): Record<string
 }
 
 /**
+ * Which slice of a drop's roll counts, as multiples of its chance: a drop lands when
+ * `from × chance <= roll < to × chance`. The default is the plain chance. A drop-chance bonus of 2
+ * is { from: 0, to: 2 }; { from: 1, to: 2 } is only what that bonus adds. The roll itself never
+ * changes, so a bonus keeps every drop the battle would have given without it.
+ */
+export interface DropRollWindow { from: number; to: number }
+const PLAIN_ROLL: DropRollWindow = { from: 0, to: 1 };
+function rollLands(rng: Mulberry32, chance: number, window: DropRollWindow): boolean {
+  const roll = rng.next();
+  return roll >= chance * window.from && roll < chance * window.to;
+}
+
+/**
  * SPEC §11.2 `nextDrops(monsterId, perMonsterKillCount[monsterId])`:
  * for each drop entry in monster.drops (independent rolls, a kill CAN yield
  * multiple items) - roll against `drop.chance`.
@@ -137,6 +150,7 @@ export function resolveDrops(
   items: ItemsCatalog,
   killIndex: number,
   streamSeed = '',
+  window: DropRollWindow = PLAIN_ROLL,
 ): ResolvedDrop[] {
   // Existing queued battles keep their immutable legacy mapId. Resolve only the
   // reward pool to the monster's new level band without rewriting that snapshot.
@@ -154,7 +168,7 @@ export function resolveDrops(
     if (!Number.isFinite(chance) || chance <= 0) return;
 
     const rng = rngForIndex(`${streamPrefix}${monsterId}:${killIndex}:${entryIndex}`, 0);
-    if (!rng.chance(chance)) return;
+    if (!rollLands(rng, chance, window)) return;
 
     const itemId: string = entry?.itemId;
     if (!itemId) return;
@@ -203,7 +217,7 @@ export function resolveDrops(
  * here, and each item uses its own stream so adding a global item never shifts
  * any existing monster-drop result.
  */
-export function resolveGlobalItemDrops(monster: any, definitions: any[], killIndex: number, streamSeed = ''): ResolvedDrop[] {
+export function resolveGlobalItemDrops(monster: any, definitions: any[], killIndex: number, streamSeed = '', window: DropRollWindow = PLAIN_ROLL): ResolvedDrop[] {
   const level = Math.max(1, Math.floor(Number(monster?.level ?? 1)));
   const monsterId = String(monster?.id ?? 'unknown_monster');
   const out: ResolvedDrop[] = [];
@@ -216,7 +230,7 @@ export function resolveGlobalItemDrops(monster: any, definitions: any[], killInd
     const cap = Math.max(base, Number(rule.maxChancePercent ?? base));
     const chancePercent = Math.min(cap, base + Math.max(0, level - baseLevel) * perLevel);
     const rng = rngForIndex(`${streamSeed ? `${streamSeed}:` : ''}${monsterId}:${killIndex}:${itemId}:global-item-drop`, 0);
-    if (rng.chance(chancePercent / 100)) out.push({ itemId, quantity: 1 });
+    if (rollLands(rng, chancePercent / 100, window)) out.push({ itemId, quantity: 1 });
   }
   return out;
 }
@@ -233,8 +247,10 @@ export function resolveRewards(params: {
   seed: string;
   characterLevel?: number;
   globalItemDrops?: any[];
+  /** Drop-chance bonus (equippedDropMultiplier); absent = the plain chances. */
+  dropWindow?: DropRollWindow;
 }): BattleRewards {
-  const { monster, mapId, outcome, items, killIndex, seed, characterLevel, globalItemDrops } = params;
+  const { monster, mapId, outcome, items, killIndex, seed, characterLevel, globalItemDrops, dropWindow } = params;
   if (outcome !== 'win') {
     return { xpGain: 0, goldGain: 0, drops: [] };
   }
@@ -242,8 +258,8 @@ export function resolveRewards(params: {
     xpGain: resolveXpGain(monster, outcome, characterLevel ?? Number(monster?.level ?? 1)),
     goldGain: 0,
     drops: [
-      ...resolveDrops(monster, mapId, items, killIndex, seed),
-      ...resolveGlobalItemDrops(monster, globalItemDrops ?? [], killIndex, seed),
+      ...resolveDrops(monster, mapId, items, killIndex, seed, dropWindow),
+      ...resolveGlobalItemDrops(monster, globalItemDrops ?? [], killIndex, seed, dropWindow),
     ],
   };
 }

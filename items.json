@@ -5336,6 +5336,32 @@
       }
     },
     {
+      "id": "equip_head_santa_hat",
+      "name": "Santa's Hat",
+      "type": "equipment",
+      "slot": "head",
+      "levelReq": 1,
+      "tier": 1,
+      "fixedStats": {},
+      "dropChanceBonus": {
+        "multiplier": 2,
+        "until": "2027-01-16T00:00:00-03:00"
+      },
+      "sellPriceToVendor": 1,
+      "marketBasePrice": 1,
+      "description": "A warm red hat from Santa Claus. Doubles your chance of finding items at the end of each battle until January 15, 2027 (Brasília time). After that, it is purely cosmetic.",
+      "locales": {
+        "pt-BR": {
+          "name": "Gorro de Natal",
+          "description": "Um gorro vermelho e quentinho, presente do Papai Noel. Dobra a sua chance de encontrar itens ao fim de cada batalha até 15 de janeiro de 2027 (horário de Brasília). Depois disso, é apenas cosmético."
+        },
+        "en-US": {
+          "name": "Santa's Hat",
+          "description": "A warm red hat from Santa Claus. Doubles your chance of finding items at the end of each battle until January 15, 2027 (Brasília time). After that, it is purely cosmetic."
+        }
+      }
+    },
+    {
       "id": "equip_body_phys_t4",
       "name": "Ironbound Dark Knight's Armor",
       "type": "equipment",

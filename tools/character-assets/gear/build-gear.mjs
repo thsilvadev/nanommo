@@ -28,6 +28,7 @@ import { autoskinStatic } from './lib/autoskin.mjs';
 import { REGION_OF_BONE, strayFilter } from './lib/regions.mjs';
 import { encodeAtlas, packAtlas } from './lib/atlas.mjs';
 import { readObj } from './lib/obj.mjs';
+import { santaHat } from './lib/santa-hat.mjs';
 import { curveBlade, smoothBladeEdge, stretchBlade } from './lib/blade.mjs';
 import { simplifyTo } from './lib/simplify.mjs';
 
@@ -81,6 +82,7 @@ async function loadSources(v, sex) {
     const dir = path.join(quaternius(), 'Exports/glTF (Godot-Unreal)/Modular Parts');
     return Promise.all(v.files[sex].map((f) => readGltf(path.join(dir, `${f}.gltf`))));
   }
+  if (v.source === 'nanommo:santa-hat') return [santaHat()];
   const [kind, id] = v.source.split(':');
   if (kind === 'sketchfab') {
     const file = path.join(SOURCE, 'sketchfab', id, 'model.glb');

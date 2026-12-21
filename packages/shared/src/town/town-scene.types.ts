@@ -8,6 +8,8 @@ export const TOWN_OBSTACLE_KINDS = [
   'table_set', 'bench', 'garden_bed', 'shed', 'water',
   // Caelum: high city wall (rect, crenellated, optional corner towers), low parapet (rect, <= 1.5 m), banner pole (circle).
   'city_wall', 'parapet', 'banner',
+  // Seasonal: Santa's lit tree (circle).
+  'christmas_tree',
 ] as const;
 export type ObstacleKind = typeof TOWN_OBSTACLE_KINDS[number];
 
@@ -54,6 +56,11 @@ export interface TownObstacle {
   flowerBoxes?: boolean;
   /** `city_wall`: round towers at both ends (true), or only at the start (-length) or end (+length) of its long axis. */
   towers?: boolean | 'start' | 'end';
+  /**
+   * Seasonal scenery (ISO instant): no longer drawn once it passes. Its footprint stays blocked, on the server and on
+   * every client alike, until the entry leaves the catalogue: walks are computed from one shared grid.
+   */
+  availableUntil?: string;
 }
 
 export const TOWN_TABLE_SET_VARIANTS = ['tavern', 'bistro'] as const;

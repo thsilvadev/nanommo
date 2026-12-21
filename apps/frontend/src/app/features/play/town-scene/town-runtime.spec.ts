@@ -265,7 +265,7 @@ describe('TownRuntime (real WebGL)', () => {
     }
     // The low-prop rule must not keep the houses: zoomed in on a back-row house from behind another, the near one still hides.
     const hidden = children.filter(c => !c.visible && c.name.startsWith('obstacle:'));
-    for (const o of hidden) expect(['obstacle:house', 'obstacle:tree', 'obstacle:building', 'obstacle:shed', 'obstacle:hut']).toContain(o.name);
+    for (const o of hidden) expect(['obstacle:house', 'obstacle:tree', 'obstacle:building', 'obstacle:shed', 'obstacle:hut', 'obstacle:christmas_tree']).toContain(o.name);
   });
 
   it('sleeper of 60 s is lying on the first frame', async () => {

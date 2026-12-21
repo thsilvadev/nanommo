@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { deathXpLoss } from '@nanommo/shared';
+import { deathXpLoss, equippedDropMultiplier } from '@nanommo/shared';
 import { equipmentElementSnapshot } from '@nanommo/shared';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
@@ -1127,6 +1127,7 @@ export class BattleService {
         seed,
         characterLevel: Number(snapshot?.level ?? 1),
         globalItemDrops: this.dataService.getGlobalItemDrops()?.drops ?? [],
+        dropWindow: { from: 0, to: equippedDropMultiplier(worldEquipmentRows.map((row: any) => row.definition), battleEndTime) },
       });
 
       projectedMapKillCount += 1;
@@ -1450,7 +1451,9 @@ export class BattleService {
       const autoFed = autoFedItems.length > 0;
       if (autoFed) await characterRepo.save(character);
 
-      await this.questService.recordBattleVictory(manager, character, battle);
+      // Same gear and instant the battle's own drops were rolled with (it is frozen in the snapshot).
+      const worn = (battle.startingSnapshot as any)?.worldEquipment ?? [];
+      await this.questService.recordBattleVictory(manager, character, battle, false, equippedDropMultiplier(worn.map((row: any) => row.definition), battle.endAt.getTime()));
       const killCounter = await this.incrementKillCounter(character.id, battle.mapId, battle.monsterId, manager);
       const previousMapId = character.currentMapId;
       const requestedDestinationId = character.pendingMapTransition?.destinationMapId;

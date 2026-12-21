@@ -24,7 +24,7 @@ const { chromium } = createRequire(path.join(repo, 'package.json'))('playwright'
 const args = process.argv.slice(2);
 const outIdx = args.indexOf('--out');
 const OUT = outIdx >= 0 ? args[outIdx + 1] : path.join(frontend, 'assets/ui/items');
-const only = args.find((a, i) => !a.startsWith('--') && i !== outIdx + 1)?.split(',');
+const only = args.find((a, i) => !a.startsWith('--') && (outIdx < 0 || i !== outIdx + 1))?.split(',');
 const ICONS = path.join(frontend, 'assets/ui/items');
 const manifest = JSON.parse(fs.readFileSync(path.join(gearDir, 'manifest.json'), 'utf8'));
 const items = JSON.parse(fs.readFileSync(path.join(repo, 'items.json'), 'utf8')).equipment.filter((i) => i.slot !== 'accessory' && (!only || only.includes(i.id)));
@@ -82,10 +82,10 @@ for (const item of items) {
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="${item.name}">`;
   fs.mkdirSync(path.join(OUT, 'svg-noframe/equipment'), { recursive: true });
   fs.mkdirSync(path.join(OUT, 'svg/equipment'), { recursive: true });
-  fs.writeFileSync(path.join(OUT, 'svg-noframe/equipment', `${item.id}.svg`), `${open}${title}${art}</svg>`);
   // framed: the item's own square frame (tier colour) with the new art; items whose frame is part of
   // the old art (runes) or hand-made (traveler boots) take the square frame of their tier
   const frameOf = (id) => {
+    if (!fs.existsSync(path.join(ICONS, 'svg/equipment', `${id}.svg`))) return null; // a new item
     const framed = fs.readFileSync(path.join(ICONS, 'svg/equipment', `${id}.svg`), 'utf8');
     const oldArt = fs.readFileSync(path.join(ICONS, 'svg-noframe/equipment', `${id}.svg`), 'utf8');
     const body = oldArt.slice(oldArt.indexOf('</defs>') >= 0 ? oldArt.indexOf('</defs>') + 7 : oldArt.indexOf('</title>') + 8, oldArt.lastIndexOf('</svg>'));
@@ -95,6 +95,8 @@ for (const item of items) {
   const frame = (item.weaponType === 'rune' ? null : frameOf(item.id)) ?? frameOf(`equip_sword_t${Math.min(3, item.tier)}`);
   const head = frame.head.replace(/aria-label="[^"]*"/, `aria-label="${item.name}"`).replace(/<title>[^<]*<\/title>/, title);
   fs.writeFileSync(path.join(OUT, 'svg/equipment', `${item.id}.svg`), head + art + frame.tail);
+  // last: frameOf reads the previous art from here to find where the frame ends
+  fs.writeFileSync(path.join(OUT, 'svg-noframe/equipment', `${item.id}.svg`), `${open}${title}${art}</svg>`);
 }
 await browser.close();
 server.close();

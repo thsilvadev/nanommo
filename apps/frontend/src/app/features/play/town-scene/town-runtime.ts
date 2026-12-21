@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { TOWN_MOVE_RESUME_MS, TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, townMoveArrival, type TownDeck, type TownMove, type TownEventVase, type TownPose, type TownRosterEntry, type TownFaunaLeg } from '@nanommo/shared';
+import { isSeasonallyAvailable, TOWN_MOVE_RESUME_MS, TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, townMoveArrival, type TownDeck, type TownMove, type TownEventVase, type TownPose, type TownRosterEntry, type TownFaunaLeg } from '@nanommo/shared';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
@@ -16,7 +16,7 @@ import { CLOSE_UP_HIDDEN_KINDS, buildTownWorld, type TownWorld } from './town-wo
 import { TownFader } from './town-fade';
 import { TownInteriors } from './town-interiors';
 import { TOWN_TO_CAMERA } from './npc-occlusion';
-import { NPC_VISUALS, NPC_PROPS_ASSET, buildNpcVisual, npcAppearance, npcOutfitAsset } from './npc-visuals';
+import { NPC_VISUALS, NPC_PROPS_ASSET, buildNpcVisual, npcAppearance, npcDancing, npcOutfitAsset } from './npc-visuals';
 import { VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle, type TownSceneRuntimeInit, type TownWalkPoint } from './town-scene.types';
 import { TownVases, buildShards } from './town-vases';
 import { TownFauna } from './town-fauna';
@@ -213,7 +213,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     canvas.setAttribute('aria-hidden', 'true');
     host.appendChild(canvas);
 
-    this.world = buildTownWorld(init.def);
+    // A season's scenery stops being drawn when it ends; the nav above keeps its footprint, like the server's.
+    const openedAt = init.now();
+    this.world = buildTownWorld({ ...init.def, obstacles: init.def.obstacles.filter((o) => isSeasonallyAvailable(o, openedAt)) });
     // No shimmer on the paving at the max zoom-out (mipmaps are on; anisotropy keeps the grazing view sharp).
     const anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     for (const texture of this.world.anisotropic) { texture.anisotropy = anisotropy; texture.needsUpdate = true; }
@@ -944,7 +946,9 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       character.update(pose, dtMs, lodOf(pose), now, this.walkingByHand(character.entry.move, now));
     }
     for (const [id, npc] of this.npcs) {
-      const pose = this.wanderers.has(id) ? positionAt(this.init.def, this.nav, npc.entry, now) : this.npcPoses.get(id)!;
+      const standing = this.npcPoses.get(id);
+      const pose = !standing ? positionAt(this.init.def, this.nav, npc.entry, now)
+        : NPC_VISUALS[id]?.dances && npcDancing(now) ? { ...standing, state: 'dance' as const } : standing;
       npc.update(pose, dtMs, lodOf(pose), now);
     }
     this.fauna.update(now, dtMs, target);

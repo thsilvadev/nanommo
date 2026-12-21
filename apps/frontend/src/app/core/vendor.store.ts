@@ -2,7 +2,7 @@ import { Injectable, inject, signal, computed, effect } from '@angular/core';
 import { ApiService } from './api.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { CatalogService } from './catalog.service';
-import { TownNpc, VendorStockItem, NpcDialogueState, instanceNpcPayment, VENDOR_TRADE_SLOTS } from '@nanommo/shared';
+import { isNpcInSeason, TownNpc, VendorStockItem, NpcDialogueState, instanceNpcPayment, VENDOR_TRADE_SLOTS } from '@nanommo/shared';
 import { LocaleService } from './locale.service';
 import { GameAudioService } from '../shared/game-audio.service';
 import { BrowserNotificationsService } from './browser-notifications.service';
@@ -154,7 +154,7 @@ export class VendorStore {
     const map=(mapsData.maps??[]).find((row:any)=>row.id===mapId);
     const catalogue=Array.isArray(npcData.npcs)?npcData.npcs:[];
     const ids:string[]=Array.isArray(map?.npcIds)?map.npcIds:(mapId==='map_town'?[String(vendor.id??'william'),...catalogue.map((row:any)=>String(row.id))]:[]);
-    return ids.map(id=>id===vendor.id?{id:vendor.id,name:vendor.name,location:vendor.location,types:['vendor'],greeting:vendor.greeting??vendor.vendor?.greeting} as TownNpc:catalogue.find((row:any)=>row.id===id&&row.location==='town') as TownNpc|undefined).filter((row):row is TownNpc=>!!row);
+    return ids.filter(id=>isNpcInSeason(catalogue,id,Date.now())).map(id=>id===vendor.id?{id:vendor.id,name:vendor.name,location:vendor.location,types:['vendor'],greeting:vendor.greeting??vendor.vendor?.greeting} as TownNpc:catalogue.find((row:any)=>row.id===id&&row.location==='town') as TownNpc|undefined).filter((row):row is TownNpc=>!!row);
   }
 
   async load(){
