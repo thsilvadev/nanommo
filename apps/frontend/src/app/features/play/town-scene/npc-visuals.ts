@@ -16,12 +16,14 @@ export type NpcOutfit = 'male-peasant' | 'female-peasant' | 'male-ranger' | 'fem
 export type NpcCostume =
   | 'mustache' | 'chef-hat' | 'chubby' | 'giant-backpack' | 'cassock' | 'collar' | 'hide-legs'
   | 'leaf-crown' | 'leaf-bundles' | 'star-hat' | 'big-nose' | 'faceless' | 'long-robe' | 'staff'
-  | 'headscarf' | 'skirt' | 'no-hood' | 'pipe';
+  | 'headscarf' | 'skirt' | 'no-hood' | 'pipe'
+  // Santa (Christmas 2026)
+  | 'santa-hat' | 'santa-beard' | 'santa-coat';
 /** Pack models (props.glb nodes) and primitives built here. */
 export type NpcPropKind =
   | 'anvil' | 'hammer' | 'tongs' | 'bucket' | 'chest' | 'table' | 'counter' | 'pot' | 'cauldron'
   | 'candles' | 'book-stand' | 'stool' | 'bag' | 'crate'
-  | 'forge' | 'mailbox' | 'gourds' | 'herbs' | 'crystal-ball' | 'cards';
+  | 'forge' | 'mailbox' | 'gourds' | 'herbs' | 'crystal-ball' | 'cards' | 'toy-sack';
 
 export interface NpcFigureBody {
   kind: 'body';
@@ -57,7 +59,15 @@ export interface NpcProp {
   scale?: number | [number, number, number];
 }
 
-export interface NpcVisualDef { figure: NpcFigure; props: NpcProp[] }
+export interface NpcVisualDef {
+  figure: NpcFigure;
+  props: NpcProp[];
+  /** Breaks into a dance now and then (npcDancing). */
+  dances?: boolean;
+}
+
+/** A dancing NPC dances for the last 7 s of every 20 s of server time: the same moment for everyone watching. */
+export const npcDancing = (nowMs: number): boolean => nowMs % 20_000 >= 13_000;
 
 const PROPS_ASSET = '../npcs/props.glb';
 export const NPC_PROPS_ASSET = PROPS_ASSET;
@@ -123,6 +133,12 @@ export const NPC_VISUALS: Record<string, NpcVisualDef> = {
       { kind: 'cards', x: -0.22, z: -0.95, y: 0.77 },
       { kind: 'stool', x: 0.9, z: -0.8 },
     ],
+  },
+  // Christmas 2026: a round, white-bearded Santa who dances by his tree (the obstacle `christmas_tree`), toy sack at his side.
+  santa_claus: {
+    figure: { kind: 'body', sex: 'male', heightCm: 180, appearance: { skin: 0, hair: 1, hairColor: 4, facialHair: 0 }, outfit: 'male-peasant', paint: { shirt: '#c41420', pants: '#b0121c' }, belly: 2, costume: ['chubby', 'santa-coat', 'santa-beard', 'santa-hat'] },
+    props: [{ kind: 'toy-sack', x: -0.95, z: -0.85 }],
+    dances: true,
   },
   // The post office is just a mailbox.
   mailbox: { figure: { kind: 'none' }, props: [{ kind: 'mailbox', x: 0, z: -0.35 }] },
@@ -208,6 +224,22 @@ function primitiveProp(kind: NpcPropKind): THREE.Object3D | null {
     case 'crystal-ball': {
       g.add(part(geo('ball-stand', () => new THREE.CylinderGeometry(0.06, 0.09, 0.06, 10)), npcMaterial('#6b4a2c'), 0, 0.03, 0));
       g.add(part(geo('ball', () => new THREE.SphereGeometry(0.11, 18, 14)), npcMaterial('#c9b5ff', { emissive: '#8a6dff', emissiveIntensity: 0.6, roughness: 0.1, transparent: true, opacity: 0.85 }), 0, 0.16, 0));
+      return g;
+    }
+    case 'toy-sack': {
+      // A bulging cloth sack, tied open, toys peeking out.
+      const profile = [[0, 0], [0.36, 0.02], [0.47, 0.2], [0.46, 0.42], [0.33, 0.62], [0.22, 0.7], [0.3, 0.82]].map(([x, y]) => new THREE.Vector2(x, y));
+      g.add(part(geo('sack', () => new THREE.LatheGeometry(profile, 12)), npcMaterial('#8a2430', { side: THREE.DoubleSide })));
+      const tie = part(geo('sack-tie', () => new THREE.TorusGeometry(0.225, 0.028, 6, 14)), npcMaterial('#e9b83a'), 0, 0.7, 0);
+      tie.rotation.x = Math.PI / 2;
+      g.add(tie);
+      g.add(part(geo('sack-patch', () => new THREE.BoxGeometry(0.17, 0.15, 0.02)), npcMaterial('#c96a4a'), 0.12, 0.33, 0.465));
+      g.add(part(geo('sack-ball', () => new THREE.SphereGeometry(0.13, 10, 8)), npcMaterial('#3a7fd4'), -0.1, 0.86, 0.04));
+      const box = part(geo('sack-box', () => new THREE.BoxGeometry(0.2, 0.22, 0.2)), npcMaterial('#2f9a57'), 0.1, 0.87, 0.02);
+      box.rotation.set(0.2, 0.4, -0.25);
+      g.add(box);
+      const cane = part(geo('sack-cane', () => new THREE.TorusGeometry(0.07, 0.022, 6, 10, Math.PI)), npcMaterial('#f4f4f0'), 0.0, 1.1, -0.1);
+      g.add(cane, part(geo('sack-cane-stem', () => new THREE.CylinderGeometry(0.022, 0.022, 0.35, 6)), npcMaterial('#d42a2a'), 0.07, 0.93, -0.1));
       return g;
     }
     case 'cards': {
@@ -464,6 +496,80 @@ export function dressCostume(model: THREE.Object3D, figure: NpcFigureBody, skinC
             (puff.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - t);
           }
         });
+        break;
+      }
+      case 'santa-hat': {
+        // The players' reward, same shape (tools/character-assets/gear/lib/santa-hat.mjs): cloth, fur band, pompom.
+        const hat = new THREE.Group();
+        const spine: Array<[number, number, number, number]> = [
+          [0, 0, 0.004, 0.103], [0, 0.045, 0, 0.099], [0.004, 0.09, -0.008, 0.083], [0.018, 0.133, -0.018, 0.063],
+          [0.048, 0.162, -0.028, 0.046], [0.086, 0.163, -0.036, 0.034], [0.117, 0.133, -0.04, 0.025], [0.132, 0.089, -0.042, 0.017],
+        ];
+        hat.add(part(geo('santa-hat-cloth', () => {
+          const sides = 14, position: number[] = [], index: number[] = [];
+          spine.forEach(([x, y, z, r], i) => {
+            const a = spine[Math.max(0, i - 1)], b = spine[Math.min(spine.length - 1, i + 1)], lean = Math.atan2(b[0] - a[0], b[1] - a[1]);
+            for (let s = 0; s < sides; s++) {
+              const u = (s / sides) * Math.PI * 2, c = Math.cos(u) * r, n = (s + 1) % sides, p = (i - 1) * sides, q = i * sides;
+              position.push(x + c * Math.cos(lean), y - c * Math.sin(lean), z + Math.sin(u) * r * 1.12);
+              if (i) index.push(p + s, q + s, p + n, p + n, q + s, q + n);
+            }
+          });
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+          g.setIndex(index);
+          g.computeVertexNormals();
+          return g;
+        }), cloth('#c41420')));
+        const band = part(geo('santa-hat-band', () => new THREE.TorusGeometry(0.103, 0.024, 7, 18)), npcMaterial('#f7f5ef'));
+        band.rotation.x = Math.PI / 2;
+        band.scale.y = 1.12;
+        hat.add(band);
+        const pompom = part(geo('santa-hat-pompom', () => new THREE.IcosahedronGeometry(0.04, 1)), npcMaterial('#f7f5ef'), 0.136, 0.06, -0.042);
+        pompom.name = 'santa-pompom';
+        hat.add(pompom);
+        hat.rotation.x = -0.16;
+        onHead(hat, 0, 0.075, -0.06);
+        animators.push((now) => { pompom.position.x = 0.136 + Math.sin(now / 420) * 0.008; pompom.position.z = -0.042 + Math.cos(now / 560) * 0.01; });
+        break;
+      }
+      case 'santa-beard': {
+        const white = npcMaterial('#f7f5ef');
+        const beard = new THREE.Group();
+        const tuft = geo('santa-beard-tuft', () => new THREE.IcosahedronGeometry(0.045, 1));
+        // Rows of tufts from ear to ear, narrowing down to the chest.
+        for (const [y, z, half, count, size] of [[-0.05, 0.02, 0.078, 5, 0.85], [-0.095, 0.045, 0.066, 5, 1.05], [-0.14, 0.055, 0.048, 4, 1.1], [-0.185, 0.055, 0.026, 3, 1], [-0.225, 0.05, 0, 1, 0.9]] as const) {
+          for (let i = 0; i < count; i++) {
+            if (y === -0.05 && i > 0 && i < count - 1) continue; // the mouth and nose stay clear
+            const t = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+            const b = part(tuft, white, t * half, y, z - t * t * 0.045);
+            b.scale.setScalar(size);
+            beard.add(b);
+          }
+        }
+        for (const side of [-1, 1]) {
+          const m = part(geo('santa-mustache', () => new THREE.CapsuleGeometry(0.017, 0.045, 3, 7)), white, side * 0.03, -0.055, 0.072);
+          m.rotation.z = side * 1.05;
+          beard.add(m);
+        }
+        onHead(beard, 0, 0, 0);
+        break;
+      }
+      case 'santa-coat': {
+        // The coat's flared hem with its fur, and a wide belt over the belly.
+        const fur = npcMaterial('#f7f5ef');
+        onBone('pelvis', part(geo('santa-hem', () => new THREE.CylinderGeometry(0.235, 0.275, 0.2, 18, 1, true)), cloth('#c41420')), 0, -0.03, 0.02);
+        const ring = part(geo('santa-hem-fur', () => new THREE.TorusGeometry(0.275, 0.04, 7, 20)), fur);
+        ring.rotation.x = Math.PI / 2;
+        onBone('pelvis', ring, 0, -0.13, 0.02);
+        const belt = new THREE.Group();
+        const strap = part(geo('santa-belt', () => new THREE.CylinderGeometry(0.245, 0.25, 0.075, 20, 1, true)), cloth('#1c1a1e'));
+        belt.add(strap, part(geo('santa-buckle', () => new THREE.BoxGeometry(0.11, 0.095, 0.03)), npcMaterial('#e9b83a', { metalness: 0.5, roughness: 0.35 }), 0, 0, 0.245));
+        belt.add(part(geo('santa-buckle-hole', () => new THREE.BoxGeometry(0.06, 0.045, 0.034)), npcMaterial('#1c1a1e'), 0, 0, 0.246));
+        onBone('pelvis', belt, 0, 0.07, 0.02);
+        const collar = part(geo('santa-collar', () => new THREE.TorusGeometry(0.085, 0.034, 7, 16)), fur);
+        collar.rotation.x = Math.PI / 2;
+        onBone('neck_01', collar, 0, -0.01, 0.01);
         break;
       }
       case 'skirt':

@@ -1,4 +1,4 @@
-import { ELEMENTS, elementalResistances, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
+import { ELEMENTS, elementalResistances, isNpcInSeason, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
 
 export const ELEMENT_NAMES:Record<string,string>={neutral:'Neutral',earth:'Earth',water:'Water',fire:'Fire',wind:'Wind',holy:'Holy',shadow:'Shadow'};
 import { craftItemTooltipLines } from './craft-item-tooltip';
@@ -210,7 +210,7 @@ export class CatalogService {
   const catalogue=this.npcCatalog();
   const vendor=this.npcVendor();
   const ids:string[]=Array.isArray(map?.npcIds)?map.npcIds:(mapId==='map_town'?[String(vendor?.id??'william'),...catalogue.map(row=>String(row.id))]:[]);
-  return ids.map(id=>{
+  return ids.filter(id=>isNpcInSeason(catalogue,id,Date.now())).map(id=>{
    if(id===vendor?.id)return {id:vendor.id,name:this.locale.localized(vendor,'name',vendor.name),location:vendor.location,types:['vendor'],greeting:this.locale.localized(vendor,'greeting',vendor.greeting??vendor.vendor?.greeting)};
    const npc=catalogue.find(row=>row.id===id&&row.location==='town');
    return npc?{...npc,id:npc.id,name:this.locale.localized(npc,'name',npc.name),location:npc.location,types:Array.isArray(npc.types)?npc.types:[],greeting:this.locale.localized(npc,'greeting',npc.greeting??npc.vendor?.greeting),monologue:this.locale.localized(npc,'monologue',npc.monologue)}:null;

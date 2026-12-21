@@ -11,6 +11,9 @@ const hasLocalizedText = (value: any): boolean =>
     : !!value && typeof value === 'object' && !!value.locales &&
       Object.values(value.locales).some((text: any) => typeof text === 'string' && text.trim().length > 0);
 
+/** A full date-time with an offset (`2027-01-16T00:00:00-03:00`): a bare date would mean another instant per server. */
+const isIsoInstant = (value: any): boolean => typeof value === 'string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
+
 @Injectable()
 export class DataService implements OnModuleInit {
   private readonly logger = new Logger(DataService.name);
@@ -121,6 +124,7 @@ export class DataService implements OnModuleInit {
     const npcIds = new Set<string>();
     for (const npc of npcRows) {
       if (!npc?.id || npcIds.has(npc.id)) throw new Error(`Duplicate or missing NPC ID: ${npc?.id}`);
+      if (npc.availableUntil !== undefined && !isIsoInstant(npc.availableUntil)) throw new Error(`NPC ${npc.id} has an invalid availableUntil`);
       npcIds.add(npc.id);
     }
     const vendorId = String(this.npcVendor?.id ?? '');
@@ -175,12 +179,14 @@ export class DataService implements OnModuleInit {
     const validItemRows = [...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || [])];
     const validItemIds = new Set(validItemRows.map((x: any) => String(x.id)));
     for (const item of validItemRows) {
+      if (item.dropChanceBonus !== undefined && (item.type !== 'equipment' || !(Number(item.dropChanceBonus?.multiplier) > 1) || !isIsoInstant(item.dropChanceBonus?.until))) throw new Error(`Item ${item.id} has an invalid dropChanceBonus`);
       if (item.questOnly !== undefined && typeof item.questOnly !== 'boolean') throw new Error(`Item ${item.id} questOnly must be boolean`);
       if (item.questOnly === true && (item.stackable !== true || !Number.isInteger(Number(item.maxStack)) || Number(item.maxStack) < 2)) throw new Error(`Quest-only item ${item.id} must be a stackable Inventory item`);
     }
     for (const quest of questRows) {
       if (!quest?.id || questIds.has(quest.id)) throw new Error(`Duplicate or missing quest ID: ${quest?.id}`);
       questIds.add(quest.id);
+      if (quest.availableUntil !== undefined && !isIsoInstant(quest.availableUntil)) throw new Error(`Quest ${quest.id} has an invalid availableUntil`);
       if (!quest.title || !quest.description || !validNpcIds.has(quest.giverNpcId) || !validNpcIds.has(quest.turnInNpcId) || !validTownNpcIds.has(quest.giverNpcId) || !validTownNpcIds.has(quest.turnInNpcId)) throw new Error(`Quest ${quest.id} has invalid title/description/giver/turn-in Town NPC`);
       if (!Number.isInteger(Number(quest.minLevel)) || Number(quest.minLevel) < 1) throw new Error(`Quest ${quest.id} has invalid minLevel`);
       if (quest.timeLimitSeconds !== null && quest.timeLimitSeconds !== undefined && (!Number.isInteger(Number(quest.timeLimitSeconds)) || Number(quest.timeLimitSeconds) < 1)) throw new Error(`Quest ${quest.id} has invalid timeLimitSeconds`);

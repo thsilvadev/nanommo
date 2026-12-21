@@ -32,7 +32,7 @@ import { MAP_ART_URL } from './map-art';
 import { installFogStyles } from './fog-sprites';
 import { VendorStore } from '../../core/vendor.store';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
-import { VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline } from '@nanommo/shared';
+import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline } from '@nanommo/shared';
 import { GameSocketService } from '../../core/game.socket.service';
 import { ApiService } from '../../core/api.service';
 import { TooltipPositionDirective } from './tooltip-position.directive';
@@ -834,7 +834,7 @@ export class MapBoard implements OnDestroy, AfterViewInit {
   mapHasNpcNotification(tile:any):boolean {
     if(tile?.type!=='town'||!this.isRevealed(Number(tile.coordinates?.x),Number(tile.coordinates?.y)))return false;
     const definition=this.catalog.maps().find((map:any)=>map.id===tile.id);
-    const ids:Array<string>=Array.isArray(definition?.npcIds)?definition.npcIds:[];
+    const ids:Array<string>=(Array.isArray(definition?.npcIds)?definition.npcIds as string[]:[]).filter(id=>isNpcInSeason(this.catalog.npcCatalog(),id,Date.now()));
     const hasNewNpc=ids.some(id=>!['mailbox','storage'].includes(id)&&!this.notifications.hasAcknowledged('npc:'+id));
     const hasNewQuest=this.vendor.availableQuestNotifications().some((quest:any)=>ids.includes(String(quest.giverNpcId))&&!this.notifications.hasAcknowledged('quest:'+String(quest.id)));
     return hasNewNpc||hasNewQuest;

@@ -82,6 +82,8 @@ Object.assign(VISUALS, {
   'head-skeleton-mage-hat': { ...HAT, source: `${KS}Skeleton_Mage.glb`, node: 'Skeleton_Mage_Hat', refMesh: 'Skeleton_Mage_Skull' },
   // "Magician's hat" (Sketchfab, CC-BY): brim ~0.42 m wide, brim 0.09 m above our Head bone
   'head-magician-hat': { ...HAT, fit: undefined, refBone: undefined, source: 'sketchfab:9a9ad828456f4cf9a3d3ea08e3fb464c', nodes: ['Cube_0'], refPoint: [0, -2.11, 0], scale: 0.14, doubleSided: true },
+  // Christmas 2026: modelled in lib/santa-hat.mjs, already in metres from our Head bone
+  'head-santa-hat': { ...HAT, fit: undefined, refBone: undefined, source: 'nanommo:santa-hat', nodes: ['SantaHat'], refPoint: [0, 0, 0], rotDeg: [-9, 0, 0], offset: [0, 0.014, 0.02], doubleSided: true, size: 16 },
 
   'cape-rogue': { ...CAPE, source: `${KK}Rogue.glb`, node: 'Rogue_Cape' },
   'cape-barbarian': { ...CAPE, source: `${KK}Barbarian.glb`, node: 'Barbarian_Cape' },
@@ -167,10 +169,27 @@ export const ITEMS = {
   equip_rod_t1: 'rod-kaykit', equip_rod_t2: 'rod-crystal', equip_rod_t3: 'rod-orb',
   equip_shield_t1: 'shield-round', equip_shield_t2: 'shield-heater', equip_shield_t3: 'shield-celtic-golden',
   equip_rune_t1: 'rune-orb-blue', equip_rune_t2: 'rune-orb-red', equip_rune_t3: 'rune-orb',
+  // T4 (Ironbound) wears the T3 models
+  equip_head_phys_t4: 'head-warrior-helmet',
+  equip_head_magic_t4: 'head-magician-hat',
+  equip_body_phys_t4: 'body-handpainted-knight',
+  equip_body_magic_t4: 'body-purple-mage',
+  equip_cape_phys_t4: 'cape-knight',
+  equip_cape_magic_t4: 'cape-king',
+  equip_sword_t4: 'sword-golden',
+  equip_greatsword_t4: 'greatsword-kaykit',
+  equip_dagger_t4: 'dagger-golden',
+  equip_bow_t4: 'bow-evil',
+  equip_staff_t4: 'staff-skeleton',
+  equip_rod_t4: 'rod-orb',
+  equip_shield_t4: 'shield-celtic-golden',
+  equip_rune_t4: 'rune-orb',
+  equip_head_santa_hat: 'head-santa-hat',
 };
 
 /** Non-Sketchfab sources (Sketchfab credits come from source/sketchfab/<uid>/meta.json, written by fetch-sources). */
 export const SOURCES = {
+  'nanommo:santa-hat': { title: 'Santa hat', author: 'NanoMMO (gear/lib/santa-hat.mjs)', license: 'CC0 1.0', url: 'made for the game' },
   quaternius: { title: 'Modular Character Outfits – Fantasy (Standard)', author: 'Quaternius', license: 'CC0 1.0',
     url: 'https://quaternius.itch.io/modular-character-outfits-fantasy' },
   'kaykit:adventurers': { title: 'KayKit Character Pack: Adventurers 1.0', author: 'Kay Lousberg', license: 'CC0 1.0',

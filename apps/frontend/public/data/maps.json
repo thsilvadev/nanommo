@@ -23,7 +23,8 @@
         "storage",
         "uncle_phillip",
         "mailbox",
-        "oracle"
+        "oracle",
+        "santa_claus"
       ],
       "mapLength": 0
     },
@@ -468,7 +469,8 @@
         "storage",
         "mailbox",
         "william",
-        "father_marcelus"
+        "father_marcelus",
+        "santa_claus"
       ],
       "mapLength": 0
     },
@@ -1657,7 +1659,8 @@
         "mailbox",
         "father_marcelus",
         "paje_piata",
-        "oracle"
+        "oracle",
+        "santa_claus"
       ],
       "mapLength": 0
     },
@@ -2421,7 +2424,8 @@
         "william",
         "mailbox",
         "father_marcelus",
-        "oracle"
+        "oracle",
+        "santa_claus"
       ],
       "mapLength": 0
     },
@@ -3729,7 +3733,8 @@
         "mailbox",
         "father_marcelus",
         "whitesmith_spitz",
-        "oracle"
+        "oracle",
+        "santa_claus"
       ],
       "mapLength": 0
     }
