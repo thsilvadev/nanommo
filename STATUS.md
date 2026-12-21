@@ -1,3 +1,11 @@
+### Chat da arena em repouso: só texto sobre o piso — 2026-12-20
+
+Só CSS do frontend (`idle-chat.component.css`, regras `:host(.arena-chat)`); sem push nem deploy.
+
+- **Em repouso (sem mouse e sem foco):** sem moldura e sem linhas entre mensagens; contorno escuro e cores mais claras no texto; campo de mensagem translúcido e sem borda; barra de rolagem invisível. Tamanho do texto, filtros e Send só aparecem com o mouse/foco (em telas de toque ficam sempre visíveis).
+- **Com mouse ou digitando:** igual a antes. O chat da tela de caça não mudou.
+- **Validação (2026-12-20):** fotos num Chromium com o CSS real sobre piso claro de teste (não no jogo): hover idêntico ao anterior pixel a pixel e nenhum deslocamento de layout; `idle-chat.component.spec.ts` 14/14.
+
 ### Party: descartar item espera o fim da batalha (spinner no item) em vez de falhar — 2026-12-18
 
 Branch `worktree-party-queued-discard`. Sem migration (`character_action_intents.kind` é varchar livre), sem banco alterado, sem push nem deploy.

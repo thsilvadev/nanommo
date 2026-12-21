@@ -17,3 +17,25 @@
 :host(.arena-chat) .chat-heading { flex-wrap:wrap; flex-basis:auto; gap:2px 6px; }
 :host(.arena-chat) .chat-title-group { gap:4px; }
 :host(.arena-chat) .chat-row { min-height:21px; }
+
+/* At rest the arena chat is only text on the floor: no frame, no rules, no boxes. Borders turn transparent
+   instead of going away, so nothing shifts when the pointer brings the full chat back. */
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) {
+  border-color:transparent; text-shadow:0 0 2px #000, 0 0 2px #000, 0 1px 3px #000, 0 0 6px #000c;
+}
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) :is(.chat-history, .chat-row) { border-color:transparent; }
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-history {
+  scrollbar-color:transparent transparent;
+  -webkit-mask-image:linear-gradient(#0000, #000 6px); mask-image:linear-gradient(#0000, #000 6px);
+}
+/* Brighter ink, since there is no backdrop to read it against. Event, market and System colours stay. */
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row time { color:#f3e9d6; }
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row b { color:#f0cf8a; }
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row:not(.journal-row, .craft-row, .market-row) span { color:#fff6e4; }
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-compose input { background:#0806058c; border-color:transparent; }
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-compose input::placeholder { color:#d8c9ae; }
+/* Text size, filters and Send wait for the pointer; touch screens have none, so there they stay. */
+@media (hover:hover) {
+  :host(.arena-chat) :is(.chat-controls, .chat-compose button) { transition:opacity .2s ease; }
+  :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) :is(.chat-controls, .chat-compose button) { opacity:0; }
+}
