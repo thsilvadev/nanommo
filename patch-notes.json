@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.14",
+    "date": "2026-12-21T04:11:32.652Z",
+    "pr": 32,
+    "notes": {
+      "title": {
+        "pt": "Evento de Natal chegou!",
+        "en": "Christmas event is here!"
+      },
+      "body": {
+        "pt": "Um evento de Natal chegou ao Idle Lords!\n\n- **Papai Noel e a árvore de Natal** agora aparecem em todas as cidades.\n- Há uma nova **missão de Natal** para você fazer.\n- Um **chapéu de Natal** dobra os seus drops.\n- O chat ficou mais limpo: quando está parado, o texto aparece sem moldura nem linhas. Ao passar o mouse, aparece só um fundo.",
+        "en": "A Christmas event has arrived in Idle Lords!\n\n- **Santa and his Christmas tree** now appear in every town.\n- There is a new **Christmas quest** for you to try.\n- A **Christmas hat** doubles your drops.\n- Chat looks cleaner: when idle, the text shows without a frame or lines. When you hover over it, only a background appears."
+      }
+    }
+  },
+  {
     "version": "0.3.13",
     "date": "2026-12-19T01:52:34.129Z",
     "pr": 31,
