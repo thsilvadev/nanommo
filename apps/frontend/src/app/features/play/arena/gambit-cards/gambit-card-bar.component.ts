@@ -19,6 +19,8 @@ const DRAG_START_PX = 6;
 const DROP_MARGIN_PX = 28;
 const UNDO_MS = 5_000;
 const NOTICE_MS = 4_000;
+/** A failed read of the skill ranks is tried again after this, while the grind cards are on. */
+const MASTERY_RETRY_MS = 5_000;
 
 interface Press { id: string; pointerId: number; x: number; y: number; moved: number }
 
@@ -58,14 +60,16 @@ export class GambitCardBarComponent {
 
   /** Start of the battle on screen (grind): which lines it plays and what is pending for it. */
   private readonly battleStartAtMs = signal<number | null>(null);
-  private readonly mastery = signal<GambitWarningContext['mastery']>([]);
+  /** Skill ranks, null until read: rank and weapon ⚠️ are skipped while unknown (no false alarm on every activation). */
+  private readonly mastery = signal<GambitWarningContext['mastery'] | null>(null);
 
   protected readonly cards = computed<GambitCard[]>(() => {
     const lines = this.store.displayedFor(this.battleStartAtMs());
     const tournament = this.store.mode() === 'tournament';
     const skills = this.catalog.skills(), items = this.catalog.items();
+    const mastery = this.mastery();
     const warningCtx: GambitWarningContext = {
-      skills, items, mastery: this.mastery(), t: (en) => this.locale.t(en),
+      skills, items, mastery: mastery ?? [], t: (en) => this.locale.t(en),
       equippedWeaponTypes: this.inventory.equipment().map((row) => (this.catalog.item(row.itemId) as { weaponType?: string } | undefined)?.weaponType).filter((w): w is string => !!w),
       stock: {},
     };
@@ -79,7 +83,8 @@ export class GambitCardBarComponent {
         return null;
       },
       // The locked tournament copy was checked when it was locked, against the fighter's own gear: no bag warnings there.
-      warning: (line: GambitLine) => tournament ? '' : gambitLineWarning(line, warningCtx),
+      // Skill lines only warn about rank and weapon, both read from the ranks: none until they are known.
+      warning: (line: GambitLine) => tournament || (mastery === null && (line.action as any)?.id === 'use_skill') ? '' : gambitLineWarning(line, warningCtx),
     });
   });
 
@@ -118,6 +123,9 @@ export class GambitCardBarComponent {
   private lastLight = '';
   private undoTimer: ReturnType<typeof setTimeout> | null = null;
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  private masteryTimer: ReturnType<typeof setTimeout> | null = null;
+  private masteryLoading = false;
+  private destroyed = false;
 
   constructor() {
     this.host.hidden = true;
@@ -132,14 +140,28 @@ export class GambitCardBarComponent {
     // Skill ranks for the ⚠️ badges ("rank not learned", "weapon not equipped"), read when the grind cards come on.
     effect(() => {
       if (this.store.mode() !== 'grind') return;
-      untracked(() => void this.api.get<GambitWarningContext['mastery']>('/characters/weapon-proficiency').toPromise()
-        .then((rows) => this.mastery.set(rows ?? []), () => undefined));
+      untracked(() => this.loadMastery());
     });
     inject(DestroyRef).onDestroy(() => {
       if (!this.spectating()) this.store.setGrindActive(false);
       if (this.undoTimer) clearTimeout(this.undoTimer);
       if (this.noticeTimer) clearTimeout(this.noticeTimer);
+      if (this.masteryTimer) clearTimeout(this.masteryTimer);
+      this.destroyed = true;
     });
+  }
+
+  /** Reads the skill ranks (each activation refreshes them); a failure keeps what was known and retries while in grind. */
+  private loadMastery(): void {
+    if (this.masteryLoading) return;
+    this.masteryLoading = true;
+    if (this.masteryTimer) { clearTimeout(this.masteryTimer); this.masteryTimer = null; }
+    void this.api.get<GambitWarningContext['mastery']>('/characters/weapon-proficiency').toPromise()
+      .then((rows) => this.mastery.set(rows ?? []), () => {
+        if (this.destroyed) return;
+        this.masteryTimer = setTimeout(() => { this.masteryTimer = null; if (this.store.mode() === 'grind') this.loadMastery(); }, MASTERY_RETRY_MS);
+      })
+      .finally(() => { this.masteryLoading = false; });
   }
 
   /** The HUD loop (~30 Hz, outside Angular): shows or hides the bar and writes the sweep onto the cards. */
@@ -150,11 +172,12 @@ export class GambitCardBarComponent {
       this.host.hidden = !visible;
       if (!visible && (this.drag() || this.hoveredId())) this.zone.run(() => { this.drag.set(null); this.hoveredId.set(null); this.press = null; });
     }
-    if (!visible || !battle) return;
-    const startAtMs = battle.tournament ? null : battle.startAtMs;
+    if (!visible) return;
+    // Between battles (grind): the current lines at rest; no sweep, flash or pending mark.
+    const startAtMs = !battle || battle.tournament ? null : battle.startAtMs;
     if (startAtMs !== this.battleStartAtMs()) this.zone.run(() => this.battleStartAtMs.set(startAtMs));
     const cards = this.cards();
-    const frames = projectGambitCards(cards, gambitDecisions(battle, battle.selfId, cards), nowMs);
+    const frames = projectGambitCards(cards, battle ? gambitDecisions(battle, battle.selfId, cards) : [], nowMs);
     const elements = new Map<string, HTMLElement>();
     for (const el of Array.from(this.row.nativeElement.querySelectorAll<HTMLElement>('.gambit-card'))) elements.set(el.dataset['cardId'] ?? '', el);
     let lit = -1;
@@ -183,11 +206,16 @@ export class GambitCardBarComponent {
     }
   }
 
+  /**
+   * Grind (own arena, outside town): always, between battles too (the lines at rest). Tournament: only while the
+   * battle on screen has the viewer's character as an actor.
+   */
   private visibleFor(battle: ArenaBattle | null): boolean {
-    if (!this.active() || !battle || !this.cards().length) return false;
-    if (this.mapId() === TOWN_MAP_ID || battle.mapId === TOWN_MAP_ID) return false;
-    if (!battle.selfId || !battle.actors.some((a) => a.id === battle.selfId)) return false;
+    if (!this.active() || !this.cards().length) return false;
+    if (this.mapId() === TOWN_MAP_ID || battle?.mapId === TOWN_MAP_ID) return false;
     const mode = this.store.mode();
+    if (!battle) return mode === 'grind' && !this.spectating();
+    if (!battle.selfId || !battle.actors.some((a) => a.id === battle.selfId)) return false;
     return battle.tournament ? mode === 'tournament' : mode === 'grind' && !this.spectating();
   }
 

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { TOWN_MAP_ID } from '@nanommo/shared';
 import { ApiService } from '../../../../core/api.service';
 import { CatalogService } from '../../../../core/catalog.service';
@@ -28,10 +28,12 @@ describe('GambitCardBarComponent', () => {
   let lines: ReturnType<typeof signal<GambitLine[]>>;
   let readOnly: ReturnType<typeof signal<boolean>>;
   let store: any;
+  let masteryGet: () => Observable<unknown>;
+  beforeEach(() => { masteryGet = () => of([]); });
 
-  function mount(opts: { mapId?: string | null; spectating?: boolean } = {}) {
+  function mount(opts: { mapId?: string | null; spectating?: boolean; lines?: GambitLine[] } = {}) {
     mode = signal<GambitCardsMode>('grind');
-    lines = signal<GambitLine[]>([line('L1', 1), line('L2', 2, { enabled: false }), line('L3', 3)]);
+    lines = signal<GambitLine[]>(opts.lines ?? [line('L1', 1), line('L2', 2, { enabled: false }), line('L3', 3)]);
     readOnly = signal(false);
     store = {
       mode, lines, readOnly, saving: signal(false), lastError: signal<string | null>(null), canUndo: signal(false),
@@ -45,10 +47,10 @@ describe('GambitCardBarComponent', () => {
         { provide: GambitCardsStore, useValue: store },
         { provide: CatalogService, useValue: {
           gambits: signal({ meta: {}, conditions: [{ id: 'foe_hp', scope: 'Foe', label: 'Foe: HP' }, { id: 'self_hp', scope: 'Self', label: 'Self: HP' }], actions: [] }),
-          skills: signal([]), items: signal([]), statusEffect: () => undefined, item: () => undefined, itemIcon: (id: string) => `/icons/${id}.png`,
+          skills: signal([{ id: 'fire_bolt', name: 'Fire Bolt', kind: 'active', category: 'staff', target: 'foe' }]), items: signal([]), statusEffect: () => undefined, item: () => undefined, itemIcon: (id: string) => `/icons/${id}.png`,
         } },
         { provide: InventoryStore, useValue: { equipment: signal([]), items: signal([]) } },
-        { provide: ApiService, useValue: { get: () => of([]) } },
+        { provide: ApiService, useValue: { get: () => masteryGet() } },
         { provide: LocaleService, useValue: { t: (s: string) => s, localized: (_r: unknown, _f: string, fallback?: string) => fallback ?? '', locale: signal('en-US') } },
       ],
     });
@@ -166,10 +168,52 @@ describe('GambitCardBarComponent', () => {
     expect((fixture.nativeElement as HTMLElement).hidden).toBeTrue();
   });
 
-  it('is hidden with no battle on screen', () => {
+  it('stays in grind between battles (no battle on screen), at rest: nothing lifted, flashing or pending', () => {
     const fixture = mount();
     fixture.componentInstance.paint(null, 11_000);
+    fixture.detectChanges();
+    fixture.componentInstance.paint(null, 11_000);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.hidden).toBeFalse();
+    expect(cardEls(host).map((c) => c.dataset['cardId'])).toEqual(['L1', 'L2', 'L3']);
+    expect(host.querySelectorAll('.is-up, .is-flashing, .is-pending, .is-faded').length).toBe(0);
+  });
+
+  it('is hidden between battles in town', () => {
+    const fixture = mount({ mapId: TOWN_MAP_ID });
+    fixture.componentInstance.paint(null, 11_000);
     expect((fixture.nativeElement as HTMLElement).hidden).toBeTrue();
+  });
+
+  it('a battle ending mid-drag does not cancel the drag', () => {
+    const fixture = mount();
+    fixture.componentInstance.paint(battle([]), 11_000);
+    fixture.detectChanges();
+    const cards = cardEls(fixture.nativeElement);
+    const from = centre(cards[2]);
+    pointer(cards[2], 'pointerdown', from.x, from.y);
+    pointer(cards[2], 'pointermove', from.x - 10, from.y);
+    fixture.componentInstance.paint(null, 70_000);
+    fixture.detectChanges();
+    pointer(cards[2], 'pointerup', cards[0].getBoundingClientRect().left + 2, from.y);
+    expect(store.move).toHaveBeenCalledOnceWith('L3', 0);
+  });
+
+  it('no ⚠️ on a skill card before the skill ranks are known; ⚠️ once they say the skill is not learned', () => {
+    const ranks = new Subject<unknown>();
+    masteryGet = () => ranks;
+    const fixture = mount({ lines: [line('S1', 1, { action: { id: 'use_skill', params: { skillId: 'fire_bolt', skillRank: 1 } } } as any)] });
+    TestBed.flushEffects();
+    fixture.componentInstance.paint(null, 11_000);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.gambit-card__warning')).toBeNull();
+    ranks.next([{ weaponType: 'staff', skillRanks: {} }]);
+    ranks.complete();
+    return fixture.whenStable().then(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('.gambit-card__warning')).not.toBeNull();
+    });
   });
 
   it('is hidden in a tournament match without the viewer\'s own lines, and shown with them', () => {
