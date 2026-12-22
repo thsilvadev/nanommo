@@ -1,0 +1,205 @@
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ApiService } from '../../../../core/api.service';
+import { CharacterStore } from '../../../../core/game.store';
+import { CombatActionsStore } from '../../../../core/combat-actions.store';
+import { CatalogService } from '../../../../core/catalog.service';
+import { LocaleService } from '../../../../core/locale.service';
+import { combatIntentStatus, type CombatIntentResponse } from '../../../../core/combat-intent';
+import type { GambitLine, GambitPage } from '../../../../core/game.models';
+import { AutosaveQueue, type AutosaveStatus } from '../../tournament/autosave-queue';
+
+export type GambitCardsMode = 'grind' | 'tournament' | 'off';
+
+/** Skills that never hit a foe (same list the battle engine uses to skip target checks). */
+const NON_DAMAGE_EFFECTS = ['self_heal', 'defense_buff', 'magic_barrier', 'arcane_dynamo_passive'];
+
+const byPriority = (lines: GambitLine[]) => [...lines].sort((a, b) => a.priority - b.priority);
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+/**
+ * Source of truth for the gambit cards: the active page's lines (grind) or the viewer's locked tournament
+ * lines (read-only). Edits show at once, save through the same `gambit_update` path as the Gambit editor
+ * (coalesced, one request at a time) and revert on failure. No DOM or animation concerns live here.
+ */
+@Injectable({ providedIn: 'root' })
+export class GambitCardsStore {
+  private readonly api = inject(ApiService);
+  private readonly character = inject(CharacterStore);
+  private readonly actions = inject(CombatActionsStore);
+  private readonly catalog = inject(CatalogService);
+  private readonly locale = inject(LocaleService);
+
+  /** Replaceable in tests. */
+  protected now: () => number = () => Date.now();
+  protected confirmFn: (message: string) => boolean = message => window.confirm(message);
+
+  private readonly grindActive = signal(false);
+  private readonly tournamentOwn = signal<{ actorId: string; lines: GambitLine[] } | null>(null);
+  private readonly grindLines = signal<GambitLine[]>([]);
+  private readonly status = signal<AutosaveStatus>('idle');
+  private readonly undoSnapshot = signal<GambitLine[] | null>(null);
+  private readonly _lastError = signal<string | null>(null);
+
+  private pageId: string | null = null;
+  private pageTitle = '';
+  private serverLines: GambitLine[] = [];
+  private changedAt = new Map<string, number>();
+  private reorderedAt = 0;
+  private previousPageLines: GambitLine[] | null = null;
+  private switchConfirmedAtMs = 0;
+  private lastActivePageId: string | undefined;
+  private refreshSeq = 0;
+  private readonly queue = new AutosaveQueue(() => this.send(), status => this.status.set(status));
+
+  readonly mode = computed<GambitCardsMode>(() => this.tournamentOwn() ? 'tournament' : this.grindActive() ? 'grind' : 'off');
+  readonly lines = computed<GambitLine[]>(() => byPriority(this.tournamentOwn()?.lines ?? this.grindLines()));
+  readonly readOnly = computed(() => this.mode() === 'tournament');
+  readonly saving = computed(() => this.status() === 'pending' || this.status() === 'saving');
+  readonly lastError = this._lastError.asReadonly();
+  /** True after a reorder until the next edit; the toast shows "Order changed · Undo" while it is. */
+  readonly canUndo = computed(() => this.undoSnapshot() !== null);
+
+  constructor() {
+    effect(() => {
+      const id = this.character.character()?.activeGambitPageId;
+      untracked(() => this.onActivePage(id));
+    });
+  }
+
+  /** The arena calls this when cards may show in grind (own character, arena visible, not town). */
+  setGrindActive(active: boolean): void {
+    if (this.grindActive() === active) return;
+    this.grindActive.set(active);
+    if (active) void this.refresh();
+  }
+
+  setTournament(own: { actorId: string; lines: GambitLine[] } | null): void {
+    this.tournamentOwn.set(own);
+  }
+
+  /** Loads the active page from the server (after finishing any unsent edits). */
+  async refresh(): Promise<void> {
+    const seq = ++this.refreshSeq;
+    await this.queue.flush().catch(() => undefined);
+    let pages: GambitPage[] | undefined;
+    try {
+      pages = await this.api.get<GambitPage[]>('/gambits').toPromise();
+    } catch {
+      return;
+    }
+    if (seq !== this.refreshSeq || this.queue.busy) return;
+    const activeId = this.character.character()?.activeGambitPageId;
+    const page = (pages ?? []).find(p => p.id === activeId) ?? null;
+    this.pageId = page?.id ?? null;
+    this.pageTitle = page?.title ?? '';
+    this.serverLines = clone(page?.lines ?? []);
+    this.grindLines.set(clone(this.serverLines));
+    this.changedAt.clear();
+    this.undoSnapshot.set(null);
+  }
+
+  async toggle(lineId: string): Promise<'saved' | 'cancelled'> {
+    if (this.mode() !== 'grind') return 'cancelled';
+    const current = this.grindLines();
+    const next = current.map(line => line.id === lineId ? { ...line, enabled: line.enabled === false } : line);
+    if (!current.some(l => l.id === lineId)) return 'cancelled';
+    if (this.dealsDamage(current) && !this.dealsDamage(next)
+      && !this.confirmFn(this.locale.t('No enabled line deals damage. Your character will stall. Save anyway?'))) return 'cancelled';
+    this.undoSnapshot.set(null);
+    this.changedAt.set(lineId, this.now());
+    this.grindLines.set(next);
+    this.autosave();
+    return 'saved';
+  }
+
+  move(lineId: string, toIndex: number): void {
+    if (this.mode() !== 'grind') return;
+    const ordered = this.lines();
+    const from = ordered.findIndex(line => line.id === lineId);
+    if (from < 0) return;
+    const target = Math.max(0, Math.min(ordered.length - 1, toIndex));
+    if (target === from) return;
+    this.undoSnapshot.set(clone(ordered));
+    this.applyOrder(this.reorder(ordered, from, target));
+  }
+
+  undoMove(): void {
+    const snapshot = this.undoSnapshot();
+    if (!snapshot || this.mode() !== 'grind') return;
+    this.undoSnapshot.set(null);
+    this.applyOrder(snapshot);
+  }
+
+  /** A change is pending for a battle that started before it was made: the battle still plays the old setup. */
+  isPending(lineId: string, battleStartAtMs: number | null): boolean {
+    if (battleStartAtMs === null || this.mode() !== 'grind') return false;
+    return Math.max(this.changedAt.get(lineId) ?? 0, this.reorderedAt) > battleStartAtMs;
+  }
+
+  /** Lines for the battle playing now: after a page switch the old page stays until a newer battle plays. */
+  displayedFor(battleStartAtMs: number | null): GambitLine[] {
+    if (this.mode() === 'grind' && this.previousPageLines && battleStartAtMs !== null && battleStartAtMs < this.switchConfirmedAtMs) {
+      return byPriority(this.previousPageLines);
+    }
+    return this.lines();
+  }
+
+  private onActivePage(id: string | undefined): void {
+    const previous = this.lastActivePageId;
+    this.lastActivePageId = id;
+    if (previous === undefined || id === previous) return;
+    this.previousPageLines = clone(this.grindLines());
+    this.switchConfirmedAtMs = this.now();
+    void this.refresh();
+  }
+
+  private applyOrder(ordered: GambitLine[]): void {
+    this.grindLines.set(ordered.map((line, i) => ({ ...line, priority: i + 1 })));
+    this.reorderedAt = this.now();
+    this.autosave();
+  }
+
+  private reorder(lines: GambitLine[], from: number, to: number): GambitLine[] {
+    const copy = [...lines];
+    const [moved] = copy.splice(from, 1);
+    copy.splice(to, 0, moved);
+    return copy;
+  }
+
+  private autosave(): void {
+    this._lastError.set(null);
+    this.queue.schedule();
+  }
+
+  private dealsDamage(lines: GambitLine[]): boolean {
+    return lines.some(line => {
+      if (line.enabled === false) return false;
+      const action: any = line.action;
+      if (action?.id === 'attack') return true;
+      if (action?.id !== 'use_skill') return false;
+      const skillId = action.params?.skillId ?? action.skillId;
+      const skill: any = this.catalog.skills().find((s: any) => s.id === skillId);
+      if (!skill) return true; // unknown skill: never nag on missing data
+      return skill.target !== 'self' && !NON_DAMAGE_EFFECTS.includes(String(skill.effect?.type ?? ''));
+    });
+  }
+
+  private async send(): Promise<void> {
+    const pageId = this.pageId;
+    if (!pageId) return;
+    const payload = { title: this.pageTitle, lines: byPriority(clone(this.grindLines())) };
+    try {
+      const response = await this.actions.run('gambit_update', { pageId, draft: payload },
+        id => this.api.put<CombatIntentResponse>('/gambits/' + pageId, { ...payload, clientRequestId: id }).toPromise());
+      combatIntentStatus(response); // 'pending' (party) means saved, applies later: not an error
+      this.serverLines = clone(payload.lines);
+    } catch (e: any) {
+      this.grindLines.set(clone(this.serverLines));
+      this.changedAt.clear();
+      this.reorderedAt = 0;
+      this.undoSnapshot.set(null);
+      this._lastError.set(e?.error?.message?.join?.('\n') ?? e?.error?.message ?? e?.message ?? 'Gambit save rejected');
+      throw e;
+    }
+  }
+}

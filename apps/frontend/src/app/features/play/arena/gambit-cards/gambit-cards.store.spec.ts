@@ -1,0 +1,166 @@
+import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { ApiService } from '../../../../core/api.service';
+import { CharacterStore } from '../../../../core/game.store';
+import { CombatActionsStore } from '../../../../core/combat-actions.store';
+import { CatalogService } from '../../../../core/catalog.service';
+import { LocaleService } from '../../../../core/locale.service';
+import type { GambitLine } from '../../../../core/game.models';
+import { GambitCardsStore } from './gambit-cards.store';
+
+const attack = (id: string, priority: number, enabled = true): GambitLine =>
+  ({ id, priority, enabled, conditions: [], action: { id: 'attack' } } as any);
+const heal = (id: string, priority: number): GambitLine =>
+  ({ id, priority, enabled: true, conditions: [], action: { id: 'use_skill', params: { skillId: 'mend' } } } as any);
+
+describe('GambitCardsStore', () => {
+  let store: GambitCardsStore;
+  let activePage: ReturnType<typeof signal<string | undefined>>;
+  let serverLines: GambitLine[];
+  let puts: any[];
+  let putError: any;
+  let confirmAnswer: boolean;
+  let confirmCalls: number;
+  let nowMs: number;
+
+  async function setup(lines: GambitLine[]) {
+    serverLines = lines;
+    puts = [];
+    putError = null;
+    confirmAnswer = true;
+    confirmCalls = 0;
+    nowMs = 1000;
+    activePage = signal<string | undefined>('p1');
+    const api: any = {
+      get: () => ({ toPromise: async () => [{ id: 'p1', title: 'One', lines: serverLines }, { id: 'p2', title: 'Two', lines: [attack('z', 1)] }] }),
+      put: (url: string, body: any) => ({ toPromise: async () => { puts.push({ url, body }); if (putError) throw putError; return { ok: true }; } })
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ApiService, useValue: api },
+        { provide: CharacterStore, useValue: { character: () => ({ activeGambitPageId: activePage() }) } },
+        { provide: CombatActionsStore, useValue: { run: (_k: string, _t: any, fn: (id: string) => Promise<any>) => fn('req-' + puts.length) } },
+        { provide: CatalogService, useValue: { skills: () => [{ id: 'mend', effect: { type: 'self_heal' }, target: 'self' }, { id: 'power_strike', effect: { type: 'physical_damage' }, target: 'foe' }] } },
+        { provide: LocaleService, useValue: { t: (s: string) => s } }
+      ]
+    });
+    store = TestBed.inject(GambitCardsStore);
+    (store as any).now = () => nowMs;
+    (store as any).confirmFn = () => { confirmCalls++; return confirmAnswer; };
+    store.setGrindActive(true);
+    TestBed.flushEffects();
+    await store.refresh();
+  }
+
+  it('loads the active page lines in grind mode', async () => {
+    await setup([attack('a', 1), attack('b', 2)]);
+    expect(store.mode()).toBe('grind');
+    expect(store.lines().map(l => l.id)).toEqual(['a', 'b']);
+  });
+
+  it('coalesces three toggles into one PUT carrying all of them', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2), attack('c', 3)]);
+    flushMicrotasks();
+    void store.toggle('a'); flushMicrotasks();
+    tick(100); void store.toggle('b'); flushMicrotasks();
+    tick(100); void store.toggle('c'); flushMicrotasks();
+    expect(puts.length).toBe(0);
+    tick(1000); flushMicrotasks();
+    expect(puts.length).toBe(1);
+    expect(puts[0].url).toBe('/gambits/p1');
+    expect(puts[0].body.lines.map((l: any) => l.enabled)).toEqual([false, false, false]);
+    expect(puts[0].body.clientRequestId).toBeTruthy();
+    expect(puts[0].body.title).toBe('One');
+  }));
+
+  it('reverts to the server lines and reports when the save fails', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    putError = { error: { message: 'nope' } };
+    void store.toggle('b'); flushMicrotasks();
+    expect(store.lines()[1].enabled).toBe(false);
+    tick(1000); flushMicrotasks();
+    expect(store.lines()[1].enabled).toBe(true);
+    expect(store.lastError()).toBe('nope');
+    expect(store.saving()).toBe(false);
+  }));
+
+  it('move rewrites priorities 1..n keeping ids, and undo restores', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2), attack('c', 3)]);
+    flushMicrotasks();
+    store.move('c', 0);
+    expect(store.lines().map(l => [l.id, l.priority])).toEqual([['c', 1], ['a', 2], ['b', 3]]);
+    store.undoMove();
+    expect(store.lines().map(l => [l.id, l.priority])).toEqual([['a', 1], ['b', 2], ['c', 3]]);
+    tick(1000); flushMicrotasks();
+    expect(puts.at(-1).body.lines.map((l: any) => l.id)).toEqual(['a', 'b', 'c']);
+  }));
+
+  it('guard: disabling the only damage line asks and cancels without saving', fakeAsync(() => {
+    void setup([attack('a', 1), heal('h', 2)]);
+    flushMicrotasks();
+    confirmAnswer = false;
+    let result = '';
+    void store.toggle('a').then(r => (result = r)); flushMicrotasks();
+    expect(confirmCalls).toBe(1);
+    expect(result).toBe('cancelled');
+    expect(store.lines()[0].enabled).toBe(true);
+    tick(2000); flushMicrotasks();
+    expect(puts.length).toBe(0);
+  }));
+
+  it('guard: does not ask while another damage line stays enabled', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    let result = '';
+    void store.toggle('a').then(r => (result = r)); flushMicrotasks();
+    expect(confirmCalls).toBe(0);
+    expect(result).toBe('saved');
+    tick(1000); flushMicrotasks();
+  }));
+
+  it('pending: a change is pending only for battles that started before it', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    nowMs = 1000;
+    void store.toggle('a'); flushMicrotasks();
+    expect(store.isPending('a', 500)).toBe(true);
+    expect(store.isPending('a', 2000)).toBe(false);
+    expect(store.isPending('b', 500)).toBe(false);
+    expect(store.isPending('a', null)).toBe(false);
+    nowMs = 3000;
+    store.move('b', 0);
+    expect(store.isPending('a', 2000)).toBe(true);
+    tick(1000); flushMicrotasks();
+  }));
+
+  it('page switch keeps the previous lines until a battle starting after the switch plays', async () => {
+    await setup([attack('a', 1), attack('b', 2)]);
+    nowMs = 5000;
+    activePage.set('p2');
+    TestBed.flushEffects();
+    await store.refresh();
+    expect(store.lines().map(l => l.id)).toEqual(['z']);
+    expect(store.displayedFor(4000).map(l => l.id)).toEqual(['a', 'b']);
+    expect(store.displayedFor(5000).map(l => l.id)).toEqual(['z']);
+    expect(store.displayedFor(null).map(l => l.id)).toEqual(['z']);
+  });
+
+  it('tournament is read-only', fakeAsync(() => {
+    void setup([attack('a', 1)]);
+    flushMicrotasks();
+    store.setTournament({ actorId: 'me', lines: [attack('t1', 1), attack('t2', 2)] });
+    expect(store.mode()).toBe('tournament');
+    expect(store.readOnly()).toBe(true);
+    expect(store.lines().map(l => l.id)).toEqual(['t1', 't2']);
+    let result = '';
+    void store.toggle('t1').then(r => (result = r)); flushMicrotasks();
+    store.move('t2', 0);
+    tick(2000); flushMicrotasks();
+    expect(result).toBe('cancelled');
+    expect(puts.length).toBe(0);
+    expect(store.lines().map(l => l.id)).toEqual(['t1', 't2']);
+    store.setTournament(null);
+    expect(store.mode()).toBe('grind');
+  }));
+});
