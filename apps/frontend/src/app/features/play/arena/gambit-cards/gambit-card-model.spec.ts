@@ -55,7 +55,8 @@ describe('gambitLineWarning', () => {
   });
   it('warns when the item is out of stock', () => {
     const l = line(1, 'foe_nearest', { id: 'use_item', params: { itemId: 'potion' } });
-    expect(gambitLineWarning(l, { ...base, stock: { potion: 0 } })).not.toBe('');
+    expect(gambitLineWarning(l, { ...base, stock: { potion: 0 } })).toContain('out of stock');
+    expect(gambitLineWarning(l, { ...base, stock: { potion: 0 }, t: s => 'pt:' + s })).toMatch(/^pt:/);
     expect(gambitLineWarning(l, { ...base, stock: { potion: 2 } })).toBe('');
   });
 });

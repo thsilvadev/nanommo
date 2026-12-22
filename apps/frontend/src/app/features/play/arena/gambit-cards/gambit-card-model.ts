@@ -24,10 +24,13 @@ export interface GambitCardContext {
   warning: (line: GambitLine) => string;
 }
 
+export function gambitToneOfScope(scope: string | undefined): GambitCardTone {
+  return scope === 'Self' || scope === 'Ally' ? 'ally' : 'foe';
+}
+
 export function gambitToneOf(line: GambitLine, conditions: Array<{ id: string; scope: string }>): GambitCardTone {
   const id = line.conditions?.[0]?.id;
-  const scope = conditions.find(c => c.id === id)?.scope;
-  return scope === 'Self' || scope === 'Ally' ? 'ally' : 'foe';
+  return gambitToneOfScope(conditions.find(c => c.id === id)?.scope);
 }
 
 export function buildGambitCards(lines: GambitLine[], ctx: GambitCardContext): GambitCard[] {

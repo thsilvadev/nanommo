@@ -27,6 +27,12 @@ describe('gambitLineSentence', () => {
     const l = { ...line, conditions: [{ id: 'self_hp', params: { comparator: 'gt', unit: 'value', value: 5 } }] } as GambitLine;
     expect(gambitLineSentence(l, { conditions, skills, items, t })[1]).toEqual({ text: 'pt:Self', tone: 'ally' });
   });
+  it('renders legacy and unknown conditions without a scope word', () => {
+    const mk = (id: string) => ({ priority: 1, conditions: [{ id, params: {} }], action: { id: 'attack' } }) as unknown as GambitLine;
+    const ctx = { conditions, skills, items, t };
+    expect(gambitLineSentence(mk('always'), ctx).map(p => p.text)).toEqual(['pt:When ', 'pt:Always', ', ', 'pt:attack']);
+    expect(gambitLineSentence(mk('upon_death'), ctx).map(p => p.text)).toEqual(['pt:When ', 'pt:Special condition', ', ', 'pt:attack']);
+  });
   it('translates every fixed fragment', () => {
     const lines = [
       line,

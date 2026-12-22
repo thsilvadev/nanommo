@@ -1,4 +1,5 @@
 import type { GambitLine } from '../../../../core/game.models';
+import { gambitToneOfScope } from './gambit-card-model';
 
 export interface SentencePart { text: string; tone: 'plain' | 'ally' | 'foe' | 'value' }
 
@@ -27,11 +28,15 @@ export function gambitLineSentence(line: GambitLine, ctx: GambitSentenceContext)
     conditions.forEach((cond: any, i: number) => {
       if (i > 0) plain(' ' + t('and') + ' ');
       const def = ctx.conditions.find(c => c.id === cond.id);
-      const tone = def?.scope === 'Self' || def?.scope === 'Ally' ? 'ally' : 'foe';
-      const scopeWord = def?.scope === 'Self' ? 'Self' : def?.scope === 'Ally' ? 'Ally' : 'Foe';
+      if (!def) {
+        // Legacy/unknown condition (always, upon_death, ...): no scope word.
+        parts.push({ text: t(cond.id === 'always' ? 'Always' : 'Special condition'), tone: 'foe' });
+        return;
+      }
+      const tone = gambitToneOfScope(def.scope);
+      const scopeWord = def.scope === 'Self' ? 'Self' : def.scope === 'Ally' ? 'Ally' : 'Foe';
       const p = cond.params ?? cond;
       parts.push({ text: t(scopeWord), tone });
-      if (!def) { plain(' ' + t(String(cond.id ?? ''))); return; }
       const m = /^(self|ally|foe)_(hp|sp)$/.exec(def.id);
       if (m) {
         const unit = p.unit === 'percent' ? '%' : '';

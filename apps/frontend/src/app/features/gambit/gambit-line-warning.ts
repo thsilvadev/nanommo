@@ -9,11 +9,13 @@ export interface GambitWarningContext {
   tournament?: { items: string[] };
   /** Item quantities in the bag; when given, a use_item line on an empty item warns. */
   stock?: Record<string, number>;
+  /** Localizer for new English warnings (the legacy editor strings stay as-is). */
+  t?: (en: string) => string;
 }
 
 const SKILL_RANK_TEXT = 'O nível selecionado desta skill não foi aprendido. O Gambit será ignorado até que ele esteja disponível.';
 const EQUIPMENT_TEXT = 'Este gambit não será executado porque a arma necessária não está equipada.';
-const OUT_OF_STOCK_TEXT = 'Este item acabou. O Gambit será ignorado até que você tenha mais.';
+const OUT_OF_STOCK_TEXT = 'This item is out of stock. The Gambit is skipped until you have more.';
 
 function learnedRank(skill: any, ctx: GambitWarningContext): number {
   return Number(ctx.mastery.find(row => row.weaponType === skill?.category)?.skillRanks?.[skill?.id] ?? 0);
@@ -53,6 +55,6 @@ export function gambitLineWarning(line: GambitLine, ctx: GambitWarningContext): 
   }
   if (skillUnavailable(l, ctx)) return SKILL_RANK_TEXT;
   if (skillEquipmentMissing(l, ctx)) return EQUIPMENT_TEXT;
-  if (ctx.stock && isItem && itemId && Number(ctx.stock[itemId] ?? 0) <= 0) return OUT_OF_STOCK_TEXT;
+  if (ctx.stock && isItem && itemId && Number(ctx.stock[itemId] ?? 0) <= 0) return (ctx.t ?? ((x: string) => x))(OUT_OF_STOCK_TEXT);
   return '';
 }
