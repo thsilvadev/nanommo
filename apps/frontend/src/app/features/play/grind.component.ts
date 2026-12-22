@@ -3,7 +3,7 @@ import { ActionStateComponent } from '../../shared/action-state.component';
 import { FormsModule } from '@angular/forms';
 import { combatIntentStatus, CombatIntentResponse } from '../../core/combat-intent';
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit, viewChild } from '@angular/core';
 import { ApiService } from '../../core/api.service';
 import { CharacterStore } from '../../core/game.store';
 import { PartyStore } from '../../core/party.store';
@@ -14,12 +14,20 @@ import { TooltipPositionDirective } from './tooltip-position.directive';
 import { LocaleService } from '../../core/locale.service';
 /** The height of the chat over the canvas (`--chat-height`, idle-chat.component.css). */
 const CHAT_HEIGHT=198;
+/** Closed: its title and message field. */
+const CHAT_CLOSED_HEIGHT=64;
+const CHAT_OPEN_KEY='nanommo.chat.open';
+const readChatOpen=()=>{try{return localStorage.getItem(CHAT_OPEN_KEY)!=='false';}catch{return true;}};
 @Component({selector:'app-grind',standalone:true,imports:[CommonModule,ActionStateComponent,FormsModule,MapBoard,IdleChatComponent,TooltipPositionDirective],templateUrl:'./grind.component.html',styleUrl:'./grind.component.css',styles:[`.nm-floating-tooltip.stance-tooltip{width:min(310px,calc(100vw - 20px));min-width:210px;max-width:calc(100vw - 20px);padding:12px 14px;background:linear-gradient(145deg,#21170f,#100b07);border-color:#a98750;box-shadow:0 8px 24px #000d,inset 0 0 0 1px #4b3521;display:flex;flex-direction:column;gap:7px}.nm-floating-tooltip.stance-tooltip strong{color:#f0d9ac;font:bold 18px/1.15 Georgia,serif;letter-spacing:.3px}.nm-floating-tooltip.stance-tooltip span{color:#d0bea0;font:13px/1.45 Arial,sans-serif}`]})
 export class GrindComponent implements OnInit {
   /** How much of the canvas's bottom the chat covers: nothing on narrow screens, where it sits below. */
-  readonly chatInset=signal(CHAT_HEIGHT);
+  readonly chatInset=computed(()=>this.narrow()?0:this.chatOpen()?CHAT_HEIGHT:CHAT_CLOSED_HEIGHT);
+  readonly chatOpen=signal(readChatOpen());
+  readonly board=viewChild(MapBoard);
+  private readonly narrow=signal(false);
+  setChatOpen(open:boolean){this.chatOpen.set(open);try{localStorage.setItem(CHAT_OPEN_KEY,String(open));}catch{/* storage blocked: kept until the page closes */}}
   constructor(){
-    const narrow=window.matchMedia('(max-width: 899px)'),update=()=>this.chatInset.set(narrow.matches?0:CHAT_HEIGHT);
+    const narrow=window.matchMedia('(max-width: 899px)'),update=()=>this.narrow.set(narrow.matches);
     update();narrow.addEventListener('change',update);
     inject(DestroyRef).onDestroy(()=>narrow.removeEventListener('change',update));
   }

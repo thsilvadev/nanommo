@@ -185,7 +185,33 @@ export class CharacterSummary implements OnDestroy {
   go(p: string) { void this.router.navigateByUrl(p) } equipped(slot: string) { return this.inventory.equipment().find(x => x.slot === slot) } canEnterEquipmentSlot(slot: string, drag: CdkDrag) { if(this.actions.isSlotBusy(slot))return false; const data: any = drag?.data; if (data?.source !== 'inventory') return false; const item: any = this.catalog.item(data.itemId); return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } itemIcon(slot: string, fallback: string) { const e = this.equipped(slot); return e ? this.catalog.itemIcon(e.itemId) : fallback } slotDropId(slot: string) { return `character-slot-${slot}` } isSlotFocused(slot: string) { const id = this.inventory.draggedItemId(); const item: any = id ? this.catalog.item(id) : null; return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } onEquipmentDragStart(itemId: string) { openBagForDrop(this.windows); this.inventory.beginDrag(itemId); document.dispatchEvent(new Event('nm:drag-start')) } onEquipmentDragEnd() { this.inventory.endDrag(); document.dispatchEvent(new Event('nm:drag-end')) } equipDragData(slot: string, it: any) { return { source: 'equipment', slot, ...it } } async dropEquipment(slot: string, ev: CdkDragDrop<any>) { const data = ev.item.data; try { if (data?.source === 'inventory') { await this.inventory.equip(slot, data.itemId, data.id) } } catch { } finally { this.inventory.endDrag() } } async unequip(slot: string) { if(this.actions.isSlotBusy(slot))return; try { await this.inventory.unequip(slot) } catch { } } ngOnDestroy() { clearInterval(this.townTimer) }
 }
 
-@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent], templateUrl: './map-board.html', styleUrl: './map-board.css' })
+/** Screen pixels the world map can be dragged past each edge of its art. */
+const MAP_ROOM = { x: 240, y: 180 };
+@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
+  // Here because map-board.css is at its size budget.
+  styles: [`
+/* Clouds past the art's edges, which fade into them; again on top, over the ends of the mist. Farther out, the plain colour. */
+.map-showing { background: #e8ebf2; }
+.world::after {
+  content: "";
+  --rim: #000 1105px, #0000 1175px calc(100% - 1175px), #000 calc(100% - 1105px);
+  mask: linear-gradient(90deg, var(--rim)), linear-gradient(var(--rim));
+}
+.map-clouds,
+.world::after {
+  position: absolute;
+  inset: -1200px;
+  pointer-events: none;
+  background:
+    radial-gradient(#fff, #fff0 70%) 0 0 / 230px 190px,
+    radial-gradient(#d3d9e6, #d3d9e600 70%) 110px 90px / 310px 250px,
+    #f1f3f8;
+}
+.world-art {
+  --edge: #0000, #000 60px calc(100% - 60px), #0000;
+  mask: linear-gradient(90deg, var(--edge)) intersect, linear-gradient(var(--edge));
+}
+`] })
 export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   protected readonly windows = inject(GameWindowsStore);
   /** Pixels at the bottom of the canvas covered by the chat. The canvas is drawn there, but nothing important is framed there. */
@@ -242,6 +268,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   readonly viewMode = computed(() => worldViewMode({ inTown: this.inTownScene(), mapId: this.character.character()?.currentMapId, townChoice: this.worldView.townChoice(), arenaChoice: this.worldView.arenaChoice(), webgl: this.webgl }));
   /** Map ↔ arena: an instant switch (the arena stays mounted and warm once shown). */
   setArenaMode(mode: ArenaChoice) { this.worldView.arenaChoice.set(mode); }
+  showMap() { if (this.inTownScene()) this.setViewMode('map'); else this.setArenaMode('map'); }
   /** Where the character is now; arriving at a travel destination opens the arena, entering a town forgets it. */
   trackArenaPlace(place: ArenaPlace) {
     const previous = this.worldView.arenaPlace;
@@ -310,6 +337,10 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   readonly character = inject(CharacterStore); readonly battle = inject(BattleStore); readonly locale = inject(LocaleService); private readonly api = inject(ApiService); private readonly socket = inject(GameSocketService); private readonly catalog = inject(CatalogService); private readonly notifications = inject(BrowserNotificationsService); private readonly vendor = inject(VendorStore);
   readonly mapArtUrl = MAP_ART_URL;
   maps: any[] = []; readonly cells = Array.from({length:195},(_,i)=>({col:i%15,row:Math.floor(i/15),x:i%15-7,y:6-Math.floor(i/15)}));
+  /** Every cell of the mist, one more on each side of the art so it does not stop dead there (that one hides or shows with the place beside it).
+   *  In reading order: each cloud covers the grey underside of those before it. */
+  readonly fogCells = Array.from({length:17*15},(_,i)=>({col:i%17-1,row:Math.floor(i/17)-1}))
+    .map(c=>({...c,x:Math.max(0,Math.min(14,c.col))-7,y:6-Math.max(0,Math.min(12,c.row))}));
   readonly selected = signal<string|null>(null); readonly error = signal<string|null>(null); readonly mapTransitionPending = signal(false); readonly destinationMapId = signal<string|null>(null); readonly routeOriginMapId = signal<string|null>(null);
   readonly cameraX = signal(0); readonly cameraY = signal(0); readonly zoom = signal(1); readonly hoveredMap = signal<any|null>(null); readonly activityNow = inject(UiClockService).now; readonly fleeNotice = signal<string|null>(null); readonly pinArrivalFromMapId = signal<string|null>(null); private discovered = new Set<string>();
   private pinArrivalCharacterId: string|null = null; private pinArrivalMapId: string|null = null; private pinArrivalPreviousIntent: any = null;
@@ -657,7 +688,11 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   private revealedCache:{maps:any[];discovered:Set<string>;cells:Set<string>;revealed:Set<string>}|null=null;
   private revealedGrid(){const c=this.revealedCache;if(c&&c.maps===this.maps&&c.discovered===this.discovered)return c;const cells=new Set<string>(),revealed=new Set<string>();for(const cell of this.cells){const key=cell.x+','+cell.y;cells.add(key);if(this.revealedSlow(cell.x,cell.y))revealed.add(key)}return this.revealedCache={maps:this.maps,discovered:this.discovered,cells,revealed}}
   private revealedSlow(x:number,y:number){for(const id of this.discovered){const m=this.maps.find(v=>v.id===id);if(!m)continue;const dx=Math.abs(Number(m.coordinates.x)-x),dy=Math.abs(Number(m.coordinates.y)-y);if(dx+dy<=1)return true;}return false}
-  private clampCamera(x:number,y:number,zoom=this.zoom()){const visibleWidth=this.viewportWidth/zoom,visibleHeight=this.viewportHeight/zoom;const maxX=this.worldWidth-visibleWidth,maxY=this.worldHeight-visibleHeight;return {x:Math.max(Math.min(0,maxX),Math.min(Math.max(0,maxX),x)),y:Math.max(Math.min(0,maxY),Math.min(Math.max(0,maxY),y))}}
+  private clampCamera(x:number,y:number,zoom=this.zoom()){
+    // Room past the art's edges (clouds are drawn there), so a place in a corner can be dragged clear of what lies over the canvas.
+    const clamp=(value:number,free:number,room:number)=>Math.max(Math.min(0,free)-room,Math.min(Math.max(0,free)+room,value));
+    return {x:clamp(x,this.worldWidth-this.viewportWidth/zoom,MAP_ROOM.x/zoom),y:clamp(y,this.worldHeight-this.viewportHeight/zoom,MAP_ROOM.y/zoom)};
+  }
   private centerOnCurrentMap(){const m=this.currentMap();if(!m||this.viewportWidth<=0||this.viewportHeight<=0||this.lastCenteredMapId===m.id)return;this.lastCenteredMapId=m.id;const z=this.zoom();const p=this.clampCamera(this.gridColumn(m)*153+76.5-this.viewportWidth/(2*z),this.gridRow(m)*153+76.5-this.viewportHeight/(2*z),z);this.cameraX.set(p.x);this.cameraY.set(p.y)}
   onPointerDown(e:PointerEvent){if(this.viewMode()!=='map')return;if(e.button!==0&&e.pointerType==='mouse')return;this.hideTileTooltip();this.drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,cameraX:this.cameraX(),cameraY:this.cameraY(),moved:false}}
   onPointerMove(e:PointerEvent){if(this.viewMode()!=='map')return;const d=this.drag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.startX,dy=e.clientY-d.startY;if(Math.abs(dx)+Math.abs(dy)>5)d.moved=true;if(!d.moved)return;const viewport=e.currentTarget as HTMLElement;if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId);const z=this.zoom();const p=this.clampCamera(d.cameraX-dx/z,d.cameraY-dy/z,z);this.cameraX.set(p.x);this.cameraY.set(p.y)}

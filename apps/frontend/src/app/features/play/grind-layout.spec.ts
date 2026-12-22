@@ -17,6 +17,7 @@ import { GrindComponent } from './grind.component';
 import { GAME_WINDOW_DEFS } from './windows/game-window-defs';
 
 const field = (id: string, x: number, y: number) => ({ id, name: id, type: 'grind', coordinates: { x, y } });
+afterEach(() => localStorage.removeItem('nanommo.chat.open'));
 
 /** The whole Play centre: canvas, selectors and chat, with the 2D map showing. */
 function setup(narrow = false, currentMapId = 'field') {
@@ -24,7 +25,7 @@ function setup(narrow = false, currentMapId = 'field') {
   const media = { matches: narrow, addEventListener: (_: string, listener: typeof onMedia) => { onMedia = listener; }, removeEventListener: () => {} };
   const real = window.matchMedia.bind(window);
   spyOn(window, 'matchMedia').and.callFake((query: string) => query === '(max-width: 899px)' ? media as unknown as MediaQueryList : real(query));
-  const maps = [field('field', 0, 0), field(FIRST_HUNT_MAP, 0, 1), field('south', 0, -6)];
+  const maps = [field('field', 0, 0), field(FIRST_HUNT_MAP, 0, 1), field('south', 0, -6), field('corner', -6, 5)];
   TestBed.configureTestingModule({ imports: [GrindComponent], providers: [
     { provide: ApiService, useValue: { get: (path: string) => of(path === '/maps' ? maps : []), post: () => NEVER, put: () => NEVER } },
     { provide: CharacterStore, useValue: { character: signal({ id: 'me', currentMapId, status: 'idle', level: 1, lastGrindStance: 'hunting', discoveredMapIds: maps.map((map) => map.id) }) } },
@@ -56,7 +57,7 @@ describe('Play layout', () => {
     expect([map.left, map.top, map.width, map.height]).toEqual([page.left, page.top, page.width, page.height]);
     expect([page.width, page.height]).toEqual([1100, 860]);
     expect([chat.left, chat.width, chat.height, chat.bottom]).toEqual([0, 1100, 198, 860]);
-    expect(controls.width).toBe(331);
+    expect(rect(el('.active-gambit select')).width).toBe(200);
     expect(controls.top).toBeGreaterThanOrEqual(rect(el('.map-head h1')).bottom);
     expect(controls.bottom).toBeLessThan(300);
     // "The ground" for dropped items is the map: neither the chat nor the selectors may count as it.
@@ -85,7 +86,7 @@ describe('Play layout', () => {
     party.party.set({ id: 'p', leaderId: 'other', members: [{ characterId: 'me' }, { characterId: 'other' }] }); fixture.detectChanges();
     const buttons = Array.from(el('.grind-mode-select').querySelectorAll('.stance-tooltip-anchor')).map(rect);
     const points: [string, number, number][] = [['gap', (buttons[0].right + buttons[1].left) / 2, buttons[0].top + 20]];
-    for (const text of ['.active-gambit-title', '.active-gambit small', '.stance-owner']) { const box = rect(el(text)); points.push([text, box.left + 10, box.top + box.height / 2]); }
+    for (const text of ['.active-gambit small', '.stance-owner']) { const box = rect(el(text)); points.push([text, box.left + 10, box.top + box.height / 2]); }
     for (const [what, x, y] of points) expect(document.elementFromPoint(x, y)?.closest('.grind-controls')).withContext(what).toBeTruthy();
   });
 
@@ -93,7 +94,7 @@ describe('Play layout', () => {
     const { host, fixture, el } = setup();
     host.style.width = '660px'; fixture.detectChanges();
     expect(rect(el('.grind-controls')).right).toBeLessThan(660 * 0.4);
-    const last = rect(el('.traveling-stance-anchor'));
+    const last = rect(el('.traveling-stance'));
     expect(last.right).toBeLessThanOrEqual(rect(el('.grind-controls')).right);
     expect(rect(el('.grind-mode-select button')).left).toBeLessThan(20);
   });
@@ -117,6 +118,131 @@ describe('Play layout', () => {
   });
 });
 
+describe('Selectors', () => {
+  it('shows every stance at full strength, lined up with the gambit select', () => {
+    const { el, host } = setup();
+    const select = rect(el('.active-gambit select')), discs = Array.from(host.querySelectorAll('.stance-disc'));
+    expect(discs.length).toBe(3);
+    expect(rect(discs[0]).left).toBeCloseTo(select.left, 0);
+    expect(rect(discs[2]).right).toBeCloseTo(select.right, 0);
+    for (const disc of discs) {
+      expect(rect(disc).top).toBe(rect(discs[0]).top);
+      for (let node: Element | null = disc; node && node !== host; node = node.parentElement) expect(getComputedStyle(node).opacity).toBe('1');
+    }
+  });
+
+  it('Travel opens the world map and says how to travel', () => {
+    const { el, board } = setup();
+    board.setArenaMode('arena');
+    el('.traveling-stance').click();
+    expect(board.viewMode()).toBe('map');
+    expect(el('#traveling-stance-tooltip').querySelector('span')!.textContent!.trim()).toMatch(/^Click on a region on the map to travel to it\./);
+  });
+});
+
+describe('Closing the chat', () => {
+  const toggle = (host: HTMLElement) => host.querySelector('.chat-toggle') as HTMLButtonElement;
+  const input = (host: HTMLElement) => host.querySelector('.chat-compose input') as HTMLInputElement;
+  const enter = (target: EventTarget, extra: KeyboardEventInit = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...extra }));
+
+  it('leaves its title and field, gives the room to the canvas and is remembered', () => {
+    const { host, fixture, el } = setup();
+    expect(toggle(host).textContent!.trim()).toBe('▼');
+    toggle(host).click(); fixture.detectChanges();
+    expect(toggle(host).textContent!.trim()).toBe('▲');
+    expect(toggle(host).getAttribute('aria-expanded')).toBe('false');
+    const chat = rect(el('app-idle-chat'));
+    expect([chat.height, chat.bottom]).toEqual([64, 860]);
+    expect(el('.viewport').style.getPropertyValue('--canvas-bottom')).toBe('64px');
+    expect(getComputedStyle(el('.chat-history')).display).toBe('none');
+    expect(host.querySelector('.chat-controls')).toBeNull();
+    expect(rect(input(host)).bottom).toBeLessThanOrEqual(chat.bottom);
+    expect(rect(el('.chat-title-group')).bottom).toBeLessThanOrEqual(rect(input(host)).top);
+    expect(localStorage.getItem('nanommo.chat.open')).toBe('false');
+  });
+
+  it('opens when the player starts to write, without losing the text or the focus', () => {
+    localStorage.setItem('nanommo.chat.open', 'false');
+    const { host, fixture } = setup();
+    input(host).focus(); fixture.detectChanges();
+    expect(fixture.componentInstance.chatInset()).toBe(64);
+    input(host).value = 'o'; input(host).dispatchEvent(new Event('input', { bubbles: true })); fixture.detectChanges();
+    expect(fixture.componentInstance.chatInset()).toBe(198);
+    expect(input(host).value).toBe('o');
+    expect(document.activeElement).toBe(input(host));
+  });
+
+  it('Enter goes to the field and Esc leaves it; other keys, dialogs and fields keep theirs', () => {
+    const { host, el } = setup();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+    enter(el('.active-gambit select')); enter(document.body, { ctrlKey: true });
+    const dialog = document.createElement('div'); dialog.setAttribute('aria-modal', 'true'); document.body.append(dialog);
+    enter(document.body); dialog.remove();
+    expect(document.activeElement).not.toBe(input(host));
+    enter(document.body);
+    expect(document.activeElement).toBe(input(host));
+    input(host).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.activeElement).not.toBe(input(host));
+  });
+
+  it('Enter after a mouse click goes to the chat; on a button reached with Tab it presses the button', () => {
+    const { host, el } = setup();
+    const button = el('.traveling-stance');
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); button.focus(); enter(button);
+    expect(document.activeElement).toBe(input(host));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); button.focus();
+    expect(enter(button)).withContext('not prevented').toBeTrue();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('has no button on a narrow screen, where the chat sits below the canvas', () => {
+    localStorage.setItem('nanommo.chat.open', 'false');
+    const { host, el } = setup(true);
+    expect(toggle(host)).toBeNull();
+    expect(getComputedStyle(el('.chat-history')).display).not.toBe('none');
+  });
+});
+
+describe('Clouds around the world map', () => {
+  it('lets a place in the corner be dragged clear of the selectors', () => {
+    const { host, fixture, board, el } = setup();
+    const corner = host.querySelector('[data-map-id="corner"]')!, b = board as any;
+    const p = b.clampCamera(-9999, -9999); b.cameraX.set(p.x); b.cameraY.set(p.y); fixture.detectChanges();
+    expect(rect(corner).left).toBeGreaterThan(rect(el('.grind-controls')).right);
+    expect(rect(corner).top).toBeGreaterThan(rect(el('.grind-mode-select')).bottom);
+  });
+
+  it('carries the mist past the edge beside hidden places only', () => {
+    const { fixture, board, host } = setup();
+    const b = board as any, mist = (col: number, row: number) => Array.from(host.querySelectorAll<HTMLElement>('.fog-cell')).some((cell) => cell.style.left === `${col * 153}px` && cell.style.top === `${row * 153}px`);
+    b.maps = [...b.maps, field('nw', -7, 6)]; b.discovered = new Set(['nw']); fixture.detectChanges();
+    expect(mist(0, 0)).toBeFalse();
+    expect(mist(-1, 0)).withContext('beside a place in sight').toBeFalse();
+    expect(mist(-1, 5)).toBeTrue();
+    expect(mist(7, 13)).toBeTrue();
+    const order = Array.from(host.querySelectorAll<HTMLElement>('.fog-cell')).map((cell) => parseFloat(cell.style.top) * 100 + parseFloat(cell.style.left));
+    expect(order).withContext('each cloud over the ones before it').toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('gives the chat a backdrop over the bright map, none over the scene', () => {
+    const { fixture, board, el } = setup();
+    board.setArenaMode('map'); fixture.detectChanges();
+    expect(getComputedStyle(el('.idle-chat')).backgroundImage).toContain('gradient');
+    board.setArenaMode('arena'); fixture.detectChanges();
+    expect(getComputedStyle(el('.idle-chat')).backgroundImage).toBe('none');
+  });
+
+  it('covers the whole canvas at every edge and zoom', () => {
+    const { fixture, board, el } = setup();
+    const b = board as any, view = rect(el('.viewport'));
+    for (const zoom of [b.zoomMin, 1, b.zoomMax]) for (const at of [-99999, 99999]) {
+      b.zoom.set(zoom); const p = b.clampCamera(at, at, zoom); b.cameraX.set(p.x); b.cameraY.set(p.y); fixture.detectChanges();
+      const clouds = rect(el('.map-clouds'));
+      expect(clouds.left <= view.left && clouds.top <= view.top && clouds.right >= view.right && clouds.bottom >= view.bottom).withContext(`zoom ${zoom}, ${at}`).toBeTrue();
+    }
+  });
+});
+
 describe('Map framing above the chat', () => {
   function framed(inset: number, currentMapId = 'field') {
     const all = setup(false, currentMapId);
@@ -136,14 +262,14 @@ describe('Map framing above the chat', () => {
     expect(view.height).toBe(502);
     expect(tile('field').top + 76.5 - view.top - 1).toBeCloseTo((500 - 198) / 2, 0);
     expect(tile('field').left + 76.5 - view.left - 1).toBeCloseTo(350, 0);
-    expect(drag(board, 9999)).toBe(1989 - (500 - 198));
+    expect(drag(board, 9999)).withContext('with room to spare').toBe(1989 - (500 - 198) + 180);
   });
 
   it('is framed as before with nothing over it', () => {
     const { board, fixture } = framed(0);
     const view = rect(fixture.nativeElement.querySelector('.viewport'));
     expect(rect(fixture.nativeElement.querySelector('[data-map-id="field"]')).top + 76.5 - view.top - 1).toBeCloseTo(250, 0);
-    expect(drag(board, 9999)).toBe(1989 - 500);
+    expect(drag(board, 9999)).toBe(1989 - 500 + 180);
   });
 
   it('keeps the first-trip hint out of the chat', () => {

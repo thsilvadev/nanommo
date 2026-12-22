@@ -23,7 +23,7 @@ describe('Stance while traveling', () => {
     TestBed.overrideComponent(GrindComponent, { set: { imports: [CommonModule, FormsModule], schemas: [NO_ERRORS_SCHEMA] } });
     const fixture = TestBed.createComponent(GrindComponent);
     fixture.detectChanges();
-    const button = (name: string) => fixture.nativeElement.querySelector(`.grind-mode-select [aria-label="${name}"]`) as HTMLElement;
+    const button = (name: string) => fixture.nativeElement.querySelector(`.grind-mode-select [data-stance="${name}"]`) as HTMLElement;
     const on = () => ['Hunting', 'Gathering', 'Traveling'].filter((name) => { fixture.detectChanges(); return button(name).classList.contains('active'); });
     const pressed = () => ['Hunting', 'Gathering'].map((name) => button(name).getAttribute('aria-pressed'));
     const click = async (name: string) => { button(name).click(); await fixture.whenStable(); fixture.detectChanges(); };

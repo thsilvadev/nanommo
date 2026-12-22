@@ -1,3 +1,13 @@
+### Play: ajustes depois da entrega 1 (nuvens no mapa, posturas, chat recolhível) — 2026-12-22
+
+Branch `fix/play-feedback`. **Sem migration, sem push nem deploy.** Spec: última seção de `docs/superpowers/specs/2026-12-22-game-windows-design.md`; OpenSpec `openspec/changes/game-windows/`.
+
+- **Bolsa na cidade:** equipar ou desequipar atualiza a bolsa na hora (o `stateVersion` não subia; `shared-battle.service.ts`).
+- **Mapa:** nuvens nos quatro lados e 240 × 180 px de folga além da borda; Caelum sai de baixo dos seletores e a faixa preta acabou. Sobre o mapa, que é claro, o chat ganha um fundo escuro.
+- **Seletores:** select de gambit com 200 px, sem a legenda "Active Gambit". Posturas em medalhões sólidos com o nome embaixo, sempre opacos; a escolhida fica dourada. **Travel** fica separado, azul em viagem, e abre o mapa ao clicar; a dica começa por "Click on a region on the map to travel to it.".
+- **Chat:** ▼/▲ ao lado do título. Fechado, ficam título, contagem de novas e campo; a cena usa o espaço. Escrever abre, Enter vai para o campo, Esc sai. O do torneio não muda.
+- **Validação (2026-12-22):** jogo real (API e banco locais) em 1920×1080 e 1366×768, inglês e português: mapa nos cantos e com zoom aberto, com lugares descobertos e viagem simulados só na página; arena com o chat fechado; equipar e tirar um item na cidade (bolsa em 217 ms e 88 ms). Arrastar o mapa: 60 fps. Suíte do frontend: 1511, as mesmas 13 falhas de antes. `town-action-queue.integration` falhava sem a correção do servidor e passa com ela. Build de produção, `tsc` dos testes e `openspec validate` passam. Torneio só por testes; contagem de mensagens novas só por teste.
+
 ### Janelas do jogo, entrega 1: canvas inteiro e inventário em janela — 2026-12-22
 
 Branch `feat/game-windows`. Só frontend. **Sem migration, sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-22-game-windows-design.md`; OpenSpec `openspec/changes/game-windows/`.
@@ -8,7 +18,7 @@ Branch `feat/game-windows`. Só frontend. **Sem migration, sem push nem deploy.*
 - **Câmeras:** o foco fica no centro da área acima do chat (cidade, arena e mapa).
 - **Resolução adaptável:** se 25% dos quadros atrasam por 6 s, o 3D baixa a resolução (até 0,75×); se não ajudar, volta. Intel UHD, 1080p: arena 44 → 59 fps. O estádio do torneio não usa.
 - **Postura:** em viagem, só Traveling aparece selecionada; clicar em Hunting ou Gathering cancela a viagem (solo; em party segue como antes). **Mastery:** lembra a última arma, por personagem.
-- **Achados antigos, não corrigidos:** equipar/desequipar pela fila de ações salva o Character sem mudança (`shared-battle.service.ts`), o `stateVersion` não sobe e, na cidade, o item continua desenhado na bolsa até outra atualização; o contorno tracejado de descarte fica atrás do canvas 3D; `/play/character` sem `?tab=` abre sem conteúdo.
+- **Achados antigos:** o item equipado na cidade ficava desenhado na bolsa (corrigido na rodada de ajustes acima). Não corrigidos: o contorno tracejado de descarte fica atrás do canvas 3D; `/play/character` sem `?tab=` abre sem conteúdo.
 - **Validação (2026-12-22):** jogo real (API e banco locais, GPU real) com a janela sobre o canvas e sobre cada painel: mover, trocar, dividir, equipar, desequipar, descartar, organizar, armazém, venda, compra, anexo do correio; Character e Market. Refino (NPC em outra cidade) e partida de torneio (indisponível no banco local) só por testes. Suíte do frontend: 1499, 13 falhas, todas já presentes antes do branch. `gathering-xp-and-travel-preview-contract` e `off-battle-resources-cooldowns` passam; build de produção do Angular passa.
 
 ### Cartas de gambit: português refeito, uma frase inteira por condição — 2026-12-22

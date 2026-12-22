@@ -81,8 +81,6 @@
   position: absolute;
   width: 153px;
   height: 153px;
-  box-sizing: border-box;
-  background: #050505;
   pointer-events: none;
 }
 .map-tile {
@@ -225,12 +223,6 @@
 
 /* Organic fog cloud layers intentionally escape each cell so adjacent fog cells
    blend together instead of creating a checkerboard of square overlays. */
-.fog-cell {
-  z-index: auto;
-  overflow: visible;
-  background: transparent;
-  isolation: auto;
-}
 .fog-cell::before,
 .fog-cell::after {
   content: "";
