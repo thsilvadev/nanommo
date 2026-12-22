@@ -31,6 +31,8 @@
   scrollbar-color:transparent transparent;
 }
 /* Brighter ink, since there is no backdrop to read it against. Event, market and System colours stay. */
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-title-group strong { color:#f0cf8a; }
+:host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .connected-users { color:#a9e8a5; }
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row time { color:#f3e9d6; }
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row b { color:#f0cf8a; }
 :host(.arena-chat) .idle-chat:not(:hover):not(:focus-within) .chat-row:not(.journal-row, .craft-row, .market-row) span { color:#fff6e4; }

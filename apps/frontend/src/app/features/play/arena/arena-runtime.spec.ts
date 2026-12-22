@@ -57,6 +57,23 @@ describe('ArenaRuntime (real WebGL)', () => {
     }
   }, 30000);
 
+  it('moves the fight up by half of what the chat covers; the tournament frames itself', async () => {
+    const heights = async (stadium: boolean) => {
+      const arena = runtime = await createArenaRuntime(host, { assetBase: '/assets/character/', stadium, onContextLost: () => undefined });
+      const now = battle.startAtMs + 3000;
+      arena.setSource(() => ({ scene: sceneAt(now), visuals, region: 'green_grounds' }));
+      const read = (inset: number) => { arena.setBottomInset!(inset); arena.renderOnce(now); return [...arena.screenAnchors().values()].map((a) => a.y); };
+      const found = [read(0), read(80), read(0)];
+      arena.dispose(); runtime = null;
+      return found;
+    };
+    const [before, covered, after] = await heights(false);
+    before.forEach((y, i) => expect(covered[i]).toBeCloseTo(y - 40, 0));
+    expect(after).toEqual(before);
+    const [ring, ringCovered] = await heights(true);
+    expect(ringCovered).toEqual(ring);
+  }, 30000);
+
   it('leaves room for the labels of fighters at the edges of the tournament ring', async () => {
     runtime = await createArenaRuntime(host, { assetBase: '/assets/character/', stadium: true, onContextLost: () => undefined });
     host.style.cssText = 'width:640px;height:320px;position:relative';

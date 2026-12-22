@@ -1,5 +1,5 @@
 <section class="panel map-panel">
-  <div #viewport class="viewport" role="application" aria-label="World map. Drag to explore and select a revealed location." (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel($event)" (lostpointercapture)="onPointerCancel($event)" (wheel)="onWheel($event)" (click)="onViewportClick($event)">
+  <div #viewport class="viewport" [style.--canvas-bottom.px]="bottomInset()" role="application" aria-label="World map. Drag to explore and select a revealed location." (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel($event)" (lostpointercapture)="onPointerCancel($event)" (wheel)="onWheel($event)" (click)="onViewportClick($event)">
     <div class="map-head">
       <h1>{{mapName()}}</h1>
       <div class="map-meta">
@@ -15,12 +15,16 @@
     </div>
     <!-- Kept mounted while in a town: switching map/town only hides it (and pauses its render loop). -->
     <div *ngIf="inTownScene()" class="town-scene-area" [class.town-scene-area--hidden]="viewMode()!=='town'" [attr.aria-hidden]="viewMode()!=='town' ? 'true' : null">
-      <app-town-scene [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [newOptionNpcIds]="npcOptions()" (npcSelected)="onTownNpcSelected($event)" (characterSelected)="onTownCharacterSelected($event)" />
+      <app-town-scene [bottomInset]="bottomInset()" [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [newOptionNpcIds]="npcOptions()" (npcSelected)="onTownNpcSelected($event)" (characterSelected)="onTownCharacterSelected($event)" />
     </div>
     <!-- Battle arena (non-town maps): mounted on first use, then only hidden (it stops rendering). -->
-    <app-arena-scene *ngIf="arenaMounted()" [class.arena-hidden]="viewMode()!=='arena'" [attr.aria-hidden]="viewMode()!=='arena' ? 'true' : null" [active]="viewMode()==='arena'" [mapId]="character.character()?.currentMapId ?? null" />
-    <app-arena-toggle *ngIf="!inTownScene() && character.character()?.currentMapId" class="arena-view-toggle" [available]="webgl" [mode]="viewMode()==='arena' ? 'arena' : 'map'" (modeChange)="setArenaMode($event)" />
-    <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" [highlight]="tripHint() === 'map-button'" (modeChange)="setViewMode($event)" />
+    <app-arena-scene *ngIf="arenaMounted()" [bottomInset]="bottomInset()" [class.arena-hidden]="viewMode()!=='arena'" [attr.aria-hidden]="viewMode()!=='arena' ? 'true' : null" [active]="viewMode()==='arena'" [mapId]="character.character()?.currentMapId ?? null" />
+    <!-- From the corner to the left: the map button, then one small button per window. -->
+    <div class="map-buttons">
+      <app-arena-toggle *ngIf="!inTownScene() && character.character()?.currentMapId" class="arena-view-toggle" [available]="webgl" [mode]="viewMode()==='arena' ? 'arena' : 'map'" (modeChange)="setArenaMode($event)" />
+      <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" [highlight]="tripHint() === 'map-button'" (modeChange)="setViewMode($event)" />
+      @for (window of windows.available(); track window.id) { <app-window-button [window]="window" /> }
+    </div>
     <!-- Kept mounted in the town view (only hidden): recreating it re-requested and re-decoded the map art on every switch. -->
     <div #world class="world" [class.world--hidden]="viewMode()!=='map'" [attr.aria-hidden]="viewMode()!=='map' ? 'true' : null" [style.transform]="'translate3d('+(-cameraX()*zoom())+'px,'+(-cameraY()*zoom())+'px,0) scale('+zoom()+')'">
       <img class="world-art" [src]="mapArtUrl" alt="" draggable="false" decoding="async">
@@ -47,8 +51,10 @@
         [style.bottom]="hint === 'destination' && tripHintAnchor() ? 'auto' : null"
         (pointerdown)="$event.stopPropagation()" (skip)="finishTripHint()" />
     }
+    <div class="map-messages">
+      <p *ngIf="fleeNotice()" class="map-error flee-success">{{fleeNotice()}}</p>
+      <p *ngIf="mapTransitionPending()" class="map-feedback">{{locale.t('Destination accepted. Waiting for the current battle to resolve.')}}</p>
+      <p *ngIf="error()" class="map-error">{{error()}}</p>
+    </div>
   </div>
-  <p *ngIf="fleeNotice()" class="map-error flee-success">{{fleeNotice()}}</p>
-  <p *ngIf="mapTransitionPending()" class="map-feedback">{{locale.t('Destination accepted. Waiting for the current battle to resolve.')}}</p>
-  <p *ngIf="error()" class="map-error">{{error()}}</p>
 </section>

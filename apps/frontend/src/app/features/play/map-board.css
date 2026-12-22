@@ -35,16 +35,10 @@
   color: #ddc9aa;
   margin: 4px 0 0;
 }
-.map-meta {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-  text-align: right;
-}
-.map-meta > span:first-child {
+.map-meta > span {
   font: 18px Arial;
-  color: #d0b98f;
-  text-shadow: 0 2px 4px #000;
+  color: #ecd9b0;
+  text-shadow: 0 1px 2px #000, 0 0 5px #000;
 }
 .viewport {
   width: 100%;
@@ -138,22 +132,19 @@
     transform: translate(-50%, -50%) translateY(-10px);
   }
 }
-.map-feedback {
-  margin: 6px 4px 0;
-  color: #b99759;
-  font: 20px Arial;
-  text-transform: lowercase;
+/* Over the canvas, just above the chat: a message must not resize the scene. */
+.map-messages {
+  position: absolute;
+  inset: auto 12px calc(var(--canvas-bottom, 0px) + 10px);
+  z-index: 7;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
 }
-.map-error.flee-success {
-  text-transform: none;
-  color: #c7b276;
-}
-
-.map-error {
-  margin: 6px 4px 0;
-  color: #d18a77;
-  font: 20px Arial;
-}
+.map-messages p { margin: 0; padding: 4px 12px; background: #17100ce6; border: 1px solid #5d4427; font: 20px Arial; color: #eda996; text-align: center; }
+.map-messages .map-feedback { color: #d8b878; text-transform: lowercase; }
+.map-messages .flee-success { color: #c7b276; }
 @media (max-width: 899px) {
   .panel {
     height: auto;
@@ -172,11 +163,16 @@
 .map-tooltip-content {
   display: none;
 }
+/* Below the row of buttons (18px + 80px). */
 .map-meta {
+  position: absolute;
+  top: 106px;
+  right: 18px;
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
-  justify-content: flex-end;
   gap: 6px;
+  text-align: right;
   pointer-events: none;
 }
 .activity-gauge {
@@ -275,30 +271,6 @@
 }
 .fog-cell::after {
   inset: -58%;
-  background:
-    radial-gradient(
-      ellipse at 25% 35%,
-      rgba(255, 255, 255, 0.97) 0 13%,
-      rgba(225, 225, 226, 0.86) 25%,
-      transparent 53%
-    ),
-    radial-gradient(
-      ellipse at 72% 30%,
-      rgba(243, 243, 243, 0.94) 0 16%,
-      rgba(255, 255, 255, 0.78) 29%,
-      transparent 56%
-    ),
-    radial-gradient(
-      ellipse at 65% 75%,
-      rgba(125, 125, 125, 0.96) 0 17%,
-      rgba(212, 226, 255, 0.8) 31%,
-      transparent 58%
-    ),
-    radial-gradient(
-      ellipse at 18% 78%,
-      rgba(247, 250, 255, 0.9) 0 14%,
-      transparent 48%
-    );
   filter: blur(22px);
   opacity: 0.82;
   animation: fog-cloud-swirl 31s ease-in-out infinite alternate;
@@ -364,7 +336,7 @@
 }
 
 /* Town scene (map | house toggle). The scene fills the viewport under the map head. */
-.town-view-toggle, .arena-view-toggle { position: absolute; right: 18px; bottom: 18px; z-index: 6; pointer-events: auto; }
+.map-buttons { position: absolute; right: 18px; top: 18px; z-index: 6; display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; }
 .town-scene-area { position: absolute; inset: 0; z-index: 1; cursor: default; }
 .town-scene-area--hidden { visibility: hidden; pointer-events: none; }
 

@@ -10,6 +10,7 @@ import { CharacterAssetCache } from '../../../shared/character-viewer/character-
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/appearance-catalog';
 import { MonsterModel } from '../../../shared/monster-viewer/monster-model';
 import { TownCharacterFactory } from '../town-scene/town-character';
+import { AdaptiveResolution } from '../adaptive-resolution';
 import { ArenaActorView, type ArenaActorVisual } from './arena-actor-views';
 import { ARENA_AUTO_ZOOM, ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, ArenaDamageHeat, cellToWorld, frameCells, orbitCamera, zoomedFrame } from './arena-camera';
 import type { ArenaSceneFrame } from './arena-phase';
@@ -40,6 +41,8 @@ export interface ArenaRuntimeHandle {
   actorCount(): number;
   /** The player's camera: zoom 0…1 towards `focusId` (or `selfId` when that one is not a living fighter). */
   setView(view: ArenaView): void;
+  /** Pixels at the bottom of the view covered by the chat: the camera centres on what is left above them (the stadium frames itself). */
+  setBottomInset?(px: number): void;
   /** The scenery of `region` is on screen with every texture loaded (the map fade clears then). */
   sceneryReady(region: ArenaRegionId): boolean;
   /**
@@ -103,11 +106,15 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private angle = { yaw: 0, pitch: ARENA_CAMERA_PITCH_DEG };
   private readonly now: () => number;
   private warmRun = 0;
+  private readonly resolution: AdaptiveResolution | null = null;
 
   constructor(private readonly host: HTMLElement, init: ArenaRuntimeInit, private readonly factory: TownCharacterFactory) {
     this.now = init.now ?? Date.now;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
+    const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    // The tournament's stadium keeps its own fixed sharpness.
+    if (!init.stadium) this.resolution = new AdaptiveResolution(ratio, 'arena');
+    this.renderer.setPixelRatio(this.resolution?.ratio ?? ratio);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -182,11 +189,25 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   actorCount(): number { return this.views.size; }
   sceneryReady(region: ArenaRegionId): boolean { return (this.scenery?.ready(region) ?? true); }
   private view: ArenaView = { focusId: null, selfId: '', zoom: 0, yawDeg: 0, pitchDeg: ARENA_CAMERA_PITCH_DEG };
+  private bottomInset = 0;
   setView(view: ArenaView): void {
     // The viewer turned or zoomed the automatic camera: the director steps aside for a while.
     const prev = this.view;
     if (this.director && prev.mode === 'auto' && view.mode === 'auto' && (prev.zoom !== view.zoom || prev.yawDeg !== view.yawDeg || prev.pitchDeg !== view.pitchDeg)) this.director.pause(this.now());
     this.view = { ...view };
+  }
+
+  setBottomInset(px: number): void {
+    if (this.stadium) return;
+    this.bottomInset = Math.max(0, px);
+    this.applyInset();
+  }
+
+  /** The picture slides up by half of what is covered, so the fight sits in the middle of the rest. */
+  private applyInset(): void {
+    const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
+    if (this.bottomInset) this.camera.setViewOffset(w, h, 0, this.bottomInset / 2, w, h);
+    else if (!this.stadium) this.camera.clearViewOffset();
   }
 
   setActive(active: boolean): void {
@@ -199,6 +220,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.applyInset();
   }
 
   renderOnce(nowMs: number, frameAt = nowMs): void {
@@ -228,7 +250,12 @@ class ArenaRuntime implements ArenaRuntimeHandle {
 
   private startLoop(): void {
     if (this.frame !== null || this.disposed) return;
-    const loop = (frameAt: number) => { this.renderOnce(this.now(), frameAt); this.frame = requestAnimationFrame(loop); };
+    const loop = (frameAt: number) => {
+      const ratio = this.resolution?.frame(frameAt) ?? null;
+      if (ratio !== null) this.renderer.setPixelRatio(ratio);
+      this.renderOnce(this.now(), frameAt);
+      this.frame = requestAnimationFrame(loop);
+    };
     this.frame = requestAnimationFrame(loop);
   }
 
@@ -296,7 +323,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
     const shot = this.stadium ? stadiumFrame(cells, { width: Math.max(1, this.host.clientWidth), height: Math.max(1, this.host.clientHeight) }) : null;
-    const framed = shot ?? frameCells(cells, this.camera.aspect, scene.origin);
+    const framed = shot ?? frameCells(cells, this.camera.aspect, scene.origin, Math.max(0.25, 1 - this.bottomInset / Math.max(1, this.host.clientHeight)));
     // The player's zoom: towards the focused fighter, or their own character when that one is down.
     const battle = scene.phase === 'battle' || scene.phase === 'wipe';
     const key = battle ? `battle:${scene.battleId}` : 'walk';

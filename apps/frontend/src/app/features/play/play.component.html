@@ -25,7 +25,7 @@
   </header>
   <main class="game-board">
     <aside class="zone-left"><app-party-panel /></aside>
-    <section class="zone-center"><router-outlet /></section>
+    <section #centre class="zone-center"><router-outlet /></section>
     <aside class="zone-right"><app-grind-info /></aside>
   </main>
   <div class="xp-bar-footer" *ngIf="character.character() as c" [style.--xp-width.%]="xpWidth()">
@@ -33,6 +33,8 @@
     <div class="xp-bar-text">XP {{c.xp}} / {{c.xpToNext}}</div>
   </div>
 </div>
+
+<app-window-layer [canvas]="canvas" [keys]="gamePreload.ready()" />
 
 <app-mail-arrival-notice *ngIf="mailArrivalNotice() as mail" [mail]="mail"
   [hideFuture]="hideFutureMailArrivalNotices()"

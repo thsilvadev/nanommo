@@ -18,7 +18,7 @@ import { UiClockService } from '../../core/ui-clock.service';
         <button type="button" [disabled]="party.busy()" (click)="party.cancelInvite(inv.id)">{{locale.t('Decline')}}</button>
       </div>
     </div>`,
-  styles: [`:host{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;pointer-events:none}
+  styles: [`:host{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:1000;pointer-events:none}
     .invite-popup{pointer-events:auto;min-width:260px;max-width:min(360px,calc(100vw - 32px));box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:#17110d;border:1px solid #c4a568;box-shadow:0 8px 28px rgba(0,0,0,.6);color:#e3cfaa;font:13px/1.4 Arial;text-align:center}
     strong{color:#f6cf72;letter-spacing:1px;text-transform:uppercase;font-size:12px}p{margin:0}small{color:#a8926f}
     .actions{display:flex;gap:8px;justify-content:center}button{font:12px Arial;color:#e3cfaa;background:#241a11;border:1px solid #78603f;padding:6px 14px;border-radius:2px;cursor:pointer}

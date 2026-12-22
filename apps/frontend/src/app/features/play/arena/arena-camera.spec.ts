@@ -138,4 +138,12 @@ describe('automatic camera heat', () => {
     heat.update([hit('x', 'gone', 0, '999')], 10);
     expect(heat.hotspot(actors)).toBeNull();
   });
+
+  it('stands further back when only part of the height is free, and only if the height decides', () => {
+    const tall = [{ row: 0, column: 4 }, { row: 9, column: 5 }], wide = [{ row: 5, column: 0 }, { row: 5, column: 9 }];
+    expect(frameCells(tall, 4, 0, 1)).toEqual(frameCells(tall, 4));
+    expect(frameCells(tall, 4, 0, 0.5).distance).toBeCloseTo(2 * frameCells(tall, 4).distance, 6);
+    expect(frameCells(wide, 1, 0, 0.77)).toEqual(frameCells(wide, 1));
+    expect(frameCells(wide, 1, 0, 0.1).distance).toBeGreaterThan(frameCells(wide, 1).distance);
+  });
 });

@@ -27,8 +27,9 @@ export function cellToWorld(cell: { row: number; column: number }): { x: number;
 /**
  * Where the camera looks and how far it stands back so every given cell (clamped into the grid) is in view.
  * Columns are absolute: the grid's 10 columns start at `origin` (a battle's column offset).
+ * `freeFraction`: how much of the view's height is free (the chat covers the rest).
  */
-export function frameCells(cells: ArenaCell[], aspect: number, origin = 0): { targetX: number; targetZ: number; distance: number } {
+export function frameCells(cells: ArenaCell[], aspect: number, origin = 0, freeFraction = 1): { targetX: number; targetZ: number; distance: number } {
   const clampTo = (lo: number) => (v: number) => Math.max(lo, Math.min(lo + GRID - 1, v));
   const cols = cells.length ? cells.map((c) => clampTo(origin)(c.column)) : [origin, origin + GRID - 1];
   const rows = cells.length ? cells.map((c) => clampTo(0)(c.row)) : [0, GRID - 1];
@@ -48,7 +49,7 @@ export function frameCells(cells: ArenaCell[], aspect: number, origin = 0): { ta
   const pitch = (ARENA_CAMERA_PITCH_DEG * Math.PI) / 180;
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
   const byWidth = width / 2 / Math.tan(hfov / 2);
-  const byDepth = (depth * Math.sin(pitch) + HEADROOM_M * Math.cos(pitch)) / 2 / Math.tan(vfov / 2);
+  const byDepth = (depth * Math.sin(pitch) + HEADROOM_M * Math.cos(pitch)) / 2 / Math.tan(vfov / 2) / freeFraction;
   return { targetX: centre.x, targetZ: centre.z, distance: Math.max(byWidth, byDepth) };
 }
 

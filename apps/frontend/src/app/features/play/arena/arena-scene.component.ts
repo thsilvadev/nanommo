@@ -76,6 +76,8 @@ const typing = (target: EventTarget | null): boolean => target instanceof HTMLEl
 })
 export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   readonly active = input(false);
+  /** Pixels at the bottom covered by the chat. */
+  readonly bottomInset = input(0);
   readonly mapId = input<string | null>(null);
   readonly spectator = input<ArenaSpectatorSource | null>(null);
   readonly focusChanged = output<string | null>();
@@ -178,6 +180,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       const active = this.active();
       untracked(() => this.setActive(active));
     });
+    effect(() => { const inset = this.bottomInset(); this.runtime?.setBottomInset?.(inset); });
     // Camera mode: automatic frames the hottest action; follow centres one fighter (by default the player's own
     // character, in the tournament the first fighter) until a key or a click picks another.
     effect(() => {
@@ -217,6 +220,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       }));
       if (this.destroyed) { runtime.dispose(); return; }
       this.runtime = runtime;
+      runtime.setBottomInset?.(untracked(this.bottomInset));
       runtime.setSource(now => {
         this.latestAtMs = now;
         this.latest = spectator ? spectator.frame(now) : this.source.build(this.inputs(now));
