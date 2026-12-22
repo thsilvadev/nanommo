@@ -77,7 +77,7 @@ describe('Gambit editor line ids', () => {
     expect(editor.pageDirty('page')).toBeTrue();
   });
 
-  it('shows the rank warning in English, and in the same Portuguese as before in pt', async () => {
+  it('shows the rank warning in English, and in Portuguese in pt', async () => {
     putResponse = savedPage;
     const editor = await setup();
     const locale = TestBed.inject(LocaleService);
@@ -85,7 +85,7 @@ describe('Gambit editor line ids', () => {
     locale.locale.set('en-US');
     expect(editor.lineWarning(line)).toBe('The selected rank of this skill has not been learned. The Gambit is skipped until it is available.');
     locale.locale.set('pt-BR');
-    expect(editor.lineWarning(line)).toBe('O nível selecionado desta skill não foi aprendido. O Gambit será ignorado até que ele esteja disponível.');
+    expect(editor.lineWarning(line)).toBe('Você ainda não aprendeu este nível da skill. A linha será pulada até você aprender.');
     locale.locale.set('en-US');
   });
 });

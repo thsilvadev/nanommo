@@ -11,6 +11,10 @@ Branch `feat/game-windows`. Só frontend. **Sem migration, sem push nem deploy.*
 - **Achados antigos, não corrigidos:** equipar/desequipar pela fila de ações salva o Character sem mudança (`shared-battle.service.ts`), o `stateVersion` não sobe e, na cidade, o item continua desenhado na bolsa até outra atualização; o contorno tracejado de descarte fica atrás do canvas 3D; `/play/character` sem `?tab=` abre sem conteúdo.
 - **Validação (2026-12-22):** jogo real (API e banco locais, GPU real) com a janela sobre o canvas e sobre cada painel: mover, trocar, dividir, equipar, desequipar, descartar, organizar, armazém, venda, compra, anexo do correio; Character e Market. Refino (NPC em outra cidade) e partida de torneio (indisponível no banco local) só por testes. Suíte do frontend: 1499, 13 falhas, todas já presentes antes do branch. `gathering-xp-and-travel-preview-contract` e `off-battle-resources-cooldowns` passam; build de produção do Angular passa.
 
+### Cartas de gambit: português refeito, uma frase inteira por condição — 2026-12-22
+
+Só frontend; sem push nem deploy. A dica montava a frase palavra por palavra na ordem do inglês ("Quando Inimigo a até 0"). Agora cada condição tem sua frase em `LocaleService` ("Quando um Inimigo estiver a 0 de distância, usar Violent Shot"; "Mirando o Inimigo mais próximo, …"; "Quando seu HP estiver abaixo de 30%, …"). `foe_in_range` vale só na distância exata, então "a até" também estava errado. Avisos ⚠️ (também no editor) e mensagem de erro ao salvar reescritos. O inglês fica igual, exceto "When Always, attack" → "Always attack" e "has ko" → "is KO". Testes de gambit e locale (89) e build de produção passam; um deles exige frase própria em português para toda condição do catálogo. Não visto no jogo rodando.
+
 ### Raids ligadas: um segundo monstro, mais fraco, entra na luta (solo e party) — 2026-12-22
 
 Branch `worktree-solo-raids`. **Sem migration, sem banco alterado, sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-22-raids-design.md`; OpenSpec `openspec/changes/solo-raids/`; regras em `SPEC.md` §11.4.1.

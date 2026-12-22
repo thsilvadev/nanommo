@@ -1,59 +1,73 @@
-import { gambitLineSentence } from './gambit-card-sentence';
+import { TestBed } from '@angular/core/testing';
+import { LocaleService } from '../../../../core/locale.service';
+import { gambitConditionTemplate, gambitLineSentence } from './gambit-card-sentence';
 import type { GambitLine } from '../../../../core/game.models';
 
 const conditions = [
   { id: 'foe_hp', scope: 'Foe', label: 'Foe: HP …' }, { id: 'self_hp', scope: 'Self', label: 'Self: HP …' },
-  { id: 'foe_nearest', scope: 'Foe', label: 'Foe: nearest' }, { id: 'self_has_status', scope: 'Self', label: 'Self: Status = …' }
+  { id: 'foe_in_range', scope: 'Foe', label: 'Foe: in range' },
 ];
 const skills = [{ id: 'fire_bolt', name: 'Fire Bolt' }];
 const items = [{ id: 'potion', name: 'Potion' }];
-const t = (s: string) => 'pt:' + s;
+const attack = { id: 'attack' };
+const fire = { id: 'use_skill', params: { skillId: 'fire_bolt' } };
+const make = (condition: any, action: any = fire) => ({ priority: 1, conditions: condition ? [condition] : [], action }) as unknown as GambitLine;
+const text = (line: GambitLine, ctx: any) => gambitLineSentence(line, ctx).map(p => p.text).join('');
 
 describe('gambitLineSentence', () => {
-  const line = {
-    priority: 1,
-    conditions: [{ id: 'foe_hp', params: { comparator: 'lt', unit: 'percent', value: 30 } }],
-    action: { id: 'use_skill', params: { skillId: 'fire_bolt', skillRank: 2 } }
-  } as unknown as GambitLine;
+  const en = { conditions, skills, items, t: (s: string) => s };
+  const hp = make({ id: 'foe_hp', params: { comparator: 'lt', unit: 'percent', value: 30 } }, { id: 'use_skill', params: { skillId: 'fire_bolt', skillRank: 2 } });
 
   it('colors the scope word, value, skill name and rank', () => {
-    const parts = gambitLineSentence(line, { conditions, skills, items, t });
-    expect(parts).toContain({ text: 'pt:Foe', tone: 'foe' });
-    expect(parts).toContain({ text: '30%', tone: 'value' });
-    expect(parts).toContain({ text: 'Fire Bolt', tone: 'value' });
-    expect(parts).toContain({ text: '2', tone: 'value' });
+    const parts = gambitLineSentence(hp, en);
+    expect(parts.map(p => p.text).join('')).toBe('When Foe HP below 30%, use Fire Bolt rank 2');
+    for (const part of [{ text: 'Foe', tone: 'foe' }, { text: '30%', tone: 'value' }, { text: 'Fire Bolt', tone: 'value' }, { text: '2', tone: 'value' }]) expect(parts).toContain(part as any);
+    expect(gambitLineSentence(make({ id: 'self_hp', params: { comparator: 'gt', unit: 'value', value: 5 } }), en)).toContain({ text: 'Self', tone: 'ally' });
   });
   it('names skills and items through the given localized names, falling back to the catalogue name', () => {
-    const named = { conditions, skills, items, t, skillName: (id: string) => 'loc:' + id, itemName: (id: string) => 'loc:' + id };
-    expect(gambitLineSentence(line, named)).toContain({ text: 'loc:fire_bolt', tone: 'value' });
-    const itemLine = { ...line, action: { id: 'use_item', params: { itemId: 'potion' } } } as unknown as GambitLine;
-    expect(gambitLineSentence(itemLine, named)).toContain({ text: 'loc:potion', tone: 'value' });
-    expect(gambitLineSentence(itemLine, { conditions, skills, items, t })).toContain({ text: 'Potion', tone: 'value' });
+    const named = { ...en, skillName: (id: string) => 'loc:' + id, itemName: (id: string) => 'loc:' + id };
+    const potion = make(null, { id: 'use_item', params: { itemId: 'potion' } });
+    expect(gambitLineSentence(hp, named)).toContain({ text: 'loc:fire_bolt', tone: 'value' });
+    expect(gambitLineSentence(potion, named)).toContain({ text: 'loc:potion', tone: 'value' });
+    expect(gambitLineSentence(potion, en)).toContain({ text: 'Potion', tone: 'value' });
   });
-  it('uses ally tone for Self', () => {
-    const l = { ...line, conditions: [{ id: 'self_hp', params: { comparator: 'gt', unit: 'value', value: 5 } }] } as GambitLine;
-    expect(gambitLineSentence(l, { conditions, skills, items, t })[1]).toEqual({ text: 'pt:Self', tone: 'ally' });
-  });
-  it('renders legacy and unknown conditions without a scope word', () => {
-    const mk = (id: string) => ({ priority: 1, conditions: [{ id, params: {} }], action: { id: 'attack' } }) as unknown as GambitLine;
-    const ctx = { conditions, skills, items, t };
-    expect(gambitLineSentence(mk('always'), ctx).map(p => p.text)).toEqual(['pt:When ', 'pt:Always', ', ', 'pt:attack']);
-    expect(gambitLineSentence(mk('upon_death'), ctx).map(p => p.text)).toEqual(['pt:When ', 'pt:Special condition', ', ', 'pt:attack']);
-  });
-  it('translates every fixed fragment', () => {
-    const lines = [
-      line,
-      { priority: 1, conditions: [{ id: 'foe_nearest', params: {} }], action: { id: 'attack' } },
-      { priority: 1, conditions: [{ id: 'self_has_status', params: { status: 'burn' } }], action: { id: 'use_item', params: { itemId: 'potion' } } },
-      { priority: 1, conditions: [], action: { id: 'attack' } }
-    ] as unknown as GambitLine[];
-    for (const l of lines) {
-      for (const p of gambitLineSentence(l, { conditions, skills, items, t, statusName: s => s })) {
-        if (p.tone === 'value') continue;
-        const letters = p.text.replace(/pt:/g, '').match(/[A-Za-z]/);
-        expect(!letters || p.text.startsWith('pt:') || p.text.startsWith(' pt:') || p.text.includes('pt:')).withContext(p.text).toBeTrue();
-        expect(p.text.replace(/pt:[A-Za-z' ]+/g, '').replace(/\b(HP|SP)\b/g, '').match(/[A-Za-z]/)).withContext(p.text).toBeNull();
+
+  describe('in Portuguese', () => {
+    let pt: any;
+    beforeEach(async () => {
+      const locale = TestBed.inject(LocaleService);
+      spyOn(locale, 'locale').and.returnValue('pt-BR');
+      const catalog = await fetch('/data/gambit_catalog.json').then(r => r.json());
+      pt = { conditions: catalog.conditions, skills, items, t: (s: string) => locale.t(s), statusName: () => 'Poison' };
+    });
+
+    it('reads like something a person would say', () => {
+      const cases: Array<[any, any, string]> = [
+        [{ id: 'foe_in_range', params: { value: '0' } }, fire, 'Quando um Inimigo estiver a 0 de distância, usar Fire Bolt'],
+        [{ id: 'self_hp', params: { comparator: 'lt', unit: 'percent', value: 30 } }, { id: 'use_item', params: { itemId: 'potion' } }, 'Quando seu HP estiver abaixo de 30%, usar Potion'],
+        [{ id: 'self_missing_status', params: { status: 'poison' } }, fire, 'Quando você estiver sem Poison, usar Fire Bolt'],
+        [{ id: 'ally_has_status', params: { status: 'ko' } }, fire, 'Quando um Aliado estiver nocauteado, usar Fire Bolt'],
+        [{ id: 'foe_element_weak', params: { element: 'fire' } }, fire, 'Quando um Inimigo tiver fraqueza a fogo, usar Fire Bolt'],
+        [{ id: 'foe_nearest', params: {} }, attack, 'Mirando o Inimigo mais próximo, atacar'],
+        [{ id: 'upon_death', params: {} }, fire, 'Quando uma condição especial for atendida, usar Fire Bolt'],
+        [{ id: 'always', params: {} }, attack, 'Sempre atacar'],
+        [null, attack, 'Sempre atacar'],
+      ];
+      for (const [condition, action, expected] of cases) expect(text(make(condition, action), pt)).toBe(expected);
+    });
+
+    it('has its own sentence for every condition of the catalogue', () => {
+      const seen: string[] = [];
+      for (const def of pt.conditions) {
+        for (const params of [{ comparator: 'lt', value: 1, status: 'poison', element: 'fire' }, { comparator: 'gt', value: 1, status: 'ko', element: 'holy' }]) {
+          const template = gambitConditionTemplate(def, params);
+          expect(pt.t(template)).withContext(template).not.toBe(template);
+          expect(/\{value\}/.test(pt.t(template))).withContext(template).toBe(/\{value\}/.test(template));
+          seen.push(text(make({ id: def.id, params }), pt));
+        }
       }
-    }
+      expect(seen.length).toBeGreaterThan(70);
+      expect(seen.filter(s => /\b(When|Foe|Ally|Self|MP)\b|[[\]{}]/.test(s))).toEqual([]);
+    });
   });
 });
