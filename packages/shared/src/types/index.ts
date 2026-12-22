@@ -72,6 +72,8 @@ export interface GambitPage {
 }
 
 export interface GambitLine {
+  /** Stable line id; the V2 engine logs it as `gambitLineId` on the events this line chose. */
+  id?: string;
   priority: number;
   conditions: [GambitCondition];
   action: GambitAction;

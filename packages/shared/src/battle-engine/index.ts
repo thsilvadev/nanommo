@@ -291,6 +291,7 @@ export class GambitEvaluator {
         const actionId = action.id ?? action.type;
 
         return {
+          ...(typeof line?.id === 'string' ? { id: line.id } : {}),
           priority: line?.priority ?? index + 1,
           conditions: conditions.map((c: any) => ({ ...c, id: c?.id ?? c?.type })),
           action: { ...action, id: actionId },
