@@ -125,6 +125,9 @@ Each delivery gets its own plan and is merged into local `develop`, never pushed
 
 ## Delivery 2
 
+Status: delivery 1 and its feedback round were tried and approved by the user on 2026-12-22, so this can start.
+Code state, traps and open points: `docs/superpowers/plans/2026-12-22-game-windows-delivery-2-handoff.md`.
+
 - Windows: Attributes + Stats (**C**), Mastery (**S**), Professions (**P**), Quests (**Q**), Emblems (**E**),
   each with a 40 px button in the top-right row. The buttons exist only on Play; the keys work on every `/play`
   page where the window is available.
