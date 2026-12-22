@@ -1,0 +1,58 @@
+import type { GambitLine } from '../../core/game.models';
+
+export interface GambitWarningContext {
+  skills: any[];
+  items: any[];
+  mastery: Array<{ weaponType: string; skillRanks: Record<string, number> }>;
+  equippedWeaponTypes: string[];
+  /** Present in tournament matches: only these courtesy consumables are usable. */
+  tournament?: { items: string[] };
+  /** Item quantities in the bag; when given, a use_item line on an empty item warns. */
+  stock?: Record<string, number>;
+}
+
+const SKILL_RANK_TEXT = 'O nível selecionado desta skill não foi aprendido. O Gambit será ignorado até que ele esteja disponível.';
+const EQUIPMENT_TEXT = 'Este gambit não será executado porque a arma necessária não está equipada.';
+const OUT_OF_STOCK_TEXT = 'Este item acabou. O Gambit será ignorado até que você tenha mais.';
+
+function learnedRank(skill: any, ctx: GambitWarningContext): number {
+  return Number(ctx.mastery.find(row => row.weaponType === skill?.category)?.skillRanks?.[skill?.id] ?? 0);
+}
+
+function skillUnavailable(line: any, ctx: GambitWarningContext): boolean {
+  if (line?.action?.id !== 'use_skill') return false;
+  const id = line.action.params?.skillId ?? line.action.skillId;
+  if (!id) return false;
+  const skill = ctx.skills.find((s: any) => s.id === id);
+  const learned = learnedRank(skill, ctx);
+  const rank = line.action.params?.skillRank ?? line.action.skillRank;
+  return !skill || learned < 1 || (rank !== undefined && (!Number.isInteger(rank) || rank < 1 || rank > learned));
+}
+
+function skillEquipmentMissing(line: any, ctx: GambitWarningContext): boolean {
+  if (line?.action?.id !== 'use_skill') return false;
+  const skillId = line.action.params?.skillId ?? line.action.skillId;
+  const skill = ctx.skills.find((row: any) => row.id === skillId);
+  if (!skill || skill.kind !== 'active') return false;
+  const ranks = ctx.mastery.find(row => row.weaponType === skill.category)?.skillRanks ?? {};
+  if (Number(ranks[skill.id] ?? 0) < 1) return false;
+  const required = String(skill.requiresWeaponEquipped ?? skill.category);
+  return !ctx.equippedWeaponTypes.includes(required);
+}
+
+/** Warning text for a gambit line, or '' when it can run. */
+export function gambitLineWarning(line: GambitLine, ctx: GambitWarningContext): string {
+  const l: any = line;
+  if (ctx.tournament && l.enabled === false) return '';
+  const action = l.action;
+  const isItem = (action?.id ?? action?.type) === 'use_item';
+  const itemId = isItem ? (action.params?.itemId ?? action.itemId) : undefined;
+  if (ctx.tournament && isItem && !ctx.tournament.items.includes(itemId)) {
+    const itemName = ctx.items.find(item => item.id === itemId)?.name ?? itemId;
+    return itemName ? `Selecione ${itemName} nos consumíveis de cortesia ou altere esta ação.` : 'Escolha um consumível de cortesia para esta ação.';
+  }
+  if (skillUnavailable(l, ctx)) return SKILL_RANK_TEXT;
+  if (skillEquipmentMissing(l, ctx)) return EQUIPMENT_TEXT;
+  if (ctx.stock && isItem && itemId && Number(ctx.stock[itemId] ?? 0) <= 0) return OUT_OF_STOCK_TEXT;
+  return '';
+}
