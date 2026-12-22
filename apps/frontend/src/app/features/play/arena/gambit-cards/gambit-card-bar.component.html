@@ -1,0 +1,57 @@
+<!-- Above the row, inside the arena: toasts on top, the tooltip next to the cards (z-order: gambit-card-bar.component.css). -->
+<div class="gambit-above">
+<div class="gambit-toasts" aria-live="polite">
+  @if (store.lastError(); as error) {
+    <p class="gambit-toast gambit-toast--error" role="alert">{{ locale.t(error) }}</p>
+  }
+  @if (undoOpen() && store.canUndo()) {
+    <p class="gambit-toast">{{ locale.t('Order changed') }} · <button type="button" class="gambit-toast__undo" (click)="undo()">{{ locale.t('Undo') }}</button></p>
+  }
+  @if (notice()) {
+    <p class="gambit-toast gambit-toast--notice">{{ locale.t('Applies from the next battle') }}</p>
+  }
+</div>
+
+@if (tooltip(); as tip) {
+  <div class="gambit-tooltip" role="tooltip" [style.--tip-index]="tip.index">
+    <p class="gambit-tooltip__sentence">
+      @for (part of tip.parts; track $index) {
+        <span [class]="'tone-' + part.tone">{{ part.text }}</span>
+      }
+    </p>
+    <p class="gambit-tooltip__position">{{ tip.position }}</p>
+    @for (line of tip.state; track line) { <p class="gambit-tooltip__state">{{ line }}</p> }
+    @if (tip.warning) { <p class="gambit-tooltip__warning">⚠️ {{ tip.warning }}</p> }
+    <p class="gambit-tooltip__hint">{{ tip.hint }}</p>
+  </div>
+}
+</div>
+
+<div #row class="gambit-card-row" [class.is-saving]="store.saving()" [class.is-dragging]="!!drag()" [class.is-read-only]="store.readOnly()"
+  (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerUp($event)" (lostpointercapture)="onPointerUp($event)">
+  <!-- The sweep's light: moved under the card it is crossing by paint(). -->
+  <i #light class="gambit-card-light" aria-hidden="true"></i>
+  @for (card of cards(); track card.id) {
+    <button type="button" class="gambit-card" [attr.data-card-id]="card.id" [attr.data-tone]="card.tone"
+      [class.is-disabled]="!card.enabled" [class.is-down]="!card.enabled" [class.is-dragged]="drag()?.id === card.id"
+      [attr.aria-label]="labels().get(card.id)" [attr.aria-pressed]="card.enabled" [attr.aria-disabled]="store.readOnly() ? 'true' : null"
+      (pointerdown)="onPointerDown($event, card)" (click)="onClick(card)"
+      (pointerenter)="hoveredId.set(card.id)" (pointerleave)="hoveredId() === card.id && hoveredId.set(null)"
+      (focus)="hoveredId.set(card.id)" (blur)="hoveredId() === card.id && hoveredId.set(null)">
+      @if (card.icon) {
+        <img class="gambit-card__icon" [src]="card.icon" alt="" draggable="false">
+      } @else {
+        <svg class="gambit-card__icon gambit-card__sword" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19.5 2.5 21.5 4.5 11 15l-2-2z" fill="currentColor"/>
+          <path d="M6.5 13.5 10.5 17.5 9 19 7.8 17.8 4.6 21 3 19.4 6.2 16.2 5 15z" fill="currentColor"/>
+        </svg>
+      }
+      @if (card.warning) { <span class="gambit-card__warning" aria-hidden="true">⚠️</span> }
+      <span class="gambit-card__clock" aria-hidden="true">🕒</span>
+    </button>
+  }
+  @if (drag(); as d) {
+    @if (d.slot !== null) { <i class="gambit-card-insert" aria-hidden="true" [style.--insert-index]="d.slot"></i> }
+  }
+  @if (store.saving()) { <span class="gambit-card-spinner" role="status" [attr.aria-label]="locale.t('Saving…')"></span> }
+</div>

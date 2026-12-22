@@ -1,0 +1,7 @@
+# Design
+
+The full design, with the approaches considered and the user's decisions, is `docs/superpowers/specs/2026-12-21-gambit-cards-design.md`.
+
+In short: line ids are assigned in `GambitService.canonicalizeLines` (and `lockGambitLines` for tournament fighters) and kept when a line is edited, toggled or moved. The engine stamps the chosen line's id on the events of that choice inside `record(...)` of `group-simulator.ts`, without reading RNG or changing order. Every payload sent to a player passes through `stripGambitLineIds(events, viewerActorId)` (`apps/api/src/modules/battle/gambit-line-privacy.ts`); tournament events are published stripped for everyone, and each fighter's own decisions go to their owner's `char:<id>` room only.
+
+On the client, `gambitDecisions` turns the battle log into decisions (one per new action; approach steps of one line merge; without an id a card lights only when exactly one enabled card matches) and `projectGambitCards` gives each card's state at a time. The arena's HUD loop (~30 Hz) calls `GambitCardBarComponent.paint(battle, nowMs)`, which writes classes straight to the DOM. `GambitCardsStore` owns the lines, coalesced saves, pending state and the no-damage guard. The bar sits in `.arena-hud-slot--bottom-left`, sized with container units of `.arena-scene`, with the arena z-order declared as CSS variables, so a bigger canvas later only moves slot variables.

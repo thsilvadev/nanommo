@@ -1,0 +1,128 @@
+/*
+ * Gambit cards over the arena. The host is placed by the arena's HUD slot (.arena-hud-slot--bottom-left in
+ * arena-scene.component.css); sizes come from the arena container (container units, `cqi`), never the page.
+ * The host has no z-index of its own, so the row, the tooltip and the toasts each take their level in the
+ * arena's stacking context (the z-order variables are declared on .arena-scene):
+ *   scene < HUD numbers < --arena-z-cards < --arena-z-tooltip < --arena-z-toasts < --arena-z-modals
+ */
+:host {
+  position: absolute;
+  display: block;
+  --gambit-card-gap: clamp(3px, 0.6cqi, 6px);
+  /* Shrinks with the count so a long page still fits the room the slot has. */
+  --gambit-card-size: min(clamp(28px, 4.4cqi, 46px),
+    calc((100cqi - var(--arena-hud-left, var(--arena-hud-inset, 12px)) - var(--arena-hud-inset, 12px)) / var(--gambit-card-count, 1) - var(--gambit-card-gap)));
+  --gambit-card-step: calc(var(--gambit-card-size) + var(--gambit-card-gap));
+  font: 12px/1.3 Arial, sans-serif;
+  color: #eee3cb;
+}
+:host([hidden]) { display: none !important; }
+
+.gambit-card-row {
+  position: relative; z-index: var(--arena-z-cards, 6);
+  display: flex; align-items: flex-end; gap: var(--gambit-card-gap);
+  padding: 12px 0 7px; /* room to rise into and to sink below */
+  touch-action: none; user-select: none;
+}
+
+.gambit-card {
+  --tone: #e0644f; --tone-glow: rgb(255 104 80 / 75%);
+  position: relative; flex: none;
+  width: var(--gambit-card-size); height: calc(var(--gambit-card-size) * 1.22);
+  padding: 0; display: grid; place-items: center;
+  border: 2px solid var(--tone); border-radius: 6px;
+  background: linear-gradient(180deg, #2b231c 0%, #15110d 100%);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 55%), inset 0 0 0 1px rgb(255 255 255 / 6%);
+  color: #f3e6c8; cursor: pointer;
+  transform: translateY(0);
+  transition: transform 140ms ease-out, opacity 180ms ease-out, filter 180ms ease-out;
+}
+.gambit-card[data-tone='ally'] { --tone: #5aa7f0; --tone-glow: rgb(110 180 255 / 75%); }
+.gambit-card:focus-visible { outline: 2px solid #ffe7b5; outline-offset: 2px; }
+.gambit-card__icon { width: 74%; height: 74%; object-fit: contain; pointer-events: none; }
+.gambit-card__sword { color: #e9dcc0; filter: drop-shadow(0 1px 1px #000); }
+
+/* Sweep states (written by paint). */
+.gambit-card.is-dip { transform: translateY(3px); }
+.gambit-card.is-up { transform: translateY(-9px); }
+.gambit-card.is-faded { opacity: 0.45; }
+.gambit-card.is-flashing { opacity: 1; animation: gambit-card-flash 520ms ease-in-out infinite alternate; }
+@keyframes gambit-card-flash {
+  from { box-shadow: 0 0 4px 0 var(--tone-glow), inset 0 0 0 1px rgb(255 255 255 / 10%); }
+  to { box-shadow: 0 0 14px 4px var(--tone-glow), inset 0 0 9px 1px var(--tone-glow); }
+}
+/* Off: grey, a little lower; never dips, rises or flashes (the sweep skips it). */
+.gambit-card.is-disabled { transform: translateY(5px); filter: grayscale(1) brightness(0.62); animation: none; box-shadow: 0 1px 3px rgb(0 0 0 / 55%); }
+/* Changed since the battle on screen was made: dashed until the next battle. */
+.gambit-card.is-pending { border-style: dashed; }
+.gambit-card__clock { display: none; position: absolute; left: -5px; top: -7px; font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 1px #000); }
+.gambit-card.is-pending .gambit-card__clock { display: block; }
+/* Can't fire: the Gambit editor's pulsing ⚠️. */
+.gambit-card__warning { position: absolute; right: -6px; top: -8px; font-size: 13px; line-height: 1; filter: drop-shadow(0 1px 1px #000); animation: gambit-card-warning 1.2s ease-in-out infinite; }
+@keyframes gambit-card-warning { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.9); } }
+
+/* The sweep's light, under the card it is crossing. */
+.gambit-card-light {
+  position: absolute; left: 0; bottom: 0; width: var(--gambit-card-size); height: 3px; border-radius: 2px;
+  background: #fff3c4; box-shadow: 0 0 8px 2px rgb(255 236 170 / 80%);
+  transform: translateX(calc(var(--lit-index, 0) * var(--gambit-card-step)));
+  opacity: 0; transition: transform 40ms linear, opacity 120ms ease-out; pointer-events: none;
+}
+.gambit-card-light.is-on { opacity: 1; }
+
+/* Drag: the dragged card dims, a bar marks where it would land. */
+.gambit-card-row.is-dragging .gambit-card { cursor: grabbing; }
+.gambit-card.is-dragged { opacity: 0.4; }
+.gambit-card-insert {
+  position: absolute; top: 6px; bottom: 2px; width: 3px; border-radius: 2px; background: #ffe7b5; box-shadow: 0 0 6px #ffe7b5;
+  left: calc(var(--insert-index, 0) * var(--gambit-card-step) - var(--gambit-card-gap) / 2 - 1.5px); pointer-events: none;
+}
+
+/* Saving: a small spinner at the row's end. */
+.gambit-card-spinner {
+  position: absolute; right: -18px; top: 4px; width: 11px; height: 11px; border-radius: 50%;
+  border: 2px solid rgb(255 231 181 / 30%); border-top-color: #ffe7b5; animation: gambit-card-spin 800ms linear infinite;
+}
+@keyframes gambit-card-spin { to { transform: rotate(360deg); } }
+
+/* Above the row: toasts on top, the tooltip next to the cards. No z-index here: each child takes its own level. */
+.gambit-above {
+  position: absolute; left: 0; bottom: calc(100% - 6px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none;
+}
+
+/* Tooltip: above the hovered card, kept inside the arena. */
+.gambit-tooltip {
+  position: relative; z-index: var(--arena-z-tooltip, 8);
+  margin-left: clamp(0px, calc(var(--tip-index, 0) * var(--gambit-card-step)), calc(100cqi - var(--arena-hud-left, var(--arena-hud-inset, 12px)) - 296px));
+  width: max-content; max-width: 280px; padding: 8px 10px; display: grid; gap: 3px;
+  background: rgb(18 13 9 / 96%); border: 1px solid #80613a; border-radius: 4px; box-shadow: 0 4px 14px #000; pointer-events: none;
+}
+.gambit-tooltip p { margin: 0; }
+.gambit-tooltip__sentence { font: 14px/1.35 Georgia, serif; color: #e9dcc0; }
+.gambit-tooltip .tone-ally { color: #7cc4ff; font-weight: 700; }
+.gambit-tooltip .tone-foe { color: #ff8a78; font-weight: 700; }
+.gambit-tooltip .tone-value { color: #ffe7b5; font-weight: 700; }
+.gambit-tooltip__position { color: #b7a88a; }
+.gambit-tooltip__state { color: #d9c9a8; }
+.gambit-tooltip__warning { color: #ffcf6b; }
+.gambit-tooltip__hint { color: #8f8470; font-size: 11px; }
+
+/* Toasts: above the row (and above a tooltip). */
+.gambit-toasts {
+  position: relative; z-index: var(--arena-z-toasts, 9);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+}
+.gambit-toast {
+  margin: 0; padding: 4px 8px; width: max-content; max-width: 300px; pointer-events: auto;
+  background: rgb(27 21 17 / 94%); border: 1px solid #635039; border-inline-start: 3px solid #e0b66b; box-shadow: 0 3px 12px #0006;
+}
+.gambit-toast--notice { border-inline-start-color: #7cc4ff; }
+.gambit-toast--error { border-inline-start-color: #e0644f; color: #ffd3c4; }
+.gambit-toast__undo { font: inherit; font-weight: 700; color: #ffe7b5; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gambit-card, .gambit-card-light { transition: none; }
+  .gambit-card.is-flashing { animation: none; box-shadow: 0 0 12px 3px var(--tone-glow); }
+  .gambit-card__warning, .gambit-card-spinner { animation: none; }
+}

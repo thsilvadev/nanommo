@@ -1,12 +1,20 @@
 app-arena-scene { position: absolute; inset: 0; z-index: 1; display: block; cursor: default; }
 /* Hidden (map view): kept mounted, not drawn. */
 app-arena-scene.arena-hidden { visibility: hidden; pointer-events: none; }
-app-arena-scene .arena-scene { position: absolute; inset: 0; overflow: hidden; background: #000; }
+/*
+ * The arena container. `container-type` lets HUD pieces size from the arena itself (cqi), never the page, so a
+ * bigger canvas later (chat inside it, an inventory window over it) only moves the HUD slots' variables.
+ * Z-order inside it, low to high: scene < HUD names/bars < floating numbers < wipe < map flash < gambit cards
+ * < controls (camera picker) < tooltips < toasts < modals (a future window-like inventory).
+ */
+app-arena-scene .arena-scene { position: absolute; inset: 0; overflow: hidden; background: #000; container-type: inline-size;
+  --arena-z-hud: 2; --arena-z-numbers: 3; --arena-z-wipe: 4; --arena-z-flash: 5; --arena-z-cards: 6; --arena-z-controls: 7;
+  --arena-z-tooltip: 8; --arena-z-toasts: 9; --arena-z-modals: 10; }
 app-arena-scene .arena-stage { position: absolute; inset: 0; cursor: grab; touch-action: none; }
 app-arena-scene .arena-stage:active { cursor: grabbing; }
 app-arena-scene .arena-stage canvas { width: 100% !important; height: 100% !important; }
 app-arena-scene .arena-failed { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #d0b98f; font: 16px Georgia; text-align: center; padding: 24px; }
-app-arena-scene .arena-hud-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+app-arena-scene .arena-hud-layer { position: absolute; inset: 0; pointer-events: none; z-index: var(--arena-z-hud); }
 app-arena-scene .arena-hud { position: absolute; left: 0; top: 0; width: 76px; margin-left: -38px; margin-top: -30px; display: flex; flex-direction: column; gap: 2px; align-items: stretch; will-change: transform; }
 /* The name is never cut: as wide as it needs, centred on the bars' axis, overflowing both sides equally. */
 app-arena-scene .arena-hud-name { font: 700 11px/1.1 Arial, sans-serif; color: #f3e6c8; display:flex; justify-content:center; align-items:center; gap:3px; min-height:14px; text-shadow: 0 1px 2px #000, 0 0 3px #000; align-self:center; width:max-content; white-space:nowrap; }
@@ -20,16 +28,29 @@ app-arena-scene .arena-bar--sp i { background: linear-gradient(#7cc4ff, #2f7fd6)
 app-arena-scene .arena-bar--cast { height: 4px; margin-top: 1px; }
 app-arena-scene .arena-bar--cast i { background: linear-gradient(#fff3a8, #f0b43a); transition: none; }
 /* Floating numbers reuse the panels' styles (styles.css); positioned at the actor, not the panel. */
-app-arena-scene .arena-number { position: absolute; transform: translate(-50%, 0); z-index: 3; }
+app-arena-scene .arena-number { position: absolute; transform: translate(-50%, 0); z-index: var(--arena-z-numbers); }
 app-arena-scene .floating-damage--heal { color: #6dff8a; }
 app-arena-scene .floating-damage--sp { color: #7cc4ff; font-size: 20px; }
 app-arena-scene .floating-damage--miss { color: #d9d9d9; font-size: 20px; }
-app-arena-scene .arena-wipe { position: absolute; inset: 0; background: #000; pointer-events: none; z-index: 4; }
-app-arena-scene .arena-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; z-index: 5; }
+app-arena-scene .arena-wipe { position: absolute; inset: 0; background: #000; pointer-events: none; z-index: var(--arena-z-wipe); }
+app-arena-scene .arena-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; z-index: var(--arena-z-flash); }
 
 app-arena-scene .arena-emblem { flex:none; width:14px; height:14px; }
 app-arena-scene .arena-name-text { white-space:nowrap; }
-app-arena-scene .arena-camera-selector { position: absolute; z-index: 6; bottom: 10px; left: 10px; }
+app-arena-scene .arena-camera-selector { position: absolute; z-index: var(--arena-z-controls); bottom: 10px; left: 10px; }
+
+/*
+ * HUD slots: placed inside the arena, never the page. Each edge reads a variable a host page (or a future,
+ * bigger canvas) may set: --arena-hud-inset (all edges), --arena-hud-left / --arena-hud-bottom (this slot).
+ * The player's arena keeps the camera picker in the corner, so its bottom-left slot starts above it.
+ */
+app-arena-scene .arena-hud-slot { position: absolute; }
+app-arena-scene .arena-hud-slot--bottom-left {
+  left: var(--arena-hud-left, var(--arena-hud-inset, 12px));
+  bottom: var(--arena-hud-bottom, var(--arena-hud-inset, 12px));
+  max-width: calc(100% - var(--arena-hud-left, var(--arena-hud-inset, 12px)) - var(--arena-hud-inset, 12px));
+}
+app-arena-scene .arena-scene--controls { --arena-hud-bottom: calc(var(--arena-hud-inset, 12px) + 32px); }
 /* Numbers on the right of a crowded fighter arc to the right (see arena-number-layout). */
 app-arena-scene .arena-number--mirror { --damage-x-start: 14px; --damage-x-mid: 32px; --damage-x-late: 46px; --damage-x-end: 64px; }
 

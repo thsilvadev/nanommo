@@ -14,6 +14,7 @@ import { ArenaActorView, type ArenaActorVisual } from './arena-actor-views';
 import { ARENA_AUTO_ZOOM, ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, ArenaDamageHeat, cellToWorld, frameCells, orbitCamera, zoomedFrame } from './arena-camera';
 import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
+import type { ArenaBattle } from './arena.types';
 import { ArenaScenery, arenaLight } from './arena-scenery';
 import { insideStadium, stadiumFrame } from './stadium/stadium-camera';
 import { StadiumDirector } from './stadium/stadium-director';
@@ -22,7 +23,7 @@ import { VfxLayer } from './vfx/vfx-layer';
 import { emitVfx, type VfxBody } from './vfx/vfx-quads';
 
 export type { ArenaActorVisual } from './arena-actor-views';
-export interface ArenaFrameInput { scene: ArenaSceneFrame; visuals: Map<string, ArenaActorVisual>; region: ArenaRegionId; /** Tournament: time into the battle on screen (drives the stadium's sunset and night). */ battleElapsedMs?: number; /** Tournament: the two sides' colours and cheers in the stands. */ crowd?: StadiumCrowdFrame }
+export interface ArenaFrameInput { scene: ArenaSceneFrame; visuals: Map<string, ArenaActorVisual>; region: ArenaRegionId; /** The battle on screen, if any (the HUD's gambit cards follow it; the 3D scene does not read it). */ battle?: ArenaBattle | null; /** Tournament: time into the battle on screen (drives the stadium's sunset and night). */ battleElapsedMs?: number; /** Tournament: the two sides' colours and cheers in the stands. */ crowd?: StadiumCrowdFrame }
 export type ArenaFrameSource = (nowMs: number) => ArenaFrameInput | null;
 export interface ArenaAnchor { x: number; y: number; visible: boolean }
 

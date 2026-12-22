@@ -1,5 +1,5 @@
 import { ArenaCameraPreference } from './arena-camera-preference.service';
-import { signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { defaultAppearance } from '@nanommo/shared';
 import { BattleStore, CharacterStore, InventoryStore } from '../../../core/game.store';
@@ -13,6 +13,18 @@ import { STADIUM_PITCH_DEG } from './stadium/stadium-camera';
 import { ArenaMonsterWarmup } from './arena-monster-warmup.service';
 import type { ArenaFrameSource, ArenaRuntimeHandle } from './arena-runtime';
 import { SOLO_V2_ENTRY } from './fixtures/solo-v2.fixture';
+import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
+import type { ArenaBattle } from './arena.types';
+
+/** Stands in for the gambit card bar (its own spec covers it): records what the HUD paints. */
+@Component({ selector: 'app-gambit-card-bar', standalone: true, template: '' })
+class FakeCardBar {
+  readonly active = input(false);
+  readonly mapId = input<string | null>(null);
+  readonly spectating = input(false);
+  readonly painted: Array<{ battle: ArenaBattle | null; nowMs: number }> = [];
+  paint(battle: ArenaBattle | null, nowMs: number): void { this.painted.push({ battle, nowMs }); }
+}
 
 describe('ArenaSceneComponent', () => {
   const START = Date.parse(SOLO_V2_ENTRY.startAt);
@@ -52,6 +64,7 @@ describe('ArenaSceneComponent', () => {
         { provide: ArenaMonsterWarmup, useValue: { wanted } },
       ],
     });
+    TestBed.overrideComponent(ArenaSceneComponent, { remove: { imports: [GambitCardBarComponent] }, add: { imports: [FakeCardBar] } });
     const fixture = TestBed.createComponent(ArenaSceneComponent);
     fixture.componentRef.setInput('active', isActive);
     fixture.componentRef.setInput('spectator', spectator);
@@ -83,6 +96,18 @@ describe('ArenaSceneComponent', () => {
     expect(label.textContent).toContain('Archer');
     expect(label.firstElementChild.className).toBe('arena-emblem');
     expect(label.lastElementChild.className).toBe('arena-name-text');
+    fixture.destroy();
+  });
+
+  it('the HUD paints the gambit cards with the battle on screen, at the frame\'s time', async () => {
+    const fixture = await mount();
+    const frame = source!(now)!;
+    expect(frame.battle?.selfId).toBe('char-self');
+    fixture.componentInstance.refreshHud();
+    const bar = fixture.debugElement.query((el) => el.name === 'app-gambit-card-bar').componentInstance as FakeCardBar;
+    expect(bar.painted.length).toBe(1);
+    expect(bar.painted[0].battle).toBe(frame.battle!);
+    expect(bar.painted[0].nowMs).toBe(now);
     fixture.destroy();
   });
 
