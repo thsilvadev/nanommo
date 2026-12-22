@@ -20,7 +20,8 @@ import { clampWindow } from './window-geometry';
     @for (def of shown(); track def.id) {
       <section class="game-window" role="dialog" aria-modal="false" [attr.data-window-id]="def.id" [attr.aria-label]="locale.t(def.title)"
         [class.is-closed]="!store.isOpen(def.id)" [style.width.px]="def.width" [style.z-index]="store.order(def.id) + 1"
-        [style.left.px]="places()[def.id]?.x" [style.top.px]="places()[def.id]?.y" (pointerdown)="store.bringToFront(def.id)">
+        [style.left.px]="places()[def.id]?.x" [style.top.px]="places()[def.id]?.y"
+        [style.max-height]="'max(240px, calc(100dvh - ' + ((places()[def.id]?.y ?? 0) + 8) + 'px))'" (pointerdown)="store.bringToFront(def.id)">
         <header class="game-window__bar" (pointerdown)="startMove(def, $event)" (pointermove)="onMove($event)" (pointerup)="endMove($event)" (pointercancel)="endMove($event)">
           <strong>{{ locale.t(def.title) }}</strong>
           <button type="button" class="game-window__close" [attr.aria-label]="locale.t('Close')" (click)="store.close(def.id)">×</button>
@@ -33,7 +34,7 @@ import { clampWindow } from './window-geometry';
   styles: [`
     /* Above the page, below the blocking dialogs and the CDK overlays (1000 and up). */
     :host { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
-    .game-window { position: absolute; display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100dvh - 24px);
+    .game-window { position: absolute; display: flex; flex-direction: column; box-sizing: border-box;
       pointer-events: auto; background: #17100c; border: 1px solid #8b6a3b; box-shadow: 0 8px 28px #000c; color: #dfcfb3; }
     /* Hidden, not removed: a drop list inside keeps its real place, so it can take an item as the window opens. */
     .game-window.is-closed { visibility: hidden; }

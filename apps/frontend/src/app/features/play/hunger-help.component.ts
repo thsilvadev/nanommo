@@ -25,7 +25,7 @@ import { UiClockService } from '../../core/ui-clock.service';
     </section>
   `,
   styles: [`
-    :host(.at-map) { position: absolute; bottom: .75rem; left: .75rem; z-index: 8; max-width: min(17rem, calc(100% - 6.5rem)); }
+    :host(.at-map) { position: absolute; bottom: calc(var(--canvas-bottom, 0px) + .75rem); left: .75rem; z-index: 8; max-width: min(17rem, calc(100% - 6.5rem)); }
     .hunger { display: grid; justify-items: start; gap: .3rem; padding: .55rem .7rem; border-inline-start: 2px solid #bd9350; color: #e7d4ae; background: #2c2116; font-size: .82rem; }
     strong { color: #f9d28b; }
     button { color: #ffe3b2; background: #3b2b19; border: 1px solid #957244; border-radius: .25rem; padding: .25rem .45rem; cursor: pointer; }

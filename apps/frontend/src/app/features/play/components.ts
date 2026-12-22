@@ -22,7 +22,7 @@ import { NpcPortraitComponent } from './town-scene/npc-portrait.component';
 import { monsterAnimationState, monsterAsCharacterState } from '../../shared/monster-viewer/monster-animation-state';
 import { battleTickAt, battleTickDurationMs, battleTickExpiryRemainingSeconds } from '../../shared/battle-timing';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, NgZone, OnDestroy, HostListener, computed, effect, inject, signal, untracked, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, NgZone, OnDestroy, HostListener, computed, effect, inject, input, signal, untracked, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CharacterStore, BattleStore, InventoryStore } from '../../core/game.store';
 import { CatalogService } from '../../core/catalog.service';
@@ -185,8 +185,10 @@ export class CharacterSummary implements OnDestroy {
 }
 
 @Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent], templateUrl: './map-board.html', styleUrl: './map-board.css' })
-export class MapBoard implements OnDestroy, AfterViewInit {
+export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   protected readonly windows = inject(GameWindowsStore);
+  /** Pixels at the bottom of the canvas covered by the chat. The canvas is drawn there, but nothing important is framed there. */
+  readonly bottomInset = input(0);
   private readonly firstTrip = inject(FirstTrip);
   private readonly preload = inject(GamePreloadService);
   private readonly tripWaited = signal(false);
@@ -851,7 +853,8 @@ export class MapBoard implements OnDestroy, AfterViewInit {
   private updateViewportSize(){
     const element=this.viewportElement?.nativeElement;
     if(!element)return;
-    const width=element.clientWidth,height=element.clientHeight;
+    // Everything that frames the 2D map works on what is left above the chat.
+    const width=element.clientWidth,height=element.clientHeight-this.bottomInset();
     if(width<=0||height<=0||(width===this.viewportWidth&&height===this.viewportHeight))return;
     const previousWidth=this.viewportWidth,previousHeight=this.viewportHeight,z=this.zoom();
     this.viewportWidth=width;this.viewportHeight=height;
@@ -865,6 +868,7 @@ export class MapBoard implements OnDestroy, AfterViewInit {
     }
   }
   @HostListener('window:resize')onWindowResize(){this.updateViewportSize()}
+  ngOnChanges(){this.updateViewportSize()}
   ngAfterViewInit(){
     this.updateViewportSize();
     this.applyBakedFog();

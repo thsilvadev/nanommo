@@ -3,7 +3,7 @@ import { ActionStateComponent } from '../../shared/action-state.component';
 import { FormsModule } from '@angular/forms';
 import { combatIntentStatus, CombatIntentResponse } from '../../core/combat-intent';
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, signal, computed, OnInit } from '@angular/core';
 import { ApiService } from '../../core/api.service';
 import { CharacterStore } from '../../core/game.store';
 import { PartyStore } from '../../core/party.store';
@@ -12,8 +12,17 @@ import { MapBoard } from './components';
 import { IdleChatComponent } from './idle-chat.component';
 import { TooltipPositionDirective } from './tooltip-position.directive';
 import { LocaleService } from '../../core/locale.service';
+/** The height of the chat over the canvas (`--chat-height`, idle-chat.component.css). */
+const CHAT_HEIGHT=198;
 @Component({selector:'app-grind',standalone:true,imports:[CommonModule,ActionStateComponent,FormsModule,MapBoard,IdleChatComponent,TooltipPositionDirective],templateUrl:'./grind.component.html',styleUrl:'./grind.component.css',styles:[`.nm-floating-tooltip.stance-tooltip{width:min(310px,calc(100vw - 20px));min-width:210px;max-width:calc(100vw - 20px);padding:12px 14px;background:linear-gradient(145deg,#21170f,#100b07);border-color:#a98750;box-shadow:0 8px 24px #000d,inset 0 0 0 1px #4b3521;display:flex;flex-direction:column;gap:7px}.nm-floating-tooltip.stance-tooltip strong{color:#f0d9ac;font:bold 18px/1.15 Georgia,serif;letter-spacing:.3px}.nm-floating-tooltip.stance-tooltip span{color:#d0bea0;font:13px/1.45 Arial,sans-serif}`]})
 export class GrindComponent implements OnInit {
+  /** How much of the canvas's bottom the chat covers: nothing on narrow screens, where it sits below. */
+  readonly chatInset=signal(CHAT_HEIGHT);
+  constructor(){
+    const narrow=window.matchMedia('(max-width: 899px)'),update=()=>this.chatInset.set(narrow.matches?0:CHAT_HEIGHT);
+    update();narrow.addEventListener('change',update);
+    inject(DestroyRef).onDestroy(()=>narrow.removeEventListener('change',update));
+  }
   readonly actions=inject(CombatActionsStore);
   readonly activating=computed(()=>this.actions.feedback().find(row=>row.kind==='gambit_activate')??null);
   readonly activatingName=computed(()=>this.gambits().find(page=>page.id===this.activating()?.target.pageId)?.title??'');
@@ -60,7 +69,8 @@ export class GrindComponent implements OnInit {
 
   async selectGambit(pageId:string,select?:HTMLSelectElement){
     const previous=this.character.character()?.activeGambitPageId;
-    if(select)select.value=this.activeGambitId();
+    // Out of the select at once, or the window keys would keep typing in it.
+    if(select){select.value=this.activeGambitId();select.blur();}
     if(!pageId||pageId===previous||this.actions.busy('gambit_activate',{pageId}))return;
     this.loading.set(true);
     this.error.set(null);

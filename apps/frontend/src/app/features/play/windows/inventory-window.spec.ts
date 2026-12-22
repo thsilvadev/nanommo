@@ -70,7 +70,7 @@ describe('Inventory window', () => {
   it('starts open over the canvas with the whole grid, and sorts from its title bar', () => {
     expect(windows.isOpen('inventory')).toBeTrue();
     expect(bag().getBoundingClientRect().left).toBe(900 - 260 - 16);
-    expect(bag().getBoundingClientRect().top).toBe(130);
+    expect(bag().getBoundingClientRect().top).toBe(170);
     expect(bag().querySelectorAll('.inv-slot').length).toBe(50);
     const slots = Array.from(bag().querySelectorAll('.inv-slot')).map((slot) => slot.getBoundingClientRect());
     expect(slots[4].top).toBe(slots[0].top);
@@ -80,6 +80,13 @@ describe('Inventory window', () => {
     expect(sort.right).toBeLessThanOrEqual(bag().querySelector('.game-window__close')!.getBoundingClientRect().left);
     const hit = document.elementFromPoint(middle(bag().querySelector('.inventory-sort-button')!).x, middle(bag().querySelector('.inventory-sort-button')!).y);
     expect(hit?.closest('.inventory-sort-button')).toBeTruthy();
+  });
+
+  it('keeps its last rows in reach near the bottom of the screen', async () => {
+    windows.move('inventory', { x: 200, y: window.innerHeight - 400 }); await settle();
+    expect(bag().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    windows.move('inventory', { x: 200, y: window.innerHeight - 100 }); await settle();
+    expect(bag().getBoundingClientRect().height).withContext('never squeezed to nothing').toBe(240);
   });
 
   it('scrolls inside itself when the screen is short', () => {

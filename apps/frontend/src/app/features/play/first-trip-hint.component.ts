@@ -14,12 +14,12 @@ import { LocaleService } from '../../core/locale.service';
   styles: [`
     :host {
       position: absolute;
-      right: 6.25rem;
-      bottom: 1.4rem;
+      right: 18px;
+      top: 106px; /* under the map button */
       z-index: 8;
       width: min(14rem, calc(100% - 7rem));
     }
-    :host(.by-tile) { right: auto; left: .75rem; bottom: .75rem; }
+    :host(.by-tile) { right: auto; left: .75rem; top: auto; bottom: calc(var(--canvas-bottom, 0px) + .75rem); }
     aside {
       display: grid;
       gap: .35rem;

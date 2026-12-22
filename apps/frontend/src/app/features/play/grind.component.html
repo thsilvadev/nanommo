@@ -1,5 +1,7 @@
 <div class="grind-page">
-  <div class="grind-inventory-column">
+  <!-- "The ground" for dropped items: whatever lies over it (chat, selectors) stays outside. -->
+  <div class="grind-map"><app-map-board [bottomInset]="chatInset()" /></div>
+  <div class="grind-controls">
     <div class="active-gambit">
       <div class="active-gambit-title">Active Gambit <app-action-state [state]="activating()" [detail]="activatingName()" /></div>
       <select #gambitSelect
@@ -32,8 +34,5 @@
     </div>
     <small *ngIf="!canControlStance()" class="stance-owner">{{locale.t('The party leader controls your stance and travel.')}}</small>
   </div>
-  <div class="grind-map-column">
-    <div class="grind-map"><app-map-board /></div>
-    <app-idle-chat />
-  </div>
+  <app-idle-chat [class.arena-chat]="chatInset() > 0" />
 </div>

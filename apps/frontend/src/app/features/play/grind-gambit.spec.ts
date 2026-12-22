@@ -54,5 +54,12 @@ describe('Grind Gambit selection',()=>{
     await fixture.whenStable();fixture.detectChanges();
     expect(current().activeGambitPageId).toBe('first');expect(select.value).toBe('first');expect(current().stateVersion).toBe(12);
   });
-
+  it('gives the keyboard back to the game after a choice',async()=>{
+    const fixture=TestBed.createComponent(GrindComponent);document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();await fixture.whenStable();fixture.detectChanges();await fixture.whenStable();
+    const select=fixture.nativeElement.querySelector('select');select.focus();expect(document.activeElement).toBe(select);
+    select.value='first';select.dispatchEvent(new Event('change'));
+    expect(document.activeElement).not.toBe(select);
+    await fixture.whenStable();fixture.destroy();
+  });
 });

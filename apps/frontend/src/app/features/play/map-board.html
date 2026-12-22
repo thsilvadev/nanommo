@@ -1,5 +1,5 @@
 <section class="panel map-panel">
-  <div #viewport class="viewport" role="application" aria-label="World map. Drag to explore and select a revealed location." (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel($event)" (lostpointercapture)="onPointerCancel($event)" (wheel)="onWheel($event)" (click)="onViewportClick($event)">
+  <div #viewport class="viewport" [style.--canvas-bottom.px]="bottomInset()" role="application" aria-label="World map. Drag to explore and select a revealed location." (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel($event)" (lostpointercapture)="onPointerCancel($event)" (wheel)="onWheel($event)" (click)="onViewportClick($event)">
     <div class="map-head">
       <h1>{{mapName()}}</h1>
       <div class="map-meta">
@@ -51,8 +51,10 @@
         [style.bottom]="hint === 'destination' && tripHintAnchor() ? 'auto' : null"
         (pointerdown)="$event.stopPropagation()" (skip)="finishTripHint()" />
     }
+    <div class="map-messages">
+      <p *ngIf="fleeNotice()" class="map-error flee-success">{{fleeNotice()}}</p>
+      <p *ngIf="mapTransitionPending()" class="map-feedback">{{locale.t('Destination accepted. Waiting for the current battle to resolve.')}}</p>
+      <p *ngIf="error()" class="map-error">{{error()}}</p>
+    </div>
   </div>
-  <p *ngIf="fleeNotice()" class="map-error flee-success">{{fleeNotice()}}</p>
-  <p *ngIf="mapTransitionPending()" class="map-feedback">{{locale.t('Destination accepted. Waiting for the current battle to resolve.')}}</p>
-  <p *ngIf="error()" class="map-error">{{error()}}</p>
 </section>

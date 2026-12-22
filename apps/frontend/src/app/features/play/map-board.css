@@ -138,9 +138,19 @@
     transform: translate(-50%, -50%) translateY(-10px);
   }
 }
+/* Over the canvas, just above the chat: a message must not resize the scene. */
+.map-messages {
+  position: absolute;
+  inset: auto 12px calc(var(--canvas-bottom, 0px) + 10px);
+  z-index: 7;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.map-messages p { margin: 0; padding: 4px 12px; background: #17100ce6; border: 1px solid #5d4427; text-align: center; }
 .map-feedback {
-  margin: 6px 4px 0;
-  color: #b99759;
+  color: #d8b878;
   font: 20px Arial;
   text-transform: lowercase;
 }
@@ -150,8 +160,7 @@
 }
 
 .map-error {
-  margin: 6px 4px 0;
-  color: #d18a77;
+  color: #eda996;
   font: 20px Arial;
 }
 @media (max-width: 899px) {
@@ -172,10 +181,13 @@
 .map-tooltip-content {
   display: none;
 }
+/* Below the row of buttons (18px + 80px). */
 .map-meta {
+  position: absolute;
+  top: 106px;
+  right: 18px;
   flex-direction: column;
   align-items: flex-end;
-  justify-content: flex-end;
   gap: 6px;
   pointer-events: none;
 }
