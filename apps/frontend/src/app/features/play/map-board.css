@@ -35,12 +35,6 @@
   color: #ddc9aa;
   margin: 4px 0 0;
 }
-.map-meta {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-  text-align: right;
-}
 .map-meta > span {
   font: 18px Arial;
   color: #ecd9b0;
@@ -148,21 +142,9 @@
   gap: 4px;
   pointer-events: none;
 }
-.map-messages p { margin: 0; padding: 4px 12px; background: #17100ce6; border: 1px solid #5d4427; text-align: center; }
-.map-feedback {
-  color: #d8b878;
-  font: 20px Arial;
-  text-transform: lowercase;
-}
-.map-error.flee-success {
-  text-transform: none;
-  color: #c7b276;
-}
-
-.map-error {
-  color: #eda996;
-  font: 20px Arial;
-}
+.map-messages p { margin: 0; padding: 4px 12px; background: #17100ce6; border: 1px solid #5d4427; font: 20px Arial; color: #eda996; text-align: center; }
+.map-messages .map-feedback { color: #d8b878; text-transform: lowercase; }
+.map-messages .flee-success { color: #c7b276; }
 @media (max-width: 899px) {
   .panel {
     height: auto;
@@ -186,9 +168,11 @@
   position: absolute;
   top: 106px;
   right: 18px;
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+  text-align: right;
   pointer-events: none;
 }
 .activity-gauge {
@@ -287,30 +271,6 @@
 }
 .fog-cell::after {
   inset: -58%;
-  background:
-    radial-gradient(
-      ellipse at 25% 35%,
-      rgba(255, 255, 255, 0.97) 0 13%,
-      rgba(225, 225, 226, 0.86) 25%,
-      transparent 53%
-    ),
-    radial-gradient(
-      ellipse at 72% 30%,
-      rgba(243, 243, 243, 0.94) 0 16%,
-      rgba(255, 255, 255, 0.78) 29%,
-      transparent 56%
-    ),
-    radial-gradient(
-      ellipse at 65% 75%,
-      rgba(125, 125, 125, 0.96) 0 17%,
-      rgba(212, 226, 255, 0.8) 31%,
-      transparent 58%
-    ),
-    radial-gradient(
-      ellipse at 18% 78%,
-      rgba(247, 250, 255, 0.9) 0 14%,
-      transparent 48%
-    );
   filter: blur(22px);
   opacity: 0.82;
   animation: fog-cloud-swirl 31s ease-in-out infinite alternate;
