@@ -54,7 +54,7 @@
     }
     <div class="map-messages">
       <p *ngIf="fleeNotice()" class="map-error flee-success">{{fleeNotice()}}</p>
-      <p *ngIf="mapTransitionPending()" class="map-feedback">{{locale.t('Destination accepted. Waiting for the current battle to resolve.')}}</p>
+      <p *ngIf="mapTransitionPending()" class="map-feedback">{{locale.t('Trying to flee the battle and continue your journey…')}}</p>
       <p *ngIf="error()" class="map-error">{{error()}}</p>
     </div>
   </div>

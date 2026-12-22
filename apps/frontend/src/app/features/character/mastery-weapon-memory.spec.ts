@@ -1,14 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { CatalogService } from '../../core/catalog.service';
-import { CombatActionsStore } from '../../core/combat-actions.store';
-import { BattleStore, CharacterStore, InventoryStore } from '../../core/game.store';
+import { BattleStore, CharacterStore } from '../../core/game.store';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
 import { LocaleService } from '../../core/locale.service';
-import { CharacterPageComponent } from './character-page.component';
+import { MasteryWindowComponent } from './mastery-window.component';
 
 describe('Mastery weapon memory', () => {
   const key = (id: string) => `nanommo.mastery.weapon.${id}`;
@@ -18,18 +16,16 @@ describe('Mastery weapon memory', () => {
   beforeEach(() => {
     clear();
     current.set({ id: 'hero' });
-    const nothing = { load: () => Promise.resolve() };
-    TestBed.configureTestingModule({ imports: [CharacterPageComponent], providers: [
-      { provide: CharacterStore, useValue: { character: current } }, { provide: InventoryStore, useValue: nothing }, { provide: CatalogService, useValue: nothing },
+    TestBed.configureTestingModule({ imports: [MasteryWindowComponent], providers: [
+      { provide: CharacterStore, useValue: { character: current } }, { provide: CatalogService, useValue: { items: signal([]), skills: signal([]) } },
       { provide: BattleStore, useValue: { lastResolved: signal(null) } }, { provide: ApiService, useValue: { get: () => of([]) } },
-      { provide: BrowserNotificationsService, useValue: {} }, { provide: LocaleService, useValue: {} }, { provide: CombatActionsStore, useValue: {} }, { provide: Router, useValue: {} },
-      { provide: ActivatedRoute, useValue: { queryParamMap: of(new Map()), snapshot: { data: { defaultTab: 'mastery' } } } },
+      { provide: BrowserNotificationsService, useValue: {} }, { provide: LocaleService, useValue: {} },
     ] });
-    TestBed.overrideComponent(CharacterPageComponent, { set: { template: '', imports: [] } });
+    TestBed.overrideComponent(MasteryWindowComponent, { set: { template: '', imports: [] } });
   });
   afterEach(clear);
 
-  const open = () => { const fixture = TestBed.createComponent(CharacterPageComponent); fixture.detectChanges(); return fixture.componentInstance; };
+  const open = () => { const fixture = TestBed.createComponent(MasteryWindowComponent); fixture.detectChanges(); return fixture.componentInstance; };
 
   it('opens on the weapon chosen last, for each character', () => {
     expect(open().selectedWeapon()).toBe('sword');

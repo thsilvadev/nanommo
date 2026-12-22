@@ -5,7 +5,7 @@
   <button *ngIf="patchNotes.currentVersion() as version" type="button" class="version-badge" [class.active]="is('/play/patch-notes')" (click)="go('/play/patch-notes')" [title]="localeService.t('Patch Notes')">Alpha v{{version}}</button>
     <nav class="main-tabs" aria-label="Game navigation">
       <button [class.active]="is('/play/grind')||is('/play')" (click)="go('/play/grind')">Play</button>
-      <button [class.active]="is('/play/character')" (click)="goCharacter()">Character <img *ngIf="hasAttributePoints()||hasMasteryPoints()||hasGambitDiscoveries()" class="nav-notification-dot" src="/assets/ui/notification_dot.png" alt="New available progression"></button>
+      <button [class.active]="is('/play/gambits')" (click)="go('/play/gambits')">Gambits <img *ngIf="progression.hasGambitDiscoveries()" class="nav-notification-dot" src="/assets/ui/notification_dot.png" [alt]="localeService.t('New Gambit options')"></button>
       <button [class.active]="is('/play/battle-logs')"
         (click)="go('/play/battle-logs')">Battle Logs</button>
       <button class="soul-shop-tab" [class.active]="is('/play/soul-shop')" (click)="go('/play/soul-shop')">{{localeService.t('Soul Shop')}}</button>

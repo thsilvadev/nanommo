@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { characterLinkGuard } from './features/character/character-link.guard';
 import { authGuard, guestGuard, characterGuard, createCharacterGuard } from './core/auth.guard';
 
 export const routes: Routes = [
@@ -25,8 +26,9 @@ export const routes: Routes = [
       { path: 'soul-shop', loadComponent: () => import('./features/soul-shop/soul-shop.component').then((m) => m.SoulShopComponent) },
       { path: 'cash-shop', redirectTo: 'soul-shop', pathMatch: 'full' },
       { path: 'market', loadComponent: () => import('./features/play/market.component').then((m) => m.MarketComponent) },
-      { path: 'character', loadComponent: () => import('./features/character/character-page.component').then((m) => m.CharacterPageComponent) },
-      { path: 'gambits', loadComponent: () => import('./features/character/character-page.component').then((m) => m.CharacterPageComponent), data: { defaultTab: 'gambits' } },
+      // The old Character page: its tabs are windows now.
+      { path: 'character', canActivate: [characterLinkGuard], children: [] },
+      { path: 'gambits', loadComponent: () => import('./features/gambit/gambits-page.component').then((m) => m.GambitsPageComponent) },
       { path: 'battle-logs', loadComponent: () => import('./features/play/battle-logs.component').then((m) => m.BattleLogsComponent) },
       { path: 'patch-notes', loadComponent: () => import('./features/play/patch-notes.component').then((m) => m.PatchNotesComponent) },
     ],

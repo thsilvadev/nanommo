@@ -1,0 +1,12 @@
+/* What the character windows share (attributes, mastery, professions, quests, emblems). */
+:host { display: flex; flex-direction: column; min-width: 0; color: #c9b79a; font: 14px/1.35 Arial, sans-serif; }
+h3 { margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid #3d2b1b; color: #dcbd7c; font: 18px Georgia, serif; }
+button { font-family: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible { outline: 2px solid #d0a552; outline-offset: 1px; }
+.error { margin: 8px 0 0; color: #e29a87; }
+/* Stays in sight while the content above it scrolls. */
+.actions { position: sticky; bottom: -6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 0; background: #17100c; }
+.actions button { flex: 1; padding: 8px; border: 1px solid #5c4227; background: #24170e; color: #c4ae8c; font-size: 14px; }
+.actions .apply { border-color: #a87c40; background: #4a3214; color: #f1d69a; }
+.actions button:disabled { border-color: #3a2c1c; background: #1a120c; color: #6f6250; }

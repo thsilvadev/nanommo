@@ -4,6 +4,18 @@ export type GameLocale = 'pt-BR' | 'en-US';
 
 const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
   'pt-BR': {
+    // Character windows
+    "Attributes": "Atributos", "Stats": "Estatísticas", "Mastery": "Maestria", "Weapons": "Armas",
+    "No points to spend": "Nenhum ponto para gastar", "1 point to spend": "1 ponto para gastar", "{n} points to spend": "{n} pontos para gastar",
+    "Reset": "Desfazer", "Apply": "Aplicar", "Applying…": "Aplicando…", "Could not apply the points.": "Não foi possível aplicar os pontos.",
+    "Total XP: {n}": "XP total: {n}",
+    "STR increases Physical ATK.": "FOR aumenta o ataque físico.", "AGI increases Attack Speed and Evasion.": "AGI aumenta a velocidade de ataque e a esquiva.",
+    "DEX increases Accuracy and Cast Time Reduction.": "DES aumenta a precisão e reduz o tempo de conjuração.", "VIT increases Max HP and HP Regen.": "VIT aumenta o HP máximo e a regeneração de HP.",
+    "INT increases Max SP, SP Regen and Magic ATK.": "INT aumenta o SP máximo, a regeneração de SP e o ataque mágico.", "LUK increases Critical Chance.": "SOR aumenta a chance de crítico.",
+    "HP Regen": "Regeneração de HP", "SP Regen": "Regeneração de SP", "Critical": "Crítico",
+    "New Gambit options": "Novas opções de Gambit",
+    "No active quests.": "Nenhuma missão ativa.", "Given by {name}": "Você recebeu de {name}", "Turn in to {name}": "Entregue para {name}",
+    "Could not load the quests.": "Não foi possível carregar as missões.", "Could not turn in the quest.": "Não foi possível entregar a missão.", "Could not abandon the quest.": "Não foi possível abandonar a missão.",
     // GM admin panel (/admin)
     "Admin": "Admin",
     "Updated": "Atualizado",
@@ -58,7 +70,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Eat something before leaving town.": "Coma algo antes de sair da cidade.",
     "Eat {food}": "Comer {food}",
     "Open inventory": "Abrir inventário",
-    "Destination accepted. Waiting for the current battle to resolve.": "Destino aceito. Aguardando o fim da batalha.",
+    "Trying to flee the battle and continue your journey…": "Tentando fugir da batalha para seguir viagem…",
     "Your character hunts automatically, even with the browser closed, while food lasts.": "Seu personagem caça sozinho enquanto tiver comida, mesmo com o navegador fechado.",
     "Searching for monsters…": "Procurando monstros…",
     "Gathering…": "Coletando…",
