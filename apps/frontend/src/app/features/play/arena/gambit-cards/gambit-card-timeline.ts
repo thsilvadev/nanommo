@@ -1,0 +1,173 @@
+/**
+ * The gambit decisions of one actor in a battle log, and what each card looks like at `nowMs`
+ * (the sweep that teaches the order, then the winner flashing while its action plays). Pure, like
+ * arena-actions: the log never changes, so decisions are built once per battle and card list.
+ *
+ * The card that lights is always the line that really fired (`payload.gambitLineId`); without an id
+ * a card lights only when exactly one enabled card matches. The sweep's tempo is invented: it is
+ * timed to end when the action visibly begins.
+ */
+import { attackSwingStartMs } from '../arena-actions';
+import { basicAttackLeadMs } from '../vfx/vfx-projection';
+import type { ArenaBattle, ArenaEvent } from '../arena.types';
+import type { GambitCard, GambitCardGroup } from './gambit-card-model';
+
+export const SWEEP_MS_PER_CARD = 40, SWEEP_MAX_MS = 400, MIN_FLASH_MS = 600, ACTION_TAIL_MS = 400;
+/** A sweep squeezed behind the previous one into less than this is skipped. */
+const MIN_SWEEP_MS = 80;
+/** A card the light has passed (same group as the winner) dips this long, while the sweep runs. */
+const DIP_MS = 120;
+
+export interface GambitDecision { lineId: string | null; group: GambitCardGroup; sweepStartMs: number; actionStartMs: number; endMs: number }
+export type CardLift = 'down' | 'rest' | 'dip' | 'up';
+export interface GambitCardFrame { id: string; lift: CardLift; flashing: boolean; lit: boolean; faded: boolean }
+
+const memo = new WeakMap<ArenaBattle, Map<string, GambitDecision[]>>();
+
+export function gambitDecisions(battle: ArenaBattle, actorId: string, cards: GambitCard[]): GambitDecision[] {
+  let byKey = memo.get(battle);
+  if (!byKey) memo.set(battle, (byKey = new Map()));
+  const key = actorId + '\n' + cards.map((c) => `${c.id}:${c.enabled ? 1 : 0}:${c.action}:${c.skillId ?? c.itemId ?? ''}`).join('|');
+  let decisions = byKey.get(key);
+  if (!decisions) byKey.set(key, (decisions = buildDecisions(battle, actorId, cards)));
+  return decisions;
+}
+
+interface Draft { lineId: string | null; group: GambitCardGroup; actionStartMs: number; endMs: number }
+
+function buildDecisions(battle: ArenaBattle, actorId: string, cards: GambitCard[]): GambitDecision[] {
+  const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
+  const def = battle.actors.find((a) => a.id === actorId);
+  const drafts: Draft[] = [];
+  /** The approach being walked (consecutive steps of one line), until its action or another decision. */
+  let approach: Draft | null = null;
+  /** The cast in progress, closed by its use_skill, cast_fizzle or cast_interrupted. */
+  let cast: { draft: Draft; tick: number; skillId: string; lineId: string | null } | null = null;
+
+  const finish = (draft: Draft, endMs: number) => { draft.endMs = Math.max(endMs, draft.actionStartMs + MIN_FLASH_MS); };
+  /**
+   * A new decision, or the action that ends the approach walked for the same line (one decision; a
+   * legacy approach without an id takes its action's line). Items never walk: they leave it alone.
+   */
+  const open = (lineId: string | null, group: GambitCardGroup, actionStartMs: number, walks = true): Draft => {
+    const walked = walks && approach && (approach.lineId === lineId || approach.lineId === null) ? approach : null;
+    if (walks) approach = null;
+    if (walked) { walked.lineId = lineId; walked.group = group; return walked; }
+    const draft: Draft = { lineId, group, actionStartMs, endMs: actionStartMs + MIN_FLASH_MS };
+    drafts.push(draft);
+    return draft;
+  };
+
+  for (const e of battle.events) {
+    if (e.actorId !== actorId) continue;
+    const t = timeOf(e.tick);
+    switch (e.action) {
+      case 'move': {
+        if (e.payload?.['reason'] !== 'approach') break;
+        const lineId = lineOf(e, cards, null);
+        if (!approach || approach.lineId !== lineId) {
+          approach = { lineId, group: groupOf(lineId, cards, 'attack'), actionStartMs: t, endMs: 0 };
+          drafts.push(approach);
+        }
+        finish(approach, t + ACTION_TAIL_MS);
+        break;
+      }
+      case 'attack': {
+        const lineId = lineOf(e, cards, 'attack');
+        const visible = attackSwingStartMs(battle, actorId, e.tick) ?? t - (def ? basicAttackLeadMs(def) : 0);
+        finish(open(lineId, groupOf(lineId, cards, 'attack'), visible), t + ACTION_TAIL_MS);
+        break;
+      }
+      case 'use_item': {
+        const lineId = lineOf(e, cards, 'use_item');
+        finish(open(lineId, groupOf(lineId, cards, 'cast'), t, false), t);
+        break;
+      }
+      case 'cast_start': {
+        const lineId = lineOf(e, cards, 'use_skill');
+        const draft = open(lineId, groupOf(lineId, cards, 'cast'), t);
+        const resolvesAt = Number(e.payload?.['resolvesAtTick']);
+        finish(draft, Number.isFinite(resolvesAt) ? timeOf(resolvesAt) + ACTION_TAIL_MS : t);
+        cast = { draft, tick: e.tick, skillId: String(e.payload?.['skillId'] ?? ''), lineId: e.payload?.['gambitLineId'] ?? null };
+        break;
+      }
+      case 'use_skill': {
+        const id: string | null = e.payload?.['gambitLineId'] ?? null;
+        const closes = cast && cast.tick < e.tick && (id && cast.lineId ? id === cast.lineId : String(e.payload?.['skillId'] ?? '') === cast.skillId);
+        if (cast && closes) finish(cast.draft, t + ACTION_TAIL_MS);
+        else {
+          const lineId = lineOf(e, cards, 'use_skill');
+          finish(open(lineId, groupOf(lineId, cards, 'cast'), t), t);
+        }
+        cast = null;
+        break;
+      }
+      case 'cast_fizzle':
+      case 'cast_interrupted':
+        if (cast) finish(cast.draft, t + ACTION_TAIL_MS);
+        cast = null;
+        break;
+    }
+  }
+  return sweeps(drafts, cards);
+}
+
+/** The line that fired: its id when the log has one, else the only enabled card with that action. */
+function lineOf(e: ArenaEvent, cards: GambitCard[], action: GambitCard['action'] | null): string | null {
+  const id = e.payload?.['gambitLineId'];
+  if (typeof id === 'string' && id) return id;
+  if (!action) return null;
+  const what = action === 'use_skill' ? e.payload?.['skillId'] : action === 'use_item' ? e.payload?.['itemId'] : undefined;
+  const matches = cards.filter((c) => c.enabled && c.action === action && (action === 'attack' || (action === 'use_skill' ? c.skillId : c.itemId) === what));
+  return matches.length === 1 ? matches[0].id : null;
+}
+
+function groupOf(lineId: string | null, cards: GambitCard[], fallback: GambitCardGroup): GambitCardGroup {
+  return cards.find((c) => c.id === lineId)?.group ?? fallback;
+}
+
+/** How many enabled cards the light crosses: up to the winner, or all of them when no enabled card won. */
+function stepsOf(lineId: string | null, enabled: GambitCard[]): number {
+  const k = enabled.findIndex((c) => c.id === lineId);
+  return k >= 0 ? k + 1 : enabled.length;
+}
+
+/** Each sweep ends on its action; one that would overlap the previous starts at its end, or is skipped. */
+function sweeps(drafts: Draft[], cards: GambitCard[]): GambitDecision[] {
+  const enabled = cards.filter((c) => c.enabled);
+  let previousEnd = -Infinity;
+  return [...drafts].sort((a, b) => a.actionStartMs - b.actionStartMs).map((d) => {
+    let sweepStartMs = d.actionStartMs - Math.min(SWEEP_MS_PER_CARD * stepsOf(d.lineId, enabled), SWEEP_MAX_MS);
+    if (sweepStartMs < previousEnd) {
+      sweepStartMs = previousEnd;
+      if (d.actionStartMs - sweepStartMs < MIN_SWEEP_MS) sweepStartMs = d.actionStartMs;
+    }
+    previousEnd = d.actionStartMs;
+    return { lineId: d.lineId, group: d.group, sweepStartMs, actionStartMs: d.actionStartMs, endMs: d.endMs };
+  });
+}
+
+export function projectGambitCards(cards: GambitCard[], decisions: GambitDecision[], nowMs: number): GambitCardFrame[] {
+  const enabled = cards.filter((c) => c.enabled);
+  const frames = new Map(cards.map((c) => [c.id, { id: c.id, lift: (c.enabled ? 'rest' : 'down') as CardLift, flashing: false, lit: false, faded: false }]));
+  for (const d of decisions) {
+    if (nowMs < d.sweepStartMs || nowMs >= d.endMs) continue;
+    if (nowMs >= d.actionStartMs && nowMs < d.endMs) {
+      const winner = frames.get(d.lineId ?? '');
+      if (winner && winner.lift !== 'down') { winner.lift = 'up'; winner.flashing = true; }
+    }
+    const span = d.actionStartMs - d.sweepStartMs;
+    if (nowMs >= d.actionStartMs || span <= 0) continue;
+    const steps = stepsOf(d.lineId, enabled);
+    const stepMs = span / steps;
+    const light = Math.min(Math.floor(((nowMs - d.sweepStartMs) / span) * steps), steps - 1);
+    for (let j = 0; j < steps; j++) {
+      const c = enabled[j], f = frames.get(c.id)!;
+      if (c.group !== d.group) f.faded = true;
+      if (j === light) f.lit = true;
+      const passedAtMs = d.sweepStartMs + (j + 1) * stepMs;
+      if (c.group === d.group && nowMs >= passedAtMs && nowMs < passedAtMs + DIP_MS && f.lift === 'rest') f.lift = 'dip';
+    }
+  }
+  return cards.map((c) => frames.get(c.id)!);
+}
