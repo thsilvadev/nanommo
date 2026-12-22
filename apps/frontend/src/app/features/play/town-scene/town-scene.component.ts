@@ -50,6 +50,8 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   readonly mapId = input.required<string>();
   /** False while the map view is shown: the scene stays mounted (instant switch) but stops rendering. */
   readonly active = input(true);
+  /** Pixels at the bottom covered by the chat. */
+  readonly bottomInset = input(0);
   /** Player or NPC wearing the blue selection ring. */
   readonly selection = input<TownPick | null>(null);
   readonly newOptionNpcIds = input<readonly string[]>([]);
@@ -103,6 +105,10 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       const active = this.active();
       // Restarts the render loop: it must start outside the zone too.
       if (runtime) this.zone.runOutsideAngular(() => runtime.setActive(active));
+    });
+    effect(() => {
+      const inset = this.bottomInset();
+      this.runtime()?.setBottomInset?.(inset);
     });
     effect(() => {
       const runtime = this.runtime();

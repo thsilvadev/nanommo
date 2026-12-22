@@ -125,4 +125,32 @@ describe('TownCamera', () => {
     cam.resize(1000, 500);
     expect(cam.camera.aspect).toBe(2);
   });
+
+  describe('with the chat over the bottom of the view', () => {
+    const pixel = (cam: TownCamera, w: number, h: number) => { const v = cam.target.clone().setY(cam.level === null ? 0 : TOWN_CAMERA_CLOSE_LEVELS[cam.level].lift).project(cam.camera); return [(v.x + 1) * w / 2, (1 - v.y) * h / 2]; };
+
+    it('centres its target in what is left above it, and still picks the ground under the pointer', () => {
+      const cam = new TownCamera(1000, 860, def);
+      cam.centerOn(36, 36);
+      cam.setBottomInset(198);
+      const check = (w: number, h: number, y: number) => {
+        expect(pixel(cam, w, h)[0]).toBeCloseTo(w / 2, 0);
+        expect(Math.abs(pixel(cam, w, h)[1] - y)).toBeLessThan(0.5);
+      };
+      check(1000, 860, 331);
+      expect(cam.groundAt(500, 331)!.distanceTo(cam.target)).toBeLessThan(0.01);
+      cam.resize(1200, 700);
+      check(1200, 700, 251);
+      expect(cam.groundAt(600, 251)!.distanceTo(cam.target)).toBeLessThan(0.01);
+      for (let i = 0; i < 20 && cam.level === null; i++) { cam.zoomBy(0.8, undefined, i * 1000); cam.step(Infinity); }
+      expect(cam.level).not.toBeNull();
+      check(1200, 700, 251);
+    });
+
+    it('is the plain camera again with nothing over it', () => {
+      const plain = new TownCamera(1000, 860, def), cam = new TownCamera(1000, 860, def);
+      cam.setBottomInset(198); cam.setBottomInset(0);
+      expect(cam.camera.projectionMatrix.toArray()).toEqual(plain.camera.projectionMatrix.toArray());
+    });
+  });
 });

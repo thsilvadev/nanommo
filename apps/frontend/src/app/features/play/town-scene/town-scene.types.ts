@@ -60,6 +60,8 @@ export interface TownSceneRuntimeHandle {
   selfPosition(): [number, number] | null;
   /** Hidden scene (map view): stop the render loop; showing it again resumes it. */
   setActive(active: boolean): void;
+  /** Pixels at the bottom of the view covered by the chat: the camera centres on what is left above them. */
+  setBottomInset?(px: number): void;
   screenPositionOf(kind: 'npc' | 'character', id: string): [number, number] | null;
   /** World (x, z) where an NPC or character stands now (a wanderer's live position), or null. */
   worldPositionOf(kind: 'npc' | 'character', id: string): [number, number] | null;

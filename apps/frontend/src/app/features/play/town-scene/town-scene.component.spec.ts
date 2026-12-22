@@ -54,7 +54,7 @@ describe('TownSceneComponent', () => {
     speech = new Subject();
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['playAt', 'play']);
     init = null;
-    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setNewOptionNpcIds', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf']);
+    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setNewOptionNpcIds', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf', 'setBottomInset']);
     moveTo = jasmine.createSpy('moveTo').and.resolveTo();
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
@@ -425,5 +425,13 @@ describe('TownSceneComponent', () => {
     host.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 50, pointerId: 2, bubbles: true }));
     expect(fixture.componentInstance.hovering()).toBeTrue();
     expect(runtime.setHoveredVase).toHaveBeenCalledWith('v003');
+  });
+
+  it('tells the runtime how much of the view the chat covers, when it is ready and on every change', async () => {
+    const fixture = await create();
+    expect(runtime.setBottomInset).toHaveBeenCalledWith(0);
+    fixture.componentRef.setInput('bottomInset', 198);
+    fixture.detectChanges();
+    expect(runtime.setBottomInset).toHaveBeenCalledWith(198);
   });
 });

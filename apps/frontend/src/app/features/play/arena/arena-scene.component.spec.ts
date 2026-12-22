@@ -42,10 +42,12 @@ describe('ArenaSceneComponent', () => {
     warmMonsters: async (ids) => { warmed.push(ids); },
     sceneryReady: () => sceneryReady,
     setView: (v) => { views.push(v); },
+    setBottomInset: (px) => { insets.push(px); },
   };
   let views: Array<{ focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number; mode?: string }> = [];
   let sceneryReady = true;
   let inStadium = false;
+  let insets: number[] = [];
 
   async function mount(isActive = true, spectator: ArenaSpectatorSource | null = null) {
     // Every test starts on the automatic camera (the choice is kept in this browser).
@@ -74,7 +76,7 @@ describe('ArenaSceneComponent', () => {
     await new Promise((r) => setTimeout(r));
     return fixture;
   }
-  afterEach(() => { source = null; active = false; warmed = []; wanted.set(['mon_mutantbee']); });
+  afterEach(() => { source = null; active = false; warmed = []; insets = []; wanted.set(['mon_mutantbee']); });
 
   it('the arena uploads the wanted species once it exists, and again when they change', async () => {
     const fixture = await mount();
@@ -323,5 +325,12 @@ describe('ArenaSceneComponent', () => {
     expect(views.at(-1)).toEqual(jasmine.objectContaining({ zoom: 0, yawDeg: 0, pitchDeg: 12 }));
     fixture.destroy();
   });
-});
 
+  it('tells the runtime how much of the view the chat covers, when it is ready and on every change', async () => {
+    const fixture = await mount();
+    expect(insets[insets.length - 1]).toBe(0);
+    fixture.componentRef.setInput('bottomInset', 198); fixture.detectChanges();
+    expect(insets[insets.length - 1]).toBe(198);
+    fixture.destroy();
+  });
+});

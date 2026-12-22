@@ -378,6 +378,11 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.tick(0);
   }
 
+  setBottomInset(px: number): void {
+    this.cam.setBottomInset(px);
+    this.renderNow();
+  }
+
   setActive(active: boolean): void {
     if (this.active === active || this.disposed) return;
     this.active = active;

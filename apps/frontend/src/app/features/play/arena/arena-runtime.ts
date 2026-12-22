@@ -40,6 +40,8 @@ export interface ArenaRuntimeHandle {
   actorCount(): number;
   /** The player's camera: zoom 0…1 towards `focusId` (or `selfId` when that one is not a living fighter). */
   setView(view: ArenaView): void;
+  /** Pixels at the bottom of the view covered by the chat: the camera centres on what is left above them (the stadium frames itself). */
+  setBottomInset?(px: number): void;
   /** The scenery of `region` is on screen with every texture loaded (the map fade clears then). */
   sceneryReady(region: ArenaRegionId): boolean;
   /**
@@ -182,11 +184,25 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   actorCount(): number { return this.views.size; }
   sceneryReady(region: ArenaRegionId): boolean { return (this.scenery?.ready(region) ?? true); }
   private view: ArenaView = { focusId: null, selfId: '', zoom: 0, yawDeg: 0, pitchDeg: ARENA_CAMERA_PITCH_DEG };
+  private bottomInset = 0;
   setView(view: ArenaView): void {
     // The viewer turned or zoomed the automatic camera: the director steps aside for a while.
     const prev = this.view;
     if (this.director && prev.mode === 'auto' && view.mode === 'auto' && (prev.zoom !== view.zoom || prev.yawDeg !== view.yawDeg || prev.pitchDeg !== view.pitchDeg)) this.director.pause(this.now());
     this.view = { ...view };
+  }
+
+  setBottomInset(px: number): void {
+    if (this.stadium) return;
+    this.bottomInset = Math.max(0, px);
+    this.applyInset();
+  }
+
+  /** The picture slides up by half of what is covered, so the fight sits in the middle of the rest. */
+  private applyInset(): void {
+    const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
+    if (this.bottomInset) this.camera.setViewOffset(w, h, 0, this.bottomInset / 2, w, h);
+    else if (!this.stadium) this.camera.clearViewOffset();
   }
 
   setActive(active: boolean): void {
@@ -199,6 +215,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.applyInset();
   }
 
   renderOnce(nowMs: number, frameAt = nowMs): void {
@@ -296,7 +313,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
     const shot = this.stadium ? stadiumFrame(cells, { width: Math.max(1, this.host.clientWidth), height: Math.max(1, this.host.clientHeight) }) : null;
-    const framed = shot ?? frameCells(cells, this.camera.aspect, scene.origin);
+    const framed = shot ?? frameCells(cells, this.camera.aspect, scene.origin, Math.max(0.25, 1 - this.bottomInset / Math.max(1, this.host.clientHeight)));
     // The player's zoom: towards the focused fighter, or their own character when that one is down.
     const battle = scene.phase === 'battle' || scene.phase === 'wipe';
     const key = battle ? `battle:${scene.battleId}` : 'walk';
