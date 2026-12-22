@@ -38,11 +38,16 @@ export function battleEventText(event: any, actor: string, target: string, name:
     default: return `${actor}: ${String(e.action ?? 'battle event').replace(/_/g, ' ')}.`;
   }
 }
+/** Name of one side of a solo battle event; 'raid' is the helper that joined the main monster. */
+export function battleSideName(side: string | undefined, names: { character: string; monster: string; raid?: string | null }): string {
+  return side === 'character' ? names.character : side === 'raid' ? names.raid ?? names.monster : names.monster;
+}
 export function battleEventTone(event: any): string {
   const e = { ...event, ...(event.payload ?? {}) };
-  if (e.actor === 'monster' && ['regen', 'sp_regen'].includes(e.action)) return 'foe-regen';
+  const foe = e.actor === 'monster' || e.actor === 'raid';
+  if (foe && ['regen', 'sp_regen'].includes(e.action)) return 'foe-regen';
   if (['regen', 'sp_regen', 'revive'].includes(e.action) || Number(e.healAmount) > 0 && !Number(e.damage)) return 'healing';
-  if (['attack', 'use_skill', 'splash', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return e.actor === 'monster' ? 'incoming' : 'outgoing'; // my blows and my allies' (party) are outgoing
+  if (['attack', 'use_skill', 'splash', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return foe ? 'incoming' : 'outgoing'; // my blows and my allies' (party) are outgoing
   if (String(e.action).startsWith('status')) return 'status';
   if (['cast_start', 'use_skill', 'use_item'].includes(e.action)) return 'skill';
   return 'muted';

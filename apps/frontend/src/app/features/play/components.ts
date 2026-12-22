@@ -1,3 +1,4 @@
+import { MonsterPictureService } from './monster-picture.service';
 import { FirstTripHintComponent } from './first-trip-hint.component';
 import { HungerHelpComponent } from './hunger-help.component';
 import { FirstTrip, FIRST_HUNT_MAP, confirmedDeparture, firstTripHint } from './first-trip';
@@ -14,7 +15,7 @@ import { CombatantDetailsComponent, combatantStatRows } from './combatant-detail
 import { CombatantPortraitComponent } from './combatant-portrait.component';
 import { CraftQuantityComponent } from './craft-quantity.component';
 import { FollowLogDirective } from './follow-log.directive';
-import { battleEventText, battleEventTone, visibleBattleEvent } from './battle-event-text';
+import { battleEventText, battleEventTone, battleSideName, visibleBattleEvent } from './battle-event-text';
 import { CharacterViewerComponent } from '../../shared/character-viewer/character-viewer.component';
 import { portraitAnimationSource, portraitEquipment, portraitHandTypes, portraitModel, portraitRefinement } from './character-portrait';
 import { MonsterViewerComponent, loadMonsterManifest, monsterManifestKey, type MonsterManifestEntry, monsterAttackStyle } from '../../shared/monster-viewer/monster-viewer.component';
@@ -1364,6 +1365,7 @@ export class GrindInfo {
 
   readonly battle = inject(BattleStore);
   readonly character = inject(CharacterStore);
+  private readonly pictures = inject(MonsterPictureService);
   /** 3D foe (tools/monster-assets) posed from the battle log every frame. */
   readonly foePose = (nowMs: number) => { const b: any = this.battle.active(); return monsterAnimationState(b, nowMs, monsterAttackStyle(this.foeManifest()[monsterManifestKey(String(b?.monsterId ?? ''))])); };
   /** The foe whose model is on screen: until it is ready the previous one is hidden. */
@@ -1446,9 +1448,17 @@ export class GrindInfo {
   eventTone = battleEventTone;
   eventText(e: any) {
     const player = this.character.character()?.name ?? 'Character';
-    const monster = this.monster(this.battle.active()?.monsterId ?? '')?.name ?? 'Monster';
-    return battleEventText(e, e.actor === 'character' ? player : monster, e.target === 'character' ? player : monster,
+    const entry: any = this.battle.active();
+    const names = { character: player, monster: this.monster(entry?.monsterId ?? '')?.name ?? 'Monster', raid: entry && this.raider(entry)?.name };
+    return battleEventText(e, battleSideName(e.actor, names), battleSideName(e.target, names),
       (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')));
+  }
+  /** Second monster of a raid with its HP at this tick, or null when the main one fights alone. */
+  raider(entry: any) {
+    const header = entry.log?.header, id = header?.raidMonsterId, snapshot = header?.raidSnapshot;
+    if (!id || !snapshot) return null;
+    const hp = Number(this.lastEvent(entry)?.hpRemaining?.raid ?? snapshot.hp ?? 0), maxHp = Number(snapshot.maxHp ?? snapshot.hp ?? 0);
+    return { id: String(id), name: this.monster(id)?.name ?? String(id), level: Number(snapshot.level ?? 0), hp, maxHp, src: this.pictures.url(String(id)), stats: combatantStatRows(snapshot), drops: this.monsterDrops({ monsterId: id }) };
   }
   monsterDrops(entry: any) { return (this.monster(entry.monsterId)?.drops ?? []).map((drop: any) => ({ ...drop, name: this.catalog.itemName(drop.itemId), percent: Number(drop.chance) * 100 })); }
   sessionDrops() { return this.battle.sessionDrops() }
