@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { GambitService } = require('../dist/apps/api/src/modules/gambit/gambit.service');
 (async()=>{
  const persisted={id:'page',characterId:'hero',slotIndex:0,title:'Page 1',lines:[{action:'original'}]};
- const repo={find:async()=>{const stale=structuredClone(persisted);persisted.lines=[{action:'newly saved'}];return [stale]},save:async page=>Object.assign(persisted,page),update:async(criteria,patch)=>Object.assign(persisted,patch)};
+ const repo={find:async()=>{const stale=structuredClone(persisted);persisted.lines=[{action:'newly saved'}];return [stale]},save:async page=>Object.assign(persisted,page),update:async(criteria,patch)=>Object.assign(persisted,patch),query:async()=>[]};
  const service=new GambitService(repo,{}, {}, {});
  await service.getGambitPages('hero');
  assert.equal(persisted.lines[0].action,'newly saved','listing pages must not overwrite a concurrent save while renaming the starter page');

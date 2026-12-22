@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TournamentGambitPage } from '../../database/entities/tournament-gambit-page.entity';
 import { GambitService } from './gambit.service';
+import { ensureLineIds } from './gambit-line-ids';
 
 @Injectable()
 export class TournamentGambitService {
@@ -14,6 +15,13 @@ export class TournamentGambitService {
   async get(characterId: string): Promise<TournamentGambitPage> {
     const page = await this.pages.findOneBy({ characterId });
     if (!page) throw new NotFoundException('Tournament Gambit page not found');
+    if (Array.isArray(page.lines)) {
+      const { lines, changed } = ensureLineIds(page.lines);
+      if (changed) {
+        await GambitService.persistBackfilledIds(this.pages, 'tournament_gambit_pages', '"characterId"', page.characterId, page.lines, lines);
+        page.lines = lines;
+      }
+    }
     return page;
   }
 

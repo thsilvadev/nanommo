@@ -12,7 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { DataService } from '../data/data.service';
 import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tournament-bracket';
 import { drawTournament } from './tournament-draw';
-import { botGear, courtesyDiet, courtesyInventory, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
+import { botGear, courtesyDiet, courtesyInventory, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, lockGambitLines, withoutLineIds, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
 import { TournamentDiagnostics } from './tournament-diagnostics';
 import { publishedThrough, TOURNAMENT_LIVE_CHANNEL, TournamentLiveFeed } from './tournament-live';
@@ -145,7 +145,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         [rollTournamentMastery(this.data, botCategory, 10, `${seed}:${drawEntry.id}:${botCategory}`)];
       roster.push({ ...drawEntry, team: TOURNAMENT_COLORS[Math.floor(index / 5)], level: character?.level ?? 99,
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
-        gear, showcaseGear: gear.map(({ slot, itemId }) => ({ slot, itemId })), courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: page?.lines ?? fighterDefaultGambits(this.data, gear, mastery),
+        gear, showcaseGear: gear.map(({ slot, itemId }) => ({ slot, itemId })), courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: lockGambitLines(page?.lines, () => fighterDefaultGambits(this.data, gear, mastery)),
         onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery,
         selectedEmblem: character?.selectedEmblem ?? null,
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
@@ -229,16 +229,16 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           fighter.mastery = grindTournamentMastery(this.data, await this.proficiencies(manager, fighter.id));
           if (!fighter.configured) {
             fighter.gear = await this.equipped(manager, fighter.id);
-            const updatedDuringPreparation = page && JSON.stringify(page.lines) !== JSON.stringify(fighter.gambits);
+            const updatedDuringPreparation = page && JSON.stringify(withoutLineIds(page.lines)) !== JSON.stringify(withoutLineIds(fighter.gambits));
             if ((fighter.onlineAtDraw || updatedDuringPreparation) && page) {
-              fighter.gambits = page.lines;
+              fighter.gambits = lockGambitLines(page.lines, () => []);
             } else {
-              fighter.gambits = fighterDefaultGambits(this.data, fighter.gear, fighter.mastery);
+              fighter.gambits = lockGambitLines(null, () => fighterDefaultGambits(this.data, fighter.gear, fighter.mastery));
               fighter.courtesy = DEFAULT_COURTESY;
             }
           } else {
             fighter.gear = this.resolveGear(await this.gearOptions(manager, fighter.id), fighter.gear);
-            fighter.gambits = page?.lines ?? fighter.gambits;
+            fighter.gambits = lockGambitLines(page?.lines, () => fighter.gambits);
           }
         }
         fighter.actor = tournamentActor(this.data, fighter, `${cup.seed}:attr:${fighter.id}`);
@@ -454,7 +454,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       fighter.courtesy = courtesy;
       fighter.diet = diet;
       fighter.mastery = grindTournamentMastery(this.data, await this.proficiencies(manager, characterId));
-      fighter.gambits = page?.lines ?? fighterDefaultGambits(this.data, gear, fighter.mastery);
+      fighter.gambits = lockGambitLines(page?.lines, () => fighterDefaultGambits(this.data, gear, fighter.mastery));
       const alert = this.gambitAlert(fighter.gambits, gear, courtesy, fighter.mastery);
       if (body?.lock === true && alert) throw new BadRequestException('Gambit uses a skill or consumable unavailable to this build');
       fighter.locked = body?.lock === true;
