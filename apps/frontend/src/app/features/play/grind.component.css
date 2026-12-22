@@ -183,9 +183,8 @@ app-idle-chat.arena-chat {
   padding: 6px;
   margin-left: 30px;
   border: 1px solid transparent;
-  background: transparent;
-  opacity: .5;
 }
+.grind-mode-select .traveling-stance-anchor:not(.active) img { opacity: .5; }
 .grind-mode-select .traveling-stance-anchor img {
   display: block;
   width: 100%;
