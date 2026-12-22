@@ -1,5 +1,4 @@
 // Source contract: every item tooltip carries the illustration box (S3, cidades vivas §11).
-import characterPage from '../features/character/character-page.component.html?ngResource';
 import characterSummary from '../features/play/character-summary.html?ngResource';
 import grind from '../features/play/grind.component.html?ngResource';
 import grindInfo from '../features/play/grind-info.html?ngResource';
@@ -12,7 +11,7 @@ import vendorPanel from '../features/play/vendor-panel.html?ngResource';
 const NOT_ITEM = ['stance-tooltip', 'skill-tooltip', 'mastery-tooltip', 'profession-tooltip', 'combatant-details'];
 
 const SITES: Record<string, string> = {
-  characterPage, characterSummary, grind, grindInfo, inventoryGrid, market, vendorPanel,
+  characterSummary, grind, grindInfo, inventoryGrid, market, vendorPanel,
 };
 
 function itemTooltipClassLists(source: string): string[] {

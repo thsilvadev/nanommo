@@ -1,7 +1,7 @@
 import { Injectable, InjectionToken, Type, computed, inject, signal } from '@angular/core';
 
 /** The windows of the game shell. A new one: its id here and an entry in game-window-defs.ts. */
-export type GameWindowId = 'inventory';
+export type GameWindowId = 'inventory' | 'character' | 'mastery' | 'professions' | 'quests' | 'emblems';
 export interface WindowPoint { x: number; y: number }
 export interface GameWindowDef {
   id: GameWindowId;

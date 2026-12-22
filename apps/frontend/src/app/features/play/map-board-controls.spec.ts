@@ -14,16 +14,17 @@ import { GAME_WINDOWS, GameWindowsStore } from '../../core/game-windows.store';
 import { GAME_WINDOW_DEFS } from './windows/game-window-defs';
 
 describe('MapBoard controls and GM destination access', () => {
-  it('anchors the 80px toggle at the top right, the 40px bag beside it, and permits hidden destinations only in GM mode', () => {
+  it('anchors the 80px toggle at the top right, a column of 40px window buttons under it, and permits hidden destinations only in GM mode', () => {
     const enabled = signal(false);
     const maps = [
       { id: 'field', name: 'Field', type: 'grind', coordinates: { x: 0, y: 0 } },
       { id: 'far', name: 'Far field', type: 'grind', coordinates: { x: 6, y: 5 } },
     ];
+    const character = signal<any>({ id: 'gm', currentMapId: 'field', status: 'town', level: 1, discoveredMapIds: ['field'] });
     const post = jasmine.createSpy('post').and.returnValue(NEVER);
     TestBed.configureTestingModule({ imports: [MapBoard], providers: [
       { provide: ApiService, useValue: { get: (path: string) => of(path === '/maps' ? maps : []), post } },
-      { provide: CharacterStore, useValue: { character: signal({ id: 'gm', currentMapId: 'field', status: 'town', level: 1, discoveredMapIds: ['field'] }) } },
+      { provide: CharacterStore, useValue: { character } },
       { provide: BattleStore, useValue: { lastResolved: signal(null), active: signal(null), queue: signal([]), mapPresence: signal(null) } },
       { provide: PartyStore, useValue: { party: signal({ kind: 'manual', leaderCharacterId: 'other' }), battle: signal(null) } },
       { provide: TownStore, useValue: { isTown: () => false, selectedCharacter: signal(null) } },
@@ -50,9 +51,19 @@ describe('MapBoard controls and GM destination access', () => {
         expect(toggle.querySelector('button')!.getBoundingClientRect().width).toBe(80);
         const bag = viewport.querySelector('app-window-button button') as HTMLButtonElement, box = bag.getBoundingClientRect();
         expect([box.width, box.height]).toEqual([40, 40]);
-        expect(box.right).toBeLessThan(rect.left);
-        expect(rect.left - box.right).toBeLessThan(20);
-        expect(Math.abs((box.top + box.bottom) / 2 - (rect.top + rect.bottom) / 2)).toBeLessThan(1);
+        const column = Array.from(viewport.querySelectorAll('app-window-button button')).map((button) => button.getBoundingClientRect());
+        expect(column.length).toBe(6);
+        const two = window.innerHeight <= 710; // a low browser window: two columns, or they would run under the chat
+        for (const [i, b] of column.entries()) {
+          expect(b.top).withContext('button ' + i).toBeGreaterThan(i < (two ? 2 : 1) ? rect.bottom : column[i - (two ? 2 : 1)].bottom);
+          if (!two) expect(Math.abs((b.left + b.right) / 2 - (rect.left + rect.right) / 2)).toBeLessThan(1);
+        }
+        expect(column[5].bottom - bounds.top).toBeLessThan(two ? 260 : 410);
+        expect(viewport.querySelectorAll('app-window-button .dot').length).toBe(0);
+        character.update((c) => ({ ...c, unspentAttributePoints: 1 })); fixture.detectChanges();
+        expect(viewport.querySelectorAll('app-window-button .dot').length).toBe(1);
+        const dotted = viewport.querySelector('app-window-button:has(.dot) button') as HTMLButtonElement;
+        expect(dotted.getAttribute('aria-label')).toBe('Attributes (C). You have points to spend');
         expect(bag.title).toBe('Inventory (B)');
         expect(bag.getAttribute('aria-pressed')).toBe('true');
         bag.click(); fixture.detectChanges();

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9ae"/><stop offset="1" stop-color="#d99c6a"/></linearGradient>
+    <linearGradient id="tunic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4f2"/><stop offset="1" stop-color="#2f78b8"/></linearGradient>
+    <linearGradient id="up" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9f59a"/><stop offset="1" stop-color="#57b13c"/></linearGradient>
+  </defs>
+  <path d="M6 57 C6 41 14 34 27 34 C40 34 48 41 48 57 Z" fill="url(#tunic)" stroke="#14314d" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M19 35 L27 46 L35 35 Z" fill="#ffe7a3" stroke="#14314d" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="27" cy="20" r="13" fill="url(#skin)" stroke="#4a2a16" stroke-width="2.6"/>
+  <path d="M13 20 C12 9 19 4 28 4 C37 4 42 10 41 20 C37 18 35 15 34 12 C29 16 20 17 13 20 Z" fill="#8a5a2c" stroke="#4a2a16" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M48 27 L61 42 L53.5 42 L53.5 57 L42.5 57 L42.5 42 L35 42 Z" fill="url(#up)" stroke="#1f4a17" stroke-width="2.8" stroke-linejoin="round"/>
+</svg>

@@ -104,8 +104,9 @@ app-idle-chat.arena-chat {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 38%, #53415f 0%, #33283d 62%, #211a2a 100%);
-  box-shadow: 0 0 0 2px #8f7448, inset 0 1px 0 #ffecbe40, 0 3px 8px #0000008c;
+  /* Not the violet of the map and window buttons: these change what the character does. */
+  background: radial-gradient(circle at 50% 38%, #7c3a34 0%, #522220 62%, #331413 100%);
+  box-shadow: 0 0 0 2px #c08a6a, inset 0 1px 0 #ffecbe40, 0 3px 8px #0000008c;
 }
 .stance-disc img { width: 31px; height: 31px; }
 .stance-name {

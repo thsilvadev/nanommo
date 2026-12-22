@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#d9982f"/></linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b5a"/><stop offset="1" stop-color="#b8261a"/></linearGradient>
+  </defs>
+  <path d="M10 3 L25 3 L37 27 L25 32 Z" fill="url(#ribbon)" stroke="#4a120c" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M54 3 L39 3 L27 27 L39 32 Z" fill="url(#ribbon)" stroke="#4a120c" stroke-width="2.4" stroke-linejoin="round"/>
+  <circle cx="32" cy="42" r="18.5" fill="url(#gold)" stroke="#5a3a10" stroke-width="2.8"/>
+  <path d="M32 29.5 L35.7 37.4 L44.2 38.4 L37.9 44.3 L39.6 52.8 L32 48.6 L24.4 52.8 L26.1 44.3 L19.8 38.4 L28.3 37.4 Z" fill="#fffbe6" stroke="#8a5a14" stroke-width="2" stroke-linejoin="round"/>
+</svg>

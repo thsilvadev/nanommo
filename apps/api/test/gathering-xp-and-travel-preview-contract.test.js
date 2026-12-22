@@ -13,7 +13,7 @@ const dto = read('packages/shared/src/dto/index.ts');
 const models = read('apps/frontend/src/app/core/game.models.ts');
 const shared = read('packages/shared/src/world-activity.ts');
 const migration = read('apps/api/src/database/migrations/1799900000000-GatheringProgression.ts');
-const professions = read('apps/frontend/src/app/features/character/character-page.component.ts');
+const professions = read('apps/frontend/src/app/features/character/professions-window.component.ts');
 
 assert.match(board, /displayDestinationMapId\(\):string\|null/);
 assert.match(board, /intent\?\.destinationMapId/);
@@ -37,6 +37,6 @@ assert.ok(mapService.indexOf('await this.inventoryService.addItem(characterId, S
 assert.match(shared, /export function gatheringLevelForXp\(xpValue: number\)/);
 assert.match(shared, /Math\.floor\(xp \/ 100\) \+ 1/);
 assert.match(shared, /\(Math\.max\(1, Math\.floor\(Number\(gatheringLevel\) \|\| 1\)\) - 1\)/);
-assert.match(professions, /gatheringProgressForXp\(xp\)/);
+assert.match(professions, /gatheringProgressForXp\(Number\(c\.gatheringXp/);
 
 console.log('gathering-xp-and-travel-preview-contract: active route resilience, travel-only offset, XP awards, thresholds and duration formula passed');

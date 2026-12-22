@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="iron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6e0ea"/><stop offset="1" stop-color="#74859a"/></linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a765"/><stop offset="1" stop-color="#9c5f2a"/></linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset="1" stop-color="#d9a441"/></linearGradient>
+  </defs>
+  <g transform="rotate(-24 34 18)" stroke-linejoin="round">
+    <rect x="33" y="14" width="29" height="7" rx="3" fill="url(#wood)" stroke="#4a2a12" stroke-width="2.4"/>
+    <rect x="17" y="4" width="17" height="26" rx="3" fill="url(#head)" stroke="#5a3a10" stroke-width="2.6"/>
+  </g>
+  <path d="M3 37 L18 37 L18 34 L58 34 L58 41 C49 42 43 45 42 50 L48 54 L48 60 L15 60 L15 54 L22 50 C21 46 10 47 3 37 Z" fill="url(#iron)" stroke="#202a35" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M21 37.5 L54 37.5" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+</svg>
