@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.16",
+    "date": "2026-12-22T21:21:03.699Z",
+    "pr": 34,
+    "notes": {
+      "title": {
+        "pt": "Janelas, raids e ajustes de interface",
+        "en": "Windows, raids and interface fixes"
+      },
+      "body": {
+        "pt": "O inventário agora abre como uma janela com **B**, e as janelas podem ser arrastadas pela tela.\n\nA área do jogo ocupa o centro da tela, com chat e seletores sobre ela.\n\n- **Raids:** oito raids, cada uma em seu próprio mapa. Batalhas solo e em grupo agora permitem fugir e anunciam o raider.\n- Batalhas podem ter um segundo monstro, e o painel de inimigos e o Battle Log mostram os dois.\n- O ranking do torneio mostra linhas prata e bronze para o 2º e 3º lugar.\n\n**Corrigido:**\n- Só o indicador de Viagem aparece durante a viagem.\n- O ícone de Viagem e o título do chat ficam legíveis sobre o cenário.\n- Seletores, contagem de jogadores e a dica da primeira viagem cabem em telas pequenas.\n- O convite de grupo aparece acima das janelas.\n- O painel de venda rola até a taxa e o valor líquido.\n- O texto das cartas Gambit ficou mais natural.\n- A visão 3D reduz a resolução quando os quadros ficam lentos.",
+        "en": "Inventory now opens as a window with **B**, and windows can be dragged around the screen.\n\nThe game view fills the centre of the screen, with chat and selectors over it.\n\n- **Raids:** eight raids, each on its own map. Solo and party battles now let you flee and announce raiders.\n- Battles can show a second monster, and the enemy panel and Battle Log show both.\n- Tournament rankings show silver and bronze rows for 2nd and 3rd place.\n\n**Fixed:**\n- Only the Traveling indicator shows while traveling.\n- The Traveling icon and chat title are readable over the scenery.\n- Selectors, player count and the first-trip hint fit small screens.\n- The party invite appears above windows.\n- The sell panel scrolls to the fee and net value.\n- Gambit card text reads more naturally.\n- The 3D view lowers its resolution when frames slow down."
+      }
+    }
+  },
+  {
     "version": "0.3.15",
     "date": "2026-12-22T03:39:40.061Z",
     "pr": 33,
