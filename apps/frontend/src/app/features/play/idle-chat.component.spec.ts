@@ -206,4 +206,19 @@ describe('IdleChatComponent slash commands', () => {
     await chat.send();
     expect(socket.emit).toHaveBeenCalledWith('chat:send', { channel: 'global', message: 'hi' });
   });
+
+  it('counts what arrives while closed, not what is hidden or repeated, and forgets it once open', () => {
+    const fixture = TestBed.createComponent(IdleChatComponent), chat = fixture.componentInstance;
+    fixture.componentRef.setInput('collapsible', true); fixture.componentRef.setInput('open', false);
+    fixture.detectChanges();
+    chat.setMarketEnabled(false);
+    const row = (id: string, channel = 'global') => ({ id, channel, message: id, username: 'Ana', sentAt: new Date().toISOString() });
+    for (const message of [row('a'), row('a'), row('m', 'market'), row('b')]) events.get('chat:message')!.next(message);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.chat-unread').textContent).toBe('2 new');
+    fixture.nativeElement.querySelector('.chat-toggle').click(); fixture.detectChanges();
+    expect(chat.open()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.chat-unread')).toBeNull();
+    chat.setMarketEnabled(true);
+  });
 });

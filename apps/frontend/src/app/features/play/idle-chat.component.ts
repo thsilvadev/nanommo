@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { OnlineCountStore } from '../../core/online-count.store';
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, effect, inject, input, model, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { GameSocketService } from '../../core/game.socket.service';
@@ -11,6 +11,7 @@ import { TownStore } from '../../core/town.store';
 import { CatalogService } from '../../core/catalog.service';
 import { GmTeleportStore } from '../../core/gm-teleport.store';
 import { formatServerAnnounce } from '../../core/server-announce-text';
+import { isTypingTarget } from '../../shared/typing-target';
 
 type ChatRow = {
   id: string;
@@ -32,9 +33,27 @@ type ChatRow = {
   imports: [CommonModule],
   templateUrl: './idle-chat.component.html',
   styleUrl: './idle-chat.component.css',
+  styles: [`
+    .chat-toggle { align-self:center; flex:none; width:26px; height:18px; padding:0; background:#17110d; border:1px solid #c49a50; border-radius:3px; color:#ffd36a; font:10px/16px Arial; cursor:pointer; text-shadow:none; }
+    .chat-toggle:hover { background:#3a2815; }
+    .chat-toggle:focus-visible { outline:2px solid #ffd36a; outline-offset:1px; }
+    .chat-unread { color:#ffd36a; font:bold 11px Arial; letter-spacing:0; white-space:nowrap; }
+    .chat-history.chat-closed { display:none; }
+    /* The world map is bright: text alone would not read there. */
+    :host(.over-map) .idle-chat:not(:hover):not(:focus-within) { background:linear-gradient(90deg,#100d0bc4,#100d0ba0 55%,#100d0b38) border-box; }
+  `],
+  host: { '(document:keydown)': 'onKey($event)', '(document:pointerdown)': 'focusByPointer = true' },
 })
 export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('history') history?: ElementRef<HTMLDivElement>;
+  @ViewChild('field') field?: ElementRef<HTMLInputElement>;
+  /** Over the Play canvas the chat can be closed down to its title and message field. */
+  readonly collapsible = input(false);
+  readonly open = model(true);
+  readonly closed = computed(() => this.collapsible() && !this.open());
+  /** Messages that arrived while closed. */
+  readonly unread = signal(0);
+  protected focusByPointer = false;
   readonly messages = signal<ChatRow[]>([]);
   private readonly onlineCount = inject(OnlineCountStore);
   readonly connectedUsersOnline = this.onlineCount.count;
@@ -59,11 +78,27 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly notices = inject(ChatNoticeService);
   private readonly town = inject(TownStore);
   private readonly characters = inject(CharacterStore);
-  private readonly locale = inject(LocaleService);
+  protected readonly locale = inject(LocaleService);
   private readonly catalog = inject(CatalogService);
   private readonly gmTeleport = inject(GmTeleportStore);
 
-  constructor(private readonly api: ApiService, private readonly socket: GameSocketService) {}
+  constructor(private readonly api: ApiService, private readonly socket: GameSocketService) {
+    effect(() => { if (!this.closed()) { this.unread.set(0); this.scrollToBottom(); } }, { allowSignalWrites: true });
+  }
+
+  /** Over the canvas, Enter goes to the message field (letters are window keys) and Esc leaves it. */
+  protected onKey(event: KeyboardEvent): void {
+    if (event.key === 'Tab') this.focusByPointer = false;
+    const field = this.field?.nativeElement;
+    if (!field || !this.collapsible()) return;
+    if (event.key === 'Escape' && event.target === field) { field.blur(); return; }
+    if (event.key !== 'Enter' || event.repeat || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (isTypingTarget(event.target) || document.querySelector('[aria-modal="true"]')) return;
+    // A button reached with Tab keeps its Enter; one merely clicked before does not.
+    if (!this.focusByPointer && event.target instanceof Element && event.target.closest('button, a, [tabindex]')) return;
+    event.preventDefault();
+    field.focus();
+  }
 
   ngOnInit(): void {
     this.socket.connect();
@@ -163,7 +198,7 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     if (el) this.wasAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 8;
   }
 
-  onDraftInput(event: Event): void { this.draft.set((event.target as HTMLInputElement).value); }
+  onDraftInput(event: Event): void { this.draft.set((event.target as HTMLInputElement).value); this.open.set(true); }
 
   async send(): Promise<void> {
     const text = this.draft().trim();
@@ -254,7 +289,9 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!row || typeof row.message !== 'string' || !(['global', 'journal', 'crafts', 'market'] as string[]).includes(row.channel)) return;
     const follow = this.wasAtBottom;
     const isSystemError = row.channel === 'journal' && row.severity === 'error';
+    const known = this.messages().some(message => message.id === row.id);
     this.merge([row]);
+    if (this.closed() && !known && this.visibleMessages().some(message => message.id === row.id)) this.unread.update(count => count + 1);
     if (isSystemError) {
       // Important System errors must be visible even when the user had hidden System
       // or scrolled up; activate the channel and bring the newest message into view.

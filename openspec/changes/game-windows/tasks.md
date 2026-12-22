@@ -7,3 +7,4 @@
 - [x] 5. Cameras and world map framed above the chat.
 - [x] 6. Only Traveling selected during a trip; last mastery weapon remembered.
 - [x] 7. Item matrix in the real game, frame time, docs.
+- [x] 8. Feedback round: clouds around the map, stance medallions, Travel opens the map, chat closes, equipping in town updates the bag.

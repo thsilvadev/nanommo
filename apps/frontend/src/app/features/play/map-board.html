@@ -1,5 +1,5 @@
 <section class="panel map-panel">
-  <div #viewport class="viewport" [style.--canvas-bottom.px]="bottomInset()" role="application" aria-label="World map. Drag to explore and select a revealed location." (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel($event)" (lostpointercapture)="onPointerCancel($event)" (wheel)="onWheel($event)" (click)="onViewportClick($event)">
+  <div #viewport class="viewport" [class.map-showing]="viewMode()==='map'" [style.--canvas-bottom.px]="bottomInset()" role="application" aria-label="World map. Drag to explore and select a revealed location." (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel($event)" (lostpointercapture)="onPointerCancel($event)" (wheel)="onWheel($event)" (click)="onViewportClick($event)">
     <div class="map-head">
       <h1>{{mapName()}}</h1>
       <div class="map-meta">
@@ -27,8 +27,9 @@
     </div>
     <!-- Kept mounted in the town view (only hidden): recreating it re-requested and re-decoded the map art on every switch. -->
     <div #world class="world" [class.world--hidden]="viewMode()!=='map'" [attr.aria-hidden]="viewMode()!=='map' ? 'true' : null" [style.transform]="'translate3d('+(-cameraX()*zoom())+'px,'+(-cameraY()*zoom())+'px,0) scale('+zoom()+')'">
+      <div class="map-clouds"></div>
       <img class="world-art" [src]="mapArtUrl" alt="" draggable="false" decoding="async">
-      <ng-container *ngFor="let cell of cells; trackBy: trackCell">
+      <ng-container *ngFor="let cell of fogCells; trackBy: trackCell">
         <div class="fog-cell" *ngIf="!gmTeleport.enabled() && !isRevealed(cell.x,cell.y)" [style.left.px]="cell.col*153" [style.top.px]="cell.row*153" aria-hidden="true"></div>
       </ng-container>
       <svg *ngIf="destinationRoute().length>1" class="destination-route" viewBox="0 0 2295 1989" preserveAspectRatio="none" aria-hidden="true">
