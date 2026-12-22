@@ -1,3 +1,15 @@
+### Janelas do jogo, entrega 2: Atributos, Maestria, Profissões, Missões e Emblemas em janelas — 2026-12-22
+
+Branch `feat/game-windows-2`. Só frontend. **Sem migration, sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-22-game-windows-design.md` ("Delivery 2"); OpenSpec `openspec/changes/game-windows-2/`.
+
+- **Janelas:** Atributos com Stats (C), Maestria (S), Profissões (P), Missões (Q) e Emblemas (E), em todas as páginas do Play. A página Character virou só Gambits (`/play/gambits`); os links antigos abrem a janela certa.
+- **Rascunhos:** pontos escolhidos e não aplicados continuam lá ao fechar e reabrir a janela (`ProgressionStore`); trocar de personagem limpa.
+- **Botões:** coluna embaixo do mapa (duas colunas em tela baixa), com um ponto quando há pontos para gastar. Com a janela fechada, o ponto da Maestria pode atrasar até cerca de 1 minuto.
+- **Mochila:** abre também em Gambits, Battle Logs e nas outras páginas do Play; Market segue com a grade própria.
+- **Missões:** uma missão aceita com a janela aberta aparece sem reabrir. Os ids internos dos objetivos não aparecem mais.
+- **Posturas** em vermelho-vinho. Mensagem de fuga: "Trying to flee the battle and continue your journey…" / "Tentando fugir da batalha para seguir viagem…".
+- **Validação (2026-12-22):** jogo real (API e banco locais) em 1366×768 (pt) e 1920×1080 (en): janelas por tecla, rascunhos, aplicar pontos, dicas, equipar, desequipar e mover pela mochila em Gambits, links antigos, aceitar missão, viajar. `tsc` dos testes, build de produção e `openspec validate` passam; depois do build de produção só mudou a maiúscula inicial dos objetivos de missão (build de desenvolvimento passa). **Suíte do frontend interrompida em 1365 de 1546**, com as mesmas 13 falhas de antes; os 181 restantes não rodaram nessa passada. Testes de contrato da API que leem o frontend: 7 falham, iguais na develop. A mensagem de fuga só foi vista em teste, não no jogo.
+
 ### Play: ajustes depois da entrega 1 (nuvens no mapa, posturas, chat recolhível) — 2026-12-22
 
 Branch `fix/play-feedback`. **Sem migration, sem push nem deploy.** Spec: última seção de `docs/superpowers/specs/2026-12-22-game-windows-design.md`; OpenSpec `openspec/changes/game-windows/`.

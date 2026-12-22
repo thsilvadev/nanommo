@@ -34,29 +34,29 @@
 ### Task 1: `core/progression.store.ts`
 **Test:** `core/progression.store.spec.ts`
 **Produces:** `ProgressionStore` (root): `masteryRows: Signal<Record<string, MasteryRow>>`, `attributeDraft` and `masteryDraft` (writable signals), `ranks(category): Record<string, number>` (max of saved and draft), `masteryPoints(category): number`, `hasGambitDiscoveries`, `notices: Signal<Partial<Record<GameWindowId, boolean>>>`, `loadMastery(): Promise<void>`, `applyMasteryRow(row)`.
-- [ ] Tests: dots for unspent attribute points and mastery points; drafts and rows cleared when the character id changes, kept on a new snapshot of the same one; `ranks` never below saved; an older response never replaces a newer one; a failed read keeps the rows; after a battle it reads at once with the Mastery window open, at most once a minute with it closed.
-- [ ] Fail → implement → pass → commit.
+- [x] Tests: dots for unspent attribute points and mastery points; drafts and rows cleared when the character id changes, kept on a new snapshot of the same one; `ranks` never below saved; an older response never replaces a newer one; a failed read keeps the rows; after a battle it reads at once with the Mastery window open, at most once a minute with it closed.
+- [x] Fail → implement → pass → commit.
 
 ### Task 2: Attributes, Mastery and Emblems windows
 **Files:** `features/character/{attributes,mastery,emblems}-window.component.ts`. Move `elemental-resistances`, `mastery-progress`, `mastery-weapon-memory` specs to them.
-- [ ] Tests: a draft survives destroy and recreate; Apply sends it and clears it; a failed Apply keeps it and shows the error in that window only; the weapon memory specs as they are.
-- [ ] The attribute explanations use `TooltipPositionDirective` (the CSS one would be cut by the window).
+- [x] Tests: a draft survives destroy and recreate; Apply sends it and clears it; a failed Apply keeps it and shows the error in that window only; the weapon memory specs as they are.
+- [x] The attribute explanations use `TooltipPositionDirective` (the CSS one would be cut by the window).
 
 ### Task 3: Professions and Quests windows
 **Files:** `features/character/{professions,quests}-window.component.ts`.
-- [ ] Tests: both read on every open, and again (debounced) when the character's `stateVersion` changes; Turn in and Abandon; Portuguese names.
+- [x] Tests: both read on every open, and again (debounced) when the character's `stateVersion` changes; Turn in and Abandon; Portuguese names.
 
 ### Task 4: Registry, routes, navigation
 **Files:** `game-window-defs.ts`, `window-geometry.ts`, `app.routes.ts`, `features/character/character-link.guard.ts`, `play.component.{ts,html}`, `public/sw.js`, `styles.css`; delete `character-page.component.*`.
-- [ ] Tests: ids, keys and widths; every window on every `/play` page, the bag not on Market; first positions all differ and fit 1366×768; the guard's targets (none, `gambits`, unknown → `/play/gambits`; `character|mastery|professions|quests|emblems` → `/play/grind` and open).
-- [ ] The top tab reads "Gambits", with the discoveries dot only.
+- [x] Tests: ids, keys and widths; every window on every `/play` page, the bag not on Market; first positions all differ and fit 1366×768; the guard's targets (none, `gambits`, unknown → `/play/gambits`; `character|mastery|professions|quests|emblems` → `/play/grind` and open).
+- [x] The top tab reads "Gambits", with the discoveries dot only.
 
 ### Task 5: The column of buttons, stances, message
 **Files:** `map-board.{html,css}`, `window-button.component.ts`, `first-trip-hint.component.ts`, `grind.component.css`, `locale.service.ts`.
-- [ ] Tests: 40 px buttons under the 80 px one, in the registry's order, each centred; the dot; the stance colour differs from the window buttons; the new message, not lower-cased.
-- [ ] On low screens the column becomes two.
+- [x] Tests: 40 px buttons under the 80 px one, in the registry's order, each centred; the dot; the stance colour differs from the window buttons; the new message, not lower-cased.
+- [x] On low screens the column becomes two.
 
 ### Task 6: Verification and delivery
-- [ ] Named specs, the whole suite against the known failures, `tsc -p tsconfig.spec.json --noEmit`, production build, contract tests that read moved files.
-- [ ] The real game at 1366×768 and 1920×1080, en and pt: every window, the bag on other pages with its drags, both old links.
-- [ ] STATUS, ARCHITECTURE, ENGINEERING_NOTES, OpenSpec change; merge into local `develop`.
+- [x] Named specs, the whole suite against the known failures, `tsc -p tsconfig.spec.json --noEmit`, production build, contract tests that read moved files.
+- [x] The real game at 1366×768 and 1920×1080, en and pt: every window, the bag on other pages with its drags, both old links.
+- [x] STATUS, ARCHITECTURE, ENGINEERING_NOTES, OpenSpec change; merge into local `develop`.
