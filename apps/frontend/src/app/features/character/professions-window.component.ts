@@ -6,7 +6,7 @@ import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { TooltipPositionDirective } from '../play/tooltip-position.directive';
 import { ProfessionId, ProfessionTooltip, professionTooltip } from './profession-tooltip';
-import { reloadOnCharacterChange } from './reload-on-character-change';
+import { reloadOnChange } from './reload-on-change';
 
 const LEVEL_XP = [0, 20, 44, 78, 128, 328, 828, 1578];
 function levelThreshold(level: number): number {
@@ -64,7 +64,10 @@ export class ProfessionsWindowComponent {
     ].map((row) => ({ ...row, tooltip: this.tooltip(row.id, row.level) }));
   });
 
-  constructor() { void this.load(); reloadOnCharacterChange(() => void this.load()); }
+  constructor() {
+    void this.load();
+    reloadOnChange(() => [this.character.character()?.stateVersion], () => void this.load());
+  }
 
   private async load(): Promise<void> {
     const seq = ++this.readSeq;

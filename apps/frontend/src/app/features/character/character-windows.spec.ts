@@ -8,6 +8,7 @@ import { CombatActionsStore } from '../../core/combat-actions.store';
 import { BattleStore, CharacterStore, InventoryStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { ProgressionStore } from '../../core/progression.store';
+import { VendorStore } from '../../core/vendor.store';
 import { AttributesWindowComponent } from './attributes-window.component';
 import { EmblemsWindowComponent } from './emblems-window.component';
 import { MasteryWindowComponent } from './mastery-window.component';
@@ -22,7 +23,7 @@ const SKILLS = [
 const QUEST = { id: 'q1', title: 'Rats', description: 'Kill rats', giverNpcName: 'William', turnInNpcName: 'Loren', canTurnIn: true, objectives: [{ id: 'kill_rats', type: 'kill', progress: 2, required: 5 }], rewards: { gold: 10 } };
 
 describe('Character windows', () => {
-  let character: any, api: any, progression: ProgressionStore, locale: LocaleService;
+  let vendor: any, character: any, api: any, progression: ProgressionStore, locale: LocaleService;
   const opened: ComponentFixture<unknown>[] = [];
   const settle = async (f: ComponentFixture<unknown>) => { for (let i = 0; i < 4; i++) { f.detectChanges(); await Promise.resolve(); } f.detectChanges(); };
   const open = async <T>(type: Type<T>) => { const f = TestBed.createComponent(type); opened.push(f); await settle(f); return f; };
@@ -38,7 +39,9 @@ describe('Character windows', () => {
       '/quests': { active: [QUEST], completed: [] }, '/town/npcs/uncle_phillip/cooking': { progress: { level: 2, xp: 30 } },
     };
     api = { get: jasmine.createSpy('get').and.callFake((path: string) => of(answers[path])), post: jasmine.createSpy('post').and.callFake(() => of({})) };
+    vendor = { availableQuestNotifications: signal<any[]>([]), questInteraction: signal<any>(null), refreshAvailableQuestNotifications: jasmine.createSpy('available').and.resolveTo(), loadQuestStateOnly: jasmine.createSpy('dialogue').and.resolveTo() };
     TestBed.configureTestingModule({ providers: [
+      { provide: VendorStore, useValue: vendor },
       { provide: CharacterStore, useValue: character }, { provide: ApiService, useValue: api }, { provide: BattleStore, useValue: { lastResolved: signal(null) } },
       { provide: InventoryStore, useValue: { load: jasmine.createSpy('inventory').and.resolveTo() } },
       { provide: BrowserNotificationsService, useValue: { hasAcknowledged: () => true } },
@@ -144,6 +147,24 @@ describe('Character windows', () => {
         jasmine.clock().tick(1500);
         expect(reads('/quests')).withContext('not after closing').toBe(2);
       } finally { jasmine.clock().uninstall(); }
+    });
+
+    it('show a quest taken from an NPC while they are open', async () => {
+      const f = await open(QuestsWindowComponent);
+      jasmine.clock().install();
+      try {
+        vendor.availableQuestNotifications.set([]); f.detectChanges(); jasmine.clock().tick(1500);
+        expect(reads('/quests')).toBe(2);
+        vendor.questInteraction.set({ kind: 'active' }); f.detectChanges(); jasmine.clock().tick(1500);
+        expect(reads('/quests')).toBe(3);
+      } finally { jasmine.clock().uninstall(); }
+    });
+
+    it('tell the NPC panel when a quest is abandoned', async () => {
+      const f = await open(QuestsWindowComponent);
+      await click(f, el(f, '.abandon'));
+      expect(vendor.refreshAvailableQuestNotifications).toHaveBeenCalled();
+      expect(vendor.loadQuestStateOnly).toHaveBeenCalled();
     });
 
     it('turns a quest in and refreshes what it changed; the reason stays when it fails', async () => {

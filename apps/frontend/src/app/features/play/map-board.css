@@ -141,7 +141,7 @@
   pointer-events: none;
 }
 .map-messages p { margin: 0; padding: 4px 12px; background: #17100ce6; border: 1px solid #5d4427; font: 20px Arial; color: #eda996; text-align: center; }
-.map-messages .map-feedback { color: #d8b878; text-transform: lowercase; }
+.map-messages .map-feedback { color: #d8b878; }
 .map-messages .flee-success { color: #c7b276; }
 @media (max-width: 899px) {
   .panel {
@@ -161,11 +161,11 @@
 .map-tooltip-content {
   display: none;
 }
-/* Below the row of buttons (18px + 80px). */
+/* Left of the map button. */
 .map-meta {
   position: absolute;
-  top: 106px;
-  right: 18px;
+  top: 24px;
+  right: 112px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -173,6 +173,8 @@
   text-align: right;
   pointer-events: none;
 }
+/* Below the map's name when both do not fit side by side. */
+@media (max-width: 1340px) { .map-meta { top: 62px; } }
 .activity-gauge {
   position: relative;
   width: 220px;
@@ -328,7 +330,12 @@
 }
 
 /* Town scene (map | house toggle). The scene fills the viewport under the map head. */
-.map-buttons { position: absolute; right: 18px; top: 18px; z-index: 6; display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; }
+.map-buttons { position: absolute; right: 18px; top: 18px; z-index: 6; display: grid; justify-items: center; gap: 10px; }
+/* A low browser window: two by two, or the last ones would run under the chat. */
+@media (max-height: 710px) {
+  .map-buttons { grid-template-columns: 40px 40px; justify-content: center; }
+  .map-buttons > :not(app-window-button) { grid-column: 1 / -1; }
+}
 .town-scene-area { position: absolute; inset: 0; z-index: 1; cursor: default; }
 .town-scene-area--hidden { visibility: hidden; pointer-events: none; }
 

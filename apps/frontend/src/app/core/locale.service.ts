@@ -13,7 +13,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "DEX increases Accuracy and Cast Time Reduction.": "DES aumenta a precisão e reduz o tempo de conjuração.", "VIT increases Max HP and HP Regen.": "VIT aumenta o HP máximo e a regeneração de HP.",
     "INT increases Max SP, SP Regen and Magic ATK.": "INT aumenta o SP máximo, a regeneração de SP e o ataque mágico.", "LUK increases Critical Chance.": "SOR aumenta a chance de crítico.",
     "HP Regen": "Regeneração de HP", "SP Regen": "Regeneração de SP", "Critical": "Crítico",
-    "New Gambit options": "Novas opções de Gambit",
+    "You have points to spend": "Você tem pontos para gastar", "New Gambit options": "Novas opções de Gambit",
     "No active quests.": "Nenhuma missão ativa.", "Given by {name}": "Você recebeu de {name}", "Turn in to {name}": "Entregue para {name}",
     "Could not load the quests.": "Não foi possível carregar as missões.", "Could not turn in the quest.": "Não foi possível entregar a missão.", "Could not abandon the quest.": "Não foi possível abandonar a missão.",
     // GM admin panel (/admin)

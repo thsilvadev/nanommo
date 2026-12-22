@@ -16,8 +16,8 @@ export const GAME_WINDOW_DEFS: readonly GameWindowDef[] = [
     id: 'inventory', title: 'Inventory', key: 'b', icon: '/assets/ui/bag.svg', width: 260, openByDefault: true, keepMounted: true,
     // Market still embeds its own grid, and two of them (one fixed drop-list id) would break drops.
     availableOn: (path) => path.startsWith('/play/') && path !== '/play/market',
-    // Left of the buttons, under the activity gauge and "Players in map".
-    defaultPosition: (canvas, width) => ({ x: canvas.right - width - BUTTONS_WIDTH, y: canvas.top + 90 }),
+    // Left of the buttons, under "Players in map" and the first-trip hint.
+    defaultPosition: (canvas, width) => ({ x: canvas.right - width - BUTTONS_WIDTH, y: canvas.top + 116 }),
     load: () => import('./inventory-window.component').then((m) => m.InventoryWindowComponent),
   },
   {

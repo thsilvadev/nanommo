@@ -3,7 +3,8 @@ import { ApiService } from '../../core/api.service';
 import { CatalogService } from '../../core/catalog.service';
 import { CharacterStore, InventoryStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
-import { reloadOnCharacterChange } from './reload-on-character-change';
+import { VendorStore } from '../../core/vendor.store';
+import { reloadOnChange } from './reload-on-change';
 
 const PROFESSIONS: Record<string, string> = { gathering: 'Gathering', cooking: 'Cooking', alchemy: 'Alchemy' };
 
@@ -61,12 +62,17 @@ export class QuestsWindowComponent {
   private readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
   private readonly inventory = inject(InventoryStore);
+  private readonly vendor = inject(VendorStore);
   protected readonly state = signal<{ active?: any[]; completed?: any[] } | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   private readSeq = 0;
 
-  constructor() { void this.load(); reloadOnCharacterChange(() => void this.load()); }
+  constructor() {
+    void this.load();
+    // Battles and crafts change the character; taking or advancing a quest at an NPC changes only the NPC panel.
+    reloadOnChange(() => [this.character.character()?.stateVersion, this.vendor.availableQuestNotifications(), this.vendor.questInteraction()], () => void this.load());
+  }
 
   private async load(): Promise<void> {
     const seq = ++this.readSeq;
@@ -79,7 +85,7 @@ export class QuestsWindowComponent {
     this.saving.set(true); this.error.set(null);
     try {
       await this.api.post(`/quests/${quest.id}/${action}`, {}).toPromise();
-      await Promise.all([this.load(), ...(action === 'turn-in' ? [this.inventory.load(), this.character.load()] : [])]);
+      await Promise.all([this.load(), this.vendor.refreshAvailableQuestNotifications(), this.vendor.loadQuestStateOnly(), ...(action === 'turn-in' ? [this.inventory.load(), this.character.load()] : [])]);
     } catch (e: any) { this.error.set(this.locale.t(e?.error?.message ?? (action === 'turn-in' ? 'Could not turn in the quest.' : 'Could not abandon the quest.'))); }
     finally { this.saving.set(false); }
   }
@@ -87,8 +93,9 @@ export class QuestsWindowComponent {
   protected person(text: string, quest: any, field: string): string { return this.locale.t(text).replace('{name}', this.locale.localized(quest, field, quest[field])); }
   protected deadline(value: unknown): string { const at = Date.parse(String(value ?? '')); return Number.isFinite(at) ? new Date(at).toLocaleString(this.locale.locale()) : ''; }
   protected objectiveLabel(objective: any): string {
-    const description = objective.description || objective.descriptionLocales
+    const text: string = objective.description || objective.descriptionLocales
       ? this.locale.localized(objective, 'description', objective.description) : this.locale.t(String(objective.type ?? 'objective').replace(/_/g, ' '));
+    const description = text.charAt(0).toUpperCase() + text.slice(1);
     if (objective.type === 'deliver_items') return `${description}: ${(objective.items ?? []).map((item: any) => `${item.owned}/${item.quantity} ${this.catalog.itemName(item.itemId)}`).join(', ')}`;
     if (objective.type === 'monster_drop' && objective.ownedItems !== undefined) return `${description}: ${objective.ownedItems}/${objective.requiredItems}`;
     return `${description}: ${objective.progress}/${objective.required}`;
