@@ -402,6 +402,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const battle = this.arena.battle;
     this.playback = new TournamentPlayback(battle.startAtMs, battle.endAtMs, battle.tickMs);
     this.playback.receive(match.tick, match.events, Date.parse(this.state.now), this.pollTiming.sentAt, this.pollTiming.receivedAt);
+    // The arena may be made when the catalogue lands, after the view: the viewer's own fighter applies here too.
+    this.applyOwn(match);
     this.audio.setTournamentEffectsActive(true);
   }
 

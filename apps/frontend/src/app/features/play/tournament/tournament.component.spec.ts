@@ -12,6 +12,7 @@ import { tournamentArena } from './tournament-arena';
 import { TournamentComponent } from './tournament.component';
 import { TournamentMusicService } from './tournament-music.service';
 import { TournamentPlayback } from './tournament-playback';
+import { GambitCardsStore } from '../arena/gambit-cards/gambit-cards.store';
 
 describe('TournamentComponent with the tab hidden', () => {
   let hidden = false;
@@ -302,6 +303,97 @@ describe('TournamentComponent with the tab hidden', () => {
     component.toggleWagers();
     component.foldForNextMatch();
     expect(component.wagersOpen).toBeFalse();
+    component.ngOnDestroy();
+  });
+});
+
+describe('TournamentComponent: the viewer\'s own gambit cards', () => {
+  let ownFeed: Subject<unknown>;
+  let liveFeed: Subject<unknown>;
+  let cards: { setTournament: jasmine.Spy };
+  let view: any;
+  const start = Date.now() - 4_000;
+  const actor = (id: string, team: 'a' | 'b') => ({ id, team, name: id, position: { row: 1, column: team === 'a' ? 1 : 4 }, hp: 100, maxHp: 100, sp: 10, maxSp: 10 });
+  const attack = (tick: number, actorId: string, payload: Record<string, unknown> = {}) => ({ tick, actorId, targetIds: [], action: 'attack', payload: { damage: 5, ...payload } });
+  const lines = [{ id: 'L1', priority: 1, enabled: true, conditions: [], action: { id: 'attack', params: {} } }];
+
+  beforeEach(() => {
+    ownFeed = new Subject();
+    liveFeed = new Subject();
+    cards = jasmine.createSpyObj('cards', ['setTournament']);
+    view = {
+      id: 't1', enabled: true, phase: 'running', now: new Date().toISOString(), roster: [], balance: 0,
+      match: {
+        id: 'm1', phase: 'playing', sideA: 'red', sideB: 'blue', startedAt: new Date(start).toISOString(), deadline: new Date(start + 300_000).toISOString(),
+        tickDurationMs: 500, tick: 4, actors: [actor('me', 'a'), actor('foe', 'b')],
+        events: [attack(2, 'me'), attack(2, 'foe')],
+        own: { actorId: 'me', lines, decisions: [{ tick: 2, action: 'attack', gambitLineId: 'L1' }] },
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ApiService, useValue: { get: () => of(view) } },
+        { provide: BrowserNotificationsService, useValue: { syncExistingSubscription: () => Promise.resolve() } },
+        // The catalogue lands after the first view (the usual order on a cold load): the arena is made then.
+        { provide: CatalogService, useValue: { load: () => new Promise((resolve) => setTimeout(resolve, 5)), item: () => undefined } },
+        { provide: CharacterStore, useValue: { character: () => null, applyPatch: () => {} } },
+        { provide: BattleStore, useValue: { observeSessionLoot: () => ({ unsubscribe() {} }) } },
+        { provide: GameSocketService, useValue: {
+          connected: false, connect: () => undefined, emit: () => Promise.resolve({ ok: true }), onConnectionState: () => new Subject(),
+          on: (event: string) => event === 'tournament:own-decisions' ? ownFeed : event === 'tournament:live' ? liveFeed : new Subject(),
+        } },
+        { provide: GameAudioService, useValue: jasmine.createSpyObj('audio', ['setTournamentEffectsActive', 'playTournamentEvent', 'startCrowd', 'stopCrowd', 'playCrowd', 'setBombFuses']) },
+        { provide: LoginMusicService, useValue: { fadeOut: () => Promise.resolve() } },
+        { provide: GambitCardsStore, useValue: cards },
+      ],
+    });
+    TestBed.overrideComponent(TournamentComponent, {
+      set: {
+        template: '', imports: [],
+        providers: [
+          { provide: TournamentMusicService, useValue: jasmine.createSpyObj('music', ['setScene']) },
+          { provide: NowPlayingService, useValue: jasmine.createSpyObj('nowPlaying', ['start', 'stop']) },
+        ],
+      },
+    });
+  });
+
+  async function open(): Promise<TournamentComponent> {
+    const component = TestBed.createComponent(TournamentComponent).componentInstance;
+    component.ngOnInit();
+    await component.refresh();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return component;
+  }
+
+  it('hands the store the viewer\'s locked lines, marks their fighter and lights their own events only', async () => {
+    const component = await open();
+    expect(cards.setTournament).toHaveBeenCalledWith({ actorId: 'me', lines });
+    expect(component.arena!.battle.selfId).toBe('me');
+    const events = (component as any).playback.events;
+    expect(events[0].payload.gambitLineId).toBe('L1');
+    expect('gambitLineId' in events[1].payload).toBeFalse();
+
+    // A live slice, then its own decisions (either order works): merged by tick and action.
+    liveFeed.next({ kind: 'events', matchId: 'm1', from: 4, through: 6, events: [attack(6, 'me'), attack(6, 'foe')] });
+    ownFeed.next({ kind: 'own_decisions', matchId: 'm1', characterId: 'me', from: 4, through: 6, decisions: [{ tick: 6, action: 'attack', gambitLineId: 'L1' }] });
+    const merged = (component as any).playback.events;
+    expect(merged.find((e: any) => e.tick === 6 && e.actorId === 'me').payload.gambitLineId).toBe('L1');
+    expect('gambitLineId' in merged.find((e: any) => e.tick === 6 && e.actorId === 'foe').payload).toBeFalse();
+
+    // Another character's decisions never land.
+    ownFeed.next({ kind: 'own_decisions', matchId: 'm1', characterId: 'foe', from: 6, through: 8, decisions: [{ tick: 6, action: 'attack', gambitLineId: 'X' }] });
+    expect('gambitLineId' in (component as any).playback.events.find((e: any) => e.tick === 6 && e.actorId === 'foe').payload).toBeFalse();
+
+    component.ngOnDestroy();
+    expect(cards.setTournament).toHaveBeenCalledWith(null);
+  });
+
+  it('a viewer who does not fight in the match gets no cards', async () => {
+    delete view.match.own;
+    const component = await open();
+    expect(cards.setTournament).not.toHaveBeenCalled();
+    expect(component.arena!.battle.selfId).toBe('');
     component.ngOnDestroy();
   });
 });
