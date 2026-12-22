@@ -23,32 +23,28 @@ app-idle-chat.arena-chat {
   top: 62px;
   left: 14px;
   z-index: 1;
-  width: min(331px, 36%);
+  width: min(230px, 36%);
   pointer-events: none;
 }
 /* Texts and gaps too: an item let go on them must not land on "the ground". */
 .active-gambit, .grind-mode-select, .stance-owner { pointer-events: auto; }
 .active-gambit {
   display: grid;
-  grid-template-columns: 1fr;
-  align-content: center;
+  grid-template-columns: 200px auto;
+  align-items: center;
   gap: 5px;
-  padding: 0;
 }
-.active-gambit-title {
-  color: #e3c58b;
-  font: 18px Arial;
-  letter-spacing: 1.5px;
-  text-shadow: 0 1px 2px #000, 0 0 5px #000;
-}
+.active-gambit small { grid-column: 1 / -1; }
 .active-gambit select {
   width: 100%;
   box-sizing: border-box;
   background: #100c09d9;
   border: 1px solid #6b5030;
   color: #dfcfb3;
-  padding: 6px 8px;
-  font: 20px Arial;
+  height: 32px;
+  padding: 4px 6px;
+  font: 15px Arial;
+  text-overflow: ellipsis;
   outline: none;
 }
 .active-gambit select:focus {
@@ -76,63 +72,73 @@ app-idle-chat.arena-chat {
   padding: 12px 0 0;
   overflow: hidden;
 }
+/* As wide as the select above. Solid medallions, never dimmed: they must read over any scenery. */
 .grind-mode-select {
   display: flex;
-  width: fit-content;
-  align-items: center;
-  gap: 12px;
-  margin: 8px 0;
+  width: 200px;
+  gap: 18px;
+  margin: 10px 0 8px;
 }
-.grind-mode-select button {
-  width: 48px;
-  height: 48px;
-  padding: 6px;
-  border: 1px solid transparent;
-  background: transparent;
+.stance-tooltip-anchor {
+  position: relative;
+  flex: none;
+  width: 44px;
+  outline: none;
+}
+.stance {
   display: grid;
-  place-items: center;
+  grid-template-columns: 44px; /* a longer name sticks out evenly */
+  justify-items: center;
+  gap: 6px;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f3e6c8;
   cursor: pointer;
-  opacity: 0.5;
 }
-.grind-mode-select button img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  /* filter: brightness(0) invert(1) sepia(0.2) saturate(0.7); */
-}
-.grind-mode-select button:hover {
-  opacity: 0.8;
-}
-.grind-mode-select button.active {
-  opacity: 1;
-  border-color: #c49a50;
-  background: #2a1b0f;
-  box-shadow: 0 0 10px #c49a5038;
-}
-
-.grind-mode-select .traveling-stance {
-  width: 48px;
-  height: 48px;
-  box-sizing: border-box;
-  padding: 6px;
-  border: 1px solid transparent;
-  background: transparent;
+.stance:disabled { cursor: default; }
+.stance-disc {
   display: grid;
   place-items: center;
-  opacity: .5;
-  margin-left: 30px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #53415f 0%, #33283d 62%, #211a2a 100%);
+  box-shadow: 0 0 0 2px #8f7448, inset 0 1px 0 #ffecbe40, 0 3px 8px #0000008c;
 }
-.grind-mode-select .traveling-stance img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.stance-disc img { width: 31px; height: 31px; }
+.stance-name {
+  font: bold 12px Arial;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px #000, 0 0 5px #000;
 }
-.grind-mode-select .traveling-stance.active {
-  opacity: 1;
-  border-color: #5098c4;
-  background: #254261;
-  box-shadow: 0 0 10px #c49a5038;
+.stance:hover:enabled .stance-disc { box-shadow: 0 0 0 2px #e8b955, inset 0 1px 0 #ffecbe60, 0 4px 10px #000000a0; }
+.stance.active .stance-disc,
+.stance.active:hover .stance-disc {
+  background: radial-gradient(circle at 50% 38%, #b9802f 0%, #74490f 65%, #432a08 100%);
+  box-shadow: 0 0 0 3px #ffd36a, 0 0 14px #ffc34d;
 }
+.stance.active { color: #ffd36a; }
+.stance:focus-visible { outline: none; }
+.stance:focus-visible .stance-disc,
+.stance-tooltip-anchor:focus-visible .stance-disc { outline: 2px solid #fff; outline-offset: 3px; }
+.traveling-stance-anchor { margin-left: auto; }
+.traveling-stance-anchor::before {
+  content: "";
+  position: absolute;
+  left: -26px;
+  top: 4px;
+  height: 36px;
+  border-left: 2px solid #f0d9a0;
+  box-shadow: 0 0 4px #000;
+}
+.traveling-stance.active .stance-disc,
+.traveling-stance.active:hover .stance-disc {
+  background: radial-gradient(circle at 50% 38%, #3f86bd 0%, #235078 65%, #142f49 100%);
+  box-shadow: 0 0 0 3px #8fd0ff, 0 0 14px #5fb4f0;
+}
+.traveling-stance.active { color: #a9dcff; }
 
 @media (max-width: 899px) {
   .grind-page {
@@ -156,47 +162,6 @@ app-idle-chat.arena-chat {
   .grind-map .panel {
     height: auto;
   }
-}
-.grind-mode-select button:disabled { cursor: default; opacity: .4; }
-.traveling-stance { width: 48px; height: 48px; padding: 6px; box-sizing: border-box; display: grid; place-items: center; opacity: .9; border: 1px solid #436a91; background: #10263a; }
-.traveling-stance img { display: block; width: 100%; height: 100%; object-fit: contain; }
-
-/* Stance tooltips are portaled to document.body by TooltipPositionDirective,
-   so they remain visible above the canvas and its overflow. */
-.grind-mode-select .stance-tooltip-anchor {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  align-items: center;
-  justify-content: center;
-  outline: none;
-  /* A dark disc, so the icons read over any scenery. */
-  background: radial-gradient(circle, #0d0907cc 55%, #0d090700 72%);
-}
-.grind-mode-select .stance-tooltip-anchor:focus-visible {
-  border-radius: 3px;
-  box-shadow: 0 0 0 2px #c49a50;
-}
-.grind-mode-select .traveling-stance-anchor {
-  box-sizing: border-box;
-  padding: 6px;
-  margin-left: 30px;
-  border: 1px solid transparent;
-}
-.grind-mode-select .traveling-stance-anchor:not(.active) img { opacity: .5; }
-.grind-mode-select .traveling-stance-anchor img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.grind-mode-select .traveling-stance-anchor.active {
-  opacity: 1;
-  border-color: #5098c4;
-  background: #254261;
-  box-shadow: 0 0 10px #c49a5038;
 }
 /* Dropping an inventory stack here ("the ground") asks to destroy it. */
 .grind-map.discard-drop-target {

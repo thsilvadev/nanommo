@@ -125,6 +125,9 @@ Each delivery gets its own plan and is merged into local `develop`, never pushed
 
 ## Delivery 2
 
+Status: delivery 1 and its feedback round were tried and approved by the user on 2026-12-22, so this can start.
+Code state, traps and open points: `docs/superpowers/plans/2026-12-22-game-windows-delivery-2-handoff.md`.
+
 - Windows: Attributes + Stats (**C**), Mastery (**S**), Professions (**P**), Quests (**Q**), Emblems (**E**),
   each with a 40 px button in the top-right row. The buttons exist only on Play; the keys work on every `/play`
   page where the window is available.
@@ -162,3 +165,16 @@ Each delivery gets its own plan and is merged into local `develop`, never pushed
 
 File layout, icon art, exact spacing and shadows, how the dialogs are moved out of the window, how the camera
 shift is eased when the view changes.
+
+## Feedback round after delivery 1 (approved by the user 2026-12-22)
+
+- **World map:** clouds on all four sides of the art, and room to drag past its edges, so any place (Caelum sits in
+  the corner) can be brought clear of the selectors, the buttons and the chat. No black band.
+- **Selectors:** the gambit select is 200 px wide and its caption goes away. The stances become solid round
+  medallions, like the bag and map buttons, with their name below, light icons and never dimmed; the chosen one is
+  gold. Rejected: one bar with three segments (wider, and unlike the other buttons).
+- **Travel** is not a stance: it stands apart behind a line, glows blue on a trip, and a click on it opens the world
+  map. Its tooltip begins with "Click on a region on the map to travel to it."
+- **Chat:** ▼/▲ to the left of its title. Closed, the title, the count of new messages and the message field stay,
+  and the scene is centred again in the larger area. Writing opens it; Enter anywhere goes to the field, Esc leaves
+  it. Other keys do not, since letters are window keys. Remembered per browser. Not in the tournament.

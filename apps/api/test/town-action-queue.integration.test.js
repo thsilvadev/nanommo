@@ -42,19 +42,26 @@ async function command(kind, payload) {
 (async () => {
   await db.initialize();
   await db.synchronize(true);
+  await db.query(`ALTER TABLE users ALTER COLUMN role SET DEFAULT 'player'`); // set by its migration, not by the entity
   await db.query('DROP FUNCTION IF EXISTS check_party_deadline_at_commit()');
   const runner = db.createQueryRunner();
   try { await new PartyDeadlineGuard1800600000000().up(runner); } finally { await runner.release(); }
   const user = await db.getRepository(entities.User).save({ email: 'town-actions@test.invalid', emailVerified: true, provider: 'local' });
   hero = await db.getRepository(entities.Character).save({ userId: user.id, name: 'TownActions', hpCurrent: 100, spCurrent: 50, lastSeenAt: new Date(), currentMapId: 'map_town', status: 'town', unspentAttributePoints: 5 });
   const source = await db.getRepository(entities.InventoryItem).save({ characterId: hero.id, itemId: item.id, quantity: 1, location: 'inventory', slotIndex: 0, instanceData: { refinement: 2 } });
+  // The browser drops any answer whose version did not rise, and would keep drawing the old bag.
+  const version = async () => (await db.getRepository(entities.Character).findOneBy({ id: hero.id })).stateVersion;
+  let seen = await version();
+  const assertNewer = async what => { const now = await version(); assert.ok(now > seen, `${what} must raise stateVersion (${seen} -> ${now})`); seen = now; };
   await reserve('old_field', new Date(Date.now() - 60000));
   const equip = await command('equip', { slot: 'head', itemId: item.id, inventoryItemId: source.id });
   assert.equal(equip.status, 'applied', 'equipment must apply in town despite the overdue search left by travel');
+  await assertNewer('equip');
   assert.equal((await db.getRepository(entities.EquippedItem).findOneBy({ characterId: hero.id, slot: 'head' })).itemId, item.id);
   assert.equal(await db.getRepository(entities.InventoryItem).countBy({ id: source.id }), 0);
   assert.equal((await db.query('SELECT status FROM encounter_clocks WHERE "ownerId"=$1', [hero.id]))[0].status, 'cancelled');
   assert.equal((await command('unequip', { slot: 'head' })).status, 'applied');
+  await assertNewer('unequip');
   assert.equal(await db.getRepository(entities.EquippedItem).countBy({ characterId: hero.id }), 0);
   assert.deepEqual((await db.getRepository(entities.InventoryItem).findOneBy({ characterId: hero.id })).instanceData, { refinement: 2 });
 

@@ -45,3 +45,27 @@ The Mastery tab SHALL open on the weapon type that character last selected in th
 #### Scenario: Another character
 - WHEN a player selects Bow and then opens Mastery with another character
 - THEN the other character's own last weapon is shown.
+
+### Requirement: Clouds around the world map
+
+The world map SHALL be draggable past each edge of its art, into clouds, far enough to bring any place clear of the selectors, the buttons and the chat. No bare background SHALL show.
+
+#### Scenario: Caelum, in the corner
+- WHEN the player drags the map to its top-left end
+- THEN Caelum is right of and below the selectors, with clouds around it.
+
+### Requirement: Stance and travel buttons
+
+The stances SHALL be shown at full strength over any scenery, each with its name, the chosen one in gold. Travel SHALL stand apart from them, be blue during a trip, and open the world map when clicked; its tooltip SHALL begin by saying to click a region on the map.
+
+#### Scenario: Travel in the arena
+- WHEN the player clicks Travel in the arena or in town
+- THEN the world map is shown.
+
+### Requirement: Chat that closes
+
+On Play, a button by its title SHALL close the chat down to its title, the number of messages that arrived since, and the message field, and give the room to the scene. Writing in the field SHALL open it. Enter outside any field, dialog or keyboard-focused button SHALL focus the field, and Escape SHALL leave it. The choice SHALL be remembered in the browser. The tournament chat does not change.
+
+#### Scenario: Writing while closed
+- WHEN the chat is closed and the player presses Enter and writes
+- THEN the chat opens and keeps the text and the focus.
