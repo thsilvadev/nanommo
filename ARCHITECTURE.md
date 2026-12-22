@@ -1,3 +1,10 @@
+## Raids solo: segundo monstro no caminho solo, rotulado `raid` no log — 2026-12-22
+
+- **Contexto:** raids só existiam em party; a batalha solo nascia com um monstro e todo leitor do log (painel, status, animação, recompensa) assume um só.
+- **Decisão:** `simulateBattleV2Solo` aceita `raidMonsterDefinition`. O log legado chama o segundo monstro de `'raid'` (não `'monster'`) e ganha `header.raidMonsterId/raidSnapshot`, `hpRemaining.raid` e `checkpoint.foes`, só quando ele existe. O sorteio (`rollRaidMonsterId`, o mesmo da party) usa semente própria e o resultado fica no `roster` de `encounter_clocks`. As regras de esquiva e fuga contra vários ficam em `modules/battle/raid.ts`.
+- **Por quê:** quem lê `'monster'` continua vendo só o principal, sem mudança; lutas sem raid ficam idênticas. Alternativa rejeitada: rodar a raid solo como party de um, que trocaria de sistema de fila no meio do progresso offline.
+- **Custo:** todo leitor que quer "qualquer inimigo" precisa aceitar `'raid'` também; um job Bull extra (`idle-journal-raid`) por raid gerada.
+
 ## Gambit Cards: ids estáveis de linha, `gambitLineId` no log e corte por espectador — 2026-12-21
 
 - **Contexto:** as cartas de gambit sobre a arena precisam acender **a linha que realmente disparou** em cada decisão do personagem do jogador, sem que ninguém veja o gambit de outra pessoa. O log de batalha não dizia qual linha disparou, e as linhas não tinham identidade (só `priority`, que muda ao reordenar).
