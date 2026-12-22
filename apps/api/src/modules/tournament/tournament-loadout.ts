@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { ensureLineIds } from '../gambit/gambit-line-ids';
 import { BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { reservedAttributePoints, tournamentAttributes, TournamentAttributes } from './tournament-attributes';
@@ -63,6 +64,16 @@ export function defaultTournamentGambits(category: string | undefined, ranks: Re
   return lines.map((line, index) => ({ priority: index + 1, ...line, enabled: true }));
 }
 export const DEFAULT_TOURNAMENT_GAMBITS = defaultTournamentGambits(undefined, {});
+
+/** The lines a fighter locks with: its page, or the fallback, always carrying stable line ids. */
+export function lockGambitLines(pageLines: any[] | null | undefined, fallback: () => any[]): any[] {
+  return ensureLineIds(pageLines ?? fallback()).lines;
+}
+
+/** Lines minus their ids, to compare content when ids are freshly generated. */
+export function withoutLineIds(lines: any[]): any[] {
+  return (lines ?? []).map(({ id: _id, ...rest }: any) => rest);
+}
 
 /** The default page for a fighter: its main-hand weapon's category and that category's rolled Mastery. */
 export function fighterDefaultGambits(data: DataService, gear: TournamentGear[], mastery: TournamentMastery[]): any[] {

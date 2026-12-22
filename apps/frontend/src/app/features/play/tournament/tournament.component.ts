@@ -1,7 +1,7 @@
 import { TournamentTabsComponent, type TournamentTab } from './tournament-tabs.component';
 import { TournamentLedgerComponent, type TournamentLedgerRow } from './tournament-ledger.component';
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, HostListener, Injector, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, Subscription, firstValueFrom, takeUntil, timeout } from 'rxjs';
@@ -17,7 +17,9 @@ import { CatalogService } from '../../../core/catalog.service';
 import { IdleChatComponent } from '../idle-chat.component';
 import { ArenaSceneComponent, type ArenaSpectatorSource } from '../arena/arena-scene.component';
 import { TOURNAMENT_LIVE_POLL_MS, TOURNAMENT_POLL_MS, TournamentPlayback } from './tournament-playback';
-import { burningBombs, dueBombBlasts, tournamentArena, tournamentAfterMatch, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { burningBombs, dueBombBlasts, mergeOwnDecisions, ownDecisionKey, tournamentArena, tournamentAfterMatch, tournamentFrame, type TournamentArena } from './tournament-arena';
+import { GambitCardsStore } from '../arena/gambit-cards/gambit-cards.store';
+import type { GambitLine } from '../../../core/game.models';
 import { TOURNAMENT_AUDIO_LATE_MS, TournamentAudioClock } from './tournament-audio-clock';
 import { StadiumCrowdCues } from '../arena/stadium/stadium-crowd-cues';
 import type { ArenaEvent } from '../arena/arena.types';
@@ -42,6 +44,11 @@ import { TournamentShowcaseComponent } from './tournament-showcase.component';
 type TournamentLiveMessage =
   | { kind: 'changed' }
   | { kind: 'events'; matchId: string; from: number; through: number; events: ArenaEvent[] };
+/** The viewer's own gambit decisions in a slice of the match (sent only to that fighter's owner). */
+interface OwnDecisionsMessage { kind: 'own_decisions'; matchId: string; characterId: string; from: number; through: number; decisions: OwnDecision[] }
+interface OwnDecision { tick: number; action: string; gambitLineId: string }
+/** `match.own` of the tournament view: only for a viewer whose fighter is an actor of the match. */
+interface MatchOwn { actorId: string; lines: GambitLine[]; decisions: OwnDecision[] }
 
 @Component({
   standalone: true,
@@ -65,6 +72,11 @@ export class TournamentComponent implements OnInit, OnDestroy {
   private readonly character = inject(CharacterStore);
   private readonly battles = inject(BattleStore);
   private readonly socket = inject(GameSocketService);
+  private readonly injector = inject(Injector);
+  /** Resolved only once the viewer fights in a match (most viewers never need it). */
+  private get gambitCards() { return this.injector.get(GambitCardsStore); }
+  /** The viewer's own fighter in the match on screen: their locked lines (on the cards) and the decisions known so far. */
+  private own: { matchId: string; actorId: string; linesKey: string; decisions: Map<string, string> } | null = null;
   private lootSubscription?: Subscription;
   state: any;
   amount = 10;
@@ -189,7 +201,56 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const playback = this.playback;
     if (!playback || this.arena?.battle.id !== message.matchId || !playback.append(message.from, message.through, message.events)) {
       void this.refresh(true);
+      return;
     }
+    this.mergeOwn();
+  }
+
+  /** The viewer's own decisions of a slice: kept by (tick, action) and written into their events. A gap refetches the view (onLive). */
+  private onOwnDecisions(message: OwnDecisionsMessage): void {
+    const own = this.own;
+    if (message?.kind !== 'own_decisions' || !own || message.matchId !== own.matchId || message.characterId !== own.actorId) return;
+    this.addOwnDecisions(message.decisions ?? []);
+  }
+
+  /**
+   * The viewer fights in the match on screen: the cards show their locked lines, the arena knows which fighter is
+   * theirs, and their decisions light the cards. Kept while the match's arena lives; another match starts afresh.
+   */
+  private applyOwn(match: { id?: string; own?: MatchOwn } | null | undefined): void {
+    const arena = this.arena;
+    if (!arena || !this.playback) { this.clearOwn(); return; }
+    if (this.own && this.own.matchId !== arena.battle.id) this.clearOwn();
+    const own = match?.own;
+    if (!own?.actorId || match?.id !== arena.battle.id) return;
+    if (this.own?.actorId !== own.actorId) this.own = { matchId: arena.battle.id, actorId: own.actorId, linesKey: '', decisions: new Map() };
+    const linesKey = JSON.stringify(own.lines ?? []);
+    if (linesKey !== this.own.linesKey) {
+      this.own.linesKey = linesKey;
+      this.gambitCards.setTournament({ actorId: own.actorId, lines: own.lines ?? [] });
+    }
+    if (arena.battle.selfId !== own.actorId) arena.battle = { ...arena.battle, selfId: own.actorId };
+    this.addOwnDecisions(own.decisions ?? []);
+  }
+
+  private addOwnDecisions(decisions: OwnDecision[]): void {
+    const own = this.own;
+    if (!own) return;
+    for (const decision of decisions) {
+      if (typeof decision?.gambitLineId === 'string') own.decisions.set(ownDecisionKey(decision.tick, decision.action), decision.gambitLineId);
+    }
+    this.mergeOwn();
+  }
+
+  private mergeOwn(): void {
+    const own = this.own, playback = this.playback;
+    if (own && playback) playback.events = mergeOwnDecisions(playback.events, own.actorId, own.decisions);
+  }
+
+  private clearOwn(): void {
+    if (!this.own) return;
+    this.own = null;
+    this.gambitCards.setTournament(null);
   }
 
   private watchLive(): void {
@@ -201,6 +262,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
         .catch(() => { this.live = false; });
     });
     this.socket.on<TournamentLiveMessage>('tournament:live').pipe(takeUntil(this.destroyed$)).subscribe(message => this.onLive(message));
+    this.socket.on<OwnDecisionsMessage>('tournament:own-decisions').pipe(takeUntil(this.destroyed$)).subscribe(message => this.onOwnDecisions(message));
   }
 
   /** The poll timer: every tick without the stream, every few seconds with it. */
@@ -235,6 +297,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
     if (this.socket.connected) void this.socket.emit('tournament:unwatch').catch(() => undefined);
     this.nowPlaying.stop();
     this.audio.setTournamentEffectsActive(false);
+    this.clearOwn();
   }
 
   @HostListener('document:visibilitychange')
@@ -273,6 +336,7 @@ export class TournamentComponent implements OnInit, OnDestroy {
         this.playback.receive(match.tick, match.events, serverNow, sentAt, receivedAt);
         if (match.phase === 'result' && this.playback.finished(receivedAt)) this.revealResult();
       }
+      this.applyOwn(next.match);
       if (!this.resultPending) {
         this.visibleBalance = next.balance;
         if (typeof next.balanceVersion === 'number' && this.character.character()?.soulTokens !== next.balance) {
@@ -338,10 +402,13 @@ export class TournamentComponent implements OnInit, OnDestroy {
     const battle = this.arena.battle;
     this.playback = new TournamentPlayback(battle.startAtMs, battle.endAtMs, battle.tickMs);
     this.playback.receive(match.tick, match.events, Date.parse(this.state.now), this.pollTiming.sentAt, this.pollTiming.receivedAt);
+    // The arena may be made when the catalogue lands, after the view: the viewer's own fighter applies here too.
+    this.applyOwn(match);
     this.audio.setTournamentEffectsActive(true);
   }
 
   private releaseArena() {
+    this.clearOwn();
     this.arena = null;
     this.resultShownFor = null;
     this.focusedFighterId = null;

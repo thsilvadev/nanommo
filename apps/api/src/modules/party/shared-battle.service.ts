@@ -1,4 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
+import { stripGambitLineIds } from '../battle/gambit-line-privacy';
 import legacyRewards from './legacy-rewards.json';
 import { guardEncounterDeadline } from './party-deadline';
 import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@nestjs/common';
@@ -206,7 +207,7 @@ export class SharedBattleService {
     for (const actor of actors) if (actor.kind === 'character') actor.look = looks.get(actor.id) ?? null;
     // Older immutable logs predate action timer metadata. Derive it from that
     // encounter's effective definitions, never from today's rank-one catalogue.
-    const events = row.log.events.map((event: any) => {
+    const events = stripGambitLineIds(row.log.events, characterId).map((event: any) => {
       if (!['use_skill', 'use_item'].includes(event.action) || event.payload?.cooldown) return event;
       const actor = row.snapshot.actors.find((value: any) => value.id === event.actorId);
       if (!actor) return event;

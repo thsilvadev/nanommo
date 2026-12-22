@@ -55,7 +55,10 @@
     @if (arena) {
       @for (id of [arena.battle.id]; track id) {
         <app-tournament-battle-intro [startedAt]="state.match.startedAt" [serverNow]="state.now" />
-        <app-arena-scene [active]="true" [spectator]="spectator" (focusChanged)="focusedFighterId = $event" />
+        <!-- The viewer's gambit cards (arena HUD slot): just above the chat, clear of the left wing (wagers, team A).
+             Set inline: tournament.component.css is at its size budget. -->
+        <app-arena-scene [active]="true" [spectator]="spectator" (focusChanged)="focusedFighterId = $event"
+          style="--arena-hud-left: calc(var(--wing) + 2 * var(--inset)); --arena-hud-bottom: calc(var(--chat-height) + var(--inset))" />
         <!-- The arena lives through 'result' until the playback has finished, and the clock with it. -->
         <app-tournament-match-clock [startAtMs]="arena.battle.startAtMs" [clock]="matchClock" />
       }

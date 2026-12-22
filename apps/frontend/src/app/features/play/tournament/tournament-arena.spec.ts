@@ -1,5 +1,5 @@
 import { defaultAppearance } from '@nanommo/shared';
-import { burningBombs, dueBombBlasts, tournamentAfterMatch, tournamentArena, tournamentFrame, type TournamentArenaMatch } from './tournament-arena';
+import { burningBombs, dueBombBlasts, mergeOwnDecisions, tournamentAfterMatch, tournamentArena, tournamentFrame, type TournamentArenaMatch } from './tournament-arena';
 
 describe('tournament arena', () => {
   const now = 10_000;
@@ -28,6 +28,28 @@ describe('tournament arena', () => {
     look: { sex: 'male' as const, heightCm: 178, appearance: defaultAppearance(), dominantHand: 'left' as const },
   };
   const build = () => tournamentArena(match, [bow], () => ({ weaponType: 'bow' }));
+
+  it('the frame carries the battle on screen (the gambit cards follow it)', () => {
+    const arena = build();
+    const frame = tournamentFrame(arena, events, now + 1000);
+    expect(frame.battle).toBe(arena.battle);
+    expect(frame.battle!.events).toBe(events);
+  });
+
+  it('own decisions land on the viewer\'s own events by tick and action, never on anyone else\'s', () => {
+    const own = new Map([['1|cast_start', 'L1'], ['5|use_skill', 'L1'], ['4|attack', 'L9']]);
+    const merged = mergeOwnDecisions(events, 'mage', own);
+    expect(merged).not.toBe(events);
+    expect(merged[0].payload['gambitLineId']).toBe('L1');
+    expect(merged[3].payload['gambitLineId']).toBe('L1');
+    // Same tick and action, other actors: untouched.
+    expect(merged[1]).toBe(events[1]);
+    expect(merged[2]).toBe(events[2]);
+    expect('gambitLineId' in events[0].payload).toBeFalse();
+    // Nothing to add: the same array (no new battle for the scene).
+    expect(mergeOwnDecisions(merged, 'mage', own)).toBe(merged);
+    expect(mergeOwnDecisions(events, 'mage', new Map())).toBe(events);
+  });
 
   it('hands the stands both team colours and the cheer of each side, the same for every spectator', () => {
     const arena = tournamentArena({ ...match, sideA: 'red', sideB: 'blue', endsAt: new Date(now + 300_000).toISOString() }, [bow], () => ({ weaponType: 'bow' }));

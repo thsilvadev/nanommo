@@ -15,7 +15,7 @@ describe('Gambit selected skill rank',()=>{
   await TestBed.configureTestingModule({imports:[GambitEditorComponent],providers:[
    {provide:ApiService,useValue:{get:(url:string)=>of(url==='/gambits'?[{id:'page',title:'Page',lines:[line]}]:mastery)}},
    {provide:CharacterStore,useValue:{character:()=>({})}},{provide:InventoryStore,useValue:{load:async()=>{},equipment:()=>[]}},
-   {provide:CatalogService,useValue:{load:async()=>{},gambits:()=>({conditions:[{id:'self_hp',scope:'Self',params:[]}],actions:[{id:'use_skill',params:[{name:'skillId',type:'skillRef'},{name:'skillRank',type:'number',optional:true}]}]}),skills:()=>[{id:'heal',name:'Healing',category:'rod',kind:'active',target:'self'}]}},
+   {provide:CatalogService,useValue:{load:async()=>{},gambits:()=>({conditions:[{id:'self_hp',scope:'Self',params:[]}],actions:[{id:'use_skill',params:[{name:'skillId',type:'skillRef'},{name:'skillRank',type:'number',optional:true}]}]}),items:()=>[],skills:()=>[{id:'heal',name:'Healing',category:'rod',kind:'active',target:'self'}]}},
    {provide:CombatActionsStore,useValue:{feedback:()=>[],serverActions:()=>[],page:()=>null,busy:()=>false}},{provide:PartyStore,useValue:{actions:()=>[]}},{provide:BrowserNotificationsService,useValue:{hasAcknowledged:()=>true,acknowledge:async()=>{}}}
   ]}).compileComponents();const f=TestBed.createComponent(GambitEditorComponent);await f.whenStable();f.detectChanges();await f.whenStable();f.detectChanges();return {f,line:f.componentInstance.lines()[0]};
  }

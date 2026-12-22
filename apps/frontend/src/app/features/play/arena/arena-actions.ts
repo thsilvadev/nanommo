@@ -60,6 +60,15 @@ function lastAtOrBefore<T extends { t: number }>(items: T[], now: number): numbe
   return found;
 }
 
+/**
+ * When the arena visibly starts the swing of the basic attack `actorId` lands at `tick` (a melee swing
+ * starts on its hit, a bow draw before it), or null when that actor has no such swing.
+ */
+export function attackSwingStartMs(battle: ArenaBattle, actorId: string, tick: number): number | null {
+  const strikesAtMs = battle.startAtMs + tick * battle.tickMs;
+  return indexOf(battle).actions.get(actorId)?.swings.find((s) => s.strikesAtMs === strikesAtMs)?.startedAtMs ?? null;
+}
+
 export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFrame {
   const index = indexOf(battle);
   const poses = arenaPositions(battle, nowMs);
@@ -74,7 +83,8 @@ export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFra
   };
 }
 
-interface Swing { startedAtMs: number; endsAtMs: number; speed: number; double?: boolean }
+/** `strikesAtMs`: the hit this swing delivers (its action's `strikesAtMs`). */
+interface Swing { startedAtMs: number; endsAtMs: number; speed: number; strikesAtMs: number; double?: boolean }
 interface ActorActions { actions: Action[]; swings: Swing[] }
 /** `double`: a basic attack that landed two blows (Double Strike, `damageComponents` > 1, the VFX `double_strike` signal). */
 interface Action { startsAtMs: number; strikesAtMs: number; casts: boolean; strikes: boolean; skillId: string; attack: boolean; targetId: string | null; double?: boolean }
@@ -151,11 +161,11 @@ function characterSwings(actions: Action[], style: ArenaActorDef['attackStyle'])
       const previous = actions.filter((a) => a.strikesAtMs < strike.strikesAtMs).pop();
       const room = previous ? (strike.strikesAtMs - previous.strikesAtMs) / 1000 - ARROW_FLIGHT_SECONDS : Infinity;
       const speed = room < draw ? draw / Math.max(room, 0.05) : 1;
-      return { startedAtMs: strike.strikesAtMs - (draw / speed + ARROW_FLIGHT_SECONDS) * 1000, speed };
+      return { startedAtMs: strike.strikesAtMs - (draw / speed + ARROW_FLIGHT_SECONDS) * 1000, speed, strikesAtMs: strike.strikesAtMs };
     }
     const next = actions.find((a) => a.startsAtMs > strike.strikesAtMs);
     const interval = next ? (next.startsAtMs - strike.strikesAtMs) / 1000 : Infinity;
-    return { startedAtMs: strike.strikesAtMs, speed: interval < CLIP_SECONDS.Attack ? CLIP_SECONDS.Attack / interval : 1, double: strike.double };
+    return { startedAtMs: strike.strikesAtMs, speed: interval < CLIP_SECONDS.Attack ? CLIP_SECONDS.Attack / interval : 1, strikesAtMs: strike.strikesAtMs, double: strike.double };
   }).map(shot => ({ ...shot, endsAtMs: shot.startedAtMs + CLIP_SECONDS.Attack / shot.speed * 1000 }));
 }
 
@@ -177,7 +187,7 @@ function monsterSwings(actions: Action[], battleStartMs: number, def: ArenaActor
       const lead = Math.max(50, release - start);
       const startedAtMs = release - lead;
       const endsAtMs = release + lead * (1 - MONSTER_IMPACT_FRACTION) / MONSTER_IMPACT_FRACTION;
-      swings.push({ startedAtMs, endsAtMs, speed: CLIP_SECONDS.Attack / Math.max(0.05, (endsAtMs - startedAtMs) / 1000) });
+      swings.push({ startedAtMs, endsAtMs, speed: CLIP_SECONDS.Attack / Math.max(0.05, (endsAtMs - startedAtMs) / 1000), strikesAtMs: a.strikesAtMs });
     }
     previousImpact = a.strikesAtMs;
   }

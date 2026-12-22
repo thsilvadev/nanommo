@@ -7,7 +7,7 @@ export type BattleActorKind = 'character' | 'monster' | 'pet';
 export interface GridPosition { row: number; column: number }
 export interface GroupGambitCondition { id?: string; type?: string; params?: Record<string, string | number>; [key: string]: string | number | Record<string, string | number> | undefined }
 export interface GroupGambitAction { id?: string; type?: string; params?: Record<string, string | number>; skillId?: string; skillRank?: number; itemId?: string }
-export interface GroupGambitLine { priority?: number; conditions?: GroupGambitCondition[]; condition?: GroupGambitCondition; action: GroupGambitAction }
+export interface GroupGambitLine { id?: string; priority?: number; conditions?: GroupGambitCondition[]; condition?: GroupGambitCondition; action: GroupGambitAction }
 export type GroupGambitPage = { lines: GroupGambitLine[] } | GroupGambitLine[] | null;
 /** Catalog effects are data only; no executable callbacks can enter a snapshot. */
 export interface CombatEffectDefinition {
@@ -43,7 +43,7 @@ export interface BattleActor {
   weaponCategoryDamageTakenMultiplier?: Record<string, number>;
 }
 export interface BattleInputV2 { /** 1: sudden death at 300 s with lightning; 2: sudden death at 240 s with bombs from the stands. */ tournamentRulesVersion?: 1 | 2; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; /** 1: Blink Strike lands behind/sides/front/diagonals or misses; stun, silence and push interrupt a pending cast (absent: legacy inputs, replayed as generated). */ skillRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number }
-export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number }
+export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number; /** Gambit line that started the cast (log-only). */ lineId?: string }
 export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   id: ActorId; name: string; kind: BattleActorKind; team: TeamId; position: GridPosition;
   inventory: Record<string, number>; targetId?: ActorId;
@@ -52,10 +52,10 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
 }
 export type ActorEventPayload =
   | { type:'target'; previousTargetId?: ActorId }
-  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive' }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number }
+  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean }
-  | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number }
+  | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }
   | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
   | { type:'regen'; hpGain:number; spGain:number }
   | { type:'lifecycle'; reason:'damage'|'status'|'revive'|'stalemate' };

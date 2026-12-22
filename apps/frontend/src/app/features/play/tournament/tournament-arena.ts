@@ -89,7 +89,30 @@ export function tournamentFrame(arena: TournamentArena, events: ArenaEvent[], no
     region: 'green_grounds', visuals: arena.visuals, battleElapsedMs: elapsed,
     crowd: arena.teams ? { teams: arena.teams, swellA: swellLevel(arena.swells, elapsed, 'a'), swellB: swellLevel(arena.swells, elapsed, 'b') } : undefined,
     scene: { phase: 'battle', battleId: arena.battle.id, scroll: 0, fade: 0, hud: true, origin: 0, frame },
+    battle: arena.battle,
   };
+}
+
+/** The viewer's own gambit decisions in a match, `${tick}|${action}` → the line that fired (sent only to that viewer). */
+export type OwnDecisions = ReadonlyMap<string, string>;
+export const ownDecisionKey = (tick: number, action: string): string => `${tick}|${action}`;
+
+/**
+ * Writes the viewer's own decisions into their events' `payload.gambitLineId` (the published log carries nobody's),
+ * so the gambit cards light the line that really fired. Other actors' events are never touched. Returns `events`
+ * itself when nothing changes, so the scene keeps the same battle.
+ */
+export function mergeOwnDecisions(events: ArenaEvent[], actorId: string, own: OwnDecisions): ArenaEvent[] {
+  if (!own.size) return events;
+  let merged: ArenaEvent[] | null = null;
+  events.forEach((event, index) => {
+    if (event.actorId !== actorId || event.payload?.['gambitLineId']) return;
+    const lineId = own.get(ownDecisionKey(event.tick, event.action));
+    if (!lineId) return;
+    merged ??= [...events];
+    merged[index] = { ...event, payload: { ...event.payload, gambitLineId: lineId } };
+  });
+  return merged ?? events;
 }
 
 /**

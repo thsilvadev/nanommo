@@ -81,7 +81,7 @@ export class ArenaSceneSource {
       for (const a of b.actors) visuals.set(a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.kind === 'character' ? lookOf(a.id) ?? a.look : null, monsterId: a.monsterId, maxHp: a.maxHp, maxSp: a.maxSp });
     }
     for (const member of party) if (!visuals.has(member.id)) visuals.set(member.id, { id: member.id, team: 'a', kind: 'character', name: member.id, look: member.look, monsterId: null });
-    return { scene, visuals, region: arenaRegionOf(input.mapId) };
+    return { scene, visuals, region: arenaRegionOf(input.mapId), battle: current };
   }
 
   /**

@@ -1,4 +1,4 @@
-<div class="arena-scene">
+<div class="arena-scene" [class.arena-scene--controls]="!spectator() && !failed()">
   <div #stage class="arena-stage" (wheel)="onWheel($event)" (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)" (pointercancel)="onPointerUp($event)" (lostpointercapture)="onPointerUp($event)"></div>
   @if (failed()) {
     <p class="arena-failed">{{ locale.t('The arena needs WebGL, which this browser cannot provide.') }}</p>
@@ -8,6 +8,8 @@
   <div #wipe class="arena-wipe" style="opacity:0"></div>
   <!-- Map change: fade to white, new scene at the peak. -->
   <div #flash class="arena-flash" style="opacity:0"></div>
+  <!-- The player's gambit cards: an HTML layer in the bottom-left HUD slot, painted by refreshHud(). -->
+  <app-gambit-card-bar #cards class="arena-hud-slot arena-hud-slot--bottom-left" [active]="active()" [mapId]="mapId()" [spectating]="!!spectator()" />
   @if (!spectator() && !failed()) {
     <app-arena-camera-selector class="arena-camera-selector drop-up" />
   }

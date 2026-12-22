@@ -1,6 +1,6 @@
 import { getAccountCapacities } from '../character/account-capacity';
 import { normalizeElement, GAMBIT_ITEM_TARGETS, itemTargetError, legacyItemTarget, type GambitItemTarget } from '@nanommo/shared';
-import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository, EntityManager } from 'typeorm';
@@ -8,6 +8,7 @@ import { WeaponProficiency } from '../../database/entities/weapon-proficiency.en
 import { GambitPage } from '../../database/entities/gambit-page.entity';
 import { Character } from '../../database/entities/character.entity';
 import { DataService } from '../data/data.service';
+import { ensureLineIds } from './gambit-line-ids';
 
 /** SPEC §8.4: at most 20 gambit lines per page. */
 const MAX_LINES_PER_PAGE = 20;
@@ -27,6 +28,8 @@ export interface GambitValidationResult {
 
 @Injectable()
 export class GambitService {
+  private static readonly logger = new Logger(GambitService.name);
+
   constructor(
     @InjectRepository(GambitPage)
     private readonly gambitPageRepo: Repository<GambitPage>,
@@ -323,7 +326,28 @@ export class GambitService {
       // Read-time compatibility only: saving this snapshot can overwrite concurrent edits.
     }
 
+    for (const page of pages) {
+      if (!Array.isArray(page.lines)) continue;
+      const { lines, changed } = ensureLineIds(page.lines);
+      if (!changed) continue;
+      await GambitService.persistBackfilledIds(this.gambitPageRepo, 'gambit_pages', 'id', page.id, page.lines, lines);
+      page.lines = lines;
+    }
+
     return pages;
+  }
+
+  /**
+   * Lazy id backfill. Conditional on the lines still being the ones we read, so a concurrent save wins;
+   * ids never change combat, so this deliberately skips runFutureCombatMutation.
+   */
+  static async persistBackfilledIds(repo: Repository<any>, table: 'gambit_pages' | 'tournament_gambit_pages', keyColumn: 'id' | '"characterId"', key: string, before: any[], after: any[]): Promise<void> {
+    try {
+      await repo.query(`UPDATE ${table} SET lines=$1::jsonb WHERE ${keyColumn}=$2 AND lines=$3::jsonb`, [JSON.stringify(after), key, JSON.stringify(before)]);
+    } catch (error) {
+      // Best effort: the ids are returned to the caller either way and retried on the next read.
+      GambitService.logger.warn(`Line id backfill failed for ${table} ${key}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /**
@@ -335,7 +359,7 @@ export class GambitService {
 
   /** Persist the canonical one-condition line shape and discard legacy null combinators. */
   canonicalizeLines(lines: any[]): any[] {
-    return lines.map((line: any) => {
+    const canonical = lines.map((line: any) => {
       const { combinator: _legacyCombinator, ...rest } = line;
       const normalizeNode = (node: any) => {
         if (!node) return node;
@@ -346,6 +370,7 @@ export class GambitService {
       };
       return { ...rest, conditions: [normalizeNode(line.conditions[0])], action: normalizeNode(line.action) };
     });
+    return ensureLineIds(canonical).lines;
   }
 
   /**

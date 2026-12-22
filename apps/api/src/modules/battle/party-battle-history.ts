@@ -63,10 +63,11 @@ export function partyBattleDetail(row: PartyBattleRow, characterId: string, data
   const kinds = new Map(actors.map(a => [a.id, a.kind]));
   const side = (id: string | undefined) => (id === characterId ? 'character' : kinds.get(String(id)) === 'monster' ? 'monster' : 'ally');
   const events = (row.log?.events ?? []).map(event => {
-    const payload = event.payload ?? {};
+    // Line ids are the viewer's own only; the payload spread below would flatten anyone's into the entry.
+    const { gambitLineId, ...payload } = event.payload ?? {};
     const targetId = event.targetIds?.[0] ?? event.actorId;
     return {
-      ...payload, tick: event.tick, action: ACTION_ALIASES[event.action] ?? event.action,
+      ...payload, ...(gambitLineId !== undefined && event.actorId === characterId ? { gambitLineId } : {}), tick: event.tick, action: ACTION_ALIASES[event.action] ?? event.action,
       ...(payload['statusId'] !== undefined ? { status: payload['statusId'] } : {}),
       actor: side(event.actorId), target: side(targetId),
       actorName: names.get(String(event.actorId)) ?? 'Unknown', targetName: names.get(String(targetId)) ?? 'Unknown',

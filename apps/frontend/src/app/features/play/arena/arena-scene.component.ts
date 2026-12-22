@@ -22,6 +22,7 @@ import { arenaLook } from './arena-battle';
 import { placeNumber, NUMBER_HOLD_MS, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
+import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
 
 export interface ArenaSpectatorSource {
   now(): number;
@@ -67,7 +68,7 @@ const typing = (target: EventTarget | null): boolean => target instanceof HTMLEl
  */
 @Component({
   selector: 'app-arena-scene', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ArenaCameraSelectorComponent],
+  imports: [ArenaCameraSelectorComponent, GambitCardBarComponent],
   templateUrl: './arena-scene.component.html', styleUrl: './arena-scene.component.css',
   // The HUD is written straight to the DOM (no change detection at 30 Hz), so its styles cannot be
   // emulated-encapsulated: every selector is scoped under `app-arena-scene` instead.
@@ -82,6 +83,8 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   @ViewChild('hudLayer', { static: true }) hudLayer!: ElementRef<HTMLElement>;
   @ViewChild('wipe', { static: true }) wipe!: ElementRef<HTMLElement>;
   @ViewChild('flash', { static: true }) flash!: ElementRef<HTMLElement>;
+  /** The player's gambit cards (HUD slot, bottom left): painted with the HUD. */
+  @ViewChild('cards', { static: true }) cards?: Pick<GambitCardBarComponent, 'paint'>;
 
   readonly failed = signal(false);
   private readonly hudViews = new Map<string, HudView>();
@@ -450,6 +453,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     }
     for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
     this.drawSpeech(spectator?.speech?.(now) ?? [], anchors);
+    this.cards?.paint(frame.battle ?? null, now);
     const white = String(Math.round(arenaMapFade(this.mapChange, now).white * 100) / 100);
     if (this.flash.nativeElement.style.opacity !== white) this.flash.nativeElement.style.opacity = white;
     const fade = String(scene.fade);
