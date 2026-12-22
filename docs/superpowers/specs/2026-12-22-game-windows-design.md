@@ -117,7 +117,9 @@ Each delivery gets its own plan and is merged into local `develop`, never pushed
 - **Stance:** while a `travelIntent` exists, only Traveling looks selected; Hunting and Gathering do not. The
   saved stance is untouched and shows again when the trip ends. Announce the same state to screen readers.
 - **Clicking a stance while traveling (user's decision):** clicking either Hunting or Gathering cancels the trip and
-  starts that stance. Today only the *other* stance does; the saved one does nothing. The server already handles both.
+  starts that stance. Today only the *other* stance does; the saved one does nothing. The solo server path already
+  handles both. In a party it does not: `PartyService.setStance` only saves the stance and the trip goes on, for
+  either button, as today. Changing that is a server change and is not in this delivery.
 - **Mastery:** remember the last selected weapon per character in `localStorage`. Missing or unknown values fall
   back to the first weapon, as today. This is made on the current Mastery tab and carried into its window.
 
