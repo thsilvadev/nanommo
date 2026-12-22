@@ -141,7 +141,12 @@ export class NanommoGateway
         }
         if (channel === TOURNAMENT_LIVE_CHANNEL && payload?.kind) {
           // The playing tournament match, one slice for every spectator (TournamentLiveFeed).
-          this.server.to('tournament').emit('tournament:live', payload);
+          if (payload.kind === 'own_decisions') {
+            // A fighter's own gambit decisions: only to that character, never to the shared room.
+            if (payload.characterId) this.server.to(`char:${payload.characterId}`).emit('tournament:own-decisions', payload);
+          } else {
+            this.server.to('tournament').emit('tournament:live', payload);
+          }
         }
         if (channel === 'gateway:chat:global' && payload?.message) {
           this.server.to('chat:global').emit('chat:message', payload);

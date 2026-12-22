@@ -22,7 +22,7 @@ const { TournamentLiveFeed, publishedThrough, TOURNAMENT_LOOKAHEAD_TICKS, TOURNA
     }
     matchReads++;
     assert.deepEqual(params, ['m1']);
-    return [{ result: { durationTicks: 60, events }, tick_ms: 500 }];
+    return [{ result: { durationTicks: 60, events }, tick_ms: 500, actors: [{ id: 'a' }, { id: 'b' }] }];
   };
   const sent = [];
   const feed = new TournamentLiveFeed(query, async message => { sent.push(message); });
@@ -85,5 +85,25 @@ const { TournamentLiveFeed, publishedThrough, TOURNAMENT_LOOKAHEAD_TICKS, TOURNA
   assert.match(gateway, /to\('tournament'\)\.emit\('tournament:live'/);
   assert.match(gateway, /@SubscribeMessage\('tournament:watch'\)/);
   assert.match(gateway, /@SubscribeMessage\('tournament:unwatch'\)/);
+  assert.match(gateway, /to\(`char:\$\{payload\.characterId\}`\)\.emit\('tournament:own-decisions'/);
+
+  // Line ids never reach the shared room; each fighter gets only their own, privately.
+  const marked = Array.from({ length: 4 }, (_, tick) => ({ tick, actorId: tick % 2 ? 'b' : 'a', action: 'attack', payload: { gambitLineId: `line-${tick % 2 ? 'b' : 'a'}${tick}` } }));
+  const privateSent = [];
+  now = started + 5_000;
+  const privacyFeed = new TournamentLiveFeed(async (sql) => sql.includes('FROM tournaments t')
+    ? [{ cup_id: 'cup', cup_phase: 'match', match_id: 'm1', match_phase: 'playing', started_at: new Date(started), now: new Date(now) }]
+    : [{ result: { durationTicks: 60, events: marked }, tick_ms: 500, actors: [{ id: 'a' }, { id: 'b' }] }],
+  async message => { privateSent.push(message); });
+  await privacyFeed.step();
+  const shared = privateSent.filter(m => m.kind === 'events');
+  assert.ok(shared.length && shared.every(m => m.events.every(e => !JSON.stringify(e).includes('gambitLineId'))));
+  assert.equal(marked[0].payload.gambitLineId, 'line-a0', 'the source log is untouched');
+  const own = privateSent.filter(m => m.kind === 'own_decisions');
+  assert.deepEqual(own.map(m => m.characterId).sort(), ['a', 'b']);
+  const ownA = own.find(m => m.characterId === 'a');
+  assert.deepEqual(ownA.decisions, [{ tick: 0, action: 'attack', gambitLineId: 'line-a0' }, { tick: 2, action: 'attack', gambitLineId: 'line-a2' }]);
+  assert.deepEqual(own.find(m => m.characterId === 'b').decisions.map(d => d.gambitLineId), ['line-b1', 'line-b3']);
+  assert.ok(own.every(m => m.from === -1 && m.through === 30));
   console.log('tournament live feed passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });
