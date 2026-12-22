@@ -44,10 +44,22 @@ function service(mutate = () => {}) {
 }
 assert.doesNotThrow(() => service().validateCatalogues());
 const firstRoster = svc => svc.maps.maps.find(row => row.monsters.length).monsters[0];
+const raids = [];
 for (const map of maps) for (const entry of map.monsters) {
   assert.ok(entry.raid.candidates.length > 0, `${map.id}/${entry.monsterId} has candidate data`);
-  assert.ok(entry.raid.candidates.every(row => row.chance === 0), 'initial raid rates disabled');
+  for (const row of entry.raid.candidates) if (row.chance !== 0) raids.push(`${map.id}: ${entry.monsterId} + ${row.monsterId} ${row.chance}%`);
 }
+// One map per raid, on the stronger maps (2026-12-22); everywhere else a lone monster stays alone.
+assert.deepEqual(raids.sort(), [
+  'map_caete_0: mon_moonleafarcanist + mon_giantspider 5%',
+  'map_caete_1: mon_aramaianwarden + mon_kwaiouaranger 5%',
+  'map_caete_1: mon_sacredforestguardian + mon_rootboundbrute 5%',
+  'map_forest_ruins_3: mon_brokensentinel + mon_arcanewisp 5%',
+  'map_kwaioua_forest_7: mon_kwaiouaranger + mon_venomviper 5%',
+  'map_menace_hills_3: mon_direwolf + mon_fieldbat 5%',
+  'map_wastelands_2: mon_bandit + mon_direwolf 5%',
+  'map_wastelands_2: mon_ridgebreaker + mon_sandscorpion 5%',
+]);
 for (const chance of [-1, 101, NaN, '10']) assert.throws(() => service(svc => firstRoster(svc).raid = { candidates: [{ monsterId: 'mon_slime', chance }] }).validateCatalogues(), /raid.*chance/i);
 assert.throws(() => service(svc => firstRoster(svc).raid = { candidates: [{ monsterId: 'missing', chance: 0 }] }).validateCatalogues(), /raid.*missing/i);
 assert.throws(() => service(svc => firstRoster(svc).raid = { candidates: [{ monsterId: 'mon_slime', chance: 70 }, { monsterId: 'mon_fieldbat', chance: 31 }] }).validateCatalogues(), /raid.*100/i);
