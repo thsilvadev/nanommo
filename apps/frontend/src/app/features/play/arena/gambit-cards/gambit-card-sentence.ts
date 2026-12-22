@@ -26,7 +26,7 @@ export function gambitConditionTemplate(def: { id: string; label?: string; scope
   const ko = params?.status === 'ko';
   if (def.id.endsWith('_has_status')) return `When ${scope} ${ko ? 'is KO' : 'has {value}'}`;
   if (def.id.endsWith('_missing_status')) return `When ${scope} ${ko ? 'is not KO' : 'does not have {value}'}`;
-  if (def.id === 'foe_in_range') return 'When [Foe] within range {value}';
+  if (def.id === 'foe_in_range') return 'When [Foe] is at range {value}';
   if (def.id === 'foe_element_weak') return 'When [Foe] {value}-weak';
   // Conditions without parameters: the catalogue label without its "Scope: " prefix.
   return `When ${scope} ${String(def.label ?? def.id).replace(/^[^:]*:\s*/, '')}`;

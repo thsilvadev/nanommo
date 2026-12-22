@@ -333,7 +333,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "When [Foe] does not have {value}":"Quando um [Inimigo] estiver sem {value}",
     "When [Foe] is KO":"Quando um [Inimigo] estiver nocauteado",
     "When [Foe] is not KO":"Quando um [Inimigo] não estiver nocauteado",
-    "When [Foe] within range {value}":"Quando um [Inimigo] estiver a {value} de distância",
+    "When [Foe] is at range {value}":"Quando um [Inimigo] estiver a {value} de distância",
     "When [Foe] {value}-weak":"Quando um [Inimigo] tiver fraqueza a {value}",
     "When [Ally] targeted by foe":"Quando um [Aliado] for alvo de um inimigo",
     "When [Ally] targeted by ally":"Quando um [Aliado] for alvo de outro aliado",

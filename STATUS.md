@@ -13,7 +13,7 @@ Branch `feat/game-windows`. Só frontend. **Sem migration, sem push nem deploy.*
 
 ### Cartas de gambit: português refeito, uma frase inteira por condição — 2026-12-22
 
-Só frontend; sem push nem deploy. A dica montava a frase palavra por palavra na ordem do inglês ("Quando Inimigo a até 0"). Agora cada condição tem sua frase em `LocaleService` ("Quando um Inimigo estiver a 0 de distância, usar Violent Shot"; "Mirando o Inimigo mais próximo, …"; "Quando seu HP estiver abaixo de 30%, …"). `foe_in_range` vale só na distância exata, então "a até" também estava errado. Avisos ⚠️ (também no editor) e mensagem de erro ao salvar reescritos. O inglês fica igual, exceto "When Always, attack" → "Always attack" e "has ko" → "is KO". Testes de gambit e locale (89) e build de produção passam; um deles exige frase própria em português para toda condição do catálogo. Não visto no jogo rodando.
+Só frontend; sem push nem deploy. A dica montava a frase palavra por palavra na ordem do inglês ("Quando Inimigo a até 0"). Agora cada condição tem sua frase em `LocaleService` ("Quando um Inimigo estiver a 0 de distância, usar Violent Shot"; "Mirando o Inimigo mais próximo, …"; "Quando seu HP estiver abaixo de 30%, …"). `foe_in_range` vale só na distância exata, então "a até" também estava errado. Avisos ⚠️ (também no editor) e mensagem de erro ao salvar reescritos. O inglês fica igual, exceto "within range 3" → "is at range 3" (distância exata), "When Always, attack" → "Always attack" e "has ko" → "is KO". Testes de gambit e locale (89) e build de produção passam; um deles exige frase própria em português para toda condição do catálogo. Não visto no jogo rodando.
 
 ### Raids ligadas: um segundo monstro, mais fraco, entra na luta (solo e party) — 2026-12-22
 

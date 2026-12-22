@@ -24,6 +24,9 @@ describe('gambitLineSentence', () => {
     for (const part of [{ text: 'Foe', tone: 'foe' }, { text: '30%', tone: 'value' }, { text: 'Fire Bolt', tone: 'value' }, { text: '2', tone: 'value' }]) expect(parts).toContain(part as any);
     expect(gambitLineSentence(make({ id: 'self_hp', params: { comparator: 'gt', unit: 'value', value: 5 } }), en)).toContain({ text: 'Self', tone: 'ally' });
   });
+  it('says the range is exact, as the engine checks it', () => {
+    expect(text(make({ id: 'foe_in_range', params: { value: '3' } }), en)).toBe('When Foe is at range 3, use Fire Bolt');
+  });
   it('names skills and items through the given localized names, falling back to the catalogue name', () => {
     const named = { ...en, skillName: (id: string) => 'loc:' + id, itemName: (id: string) => 'loc:' + id };
     const potion = make(null, { id: 'use_item', params: { itemId: 'potion' } });
