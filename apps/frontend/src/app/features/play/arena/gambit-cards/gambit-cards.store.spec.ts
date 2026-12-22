@@ -4,6 +4,7 @@ import { ApiService } from '../../../../core/api.service';
 import { CharacterStore } from '../../../../core/game.store';
 import { CombatActionsStore } from '../../../../core/combat-actions.store';
 import { CatalogService } from '../../../../core/catalog.service';
+import { ServerClockService } from '../../../../core/server-clock.service';
 import { LocaleService } from '../../../../core/locale.service';
 import type { GambitLine } from '../../../../core/game.models';
 import { GambitCardsStore } from './gambit-cards.store';
@@ -22,6 +23,10 @@ describe('GambitCardsStore', () => {
   let confirmAnswer: boolean;
   let confirmCalls: number;
   let nowMs: number;
+  let putResponse: any;
+  let getGate: Promise<void> | null;
+  let getCalls: number;
+  let putGate: Promise<void> | null;
 
   async function setup(lines: GambitLine[]) {
     serverLines = lines;
@@ -30,10 +35,14 @@ describe('GambitCardsStore', () => {
     confirmAnswer = true;
     confirmCalls = 0;
     nowMs = 1000;
+    putResponse = { ok: true };
+    getGate = null;
+    getCalls = 0;
+    putGate = null;
     activePage = signal<string | undefined>('p1');
     const api: any = {
-      get: () => ({ toPromise: async () => [{ id: 'p1', title: 'One', lines: serverLines }, { id: 'p2', title: 'Two', lines: [attack('z', 1)] }] }),
-      put: (url: string, body: any) => ({ toPromise: async () => { puts.push({ url, body }); if (putError) throw putError; return { ok: true }; } })
+      get: () => ({ toPromise: async () => { getCalls++; const snapshot = JSON.parse(JSON.stringify(serverLines)); if (getGate) await getGate; return [{ id: 'p1', title: 'One', lines: snapshot }, { id: 'p2', title: 'Two', lines: [attack('z', 1)] }]; } }),
+      put: (url: string, body: any) => ({ toPromise: async () => { puts.push({ url, body }); if (putGate) await putGate; if (putError) throw putError; return putResponse; } })
     };
     TestBed.configureTestingModule({
       providers: [
@@ -41,6 +50,7 @@ describe('GambitCardsStore', () => {
         { provide: CharacterStore, useValue: { character: () => ({ activeGambitPageId: activePage() }) } },
         { provide: CombatActionsStore, useValue: { run: (_k: string, _t: any, fn: (id: string) => Promise<any>) => fn('req-' + puts.length) } },
         { provide: CatalogService, useValue: { skills: () => [{ id: 'mend', effect: { type: 'self_heal' }, target: 'self' }, { id: 'power_strike', effect: { type: 'physical_damage' }, target: 'foe' }] } },
+        { provide: ServerClockService, useValue: { now: () => Date.now() } },
         { provide: LocaleService, useValue: { t: (s: string) => s } }
       ]
     });
@@ -162,5 +172,59 @@ describe('GambitCardsStore', () => {
     expect(store.lines().map(l => l.id)).toEqual(['t1', 't2']);
     store.setTournament(null);
     expect(store.mode()).toBe('grind');
+  }));
+
+  it('a stale GET that finishes after a completed save does not overwrite it', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    let release: () => void = () => undefined;
+    getGate = new Promise<void>(resolve => { release = resolve; });
+    void store.refresh(); flushMicrotasks();
+    // the GET above read the old server lines; now a save completes
+    void store.toggle('a'); flushMicrotasks();
+    tick(1000); flushMicrotasks();
+    expect(puts.length).toBe(1);
+    release(); flushMicrotasks(); // the stale GET lands after the save completed
+    expect(store.lines()[0].enabled).toBe(false);
+  }));
+
+  it('an uncertain save keeps the optimistic lines, sets no error and re-reads', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    putError = { combatActionUncertain: true, message: 'timeout' };
+    const before = getCalls;
+    void store.toggle('b'); flushMicrotasks();
+    serverLines = [attack('a', 1), attack('b', 2, false)];
+    tick(1000); flushMicrotasks();
+    expect(store.lastError()).toBeNull();
+    expect(getCalls).toBeGreaterThan(before);
+    expect(store.lines()[1].enabled).toBe(false);
+  }));
+
+  it('a party-pending save keeps our lines against a refresh until an applied save', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    putResponse = { pending: true, intent: { id: 'i1', status: 'pending' } };
+    void store.toggle('b'); flushMicrotasks();
+    tick(1000); flushMicrotasks();
+    expect(puts.length).toBe(1);
+    void store.refresh(); flushMicrotasks();
+    expect(store.lines()[1].enabled).withContext('GET shows the old server lines').toBe(false);
+  }));
+
+  it('an edit made while a failing save is in flight is lost with the revert, and the error is shown', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    let release: () => void = () => undefined;
+    putGate = new Promise<void>(resolve => { release = resolve; });
+    putError = { error: { message: 'rejected' } };
+    void store.toggle('a'); flushMicrotasks();
+    tick(1000); flushMicrotasks();
+    expect(puts.length).toBe(1);
+    void store.toggle('b'); flushMicrotasks();
+    expect(store.lines().map(l => l.enabled)).toEqual([false, false]);
+    release(); flushMicrotasks();
+    expect(store.lastError()).toBe('rejected');
+    expect(store.lines().map(l => l.enabled)).toEqual([true, true]);
   }));
 });

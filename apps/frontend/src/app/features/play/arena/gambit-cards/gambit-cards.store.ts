@@ -4,6 +4,7 @@ import { CharacterStore } from '../../../../core/game.store';
 import { CombatActionsStore } from '../../../../core/combat-actions.store';
 import { CatalogService } from '../../../../core/catalog.service';
 import { LocaleService } from '../../../../core/locale.service';
+import { ServerClockService } from '../../../../core/server-clock.service';
 import { combatIntentStatus, type CombatIntentResponse } from '../../../../core/combat-intent';
 import type { GambitLine, GambitPage } from '../../../../core/game.models';
 import { AutosaveQueue, type AutosaveStatus } from '../../tournament/autosave-queue';
@@ -29,8 +30,9 @@ export class GambitCardsStore {
   private readonly catalog = inject(CatalogService);
   private readonly locale = inject(LocaleService);
 
-  /** Replaceable in tests. */
-  protected now: () => number = () => Date.now();
+  private readonly clock = inject(ServerClockService);
+  /** Server time (battle startAtMs is server time). Replaceable in tests. */
+  protected now: () => number = () => this.clock.now();
   protected confirmFn: (message: string) => boolean = message => window.confirm(message);
 
   private readonly grindActive = signal(false);
@@ -49,6 +51,10 @@ export class GambitCardsStore {
   private switchConfirmedAtMs = 0;
   private lastActivePageId: string | undefined;
   private refreshSeq = 0;
+  /** Bumped by every local edit and finished save; a GET that started before a bump is stale. */
+  private mutation = 0;
+  /** A party-pending save is outstanding: the server still shows the old lines, so a GET must not overwrite ours. */
+  private pendingIntent = false;
   private readonly queue = new AutosaveQueue(() => this.send(), status => this.status.set(status));
 
   readonly mode = computed<GambitCardsMode>(() => this.tournamentOwn() ? 'tournament' : this.grindActive() ? 'grind' : 'off');
@@ -81,13 +87,14 @@ export class GambitCardsStore {
   async refresh(): Promise<void> {
     const seq = ++this.refreshSeq;
     await this.queue.flush().catch(() => undefined);
+    const mutationAtStart = this.mutation;
     let pages: GambitPage[] | undefined;
     try {
       pages = await this.api.get<GambitPage[]>('/gambits').toPromise();
     } catch {
       return;
     }
-    if (seq !== this.refreshSeq || this.queue.busy) return;
+    if (seq !== this.refreshSeq || this.queue.busy || this.mutation !== mutationAtStart || this.pendingIntent) return;
     const activeId = this.character.character()?.activeGambitPageId;
     const page = (pages ?? []).find(p => p.id === activeId) ?? null;
     this.pageId = page?.id ?? null;
@@ -95,6 +102,7 @@ export class GambitCardsStore {
     this.serverLines = clone(page?.lines ?? []);
     this.grindLines.set(clone(this.serverLines));
     this.changedAt.clear();
+    this.reorderedAt = 0;
     this.undoSnapshot.set(null);
   }
 
@@ -148,6 +156,7 @@ export class GambitCardsStore {
     const previous = this.lastActivePageId;
     this.lastActivePageId = id;
     if (previous === undefined || id === previous) return;
+    this.pendingIntent = false;
     this.previousPageLines = clone(this.grindLines());
     this.switchConfirmedAtMs = this.now();
     void this.refresh();
@@ -167,6 +176,7 @@ export class GambitCardsStore {
   }
 
   private autosave(): void {
+    this.mutation++;
     this._lastError.set(null);
     this.queue.schedule();
   }
@@ -191,9 +201,17 @@ export class GambitCardsStore {
     try {
       const response = await this.actions.run('gambit_update', { pageId, draft: payload },
         id => this.api.put<CombatIntentResponse>('/gambits/' + pageId, { ...payload, clientRequestId: id }).toPromise());
-      combatIntentStatus(response); // 'pending' (party) means saved, applies later: not an error
+      // 'pending' (party) means saved, applies later: keep our lines and ignore GETs until an applied save or a page switch.
+      this.pendingIntent = combatIntentStatus(response) === 'pending';
       this.serverLines = clone(payload.lines);
+      this.mutation++;
     } catch (e: any) {
+      this.mutation++;
+      if (e?.combatActionUncertain) {
+        // Outcome unknown (like the editor): keep the optimistic lines, no error, and re-read once the queue is idle.
+        void this.refresh();
+        return;
+      }
       this.grindLines.set(clone(this.serverLines));
       this.changedAt.clear();
       this.reorderedAt = 0;
