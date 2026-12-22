@@ -70,12 +70,21 @@ describe('Play layout', () => {
     const at = (x: number, y: number) => document.elementFromPoint(x, y)!;
     const controls = rect(el('.grind-controls')), select = rect(el('select')), stance = rect(el('.grind-mode-select button'));
     expect(at(controls.right + 5, controls.top + 20).closest('.grind-map')).toBeTruthy();
-    expect(at(controls.left + 3, stance.top + 20).closest('.grind-map')).withContext('beside the stances').toBeTruthy();
+    expect(at(controls.right - 5, stance.top + 20).closest('.grind-map')).withContext('beside the stances').toBeTruthy();
     expect(at(550, 430).closest('.grind-map')).toBeTruthy();
     expect(at(select.left + 20, select.top + 10).tagName).toBe('SELECT');
     expect(at(stance.left + 20, stance.top + 20).closest('.grind-mode-select button')).toBeTruthy();
     host.style.top = `${window.innerHeight - 860}px`; // the test browser may be shorter than the page
     expect(at(550, window.innerHeight - 60).closest('app-idle-chat')).toBeTruthy();
+  });
+
+  it('leaves the middle of a small canvas to the fight', () => {
+    const { host, fixture, el } = setup();
+    host.style.width = '660px'; fixture.detectChanges();
+    expect(rect(el('.grind-controls')).right).toBeLessThan(660 * 0.4);
+    const last = rect(el('.traveling-stance-anchor'));
+    expect(last.right).toBeLessThanOrEqual(rect(el('.grind-controls')).right);
+    expect(rect(el('.grind-mode-select button')).left).toBeLessThan(20);
   });
 
   it('does not zoom the map with the wheel over the chat', () => {
@@ -153,5 +162,10 @@ describe('Map framing above the chat', () => {
     const meta = rect(fixture.nativeElement.querySelector('.map-meta')), buttons = rect(fixture.nativeElement.querySelector('.map-buttons'));
     expect(meta.top).toBeGreaterThanOrEqual(buttons.bottom);
     expect(view.right - meta.right).toBeLessThan(25);
+    // The gauge and "Players in map" both end above the bag's first place (170 px down).
+    fixture.nativeElement.querySelector('.map-meta').insertAdjacentHTML('afterbegin', '<div style="height:27px;width:220px"></div>');
+    const players = fixture.nativeElement.querySelector('.map-meta > span') as HTMLElement;
+    expect(getComputedStyle(players).fontSize).toBe('18px');
+    expect(rect(players).bottom - view.top).toBeLessThanOrEqual(170);
   });
 });

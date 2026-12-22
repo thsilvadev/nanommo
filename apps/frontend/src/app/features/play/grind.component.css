@@ -23,7 +23,7 @@ app-idle-chat.arena-chat {
   top: 62px;
   left: 14px;
   z-index: 1;
-  width: 331px;
+  width: min(331px, 36%);
   pointer-events: none;
 }
 .active-gambit select, .stance-tooltip-anchor { pointer-events: auto; }
@@ -78,7 +78,6 @@ app-idle-chat.arena-chat {
 .grind-mode-select {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 12px;
   margin: 8px 0;
 }

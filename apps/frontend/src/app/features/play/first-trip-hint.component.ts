@@ -17,9 +17,9 @@ import { LocaleService } from '../../core/locale.service';
       right: 18px;
       top: 106px; /* under the map button */
       z-index: 8;
-      width: min(14rem, calc(100% - 7rem));
+      width: min(17rem, calc(100% - 7rem)); /* one line in both languages: the bag opens right below */
     }
-    :host(.by-tile) { right: auto; left: .75rem; top: auto; bottom: calc(var(--canvas-bottom, 0px) + .75rem); }
+    :host(.by-tile) { width: min(14rem, calc(100% - 7rem)); right: auto; left: .75rem; top: auto; bottom: calc(var(--canvas-bottom, 0px) + .75rem); }
     aside {
       display: grid;
       gap: .35rem;
