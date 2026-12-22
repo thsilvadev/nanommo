@@ -1,6 +1,6 @@
 # Game windows and the bigger canvas — design
 
-Date: 2026-12-22 · Status: draft, awaiting user approval · Base: `develop` @ cdb50719 · Frontend only (no API change, no migration)
+Date: 2026-12-22 · Status: approved by the user 2026-12-22 · Base: `develop` @ cdb50719 · Frontend only (no API change, no migration)
 
 ## Intent
 
@@ -116,9 +116,8 @@ Each delivery gets its own plan and is merged into local `develop`, never pushed
 
 - **Stance:** while a `travelIntent` exists, only Traveling looks selected; Hunting and Gathering do not. The
   saved stance is untouched and shows again when the trip ends. Announce the same state to screen readers.
-- **Clicking a stance while traveling (open question 1):** today the *other* stance cancels the trip and switches,
-  while the saved one does nothing. Proposed: both cancel the trip and start that stance, as they will look alike.
-  The server already handles both.
+- **Clicking a stance while traveling (user's decision):** clicking either Hunting or Gathering cancels the trip and
+  starts that stance. Today only the *other* stance does; the saved one does nothing. The server already handles both.
 - **Mastery:** remember the last selected weapon per character in `localStorage`. Missing or unknown values fall
   back to the first weapon, as today. This is made on the current Mastery tab and carried into its window.
 
@@ -161,8 +160,3 @@ Each delivery gets its own plan and is merged into local `develop`, never pushed
 
 File layout, icon art, exact spacing and shadows, how the dialogs are moved out of the window, how the camera
 shift is eased when the view changes.
-
-## Open question
-
-1. Clicking Hunting or Gathering while traveling: should both cancel the trip (proposed), or keep today's
-   behaviour?
