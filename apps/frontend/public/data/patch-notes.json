@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.15",
+    "date": "2026-12-22T03:39:40.061Z",
+    "pr": 33,
+    "notes": {
+      "title": {
+        "pt": "Cartas de Gambit na arena",
+        "en": "Gambit Cards in the arena"
+      },
+      "body": {
+        "pt": "Agora a arena mostra uma barra de **Cartas de Gambit** com as suas linhas de gambit.\n\n- Cada carta acende quando é disparada, para você acompanhar o que aconteceu na luta.\n- Você pode reordenar as cartas. A mudança vale a partir da próxima batalha, e há um botão para desfazer.\n- Os avisos de habilidades só aparecem quando seus ranks já são conhecidos.\n\n**Correções:**\n- Fixed: o aviso de item esgotado agora aparece em português.\n- Corrigido: em torneios, seu lutador usa as próprias cartas mesmo quando a arena é criada antes do catálogo carregar.\n- Corrigido: a linha de farm entre as batalhas continua visível.",
+        "en": "The arena now shows a **Gambit Cards** bar with your gambit lines.\n\n- Each card lights up when it fires, so you can follow what happened in the fight.\n- You can reorder cards. The change applies from the next battle, and there is an Undo button.\n- Skill warnings only appear once your ranks are known.\n\n**Fixes:**\n- Fixed: the out-of-stock item warning now shows in Portuguese.\n- Fixed: in tournaments, your fighter now uses your own cards even when the arena is created before the catalogue loads.\n- Fixed: the farm row stays visible between battles."
+      }
+    }
+  },
+  {
     "version": "0.3.14",
     "date": "2026-12-21T04:11:32.652Z",
     "pr": 32,
