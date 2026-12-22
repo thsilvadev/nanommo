@@ -68,7 +68,11 @@ interface Rankings { teams: { season: TeamRank[]; allTime: TeamRank[] }; players
     ol { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
     li { display:grid; grid-template-columns:28px minmax(0, 1fr) auto; align-items:center; gap:8px; padding:5px 6px; background:#2a2118; }
     li:first-child:not(.empty) { background:#3b2b17; outline:1px solid #b98f4b; }
+    li:nth-child(2) { background:#2f3135; outline:1px solid #a3abb5; }
+    li:nth-child(3) { background:#38211a; outline:1px solid #a4603c; }
     .place { color:#e9c77d; font-weight:700; text-align:center; }
+    li:nth-child(2) :is(.place, strong) { color:#d5dce4; }
+    li:nth-child(3) :is(.place, strong) { color:#e39a70; }
     .who { min-width:0; overflow-wrap:anywhere; }
     .who small { display:block; color:#b7a88a; }
     .bot { color:#9c968c; }
