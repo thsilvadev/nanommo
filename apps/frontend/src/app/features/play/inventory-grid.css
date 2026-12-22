@@ -256,3 +256,12 @@
   text-align: start;
 }
 .item-action-menu button:hover, .item-action-menu button:focus-visible { background: #352617; color: #ffdda0; }
+
+/* Inside the inventory window: the window has the title; the sort button goes up to its bar, left of the close button. */
+:host(.in-window) { display: flex; flex-direction: column; min-height: 0; }
+:host(.in-window) .panel { height: auto; background: transparent; }
+:host(.in-window) .panel-title { position: absolute; top: 2px; right: 34px; margin: 0; }
+:host(.in-window) .panel-title > span { display: none; }
+:host(.in-window) .inventory-sort-button { width: 28px; height: 26px; }
+:host(.in-window) .inv-grid { flex: 0 1 auto; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #624629 #17100c; }
+:host(.in-window) .item b { font-size: 15px; right: 2px; bottom: 1px; }

@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { CatalogService } from '../../core/catalog.service';
 import { CharacterStore, InventoryStore } from '../../core/game.store';
+import { GameWindowsStore } from '../../core/game-windows.store';
 import { LocaleService } from '../../core/locale.service';
 import { UiClockService } from '../../core/ui-clock.service';
 
 @Component({
   selector: 'app-hunger-help',
   standalone: true,
-  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="hunger">
@@ -19,7 +19,7 @@ import { UiClockService } from '../../core/ui-clock.service';
           {{ locale.t('Eat {food}').replace('{food}', catalog.itemName(item.itemId)) }}
         </button>
       } @else {
-        <a routerLink="/play/character">{{ locale.t('Open inventory') }}</a>
+        <button type="button" (click)="openInventory()">{{ locale.t('Open inventory') }}</button>
       }
       @if (error()) { <small role="alert">{{ error() }}</small> }
     </section>
@@ -28,7 +28,7 @@ import { UiClockService } from '../../core/ui-clock.service';
     :host(.at-map) { position: absolute; bottom: .75rem; left: .75rem; z-index: 8; max-width: min(17rem, calc(100% - 6.5rem)); }
     .hunger { display: grid; justify-items: start; gap: .3rem; padding: .55rem .7rem; border-inline-start: 2px solid #bd9350; color: #e7d4ae; background: #2c2116; font-size: .82rem; }
     strong { color: #f9d28b; }
-    button, a { color: #ffe3b2; background: #3b2b19; border: 1px solid #957244; border-radius: .25rem; padding: .25rem .45rem; cursor: pointer; }
+    button { color: #ffe3b2; background: #3b2b19; border: 1px solid #957244; border-radius: .25rem; padding: .25rem .45rem; cursor: pointer; }
     button:disabled { opacity: .6; cursor: default; }
     small { color: #ffc9a3; }
   `],
@@ -40,6 +40,8 @@ export class HungerHelpComponent {
   protected readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
   private readonly inventory = inject(InventoryStore);
+  private readonly windows = inject(GameWindowsStore);
+  private readonly router = inject(Router);
   private readonly now = inject(UiClockService).now;
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -51,6 +53,11 @@ export class HungerHelpComponent {
       && !(Date.parse(character?.dietLevels?.[item.itemId]?.lastDigestUntil ?? '') > now));
     return foods.find(item => item.itemId === 'food_bread') ?? foods[0];
   });
+
+  protected openInventory() {
+    this.windows.open('inventory');
+    if (!this.windows.isAvailable('inventory')) void this.router.navigateByUrl('/play/grind');
+  }
 
   protected async eat(itemId: string, inventoryItemId: string) {
     if (this.busy()) return;

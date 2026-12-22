@@ -19,8 +19,12 @@
     </div>
     <!-- Battle arena (non-town maps): mounted on first use, then only hidden (it stops rendering). -->
     <app-arena-scene *ngIf="arenaMounted()" [class.arena-hidden]="viewMode()!=='arena'" [attr.aria-hidden]="viewMode()!=='arena' ? 'true' : null" [active]="viewMode()==='arena'" [mapId]="character.character()?.currentMapId ?? null" />
-    <app-arena-toggle *ngIf="!inTownScene() && character.character()?.currentMapId" class="arena-view-toggle" [available]="webgl" [mode]="viewMode()==='arena' ? 'arena' : 'map'" (modeChange)="setArenaMode($event)" />
-    <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" [highlight]="tripHint() === 'map-button'" (modeChange)="setViewMode($event)" />
+    <!-- From the corner to the left: the map button, then one small button per window. -->
+    <div class="map-buttons">
+      <app-arena-toggle *ngIf="!inTownScene() && character.character()?.currentMapId" class="arena-view-toggle" [available]="webgl" [mode]="viewMode()==='arena' ? 'arena' : 'map'" (modeChange)="setArenaMode($event)" />
+      <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" [highlight]="tripHint() === 'map-button'" (modeChange)="setViewMode($event)" />
+      @for (window of windows.available(); track window.id) { <app-window-button [window]="window" /> }
+    </div>
     <!-- Kept mounted in the town view (only hidden): recreating it re-requested and re-decoded the map art on every switch. -->
     <div #world class="world" [class.world--hidden]="viewMode()!=='map'" [attr.aria-hidden]="viewMode()!=='map' ? 'true' : null" [style.transform]="'translate3d('+(-cameraX()*zoom())+'px,'+(-cameraY()*zoom())+'px,0) scale('+zoom()+')'">
       <img class="world-art" [src]="mapArtUrl" alt="" draggable="false" decoding="async">

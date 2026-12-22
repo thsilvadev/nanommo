@@ -44,7 +44,7 @@ import { clampWindow } from './window-geometry';
     .game-window__close { width: 26px; height: 26px; padding: 0; border: 0; background: transparent; color: #b99759; font: 22px/1 Arial, sans-serif; cursor: pointer; }
     .game-window__close:hover { color: #ffdda0; }
     .game-window__close:focus-visible { outline: 2px solid #d0a552; outline-offset: -2px; }
-    .game-window__body { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 6px; }
+    .game-window__body { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 6px; }
   `],
 })
 export class WindowLayerComponent {

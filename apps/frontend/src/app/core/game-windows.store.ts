@@ -42,6 +42,8 @@ export class GameWindowsStore {
   position(id: GameWindowId): WindowPoint | null { return this.memory()[id]?.at ?? null; }
   order(id: GameWindowId): number { return this.stack().indexOf(id); }
 
+  isAvailable(id: GameWindowId): boolean { return this.available().some((def) => def.id === id); }
+
   open(id: GameWindowId): void { this.bringToFront(id); this.patch(id, { open: true }); }
   close(id: GameWindowId): void { this.patch(id, { open: false }); }
   toggle(id: GameWindowId): void { if (this.isOpen(id)) this.close(id); else this.open(id); }

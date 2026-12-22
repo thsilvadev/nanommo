@@ -10,9 +10,11 @@ import { VendorStore } from '../../core/vendor.store';
 import { GameSocketService } from '../../core/game.socket.service';
 import { CharacterFaceService } from './arena/character-face.service';
 import { MapBoard } from './components';
+import { GAME_WINDOWS, GameWindowsStore } from '../../core/game-windows.store';
+import { GAME_WINDOW_DEFS } from './windows/game-window-defs';
 
 describe('MapBoard controls and GM destination access', () => {
-  it('anchors the 80px toggle clear of the header and permits hidden destinations only in GM mode', () => {
+  it('anchors the 80px toggle at the top right, the 40px bag beside it, and permits hidden destinations only in GM mode', () => {
     const enabled = signal(false);
     const maps = [
       { id: 'field', name: 'Field', type: 'grind', coordinates: { x: 0, y: 0 } },
@@ -28,8 +30,11 @@ describe('MapBoard controls and GM destination access', () => {
       { provide: VendorStore, useValue: { selectedNpcId: signal(''), availableQuestNotifications: signal([]) } },
       { provide: GmTeleportStore, useValue: { enabled, forCharacter: () => {} } },
       { provide: GameSocketService, useValue: {} },
+      { provide: GAME_WINDOWS, useValue: GAME_WINDOW_DEFS },
       { provide: CharacterFaceService, useValue: { url: signal(null) } },
     ] });
+    localStorage.removeItem('nanommo.windows.v1');
+    const windows = TestBed.inject(GameWindowsStore); windows.setPath('/play/grind');
     const fixture = TestBed.createComponent(MapBoard);
     fixture.nativeElement.style.cssText = 'display:block;width:700px;height:500px';
     fixture.detectChanges();
@@ -41,8 +46,18 @@ describe('MapBoard controls and GM destination access', () => {
       if (toggle) {
         const rect = toggle.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
         expect(Math.abs(bounds.right - rect.right - 19)).toBeLessThan(1);
-        expect(Math.abs(bounds.bottom - rect.bottom - 19)).toBeLessThan(1);
+        expect(Math.abs(rect.top - bounds.top - 19)).toBeLessThan(1);
         expect(toggle.querySelector('button')!.getBoundingClientRect().width).toBe(80);
+        const bag = viewport.querySelector('app-window-button button') as HTMLButtonElement, box = bag.getBoundingClientRect();
+        expect([box.width, box.height]).toEqual([40, 40]);
+        expect(box.right).toBeLessThan(rect.left);
+        expect(rect.left - box.right).toBeLessThan(20);
+        expect(Math.abs((box.top + box.bottom) / 2 - (rect.top + rect.bottom) / 2)).toBeLessThan(1);
+        expect(bag.title).toBe('Inventory (B)');
+        expect(bag.getAttribute('aria-pressed')).toBe('true');
+        bag.click(); fixture.detectChanges();
+        expect(windows.isOpen('inventory')).toBeFalse();
+        expect(bag.getAttribute('aria-pressed')).toBe('false');
       }
       const far = viewport.querySelector('[data-map-id="far"]') as HTMLButtonElement;
       expect(far.disabled).toBeTrue();
@@ -54,6 +69,6 @@ describe('MapBoard controls and GM destination access', () => {
       enabled.set(false); fixture.detectChanges();
       expect(far.disabled).toBeTrue();
       expect(viewport.querySelector('.fog-cell')).not.toBeNull();
-    } finally { fixture.destroy(); }
+    } finally { fixture.destroy(); localStorage.removeItem('nanommo.windows.v1'); }
   });
 });

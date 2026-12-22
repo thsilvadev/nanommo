@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="leather" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a4b"/><stop offset="1" stop-color="#7d4a22"/></linearGradient>
+    <linearGradient id="flap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a765"/><stop offset="1" stop-color="#a8692f"/></linearGradient>
+    <linearGradient id="roll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd16a"/><stop offset="1" stop-color="#4f9a3a"/></linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a3"/><stop offset="1" stop-color="#d9a441"/></linearGradient>
+  </defs>
+  <ellipse cx="32" cy="59" rx="22" ry="3" fill="#000" opacity=".28"/>
+  <path d="M24 14 C24 5 40 5 40 14" fill="none" stroke="#5c3416" stroke-width="4" stroke-linecap="round"/>
+  <rect x="7" y="33" width="9" height="19" rx="4" fill="url(#leather)" stroke="#5c3416" stroke-width="1.6"/>
+  <rect x="48" y="33" width="9" height="19" rx="4" fill="url(#leather)" stroke="#5c3416" stroke-width="1.6"/>
+  <path d="M13 26 C13 16 20 12 32 12 C44 12 51 16 51 26 L51 51 C51 55 48 57 44 57 L20 57 C16 57 13 55 13 51 Z" fill="url(#leather)" stroke="#5c3416" stroke-width="1.8"/>
+  <rect x="14" y="9" width="36" height="9" rx="4.5" fill="url(#roll)" stroke="#356b27" stroke-width="1.6"/>
+  <path d="M21 9 L21 18 M43 9 L43 18" stroke="#5c3416" stroke-width="3"/>
+  <path d="M13 26 C13 20 16 17 20 17 L44 17 C48 17 51 20 51 26 L51 32 C46 38 18 38 13 32 Z" fill="url(#flap)" stroke="#5c3416" stroke-width="1.8"/>
+  <rect x="21" y="41" width="22" height="12" rx="3" fill="url(#flap)" stroke="#5c3416" stroke-width="1.6"/>
+  <path d="M29 30 L35 30 L35 45 L29 45 Z" fill="#6b3f1c"/>
+  <rect x="27" y="34" width="10" height="8" rx="1.6" fill="none" stroke="url(#brass)" stroke-width="2.6"/>
+  <path d="M17 23 C22 20 42 20 47 23" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".35"/>
+</svg>
