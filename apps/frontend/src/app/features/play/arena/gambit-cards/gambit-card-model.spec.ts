@@ -56,11 +56,11 @@ describe('gambitLineWarning', () => {
   it('is empty when the line can run', () => expect(gambitLineWarning(skillLine(2), base)).toBe(''));
   it('warns about an unlearned rank, in English by default and in the editor\'s exact Portuguese through t', () => {
     expect(gambitLineWarning(skillLine(3), base)).toBe('The selected rank of this skill has not been learned. The Gambit is skipped until it is available.');
-    expect(gambitLineWarning(skillLine(3), { ...base, t: ptT() })).toBe('O nível selecionado desta skill não foi aprendido. O Gambit será ignorado até que ele esteja disponível.');
+    expect(gambitLineWarning(skillLine(3), { ...base, t: ptT() })).toBe('Você ainda não aprendeu este nível da skill. A linha será pulada até você aprender.');
   });
   it('warns about a missing weapon, in English by default and in the editor\'s exact Portuguese through t', () => {
     expect(gambitLineWarning(skillLine(2), { ...base, equippedWeaponTypes: [] })).toBe('This Gambit will not run because the required weapon is not equipped.');
-    expect(gambitLineWarning(skillLine(2), { ...base, equippedWeaponTypes: [], t: ptT() })).toBe('Este gambit não será executado porque a arma necessária não está equipada.');
+    expect(gambitLineWarning(skillLine(2), { ...base, equippedWeaponTypes: [], t: ptT() })).toBe('Esta linha não funciona sem a arma necessária equipada.');
   });
   it('warns about tournament items not selected', () => {
     const l = line(1, 'foe_nearest', { id: 'use_item', params: { itemId: 'potion' } });

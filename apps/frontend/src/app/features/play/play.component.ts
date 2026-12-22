@@ -2,8 +2,11 @@ import { EmblemIconComponent } from '../../shared/emblem-icon.component';
 import { SoulTokenPillComponent } from './soul-token-pill.component';
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
+import { Component, ElementRef, HostListener, ViewChild, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { GameWindowsStore } from '../../core/game-windows.store';
+import { WindowLayerComponent } from './windows/window-layer.component';
 import { AuthStore } from '../../core/auth.store';
 import { BattleStore, CharacterStore, InventoryStore } from '../../core/game.store';
 import { CatalogService } from '../../core/catalog.service';
@@ -45,7 +48,7 @@ export function partyEventReads(payload: any): { snapshot: boolean; state: boole
 }
 
 @Component({
-    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, SoulTokenPillComponent],
+    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, SoulTokenPillComponent, WindowLayerComponent],
     providers: [ArenaMonsterWarmup, CharacterFaceService],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
 })
@@ -67,6 +70,15 @@ export class PlayComponent implements OnInit, OnDestroy {
     private readonly seenMailIds = new Set<string>();
     private readMailArrivalPreference(): boolean { try { return localStorage.getItem('nanommo:hide-mail-arrival-notice') === 'true'; } catch { return false; } }
     dismissMailArrivalNotice() { try { if (this.hideFutureMailArrivalNotices()) localStorage.setItem('nanommo:hide-mail-arrival-notice', 'true'); else localStorage.removeItem('nanommo:hide-mail-arrival-notice'); } catch { } this.mailArrivalNotice.set(null); }
+    @ViewChild('centre', { static: true }) private centre!: ElementRef<HTMLElement>;
+    /** Where the game canvas is on screen: the windows open over it. */
+    readonly canvas = () => this.centre.nativeElement.getBoundingClientRect();
+    constructor() {
+      const windows = inject(GameWindowsStore);
+      windows.setPath(this.router.url);
+      this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed())
+        .subscribe(event => windows.setPath(event.urlAfterRedirects));
+    }
     ngOnInit() {
       void this.loginMusic.fadeOut(500); void this.browserNotifications.syncExistingSubscription(); void this.patchNotes.load();
       this.socket.connect();

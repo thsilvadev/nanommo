@@ -7,7 +7,7 @@ import { CombatActionsStore } from '../../core/combat-actions.store';
 import { ActionStateComponent } from '../../shared/action-state.component';
 import { elementalResistances } from '@nanommo/shared';
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnInit, computed, inject, signal, effect } from '@angular/core';
+import { Component, Input, OnInit, computed, inject, signal, effect, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { CdkDrag, CdkDropList, CdkDragDrop, CdkDragStart } from '@angular/cdk/drag-drop';
 import { Router } from '@angular/router';
@@ -30,7 +30,21 @@ export class CharacterPageComponent implements OnInit {
     @Input() tab = 'character'; questState = signal<any|null>(null); weaponLevels = signal<Record<string, number>>({}); masteryRows = signal<Record<string, any>>({}); selectedWeapon = signal('sword'); pending = signal<Record<string, number>>({}); pendingMastery = signal<Record<string, Record<string, number>>>({}); saving = signal(false); error = signal<string | null>(null); selectedItem = signal<any | null>(null);
     attrs = [['str', 'STR'], ['agi', 'AGI'], ['dex', 'DEX'], ['vit', 'VIT'], ['int', 'INT'], ['luk', 'LUK']];
     slots = [['head', 'Head', 'helmet'], ['body', 'Body', 'armor'], ['mainHand', 'Main Hand', 'sword'], ['offHand', 'Off Hand', 'shield'], ['shoes', 'Shoes', 'boots'], ['cape', 'Cape', 'cape'], ['accessoryLeft', 'Accessory L', 'ring'], ['accessoryRight', 'Accessory R', 'ring']];
-    constructor() { void this.catalog.load(); void this.inventory.load(); effect(() => { if (this.battle.lastResolved()) void this.loadWeaponLevels() }) }
+    /** Whose remembered mastery weapon is showing, and a choice made before the character had loaded. */
+    private weaponOf: string | null = null; private pickedEarly = false;
+    constructor() {
+      effect(() => {
+        const id = this.character.character()?.id;
+        if (!id || id === this.weaponOf) return;
+        this.weaponOf = id;
+        if (this.pickedEarly) { this.pickedEarly = false; untracked(() => this.rememberWeapon(id)); return; }
+        let saved: string | null = null;
+        try { saved = localStorage.getItem('nanommo.mastery.weapon.' + id); } catch { /* storage blocked: the first weapon */ }
+        this.selectedWeapon.set(this.masteryCategories.find(([type]) => type === saved)?.[0] ?? this.masteryCategories[0][0]);
+      }, { allowSignalWrites: true });
+      void this.catalog.load(); void this.inventory.load(); effect(() => { if (this.battle.lastResolved()) void this.loadWeaponLevels() });
+    }
+    private rememberWeapon(characterId: string) { try { localStorage.setItem('nanommo.mastery.weapon.' + characterId, this.selectedWeapon()); } catch { /* storage blocked: only this page remembers */ } }
     ngOnInit() { this.route.queryParamMap.subscribe(q => { const t = q.get('tab') || this.route.snapshot.data['defaultTab']; if (t === 'gambits' || t === 'mastery' || t === 'character' || t === 'professions' || t === 'quests' || t === 'emblems') this.tab = t; }); void this.loadWeaponLevels(); if(this.tab==='professions')void this.loadCookingProgress(); if(this.tab==='quests')void this.loadQuests(); }
     async loadQuests() { try { this.questState.set(await this.api.get<any>('/quests').toPromise() ?? null); } catch (e:any) { this.error.set(e?.error?.message ?? 'Unable to load quests'); } }
     questObjectiveLabel(objective:any) { const description = objective.description || objective.descriptionLocales ? this.locale.localized(objective,'description',objective.description) : this.locale.t(String(objective.type??'objective').replace(/_/g,' ')); if(objective.type==='deliver_items') return description+' — '+(objective.items??[]).map((x:any)=>x.owned+'/'+x.quantity+' '+this.catalog.itemName(x.itemId)).join(', '); if(objective.type==='monster_drop' && objective.ownedItems !== undefined) return description+' — '+objective.ownedItems+'/'+objective.requiredItems; return description+' — '+objective.progress+'/'+objective.required; }
@@ -78,7 +92,7 @@ export class CharacterPageComponent implements OnInit {
     resetMasteryDraft() { this.pendingMastery.set({ ...this.pendingMastery(), [this.selectedWeapon()]: {} }); this.error.set(null) }
     hasMasteryDraft() { return Object.keys(this.pendingMastery()[this.selectedWeapon()] ?? {}).length > 0 }
     async applyMastery() { if (!this.hasMasteryDraft()) return; this.saving.set(true); this.error.set(null); try { const category = this.selectedWeapon(); const row = await this.api.post<any>('/characters/mastery/apply', { category, targetRanks: this.draftRanks() }).toPromise(); this.masteryRows.set({ ...this.masteryRows(), [row.category]: row }); this.weaponLevels.set({ ...this.weaponLevels(), [row.category]: row.level }); this.pendingMastery.set({ ...this.pendingMastery(), [category]: {} }) } catch (e: any) { this.error.set(e?.error?.message ?? 'Mastery allocation rejected by server') } finally { this.saving.set(false) } }
-    selectWeapon(type: string) { if (!this.masteryCategories.some(([id]) => id === type) || this.selectedWeapon() === type) return; this.error.set(null); this.selectedWeapon.set(type) }
+    selectWeapon(type: string) { if (!this.masteryCategories.some(([id]) => id === type)) return; if (this.selectedWeapon() !== type) { this.error.set(null); this.selectedWeapon.set(type); } const id = this.character.character()?.id; if (id) this.rememberWeapon(id); else this.pickedEarly = true; }
     selectedWeaponIndex() { const i = this.weaponRows().findIndex(r => r[0] === this.selectedWeapon()); return i < 0 ? 0 : i }
     async selectEmblem(emblem: string | null) {
       if (this.saving()) return;

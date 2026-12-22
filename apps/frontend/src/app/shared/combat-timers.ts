@@ -91,15 +91,16 @@ export function persistentCombatTimers(source: any, now: number, definitions: Co
   return [...statusTimers(source?.statusEffects ?? [],(status:any) => status.expiresAt ? Math.max(0,(Date.parse(status.expiresAt)-now)/1000) : Infinity),...cooldownRows(deadlines,now)];
 }
 
-export function soloCombatTimers(entry: any, target: 'character'|'monster', now: number, definitions: CombatTimerDefinitions = {}): CombatTimer[] {
+export function soloCombatTimers(entry: any, target: 'character'|'monster'|'raid', now: number, definitions: CombatTimerDefinitions = {}): CombatTimer[] {
   const tickMs = Number(entry?.tickDurationMs ?? entry?.log?.header?.tickDurationMs);
   if (!(tickMs > 0)) return [];
   const input = entry.log?.header?.v2Input;
   if (input && Array.isArray(entry.log?.v2Events)) {
-    const actor = input.actors?.find((value:any) => target === 'character' ? value.kind === 'character' : value.kind === 'monster');
+    const actor = input.actors?.find((value:any) => target === 'character' ? value.kind === 'character' : value.kind === 'monster' && (value.encounterRole === 'raid') === (target === 'raid'));
     if (!actor) return [];
     return projectCombatTimers({startAt:entry.startAt,tickDurationMs:tickMs,actorId:actor.id,snapshot:{...actor.snapshot,skillDefs:{...input.definitions?.skills,...actor.snapshot.skillDefs}},events:entry.log.v2Events,definitions:input.definitions ?? definitions},now);
   }
+  if (target === 'raid') return []; // battles without a V2 input have one monster
   const snapshot = entry.log?.header?.[target === 'character' ? 'characterSnapshot' : 'monsterSnapshot'] ?? {};
   const tick = Math.floor((now-Date.parse(entry.startAt))/tickMs);
   const statuses = [...projectStatusTimeline(snapshot.statusEffects,entry.log?.events,target,tick).values()].flat();

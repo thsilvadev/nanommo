@@ -1,3 +1,10 @@
+## Raids solo: segundo monstro no caminho solo, rotulado `raid` no log — 2026-12-22
+
+- **Contexto:** raids só existiam em party; a batalha solo nascia com um monstro e todo leitor do log (painel, status, animação, recompensa) assume um só.
+- **Decisão:** `simulateBattleV2Solo` aceita `raidMonsterDefinition`. O log legado chama o segundo monstro de `'raid'` (não `'monster'`) e ganha `header.raidMonsterId/raidSnapshot`, `hpRemaining.raid` e `checkpoint.foes`, só quando ele existe. O sorteio (`rollRaidMonsterId`, o mesmo da party) usa semente própria e o resultado fica no `roster` de `encounter_clocks`. As regras de esquiva e fuga contra vários ficam em `modules/battle/raid.ts`.
+- **Por quê:** quem lê `'monster'` continua vendo só o principal, sem mudança; lutas sem raid ficam idênticas. Alternativa rejeitada: rodar a raid solo como party de um, que trocaria de sistema de fila no meio do progresso offline.
+- **Custo:** todo leitor que quer "qualquer inimigo" precisa aceitar `'raid'` também; um job Bull extra (`idle-journal-raid`) por raid gerada.
+
 ## Gambit Cards: ids estáveis de linha, `gambitLineId` no log e corte por espectador — 2026-12-21
 
 - **Contexto:** as cartas de gambit sobre a arena precisam acender **a linha que realmente disparou** em cada decisão do personagem do jogador, sem que ninguém veja o gambit de outra pessoa. O log de batalha não dizia qual linha disparou, e as linhas não tinham identidade (só `priority`, que muda ao reordenar).
@@ -1350,3 +1357,7 @@ Market listing creation publishes a best-effort announcement after the order tra
 ### Town animals: server-driven legs — 2026-12-18
 
 Town animals (cidades vivas §10, OpenSpec `town-fauna`) are decided on the server and only drawn by clients, so every player sees the same animal in the same place. `TownFaunaService` (`modules/town-fauna`) ticks every 500 ms each Town that declares `fauna` and has at least one online character (`TownRosterService.onlinePoses`: online, awake, on the ground). One API instance owns a Town at a time through the Redis lock `town:fauna:lock:<mapId>` (`SET NX PX 2000`, renewed every tick); state lives in the hash `town:fauna:<mapId>`. Each species has a pure brain `(FaunaState, FaunaCtx) → FaunaState` with a Mulberry32 seeded `${animalId}:${decision}`; it returns the same object when nothing changes. A new decision is a `TownFaunaLeg` (`from`, `to`, `startAt`, `endAt`, `gait`, optional `sound` and `followId`, growing `rev`) published as `town:fauna` on the presence channel and relayed to the Town room; joiners get the current legs in the roster snapshot (`fauna`) and in `town:fauna:snapshot`. Clients pose with the shared `faunaPoseAt` and keep the highest `rev` per animal. Followers ask `FaunaHolders` for the online character carrying the most of an item (inventory only, ≤ once per 10 s per Town); only the id is ever published. Animals are never pick targets.
+
+### Game windows — 2026-12-22
+
+Play draws the scene over the whole centre, and tools open as windows over it (OpenSpec `game-windows`). `GameWindowsStore` (`core/`) holds open/closed, position, front order and keys, persisted per browser; `WindowLayerComponent` lives in `PlayComponent`, so windows survive page changes, and never names a specific window: `GAME_WINDOWS` (`features/play/windows/game-window-defs.ts`, provided in `app.config.ts`) lists id, title, key, icon, place, content and pages. Windows sit at z-index 900, blocking dialogs at 1000 or more; a blocking dialog carries `aria-modal` so keys stop. The chat and the selectors are siblings of `.grind-map`, never children, because `.grind-map` is the discard target and the map viewport owns wheel and drag. Next: Character tabs as windows, then Market.

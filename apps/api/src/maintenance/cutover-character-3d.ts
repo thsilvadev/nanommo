@@ -18,6 +18,7 @@ export const CHARACTER_3D_CUTOVER_JOB_NAMES = new Set([
   'resolve-battle',
   'queue-battles',
   'idle-journal-precombat',
+  'idle-journal-raid',
   'advance-travel',
   'advance-stationary-activity',
   'attempt-flee',

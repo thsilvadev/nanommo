@@ -115,6 +115,32 @@
   border-top: 1px solid #38281a;
   padding-top: 3px;
 }
+/* Second monster of a raid: a compact row under the main one */
+.raider {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid #38281a;
+  padding: 6px 0 2px;
+}
+.raider-dead { opacity: .5; }
+.raider-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+  color: #947e63;
+  font: 14px Arial;
+}
+.raider-name strong {
+  color: #dfcfb3;
+  font: 17px Georgia;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.raider-name b { white-space: nowrap; }
 .section-label {
   font: 16px Arial;
 }

@@ -64,6 +64,7 @@ export class TownCamera {
   private cooldownUntil = -Infinity;
   private viewW: number;
   private viewH: number;
+  private bottomInset = 0;
   private readonly raycaster = new THREE.Raycaster();
 
   constructor(viewW: number, viewH: number, private readonly def: Pick<TownSceneDef, 'size'>) {
@@ -93,6 +94,12 @@ export class TownCamera {
     this.viewW = Math.max(1, viewW);
     this.viewH = Math.max(1, viewH);
     this.camera.aspect = this.viewW / this.viewH;
+    this.update();
+  }
+
+  /** The bottom `px` pixels are covered (the chat): the picture slides up, so the target sits in the middle of the rest. */
+  setBottomInset(px: number): void {
+    this.bottomInset = Math.max(0, px);
     this.update();
   }
 
@@ -188,7 +195,8 @@ export class TownCamera {
     if (this._level === null) return { distance: this.goalDistance, pitch: PITCH, lift: 0 };
     const level = TOWN_CAMERA_CLOSE_LEVELS[this._level];
     const hfov = 2 * Math.atan(Math.tan(VFOV / 2) * this.camera.aspect);
-    const distance = Math.max(level.width / (2 * Math.tan(hfov / 2)), CLOSE_MIN_VIEW_HEIGHT / (2 * Math.tan(VFOV / 2)));
+    const free = Math.max(0.25, 1 - this.bottomInset / this.viewH);
+    const distance = Math.max(level.width / (2 * Math.tan(hfov / 2)), CLOSE_MIN_VIEW_HEIGHT / free / (2 * Math.tan(VFOV / 2)));
     return { distance, pitch: (level.pitchDeg * Math.PI) / 180, lift: level.lift };
   }
 
@@ -201,6 +209,9 @@ export class TownCamera {
     const look = this.target.clone().setY(this.pose.lift);
     this.camera.position.copy(look).addScaledVector(back(this.pose.pitch), this.pose.distance);
     this.camera.lookAt(look);
+    // A lens shift, not a tilt; it is part of the projection, so picking and labels follow it.
+    if (this.bottomInset) this.camera.setViewOffset(this.viewW, this.viewH, 0, this.bottomInset / 2, this.viewW, this.viewH);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
   }

@@ -136,6 +136,14 @@ export class BattleQueueProcessor {
     }
   }
 
+  /** Tell the player that a raider joined, when that battle starts. */
+  @Process({ name: 'idle-journal-raid', concurrency: BATTLE_RUNTIME.worldActivityConcurrency })
+  async publishRaidJournal(job: Job<{ battleId: string }>) {
+    await this.queueGate.assertReadyForProcessing();
+    const announced = await this.battleService.announceSoloRaid(job.data.battleId);
+    return { success: true, skipped: !announced };
+  }
+
   /** Publish a pre-combat Gathering/Travel journal event when its projected encounter interval arrives. */
   @Process({ name: 'idle-journal-precombat', concurrency: BATTLE_RUNTIME.worldActivityConcurrency })
   async publishPreCombatJournal(job: Job<{

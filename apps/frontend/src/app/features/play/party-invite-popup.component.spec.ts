@@ -40,6 +40,19 @@ describe('PartyInvitePopupComponent', () => {
     expect(store.cancelInvite).toHaveBeenCalledWith('inv');
   });
 
+  it('stays in front of a game window, so it can be answered', () => {
+    invites.set([offer()]);
+    const el: HTMLElement = render().nativeElement;
+    const bag = document.createElement('div');
+    bag.style.cssText = 'position:fixed;inset:0;z-index:900';
+    document.body.append(bag);
+    for (const button of Array.from(el.querySelectorAll('button'))) {
+      const box = button.getBoundingClientRect();
+      expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(button);
+    }
+    bag.remove();
+  });
+
   it('shows nothing for invites I sent, accepted ones or expired offers', () => {
     invites.set([offer({ inviterId: 'hero', candidateId: 'y' }), offer({ status: 'accepted' }), offer({ expiresAt: new Date(now - 1).toISOString() })]);
     expect(render().nativeElement.querySelector('.invite-popup')).toBeNull();

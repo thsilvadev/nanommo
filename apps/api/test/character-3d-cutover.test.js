@@ -67,7 +67,7 @@ function harness({ active = 0, activeAfterPause = 0, characters, battles = 3, jo
   });
   assert.notEqual(cutover.buildCharacter3dCutoverCharacterPatch(), patch, 'each call returns a fresh patch');
 
-  for (const name of ['resolve-battle', 'queue-battles', 'idle-journal-precombat', 'advance-travel', 'advance-stationary-activity', 'attempt-flee', 'resume-world-activities']) {
+  for (const name of ['resolve-battle', 'queue-battles', 'idle-journal-precombat', 'idle-journal-raid', 'advance-travel', 'advance-stationary-activity', 'attempt-flee', 'resume-world-activities']) {
     assert.equal(cutover.isCharacter3dCutoverJob(name), true, `${name} is removed`);
   }
   for (const name of ['complete-cooking', 'complete-crafting', 'anything-else']) {

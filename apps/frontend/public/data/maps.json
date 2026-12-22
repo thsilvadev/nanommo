@@ -1300,7 +1300,7 @@
               },
               {
                 "monsterId": "mon_venomviper",
-                "chance": 0
+                "chance": 5
               },
               {
                 "monsterId": "mon_rootboundbrute",
@@ -1713,6 +1713,10 @@
               {
                 "monsterId": "mon_sacredforestguardian",
                 "chance": 0
+              },
+              {
+                "monsterId": "mon_giantspider",
+                "chance": 5
               }
             ]
           }
@@ -1778,6 +1782,10 @@
               {
                 "monsterId": "mon_aramaianwarden",
                 "chance": 0
+              },
+              {
+                "monsterId": "mon_rootboundbrute",
+                "chance": 5
               }
             ]
           }
@@ -1818,6 +1826,10 @@
               {
                 "monsterId": "mon_aramaianwarden",
                 "chance": 0
+              },
+              {
+                "monsterId": "mon_kwaiouaranger",
+                "chance": 5
               }
             ]
           }
@@ -2964,7 +2976,7 @@
               },
               {
                 "monsterId": "mon_arcanewisp",
-                "chance": 0
+                "chance": 5
               },
               {
                 "monsterId": "mon_wraith",
@@ -3425,6 +3437,10 @@
               {
                 "monsterId": "mon_direwolf",
                 "chance": 0
+              },
+              {
+                "monsterId": "mon_fieldbat",
+                "chance": 5
               }
             ]
           }
@@ -3624,6 +3640,10 @@
               {
                 "monsterId": "mon_giantmosquito",
                 "chance": 0
+              },
+              {
+                "monsterId": "mon_direwolf",
+                "chance": 5
               }
             ]
           }
@@ -3648,6 +3668,10 @@
               {
                 "monsterId": "mon_giantmosquito",
                 "chance": 0
+              },
+              {
+                "monsterId": "mon_sandscorpion",
+                "chance": 5
               }
             ]
           }

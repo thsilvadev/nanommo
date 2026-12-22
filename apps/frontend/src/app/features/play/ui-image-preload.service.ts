@@ -14,7 +14,7 @@ export const UI_IMAGE_LOADER = new InjectionToken<LoadImage>('UI_IMAGE_LOADER', 
 export const STATIC_UI_IMAGES: readonly string[] = [
   ...['accessory', 'body', 'boots', 'cape', 'food', 'hand', 'head', 'slot-frame'].map((n) => `/assets/ui/character-slots/${n}.png`),
   ...['potion', 'skill', 'status', 'tonic', 'super_tonic'].map((n) => `/assets/ui/cooldowns/${n}.svg`),
-  ...['arena-view-head', 'coin', 'fleeing', 'gathering', 'hunting', 'settings', 'shield', 'soul-token', 'town-view-house', 'town-view-map', 'weapon'].map((n) => `/assets/ui/${n}.svg`),
+  ...['arena-view-head', 'bag', 'coin', 'fleeing', 'gathering', 'hunting', 'settings', 'shield', 'soul-token', 'town-view-house', 'town-view-map', 'weapon'].map((n) => `/assets/ui/${n}.svg`),
   '/assets/ui/notification_dot.png', '/assets/ui/T_waypoint.png',
   '/assets/ui/items/svg-noframe/materials/bliss_stone.apng',
   '/assets/maps/pinpoint.svg',

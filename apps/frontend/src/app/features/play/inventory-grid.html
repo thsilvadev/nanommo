@@ -44,7 +44,9 @@
     </div>
 </section>
 
-<div *ngIf="splitItem() as split" class="split-modal-backdrop" (click)="closeSplitModal()">
+<!-- Over the whole screen, not only the window the grid sits in. -->
+<ng-template [appScreenDialog]="splitItem()" let-split>
+<div class="split-modal-backdrop" (click)="closeSplitModal()">
     <section class="split-modal" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="split-modal-title" (click)="$event.stopPropagation()">
         <h2 id="split-modal-title">{{locale.t('Split {item}').replace('{item}', itemTitle(split))}}</h2>
         <p>{{locale.t('Current stack: {count}. Choose how many items to move into a new stack.').replace('{count}', '' + split.quantity)}}</p>
@@ -57,8 +59,10 @@
         </div>
     </section>
 </div>
+</ng-template>
 
-<div *ngIf="discardItem() as discard" class="split-modal-backdrop" (click)="closeDiscardModal()">
+<ng-template [appScreenDialog]="discardItem()" let-discard>
+<div class="split-modal-backdrop" (click)="closeDiscardModal()">
     <section class="split-modal discard-modal" role="alertdialog" aria-modal="true" aria-labelledby="discard-modal-title" aria-describedby="discard-modal-text" (click)="$event.stopPropagation()">
         <button type="button" class="discard-close" [attr.aria-label]="locale.t('Close')" (click)="closeDiscardModal()">×</button>
         <h2 id="discard-modal-title">{{locale.t('Discard items')}}</h2>
@@ -73,3 +77,4 @@
         </div>
     </section>
 </div>
+</ng-template>

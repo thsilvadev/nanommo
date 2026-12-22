@@ -54,6 +54,19 @@
           <app-combat-timers [timers]="timers.target(b)" />
         </div>
 
+        @if (raider(b); as r) {
+          <div class="raider" [class.raider-dead]="r.hp <= 0">
+            <app-combatant-portrait [src]="r.src" [name]="r.name" [width]="38" [height]="44">
+              <app-combatant-details portraitDetails [stats]="r.stats" [drops]="r.drops" />
+            </app-combatant-portrait>
+            <div class="raider-body">
+              <div class="raider-name"><strong>{{r.name}} Lv.{{r.level}}</strong><b>{{r.hp}} / {{r.maxHp}}</b></div>
+              <div class="foe-hp"><i [style.width.%]="percent(r.hp,r.maxHp)"></i></div>
+              <app-combat-timers [timers]="timers.raider(b)" />
+            </div>
+          </div>
+        }
+
         <div class="event-feed" followLog role="log" aria-live="off">
           <div *ngFor="let e of recentEvents(b)" class="event" [attr.data-tone]="eventTone(e)"><small>T{{e.tick}}</small><span>{{eventText(e)}}</span>
           </div>

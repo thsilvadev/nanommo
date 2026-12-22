@@ -79,6 +79,12 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
           await this.inventory.recordSplitFailure(event.characterId,event.payload.splitFailure,`split:${event.payload.id}`);
           delete event.payload.splitFailure;
         }
+        if(event.event==='battle:sharedUpdated' && Array.isArray(event.payload?.raids)){
+          // System feed only; a failed line must not hold back the battle itself.
+          for(const [index,raid] of event.payload.raids.entries())await this.battle.announceRaid(event.characterId,raid.monsterId,raid.raidMonsterId,`raid:${event.payload.battleId}:${index}`)
+            .catch(error=>this.logger.warn(`Raid announcement failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`));
+          delete event.payload.raids;
+        }
         if(shouldHydratePartyEvent(event)){const c=await this.characters.getCharacterDtoById(event.characterId);event.payload={...event.payload,hydrate:undefined,stateRevision:c?.stateVersion,characterAfter:c,inventoryAfter:await this.inventory.getInventory(event.characterId)};}await this.redis.publish(`gateway:${event.event}:${event.characterId}`,JSON.stringify(event.payload));await this.db.query('UPDATE party_outbox SET "publishedAt"=clock_timestamp() WHERE id=$1 AND "publishedAt" IS NULL',[event.id]);
         // Town scene: party trips/moves/arrivals change who stands in a town; published events are post-commit.
         try{await this.townRoster.syncCharacter(event.characterId,event.event==='map:changed'?(event.payload?.previousMapId??null):undefined);}catch(error){this.logger.warn(`Town roster sync failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`);}

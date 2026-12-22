@@ -96,7 +96,7 @@ describe('Inventory Grid item actions', () => {
     expect(document.querySelector('.item-action-menu')).toBeNull();
     item.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
     fixture.detectChanges();
-    const input: HTMLInputElement = fixture.nativeElement.querySelector('#split-quantity');
+    const input: HTMLInputElement = document.querySelector('#split-quantity')!;
     expect(input.value).toBe('4');
   });
 

@@ -1,25 +1,34 @@
 .grind-page {
+  position: relative;
   height: 100%;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 331px minmax(0, 1fr);
-  gap: 10px;
   background: #17130f;
-  /* padding: 0 5px 5px; */
   overflow: hidden;
 }
-.grind-inventory-column {
-  min-width: 330px;
-  min-height: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+/* The canvas fills the page; the selectors and the chat lie over it. */
+.grind-map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   overflow: hidden;
 }
+app-idle-chat.arena-chat {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 1;
+}
+/* Only the controls take the pointer: around them it goes to the canvas. */
+.grind-controls {
+  position: absolute;
+  top: 62px;
+  left: 14px;
+  z-index: 1;
+  width: min(331px, 36%);
+  pointer-events: none;
+}
+/* Texts and gaps too: an item let go on them must not land on "the ground". */
+.active-gambit, .grind-mode-select, .stance-owner { pointer-events: auto; }
 .active-gambit {
-  height: 74px;
-  flex: 0 0 74px;
   display: grid;
   grid-template-columns: 1fr;
   align-content: center;
@@ -27,16 +36,16 @@
   padding: 0;
 }
 .active-gambit-title {
-  color: #b99759;
-  font: 22px Arial;
+  color: #e3c58b;
+  font: 18px Arial;
   letter-spacing: 1.5px;
-  margin-top: 5px;
+  text-shadow: 0 1px 2px #000, 0 0 5px #000;
 }
 .active-gambit select {
   width: 100%;
   box-sizing: border-box;
-  background: #100c09;
-  border: 1px solid #493521;
+  background: #100c09d9;
+  border: 1px solid #6b5030;
   color: #dfcfb3;
   padding: 6px 8px;
   font: 20px Arial;
@@ -49,24 +58,11 @@
   opacity: 0.55;
 }
 .active-gambit small {
-  color: #d18a77;
+  justify-self: start;
+  padding: 2px 6px;
+  background: #1a0f0bd9;
+  color: #eda996;
   font: 16px Arial;
-}
-.grind-map-column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  gap: 4px;
-  overflow: hidden;
-}
-.grind-map {
-  min-width: 0;
-  min-height: 0;
-  flex: 1 1 auto;
-  height: auto;
-  overflow: hidden;
 }
 .grind-map app-map-board {
   display: block;
@@ -82,11 +78,10 @@
 }
 .grind-mode-select {
   display: flex;
+  width: fit-content;
   align-items: center;
-  justify-content: center;
   gap: 12px;
-  flex: 0 0 auto;
-  min-height: 0;
+  margin: 8px 0;
 }
 .grind-mode-select button {
   width: 48px;
@@ -139,39 +134,6 @@
   box-shadow: 0 0 10px #c49a5038;
 }
 
-.grind-inventory {
-  min-width: 0;
-  min-height: 0;
-  height: auto;
-  flex: 0 0 auto;
-  overflow: hidden;
-}
-.grind-inventory app-inventory-grid {
-  display: block;
-  height: 100%;
-  min-height: 0;
-}
-.grind-inventory .panel {
-  height: auto;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-}
-.grind-inventory .panel-title {
-  padding-left: 0px;
-}
-@media (max-width: 1199px) and (min-width: 900px) {
-  .grind-page {
-    grid-template-columns: 290px minmax(0, 1fr);
-  }
-  .active-gambit {
-    height: 72px;
-    flex-basis: 72px;
-  }
-  .grind-inventory {
-    height: auto;
-  }
-}
 @media (max-width: 899px) {
   .grind-page {
     height: auto;
@@ -181,39 +143,17 @@
     padding: 8px;
     overflow: visible;
   }
-  .grind-inventory-column {
-    height: auto;
-    overflow: visible;
-    justify-content: flex-start;
-  }
-  .grind-mode-select {
-    margin: 8px 0;
-  }
-  .active-gambit {
-    height: auto;
-    flex-basis: auto;
-    padding: 0 0 6px;
-  }
-  .grind-map-column {
-    height: auto;
-    overflow: visible;
+  .grind-controls {
+    position: static;
+    order: -1;
+    width: auto;
   }
   .grind-map {
+    position: relative;
+    inset: auto;
     flex: 0 0 auto;
-    height: auto;
   }
   .grind-map .panel {
-    height: auto;
-  }
-  .grind-inventory {
-    width: 100%;
-    height: auto;
-    flex: none;
-  }
-  .grind-inventory .panel {
-    height: auto;
-  }
-  .grind-inventory app-inventory-grid {
     height: auto;
   }
 }
@@ -222,7 +162,7 @@
 .traveling-stance img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
 /* Stance tooltips are portaled to document.body by TooltipPositionDirective,
-   so they remain visible above the inventory/map columns and their overflow. */
+   so they remain visible above the canvas and its overflow. */
 .grind-mode-select .stance-tooltip-anchor {
   position: relative;
   display: inline-flex;
@@ -232,6 +172,8 @@
   align-items: center;
   justify-content: center;
   outline: none;
+  /* A dark disc, so the icons read over any scenery. */
+  background: radial-gradient(circle, #0d0907cc 55%, #0d090700 72%);
 }
 .grind-mode-select .stance-tooltip-anchor:focus-visible {
   border-radius: 3px;
@@ -242,9 +184,8 @@
   padding: 6px;
   margin-left: 30px;
   border: 1px solid transparent;
-  background: transparent;
-  opacity: .5;
 }
+.grind-mode-select .traveling-stance-anchor:not(.active) img { opacity: .5; }
 .grind-mode-select .traveling-stance-anchor img {
   display: block;
   width: 100%;
@@ -264,4 +205,4 @@
   box-shadow: inset 0 0 40px #e07a5f55;
 }
 
-.stance-owner { display: block; color: #d7bd97; margin: .25rem 0 .45rem; font-size: .75rem; text-align: center; }
+.stance-owner { display: block; width: fit-content; margin: 0 auto; padding: 2px 8px; background: #0d0907cc; color: #d7bd97; font-size: .75rem; text-align: center; }

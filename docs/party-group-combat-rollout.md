@@ -25,4 +25,4 @@ Do not automatically down-migrate, delete Party/V2 rows, restore an old applicat
 
 ## Initial content balance
 
-All raid probabilities are zero. Each map roster entry lists its map's candidate species (self included); configured probabilities are exclusive and total at most 100. Sapupema Leaf gathering in Caetê 6 is 10%, preserving positive Herbs/Mystic Dust weights at 63%/27%. Tea crafting awards 25 Alchemy XP. Fairy retains the user's level 10 and ten Mystic Dust requirements. These decisions do not authorize other content rebalancing.
+Eight raids are on at 5% since 2026-12-22 (solo and party, one map each: `docs/superpowers/specs/2026-12-22-raids-design.md`); every other raid probability is zero. Each map roster entry lists its map's candidate species (self included); configured probabilities are exclusive and total at most 100. Sapupema Leaf gathering in Caetê 6 is 10%, preserving positive Herbs/Mystic Dust weights at 63%/27%. Tea crafting awards 25 Alchemy XP. Fairy retains the user's level 10 and ten Mystic Dust requirements. These decisions do not authorize other content rebalancing.

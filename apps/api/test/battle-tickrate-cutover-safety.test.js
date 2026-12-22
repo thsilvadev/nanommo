@@ -7,7 +7,7 @@ const source = fs.readFileSync(path.join(root, 'apps/api/src/maintenance/cutover
 const startup = fs.readFileSync(path.join(root, 'apps/api/src/modules/battle/battle-recovery.service.ts'), 'utf8');
 const compose = fs.readFileSync(path.join(root, 'docker-compose.yml'), 'utf8');
 
-for (const job of ['resolve-battle', 'queue-battles', 'idle-journal-precombat', 'advance-travel', 'advance-stationary-activity', 'attempt-flee', 'resume-world-activities']) {
+for (const job of ['resolve-battle', 'queue-battles', 'idle-journal-precombat', 'idle-journal-raid', 'advance-travel', 'advance-stationary-activity', 'attempt-flee', 'resume-world-activities']) {
   assert.match(source, new RegExp(`'${job}'`), `${job} must be included in the obsolete combat-job allow-list`);
 }
 for (const preserved of ['complete-cooking', 'complete-crafting']) {

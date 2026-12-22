@@ -1,3 +1,32 @@
+### Janelas do jogo, entrega 1: canvas inteiro e inventário em janela — 2026-12-22
+
+Branch `feat/game-windows`. Só frontend. **Sem migration, sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-22-game-windows-design.md`; OpenSpec `openspec/changes/game-windows/`.
+
+- **Canvas:** cidade, arena e mapa ocupam todo o centro do Play. Seletor de gambit, posturas e chat (visual do torneio) ficam sobre a cena; os painéis laterais não mudam. Botão de mapa no canto superior direito, mochila à esquerda dele, medidor e "Players in map" embaixo.
+- **Janelas:** camada própria no `PlayComponent`; arrastar pelo título, × ou tecla fecha, clicar traz para a frente, posição e estado lembrados no navegador. Uma janela nova é uma entrada em `GAME_WINDOWS` mais o componente de conteúdo.
+- **Inventário (B):** a mesma `InventoryGrid`. Abre sozinho quando um arraste começa no equipamento, no vendedor ou no armazém. Soltar no chat, nos seletores ou na moldura não faz nada. Market e Character continuam com a grade própria.
+- **Câmeras:** o foco fica no centro da área acima do chat (cidade, arena e mapa).
+- **Resolução adaptável:** se 25% dos quadros atrasam por 6 s, o 3D baixa a resolução (até 0,75×); se não ajudar, volta. Intel UHD, 1080p: arena 44 → 59 fps. O estádio do torneio não usa.
+- **Postura:** em viagem, só Traveling aparece selecionada; clicar em Hunting ou Gathering cancela a viagem (solo; em party segue como antes). **Mastery:** lembra a última arma, por personagem.
+- **Achados antigos, não corrigidos:** equipar/desequipar pela fila de ações salva o Character sem mudança (`shared-battle.service.ts`), o `stateVersion` não sobe e, na cidade, o item continua desenhado na bolsa até outra atualização; o contorno tracejado de descarte fica atrás do canvas 3D; `/play/character` sem `?tab=` abre sem conteúdo.
+- **Validação (2026-12-22):** jogo real (API e banco locais, GPU real) com a janela sobre o canvas e sobre cada painel: mover, trocar, dividir, equipar, desequipar, descartar, organizar, armazém, venda, compra, anexo do correio; Character e Market. Refino (NPC em outra cidade) e partida de torneio (indisponível no banco local) só por testes. Suíte do frontend: 1499, 13 falhas, todas já presentes antes do branch. `gathering-xp-and-travel-preview-contract` e `off-battle-resources-cooldowns` passam; build de produção do Angular passa.
+
+### Cartas de gambit: português refeito, uma frase inteira por condição — 2026-12-22
+
+Só frontend; sem push nem deploy. A dica montava a frase palavra por palavra na ordem do inglês ("Quando Inimigo a até 0"). Agora cada condição tem sua frase em `LocaleService` ("Quando um Inimigo estiver a 0 de distância, usar Violent Shot"; "Mirando o Inimigo mais próximo, …"; "Quando seu HP estiver abaixo de 30%, …"). `foe_in_range` vale só na distância exata, então "a até" também estava errado. Avisos ⚠️ (também no editor) e mensagem de erro ao salvar reescritos. O inglês fica igual, exceto "within range 3" → "is at range 3" (distância exata), "When Always, attack" → "Always attack" e "has ko" → "is KO". Testes de gambit e locale (89) e build de produção passam; um deles exige frase própria em português para toda condição do catálogo. Não visto no jogo rodando.
+
+### Raids ligadas: um segundo monstro, mais fraco, entra na luta (solo e party) — 2026-12-22
+
+Branch `worktree-solo-raids`. **Sem migration, sem banco alterado, sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-22-raids-design.md`; OpenSpec `openspec/changes/solo-raids/`; regras em `SPEC.md` §11.4.1.
+
+- **Oito raids a 5%, cada uma em um mapa só** (os mais fortes): Dire Wolf + Field Bat (Menace Hills 3); Bandit + Dire Wolf e Ridgebreaker + Sand Scorpion (Wastelands 2); Kwaiouá Ranger + Venom Viper (Kwaiouá Forest 7); Moonleaf Arcanist + Giant Spider (Caetê 0); Aramaian Warden + Kwaiouá Ranger e Sacred Forest Guardian + Rootbound Brute (Caetê 1); Broken Sentinel + Arcane Wisp (Forest Ruins 3). Antes todas as chances eram 0 e só o código de party sabia o que era uma raid.
+- **Solo:** o sorteio acontece ao gerar a batalha, então vale offline. XP, drops e quests dos dois monstros. Uma reserva de encontro guarda o monstro extra: trocar equipamento ou gambit não sorteia de novo; reservas antigas ficam sem raid.
+- **Fuga:** rola contra cada monstro vivo; perder uma rolagem falha a fuga. Continua possível depois que um dos dois morre, e fugir não dá nada. Coletando ou viajando, é preciso escapar de todos os agressivos do par.
+- **Tela:** segunda linha no painel do inimigo (retrato, nome, nível, HP, efeitos), nomes certos no feed e em Battle Logs, e o aviso "A Dire Wolf joins the Bandit!" no System quando a luta começa (solo e party).
+- **Party:** cada membro rola o seu (~23% com party cheia), decisão do usuário.
+- **Balanceamento (simulação no motor real, 4 builds, equipamento do nível, com poções):** nenhuma morte a partir de HP cheio; pior caso Sentinel + Wisp com 60% de HP, mago vence 96–98%. Sem poções a raid do Guardian mata quase sempre. O Field Bat (nível 2) praticamente não acerta um personagem do nível do Dire Wolf: essa raid só alonga a luta. **Não simulado:** horas de lutas em sequência e personagens mal equipados.
+- **Validação (2026-12-22):** shared + API compilados. 128 batalhas solo sem raid (todas as espécies, 2 builds) idênticas byte a byte às de antes. API: `node apps/api/test/*.test.js` (exceto integração/Postgres/town-reset) 207 passam antes e depois, nenhuma falha nova (40 já falhavam), mais `solo-raid-engine`, `solo-raid-battles` e `solo-raid-travel`. Front: `tsc` limpo, build de produção OK, `ng test` completo com as mesmas 56 falhas da develop `a748fdad` e o novo `raid-panel.spec.ts` passando. `validate-party-catalog.js` e `validate-world-map.js` já falhavam na develop por outros motivos (Elixir, contagem de mapas). **Não visto no jogo rodando.**
+
 ### Gambit Cards: as linhas do gambit visíveis sobre a arena — 2026-12-21
 
 Branch `feat/gambit-cards` (commits `aede7086`…). **Sem migration (nenhuma escrita); nada rodado contra banco; sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-21-gambit-cards-design.md`; OpenSpec `openspec/changes/gambit-cards/`.
