@@ -80,12 +80,18 @@ describe('gambitDecisions', () => {
     expect(gambitDecisions(battle([ev(10, 'use_item', { itemId: 'potion' })]), ME, cards)[0].lineId).toBe('p2');
   });
 
-  it('keeps an id whose card is disabled now, and never lights it', () => {
-    const cards = indexed([card('a1', 'attack', { enabled: false }), card('a2', 'attack')]);
+  it('a card that won but is disabled now still flashes, off; the sweep stops on it', () => {
+    const cards = indexed([card('a0', 'attack'), card('a1', 'attack', { enabled: false }), card('a2', 'attack')]);
     const ds = gambitDecisions(battle([ev(10, 'attack', { gambitLineId: 'a1' })]), ME, cards);
     expect(ds[0].lineId).toBe('a1');
+    // the light crosses a0, then stops on the disabled winner: two steps
+    expect(ds[0].actionStartMs - ds[0].sweepStartMs).toBe(2 * SWEEP_MS_PER_CARD);
+    expect(projectGambitCards(cards, ds, ds[0].sweepStartMs).map(f => f.lit)).toEqual([true, false, false]);
+    expect(projectGambitCards(cards, ds, ds[0].actionStartMs - 1).map(f => f.lit)).toEqual([false, true, false]);
     const frames = projectGambitCards(cards, ds, ds[0].actionStartMs + 1);
-    expect(frame(frames, 'a1')).toEqual({ id: 'a1', lift: 'down', flashing: false, lit: false, faded: false });
+    expect(frame(frames, 'a1')).toEqual({ id: 'a1', lift: 'down', flashing: true, lit: false, faded: false });
+    expect(frame(frames, 'a0').flashing).toBeFalse();
+    expect(frame(frames, 'a2').flashing).toBeFalse();
   });
 
   it('approach is one decision', () => {
@@ -99,6 +105,18 @@ describe('gambitDecisions', () => {
     expect(ds[0].actionStartMs).toBe(1000);
     expect(ds[0].endMs).toBe(2500 + ACTION_TAIL_MS);
     expect(ds[1].actionStartMs).toBe(4500);
+  });
+
+  it('id-less approach, then an action resolved by fallback', () => {
+    const cards = indexed([card('a1', 'attack')]);
+    const ds = gambitDecisions(battle([
+      ev(2, 'move', { reason: 'approach' }), ev(3, 'move', { reason: 'approach' }), ev(5, 'attack')
+    ]), ME, cards);
+    expect(ds.length).toBe(2);
+    // the walk stops nowhere (its light fades out) ...
+    expect(ds[0]).toEqual(jasmine.objectContaining({ lineId: null, actionStartMs: 1000, endMs: 1500 + ACTION_TAIL_MS }));
+    // ... and the attack, matched by the only enabled attack card, is its own decision
+    expect(ds[1]).toEqual(jasmine.objectContaining({ lineId: 'a1', actionStartMs: 2500 }));
   });
 
   it('an item used while walking does not break the approach', () => {
@@ -144,6 +162,35 @@ describe('gambitDecisions', () => {
     expect(ds.length).toBe(2);
     expect(ds[0].endMs).toBe(3000 + ACTION_TAIL_MS);
     expect(ds[1].endMs).toBe(5000 + MIN_FLASH_MS);
+  });
+
+  it('the actor\'s own ko closes an open cast and approach, still flashing at least 600 ms', () => {
+    const cards = indexed([card('a1', 'attack'), card('s1', 'use_skill', { skillId: 'bolt' })]);
+    const ds = gambitDecisions(battle([
+      ev(4, 'cast_start', { skillId: 'bolt', resolvesAtTick: 12, gambitLineId: 's1' }), ev(6, 'ko', {}),
+      ev(20, 'move', { reason: 'approach', gambitLineId: 'a1' }), ev(21, 'move', { reason: 'approach', gambitLineId: 'a1' }), ev(21, 'ko', {}),
+      ev(30, 'attack', { gambitLineId: 'a1' }),
+      ev(40, 'cast_start', { skillId: 'bolt', resolvesAtTick: 48, gambitLineId: 's1' }), ev(40, 'ko', {})
+    ]), ME, cards);
+    expect(ds.map(d => d.lineId)).toEqual(['s1', 'a1', 'a1', 's1']);
+    expect(ds[0].endMs).toBe(3000 + ACTION_TAIL_MS);
+    expect(ds[1].endMs).withContext('the walk is not stretched to the ko').toBe(10_500 + ACTION_TAIL_MS);
+    expect(ds[2].actionStartMs).withContext('the attack after the ko is not merged into the old walk').toBe(15_000);
+    expect(ds[3].endMs).toBe(20_000 + MIN_FLASH_MS);
+  });
+
+  it('another actor\'s ko leaves the cast open; tournament_restart (from any actor) closes it and the approach', () => {
+    const cards = indexed([card('a1', 'attack'), card('s1', 'use_skill', { skillId: 'bolt' })]);
+    const ds = gambitDecisions(battle([
+      ev(4, 'cast_start', { skillId: 'bolt', resolvesAtTick: 12, gambitLineId: 's1' }), ev(6, 'ko', {}, 'foe'),
+      ev(14, 'cast_start', { skillId: 'bolt', resolvesAtTick: 22, gambitLineId: 's1' }), ev(16, 'tournament_restart', {}, 'foe'),
+      ev(24, 'move', { reason: 'approach', gambitLineId: 'a1' }), ev(26, 'tournament_restart', {}, 'foe'),
+      ev(28, 'attack', { gambitLineId: 'a1' })
+    ]), ME, cards);
+    expect(ds.map(d => d.lineId)).toEqual(['s1', 's1', 'a1', 'a1']);
+    expect(ds[0].endMs).toBe(6000 + ACTION_TAIL_MS);
+    expect(ds[1].endMs).toBe(8000 + ACTION_TAIL_MS);
+    expect(ds[3].actionStartMs).toBe(14_000);
   });
 
   it('instant item flashes at least 600 ms', () => {

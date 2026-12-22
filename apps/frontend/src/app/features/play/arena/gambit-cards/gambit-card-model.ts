@@ -39,7 +39,8 @@ export function buildGambitCards(lines: GambitLine[], ctx: GambitCardContext): G
     .map((line, index) => {
       const action: any = line.action;
       const params = action?.params ?? {};
-      const kind: GambitCard['action'] = action?.id === 'use_skill' || action?.id === 'use_item' ? action.id : 'attack';
+      const type = action?.id ?? action?.type;
+      const kind: GambitCard['action'] = type === 'use_skill' || type === 'use_item' ? type : 'attack';
       return {
         id: line.id ?? 'idx:' + index,
         index,

@@ -9,12 +9,12 @@ export interface GambitWarningContext {
   tournament?: { items: string[] };
   /** Item quantities in the bag; when given, a use_item line on an empty item warns. */
   stock?: Record<string, number>;
-  /** Localizer for new English warnings (the legacy editor strings stay as-is). */
+  /** Localizer for the English warning texts (pt entries in LocaleService); without it they stay English. */
   t?: (en: string) => string;
 }
 
-const SKILL_RANK_TEXT = 'O nível selecionado desta skill não foi aprendido. O Gambit será ignorado até que ele esteja disponível.';
-const EQUIPMENT_TEXT = 'Este gambit não será executado porque a arma necessária não está equipada.';
+const SKILL_RANK_TEXT = 'The selected rank of this skill has not been learned. The Gambit is skipped until it is available.';
+const EQUIPMENT_TEXT = 'This Gambit will not run because the required weapon is not equipped.';
 const OUT_OF_STOCK_TEXT = 'This item is out of stock. The Gambit is skipped until you have more.';
 
 function learnedRank(skill: any, ctx: GambitWarningContext): number {
@@ -53,8 +53,9 @@ export function gambitLineWarning(line: GambitLine, ctx: GambitWarningContext): 
     const itemName = ctx.items.find(item => item.id === itemId)?.name ?? itemId;
     return itemName ? `Selecione ${itemName} nos consumíveis de cortesia ou altere esta ação.` : 'Escolha um consumível de cortesia para esta ação.';
   }
-  if (skillUnavailable(l, ctx)) return SKILL_RANK_TEXT;
-  if (skillEquipmentMissing(l, ctx)) return EQUIPMENT_TEXT;
-  if (ctx.stock && isItem && itemId && Number(ctx.stock[itemId] ?? 0) <= 0) return (ctx.t ?? ((x: string) => x))(OUT_OF_STOCK_TEXT);
+  const t = ctx.t ?? ((x: string) => x);
+  if (skillUnavailable(l, ctx)) return t(SKILL_RANK_TEXT);
+  if (skillEquipmentMissing(l, ctx)) return t(EQUIPMENT_TEXT);
+  if (ctx.stock && isItem && itemId && Number(ctx.stock[itemId] ?? 0) <= 0) return t(OUT_OF_STOCK_TEXT);
   return '';
 }

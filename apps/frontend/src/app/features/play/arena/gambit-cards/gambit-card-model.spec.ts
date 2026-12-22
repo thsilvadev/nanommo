@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { LocaleService } from '../../../../core/locale.service';
 import { buildGambitCards } from './gambit-card-model';
 import { gambitLineWarning } from '../../../gambit/gambit-line-warning';
 import type { GambitLine } from '../../../../core/game.models';
@@ -29,6 +31,12 @@ describe('buildGambitCards', () => {
     expect(cards[1].skillId).toBe('fire_bolt');
     expect(cards[2].itemId).toBe('potion');
   });
+  it('reads the action kind from `type` when a legacy line has no `id`', () => {
+    const [card] = buildGambitCards([line(1, 'foe_nearest', { type: 'use_skill', skillId: 'fire_bolt' })], ctx);
+    expect(card.action).toBe('use_skill');
+    expect(card.group).toBe('cast');
+    expect(card.skillId).toBe('fire_bolt');
+  });
   it('uses the stable id, or a display-only idx id', () => {
     const cards = buildGambitCards([line(1, 'foe_nearest', { id: 'attack' }, { id: 'abc' }), line(2, 'foe_nearest', { id: 'attack' })], ctx);
     expect(cards.map(c => c.id)).toEqual(['abc', 'idx:1']);
@@ -36,6 +44,8 @@ describe('buildGambitCards', () => {
 });
 
 describe('gambitLineWarning', () => {
+  /** The real pt dictionary (the signal is set directly: nothing is written to localStorage). */
+  const ptT = () => { const locale = TestBed.inject(LocaleService); locale.locale.set('pt-BR'); return (en: string) => locale.t(en); };
   const base = {
     skills: [{ id: 'fire_bolt', name: 'Fire Bolt', category: 'staff', kind: 'active' }],
     items: [{ id: 'potion', name: 'Potion' }],
@@ -44,10 +54,14 @@ describe('gambitLineWarning', () => {
   };
   const skillLine = (rank?: number) => line(1, 'foe_nearest', { id: 'use_skill', params: { skillId: 'fire_bolt', ...(rank ? { skillRank: rank } : {}) } });
   it('is empty when the line can run', () => expect(gambitLineWarning(skillLine(2), base)).toBe(''));
-  it('warns about an unlearned rank', () =>
-    expect(gambitLineWarning(skillLine(3), base)).toBe('O nível selecionado desta skill não foi aprendido. O Gambit será ignorado até que ele esteja disponível.'));
-  it('warns about a missing weapon', () =>
-    expect(gambitLineWarning(skillLine(2), { ...base, equippedWeaponTypes: [] })).toBe('Este gambit não será executado porque a arma necessária não está equipada.'));
+  it('warns about an unlearned rank, in English by default and in the editor\'s exact Portuguese through t', () => {
+    expect(gambitLineWarning(skillLine(3), base)).toBe('The selected rank of this skill has not been learned. The Gambit is skipped until it is available.');
+    expect(gambitLineWarning(skillLine(3), { ...base, t: ptT() })).toBe('O nível selecionado desta skill não foi aprendido. O Gambit será ignorado até que ele esteja disponível.');
+  });
+  it('warns about a missing weapon, in English by default and in the editor\'s exact Portuguese through t', () => {
+    expect(gambitLineWarning(skillLine(2), { ...base, equippedWeaponTypes: [] })).toBe('This Gambit will not run because the required weapon is not equipped.');
+    expect(gambitLineWarning(skillLine(2), { ...base, equippedWeaponTypes: [], t: ptT() })).toBe('Este gambit não será executado porque a arma necessária não está equipada.');
+  });
   it('warns about tournament items not selected', () => {
     const l = line(1, 'foe_nearest', { id: 'use_item', params: { itemId: 'potion' } });
     expect(gambitLineWarning(l, { ...base, tournament: { items: [] } })).toBe('Selecione Potion nos consumíveis de cortesia ou altere esta ação.');

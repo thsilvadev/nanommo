@@ -31,14 +31,14 @@ describe('GambitCardBarComponent', () => {
   let masteryGet: () => Observable<unknown>;
   beforeEach(() => { masteryGet = () => of([]); });
 
-  function mount(opts: { mapId?: string | null; spectating?: boolean; lines?: GambitLine[] } = {}) {
+  function mount(opts: { mapId?: string | null; spectating?: boolean; lines?: GambitLine[]; localized?: (record: any, field: string, fallback?: string) => string } = {}) {
     mode = signal<GambitCardsMode>('grind');
     lines = signal<GambitLine[]>(opts.lines ?? [line('L1', 1), line('L2', 2, { enabled: false }), line('L3', 3)]);
     readOnly = signal(false);
     store = {
       mode, lines, readOnly, saving: signal(false), lastError: signal<string | null>(null), canUndo: signal(false),
       setGrindActive: jasmine.createSpy('setGrindActive'), toggle: jasmine.createSpy('toggle').and.resolveTo('saved'),
-      move: jasmine.createSpy('move'), undoMove: jasmine.createSpy('undoMove'),
+      move: jasmine.createSpy('move').and.returnValue(true), undoMove: jasmine.createSpy('undoMove'),
       isPending: () => false, displayedFor: () => lines(),
     };
     TestBed.configureTestingModule({
@@ -47,11 +47,11 @@ describe('GambitCardBarComponent', () => {
         { provide: GambitCardsStore, useValue: store },
         { provide: CatalogService, useValue: {
           gambits: signal({ meta: {}, conditions: [{ id: 'foe_hp', scope: 'Foe', label: 'Foe: HP' }, { id: 'self_hp', scope: 'Self', label: 'Self: HP' }], actions: [] }),
-          skills: signal([{ id: 'fire_bolt', name: 'Fire Bolt', kind: 'active', category: 'staff', target: 'foe' }]), items: signal([]), statusEffect: () => undefined, item: () => undefined, itemIcon: (id: string) => `/icons/${id}.png`,
+          skills: signal([{ id: 'fire_bolt', name: 'Fire Bolt', kind: 'active', category: 'staff', target: 'foe' }]), items: signal([]), statusEffect: () => undefined, item: (id: string) => (id === 'potion' ? { id: 'potion', name: 'Potion' } : undefined), itemIcon: (id: string) => `/icons/${id}.png`,
         } },
         { provide: InventoryStore, useValue: { equipment: signal([]), items: signal([]) } },
         { provide: ApiService, useValue: { get: () => masteryGet() } },
-        { provide: LocaleService, useValue: { t: (s: string) => s, localized: (_r: unknown, _f: string, fallback?: string) => fallback ?? '', locale: signal('en-US') } },
+        { provide: LocaleService, useValue: { t: (s: string) => s, localized: opts.localized ?? ((_r: unknown, _f: string, fallback?: string) => fallback ?? ''), locale: signal('en-US') } },
       ],
     });
     const fixture = TestBed.createComponent(GambitCardBarComponent);
@@ -118,6 +118,40 @@ describe('GambitCardBarComponent', () => {
     cards[2].click();
     expect(store.move).toHaveBeenCalledOnceWith('L3', 0);
     expect(store.toggle).not.toHaveBeenCalled();
+  });
+
+  it('a drop shows "Applies from the next battle" only when the move changed something', () => {
+    const fixture = mount();
+    fixture.componentInstance.paint(battle([]), 11_000);
+    fixture.detectChanges();
+    const cards = cardEls(fixture.nativeElement);
+    const dragToFirst = () => {
+      const from = centre(cards[2]), first = cards[0].getBoundingClientRect();
+      pointer(cards[2], 'pointerdown', from.x, from.y);
+      pointer(cards[2], 'pointermove', from.x - 8, from.y);
+      pointer(cards[2], 'pointermove', first.left + 2, from.y);
+      pointer(cards[2], 'pointerup', first.left + 2, from.y);
+      fixture.detectChanges();
+    };
+    store.move.and.returnValue(false);
+    dragToFirst();
+    expect(store.move).toHaveBeenCalledOnceWith('L3', 0);
+    expect(fixture.nativeElement.querySelector('.gambit-toast--notice')).toBeNull();
+    store.move.and.returnValue(true);
+    dragToFirst();
+    expect(fixture.nativeElement.querySelector('.gambit-toast--notice')).not.toBeNull();
+  });
+
+  it('names skills and items in the sentence through the localized catalogue name', () => {
+    const fixture = mount({
+      lines: [line('S1', 1, { action: { id: 'use_skill', params: { skillId: 'fire_bolt' } } } as any), line('I1', 2, { action: { id: 'use_item', params: { itemId: 'potion' } } } as any)],
+      localized: (record: any, _field: string, fallback?: string) => record?.id === 'fire_bolt' ? 'Bola de Fogo' : record?.id === 'potion' ? 'Poção' : fallback ?? '',
+    });
+    fixture.componentInstance.paint(battle([]), 11_000);
+    fixture.detectChanges();
+    const [skill, item] = cardEls(fixture.nativeElement);
+    expect(skill.getAttribute('aria-label')).toContain('Bola de Fogo');
+    expect(item.getAttribute('aria-label')).toContain('Poção');
   });
 
   it('a drop outside the row cancels the drag', () => {

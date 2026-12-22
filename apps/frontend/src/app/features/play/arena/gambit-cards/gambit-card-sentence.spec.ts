@@ -23,6 +23,13 @@ describe('gambitLineSentence', () => {
     expect(parts).toContain({ text: 'Fire Bolt', tone: 'value' });
     expect(parts).toContain({ text: '2', tone: 'value' });
   });
+  it('names skills and items through the given localized names, falling back to the catalogue name', () => {
+    const named = { conditions, skills, items, t, skillName: (id: string) => 'loc:' + id, itemName: (id: string) => 'loc:' + id };
+    expect(gambitLineSentence(line, named)).toContain({ text: 'loc:fire_bolt', tone: 'value' });
+    const itemLine = { ...line, action: { id: 'use_item', params: { itemId: 'potion' } } } as unknown as GambitLine;
+    expect(gambitLineSentence(itemLine, named)).toContain({ text: 'loc:potion', tone: 'value' });
+    expect(gambitLineSentence(itemLine, { conditions, skills, items, t })).toContain({ text: 'Potion', tone: 'value' });
+  });
   it('uses ally tone for Self', () => {
     const l = { ...line, conditions: [{ id: 'self_hp', params: { comparator: 'gt', unit: 'value', value: 5 } }] } as GambitLine;
     expect(gambitLineSentence(l, { conditions, skills, items, t })[1]).toEqual({ text: 'pt:Self', tone: 'ally' });

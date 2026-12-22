@@ -10,6 +10,9 @@ export interface GambitSentenceContext {
   t: (en: string) => string;
   /** Optional localized status name; falls back to the id. */
   statusName?: (id: string) => string;
+  /** Optional localized skill / item names (catalogue name, then id, without them). */
+  skillName?: (id: string) => string;
+  itemName?: (id: string) => string;
 }
 
 /** Readable line, e.g. "When Foe HP below 30%, use Fire Bolt rank 2". Every fixed word goes through `t`. */
@@ -60,17 +63,17 @@ export function gambitLineSentence(line: GambitLine, ctx: GambitSentenceContext)
 
   const action: any = line.action;
   const params = action?.params ?? {};
-  if (action?.id === 'use_skill') {
+  const kind = action?.id ?? action?.type;
+  if (kind === 'use_skill') {
     const id = params.skillId ?? action.skillId;
-    const skill = ctx.skills.find(s => s.id === id);
     const rank = params.skillRank ?? action.skillRank;
     plain(t('use') + ' ');
-    value(skill?.name ?? String(id ?? ''));
+    value(id != null && ctx.skillName ? ctx.skillName(String(id)) : ctx.skills.find(s => s.id === id)?.name ?? String(id ?? ''));
     if (rank !== undefined) { plain(' ' + t('rank') + ' '); value(String(rank)); }
-  } else if (action?.id === 'use_item') {
+  } else if (kind === 'use_item') {
     const id = params.itemId ?? action.itemId;
     plain(t('use') + ' ');
-    value(ctx.items.find(i => i.id === id)?.name ?? String(id ?? ''));
+    value(id != null && ctx.itemName ? ctx.itemName(String(id)) : ctx.items.find(i => i.id === id)?.name ?? String(id ?? ''));
   } else {
     plain(t('attack'));
   }

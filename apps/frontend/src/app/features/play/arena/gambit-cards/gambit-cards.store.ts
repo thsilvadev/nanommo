@@ -70,6 +70,16 @@ export class GambitCardsStore {
       const id = this.character.character()?.activeGambitPageId;
       untracked(() => this.onActivePage(id));
     });
+    // A party-pending save the server then rejected or cancelled (CombatActionsStore marks it 'failed') never
+    // applies: stop holding our lines against GETs and re-read the server's.
+    effect(() => {
+      this.actions.feedback();
+      untracked(() => {
+        if (!this.pendingIntent || !this.pageId || this.actions.page(this.pageId, 'gambit_update')?.phase !== 'failed') return;
+        this.pendingIntent = false;
+        void this.refresh();
+      });
+    });
   }
 
   /** The arena calls this when cards may show in grind (own character, arena visible, not town). */
@@ -120,15 +130,17 @@ export class GambitCardsStore {
     return 'saved';
   }
 
-  move(lineId: string, toIndex: number): void {
-    if (this.mode() !== 'grind') return;
+  /** Moves a line to `toIndex`; false when nothing changed (read-only, unknown line, same place). */
+  move(lineId: string, toIndex: number): boolean {
+    if (this.mode() !== 'grind') return false;
     const ordered = this.lines();
     const from = ordered.findIndex(line => line.id === lineId);
-    if (from < 0) return;
+    if (from < 0) return false;
     const target = Math.max(0, Math.min(ordered.length - 1, toIndex));
-    if (target === from) return;
+    if (target === from) return false;
     this.undoSnapshot.set(clone(ordered));
     this.applyOrder(this.reorder(ordered, from, target));
+    return true;
   }
 
   undoMove(): void {

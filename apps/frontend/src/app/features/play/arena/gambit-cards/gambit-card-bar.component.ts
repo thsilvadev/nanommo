@@ -78,13 +78,14 @@ export class GambitCardBarComponent {
       conditions: this.catalog.gambits().conditions,
       iconOf: (action: any) => {
         const params = action?.params ?? {};
-        if (action?.id === 'use_skill') return `/assets/ui/skill-icons/${params.skillId ?? action.skillId}.svg`;
-        if (action?.id === 'use_item') return this.catalog.itemIcon(params.itemId ?? action.itemId);
+        const kind = action?.id ?? action?.type;
+        if (kind === 'use_skill') return `/assets/ui/skill-icons/${params.skillId ?? action.skillId}.svg`;
+        if (kind === 'use_item') return this.catalog.itemIcon(params.itemId ?? action.itemId);
         return null;
       },
       // The locked tournament copy was checked when it was locked, against the fighter's own gear: no bag warnings there.
       // Skill lines only warn about rank and weapon, both read from the ranks: none until they are known.
-      warning: (line: GambitLine) => tournament || (mastery === null && (line.action as any)?.id === 'use_skill') ? '' : gambitLineWarning(line, warningCtx),
+      warning: (line: GambitLine) => tournament || (mastery === null && ((line.action as any)?.id ?? (line.action as any)?.type) === 'use_skill') ? '' : gambitLineWarning(line, warningCtx),
     });
   });
 
@@ -247,8 +248,8 @@ export class GambitCardBarComponent {
     if (slot === null) return;
     const from = this.cards().findIndex((c) => c.id === drag.id);
     const to = slot > from ? slot - 1 : slot;
-    if (from < 0 || to === from) return;
-    this.store.move(drag.id, to);
+    // The store may refuse (read-only, a line it does not show): then nothing changed and nothing is said.
+    if (from < 0 || to === from || !this.store.move(drag.id, to)) return;
     this.openUndo();
     this.showNotice();
   }
@@ -291,6 +292,8 @@ export class GambitCardBarComponent {
     return gambitLineSentence(card.line, {
       conditions: this.catalog.gambits().conditions, skills: this.catalog.skills(), items: this.catalog.items(), t: (en) => this.locale.t(en),
       statusName: (status) => this.locale.localized(this.catalog.statusEffect(status), 'name', status),
+      skillName: (id) => this.locale.localized(this.catalog.skills().find((s: any) => s.id === id), 'name', id),
+      itemName: (id) => this.locale.localized(this.catalog.item(id), 'name', id),
     });
   }
 }

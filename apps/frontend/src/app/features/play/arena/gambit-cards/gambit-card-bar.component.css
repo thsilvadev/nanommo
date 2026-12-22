@@ -42,6 +42,10 @@
 .gambit-card__icon { width: 74%; height: 74%; object-fit: contain; pointer-events: none; }
 .gambit-card__sword { color: #e9dcc0; filter: drop-shadow(0 1px 1px #000); }
 
+/* Off: grey, a little lower; never dips or rises, and the sweep skips it. Before the sweep states on purpose: a card
+   turned off after the battle on screen was made may still have won there, and .is-flashing (later) still flashes it. */
+.gambit-card.is-disabled { transform: translateY(5px); filter: grayscale(1) brightness(0.62); animation: none; box-shadow: 0 1px 3px rgb(0 0 0 / 55%); }
+
 /* Sweep states (written by paint). */
 .gambit-card.is-dip { transform: translateY(3px); }
 .gambit-card.is-up { transform: translateY(-9px); }
@@ -51,8 +55,6 @@
   from { box-shadow: 0 0 4px 0 var(--tone-glow), inset 0 0 0 1px rgb(255 255 255 / 10%); }
   to { box-shadow: 0 0 14px 4px var(--tone-glow), inset 0 0 9px 1px var(--tone-glow); }
 }
-/* Off: grey, a little lower; never dips, rises or flashes (the sweep skips it). */
-.gambit-card.is-disabled { transform: translateY(5px); filter: grayscale(1) brightness(0.62); animation: none; box-shadow: 0 1px 3px rgb(0 0 0 / 55%); }
 /* Changed since the battle on screen was made: dashed until the next battle. */
 .gambit-card.is-pending { border-style: dashed; }
 .gambit-card__clock { display: none; position: absolute; left: -5px; top: -7px; font-size: 11px; line-height: 1; filter: drop-shadow(0 1px 1px #000); }

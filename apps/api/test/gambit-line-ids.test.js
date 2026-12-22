@@ -44,6 +44,22 @@ const { lockGambitLines, fighterDefaultGambits, withoutLineIds } = require('../d
   assert.equal(repo.calls[0][1][1], 'c');
   assert.ok(page.lines.every(l => l.id));
 
+  // A failed backfill is best effort, but not silent: a warning names the page and the error.
+  const { Logger } = require('@nestjs/common');
+  const warnings = [];
+  const originalWarn = Logger.prototype.warn;
+  Logger.prototype.warn = function (message) { warnings.push(String(message)); };
+  try {
+    const failing = { query: async () => { throw new Error('db down'); } };
+    await GambitService.persistBackfilledIds(failing, 'gambit_pages', 'id', 'p9', old, old);
+  } finally {
+    Logger.prototype.warn = originalWarn;
+  }
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /gambit_pages/);
+  assert.match(warnings[0], /p9/);
+  assert.match(warnings[0], /db down/);
+
   // Tournament lock helper: defaults and page lines both carry ids.
   const data = { getItemById: () => ({ weaponType: 'dagger' }) };
   const locked = lockGambitLines(undefined, () => fighterDefaultGambits(data, [{ slot: 'mainHand', itemId: 'x' }], []));

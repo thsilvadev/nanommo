@@ -27,6 +27,7 @@ describe('GambitCardsStore', () => {
   let getGate: Promise<void> | null;
   let getCalls: number;
   let putGate: Promise<void> | null;
+  let feedback: ReturnType<typeof signal<any[]>>;
 
   async function setup(lines: GambitLine[]) {
     serverLines = lines;
@@ -40,6 +41,7 @@ describe('GambitCardsStore', () => {
     getCalls = 0;
     putGate = null;
     activePage = signal<string | undefined>('p1');
+    feedback = signal<any[]>([]);
     const api: any = {
       get: () => ({ toPromise: async () => { getCalls++; const snapshot = JSON.parse(JSON.stringify(serverLines)); if (getGate) await getGate; return [{ id: 'p1', title: 'One', lines: snapshot }, { id: 'p2', title: 'Two', lines: [attack('z', 1)] }]; } }),
       put: (url: string, body: any) => ({ toPromise: async () => { puts.push({ url, body }); if (putGate) await putGate; if (putError) throw putError; return putResponse; } })
@@ -48,7 +50,10 @@ describe('GambitCardsStore', () => {
       providers: [
         { provide: ApiService, useValue: api },
         { provide: CharacterStore, useValue: { character: () => ({ activeGambitPageId: activePage() }) } },
-        { provide: CombatActionsStore, useValue: { run: (_k: string, _t: any, fn: (id: string) => Promise<any>) => fn('req-' + puts.length) } },
+        { provide: CombatActionsStore, useValue: {
+          run: (_k: string, _t: any, fn: (id: string) => Promise<any>) => fn('req-' + puts.length),
+          feedback, page: (pageId: string, kind?: string) => feedback().find(r => r.target.pageId === pageId && (!kind || r.kind === kind)) ?? null
+        } },
         { provide: CatalogService, useValue: { skills: () => [{ id: 'mend', effect: { type: 'self_heal' }, target: 'self' }, { id: 'power_strike', effect: { type: 'physical_damage' }, target: 'foe' }] } },
         { provide: ServerClockService, useValue: { now: () => Date.now() } },
         { provide: LocaleService, useValue: { t: (s: string) => s } }
@@ -210,6 +215,34 @@ describe('GambitCardsStore', () => {
     expect(puts.length).toBe(1);
     void store.refresh(); flushMicrotasks();
     expect(store.lines()[1].enabled).withContext('GET shows the old server lines').toBe(false);
+  }));
+
+  it('a party-pending save that the server then rejects or cancels lets the next refresh apply', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    putResponse = { pending: true, intent: { id: 'i1', status: 'pending' } };
+    void store.toggle('b'); flushMicrotasks();
+    tick(1000); flushMicrotasks();
+    feedback.set([{ id: 'i1', clientRequestId: 'req-0', kind: 'gambit_update', target: { pageId: 'p1' }, phase: 'queued', local: true }]);
+    TestBed.flushEffects(); flushMicrotasks();
+    expect(store.lines()[1].enabled).withContext('still pending: our lines stay').toBe(false);
+    feedback.set([{ id: 'i1', clientRequestId: 'req-0', kind: 'gambit_update', target: { pageId: 'p1' }, phase: 'failed', message: 'Change cancelled', local: true }]);
+    TestBed.flushEffects(); flushMicrotasks();
+    expect(store.lines()[1].enabled).withContext('the server never applied it: back to its lines').toBe(true);
+    serverLines = [attack('a', 1, false), attack('b', 2)];
+    void store.refresh(); flushMicrotasks();
+    expect(store.lines()[0].enabled).withContext('later refreshes apply too').toBe(false);
+  }));
+
+  it('move reports whether it changed the order', fakeAsync(() => {
+    void setup([attack('a', 1), attack('b', 2)]);
+    flushMicrotasks();
+    expect(store.move('a', 0)).toBe(false);
+    expect(store.move('missing', 0)).toBe(false);
+    expect(store.move('b', 0)).toBe(true);
+    store.setTournament({ actorId: 'me', lines: [attack('t1', 1), attack('t2', 2)] });
+    expect(store.move('t2', 0)).toBe(false);
+    tick(1000); flushMicrotasks();
   }));
 
   it('an edit made while a failing save is in flight is lost with the revert, and the error is shown', fakeAsync(() => {

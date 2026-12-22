@@ -41,25 +41,27 @@ function buildDecisions(battle: ArenaBattle, actorId: string, cards: GambitCard[
   const drafts: Draft[] = [];
   /** The approach being walked (consecutive steps of one line), until its action or another decision. */
   let approach: Draft | null = null;
-  /** The cast in progress, closed by its use_skill, cast_fizzle or cast_interrupted. */
+  /** The cast in progress, closed by its use_skill, cast_fizzle, cast_interrupted, the actor's ko or a tournament restart. */
   let cast: { draft: Draft; tick: number; skillId: string; lineId: string | null } | null = null;
 
   const finish = (draft: Draft, endMs: number) => { draft.endMs = Math.max(endMs, draft.actionStartMs + MIN_FLASH_MS); };
   /**
-   * A new decision, or the action that ends the approach walked for the same line (one decision; a
-   * legacy approach without an id takes its action's line). Items never walk: they leave it alone.
+   * A new decision, or the action that ends the approach walked for the same known line (one decision).
+   * An approach without an id stays its own decision that stops nowhere: its action, even one matched
+   * by the fallback, opens a new one. Items never walk: they leave the approach alone.
    */
   const open = (lineId: string | null, group: GambitCardGroup, actionStartMs: number, walks = true): Draft => {
-    const walked = walks && approach && (approach.lineId === lineId || approach.lineId === null) ? approach : null;
+    const walked = walks && approach && approach.lineId !== null && approach.lineId === lineId ? approach : null;
     if (walks) approach = null;
-    if (walked) { walked.lineId = lineId; walked.group = group; return walked; }
+    if (walked) { walked.group = group; return walked; }
     const draft: Draft = { lineId, group, actionStartMs, endMs: actionStartMs + MIN_FLASH_MS };
     drafts.push(draft);
     return draft;
   };
 
   for (const e of battle.events) {
-    if (e.actorId !== actorId) continue;
+    // A tournament restart (logged on any fighter) revives everyone: it ends this actor's cast and walk too.
+    if (e.actorId !== actorId && e.action !== 'tournament_restart') continue;
     const t = timeOf(e.tick);
     switch (e.action) {
       case 'move': {
@@ -107,6 +109,14 @@ function buildDecisions(battle: ArenaBattle, actorId: string, cards: GambitCard[
         if (cast) finish(cast.draft, t + ACTION_TAIL_MS);
         cast = null;
         break;
+      case 'ko':
+      case 'tournament_restart':
+        // Like a fizzle for the cast; the walk keeps its own end unless that comes later.
+        if (cast) finish(cast.draft, t + ACTION_TAIL_MS);
+        if (approach) finish(approach, Math.min(approach.endMs, t + ACTION_TAIL_MS));
+        cast = null;
+        approach = null;
+        break;
     }
   }
   return sweeps(drafts, cards);
@@ -126,18 +136,25 @@ function groupOf(lineId: string | null, cards: GambitCard[], fallback: GambitCar
   return cards.find((c) => c.id === lineId)?.group ?? fallback;
 }
 
-/** How many enabled cards the light crosses: up to the winner, or all of them when no enabled card won. */
-function stepsOf(lineId: string | null, enabled: GambitCard[]): number {
-  const k = enabled.findIndex((c) => c.id === lineId);
-  return k >= 0 ? k + 1 : enabled.length;
+/**
+ * The cards the light crosses for a decision: the enabled ones, plus the winner in its place even when it was
+ * turned off after the battle was made (it still won this battle).
+ */
+function pathOf(lineId: string | null, cards: GambitCard[]): GambitCard[] {
+  return cards.filter((c) => c.enabled || (lineId !== null && c.id === lineId));
+}
+
+/** How many cards of its path the light crosses: up to the winner, or all of them when no card won. */
+function stepsOf(lineId: string | null, path: GambitCard[]): number {
+  const k = path.findIndex((c) => c.id === lineId);
+  return k >= 0 ? k + 1 : path.length;
 }
 
 /** Each sweep ends on its action; one that would overlap the previous starts at its end, or is skipped. */
 function sweeps(drafts: Draft[], cards: GambitCard[]): GambitDecision[] {
-  const enabled = cards.filter((c) => c.enabled);
   let previousEnd = -Infinity;
   return [...drafts].sort((a, b) => a.actionStartMs - b.actionStartMs).map((d) => {
-    let sweepStartMs = d.actionStartMs - Math.min(SWEEP_MS_PER_CARD * stepsOf(d.lineId, enabled), SWEEP_MAX_MS);
+    let sweepStartMs = d.actionStartMs - Math.min(SWEEP_MS_PER_CARD * stepsOf(d.lineId, pathOf(d.lineId, cards)), SWEEP_MAX_MS);
     if (sweepStartMs < previousEnd) {
       sweepStartMs = previousEnd;
       if (d.actionStartMs - sweepStartMs < MIN_SWEEP_MS) sweepStartMs = d.actionStartMs;
@@ -148,21 +165,22 @@ function sweeps(drafts: Draft[], cards: GambitCard[]): GambitDecision[] {
 }
 
 export function projectGambitCards(cards: GambitCard[], decisions: GambitDecision[], nowMs: number): GambitCardFrame[] {
-  const enabled = cards.filter((c) => c.enabled);
   const frames = new Map(cards.map((c) => [c.id, { id: c.id, lift: (c.enabled ? 'rest' : 'down') as CardLift, flashing: false, lit: false, faded: false }]));
   for (const d of decisions) {
     if (nowMs < d.sweepStartMs || nowMs >= d.endMs) continue;
     if (nowMs >= d.actionStartMs && nowMs < d.endMs) {
+      // The line that fired flashes; one turned off since stays down (off and pending) but still flashes.
       const winner = frames.get(d.lineId ?? '');
-      if (winner && winner.lift !== 'down') { winner.lift = 'up'; winner.flashing = true; }
+      if (winner) { if (winner.lift !== 'down') winner.lift = 'up'; winner.flashing = true; }
     }
     const span = d.actionStartMs - d.sweepStartMs;
     if (nowMs >= d.actionStartMs || span <= 0) continue;
-    const steps = stepsOf(d.lineId, enabled);
+    const path = pathOf(d.lineId, cards);
+    const steps = stepsOf(d.lineId, path);
     const stepMs = span / steps;
     const light = Math.min(Math.floor(((nowMs - d.sweepStartMs) / span) * steps), steps - 1);
     for (let j = 0; j < steps; j++) {
-      const c = enabled[j], f = frames.get(c.id)!;
+      const c = path[j], f = frames.get(c.id)!;
       if (c.group !== d.group) f.faded = true;
       if (j === light) f.lit = true;
       const passedAtMs = d.sweepStartMs + (j + 1) * stepMs;
