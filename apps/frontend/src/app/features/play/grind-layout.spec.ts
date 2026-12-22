@@ -78,6 +78,17 @@ describe('Play layout', () => {
     expect(at(550, window.innerHeight - 60).closest('app-idle-chat')).toBeTruthy();
   });
 
+  it('never takes the texts and the gaps of the selectors for the ground', () => {
+    const { el, fixture } = setup();
+    fixture.componentInstance.error.set('Could not change the gambit'); fixture.detectChanges();
+    const party = TestBed.inject(PartyStore) as any;
+    party.party.set({ id: 'p', leaderId: 'other', members: [{ characterId: 'me' }, { characterId: 'other' }] }); fixture.detectChanges();
+    const buttons = Array.from(el('.grind-mode-select').querySelectorAll('.stance-tooltip-anchor')).map(rect);
+    const points: [string, number, number][] = [['gap', (buttons[0].right + buttons[1].left) / 2, buttons[0].top + 20]];
+    for (const text of ['.active-gambit-title', '.active-gambit small', '.stance-owner']) { const box = rect(el(text)); points.push([text, box.left + 10, box.top + box.height / 2]); }
+    for (const [what, x, y] of points) expect(document.elementFromPoint(x, y)?.closest('.grind-controls')).withContext(what).toBeTruthy();
+  });
+
   it('leaves the middle of a small canvas to the fight', () => {
     const { host, fixture, el } = setup();
     host.style.width = '660px'; fixture.detectChanges();

@@ -26,7 +26,8 @@ app-idle-chat.arena-chat {
   width: min(331px, 36%);
   pointer-events: none;
 }
-.active-gambit select, .stance-tooltip-anchor { pointer-events: auto; }
+/* Texts and gaps too: an item let go on them must not land on "the ground". */
+.active-gambit, .grind-mode-select, .stance-owner { pointer-events: auto; }
 .active-gambit {
   display: grid;
   grid-template-columns: 1fr;
@@ -77,6 +78,7 @@ app-idle-chat.arena-chat {
 }
 .grind-mode-select {
   display: flex;
+  width: fit-content;
   align-items: center;
   gap: 12px;
   margin: 8px 0;

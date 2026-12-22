@@ -45,10 +45,11 @@ export class AdaptiveResolution {
     if (this.span < WINDOW_MS) return null;
     const share = this.slow / this.frames, frameMs = this.span / this.frames;
     this.frames = this.slow = this.span = 0;
-    if (share < SLOW_SHARE) { this.slowWindows = 0; return null; }
+    if (share < SLOW_SHARE) { this.slowWindows = 0; this.before = null; return null; }
     if (++this.slowWindows < SLOW_WINDOWS) return null;
     this.slowWindows = 0;
     if (this.before && frameMs > this.before.frameMs * 0.95) return this.set(this.before.ratio, true);
+    this.before = null; // it helped: later loads are not compared with that moment
     if (this.ratio <= FLOOR) return null;
     this.before = { ratio: this.ratio, frameMs };
     return this.set(Math.max(FLOOR, this.ratio * STEP), false);

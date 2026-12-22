@@ -1055,10 +1055,10 @@ export class InventoryGrid implements OnDestroy {
     this.setGroundTarget(this.groundAtPoint(event.clientX, event.clientY));
   }
 
-  /** The "ground" is the whole map/arena/town viewport on the grind screen (never another drop list). */
+  /** The "ground" is the whole map/arena/town viewport on the grind screen (never another drop list or its round buttons). */
   private groundAtPoint(x: number, y: number): HTMLElement | null {
     const element = document.elementFromPoint(x, y);
-    if (!element || element.closest('.cdk-drop-list')) return null;
+    if (!element || element.closest('.cdk-drop-list, .map-buttons')) return null;
     return element.closest<HTMLElement>('.grind-map');
   }
   private setGroundTarget(target: HTMLElement | null) {

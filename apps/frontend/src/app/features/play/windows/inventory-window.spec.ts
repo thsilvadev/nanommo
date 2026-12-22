@@ -19,7 +19,7 @@ import { WindowLayerComponent } from './window-layer.component';
 @Component({
   standalone: true, imports: [WindowLayerComponent, CdkDrag, CdkDropList],
   template: `
-    <div class="grind-map" style="position:fixed;left:0;top:0;width:900px;height:700px"></div>
+    <div class="grind-map" style="position:fixed;left:0;top:0;width:900px;height:700px"><div class="map-buttons" style="position:absolute;left:560px;top:20px;width:60px;height:60px"></div></div>
     <div cdkDropList id="character-slot-head" [cdkDropListConnectedTo]="['inventory-drop-list']" style="position:fixed;left:5px;top:5px;width:50px;height:50px">
       <div class="worn" cdkDrag [cdkDragData]="{ source: 'equipment', slot: 'head', itemId: 'helm' }" (cdkDragStarted)="wear()" style="width:40px;height:40px"></div>
     </div>
@@ -130,6 +130,12 @@ describe('Inventory window', () => {
       await dragTo(item(), point, refresh);
       expect(document.querySelector('.discard-modal')).withContext(JSON.stringify(point)).toBeNull();
     }
+    expect(inventory.moveItemToSlot).not.toHaveBeenCalled();
+  });
+
+  it('puts an item let go on the round buttons back, without asking to throw it away', async () => {
+    await dragTo(item(), { x: 590, y: 50 }, refresh);
+    expect(document.querySelector('.discard-modal')).toBeNull();
     expect(inventory.moveItemToSlot).not.toHaveBeenCalled();
   });
 
