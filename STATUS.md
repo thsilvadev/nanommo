@@ -1,3 +1,16 @@
+### Janelas do jogo, entrega 1: canvas inteiro e inventário em janela — 2026-12-22
+
+Branch `feat/game-windows`. Só frontend. **Sem migration, sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-22-game-windows-design.md`; OpenSpec `openspec/changes/game-windows/`.
+
+- **Canvas:** cidade, arena e mapa ocupam todo o centro do Play. Seletor de gambit, posturas e chat (visual do torneio) ficam sobre a cena; os painéis laterais não mudam. Botão de mapa no canto superior direito, mochila à esquerda dele, medidor e "Players in map" embaixo.
+- **Janelas:** camada própria no `PlayComponent`; arrastar pelo título, × ou tecla fecha, clicar traz para a frente, posição e estado lembrados no navegador. Uma janela nova é uma entrada em `GAME_WINDOWS` mais o componente de conteúdo.
+- **Inventário (B):** a mesma `InventoryGrid`. Abre sozinho quando um arraste começa no equipamento, no vendedor ou no armazém. Soltar no chat, nos seletores ou na moldura não faz nada. Market e Character continuam com a grade própria.
+- **Câmeras:** o foco fica no centro da área acima do chat (cidade, arena e mapa).
+- **Resolução adaptável:** se 25% dos quadros atrasam por 6 s, o 3D baixa a resolução (até 0,75×); se não ajudar, volta. Intel UHD, 1080p: arena 44 → 59 fps. O estádio do torneio não usa.
+- **Postura:** em viagem, só Traveling aparece selecionada; clicar em Hunting ou Gathering cancela a viagem (solo; em party segue como antes). **Mastery:** lembra a última arma, por personagem.
+- **Achados antigos, não corrigidos:** equipar/desequipar pela fila de ações salva o Character sem mudança (`shared-battle.service.ts`), o `stateVersion` não sobe e, na cidade, o item continua desenhado na bolsa até outra atualização; o contorno tracejado de descarte fica atrás do canvas 3D; `/play/character` sem `?tab=` abre sem conteúdo.
+- **Validação (2026-12-22):** jogo real (API e banco locais, GPU real) com a janela sobre o canvas e sobre cada painel: mover, trocar, dividir, equipar, desequipar, descartar, organizar, armazém, venda, compra, anexo do correio; Character e Market. Refino (NPC em outra cidade) e partida de torneio (indisponível no banco local) só por testes. VALIDATION
+
 ### Gambit Cards: as linhas do gambit visíveis sobre a arena — 2026-12-21
 
 Branch `feat/gambit-cards` (commits `aede7086`…). **Sem migration (nenhuma escrita); nada rodado contra banco; sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-21-gambit-cards-design.md`; OpenSpec `openspec/changes/gambit-cards/`.
