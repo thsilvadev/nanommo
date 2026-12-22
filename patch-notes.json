@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.17",
+    "date": "2026-12-22T23:17:03.447Z",
+    "pr": 35,
+    "notes": {
+      "title": {
+        "pt": "Novidades: nuvens no mapa, medalhões e correções",
+        "en": "New: map clouds, stance medallions and fixes"
+      },
+      "body": {
+        "pt": "**Novidades**\n\n- Agora há nuvens ao redor do mapa.\n- Novos medalhões de postura foram adicionados.\n- Viajar agora abre o mapa.\n\n**Correções**\n\n- Corrigido: um item equipado ou desequipado podia continuar aparecendo na bolsa enquanto você estava na cidade.",
+        "en": "**New**\n\n- Clouds now float around the map.\n- New stance medallions have been added.\n- Travel now opens the map.\n\n**Fixes**\n\n- Fixed: an item you equipped or unequipped could stay shown in your bag while you were in town."
+      }
+    }
+  },
+  {
     "version": "0.3.16",
     "date": "2026-12-22T21:21:03.699Z",
     "pr": 34,
