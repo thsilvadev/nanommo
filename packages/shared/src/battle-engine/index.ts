@@ -559,7 +559,9 @@ export class BattleEngine {
     foodDigestRemainingTicksByItem: Record<string, number>;
     statusEffectsAfter: any[];
     cooldownsAfter: Record<string, number>;
-    checkpoint?: { tick: number; hp: number; sp: number; monsterHp: number; monsterSp: number; statusEffects: any[]; monsterStatusEffects: any[]; cooldowns: Record<string, number>; foodBuffs: any[]; foodDigestRemainingTicksByItem: Record<string, number>; inventoryAfter: Record<string, number>; battleEnded: boolean };
+    checkpoint?: { tick: number; hp: number; sp: number; monsterHp: number; monsterSp: number; statusEffects: any[]; monsterStatusEffects: any[];
+ /** Every monster of a V2 encounter, main monster first (a raid has two). */
+ foes?: Array<{ actorId: string; monsterId: string | null; hp: number; statusEffects: any[] }>; cooldowns: Record<string, number>; foodBuffs: any[]; foodDigestRemainingTicksByItem: Record<string, number>; inventoryAfter: Record<string, number>; battleEnded: boolean };
   } {
     const elementalRules = characterSnapshot.elementalRulesVersion !== 0;
     const rng = new Mulberry32(seed);
