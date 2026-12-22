@@ -15,7 +15,7 @@ import { drawTournament } from './tournament-draw';
 import { botGear, courtesyDiet, courtesyInventory, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, lockGambitLines, withoutLineIds, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
 import { TournamentDiagnostics } from './tournament-diagnostics';
-import { ownGambitDecisions, stripGambitLineIds } from '../battle/gambit-line-privacy';
+import { stripGambitLineIds, tournamentOwn } from '../battle/gambit-line-privacy';
 import { publishedThrough, TOURNAMENT_LIVE_CHANNEL, TournamentLiveFeed } from './tournament-live';
 import { groupBettors, HOUSE_BET_ST, settlePool, TournamentSettlement, TournamentSide } from './tournament-settlement';
 
@@ -560,9 +560,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         const cursor = !afterMatchId || afterMatchId === match.id ? afterTick : -1;
         const windowEvents = replay ? match.result.events.filter(event => event.tick > cursor && event.tick <= published) : [];
         // Tournament actor ids are the fighters' (character) ids: the viewer's own decisions are theirs alone.
-        const own = replay && viewer && match.input.actors.some((actor: { id: string }) => actor.id === viewer.id) ? {
-          actorId: viewer.id, lines: viewer.gambits, decisions: ownGambitDecisions(windowEvents, viewer.id),
-        } : undefined;
+        const own = replay ? tournamentOwn(match.input.actors, [...cup.roster, ...(cup.defending?.fighters ?? [])], characterId, windowEvents) : undefined;
         publicMatch = { id: match.id, sideA: match.team_a, sideB: match.team_b, phase: match.phase, deadline: match.deadline,
           bets, bettors, ledger, wager, rakeBps: match.rake_bps, winner: match.settled_at ? match.winner : undefined,
           startedAt: match.started_at, tickDurationMs,

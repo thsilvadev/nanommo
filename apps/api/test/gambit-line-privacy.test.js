@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { stripGambitLineIds, ownGambitDecisions } = require('../dist/apps/api/src/modules/battle/gambit-line-privacy');
+const { stripGambitLineIds, ownGambitDecisions, tournamentOwn } = require('../dist/apps/api/src/modules/battle/gambit-line-privacy');
 const { partyBattleDetail } = require('../dist/apps/api/src/modules/battle/party-battle-history');
 
 const events = [
@@ -20,6 +20,15 @@ assert.ok(stripGambitLineIds(events, null).every(e => !('gambitLineId' in (e.pay
 assert.deepEqual(ownGambitDecisions(events, 'me'), [
   { tick: 1, action: 'attack', gambitLineId: 'L1' }, { tick: 5, action: 'move', gambitLineId: 'L3' }]);
 assert.deepEqual(ownGambitDecisions(events, 'nobody'), []);
+
+const actors = [{ id: 'me' }, { id: 'def' }];
+const lines = [{ id: 'L1' }];
+const fighters = [{ id: 'me', gambits: lines }, { id: 'def', gambits: [{ id: 'D' }] }, { id: 'out', gambits: [] }];
+assert.deepEqual(tournamentOwn(actors, fighters, 'me', events), { actorId: 'me', lines, decisions: ownGambitDecisions(events, 'me') });
+assert.deepEqual(tournamentOwn(actors, fighters, 'def', events).lines, [{ id: 'D' }], 'a defending fighter gets their own lines');
+assert.equal(tournamentOwn(actors, fighters, 'out', events), undefined, 'a fighter not in the match gets nothing');
+assert.equal(tournamentOwn(actors, fighters, 'spectator', events), undefined);
+assert.match(fs.readFileSync(path.join(__dirname, '../src/modules/tournament/tournament.service.ts'), 'utf8'), /tournamentOwn\(match\.input\.actors, \[\.\.\.cup\.roster, \.\.\.\(cup\.defending/);
 
 const row = {
   id: 'b', mapId: 'm', state: 'resolved', startAt: new Date(), endAt: new Date(),

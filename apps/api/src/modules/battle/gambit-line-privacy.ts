@@ -26,3 +26,15 @@ export function ownGambitDecisions(events: Array<{ tick: number; actorId?: strin
   }
   return decisions;
 }
+
+/** The viewer's private slice of a tournament match: their locked lines and decisions. Only for a fighter that is a match actor. */
+export function tournamentOwn(
+  matchActors: Array<{ id: string }>,
+  fighters: Array<{ id: string; gambits?: unknown }>,
+  viewerId: string,
+  windowEvents: Array<{ tick: number; actorId?: string; action: string; payload?: Record<string, unknown> }>,
+) {
+  const fighter = fighters.find(f => f.id === viewerId);
+  if (!fighter || !matchActors.some(actor => actor.id === viewerId)) return undefined;
+  return { actorId: viewerId, lines: fighter.gambits, decisions: ownGambitDecisions(windowEvents, viewerId) };
+}
