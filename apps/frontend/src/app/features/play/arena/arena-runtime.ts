@@ -10,6 +10,7 @@ import { CharacterAssetCache } from '../../../shared/character-viewer/character-
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/appearance-catalog';
 import { MonsterModel } from '../../../shared/monster-viewer/monster-model';
 import { TownCharacterFactory } from '../town-scene/town-character';
+import { AdaptiveResolution } from '../adaptive-resolution';
 import { ArenaActorView, type ArenaActorVisual } from './arena-actor-views';
 import { ARENA_AUTO_ZOOM, ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, ArenaDamageHeat, cellToWorld, frameCells, orbitCamera, zoomedFrame } from './arena-camera';
 import type { ArenaSceneFrame } from './arena-phase';
@@ -105,11 +106,15 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private angle = { yaw: 0, pitch: ARENA_CAMERA_PITCH_DEG };
   private readonly now: () => number;
   private warmRun = 0;
+  private readonly resolution: AdaptiveResolution | null = null;
 
   constructor(private readonly host: HTMLElement, init: ArenaRuntimeInit, private readonly factory: TownCharacterFactory) {
     this.now = init.now ?? Date.now;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
+    const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    // The tournament's stadium keeps its own fixed sharpness.
+    if (!init.stadium) this.resolution = new AdaptiveResolution(ratio, 'arena');
+    this.renderer.setPixelRatio(this.resolution?.ratio ?? ratio);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -245,7 +250,12 @@ class ArenaRuntime implements ArenaRuntimeHandle {
 
   private startLoop(): void {
     if (this.frame !== null || this.disposed) return;
-    const loop = (frameAt: number) => { this.renderOnce(this.now(), frameAt); this.frame = requestAnimationFrame(loop); };
+    const loop = (frameAt: number) => {
+      const ratio = this.resolution?.frame(frameAt) ?? null;
+      if (ratio !== null) this.renderer.setPixelRatio(ratio);
+      this.renderOnce(this.now(), frameAt);
+      this.frame = requestAnimationFrame(loop);
+    };
     this.frame = requestAnimationFrame(loop);
   }
 

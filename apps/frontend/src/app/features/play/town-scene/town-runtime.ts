@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { isSeasonallyAvailable, TOWN_MOVE_RESUME_MS, TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, townMoveArrival, type TownDeck, type TownMove, type TownEventVase, type TownPose, type TownRosterEntry, type TownFaunaLeg } from '@nanommo/shared';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/character-viewer.component';
+import { AdaptiveResolution } from '../adaptive-resolution';
 import { TOWN_CAMERA_MIN_DISTANCE, TownCamera } from './town-camera';
 import { TownCharacter, TownCharacterFactory, townLod, type TownPickInfo } from './town-character';
 import { churchStrikesBetween } from './church-bell';
@@ -198,12 +199,13 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private stress: TownRosterEntry[] = [];
   /** Dev only (`?townPerf=1`, or set by the harness): fps / calls / triangles readout. */
   private perf: TownPerfMeter | null = null;
+  private readonly resolution = new AdaptiveResolution(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO), 'town');
 
   constructor(private readonly host: HTMLElement, private readonly init: TownSceneRuntimeInit, private readonly factory: TownCharacterFactory) {
     this.selfId = init.selfId;
     this.nav = new TownNav(init.def);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
+    this.renderer.setPixelRatio(this.resolution.ratio);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -1038,6 +1040,8 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       this.frame = requestAnimationFrame(step);
       const dt = this.lastFrameAt === null ? 0 : Math.min(250, at - this.lastFrameAt);
       this.lastFrameAt = at;
+      const ratio = this.resolution.frame(at);
+      if (ratio !== null) this.renderer.setPixelRatio(ratio);
       const started = this.perf ? performance.now() : 0;
       this.tick(dt);
       this.perf?.frame(at, performance.now() - started, this.renderer.info.render, this.drawnCount(), this.characters.size);
