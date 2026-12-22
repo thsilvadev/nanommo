@@ -1,4 +1,4 @@
-import { battleEventText, battleEventTone, visibleBattleEvent } from './battle-event-text';
+import { battleEventText, battleEventTone, battleSideName, visibleBattleEvent } from './battle-event-text';
 import { CatalogService } from '../../core/catalog.service';
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
@@ -23,13 +23,14 @@ export class BattleLogsComponent {
   close(){this.selected.set(null);this.detailError.set(null);}
   formatDate(value:string){return new Date(value).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});}
   formatDuration(start:string,end:string){const seconds=Math.max(0,Math.round((Date.parse(end)-Date.parse(start))/1000));return seconds<60?seconds+'s':Math.floor(seconds/60)+'m '+seconds%60+'s';}
+  enemies(battle:BattleHistoryEntry){return battle.raidMonsterName?`${battle.monsterName}, ${battle.raidMonsterName}`:battle.monsterName;}
   displayEvents(battle:BattleLogDetail){return (battle.log?.events??[]).filter(visibleBattleEvent);}
   eventText(event:any){
     const log:any=this.selected()?.log;
     const player=String(log?.header?.characterSnapshot?.characterName??this.character.character()?.name??'Character');
-    const enemy=String(this.selected()?.monsterName??'Enemy');
+    const names={character:player,monster:String(this.selected()?.monsterName??'Enemy'),raid:this.selected()?.raidMonsterName};
     // Party battles name every actor themselves (allies, numbered foes).
-    const actor=event.actorName??(event.actor==='character'?player:enemy), target=event.targetName??(event.target==='character'?player:enemy);
+    const actor=event.actorName??battleSideName(event.actor,names), target=event.targetName??battleSideName(event.target,names);
     return battleEventText(event,actor,target,
       (id,kind)=>String(kind==='item'?this.catalog.itemName(id):kind==='status'?this.catalog.statusEffect(id)?.name??id.replace(/_/g,' '):this.catalog.skills().find((s:any)=>s.id===id)?.name??id.replace(/_/g,' ')));
   }

@@ -106,8 +106,10 @@ export function calculateMasteryXpAwards(log: any, policy: MasteryXpPolicy): Mas
   const add = (category: string, amount: number) => {
     if (amount > 0) awards[category] = (awards[category] ?? 0) + amount;
   };
+  // A raid's second monster is labelled 'raid' in solo logs; both are foes.
+  const isFoe = (side: unknown) => side === 'monster' || side === 'raid';
   for (const event of log?.events ?? []) {
-    const successfulBasicAttack = event.action === 'attack' && event.target === 'monster' && event.hit === true;
+    const successfulBasicAttack = event.action === 'attack' && isFoe(event.target) && event.hit === true;
     // The simulator records an active skill event only after its SP/cooldown and
     // execution checks have succeeded. Active skills can target self (heals/buffs)
     // as well as the enemy, and must still count as one offensive Mastery action.
@@ -119,7 +121,7 @@ export function calculateMasteryXpAwards(log: any, policy: MasteryXpPolicy): Mas
         add(hand.category, hand.twoHanded ? policy.twoHandedAction : policy.oneHandedAction);
       }
     }
-    if (event.actor === 'monster' && event.target === 'character' && event.hit === true &&
+    if (isFoe(event.actor) && event.target === 'character' && event.hit === true &&
       (event.action === 'attack' || event.action === 'use_skill')) {
       for (const hand of equipment) {
         if (hand.category === 'shield') add('shield', policy.shieldOnHit);

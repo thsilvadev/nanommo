@@ -11,7 +11,7 @@ const { PartyWorkerService } = require('../dist/apps/api/src/modules/party/party
 
 const outbox = [
   { id: 'e1', characterId: 'c1', event: 'party:actionUpdated', payload: { refresh: true, id: 'intent-1' } },
-  { id: 'e2', characterId: 'c1', event: 'battle:sharedUpdated', payload: { refresh: true, battleId: 'b1', revision: 2 } },
+  { id: 'e2', characterId: 'c1', event: 'battle:sharedUpdated', payload: { refresh: true, battleId: 'b1', revision: 2, raids: [{ monsterId: 'mon_bandit', raidMonsterId: 'mon_direwolf' }, { monsterId: 'mon_bandit', raidMonsterId: 'mon_direwolf' }] } },
   { id: 'e3', characterId: 'c1', event: 'party:updated', payload: { refresh: true, revision: 4 } },
   { id: 'e4', characterId: 'c1', event: 'party:updated', payload: { refresh: true, reason: 'resources' } },
   { id: 'e5', characterId: 'c1', event: 'party:invite', payload: { refresh: true } },
@@ -25,11 +25,12 @@ const db = { query: async (sql) => {
 const published = [];
 const redis = { publish: async (channel, body) => { published.push([channel, JSON.parse(body)]); } };
 const hydrations = [];
+const announced = [];
 const characters = { getCharacterDtoById: async (id) => { hydrations.push(id); return { id, stateVersion: 42 }; } };
 const inventory = { getInventory: async () => [{ id: 'row-1' }] };
 const worker = new PartyWorkerService(db, { tryAccepted: async () => {}, matchmake: async () => {} },
   { isLocallyReady: () => true, assertReadyForProcessing: async () => {} }, redis, characters, inventory,
-  { queueBattles: async () => [] }, { syncCharacter: async () => {} });
+  { queueBattles: async () => [], announceRaid: async (...args) => { announced.push(args); if (announced.length === 1) throw new Error('redis down'); } }, { syncCharacter: async () => {} });
 
 (async () => {
   await worker.pulse();
@@ -38,6 +39,8 @@ const worker = new PartyWorkerService(db, { tryAccepted: async () => {}, matchma
 
   assert.ok(hydrated(byEvent['gateway:party:actionUpdated:c1#intent-1']), 'applied/failed intents carry the recipient snapshot');
   assert.ok(hydrated(byEvent['gateway:battle:sharedUpdated:c1#b1']), 'shared battle start/resolve carries the recipient snapshot');
+  assert.deepEqual(announced, [['c1', 'mon_bandit', 'mon_direwolf', 'raid:b1:0'], ['c1', 'mon_bandit', 'mon_direwolf', 'raid:b1:1']], 'each raid of a shared battle is announced; a failed line does not stop the rest');
+  assert.equal(byEvent['gateway:battle:sharedUpdated:c1#b1'].raids, undefined, 'the announcement stays out of the client payload');
   assert.ok(hydrated(byEvent['gateway:party:updated:c1#4']), 'membership/party changes carry the recipient snapshot');
   assert.ok(hydrated(byEvent['gateway:battle:resolved:c1#b1']), 'explicit hydrate still works');
   const regen = byEvent['gateway:party:updated:c1#resources'];

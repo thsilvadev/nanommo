@@ -837,6 +837,24 @@ searchTimeSeconds = deterministicInteger(2, 6) + max(1, floor(totalActiveGrinder
 
 The authoritative encounter-search count is grinder-specific: `status = grinding`, the same `currentMapId`, and `pendingMapTransition IS NULL`. Generic gameplay map presence is location-based: `currentMapId IS SET AND pendingMapTransition IS NULL`, independent of status. Realtime UI presence is a separate Redis-backed runtime cache broadcast through the `/game` Socket.IO gateway whenever map membership changes.
 
+### 11.4.1 Raids (2026-12-22)
+
+A second, weaker monster (the raider) sometimes joins the main monster, in solo and party battles. `maps.json` owns the odds: `raid.candidates[].chance` of the main monster's entry on that map, exclusive and cumulative, at most 5 each, and the raider's level must be below the main monster's (`scripts/validate-party-catalog.js`). A raider does not have to spawn on the map by itself. In a party every member's main monster rolls separately.
+
+| Map | Raid (5% when the main monster appears) |
+|---|---|
+| Menace Hills 3 | Dire Wolf + Field Bat |
+| Wastelands 2 | Bandit + Dire Wolf; Ridgebreaker + Sand Scorpion |
+| Kwaiouá Forest 7 | Kwaiouá Ranger + Venom Viper |
+| Caetê 0 | Moonleaf Arcanist + Giant Spider |
+| Caetê 1 | Aramaian Warden + Kwaiouá Ranger; Sacred Forest Guardian + Rootbound Brute |
+| Forest Ruins 3 | Broken Sentinel + Arcane Wisp |
+
+- **Winning** gives the XP and drops of both; both count for quests. The map's encounter sequence advances once, for the main monster.
+- **Fleeing** is possible at any time, also with one monster already dead: one roll against every living monster aiming at the character, and all must succeed. A successful flee gives nothing, even for a monster already killed.
+- **Gathering and traveling:** the raider is known before the dodge. Every aggressive monster of the pair must be dodged, or the character fights both.
+- The System feed announces it when the battle starts: "A Dire Wolf joins the Bandit!".
+
 ### 11.5 Drop rates (confirmed, apply per kill — multiple can trigger)
 
 | Drop category | Chance per kill |
@@ -1406,7 +1424,7 @@ Load all seven at boot, validate their shape, and fail fast on mismatch (§18.2 
 
 ## Future combat roadmap: PvE/PvP up to 5v5
 
-The current MVP battle simulator remains one character versus one monster. Party formation, allied targeting, target switching, group PvP, multi-target AoE and lane-to-lane movement are not implemented by the current duel contract. Future PvE and PvP modes are planned to support up to five combatants versus five combatants. Position, movement, target-selection and multi-target rules must be specified in their own approved OpenSpec changes before implementation; this roadmap does not silently extend current one-on-one semantics.
+The current solo battle is one character versus one monster, or two in a raid (§11.4.1). Party formation, allied targeting, target switching, group PvP, multi-target AoE and lane-to-lane movement are not implemented by the current duel contract. Future PvE and PvP modes are planned to support up to five combatants versus five combatants. Position, movement, target-selection and multi-target rules must be specified in their own approved OpenSpec changes before implementation; this roadmap does not silently extend current one-on-one semantics.
 
 
 ## Battle distance and movement — implementation contract
@@ -1425,7 +1443,7 @@ The semantic equipment slots are `mainHand` (primary) and `offHand` (secondary),
 
 Mastery has eight fully independent categories: Sword, Greatsword, Dagger, Bow, Staff, Rod, Shield, and Rune. Each category separately owns its Mastery XP, derived level, available skill points, spent points, and learned ranks. XP/actions earned with Bow do not increase Rod Mastery; only eligible actions/defensive rewards for the corresponding equipped category increase that category. New and migrated categories begin at level 0 and 0 XP with no allocated skill ranks. Each category caps at level 10 and earned progression survives death. The canonical cumulative XP thresholds for levels 1–10 are `[5, 10, 25, 50, 100, 500, 20000, 35000, 45000, 60000]`; Level 7 starts at 20,000 cumulative XP. `weapon_xp_curve.json` is legacy/reference data, not the Mastery threshold source. The Character UI shows level-relative progress (`total XP - current level threshold` over the next threshold gap), cumulative XP in accessible detail, and available points as `max(0, level - spentSkillPoints)`. At 1,920 Greatsword XP the display is Level 7, 120 / 2,700 XP, and one point if six are spent. Each level gained in that category grants one skill point for that category only. Each category has two skill nodes: node one accepts five ranks, then node two opens for up to five ranks. The system supports per-skill maximum ranks from one through ten. Mastery rewards are calculated from executed actions and landed defensive actions recorded in the immutable battle snapshot, then applied once in the BattleService battle-resolution transaction. Defaults are 2 XP per two-handed offensive action, 1 XP per occupied one-handed hand per offensive action, and 1 XP for an equipped Shield or Rune per landed incoming action. A basic-attack miss earns no offensive XP.
 
-Current combat remains a single character versus one monster. Positional Mastery abilities use the shared eight-position battle lane and its canonical distance and movement APIs. The battle engine must not introduce a second range or movement model. Current single-target effects remain single-target; party support, AoE, and executable group combat require a separate approved change. Future PvE and PvP may support up to five combatants versus five combatants, with lane, targeting, movement, and area rules specified separately.
+Current solo combat is a single character versus one monster, or two in a raid (§11.4.1). Positional Mastery abilities use the shared eight-position battle lane and its canonical distance and movement APIs. The battle engine must not introduce a second range or movement model. Current single-target effects remain single-target; party support, AoE, and executable group combat require a separate approved change. Future PvE and PvP may support up to five combatants versus five combatants, with lane, targeting, movement, and area rules specified separately.
 
 The reserved future City respec price ladder is 100k, 200k, 300k, 400k, 500k, 1kk, 2kk, 3kk, 4kk, 5kk, 10kk, 20kk, 30kk, 40kk, and 50kk; later respecs remain capped at 50kk. No Town respec interface is part of this contract.
 

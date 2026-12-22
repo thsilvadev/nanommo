@@ -581,7 +581,7 @@ export class GameAudioService {
       return;
     }
     if ((skill.includes('bash') || skill.includes('ground_slam')) && Number(event?.damage ?? 0) > 0) { this.play('bash'); return; }
-    if (actor === 'monster' && event?.target === 'character' && action !== 'status_damage' && event?.hit !== false && Number(event?.damage ?? 0) > 0) {
+    if ((actor === 'monster' || actor === 'raid') && event?.target === 'character' && action !== 'status_damage' && event?.hit !== false && Number(event?.damage ?? 0) > 0) {
       this.lastEnemyHit = this.lastEnemyHit === 'enemy_hit_1' ? 'enemy_hit_2' : 'enemy_hit_1';
       this.play(this.lastEnemyHit); return;
     }
@@ -594,7 +594,7 @@ export class GameAudioService {
       }
       return;
     }
-    if (actor !== 'character' || (event?.target !== 'monster' && !(this.tournamentActive && event?.target === 'opponent'))) return;
+    if (actor !== 'character' || (event?.target !== 'monster' && event?.target !== 'raid' && !(this.tournamentActive && event?.target === 'opponent'))) return;
     if (action === 'tournament_lightning' && Number(event?.damage ?? 0) > 0) { this.play('light_hit_1'); return; }
     if (action === 'use_skill') {
       if (skill.includes('fire_ball') || skill === 'fireball') { this.play('fire_hit_1'); return; }

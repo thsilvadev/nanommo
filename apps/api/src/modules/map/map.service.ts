@@ -10,7 +10,8 @@ import { DataService } from '../data/data.service';
 import { BattleService } from '../battle/battle.service';
 import { MapPresenceService } from '../presence/map-presence.service';
 import { TownRosterService } from '../presence/town-roster.service';
-import { TOWN_MAP_ID, findCardinalRoute, findSavedTownWaypointIndex, isInstantTownExitEdge, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, deterministicIntInclusive, calculateGatheringDurationSeconds, gatheringLevelForXp, calculateFleeChancePercent, Mulberry32 } from '@nanommo/shared';
+import { TOWN_MAP_ID, findCardinalRoute, findSavedTownWaypointIndex, isInstantTownExitEdge, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, deterministicIntInclusive, calculateGatheringDurationSeconds, gatheringLevelForXp, rollRaidMonsterId, Mulberry32 } from '@nanommo/shared';
+import { rollPreCombatDodge } from '../battle/raid';
 import { EquipmentService } from '../equipment/equipment.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { IdleJournalService } from '../chat/chat-history.service';
@@ -538,14 +539,20 @@ export class MapService {
             cycle.nextAt = new Date(encounterAt + delay * 1000).toISOString();
             character.encounterCycle = cycle;
             const monsterDef = this.dataService.getMonsterById(monster.id);
-            let avoid = !monsterDef?.isAggressive;
+            const mapEntry = this.dataService.getMapById(character.currentMapId)?.monsters?.find((row: any) => row.monsterId === monster.id);
+            const raidMonsterId = rollRaidMonsterId(mapEntry?.raid?.candidates, `${encounterSeed}:raid`);
+            const raidMonster = raidMonsterId ? this.dataService.getMonsterById(raidMonsterId) : null;
+            const foes = [monsterDef, ...(raidMonster ? [raidMonster] : [])];
+            let noticed: any = monsterDef;
+            let avoid = !foes.some((foe: any) => foe?.isAggressive);
             if (!avoid) {
               const equipmentRows = await this.equipmentService.getEquipment(characterId);
               const gear = equipmentRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
               // calculateWorldMoveSpeed already includes active status penalties; do not subtract them again.
               const worldSpeed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
-              const chance = calculateFleeChancePercent(worldSpeed, Number(monsterDef?.moveSpd ?? 0), Number(character.luk ?? 5));
-              avoid = new Mulberry32(`${character.id}:${character.currentMapId}:${cycle.cycleIndex - 1}:pre-combat-flee`).nextPercent() < chance;
+              const dodge = rollPreCombatDodge(foes, worldSpeed, Number(character.luk ?? 5), `${character.id}:${character.currentMapId}:${cycle.cycleIndex - 1}:pre-combat-flee`);
+              avoid = dodge.avoided;
+              noticed = dodge.noticed;
             }
             if (avoid) {
               // Traveling performs its encounter roll here (not through queueBattles),
@@ -554,9 +561,9 @@ export class MapService {
               const journalEvent = {
                 characterId,
                 mapId: String(character.currentMapId),
-                monsterId: String(monster.id),
-                monsterName: String(monsterDef?.name ?? monster.id),
-                aggressive: monsterDef?.isAggressive === true,
+                monsterId: String(noticed?.id ?? monster.id),
+                monsterName: String(noticed?.name ?? monster.id),
+                aggressive: noticed?.isAggressive === true,
                 key: `travel-precombat:${character.currentMapId}:${Number(cycle.cycleIndex ?? 1) - 1}:${monster.id}`,
                 occurredAt: new Date(nextAt).toISOString(),
                 activityKind: 'travel' as const,
@@ -589,7 +596,7 @@ export class MapService {
               intent.fleeNextAttemptAt = character.fleeNextAttemptAt.toISOString();
               character.travelIntent = intent;
               await characterRepo.save(character);
-              return { kind: 'encounter' as const, previousMapId, currentMapId: character.currentMapId, monsterId: String(monster.id), intent: { ...intent } };
+              return { kind: 'encounter' as const, previousMapId, currentMapId: character.currentMapId, monsterId: String(monster.id), raidMonsterId, intent: { ...intent } };
             }
           }
         }
@@ -723,7 +730,7 @@ export class MapService {
     }
     if (result.kind === 'encounter') {
       this.logger.log(`[travel-job] encounter-triggered characterId=${characterId} monsterId=${result.monsterId} generation=${Number(result.intent.generation ?? 0)} map=${String(result.previousMapId ?? '')}`);
-      const battle = await this.battleService.queueTravelEncounter(characterId, result.monsterId);
+      const battle = await this.battleService.queueTravelEncounter(characterId, result.monsterId, result.raidMonsterId);
       if (battle) {
         this.logger.log(`[travel-job] encounter-battle-queued characterId=${characterId} battleId=${battle.id} startAt=${battle.startAt.toISOString()} endAt=${battle.endAt.toISOString()} generation=${Number(result.intent.generation ?? 0)}`);
         // The failed pre-combat roll counts as attempt zero. The route resumes only after

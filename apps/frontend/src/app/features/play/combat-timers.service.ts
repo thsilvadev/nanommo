@@ -30,6 +30,7 @@ export class CombatTimersService {
     return persistentCombatTimers(member,now,this.definitions());
   }
   target(entry: any): CombatTimer[] { return soloCombatTimers(entry,'monster',this.now(),this.definitions()); }
+  raider(entry: any): CombatTimer[] { return soloCombatTimers(entry,'raid',this.now(),this.definitions()); }
   readonly sharedTarget = computed(() => {
     const battle=this.party.battle(), id=this.character.character()?.id, now=this.now();
     if (!battle || !id || !isSharedBattleCurrent(battle,now)) return [];
