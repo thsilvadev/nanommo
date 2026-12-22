@@ -12,7 +12,7 @@ export interface SoloEncounterReservation {
   seed: string;
   generation: number | string;
   status: 'searching' | 'consumed' | 'cancelled';
-  roster: Array<{ characterId: string; monsterId: string; sequenceIndex: number; projectionId?: string }>;
+  roster: Array<{ characterId: string; monsterId: string; /** Raider decided with the encounter (absent: none, or a reservation older than raids). */ raidMonsterId?: string; sequenceIndex: number; projectionId?: string }>;
 }
 
 /** Search reservations outlive disposable simulation rows and never reroll on a loadout edit. */
@@ -33,7 +33,7 @@ export class EncounterClockService {
       await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`character:${entry.characterId}`]);
       const existing = (await tx.query(`SELECT * FROM encounter_clocks WHERE "ownerKind"='character' AND "ownerId"=$1 FOR UPDATE`, [entry.characterId]))[0];
       if (existing?.status === 'searching' && existing.mapId === entry.mapId) return existing;
-      const roster = [{ characterId: entry.characterId, monsterId: entry.monsterId, sequenceIndex: Number(entry.sequenceIndex ?? 0), ...(entry.id ? { projectionId: entry.id } : {}) }];
+      const roster = [{ characterId: entry.characterId, monsterId: entry.monsterId, sequenceIndex: Number(entry.sequenceIndex ?? 0), ...(entry.log?.header?.raidMonsterId ? { raidMonsterId: String(entry.log.header.raidMonsterId) } : {}), ...(entry.id ? { projectionId: entry.id } : {}) }];
       return (await tx.query(`INSERT INTO encounter_clocks("ownerKind","ownerId","mapId","searchStartedAt","dueAt",seed,roster,status)
         VALUES('character',$1,$2,$3,$4,$5,$6,'searching')
         ON CONFLICT("ownerKind","ownerId") DO UPDATE SET "mapId"=EXCLUDED."mapId", "searchStartedAt"=EXCLUDED."searchStartedAt", "dueAt"=EXCLUDED."dueAt", seed=EXCLUDED.seed, roster=EXCLUDED.roster, status='searching', cycle=encounter_clocks.cycle+1, generation=encounter_clocks.generation+1

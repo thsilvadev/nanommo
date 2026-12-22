@@ -30,6 +30,7 @@ export class SharedBattleService {
     const p=ctx.party!;
     const actors:any[]=[];
     const roster:any[]=[];
+    const raids:Array<{monsterId:string;raidMonsterId:string}>=[];
     const startAt=new Date(clock.dueAt).getTime();
     for(const member of ctx.members){
       const c=ctx.characters.find(c=>c.id===member.characterId)!;
@@ -49,8 +50,8 @@ export class SharedBattleService {
       const add=(def:any,index:number)=>actors.push({id:`monster:${c.id}:${index}`,name:def.name,definitionId:def.id,orderIndex:member.orderIndex+(index?10:0),principalActorId:c.id,encounterRole:index?'raid':'principal',kind:'monster',team:'b',position:{row:0,column:9},snapshot:BattleEngine.buildMonsterSnapshot(def),gambits:def.gambit??def.gambits??[],inventory:{},attackIntervalTicks:Number(def.atkSpeedTicks??6),damageTakenMultiplier:def.damageTakenMultiplier,weaponCategoryDamageTakenMultiplier:def.weaponCategoryDamageTakenMultiplier});
       add(mon,0);
       const candidates=this.data.getMapById(p.mapId)?.monsters.find((m:any)=>m.monsterId===mon.id)?.raid?.candidates??[];
-      const roll=new Mulberry32(`${clock.seed}:${c.id}:raid`).nextPercent();let cumulative=0;
-      for(const candidate of candidates){cumulative+=Number(candidate.chance);if(roll<cumulative){add(this.data.getMonsterById(candidate.monsterId),1);break;}}
+      const raidMonsterId=Shared.rollRaidMonsterId(candidates,`${clock.seed}:${c.id}:raid`);
+      if(raidMonsterId){add(this.data.getMonsterById(raidMonsterId),1);raids.push({monsterId:String(mon.id),raidMonsterId});}
     }
     // A successful shared avoidance consumes one encounter, never rerolls its reservation.
     const leader=ctx.characters.find(c=>c.id===p.leaderCharacterId)!;
@@ -82,7 +83,7 @@ export class SharedBattleService {
       await ctx.manager.query('INSERT INTO active_battle_participants("characterId","battleId") VALUES($1,$2)',[actor.id,id]);
       const c=ctx.characters.find(c=>c.id===actor.id)!;
 
-      await this.event(ctx.manager,actor.id,'battle:sharedUpdated',{refresh:true,battleId:id,revision:1});
+      await this.event(ctx.manager,actor.id,'battle:sharedUpdated',{refresh:true,battleId:id,revision:1,...(raids.length?{raids}:{})});
     }
     await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);
     return true;
