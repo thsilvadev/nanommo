@@ -46,7 +46,7 @@ function run() {
   assert.strictEqual(forestQuest.objectives[0].chancePercent, 35);
   assert.strictEqual(forestQuest.objectives[0].quantity, 5);
   assert.strictEqual(forestQuest.rewards.characterXp, 31630);
-  assert.deepStrictEqual(forestQuest.rewards.items, [{ itemId: 'equip_shoes_earth_t2', quantity: 1, disableRandomRoll: true }]);
+  assert.deepStrictEqual(forestQuest.rewards.items, [{ itemId: 'equip_shoes_fire_t3', quantity: 1, disableRandomRoll: true }]);
   const treant = monsters.monsters.find(x => x.id === 'mon_flamingtreant');
   assert(treant.drops.some(x => x.itemId === 'part_flamingtreant_bark' && x.chance === 0.35));
   assert(!treant.drops.some(x => x.itemId === 'part_flamingtreant_common'));
