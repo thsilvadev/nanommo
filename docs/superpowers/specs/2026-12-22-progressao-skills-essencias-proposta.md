@@ -80,7 +80,7 @@ Não é preciso mapa novo: os níveis recomendados já quase coincidem. Se as co
 |---|---|---|
 | Primeiro debuff (7+) | Mudcrawler | Sticky Mud (2.5) |
 | Primeiro agressivo (8+) | Dire Wolf | Nada; volta a usar Enraged Strike |
-| Fugir do lento e forte (jogador 10+) | Sand Scorpion (nível 14) como patrulha | 5% dos encontros em Menace Hills 1 e 2, mapas de nível 10; ele é lento. Só dado de mapa |
+| Fugir do lento e forte (jogador 10+) | **Mudflat Crocodile** (nível 12, agressivo) como patrulha | Proposta: 5% dos encontros em Menace Hills 1 e 2, mapas de nível 10. Velocidade de fuga 36, a menor entre os candidatos vistos. O Sand Scorpion (nível 14) não serve: na fuga vale `moveSpd` 61, não os 48 da arena, e ele traria veneno cedo demais. Só dado de mapa |
 | **Raid** (14+) | Dire Wolf em Menace Hills 3 | Quem chega passa a ser **outro Dire Wolf**, não o Field Bat. Mesmos 5%, mesmo mapa |
 | Veneno e antídoto (14+) | Sand Scorpion | Poison Sting próprio (fundação) |
 | Lento, mas se te pega você não sai (18+) | Saltfang Crab | Primeira ação: 80% de chance de Slow |
