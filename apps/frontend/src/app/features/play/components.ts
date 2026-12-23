@@ -65,6 +65,13 @@ import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkD
 /** Dragging something that goes to the bag shows the bag (closed, it cannot take the drop). Pages with their own grid keep it shut. */
 function openBagForDrop(windows: GameWindowsStore): void { if (windows.isAvailable('inventory')) windows.open('inventory'); }
 
+/** What to say when equipping or using an item fails. */
+function itemActionMessage(error: any, fallback: string): string {
+  return error?.combatActionUncertain || error?.name === 'TimeoutError' || error?.status === 0
+    ? 'Could not complete the operation due to a connection error.'
+    : error?.error?.message ?? error?.message ?? fallback;
+}
+
 @Component({ selector: 'app-character-summary', standalone: true, imports: [EmblemIconComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
 export class CharacterSummary implements OnDestroy {
   private readonly windows = inject(GameWindowsStore);
@@ -183,7 +190,7 @@ export class CharacterSummary implements OnDestroy {
   autoFeedLocked() { const c = this.character.character(); return !c?.autoFeed && !((c?.cookingXp ?? 0) > 0) }
   async toggleAutoFeed(event: Event) { const c = this.character.character(); if (!c) return; try { await this.character.setAutoFeed(!c.autoFeed) } catch { (event.target as HTMLInputElement).checked = !!this.character.character()?.autoFeed } }
   foodLabel() { const now = this.battleDisplayNow(); const count = (this.character.character()?.diet ?? []).filter(e => { const digestUntil = Date.parse(e.digestUntil); return Number.isFinite(digestUntil) && digestUntil > now }).length; return count <= 0 ? 'HUNGRY' : count === 1 ? 'FED' : count === 2 ? 'SATISFIED' : 'FULL' }
-  go(p: string) { void this.router.navigateByUrl(p) } equipped(slot: string) { return this.inventory.equipment().find(x => x.slot === slot) } canEnterEquipmentSlot(slot: string, drag: CdkDrag) { if(this.actions.isSlotBusy(slot))return false; const data: any = drag?.data; if (data?.source !== 'inventory') return false; const item: any = this.catalog.item(data.itemId); return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } itemIcon(slot: string, fallback: string) { const e = this.equipped(slot); return e ? this.catalog.itemIcon(e.itemId) : fallback } slotDropId(slot: string) { return `character-slot-${slot}` } isSlotFocused(slot: string) { const id = this.inventory.draggedItemId(); const item: any = id ? this.catalog.item(id) : null; return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } onEquipmentDragStart(itemId: string) { openBagForDrop(this.windows); this.inventory.beginDrag(itemId); document.dispatchEvent(new Event('nm:drag-start')) } onEquipmentDragEnd() { this.inventory.endDrag(); document.dispatchEvent(new Event('nm:drag-end')) } equipDragData(slot: string, it: any) { return { source: 'equipment', slot, ...it } } async dropEquipment(slot: string, ev: CdkDragDrop<any>) { const data = ev.item.data; try { if (data?.source === 'inventory') { await this.inventory.equip(slot, data.itemId, data.id) } } catch (error: any) { this.notices.error(this.locale.t(error?.combatActionUncertain || error?.name === 'TimeoutError' || error?.status === 0 ? 'Could not complete the operation due to a connection error.' : error?.error?.message ?? error?.message ?? 'Unable to equip item')) } finally { this.inventory.endDrag() } } async unequip(slot: string) { if(this.actions.isSlotBusy(slot))return; try { await this.inventory.unequip(slot) } catch { } } ngOnDestroy() { clearInterval(this.townTimer) }
+  go(p: string) { void this.router.navigateByUrl(p) } equipped(slot: string) { return this.inventory.equipment().find(x => x.slot === slot) } canEnterEquipmentSlot(slot: string, drag: CdkDrag) { if(this.actions.isSlotBusy(slot))return false; const data: any = drag?.data; if (data?.source !== 'inventory') return false; const item: any = this.catalog.item(data.itemId); return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } itemIcon(slot: string, fallback: string) { const e = this.equipped(slot); return e ? this.catalog.itemIcon(e.itemId) : fallback } slotDropId(slot: string) { return `character-slot-${slot}` } isSlotFocused(slot: string) { const id = this.inventory.draggedItemId(); const item: any = id ? this.catalog.item(id) : null; return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } onEquipmentDragStart(itemId: string) { openBagForDrop(this.windows); this.inventory.beginDrag(itemId); document.dispatchEvent(new Event('nm:drag-start')) } onEquipmentDragEnd() { this.inventory.endDrag(); document.dispatchEvent(new Event('nm:drag-end')) } equipDragData(slot: string, it: any) { return { source: 'equipment', slot, ...it } } async dropEquipment(slot: string, ev: CdkDragDrop<any>) { const data = ev.item.data; try { if (data?.source === 'inventory') { await this.inventory.equip(slot, data.itemId, data.id) } } catch (error: any) { this.notices.error(this.locale.t(itemActionMessage(error, 'Unable to equip item'))) } finally { this.inventory.endDrag() } } async unequip(slot: string) { if(this.actions.isSlotBusy(slot))return; try { await this.inventory.unequip(slot) } catch { } } ngOnDestroy() { clearInterval(this.townTimer) }
 }
 
 /** Screen pixels the world map can be dragged past each edge of its art. */
@@ -1049,10 +1056,7 @@ export class InventoryGrid implements OnDestroy {
     catch (error: any) { this.itemActionError(error, 'Unable to equip item'); }
   }
   private itemActionError(error: any, fallback: string) {
-    const message = error?.combatActionUncertain || error?.name === 'TimeoutError' || error?.status === 0
-      ? 'Could not complete the operation due to a connection error.'
-      : error?.error?.message ?? error?.message ?? fallback;
-    this.notices.error(this.locale.t(message));
+    this.notices.error(this.locale.t(itemActionMessage(error, fallback)));
   }
   onDragStart(ev: CdkDragStart<any>) {
     this.menuItemId.set(null);

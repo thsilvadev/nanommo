@@ -1,4 +1,4 @@
-import { ELEMENTS, elementalResistances, isNpcInSeason, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
+import { unmetEquipmentRequirement, ELEMENTS, elementalResistances, isNpcInSeason, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
 
 export const ELEMENT_NAMES:Record<string,string>={neutral:'Neutral',earth:'Earth',water:'Water',fire:'Fire',wind:'Wind',holy:'Holy',shadow:'Shadow'};
 import { craftItemTooltipLines, requirementLines } from './craft-item-tooltip';
@@ -93,6 +93,9 @@ export class CatalogService {
    if(String(d.weaponType??'').toLowerCase()==='bow')lines.push({label:'',value:this.locale.t('Bows reduce precision by a half'),warning:true});
    if(d.slot==='mainHand'&&d.secondaryHand===true)lines.push({label:'',value:this.locale.t('Can also be equipped in the off hand, where its weapon ATK is halved'),warning:true});
    if(!equippedSlot)lines.push(...this.equipmentComparisonLines(itemId,instanceData));
+   // Worn gear stays on, but one taken off can only go back once its requirements are met.
+   const wearer=this.wearer();
+   if(equippedSlot&&wearer&&unmetEquipmentRequirement(d,wearer))lines.push({label:'',value:this.locale.t('If you take this off, you can\'t wear it again yet.'),warning:true});
    return [category,...(descriptionLine?[descriptionLine]:[]),...requirements,...lines];
   }
   const hidden=d.type==='consumable'||d.type==='food'?new Set(['vendorSells','stackable','maxStack','sellPriceToVendor','alchemyCategory','levelReq']):d.type==='monster_part'||d.type==='material'?new Set(['usableFor','sellPriceToVendor','stackable','maxStack','droppedBy']):new Set<string>();

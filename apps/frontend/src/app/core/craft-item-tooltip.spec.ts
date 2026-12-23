@@ -60,6 +60,18 @@ describe('requirements in the craft, bag and Market tooltips', () => {
     expect(rows(catalog({ level: 1, str: 1 }).itemTooltipLines('armor', undefined, 'body'))).toEqual([['Required level', '18', false], ['Required STR', '30', false]]);
   });
 
+  it('warns that a worn piece it no longer qualifies for cannot go back on', () => {
+    const line = 'If you take this off, you can\'t wear it again yet.';
+    const warned = (who: { level: number; str: number }, slot?: string) => catalog(who).itemTooltipLines('armor', undefined, slot).filter(row => row.value === line && row.warning).length;
+    expect(warned({ level: 18, str: 29 }, 'body')).toBe(1);
+    expect(warned({ level: 17, str: 30 }, 'body')).toBe(1);
+    expect(warned({ level: 18, str: 30 }, 'body')).toBe(0);
+    expect(warned({ level: 1, str: 1 })).withContext('not worn').toBe(0);
+    const locale: LocaleService = Object.create(LocaleService.prototype);
+    (locale as any).locale = () => 'pt-BR';
+    expect(locale.t(line)).toBe('Se você tirar esta peça, ainda não vai poder vestir de novo.');
+  });
+
   it('follows the character as it levels up', () => {
     const who = { level: 12, str: 5 };
     const service = catalog(who);
@@ -71,6 +83,7 @@ describe('requirements in the craft, bag and Market tooltips', () => {
   it('translates the refusal to drink', () => {
     const locale: LocaleService = Object.create(LocaleService.prototype);
     (locale as any).locale = () => 'pt-BR';
-    expect(locale.t('You can drink this from level 13.')).toBe('Você pode beber isto a partir do nível 13.');
+    expect(locale.t('You can drink this from level 13.')).toBe('Você só pode beber isto a partir do nível 13.');
+    expect(locale.t('Character level 17 is below requirement 18')).toBe('Você só pode usar isto a partir do nível 18.');
   });
 });

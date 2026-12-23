@@ -67,10 +67,13 @@ export class CharacterStore {
 @Injectable({providedIn:'root'})
 export class InventoryStore {
  readonly actions=inject(CombatActionsStore);
- private readonly api=inject(ApiService); private readonly character=inject(CharacterStore); private readonly catalog=inject(CatalogService); private readonly audio=inject(GameAudioService);private readonly wearerBound=this.catalog.bindWearer?.(()=>this.character.character?.());private readonly _items=signal<InventoryItem[]>([]);private readonly _equipment=signal<EquippedItem[]>([]);private readonly _state=signal<LoadState>('idle');private readonly _draggedItemId=signal<string|null>(null);
+ private readonly api=inject(ApiService); private readonly character=inject(CharacterStore); private readonly catalog=inject(CatalogService); private readonly audio=inject(GameAudioService);private readonly _items=signal<InventoryItem[]>([]);private readonly _equipment=signal<EquippedItem[]>([]);private readonly _state=signal<LoadState>('idle');private readonly _draggedItemId=signal<string|null>(null);
  readonly items=this._items.asReadonly();readonly equipment=this._equipment.asReadonly();readonly state=this._state.asReadonly();readonly draggedItemId=this._draggedItemId.asReadonly();private loadSeq=0;private realtimeGeneration=0;private realtimeRevision=0;
  private readonly party=inject(PartyStore);private readonly pendingConsumables=new Map<string,string>();private readonly pendingConsumableGeneration=signal(0);
- constructor(){effect(()=>{this.pendingConsumableGeneration();for(const action of this.party.actions()){const itemId=this.pendingConsumables.get(action.id);if(!itemId||action.status==='pending')continue;this.pendingConsumables.delete(action.id);if(action.status==='applied')this.playConsumableSound(itemId);}});}
+ constructor(){
+  // Requirement rows in the tooltips compare against whoever is being played.
+  this.catalog.bindWearer?.(()=>this.character.character?.());
+  effect(()=>{this.pendingConsumableGeneration();for(const action of this.party.actions()){const itemId=this.pendingConsumables.get(action.id);if(!itemId||action.status==='pending')continue;this.pendingConsumables.delete(action.id);if(action.status==='applied')this.playConsumableSound(itemId);}});}
  private playConsumableSound(itemId:string){const itemType=this.catalog.item(itemId)?.type;
   if(itemType==='food'||itemId.startsWith('food_'))this.audio.play('eat');
   else if(itemType==='consumable'&&itemId.startsWith('tonic_'))this.audio.play('use_tonic');

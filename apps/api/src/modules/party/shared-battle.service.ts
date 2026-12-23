@@ -389,7 +389,8 @@ export class SharedBattleService {
         if(current){await this.inventory.addItem(id,current.itemId,1,'inventory',current.instanceData,ctx.manager);await repo.delete(current.id);}
       }else{
         const source=await inv.findOne({where:p.inventoryItemId?{id:p.inventoryItemId,characterId:id,location:'inventory',itemId:p.itemId}:{characterId:id,location:'inventory',itemId:p.itemId},order:{slotIndex:'ASC'}});
-        const def=this.data.getItemById(p.itemId);const unmet=def?.type==='equipment'?Shared.unmetEquipmentRequirement(def,c):null;if(!source||def?.type!=='equipment'||unmet==='level')throw new BadRequestException('Unavailable equipment');
+        const def=this.data.getItemById(p.itemId);const unmet=def?.type==='equipment'?Shared.unmetEquipmentRequirement(def,c):null;if(!source||def?.type!=='equipment')throw new BadRequestException('Unavailable equipment');
+        if(unmet==='level')throw new BadRequestException(`Character level ${c.level} is below requirement ${def.levelReq}`);
         if(unmet==='str')throw new BadRequestException(`You need ${def.strReq} STR to wear this.`);
         if(!(def.slot===p.slot||(p.slot==='offHand'&&def.secondaryHand)||(def.slot==='accessory'&&p.slot.startsWith('accessory'))))throw new BadRequestException('Incompatible slot');
         const main=await repo.findOneBy({characterId:id,slot:'mainHand'});

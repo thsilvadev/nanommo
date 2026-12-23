@@ -47,7 +47,7 @@
       </div>
       <div class="market-selected-item" *ngIf="selectedInventory() as row">
         <div><strong>{{catalog.itemName(row.itemId,row.instanceData)}}</strong><small>{{row.quantity}} in selected
-            stack</small><small>{{tooltip(row.itemId,row.instanceData)}}</small></div>
+            stack</small><small>{{tooltip(row.itemId,row.instanceData,false)}}</small><small class="market-requirement" *ngFor="let line of requirements(row.itemId,row.instanceData)" [class.unmet]="line.warning">{{line.label}}: {{line.value}}</small></div>
       </div>
       <label>Unit price (gold)<input type="number" min="1" max="999999999" [value]="unitPrice()"
           (input)="unitPrice.set($any($event.target).value)"></label>
@@ -62,7 +62,7 @@
           <div *ngFor="let offer of suggestion.offers"><span>{{offer.isOwn?'Your offer':'Other
               player'}}</span><b>{{offer.pricePerUnit | number}} G</b><small>Qty {{offer.quantity}}</small><small
               *ngIf="offer.itemInstanceData">{{tooltip(selectedInventory()?.itemId ??
-              '',offer.itemInstanceData)}}</small></div>
+              '',offer.itemInstanceData,false)}}</small></div>
         </div>
       </div>
       <div class="market-fee-preview" *ngIf="listingGross()"><span>Gross value</span><b>{{listingGross() | number}}
@@ -144,7 +144,7 @@
   <div class="market-modal-backdrop" *ngIf="listingConfirmation()" (click)="listingConfirmation.set(false)">
     <section class="market-modal" role="dialog" aria-modal="true" aria-labelledby="market-listing-modal-title" (click)="$event.stopPropagation()">
       <header><div><small>PLAYER MARKET</small><h2 id="market-listing-modal-title">Confirm listing</h2></div><button class="market-modal-close" type="button" aria-label="Close" (click)="listingConfirmation.set(false)">×</button></header>
-      <div class="market-modal-item" *ngIf="selectedInventory() as row"><img [src]="itemIcon(row.itemId)" [alt]="catalog.itemName(row.itemId,row.instanceData)"><div><strong>{{catalog.itemName(row.itemId,row.instanceData)}}</strong><small>Stack quantity: {{row.quantity}}</small><small>{{tooltip(row.itemId,row.instanceData)}}</small></div></div>
+      <div class="market-modal-item" *ngIf="selectedInventory() as row"><img [src]="itemIcon(row.itemId)" [alt]="catalog.itemName(row.itemId,row.instanceData)"><div><strong>{{catalog.itemName(row.itemId,row.instanceData)}}</strong><small>Stack quantity: {{row.quantity}}</small><small>{{tooltip(row.itemId,row.instanceData,false)}}</small><small class="market-requirement" *ngFor="let line of requirements(row.itemId,row.instanceData)" [class.unmet]="line.warning">{{line.label}}: {{line.value}}</small></div></div>
       <div class="market-modal-summary"><span>Unit price</span><b>{{unitPrice() | number}} G</b><span>Gross listing value</span><b>{{listingGross() | number}} G</b><span>Non-refundable 1% fee (minimum 1 G)</span><b>−{{listingFee() | number}} G</b><span>Expected net if fully sold</span><b>{{listingGross()-listingFee() | number}} G</b></div>
       <p class="market-modal-note">The full stack will be escrowed. The listing fee is charged when the listing is created and is not refunded if cancelled or expired.</p>
       <footer class="market-modal-actions"><button type="button" (click)="listingConfirmation.set(false)">Cancel</button><button type="button" class="primary" [disabled]="loading()" (click)="createListing(true)">Confirm Listing</button></footer>

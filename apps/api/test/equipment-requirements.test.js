@@ -78,7 +78,7 @@ async function partyEquipChecks() {
   const intent = { characterId: 'c1', kind: 'equip', payload: { slot: 'body', itemId: 'equip_body_phys_t2' } };
   await assert.rejects(service.apply(ctx, intent), { name: 'BadRequestException', message: 'You need 30 STR to wear this.' });
   character.level = 17;
-  await assert.rejects(service.apply(ctx, intent), /Unavailable equipment/);
+  await assert.rejects(service.apply(ctx, intent), { name: 'BadRequestException', message: 'Character level 17 is below requirement 18' });
   character.level = 18; character.str = 30;
   await service.apply(ctx, intent);
   assert.equal(worn[0].itemId, 'equip_body_phys_t2');
