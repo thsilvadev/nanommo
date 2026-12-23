@@ -6,7 +6,7 @@ import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@ne
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
-import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, calculateMasteryXpAwards, calculateFleeChancePercent, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
+import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, calculateMasteryXpAwards, calculateFleeChancePercent, statusMovePenalty, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
 import { GambitService } from '../gambit/gambit.service';
 import * as Shared from '@nanommo/shared';
 import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency, EquippedItem } from '../../database/entities';
@@ -60,7 +60,8 @@ export class SharedBattleService {
       let fight=false;
       for(const actor of actors.filter(a=>a.team==='a'))for(const enemy of actors.filter(a=>a.team==='b')){
         const def=this.data.getMonsterById(enemy.definitionId);if(!def?.isAggressive)continue;
-        const chance=calculateFleeChancePercent(Number(actor.snapshot.moveSpeed??0),Number(def.moveSpd??0),Number(actor.snapshot.luk??5));
+        // The snapshot's speed carries no statuses: a slow still running from the last fight counts here.
+        const chance=calculateFleeChancePercent(Number(actor.snapshot.moveSpeed??0)-statusMovePenalty(actor.snapshot.statusEffects,definitions.statuses),Number(def.moveSpd??0),Number(actor.snapshot.luk??5));
         if(new Mulberry32(`${clock.seed}:${actor.id}:${enemy.id}:avoid`).nextPercent()>=chance)fight=true;
       }
       if(!fight){await this.advanceCounters(ctx,roster);await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);return false;}
@@ -258,7 +259,9 @@ export class SharedBattleService {
     for(const a of row.snapshot.actors.filter((a:any)=>a.team==='a')){
       const current=state.actorsAfter[a.id];if(current.hp<=0)continue;
       for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&state.actorsAfter[e.id].hp>0&&state.actorsAfter[e.id].targetId===a.id)){
-        const chance=calculateFleeChancePercent(Number(a.snapshot.moveSpeed??0),Number(enemy.snapshot.moveSpeed??0),Number(a.snapshot.luk??5));
+        // As solo: the slows each side carries at this moment of the fight count against its speed.
+        const statuses=row.snapshot.definitions?.statuses;
+        const chance=calculateFleeChancePercent(Number(a.snapshot.moveSpeed??0)-statusMovePenalty(current.statusEffects,statuses),Number(enemy.snapshot.moveSpeed??0)-statusMovePenalty(state.actorsAfter[enemy.id].statusEffects,statuses),Number(a.snapshot.luk??5));
         if(new Mulberry32(`${row.seed}:flee:${attempt}:${a.id}:${enemy.id}`).nextPercent()>=chance)success=false;
       }
     }

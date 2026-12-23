@@ -67,6 +67,29 @@ export function isInstantTownExitEdge(from: WorldMapNode | undefined, to: WorldM
   return adjacent && from.type === 'town' && to.type === 'grind';
 }
 
+/** Slows that do not add up with each other: only the strongest of them counts. Every other penalty adds. */
+const STRONGEST_ONLY_SLOWS = new Set(['slow', 'heavy_slow']);
+
+/** Total movement penalty of a set of statuses; `penaltyOf` says what each one takes. */
+export function combineMovePenalties(statuses: readonly any[] | null | undefined, penaltyOf: (status: any) => number): number {
+  let added = 0;
+  let slow = 0;
+  for (const status of statuses ?? []) {
+    const penalty = Math.max(0, Number(penaltyOf(status)) || 0);
+    if (STRONGEST_ONLY_SLOWS.has(String(status?.type ?? status?.id ?? ''))) slow = Math.max(slow, penalty);
+    else added += penalty;
+  }
+  return added + slow;
+}
+
+/** The penalty of the statuses somebody carries: what each one recorded, else what the catalogue says. */
+export function statusMovePenalty(statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): number {
+  return combineMovePenalties(statuses, (status) => {
+    const definition = definitions[String(status?.type ?? status?.id ?? '')] ?? {};
+    return status?.moveSpeedPenalty ?? (definition.stackable ? definition.moveSpeedPenaltyPerStack : definition.moveSpeedPenalty) ?? 0;
+  });
+}
+
 /** World speed is deliberately separate from combat-lane movement speed. */
 export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], activeBuffs: any[] = [], statuses: any[] = [], atMs = Date.now()): number {
   const level = Math.max(1, Number(character?.level ?? 1));
@@ -86,7 +109,7 @@ export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], a
     flat += Number(buff?.moveSpdFlat ?? buff?.moveSpeedFlat ?? buff?.effects?.moveSpdFlat ?? 0) || 0;
     multiplier *= Math.max(0, Number(buff?.moveSpdMultiplier ?? buff?.moveSpeedMultiplier ?? buff?.effects?.moveSpdMultiplier ?? 1));
   }
-  let penalties = 0;
+  const active: any[] = [];
   for (const status of statuses) {
     // Persistent Character effects use wall-clock expiresAt. A finite expiresAtTick
     // without one is legacy battle-local data and cannot safely penalize world travel.
@@ -98,8 +121,9 @@ export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], a
       && Number.isFinite(Number(status.expiresAtTick))
       && expiryRaw == null;
     if (hasLegacyTickExpiry) continue;
-    penalties += Math.max(0, Number(status?.moveSpeedPenalty ?? status?.moveSpdPenalty ?? 0) || 0);
+    active.push(status);
   }
+  const penalties = combineMovePenalties(active, (status) => status?.moveSpeedPenalty ?? status?.moveSpdPenalty ?? 0);
   return Math.max(0, Math.min(250, Math.floor(((50 + level + flat) * multiplier) - penalties)));
 }
 

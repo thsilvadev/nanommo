@@ -8,6 +8,7 @@
  * records it (the actor arrives on that tick).
  */
 import type { ArenaBattle, ArenaCell, ArenaEvent } from './arena.types';
+import { combineMovePenalties } from '@nanommo/shared';
 
 export type ArenaStatusVisual = 'stun' | 'freeze' | 'sleep';
 /** A status on an actor right now. */
@@ -198,9 +199,9 @@ function walkOnBeforeDeath(actor: ActorIndex, deadAtMs: number | null, nowMs: nu
 function effectiveMoveSpeed(base: number | null, statuses: Array<Record<string, unknown>> | undefined): number | null {
   if (!statuses?.length) return base;
   const speed = base && base > 0 ? base : DEFAULT_MOVE_SPEED;
-  let penalty = 0, multiplier = 1;
+  const penalty = combineMovePenalties(statuses, (s) => Number(s['moveSpeedPenalty']));
+  let multiplier = 1;
   for (const s of statuses) {
-    if (Number.isFinite(Number(s['moveSpeedPenalty']))) penalty += Number(s['moveSpeedPenalty']);
     if (Number.isFinite(Number(s['moveSpeedMultiplier']))) multiplier *= Math.max(0, Number(s['moveSpeedMultiplier']));
   }
   return Math.max(1, (speed - penalty) * multiplier);

@@ -21,6 +21,22 @@
       "polarity": "debuff"
     },
     {
+      "id": "heavy_slow",
+      "name": "Heavy Slow",
+      "stackable": false,
+      "statusDurationTicks": 50,
+      "moveSpeedPenalty": 70,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "debuff",
+      "description": "Takes 70 Move Speed. It does not add up with Slow: only the stronger one counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Tira 70 de velocidade. Não soma com o Slow: só o mais forte conta."
+        }
+      }
+    },
+    {
       "id": "bleed",
       "name": "Bleed",
       "stackable": true,

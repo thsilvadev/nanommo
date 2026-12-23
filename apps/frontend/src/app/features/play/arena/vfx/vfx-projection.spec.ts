@@ -106,6 +106,13 @@ describe('vfxAt', () => {
     expect([bolt.from.actorId, bolt.to.actorId]).toEqual(['b', 'a']);
   });
 
+  it('a passive that lands two statuses with one blow shows its moment once', () => {
+    const status = (statusId: string, tick = 4): Ev => ({ tick, actorId: 'b', action: 'status_apply', targetIds: ['a'], payload: { type: 'status', statusId, sourceSkillId: 'monster_skill_flaming_pound' } });
+    const count = (events: Ev[]) => of(battle(events), at(4) + 10, 'piece').filter((c) => c.piece.kind === 'flash').length;
+    expect(count([status('burn'), status('heavy_slow')])).toBe(1);
+    expect(count([status('burn')])).toBe(1);
+  });
+
   it('something unknown still shows: plain hit, nothing thrown, no error', () => {
     const b = battle([
       { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'not_made_yet', damage: 10, hit: true } },

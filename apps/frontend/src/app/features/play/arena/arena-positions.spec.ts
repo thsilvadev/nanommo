@@ -164,6 +164,19 @@ describe('arenaPositions', () => {
     expect(mid.column).toBeGreaterThan(7);
   });
 
+  it('Slow and Heavy Slow do not add up: the walk is paced by the stronger one', () => {
+    const walk = (statusEffects: Array<Record<string, unknown>>) => {
+      const state = { hp: 100, sp: 10, statusEffects };
+      const b = tiny([
+        { tick: 10, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 5, column: 1 }, reason: 'approach' }, actorStates: { a: state } },
+        { tick: 36, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 1 }, to: { row: 5, column: 2 }, reason: 'approach' }, actorStates: { a: state } },
+      ]);
+      return pose(b, 'a', at(b, 30)).column;
+    };
+    const heavy = { type: 'heavy_slow', moveSpeedPenalty: 70 };
+    expect(walk([{ type: 'slow', moveSpeedPenalty: 50 }, heavy])).toBe(walk([heavy]));
+  });
+
   it('an actor killed on its way keeps walking until the blow lands', () => {
     const b = tiny([
       { tick: 4, actorId: 'b', targetIds: ['a'], action: 'move', payload: { type: 'move', from: { row: 5, column: 9 }, to: { row: 5, column: 8 }, reason: 'approach' } },

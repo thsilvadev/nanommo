@@ -12,6 +12,7 @@ import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
 import { BOMB_PUSH_DIRECTIONS, bombPushTarget, TOURNAMENT_BOMB, TOURNAMENT_SUDDEN_DEATH_SECONDS, tournamentBombGapTicks } from './tournament-bombs';
+import { combineMovePenalties } from '../world-activity';
 
 const statusId=(s:any):string=>String(s.type??s.id??'');
 const hasStatus=(s:BattleActorState,id:string):boolean=>(s.statusEffects??[]).some(x=>statusId(x)===id);
@@ -291,7 +292,11 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const shieldRank=Number(target.skillDefs?.shield_bash?.masteryRank??0);if(shieldRank>0&&distance===0&&rng.chance(Math.min(1,0.02*shieldRank)))applyStatus(target,self,'stun',10,{sourceSkillId:'shield_bash'});
       if(elementalRules&&target.hp>0&&self.passiveSkills?.includes('monster_skill_flaming_pound')) {
         const effect=self.skillDefs?.monster_skill_flaming_pound?.effects?.[0]??{};
-        if(stream(self,`flaming-pound:${target.id}`).chance(Math.max(0,Math.min(1,Number(effect.statusChance??0.2)))))applyStatus(self,target,'burn',undefined,{sourceSkillId:'monster_skill_flaming_pound'});
+        // One roll for both: alsoApplyStatus (absent in battles frozen before Heavy Slow) lands with the Burn.
+        if(stream(self,`flaming-pound:${target.id}`).chance(Math.max(0,Math.min(1,Number(effect.statusChance??0.2))))){
+          applyStatus(self,target,'burn',undefined,{sourceSkillId:'monster_skill_flaming_pound'});
+          if(effect.alsoApplyStatus)applyStatus(self,target,String(effect.alsoApplyStatus),undefined,{sourceSkillId:'monster_skill_flaming_pound'});
+        }
       }
       // Battles frozen before Silk Snare: the Giant Spider's old web, kept as it was for replays.
       if(actorById.get(self.id)?.definitionId==='mon_giantspider'&&!self.passiveSkills?.includes('monster_skill_silk_snare')) {const prey=self.skillDefs?.monster_skill_silk_prey?.effects?.[0]??{};if(rng.chance(Number(prey.chance??0.1)))applyStatus(self,target,'web_pack',Number(prey.durationTicks??20),{sourceSkillId:'monster_skill_silk_prey'});}
@@ -306,7 +311,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const approach=(self:BattleActorState,target:BattleActorState,range:number)=>{
     self.movementIntent=true;self.movementIntentRange=range;
     if(self.canMove===false||hasStatus(self,'stun'))return;
-    let penalty=0;for(const s of self.statusEffects??[]){const def=definitions.statuses?.[statusId(s)]??{};penalty+=Number(def.moveSpeedPenaltyPerStack??def.moveSpeedPenalty??s.moveSpeedPenalty??0);}
+    const penalty=combineMovePenalties(self.statusEffects,s=>{const def=definitions.statuses?.[statusId(s)]??{};return Number(def.moveSpeedPenaltyPerStack??def.moveSpeedPenalty??s.moveSpeedPenalty??0);});
     const multiplier=(self.statusEffects??[]).reduce((n,status)=>n*Math.max(0,Number(status.moveSpeedMultiplier??definitions.statuses?.[statusId(status)]?.moveSpeedMultiplier??1)),1);
     self.moveSpeed=Math.max(0,(Number(self.moveSpeedBase??self.moveSpeed??50)-penalty)*multiplier);
     if(self.movementGauge<200)return;

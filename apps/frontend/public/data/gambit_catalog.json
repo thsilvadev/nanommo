@@ -22,6 +22,7 @@
           "values": [
             "freeze",
             "slow",
+            "heavy_slow",
             "bleed",
             "burn",
             "stun",
@@ -62,6 +63,7 @@
           "values": [
             "freeze",
             "slow",
+            "heavy_slow",
             "bleed",
             "burn",
             "stun",
@@ -159,6 +161,7 @@
           "values": [
             "freeze",
             "slow",
+            "heavy_slow",
             "bleed",
             "burn",
             "stun",
@@ -199,6 +202,7 @@
           "values": [
             "freeze",
             "slow",
+            "heavy_slow",
             "bleed",
             "burn",
             "stun",
@@ -296,6 +300,7 @@
           "values": [
             "freeze",
             "slow",
+            "heavy_slow",
             "bleed",
             "burn",
             "stun",
@@ -335,6 +340,7 @@
           "values": [
             "freeze",
             "slow",
+            "heavy_slow",
             "bleed",
             "burn",
             "stun",

@@ -35,7 +35,7 @@ import {
   statusEffectsForBattle,
   persistStatusEffectsAtCheckpoint,
 } from '@nanommo/shared';
-import { effectiveFoodStatValue, secondsToBattleTicks, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
+import { effectiveFoodStatValue, secondsToBattleTicks, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { rollBattleFlee, rollPreCombatDodge } from './raid';
 import { EncounterClockService } from './encounter-clock.service';
@@ -1770,11 +1770,7 @@ export class BattleService {
         return { kind: 'not-active' as const };
       }
 
-      const movePenalty = (statuses: any[]) => (statuses ?? []).reduce((sum: number, status: any) => {
-        const id = String(status?.type ?? status?.id ?? '');
-        const definition: any = this.dataService.getStatusEffects().find((row: any) => row.id === id) ?? {};
-        return sum + Math.max(0, Number(status?.moveSpeedPenalty ?? (definition.stackable ? definition.moveSpeedPenaltyPerStack : definition.moveSpeedPenalty) ?? 0));
-      }, 0);
+      const statusDefs = Object.fromEntries(this.dataService.getStatusEffects().map((status: any) => [status.id, status]));
       const timestampBuffs = (Array.isArray(start.worldSpeedBuffs) ? start.worldSpeedBuffs : character.activeTempBuffs ?? []).filter((buff: any) => {
         const expiryRaw = buff?.expiresAt ?? buff?.endsAt;
         const expiry = typeof expiryRaw === 'number' ? expiryRaw : Date.parse(String(expiryRaw ?? ''));
@@ -1783,12 +1779,12 @@ export class BattleService {
       const checkpointStatuses = persistStatusEffectsAtCheckpoint(checkpoint.statusEffects, Number(checkpoint.tick), timestamp, battleTickDurationMs, battle.startAt.getTime());
       const characterMoveSpd = Array.isArray(start.worldEquipment)
         ? calculateWorldMoveSpeed(start.snapshot, start.worldEquipment, timestampBuffs, checkpointStatuses, timestamp)
-        : Math.max(0, Number(start.worldMoveSpd) - movePenalty(checkpointStatuses));
+        : Math.max(0, Number(start.worldMoveSpd) - statusMovePenalty(checkpointStatuses, statusDefs));
       const totalLuk = Number(start.snapshot.luk ?? character.luk ?? 5);
       const attemptIndex = Math.max(0, Number(intent.fleeAttemptIndex ?? 0));
       // Every living monster is after a solo character: each one must be outrun.
       const { escaped, chance, rolls } = rollBattleFlee(livingFoes.map((foe) => ({
-        moveSpeed: Math.max(0, Number(this.dataService.getMonsterById(String(foe.monsterId ?? battle.monsterId))?.moveSpd ?? 0) - movePenalty(foe.statusEffects)),
+        moveSpeed: Math.max(0, Number(this.dataService.getMonsterById(String(foe.monsterId ?? battle.monsterId))?.moveSpd ?? 0) - statusMovePenalty(foe.statusEffects, statusDefs)),
       })), characterMoveSpd, totalLuk, `${battle.id}:flee:${attemptIndex}`);
       const roll = rolls.join('/');
       if (!escaped) {

@@ -139,6 +139,8 @@ function build(battle: ArenaBattle): VfxIndex {
   const open = new Map<string, OpenCast>();
   const lastAct = new Map<string, number>();
   const bombs = new Map(tournamentBombs(battle).map((b) => [b.bombId, b]));
+  /** Passive moments already drawn: one blow may leave two statuses (Flaming Pound: Burn and Heavy Slow). */
+  const procs = new Set<string>();
   /** Where someone pushed (or who blinked away) on this tick was standing before. */
   let pushedTick = -1; const pushedFrom = new Map<string, ArenaCell>();
   const fleeMs = battle.flee?.atMs ?? Infinity;
@@ -259,7 +261,8 @@ function build(battle: ArenaBattle): VfxIndex {
       case 'status_apply': {
         // Passives have no event of their own: the status they apply is their moment.
         const recipe = SKILL_VFX[String(p['sourceSkillId'] ?? '')];
-        if (recipe?.proc) pieces(recipe.proc, recipe.color, `${key}p`, t, to, self);
+        const moment = `${e.tick}:${id}:${targetId}:${String(p['sourceSkillId'] ?? '')}`;
+        if (recipe?.proc && !procs.has(moment)) { procs.add(moment); pieces(recipe.proc, recipe.color, `${key}p`, t, to, self); }
         break;
       }
       case 'status_tick': case 'status_damage': {
