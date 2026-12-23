@@ -182,7 +182,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
   private async openMatch(manager: EntityManager, cup: Cup, ordinal: number, teams: [TournamentTeam, TournamentTeam], now: Date) {
     const actors = teams.flatMap((team, index) => {
       const fighters = team === 'idle-lords' ? cup.defending!.fighters : cup.roster.filter(fighter => fighter.team === team);
-      return fighters.map((fighter, orderIndex) => ({ ...fighter.actor!, team: index === 0 ? 'a' as const : 'b' as const, orderIndex }));
+      // Stored actors can predate the comparator format (a champion carries its own from cup to cup).
+      return fighters.map((fighter, orderIndex) => ({ ...fighter.actor!, gambits: normalizeLegacyGambitLines(fighter.actor!.gambits as any[]), team: index === 0 ? 'a' as const : 'b' as const, orderIndex }));
     });
     const itemIds = new Set(actors.flatMap(actor => Object.keys(actor.inventory)));
     const input: BattleInputV2 = {

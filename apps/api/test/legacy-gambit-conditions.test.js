@@ -4,6 +4,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../../..');
 const { BattleEngine, normalizeLegacyGambitLines, simulateBattleV2Solo } = require(path.join(root, 'packages/shared/dist/battle-engine'));
 const { GambitService } = require('../dist/apps/api/src/modules/gambit/gambit.service');
+const { TournamentService } = require('../dist/apps/api/src/modules/tournament/tournament.service');
 const { TournamentGambitService } = require('../dist/apps/api/src/modules/gambit/tournament-gambit.service');
 
 const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -96,5 +97,18 @@ assert.equal(flee.action.disabled, true);
   assert.deepEqual((await service.getActiveGambitPage('c')).lines[0].conditions, want('self_hp', 30));
   assert.deepEqual((await new TournamentGambitService(repo, service).get('c')).lines[0].conditions, want('self_hp', 30));
   assert.equal(writes.length, 0, 'translation on read is never saved');
+
+  // A champion locked before the deploy carries its stored actor from cup to cup and is never re-read.
+  const actor = (id) => ({ id, name: id, kind: 'character', snapshot: character({ characterId: id }), inventory: {}, gambits: [old('self_hp_below_percent', 30)] });
+  const champion = { id: 'champion', kind: 'bot', actor: actor('champion') };
+  const cup = { id: 'cup', seed: 'seed', roster: [{ id: 'rival', kind: 'bot', team: 'yellow', actor: actor('rival') }], defending: { streak: 2, fighters: [champion] } };
+  const storedChampion = JSON.stringify(champion);
+  let input;
+  const manager = { query: async (sql, params) => { if (sql.includes('INSERT INTO tournament_matches')) input = JSON.parse(params[6]); } };
+  const tournament = Object.assign(Object.create(TournamentService.prototype), { data: { getItemById: () => undefined, getStatusEffects: () => [] } });
+  await tournament.openMatch(manager, cup, 0, ['idle-lords', 'yellow'], new Date());
+  assert.equal(input.actors.length, 2);
+  for (const fighter of input.actors) assert.deepEqual(fighter.gambits[0].conditions, want('self_hp', 30), `${fighter.id} fights with the translated line`);
+  assert.equal(JSON.stringify(champion), storedChampion, 'the stored champion is left as it was');
   console.log('legacy-gambit-conditions: passed');
 })().catch((error) => { console.error(error); process.exit(1); });
