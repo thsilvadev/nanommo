@@ -1811,7 +1811,7 @@
       "slot": "mainHand",
       "weaponType": "sword",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "atk": 28
@@ -1886,7 +1886,7 @@
       "slot": "mainHand",
       "weaponType": "sword",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "atk": 52
@@ -2031,7 +2031,7 @@
       "slot": "mainHand",
       "weaponType": "greatsword",
       "twoHanded": true,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "atk": 41
@@ -2101,7 +2101,7 @@
       "slot": "mainHand",
       "weaponType": "greatsword",
       "twoHanded": true,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "atk": 76
@@ -2284,7 +2284,7 @@
       "slot": "mainHand",
       "weaponType": "dagger",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "atk": 23
@@ -2361,7 +2361,7 @@
       "slot": "mainHand",
       "weaponType": "dagger",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "atk": 44
@@ -2508,7 +2508,7 @@
       "slot": "mainHand",
       "weaponType": "bow",
       "twoHanded": true,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "atk": 45
@@ -2578,7 +2578,7 @@
       "slot": "mainHand",
       "weaponType": "bow",
       "twoHanded": true,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "atk": 79
@@ -2718,7 +2718,7 @@
       "slot": "mainHand",
       "weaponType": "staff",
       "twoHanded": true,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "matk": 36
@@ -2788,7 +2788,7 @@
       "slot": "mainHand",
       "weaponType": "staff",
       "twoHanded": true,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "matk": 68
@@ -2933,7 +2933,7 @@
       "slot": "mainHand",
       "weaponType": "rod",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "matk": 28
@@ -3008,7 +3008,7 @@
       "slot": "mainHand",
       "weaponType": "rod",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "matk": 52
@@ -3084,6 +3084,7 @@
       "weaponType": "shield",
       "twoHanded": false,
       "levelReq": 1,
+      "strReq": 9,
       "tier": 1,
       "fixedStats": {
         "def": 10
@@ -3143,7 +3144,8 @@
       "slot": "offHand",
       "weaponType": "shield",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
+      "strReq": 30,
       "tier": 2,
       "fixedStats": {
         "def": 22
@@ -3203,7 +3205,8 @@
       "slot": "offHand",
       "weaponType": "shield",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
+      "strReq": 60,
       "tier": 3,
       "fixedStats": {
         "def": 40
@@ -3324,7 +3327,7 @@
       "slot": "offHand",
       "weaponType": "rune",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "def": 5,
@@ -3385,7 +3388,7 @@
       "slot": "offHand",
       "weaponType": "rune",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "def": 10,
@@ -3445,6 +3448,7 @@
       "type": "equipment",
       "slot": "head",
       "levelReq": 1,
+      "strReq": 7,
       "tier": 1,
       "fixedStats": {
         "def": 4,
@@ -3568,7 +3572,8 @@
       "name": "Bronze Helm",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 8,
+      "levelReq": 18,
+      "strReq": 14,
       "tier": 2,
       "fixedStats": {
         "def": 9,
@@ -3630,7 +3635,7 @@
       "name": "Crimson Wizard Hat",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "mdefPercent": 6,
@@ -3692,7 +3697,8 @@
       "name": "Dreaded Warrior's Helm",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 15,
+      "levelReq": 35,
+      "strReq": 26,
       "tier": 3,
       "fixedStats": {
         "def": 16,
@@ -3754,7 +3760,7 @@
       "name": "Archmage's Hat",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "mdefPercent": 9,
@@ -3817,6 +3823,7 @@
       "type": "equipment",
       "slot": "body",
       "levelReq": 1,
+      "strReq": 9,
       "tier": 1,
       "fixedStats": {
         "def": 8,
@@ -3940,7 +3947,8 @@
       "name": "Plate Armor",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 8,
+      "levelReq": 18,
+      "strReq": 30,
       "tier": 2,
       "fixedStats": {
         "def": 18,
@@ -4002,7 +4010,7 @@
       "name": "Crimson Mage's Robe",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "mdefPercent": 12,
@@ -4064,7 +4072,8 @@
       "name": "Dark Knight's Armor",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 15,
+      "levelReq": 35,
+      "strReq": 60,
       "tier": 3,
       "fixedStats": {
         "def": 32,
@@ -4126,7 +4135,7 @@
       "name": "Archmage's Robe",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "mdefPercent": 18,
@@ -4189,6 +4198,7 @@
       "type": "equipment",
       "slot": "cape",
       "levelReq": 1,
+      "strReq": 7,
       "tier": 1,
       "fixedStats": {
         "def": 3,
@@ -4312,7 +4322,8 @@
       "name": "Barbarian's War Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 8,
+      "levelReq": 18,
+      "strReq": 14,
       "tier": 2,
       "fixedStats": {
         "def": 7,
@@ -4374,7 +4385,7 @@
       "name": "Mage's Mantle",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "mdefPercent": 4,
@@ -4436,7 +4447,8 @@
       "name": "Knight's Royal Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 15,
+      "levelReq": 35,
+      "strReq": 26,
       "tier": 3,
       "fixedStats": {
         "def": 12,
@@ -4498,7 +4510,7 @@
       "name": "Archmage's Sigil Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "mdefPercent": 6,
@@ -4678,7 +4690,7 @@
       "name": "Reinforced Lucky Ring",
       "type": "equipment",
       "slot": "accessory",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "statBonus": {
@@ -4739,7 +4751,7 @@
       "name": "Reinforced Precise Ring",
       "type": "equipment",
       "slot": "accessory",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "statBonus": {
@@ -4800,7 +4812,7 @@
       "name": "Ancient Lucky Ring",
       "type": "equipment",
       "slot": "accessory",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "statBonus": {
@@ -4861,7 +4873,7 @@
       "name": "Ancient Precise Ring",
       "type": "equipment",
       "slot": "accessory",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "statBonus": {
@@ -4922,7 +4934,7 @@
       "name": "Earthly Boots",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "def": 3,
@@ -4967,7 +4979,7 @@
       "name": "Tide Boots",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "def": 3,
@@ -5012,7 +5024,7 @@
       "name": "Ember Greaves",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "def": 5,
@@ -5057,7 +5069,7 @@
       "name": "Umbral Boots",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "def": 5,
@@ -5102,7 +5114,7 @@
       "name": "Storm Shoes",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "def": 7,
@@ -5147,7 +5159,7 @@
       "name": "Sacred Boots",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "def": 7,
@@ -5256,7 +5268,8 @@
       "name": "Ironbound Dreaded Warrior's Helm",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 22,
+      "levelReq": 50,
+      "strReq": 38,
       "tier": 4,
       "fixedStats": {
         "def": 20,
@@ -5299,7 +5312,7 @@
       "name": "Ironbound Archmage's Hat",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "mdefPercent": 11,
@@ -5368,7 +5381,8 @@
       "name": "Ironbound Dark Knight's Armor",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 22,
+      "levelReq": 50,
+      "strReq": 90,
       "tier": 4,
       "fixedStats": {
         "def": 39,
@@ -5411,7 +5425,7 @@
       "name": "Ironbound Archmage's Robe",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "mdefPercent": 22,
@@ -5454,7 +5468,8 @@
       "name": "Ironbound Knight's Royal Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 22,
+      "levelReq": 50,
+      "strReq": 38,
       "tier": 4,
       "fixedStats": {
         "def": 15,
@@ -5497,7 +5512,7 @@
       "name": "Ironbound Archmage's Sigil Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "mdefPercent": 8,
@@ -5542,7 +5557,7 @@
       "slot": "mainHand",
       "weaponType": "sword",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "atk": 63
@@ -5588,7 +5603,7 @@
       "slot": "mainHand",
       "weaponType": "greatsword",
       "twoHanded": true,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "atk": 92
@@ -5629,7 +5644,7 @@
       "slot": "mainHand",
       "weaponType": "dagger",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "atk": 53
@@ -5677,7 +5692,7 @@
       "slot": "mainHand",
       "weaponType": "bow",
       "twoHanded": true,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "atk": 95
@@ -5718,7 +5733,7 @@
       "slot": "mainHand",
       "weaponType": "staff",
       "twoHanded": true,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "matk": 82
@@ -5759,7 +5774,7 @@
       "slot": "mainHand",
       "weaponType": "rod",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "matk": 63
@@ -5805,7 +5820,8 @@
       "slot": "offHand",
       "weaponType": "shield",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
+      "strReq": 90,
       "tier": 4,
       "fixedStats": {
         "def": 48
@@ -5846,7 +5862,7 @@
       "slot": "offHand",
       "weaponType": "rune",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "def": 12,

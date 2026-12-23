@@ -378,18 +378,46 @@ export class TownService {
       const map = this.dataService.getMapById(character.currentMapId);
       if (map?.id === 'map_outpost' || !(map?.npcIds ?? []).includes('oracle')) throw new BadRequestException('The Oracle is not available in this town');
       const cost = 600;
-      const soulTokens = await debitSoulTokens(manager, character.userId, cost);
       const attributes = ['str', 'agi', 'dex', 'vit', 'int', 'luk'] as const;
       const refunded = attributes.reduce((sum, key) => sum + Math.max(0, Number(character[key] ?? 5) - 5), 0);
+      // Also what a second click finds: the row is locked, so it reads the attributes the first one reset.
+      if (!refunded) throw new BadRequestException('Your attributes are already at 5.');
+      await this.takeOffHeavyGear(manager, character);
+      const soulTokens = await debitSoulTokens(manager, character.userId, cost);
       for (const key of attributes) character[key] = 5;
       character.unspentAttributePoints = Number(character.unspentAttributePoints ?? 0) + refunded;
-      const derived = await this.characterService.getDerivedStatsForCharacter(character);
+      const derived = await this.characterService.getDerivedStatsForCharacter(character, manager);
       character.hpCurrent = Math.min(Number(character.hpCurrent ?? derived.maxHp), derived.maxHp);
       character.spCurrent = Math.min(Number(character.spCurrent ?? derived.maxSp), derived.maxSp);
       await manager.getRepository(Character).save(character);
       return { soulTokens, refundedAttributePoints: refunded };
     }));
     return { ...result, character: await this.characterService.getCharacterDtoById(characterId) };
+  }
+
+  /**
+   * At 5 STR nothing heavy can be put on, so a respec sends those pieces to the bag, all of them or none. A staged
+   * change that would bring one in after a battle is dropped.
+   */
+  private async takeOffHeavyGear(manager: EntityManager, character: Character): Promise<void> {
+    const heavy = (itemId: string) => Number(this.dataService.getItemById(itemId)?.strReq ?? 0) > 5;
+    const wornRepo = manager.getRepository(EquippedItem);
+    const worn = (await wornRepo.find({ where: { characterId: character.id } })).filter(row => heavy(row.itemId));
+    const staged = Object.entries(character.pendingEquipmentChanges ?? {}).filter(([, change]) => change && heavy(change.itemId));
+    // A legacy staged change has no inventory row: the record is the item.
+    const toBag = [...worn, ...staged.map(([, change]) => change!).filter(change => !change.inventoryItemId)];
+    if (toBag.length) {
+      const used = await manager.getRepository(InventoryItem).count({ where: { characterId: character.id, location: 'inventory' } });
+      const missing = toBag.length - ((await getAccountCapacities(manager, character.id)).inventory - used);
+      if (missing > 0) throw new BadRequestException(`Free ${missing} more bag ${missing === 1 ? 'slot' : 'slots'} first. Heavy gear goes to your bag when attributes reset.`);
+    }
+    for (const row of toBag) await this.inventoryService.addItem(character.id, row.itemId, 1, 'inventory', row.instanceData ?? undefined, manager);
+    for (const row of worn) await wornRepo.delete(row.id);
+    if (staged.length) {
+      const dropped = new Set(staged.map(([slot]) => slot));
+      const rest = Object.entries(character.pendingEquipmentChanges!).filter(([slot]) => !dropped.has(slot));
+      character.pendingEquipmentChanges = (rest.length ? Object.fromEntries(rest) : null) as any;
+    }
   }
 
   private questNode(npc: any, nodeId?: string) {

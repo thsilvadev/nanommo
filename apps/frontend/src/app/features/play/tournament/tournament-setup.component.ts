@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
-import { validateHandLoadout } from '@nanommo/shared';
+import { unmetEquipmentRequirement, validateHandLoadout } from '@nanommo/shared';
 import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { CatalogService } from '../../../core/catalog.service';
@@ -141,10 +141,13 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
   }
 
   private eligibility() {
-    const level = Number(this.character.character()?.level ?? 1);
+    const character = this.character.character();
+    const who = { level: Number(character?.level ?? 1), str: Number(character?.str ?? 5) };
+    // Worn, or already in the build: the requirement applied when it was chosen (the server agrees).
+    const chosen = new Set((this.state?.gear ?? []).map(row => row.id));
     return (this.state?.options ?? []).flatMap(option => {
-      const item = this.catalog.item(option.itemId) as ({ levelReq?: number; slot?: string; secondaryHand?: boolean } | undefined);
-      if (!item || (item.levelReq ?? 1) > level) return [];
+      const item = this.catalog.item(option.itemId) as ({ levelReq?: number; strReq?: number; slot?: string; secondaryHand?: boolean } | undefined);
+      if (!item || (option.location !== 'equipped' && !chosen.has(option.id) && unmetEquipmentRequirement(item, who))) return [];
       const slots = this.gearSlots.map(({ id }) => id as string).filter(slot =>
         item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && slot.startsWith('accessory')));
       return slots.length ? [{ option, slots }] : [];

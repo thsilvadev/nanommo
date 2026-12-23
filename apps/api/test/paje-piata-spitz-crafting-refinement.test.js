@@ -19,20 +19,20 @@ const quest = id => quests.quests.find(row => row.id === id);
 function run() {
   assert(map('map_kwaioua_taba').npcIds.includes('paje_piata'));
   assert(map('map_emperial_capital_caelum').npcIds.includes('whitesmith_spitz'));
-  assert.strictEqual(npc('paje_piata').vendor.sellStock.find(x => x.itemId === 'elixir').price, 1200);
+  assert.strictEqual(npc('paje_piata').vendor.sellStock.find(x => x.itemId === 'elixir_greater').price, 1200);
   const william = read('npc_vendor.json').sellStock;
-  const pajeStock = npc('paje_piata').vendor.sellStock.filter(x => x.itemId !== 'elixir');
-  assert.deepStrictEqual(pajeStock, william.filter(x => x.itemId !== 'elixir'));
+  const pajeStock = npc('paje_piata').vendor.sellStock.filter(x => x.itemId !== 'elixir_greater');
+  assert.deepStrictEqual(pajeStock, william.filter(x => x.itemId !== 'elixir_greater'));
   for (const id of ['equip_rune_t1', 'equip_head_phys_t1', 'equip_head_magic_t1']) {
     assert(npc('whitesmith_spitz').vendor.sellStock.some(x => x.itemId === id), 'Spitz stock missing ' + id);
   }
 
-  const alchemy = read('alchemy_recipes.json').recipes.find(x => x.id === 'greater_elixir');
+  const alchemy = read('alchemy_recipes.json').recipes.find(x => x.id === 'elixir');
   assert.strictEqual(alchemy.requiredLevel, 1);
-  assert.deepStrictEqual(alchemy.ingredients, [{ itemId: 'mat_herbs', quantity: 5 }]);
-  assert.strictEqual(alchemy.outputItemId, 'elixir');
+  assert.deepStrictEqual(alchemy.ingredients, [{ itemId: 'mat_herbs', quantity: 4 }, { itemId: 'part_slime_common', quantity: 1 }]);
+  assert.strictEqual(alchemy.outputItemId, 'elixir_greater');
   const smith = read('blacksmith_recipes.json').recipes;
-  assert.deepStrictEqual(smith.find(x => x.id === 'bronze_ingot').ingredients, [{ itemId: 'mat_bronze_ore', quantity: 10 }]);
+  assert.deepStrictEqual(smith.find(x => x.id === 'bronze_ingot').ingredients, [{ itemId: 'mat_bronze_ore', quantity: 3 }, { itemId: 'mat_coal', quantity: 1 }]);
   for (const id of ['equip_head_phys_t2','equip_head_magic_t2','equip_cape_phys_t2','equip_cape_magic_t2','equip_body_phys_t2','equip_body_magic_t2','equip_shoes_traveler_t1','equip_sword_t2','equip_greatsword_t2','equip_dagger_t2','equip_bow_t2','equip_staff_t2','equip_rod_t2','equip_shield_t2','equip_rune_t2']) {
     assert(smith.some(x => x.outputItemId === id), 'Blacksmith recipe missing ' + id);
   }
@@ -53,9 +53,9 @@ function run() {
   assert(item('part_flamingtreant_bark'));
 
   const shifted = [
-    ['equip_shoes_earth_t2', 2, 8], ['equip_shoes_water_t2', 2, 8],
-    ['equip_shoes_fire_t3', 3, 15], ['equip_shoes_shadow_t3', 3, 15],
-    ['equip_shoes_wind_t4', 4, 22], ['equip_shoes_holy_t4', 4, 22],
+    ['equip_shoes_earth_t2', 2, 18], ['equip_shoes_water_t2', 2, 18],
+    ['equip_shoes_fire_t3', 3, 35], ['equip_shoes_shadow_t3', 3, 35],
+    ['equip_shoes_wind_t4', 4, 50], ['equip_shoes_holy_t4', 4, 50],
   ];
   for (const [id, tier, level] of shifted) {
     assert.strictEqual(item(id).tier, tier);
@@ -66,8 +66,8 @@ function run() {
   assert.deepStrictEqual(item('equip_shoes_traveler_t1').fixedStats, { def: 1, moveSpeed: 10 });
   assert.strictEqual(item('equip_shoes_traveler_t1').randomRollOnCraft.enabled, true);
 
-  for (const id of ['map_wastelands_0', 'map_wastelands_1', 'map_menace_hills_2']) {
-    assert.deepStrictEqual(map(id).gatheringPool, [{ itemId: 'mat_bronze_ore', weight: 100 }]);
+  for (const [id, bronze] of [['map_wastelands_0', 100], ['map_wastelands_1', 50], ['map_menace_hills_2', 60]]) {
+    assert.strictEqual(map(id).gatheringPool.find(x => x.itemId === 'mat_bronze_ore').weight, bronze);
   }
 
   // The new dropped statsPool/rolls path coexists with legacy dropped attribute pools.
@@ -77,14 +77,14 @@ function run() {
   assert(statRoll.rolledStatValue >= headgear.randomRollOnDrop.rolls[statRoll.rolledStat].min);
   assert(statRoll.rolledStatValue <= headgear.randomRollOnDrop.rolls[statRoll.rolledStat].max);
   const shieldRoll = rollEquipmentInstance(item('equip_shield_t1'), rngForIndex('refinement-test-shield', 0));
-  assert(['STR','AGI','DEX','VIT','INT','LUK'].includes(shieldRoll.rolledAttribute));
-  assert(!Object.prototype.hasOwnProperty.call(shieldRoll, 'rolledStat'));
+  assert(['hp','sp','evasion','defense'].includes(shieldRoll.rolledStat));
+  assert(!Object.prototype.hasOwnProperty.call(shieldRoll, 'rolledAttribute'));
 
   // Refinement modifies only the supported direct stats on a fresh definition and never mutates the catalogue.
   const sourceDefinition = item('equip_sword_t1');
   const refinedDefinition = effectiveItemDefinition(sourceDefinition, { refinementLevel: 2 });
-  assert.strictEqual(refinedDefinition.fixedStats.atk, Number(sourceDefinition.fixedStats.atk) + 6);
-  assert.strictEqual(sourceDefinition.fixedStats.atk, 8);
+  assert.strictEqual(refinedDefinition.fixedStats.atk, Number(sourceDefinition.fixedStats.atk) + 10);
+  assert.strictEqual(sourceDefinition.fixedStats.atk, 11);
   // Every failure boundary matches the contract, including optional-shard protection.
   for (const level of [3,4,5]) assert.deepStrictEqual(resolveRefinementFailure(level, false), {destroyed:false,nextLevel:level});
   for (const level of [6,7,8]) {
@@ -98,9 +98,9 @@ function run() {
 
   const rules = read('global_item_drops.json').drops;
   const chance = (rule, level) => Math.min(rule.maxChancePercent, rule.baseChancePercent + Math.max(0, level - rule.baseMonsterLevel) * rule.perLevelIncreasePercent);
-  assert.deepStrictEqual(rules.map(x => chance(x, 1)), [0.501, 0.0501]);
-  assert.deepStrictEqual(rules.map(x => Number(chance(x, 99).toFixed(4))), [0.599, 0.0599]);
-  assert.deepStrictEqual(rules.map(x => Number(chance(x, 100).toFixed(4))), [0.6, 0.06]);
+  assert.deepStrictEqual(rules.map(x => chance(x, 1)), [0.401, 0.101]);
+  assert.deepStrictEqual(rules.map(x => Number(chance(x, 99).toFixed(4))), [0.499, 0.1108]);
+  assert.deepStrictEqual(rules.map(x => Number(chance(x, 100).toFixed(4))), [0.5, 0.1109]);
   const monster = { id: 'mon_flamingtreant', level: 100 };
   const firstRolls = resolveGlobalItemDrops(monster, rules, 123);
   assert.deepStrictEqual(resolveGlobalItemDrops(monster, rules, 123), firstRolls);

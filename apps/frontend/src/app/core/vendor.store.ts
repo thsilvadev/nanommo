@@ -471,15 +471,17 @@ export class VendorStore {
       if(this.selectedNpcId()===id) this.dialogue.set(dialogue);
     }catch(e:any){if(this.selectedNpcId()===id)this.error.set(e?.error?.message??'Unable to load NPC dialogue');}
   }
+  /** Worn pieces the reset sends to the bag: at 5 STR nothing heavy can be worn. */
+  respecUnequips():string[]{return this.inventory.equipment().filter(row=>Number((this.catalog.item(row.itemId) as {strReq?:number}|undefined)?.strReq??0)>5).map(row=>this.catalog.itemName(row.itemId,row.instanceData));}
   async performOracleRespec(){
     if(this.busy() || this.selectedNpcId()!=='oracle') return;
     this.busy.set(true); this.error.set(null);
     try {
       await this.api.post('/town/npcs/oracle/respec',{}).toPromise();
-      await this.character.load();
+      await Promise.all([this.character.load(),this.inventory.load()]);
       this.audio.play('respec');
       this.respecConfirm.set(false);
-    } catch(e:any) { this.error.set(e?.error?.message ?? 'Respec rejected'); }
+    } catch(e:any) { this.error.set(this.locale.t(e?.error?.message ?? 'Respec rejected')); }
     finally { this.busy.set(false); }
   }
   selectNpc(id:string){

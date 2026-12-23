@@ -12,7 +12,7 @@ import { containsProhibitedLanguage } from '../moderation/language-filter';
 import { equipmentAffinity, elementalResistances, combatCooldownDurations } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, ForbiddenException, forwardRef, Inject, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Character, WeaponProficiency, GambitPage, EquippedItem, InventoryItem, BattleQueueEntry } from '@/database/entities';
 import { CharacterDto, Attribute, WeaponType, BattleEngine, effectiveWeaponAttack, sumAttributeBonuses, applyAttributeBonuses, masteryPassiveAttributeBonuses, type AttributeBonuses, effectiveFoodStatValue } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
@@ -532,8 +532,8 @@ export class CharacterService {
     return this.toDto(character);
   }
 
-  async getDerivedStatsForCharacter(character: Character): Promise<{ maxHp: number; maxSp: number }> {
-    const equipped = await this.equippedItemRepository.find({ where: { characterId: character.id } });
+  async getDerivedStatsForCharacter(character: Character, manager?: EntityManager): Promise<{ maxHp: number; maxSp: number }> {
+    const equipped = await (manager?.getRepository(EquippedItem) ?? this.equippedItemRepository).find({ where: { characterId: character.id } });
     const equipment = this.buildEquipmentStats(equipped);
     const attributeBonuses = await this.buildTotalAttributeBonuses(character.id, equipped, equipment.statBonus);
     const attrs = applyAttributeBonuses(character, attributeBonuses);

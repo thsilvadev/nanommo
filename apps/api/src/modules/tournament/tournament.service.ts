@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { BattleInputV2, defaultAppearance, normalizeLegacyGambitLines, placeBattleActors, validateHandLoadout } from '@nanommo/shared';
+import { BattleInputV2, defaultAppearance, normalizeLegacyGambitLines, placeBattleActors, validateHandLoadout, unmetEquipmentRequirement } from '@nanommo/shared';
 import { randomUUID } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { DataSource, EntityManager } from 'typeorm';
@@ -369,8 +369,12 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Strict check of a gear selection the player is saving now. */
-  private validateGear(options: Array<TournamentGear>, selections: SetupGear[], level: number): TournamentGear[] {
+  /**
+   * Strict check of a gear selection the player is saving now. Level and STR apply to a piece being chosen: one that is
+   * worn, or already part of the build (`chosen`), stays even if the requirement rose since.
+   */
+  private validateGear(options: Array<TournamentGear & { location?: string }>, selections: SetupGear[], who: { level: number; str: number },
+    chosen: Set<string> = new Set()): TournamentGear[] {
     if (!Array.isArray(selections) || selections.length > 12) throw new BadRequestException('Invalid equipment selection');
     const slots = new Set<string>(), ids = new Set<string>();
     const gear = selections.map(selection => {
@@ -379,7 +383,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const slot = selection?.slot;
       const compatible = item && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) ||
         (item.slot === 'accessory' && ['accessoryLeft', 'accessoryRight'].includes(slot)));
-      if (!source || !compatible || ids.has(source.id) || slots.has(slot) || level < (item.levelReq ?? 1)) throw new BadRequestException('Invalid equipment selection');
+      if (!source || !compatible || ids.has(source.id) || slots.has(slot) ||
+        (source.location !== 'equipped' && !chosen.has(source.id) && unmetEquipmentRequirement(item, who))) throw new BadRequestException('Invalid equipment selection');
       ids.add(source.id); slots.add(slot);
       return { id: source.id, slot, itemId: source.itemId, instanceData: source.instanceData };
     });
@@ -444,10 +449,13 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const now = (await manager.query('SELECT clock_timestamp() AS now'))[0].now;
       const fighter = cup?.phase === 'preparation' && now < cup.deadline ? cup.roster.find(entry => entry.id === characterId) : undefined;
       if (body?.lock === true && !fighter) throw new ConflictException('Only during tournament preparation');
-      const character = (await manager.query('SELECT level FROM characters WHERE id=$1', [characterId]))[0];
+      const character = (await manager.query('SELECT level, str FROM characters WHERE id=$1', [characterId]))[0];
       const saved = await this.savedSetup(manager, characterId);
       const options = await this.gearOptions(manager, characterId);
-      const gear = body?.gear ? this.validateGear(options, body.gear, fighter?.level ?? Number(character?.level ?? 1)) :
+      const who = { level: fighter?.level ?? Number(character?.level ?? 1), str: Number(character?.str ?? 5) };
+      // The screen sends the whole build back on every change, so what was already in it is not a new choice.
+      const chosen = new Set([...(fighter?.gear ?? []), ...this.resolveGear(options, saved?.gear ?? [])].map(item => item.id));
+      const gear = body?.gear ? this.validateGear(options, body.gear, who, chosen) :
         saved ? this.resolveGear(options, saved.gear) : await this.equipped(manager, characterId);
       const courtesy = body?.courtesy ?? storedCourtesy(this.data, saved?.courtesy ?? DEFAULT_COURTESY);
       if (!Array.isArray(courtesy) || courtesy.length > 4 || courtesy.some(id => typeof id !== 'string')) throw new BadRequestException('Invalid preparation');

@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
-const exported={};new Function('exports',ts.transpileModule(fs.readFileSync('apps/frontend/src/app/core/craft-item-tooltip.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exported);
+const exported={};new Function('exports','require',ts.transpileModule(fs.readFileSync('apps/frontend/src/app/core/craft-item-tooltip.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exported,require);
 const lines=exported.craftItemTooltipLines;
 const items=Object.values(require('../../../items.json')).flat().filter(i=>i&&i.id);
 const item=id=>items.find(i=>i.id===id);
 const text=(id,context)=>lines(item(id),context).map(l=>l.label+': '+l.value).join('\n');
-assert.match(text('equip_sword_t2',{stats:[{label:'Attack',value:'+28'}]}),/Required level: 8/);
+assert.match(text('equip_sword_t2',{stats:[{label:'Attack',value:'+28'}]}),/Required level: 18/);
 assert.match(text('equip_sword_t2'),/Strength/);assert.match(text('equip_sword_t2'),/\+2.*\+8/);
 assert.match(text('antidote'),/Removes Poison/);assert.match(text('antidote'),/10 seconds.*all Tonics/);
 assert.match(text('fairy_in_a_bottle'),/60 seconds.*all Super Tonics/);

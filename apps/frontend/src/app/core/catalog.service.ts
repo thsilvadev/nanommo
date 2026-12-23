@@ -73,10 +73,10 @@ export class CatalogService {
   return lines as any[];
  }
  itemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string):any[]{return this.memoTooltip('item',itemId,instanceData,equippedSlot,()=>this.computeItemTooltipLines(itemId,instanceData,equippedSlot));}
- craftItemTooltipLines(id:string,instanceData?:any):any[]{return this.memoTooltip('craft',id,instanceData,undefined,()=>this.computeCraftItemTooltipLines(id,instanceData));}
- private computeCraftItemTooltipLines(id:string,instanceData?:any){
+ craftItemTooltipLines(id:string,instanceData?:any,wearer?:{level:number;str:number}|null):any[]{return this.memoTooltip('craft',id,instanceData,wearer?wearer.level+':'+wearer.str:undefined,()=>this.computeCraftItemTooltipLines(id,instanceData,wearer??undefined));}
+ private computeCraftItemTooltipLines(id:string,instanceData?:any,wearer?:{level:number;str:number}){
   const item:any=this.item(id);
-  return craftItemTooltipLines(item,{portuguese:this.locale.locale()==='pt-BR',description:this.locale.localized(item,'description',item?.description),stats:this.equipmentStatLines(id,instanceData),statusName:status=>this.locale.localized(this.statusEffect(status),'name')});
+  return craftItemTooltipLines(item,{wearer,portuguese:this.locale.locale()==='pt-BR',description:this.locale.localized(item,'description',item?.description),stats:this.equipmentStatLines(id,instanceData),statusName:status=>this.locale.localized(this.statusEffect(status),'name')});
  }
  private computeItemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string){
   const d:any=this.item(itemId);if(!d)return [];

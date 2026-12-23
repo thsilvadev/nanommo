@@ -8,7 +8,7 @@ import { Character } from '../../database/entities/character.entity';
 import { WeaponProficiency } from '../../database/entities/weapon-proficiency.entity';
 import { BattleQueueEntry } from '../../database/entities/battle-queue-entry.entity';
 import { DataService } from '../data/data.service';
-import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeBonuses, applyAttributeBonuses } from '@nanommo/shared';
+import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeBonuses, applyAttributeBonuses, unmetEquipmentRequirement } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { createHash } from 'crypto';
 
@@ -338,9 +338,9 @@ export class EquipmentService {
     if (!itemDef || itemDef.type !== 'equipment') throw new BadRequestException('Item is not equipment');
     const slotCompatible = itemDef.slot === slot || (slot === 'offHand' && itemDef.secondaryHand === true) || (itemDef.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'));
     if (!slotCompatible) throw new BadRequestException(`Item ${itemId} cannot be equipped in slot ${slot}`);
-    if (character.level < (itemDef.levelReq || 1)) {
-      throw new BadRequestException(`Character level ${character.level} is below requirement ${itemDef.levelReq}`);
-    }
+    const unmet = unmetEquipmentRequirement(itemDef, character);
+    if (unmet === 'level') throw new BadRequestException(`Character level ${character.level} is below requirement ${itemDef.levelReq}`);
+    if (unmet === 'str') throw new BadRequestException(`You need ${itemDef.strReq} STR to wear this.`);
 
     const current = await this.getEquippedInSlot(characterId, slot);
     // Rows reserved by a swap staged for another slot are not available again.

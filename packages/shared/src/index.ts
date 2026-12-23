@@ -4,6 +4,7 @@ export * from './dto';
 export * from './attributes';
 export * from './battle-engine';
 export * from './equipment/hands';
+export * from './equipment/requirements';
 export const TOWN_MAP_ID = 'map_town' as const;
 export type PendingMapTransitionReason = 'town_request' | 'map_request';
 export interface PendingMapTransition { destinationMapId: string; reason: PendingMapTransitionReason; requestedAt?: string; }
