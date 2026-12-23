@@ -606,6 +606,39 @@
       "element": "neutral"
     },
     {
+      "id": "monster_skill_scorpion_sting",
+      "name": "Scorpion Sting",
+      "kind": "active",
+      "target": "foe",
+      "spCost": 20,
+      "cooldownTicks": 20,
+      "effects": [
+        {
+          "type": "apply_status",
+          "status": "poison",
+          "chance": 0.5,
+          "saveButtLuck": true,
+          "durationTicks": 60,
+          "tickInterval": 10,
+          "damagePerTick": 13,
+          "damageType": "magic"
+        }
+      ],
+      "effect": {
+        "type": "apply_status",
+        "applyStatus": "poison",
+        "statusChance": 0.5,
+        "saveButtLuck": true,
+        "durationTicks": 60,
+        "damageIntervalTicks": 10,
+        "damagePerTick": 13
+      },
+      "damageType": "magical",
+      "element": "neutral",
+      "description": "Stings for magic damage with a 50% chance to poison: 13 magic damage every 5 seconds for 30 seconds.",
+      "descriptionPt": "Ferroa causando dano mágico, com 50% de chance de envenenar: 13 de dano mágico a cada 5 segundos, por 30 segundos."
+    },
+    {
       "id": "monster_skill_prowess",
       "name": "Prowess",
       "kind": "passive",

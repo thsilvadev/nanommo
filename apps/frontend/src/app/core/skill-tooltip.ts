@@ -52,7 +52,7 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
     // Monster definitions have their own multipliers and descriptive contracts.
     effects.length = 0; note = '';
     const attack = skill.damageType === 'physical' ? t('Attack','Ataque') : t('Magic Attack','Ataque Mágico');
-    description = String(skill.description ?? skill.effectDescription ?? (e.dmgMult !== undefined
+    description = String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? skill.effectDescription ?? (e.dmgMult !== undefined
       ? t(`Deals damage equal to ${e.dmgMult} times the caster's ${attack}.`, `Causa dano igual a ${e.dmgMult} vezes o ${attack} do conjurador.`)
       : t('Uses a special ability.', 'Usa uma habilidade especial.')));
   }

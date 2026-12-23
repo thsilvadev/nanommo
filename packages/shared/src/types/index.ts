@@ -163,6 +163,8 @@ export interface StatusEffect {
   appliedAtTick: number;
   expiresAtTick: number;
   sourceSkillId?: string;
+  /** The periodic hit due on the expiry tick still lands (skills with a fixed damagePerTick); absent: expiry wins. */
+  hitsOnExpiry?: boolean;
   /** Resolved per-instance modifiers copied from the canonical status definition. */
   moveSpeedPenalty?: number;
   attackSpeedPenalty?: number;

@@ -190,6 +190,12 @@ describe('GameAudioService battle event routing', () => {
     } finally { jasmine.clock().uninstall(); }
   });
 
+  it('plays the poison sound for Scorpion Sting', () => {
+    const entry = { log: { header: {} } };
+    (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'monster_skill_scorpion_sting', target: 'monster', damage: 60 }, entry);
+    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['poisonApply']]);
+  });
+
   it('plays poison sounds for poison application and damage events', () => {
     const entry = { log: { header: {} } };
     (audio as any).playBattleEvent({ actor: 'monster', action: 'status_applied', status: 'poison', target: 'character' }, entry);

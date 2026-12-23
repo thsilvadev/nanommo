@@ -253,6 +253,11 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     travel: { tile: 'stinger', size: 0.8, path: 'straight', ms: 250, trail: 'drop' },
     impact: [{ kind: 'burst', tile: 'drop', n: 9, size: 0.26, spread: 1, rise: 0.3 }, { kind: 'burst', tile: 'bubble', n: 5, size: 0.28, spread: 0.6, rise: 0.8 }],
   },
+  monster_skill_scorpion_sting: {
+    color: 'poison', cast: [{ kind: 'gather', tile: 'drop', size: 0.6 }],
+    travel: { tile: 'stinger', size: 0.8, path: 'straight', ms: 250, trail: 'drop' },
+    impact: [{ kind: 'burst', tile: 'drop', n: 9, size: 0.26, spread: 1, rise: 0.3 }, { kind: 'burst', tile: 'bubble', n: 5, size: 0.28, spread: 0.6, rise: 0.8 }],
+  },
   monster_skill_opening_spear: {
     color: 'earth', cast: [{ kind: 'sprite', tile: 'spear', size: 2, at: 'hand' }, { kind: 'gather', tile: 'spark', size: 0.7 }],
     travel: { tile: 'spear', size: 2.2, path: 'straight', ms: 250, trail: 'spark' },

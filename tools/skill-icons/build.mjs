@@ -304,6 +304,8 @@ const ICONS = {
     + `<path d="M70 66Q62 80 66 88Q74 88 74 78Z M86 46Q80 56 83 62Q90 62 89 54Z" fill="#7dff3a" ${O_THIN}/>`
     + glow('#b8ff5a', 38, 112, 22, 0.7)
     + rim,
+  /** Scorpion Sting: the Sand Scorpion's own Poison Sting, same art. */
+  monster_skill_scorpion_sting: () => ICONS.monster_skill_poison_sting(),
   /** Prowess: a golden horned helm, crimson. */
   monster_skill_prowess: () => bg('#ff6b5a', '#a8101c', '#2a0004')
     + rays(64, 60, 12, 40, 62, '#ffe0a0', 4, 0.6)

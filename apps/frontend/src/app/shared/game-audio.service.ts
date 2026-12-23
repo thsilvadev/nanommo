@@ -601,7 +601,7 @@ export class GameAudioService {
       if (skill.includes('fire_blast') || skill === 'fireblast') { this.play('fire_hit_2'); return; }
       if (skill.includes('light_wisp') || skill === 'wisp_flow') { this.play('light_hit_1'); return; }
       if (skill.includes('bash') || skill.includes('ground_slam')) { this.play('bash'); return; }
-      if (skill.includes('poison')) { this.play('poisonApply'); return; }
+      if (skill.includes('poison') || skill === 'monster_skill_scorpion_sting') { this.play('poisonApply'); return; }
     }
     if (action !== 'attack' && action !== 'use_skill') return;
     if (event?.hit === false || Number(event?.damage ?? 0) <= 0) return;

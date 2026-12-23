@@ -22,6 +22,8 @@ export interface CombatEffectDefinition {
   /** Who the skill's status can land on: the main target (default) or everyone the area hits, each with its own roll. */
   areaStatus?: 'target' | 'all';
   durationTicks?: number; durationSeconds?: number; targetDistance?: number;
+  /** Fixed poison damage per interval; absent: half the caster's MATK. */
+  damagePerTick?: number;
   healPercentMaxHp?: number; healFlat?: number; absorbPerRank?: number; defBonusPerRank?: number;
   matkScaleDenominator?: number; burnChance?: number; burnIntervalTicks?: number; burnDurationTicks?: number;
   hpRegenPerTenTicks?: number; spRegenPerTenTicks?: number; defBonus?: number; mdefPercentBonus?: number;

@@ -15,6 +15,10 @@ assert(model(skills.find(s=>s.id==='wisp_flow'),true).description.includes('meta
 console.log('skill-tooltip-presentation: passed');
 const overload=require('../../../skill_trees.json').monsterSkills.find(s=>s.id==='monster_skill_psychic_overload');
 assert.equal(model(overload).description,overload.description,'preserve monster-specific 3x MATK description');
+const scorpion=require('../../../skill_trees.json').monsterSkills.find(s=>s.id==='monster_skill_scorpion_sting');
+assert.equal(model(scorpion).description,scorpion.description);
+assert.equal(model(scorpion,true).description,scorpion.descriptionPt,'monster skill description in Portuguese');
+assert.equal(model(overload,true).description,overload.description,'without descriptionPt the English text stays');
 assert.deepEqual(model(skills.find(s=>s.id==='blinkstrike')).metrics.find(m=>m.icon==='range')?.values,['Any']);
 assert.deepEqual(model(skills.find(s=>s.id==='power_strike')).metrics.find(m=>m.icon==='range')?.values,[1]);
 for(const pt of [false,true]){

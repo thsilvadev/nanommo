@@ -819,6 +819,19 @@
         {
           "priority": 1,
           "condition": {
+            "type": "foe_missing_status",
+            "params": {
+              "status": "poison"
+            }
+          },
+          "action": {
+            "type": "use_skill",
+            "skillId": "monster_skill_scorpion_sting"
+          }
+        },
+        {
+          "priority": 2,
+          "condition": {
             "type": "always"
           },
           "action": {
