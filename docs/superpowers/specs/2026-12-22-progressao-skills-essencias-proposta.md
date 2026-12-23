@@ -3,6 +3,10 @@
 **Status:** rascunho de brainstorming (2026-12-22). Nada aprovado, nada implementado.
 Marcação: **[seu]** veio dos rabiscos do Thiago; **[proposta]** é ideia minha, para aceitar, mudar ou jogar fora.
 
+> **Atualização (2026-12-23), depois da conversa:** a fundação está em `2026-12-23-fundacao-progressao-design.md`, que substitui as seções 2.2 e 2.3 e os tempos da seção 1 (cajado e arco estavam errados na simulação antiga).
+> Decidido: pão = 1 trigo; coleta não muda; nível 5 em ~10 min, 10 em ~1h, 15 em ~4h; Lifesteal fora da Dagger; Giant Mosquito vira **Giant Carapanã**; respec grátis de maestria junto com as árvores novas.
+> Para a etapa de monstros: barreiras que façam o jogador alternar entre norte e sul, atravessáveis por builds de começo forte. Hoje elas não existem.
+
 ## 1. O que o jogo faz hoje
 
 Medido no motor real (`simulateBattleV2Solo`), 4 armas (adaga, espada de duas mãos, arco, cajado), lutas em sequência.
@@ -120,8 +124,9 @@ Dá para voltar à sua ideia. O Brute dava Rage sempre porque ataque e skill rod
 ### 3.4 Rod
 
 ```
-Light of Heaven 5 ─5→ Light Wisp 5 ─┬3→ Dispel 2 ─2→ Savior's Martyr 3 ─2→ Life Blow 5
-                                    └5→ Madness 5 ─3→ Necromastery 2 ─2→ Necromancer 3
+Light of Heaven 5 ─1→ Light Wisp 5
+   ├─ Wisp 3 + LoH 5 → Dispel 2 ─2→ Savior's Martyr 3 ─2→ Life Blow 5
+   └─ Wisp 5 + LoH 5 → Madness 5 ─3→ Necromastery 2 ─2→ Necromancer 3
 ```
 
 - **Dispel:** em aliado tira debuffs; em inimigo tira buffs (Rage, reflexos). É a resposta ao Enrage. O nível 2 lança mais rápido.
@@ -233,7 +238,7 @@ RUNE    Arcane Dynamo 5 ─5→ Magic Barrier 5 ─┬3→ Null Rune 3 ─2→ M
 
 | Peça | Monstro | Efeito |
 |---|---|---|
-| **Arma** | Giant Mosquito | **Lifesteal: 3% do dano básico vira HP** (o monstro ganha o mesmo) |
+| **Arma** | Giant Carapanã | **Lifesteal: 3% do dano básico vira HP** (o monstro ganha o mesmo) |
 | | Mutant Bee ★ | A cada 15s, o próximo golpe desarma por 2s |
 | | Dire Wolf ★ | HP < 30%: +20% de ATK |
 | | Sand Scorpion | 8% de chance de Poison |
