@@ -54,9 +54,19 @@ Só os níveis 1 a 14 mudam em `char_xp_curve.json`. Do 15 em diante, nada.
 - **O Sand Scorpion é quem ensina o antídoto** [T]: usa um Poison Sting próprio quando o alvo não está envenenado (50% de chance, cooldown de 10s). No simulador, envenena 5 das 6 armas mais de 100 vezes por hora; o cajado, só ~10, porque mata antes do contato.
 - **Venom Viper** volta a usar o Poison Sting que já tem, sem outra mudança aqui. O Greater Poison é da etapa de monstros.
 - **Antídoto vira tônico** [T]: compartilha o cooldown com os tônicos, não com as poções. O próprio cooldown continua 10s. [C]
-- **Imunidade a veneno por 5 min depois de tomar** [C, a confirmar]. A 60g, sem isso, seriam até 60 antídotos por hora (3.600g) para poupar ~10 poções (400g): ignorar o veneno continua melhor. Com 5 min são no máximo 12 por hora (720g) para poupar 20 a 35 poções nas armas físicas (800 a 1.400g). Seria um status com efeito visual próprio, que continua entre as lutas.
+- **Imunidade a veneno por 3 min depois de tomar** [C, a confirmar]. Status com efeito visual próprio, que continua entre as lutas. Medido nas 4 armas físicas, em três cenários dos níveis 14 a 17 (gold por hora, só em poções poupadas):
+
+| Imunidade | Antídotos/h | Poupa/h | Preço em que empata |
+|---|---|---|---|
+| Nenhuma | ~45 | ~400 | ~10g |
+| 2 min | ~12 | ~680 | ~54g |
+| **3 min** | **~10** | **~760** | **~72g** |
+| 4 min | ~9 | ~795 | ~88g |
+| 5 min | ~8 | ~840 | ~105g |
+
+  Com 3 min, o da loja (60g) compensa por pouco e o fabricado (~31g em ingredientes) compensa bem: sobra espaço para o alquimista vender entre 35 e 55g. Preço das poções não muda.
 - **Craft de Alchemy rende 10** [T], com os mesmos ingredientes: 2 Herbs + 1 Venom Sac. Entra o campo `outputQuantity` na receita (padrão 1), respeitado no espaço da mochila, na entrega, no aviso e na tela.
-- **Loja: 350g → 60g** [T]. O NPC compra por 20g, e vender os 10 (200g) rende menos que vender a parte da Viper (260g): sem lucro infinito. Fabricar sai por menos da metade do preço da loja, então a receita vale a pena.
+- **Loja: 350g → 60g** [T]. O NPC compra por 20g, e vender os 10 (200g) rende menos que vender a parte da Viper (260g): sem lucro infinito. Fabricar sai por cerca de metade do preço da loja, então a receita vale a pena.
 - No torneio, o antídoto passa a contar no limite de tônicos.
 
 ### 6. Cajado e Rod

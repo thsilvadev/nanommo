@@ -38,10 +38,10 @@ Não é preciso mapa novo: os níveis recomendados já quase coincidem. Se as co
 | Amarelos (10+) | Menace Hills 0–2, Gods Bridge | Fugir | Primeira patrulha; coleta de bronze e **madeira** (hoje madeira só cai de monstro) |
 | Amarelos 2 (15+) | Menace Hills 3, Iporá 0–1 | Antídoto no gambit | Sand Scorpion envenena; couro e seda; leite e amora |
 | Pastel (20+) | Wastelands 0 (lento e forte), Kwaiouá 0–3 (rápido e agressivo) | Escolher o mapa pela build | Giant Spider já é rápida (82) |
-| Pastel 2 (25+) | Wastelands 1–2, Kwaiouá 4 | Guardar skill para o fim | Bandits fogem; zumbis; ferro e ébano |
-| Laranja (30+) | Caetê 3, 4, 5, 7, Kwaiouá 6–7 | Montar gambit de resposta | Lobos, silenciadores, Enrage |
+| Pastel 2 (25+) | Wastelands 1–2, Kwaiouá 4 | Guardar skill para o fim | Bandits fogem; coleta como está |
+| Laranja (30+) | Caetê 3, 4, 5, 7, Kwaiouá 6–7 | Montar gambit de resposta | Brute com Rage; Moonleaf Arcanist que silencia |
 
-**Três monstros prontos e sem mapa:** Dune Raider, Mirage Stalker e Cinder Golem já têm modelo 3D e drops. Uso proposto: Dune Raider como patrulha, Mirage Stalker como o monstro que fica invisível, Cinder Golem como patrulha com Enrage. Só zumbi, lobo novo e silenciador pedem arte.
+**Nenhum monstro novo nesta versão** [decisão do Thiago]. Dune Raider, Mirage Stalker, Cinder Golem, zumbi, silenciador e lobo de nível 30 ficam para a próxima expansão: `technical_debts/new-monsters-next-expansion/`.
 
 ### 2.2 Ritmo
 
@@ -68,23 +68,30 @@ Não é preciso mapa novo: os níveis recomendados já quase coincidem. Se as co
 |---|---|
 | Patrulha lenta (vel. 45), nível 10 sem bota / com bota T1 | 81% / 99% |
 | Pastel rápido (vel. 110), nível 20 sem bota / com bota T2 | 16% / 29% |
-| Zumbi (vel. 60), nível 25 com bota T2, antes de te pegar | 99% |
-| O mesmo zumbi depois do vômito (Slow) | 19% |
+| Monstro lento (vel. 60), nível 25 com bota T2, antes de te pegar | 99% |
+| O mesmo monstro depois de aplicar Slow | 19% |
 | Lobo (vel. 130), nível 30 com bota T3 | 36% |
 
 - **Auto-flee:** na Coleta, hoje, quem é pego luta até o fim; só Viagem tenta fugir. Para a sua ideia do zumbi existir, a Coleta precisa de um botão **"Tentar fugir se me pegarem"**. **[proposta]**
 
-### 2.4 Monstros novos e comportamentos
+### 2.4 Cada lição com os monstros de hoje
 
-| Monstro | Regra | Resposta do jogador |
+| Lição | Quem ensina | O que muda nele |
 |---|---|---|
-| **Patrulha** | 5% dos encontros do mapa, 5 níveis acima, agressiva e lenta; aviso no chat | Fugir, ou enfrentar por XP e drop melhores |
-| **Bandit** | Com HP < 15%, canaliza fuga por 3s (visível). Se escapa, leva o que roubou e você não ganha nada | Guardar Execute ou Heavy Swing para HP < 20%; Stun, Silence ou empurrão cancelam |
-| **Zumbi** | Primeira ação: Vomit, 80% de Slow + Poison | Antídoto; matar de longe; Dispel |
-| **Lobo** | Evasão, ataque e velocidade altos. Vivo por 20s, uiva e chama outro (até 2) | Dano em área ou dano rápido. Lobo chamado dá metade do XP e nenhuma essência, para não virar fazenda |
-| **Silenciador** | Frágil, bate forte, silencia | Null Rune (seção 3.8) ou arma física |
-| **Enrage** | `always → attack`, `always → enrage` | Desarmar é má ideia, a não ser que alguém dê Dispel |
-| **Mirage Stalker** | Some com HP baixo e volta batendo | Concentration, ou skill em área |
+| Primeiro debuff (7+) | Mudcrawler | Sticky Mud (2.5) |
+| Primeiro agressivo (8+) | Dire Wolf | Nada; volta a usar Enraged Strike |
+| Fugir do lento e forte (10+) | Sand Scorpion como patrulha | 5% dos encontros em Menace Hills 1 e 2; ele é nível 14 e lento (48). Só dado de mapa |
+| **Raid** (14+) | Dire Wolf em Menace Hills 3 | Quem chega passa a ser **outro Dire Wolf**, não o Field Bat. Mesmos 5%, mesmo mapa |
+| Veneno e antídoto (14+) | Sand Scorpion | Poison Sting próprio (fundação) |
+| Lento, mas se te pega você não sai (18+) | Saltfang Crab | Primeira ação: 80% de chance de Slow |
+| Distância (22+) | Venom Viper e Giant Spider | Seção 2.5 |
+| Guardar skill para o fim (25+) | Bandit | Foge com HP < 15% |
+| Desarmar pode ser má ideia (29+) | Rootbound Brute | Rage quando não consegue atacar |
+| Silence (41+) | Moonleaf Arcanist | Ganha uma skill que silencia; o status já existe |
+
+**Raid não é habilidade:** é um mecanismo do jogo (`2026-12-22-raids-design.md`), elemento surpresa de 5%, um mapa por raid. Nada aqui cria outra forma de chamar monstro.
+
+Simulação do segundo lobo (60 lutas por caso, HP cheio): no nível 14, recomendado do mapa, todas as armas vencem 100% com poção, gastando 0 a 4. Sem poção, adaga, arco e cajado quase sempre perdem. No nível 10 com poção, só o Rod perde mais da metade (43% de vitórias). É exceção à regra de o ajudante ser mais fraco que o principal, a confirmar com o Thiago.
 
 ### 2.5 Viper, aranha e Mudcrawler [Viper: ideia do Thiago; Silk Snare aprovada por ele; Mudcrawler é proposta]
 
@@ -289,7 +296,7 @@ São vários projetos. Muitas ideias dependem das mesmas peças de motor, então
 | # | Entrega | Peça de motor | Destrava |
 |---|---|---|---|
 | 1 | **Fundação:** corrigir condições aposentadas, curva de XP, economia inicial, pão, veneno | — | Níveis 1 a 15 |
-| 2 | **Monstros com comportamento:** lista em ordem, patrulha, Bandit que foge, zumbi, Enrage | Prioridade; fuga de monstro | Níveis 10 a 30 |
+| 2 | **Monstros com comportamento:** lista em ordem, patrulha, Raid do lobo, Bandit que foge, aranha, Viper, Rage | Prioridade; fuga de monstro | Níveis 10 a 30 |
 | 3 | **Maestria 20 + Dagger e Staff**, 2 condições por linha | Invisibilidade; zonas no chão | Mirage Stalker, Reveal |
 | 4 | **Essências** (as passivas simples primeiro) | Gatilhos em golpe | Lifesteal, mercado |
 | 5 | **Rod e lobos** | Unidade que entra no meio da luta; auras | Necromancer, alcateia |
