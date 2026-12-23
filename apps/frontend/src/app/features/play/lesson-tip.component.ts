@@ -33,17 +33,18 @@ const COPY: Record<LessonId, string> = {
       }
     </div>
   `,
-  // Desktop: over the canvas, right of the Gambit and stance controls, under the map's status, left of the map buttons.
+  // Desktop: over the canvas, under the Gambit and stance controls, left of where the inventory opens (game-window-defs:
+  // 260px wide, 110px in from the right edge) and above a window dragged over it (window layer: 900).
   // Narrow screens: a row of its own at the top of the page, so it covers nothing.
   styles: [`
     :host {
-      grid-column: 2;
+      grid-column: 2 / 3;
       grid-row: 1;
       position: absolute;
-      top: 130px;
-      left: 260px;
-      z-index: 8;
-      width: min(19rem, calc(100% - 370px));
+      top: 220px;
+      left: 14px;
+      z-index: 901;
+      width: min(19rem, calc(100% - 392px));
       pointer-events: none;
     }
     :host([hidden]) { display: none; }
@@ -63,7 +64,7 @@ const COPY: Record<LessonId, string> = {
     span { flex: 1; }
     button { flex: none; width: 1.75rem; height: 1.75rem; margin: -.25rem 0; background: transparent; border: 0; color: #dfbc86; font-size: 1.25rem; line-height: 1; cursor: pointer; }
     @media (max-width: 899px) {
-      :host { grid-column: auto; grid-row: auto; position: static; width: auto; }
+      :host { grid-column: auto; grid-row: auto; position: static; z-index: 8; width: auto; }
       :host(.idle) { position: absolute; }
     }
   `],
