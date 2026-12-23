@@ -80,13 +80,13 @@ Não é preciso mapa novo: os níveis recomendados já quase coincidem. Se as co
 |---|---|---|
 | Primeiro debuff (7+) | Mudcrawler | Sticky Mud (2.5) |
 | Primeiro agressivo (8+) | Dire Wolf | Nada; volta a usar Enraged Strike |
-| Fugir do lento e forte (10+) | Sand Scorpion como patrulha | 5% dos encontros em Menace Hills 1 e 2; ele é nível 14 e lento (48). Só dado de mapa |
+| Fugir do lento e forte (jogador 10+) | Sand Scorpion (nível 14) como patrulha | 5% dos encontros em Menace Hills 1 e 2, mapas de nível 10; ele é lento. Só dado de mapa |
 | **Raid** (14+) | Dire Wolf em Menace Hills 3 | Quem chega passa a ser **outro Dire Wolf**, não o Field Bat. Mesmos 5%, mesmo mapa |
 | Veneno e antídoto (14+) | Sand Scorpion | Poison Sting próprio (fundação) |
 | Lento, mas se te pega você não sai (18+) | Saltfang Crab | Primeira ação: 80% de chance de Slow |
 | Distância (22+) | Venom Viper e Giant Spider | Seção 2.5 |
 | Guardar skill para o fim (25+) | Bandit | Foge com HP < 15% |
-| Desarmar pode ser má ideia (29+) | Rootbound Brute | Rage quando não consegue atacar |
+| Desarmar pode ser má ideia (29+) | Rootbound Brute | Rage quando não consegue atacar: desarmado **ou** com o alvo invisível |
 | Silence (41+) | Moonleaf Arcanist | Ganha uma skill que silencia; o status já existe |
 
 **Raid não é habilidade:** é um mecanismo do jogo (`2026-12-22-raids-design.md`), elemento surpresa de 5%, um mapa por raid. Nada aqui cria outra forma de chamar monstro.

@@ -1,6 +1,6 @@
 # Fundação da progressão (níveis 1 a 15): design
 
-**Status:** aguardando aprovação do Thiago. Nada implementado.
+**Status:** aprovado pelo Thiago em 2026-12-23. Nada implementado ainda.
 **Vem de:** `2026-12-22-progressao-skills-essencias-proposta.md` (banco de ideias). Onde os dois divergem, vale este.
 **Marcação:** [T] decisão do Thiago; [C] escolha minha, para ele conferir.
 
@@ -54,7 +54,7 @@ Só os níveis 1 a 14 mudam em `char_xp_curve.json`. Do 15 em diante, nada.
 - **O Sand Scorpion é quem ensina o antídoto** [T]: usa um Poison Sting próprio quando o alvo não está envenenado (50% de chance, cooldown de 10s). No simulador, envenena 5 das 6 armas mais de 100 vezes por hora; o cajado, só ~10, porque mata antes do contato.
 - **Venom Viper** volta a usar o Poison Sting que já tem, sem outra mudança aqui. O Greater Poison é da etapa de monstros.
 - **Antídoto vira tônico** [T]: compartilha o cooldown com os tônicos, não com as poções. O próprio cooldown continua 10s. [C]
-- **Imunidade a veneno por 3 min depois de tomar** [C, a confirmar]. Status com efeito visual próprio, que continua entre as lutas. Medido nas 4 armas físicas, em três cenários dos níveis 14 a 17 (gold por hora, só em poções poupadas):
+- **Imunidade a veneno por 3 min depois de tomar** [T]. Status com efeito visual próprio, que continua entre as lutas. Medido nas 4 armas físicas, em três cenários dos níveis 14 a 17 (gold por hora, só em poções poupadas):
 
 | Imunidade | Antídotos/h | Poupa/h | Preço em que empata |
 |---|---|---|---|
@@ -112,7 +112,7 @@ Simulação com o motor real, mapa recomendado, poção à vontade e equipamento
 - Rod com 1 ponto em LoH consegue aprender Light Wisp; builds antigas continuam válidas.
 - Antídoto e poção de HP não travam um ao outro; um craft entrega 10, inclusive com a mochila quase cheia.
 - AutoFeed recusado antes de cozinhar, aceito depois; quem já usava não perde.
-- Simulação refeita: mediana do nível 5 entre 8 e 13 min, 10 entre 50 e 75 min, 15 entre 3h30 e 4h45.
+- Simulação refeita: mediana do nível 5 entre 8 e 13 min, 10 entre 50 e 75 min, 15 entre 3h30 e 4h45 (`node scripts/measure-progression.js`).
 - Validadores de catálogo, espelhos do frontend e builds passam.
 
 ## A cargo de quem implementa
