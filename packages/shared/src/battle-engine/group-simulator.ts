@@ -146,12 +146,17 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     self.castLockTicks=2;
     record(self,[target],'use_item',{type:'action',itemId,...(Number(cooldowns[cooldownKey])>0?{cooldown:{key:cooldownKey,durationTicks:cooldowns[cooldownKey]}}:{}),healAmount:target.hp-hpBefore,spGain:target.sp-spBefore});
   }
+  /** What a poison carries: its hits, their rhythm and, for a fixed damage, the hit still owed on the expiry tick. */
+  const poisonPayload=(source:BattleActorState,e:CombatEffectDefinition):Record<string,number|string|boolean>=>{
+    const interval=Number(e.damageIntervalTicks??10);
+    return {damagePerTick:Number(e.damagePerTick??Math.floor(source.matk*0.5)),damageIntervalTicks:interval,nextDamageAtTick:tick+interval,damageType:'magic',...(e.damagePerTick!==undefined?{hitsOnExpiry:true}:{})};
+  };
   const applySkillStatus=(self:BattleActorState,target:BattleActorState,skillId:string,e:CombatEffectDefinition,rank:number)=>{
     if(e.applyStatus&&target.hp>0) {
       const luckSave=e.saveButtLuck===true?Math.min(10,Math.max(0,Number(target.luk??0)))/100:0;
       if(stream(self,`status:${skillId}:${target.id}`).chance(Math.max(0,Number(e.statusChance??1)-luckSave))) {
         const duration=e.statusDurationTicksByRank?.[Math.min(rank,e.statusDurationTicksByRank.length)-1]??e.statusDurationTicks;
-        applyStatus(self,target,e.applyStatus,duration??(e.applyStatus==='poison'?Number(e.durationTicks??50):e.applyStatus==='bleed'?Number(e.durationTicks??40):undefined),{sourceSkillId:skillId,...(e.applyStatus==='poison'?{damagePerTick:Number(e.damagePerTick??Math.floor(self.matk*0.5)),damageIntervalTicks:Number(e.damageIntervalTicks??10),nextDamageAtTick:tick+Number(e.damageIntervalTicks??10),damageType:'magic',...(e.damagePerTick!==undefined?{hitsOnExpiry:true}:{})}:{})});
+        applyStatus(self,target,e.applyStatus,duration??(e.applyStatus==='poison'?Number(e.durationTicks??50):e.applyStatus==='bleed'?Number(e.durationTicks??40):undefined),{sourceSkillId:skillId,...(e.applyStatus==='poison'?poisonPayload(self,e):{})});
       }
     }
     if(Number(e.burnChance??0)>0&&target.hp>0&&stream(self,`burn:${skillId}:${target.id}`).chance(Number(e.burnChance)))applyStatus(self,target,'burn',elementalRules?undefined:Number(e.burnDurationTicks??50),{sourceSkillId:skillId,...(elementalRules?{}:{damagePerTick:Math.floor(self.matk/5),damageIntervalTicks:Number(e.burnIntervalTicks??10),nextDamageAtTick:tick+Number(e.burnIntervalTicks??10)})});
@@ -380,10 +385,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(!living('a').length||!living('b').length){ended=true;termination=living('a').length?'victory':'defeat';break;}
     for(const self of units) {
       for(const key of Object.keys(self.cooldowns!))self.cooldowns![key]=Math.max(0,self.cooldowns![key]-1);if(tick>0){self.attackLockTicks=Math.max(0,Number(self.attackLockTicks??0)-1);self.castLockTicks=Math.max(0,Number(self.castLockTicks??0)-1);}
-      const ended=(s:any)=>Number(s.expiresAtTick??Infinity)<=tick;
+      const isExpired=(s:any)=>Number(s.expiresAtTick??Infinity)<=tick;
       // A hitsOnExpiry status still owes the hit due on its expiry tick: it stays through this tick's damage, then expires.
-      const lastHits=self.hp>0?(self.statusEffects??[]).filter((s:any)=>ended(s)&&s.hitsOnExpiry===true&&Number(s.nextDamageAtTick)<=Number(s.expiresAtTick)):[];
-      const expired=(self.statusEffects??[]).filter(s=>ended(s)&&!lastHits.includes(s));self.statusEffects=(self.statusEffects??[]).filter(s=>!ended(s)||lastHits.includes(s));for(const status of expired)record(self,[self],'status_expire',{type:'status',statusId:statusId(status)});
+      const lastHits=self.hp>0?(self.statusEffects??[]).filter((s:any)=>isExpired(s)&&s.hitsOnExpiry===true&&Number(s.nextDamageAtTick)<=Number(s.expiresAtTick)):[];
+      const expired=(self.statusEffects??[]).filter(s=>isExpired(s)&&!lastHits.includes(s));self.statusEffects=(self.statusEffects??[]).filter(s=>!isExpired(s)||lastHits.includes(s));for(const status of expired)record(self,[self],'status_expire',{type:'status',statusId:statusId(status)});
       if(self.hp>0)for(const s of self.statusEffects??[]) {
         const def=definitions.statuses?.[statusId(s)]??{};const interval=Number(s.damageIntervalTicks??def.damageIntervalTicks??10);const next=Number(s.nextDamageAtTick??Number(s.appliedAtTick??0)+interval);
         if(Number(s.damagePerTick??def.damagePerStack??0)>0&&tick>=next){
