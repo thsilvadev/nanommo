@@ -165,6 +165,7 @@ export class DataService implements OnModuleInit {
       if (!recipe?.id || recipeIds.has(recipe.id) || !Number.isInteger(Number(recipe.requiredLevel)) || Number(recipe.requiredLevel) < 1 || !Number.isInteger(Number(recipe.xpReward)) || Number(recipe.xpReward) < 1 || !Number.isInteger(Number(recipe.order))) throw new Error(`Invalid or duplicate Cooking recipe ${recipe?.id}`);
       recipeIds.add(recipe.id);
       const output = this.getItemById(recipe.outputItemId);
+      this.assertOutputQuantity(recipe, output);
       if (!output || output.type !== 'food' || output.effect?.type !== 'food_buff') throw new Error(`Cooking recipe ${recipe.id} references invalid food output ${recipe.outputItemId}`);
       if (!Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0) throw new Error(`Cooking recipe ${recipe.id} requires ingredients`);
       for (const ingredient of recipe.ingredients) if (!itemIds.has(ingredient.itemId) || !this.items.materials.some((x: any) => x.id === ingredient.itemId) || !Number.isInteger(Number(ingredient.quantity)) || Number(ingredient.quantity) < 1) throw new Error(`Cooking recipe ${recipe.id} references invalid ingredient ${ingredient.itemId}`);
@@ -348,6 +349,7 @@ export class DataService implements OnModuleInit {
         recipeIds.add(String(recipe.id));
         if (!Number.isInteger(Number(recipe.requiredLevel)) || Number(recipe.requiredLevel) < 1 || !Number.isFinite(Number(recipe.xpReward)) || Number(recipe.xpReward) < 0) throw new Error(label + ' recipe has invalid level/XP: ' + recipe.id);
         if (!validOutputIds.has(String(recipe.outputItemId)) || !Array.isArray(recipe.ingredients) || !recipe.ingredients.length) throw new Error(label + ' recipe has invalid output/ingredients: ' + recipe.id);
+        this.assertOutputQuantity(recipe, this.getItemById(recipe.outputItemId));
         if (label === 'Alchemy' && this.getItemById(recipe.outputItemId)?.type !== 'consumable') throw new Error('Alchemy outputs must be consumables: ' + recipe.id);
         if (label === 'Alchemy' && !['potions', 'tonics', 'super_tonics'].includes(String(recipe.category))) throw new Error('Alchemy recipe has invalid category: ' + recipe.id);
         if (label === 'Alchemy' && this.getItemById(recipe.outputItemId)?.alchemyCategory !== recipe.category) throw new Error('Alchemy recipe category differs from output: ' + recipe.id);
@@ -363,6 +365,13 @@ export class DataService implements OnModuleInit {
     for (const drop of this.globalItemDrops.drops) {
       if (!validItemIds.has(String(drop.itemId)) || !Number.isFinite(Number(drop.baseChancePercent)) || !Number.isFinite(Number(drop.perLevelIncreasePercent)) || !Number.isFinite(Number(drop.maxChancePercent)) || Number(drop.baseChancePercent) < 0 || Number(drop.perLevelIncreasePercent) < 0 || Number(drop.maxChancePercent) < Number(drop.baseChancePercent)) throw new Error('Invalid global item drop definition: ' + drop.itemId);
     }
+  }
+
+  private assertOutputQuantity(recipe: any, output: any): void {
+    const quantity = recipe.outputQuantity;
+    if (quantity === undefined) return;
+    const limit = output?.type !== 'equipment' && output?.stackable ? Number(output.maxStack ?? 1) : 1;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > limit) throw new Error(`Recipe ${recipe.id} has invalid outputQuantity ${quantity} (allowed 1 to ${limit})`);
   }
 
   private loadJsonFile(filePath: string): any {

@@ -188,6 +188,7 @@
         }
       ],
       "outputItemId": "antidote",
+      "outputQuantity": 10,
       "xpReward": 8,
       "order": 9
     },

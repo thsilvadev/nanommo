@@ -1,7 +1,7 @@
 import { getAccountCapacities } from '../character/account-capacity';
 import { debitSoulTokens } from '../character/account-wallet';
 import { pendingCraftsFit, projectedGrant } from '../inventory/crafting-reservation';
-import { recipeVersion, sessionRecipeMatches } from './recipe-version';
+import { recipeOutputQuantity, recipeVersion, sessionRecipeMatches } from './recipe-version';
 import { professionThreshold, professionLevelForXp, professionProgressForXp } from '@nanommo/shared';
 import { safeNpcSellPrice, instanceNpcPayment, craftOriginFor } from './npc-price-policy';
 import { ChatService } from '../chat/chat.service';
@@ -518,10 +518,10 @@ export class TownService {
     return { characterId: character.id, progress, recipes: recipeStates, session, otherSessionActive: !!character.craftingSession };
   }
 
+  /** How many crafts of the recipe fit in the bag, counting the slots their ingredients free. */
   private maxReservableOutputQuantity(rows: InventoryItem[], item: any, recipe: any, capacity = 50): number {
     if (!item) return 0;
-    const projected: any[] = rows.map(row => ({ ...row, quantity: Number(row.quantity) }));
-    const maxStack = item.stackable ? Math.max(1, Number(item.maxStack ?? 1)) : 1;
+    let projected: any[] = rows.map(row => ({ ...row, quantity: Number(row.quantity) }));
     let completed = 0;
     for (; completed < 99; completed++) {
       if (recipe.ingredients.some((req: any) => projected.filter(row => row.itemId === req.itemId).reduce((sum, row) => sum + row.quantity, 0) < req.quantity)) break;
@@ -534,12 +534,9 @@ export class TownService {
           if (!remaining) break;
         }
       }
-      const merge = item.stackable && projected.find(row => row.itemId === item.id && row.quantity < maxStack && JSON.stringify(row.instanceData ?? null) === JSON.stringify(origin));
-      if (merge) merge.quantity++;
-      else {
-        if (projected.length >= capacity) break;
-        projected.push({ itemId: item.id, quantity: 1, slotIndex: capacity + completed, instanceData: origin });
-      }
+      const next = projectedGrant(projected, item, recipeOutputQuantity(recipe), origin, capacity);
+      if (!next) break;
+      projected = next;
     }
     return completed;
   }
@@ -649,7 +646,7 @@ export class TownService {
       for (const req of recipe.ingredients ?? []) if ((totals.get(req.itemId) ?? 0) < Number(req.quantity)) throw new BadRequestException(`Reserved ingredient missing: ${req.itemId}`);
       const origin = this.craftOrigin(recipe, rows);
       for (const req of recipe.ingredients ?? []) await this.inventoryService.removeItem(characterId, req.itemId, Number(req.quantity), manager, true);
-      await this.inventoryService.addItem(characterId, session.outputItemId, 1, 'inventory', origin, manager, true);
+      await this.inventoryService.addItem(characterId, session.outputItemId, recipeOutputQuantity(recipe), 'inventory', origin, manager, true);
       character.cookingXp = Number(character.cookingXp ?? 0) + Number(recipe.xpReward);
       character.cookingLevel = Math.max(Number(character.cookingLevel ?? 1), this.cookingLevelForXp(character.cookingXp));
       const totalQuantity = Math.max(1, Number(session.quantity ?? 1));
@@ -669,11 +666,11 @@ export class TownService {
         character.cookingSession = null;
       }
       await characterRepo.save(character);
-      return { character, nextSession, announcement: { name: character.name, itemId: session.outputItemId, id: session.id + ':' + completedQuantity }, levelUp: character.cookingLevel > previousLevel, previousLevel, newLevel: character.cookingLevel };
+      return { character, nextSession, outputQuantity: recipeOutputQuantity(recipe), announcement: { name: character.name, itemId: session.outputItemId, id: session.id + ':' + completedQuantity }, levelUp: character.cookingLevel > previousLevel, previousLevel, newLevel: character.cookingLevel };
     }));
     if (result) {
       await this.chatService?.announceCraft(characterId, result.announcement.name, result.announcement.itemId, result.announcement.id);
-      await this.battleService?.publishItemsObtained(characterId, [{ itemId: result.announcement.itemId, quantity: 1 }], 'craft');
+      await this.battleService?.publishItemsObtained(characterId, [{ itemId: result.announcement.itemId, quantity: result.outputQuantity }], 'craft');
       if (result.nextSession) await this.scheduleCookingCompletion(characterId, result.nextSession);
       await this.battleService.runFutureCombatMutation(characterId, async () => undefined);
       // Each unit is committed independently; the next 10-second unit starts from this completion.
@@ -847,7 +844,7 @@ export class TownService {
           instanceData = { rolledAttribute: pool[digest.readUInt32BE(0) % pool.length], rolledValue: min + digest.readUInt32BE(4) % (max - min + 1), craftedByProfession: profession, craftedRecipeId: recipe.id };
         }
       }
-      await this.inventoryService.addItem(characterId, session.outputItemId, 1, 'inventory', { ...instanceData, ...origin }, manager, true);
+      await this.inventoryService.addItem(characterId, session.outputItemId, recipeOutputQuantity(recipe), 'inventory', { ...instanceData, ...origin }, manager, true);
       const knownItems = Array.isArray(character.knownItemIds) ? character.knownItemIds : [];
       if (!knownItems.includes(session.outputItemId)) character.knownItemIds = [...knownItems, session.outputItemId];
       const previousLevel = Math.max(1, Number((character as any)[fields.levelField] ?? 1));
@@ -863,11 +860,11 @@ export class TownService {
           ingredients: recipe.ingredients.map((req: any) => ({ itemId: req.itemId, quantity: Number(req.quantity) * (total - completedQuantity) })) };
       }
       character.craftingSession = nextSession; await characterRepo.save(character);
-      return { nextSession, announcement: { name: character.name, itemId: session.outputItemId, id: session.id }, levelUp: Number((character as any)[fields.levelField]) > previousLevel };
+      return { nextSession, outputQuantity: recipeOutputQuantity(recipe), announcement: { name: character.name, itemId: session.outputItemId, id: session.id }, levelUp: Number((character as any)[fields.levelField]) > previousLevel };
     }));
     if (result) {
       await this.chatService?.announceCraft(characterId, result.announcement.name, result.announcement.itemId, result.announcement.id);
-      await this.battleService?.publishItemsObtained(characterId, [{ itemId: result.announcement.itemId, quantity: 1 }], 'craft');
+      await this.battleService?.publishItemsObtained(characterId, [{ itemId: result.announcement.itemId, quantity: result.outputQuantity }], 'craft');
       if (result.nextSession) await this.scheduleCraftingCompletion(characterId, result.nextSession);
       await this.battleService.runFutureCombatMutation(characterId, async () => undefined);
     }

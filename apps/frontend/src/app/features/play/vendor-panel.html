@@ -323,7 +323,7 @@
         <div class="cooking-recipes">
           <article *ngFor="let recipe of vendor.professionRecipes()" class="cooking-recipe"
             [class.locked]="!recipe.unlocked" [class.unavailable]="!recipe.available">
-            <div class="cooking-item-icon" tabindex="0"><img [src]="vendor.catalog.itemIcon(recipe.outputItemId)" [alt]="vendor.catalog.craftItemName(recipe.outputItemId)" class="cooking-food-icon">
+            <div class="cooking-item-icon" tabindex="0"><img [src]="vendor.catalog.itemIcon(recipe.outputItemId)" [alt]="vendor.catalog.craftItemName(recipe.outputItemId)" class="cooking-food-icon"><b class="craft-output-quantity" *ngIf="recipe.outputQuantity>1">×{{recipe.outputQuantity}}</b>
               <ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:recipe.outputItemId}" />
             </div>
             <div class="cooking-recipe-info"><strong class="craft-item-name" tabindex="0">{{vendor.catalog.craftItemName(recipe.outputItemId)}}<ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:recipe.outputItemId}" /></strong>
@@ -333,6 +333,7 @@
                   <ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:ingredient.itemId}" />
                 </span>{{last?'':' · '}}
               </ng-container></span>
+              <span class="craft-output-total" *ngIf="recipe.outputQuantity>1 && vendor.professionQuantity(recipe)>1">{{vendor.t('Total')}}: ×{{recipe.outputQuantity * vendor.professionQuantity(recipe)}}</span>
               <span *ngIf="recipe.availability === 'future'" class="cooking-warning">{{vendor.t('Future content — unavailable')}}</span><span *ngIf="recipe.unlocked && !recipe.hasIngredients" class="cooking-warning">{{vendor.t('Missing ingredients')}}</span>
               <span *ngIf="!recipe.canReserveOutput" class="cooking-warning">{{vendor.t('Not enough inventory space')}}</span>
             </div>

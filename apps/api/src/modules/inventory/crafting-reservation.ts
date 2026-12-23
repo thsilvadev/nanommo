@@ -1,5 +1,5 @@
 import { craftOriginFor } from '../town/npc-price-policy';
-import { sessionRecipeMatches } from '../town/recipe-version';
+import { recipeOutputQuantity, sessionRecipeMatches } from '../town/recipe-version';
 
 export function projectedGrant(rows: any[], item: any, quantity: number, instanceData: any = null, capacity = 50): any[] | null {
   const projected = rows.map(row => ({ ...row, quantity: Number(row.quantity) }));
@@ -41,7 +41,7 @@ export function pendingCraftsFit(data: any, rows: any[], character: any, capacit
           if (!remaining) break;
         }
       }
-      const next = projectedGrant(projected, data.getItemById(recipe.outputItemId), 1, origin, capacity);
+      const next = projectedGrant(projected, data.getItemById(recipe.outputItemId), recipeOutputQuantity(recipe), origin, capacity);
       if (!next) return false;
       projected = next;
     }
