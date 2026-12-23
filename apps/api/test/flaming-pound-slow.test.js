@@ -228,5 +228,69 @@ const timed = (type, extra = {}) => ({ type, appliedAtTick: 0, expiresAtTick: 10
   // Speed 0: the trip waits for the slow to end, as solo does.
   near(await partyTrip([slowFor(25, { moveSpeedPenalty: 200 })], 100), soloTrip([slowFor(25, { moveSpeedPenalty: 200 })], 100), 'stopped');
 
+  // ---- a fight pauses a group trip: what is left of the way is walked at the speed of the resume ----
+  const T0 = Date.parse('2026-12-23T12:00:00Z');
+  const freeMs = shared.calculateTravelDurationSeconds(116, 100) * 1000, slowedMs = shared.calculateTravelDurationSeconds(46, 100) * 1000;
+  const slowUntil = (ms) => ({ type: 'heavy_slow', moveSpeedPenalty: 70, expiresAt: new Date(ms).toISOString() });
+  function pausedTrip({ statusEffects = [], activity }) {
+    const leader = { id: 'c', level: 66, statusEffects, currentMapId: 'from', status: 'grinding' };
+    const party = { id: 'p', kind: 'manual', leaderCharacterId: 'c', mapId: 'from', activity };
+    const world = { now: T0, clock: null };
+    const ctx = () => ({ now: world.now, party, characters: [leader], members: [{ characterId: 'c' }], manager: {
+      query: async (sql) => (world.clock && /FROM encounter_clocks/.test(sql) ? [{ dueAt: new Date(world.clock) }] : []),
+      getRepository: () => ({ save: async (x) => x }) } });
+    const service = Object.create(PartyService.prototype);
+    Object.assign(service, {
+      db: { query: async () => [{ characterId: 'c' }] },
+      serialized: async (_ids, work) => work(ctx()),
+      shared: { drain: async () => {}, start: async () => { world.clock = null; return true; } },
+      battle: { buildCharacterSnapshot: async () => ({ moveSpeed: 116 }), preparePartyFood: async () => true },
+      data: { getMapById: (id) => ({ id, type: 'grind', mapLength: 100, coordinates: { x: id === 'from' ? 0 : 1, y: 0 } }), getStatusEffects: () => statusList },
+      syncMemberStances: async () => {}, reserveClock: async () => {}, changed: async () => {},
+    });
+    return { leader, party, world, ctx, service, tick: () => service.tickParty('p') };
+  }
+  const segment = (dueMs) => ({ kind: 'route', destinationMapId: 'to', routeMapIds: ['from', 'to'], segmentIndex: 0, participantIds: ['c'], paused: false, segmentStartedAt: T0, segmentDueAt: T0 + dueMs, remainingMs: dueMs });
+  async function fightAtAQuarter(before, atResume) {
+    const total = before.length ? slowedMs : freeMs;
+    const trip = pausedTrip({ statusEffects: before, activity: segment(total) });
+    trip.world.clock = T0 + total / 4; trip.world.now = T0 + total / 4;
+    await trip.tick();
+    assert.equal(trip.party.activity.paused, true);
+    assert.ok(Math.abs(trip.party.activity.remainingMs - total * 0.75) < 2, 'the time left is kept for the progress bar');
+    trip.party.activity = JSON.parse(JSON.stringify(trip.party.activity)); // as the database gives it back
+    trip.world.now = T0 + total / 4 + 60_000;
+    trip.leader.travelIntent = { partyId: 'p', lastDurationSeconds: total / 1000 };
+    trip.leader.statusEffects = atResume;
+    await trip.tick();
+    const activity = trip.party.activity;
+    assert.equal(activity.paused, false);
+    const left = activity.segmentDueAt - trip.world.now;
+    assert.ok(Math.abs(1 - left / (trip.leader.travelIntent.lastDurationSeconds * 1000) - 0.25) < 0.001, 'the bar stays at a quarter');
+    assert.equal(trip.leader.travelIntent.segmentDueAt, activity.segmentDueAt);
+    return left;
+  }
+  const lasting = slowUntil(T0 + 3_600_000);
+  const caught = await fightAtAQuarter([], [lasting]);
+  assert.ok(Math.abs(caught - slowedMs * 0.75) < 2, `a slow caught in the fight counts at once: ${caught} against ${slowedMs * 0.75}`);
+  const ranOut = await fightAtAQuarter([lasting], [slowUntil(T0)]);
+  assert.ok(Math.abs(ranOut - freeMs * 0.75) < 2, `a slow that ran out is not charged: ${ranOut} against ${freeMs * 0.75}`);
+  {
+    // A destination chosen during a fight: the new segment is paused at its start.
+    const trip = pausedTrip({ activity: segment(freeMs) });
+    const context = trip.ctx();
+    await trip.service.pauseRoute(context, trip.party.activity, T0);
+    trip.leader.statusEffects = [lasting];
+    await trip.tick();
+    assert.ok(Math.abs(trip.party.activity.segmentDueAt - T0 - slowedMs) < 2, 'the whole way is still ahead');
+  }
+  {
+    // Paused before this change: only the time left was stored.
+    const trip = pausedTrip({ statusEffects: [lasting], activity: { ...segment(freeMs), paused: true, remainingMs: 12_345 } });
+    await trip.tick();
+    assert.equal(trip.party.activity.segmentDueAt, T0 + 12_345);
+    assert.equal(trip.party.activity.paused, false);
+  }
+
   console.log(`flaming-pound-slow: one roll for Burn and Heavy Slow; flee solo ${clean}%->${slowed}%, party ${partyClean}->${partySlowed}, party dodge ${dodgeClean}->${dodgeSlowed}`);
 })().catch((error) => { console.error(error); process.exitCode = 1; });

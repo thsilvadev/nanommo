@@ -19,20 +19,41 @@ export interface PartyMemberRow { partyId: string; characterId: string; orderInd
 export interface PartyContext { manager: EntityManager; characters: Character[]; party: PartyRow|null; members: PartyMemberRow[]; now: number }
 class MembershipChanged extends Error {}
 
+interface RoutePace { moveSpeed:number; mapLength:number; statuses:any[]; definitions:Record<string,any> }
+
+/** Walks the pace from `from`: the duration of the whole segment at each moment, piece by piece between slow expiries. */
+function pacePieces({moveSpeed,mapLength,statuses,definitions}:RoutePace,from:number){
+  const timed=statuses.map(status=>({status,until:Date.parse(String(status?.expiresAt))})).filter(x=>x.until>from);
+  return {
+    expiries:timed.map(x=>x.until).sort((a,b)=>a-b),
+    durationAt:(at:number)=>calculateTravelDurationSeconds(moveSpeed-statusMovePenalty(timed.filter(x=>x.until>at).map(x=>x.status),definitions),mapLength)*1000,
+  };
+}
+
 /**
- * How long a route segment takes from `now`. Solo travel re-reads its speed every second, so a slow that ends on the
- * way only slows the part walked under it; a party segment is timed once, so the same is added up here.
+ * How long the `share` of a route segment still ahead takes from `now`. Solo travel re-reads its speed every second, so
+ * a slow that ends on the way only slows the part walked under it; a party segment is timed once, so the same is added
+ * up here.
  */
-function slowedTravelMs(moveSpeed:number,mapLength:number,statuses:any[],definitions:Record<string,any>,now:number):number{
-  const timed=statuses.map(status=>({status,until:Date.parse(String(status?.expiresAt))})).filter(x=>x.until>now);
-  const durationAt=(at:number)=>calculateTravelDurationSeconds(moveSpeed-statusMovePenalty(timed.filter(x=>x.until>at).map(x=>x.status),definitions),mapLength)*1000;
-  let at=now,left=1;
-  for(const until of timed.map(x=>x.until).sort((a,b)=>a-b)){
+function slowedTravelMs(pace:RoutePace,now:number,share=1):number{
+  const {expiries,durationAt}=pacePieces(pace,now);
+  let at=now,left=share;
+  for(const until of expiries){
     const duration=durationAt(at);
     if(duration*left<=until-at)break;
     left-=(until-at)/duration;at=until;
   }
   return at-now+durationAt(at)*left;
+}
+
+/** The share of a route segment walked between `from` and `to`. */
+function walkedShare(pace:RoutePace,from:number,to:number):number{
+  const {expiries,durationAt}=pacePieces(pace,from);
+  let at=from,share=0;
+  for(const until of [...expiries.filter(until=>until<to),to]){
+    if(until>at){share+=(until-at)/durationAt(at);at=until;}
+  }
+  return share;
 }
 
 @Injectable()
@@ -96,6 +117,39 @@ export class PartyService {
     };
     if (manager) await notify(manager);
     else await this.db.transaction(notify);
+  }
+  /** The leader's speed sets the pace. The snapshot's speed carries no statuses: the slows still running are apart. */
+  private async segmentPace(ctx:PartyContext,a:any):Promise<RoutePace>{
+    const leader=ctx.characters.find(c=>c.id===ctx.party!.leaderCharacterId)!;
+    const snapshot=await this.battle.buildCharacterSnapshot(leader,leader.hpCurrent,leader.spCurrent,ctx.now);
+    return {moveSpeed:Number(snapshot.moveSpeed??0),mapLength:Number(this.data.getMapById(a.routeMapIds[a.segmentIndex]).mapLength??25),
+      statuses:leader.statusEffects??[],definitions:Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]))};
+  }
+  /** A fight stops the trip: keep the share of the segment still ahead, under the slows it was being walked with. */
+  private async pauseRoute(ctx:PartyContext,a:any,at:number){
+    if(a.paused)return;
+    const until=Number(a.segmentDueAt??at);
+    a.remainingMs=Math.max(0,until-at);
+    // Stopped before the first step (a destination chosen during a fight): all of it is ahead.
+    a.remainingShare=at<=Number(a.segmentStartedAt)?1:Math.min(1,walkedShare(await this.segmentPace(ctx,a),at,until));
+    a.paused=true;a.lastAccruedAt=at;
+  }
+  /** As solo travel, what is left is walked at the leader's speed of this moment. */
+  private async resumeRoute(ctx:PartyContext,a:any){
+    a.paused=false;
+    const share=a.remainingShare;delete a.remainingShare;
+    // A trip paused before the share was kept only has the time left.
+    if(share===undefined){a.segmentDueAt=ctx.now+Number(a.remainingMs??0);return;}
+    const duration=slowedTravelMs(await this.segmentPace(ctx,a),ctx.now,share);
+    a.segmentDueAt=ctx.now+duration;a.remainingMs=duration;
+    for(const id of a.participantIds){
+      const c=ctx.characters.find(c=>c.id===id),intent=c?.travelIntent as any;
+      if(!c||intent?.partyId!==ctx.party!.id)continue;
+      // The client draws the bar as time left over the segment's whole duration.
+      c.travelIntent={...intent,lastDurationSeconds:share>0?duration/share/1000:intent.lastDurationSeconds,segmentDueAt:a.segmentDueAt};
+      await ctx.manager.getRepository(Character).save(c);
+    }
+    await this.changed(ctx);
   }
   async get(characterId:string) {
     const member=await this.member(characterId);
@@ -398,14 +452,14 @@ export class PartyService {
         if(due<=ctx.now&&due<=boundary){
           const started=await this.shared.start(ctx,reserved);
           if(started){
-            if(activity.kind==='route'){activity.remainingMs=Math.max(0,boundary-due);activity.paused=true;activity.lastAccruedAt=due;}
+            if(activity.kind==='route')await this.pauseRoute(ctx,activity,due);
             else p.activity=advanceTeleport(activity,due,true);
             await ctx.manager.query('UPDATE parties SET activity=$2 WHERE id=$1',[p.id,JSON.stringify(p.activity)]);
           }
           await this.changed(ctx);return;
         }
         if(activity.kind==='route'){
-          if(activity.paused){activity.segmentDueAt=ctx.now+Number(activity.remainingMs??0);activity.paused=false;}
+          if(activity.paused)await this.resumeRoute(ctx,activity);
           if(Number(activity.segmentDueAt)<=ctx.now){await this.advanceRoute(ctx);return;}
           await ctx.manager.query('UPDATE parties SET activity=$2 WHERE id=$1',[p.id,JSON.stringify(activity)]);
         }else{
@@ -459,7 +513,7 @@ export class PartyService {
       if(!fighting&&await this.isBusy(ctx,ctx.members.map(m=>m.characterId)))this.error('PARTY_BUSY');
       p.activity={kind:'route',destinationMapId:destination,routeMapIds:route,segmentIndex:0,generation:randomUUID(),participantIds:p.kind==='manual'?ctx.members.map(m=>m.characterId):[characterId],paused:false,segmentDueAt:ctx.now};
       await this.advanceRoute(ctx,true);
-      if(fighting&&p.activity){const a=p.activity;a.remainingMs=Math.max(0,Number(a.segmentDueAt??ctx.now)-ctx.now);a.paused=true;a.lastAccruedAt=ctx.now;a.fleeBattleId=fighting.id;await ctx.manager.query('UPDATE parties SET activity=$2 WHERE id=$1',[p.id,JSON.stringify(a)]);}
+      if(fighting&&p.activity){const a=p.activity;await this.pauseRoute(ctx,a,ctx.now);a.fleeBattleId=fighting.id;await ctx.manager.query('UPDATE parties SET activity=$2 WHERE id=$1',[p.id,JSON.stringify(a)]);}
       await this.changed(ctx);
     });return this.get(characterId);
   }
@@ -475,10 +529,8 @@ export class PartyService {
     if(a.segmentIndex>=a.routeMapIds.length-1){p.activity=null;}
     else{
       const source=this.data.getMapById(a.routeMapIds[a.segmentIndex]),next=this.data.getMapById(a.routeMapIds[a.segmentIndex+1]);
-      const snapshot=await this.battle.buildCharacterSnapshot(leader,leader.hpCurrent,leader.spCurrent,ctx.now);
-      // The leader's speed sets the pace. The snapshot's speed carries no statuses: a slow still running counts here.
-      const definitions=Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]));
-      const duration=isInstantTownExitEdge(source,next)?0:slowedTravelMs(Number(snapshot.moveSpeed??0),Number(source.mapLength??25),leader.statusEffects??[],definitions,ctx.now);
+      const pace=await this.segmentPace(ctx,a);
+      const duration=isInstantTownExitEdge(source,next)?0:slowedTravelMs(pace,ctx.now);
       a.segmentStartedAt=ctx.now;a.segmentDueAt=ctx.now+duration;a.remainingMs=duration;
       for(const id of a.participantIds){const c=ctx.characters.find(c=>c.id===id)!;c.travelIntent={kind:'route',partyId:p.id,destinationMapId:a.destinationMapId,routeMapIds:a.routeMapIds,segmentIndex:a.segmentIndex,segmentProgress:0,lastDurationSeconds:duration/1000,lastAccruedAt:new Date(ctx.now).toISOString(),segmentDueAt:a.segmentDueAt};await ctx.manager.getRepository(Character).save(c);}
     }
