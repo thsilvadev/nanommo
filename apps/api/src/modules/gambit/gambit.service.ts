@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { normalizeElement, GAMBIT_ITEM_TARGETS, itemTargetError, legacyItemTarget, type GambitItemTarget } from '@nanommo/shared';
+import { normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, itemTargetError, legacyItemTarget, type GambitItemTarget } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -334,7 +334,8 @@ export class GambitService {
       page.lines = lines;
     }
 
-    return pages;
+    // After the backfill, which compares against the stored lines: the translation is never saved here.
+    return pages.map(GambitService.translated);
   }
 
   /**
@@ -350,11 +351,17 @@ export class GambitService {
     }
   }
 
+  /** Pages saved with retired conditions are translated for the reader, in place. */
+  static translated<T extends { lines: any[] } | null>(page: T): T {
+    if (page) page.lines = normalizeLegacyGambitLines(page.lines);
+    return page;
+  }
+
   /**
    * Get a specific gambit page
    */
   async getGambitPage(pageId: string): Promise<GambitPage | null> {
-    return this.gambitPageRepo.findOneBy({ id: pageId });
+    return GambitService.translated(await this.gambitPageRepo.findOneBy({ id: pageId }));
   }
 
   /** Persist the canonical one-condition line shape and discard legacy null combinators. */
@@ -556,7 +563,7 @@ export class GambitService {
     if (!character || !character.activeGambitPageId) {
       return null;
     }
-    return this.gambitPageRepo.findOneBy({ id: character.activeGambitPageId });
+    return GambitService.translated(await this.gambitPageRepo.findOneBy({ id: character.activeGambitPageId }));
   }
 
   /**

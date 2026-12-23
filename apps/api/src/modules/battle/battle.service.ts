@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { deathXpLoss, equippedDropMultiplier } from '@nanommo/shared';
+import { deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines } from '@nanommo/shared';
 import { equipmentElementSnapshot } from '@nanommo/shared';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
@@ -903,6 +903,7 @@ export class BattleService {
     const gambitPage = character.activeGambitPageId
       ? await this.gambitPageRepo.findOne({ where: { id: character.activeGambitPageId } })
       : null;
+    if (gambitPage) gambitPage.lines = normalizeLegacyGambitLines(gambitPage.lines);
 
     const counter = await this.getOrCreateKillCounter(characterId, mapId);
     const monsters = this.dataService.getMonstersInMap(mapId);

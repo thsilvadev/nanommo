@@ -15,6 +15,7 @@ export * from './rewards';
 export * from './mastery-rewards';
 export * from './persistent-status';
 export * from './time';
+export * from './legacy-gambit';
 
 /** Effective food regeneration value: Diet level adds +1 per level. */
 export function effectiveFoodStatValue(catalogValue: number, dietLevel: number): number {

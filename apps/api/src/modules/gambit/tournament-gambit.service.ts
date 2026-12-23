@@ -22,7 +22,7 @@ export class TournamentGambitService {
         page.lines = lines;
       }
     }
-    return page;
+    return GambitService.translated(page);
   }
 
   async update(characterId: string, lines: any[]): Promise<TournamentGambitPage> {

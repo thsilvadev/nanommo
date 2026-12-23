@@ -312,7 +312,7 @@ export class CharacterService {
         slotIndex,
         title: slotIndex === 0 ? 'Default Gambit' : `Page ${slotIndex + 1}`,
         lines: slotIndex === 0 ? [
-          { priority: 1, conditions: [{ id: 'self_hp_below_percent', params: { value: 30 } }], action: { id: 'use_item', params: { itemId: 'pot_hp_small' } }, enabled: true },
+          { priority: 1, conditions: [{ id: 'self_hp', params: { comparator: 'lt', unit: 'percent', value: 30 } }], action: { id: 'use_item', params: { itemId: 'pot_hp_small' } }, enabled: true },
           { priority: 2, conditions: [{ id: 'always' }], action: { id: 'attack' }, enabled: true },
         ] : [],
       });

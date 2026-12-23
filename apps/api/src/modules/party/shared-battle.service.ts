@@ -6,7 +6,7 @@ import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@ne
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
-import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, calculateMasteryXpAwards, calculateFleeChancePercent, TOWN_MAP_ID } from '@nanommo/shared';
+import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, calculateMasteryXpAwards, calculateFleeChancePercent, normalizeLegacyGambitLines, TOWN_MAP_ID } from '@nanommo/shared';
 import { GambitService } from '../gambit/gambit.service';
 import * as Shared from '@nanommo/shared';
 import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency, EquippedItem } from '../../database/entities';
@@ -41,6 +41,7 @@ export class SharedBattleService {
       snapshot.basicAttackDamageType=weapons.includes('bow')?'ranged':weapons.some(w=>['staff','rod'].includes(w))?'magic':'melee';
       snapshot.basicAttackRange=weapons.includes('bow')?8:0;
       const gambits=c.activeGambitPageId?await ctx.manager.getRepository(GambitPage).findOneBy({id:c.activeGambitPageId,characterId:c.id}):null;
+      if(gambits)gambits.lines=normalizeLegacyGambitLines(gambits.lines);
       actors.push({id:c.id,name:c.name,orderIndex:member.orderIndex,kind:'character',team:'a',position:{row:0,column:0},snapshot,gambits,inventory:await this.inventoryMap(ctx.manager,c.id)});
       let counter=await ctx.manager.getRepository(MapKillCounter).findOneBy({characterId:c.id,mapId:p.mapId});
       if(!counter)counter=await ctx.manager.getRepository(MapKillCounter).save(ctx.manager.getRepository(MapKillCounter).create({characterId:c.id,mapId:p.mapId,epoch:0,mapKillCount:0,perMonsterKillCount:{}}));

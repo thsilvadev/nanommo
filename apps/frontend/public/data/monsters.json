@@ -536,8 +536,12 @@
         {
           "priority": 1,
           "condition": {
-            "type": "self_hp_below_percent",
-            "value": 30
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 30
+            }
           },
           "action": {
             "type": "use_skill",
@@ -1621,8 +1625,12 @@
         {
           "priority": 1,
           "condition": {
-            "type": "self_hp_below_percent",
-            "value": 80
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 80
+            }
           },
           "action": {
             "type": "use_skill",
@@ -1764,8 +1772,12 @@
         {
           "priority": 1,
           "condition": {
-            "type": "foe_hp_below_percent",
-            "value": 20
+            "type": "foe_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 20
+            }
           },
           "action": {
             "type": "use_skill",
@@ -2348,8 +2360,12 @@
         {
           "priority": 1,
           "condition": {
-            "type": "self_hp_below_percent",
-            "value": 10
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 10
+            }
           },
           "action": {
             "type": "flee",
@@ -3671,8 +3687,12 @@
         {
           "priority": 1,
           "condition": {
-            "type": "self_hp_below_percent",
-            "value": 50
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 50
+            }
           },
           "action": {
             "type": "use_skill",
