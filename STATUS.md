@@ -1,3 +1,53 @@
+### Monstros com comportamento, equipamento com requisito e rota nova — 2026-12-23
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-monstros-rota-equipamento-design.md`; plano `docs/superpowers/plans/2026-12-23-monstros-rota-equipamento.md`. **Nada foi enviado (sem push, merge nem deploy), não existe migration nova e nenhuma rodou.**
+
+- **Equipamento:** T2 no nível 18, T3 no 35, T4 no 50. Roupa pesada e escudo pedem FOR (9/30/60/90; capacete e capa 7/14/26/38). O respec do Oracle manda para a mochila o que ficar sem FOR; sem espaço para tudo, não acontece e não cobra.
+- **Poções:** média no 13, grande no 30. Uma linha de Gambit com poção acima do nível é pulada.
+- **Receitas e quest:** T2 e T3 só pedem peças de monstros que existem no mapa; a quest do 35 dá a bota T3.
+- **Monstros:** Sticky Mud (Mudcrawler), Silk Snare (Giant Spider), Greater Poison (Venom Viper, 95 por golpe, 6 golpes), Heavy Slow no Flaming Pound (30%), Rage do Brute quando não consegue atacar, Moonhush do Arcanist. Bandit (10% de HP) e Kwaiouá Ranger (15%) tentam fugir com 8 s de preparação; quem escapa não paga nada.
+- **Rota:** passagens em God's Bridge, Wastelands 0, Kwaiouá 0 e 2 e Caetê 5 (`SPEC.md` 11.4.2).
+- **Fuga em grupo** agora conta o Slow.
+
+**Ajustado depois de medir:**
+- **Pesos:** Kwaiouá 0 passou a Brute 45, Viper 20, Ranger 20, Spider 15 (era 40/25/20/15); Kwaiouá 2 a Brute 55, Spider 25, Viper 20 (era 40/35/25). Com Antídoto, o nível 17 passava pelos pesos antigos.
+- **XP:** Rootbound Brute 649 → 750, Flaming Treant 885 → 975. Sem isso, os níveis 35 a 45 ficavam de 10 a 14% mais lentos; o limite era 10%. A curva de XP não mudou.
+
+**Passagens (`SEEDS=16 HOURS=4 node scripts/measure-gates.js`, mortes por hora com / sem Antídoto):**
+
+| Mapa e nível | Meta | Dagger | Espada | Greatsword | Bow | Com | Sem |
+|---|---|---|---|---|---|---|---|
+| God's Bridge, 11 | ≥ 8 | 11,3 / 11,3 | 9,5 / 9,5 | 12,9 / 12,9 | 9,2 / 9,2 | ok | ok |
+| God's Bridge, 14 | ≤ 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | ok | ok |
+| Wastelands 0, 17 | ≥ 4 em três | 7,9 / 7,9 | 0 / 0 | 6,7 / 6,7 | 5,8 / 5,8 | ok | ok |
+| Wastelands 0, 20 | ≤ 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | ok | ok |
+| Kwaiouá 0, 17 | ≥ 4 em três | 5,8 / 9,2 | 0 / 2,1 | 4,3 / 6,7 | 6,4 / 9,5 | ok, justo | ok |
+| Kwaiouá 0, 20 | ≤ 2 | 0 / 2,3 | 0 / 0,2 | 0,3 / 1,2 | 0 / 2,3 | ok | **falha** |
+| Kwaiouá 2, 17 | ≥ 4 em duas | 4,1 / 7,7 | 0 / 2,9 | 3,3 / 6,4 | 6,3 / 9,7 | ok, justo | ok |
+| Kwaiouá 2, 20 | ≤ 2 | 0 / 2,4 | 0 / 0,3 | 0,3 / 1,1 | 0 / 2,3 | ok | **falha** |
+
+- "Justo": a margem de erro da medição encosta no limite (Greatsword no Kwaiouá 0, Dagger no Kwaiouá 2). As falhas sem Antídoto são o efeito procurado: no 20, Dagger e Bow precisam dele na floresta.
+- **Espada e Escudo não é barrada** por nenhuma passagem do 17 com Antídoto: só gasta muita poção.
+- **Caetê 5 gasta de 36 a 59% mais poção que Caetê 4 no 30** (meta 30%).
+
+**Ritmo (`node scripts/measure-progression.js`, mediana das seis armas, em minutos):**
+
+| Nível | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 45 | 50 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Antes | 11 | 71 | 253 | 564 | 789 | 1005 | 1277 | 1558 | 2033 | 3736 |
+| Agora | 11 | 71 | 265 | 573 | 826 | 1075 | 1360 | 1670 | 2196 | 3801 |
+| Diferença | 0% | 0% | +5% | +2% | +5% | +7% | +6% | +7% | +8% | +2% |
+
+Nível 15 em 4h25 (meta de 3h30 a 4h45). A simulação caça sem viagem, coleta nem grupo e não conta as raids.
+
+**Validação (2026-12-23):** builds de shared e API; suíte `*.test.js`/`*.spec.js`/`validate-*.js` com 235 passando e 54 falhando, todas na lista de `2026-12-23-fila-baseline.md`; `DataService` carrega os catálogos; `tsc` do frontend; build de produção do Angular (só os avisos conhecidos).
+
+**Não verificado:** a suíte Karma completa (o navegador cai no meio); nada contra banco de dados real; nada em produção.
+
+**Jogado no jogo rodando:** [FINALIZAR PELO CONTROLADOR]
+
+**Achado e não corrigido (anterior a esta entrega):** a viagem em grupo ignora o Slow (`party.service.ts:462`), enquanto a viagem sozinho conta.
+
 ### Fundação da progressão (níveis 1 a 15) — 2026-12-23
 
 Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-fundacao-progressao-design.md`; plano `docs/superpowers/plans/2026-12-23-fundacao-progressao.md`. **Nada foi enviado (sem push, merge nem deploy), não existe migration nova e nenhuma rodou.**

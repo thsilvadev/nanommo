@@ -758,18 +758,21 @@ Every equipment item **template** in `items.json` defines:
 - `randomRollOnDrop` — for all slots **except shoes**: at the moment of drop, roll **one** random attribute from `[STR, AGI, DEX, VIT, INT, LUK]` and a random integer **1–6** bonus to it. This roll is generated once, server-side, using the deterministic per-character PRNG stream (§11.2, same mechanism as monster/drop selection — not a separate `Math.random()`), and stored permanently in `InventoryItem.instanceData` / `EquippedItem.instanceData` as `{ rolledAttribute, rolledValue }`. It never changes again — "eternal" as specified.
 - Elemental shoes grant the corresponding defensive affinity via `fixedStats.elementalAffinity`; see the Elemental affinity contract below. Preserve their current catalogue DEF, Move Speed and roll rules.
 
+**Requirements (2026-12-23).** `levelReq` by tier: T1 1, T2 18, T3 35, T4 50. Heavy gear also asks for STR (`strReq`): armor and shield 9 / 30 / 60 / 90, physical helmet and cape 7 / 14 / 26 / 38. Only the character's base STR counts, never the bonus of gear or buffs. `unmetEquipmentRequirement` (`packages/shared/src/equipment/requirements.ts`) is the one rule for equipping alone, in a party and in the tournament; gear already worn stays on. The Oracle respec moves the heavy pieces it would leave without STR to the bag; without room for all of them nothing happens and no Soul Tokens are charged.
+
 Equipment tooltips show the actual stats granted by the item instance (fixed stats plus its rolled Attribute, when present). Roll-generation metadata, vendor/economic fields and stack metadata are not presented as granted stats.
 
 ### 10.4 Item categories
 
 - **Monster parts** (30): 2 per monster (`common`, `rare`). Sellable to the vendor (never usable as a potion), reserved for future crafting/quest hooks (fields present in schema, unused by any system in MVP — do not build crafting/quests, just don't break the schema by omitting the fields).
 - **Consumables:** the six basic HP/SP potions, Antidote, the Elixir family, status tonics and Fairy in a Bottle. HP/SP restoratives use the shared potion cooldown; tonics use the shared tonic cooldown. Alchemy outputs and their stable item IDs are defined by `alchemy_recipes.json` and `items.json`; existing persisted item IDs must not be changed by a display-name edit.
+- **Potion levels (2026-12-23):** small 1, medium 13, large 30, for HP and SP. Anyone may buy or hold them; drinking one below its level is refused, and a Gambit line that asks for it is skipped (`usableInventory`).
 - **Foods** (7): food items whose `effect.type` is `food_buff`. Foods are stackable inventory items and are consumed manually outside battle or automatically by Auto Feed; they are not consumables and cannot be used by Gambits.
 - **Equipment**: the static catalogue is authoritative for the complete set of weapon, armor, accesluky, shoe, and Rune templates. The former fixed equipment count predates the Rod/Rune changes and must not be used as a schema constraint.
 
 **Antidote and poison (2026-12-23).**
 
-- Sand Scorpion uses Scorpion Sting on a target that is not poisoned (20 SP, 10 s cooldown, direct magic hit, 50% poison chance). Its poison deals 55 magic damage (MDEF reduces it) every 5 seconds for 30 seconds: 6 hits, 330 in total, the last on the expiry tick. Venom Viper's Poison Sting keeps the old rule (damage from MATK).
+- Sand Scorpion uses Scorpion Sting on a target that is not poisoned (20 SP, 10 s cooldown, direct magic hit, 50% poison chance). Its poison deals 55 magic damage (MDEF reduces it) every 5 seconds for 30 seconds: 6 hits, 330 in total, the last on the expiry tick. Venom Viper poisons through Greater Poison (see Monster behaviour), which replaced Poison Sting.
 - Antidote is a tonic: it shares the tonic cooldown, not the potion one (its own cooldown stays 10 s). It cures poison and grants `antidote_ward` for 3 minutes, which blocks new poison and carries between fights. It counts in the tournament tonic limit.
 - One Alchemy craft (2 Herbs + 1 Venom Sac) yields 10 (`outputQuantity` in the recipe, default 1). The NPC sells one for 60g and buys it for 20g.
 
@@ -864,6 +867,29 @@ A second monster (the raider), never stronger than the main one, sometimes joins
 - **Fleeing** is possible at any time, also with one monster already dead: one roll against every living monster aiming at the character, and all must succeed. A successful flee gives nothing, even for a monster already killed.
 - **Gathering and traveling:** the raider is known before the dodge. Every aggressive monster of the pair must be dodged, or the character fights both.
 - The System feed announces it when the battle starts: "A Dire Wolf joins the Bandit!".
+
+### 11.4.2 Route and passages (2026-12-23)
+
+`maps.json` owns levels and rosters; `route-gates.test.js` and `validate-world-map.js` pin this table. A **passage** is a map whose strong monster is common enough to stop a character of the level before.
+
+| Map | Level | Monsters (%) | |
+|---|---|---|---|
+| God's Bridge | 13 | Mudflat Crocodile 65, Bandit 35 | passage |
+| Iporá Beach 0 | 14 | Sand Scorpion 45, Bandit 35, Mudflat Crocodile 20 | |
+| Iporá Beach 1 | 16 | Bandit 45, Saltfang Crab 35, Sand Scorpion 20 | |
+| Wastelands 0 | 20 | Giant Carapanã 35, Ridgebreaker 35, Needleback Stalker 30 | passage |
+| Wastelands 1 | 23 | Bandit 50, Giant Carapanã 40, Needleback Stalker 10 | |
+| Wastelands 2 | 26 | Rootbound Brute 35, Giant Carapanã 35, Bandit 20, Ridgebreaker 10 | |
+| Kwaiouá Forest 0 | 24 | Rootbound Brute 45, Venom Viper 20, Kwaiouá Ranger 20, Giant Spider 15 | passage |
+| Kwaiouá Forest 2 | 24 | Rootbound Brute 55, Giant Spider 25, Venom Viper 20 | passage |
+| Kwaiouá Forest 1 | 27 | Rootbound Brute 45, Kwaiouá Ranger 25, Venom Viper 20, Giant Spider 10 | |
+| Kwaiouá Forest 6 | 33 | Rootbound Brute 35, Kwaiouá Ranger 35, Giant Mantis 30 | |
+| Caetê 5 | 36 | Flaming Treant 35, Kwaiouá Ranger 35, Rootbound Brute 30 | passage (cost) |
+| Caetê 3 | 39 | Moonleaf Arcanist 40, Flaming Treant 35, Kwaiouá Ranger 25 | |
+| Kwaiouá Forest 7 | 42 | Flaming Treant 35, Arcane Wisp 22.1, Kwaiouá Ranger 16.9, Venom Viper 13, Rootbound Brute 13 | |
+| Kwaiouá Forest 4 | 45 | Flaming Treant 30, Arcane Wisp 22.4, Kwaiouá Ranger 22.4, Rootbound Brute 14, Venom Viper 11.2 | |
+
+Any change to these maps, to the monsters on them, to gear or to potions reruns `node scripts/measure-gates.js` (does each passage still stop the lower level and let the right one through?) and `node scripts/measure-progression.js` (pace).
 
 ### 11.5 Drop rates (confirmed, apply per kill — multiple can trigger)
 
@@ -1508,7 +1534,7 @@ The Character summary and Grind monster-status lists are recomputed from a displ
 
 `maps.json` is the canonical source of map topology and encounter presence. Map IDs, Town/Grind type, board coordinates, clickability, border metadata, descriptions, encounter quantities and weighted monster rosters are data-driven; map catalogue validation must not assume a fixed count or a fixed seven-map horizontal layout. Board coordinates must be finite and unique, and the frontend map mirror must match the root catalogue. `monsters.json` defines species only and SHALL NOT own a map reference. Monster-to-map progression is determined by the roster/pool data in the canonical map catalogue rather than a hard-coded fixed map count.
 
-Standard monster `xpReward` is `round(round(18 * level^1.15) * 0.75)`; Thornsprout is the exception, a fixed 110 (2026-12-23). The Slime's rare core drops at 0.2%. Field Bat and Mutant Bee are not aggressive; the first aggressive monsters are in Green Grounds 2 (Dire Wolf) and Menace Hills. Current balance override: all monster HP values are halved (rounded to the nearest integer, minimum 1), and monsters of levels 1–6 receive +30% `xpReward` (rounded to the nearest integer). This does not change the character XP curve or global `GRIND_XP_RATE`. The shared attribute is LUK/luk. Element and weapon-category damage-taken multipliers, special skill chance properties, and monster materials are catalogue data; the server validates map rosters and weights at boot.
+Standard monster `xpReward` is `round(round(18 * level^1.15) * 0.75)`; the exceptions of 2026-12-23 are Thornsprout (110), Rootbound Brute (750) and Flaming Treant (975), the last two to keep the pace of levels 30 to 45 on the new route. The Slime's rare core drops at 0.2%. Field Bat and Mutant Bee are not aggressive; the first aggressive monsters are in Green Grounds 2 (Dire Wolf) and Menace Hills. Current balance override: all monster HP values are halved (rounded to the nearest integer, minimum 1), and monsters of levels 1–6 receive +30% `xpReward` (rounded to the nearest integer). This does not change the character XP curve or global `GRIND_XP_RATE`. The shared attribute is LUK/luk. Element and weapon-category damage-taken multipliers, special skill chance properties, and monster materials are catalogue data; the server validates map rosters and weights at boot.
 
 
 ## Storage, map board, drop-capacity and high-level monster HP corrections — 2026-10-16
@@ -1814,6 +1840,16 @@ Approved monster affinities:
 This replaces the old per-species elemental resistance/multiplier lists, including Thornsprout's former 2x fire weakness, Giant Spider's former fire weakness and Flaming Treant's fire immunity. Weapon-category and melee/ranged/magic damage-taken modifiers remain separate.
 
 Burn is defined in `status_effects.json`: `element: fire`, `damageType: magical`, `burnDamage: source_matk_div_5`, `statusDurationTicks: 50`, `damageIntervalTicks: 10`, one stack and refresh on reapplication. At 500 ms per tick this means 25-second duration and five-second tick intervals. Expiration retains the existing before-actions ordering. Capture effective source MATK / 5 when applying Burn; each damage tick uses current target MDEF, affinity and any applicable magic barrier. Fire Ball/Fire Blast retain their own 5%/50% proc chances but no longer own Burn duration, cadence or formula. Legacy carried Burn instances with missing damage type/element resolve as magical/fire. Persist periodic damage deadlines as absolute `nextDamageAt`, converting them into battle-relative ticks on the next encounter, while retaining source and captured potency.
+
+#### Monster behaviour (2026-12-23)
+
+- **Reactions** are data on a passive monster skill (`reaction` in `skill_trees.json`): trigger `basic_hit` (the owner's basic attack landed) or `damaged` (the owner took direct damage), chance, cooldown, distance and damage type limits, and what happens (a status, a pull). They work while the owner is stunned. Damage ticks, reflected damage, area splash, a killing blow and another reaction never trigger one.
+  - **Sticky Mud** (Mudcrawler): each basic hit, 50% for -10 Attack Speed for 10 seconds, up to 5 stacks.
+  - **Silk Snare** (Giant Spider): hit from 2 or more cells away, 20% to pull the attacker beside it, at most once every 10 seconds. A pull interrupts a cast. With no free cell beside the spider nothing happens and no cooldown is spent.
+  - **Greater Poison** (Venom Viper): on a physical blow from the next cell, 15% to poison the attacker: 95 magic damage every 5 seconds for 30 seconds (6 hits). Bows are not safe, because the Viper walks up to them.
+- **Monsters that flee:** Bandit below 10% HP and Kwaiouá Ranger below 15%, once per fight. They prepare for 8 seconds (16 ticks) and do nothing else meanwhile; stun, silence or being moved cancels it. The roll at the end is the player's own flee formula, with the current slows of both sides. An escaped monster gives nothing: no XP, drop, quest, mastery or kill count. The other enemies keep fighting, and the battle still counts as a win.
+- **Rootbound Brute** uses Rage when no attack line can act (`cannot_attack`), for example under Disarm; Rage removes debuffs.
+- **Moonleaf Arcanist** casts Moonhush (2 seconds, range 7) on a target without Silence: 50% to silence for 5 seconds, 20 second cooldown.
 
 Flaming Treant is Earth. Its `monster_skill_flaming_pound` passive, Flaming Pound, has a 30% seeded chance after each landed basic attack against a surviving target to apply canonical Burn and Heavy Slow (-70 Move Speed) together, both for 25 seconds. Heavy Slow does not add up with Slow: only the stronger one counts. It cannot proc on a miss, active skill or periodic tick; it does not consume an action, cast or Gambit. The physical/Earth basic strike and magical/Fire Burn remain distinct. Register the passive through `passiveSkills`, with its established skill icon/tooltip presentation and source attribution in status events.
 

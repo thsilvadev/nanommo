@@ -69,11 +69,14 @@ Só muda quem aparece em cada mapa. "Mortes" são por hora, caçando sem parar.
 - Wastelands 2: Brute 35%, Carapanã 35%, Bandit 20%, Ridgebreaker 10%.
 
 **PASSAGEM: Kwaiouá 0 e 2** (entrada da floresta).
-- Kwaiouá 0: Brute **40%**, Viper 25%, Ranger 20%, Spider 15%.
-- Kwaiouá 2: Brute **40%**, Spider 35%, Viper 25%.
+- Kwaiouá 0: Brute **45%**, Viper 20%, Ranger 20%, Spider 15%.
+- Kwaiouá 2: Brute **55%**, Spider 25%, Viper 20%.
+- *(2026-12-23, medido no fim da entrega: era Brute 40 / Viper 25 e Brute 40 / Spider 35 / Viper 25. Com Antídoto, o nível 17 passava: Greatsword 3,97 mortes por hora no 0, e só o Bow acima de 4 no 2.)*
 - No 17, com T1, mata quase todas as armas de 5 a 11 vezes. No 20, com T2, quase não mata as físicas, mas gasta ~25% mais poção que Wastelands 0.
 
 **5. Desce: Kwaiouá 1, Caetê 7 e Caetê 4 (27 a 33).** Kwaiouá 1: Brute 45%, Ranger 25%, Viper 20%, Spider 10%. Os Caetês não mudam.
+
+**XP (2026-12-23):** Rootbound Brute paga 750 (era 649) e Flaming Treant 975 (era 885). Sem isso, os níveis 35 a 45 ficavam de 10 a 14% mais lentos que antes; o limite era 10%.
 
 ## Lacuna do 30 ao 45
 - **Achei um buraco na rota:** Kwaiouá 4 (nível 29) só se alcança por mapas de 45 a 70. Ninguém chega lá no nível certo.
@@ -90,6 +93,7 @@ Só muda quem aparece em cada mapa. "Mortes" são por hora, caçando sem parar.
 - **Os itens da coleta não mudam**, mas coletar nas passagens fica mais perigoso.
 - **O Staff morre em quase todos os mapas do 13 ao 30** (16 a 31 vezes por hora com roupa de mago). Fica para a entrega 3.
 - Em Kwaiouá 2, no 17, morrem Greatsword (11 por hora), Bow (6) e Rod (9). Dagger e Espada e Escudo passam, gastando muito.
+  *(2026-12-23, com os pesos novos e Antídoto: Bow 6,3 por hora, Dagger 4,1, Greatsword 3,3, Espada e Escudo nenhuma.)*
 - As habilidades novas ainda não foram simuladas; o plano mede antes de fechar.
 
 ## Fica de fora

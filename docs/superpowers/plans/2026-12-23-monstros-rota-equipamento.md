@@ -181,14 +181,16 @@ interface MonsterReaction { trigger: 'basic_hit' | 'damaged'; chance: number; co
 | wastelands_0 | 20 | giantmosquito 35, ridgebreaker 35, needlebackstalker 30 |
 | wastelands_1 | 23 | bandit 50, giantmosquito 40, needlebackstalker 10 |
 | wastelands_2 | 26 | rootboundbrute 35, giantmosquito 35, bandit 20, ridgebreaker 10 |
-| kwaioua_forest_0 | 24 | rootboundbrute 40, venomviper 25, kwaiouaranger 20, giantspider 15 |
+| kwaioua_forest_0 | 24 | rootboundbrute 45, venomviper 20, kwaiouaranger 20, giantspider 15 (was 40/25/20/15) |
 | kwaioua_forest_1 | 27 | rootboundbrute 45, kwaiouaranger 25, venomviper 20, giantspider 10 |
-| kwaioua_forest_2 | 24 | rootboundbrute 40, giantspider 35, venomviper 25 |
+| kwaioua_forest_2 | 24 | rootboundbrute 55, giantspider 25, venomviper 20 (was 40/35/25) |
 | kwaioua_forest_6 | 33 | rootboundbrute 35, kwaiouaranger 35, giantmantis 30 |
 | caete_5 | 36 | flamingtreant 35, kwaiouaranger 35, rootboundbrute 30 |
 | caete_3 | 39 | moonleafarcanist 40, flamingtreant 35, kwaiouaranger 25 |
 | kwaioua_forest_7 | 42 | as today |
 | kwaioua_forest_4 | 45 | today's list of kwaioua_forest_6 |
+
+  *2026-12-23, Task 9: forest_0 and forest_2 reweighted after measuring. With an Antidote, level 17 got through the first weights.*
 
   Also: raids live in `maps.json` → `monsters[].raid.candidates`. Exactly 8 have chance 5: in Menace Hills 3 the Dire Wolf's raider changes from `mon_fieldbat` to `mon_direwolf`; the other seven stay on the same main monster and map (Bandit + Dire Wolf and Ridgebreaker + Sand Scorpion in Wastelands 2 included). New rows get `candidates` with the map's own monsters at 0. Every monster with a map today still has one.
 - [ ] **Step 2: Run it** → FAIL

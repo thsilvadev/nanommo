@@ -1,3 +1,12 @@
+## Comportamento de monstro em dados: reações e unidades que escapam — 2026-12-23
+
+- **Contexto:** a Silk Prey era uma checagem do id da aranha dentro do motor. Sticky Mud, Silk Snare, Greater Poison e as essências (entrega futura) pedem o mesmo formato: "quando acontece X, com tal chance, faça Y". E Bandit e Ranger passaram a fugir da luta, coisa que nenhum leitor do log conhecia.
+- **Decisão 1, reação é dado:** o campo `reaction` numa skill passiva de monstro (`MonsterReaction`) diz gatilho, chance, recarga, distância e efeito; uma função só (`react()` em `group-simulator.ts`) executa todas, sem olhar o id do monstro. O sorteio usa semente própria (`reaction:<skill>:<alvo>`) e só acontece quando a reação poderia agir, então nenhum sorteio que já existia muda de lugar. Reação não dispara reação.
+- **Decisão 2, quem escapa sai da luta:** a unidade deixa o simulador no fim do tick e entra em `escapedActorIds` (no log solo, `header.escaped` com `monster` ou `raid`). O resultado continua `win` quando não sobra inimigo; quem paga XP, item, quest, maestria ou contagem confere essa lista.
+- **Por quê:** um terceiro resultado além de `win` e `loss` obrigaria todo leitor de `outcome` a mudar, e os que esquecessem tratariam a fuga como derrota (com perda de XP). Assim, quem esquece só deixa de mostrar a fuga.
+- **Compatibilidade:** campo ausente = resultado de antes; as batalhas já geradas guardam a própria cópia das skills e não mudam. A checagem antiga da Silk Prey ficou só para elas.
+- **Custo:** `win` já não garante que o monstro morreu, e toda projeção SQL do log precisa pedir `escapedActorIds`.
+
 ## Fundação da progressão: condições antigas traduzidas na leitura, campos de motor opcionais — 2026-12-23
 
 - **Contexto:** três condições de gambit aposentadas continuavam salvas em páginas de jogadores, no gambit inicial e em cinco monstros, e nunca disparavam. O começo do jogo também precisava de veneno com dano fixo, proteção temporária, craft com rendimento e Fire Ball mais fraco, sem mudar batalhas já geradas.
