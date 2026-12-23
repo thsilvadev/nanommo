@@ -89,8 +89,8 @@ export class SharedBattleService {
     await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);
     return true;
   }
-  private async advanceCounters(ctx:PartyContext,roster:any[],mapId:string=ctx.party!.mapId){
-    for(const entry of roster){const repo=ctx.manager.getRepository(MapKillCounter);const counter=await repo.findOneBy({characterId:entry.characterId,mapId});if(!counter)continue;counter.mapKillCount=Number(counter.mapKillCount)+1;counter.perMonsterKillCount={...(counter.perMonsterKillCount??{}),[entry.monsterId]:Number(counter.perMonsterKillCount?.[entry.monsterId]??0)+1};if(counter.mapKillCount>=10000){counter.mapKillCount=0;counter.epoch++;}await repo.save(counter);}
+  private async advanceCounters(ctx:PartyContext,roster:any[],mapId:string=ctx.party!.mapId,escaped=new Set<string>()){
+    for(const entry of roster){const repo=ctx.manager.getRepository(MapKillCounter);const counter=await repo.findOneBy({characterId:entry.characterId,mapId});if(!counter)continue;counter.mapKillCount=Number(counter.mapKillCount)+1;if(!escaped.has(`monster:${entry.characterId}:0`))counter.perMonsterKillCount={...(counter.perMonsterKillCount??{}),[entry.monsterId]:Number(counter.perMonsterKillCount?.[entry.monsterId]??0)+1};if(counter.mapKillCount>=10000){counter.mapKillCount=0;counter.epoch++;}await repo.save(counter);}
   }
   async resolve(ctx:PartyContext,row:any,remove:(id:string,reason:string)=>Promise<void>,fled=false,checkpoint?:any){
     // Caller already locked every participant before claiming this shared result.
@@ -101,10 +101,14 @@ export class SharedBattleService {
     if(participants.some(a=>!ctx.characters.some(c=>c.id===a.id)))throw new Error('Incomplete participant lock set');
     const alive:string[]=participants.filter(a=>Number(result.actorsAfter[a.id]?.hp)>0).map(a=>a.id).sort();
     const win=!fled&&result.outcome==='win'&&alive.length>0;
+    // Monsters that got away pay nothing to anyone and count as no kill.
+    const escaped=new Set<string>(result.escapedActorIds??[]);
+    const killed=input.actors.filter((a:any)=>a.kind==='monster'&&!escaped.has(a.id));
+    const gotAway=input.actors.filter((a:any)=>escaped.has(a.id)).map((a:any)=>a.definitionId);
     const awards:Record<string,{xp:number;drops:any[]}> = Object.fromEntries(participants.map(a=>[a.id,{xp:0,drops:[]}]));
     if(win){
       let totalXp=0;
-      for(const monster of input.actors.filter((a:any)=>a.kind==='monster')){
+      for(const monster of killed){
         const frozen=input.rewardSnapshot ?? (!input.balanceRulesVersion ? legacyRewards : null);
         const definition=frozen?.monsters?.[monster.definitionId] ?? this.data.getMonsterById(monster.definitionId);totalXp+=Number(definition.xpReward??0);
         const rewardInput={monster:definition,mapId:locked.mapId,outcome:'win' as const,items:frozen?.items??this.data.getItems(),killIndex:Number(locked.result?.roster?.find(r=>monster.id.includes(r.characterId))?.killIndex??0),seed:`${locked.seed}:${monster.id}:drops`,characterLevel:Math.max(...participants.map(a=>a.snapshot.level)),globalItemDrops:frozen?.globalItemDrops??this.data.getGlobalItemDrops()?.drops??[]};
@@ -153,7 +157,7 @@ export class SharedBattleService {
       // Results and outbox reflect grants, not rolls discarded for capacity.
       awards[c.id].drops=grantedDrops;
       if(grantedDrops.length)await this.event(ctx.manager,c.id,'inventory:obtained',{items:grantedDrops.map((d:any)=>({itemId:d.itemId,quantity:Number(d.quantity??1)})),source:'party_battle'});
-      if(win&&alive.includes(c.id))for(const monster of input.actors.filter(a=>a.kind==='monster'))await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1));
+      if(win&&alive.includes(c.id))for(const monster of killed)await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1));
       if (c.hpCurrent <= 0) {
         const xpLoss = Shared.deathXpLoss(this.data.getXpToNextLevel(c.level), Number(c.xp));
         const respawnTownId = c.savedTownMapId ?? TOWN_MAP_ID;
@@ -170,11 +174,11 @@ export class SharedBattleService {
       }
       await ctx.manager.getRepository(Character).save(c);
       await ctx.manager.query('UPDATE shared_battle_participants SET result=$3 WHERE "battleId"=$1 AND "characterId"=$2',[locked.id,c.id,JSON.stringify({...awards[c.id],hp:c.hpCurrent,sp:c.spCurrent})]);
-      await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved'});
+      await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved',...(gotAway.length?{gotAway}:{})});
       await this.event(ctx.manager,c.id,'party:updated',{refresh:true});
       await this.event(ctx.manager,c.id,'battle:resolved',{hydrate:true,entryId:locked.id,startAt:locked.startAt,endAt:fled?new Date(ctx.now):locked.endAt,tickDurationMs:500,outcome:win?'win':'loss',xpGain:awards[c.id].xp,goldGain:0,drops:awards[c.id].drops,cancelled:fled,cancellationReason:fled?'flee':undefined});
     }
-    await this.advanceCounters(ctx,locked.result?.roster??[],locked.mapId);
+    await this.advanceCounters(ctx,locked.result?.roster??[],locked.mapId,escaped);
     await ctx.manager.query('DELETE FROM active_battle_participants WHERE "battleId"=$1',[locked.id]);
     await ctx.manager.query('UPDATE shared_battles SET state=$2,revision=revision+1,result=$3 WHERE id=$1',[locked.id,fled?'fled':'resolved',JSON.stringify({awards,checkpoint:fled?checkpoint:null,fledAt:fled?new Date(ctx.now).toISOString():null,roster:locked.result?.roster??[]})]);
     const at = fled ? ctx.now : new Date(locked.endAt).getTime();
@@ -258,7 +262,7 @@ export class SharedBattleService {
     const attempt=c.fleeAttemptIndex++;let success=true;
     for(const a of row.snapshot.actors.filter((a:any)=>a.team==='a')){
       const current=state.actorsAfter[a.id];if(current.hp<=0)continue;
-      for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&state.actorsAfter[e.id].hp>0&&state.actorsAfter[e.id].targetId===a.id)){
+      for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&state.actorsAfter[e.id].hp>0&&!state.actorsAfter[e.id].escaped&&state.actorsAfter[e.id].targetId===a.id)){
         // As solo: the slows each side carries at this moment of the fight count against its speed.
         const statuses=row.snapshot.definitions?.statuses;
         const chance=calculateFleeChancePercent(Number(a.snapshot.moveSpeed??0)-statusMovePenalty(current.statusEffects,statuses),Number(enemy.snapshot.moveSpeed??0)-statusMovePenalty(state.actorsAfter[enemy.id].statusEffects,statuses),Number(a.snapshot.luk??5));

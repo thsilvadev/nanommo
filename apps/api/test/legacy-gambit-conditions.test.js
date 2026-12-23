@@ -75,7 +75,7 @@ assert.ok(drink > 0, 'the normalized starter line consumes pot_hp_small');
 assert.ok(hunt.log.events[drink - 1].hpRemaining.character < hunter.maxHp * 0.3, 'it waits for HP under 30%');
 assert.ok(hunt.itemsConsumed.some((row) => row.itemId === 'pot_hp_small'));
 
-// The catalogue monsters cast again. The Ranger's line is flee, which stays disabled.
+// The catalogue monsters cast again. The Ranger's line is flee (monster-flee.test.js runs it).
 const attack = [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'attack' } }];
 const tank = { hp: 100000, maxHp: 100000, atk: 120, accuracy: 1000 };
 for (const [id, skillId, overrides] of [
@@ -88,8 +88,8 @@ for (const [id, skillId, overrides] of [
   assert.ok(cast, `${id} casts ${skillId}`);
 }
 const flee = monsters.mon_kwaiouaranger.gambit.find((line) => line.action.type === 'flee');
-assert.deepEqual(flee.condition, { type: 'self_hp', params: { comparator: 'lt', unit: 'percent', value: 10 } });
-assert.equal(flee.action.disabled, true);
+assert.deepEqual(flee.condition, { type: 'self_hp', params: { comparator: 'lt', unit: 'percent', value: 15 } });
+assert.ok(flee.action.prepareTicks > 0 && !flee.action.disabled);
 
 // Reads translate; the database keeps what the player saved.
 (async () => {

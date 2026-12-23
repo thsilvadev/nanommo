@@ -12,7 +12,7 @@ import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
 import { BOMB_PUSH_DIRECTIONS, bombPushTarget, TOURNAMENT_BOMB, TOURNAMENT_SUDDEN_DEATH_SECONDS, tournamentBombGapTicks } from './tournament-bombs';
-import { combineMovePenalties } from '../world-activity';
+import { calculateFleeChancePercent, combineMovePenalties, statusMovePenalty } from '../world-activity';
 
 const statusId=(s:any):string=>String(s.type??s.id??'');
 const hasStatus=(s:BattleActorState,id:string):boolean=>(s.statusEffects??[]).some(x=>statusId(x)===id);
@@ -72,7 +72,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const setTarget=(self:BattleActorState,target:BattleActorState)=>{if(self.targetId!==target.id){const previousTargetId=self.targetId;self.targetId=target.id;record(self,[target],'target',{type:'target',...(previousTargetId?{previousTargetId}:{})});}};
   // skillRules: a pending cast is cancelled (nothing spent — SP and cooldown are charged on resolution) when its caster is
   // stunned, silenced or moved by someone else; the caster's Gambit may start it again on its next free tick.
+  // The same three end an escape being prepared (only new encounters can have one).
   const interruptCast=(unit:BattleActorState,cause:'stun'|'silence'|'displaced')=>{
+    if(unit.fleeing&&unit.hp>0){unit.fleeing=null;record(unit,[unit],'flee_cancel',{type:'flee',cause});}
     if(!skillRules||!unit.pendingCast||unit.hp<=0)return;
     const skillId=String(actionParams(unit.pendingCast.action).skillId);unit.pendingCast=null;
     record(unit,[unit],'cast_interrupted',{type:'cast_interrupted',skillId,cause});
@@ -101,7 +103,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   const death=(self:BattleActorState)=>{
     if(self.hp>0)return;
-    self.pendingCast=null;self.movementIntent=false;
+    self.pendingCast=null;self.movementIntent=false;self.fleeing=null;
     record(self,[self],'ko',{type:'lifecycle',reason:'damage'});
     const choice=selectGroupGambit(actorById.get(self.id)!,self,units,'cast',definitions,()=>stream(self,'death-target').next(),elementalRules?1:0);
     const deathCondition=choice?.line.conditions?.some((condition:any)=>condition.id==='upon_death'||(condition.id==='self_has_status'&&String(condition.params?.status??condition.status??'').toLowerCase()==='ko'));
@@ -320,6 +322,19 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'approach'});
   };
   const inRange=(self:BattleActorState,target:BattleActorState,range:number)=>self.id===target.id||gridDistance(self.position,target.position)-1<=range;
+  const silenced=(unit:BattleActorState)=>hasStatus(unit,'silence')||hasStatus(unit,'silenced');
+  // Monsters with a `flee` Gambit line: one escape attempt per fight.
+  const escapers=new Set(actors.filter(a=>a.kind==='monster'&&activeGambitLines(a.gambits).some((line:any)=>(line.action?.id??line.action?.type)==='flee')).map(a=>a.id));
+  /** The same speed contest as a player's flight, against the fastest living opponent, slows of this moment included. */
+  const resolveFlee=(self:BattleActorState)=>{
+    self.fleeing=null;
+    const speed=(unit:BattleActorState)=>Math.max(0,Number(unit.moveSpeedBase??unit.moveSpeed??50)-statusMovePenalty(unit.statusEffects,definitions.statuses));
+    const chancePercent=calculateFleeChancePercent(speed(self),Math.max(0,...units.filter(u=>u.team!==self.team&&u.hp>0).map(speed)),5);
+    const success=stream(self,'flee').nextPercent()<chancePercent;
+    if(success){self.escaped=true;self.pendingCast=null;}
+    record(self,[self],success?'flee_success':'flee_fail',{type:'flee',chancePercent});
+  };
+  const escapedActorIds:string[]=[];
   const choose=(actor:BattleActor,self:BattleActorState,gauge:'attack'|'cast')=>selectGroupGambit(actor,self,units,gauge,definitions,()=>stream(self,`target:${gauge}`).next(),elementalRules?1:0);
   const anyActions=actors.some(a=>activeGambitLines(a.gambits).length>0);
   // Prove this narrow stalemate without applying a general duration limit: no
@@ -450,11 +465,17 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       self.movementIntent=false;
       // Standing still (in range, casting) earns at most the next step: no banked dash afterwards (it also voided slows).
       if(tick>0)self.movementGauge=(cappedMovement?Math.min(Number(self.movementGauge),200):Number(self.movementGauge))+Number(self.moveSpeed??self.moveSpeedBase??50);
+      // Preparing to escape: nothing else happens until it resolves or is cancelled.
+      if(self.fleeing){if(self.fleeing.resolvesAtTick<=tick)resolveFlee(self);self.attackGauge=0;continue;}
+      if(escapers.has(self.id)&&!self.fleeAttempted&&!self.pendingCast&&!silenced(self)) {
+        const line=selectGroupGambit(actor,self,units,'flee',definitions,()=>0,elementalRules?1:0);
+        if(line){const resolvesAtTick=tick+Number(actionParams(line.action).prepareTicks);self.fleeAttempted=true;self.fleeing={resolvesAtTick};self.attackGauge=0;self.castGauge=0;record(self,[self],'flee_start',{type:'flee',resolvesAtTick});continue;}
+      }
       if(self.pendingCast) {
         const pending=self.pendingCast;
         if(pending.resolvesAtTick<=tick){self.pendingCast=null;const original=states[pending.targetId];const skill=self.skillDefs?.[String(actionParams(pending.action).skillId)]??definitions.skills?.[String(actionParams(pending.action).skillId)];
           // Target identity is frozen at cast start; dead targets cause a deterministic fizzle.
-          if(original&&original.hp>0&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
+          if(original&&original.hp>0&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
           else record(self,original?[original]:[],'cast_fizzle',{type:'action',skillId:String(actionParams(pending.action).skillId)});
           if(self.kind==='monster'&&self.hp>0){const next=choose(actor,self,'cast');const nextSkillId=String(next? actionParams(next.action).skillId:'');const nextDef:CombatSkillDefinition=self.skillDefs?.[nextSkillId]??{};const duration=Math.max(0,Number(nextDef.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS));const range=Math.max(0,Number(nextDef.maxRange??(nextDef.ranged?7:1))-1);if(next?.action.id==='use_skill'&&nextSkillId===String(actionParams(pending.action).skillId)&&Number(nextDef.cooldownTicks??0)===0&&duration>0&&inRange(self,next.target,range)){self.pendingCast={action:JSON.parse(JSON.stringify(next.action)),targetId:next.target.id,resolvesAtTick:tick+duration,startedAtTick:tick,...(typeof next.line.id==='string'?{lineId:next.line.id}:{})};decided(self,next.line.id,()=>record(self,[next.target],'cast_start',{type:'cast',skillId:nextSkillId,resolvesAtTick:tick+duration}));}}
         }
@@ -483,6 +504,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.hp>0&&Number(self.castLockTicks??0)<=0&&immediateItems&&actor.kind!=='monster'){const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);decided(self,choice.line.id,()=>resolveItem(self,choice.action,choice.target));}}
       else if(self.hp>0&&Number(self.castLockTicks??0)<=0){self.castGauge++;if(self.castGauge>=BattleEngine.castGaugeThreshold(self.dex)){self.castGauge=0;const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);decided(self,choice.line.id,()=>resolveItem(self,choice.action,choice.target));}}}
     }
+    // Whoever got away leaves at the end of the tick: no more target, splash or victory count. `states` keeps it.
+    for(let i=units.length-1;i>=0;i--)if(units[i].escaped){const id=units[i].id;escapedActorIds.push(id);units.splice(i,1);actors.splice(actors.findIndex(a=>a.id===id),1);}
     for(const self of units) {
       if(self.hp>0&&(tick+Number(input.regenTickOffset??0))%20===19){const hp=self.hp,sp=self.sp;const food=(self.foodBuffs??[]).filter(buff=>buff.remainingTicks>1);self.hp=Math.min(self.maxHp,self.hp+self.hpRegenPerTenTicks+food.reduce((n,b)=>n+b.hpRegenPerTenTicks,0));self.sp=Math.min(self.maxSp,self.sp+self.spRegenPerTenTicks+food.reduce((n,b)=>n+b.spRegenPerTenTicks,0));if(self.hp!==hp||self.sp!==sp)record(self,[self],'regen',{type:'regen',hpGain:self.hp-hp,spGain:self.sp-sp});}
 for(const key of Object.keys(self.foodDigestRemainingTicksByItem!))self.foodDigestRemainingTicksByItem![key]=Math.max(0,self.foodDigestRemainingTicksByItem![key]-1);self.foodBuffs=(self.foodBuffs??[]).map(b=>({...b,remainingTicks:b.remainingTicks-1})).filter(b=>b.remainingTicks>0);self.foodBuffTicksRemaining=Math.max(0,Number(self.foodBuffTicksRemaining??0)-1);}
@@ -492,7 +515,7 @@ for(const key of Object.keys(self.foodDigestRemainingTicksByItem!))self.foodDige
     if(!living('a').length||!living('b').length){ended=true;termination=living('a').length?'victory':'defeat';break;}
   }
   if(!ended) {if(durationTicks>=maxTicks){ended=false;termination='limit';}else termination='checkpoint';}
-  return {version:2,outcome:ended&&termination==='victory'?'win':'loss',events,actorsAfter:states,durationTicks,ended,termination};
+  return {version:2,outcome:ended&&termination==='victory'?'win':'loss',events,actorsAfter:states,durationTicks,ended,termination,...(escapedActorIds.length?{escapedActorIds}:{})};
 }
 export function simulateBattleV2(input:BattleInputV2):BattleResultV2 {return execute(input);}
 export function replayBattleV2(input:BattleInputV2,throughTick:number):BattleResultV2 {

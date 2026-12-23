@@ -237,7 +237,8 @@ function outroScene(input: ArenaTimelineInput, walk: Walk, battle: ArenaBattle, 
       const running = catchingUp(walk, a.id, input.nowMs);
       return { ...a, column: walkColumnOf(walk, a.id, input.nowMs), row: lerp(a.row, cells[slot].row, ease(f)), facing: 1, headingRad: undefined, moving: 'walk', cast: null, anim: { base: running ? 'Sprint' : 'Walk' } };
     }
-    return { ...a, exit: f, cast: null };
+    // A monster running off keeps running instead of sinking with the fallen.
+    return def.team === 'b' && a.fleeing ? { ...a, cast: null } : { ...a, exit: f, cast: null };
   });
   frame.feedback = [];
   return { phase: 'outro', scroll: f, frame, fade: 0, hud: false, battleId: battle.id, origin: offset };

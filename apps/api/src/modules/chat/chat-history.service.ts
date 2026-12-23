@@ -107,6 +107,9 @@ export class IdleJournalService {
   fled(characterId: string, monsterName: string, key: string) {
     return this.record(characterId, `You managed to flee the battle against ${monsterName}`, key);
   }
+  gotAway(characterId: string, monsterName: string, key: string) {
+    return this.record(characterId, `${monsterName} got away.`, key);
+  }
   raidJoined(characterId: string, monsterName: string, raidMonsterName: string, key: string) {
     return this.record(characterId, `${/^[aeiou]/i.test(raidMonsterName) ? 'An' : 'A'} ${raidMonsterName} joins the ${monsterName}!`, key, 'error');
   }

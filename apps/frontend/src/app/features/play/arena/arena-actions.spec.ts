@@ -241,5 +241,21 @@ describe('flashColor', () => {
     expect(frame.feedback.map((f) => [f.targetId, f.text])).toEqual([['b', '30'], ['c', '28']]);
     expect(frame.actors.find((x) => x.id === 'c')!.anim.hit).toBeTruthy();
   });
-});
 
+  it('a monster preparing to escape shows the cast bar without a casting pose, then runs off the far side', () => {
+    const b = tiny([
+      { tick: 4, actorId: 'b', action: 'flee_start', targetIds: ['b'], payload: { type: 'flee', resolvesAtTick: 20 } },
+      { tick: 20, actorId: 'b', action: 'flee_success', targetIds: ['b'], payload: { type: 'flee', chancePercent: 35 } },
+    ]);
+    const preparing = actor(b, 'b', at(b, 10));
+    expect(preparing.cast).toEqual({ startedAtMs: at(b, 4), endsAtMs: at(b, 20), skillId: 'flee' });
+    expect(preparing.anim.cast).toBeUndefined();
+    expect(preparing.fleeing).toBeNull();
+    const gone = actor(b, 'b', at(b, 22));
+    expect(gone.cast).toBeNull();
+    expect(gone.fleeing).toEqual({ sinceMs: at(b, 20) });
+    expect(gone.anim.base).toBe('Sprint');
+    expect(gone.column).toBeGreaterThan(9);
+    expect(gone.deadAtMs).toBeNull();
+  });
+});

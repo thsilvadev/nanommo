@@ -1776,6 +1776,21 @@
         {
           "priority": 1,
           "condition": {
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 10
+            }
+          },
+          "action": {
+            "type": "flee",
+            "prepareTicks": 16
+          }
+        },
+        {
+          "priority": 2,
+          "condition": {
             "type": "foe_hp",
             "params": {
               "comparator": "lt",
@@ -1789,7 +1804,7 @@
           }
         },
         {
-          "priority": 2,
+          "priority": 3,
           "condition": {
             "type": "always"
           },
@@ -2368,13 +2383,12 @@
             "params": {
               "comparator": "lt",
               "unit": "percent",
-              "value": 10
+              "value": 15
             }
           },
           "action": {
             "type": "flee",
-            "disabled": true,
-            "note": "Future FLEE mechanic; currently not executable"
+            "prepareTicks": 16
           }
         },
         {

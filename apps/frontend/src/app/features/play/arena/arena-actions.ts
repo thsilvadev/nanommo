@@ -89,19 +89,22 @@ interface ActorActions { actions: Action[]; swings: Swing[] }
 /** `double`: a basic attack that landed two blows (Double Strike, `damageComponents` > 1, the VFX `double_strike` signal). */
 interface Action { startsAtMs: number; strikesAtMs: number; casts: boolean; strikes: boolean; skillId: string; attack: boolean; targetId: string | null; double?: boolean }
 
+/** The cast bar of a monster preparing to escape (not a skill: no casting pose). */
+export const FLEE_CAST_ID = 'flee';
+
 /** One actor's attacks and skills in time order: `cast_start` opens a cast resolved by its next use_skill (or cast_fizzle). */
 function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => number): Action[] {
   const out: Action[] = [];
   let open: { tick: number; skillId: string; resolvesAtTick: number | null } | null = null;
   for (const e of battle.events) {
     if (e.actorId !== id && e.action !== 'tournament_restart') continue;
-    if (e.action === 'cast_fizzle' || e.action === 'cast_interrupted' || e.action === 'ko' || e.action === 'tournament_restart') {
+    if (e.action === 'cast_fizzle' || e.action === 'cast_interrupted' || e.action === 'ko' || e.action === 'tournament_restart' || e.action === 'flee_cancel' || e.action === 'flee_fail' || e.action === 'flee_success') {
       if (open && open.tick < e.tick) out.push({ startsAtMs: timeOf(open.tick), strikesAtMs: timeOf(e.tick), casts: true, strikes: false, skillId: open.skillId, attack: false, targetId: null });
       open = null;
       continue;
     }
-    if (e.action === 'cast_start') {
-      open = { tick: e.tick, skillId: String(e.payload['skillId'] ?? ''), resolvesAtTick: Number.isFinite(Number(e.payload['resolvesAtTick'])) ? Number(e.payload['resolvesAtTick']) : null };
+    if (e.action === 'cast_start' || e.action === 'flee_start') {
+      open = { tick: e.tick, skillId: e.action === 'flee_start' ? FLEE_CAST_ID : String(e.payload['skillId'] ?? ''), resolvesAtTick: Number.isFinite(Number(e.payload['resolvesAtTick'])) ? Number(e.payload['resolvesAtTick']) : null };
       continue;
     }
     if (!STRIKES.has(e.action)) continue;
@@ -132,7 +135,7 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
   if (disabled !== undefined) {
     anim.oneShot = { clip: 'Stun', startedAtMs: disabled, speed: 1 };
     anim.freezeAtMs = disabled;
-  } else if (cast) {
+  } else if (cast && cast.skillId !== FLEE_CAST_ID) {
     anim.cast = { startedAtMs: cast.startedAtMs, endsAtMs: cast.endsAtMs };
   } else if (!pose.fleeing) {
     const swing = currentSwing(swings, nowMs, def.kind === 'monster' && def.attackStyle !== 'bow');
@@ -237,7 +240,7 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
       const status = String(p['statusId'] ?? '');
       const style = damageFeedbackStyle({ action: 'status_damage', status });
       out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament && !['burn','poison'].includes(status) ? 'white' : flashColor({ action: e.action, status }, own) });
-    } else if (e.action === 'cast_interrupted') {
+    } else if (e.action === 'cast_interrupted' || e.action === 'flee_cancel') {
       out.push({ key, targetId: e.actorId, atMs, text: 'Interrupted!', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && p['hit'] === false) {
       out.push({ key, targetId, atMs, text: 'Miss', style: 'miss', flash: null });

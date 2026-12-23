@@ -21,6 +21,7 @@ app-arena-scene .arena-hud-name { font: 700 11px/1.1 Arial, sans-serif; color: #
 app-arena-scene .arena-hud--foe .arena-hud-name { color: #ffd3c4; }
 app-arena-scene .arena-bar { display: block; height: 5px; background: rgba(12, 10, 16, 0.78); border: 1px solid rgba(0, 0, 0, 0.85); border-radius: 2px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 app-arena-scene .arena-bar i { display: block; height: 100%; transition: width 160ms linear; }
+app-arena-scene .arena-cast-label { font: 700 10px/1.1 Arial, sans-serif; color: #ffe9a8; text-align: center; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 app-arena-scene .arena-bar--hp i { background: linear-gradient(#7ee36e, #3fa13a); }
 app-arena-scene .arena-hud--foe .arena-bar--hp i { background: linear-gradient(#ff7a6a, #c9302a); }
 app-arena-scene .arena-bar--sp { height: 4px; }

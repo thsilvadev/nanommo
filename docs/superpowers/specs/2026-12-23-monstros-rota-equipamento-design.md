@@ -10,7 +10,7 @@
 - **Bandit (25), fuga:** com HP abaixo de **10%**, prepara a fuga por 4s, uma vez por luta. Stun, silence ou empurrão cancelam. No fim, vale a mesma conta de velocidade da sua fuga: ~35% de chance contra nível 27 com bota T2.
 - Se ele escapa, você não ganha nada dele (XP, item, quest). Aprovado.
 - **Kwaiouá Ranger (33):** mesma fuga, abaixo de **15%**.
-- Os 4s foram medidos com equipamento bom demais; meço de novo com o realista antes de fixar.
+- Os 4s foram medidos com equipamento bom demais. Medido de novo no nível 27 com T2 (2.000 a 3.000 lutas por arma): a preparação fica em **8s (16 ticks)**, a mesma para o Ranger. Em 16 ticks o Bandit morre durante a preparação em 69% das vezes com Dagger, 63% com Espada e 68% com Greatsword (meta 40 a 70%). Com 14 ou 15 ticks a Greatsword fica em 36%; com 8 ticks ninguém passa de 15%. Também: Bow 55%, Rod 43%, Staff 100%.
 - **Rootbound Brute (29):** `atacar`, depois `Rage`, com a regra que você descreveu. O Rage limpa o disarm e gasta quase todo o SP, então na prática é uma vez por luta.
 - **Flaming Treant (38), Flaming Pound: "lento, mas se te pega você não sai".** Quando acerta, dá Burn **e** um Slow forte (-70 de velocidade, contra -50 do Slow comum), os dois por 25s. A velocidade dele não muda (81).
   - **Chance: 30%** por golpe (hoje 20%). Ele chega em você e bate pela primeira vez entre 8s e 16s; em três golpes, pega 66% dos jogadores. Dá tempo de fugir se decidir cedo.

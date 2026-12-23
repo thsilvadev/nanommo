@@ -102,6 +102,12 @@ export function applyLevelXpResolution(
   return { xp, level, levelsGained };
 }
 
+/** A solo fight that ended with nothing killed: the history must not call it a kill. */
+function everyFoeEscaped(log: any): boolean {
+  const escaped: string[] = log?.header?.escaped ?? [];
+  return escaped.includes('monster') && (!log.header.raidMonsterId || escaped.includes('raid'));
+}
+
 @Injectable()
 export class BattleService {
   private readonly logger = new Logger(BattleService.name);
@@ -390,7 +396,7 @@ export class BattleService {
     const solo = rows.filter((battle) => !battle.cancelledAt && !battle.cancellationReason).map((battle) => {
       const monster = this.dataService.getMonsterById(battle.monsterId);
       const map = this.dataService.getMapById(battle.mapId);
-      return { id:battle.id, outcome:battle.outcome, monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
+      return { id:battle.id, outcome:battle.outcome, escaped:everyFoeEscaped(battle.log), monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
         monsterLevel:Number(monster?.level ?? 0), mapId:battle.mapId, mapName:map?.name ?? battle.mapId,
         startAt:battle.startAt, endAt:battle.endAt, tickDurationMs:Number(battle.tickDurationMs ?? BATTLE_TICK_DURATION_MS), xpGain:Number(battle.xpGain ?? 0), goldGain:Number(battle.goldGain ?? 0) };
     });
@@ -410,7 +416,7 @@ export class BattleService {
     if (battle.cancelledAt || battle.cancellationReason) return null;
     const monster = this.dataService.getMonsterById(battle.monsterId);
     const map = this.dataService.getMapById(battle.mapId);
-    return { id:battle.id, outcome:battle.outcome, monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
+    return { id:battle.id, outcome:battle.outcome, escaped:everyFoeEscaped(battle.log), monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
       monsterLevel:Number(monster?.level ?? 0), mapId:battle.mapId, mapName:map?.name ?? battle.mapId, startAt:battle.startAt,
       endAt:battle.endAt, tickDurationMs:Number(battle.tickDurationMs ?? BATTLE_TICK_DURATION_MS), xpGain:Number(battle.xpGain ?? 0), goldGain:Number(battle.goldGain ?? 0), drops:battle.drops ?? [],
       itemsConsumed:battle.itemsConsumed ?? [], hpAfter:battle.hpAfter, spAfter:battle.spAfter, seedUsed:battle.seedUsed, log:battle.log };
@@ -1128,10 +1134,12 @@ export class BattleService {
 
       // ---- Rewards: xp from xpReward, gold rolled from goldReward.min/max,
       //      drops from monsters.json chances (SPEC §11.5) - only on a win.
-      const rewardFor = (defeated: any, rewardSeed: string) => resolveRewards({
+      // A monster that got away pays nothing and counts as no kill; the encounter itself still happened.
+      const escaped: string[] = simulation.log?.header?.escaped ?? [];
+      const rewardFor = (defeated: any, rewardSeed: string, side: 'monster' | 'raid') => resolveRewards({
         monster: defeated,
         mapId,
-        outcome: simulation.outcome,
+        outcome: escaped.includes(side) ? 'loss' : simulation.outcome,
         items: this.dataService.getItems(),
         killIndex: projectedPerMonster[String(defeated.id)] ?? 0,
         seed: rewardSeed,
@@ -1139,17 +1147,17 @@ export class BattleService {
         globalItemDrops: this.dataService.getGlobalItemDrops()?.drops ?? [],
         dropWindow: { from: 0, to: equippedDropMultiplier(worldEquipmentRows.map((row: any) => row.definition), battleEndTime) },
       });
-      const rewards = rewardFor(monster, seed);
+      const rewards = rewardFor(monster, seed, 'monster');
       if (raidMonster) {
         // Both monsters of a raid pay; the encounter sequence below still advances once, for the main one.
-        const raidRewards = rewardFor(raidMonster, `${seed}:raid`);
+        const raidRewards = rewardFor(raidMonster, `${seed}:raid`, 'raid');
         rewards.xpGain += raidRewards.xpGain;
         rewards.goldGain += raidRewards.goldGain;
         rewards.drops = [...rewards.drops, ...raidRewards.drops];
       }
 
       projectedMapKillCount += 1;
-      projectedPerMonster[monsterId] = (projectedPerMonster[monsterId] ?? 0) + 1;
+      if (!escaped.includes('monster')) projectedPerMonster[monsterId] = (projectedPerMonster[monsterId] ?? 0) + 1;
 
       const battleDurationMs = Math.max(BATTLE_TICK_DURATION_MS, simulation.durationTicks * MS_PER_TICK);
       const battleEndAtMs = nextStartTime.getTime() + battleDurationMs;
@@ -1480,12 +1488,13 @@ export class BattleService {
       // Same gear and instant the battle's own drops were rolled with (it is frozen in the snapshot).
       const worn = (battle.startingSnapshot as any)?.worldEquipment ?? [];
       const dropMultiplier = equippedDropMultiplier(worn.map((row: any) => row.definition), battle.endAt.getTime());
-      await this.questService.recordBattleVictory(manager, character, battle, false, dropMultiplier);
+      const escaped: string[] = battle.log?.header?.escaped ?? [];
+      if (!escaped.includes('monster')) await this.questService.recordBattleVictory(manager, character, battle, false, dropMultiplier);
       const raidMonsterId = battle.log?.header?.raidMonsterId;
-      if (raidMonsterId) {
+      if (raidMonsterId && !escaped.includes('raid')) {
         await this.questService.recordBattleVictory(manager, character, { id: `${battle.id}:raid`, monsterId: String(raidMonsterId), mapId: battle.mapId, endAt: battle.endAt }, false, dropMultiplier);
       }
-      const killCounter = await this.incrementKillCounter(character.id, battle.mapId, battle.monsterId, manager);
+      const killCounter = await this.incrementKillCounter(character.id, battle.mapId, battle.monsterId, manager, !escaped.includes('monster'));
       const previousMapId = character.currentMapId;
       const requestedDestinationId = character.pendingMapTransition?.destinationMapId;
       const requestedDestination = requestedDestinationId ? this.dataService.getMapById(requestedDestinationId) : null;
@@ -1966,6 +1975,11 @@ export class BattleService {
     return rollRaidMonsterId(entry?.raid?.candidates, seed);
   }
 
+  /** System feed line of a monster that got away from a party battle, once per key. */
+  async announceEscape(characterId: string, monsterId: string, key: string): Promise<void> {
+    await this.idleJournal.gotAway(characterId, String(this.dataService.getMonsterById(monsterId)?.name ?? monsterId), key);
+  }
+
   /** System feed line of a raid, once per key. */
   async announceRaid(characterId: string, monsterId: string, raidMonsterId: string, key: string): Promise<void> {
     const name = (id: string) => String(this.dataService.getMonsterById(id)?.name ?? id);
@@ -1992,6 +2006,10 @@ export class BattleService {
     const [monsterName, raidMonsterName] = this.foeNames(battle);
     const events = (Array.isArray(battle.log?.events) ? battle.log.events : []).slice().sort((a: any, b: any) => Number(a.tick ?? 0) - Number(b.tick ?? 0));
     for (const event of events) {
+      if (event?.action === 'flee_success') {
+        const raid = event.actor === 'raid';
+        await this.idleJournal.gotAway(characterId, (raid && raidMonsterName) || monsterName, `battle-escape:${battle.id}:${raid ? 'raid' : 'monster'}`);
+      }
       const itemId = String(event?.itemId ?? '');
       if (!itemId) continue;
       if (event.action === 'use_item') {
@@ -2386,6 +2404,8 @@ export class BattleService {
     mapId: string,
     monsterId: string,
     manager?: EntityManager,
+    /** False when the monster got away: the encounter sequence advances, its kill count does not. */
+    killed = true,
   ): Promise<{ mapKillCount: number; perMonsterCount: number; epoch: number }> {
     const repo = manager?.getRepository(MapKillCounter) ?? this.mapKillCounterRepo;
     const counter = await this.getOrCreateKillCounter(characterId, mapId, manager);
@@ -2393,7 +2413,7 @@ export class BattleService {
     counter.mapKillCount = Number(counter.mapKillCount ?? 0) + 1;
 
     const perMonster = { ...(counter.perMonsterKillCount ?? {}) };
-    perMonster[monsterId] = Number(perMonster[monsterId] ?? 0) + 1;
+    if (killed) perMonster[monsterId] = Number(perMonster[monsterId] ?? 0) + 1;
     counter.perMonsterKillCount = perMonster;
 
     if (counter.mapKillCount >= EPOCH_ROLLOVER_AT) {

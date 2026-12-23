@@ -15,7 +15,7 @@ export function actorDistance(self:BattleActorState,target:BattleActorState,stat
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
 /** All conditions constrain one candidate; selector conditions order the surviving set. */
-export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType,definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1):TargetedGambitChoice|null {
+export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1):TargetedGambitChoice|null {
   const lines=GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits)).lines;
   let rangedForChoice=false;let field:Map<string,number>|undefined;const distanceCache=new Map<string,number>();
   const candidateDistance=(target:BattleActorState):number=>{
@@ -30,15 +30,17 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     distanceCache.set(target.id,distance);return distance;
   };
   for(const line of [...lines].sort((a,b)=>(a.priority??999)-(b.priority??999))) {
-    const action:GroupGambitAction=line.action;if(gauge==='attack'?action.id!=='attack':!['use_skill','use_item'].includes(action.id??''))continue;
-    const params=actionParams(action);const skill=self.skillDefs?.[String(params.skillId)]??definitions.skills?.[String(params.skillId)];const item=definitions.items?.[String(params.itemId)];
+    const action:GroupGambitAction=line.action;if(gauge==='flee'?action.id!=='flee':gauge==='attack'?action.id!=='attack':!['use_skill','use_item'].includes(action.id??''))continue;
+    const params=actionParams(action);
+    // Battles frozen with the old placeholder line (disabled, no preparation) never flee.
+    if(gauge==='flee'&&(!(Number(params.prepareTicks)>0)||(action as GroupGambitAction&{disabled?:boolean}).disabled))continue;const skill=self.skillDefs?.[String(params.skillId)]??definitions.skills?.[String(params.skillId)];const item=definitions.items?.[String(params.itemId)];
     rangedForChoice=action.id==='use_skill'?skill?.ranged===true:self.combatStyle==='ranged'||self.basicAttackDamageType==='ranged'||Number(self.basicAttackRange??0)>0;
     const conditions=line.conditions??[];
     const hasAllyCondition=conditions.some((condition:any)=>String(condition.id??'').startsWith('ally_'));
     // use_item: an explicit target (self/ally/foe) follows the shared rules; lines saved before it keep the legacy choice.
     const explicitItemTarget=action.id==='use_item'&&GAMBIT_ITEM_TARGETS.includes(params.target as GambitItemTarget)?params.target as GambitItemTarget:null;
     if(action.id==='use_item'&&params.target!==undefined&&(!explicitItemTarget||itemTargetError(explicitItemTarget,conditions[0],item)))continue;
-    const actionScope=action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?conditionScopeOf(String(conditions[0]?.id??'')):skill?.target??(hasAllyCondition?'ally':'self');
+    const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?conditionScopeOf(String(conditions[0]?.id??'')):skill?.target??(hasAllyCondition?'ally':'self');
     const revive=item?.effect?.type==='revive_ally'||item?.effect?.type==='revive_half'||item?.effect?.type==='revive_full_cleanse';
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>revive?s.hp<=0:s.hp>0);
     if(action.id==='use_item'&&revive&&self.hp<=0&&item?.effect?.type!=='revive_full_cleanse')continue;

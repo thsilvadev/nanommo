@@ -53,7 +53,7 @@ interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number;
 
 /** One actor's recorded state after an event: everything a pose needs, computed once per battle. */
 interface StatePoint { t: number; hp: number; sp: number; effects: ArenaEffect[]; deadAtMs: number | null }
-interface ActorIndex { firstDeath: number | null; steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
+interface ActorIndex { /** A monster that got away: from when. */ escapedAtMs: number | null; firstDeath: number | null; steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
 interface BattleIndex { actors: Map<string, ActorIndex> }
 const indices = new WeakMap<ArenaBattle, BattleIndex>();
 
@@ -63,12 +63,13 @@ function indexOf(battle: ArenaBattle): BattleIndex {
   if (index) return index;
   const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
   index = { actors: new Map() };
-  for (const def of battle.actors) index.actors.set(def.id, { firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
+  for (const def of battle.actors) index.actors.set(def.id, { escapedAtMs: null, firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
   const running = new Map(battle.actors.map((def) => [def.id, { effects: [] as ArenaEffect[], dead: null as number | null }]));
   for (const e of battle.events) {
     const t = timeOf(e.tick);
     if (e.action === 'target' && e.targetIds[0] && e.targetIds[0] !== e.actorId) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0] });
     if (ACTS.has(e.action)) index.actors.get(e.actorId)?.acts.push(t);
+    if (e.action === 'flee_success') { const runner = index.actors.get(e.actorId); if (runner) runner.escapedAtMs = t; }
     if (!e.actorStates) continue;
     for (const [id, state] of Object.entries(e.actorStates)) {
       const actor = index.actors.get(id), run = running.get(id);
@@ -172,6 +173,15 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
       row = atFlee.row;
       facing = -1; headingRad = -Math.PI / 2; moving = null;
       fleeing = { sinceMs: battle.flee.atMs };
+    }
+    // A monster that got away runs off the far side, the way a fleeing party leaves by the near one.
+    if (actor.escapedAtMs !== null && nowMs >= actor.escapedAtMs) {
+      const away = def.team === 'b' ? 1 : -1;
+      const from = placeAt(actor.steps, def.start, actor.escapedAtMs, true);
+      column = from.column + away * ((nowMs - actor.escapedAtMs) / 1000) * ARENA_FLEE_SPEED_CELLS_PER_S;
+      row = from.row;
+      facing = away; headingRad = away * Math.PI / 2; moving = null;
+      fleeing = { sinceMs: actor.escapedAtMs };
     }
     return { id: def.id, column, row, facing, headingRad, moving, hp, sp, statuses, statusSinceMs, effects, deadAtMs, fleeing };
   });

@@ -19,6 +19,7 @@ import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } fro
 import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './arena-runtime';
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
 import { arenaLook } from './arena-battle';
+import { FLEE_CAST_ID } from './arena-actions';
 import { placeNumber, NUMBER_HOLD_MS, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
@@ -437,7 +438,8 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
         hud.setIdentity(displayName, emblem ?? null);
         hud.update(anchor.x, anchor.y,
           maxHp > 0 ? a.hp / maxHp : 0, maxSp > 0 ? a.sp / maxSp : null,
-          a.cast ? (now - a.cast.startedAtMs) / Math.max(1, a.cast.endsAtMs - a.cast.startedAtMs) : null);
+          a.cast ? (now - a.cast.startedAtMs) / Math.max(1, a.cast.endsAtMs - a.cast.startedAtMs) : null,
+          a.cast?.skillId === FLEE_CAST_ID ? this.locale.t('Fleeing') : '');
       }
     }
     for (const [id, view] of this.hudViews) if (!seen.has(id)) { view.root.remove(); this.hudViews.delete(id); }
@@ -547,6 +549,7 @@ class HudView {
   private readonly hp: HTMLElement;
   private readonly sp: HTMLElement;
   private readonly cast: HTMLElement;
+  private readonly castLabel = document.createElement('span');
   private last = '';
   constructor(name: string, team: 'a' | 'b') {
     this.root.className = `arena-hud${team === 'b' ? ' arena-hud--foe' : ''}`;
@@ -555,6 +558,7 @@ class HudView {
     const bar = (kind: string) => { const outer = document.createElement('span'); outer.className = `arena-bar arena-bar--${kind}`; const inner = document.createElement('i'); outer.appendChild(inner); this.root.appendChild(outer); return inner; };
     this.root.appendChild(label);
     this.hp = bar('hp'); this.sp = bar('sp'); this.cast = bar('cast');
+    this.castLabel.className = 'arena-cast-label'; this.root.appendChild(this.castLabel);
   }
   setIdentity(name: string, emblem: string | null): void {
     const identity = `${name}|${emblem ?? ''}`; if (identity === this.identity) return; this.identity = identity;
@@ -565,9 +569,10 @@ class HudView {
     text.textContent = name;
     this.label.appendChild(text);
   }
-  update(x: number, y: number, hp: number, sp: number | null, cast: number | null): void {
+  /** `castName`: what the cast bar is for, when it needs saying ('' hides it). */
+  update(x: number, y: number, hp: number, sp: number | null, cast: number | null, castName = ''): void {
     const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 1000) / 10}%`;
-    const key = `${Math.round(x)}|${Math.round(y)}|${pct(hp)}|${sp === null ? '-' : pct(sp)}|${cast === null ? '-' : pct(cast)}`;
+    const key = `${Math.round(x)}|${Math.round(y)}|${pct(hp)}|${sp === null ? '-' : pct(sp)}|${cast === null ? '-' : pct(cast)}|${castName}`;
     if (key === this.last) return;
     this.last = key;
     this.root.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
@@ -576,5 +581,7 @@ class HudView {
     if (sp !== null) this.sp.style.width = pct(sp);
     (this.cast.parentElement as HTMLElement).style.display = cast === null ? 'none' : '';
     if (cast !== null) this.cast.style.width = pct(cast);
+    this.castLabel.textContent = castName;
+    this.castLabel.style.display = castName ? '' : 'none';
   }
 }

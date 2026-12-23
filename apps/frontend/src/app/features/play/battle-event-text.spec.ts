@@ -43,3 +43,12 @@ describe('party battle log tones', () => {
     expect(battleEventTone({ action: 'attack', actor: 'character', target: 'monster', damage: 5 })).toBe('outgoing');
   });
 });
+
+describe('monster escape lines', () => {
+  const text = (action: string, locale?: string) => battleEventText({ action }, 'Bandit', 'Bandit', (id) => id, locale);
+  it('says who got away, in the player\'s language, and never that it fell', () => {
+    expect(text('flee_success')).toBe('Bandit got away.');
+    expect(text('flee_success', 'pt-BR')).toBe('Bandit escapou.');
+    expect(text('flee_cancel', 'pt-BR')).toBe('A fuga de Bandit foi interrompida.');
+  });
+});

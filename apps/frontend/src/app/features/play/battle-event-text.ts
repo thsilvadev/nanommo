@@ -1,11 +1,15 @@
 /** One readable vocabulary for live solo, shared and historical battle logs. */
-export function battleEventText(event: any, actor: string, target: string, name: (id: string, kind: string) => string): string {
+export function battleEventText(event: any, actor: string, target: string, name: (id: string, kind: string) => string, locale?: string): string {
   const e = { ...event, ...(event.payload ?? {}) };
   const skill = (e.skillId ? name(String(e.skillId), 'skill') : 'a skill') + (e.skillRank !== undefined ? ` lv ${e.skillRank}` : '');
   const statusId = e.statusId ?? e.status ?? e.statusApplied;
   const status = statusId ? name(String(statusId), 'status') : 'an effect';
   switch (e.action) {
     case 'target': case 'target_changed': return `${actor} targets ${target}.`;
+    case 'flee_start': return locale === 'pt-BR' ? `${actor} está tentando fugir.` : `${actor} is trying to get away.`;
+    case 'flee_cancel': return locale === 'pt-BR' ? `A fuga de ${actor} foi interrompida.` : `${actor}'s escape was stopped.`;
+    case 'flee_fail': return locale === 'pt-BR' ? `${actor} não conseguiu fugir.` : `${actor} failed to get away.`;
+    case 'flee_success': return locale === 'pt-BR' ? `${actor} escapou.` : `${actor} got away.`;
     case 'cast_start': return `${actor} begins casting ${skill}.`;
     case 'cast_cancel': case 'cast_cancelled': return `${actor}'s ${skill} was interrupted.`;
     case 'status_apply': case 'status_applied': case 'status_refreshed': case 'status_stack_applied': return `${actor} applies ${status} to ${target}.`;
@@ -53,7 +57,7 @@ export function battleEventTone(event: any): string {
   if (['regen', 'sp_regen', 'revive'].includes(e.action) || Number(e.healAmount) > 0 && !Number(e.damage)) return 'healing';
   if (['attack', 'use_skill', 'splash', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return foe ? 'incoming' : 'outgoing'; // my blows and my allies' (party) are outgoing
   if (String(e.action).startsWith('status')) return 'status';
-  if (['cast_start', 'use_skill', 'use_item'].includes(e.action)) return 'skill';
+  if (['cast_start', 'use_skill', 'use_item'].includes(e.action) || String(e.action).startsWith('flee')) return 'skill';
   return 'muted';
 }
 export function visibleBattleEvent(event: any): boolean {

@@ -6,7 +6,7 @@ export type TeamId = 'a' | 'b';
 export type BattleActorKind = 'character' | 'monster' | 'pet';
 export interface GridPosition { row: number; column: number }
 export interface GroupGambitCondition { id?: string; type?: string; params?: Record<string, string | number>; [key: string]: string | number | Record<string, string | number> | undefined }
-export interface GroupGambitAction { id?: string; type?: string; params?: Record<string, string | number>; skillId?: string; skillRank?: number; itemId?: string }
+export interface GroupGambitAction { id?: string; type?: string; params?: Record<string, string | number>; skillId?: string; skillRank?: number; itemId?: string; /** Monster `flee` action: ticks between deciding and leaving. */ prepareTicks?: number }
 export interface GroupGambitLine { id?: string; priority?: number; conditions?: GroupGambitCondition[]; condition?: GroupGambitCondition; action: GroupGambitAction }
 export type GroupGambitPage = { lines: GroupGambitLine[] } | GroupGambitLine[] | null;
 /** Catalog effects are data only; no executable callbacks can enter a snapshot. */
@@ -63,6 +63,8 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   inventory: Record<string, number>; targetId?: ActorId;
   attackGauge: number; attackPreparationStartsAtTick?: number; castGauge: number; movementGauge: number; pendingCast: PendingCastV2 | null;
   itemsConsumed: Array<{ itemId: string; quantity: number }>;
+  /** Escape being prepared (monsters with a `flee` line). */
+  fleeing?: { resolvesAtTick: number } | null; fleeAttempted?: boolean; escaped?: boolean;
 }
 export type ActorEventPayload =
   | { type:'target'; previousTargetId?: ActorId }
@@ -71,11 +73,13 @@ export type ActorEventPayload =
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }
   | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
+  /** flee_start (resolvesAtTick), flee_cancel (cause), flee_fail / flee_success (chancePercent). */
+  | { type:'flee'; resolvesAtTick?:number; cause?:'stun'|'silence'|'displaced'; chancePercent?:number }
   | { type:'regen'; hpGain:number; spGain:number }
   | { type:'lifecycle'; reason:'damage'|'status'|'revive'|'stalemate' };
 export interface BattleActorProjection { hp:number; sp:number; position:GridPosition; statusEffects:NonNullable<CombatantSnapshot['statusEffects']>; targetId?:ActorId }
 export interface ActorEvent { actorStates?:Record<ActorId,BattleActorProjection>; tick: number; actorId: ActorId; targetIds: ActorId[]; action: string; payload: ActorEventPayload }
-export interface BattleResultV2 { version:2; outcome:'win'|'loss'; events:ActorEvent[]; actorsAfter:Record<ActorId,BattleActorState>; durationTicks:number; ended:boolean; termination:'victory'|'defeat'|'stalemate'|'checkpoint'|'limit' }
+export interface BattleResultV2 { version:2; outcome:'win'|'loss'; events:ActorEvent[]; actorsAfter:Record<ActorId,BattleActorState>; durationTicks:number; ended:boolean; termination:'victory'|'defeat'|'stalemate'|'checkpoint'|'limit'; /** Monsters that got away: they pay nothing. */ escapedActorIds?:string[] }
 export type PendingActionStatus = 'pending'|'applied'|'failed'|'cancelled';
 export interface PendingActionDto { id:string; kind:string; status:PendingActionStatus; message?:string }
 export interface PartyDto { id:string; kind:'manual'|'auto'; leaderCharacterId:string; mapId:string; revision:number; members:Array<{characterId:string;name:string;orderIndex:number;pendingLeave:boolean}> }

@@ -108,7 +108,11 @@ export function calculateMasteryXpAwards(log: any, policy: MasteryXpPolicy): Mas
   };
   // A raid's second monster is labelled 'raid' in solo logs; both are foes.
   const isFoe = (side: unknown) => side === 'monster' || side === 'raid';
+  // A monster that got away teaches nothing; if all of them did, the whole fight pays nothing.
+  const escaped: unknown[] = log?.header?.escaped ?? [];
+  if (escaped.includes('monster') && (!log.header.raidMonsterId || escaped.includes('raid'))) return awards;
   for (const event of log?.events ?? []) {
+    if (escaped.includes(event.actor) || escaped.includes(event.target)) continue;
     const successfulBasicAttack = event.action === 'attack' && isFoe(event.target) && event.hit === true;
     // The simulator records an active skill event only after its SP/cooldown and
     // execution checks have succeeded. Active skills can target self (heals/buffs)
@@ -135,13 +139,16 @@ export function calculateMasteryXpAwards(log: any, policy: MasteryXpPolicy): Mas
 /** Reuse the established per-character policy with actor-identified V2 events. */
 export function calculateGroupMasteryXpAwards(
   input: import('../types/group-battle').BattleInputV2,
-  result: Pick<import('../types/group-battle').BattleResultV2,'events'>,
+  result: Pick<import('../types/group-battle').BattleResultV2,'events'|'escapedActorIds'>,
   policy: MasteryXpPolicy,
 ): Record<string, MasteryXpAward> {
   const teams=new Map(input.actors.map(actor=>[actor.id,actor.team]));
+  const escaped=new Set(result.escapedActorIds??[]);
+  const nothingKilled=escaped.size>0&&input.actors.filter(actor=>actor.kind==='monster').every(actor=>escaped.has(actor.id));
   return Object.fromEntries(input.actors.filter(actor=>actor.kind==='character').map(actor=>{
     const events=result.events.flatMap(event=>{
       if(event.payload.type!=='action'||!['attack','use_skill'].includes(event.action))return [];
+      if(nothingKilled||escaped.has(event.actorId)||event.targetIds.some(id=>escaped.has(id)))return [];
       if(event.actorId===actor.id)return [{actor:'character',target:event.targetIds.some(id=>teams.get(id)!==actor.team)?'monster':'character',action:event.action,hit:event.payload.hit}];
       if(event.targetIds.includes(actor.id)&&teams.get(event.actorId)!==actor.team)return [{actor:'monster',target:'character',action:event.action,hit:event.payload.hit}];
       return [];

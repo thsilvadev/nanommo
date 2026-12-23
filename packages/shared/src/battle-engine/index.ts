@@ -255,6 +255,8 @@ export class GambitEvaluator {
         return true;
       }
 
+      case 'flee':
+        return self.hp > 0;
 
       default:
         return false;

@@ -1501,7 +1501,7 @@ export class GrindInfo {
     const entry: any = this.battle.active();
     const names = { character: player, monster: this.monster(entry?.monsterId ?? '')?.name ?? 'Monster', raid: entry && this.raider(entry)?.name };
     return battleEventText(e, battleSideName(e.actor, names), battleSideName(e.target, names),
-      (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')));
+      (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')), this.locale.locale());
   }
   /** Second monster of a raid with its HP at this tick, or null when the main one fights alone. */
   raider(entry: any) {
