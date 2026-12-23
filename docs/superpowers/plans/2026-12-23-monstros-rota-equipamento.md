@@ -82,6 +82,8 @@
 
 ### Task 4: Reactions as data: Mudcrawler, Giant Spider, Venom Viper
 
+> Note 2026-12-23: by the same decision that made the Sand Scorpion's poison deadly (55 per hit), Greater Poison's damage per tick is not fixed at 30. Set it by measuring, so that the untreated poison is about the whole HP of a low-VIT character of the Viper's level and the shop Antidote clearly pays there. Its poison goes through the shared poison payload helper (`poisonPayload` in `group-simulator.ts`), so the hit on the expiry tick lands (6 hits).
+
 **Files:**
 - Modify: `group-simulator.ts` (`resolveAttack`, `resolveSkill`), `types/group-battle.ts`, `skill_trees.json` (`monsterSkills`), `monsters.json`, `status_effects.json`, `vfx-recipes.ts`, `game-audio.service.ts`
 - Test: create `apps/api/test/monster-reactions.test.js`; update `persistent-status-effects.test.js`

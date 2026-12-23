@@ -69,7 +69,7 @@ const poisoned = (events, actorId = 'c') => events.some((e) => e.action === 'sta
 const has = (statuses, id) => statuses.some((status) => status.type === id);
 
 // In battle: one drink cures, wards, and uses the tonic timer only.
-const poison = { type: 'poison', appliedAtTick: 0, expiresAtTick: 60, nextDamageAtTick: 10, damageIntervalTicks: 10, damagePerTick: 13, damageType: 'magic', hitsOnExpiry: true };
+const poison = { type: 'poison', appliedAtTick: 0, expiresAtTick: 60, nextDamageAtTick: 10, damageIntervalTicks: 10, damagePerTick: 55, damageType: 'magic', hitsOnExpiry: true };
 const onPoison = { lines: [{ priority: 1, conditions: [{ id: 'self_has_status', params: { status: 'poison' } }], action: { id: 'use_item', params: { itemId: 'antidote' } } }] };
 const dummy = { id: 'dummy', name: 'dummy', level: 1, hp: 1000, atk: 1, def: 0, moveSpd: 0, moveSpeedBase: 0, atkSpeedTicks: 10, gambit: [] };
 const first = simulateBattleV2Solo(hero({ statusEffects: [poison] }), dummy, onPoison, 'drink', options({ inventory: { antidote: 2 }, stopAfterTick: 8 }));

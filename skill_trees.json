@@ -621,7 +621,7 @@
           "saveButtLuck": true,
           "durationTicks": 60,
           "tickInterval": 10,
-          "damagePerTick": 13,
+          "damagePerTick": 55,
           "damageType": "magic"
         }
       ],
@@ -632,12 +632,12 @@
         "saveButtLuck": true,
         "durationTicks": 60,
         "damageIntervalTicks": 10,
-        "damagePerTick": 13
+        "damagePerTick": 55
       },
       "damageType": "magical",
       "element": "neutral",
-      "description": "Stings for magic damage with a 50% chance to poison: 13 magic damage every 5 seconds for 30 seconds.",
-      "descriptionPt": "Dá uma ferroada de dano mágico, com 50% de chance de envenenar: 13 de dano mágico a cada 5 segundos, por 30 segundos."
+      "description": "Stings for magic damage with a 50% chance to poison: 55 magic damage every 5 seconds for 30 seconds.",
+      "descriptionPt": "Dá uma ferroada de dano mágico, com 50% de chance de envenenar: 55 de dano mágico a cada 5 segundos, por 30 segundos."
     },
     {
       "id": "monster_skill_prowess",

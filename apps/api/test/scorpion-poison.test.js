@@ -43,11 +43,11 @@ const sting = 'monster_skill_scorpion_sting';
 const plain = firstPoison('mon_sandscorpion');
 assert.equal(plain.expired - plain.applied, 60, 'lasts 30 s');
 assert.deepEqual(plain.ticks.map((e) => e.tick - plain.applied), [10, 20, 30, 40, 50, 60], 'one hit every 5 s');
-assert.deepEqual(plain.ticks.map((e) => e.payload.damage), [13, 13, 13, 13, 13, 13]);
-assert.equal(plain.ticks.reduce((sum, e) => sum + e.payload.damage, 0), 78);
+assert.deepEqual(plain.ticks.map((e) => e.payload.damage), [55, 55, 55, 55, 55, 55]);
+assert.equal(plain.ticks.reduce((sum, e) => sum + e.payload.damage, 0), 330);
 
 const warded = firstPoison('mon_sandscorpion', { mdefPercent: 50 });
-assert.ok(warded.ticks.length && warded.ticks.every((e) => e.payload.damage === 6), 'magic defence halves each hit');
+assert.ok(warded.ticks.length && warded.ticks.every((e) => e.payload.damage === 27), 'magic defence halves each hit');
 
 const viper = firstPoison('mon_venomviper');
 assert.deepEqual(viper.ticks.map((e) => [e.tick - viper.applied, e.payload.damage]), [[10, 30], [20, 30], [30, 30], [40, 30]], 'Venom Viper keeps floor(MATK x 0.5) and its four hits');
@@ -61,11 +61,11 @@ const dummy = { id: 'dummy', name: 'dummy', level: 1, hp: 1000, atk: 1, def: 0, 
 const carried = (statusEffects, hp = 1000) => simulateBattleV2Solo(
   target({ statusEffects, hp }), dummy, { lines: [] }, 'carried', { statusEffectDefs, stopAfterTick: 100 },
 );
-const poison = { type: 'poison', appliedAtTick: 0, expiresAtTick: 60, nextDamageAtTick: 10, damageIntervalTicks: 10, damagePerTick: 13, damageType: 'magic', hitsOnExpiry: true };
+const poison = { type: 'poison', appliedAtTick: 0, expiresAtTick: 60, nextDamageAtTick: 10, damageIntervalTicks: 10, damagePerTick: 55, damageType: 'magic', hitsOnExpiry: true };
 const hits = (result) => result.v2Result.events.filter((e) => e.action === 'status_tick').map((e) => e.tick);
 
 // A kill by the last hit follows the usual poison death, then the poison ends.
-const lethal = carried([poison], 70); // 1 HP of regen every 20 ticks: only the sixth hit kills
+const lethal = carried([poison], 300); // 1 HP of regen every 20 ticks: only the sixth hit kills
 assert.deepEqual(lethal.v2Result.events.filter((e) => e.tick === 60).map((e) => e.action), ['status_tick', 'ko', 'status_expire']);
 assert.equal(lethal.outcome, 'loss');
 assert.equal(lethal.hpAfter, 0);

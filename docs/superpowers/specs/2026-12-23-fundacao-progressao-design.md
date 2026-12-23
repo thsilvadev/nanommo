@@ -49,7 +49,8 @@ Só os níveis 1 a 14 mudam em `char_xp_curve.json`. Do 15 em diante, nada.
 - Hoje o AutoFeed não tem trava, então personagens antigos podem estar com ele ligado sem nunca ter cozinhado. Para esses, ele continua ligado; a trava vale para quem for ligar daqui em diante. [C]
 
 ### 5. Veneno e antídoto
-- **Veneno do Sand Scorpion: 13 de dano a cada 5s, por 30s (78 no total), valor absoluto** [T]. Equivale a ~25% do HP de um personagem de nível 14 com pouca VIT (313 de HP); quem investe em VIT (547) sente ~14%. Defesa mágica reduz, como hoje.
+- **Veneno do Sand Scorpion: 55 de dano a cada 5s, por 30s (330 no total), valor absoluto** [T]. Passa do HP inteiro de um personagem de nível 14 com pouca VIT (313 de HP); quem investe em VIT (547) sente ~60%. Defesa mágica reduz, como hoje.
+  - Nota de 2026-12-23, decisão do Thiago em 23/12/2026: antídoto continua 60g e 3 min; veneno forte o bastante para o antídoto ser praticamente obrigatório perto do nível do monstro; medido: sem tratar, o veneno tira mais que os 313 de HP de um nível 14 com pouca VIT; o da loja poupa de ~710 a ~1.070 g/h líquidos na rota nova (dano 13: perdia de 111 a 212).
 - O dano e a duração vêm de campos novos no efeito da skill; sem eles vale a fórmula antiga, então batalhas já geradas não mudam.
 - **O Sand Scorpion é quem ensina o antídoto** [T]: usa um Poison Sting próprio quando o alvo não está envenenado (50% de chance, cooldown de 10s). No simulador, envenena 5 das 6 armas mais de 100 vezes por hora; o cajado, só ~10, porque mata antes do contato.
 - **Venom Viper** volta a usar o Poison Sting que já tem, sem outra mudança aqui. O Greater Poison é da etapa de monstros.

@@ -126,6 +126,9 @@ assert.equal(monster('mon_mutantbee').isAggressive, false);
 - [ ] **Step 2: Run it** → FAIL
 - [ ] **Step 3: Engine.** Poison payload uses `Number(e.damagePerTick ?? Math.floor(self.matk * 0.5))`. Only the V2 simulator needs it.
 - [ ] **Step 4: Data.** "Scorpion Sting": active, foe, `spCost` 20, `cooldownTicks` 20, `damageType` magical, neutral, effect `{ type: 'apply_status', applyStatus: 'poison', statusChance: 0.5, saveButtLuck: true, durationTicks: 60, damageIntervalTicks: 10, damagePerTick: 13 }`, with `effects` mirroring it and descriptions in both languages. Scorpion gambit: `foe_missing_status poison → sting`, then `always → attack`.
+
+> Updated 2026-12-23: by the user's decision the poison deals 55 per hit (330 in total, 27 per hit at 50% MDEF), not 13 / 78 / 6.
+
 - [ ] **Step 5: Visual.** Recipe equal to `monster_skill_poison_sting`; sound follows by the skill id check in `game-audio.service.ts` (extend it to this id).
 - [ ] **Step 6:** Sync, BUILD; run this test, `persistent-status-effects.test.js`, both validators (`monster-catalog`, `visual-effects`) → PASS
 - [ ] **Step 7: Commit** `feat(battle): Sand Scorpion poisons, with fixed damage`
@@ -231,6 +234,9 @@ assert.equal(monster('mon_mutantbee').isAggressive, false);
 
 - [ ] **Step 1: Measure.** `node scripts/measure-progression.js` (about 1 minute). Medians must land in: level 5, 8–13 min; level 10, 50–75 min; level 15, 210–285 min. The scorpion's poison is now included. Before this plan, with the new curve only and the gear and potion rules of delivery 2: medians 10 / 71 / 242; Rod 31 / 108 / 268, slower on purpose, do not compensate. If one misses, adjust only `xpToNext` of levels 1–14, update the Task 2 test and measure again.
 - [ ] **Step 2: Antidote pays for itself.** Same hunt at levels 14 and 17 in `ipora_beach_0`, with and without an Antidote line: for dagger, sword, greatsword and bow, gold saved in potions per hour exceeds antidotes used × 60.
+
+> Updated 2026-12-23: met after the user's decision to raise the poison to 55 per hit (Antidote stays 60g and 3 minutes): the shop Antidote saves about 710 to 1,070 g/h net on the new route.
+
 - [ ] **Step 3: Run everything named in this plan again**, plus the frontend production build. Compare with the setup list: no new failure.
 - [ ] **Step 4: Play it** with `pnpm dev:local`: new character drinks a potion alone; bread unlocks AutoFeed; Antidote craft gives 10; Staff basic hits in melee; the four tips appear once.
 - [ ] **Step 5: Docs.** `STATUS.md` entry (what changed, what ran, what was not checked), `SPEC.md` (curve, poison, Antidote, Staff/Rod basics, Fire Ball, AutoFeed), `ARCHITECTURE.md` (translate-on-read decision, optional engine fields), `VISUAL_EFFECTS.md` only if a new piece was needed.

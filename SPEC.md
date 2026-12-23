@@ -769,7 +769,7 @@ Equipment tooltips show the actual stats granted by the item instance (fixed sta
 
 **Antidote and poison (2026-12-23).**
 
-- Sand Scorpion uses Scorpion Sting on a target that is not poisoned (20 SP, 10 s cooldown, direct magic hit, 50% poison chance). Its poison deals 13 magic damage (MDEF reduces it) every 5 seconds for 30 seconds: 6 hits, 78 in total, the last on the expiry tick. Venom Viper's Poison Sting keeps the old rule (damage from MATK).
+- Sand Scorpion uses Scorpion Sting on a target that is not poisoned (20 SP, 10 s cooldown, direct magic hit, 50% poison chance). Its poison deals 55 magic damage (MDEF reduces it) every 5 seconds for 30 seconds: 6 hits, 330 in total, the last on the expiry tick. Venom Viper's Poison Sting keeps the old rule (damage from MATK).
 - Antidote is a tonic: it shares the tonic cooldown, not the potion one (its own cooldown stays 10 s). It cures poison and grants `antidote_ward` for 3 minutes, which blocks new poison and carries between fights. It counts in the tournament tonic limit.
 - One Alchemy craft (2 Herbs + 1 Venom Sac) yields 10 (`outputQuantity` in the recipe, default 1). The NPC sells one for 60g and buys it for 20g.
 
