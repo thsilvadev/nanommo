@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {BattleService}=require('../dist/apps/api/src/modules/battle/battle.service');
 const {SharedBattleService}=require('../dist/apps/api/src/modules/party/shared-battle.service');
-const {InventoryItem,GambitPage,MapKillCounter}=require('../dist/apps/api/src/database/entities');
+const {InventoryItem,GambitPage,MapKillCounter,EquippedItem}=require('../dist/apps/api/src/database/entities');
 
 async function solo(weapon, rangedSkill=false) {
   const integrated = Object.create(BattleService.prototype);
@@ -49,10 +49,11 @@ async function shared(weapon) {
     if(entity===InventoryItem)return {findBy:async()=>[]};
     if(entity===GambitPage)return {findOneBy:async()=>({lines:[{priority:1,conditions:[{id:'always'}],action:{id:'attack'}}]})};
     if(entity===MapKillCounter)return {findOneBy:async()=>({epoch:0,mapKillCount:0})};
+    if(entity===EquippedItem)return {findBy:async()=>[]};
     throw Error('Unexpected repository');
   },query:async(sql,args)=>{if(sql.startsWith('INSERT INTO shared_battles'))persisted=JSON.parse(args[6]);return []}};
   const service=Object.create(SharedBattleService.prototype);
-  Object.assign(service,{battle:{buildCharacterSnapshot:async()=>structuredClone(snapshot)},data:{getMonstersInMap:()=>[monster],getMonsterById:()=>monster,getMapById:()=>({monsters:[]}),getItems:()=>({}),getMonsterSkills:()=>[],getStatusEffects:()=>[]}});
+  Object.assign(service,{battle:{buildCharacterSnapshot:async()=>structuredClone(snapshot)},data:{getMonstersInMap:()=>[monster],getMonsterById:()=>monster,getMapById:()=>({monsters:[]}),getItems:()=>({}),getMonsterSkills:()=>[],getStatusEffects:()=>[],getGlobalItemDrops:()=>({drops:[]})}});
   const ctx={party:{id:'party',mapId:'map-test',leaderCharacterId:actor.id},characters:[actor],members:[{characterId:actor.id,orderIndex:0}],manager};
   await service.start(ctx,{dueAt:new Date(),seed:'bow-only-regression'});
   assert(persisted,'shared snapshot persisted');
@@ -61,7 +62,7 @@ async function shared(weapon) {
 (async()=>{
   const failures=[];
   for(const weapon of ['staff','rod','sword','bow'])for(const [name,run]of [['solo',solo],['group',shared]]){
-    try{const snapshot=await run(weapon);assert.equal(snapshot.basicAttackRange,weapon==='bow'?8:0,`${name} ${weapon}: only bow attacks across 8 empty slots`);if(name==='solo')assert.equal(snapshot.combatStyle,weapon==='bow'?'ranged':'melee',`${weapon} basic attack alone must not classify the actor as ranged`)}catch(error){failures.push(error);console.error(error.message)}
+    try{const snapshot=await run(weapon);assert.equal(snapshot.basicAttackRange,weapon==='bow'?8:0,`${name} ${weapon}: only bow attacks across 8 empty slots`);assert.equal(snapshot.basicAttackDamageType,weapon==='bow'?'ranged':'melee',`${name} ${weapon}: Staff and Rod hit physically`);if(name==='solo')assert.equal(snapshot.combatStyle,weapon==='bow'?'ranged':'melee',`${weapon} basic attack alone must not classify the actor as ranged`)}catch(error){failures.push(error);console.error(error.message)}
   }
   for(const weapon of ['staff','rod']){
     const snapshot=await solo(weapon,true);

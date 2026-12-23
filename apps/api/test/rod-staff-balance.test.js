@@ -8,7 +8,7 @@ for (const [id,ticks] of [['fire_ball',10],['fire_blast',16],['wisp_flow',12],['
 const heaven=catalog.rod.find(s=>s.id==='light_of_heaven');
 for(let rank=1;rank<=5;rank++) { const def=resolveRankScaledSkill(heaven,rank);assert.equal(def.spCost,30*rank);assert.equal(def.cooldownTicks,0); }
 assert.equal(heaven.node,1);assert.equal(heaven.prerequisite,null);
-assert.deepEqual(catalog.rod.find(s=>s.id==='wisp_flow').prerequisite,{skillId:'light_of_heaven',rank:5});
+assert.deepEqual(catalog.rod.find(s=>s.id==='wisp_flow').prerequisite,{skillId:'light_of_heaven',rank:1});
 function damage(effect,matk=50) {
  const def={target:'foe',ranged:true,maxRange:10,baseCastTicks:0,spCost:5,masteryRank:3,damageType:'magical',effect};
  const base={level:1,hp:10000,maxHp:10000,sp:50,maxSp:50,atk:0,matk,def:0,mdefPercent:0,accuracy:100,evasion:0,critChance:0,agi:5,dex:5,hpRegenPerTenTicks:0,spRegenPerTenTicks:0};

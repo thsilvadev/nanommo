@@ -193,7 +193,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       let raw=self.atk;
       if(type==='physical_damage')raw=e.multiplierPerRank===true?self.atk*rank:self.atk*Number(e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank;
       if(type==='physical_push')raw=Number(e.damagePerRank??50)*rank;
-      if(type==='magic_damage')raw=self.matk+Number(e.flatPerRank??0)*rank;
+      if(type==='magic_damage')raw=self.matk*Number(e.matkMultiplier??1)+Number(e.flatPerRank??0)*rank;
       if(type==='magic_damage_remaining_sp')raw=self.matk+self.sp;
       if(type==='magic_damage_light_wisp')raw=self.matk*Number(e.matkMultiplier??1)+Number(e.flatPerRank??25)*rank+(Number(e.preCostSpDivisor??5)>0?Math.floor(spBefore/Number(e.preCostSpDivisor??5)):0);
       // Monster definitions may use damageMultiplier/flatDamage rather than player effect families.

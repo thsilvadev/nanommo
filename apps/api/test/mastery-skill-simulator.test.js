@@ -100,7 +100,8 @@ function run() {
     assert(entries.every((s) => Number.isFinite(s.spCost) && Number.isFinite(s.baseCastTicks) && Number.isFinite(s.cooldownTicks)), category + ' has explicit cost/timing');
     assert.equal(entries[0].node, 1);
     assert.equal(entries[1].node, 2);
-    assert(entries[1].prerequisite && entries[1].prerequisite.rank === 5, category + ' node two requires node one rank five');
+    const requiredRank = category === 'rod' ? 1 : 5;
+    assert(entries[1].prerequisite && entries[1].prerequisite.rank === requiredRank, category + ' node two requires node one rank ' + requiredRank);
   }
   assert(skillCatalog.trees.staff.every((skill) => skill.kind === 'active'), 'Staff has two active skills');
   assert(skillCatalog.trees.rod.every((skill) => skill.kind === 'active'), 'Rod has two active skills');
@@ -176,7 +177,7 @@ function run() {
   assert.equal(fireballHit.spRemaining.character, fireball.snapshot.sp - 10, 'SP is deducted before action logging');
   assert.equal(fireball.skill.baseCastTicks, 3);
   assert.equal(fireball.skill.cooldownTicks, 1);
-  assert(fireballHit.damage > 49000 && fireballHit.damage < 51100, 'Fire Ball uses MATK plus 30 per rank');
+  assert(fireballHit.damage > 39000 && fireballHit.damage < 41100, 'Fire Ball uses 80% of MATK plus 20 per rank');
 
   const wisp = runActiveSkill('wisp_flow', { atk: 100000, matk: 50000, monster: { hp: 140000 } });
   const wispHit = wisp.result.log.events.find((e) => e.action === 'use_skill' && e.skillId === 'wisp_flow');

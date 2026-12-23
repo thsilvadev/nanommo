@@ -414,7 +414,7 @@ export class CharacterService {
       for (const [id, rank] of Object.entries(ranks)) {
         const skill: any = allowed.get(id);
         if (skill.prerequisite && Number(ranks[skill.prerequisite.skillId] ?? 0) < Number(skill.prerequisite.rank)) throw new BadRequestException(`Prerequisite not met for ${id}`);
-        if (skill.node !== 1 && Number(ranks[first?.id ?? ''] ?? 0) < 5) throw new BadRequestException(`First node must reach rank 5 before ${id}`);
+        if (skill.node !== 1 && !skill.prerequisite && Number(ranks[first?.id ?? ''] ?? 0) < 5) throw new BadRequestException(`First node must reach rank 5 before ${id}`);
       }
       row.skillRanks = ranks; row.spentSkillPoints = spent;
       const saved = await repo.save(row);

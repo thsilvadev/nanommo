@@ -16,12 +16,16 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
       description = t(`Restores the HP below, plus 1% of the target’s maximum HP for every complete ${e.matkScaleDenominator ?? 20} Magic Attack you have.`, `Restaura o HP abaixo, mais 1% do HP máximo do alvo para cada ${e.matkScaleDenominator ?? 20} pontos completos do seu Ataque Mágico.`);
       note = t('Healing is limited to missing HP.', 'A cura é limitada ao HP que falta.');
       row(t('Healing','Cura'), r => Number(e.flatPerRank ?? 50) * r, ' HP'); break;
-    case 'magic_damage':
-      description = e.areaCenter === 'target'
+    case 'magic_damage': {
+      const percent = Math.round(Number(e.matkMultiplier ?? 1) * 100);
+      description = percent !== 100
+        ? t(`Deals magic damage equal to ${percent}% of your Magic Attack, plus the bonus below.`, `Causa dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo.`)
+        : e.areaCenter === 'target'
         ? t('Deals magic damage equal to your Magic Attack, plus the bonus below, to the target and every foe around it (3×3).', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo, ao alvo e a todos os inimigos ao redor dele (3×3).')
         : t('Deals magic damage equal to your Magic Attack, plus the bonus below.', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo.');
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
       if(e.burnChance) { row(t('Burn chance','Chance de Queimadura'), () => Number(e.burnChance) * 100, '%'); note = t('Burn follows the elemental status rules.', 'A Queimadura segue as regras de status elementais.'); } break;
+    }
     case 'physical_damage':
       description = Number(e.atkMultiplier ?? 1) === 1.1
         ? t('Deals physical damage equal to 110% of your Attack, plus the bonus below, to the target and nearby foes.', 'Causa dano físico igual a 110% do seu Ataque, mais o bônus abaixo, ao alvo e inimigos próximos.')

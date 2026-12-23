@@ -274,8 +274,8 @@
         "maxRank": 5,
         "prerequisite": null,
         "spCost": 10,
-        "description": "10 SP per rank; MATK + 30 per rank; 5 second cast; 5% Burn chance (source MATK / 5 damage every 5 seconds).",
-        "effectDescription": "10 SP per rank; MATK + 30 per rank; 5 second cast; 5% Burn chance (source MATK / 5 damage every 5 seconds).",
+        "description": "10 SP per rank; 80% of MATK + 20 per rank; 5 second cast; 5% Burn chance (source MATK / 5 damage every 5 seconds).",
+        "effectDescription": "10 SP per rank; 80% of MATK + 20 per rank; 5 second cast; 5% Burn chance (source MATK / 5 damage every 5 seconds).",
         "requiresWeaponEquipped": "staff",
         "spCostPerRank": 10,
         "baseCastTicks": 10,
@@ -287,7 +287,8 @@
         "effect": {
           "type": "magic_damage",
           "base": "matk",
-          "flatPerRank": 30,
+          "matkMultiplier": 0.8,
+          "flatPerRank": 20,
           "burnChance": 0.05
         },
         "element": "fire"
@@ -364,7 +365,7 @@
         "maxRank": 5,
         "prerequisite": {
           "skillId": "light_of_heaven",
-          "rank": 5
+          "rank": 1
         },
         "spCost": 5,
         "description": "Deals Holy magic damage equal to half your Magic Attack plus 20 per rank. Costs 5 SP per rank; 6 second base cast.",

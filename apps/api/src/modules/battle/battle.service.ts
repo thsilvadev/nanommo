@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines } from '@nanommo/shared';
+import { basicAttackForWeapons, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines } from '@nanommo/shared';
 import { equipmentElementSnapshot } from '@nanommo/shared';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
@@ -1086,8 +1086,7 @@ export class BattleService {
         return false;
       });
       snapshot.combatStyle = hasRangedGambitAction ? 'ranged' : 'melee';
-      snapshot.basicAttackDamageType = hasBow ? 'ranged' : normalizedWeaponTypes.some((type) => ['staff', 'rod', 'rod'].includes(type)) ? 'magic' : 'melee';
-      snapshot.basicAttackRange = hasBow ? 8 : 0;
+      Object.assign(snapshot, basicAttackForWeapons(normalizedWeaponTypes));
 
       // ---- Gambit is evaluated INSIDE the engine, per gauge fire (SPEC §7.3)
       const regenTickOffset = Math.max(0, Math.floor((nextStartTime.getTime() - regenAnchor) / MS_PER_TICK));

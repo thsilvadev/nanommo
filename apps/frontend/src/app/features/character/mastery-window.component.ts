@@ -132,7 +132,7 @@ export class MasteryWindowComponent {
     const used = Object.values(this.ranks()).reduce((sum, rank) => sum + Number(rank || 0), 0);
     return used < this.progress().level && this.rank(skill) < Number(skill.maxRank ?? 5)
       && (!skill.prerequisite || this.rank(skills.find((other) => other.id === skill.prerequisite.skillId)) >= skill.prerequisite.rank)
-      && (!skill.node || skill.node === 1 || this.rank(first) >= 5);
+      && (!skill.node || skill.node === 1 || !!skill.prerequisite || this.rank(first) >= 5);
   }
   protected stage(skill: any): void {
     if (this.saving() || !this.canAllocate(skill)) return;

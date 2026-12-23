@@ -1043,7 +1043,7 @@ export class BattleEngine {
                 } else if (effectType === 'physical_push') {
                   raw = Number(effect.damagePerRank ?? 50) * rank;
                 } else if (effectType === 'magic_damage') {
-                  raw = Number(self.matk ?? 0) + Number(effect.flatPerRank ?? 0) * rank;
+                  raw = Number(self.matk ?? 0) * Number(effect.matkMultiplier ?? 1) + Number(effect.flatPerRank ?? 0) * rank;
                 } else if (effectType === 'magic_damage_remaining_sp') {
                   raw = Number(self.matk ?? 0) + Number(self.sp ?? 0);
                 } else if (effectType === 'magic_damage_light_wisp') {

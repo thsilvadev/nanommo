@@ -31,3 +31,6 @@ for(const field of ['description','effectDescription']){
  const copy=skills.find(s=>s.id==='light_of_heaven')[field];
  assert(!/shadow|sombra/i.test(copy));assert(copy.includes('Healing is limited to missing HP.'));
 }
+const fireBall=skills.find(s=>s.id==='fire_ball');
+assert(model(fireBall).description.includes('80% of your Magic Attack'));assert(model(fireBall,true).description.includes('80% do seu Ataque Mágico'));
+assert.deepEqual(model(fireBall).effects[0].values,[20,40,60,80,100]);

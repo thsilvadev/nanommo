@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ensureLineIds } from '../gambit/gambit-line-ids';
-import { BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill } from '@nanommo/shared';
+import { BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, basicAttackForWeapons } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { reservedAttributePoints, tournamentAttributes, TournamentAttributes } from './tournament-attributes';
 
@@ -106,7 +106,7 @@ export function rollTournamentMastery(data: DataService, category: string, level
   for (let spent = 0; spent < level; spent++) {
     const eligible = nodes.filter(node =>
       (ranks[node.id] ?? 0) < Number(node.maxRank ?? 5) &&
-      (node.node === 1 || (ranks[first?.id] ?? 0) >= 5) &&
+      (node.node === 1 || !!node.prerequisite || (ranks[first?.id] ?? 0) >= 5) &&
       (!node.prerequisite || (ranks[node.prerequisite.skillId] ?? 0) >= node.prerequisite.rank));
     if (!eligible.length) break;
     const picked = rng.pick(eligible);
@@ -219,8 +219,7 @@ export function tournamentActor(data: DataService, fighter: TournamentFighter, s
       ...attributes, ...stats, level: 99, hp: stats.maxHp, sp: stats.maxSp,
       moveSpeed: calculateWorldMoveSpeed({ level: 99 }, [], [], [], 0), equippedWeaponTypes: weapons, masteryEquipment, skillDefs,
       skills: Object.fromEntries(Object.entries(skillDefs).filter(([, skill]) => skill.kind === 'active')),
-      basicAttackDamageType: weapons.includes('bow') ? 'ranged' : weapons.some(weapon => weapon === 'rod' || weapon === 'staff') ? 'magic' : 'melee',
-      basicAttackRange: weapons.includes('bow') ? 8 : 0,
+      ...basicAttackForWeapons(weapons),
       ...courtesyDiet(data, fighter.diet ?? defaultCourtesyDiet(data)),
     },
     gambits: fighter.gambits, inventory: courtesyInventory(data, storedCourtesy(data, fighter.courtesy)),
