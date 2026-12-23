@@ -44,7 +44,8 @@ const actor = (id: string, team: 'a' | 'b', row: number, column: number, over: P
 const hero = (weapon: string, column: number) => actor('hero', 'a', 5, column, { look: LOOKS[weapon], attackStyle: weapon === 'bow' ? 'bow' : 'melee' });
 const HIT = 6;
 
-function skillBench(id: string): Bench {
+/** `landed: false`: the skill hits but its status does not (skills that roll for it). */
+function skillBench(id: string, landed = true): Bench {
   const recipe = SKILL_VFX[id];
   const mine = !id.startsWith('monster_skill_');
   const pull = id === 'monster_skill_silk_snare';
@@ -60,7 +61,7 @@ function skillBench(id: string): Bench {
   const p = { type: 'action', skillId: id, damage: selfTarget ? 0 : 42, hit: true };
   const events: Ev[] = [];
   if (pull) events.push({ tick: HIT, actorId: me, action: 'move', targetIds: [other], payload: { type: 'move', from: h.start, to: { row: 5, column: 5 }, reason: 'pull', sourceSkillId: id } });
-  else if (recipe.proc) events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(id) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
+  else if (recipe.proc && id !== 'monster_skill_moonhush') events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(id) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
   else if (id === 'arcane_dynamo') events.push({ tick: HIT, actorId: me, action: 'sp_refund', targetIds: [me], payload: { type: 'action', spGain: 10 } });
   else if (id === 'double_strike') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true, damageComponents: [20, 20] } });
   else if (id === 'fearless_focus') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true } });
@@ -70,6 +71,7 @@ function skillBench(id: string): Bench {
     if (id === 'violent_shot') events.push({ tick: HIT, actorId: me, action: 'move', targetIds: [target], payload: { type: 'move', from: foe.start, to: { row: 5, column: 8 }, reason: 'push' } });
     if (id === 'monster_skill_pickpocket') events.push({ tick: HIT, actorId: me, action: 'item_stolen', targetIds: [target], payload: { type: 'action', skillId: id, itemId: 'pot_hp_small' } });
     events.push({ tick: HIT, actorId: me, action: 'use_skill', targetIds: [target], payload: p });
+    if (recipe.proc && landed) events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [target], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
     for (const x of extra) if (x.id !== 'out') events.push({ tick: HIT, actorId: me, action: 'splash', targetIds: [x.id], payload: p });
   }
   return { battle: make(id, actors, events), from: HIT * TICK - 900, to: HIT * TICK + 700 };
@@ -123,6 +125,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
+benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);
 

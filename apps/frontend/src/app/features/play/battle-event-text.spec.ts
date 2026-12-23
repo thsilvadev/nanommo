@@ -23,6 +23,11 @@ describe('battle movement text', () => {
     expect(battleEventText(pull, 'Giant Spider', 'Hero', () => 'Silk Snare')).toBe("Giant Spider's Silk Snare pulls Hero for ( 8 ) spaces.");
   });
 
+  it('says the pull in Portuguese', () => {
+    const pull = { action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 5, column: 8 }, reason: 'pull', sourceSkillId: 'monster_skill_silk_snare' } };
+    expect(battleEventText(pull, 'Giant Spider', 'Hero', () => 'Silk Snare', 'pt-BR')).toBe('Giant Spider puxou Hero com Silk Snare por ( 8 ) casas.');
+  });
+
   it('keeps ordinary approach movement as movement rather than a push', () => {
     expect(text({ action: 'move', fromPosition: 1, toPosition: 2, spacesMoved: 1, reason: 'approach_out_of_range_action' }))
       .toBe('thiagoarcher moves ( 1 ) space →.');

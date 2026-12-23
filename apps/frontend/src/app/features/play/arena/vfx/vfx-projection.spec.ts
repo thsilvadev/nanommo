@@ -35,6 +35,13 @@ describe('vfxAt', () => {
     expect(of(b, at(6) + 100, 'travel').length).toBe(1);
   });
 
+  it('Moonhush shows the silence only when it lands', () => {
+    const silence = (events: Ev[]) => of(battle(events), at(6) + 300, 'piece').filter((c) => (c.piece as { tile?: string }).tile === 'silence').length;
+    const moonhush = cast('monster_skill_moonhush', 2, 6);
+    expect(silence(moonhush)).toBe(0);
+    expect(silence([...moonhush, { tick: 6, actorId: 'a', action: 'status_apply', targetIds: ['b'], payload: { type: 'status', statusId: 'silence', sourceSkillId: 'monster_skill_moonhush' } }])).toBe(1);
+  });
+
   it('an arrow that misses flies past and marks nobody', () => {
     const shot = (hit: boolean) => battle([{ tick: 4, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', hit, damage: hit ? 5 : 0 } }], { a: { attackStyle: 'bow' } });
     expect(of(shot(true), at(4) + 50, 'travel').length).toBe(0);

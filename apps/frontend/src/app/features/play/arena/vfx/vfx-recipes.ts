@@ -274,11 +274,13 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     noTravel: 'it strikes inside the head of the target',
   },
   monster_skill_sting: { color: 'poison', cast: [{ kind: 'gather', tile: 'stinger', size: 0.5 }], impact: [{ kind: 'flash', size: 1.1, at: 'hand', ms: 260 }, { kind: 'burst', tile: 'spark', n: 6, size: 0.24, spread: 0.6, at: 'hand' }] },
-  // Moonhush: the moonlight gathers, drifts over and closes on the target's head, where the silence falls.
+  // Moonhush: the moonlight gathers, drifts over and closes on the target's head, where the silence may fall.
   monster_skill_moonhush: {
     color: 'moon', cast: [{ kind: 'gather', tile: 'wisp', size: 0.5 }, { kind: 'ring', from: 1.3, to: 0.3, repeat: 2, at: 'head' }],
     travel: { tile: 'wisp', size: 0.6, path: 'arc', trail: 'glow' },
-    impact: [{ kind: 'ring', from: 1.8, to: 0.2, repeat: 2, at: 'head', ms: 500 }, { kind: 'flash', size: 1.5, at: 'head', ms: 260, delay: 300 }, { kind: 'burst', tile: 'silence', n: 1, size: 0.6, spread: 0.1, rise: 0.6, at: 'head', ms: 600, delay: 250 }],
+    impact: [{ kind: 'ring', from: 1.8, to: 0.2, repeat: 2, at: 'head', ms: 500 }, { kind: 'flash', size: 1.5, at: 'head', ms: 260, delay: 300 }],
+    // Only when the silence lands (half the casts): the status is what plays it.
+    proc: [{ kind: 'burst', tile: 'silence', n: 1, size: 0.6, spread: 0.1, rise: 0.6, at: 'head', ms: 600, delay: 250 }],
   },
   monster_skill_rage: { color: 'rage', cast: [{ kind: 'rise', tile: 'puff', n: 5, size: 0.4, at: 'head' }], impact: [{ kind: 'ring', from: 0.4, to: 2, ms: 400 }, { kind: 'burst', tile: 'puff', n: 8, size: 0.5, spread: 0.9, rise: 0.8, at: 'head' }] },
   monster_skill_silk_prey: { color: 'web', proc: [{ kind: 'bolt', tile: 'web', ms: 260 }, { kind: 'burst', tile: 'web', n: 4, size: 0.6, spread: 0.4 }] },
