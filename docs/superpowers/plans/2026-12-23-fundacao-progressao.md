@@ -23,7 +23,7 @@
 - Never push, deploy or run migrations. Stage only the files of the task.
 - Tests are Node scripts: run with `node apps/api/test/<file>` after building. `pnpm --filter @nanommo/api test` is not a gate.
 
-**Setup (once):** `pnpm install --frozen-lockfile`, then `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`. Before Task 1, run each test file named in this plan once and note which already fail. "BUILD" below means both builds.
+**Setup (once):** `pnpm install --frozen-lockfile`, then `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`. Before Task 1, run each test file named in this plan once and note which already fail. "BUILD" below means both builds. Write that list, and the median hours to every level from 1 to 50 measured by `scripts/measure-progression.js` on the untouched game (extend it to 50 if it stops earlier, with real gear and potions of each level), to `docs/superpowers/plans/2026-12-23-fila-baseline.md` and commit it: every later plan compares with this file.
 
 ## Review Focus
 

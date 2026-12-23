@@ -49,7 +49,7 @@ interface EssenceDefinition { monsterId: string; slot: 'weapon' | 'shield' | 'ru
   skill?: { id: string; level: number } }
 ```
 
-- [ ] **Step 1: Write the failing test:** 29 essences, one for each monster present in some map or raid and none for `duneraider`, `mirageStalker`, `cindergolem`; slots count 7 weapon, 5 shield, 2 rune, 5 head, 6 body, 4 shoes; each monster has exactly one essence drop at `0.0005`; 16 carry a `skill` whose level is below that skill's max; the other 13 carry stats, damageTaken or flags; every value equals the spec's tables; names exist in both languages; no other item is called "Essence".
+- [ ] **Step 1: Write the failing test:** 29 essences, one for each monster present in some map or raid and none for `duneraider`, `mirageStalker`, `cindergolem`; slots count 7 weapon, 5 shield, 2 rune, 5 head, 6 body, 4 shoes; each monster has exactly one essence drop at `0.0005`; 17 carry a `skill` whose level is below that skill's max; the other 12 carry stats, damageTaken or flags; every value equals the spec's tables; names exist in both languages; no other item is called "Essence".
 - [ ] **Step 2: Run it** → FAIL
 - [ ] **Step 3: Implement.** Rarity `epic`, vendor price 1000g, Market allowed. Icon: the monster's face inside a coloured drop, made with `tools/item-illustrations`, not by hand. **Animated**, like `mat_bliss_stone` and `mat_divine_shard`: a looping transparent APNG per essence (the drop breathes, light runs over it), at most 80 KB each, with the still SVG for framed use. `CatalogService.itemIcon()` picks the animated file from the item's type instead of its two hard-coded ids.
 - [ ] **Step 4: Chat.** Finding one publishes to the world channel, once per drop, solo and party: "{name} found {item}!" / "{name} encontrou {item}!". Follow `announceCraft` with its dedupe key.
@@ -89,21 +89,22 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 
 **Files:**
 - Create: `packages/shared/src/essences.ts`
-- Modify: `equipment.service.ts:184`, `battle.service.ts:525-670`, party and tournament snapshot builders, `group-simulator.ts`, `skill_trees.json` (new list `essenceSkills`), `status_effects.json`, `monsters.json` (Carapanã, Broken Sentinel), `vfx-recipes.ts`
+- Modify: `equipment.service.ts:184`, `battle.service.ts:525-670`, party and tournament snapshot builders, `group-simulator.ts`, `skill_trees.json` (new list `essenceSkills`), `status_effects.json`, `monsters.json` (Carapanã, Broken Sentinel, Needleback), `vfx-recipes.ts`
 - Test: create `apps/api/test/essence-passives.test.js`
 
 **Interfaces:**
 - Produces: `resolveEssences(equipped: Array<{ item: any; instanceData: any }>, defs): EssenceLoadout` where `EssenceLoadout = { stats, damageTaken, flags, reactions, skills: Array<{ id: string; level: number; sourceItemId: string }> }`; snapshot field `essence?: EssenceLoadout`. Equal essences count once.
-- `essenceSkills` entries hold `maxRank` and `byRank` values for the 15 skills that are not `ice_bolt`.
+- `essenceSkills` entries hold `maxRank` and `byRank` values for the 16 skills that are not `ice_bolt`.
 
 - [ ] **Step 1: Write the failing test:**
-  - each stat, `damageTaken` and flag of the 13 plain essences; Gravelhorn cuts melee and ranged 8% and raises magic 5%; Crab cuts Fire 20%, Burn included; damage taken multiplies with what already exists and never touches `pure`
+  - each stat, `damageTaken` and flag of the 12 plain essences; Gravelhorn cuts melee and ranged 8% and raises magic 5%; Crab cuts Fire 20%, Burn included; damage taken multiplies with what already exists and never touches `pure`
   - Mudcrawler halves movement penalties only, not attack speed ones; Thornsprout blocks push, pull and knockback
   - Lifesteal 5%: on basic hits only, rounded down, never above max HP, nothing on a miss; the monster Carapanã heals 10%
   - Opening Spear 2/3: first basic hit on **each** foe does 3× and applies 3 Bleed of 10 every 10 ticks for 60; a miss does not spend it; a raid monster gets its own
   - Flaming Pound 1/3: 10%, Burn from the higher of ATK and MATK, plus the monsters plan's Heavy Slow
   - Channel 1/3: +10 MATK per enemy skill aimed at you, up to 5, 40 ticks
   - Greater Poison 5% from adjacent physical hits; Silk Snare 20% from 2+ cells, once per 20 ticks; both reuse `react()`
+  - Spines 1/3: each melee basic hit taken returns 20% of the wearer's current DEF as `pure` damage, rounded down; never on ranged hits, skills or returned damage; the monster Needleback has it too
   - Rage 1/3: on disarm, clears it and lasts 10 ticks, once per 120 ticks
   - Physical Reflection 30% for 30 ticks on disarm, silence or blind, for the wearer **and** for the monster Broken Sentinel; reflected damage never reflects again
   - Warden: an invisible foe in an adjacent cell appears; Ranger: +1 cell on basic attacks and skills that are already ranged, melee unchanged

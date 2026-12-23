@@ -106,7 +106,7 @@ A roupa de mago não muda. **O capacete pesado passa a pedir só 7 / 14 / 26 / 3
 ## Por baixo
 - O motor já avalia várias condições; só o editor e a validação limitam a uma.
 - Peças novas: invisibilidade, chão em chamas e skill canalizada. Necromancer, Bow e outras entregas reaproveitam.
-- Batalhas já geradas não mudam. Cada skill e status sai com efeito visual, ícone e texto nos dois idiomas. A tela da árvore passa a mostrar ramos.
+- Batalhas já geradas não mudam. Cada skill e status sai com efeito visual, ícone e texto nos dois idiomas. A tela da árvore passa a mostrar ramos, **só com ícones**: a primeira skill centralizada no topo, a árvore simétrica abaixo com linhas ligando as skills, e nome e rank só ao passar o mouse.
 
 ## Situação
 Aprovado em 23/12/2026, com os números da Blizzard acima. As skills da Dagger ainda não foram simuladas; o plano mede antes de fechar.

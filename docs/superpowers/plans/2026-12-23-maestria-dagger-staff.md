@@ -85,16 +85,23 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 
 **Files:**
 - Modify: `skill_trees.json`, `mastery-window.component.ts`, `character.service.ts:405-420`
-- Test: create `apps/api/test/skill-tree-shape.test.js`
+- Test: create `apps/api/test/skill-tree-shape.test.js`, `mastery-tree.component.spec.ts`
 
 **Interfaces:**
-- Produces: skills with `column` and `row` for the layout; ids `shadow_step`, `venom_blade`, `steal`, `throatchaser`, `sand_in_the_eyes`, `ice_bolt`, `blink`, `fire_wall`, `frost_heart`, `blizzard`.
+- Produces: `treeLayout(skills): { nodes: Array<{ id: string; x: number; row: number }>; edges: Array<{ from: string; to: string; rank: number }> }` in shared, derived from the prerequisites and used by all eight trees: the root at `x = 0`, one row per depth, siblings and their subtrees mirrored around their parent; ids `shadow_step`, `venom_blade`, `steal`, `throatchaser`, `sand_in_the_eyes`, `ice_bolt`, `blink`, `fire_wall`, `frost_heart`, `blizzard`.
 
-- [ ] **Step 1: Write the failing test:** each tree sums 30 points; prerequisites and max ranks equal the two diagrams of the spec; thief (18), assassin (18), full ice (20) and full fire (16) allocate one point at a time without an error; with 20 points nobody can hold all ten of a tree's branches; no cell of the layout is used twice.
+- [ ] **Step 1: Write the failing test:** each tree sums 30 points; prerequisites and max ranks equal the two diagrams of the spec; thief (18), assassin (18), full ice (20) and full fire (16) allocate one point at a time without an error; with 20 points nobody can hold all ten of a tree's branches; `treeLayout` puts the root at 0, never overlaps two nodes, and its x values sum to 0 on every row whose branches have equal width; today's two-node trees are one centred column.
 - [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement** the entries without their effects (Tasks 4–7 fill them) and a tree drawn with lines and the needed rank on each. Below 600 px it scrolls inside its panel.
-- [ ] **Step 4:** Sync, BUILD; run it, `mastery-allocation-service.test.js`; look at both trees on desktop and phone → PASS
-- [ ] **Step 5: Commit** `feat(mastery): branching trees for Dagger and Staff`
+- [ ] **Step 3: Implement** the entries without their effects (Tasks 4–7 fill them) and the tree.
+- [ ] **Step 4: Icon-only tree (user's request).** The spec file asserts first:
+  - a node shows **only its icon**: no name, no rank, no box around a row. Name, rank, needed rank and description live in the existing tooltip (hover or keyboard focus), and `aria-label` keeps "name, Rank n / max"
+  - the first skill is centred at the top; the rest hang below it, symmetric, joined by lines drawn in one SVG behind the icons; a line lights up when its requirement is met
+  - state is read from the icon: locked is greyed, learned is in colour, maxed has a gold rim, a drafted point pulses
+  - click adds a point as today; on touch the first tap opens the tooltip and the second adds the point
+  - the header keeps level, XP and points to spend; Undo and Apply stay under the tree; the list of weapons does not change
+  - icons are 48 px, 40 px below 600 px; the widest tree fits 360 px without sideways scrolling
+- [ ] **Step 5:** Sync, BUILD; run it, `mastery-allocation-service.test.js`, the component specs; look at all eight trees on desktop and phone → PASS
+- [ ] **Step 6: Commit** `feat(mastery): icon-only branching trees for Dagger and Staff`
 
 ### Task 4: Shadow Step and Reveal
 

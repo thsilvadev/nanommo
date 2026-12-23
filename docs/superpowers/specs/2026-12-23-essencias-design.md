@@ -62,7 +62,7 @@ No nível 45 entram uns 9 mil de ouro por hora, antes das poções: a T3 custa p
 | Monstro | Efeito |
 |---|---|
 | Slime (1) | -8% de dano mágico, +5% de dano corpo a corpo recebido |
-| Needleback Stalker (21) | -10% de dano à distância ↪ |
+| Needleback Stalker (21) | **Spines nv 1/3** ↪: devolve parte da sua DEF a quem te acerta corpo a corpo |
 | Rootbound Brute (29) | **Rage nv 1/3** ao ser desarmado, uma vez por minuto |
 | Kwaiouá Ranger (33) | +1 célula de alcance em ataques e skills à distância |
 | Moonleaf Arcanist (41) | ▶ **Moonhush nv 3/5** |
@@ -109,6 +109,7 @@ Negrito = o que a essência dá. Os níveis acima ficam prontos para o futuro; v
 | Greater Poison | **5** / 10 / 15% em quem te acerta corpo a corpo |
 | Silk Snare | **20** / 30 / 40% de puxar quem te acerta de longe, a cada 10s |
 | Rage | **5** / 10 / 15s |
+| Spines | Devolve **20** / 30 / 40% da sua DEF por golpe corpo a corpo recebido |
 
 Se você já tem a habilidade pela mastery, vale o nível maior; não soma.
 
@@ -154,6 +155,7 @@ Em média, 2.000 mortes daquele monstro, no mapa e no nível dele:
 Níveis acima do monstro matam mais rápido e baixam esse tempo.
 
 ## 10. O que muda nos monstros
+- Needleback Stalker ganha a passiva Spines nv 1.
 - Giant Carapanã passa a ter Lifesteal de 10%. Medi: a dificuldade não muda.
 - Broken Sentinel também passa a refletir quando silenciado ou cegado, para a essência continuar sendo "dele". Vira uma pegadinha para as skills novas da Dagger.
 - O item comum "Wraith Essence" vira **"Wraith Shroud"**, para não confundir.
