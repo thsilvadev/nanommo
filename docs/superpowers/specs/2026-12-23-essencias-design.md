@@ -119,7 +119,8 @@ Aba nova na janela de skills. Mostra as ativas e passivas que as suas essências
 - **Contorno luminoso da borda para fora**, pulsando devagar. O brilho do refino continua dentro da peça, prata ou ouro.
 - Aparecem juntos: uma T3 refinada com essência tem os veios dourados dentro e a aura azul fora.
 - **Cor do tier.** T2 verde, T3 azul, T4 roxo e T5 laranja, como nos nomes dos itens hoje.
-- Aparece no retrato, na cidade e na arena. O ícone na mochila ganha a mesma aura.
+- Aparece no retrato, na cidade e na arena. 
+- **Ícones animados:** o da essência se mexe, como o Divine Shard e a Bliss Stone. O da peça com essência ganha contorno pulsando e faíscas na cor do tier, em todo lugar onde o ícone aparece.
 
 ## 8. "Conjunto completo? 25% de XP?"
 É só uma trava de balanceamento: quanto alguém com **todas** as 5 essências caça mais rápido que o mesmo personagem sem nenhuma. Não é um bônus de conjunto. Simulei no nível 45, em Kwaiouá 7:

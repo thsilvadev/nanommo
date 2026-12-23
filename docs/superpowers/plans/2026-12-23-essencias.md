@@ -51,7 +51,7 @@ interface EssenceDefinition { monsterId: string; slot: 'weapon' | 'shield' | 'ru
 
 - [ ] **Step 1: Write the failing test:** 29 essences, one for each monster present in some map or raid and none for `duneraider`, `mirageStalker`, `cindergolem`; slots count 7 weapon, 5 shield, 2 rune, 5 head, 6 body, 4 shoes; each monster has exactly one essence drop at `0.0005`; 16 carry a `skill` whose level is below that skill's max; the other 13 carry stats, damageTaken or flags; every value equals the spec's tables; names exist in both languages; no other item is called "Essence".
 - [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.** Rarity `epic`, vendor price 1000g, Market allowed. Icon: the monster's face inside a coloured drop, made with `tools/item-illustrations`, not by hand.
+- [ ] **Step 3: Implement.** Rarity `epic`, vendor price 1000g, Market allowed. Icon: the monster's face inside a coloured drop, made with `tools/item-illustrations`, not by hand. **Animated**, like `mat_bliss_stone` and `mat_divine_shard`: a looping transparent APNG per essence (the drop breathes, light runs over it), at most 80 KB each, with the still SVG for framed use. `CatalogService.itemIcon()` picks the animated file from the item's type instead of its two hard-coded ids.
 - [ ] **Step 4: Chat.** Finding one publishes to the world channel, once per drop, solo and party: "{name} found {item}!" / "{name} encontrou {item}!". Follow `announceCraft` with its dedupe key.
 - [ ] **Step 5:** Sync, BUILD; run it, `validate-monster-catalog.js`, `drop-roll-per-character-stream.test.js`, `expanded-drop-capacity.test.js` → PASS
 - [ ] **Step 6: Commit** `feat(items): monster essences`
@@ -183,7 +183,7 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 
 - [ ] **Step 1: Write the failing tests:** the projection reaches portrait, town, arena and tournament, carries only the tier and never the essence id; a piece without essence adds no mesh; a gold-refined T3 with essence has the gold glint material **and** a blue aura; the aura follows the skeleton.
 - [ ] **Step 2: Run them** → FAIL
-- [ ] **Step 3: Implement.** A second shell of the same piece, pushed out along its normals, drawn from behind, additive and fading at the edge, pulsing on the page's shared clock. One material per colour. The bag icon gets a CSS outline of the same colour.
+- [ ] **Step 3: Implement.** A second shell of the same piece, pushed out along its normals, drawn from behind, additive and fading at the edge, pulsing on the page's shared clock. One material per colour. **Animated icon:** wherever a socketed piece shows its icon (bag, worn slots, Market, mail, storage, tooltip), it gets a pulsing outline and small sparkles crossing it in the tier colour. One shared component and one shared sprite, animated with `transform` and `opacity` only; it stands still under `prefers-reduced-motion`. A bag with 50 animated icons must not drop a frame on a mid-range phone.
 - [ ] **Step 4: Look and measure.** +0, silver and gold, with and without essence, T2 to T4, light and dark regions, at arena distance. A town with 40 fully socketed players loses at most 10% of its frame rate; otherwise the aura is drawn only for the nearest 15.
 - [ ] **Step 5: Commit** `feat(character): essence aura`
 
