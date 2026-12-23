@@ -67,6 +67,7 @@ Só os níveis 1 a 14 mudam em `char_xp_curve.json`. Do 15 em diante, nada.
   Com 3 min, o da loja (60g) compensa por pouco e o fabricado (~31g em ingredientes) compensa bem: sobra espaço para o alquimista vender entre 35 e 55g. Preço das poções não muda.
 - **Craft de Alchemy rende 10** [T], com os mesmos ingredientes: 2 Herbs + 1 Venom Sac. Entra o campo `outputQuantity` na receita (padrão 1), respeitado no espaço da mochila, na entrega, no aviso e na tela.
 - **Loja: 350g → 60g** [T]. O NPC compra por 20g, e vender os 10 (200g) rende menos que vender a parte da Viper (260g): sem lucro infinito. Fabricar sai por cerca de metade do preço da loja, então a receita vale a pena.
+  - Nota de 2026-12-23: um antídoto fabricado é recomprado pelo NPC por 5g, pela regra de item fabricado (50g por lote de 10); só o comprado na loja volta por 20g.
 - No torneio, o antídoto passa a contar no limite de tônicos.
 
 ### 6. Cajado e Rod
