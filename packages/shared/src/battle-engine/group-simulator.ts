@@ -330,6 +330,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const escapers=new Set(actors.filter(a=>a.kind==='monster'&&activeGambitLines(a.gambits).some((line:any)=>(line.action?.id??line.action?.type)==='flee')).map(a=>a.id));
   /** The same speed contest as a player's flight, against the fastest living opponent, slows of this moment included. */
   const resolveFlee=(self:BattleActorState)=>{
+    // Nobody left to get away from: the fight ends as it stands.
+    if(!units.some(u=>u.team!==self.team&&u.hp>0))return;
     self.fleeing=null;
     const speed=(unit:BattleActorState)=>Math.max(0,Number(unit.moveSpeedBase??unit.moveSpeed??50)-statusMovePenalty(unit.statusEffects,definitions.statuses));
     const chancePercent=calculateFleeChancePercent(speed(self),Math.max(0,...units.filter(u=>u.team!==self.team&&u.hp>0).map(speed)),5);

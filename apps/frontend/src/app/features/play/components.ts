@@ -1503,6 +1503,8 @@ export class GrindInfo {
     return battleEventText(e, battleSideName(e.actor, names), battleSideName(e.target, names),
       (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')), this.locale.locale());
   }
+  /** Whether that monster has already got away at this point of the replay. */
+  escaped(entry: any, side: 'monster' | 'raid') { const tick = this.elapsedTicks(entry); return this.events(entry).some((e: any) => e.action === 'flee_success' && e.actor === side && Number(e.tick ?? 0) <= tick); }
   /** Second monster of a raid with its HP at this tick, or null when the main one fights alone. */
   raider(entry: any) {
     const header = entry.log?.header, id = header?.raidMonsterId, snapshot = header?.raidSnapshot;

@@ -102,10 +102,10 @@ export function applyLevelXpResolution(
   return { xp, level, levelsGained };
 }
 
-/** A solo fight that ended with nothing killed: the history must not call it a kill. */
-function everyFoeEscaped(log: any): boolean {
+/** A solo fight won with nothing killed: the history must not call it a kill. A defeat stays a defeat. */
+function everyFoeEscaped({ outcome, log }: { outcome?: string; log?: any }): boolean {
   const escaped: string[] = log?.header?.escaped ?? [];
-  return escaped.includes('monster') && (!log.header.raidMonsterId || escaped.includes('raid'));
+  return outcome === 'win' && escaped.includes('monster') && (!log.header.raidMonsterId || escaped.includes('raid'));
 }
 
 @Injectable()
@@ -396,7 +396,7 @@ export class BattleService {
     const solo = rows.filter((battle) => !battle.cancelledAt && !battle.cancellationReason).map((battle) => {
       const monster = this.dataService.getMonsterById(battle.monsterId);
       const map = this.dataService.getMapById(battle.mapId);
-      return { id:battle.id, outcome:battle.outcome, escaped:everyFoeEscaped(battle.log), monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
+      return { id:battle.id, outcome:battle.outcome, escaped:everyFoeEscaped(battle), monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
         monsterLevel:Number(monster?.level ?? 0), mapId:battle.mapId, mapName:map?.name ?? battle.mapId,
         startAt:battle.startAt, endAt:battle.endAt, tickDurationMs:Number(battle.tickDurationMs ?? BATTLE_TICK_DURATION_MS), xpGain:Number(battle.xpGain ?? 0), goldGain:Number(battle.goldGain ?? 0) };
     });
@@ -416,7 +416,7 @@ export class BattleService {
     if (battle.cancelledAt || battle.cancellationReason) return null;
     const monster = this.dataService.getMonsterById(battle.monsterId);
     const map = this.dataService.getMapById(battle.mapId);
-    return { id:battle.id, outcome:battle.outcome, escaped:everyFoeEscaped(battle.log), monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
+    return { id:battle.id, outcome:battle.outcome, escaped:everyFoeEscaped(battle), monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
       monsterLevel:Number(monster?.level ?? 0), mapId:battle.mapId, mapName:map?.name ?? battle.mapId, startAt:battle.startAt,
       endAt:battle.endAt, tickDurationMs:Number(battle.tickDurationMs ?? BATTLE_TICK_DURATION_MS), xpGain:Number(battle.xpGain ?? 0), goldGain:Number(battle.goldGain ?? 0), drops:battle.drops ?? [],
       itemsConsumed:battle.itemsConsumed ?? [], hpAfter:battle.hpAfter, spAfter:battle.spAfter, seedUsed:battle.seedUsed, log:battle.log };
@@ -427,7 +427,7 @@ export class BattleService {
     const list = battleId === null;
     const rows = await this.battleQueueRepo.manager.query(
       `SELECT b.id, b."mapId", b.state, b."startAt", b."endAt", b.result, b.snapshot->'actors' AS actors,
-              ${list ? `jsonb_build_object('outcome', b.log->'outcome')` : 'b.log'} AS log, p.result AS "participantResult"
+              ${list ? `jsonb_build_object('outcome', b.log->'outcome', 'escapedActorIds', b.log->'escapedActorIds')` : 'b.log'} AS log, p.result AS "participantResult"
          FROM shared_battle_participants p JOIN shared_battles b ON b.id = p."battleId"
         WHERE p."characterId"=$1 ${list ? '' : 'AND p."battleId"=$2'} AND b.state IN ('resolved','fled')
         ORDER BY b."startAt" DESC LIMIT ${Math.max(1, Math.min(100, Math.floor(limit)))}`,

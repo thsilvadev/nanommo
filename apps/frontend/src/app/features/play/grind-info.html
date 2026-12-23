@@ -24,7 +24,7 @@
         <div class="foe">
           <strong>{{monster(b.monsterId)?.name||b.monsterId}} Lv.{{monsterLevel(b)}}</strong>
           <small>Battle #{{b.sequenceIndex+1}} · {{elapsedTicks(b)}}s</small>
-          <div class="foe-sprite-wrap" [battleHitFeedback]="'monster'" [class.foe-3d-ready]="foe3dReady() === b.monsterId">
+          <div class="foe-sprite-wrap" [class.foe-gone]="escaped(b,'monster')" [battleHitFeedback]="'monster'" [class.foe-3d-ready]="foe3dReady() === b.monsterId">
             <!-- 3D only: the place stays empty until the model is ready (never a 2D stand-in) -->
             @if (foeCharacter(b.monsterId); as fc) {
               <app-character-viewer class="foe-3d" [sex]="fc.sex" [heightCm]="fc.heightCm" [appearance]="$any(fc.appearance)" [equipment]="$any(fc.equipment)"
@@ -42,9 +42,9 @@
             </span>
           </div>
         </div>
-        <div class="hp-block">
-          <div class="hp-label"><b>{{monsterHp(b)}} / {{monsterMaxHp(b)}}</b></div>
-          <div class="foe-hp"><i [style.width.%]="percent(monsterHp(b),monsterMaxHp(b))"></i></div>
+        <div class="hp-block" [class.foe-gone]="escaped(b,'monster')">
+          <div class="hp-label"><b>{{escaped(b,'monster') ? locale.t('Got away') : monsterHp(b) + ' / ' + monsterMaxHp(b)}}</b></div>
+          <div class="foe-hp"><i [style.width.%]="escaped(b,'monster') ? 0 : percent(monsterHp(b),monsterMaxHp(b))"></i></div>
           <div class="hp-label mana-label"><b>{{monsterSp(b)}} / {{monsterMaxSp(b)}}</b></div>
           <div class="foe-mana"><i [style.width.%]="percent(monsterSp(b),monsterMaxSp(b))"></i></div>
         </div>
@@ -55,13 +55,13 @@
         </div>
 
         @if (raider(b); as r) {
-          <div class="raider" [class.raider-dead]="r.hp <= 0">
+          <div class="raider" [class.raider-dead]="r.hp <= 0" [class.foe-gone]="escaped(b,'raid')">
             <app-combatant-portrait [src]="r.src" [name]="r.name" [width]="38" [height]="44">
               <app-combatant-details portraitDetails [stats]="r.stats" [drops]="r.drops" />
             </app-combatant-portrait>
             <div class="raider-body">
-              <div class="raider-name"><strong>{{r.name}} Lv.{{r.level}}</strong><b>{{r.hp}} / {{r.maxHp}}</b></div>
-              <div class="foe-hp"><i [style.width.%]="percent(r.hp,r.maxHp)"></i></div>
+              <div class="raider-name"><strong>{{r.name}} Lv.{{r.level}}</strong><b>{{escaped(b,'raid') ? locale.t('Got away') : r.hp + ' / ' + r.maxHp}}</b></div>
+              <div class="foe-hp"><i [style.width.%]="escaped(b,'raid') ? 0 : percent(r.hp,r.maxHp)"></i></div>
               <app-combat-timers [timers]="timers.raider(b)" />
             </div>
           </div>

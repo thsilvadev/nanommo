@@ -32,8 +32,9 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
   for(const line of [...lines].sort((a,b)=>(a.priority??999)-(b.priority??999))) {
     const action:GroupGambitAction=line.action;if(gauge==='flee'?action.id!=='flee':gauge==='attack'?action.id!=='attack':!['use_skill','use_item'].includes(action.id??''))continue;
     const params=actionParams(action);
-    // Battles frozen with the old placeholder line (disabled, no preparation) never flee.
-    if(gauge==='flee'&&(!(Number(params.prepareTicks)>0)||(action as GroupGambitAction&{disabled?:boolean}).disabled))continue;const skill=self.skillDefs?.[String(params.skillId)]??definitions.skills?.[String(params.skillId)];const item=definitions.items?.[String(params.itemId)];
+    // Battles frozen with the old placeholder flee line, which has no preparation, never flee.
+    if(gauge==='flee'&&!(Number(params.prepareTicks)>0))continue;
+    const skill=self.skillDefs?.[String(params.skillId)]??definitions.skills?.[String(params.skillId)];const item=definitions.items?.[String(params.itemId)];
     rangedForChoice=action.id==='use_skill'?skill?.ranged===true:self.combatStyle==='ranged'||self.basicAttackDamageType==='ranged'||Number(self.basicAttackRange??0)>0;
     const conditions=line.conditions??[];
     const hasAllyCondition=conditions.some((condition:any)=>String(condition.id??'').startsWith('ally_'));

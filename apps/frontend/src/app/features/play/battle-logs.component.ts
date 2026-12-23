@@ -26,7 +26,7 @@ export class BattleLogsComponent {
   formatDate(value:string){return new Date(value).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});}
   formatDuration(start:string,end:string){const seconds=Math.max(0,Math.round((Date.parse(end)-Date.parse(start))/1000));return seconds<60?seconds+'s':Math.floor(seconds/60)+'m '+seconds%60+'s';}
   /** A fight that ended with the monsters gone is neither a victory nor a defeat. */
-  resultLabel(battle:BattleHistoryEntry){return battle.cancellationReason==='flee'?'FLED':battle.escaped?this.locale.t('GOT AWAY'):battle.outcome==='win'?'VICTORY':'DEFEAT';}
+  resultLabel(battle:BattleHistoryEntry){return battle.cancellationReason==='flee'?'FLED':battle.escaped&&battle.outcome==='win'?this.locale.t('GOT AWAY'):battle.outcome==='win'?'VICTORY':'DEFEAT';}
   enemies(battle:BattleHistoryEntry){return battle.raidMonsterName?`${battle.monsterName}, ${battle.raidMonsterName}`:battle.monsterName;}
   displayEvents(battle:BattleLogDetail){return (battle.log?.events??[]).filter(visibleBattleEvent);}
   eventText(event:any){

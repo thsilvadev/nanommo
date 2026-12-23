@@ -86,11 +86,37 @@ describe('a raid in the solo panels', () => {
     expect(damageFeedbackStyle({ target: 'raid', damage: 5 })).toBe('monster-damage');
     const logs: any = Object.create(BattleLogsComponent.prototype);
     const entry = { ...battle(wolf), monsterName: 'Bandit', raidMonsterName: 'Dire Wolf' };
-    Object.assign(logs, { selected: () => entry, character: { character: () => null }, catalog });
+    Object.assign(logs, { locale: { locale: () => 'en-US' }, selected: () => entry, character: { character: () => null }, catalog });
     expect(logs.enemies(entry)).toBe('Bandit, Dire Wolf');
     expect(logs.enemies({ monsterName: 'Bandit' })).toBe('Bandit');
     expect(logs.eventText({ actor: 'raid', target: 'character', action: 'attack', damage: 7, hit: true })).toBe('Dire Wolf hits Hero for 7 damage.');
     expect(logs.eventText({ actor: 'character', target: 'raid', action: 'attack', damage: 7, hit: true })).toBe('Hero hits Dire Wolf for 7 damage.');
     expect(logs.eventText({ actor: 'character', target: 'monster', action: 'attack', damage: 7, hit: true })).toBe('Hero hits Bandit for 7 damage.');
+  });
+
+  it('shows a monster that got away as gone, not as alive or dead', () => {
+    for (const side of ['raid', 'monster']) {
+      const entry = battle(wolf);
+      entry.log.events = [...entry.log.events.filter((e: any) => e.tick < 6), { tick: 6, actor: side, target: side, action: 'flee_success', hpRemaining: entry.log.events[0].hpRemaining }];
+      now.set(START + 2000);
+      TestBed.resetTestingModule();
+      const { fixture, el } = panel(entry);
+      const block = () => el.querySelector(side === 'raid' ? '.raider' : '.hp-block')!;
+      expect(block().classList).withContext('still here').not.toContain('foe-gone');
+      now.set(START + 3000);
+      fixture.detectChanges();
+      expect(block().classList).withContext(side).toContain('foe-gone');
+      expect(block().textContent).toContain('Got away');
+      expect((block().querySelector('.foe-hp i') as HTMLElement).style.width).toBe('0%');
+      const other = el.querySelector(side === 'raid' ? '.hp-block' : '.raider')!;
+      expect(other.textContent).not.toContain('Got away');
+    }
+  });
+
+  it('never calls a defeat an escape in Battle Logs', () => {
+    const logs: any = Object.create(BattleLogsComponent.prototype);
+    logs.locale = { t: (text: string) => text };
+    expect(logs.resultLabel({ outcome: 'win', escaped: true })).toBe('GOT AWAY');
+    expect(logs.resultLabel({ outcome: 'loss', escaped: true })).toBe('DEFEAT');
   });
 });

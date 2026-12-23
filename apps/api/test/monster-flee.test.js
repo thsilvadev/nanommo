@@ -100,6 +100,17 @@ const seedWhere = (make, want) => { for (let i = 0; i < 500; i++) { const result
   assert.equal(result.actorsAfter.m.hp, 0);
   assert.equal(result.escapedActorIds, undefined);
 }
+{ // the last opponent falls to a status tick on the resolving tick: nothing left to escape from
+  const poison = [{ type: 'poison', appliedAtTick: 0, expiresAtTick: 1000, damagePerTick: 100, damageIntervalTicks: 10, nextDamageAtTick: 10 }];
+  for (let i = 0; i < 20; i++) {
+    const result = simulateBattleV2(input([hero(4, { hp: 100, statusEffects: poison }), foe()], `dead${i}`));
+    assert.equal(of(result, 'flee_start').length, 1);
+    assert.equal(result.actorsAfter.c.hp, 0);
+    assert.equal(of(result, 'flee_success').length + of(result, 'flee_fail').length, 0, 'no escape after the last ko');
+    assert.equal(result.outcome, 'loss');
+    assert.equal(result.escapedActorIds, undefined);
+  }
+}
 { // raid: the escaped one leaves, the fight goes on against the other
   const make = (seed) => input([hero(4, { atk: 100 }, attackLines), foe({}, flee(1)), foe({ hp: 1000, maxHp: 1000 }, [{ condition: { type: 'always' }, action: { type: 'attack' } }], 'm2', 6)], seed);
   const { result, seed } = seedWhere(make, (r) => r.escapedActorIds?.[0] === 'm');
@@ -141,7 +152,7 @@ const wolf = mob('mon_wolf', 'Dire Wolf', { xpReward: 40, drops: [{ itemId: 'par
 const byId = { mon_bandit: runner, mon_wolf: wolf };
 const snapshot = { level: 1, hp: 1000, sp: 0, maxHp: 1000, maxSp: 0, atk: 20, matk: 0, def: 0, mdefPercent: 0, accuracy: 1000, evasion: 0, critChance: 0, hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, agi: 5, dex: 5, luk: 5, attackSpeed: 200, castTimeReduction: 0, moveSpeed: 60, moveSpeedBase: 60, equippedWeaponTypes: [], masteryEquipment: [{ category: 'sword' }], skills: {}, skillDefs: {}, statusEffects: [], foodBuffs: [{ itemId: 'food_bread', hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, remainingTicks: 7200 }] };
 
-async function solo(raidChance) {
+async function solo(raidChance, { main = runner, raider = wolf } = {}) {
   const queue = [], journal = [], quests = [];
   const food = { itemId: 'food_bread', hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, expiresAt: new Date(Date.now() + 3600000).toISOString() };
   const character = { id: 'c', currentMapId: 'map', status: 'grinding', hpCurrent: 1000, spCurrent: 0, level: 1, xp: 500, gold: 7, str: 5, agi: 5, dex: 5, vit: 5, int: 5, luk: 5, statusEffects: [], diet: [], dietLevels: {}, activeFoodBuff: food, activeGambitPageId: 'p', lastGrindStance: 'hunting', encounterCycle: {}, gatheringCycle: {} };
@@ -166,7 +177,7 @@ async function solo(raidChance) {
     loadCombatantLoadout: async () => ({ weaponTypes: [], equipmentStats: { statBonus: {} }, skillDefs: {}, skills: {} }),
     buildCharacterSnapshot: async () => structuredClone(snapshot), buildAuthoritativeBattleSnapshot: async () => ({}), buildInventoryMap: async () => ({}),
     getOrCreateKillCounter: async () => counter, getActiveDietFoodBuffs: () => [food],
-    dataService: { getMapById: (id) => ({ id, type: 'grind', monsters: [{ monsterId: 'mon_bandit', presenceRate: 100, raid: { candidates: [{ monsterId: 'mon_wolf', chance: raidChance }] } }] }), getMonstersInMap: () => [runner], getMonsterById: (id) => byId[id], getMonsterSkills: () => [], getStatusEffects: () => [], getItems: () => items, getItemById: (id) => items.monsterParts.find((i) => i.id === id) ?? null, getGlobalItemDrops: () => ({ drops: [] }), getWeaponBaseAttackTicks: () => 6, getXpToNextLevel: () => 100000 },
+    dataService: { getMapById: (id) => ({ id, type: 'grind', monsters: [{ monsterId: main.id, presenceRate: 100, raid: { candidates: [{ monsterId: raider.id, chance: raidChance }] } }] }), getMonstersInMap: () => [main], getMonsterById: (id) => byId[id], getMonsterSkills: () => [], getStatusEffects: () => [], getItems: () => items, getItemById: (id) => items.monsterParts.find((i) => i.id === id) ?? null, getGlobalItemDrops: () => ({ drops: [] }), getWeaponBaseAttackTicks: () => 6, getXpToNextLevel: () => 100000 },
     bullQueue: { add: async () => {}, getJob: async () => null }, safePublishQueueUpdated: async () => {}, safePublishBattleResolved: async () => {},
     withCharacterQueueLock: async (_id, fn) => fn(), queueBattles: async () => [], invalidateAndRebuildFutureCombatQueue: async () => {},
     applyResolvedFoodState() {}, advanceResourceRegenCheckpoint() {}, tryAutoFeed: async () => [],
@@ -201,6 +212,35 @@ async function soloCases() {
   lone.service.battleQueueRepo.find = async () => lone.queue.filter((b) => b.resolved);
   const [entry] = await lone.service.getResolvedBattleHistory('c');
   assert.deepEqual([entry.outcome, entry.escaped, entry.xpGain], ['win', true, 0]);
+
+  // A defeat in which the monster had also escaped reads as a defeat.
+  battle.outcome = 'loss';
+  assert.equal((await lone.service.getResolvedBattleHistory('c'))[0].escaped, false);
+
+  // Party list: the query projects only part of the log, and the escape must be in that part.
+  const log = { outcome: 'win', escapedActorIds: ['m'], events: [] };
+  const listed = Object.create(BattleService.prototype);
+  Object.assign(listed, { dataService: lone.service.dataService, battleQueueRepo: { find: async () => [], manager: { query: async (sql) => {
+    const projected = /jsonb_build_object\((.*?)\) AS log|b\.log AS log/s.exec(sql);
+    const keys = projected[1] ? [...projected[1].matchAll(/'(\w+)', b\.log->'\1'/g)].map((m) => m[1]) : Object.keys(log);
+    return [{ id: 'sb', mapId: 'map', state: 'resolved', startAt: new Date(0), endAt: new Date(5000), actors: [{ id: 'm', kind: 'monster', definitionId: 'mon_bandit' }], log: Object.fromEntries(keys.map((key) => [key, log[key] ?? null])) }];
+  } } } });
+  const [row] = await listed.getResolvedBattleHistory('c');
+  assert.deepEqual([row.outcome, row.escaped], ['win', true], 'list and detail agree');
+  log.outcome = 'loss';
+  assert.deepEqual((await listed.getResolvedBattleHistory('c')).map((r) => [r.outcome, r.escaped]), [['loss', false]]);
+
+  // Raid in which the raider gets away and the main monster dies: the main one pays and is counted.
+  const reversed = await solo(100, { main: wolf, raider: runner });
+  await reversed.service.queueBattlesLocked('c', 1);
+  const [mainKill] = reversed.queue;
+  assert.deepEqual(mainKill.log.header.escaped, ['raid']);
+  assert.deepEqual([mainKill.outcome, mainKill.drops.map((d) => d.itemId)], ['win', ['part_b']]);
+  assert.ok(mainKill.xpGain > 0);
+  await reversed.service.resolveBattle(mainKill.id);
+  assert.deepEqual(reversed.quests, ['mon_wolf']);
+  assert.deepEqual(reversed.counter.perMonsterKillCount, { mon_wolf: 1 });
+  assert.deepEqual(reversed.journal.map((r) => r.message).filter((m) => m.endsWith('got away.')), ['Bandit got away.']);
 
   // Raid: only the one killed pays.
   const raid = await solo(100);
@@ -257,8 +297,37 @@ async function partyCase(withWolf) {
   assert.equal(history.escaped, !withWolf);
 }
 
+async function partyRaiderEscapes() {
+  const quests = [], counter = { epoch: 0, mapKillCount: 0, perMonsterKillCount: {} };
+  const actors = [
+    { ...hero(4, { atk: 20 }, attackLines), orderIndex: 0 },
+    { ...foe({ hp: 40, maxHp: 40 }, [{ condition: { type: 'always' }, action: { type: 'attack' } }], 'monster:c:0'), definitionId: 'mon_wolf' },
+    foe({ hp: 1000, maxHp: 1000 }, flee(1, 101), 'monster:c:1', 6),
+  ];
+  actors[2].snapshot.moveSpeed = actors[2].snapshot.moveSpeedBase = 10000;
+  const snapshotInput = { ...input(actors), rewardSnapshot: { items, globalItemDrops: [], monsters: byId } };
+  const result = simulateBattleV2(snapshotInput);
+  assert.deepEqual([result.outcome, result.escapedActorIds], ['win', ['monster:c:1']]);
+  const row = { id: 'sb', state: 'started', mapId: 'map', seed: 's', startAt: new Date(0), endAt: new Date(10000), revision: 1, log: result, snapshot: snapshotInput, result: { roster: [{ characterId: 'c', monsterId: 'mon_wolf', killIndex: 0 }] } };
+  const character = { id: 'c', level: 1, xp: 500, unspentAttributePoints: 0, hpCurrent: 100000, spCurrent: 100 };
+  const manager = {
+    query: async (sql) => (sql.startsWith('SELECT *') ? [row] : []),
+    getRepository: (e) => e.name === 'MapKillCounter' ? { findOneBy: async () => counter, save: async (v) => v } : { findOneBy: async () => null, create: (v) => v, save: async (v) => v },
+  };
+  const service = Object.create(SharedBattleService.prototype);
+  Object.assign(service, {
+    data: { getXpToNextLevel: () => 100000, getMonsterById: (id) => byId[id], getItems: () => items }, inventory: { canFitInventoryDrop: async () => false },
+    quests: { recordBattleVictory: async (_m, _c, battle) => quests.push(battle.monsterId) }, applyBattleEndSplits: async () => [],
+  });
+  assert.equal(await service.resolve({ characters: [character], manager, now: 5000 }, row, async () => {}), true);
+  assert.equal(character.xp, 500 + wolf.xpReward);
+  assert.deepEqual(quests, ['mon_wolf']);
+  assert.deepEqual(counter.perMonsterKillCount, { mon_wolf: 1 });
+}
+
 (async () => {
   await soloCases();
+  await partyRaiderEscapes();
   await partyCase(false);
   await partyCase(true);
   console.log('monster-flee passed');

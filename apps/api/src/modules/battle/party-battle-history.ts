@@ -45,7 +45,7 @@ export function partyHistoryEntry(row: PartyBattleRow, characterId: string, data
     id: row.id, party: true as const,
     outcome: !fled && row.log?.outcome === 'win' ? 'win' as const : 'loss' as const,
     cancellationReason: fled ? 'flee' : null,
-    escaped: !fled && monsters.length > 0 && monsters.every(m => row.log?.escapedActorIds?.includes(m.id)),
+    escaped: !fled && row.log?.outcome === 'win' && monsters.length > 0 && monsters.every(m => row.log?.escapedActorIds?.includes(m.id)),
     monsterId: String(monsters[0]?.definitionId ?? ''),
     monsterName: [...groups.values()].map(g => (g.count > 1 ? `${g.name} ×${g.count}` : g.name)).join(', '),
     monsterLevel: Math.max(0, ...[...groups.values()].map(g => g.level)),
