@@ -62,7 +62,12 @@ describe('requirements in the craft, bag and Market tooltips', () => {
 
   it('warns that a worn piece it no longer qualifies for cannot go back on', () => {
     const line = 'If you take this off, you can\'t wear it again yet.';
-    const warned = (who: { level: number; str: number }, slot?: string) => catalog(who).itemTooltipLines('armor', undefined, slot).filter(row => row.value === line && row.warning).length;
+    const warned = (who: { level: number; str: number }, slot?: string, own = true) => catalog(who).itemTooltipLines('armor', undefined, slot, own).filter(row => row.value === line && row.warning).length;
+    // Gear worn by somebody else (a tournament fighter) says nothing about the viewer's character.
+    expect(warned({ level: 1, str: 1 }, 'body', false)).toBe(0);
+    const shared = catalog({ level: 1, str: 1 });
+    expect(shared.itemTooltipLines('armor', undefined, 'body', true).some(row => row.value === line)).toBeTrue();
+    expect(shared.itemTooltipLines('armor', undefined, 'body').some(row => row.value === line)).withContext('memo keeps the two apart').toBeFalse();
     expect(warned({ level: 18, str: 29 }, 'body')).toBe(1);
     expect(warned({ level: 17, str: 30 }, 'body')).toBe(1);
     expect(warned({ level: 18, str: 30 }, 'body')).toBe(0);

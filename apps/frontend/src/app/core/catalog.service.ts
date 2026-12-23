@@ -75,13 +75,13 @@ export class CatalogService {
   }
   return lines as any[];
  }
- itemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string):any[]{return this.memoTooltip('item',itemId,instanceData,equippedSlot,()=>this.computeItemTooltipLines(itemId,instanceData,equippedSlot));}
+ itemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string,ownWorn=false):any[]{return this.memoTooltip(ownWorn?'own':'item',itemId,instanceData,equippedSlot,()=>this.computeItemTooltipLines(itemId,instanceData,equippedSlot,ownWorn));}
  craftItemTooltipLines(id:string,instanceData?:any,wearer?:{level:number;str:number}|null):any[]{return this.memoTooltip('craft',id,instanceData,wearer?wearer.level+':'+wearer.str:undefined,()=>this.computeCraftItemTooltipLines(id,instanceData,wearer??undefined));}
  private computeCraftItemTooltipLines(id:string,instanceData?:any,wearer?:{level:number;str:number}){
   const item:any=this.item(id);
   return craftItemTooltipLines(item,{wearer,portuguese:this.locale.locale()==='pt-BR',description:this.locale.localized(item,'description',item?.description),stats:this.equipmentStatLines(id,instanceData),statusName:status=>this.locale.localized(this.statusEffect(status),'name')});
  }
- private computeItemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string){
+ private computeItemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string,ownWorn=false){
   const d:any=this.item(itemId);if(!d)return [];
   const category={label:this.locale.t('Type'),value:this.itemTypeLabel(d.type)};
   const description=this.locale.localized(d,'description',d.description);
@@ -93,9 +93,9 @@ export class CatalogService {
    if(String(d.weaponType??'').toLowerCase()==='bow')lines.push({label:'',value:this.locale.t('Bows reduce precision by a half'),warning:true});
    if(d.slot==='mainHand'&&d.secondaryHand===true)lines.push({label:'',value:this.locale.t('Can also be equipped in the off hand, where its weapon ATK is halved'),warning:true});
    if(!equippedSlot)lines.push(...this.equipmentComparisonLines(itemId,instanceData));
-   // Worn gear stays on, but one taken off can only go back once its requirements are met.
+   // The player's own worn gear stays on, but once taken off it only goes back when its requirements are met.
    const wearer=this.wearer();
-   if(equippedSlot&&wearer&&unmetEquipmentRequirement(d,wearer))lines.push({label:'',value:this.locale.t('If you take this off, you can\'t wear it again yet.'),warning:true});
+   if(ownWorn&&equippedSlot&&wearer&&unmetEquipmentRequirement(d,wearer))lines.push({label:'',value:this.locale.t('If you take this off, you can\'t wear it again yet.'),warning:true});
    return [category,...(descriptionLine?[descriptionLine]:[]),...requirements,...lines];
   }
   const hidden=d.type==='consumable'||d.type==='food'?new Set(['vendorSells','stackable','maxStack','sellPriceToVendor','alchemyCategory','levelReq']):d.type==='monster_part'||d.type==='material'?new Set(['usableFor','sellPriceToVendor','stackable','maxStack','droppedBy']):new Set<string>();

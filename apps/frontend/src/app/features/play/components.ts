@@ -173,7 +173,7 @@ export class CharacterSummary implements OnDestroy {
   queuedEquipmentName(slot:string) { const target=this.actions.slot(slot)?.target;if(!target?.itemId)return '';const row=this.inventory.items().find(row=>row.id===target.inventoryItemId);return this.catalog.itemName(target.itemId,row?.instanceData); }
   itemName(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemName(e.itemId, e.instanceData) : '' }
   itemDefinition(slot: string) { const e = this.equipped(slot); return e ? this.catalog.item(e.itemId) : null }
-  itemTooltipLines(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemTooltipLines(e.itemId, e.instanceData, slot) : [] }
+  itemTooltipLines(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemTooltipLines(e.itemId, e.instanceData, slot, true) : [] }
   formatItemEffect(effect: any) { if (!effect) return ''; if (effect.status) { const status = String(effect.status).replace(/_/g, ' '); return `Cures ${status}.` } if (effect.type === 'heal_hp') return `Restores ${Number(effect.amount) || 0} HP.`; if (effect.type === 'heal_sp') return `Restores ${Number(effect.amount) || 0} SP.`; if (effect.type === 'food_buff') return `Regenerates HP/SP for ${Math.round((Number(effect.durationSeconds) || 0) / 60)} minutes.`; return String(effect.type ?? '').replace(/_/g, ' ').replace(/^./, x => x.toUpperCase()) + '.' }
   itemTierClass(slot: string) { const tier = Number((this.itemDefinition(slot) as any)?.tier ?? 0); return tier >= 2 && tier <= 5 ? 'tier-' + tier : '' }
   dietEntry(index: number) { return this.character.character()?.diet?.[index] ?? null }

@@ -48,8 +48,9 @@ Nível 15 em 4h25 (meta de 3h30 a 4h45). A simulação caça sem viagem, coleta 
 
 **Corrigido depois da revisão final (2026-12-23):**
 
-- A viagem em grupo conta o Slow do líder e leva o mesmo tempo que a viagem sozinho, inclusive quando o efeito acaba no meio do trecho. Falta: um Slow pego numa luta no meio de um trecho em grupo só pesa a partir do trecho seguinte.
-- Peça vestida sem o requisito avisa na dica que, se sair, não volta ainda. Linha de Gambit com poção acima do nível mostra o aviso na linha.
+- A viagem em grupo conta o Slow do líder e leva o mesmo tempo que a viagem sozinho, inclusive quando o efeito acaba no meio do trecho. Um Slow pego (ou que acabou) numa luta no meio do trecho vale já na retomada, como sozinho.
+- Peça vestida pelo próprio jogador sem o requisito avisa na dica que, se sair, não volta ainda.
+- O motivo de uma ação recusada aparece traduzido no ícone de estado. Linha de Gambit com poção acima do nível mostra o aviso na linha.
 - Recusa de equipar por nível em português, também no grupo; puxão da teia no log em português; o ícone de silêncio do Moonhush só aparece quando o silêncio acerta; o Gambit de exemplo usa poção pequena.
 
 **Para o texto da versão:**
