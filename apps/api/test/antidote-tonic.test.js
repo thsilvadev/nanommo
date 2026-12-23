@@ -29,6 +29,22 @@ const vendors = [read('npc_vendor.json'), ...read('npc_catalog.json').npcs.map((
 const prices = vendors.flatMap((vendor) => vendor.sellStock ?? []).filter((stock) => stock.itemId === 'antidote').map((stock) => stock.price);
 assert.deepEqual(prices, [60, 60]);
 
+// Every status a tonic grants can be asked about in a Gambit.
+const statusConditions = read('gambit_catalog.json').conditions.filter((row) => /_(has|missing)_status$/.test(row.id));
+assert.equal(statusConditions.length, 6);
+const granted = Object.values(itemDefinitions).filter((item) => item.alchemyCategory === 'tonics').map((item) => item.effect.grantStatus ?? item.effect.status);
+assert.ok(granted.includes('antidote_ward'));
+for (const condition of statusConditions) {
+  const values = condition.params.find((param) => param.name === 'status').values;
+  for (const status of granted) assert.ok(values.includes(status), `${condition.id} offers ${status}`);
+}
+
+// A shared timer is as long as its longest item, whatever the order of the items.
+const { combatCooldownDurations } = require(path.join(root, 'packages/shared/dist/battle-engine'));
+const short = { ...antidote, id: 'short', cooldownInSeconds: 10 };
+const long = { ...antidote, id: 'long', cooldownInSeconds: 30 };
+for (const items of [{ short, long }, { long, short }]) assert.equal(combatCooldownDurations({}, items)['item:tonic'], 60, Object.keys(items).join(','));
+
 // The NPC pays 20g per Antidote, and a crafted batch of 10 resells for less than the Venom Sac it used.
 const { catalogNpcPayment, instanceNpcPayment, craftOriginFor } = require(path.join(root, 'packages/shared/dist'));
 const data = { getItemById: (id) => itemDefinitions[id], getNpcVendor: () => read('npc_vendor.json'), getNpcCatalog: () => read('npc_catalog.json'), getAlchemyRecipes: () => read('alchemy_recipes.json') };
@@ -112,6 +128,23 @@ assert.equal(has(old.statusEffectsAfter, 'antidote_ward'), false);
   assert.equal(state.character.consumableCooldowns['item:tonic'], new Date(now + 10_000).toISOString());
   assert.equal(state.character.consumableCooldowns['item:potion'], potionLock);
   await assert.rejects(() => svc.validateQueuedConsumable('c', 'antidote', manager, now), /cooldown/);
+
+  // Outside battle the category comes from the same rule the battle uses.
+  const itemsForRule = {
+    purge: { id: 'purge', type: 'consumable', effect: { type: 'cure_status', status: 'poison' } },
+    trinket: { id: 'trinket', type: 'consumable', effect: { type: 'nothing' } },
+  };
+  state.character = { id: 'c', statusEffects: [], consumableCooldowns: { 'item:potion': potionLock } };
+  svc.dataService = { getItemById: (id) => itemsForRule[id] };
+  await assert.rejects(() => svc.validateQueuedConsumable('c', 'purge', manager, now), /cooldown/);
+  await assert.rejects(() => svc.useConsumable('c', 'purge', manager, now), /cooldown/);
+  state.character = { id: 'c', statusEffects: [], consumableCooldowns: {} };
+  await svc.useConsumable('c', 'trinket', manager, now);
+  assert.deepEqual(state.character.consumableCooldowns, {}, 'no cooldown configured, no key');
+  await svc.useConsumable('c', 'purge', manager, now);
+  assert.deepEqual(state.character.consumableCooldowns, { 'item:potion': new Date(now + 10_000).toISOString() });
+  state.character = { id: 'c', statusEffects: [{ type: 'antidote_ward', sourceSkillId: 'antidote', sourceActor: 'character', expiresAt }], consumableCooldowns: {} };
+  svc.dataService = { getItemById: (id) => itemDefinitions[id] };
 
   // Carried into a poisonous fight, and on to the next one.
   const fightAt = (startsAt, statuses, seed, ticks) => simulateBattleV2Solo(hero({ statusEffects: statusEffectsForBattle(statuses, startsAt) }), scorpion, { lines: [] }, seed, options({ stopAfterTick: ticks }));

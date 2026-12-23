@@ -22,9 +22,14 @@ export function combatCooldownDurations(snapshot: Pick<CombatantSnapshot, 'skill
     const ticks = Number(skill.cooldownTicks ?? 0);
     if (ticks > 0) durations[`skill:${id}`] = ticks + 1;
   }
+  const itemTotals: Record<string, number> = {};
   for (const [id, item] of Object.entries(items)) {
     const seconds = Number(item.cooldownInSeconds ?? item.cooldownSeconds ?? 0);
-    if (seconds > 0) durations[consumableCooldownKey(item, id)] = secondsToBattleTicks(seconds);
+    if (seconds <= 0) continue;
+    // Items sharing a key: the longest one sets the total, whatever their order.
+    const key = consumableCooldownKey(item, id);
+    durations[key] = Math.max(itemTotals[key] ?? 0, secondsToBattleTicks(seconds));
+    itemTotals[key] = durations[key];
   }
   return durations;
 }
