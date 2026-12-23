@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.18",
+    "date": "2026-12-23T02:05:29.198Z",
+    "pr": 36,
+    "notes": {
+      "title": {
+        "pt": "Janelas, Gambits e ajustes na interface",
+        "en": "Windows, Gambits and interface updates"
+      },
+      "body": {
+        "pt": "Atributos, Maestria, Profissões, Missões e Emblemas agora abrem como janelas. A página de Personagem agora é **Gambits**.\n\n- Os botões de janela ficam em uma coluna abaixo do mapa.\n- Missões e Profissões se atualizam enquanto a janela está aberta.\n- Novas posturas de vinho disponíveis.\n- Mensagem de fuga mais clara.\n- Corrigido: os cards de receita na janela de criação não se sobrepõem mais ao texto.",
+        "en": "Attributes, Mastery, Professions, Quests and Emblems now open as windows. The Character page is now **Gambits**.\n\n- Window buttons now sit in a column below the map.\n- Quests and Professions refresh while their windows are open.\n- New wine stances are available.\n- Clearer flee message.\n- Fixed: recipe cards in the craft window no longer overlap their text."
+      }
+    }
+  },
+  {
     "version": "0.3.17",
     "date": "2026-12-22T23:17:03.447Z",
     "pr": 35,
