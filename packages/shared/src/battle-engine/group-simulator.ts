@@ -6,7 +6,7 @@ import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, Grid
 import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
 import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
-import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, nearestFreeGridPosition, validGridPosition } from './grid';
+import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition } from './grid';
 import { actionParams, selectGroupGambit, TargetedGambitChoice } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
@@ -147,9 +147,33 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     record(self,[target],'use_item',{type:'action',itemId,...(Number(cooldowns[cooldownKey])>0?{cooldown:{key:cooldownKey,durationTicks:cooldowns[cooldownKey]}}:{}),healAmount:target.hp-hpBefore,spGain:target.sp-spBefore});
   }
   /** What a poison carries: its hits, their rhythm and, for a fixed damage, the hit still owed on the expiry tick. */
-  const poisonPayload=(source:BattleActorState,e:CombatEffectDefinition):Record<string,number|string|boolean>=>{
+  const poisonPayload=(source:BattleActorState,e:{damagePerTick?:number;damageIntervalTicks?:number}):Record<string,number|string|boolean>=>{
     const interval=Number(e.damageIntervalTicks??10);
     return {damagePerTick:Number(e.damagePerTick??Math.floor(source.matk*0.5)),damageIntervalTicks:interval,nextDamageAtTick:tick+interval,damageType:'magic',...(e.damagePerTick!==undefined?{hitsOnExpiry:true}:{})};
+  };
+  /**
+   * The owner's passive reactions to a blow (`MonsterReaction`). Only direct blows call this, so a reaction never
+   * triggers another. A random number is drawn only when a reaction could act.
+   */
+  const react=(trigger:'basic_hit'|'damaged',owner:BattleActorState,other:BattleActorState,blow:{distance:number;damageType:string})=>{
+    if(owner.hp<=0||other.hp<=0||owner.team===other.team)return;
+    for(const skillId of owner.passiveSkills??[]) {
+      const reaction=owner.skillDefs?.[skillId]?.reaction;if(!reaction||reaction.trigger!==trigger)continue;
+      if(reaction.damageType&&reaction.damageType!==blow.damageType)continue;
+      if(blow.distance<Number(reaction.minDistance??0)||blow.distance>Number(reaction.maxDistance??Infinity))continue;
+      const cooldownKey=`skill:${skillId}`;if(Number(owner.cooldowns![cooldownKey]??0)>0)continue;
+      // Already beside the owner, or nowhere to land: nothing happens and the cooldown is kept.
+      const landing=reaction.pull&&gridDistance(owner.position,other.position)>1?nearestFreeAdjacentPosition(owner.position,other.position,blocked(other)):null;
+      if(reaction.pull&&!landing)continue;
+      if(!stream(owner,`reaction:${skillId}:${other.id}`).chance(reaction.chance))continue;
+      if(reaction.cooldownTicks)owner.cooldowns![cooldownKey]=reaction.cooldownTicks;
+      if(reaction.applyStatus)applyStatus(owner,other,reaction.applyStatus,reaction.durationTicks,{sourceSkillId:skillId,...(reaction.applyStatus==='poison'?poisonPayload(owner,reaction):{})});
+      if(landing) {
+        const from={...other.position};other.position=landing;
+        record(owner,[other],'move',{type:'move',from,to:{...landing},reason:'pull',sourceSkillId:skillId});
+        interruptCast(other,'displaced');
+      }
+    }
   };
   const applySkillStatus=(self:BattleActorState,target:BattleActorState,skillId:string,e:CombatEffectDefinition,rank:number)=>{
     if(e.applyStatus&&target.hp>0) {
@@ -166,6 +190,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const baseCost=Number(def.spCost??0);const dynamoRank=Number(self.skillDefs?.arcane_dynamo?.masteryRank??0);const spCost=Math.max(0,baseCost);if(self.sp<spCost)return;
     const spBefore=self.sp;self.sp-=spCost;self.cooldowns![`skill:${skillId}`]=Math.max(0,Number(def.cooldownTicks??0))+(Number(def.cooldownTicks??0)>0?1:0);
     const hpBefore=target.hp;let dealt=0;let holyBurn=false;const type=String(e.type??'');
+    // How far the caster stood when the blow landed (a push afterwards does not change it), for the target's reactions.
+    let reach=gridDistance(self.position,target.position);
     // Area skills (effect.areaRadius): the same raw damage reaches every other living foe around the centre (effect.areaCenter).
     const areaCentre={...(e.areaCenter==='target'?target:self).position};
     let splashRaw:number|null=null;let splashType='physical';
@@ -207,6 +233,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const magic=def.damageType==='magical'||def.damageType==='magic'||type.startsWith('magic_');const damageType=def.damageType??(magic?'magical':'physical');
       splashRaw=raw;splashType=damageType;
       if(!elementalRules&&def.element)raw*=Number(target.elementalDamageTakenMultiplier?.[def.element]??(target.elementalResistances?.includes(def.element)?0.5:1));
+      reach=gridDistance(self.position,target.position);
       dealt=damage(self,target,raw,damageType,`skill:${skillId}:${target.id}`,true,def.element);
       applySkillStatus(self,target,skillId,e,rank);
       // Push along the target's row to the furthest reachable column, never through another unit.
@@ -224,6 +251,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
     if(target.team!==self.team&&target.hp>0){const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
+    const lethal=target.hp<=0;
     if(target.hp<=0)death(target);if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
     const radius=Number(e.areaRadius??0);
     if(radius>0&&splashRaw!==null&&target.team!==self.team)for(const foe of units.filter(u=>u.team!==self.team&&u.hp>0&&u.id!==target.id&&gridDistance(areaCentre,u.position)<=radius)){
@@ -234,6 +262,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       record(self,[foe],'splash',{type:'action',skillId,damage:hit,damageType:splashType,hit:true});
       if(foe.hp<=0)death(foe);reflect(self,foe,hit,splashType);
     }
+    // Last: a pull moves the caster, which must not change who this skill already hit.
+    if(dealt>0&&!lethal)react('damaged',target,self,{distance:reach,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical')});
   };
   const reflect=(source:BattleActorState,target:BattleActorState,dealt:number,damageType:string)=>{
     const type=['magic','magical'].includes(damageType)?'magic_reflection':'physical_reflection';const status=(target.statusEffects??[]).find(s=>statusId(s)===type);
@@ -263,11 +293,14 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         const effect=self.skillDefs?.monster_skill_flaming_pound?.effects?.[0]??{};
         if(stream(self,`flaming-pound:${target.id}`).chance(Math.max(0,Math.min(1,Number(effect.statusChance??0.2)))))applyStatus(self,target,'burn',undefined,{sourceSkillId:'monster_skill_flaming_pound'});
       }
-      if(actorById.get(self.id)?.definitionId==='mon_giantspider') {const prey=self.skillDefs?.monster_skill_silk_prey?.effects?.[0]??{};if(rng.chance(Number(prey.chance??0.1)))applyStatus(self,target,'web_pack',Number(prey.durationTicks??20),{sourceSkillId:'monster_skill_silk_prey'});}
+      // Battles frozen before Silk Snare: the Giant Spider's old web, kept as it was for replays.
+      if(actorById.get(self.id)?.definitionId==='mon_giantspider'&&!self.passiveSkills?.includes('monster_skill_silk_snare')) {const prey=self.skillDefs?.monster_skill_silk_prey?.effects?.[0]??{};if(rng.chance(Number(prey.chance??0.1)))applyStatus(self,target,'web_pack',Number(prey.durationTicks??20),{sourceSkillId:'monster_skill_silk_prey'});}
     }
     if(tip){self.statusEffects=(self.statusEffects??[]).filter(s=>statusId(s)!=='tip_of_pain');if(hit&&target.hp>0)applyStatus(self,target,'disarm',20,{sourceSkillId:'monster_skill_sting'});}
     record(self,[target],'attack',{type:'action',damage:dealt,damageType,hit,crit,...(count>1?{damageComponents}:{})});
+    const lethal=target.hp<=0;const reach=gridDistance(self.position,target.position);
     if(target.hp<=0)death(target);reflect(self,target,dealt,damageType);
+    if(hit&&!lethal){react('basic_hit',self,target,{distance:reach,damageType});if(dealt>0)react('damaged',target,self,{distance:reach,damageType});}
     if(self.kind!=='monster'){self.attackLockTicks=BattleEngine.BASIC_ATTACK_LOCK_TICKS;self.attackPreparationStartsAtTick=tick+BattleEngine.BASIC_ATTACK_LOCK_TICKS+1;}
   };
   const approach=(self:BattleActorState,target:BattleActorState,range:number)=>{

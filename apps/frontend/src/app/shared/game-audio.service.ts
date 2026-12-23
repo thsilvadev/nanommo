@@ -580,6 +580,8 @@ export class GameAudioService {
       this.playConsumedItemSound(itemId, String(entry?.id ?? ''));
       return;
     }
+    // Silk Snare: the line snapping taut as it drags someone in.
+    if (action === 'move' && event?.reason === 'pull') { this.play('heavy_swing_whoosh'); return; }
     if ((skill.includes('bash') || skill.includes('ground_slam')) && Number(event?.damage ?? 0) > 0) { this.play('bash'); return; }
     if ((actor === 'monster' || actor === 'raid') && event?.target === 'character' && action !== 'status_damage' && event?.hit !== false && Number(event?.damage ?? 0) > 0) {
       this.lastEnemyHit = this.lastEnemyHit === 'enemy_hit_1' ? 'enemy_hit_2' : 'enemy_hit_1';

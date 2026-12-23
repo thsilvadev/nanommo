@@ -86,6 +86,8 @@ interface LogEvent {
   target?: string;
   damage?: number;
   castStartedAtTick?: number;
+  /** Move events only. */
+  reason?: string;
   hpRemaining?: { character?: number };
 }
 

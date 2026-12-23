@@ -41,6 +41,14 @@ export function gridDistanceField(from:GridPosition,blocked:GridPosition[]):Map<
 
 /** The 8 neighbours, clockwise from up (row −1 is up). */
 const RING: Array<[number, number]> = [[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1]];
+/** The free cell beside `center` (diagonals count) closest to `from`; ties go by straight line, then clockwise from up. */
+export function nearestFreeAdjacentPosition(center: GridPosition, from: GridPosition, blocked: GridPosition[]): GridPosition | null {
+  const occupied = new Set(blocked.map(gridKey));
+  const squared = (p: GridPosition) => (p.row - from.row) ** 2 + (p.column - from.column) ** 2;
+  return RING.map(([r, c]) => ({ row: center.row + r, column: center.column + c }))
+    .filter(p => validGridPosition(p) && !occupied.has(gridKey(p)))
+    .sort((a, b) => gridDistance(a, from) - gridDistance(b, from) || squared(a) - squared(b))[0] ?? null;
+}
 /**
  * Blink Strike landing cells around `target`, in preference order, off-grid cells removed:
  * behind, left, right, front, then back-left, back-right, front-left, front-right.

@@ -395,6 +395,9 @@
       },
       "sustainPressure": true,
       "ability": null,
+      "passiveSkills": [
+        "monster_skill_sticky_mud"
+      ],
       "xpReward": 127,
       "designNote": "Regenerates slowly from the wet soil every few ticks; short bursts don't finish it off, but sustained pressure does.",
       "drops": [
@@ -1280,10 +1283,10 @@
       "sustainPressure": false,
       "ability": null,
       "passiveSkills": [
-        "monster_skill_silk_prey"
+        "monster_skill_silk_snare"
       ],
       "xpReward": 475,
-      "designNote": "A swift, black forest hunter whose silk slows prey with every successful bite.",
+      "designNote": "A swift, black forest hunter whose silk drags anyone striking from afar to its side.",
       "drops": [
         {
           "itemId": "part_giantspider_common",
@@ -1545,8 +1548,11 @@
         "magic": 0.9
       },
       "sustainPressure": true,
+      "passiveSkills": [
+        "monster_skill_greater_poison"
+      ],
       "xpReward": 587,
-      "designNote": "Coils and regenerates its poison glands mid-fight; only sustained healing keeps pace with its bite.",
+      "designNote": "Its skin is as venomous as its bite; whoever strikes it up close risks a deadly poison.",
       "drops": [
         {
           "itemId": "part_venomviper_common",
@@ -1637,21 +1643,6 @@
       "gambit": [
         {
           "priority": 1,
-          "condition": {
-            "type": "self_hp",
-            "params": {
-              "comparator": "lt",
-              "unit": "percent",
-              "value": 80
-            }
-          },
-          "action": {
-            "type": "use_skill",
-            "skillId": "monster_skill_poison_sting"
-          }
-        },
-        {
-          "priority": 2,
           "condition": {
             "type": "always"
           },

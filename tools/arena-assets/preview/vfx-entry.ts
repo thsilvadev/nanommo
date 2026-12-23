@@ -20,7 +20,7 @@ const LOOKS: Record<string, ArenaCharacterLook> = {
 };
 const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
 const monsters = (monstersJson as any).monsters as any[];
-const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant' };
+const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_sticky_mud: 'mon_mudcrawler', monster_skill_silk_snare: 'mon_giantspider', monster_skill_greater_poison: 'mon_venomviper', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant' };
 const ownerOf = (skill: string): string => OWNERS[skill] ?? monsters.find((m) => JSON.stringify(m).includes(`"${skill}"`))?.id ?? 'mon_direwolf';
 const START = 1_800_000_000_000, TICK = 500;
 
@@ -47,7 +47,8 @@ const HIT = 6;
 function skillBench(id: string): Bench {
   const recipe = SKILL_VFX[id];
   const mine = !id.startsWith('monster_skill_');
-  const far = !!recipe.travel || ['fire_blast', 'light_of_heaven', 'monster_skill_psychic_overload'].includes(id);
+  const pull = id === 'monster_skill_silk_snare';
+  const far = !!recipe.travel || pull || ['fire_blast', 'light_of_heaven', 'monster_skill_psychic_overload'].includes(id);
   const h = hero(mine ? WEAPON[id] ?? 'sword' : 'sword', far || id === 'blinkstrike' ? 3 : 4);
   const foe = actor('foe', 'b', 5, far || id === 'blinkstrike' ? 6 : 5, mine ? {} : { monsterId: ownerOf(id) });
   if (id === 'fearless_focus') h.passives = [id];
@@ -58,7 +59,8 @@ function skillBench(id: string): Bench {
   const actors = [h, foe, ...extra];
   const p = { type: 'action', skillId: id, damage: selfTarget ? 0 : 42, hit: true };
   const events: Ev[] = [];
-  if (recipe.proc) events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_flaming_pound'].includes(id) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
+  if (pull) events.push({ tick: HIT, actorId: me, action: 'move', targetIds: [other], payload: { type: 'move', from: h.start, to: { row: 5, column: 5 }, reason: 'pull', sourceSkillId: id } });
+  else if (recipe.proc) events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(id) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
   else if (id === 'arcane_dynamo') events.push({ tick: HIT, actorId: me, action: 'sp_refund', targetIds: [me], payload: { type: 'action', spGain: 10 } });
   else if (id === 'double_strike') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true, damageComponents: [20, 20] } });
   else if (id === 'fearless_focus') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true } });
@@ -85,7 +87,7 @@ function itemBench(id: string, thrown: boolean): Bench {
   return { battle: make(`${id}${thrown}`, actors, [{ tick: HIT, actorId: 'hero', action: 'use_item', targetIds: [thrown ? 'ally' : 'hero'], payload: { type: 'action', itemId: id, healAmount: id.includes('sp') ? 0 : 70, spGain: id.includes('hp') ? 0 : 50 } }]), from: HIT * TICK - 450, to: HIT * TICK + 900 };
 }
 function statusBench(id: string): Bench {
-  const stacks = { freeze: 3, bleed: 5, web_pack: 5, prowess: 5, magic_prowess: 5 }[id] ?? 1;
+  const stacks = { freeze: 3, bleed: 5, web_pack: 5, sticky_mud: 5, prowess: 5, magic_prowess: 5 }[id] ?? 1;
   const list = (n: number) => Array.from({ length: n }, () => ({ type: id, expiresAtTick: 60 }));
   const actors = [hero('sword', 4), actor('foe', 'b', 5, 6)];
   return { battle: make(id, actors, [{ tick: 14, actorId: 'foe', action: 'status_tick', targetIds: ['hero'], payload: { type: 'status', statusId: id, damage: 5 } }],

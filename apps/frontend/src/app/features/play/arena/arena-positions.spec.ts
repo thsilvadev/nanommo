@@ -125,6 +125,14 @@ describe('arenaPositions', () => {
     expect(pose(b, 'b', at(b, 4) + 1000).column).toBe(9);
   });
 
+  it('a pull drags the pulled actor, not the one who pulled', () => {
+    const b = tiny([{ tick: 4, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 9 }, to: { row: 5, column: 1 }, reason: 'pull' } }]);
+    b.actors[1].start = { row: 5, column: 9 };
+    expect(pose(b, 'a', at(b, 4) + 1000).column).toBe(0);
+    expect(pose(b, 'b', at(b, 4) + 100).moving).toBe('slide');
+    expect(pose(b, 'b', at(b, 4) + 1000).column).toBe(1);
+  });
+
   it('a revive puts the revived actor on its new cell', () => {
     const b = tiny([{ tick: 4, actorId: 'b', targetIds: ['a'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 4, column: 0 }, reason: 'revive' } }]);
     expect(pose(b, 'a', at(b, 4)).row).toBe(4);

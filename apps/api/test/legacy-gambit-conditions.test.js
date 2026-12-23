@@ -80,7 +80,6 @@ const attack = [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'at
 const tank = { hp: 100000, maxHp: 100000, atk: 120, accuracy: 1000 };
 for (const [id, skillId, overrides] of [
   ['mon_direwolf', 'monster_skill_massive_damage', {}],
-  ['mon_venomviper', 'monster_skill_poison_sting', {}],
   ['mon_bandit', 'monster_skill_pickpocket', { hp: 15000 }],
   ['mon_boneknight', 'monster_skill_self_heal', {}],
 ]) {

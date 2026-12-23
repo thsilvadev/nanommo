@@ -371,6 +371,27 @@ const ICONS = {
     + `<ellipse cx="64" cy="76" rx="12" ry="15" fill="${rg(['#ff6b6b', '#8a0a14', '#2a0004'], 0.4, 0.3)}" ${O_THIN}/><circle cx="64" cy="58" r="8" fill="#2a0a0e" ${O_THIN}/>`
     + `<circle cx="61" cy="57" r="1.8" fill="#ffe14a"/><circle cx="67" cy="57" r="1.8" fill="#ffe14a"/>`
     + rim,
+  /** Sticky Mud: a fat brown splat with drips on olive. */
+  monster_skill_sticky_mud: () => bg('#d8d27a', '#6e6a22', '#1d1b05')
+    + `<path d="M30 42C40 20 62 40 70 26C84 14 90 40 104 40C120 52 98 64 110 78C114 96 88 88 82 102C74 118 62 98 50 108C36 116 34 92 22 86C8 72 34 68 26 56C22 50 26 46 30 42Z" fill="${lg(['#c89058', '#7a4a20', '#3a2008'])}" ${O}/>`
+    + `<path d="M46 100V114M80 96V110" stroke="#5a3414" stroke-width="10" stroke-linecap="round"/>`
+    + `<path d="M46 46Q56 38 66 44M80 56Q90 58 92 68" stroke="#f0c890" stroke-width="5" fill="none" stroke-linecap="round"/>`
+    + `<circle cx="112" cy="24" r="8" fill="#7a4a20" ${O_THIN}/><circle cx="18" cy="108" r="7" fill="#7a4a20" ${O_THIN}/>`
+    + rim,
+  /** Silk Snare: a silk line hauling a hooked knot, teal so it tells apart from Silk Prey. */
+  monster_skill_silk_snare: () => bg('#8ff0e0', '#137a78', '#02211f')
+    + `<g fill="none" stroke-linecap="round"><path d="M10 14L76 76M22 8L84 70M8 30L68 88" stroke="${INK}" stroke-width="9"/><path d="M10 14L76 76M22 8L84 70M8 30L68 88" stroke="#ffffff" stroke-width="4"/></g>`
+    + `<ellipse cx="84" cy="84" rx="28" ry="22" transform="rotate(45 84 84)" fill="${rg(['#ffffff', '#e9e6da', '#9a968a'], 0.4, 0.35, 0.7)}" ${O}/>`
+    + `<path d="M66 82Q84 68 102 86M70 96Q84 82 98 100" stroke="#8a867a" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+    + `<path d="M36 96L20 112M20 112H36M20 112V96" stroke="#ffe680" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+    + rim,
+  /** Greater Poison: a venom drop with a skull, acid green on deep violet. */
+  monster_skill_greater_poison: () => bg('#b6ff5a', '#2f7a18', '#140326')
+    + rays(64, 68, 12, 40, 62, '#e8ff9a', 4, 0.6)
+    + `<path d="M64 8C78 36 100 54 100 80C100 102 84 118 64 118C44 118 28 102 28 80C28 54 50 36 64 8Z" fill="${lg(['#e6ffb0', '#7ee02e', '#2a6a10'])}" ${O}/>`
+    + `<path d="M44 76C44 58 84 58 84 76C84 86 78 88 76 92V102H52V92C50 88 44 86 44 76Z" fill="#f4ffe6" ${O_THIN}/>`
+    + `<circle cx="55" cy="78" r="6" fill="#2a0a3a"/><circle cx="73" cy="78" r="6" fill="#2a0a3a"/><path d="M64 84L60 92H68ZM58 102V96M64 102V96M70 102V96" fill="#2a0a3a" stroke="#2a0a3a" stroke-width="2.5"/>`
+    + rim,
   /** Psychic Overload: a brain bursting with waves, purple and gold. */
   monster_skill_psychic_overload: () => bg('#b98bff', '#4a17a8', '#0e0430')
     + `<path d="M20 64A44 44 0 0 1 108 64M10 64A54 54 0 0 1 118 64" fill="none" stroke="#ffe680" stroke-width="4" stroke-linecap="round" opacity=".8"/>`

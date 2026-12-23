@@ -206,10 +206,10 @@ function effectiveMoveSpeed(base: number | null, statuses: Array<Record<string, 
   return Math.max(1, (speed - penalty) * multiplier);
 }
 
-/** Who a move event moves: a push or a revive is the caster's event, the cells are its target's. */
+/** Who a move event moves: a push, a pull or a revive is the caster's event, the cells are its target's. */
 function movedActorId(e: ArenaEvent): string {
   const reason = (e.payload as { reason?: string }).reason;
-  return (reason === 'push' || reason === 'revive') && e.targetIds[0] ? e.targetIds[0] : e.actorId;
+  return (reason === 'push' || reason === 'pull' || reason === 'revive') && e.targetIds[0] ? e.targetIds[0] : e.actorId;
 }
 
 /** The engine's recorded moves for one actor as on-screen windows. */
@@ -231,7 +231,7 @@ function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null
     if (!payload.from || !payload.to) continue;
     const t = timeOf(e.tick);
     if (payload.reason === 'blinkstrike') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_DASH_MS, kind: 'dash' });
-    else if (payload.reason === 'push') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_SLIDE_MS, kind: 'slide' });
+    else if (payload.reason === 'push' || payload.reason === 'pull') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_SLIDE_MS, kind: 'slide' });
     else if (payload.reason === 'revive') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t, kind: 'snap' });
     else {
       // Approach: arrive on the tick, starting no earlier than the previous step ended. A step that

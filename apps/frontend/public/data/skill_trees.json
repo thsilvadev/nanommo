@@ -813,6 +813,56 @@
       "element": "neutral"
     },
     {
+      "id": "monster_skill_sticky_mud",
+      "name": "Sticky Mud",
+      "kind": "passive",
+      "target": "foe",
+      "element": "earth",
+      "description": "Each basic attack that hits has a 50% chance to apply Sticky Mud: 10 less Attack Speed for 10 seconds, stacking up to 5 times.",
+      "descriptionPt": "Cada golpe que acerta tem 50% de chance de aplicar Sticky Mud: menos 10 de Velocidade de Ataque por 10 segundos, acumulando até 5 vezes.",
+      "reaction": {
+        "trigger": "basic_hit",
+        "chance": 0.5,
+        "applyStatus": "sticky_mud",
+        "durationTicks": 20
+      }
+    },
+    {
+      "id": "monster_skill_silk_snare",
+      "name": "Silk Snare",
+      "kind": "passive",
+      "target": "foe",
+      "element": "neutral",
+      "description": "When hit from 2 or more spaces away, it has a 20% chance to pull the attacker to its side, at most once every 10 seconds.",
+      "descriptionPt": "Quando é acertada de 2 espaços ou mais, tem 20% de chance de puxar quem atacou para o lado dela, no máximo uma vez a cada 10 segundos.",
+      "reaction": {
+        "trigger": "damaged",
+        "chance": 0.2,
+        "cooldownTicks": 20,
+        "minDistance": 2,
+        "pull": true
+      }
+    },
+    {
+      "id": "monster_skill_greater_poison",
+      "name": "Greater Poison",
+      "kind": "passive",
+      "target": "foe",
+      "element": "neutral",
+      "description": "When hit by a physical blow from the next space, it has a 15% chance to poison the attacker: 95 magic damage every 5 seconds for 30 seconds.",
+      "descriptionPt": "Quando leva um golpe físico de perto, tem 15% de chance de envenenar quem atacou: 95 de dano mágico a cada 5 segundos, por 30 segundos.",
+      "reaction": {
+        "trigger": "damaged",
+        "chance": 0.15,
+        "maxDistance": 1,
+        "damageType": "physical",
+        "applyStatus": "poison",
+        "damagePerTick": 95,
+        "durationTicks": 60,
+        "damageIntervalTicks": 10
+      }
+    },
+    {
       "id": "monster_skill_psychic_overload",
       "name": "Psychic Overload",
       "kind": "active",

@@ -100,6 +100,12 @@ describe('vfxAt', () => {
     expect(of(b, at(4) - 50, 'travel')[0].to.cell).toEqual({ row: 5, column: 5 });
   });
 
+  it('a pull draws the silk from the puller to whom it drags', () => {
+    const b = battle([{ tick: 4, actorId: 'b', action: 'move', targetIds: ['a'], payload: { type: 'move', reason: 'pull', sourceSkillId: 'monster_skill_silk_snare', from: { row: 5, column: 1 }, to: { row: 5, column: 4 } } }]);
+    const bolt = of(b, at(4) + 10, 'piece').find((c) => c.piece.kind === 'bolt')!;
+    expect([bolt.from.actorId, bolt.to.actorId]).toEqual(['b', 'a']);
+  });
+
   it('something unknown still shows: plain hit, nothing thrown, no error', () => {
     const b = battle([
       { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'not_made_yet', damage: 10, hit: true } },

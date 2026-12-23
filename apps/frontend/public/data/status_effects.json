@@ -203,6 +203,21 @@
       "description": "A sticky web clings to the target, reducing Attack Speed by 10 per stack. Maximum 5 stacks; each stack lasts 10 seconds."
     },
     {
+      "id": "sticky_mud",
+      "name": "Sticky Mud",
+      "stackable": true,
+      "statusDurationTicks": 20,
+      "attackSpeedPenaltyPerStack": 10,
+      "maxStacks": 5,
+      "polarity": "debuff",
+      "description": "Thick mud weighs the arms down: 10 less Attack Speed per stack. Up to 5 stacks, each lasting 10 seconds.",
+      "locales": {
+        "pt-BR": {
+          "description": "A lama pesa nos braços: menos 10 de Velocidade de Ataque por acúmulo. Até 5 acúmulos, cada um dura 10 segundos."
+        }
+      }
+    },
+    {
       "id": "magic_prowess",
       "name": "Magic Prowess",
       "stackable": true,

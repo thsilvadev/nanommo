@@ -249,6 +249,13 @@ function build(battle: ArenaBattle): VfxIndex {
         pieces(recipe.impact, recipe.color, `${key}i`, t, to, self);
         break;
       }
+      case 'move': {
+        // A pull applies no status: the move itself is the passive's moment (the silk from the spider to the one it drags).
+        if (p['reason'] !== 'pull' || !targetId) break;
+        const recipe = SKILL_VFX[String(p['sourceSkillId'] ?? '')];
+        if (recipe?.proc) pieces(recipe.proc, recipe.color, `${key}p`, t, to, self);
+        break;
+      }
       case 'status_apply': {
         // Passives have no event of their own: the status they apply is their moment.
         const recipe = SKILL_VFX[String(p['sourceSkillId'] ?? '')];

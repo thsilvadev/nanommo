@@ -38,7 +38,7 @@ export function simulateBattleV2Solo(
     if(payload.type==='action'){const {type,...action}=payload;return {...base,...action};}
     if(payload.type==='status'){const {type,statusId,...status}=payload;return {...base,...status,...(payload.sourceActor?{actor:payload.sourceActor==='monster'&&actor==='raid'?actor:payload.sourceActor}:{}),status:statusId,statusEffects:state[event.targetIds[0]]?.statusEffects};}
     if(payload.type==='cast')return {...base,skillId:payload.skillId,...(payload.skillRank!==undefined?{skillRank:payload.skillRank}:{}),resolvesAtTick:payload.resolvesAtTick};
-    if(payload.type==='move')return {...base,fromPosition:payload.from.column,toPosition:payload.to.column,fromGridPosition:payload.from,toGridPosition:payload.to,reason:payload.reason};
+    if(payload.type==='move')return {...base,fromPosition:payload.from.column,toPosition:payload.to.column,fromGridPosition:payload.from,toGridPosition:payload.to,reason:payload.reason,...(payload.sourceSkillId?{sourceSkillId:payload.sourceSkillId}:{})};
     if(payload.type==='regen')return {...base,hpGain:payload.hpGain,spGain:payload.spGain};
     return base;
   });

@@ -32,10 +32,20 @@ export interface CombatEffectDefinition {
   attackSpeedMultiplier?: number; castTimeReductionMultiplier?: number;
   [key: string]: string | number | boolean | number[] | undefined;
 }
+/** A passive monster skill's answer to a blow, as data. It never fires from another reaction, a damage tick, a reflect or a splash. */
+export interface MonsterReaction {
+  /** 'basic_hit': its owner lands a basic attack. 'damaged': its owner takes a blow or a skill's direct damage. */
+  trigger: 'basic_hit' | 'damaged'; chance: number; cooldownTicks?: number;
+  /** Grid distance to the other unit when the blow landed; adjacent = 1. */
+  minDistance?: number; maxDistance?: number;
+  damageType?: 'physical'; applyStatus?: string; damagePerTick?: number; durationTicks?: number; damageIntervalTicks?: number;
+  /** Drags the other unit to the nearest free cell beside the owner. */
+  pull?: true;
+}
 export interface CombatSkillDefinition {
   id?: string; /** 'any': the line's condition scope picks self, an ally or a foe. */ target?: 'self' | 'ally' | 'foe' | 'any'; damageType?: string; element?: string;
   ranged?: boolean; maxRange?: number; baseCastTicks?: number; spCost?: number; cooldownTicks?: number;
-  masteryRank?: number; effect?: CombatEffectDefinition; effects?: CombatEffectDefinition[];
+  masteryRank?: number; effect?: CombatEffectDefinition; effects?: CombatEffectDefinition[]; reaction?: MonsterReaction;
 }
 export interface CombatItemDefinition { id?: string; type: string; alchemyCategory?: string; cooldownInSeconds?: number; cooldownSeconds?: number; maxStack?:number; effect?: CombatEffectDefinition }
 export interface BattleDefinitionsV2 { items?: Record<string, CombatItemDefinition>; skills?: Record<string, CombatSkillDefinition>; statuses?: Record<string, Partial<StatusEffectDefinition>> }
@@ -56,7 +66,7 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
 }
 export type ActorEventPayload =
   | { type:'target'; previousTargetId?: ActorId }
-  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
+  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'; /** Skill that pulled (reason 'pull'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
   | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }
