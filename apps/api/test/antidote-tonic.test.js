@@ -21,13 +21,22 @@ assert.equal(consumableCooldownKey({ type: 'consumable', effect: { type: 'cure_s
 assert.equal(antidote.alchemyCategory, 'tonics');
 assert.equal(read('alchemy_recipes.json').recipes.find((row) => row.id === 'antidote').category, 'tonics');
 assert.equal(antidote.cooldownInSeconds, 10);
-assert.equal(antidote.sellPriceToVendor, 20);
+assert.equal(antidote.sellPriceToVendor, 50);
 assert.deepEqual(antidote.effect, { type: 'cure_status', status: 'poison', grantStatus: 'antidote_ward', durationSeconds: 180 });
 const ward = statusEffectDefs.antidote_ward;
 assert.deepEqual([ward.stackable, ward.reapplication, ward.statusDurationTicks, ward.polarity, ward.blocksStatuses], [false, 'refresh', 360, 'buff', ['poison']]);
 const vendors = [read('npc_vendor.json'), ...read('npc_catalog.json').npcs.map((npc) => npc.vendor).filter(Boolean)];
 const prices = vendors.flatMap((vendor) => vendor.sellStock ?? []).filter((stock) => stock.itemId === 'antidote').map((stock) => stock.price);
 assert.deepEqual(prices, [60, 60]);
+
+// The NPC pays 20g per Antidote, and a crafted batch of 10 resells for less than the Venom Sac it used.
+const { catalogNpcPayment, instanceNpcPayment, craftOriginFor } = require(path.join(root, 'packages/shared/dist'));
+const data = { getItemById: (id) => itemDefinitions[id], getNpcVendor: () => read('npc_vendor.json'), getNpcCatalog: () => read('npc_catalog.json'), getAlchemyRecipes: () => read('alchemy_recipes.json') };
+assert.equal(catalogNpcPayment(data, 'antidote'), 20);
+const antidoteRecipe = data.getAlchemyRecipes().recipes.find((row) => row.id === 'antidote');
+const crafted = craftOriginFor(data, antidoteRecipe, antidoteRecipe.ingredients.map((req, slotIndex) => ({ ...req, slotIndex })));
+const batchPayment = antidoteRecipe.outputQuantity * instanceNpcPayment(data, 'antidote', crafted);
+assert.ok(batchPayment > 0 && batchPayment < catalogNpcPayment(data, 'part_venomviper_common'), `10 crafted antidotes pay ${batchPayment}`);
 
 // A target that never attacks.
 function hero(overrides = {}) {

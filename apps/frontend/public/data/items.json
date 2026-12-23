@@ -1313,7 +1313,7 @@
       "type": "consumable",
       "stackable": true,
       "maxStack": 20,
-      "sellPriceToVendor": 20,
+      "sellPriceToVendor": 50,
       "cooldownInSeconds": 10,
       "description": "Cures poison and protects against it for 3 minutes. Shares the Tonic cooldown.",
       "alchemyCategory": "tonics",
