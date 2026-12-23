@@ -15,7 +15,7 @@ export function requirementLines(item: any, context: Pick<CraftTooltipContext, '
     rows.push({label:context.portuguese?pt:en,value:String(value),requirement:true,...(context.wearer&&unmetEquipmentRequirement(need,context.wearer)?{warning:true}:{})});
   };
   row('Required level','Nível necessário',{levelReq:item.levelReq});
-  if(item.type==='equipment')row('Required STR','STR necessário',{strReq:item.strReq});
+  if(item.type==='equipment')row('Required STR','FOR necessária',{strReq:item.strReq});
   return rows;
 }
 

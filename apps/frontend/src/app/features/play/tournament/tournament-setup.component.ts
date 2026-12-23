@@ -263,10 +263,22 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
   /** One autosave batch: the current Gear sub-tab state. Not cancelled on destroy, so leaving the tab still saves. */
   private async send() {
     this.error = '';
+    const sent = this.payload(false);
     try {
-      await firstValueFrom(this.api.put('/tournament/setup', this.payload(false)).pipe(timeout(8000)));
+      await firstValueFrom(this.api.put('/tournament/setup', sent).pipe(timeout(8000)));
+      this.keepSavedGear(sent.gear);
     } catch (error) { this.showError(error); throw error; }
     this.changed.emit();
+  }
+
+  /** What the server now counts as already chosen, so a piece just swapped out is judged like any new one. */
+  private keepSavedGear(sent: Array<{ slot: string; id: string }>) {
+    if (!this.state) return;
+    const { options } = this.state;
+    this.state = { ...this.state, gear: sent.flatMap(({ slot, id }) => {
+      const option = options.find(row => row.id === id);
+      return option ? [{ id, slot, itemId: option.itemId, instanceData: option.instanceData }] : [];
+    }) };
   }
 
   /** The padlock: pending edits (Gear and Gambit) go out first, then the lock. */

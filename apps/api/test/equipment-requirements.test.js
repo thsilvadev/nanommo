@@ -9,6 +9,7 @@ const { TournamentService } = require('../dist/apps/api/src/modules/tournament/t
 const { TownService } = require('../dist/apps/api/src/modules/town/town.service.js');
 const { InventoryService } = require('../dist/apps/api/src/modules/inventory/inventory.service.js');
 const { CharacterService } = require('../dist/apps/api/src/modules/character/character.service.js');
+const { recipeVersion } = require('../dist/apps/api/src/modules/town/recipe-version.js');
 const { SharedBattleService } = require('../dist/apps/api/src/modules/party/shared-battle.service.js');
 
 const root = path.resolve(__dirname, '../../..');
@@ -113,7 +114,7 @@ async function tournamentSaveKeepsSavedChoice() {
   assert.equal(written[0].id, 'armor');
 }
 
-function respecHarness({ freeSlots, pending = null, str = 60 }) {
+function respecHarness({ freeSlots, pending = null, str = 60, data: catalogueData = data }) {
   const state = {
     character: { id: 'c1', userId: 'u1', level: 40, str, agi: 5, dex: 5, vit: 5, int: 5, luk: 5, unspentAttributePoints: 0, status: 'town', currentMapId: 'map_town', pendingMapTransition: null, travelIntent: null, pendingEquipmentChanges: pending, hpCurrent: 100000, spCurrent: 100000 },
     worn: [
@@ -125,12 +126,14 @@ function respecHarness({ freeSlots, pending = null, str = 60 }) {
     bag: Array.from({ length: 50 - freeSlots }, (_, i) => ({ id: `junk-${i}`, characterId: 'c1', location: 'inventory', slotIndex: i, itemId: 'junk', quantity: 1 })),
     soulTokens: 1000,
   };
+  // Outside `state`: a failed transaction restores it, which would hide that the debit ran.
+  const calls = { soulTokens: 0 };
   const characters = { findOne: async () => state.character, save: async row => row };
   const manager = {
     getRepository: entity => entity.name === 'Character' ? characters : entity.name === 'EquippedItem' ? repo(state.worn, 'eq') : repo(state.bag, 'inv'),
     query: async (sql, params) => {
       if (/inventory_extra_slots/.test(sql)) return [{ inventory_extra_slots: 0, warehouse_extra_slots: 0, gambit_extra_pages: 0 }];
-      if (/soul_tokens/.test(sql)) { if (state.soulTokens < params[1]) return []; state.soulTokens -= params[1]; return [{ soul_tokens: state.soulTokens }]; }
+      if (/soul_tokens/.test(sql)) { calls.soulTokens++; if (state.soulTokens < params[1]) return []; state.soulTokens -= params[1]; return [{ soul_tokens: state.soulTokens }]; }
       return [];
     },
   };
@@ -141,13 +144,13 @@ function respecHarness({ freeSlots, pending = null, str = 60 }) {
       try { return await run(manager); } catch (error) { Object.assign(state, before); throw error; }
     },
   };
-  const inventory = new InventoryService({ ...repo(state.bag, 'inv'), manager }, characters, data);
+  const inventory = new InventoryService({ ...repo(state.bag, 'inv'), manager }, characters, catalogueData);
   const characterService = {
     getDerivedStatsForCharacter: async () => ({ maxHp: 500, maxSp: 50 }),
     getCharacterDtoById: async () => ({ ...state.character }),
   };
-  const town = new TownService(characters, {}, data, inventory, characterService, { runFutureCombatMutation: async (_id, mutate) => mutate() });
-  return { town, state };
+  const town = new TownService(characters, {}, catalogueData, inventory, characterService, { runFutureCombatMutation: async (_id, mutate) => mutate() });
+  return { town, state, calls };
 }
 
 async function respec() {
@@ -171,6 +174,16 @@ async function respec() {
     const before = structuredClone(h.state);
     await assert.rejects(h.town.respecAtOracle('c1'), { name: 'BadRequestException', message: 'Free 1 more bag slot first. Heavy gear goes to your bag when attributes reset.' });
     assert.deepEqual(h.state, before);
+    assert.equal(h.calls.soulTokens, 0, 'the bag is checked before the Soul Tokens are touched');
+  }
+  {
+    // Three free slots hold the three pieces, but a running craft needs one of them for its output.
+    const recipe = require(path.join(root, 'cooking_recipes.json')).recipes.find(r => r.id === 'bread');
+    const h = respecHarness({ freeSlots: 3, data: { ...data, getCookingRecipes: () => ({ recipes: [recipe] }), getNpcCatalog: () => ({ npcs: [] }), getNpcVendor: () => [], getAlchemyRecipes: () => ({ recipes: [] }), getBlacksmithRecipes: () => ({ recipes: [] }) } });
+    h.state.bag[0] = { ...h.state.bag[0], itemId: 'mat_wheat', quantity: 2 };
+    h.state.character.cookingSession = { recipeId: 'bread', recipeVersion: recipeVersion(recipe), quantity: 1, completedQuantity: 0 };
+    await assert.rejects(h.town.respecAtOracle('c1'), { name: 'BadRequestException', message: 'Free 1 more bag slot first. Heavy gear goes to your bag when attributes reset.' });
+    assert.equal(h.calls.soulTokens, 0);
   }
   {
     const h = respecHarness({ freeSlots: 0 });

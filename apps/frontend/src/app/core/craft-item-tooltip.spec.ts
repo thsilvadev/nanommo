@@ -12,7 +12,7 @@ describe('equipment requirements in the craft tooltip', () => {
     expect(row(lines, 'Required level')!.warning).toBeFalsy();
     const low = craftItemTooltipLines(armor, { wearer: { level: 17, str: 30 }, portuguese: true });
     expect(row(low, 'Nível necessário')!.warning).toBeTrue();
-    expect(row(low, 'STR necessário')!.warning).toBeFalsy();
+    expect(row(low, 'FOR necessária')!.warning).toBeFalsy();
   });
 
   it('has no STR row for gear without a requirement', () => {
@@ -22,7 +22,7 @@ describe('equipment requirements in the craft tooltip', () => {
   it('translates the server sentences that carry a number', () => {
     const locale: LocaleService = Object.create(LocaleService.prototype);
     (locale as any).locale = () => 'pt-BR';
-    expect(locale.t('You need 30 STR to wear this.')).toBe('Você precisa de 30 de STR para usar isto.');
+    expect(locale.t('You need 30 STR to wear this.')).toBe('Você precisa de 30 de FOR para usar isto.');
     expect(locale.t('Free 1 more bag slot first. Heavy gear goes to your bag when attributes reset.'))
       .toBe('Libere mais 1 espaço na mochila. O equipamento pesado vai para lá quando os atributos são resetados.');
     expect(locale.t('Free 3 more bag slots first. Heavy gear goes to your bag when attributes reset.'))

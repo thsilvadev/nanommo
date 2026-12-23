@@ -407,9 +407,22 @@ export class TownService {
     // A legacy staged change has no inventory row: the record is the item.
     const toBag = [...worn, ...staged.map(([, change]) => change!).filter(change => !change.inventoryItemId)];
     if (toBag.length) {
-      const used = await manager.getRepository(InventoryItem).count({ where: { characterId: character.id, location: 'inventory' } });
-      const missing = toBag.length - ((await getAccountCapacities(manager, character.id)).inventory - used);
-      if (missing > 0) throw new BadRequestException(`Free ${missing} more bag ${missing === 1 ? 'slot' : 'slots'} first. Heavy gear goes to your bag when attributes reset.`);
+      const rows = await manager.getRepository(InventoryItem).find({ where: { characterId: character.id, location: 'inventory' } });
+      const capacity = (await getAccountCapacities(manager, character.id)).inventory;
+      // A freed slot is worth one more of capacity. A running craft keeps the slots its output needs.
+      const fits = (size: number) => {
+        let projected: any[] = rows;
+        for (const row of toBag) {
+          const next = projectedGrant(projected, this.item(row.itemId), 1, row.instanceData ?? null, size);
+          if (!next) return false;
+          projected = next;
+        }
+        return pendingCraftsFit(this.dataService, projected, character, size);
+      };
+      let missing = 0;
+      while (missing <= capacity && !fits(capacity + missing)) missing++;
+      // Past the cap no freed slot helps (the craft itself cannot run): the grant below says why.
+      if (missing > 0 && missing <= capacity) throw new BadRequestException(`Free ${missing} more bag ${missing === 1 ? 'slot' : 'slots'} first. Heavy gear goes to your bag when attributes reset.`);
     }
     for (const row of toBag) await this.inventoryService.addItem(character.id, row.itemId, 1, 'inventory', row.instanceData ?? undefined, manager);
     for (const row of worn) await wornRepo.delete(row.id);
