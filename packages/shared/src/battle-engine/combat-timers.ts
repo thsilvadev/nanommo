@@ -5,9 +5,14 @@ import { secondsToBattleTicks } from './time';
 /** Presentation metadata only: consumption/eligibility remain owned by the executor. */
 export function consumableCooldownKey(item: CombatItemDefinition | undefined, id: string): string {
   const type = String(item?.effect?.type ?? '');
-  if (item?.alchemyCategory === 'super_tonics' || ['revive_full_cleanse', 'revive_ally', 'revive_half'].includes(type)) return 'item:super_tonic';
-  if (item?.alchemyCategory === 'potions' || ['heal_hp', 'heal_sp', 'heal_hp_sp', 'heal_status', 'cure_status'].includes(type)) return 'item:potion';
-  if (item?.alchemyCategory === 'tonics' || type === 'apply_status') return 'item:tonic';
+  // An explicit category wins; the effect type only decides for items without one.
+  const category = item?.alchemyCategory
+    ?? (['revive_full_cleanse', 'revive_ally', 'revive_half'].includes(type) ? 'super_tonics'
+      : ['heal_hp', 'heal_sp', 'heal_hp_sp', 'heal_status', 'cure_status'].includes(type) ? 'potions'
+        : type === 'apply_status' ? 'tonics' : undefined);
+  if (category === 'super_tonics') return 'item:super_tonic';
+  if (category === 'potions') return 'item:potion';
+  if (category === 'tonics') return 'item:tonic';
   return `item:${id}`;
 }
 

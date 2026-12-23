@@ -9,9 +9,11 @@ export function craftItemTooltipLines(item: any, context: CraftTooltipContext = 
   const add=(en:string,pt:string,value:string)=>{if(value)rows.push({label:t(en,pt),value});};
   const names:Record<string,string>={sword:t('Sword','Espada'),greatsword:t('Greatsword','Espada de duas mãos'),dagger:t('Dagger','Adaga'),bow:t('Bow','Arco'),staff:t('Staff','Cajado'),rod:t('Rod','Bastão'),shield:t('Shield','Escudo'),rune:t('Rune','Runa'),head:t('Headgear','Elmo'),cape:t('Cape','Capa'),body:t('Body armor','Armadura'),feet:t('Footwear','Botas'),accessory:t('Accessory','Acessório')};
   const e=item.effect??{};
-  const isSuper=item.alchemyCategory==='super_tonics'||['revive_full_cleanse','revive_ally'].includes(e.type);
-  const isPotion=item.alchemyCategory==='potions'||['heal_hp','heal_sp','heal_hp_sp','cure_status'].includes(e.type);
-  const isTonic=item.alchemyCategory==='tonics'||e.type==='apply_status';
+  // An explicit category wins; the effect type only decides for items without one.
+  const category=item.alchemyCategory??(['revive_full_cleanse','revive_ally'].includes(e.type)?'super_tonics':['heal_hp','heal_sp','heal_hp_sp','cure_status'].includes(e.type)?'potions':e.type==='apply_status'?'tonics':undefined);
+  const isSuper=category==='super_tonics';
+  const isPotion=category==='potions';
+  const isTonic=category==='tonics';
   const type=item.type==='equipment'?names[item.weaponType]??names[item.slot]??t('Equipment','Equipamento'):item.type==='food'?t('Food','Alimento'):isSuper?t('Super Tonic','Super Tônico'):isPotion?t('Potion','Poção'):isTonic?t('Tonic','Tônico'):item.type==='monster_part'?t('Monster material','Material de monstro'):t('Crafting material','Material de fabricação');
   add('Type','Tipo',type);
   const description=e.type==='food_buff'?t('A prepared food that restores HP and SP over time while it is being digested.','Um alimento preparado que regenera HP e SP ao longo da digestão.'):context.description??item.description;

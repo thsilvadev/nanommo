@@ -14,6 +14,8 @@ export interface CombatEffectDefinition {
   type?: string; amount?: number; hpAmount?: number; spAmount?: number;
   hpPercent?: number; spPercent?: number; flatPerRank?: number; atkMultiplier?: number;
   multiplierPerRank?: boolean; damagePerRank?: number; applyStatus?: string; status?: string;
+  /** cure_status: status granted to the target after the cure, for `durationSeconds`. */
+  grantStatus?: string;
   statusChance?: number; statusDurationTicks?: number; statusDurationTicksByRank?: number[];
   /** Area skills: every other living foe within this Chebyshev distance of the centre takes the same damage. */
   areaRadius?: number;

@@ -17,7 +17,7 @@ for(const old of baseline.original_common_part_prices){
  assert.equal(Math.floor(item.marketBasePrice*.4),payment,old.id);
  assert.equal(item.sellPriceToVendor,payment);
 }
-for(const vendor of [require('../../../npc_vendor.json'),...require('../../../npc_catalog.json').npcs.map(n=>n.vendor).filter(Boolean)])for(const stock of vendor.sellStock??[])if(stock.itemId==='antidote')assert.equal(stock.price,350);
+for(const vendor of [require('../../../npc_vendor.json'),...require('../../../npc_catalog.json').npcs.map(n=>n.vendor).filter(Boolean)])for(const stock of vendor.sellStock??[])if(stock.itemId==='antidote')assert.equal(stock.price,60);
 console.log('Shared progression, baseline-only prices and NPC antidote passed');
 // Reapplying the historical update cannot use a later monster-level rebalance as a new baseline.
 const originalLevel=monsters[0].level;

@@ -1305,24 +1305,26 @@
       "name": "Antidote",
       "effect": {
         "type": "cure_status",
-        "status": "poison"
+        "status": "poison",
+        "grantStatus": "antidote_ward",
+        "durationSeconds": 180
       },
       "vendorSells": true,
       "type": "consumable",
       "stackable": true,
       "maxStack": 20,
-      "sellPriceToVendor": 50,
+      "sellPriceToVendor": 20,
       "cooldownInSeconds": 10,
-      "description": "Removes the poison status effect.",
-      "alchemyCategory": "potions",
+      "description": "Cures poison and protects against it for 3 minutes. Shares the Tonic cooldown.",
+      "alchemyCategory": "tonics",
       "locales": {
         "en-US": {
           "name": "Antidote",
-          "description": "Removes poison. Shares the Potion cooldown."
+          "description": "Cures poison and protects against it for 3 minutes. Shares the Tonic cooldown."
         },
         "pt-BR": {
           "name": "Antídoto",
-          "description": "Remove veneno. Compartilha o cooldown de Poções."
+          "description": "Cura veneno e protege contra ele por 3 minutos. Divide o tempo de espera com os outros tônicos."
         }
       }
     },

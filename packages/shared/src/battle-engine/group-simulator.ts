@@ -78,6 +78,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   const applyStatus=(source:BattleActorState,target:BattleActorState,id:string,duration?:number,extra:Record<string,number|string|boolean>={})=>{
     const def=definitions.statuses?.[id]??{};
+    // A ward on the target (blocksStatuses) keeps the status from landing at all.
+    if(target.statusEffects?.some(s=>definitions.statuses?.[statusId(s)]?.blocksStatuses?.includes(id)))return;
     if(elementalRules&&id==='burn'){extra={...extra,...burnStatusPayload(source.matk+sumStatus(source,'matkBonus'),def,tick)};duration=Number(def.statusDurationTicks??50);}
     const existing=(target.statusEffects??[]).filter(s=>statusId(s)===id);
     if(!def.stackable&&existing.length&&def.reapplication!=='refresh')return;
@@ -125,10 +127,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(['revive_ally','revive_half','revive_full_cleanse'].includes(type)&&target.hp>0)return;
     self.inventory[itemId]--;const consumed=self.itemsConsumed.find(x=>x.itemId===itemId);if(consumed)consumed.quantity++;else self.itemsConsumed.push({itemId,quantity:1});
     const cooldowns=self.cooldowns!;
-    if(def.alchemyCategory==='super_tonics'||['revive_full_cleanse','revive_ally','revive_half'].includes(type))cooldowns['item:super_tonic']=secondsToBattleTicks(def.cooldownInSeconds??def.cooldownSeconds??60);
-    else if(def.alchemyCategory==='potions'||['heal_hp','heal_sp','heal_hp_sp','heal_status','cure_status'].includes(type))cooldowns['item:potion']=secondsToBattleTicks(def.cooldownInSeconds??def.cooldownSeconds??10);
-    else if(def.alchemyCategory==='tonics'||type==='apply_status')cooldowns['item:tonic']=secondsToBattleTicks(def.cooldownInSeconds??def.cooldownSeconds??30);
-    else cooldowns[`item:${itemId}`]=secondsToBattleTicks(def.cooldownInSeconds??def.cooldownSeconds??0);
+    const cooldownKey=consumableCooldownKey(def,itemId);
+    cooldowns[cooldownKey]=secondsToBattleTicks(def.cooldownInSeconds??def.cooldownSeconds??(cooldownKey==='item:super_tonic'?60:cooldownKey==='item:potion'?10:cooldownKey==='item:tonic'?30:0));
     const hpBefore=target.hp,spBefore=target.sp;
     if(type==='heal_hp')target.hp=Math.min(target.maxHp,target.hp+Number(e.amount??0));
     if(type==='heal_sp')target.sp=Math.min(target.maxSp,target.sp+Number(e.amount??0));
@@ -136,6 +136,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(type==='revive_full_cleanse')revive(self,target,100,input.balanceRulesVersion === 1 ? 0 : 100,true);
     if(type==='revive_ally'||type==='revive_half')revive(self,target,Number(e.hpPercent??50),Number(e.spPercent??50),false);
     if(type==='cure_status'||type==='heal_status')target.statusEffects=(target.statusEffects??[]).filter(s=>statusId(s)!==e.status);
+    if(type==='cure_status'&&e.grantStatus)applyStatus(self,target,e.grantStatus,secondsToBattleTicks(Number(e.durationSeconds??0)));
     if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationSeconds!==undefined?secondsToBattleTicks(e.durationSeconds):undefined,{...Object.fromEntries(['defBonus','mdefPercentBonus','attackSpeedMultiplier','castTimeReductionMultiplier'].filter(k=>e[k]!==undefined).map(k=>[k,Number(e[k])]))});
     if(type==='food_buff') {
       const ticks=secondsToBattleTicks(Number(e.durationSeconds??0));const old=self.dietLevelByFood??{};const level=Object.prototype.hasOwnProperty.call(old,itemId)?Math.min(3,Number(old[itemId])+1):0;self.dietLevelByFood={...old,[itemId]:level};
@@ -143,7 +144,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       self.foodBuffItemId=itemId;self.foodBuffTicksRemaining=ticks;self.foodBuffHpRegenPerTenTicks=buff.hpRegenPerTenTicks;self.foodBuffSpRegenPerTenTicks=buff.spRegenPerTenTicks;
     }
     self.castLockTicks=2;
-    record(self,[target],'use_item',{type:'action',itemId,...(Number(cooldowns[consumableCooldownKey(def,itemId)])>0?{cooldown:{key:consumableCooldownKey(def,itemId),durationTicks:cooldowns[consumableCooldownKey(def,itemId)]}}:{}),healAmount:target.hp-hpBefore,spGain:target.sp-spBefore});
+    record(self,[target],'use_item',{type:'action',itemId,...(Number(cooldowns[cooldownKey])>0?{cooldown:{key:cooldownKey,durationTicks:cooldowns[cooldownKey]}}:{}),healAmount:target.hp-hpBefore,spGain:target.sp-spBefore});
   }
   const applySkillStatus=(self:BattleActorState,target:BattleActorState,skillId:string,e:CombatEffectDefinition,rank:number)=>{
     if(e.applyStatus&&target.hp>0) {

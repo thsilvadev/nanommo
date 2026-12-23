@@ -6,7 +6,7 @@ const item=id=>items.find(i=>i.id===id);
 const text=(id,context)=>lines(item(id),context).map(l=>l.label+': '+l.value).join('\n');
 assert.match(text('equip_sword_t2',{stats:[{label:'Attack',value:'+28'}]}),/Required level: 8/);
 assert.match(text('equip_sword_t2'),/Strength/);assert.match(text('equip_sword_t2'),/\+2.*\+8/);
-assert.match(text('antidote'),/Removes Poison/);assert.match(text('antidote'),/10 seconds.*all Potions/);
+assert.match(text('antidote'),/Removes Poison/);assert.match(text('antidote'),/10 seconds.*all Tonics/);
 assert.match(text('fairy_in_a_bottle'),/60 seconds.*all Super Tonics/);
 assert.match(text('fairy_in_a_bottle'),/full HP and SP/);
 assert.match(text('food_bread'),/4 HP.*1 SP.*every 10 seconds/);assert.doesNotMatch(text('food_bread'),/tick/);

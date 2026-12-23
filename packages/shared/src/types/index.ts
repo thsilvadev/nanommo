@@ -155,6 +155,8 @@ export interface StatusEffectDefinition {
   element?: string;
   burnDamage?: 'source_matk_div_5';
   reapplication?: 'refresh';
+  /** While this status is active, these statuses cannot be applied to its owner. */
+  blocksStatuses?: string[];
 }
 
 // Runtime status instance stored in a combat snapshot.

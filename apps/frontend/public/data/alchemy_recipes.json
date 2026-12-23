@@ -175,7 +175,7 @@
     {
       "id": "antidote",
       "name": "Antidote",
-      "category": "potions",
+      "category": "tonics",
       "requiredLevel": 1,
       "ingredients": [
         {

@@ -90,6 +90,16 @@
       "polarity": "debuff"
     },
     {
+      "id": "antidote_ward",
+      "name": "Antidote Ward",
+      "stackable": false,
+      "statusDurationTicks": 360,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "blocksStatuses": ["poison"]
+    },
+    {
       "id": "prowess",
       "name": "Prowess",
       "stackable": true,

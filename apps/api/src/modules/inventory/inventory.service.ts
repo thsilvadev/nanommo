@@ -848,7 +848,9 @@ export class InventoryService {
     if (effect.type==='revive_ally') throw new BadRequestException('This item requires a KO ally selected by a Gambit');
     if (effect.type==='revive_full_cleanse') throw new BadRequestException('This item can only be triggered by the Upon Death Gambit condition');
     const type=String(effect.type ?? '');
-    const key=item.alchemyCategory==='super_tonics'?'item:super_tonic':item.alchemyCategory==='potions'||['heal_hp','heal_sp','heal_hp_sp'].includes(type)?'item:potion':item.alchemyCategory==='tonics'||type==='apply_status'?'item:tonic':`item:${itemId}`;
+    // An explicit category wins; the effect type only decides for items without one.
+    const category=item.alchemyCategory ?? (['heal_hp','heal_sp','heal_hp_sp'].includes(type)?'potions':type==='apply_status'?'tonics':undefined);
+    const key=category==='super_tonics'?'item:super_tonic':category==='potions'?'item:potion':category==='tonics'?'item:tonic':`item:${itemId}`;
     if (Date.parse(String(character.consumableCooldowns?.[key]??''))>now) throw new BadRequestException('Item is on cooldown');
   }
 
@@ -886,8 +888,8 @@ export class InventoryService {
 
       const effectType = String(effect.type ?? '');
       const isSuperTonic = item.type === 'consumable' && item.alchemyCategory === 'super_tonics';
-      const isPotion = item.type === 'consumable' && (item.alchemyCategory === 'potions' || ['heal_hp', 'heal_sp', 'heal_hp_sp'].includes(effectType));
-      const isTonic = item.type === 'consumable' && (item.alchemyCategory === 'tonics' || effectType === 'apply_status');
+      const isPotion = item.type === 'consumable' && (item.alchemyCategory ? item.alchemyCategory === 'potions' : ['heal_hp', 'heal_sp', 'heal_hp_sp'].includes(effectType));
+      const isTonic = item.type === 'consumable' && (item.alchemyCategory ? item.alchemyCategory === 'tonics' : effectType === 'apply_status');
       if (effectType === 'revive_ally') throw new BadRequestException('This item requires a KO ally selected by a Gambit');
       if (effectType === 'revive_full_cleanse') throw new BadRequestException('This item can only be triggered by the Upon Death Gambit condition');
       const configuredCooldown = Number(item.cooldownInSeconds ?? item.cooldownSeconds ?? (isSuperTonic ? 60 : isPotion ? 10 : isTonic ? 30 : 0));
@@ -920,6 +922,11 @@ export class InventoryService {
         character.statusEffects = [...(character.statusEffects ?? []).filter((status: any) => (status.type ?? status.id) !== statusId), statusInstance];
       } else if (effectType === 'cure_status' && effect.status) {
         character.statusEffects = (character.statusEffects ?? []).filter((status: any) => (status.type ?? status.id) !== effect.status);
+        if (effect.grantStatus) {
+          const statusId = String(effect.grantStatus);
+          const expiresAt = new Date(now + Number(effect.durationSeconds) * 1000).toISOString();
+          character.statusEffects = [...character.statusEffects.filter((status: any) => (status.type ?? status.id) !== statusId), { type: statusId, sourceSkillId: itemId, sourceActor: 'character', expiresAt }];
+        }
       }
 
       // Persist absolute deadlines so the cooldown keeps elapsing outside battle

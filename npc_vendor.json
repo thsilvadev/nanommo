@@ -38,7 +38,7 @@
     },
     {
       "itemId": "antidote",
-      "price": 350,
+      "price": 60,
       "infiniteStock": true
     }
   ],

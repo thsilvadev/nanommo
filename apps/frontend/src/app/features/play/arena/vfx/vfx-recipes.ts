@@ -336,6 +336,7 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   kombucha: { color: 'shadow', group: 'buff', aura: [{ kind: 'rise', tile: 'bubble', n: 3, size: 0.24 }] },
   haste_shot: { color: 'wind', group: 'buff', aura: [{ kind: 'streaks', tile: 'slash', n: 3, size: 0.7 }] },
   capo: { color: 'water', group: 'buff', aura: [{ kind: 'streaks', tile: 'rune', n: 2, size: 0.24 }] },
+  antidote_ward: { color: 'nature', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 2, size: 0.24 }] },
 };
 
 // ---- things the engine does that are not in a catalogue ---------------------------
