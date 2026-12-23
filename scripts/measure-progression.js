@@ -122,10 +122,14 @@ function measure(weapon, seed = '') {
   const minutes = {};
   let hours = 0;
   for (let level = 1; level < 50; level++) {
-    const rate = hunt(weapon, level, level < 5 ? 0.7 : level < 15 ? 1 : 1.3, mastery, `r${level}${seed}`);
-    const spent = xpToNext(level) / Math.max(1, rate.xp - rate.deaths * 0.02 * xpToNext(level));
-    hours += spent;
-    for (const [key, value] of Object.entries(rate.mastery)) mastery[key] = (mastery[key] ?? 0) + value * spent;
+    // Mastery points arrive in the middle of a level: early levels are measured in slices so a new skill counts at once.
+    const parts = level < 15 ? 8 : 1;
+    for (let part = 0; part < parts; part++) {
+      const rate = hunt(weapon, level, level < 15 ? 0.3 : 1.3, mastery, `r${level}:${part}${seed}`);
+      const spent = xpToNext(level) / parts / Math.max(1, rate.xp - rate.deaths * 0.02 * xpToNext(level));
+      hours += spent;
+      for (const [key, value] of Object.entries(rate.mastery)) mastery[key] = (mastery[key] ?? 0) + value * spent;
+    }
     minutes[level + 1] = Math.round(hours * 60);
   }
   return minutes;

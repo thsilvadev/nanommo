@@ -35,7 +35,7 @@ Não é preciso mapa novo: os níveis recomendados já quase coincidem. Se as co
 |---|---|---|---|
 | Iniciais (1+) | Green Grounds 0, 3 | Comer | Field Bat deixa de ser agressivo; trigo já existe nos dois |
 | Iniciais 2 (5+) | Green Grounds 1, 2, 4, 5 | Vender, comprar poção, cozinhar | Mutant Bee passivo; óleo em todos; pão = 1 trigo + 1 óleo; XP do Thornsprout 15 → ~110 |
-| Amarelos (10+) | Menace Hills 0–2, Gods Bridge | Fugir | Primeira patrulha; coleta de bronze e **madeira** (hoje madeira só cai de monstro) |
+| Amarelos (10+) | Menace Hills 0–2, Gods Bridge | Fugir | Primeira patrulha (próxima expansão); coleta de bronze e **madeira** (hoje madeira só cai de monstro) |
 | Amarelos 2 (15+) | Menace Hills 3, Iporá 0–1 | Antídoto no gambit | Sand Scorpion envenena; couro e seda; leite e amora |
 | Pastel (20+) | Wastelands 0 (lento e forte), Kwaiouá 0–3 (rápido e agressivo) | Escolher o mapa pela build | Giant Spider já é rápida (82) |
 | Pastel 2 (25+) | Wastelands 1–2, Kwaiouá 4 | Guardar skill para o fim | Bandits fogem; coleta como está |
@@ -80,20 +80,20 @@ Não é preciso mapa novo: os níveis recomendados já quase coincidem. Se as co
 |---|---|---|
 | Primeiro debuff (7+) | Mudcrawler | Sticky Mud (2.5) |
 | Primeiro agressivo (8+) | Dire Wolf | Nada; volta a usar Enraged Strike |
-| Fugir do lento e forte (jogador 10+) | **Mudflat Crocodile** (nível 12, agressivo) como patrulha | Proposta: 5% dos encontros em Menace Hills 1 e 2, mapas de nível 10. Velocidade de fuga 36, a menor entre os candidatos vistos. O Sand Scorpion (nível 14) não serve: na fuga vale `moveSpd` 61, não os 48 da arena, e ele traria veneno cedo demais. Só dado de mapa |
-| **Raid** (14+) | Dire Wolf em Menace Hills 3 | Quem chega passa a ser **outro Dire Wolf**, não o Field Bat. Mesmos 5%, mesmo mapa |
+| Fugir do lento e forte (10+) | Ninguém nesta versão | **[seu]** Patrulha será sempre monstro novo; o desenho está em `technical_debts/new-monsters-next-expansion/`. O Mudflat Crocodile fica como está: é bom farm de carne e couro |
+| **Raid** (14+) | Dire Wolf em Menace Hills 3 | **[aprovado]** Quem chega passa a ser **outro Dire Wolf**, não o Field Bat. Mesmos 5%, mesmo mapa |
 | Veneno e antídoto (14+) | Sand Scorpion | Poison Sting próprio (fundação) |
 | Lento, mas se te pega você não sai (18+) | Saltfang Crab | Primeira ação: 80% de chance de Slow |
 | Distância (22+) | Venom Viper e Giant Spider | Seção 2.5 |
 | Guardar skill para o fim (25+) | Bandit | Foge com HP < 15% |
-| Desarmar pode ser má ideia (29+) | Rootbound Brute | Rage quando não consegue atacar: desarmado **ou** com o alvo invisível |
+| Desarmar pode ser má ideia (29+) | Rootbound Brute | **[seu]** `atacar`, depois `Rage`: se o ataque não pôde ser feito, por qualquer motivo de hoje ou futuro, vale a linha de baixo (3.3). Nenhuma condição cita disarm ou invisível |
 | Silence (41+) | Moonleaf Arcanist | Ganha uma skill que silencia; o status já existe |
 
 **Raid não é habilidade:** é um mecanismo do jogo (`2026-12-22-raids-design.md`), elemento surpresa de 5%, um mapa por raid. Nada aqui cria outra forma de chamar monstro.
 
-Simulação do segundo lobo (60 lutas por caso, HP cheio): no nível 14, recomendado do mapa, todas as armas vencem 100% com poção, gastando 0 a 4. Sem poção, adaga, arco e cajado quase sempre perdem. No nível 10 com poção, só o Rod perde mais da metade (43% de vitórias). É exceção à regra de o ajudante ser mais fraco que o principal, a confirmar com o Thiago.
+Simulação do segundo lobo (60 lutas por caso, HP cheio): no nível 14, recomendado do mapa, todas as armas vencem 100% com poção, gastando 0 a 4. Sem poção, adaga, arco e cajado quase sempre perdem. No nível 10 com poção, só o Rod perde mais da metade (43% de vitórias). É exceção, aprovada pelo Thiago, à regra de o ajudante ser mais fraco que o principal.
 
-### 2.5 Viper, aranha e Mudcrawler [Viper: ideia do Thiago; Silk Snare aprovada por ele; Mudcrawler é proposta]
+### 2.5 Viper, aranha e Mudcrawler [Viper: ideia do Thiago; Silk Snare e Sticky Mud aprovadas por ele]
 
 As duas já dividem Kwaiouá Forest 0, 1 e 2 (Viper 50–60%, Giant Spider 30–40%).
 

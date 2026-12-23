@@ -229,7 +229,7 @@ assert.equal(monster('mon_mutantbee').isAggressive, false);
 
 ### Task 10: Measure, document, look
 
-- [ ] **Step 1: Measure.** `node scripts/measure-progression.js` (about 1 minute). Medians must land in: level 5, 8–13 min; level 10, 50–75 min; level 15, 210–285 min. The scorpion's poison is now included. If one misses, adjust only `xpToNext` of levels 1–14, update the Task 2 test and measure again.
+- [ ] **Step 1: Measure.** `node scripts/measure-progression.js` (about 1 minute). Medians must land in: level 5, 8–13 min; level 10, 50–75 min; level 15, 210–285 min. The scorpion's poison is now included. Before this plan, with the new curve only: medians 10 / 62 / 239; Rod 31 / 99 / 284, slower on purpose, do not compensate. If one misses, adjust only `xpToNext` of levels 1–14, update the Task 2 test and measure again.
 - [ ] **Step 2: Antidote pays for itself.** Same hunt at levels 14 and 17 in `ipora_beach_0`, with and without an Antidote line: for dagger, sword, greatsword and bow, gold saved in potions per hour exceeds antidotes used × 60.
 - [ ] **Step 3: Run everything named in this plan again**, plus the frontend production build. Compare with the setup list: no new failure.
 - [ ] **Step 4: Play it** with `pnpm dev:local`: new character drinks a potion alone; bread unlocks AutoFeed; Antidote craft gives 10; Staff basic hits in melee; the four tips appear once.

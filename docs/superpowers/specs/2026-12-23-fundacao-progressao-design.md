@@ -97,9 +97,11 @@ Para o ritmo, segurar o jogador com muito mais XP (nível 5 em 2h) foi descartad
 | Nível | Adaga | Espada+Escudo | Espada 2M | Arco | Cajado | Rod+Runa |
 |---|---|---|---|---|---|---|
 | 5 | 9 | 10 | 9 | 13 | 14 | 31 |
-| 10 | 60 | 65 | 49 | 65 | 36 | 145 |
-| 15 | 223 | 280 | 196 | 264 | 115 | 335 |
-| 30 | 820 | 1188 | 851 | 1263 | 424 | 940 |
+| 10 | 60 | 65 | 49 | 65 | 36 | 99 |
+| 15 | 223 | 280 | 196 | 264 | 115 | 284 |
+| 30 | 820 | 1188 | 851 | 1263 | 424 | 893 |
+
+Coluna do Rod refeita em 2026-12-23: a primeira conta só entregava os pontos de maestria ao subir de nível. Ele aprende LoH 1, maximiza o Light Wisp e depois volta ao LoH. Fica mais lento por ser suporte, sem compensação além do SP barato (decisão do Thiago).
 
 Simulação com o motor real, mapa recomendado, poção à vontade e equipamento em dia. Não inclui o veneno novo, que no simulador não causou nenhuma morte e não mudou o ritmo de XP.
 
