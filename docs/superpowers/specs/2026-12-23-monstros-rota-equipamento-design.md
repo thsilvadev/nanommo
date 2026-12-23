@@ -31,7 +31,8 @@
 
 - **Você está certo:** hoje a roupa pesada é melhor para o mago em tudo.
 - **14 / 24 / 37 pesa pouco:** no 30 custa 19 dos 145 pontos, e o Staff não perdeu XP. Fica **T1 = 9, T2 = 30, T3 = 60, T4 = 90**. As armas físicas passam disso na distribuição normal.
-- **Só o STR não resolve:** mesmo pagando, a pesada continua melhor. A roupa de mago ganha um bônus próprio na entrega 3, voltado a **sobreviver**, não a dano: o Staff já é o que mais ganha XP.
+- **Só o STR não resolve:** mesmo pagando, a pesada continua melhor. Decisão do Thiago: a roupa de mago **não muda**. O mago que caça sozinho investe em STR, ou só no capacete.
+- **Capacete pesado pede bem menos STR: 7 / 14 / 26 / 38.** Cada refino dá +3 de DEF fixo, então um capacete refinado segura bem. A capa pesada pede o mesmo que o capacete por enquanto: o papel dela vai mudar numa entrega futura, junto com armadura de couro e colar.
 
 **O que acarreta:**
 - Vale só o STR base, sem bônus de item, para uma peça não liberar outra.

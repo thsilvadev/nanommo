@@ -43,7 +43,7 @@
 
 - [ ] **Step 1: Write the failing test:**
   - `levelReq` by tier is 1 / 18 / 35 / 50 for every equipment
-  - `strReq` is 9 / 30 / 60 / 90 on `head_phys`, `body_phys`, `cape_phys` and `shield`, and absent everywhere else
+  - `strReq` is 9 / 30 / 60 / 90 on `body_phys` and `shield`, 7 / 14 / 26 / 38 on `head_phys` and `cape_phys`, and absent everywhere else
   - the helper returns `'level'` first, then `'str'`, then `null`; exact values pass
   - only base STR counts: 29 base STR plus gear STR is refused a T2 armor
   - respec with 3 heavy pieces worn and 3 free slots moves them, keeping refinement (`instanceData`), and leaves the weapon on
