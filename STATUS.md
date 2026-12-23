@@ -26,8 +26,11 @@ Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12
 **Não verificado:**
 - A suíte Karma completa (a tentativa parou em 1315 de 1561, por desconexão do navegador nos specs de 3D).
 - Nada contra banco de dados real; os testes de integração que precisam de banco não rodaram.
-- As dicas de agressivo e de veneno não foram vistas na tela (só a posição do cartão, com API simulada).
-- **[FINALIZAR PELO CONTROLADOR] Jogado no jogo rodando: ainda não jogado (not yet played).**
+- O veneno de 55 foi medido na simulação, não jogado.
+
+**Jogado no jogo rodando** (Postgres e Redis descartáveis, frontend de produção): poção automática abaixo de 30% de HP; Auto Feed travado, 403 pela API e destravado depois do pão sem recarregar; craft de Antidote com "×10", total, entrega de 10 e recusa com mochila cheia; Staff batendo de perto; as quatro dicas uma vez só, no desktop e em 390 px; ícone da proteção fora da luta.
+
+**Achado e não corrigido (anterior a esta entrega):** ao reiniciar, a API manda para Sierra Village quem descansa em outra cidade (`battle-recovery.service.ts:198`).
 
 ### Ferreiro/Alquimia/Cozinha: textos das receitas não se sobrepõem mais — 2026-12-22
 
