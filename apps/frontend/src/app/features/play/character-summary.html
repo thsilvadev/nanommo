@@ -73,8 +73,8 @@
     <app-combat-timers [timers]="timers.own()" />
   </div>
   <div class="diet-block">
-    <div class="diet-title"><span>DIET</span><label class="auto-feed" [attr.title]="locale.t('Uses eligible food from your inventory when it finishes digesting.')"><span>Auto Feed</span><input type="checkbox"
-          [checked]="character.character()?.autoFeed" (change)="toggleAutoFeed()"><i></i></label></div>
+    <div class="diet-title"><span>DIET</span><label class="auto-feed" [attr.title]="locale.t(autoFeedLocked() ? 'Cook a bread to unlock Auto Feed.' : 'Uses eligible food from your inventory when it finishes digesting.')"><span>Auto Feed</span><input type="checkbox"
+          [checked]="character.character()?.autoFeed" [disabled]="autoFeedLocked()" (change)="toggleAutoFeed($event)"><i></i></label></div>
     <div class="diet-slots">
       <div class="diet-slot" *ngFor="let index of dietSlots" [class.diet-mastered]="dietLevel(index)>0"
         [style.--diet-rain-alpha]="dietRainAlpha(index)"><ng-container

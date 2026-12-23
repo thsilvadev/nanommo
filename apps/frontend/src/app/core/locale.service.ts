@@ -78,6 +78,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Saved town": "Cidade salva",
     "Defeated · −{xp} XP · Returned to {town}": "Derrota · −{xp} XP · Retorno a {town}",
     "Uses eligible food from your inventory when it finishes digesting.": "Usa comida disponível no inventário quando a digestão termina.",
+    "Cook a bread to unlock Auto Feed.": "Cozinhe um pão para destravar o Auto Feed.",
     "Equipment and the attribute draw": "Equipamento e sorteio de atributos",
     "How your tournament fighter is built": "Como seu lutador do torneio é montado",
     "Your character is taken to level 99 for the tournament, whatever their current level.": "No torneio, seu personagem é levado ao nível 99, seja qual for o nível atual dele.",

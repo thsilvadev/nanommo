@@ -10,7 +10,7 @@ import { User } from '@/database/entities/user.entity';
 import { professionLevelForXp } from '@nanommo/shared';
 import { containsProhibitedLanguage } from '../moderation/language-filter';
 import { equipmentAffinity, elementalResistances, combatCooldownDurations } from '@nanommo/shared';
-import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, forwardRef, Inject, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, ForbiddenException, forwardRef, Inject, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Character, WeaponProficiency, GambitPage, EquippedItem, InventoryItem, BattleQueueEntry } from '@/database/entities';
@@ -467,6 +467,10 @@ export class CharacterService {
   async setAutoFeed(characterId: string, enabled: boolean): Promise<CharacterDto> {
     const character = await this.getCharacterById(characterId);
     if (!character) throw new NotFoundException('Character not found');
+    // Switching it on is earned by cooking; a character that already has it on keeps it.
+    if (enabled === true && !character.autoFeed && !(Number(character.cookingXp ?? 0) > 0)) {
+      throw new ForbiddenException({ code: 'AUTO_FEED_LOCKED', message: 'Cook something first to unlock Auto Feed.' });
+    }
     character.autoFeed = enabled === true;
     await this.characterRepository.save(character);
     return this.toDto(character);
