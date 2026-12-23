@@ -4,7 +4,7 @@ Permanent, append-only reference of hard-won technical traps and lessons from
 `STATUS.md` sessions. Re-read only when a new bug falls in the same class
 (JWT claims, ownership/IDOR, cwd, TypeORM `undefined`, idempotence, etc.).
 
-Last session that added entries: 2026-11-19.
+Last session that added entries: 2026-12-23.
 
 ---
 
@@ -518,3 +518,5 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 
 - **Retiring a gambit condition or action id silently switches off every saved line that uses it (2026-12-23).** The evaluator answers `false` to an unknown id, so nothing errors: from 2026-11-16 new characters never drank a potion and five monsters never cast. Pages are stored per player, so fix the data at the source (starter gambit, `monsters.json`) AND translate on every read of a saved page with `normalizeLegacyGambitLines` (solo, party, tournament, gambit services). A new read path must call it too. The translation is never saved and never applied to a stored battle snapshot: a replay must see what the battle saw.
 - **The v1 executor (`BattleEngine.simulateBattle`) skips a skill whose `target` differs from the scope of the line's condition**, so a monster's `self_hp → foe skill` line never casts there. Live encounters use `simulateBattleV2Solo`; test monster gambits with it.
+- **Only a poison with `damagePerTick` in its skill effect lands a hit on its expiry tick (2026-12-23).** The status instance carries `hitsOnExpiry` (Sand Scorpion: 60 ticks / 10 = 6 hits). Every other poison, burn and bleed expires before that tick's damage (Venom Viper: 50 ticks, 4 hits), so count hits from the marker, not from duration / interval.
+- **The NPC pays 40% of `sellPriceToVendor` (or `marketBasePrice`), not that value (2026-12-23),** capped at 40% of the cheapest infinite-stock buy price. To make the shop pay 20g, write 50 (`catalogNpcPayment`, `npc-price-policy.ts`).

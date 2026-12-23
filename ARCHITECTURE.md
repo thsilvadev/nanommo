@@ -1,3 +1,11 @@
+## Fundação da progressão: condições antigas traduzidas na leitura, campos de motor opcionais — 2026-12-23
+
+- **Contexto:** três condições de gambit aposentadas continuavam salvas em páginas de jogadores, no gambit inicial e em cinco monstros, e nunca disparavam. O começo do jogo também precisava de veneno com dano fixo, proteção temporária, craft com rendimento e Fire Ball mais fraco, sem mudar batalhas já geradas.
+- **Decisão 1, tradução na leitura:** `normalizeLegacyGambitLines` (`packages/shared/src/battle-engine/legacy-gambit.ts`) converte as linhas antigas em todo caminho que lê uma página (solo, party, torneio, editor). Nada reescreve a página salva; os dados de origem (gambit inicial e `monsters.json`) foram corrigidos. A mesma regra vale para a escolha salva de torneio com Antidote mais outro tônico (`storedCourtesy`).
+- **Por quê:** sem migration nem corte em produção. Alternativas rejeitadas: o avaliador aceitar os ids antigos (ressuscita o formato) e uma migration que reescreve as páginas (mesmo resultado, mais risco).
+- **Decisão 2, campos opcionais no motor:** `damagePerTick` no efeito da skill (com `hitsOnExpiry` na instância do status), `blocksStatuses` no status, `grantStatus` no item, `matkMultiplier` no efeito, `outputQuantity` na receita. **Campo ausente = resultado de antes**, então batalhas e replays guardados não mudam.
+- **Custo:** todo novo caminho que leia uma página de gambit precisa chamar a tradução; o executor v1 ignora `grantStatus`, `blocksStatuses` e `hitsOnExpiry` (só repete logs antigos).
+
 ## Raids solo: segundo monstro no caminho solo, rotulado `raid` no log — 2026-12-22
 
 - **Contexto:** raids só existiam em party; a batalha solo nascia com um monstro e todo leitor do log (painel, status, animação, recompensa) assume um só.

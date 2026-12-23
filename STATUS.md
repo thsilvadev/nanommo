@@ -1,3 +1,34 @@
+### Fundação da progressão (níveis 1 a 15) — 2026-12-23
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-fundacao-progressao-design.md`; plano `docs/superpowers/plans/2026-12-23-fundacao-progressao.md`. **Nada foi enviado (sem push, merge nem deploy), não existe migration nova e nenhuma rodou.**
+
+- **Gambits antigos:** `self_hp_below_percent`, `self_sp_below_percent` e `foe_hp_below_percent` voltam a funcionar, convertidos ao serem lidos (`normalizeLegacyGambitLines`): poção automática do gambit inicial, Dire Wolf, Venom Viper, Bandit e Bone Knight.
+- **Ritmo:** curva nova só nos níveis 1 a 14; Thornsprout dá 110 XP; núcleo raro do Slime 0,2%; Field Bat e Mutant Bee deixam de ser agressivos.
+- **AutoFeed** só liga depois de cozinhar algo (quem já estava com ele ligado continua).
+- **Veneno:** o Sand Scorpion envenena (13 a cada 5 s por 30 s, 78 no total).
+- **Antidote:** virou tônico, protege contra veneno por 3 min (`antidote_ward`), craft rende 10, loja 350g → 60g.
+- **Staff e Rod:** golpe normal físico; Fire Ball 80% do MATK + 20 por nível; Light Wisp pede Light of Heaven 1.
+- **Nome:** Giant Mosquito agora é Giant Carapanã (ids iguais).
+- **Dicas:** quatro avisos, uma vez cada (fome, poções abaixo de 10, primeiro agressivo na coleta, primeiro envenenamento).
+
+**Para o texto da versão:**
+- Personagem com XP guardado acima do novo custo sobe de nível na próxima vitória (até lá a barra mostra, por exemplo, 5000/3900).
+- Escolha salva de torneio com Antidote mais outro tônico mantém o tônico; o Antidote sai.
+- O Antidote agora divide o tempo de espera com os tônicos (não mais com as poções).
+- Um craft de Antidote em andamento no momento do deploy é cancelado; os ingredientes continuam na mochila.
+
+**Medições (simulação, motor real):**
+- `node scripts/measure-progression.js`: medianas nível 5 em 11 min, 10 em 71, 15 em 253 (dentro das faixas); 30 em 1005, 45 em 2033, 50 em 3736. Cajado 11/37/115, Rod 31/108/280. A curva não precisou de ajuste.
+- **Antidote não se paga (requisito NÃO atingido, decisão pendente; nada foi ajustado).** Caçada em `ipora_beach_0`, níveis 14 e 17, adaga, espada, espada de duas mãos e arco, com estados, proteção, recargas, HP e SP passando entre lutas; 100 h por caso. Usa 11,1 a 13,6 antídotos/h, poupa 458 a 675g/h em poção (40g cada); a 60g o saldo é de -209 a -111g/h. Empata com o antídoto entre 41g e 52g. Sem mortes em nenhum caso, e XP/h praticamente igual com e sem (diferença abaixo de 0,3%). A tabela do spec (§5) previa ~10/h e empate a ~72g.
+
+**Validação (2026-12-23):** builds de shared e API; suíte `*.test.js`/`*.spec.js`/`validate-*.js` com 226 passando e 55 falhando, todas na lista de `2026-12-23-fila-baseline.md` e com a mesma mensagem (três daquela lista agora passam); `DataService` carrega os catálogos; `tsc` do frontend (app e testes); build de produção do Angular (só os avisos conhecidos). Durante as tarefas rodaram specs Karma pontuais; nas pastas `play`, `core` e `guide`, 23 falhas, as mesmas sem a mudança.
+
+**Não verificado:**
+- A suíte Karma completa (a tentativa parou em 1315 de 1561, por desconexão do navegador nos specs de 3D).
+- Nada contra banco de dados real; os testes de integração que precisam de banco não rodaram.
+- As dicas de agressivo e de veneno não foram vistas na tela (só a posição do cartão, com API simulada).
+- **[FINALIZAR PELO CONTROLADOR] Jogado no jogo rodando: ainda não jogado (not yet played).**
+
 ### Ferreiro/Alquimia/Cozinha: textos das receitas não se sobrepõem mais — 2026-12-22
 
 Branch `worktree-fix-craft-modal-overlap`. Só CSS do frontend (`vendor-panel.css`); sem push nem deploy.
