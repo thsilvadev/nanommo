@@ -1,7 +1,7 @@
 import { ELEMENTS, elementalResistances, isNpcInSeason, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
 
 export const ELEMENT_NAMES:Record<string,string>={neutral:'Neutral',earth:'Earth',water:'Water',fire:'Fire',wind:'Wind',holy:'Holy',shadow:'Shadow'};
-import { craftItemTooltipLines } from './craft-item-tooltip';
+import { craftItemTooltipLines, requirementLines } from './craft-item-tooltip';
 
 import { Injectable, signal } from '@angular/core';
 import { GambitCatalog, ItemDefinition, MonsterDefinition, WeaponCurve } from './game.models';
@@ -34,6 +34,9 @@ export class CatalogService {
  };
  async load():Promise<void>{if(this.loadPromise)return this.loadPromise;const pending=(async()=>{const get=async<T>(p:string)=>fetch('/data/'+p).then(r=>{if(!r.ok)throw new Error('Unable to load catalogue '+p);return r.json() as Promise<T>});const [i,m,mp,g,w,s,se,npcs,vendor,...recipes]=await Promise.all([get<any>('items.json'),get<any>('monsters.json'),get<any>('maps.json'),get<GambitCatalog>('gambit_catalog.json'),get<WeaponCurve[]>('weapon_xp_curve.json'),get<any>('skill_trees.json'),get<any>('status_effects.json'),get<any>('npc_catalog.json'),get<any>('npc_vendor.json'),get<any>('cooking_recipes.json'),get<any>('alchemy_recipes.json'),get<any>('blacksmith_recipes.json')]);this.npcPriceRecipes.set(recipes);this.items.set([...(i.consumables??[]),...(i.equipment??[]),...(i.monsterParts??[]),...(i.materials??[])]);this.monsters.set(m.monsters??[]);this.maps.set(mp.maps??[]);this.gambits.set(g);this.weaponCurve.set(w);this.skills.set([...Object.values(s.trees??{}).flat(),...(s.monsterSkills??[]).map((skill:any)=>({...skill,category:'monster'}))]);this.statusEffects.set(se.statusEffects??[]);this.npcCatalog.set(npcs.npcs??[]);this.npcVendor.set(vendor??null);})();this.loadPromise=pending.catch(error=>{this.loadPromise=null;throw error});return this.loadPromise;}
  setEquippedEquipment(rows:any[]){this.equippedEquipment.set(rows??[]);}
+ /** The player's own character, for marking the requirements it does not meet yet. */
+ private wearer:()=>{level:number;str:number}|null|undefined=()=>null;
+ bindWearer(read:()=>{level:number;str:number}|null|undefined){this.wearer=read;}
  statusEffect(id:string){return this.statusEffects().find(x=>x.id===id);}
  item(id:string){return this.items().find(x=>x.id===id);}
  itemTierClass(id:string){const item:any=this.item(id);const tier=Number(item?.tier??0);return item?.type==='equipment' && Number.isInteger(tier) && tier>=2 && tier<=5?'tier-'+tier:'';}
@@ -59,7 +62,7 @@ export class CatalogService {
  private tooltipMemo=new Map<string,readonly any[]>();
  private tooltipMemoDeps:unknown[]=[];
  private memoTooltip(kind:string,itemId:string,instanceData:any,equippedSlot:string|undefined,build:()=>any[]):any[]{
-  const deps=[this.items(),this.equippedEquipment(),this.monsters(),this.maps(),this.skills(),this.statusEffects(),this.weaponCurve(),this.npcVendor(),this.locale.locale()];
+  const deps=[this.items(),this.equippedEquipment(),this.monsters(),this.maps(),this.skills(),this.statusEffects(),this.weaponCurve(),this.npcVendor(),this.locale.locale(),this.wearer()?.level,this.wearer()?.str];
   if(deps.length!==this.tooltipMemoDeps.length||deps.some((d,i)=>d!==this.tooltipMemoDeps[i])){this.tooltipMemo.clear();this.tooltipMemoDeps=deps;}
   let instanceKey='';
   if(instanceData!=null){try{instanceKey=JSON.stringify(instanceData);}catch{return build();}}
@@ -83,17 +86,19 @@ export class CatalogService {
   const category={label:this.locale.t('Type'),value:this.itemTypeLabel(d.type)};
   const description=this.locale.localized(d,'description',d.description);
   const descriptionLine=description?{label:'',value:description}:null;
+  // Requirements are checked to put gear on, so a worn piece is never marked.
+  const requirements=requirementLines(d,{portuguese:this.locale.locale()==='pt-BR',wearer:equippedSlot?undefined:this.wearer()??undefined});
   if(d.type==='equipment'){
    const lines=this.equipmentStatLines(itemId,instanceData,equippedSlot);
    if(String(d.weaponType??'').toLowerCase()==='bow')lines.push({label:'',value:this.locale.t('Bows reduce precision by a half'),warning:true});
    if(d.slot==='mainHand'&&d.secondaryHand===true)lines.push({label:'',value:this.locale.t('Can also be equipped in the off hand, where its weapon ATK is halved'),warning:true});
    if(!equippedSlot)lines.push(...this.equipmentComparisonLines(itemId,instanceData));
-   return [category,...(descriptionLine?[descriptionLine]:[]),...lines];
+   return [category,...(descriptionLine?[descriptionLine]:[]),...requirements,...lines];
   }
-  const hidden=d.type==='consumable'||d.type==='food'?new Set(['vendorSells','stackable','maxStack','sellPriceToVendor','alchemyCategory']):d.type==='monster_part'||d.type==='material'?new Set(['usableFor','sellPriceToVendor','stackable','maxStack','droppedBy']):new Set<string>();
+  const hidden=d.type==='consumable'||d.type==='food'?new Set(['vendorSells','stackable','maxStack','sellPriceToVendor','alchemyCategory','levelReq']):d.type==='monster_part'||d.type==='material'?new Set(['usableFor','sellPriceToVendor','stackable','maxStack','droppedBy']):new Set<string>();
   const keys=Object.keys(d);const stop=Math.max(0,keys.indexOf('tier'));const visible=stop>0?keys.slice(0,stop):keys;
   const details=visible.filter(k=>!['id','name','type','description','locales'].includes(k)&&!hidden.has(k)&&d[k]!==undefined&&d[k]!==null&&d[k]!=='').map(k=>({label:k==='effect'?this.locale.t('Effect'):k.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase()),value:k==='effect'?this.formatItemEffect(d[k]):typeof d[k]==='object'?JSON.stringify(d[k]):String(d[k])}));
-  return [category,...(descriptionLine?[descriptionLine]:[]),...details];
+  return [category,...(descriptionLine?[descriptionLine]:[]),...requirements,...details];
  }
  formatItemEffect(effect:any){if(!effect)return '';if(effect.type==='apply_status'&&effect.status){const status=String(effect.status).replace(/_/g,' ');return `Applies ${status} for ${Number(effect.durationSeconds??0)} seconds.`;}if(effect.type==='revive_full_cleanse')return 'Revives you upon death with full HP/SP and removes all active status effects.';if(effect.type==='cure_status'&&effect.status){const status=String(effect.status).replace(/_/g,' ');return `Cures ${status}.`;}if(effect.type==='heal_hp')return `Restores ${Number(effect.amount)||0} HP.`;if(effect.type==='heal_sp')return `Restores ${Number(effect.amount)||0} SP.`;if(effect.type==='heal_hp_sp')return `Restores ${Number(effect.hpAmount)||0} HP and ${Number(effect.spAmount)||0} SP.`;if(effect.type==='food_buff'){
  const lines:string[]=[];

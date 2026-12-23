@@ -137,7 +137,8 @@ export class MarketComponent implements OnInit {
   closePurchase(){this.purchaseStep.set(null);this.purchaseListing.set(null);this.purchaseQuantity.set('1');this.error.set('')}
   async cancel(row:any){if(!window.confirm('Cancel listing? Remaining items go to Mail; the listing fee is not refunded.'))return;this.busyId.set(row.id);try{await this.api.delete('/market/orders/'+row.id).toPromise();await this.loadOrders()}catch(e:any){this.error.set(e?.error?.message??'Unable to cancel listing')}finally{this.busyId.set('')}}
   itemIcon(id:string){return this.catalog.itemIcon(id)}
-  tooltip(id:string,instance?:any){return this.catalog.itemTooltipLines(id,instance).map(x=>(x.label?x.label+': ':'')+x.value).join(' · ')}
+  requirements(id:string,instance?:any){return this.catalog.itemTooltipLines(id,instance).filter(x=>x.requirement)}
+  tooltip(id:string,instance?:any,withRequirements=true){return this.catalog.itemTooltipLines(id,instance).filter(x=>withRequirements||!x.requirement).map(x=>(x.label?x.label+': ':'')+x.value).join(' · ')}
   own(row:any){return row.characterId===this.character.character()?.id}
   pages(){return Math.max(1,Math.ceil(this.total()/this.pageSize))}
   changePage(n:number){this.page.set(Math.max(1,Math.min(this.pages(),this.page()+n)));void this.loadListings()}

@@ -1,7 +1,23 @@
 import { unmetEquipmentRequirement } from '@nanommo/shared';
 
-export interface CraftTooltipLine { label: string; value: string; warning?: boolean }
+export interface CraftTooltipLine { label: string; value: string; warning?: boolean; requirement?: boolean }
 export interface CraftTooltipContext { portuguese?: boolean; description?: string; stats?: CraftTooltipLine[]; statusName?: (id: string) => string; wearer?: { level: number; str: number } }
+
+/**
+ * Level and STR asked by gear (to wear it) or level asked by a potion (to drink it). Marked when the wearer is short;
+ * without a wearer (gear already worn, somebody else's build) the values show unmarked.
+ */
+export function requirementLines(item: any, context: Pick<CraftTooltipContext, 'portuguese' | 'wearer'> = {}): CraftTooltipLine[] {
+  const rows:CraftTooltipLine[]=[];
+  if(item?.type!=='equipment'&&item?.type!=='consumable')return rows;
+  const row=(en:string,pt:string,need:{levelReq?:number;strReq?:number})=>{
+    const value=need.levelReq??need.strReq;if(value==null)return;
+    rows.push({label:context.portuguese?pt:en,value:String(value),requirement:true,...(context.wearer&&unmetEquipmentRequirement(need,context.wearer)?{warning:true}:{})});
+  };
+  row('Required level','Nível necessário',{levelReq:item.levelReq});
+  if(item.type==='equipment')row('Required STR','STR necessário',{strReq:item.strReq});
+  return rows;
+}
 
 /** Deliberate player-facing fields only. Never serialize arbitrary catalogue metadata. */
 export function craftItemTooltipLines(item: any, context: CraftTooltipContext = {}): CraftTooltipLine[] {
@@ -20,13 +36,8 @@ export function craftItemTooltipLines(item: any, context: CraftTooltipContext = 
   add('Type','Tipo',type);
   const description=e.type==='food_buff'?t('A prepared food that restores HP and SP over time while it is being digested.','Um alimento preparado que regenera HP e SP ao longo da digestão.'):context.description??item.description;
   if(typeof description==='string'&&description)rows.push({label:'',value:description});
+  rows.push(...requirementLines(item,context));
   if(item.type==='equipment') {
-    const requirementRow=(en:string,pt:string,need:{levelReq?:number;strReq?:number})=>{
-      const value=need.levelReq??need.strReq;if(value==null)return;
-      rows.push({label:t(en,pt),value:String(value),...(context.wearer&&unmetEquipmentRequirement(need,context.wearer)?{warning:true}:{})});
-    };
-    requirementRow('Required level','Nível necessário',{levelReq:item.levelReq});
-    requirementRow('Required STR','STR necessário',{strReq:item.strReq});
     if(item.tier!=null)add('Equipment tier','Categoria do equipamento',String(item.tier));
     if(item.slot==='mainHand')add('Handling','Empunhadura',item.twoHanded?t('Two-handed weapon','Arma de duas mãos'):t('One-handed weapon','Arma de uma mão'));
     rows.push(...context.stats??[]);
