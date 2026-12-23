@@ -54,9 +54,9 @@ Só os níveis 1 a 14 mudam em `char_xp_curve.json`. Do 15 em diante, nada.
 - **O Sand Scorpion é quem ensina o antídoto** [T]: usa um Poison Sting próprio quando o alvo não está envenenado (50% de chance, cooldown de 10s). No simulador, envenena 5 das 6 armas mais de 100 vezes por hora; o cajado, só ~10, porque mata antes do contato.
 - **Venom Viper** volta a usar o Poison Sting que já tem, sem outra mudança aqui. O Greater Poison é da etapa de monstros.
 - **Antídoto vira tônico** [T]: compartilha o cooldown com os tônicos, não com as poções. O próprio cooldown continua 10s. [C]
-- **Antídoto também protege: imunidade a veneno por 3 min** [C, a confirmar]. Sem isso ele não se paga: o escorpião envenena de novo na luta seguinte, e seriam até 60 antídotos por hora (1.800g) para poupar ~10 poções (400g). Com a proteção são no máximo 20 por hora (600g) para poupar 20 a 35 poções nas armas físicas (800 a 1.400g). A imunidade é um status com efeito visual próprio e continua entre as lutas.
+- **Imunidade a veneno por 5 min depois de tomar** [C, a confirmar]. A 60g, sem isso, seriam até 60 antídotos por hora (3.600g) para poupar ~10 poções (400g): ignorar o veneno continua melhor. Com 5 min são no máximo 12 por hora (720g) para poupar 20 a 35 poções nas armas físicas (800 a 1.400g). Seria um status com efeito visual próprio, que continua entre as lutas.
 - **Craft de Alchemy rende 10** [T], com os mesmos ingredientes: 2 Herbs + 1 Venom Sac. Entra o campo `outputQuantity` na receita (padrão 1), respeitado no espaço da mochila, na entrega, no aviso e na tela.
-- **Loja: 350g → 30g** [T]. O NPC compra por 20g, e vender os 10 (200g) rende menos que vender a parte da Viper (260g): sem lucro infinito.
+- **Loja: 350g → 60g** [T]. O NPC compra por 20g, e vender os 10 (200g) rende menos que vender a parte da Viper (260g): sem lucro infinito. Fabricar sai por menos da metade do preço da loja, então a receita vale a pena.
 - No torneio, o antídoto passa a contar no limite de tônicos.
 
 ### 6. Cajado e Rod

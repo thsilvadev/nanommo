@@ -86,12 +86,13 @@ Não é preciso mapa novo: os níveis recomendados já quase coincidem. Se as co
 | **Enrage** | `always → attack`, `always → enrage` | Desarmar é má ideia, a não ser que alguém dê Dispel |
 | **Mirage Stalker** | Some com HP baixo e volta batendo | Concentration, ou skill em área |
 
-### 2.5 Viper e aranha: cada uma pune uma distância [ideia do Thiago para a Viper; a aranha é proposta]
+### 2.5 Viper, aranha e Mudcrawler [Viper: ideia do Thiago; Silk Snare aprovada por ele; Mudcrawler é proposta]
 
 As duas já dividem Kwaiouá Forest 0, 1 e 2 (Viper 50–60%, Giant Spider 30–40%).
 
 - **Venom Viper pune quem encosta:** ao levar golpe corpo a corpo, 15% de chance de aplicar **Greater Poison** (30 de dano a cada 5s por 30s, ~40% do HP de quem tem pouca VIT no nível 25). O antídoto cura os dois venenos. Substitui o Poison Sting dela.
-- **Giant Spider pune quem fica longe:** ao ser acertada a 2 ou mais células, 20% de chance de lançar um fio, puxar o atacante para perto e aplicar 1 Web Pack. Resposta do arco: Violent Shot, que empurra de volta. Dá ao cajado a fragilidade que falta.
+- **Giant Spider pune quem fica longe: Silk Snare** (passiva, no lugar de Silk Prey, com o ícone dela). Ao ser acertada a 2 ou mais células, 20% de chance de puxar o atacante para a célula ao lado; no máximo uma vez a cada 10s. Não cancela o cast em andamento e não aplica mais nada. Resposta do arco: Violent Shot, que empurra de volta. Dá ao cajado a fragilidade que falta.
+- **Mudcrawler herda a lentidão cumulativa: Sticky Mud** (passiva). Cada golpe que acerta tem 50% de chance de tirar 10 de Attack Speed por 10s, até 5 vezes. Mesmos números e mesma regra do Web Pack; a chance sobe de 10% para 50% porque ele bate a cada 7s, contra 3s da aranha. O status ganha nome e ícone de lama. Afeta o ritmo dos níveis 7 a 14: medir junto com a etapa.
 - As duas pedem a mesma peça de motor (reagir ao ser atingido), que várias essências também usam.
 
 ## 3. Skills
@@ -250,7 +251,6 @@ RUNE    Arcane Dynamo 5 ─5→ Magic Barrier 5 ─┬3→ Null Rune 3 ─2→ M
 | | Mutant Bee ★ | A cada 15s, o próximo golpe desarma por 2s |
 | | Dire Wolf ★ | HP < 30%: +20% de ATK |
 | | Sand Scorpion | 8% de chance de Poison |
-| | Giant Spider ★ | 10% de chance de Web Pack |
 | | Giant Mantis | Crítico causa +20% |
 | | Flaming Treant ★ | 10% de chance de Burn |
 | | Sacred Forest Guardian ★ | Primeiro golpe da luta: 2× e 50% de Bleed |
@@ -275,6 +275,7 @@ RUNE    Arcane Dynamo 5 ─5→ Magic Barrier 5 ─┬3→ Null Rune 3 ─2→ M
 | **Botas** | Mudcrawler | Imune a Slow |
 | | Dune Raider | +12 de velocidade |
 | **Acessório** | Field Bat | Enxerga invisíveis ao lado; +5 de evasão |
+| | Giant Spider | Quem te acerta de longe tem 10% de chance de ser puxado até você |
 | | Venom Viper | Quem te acerta corpo a corpo tem 10% de chance de pegar Greater Poison |
 | | Bandit ★ | 1% por golpe de roubar uma parte comum |
 | | Unicorn ★ | Cada skill inimiga em você: +8 MATK, até 5× |
