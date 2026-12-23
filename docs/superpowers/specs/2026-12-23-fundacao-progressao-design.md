@@ -46,15 +46,17 @@ Só os níveis 1 a 14 mudam em `char_xp_curve.json`. Do 15 em diante, nada.
 
 ### 4. AutoFeed se conquista
 - Ligar exige ter cozinhado qualquer comida (`cookingXp > 0`). O servidor recusa com mensagem clara; o botão aparece travado com a dica "Cozinhe um pão para destravar".
-- Quem já está com o AutoFeed ligado continua com ele. [C]
+- Hoje o AutoFeed não tem trava, então personagens antigos podem estar com ele ligado sem nunca ter cozinhado. Para esses, ele continua ligado; a trava vale para quem for ligar daqui em diante. [C]
 
 ### 5. Veneno e antídoto
-- **Veneno: 4% do HP máximo a cada 5s, por 30s (24% no total).** [C] Eu tinha proposto 12%. Medi, e com 12% ignorar o veneno saía mais barato que curar.
-- O dano vem de um campo novo no efeito da skill; sem esse campo, vale a fórmula antiga, então batalhas já geradas não mudam.
-- Venom Viper e **Sand Scorpion** usam Poison Sting quando o alvo não está envenenado: 50% de chance, cooldown de 10s, como hoje. O efeito visual já existe.
+- **Veneno do Sand Scorpion: 13 de dano a cada 5s, por 30s (78 no total), valor absoluto** [T]. Equivale a ~25% do HP de um personagem de nível 14 com pouca VIT (313 de HP); quem investe em VIT (547) sente ~14%. Defesa mágica reduz, como hoje.
+- O dano e a duração vêm de campos novos no efeito da skill; sem eles vale a fórmula antiga, então batalhas já geradas não mudam.
+- **O Sand Scorpion é quem ensina o antídoto** [T]: usa um Poison Sting próprio quando o alvo não está envenenado (50% de chance, cooldown de 10s). No simulador, envenena 5 das 6 armas mais de 100 vezes por hora; o cajado, só ~10, porque mata antes do contato.
+- **Venom Viper** volta a usar o Poison Sting que já tem, sem outra mudança aqui. O Greater Poison é da etapa de monstros.
 - **Antídoto vira tônico** [T]: compartilha o cooldown com os tônicos, não com as poções. O próprio cooldown continua 10s. [C]
+- **Antídoto também protege: imunidade a veneno por 3 min** [C, a confirmar]. Sem isso ele não se paga: o escorpião envenena de novo na luta seguinte, e seriam até 60 antídotos por hora (1.800g) para poupar ~10 poções (400g). Com a proteção são no máximo 20 por hora (600g) para poupar 20 a 35 poções nas armas físicas (800 a 1.400g). A imunidade é um status com efeito visual próprio e continua entre as lutas.
 - **Craft de Alchemy rende 10** [T], com os mesmos ingredientes: 2 Herbs + 1 Venom Sac. Entra o campo `outputQuantity` na receita (padrão 1), respeitado no espaço da mochila, na entrega, no aviso e na tela.
-- **Loja: 350g → 30g.** [C] O NPC compra por 20g, e vender os 10 (200g) rende menos que vender a parte da Viper (260g): sem lucro infinito.
+- **Loja: 350g → 30g** [T]. O NPC compra por 20g, e vender os 10 (200g) rende menos que vender a parte da Viper (260g): sem lucro infinito.
 - No torneio, o antídoto passa a contar no limite de tônicos.
 
 ### 6. Cajado e Rod
@@ -65,12 +67,12 @@ Só os níveis 1 a 14 mudam em `char_xp_curve.json`. Do 15 em diante, nada.
 ### 7. Giant Mosquito → Giant Carapanã [T]
 Só o nome visível, no monstro, nas partes e nas descrições. Os ids internos e os registros históricos de recompensa não mudam.
 
-### 8. Dicas na hora certa [C]
-Cinco avisos curtos, cada um aparece uma vez: primeira fome, poções abaixo de 10, primeiro agressivo durante a coleta, primeiro envenenamento e pontos de maestria parados. Cada um diz o que houve e onde resolver. Português falado e inglês. É a peça que mais transforma "10 minutos" em "10 minutos de descobertas"; se preferir sem, sai sem afetar o resto.
+### 8. Dicas na hora certa [T]
+Quatro avisos curtos, cada um aparece uma vez: primeira fome, poções abaixo de 10, primeiro agressivo durante a coleta e primeiro envenenamento. Cada um diz o que houve e onde resolver. Português falado e inglês. É a peça que mais transforma "10 minutos" em "10 minutos de descobertas"; se preferir sem, sai sem afetar o resto.
 
-## Respec grátis de maestria [T]
+## Reset de maestria [T]
 
-Um por personagem, no Oracle, só de maestria. **Entra junto com as árvores novas**, não aqui [C]: nesta etapa nenhuma build fica inválida, e dar agora gastaria o respec antes de as skills novas existirem.
+Não é uma funcionalidade: é uma migration na entrega das **árvores novas**, que zera os pontos gastos de todos e preserva XP e nível de maestria. Já houve duas iguais (`1796000000000`, para todos, e `1800900000000`, só do Rod). Nada aqui.
 
 ## Abordagens consideradas
 
@@ -89,7 +91,7 @@ Para o ritmo, segurar o jogador com muito mais XP (nível 5 em 2h) foi descartad
 | 15 | 223 | 280 | 196 | 264 | 115 | 335 |
 | 30 | 820 | 1188 | 851 | 1263 | 424 | 940 |
 
-Simulação com o motor real, mapa recomendado, poção à vontade e equipamento em dia. Não inclui o veneno novo.
+Simulação com o motor real, mapa recomendado, poção à vontade e equipamento em dia. Não inclui o veneno novo, que no simulador não causou nenhuma morte e não mudou o ritmo de XP.
 
 ## Como saber que ficou pronto
 
