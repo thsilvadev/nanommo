@@ -16,6 +16,18 @@ for (const inline of [true, false]) {
   assert.deepEqual(normalizeLegacyGambitLines([old('self_sp_below_percent', 20, inline)])[0].conditions, want('self_sp', 20));
   assert.deepEqual(normalizeLegacyGambitLines([old('foe_hp_below_percent', 15, inline)])[0].conditions, want('foe_hp', 15));
 }
+// The retired HP band of a foe, with the editor's mapping.
+const bands = { FULL: ['gt', 99], HIGH: ['gt', 69], MEDIUM: ['gt', 29], LOW: ['lt', 30], CRITICAL: ['lt', 10] };
+for (const [band, [comparator, value]] of Object.entries(bands)) {
+  for (const condition of [{ id: 'foe_hp_band', params: { band } }, { id: 'foe_hp_band', band }]) {
+    assert.deepEqual(normalizeLegacyGambitLines([{ conditions: [condition], action: { id: 'attack' } }])[0].conditions, [{ id: 'foe_hp', params: { comparator, unit: 'percent', value } }], band);
+  }
+}
+assert.deepEqual(normalizeLegacyGambitLines([{ conditions: [{ id: 'foe_hp_band' }] }])[0].conditions, want('foe_hp', 30), 'no band means LOW');
+// The server leaves foe_element_is alone: the editor's conversion changes what it means.
+const elemental = [{ conditions: [{ id: 'foe_element_is', params: { element: 'fire' } }] }];
+assert.equal(normalizeLegacyGambitLines(elemental), elemental);
+
 const modern = [{ priority: 1, conditions: want('self_hp', 30), action: { id: 'attack' } }];
 assert.equal(normalizeLegacyGambitLines(modern), modern);
 
