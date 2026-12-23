@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Minutes of chained hunting to reach each level, per weapon, on the real battle engine and current catalogues.
-//   node scripts/measure-progression.js [weapon ...]      (needs `pnpm --filter @nanommo/shared build`)
+//   node scripts/measure-progression.js [--every-level] [weapon ...]      (needs `pnpm --filter @nanommo/shared build`)
 // Assumes: recommended map, HP potion at 40%, unlimited potions, on-time shop gear without rolls, always fed.
 // Leaves out: travel, gathering, cooking, party, raids. About 1 minute for the six weapons, one process each.
 const path = require('node:path');
@@ -138,13 +138,17 @@ function measure(weapon, seed = '') {
 
 if (process.argv[2] === '--child') { process.send(measure(process.argv[3])); process.disconnect(); }
 else {
-  const weapons = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(BUILDS);
+  const args = process.argv.slice(2);
+  const everyLevel = args.includes('--every-level');
+  const named = args.filter((arg) => arg !== '--every-level');
+  const weapons = named.length ? named : Object.keys(BUILDS);
+  const levels = everyLevel ? Array.from({ length: 49 }, (_, index) => index + 2) : [5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
   for (const weapon of weapons) if (!BUILDS[weapon]) { console.error(`Unknown weapon "${weapon}". Use: ${Object.keys(BUILDS).join(', ')}`); process.exit(1); }
   Promise.all(weapons.map((weapon) => new Promise((resolve, reject) => {
     const child = fork(__filename, ['--child', weapon]);
     child.on('message', resolve); child.on('exit', (code) => code && reject(new Error(`${weapon} failed`)));
   }))).then((results) => {
     const median = (values) => { const sorted = [...values].sort((a, b) => a - b); const mid = sorted.length >> 1; return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2); };
-    console.table(Object.fromEntries([5, 10, 15, 20, 25, 30, 35, 40, 45, 50].map((level) => [`L${level}`, { ...Object.fromEntries(weapons.map((weapon, i) => [weapon, results[i][level]])), median: median(results.map((row) => row[level])) }])));
+    console.table(Object.fromEntries(levels.map((level) => [`L${level}`, { ...Object.fromEntries(weapons.map((weapon, i) => [weapon, results[i][level]])), median: median(results.map((row) => row[level])) }])));
   }).catch((error) => { console.error(error); process.exit(1); });
 }
