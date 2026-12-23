@@ -45,7 +45,7 @@ function testCatalogue() {
   assert.equal(mantis.xpReward, 832, 'Giant Mantis follows the standard monster XP curve');
   assert.equal(mantis.evasion, 150);
   assert.equal(mantis.isAggressive, false);
-  assert.equal(bee.isAggressive, true);
+  assert.equal(bee.isAggressive, false);
   assert.equal(treant.level, 38);
   assert.equal(treant.xpReward, 885, 'Flaming Treant follows the standard monster XP curve');
   assert.equal(treant.isAggressive, true);

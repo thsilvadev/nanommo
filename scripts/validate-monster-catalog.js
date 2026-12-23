@@ -61,7 +61,7 @@ for (const destination of maps) {
 }
 const byId = new Map(monsters.map(monster => [monster.id, monster]));
 assert.equal(byId.size, monsters.length, 'Monster IDs unique');
-const peaceful = new Set(['mon_slime','mon_thornsprout','mon_saltfangcrab','mon_moonleafarcanist','mon_giantmantis']);
+const peaceful = new Set(['mon_slime','mon_thornsprout','mon_saltfangcrab','mon_moonleafarcanist','mon_giantmantis','mon_fieldbat','mon_mutantbee']);
 for (const monster of monsters) {
   assert.equal(typeof monster.isAggressive, 'boolean', `${monster.id} explicit aggression`);
   assert.equal(monster.isAggressive, !peaceful.has(monster.id), `${monster.id} aggression matches approved initial set`);

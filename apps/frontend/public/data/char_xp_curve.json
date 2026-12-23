@@ -1,687 +1,687 @@
 [
   {
     "level": 1,
-    "xpToNext": 17,
-    "cumulativeXp": 17,
-    "estHoursAtThisLevel": 0.0039,
-    "estDaysAtThisLevel": 0.0002
+    "xpToNext": 45,
+    "cumulativeXp": 45,
+    "estHoursAtThisLevel": 0.0103,
+    "estDaysAtThisLevel": 0.0005
   },
   {
     "level": 2,
-    "xpToNext": 25,
-    "cumulativeXp": 42,
-    "estHoursAtThisLevel": 0.0026,
-    "estDaysAtThisLevel": 0.0001
+    "xpToNext": 95,
+    "cumulativeXp": 140,
+    "estHoursAtThisLevel": 0.0099,
+    "estDaysAtThisLevel": 0.0004
   },
   {
     "level": 3,
-    "xpToNext": 40,
-    "cumulativeXp": 82,
-    "estHoursAtThisLevel": 0.0025,
-    "estDaysAtThisLevel": 0.0002
+    "xpToNext": 145,
+    "cumulativeXp": 285,
+    "estHoursAtThisLevel": 0.0091,
+    "estDaysAtThisLevel": 0.0007
   },
   {
     "level": 4,
-    "xpToNext": 100,
-    "cumulativeXp": 182,
-    "estHoursAtThisLevel": 0.0045,
+    "xpToNext": 195,
+    "cumulativeXp": 480,
+    "estHoursAtThisLevel": 0.0088,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 5,
-    "xpToNext": 300,
-    "cumulativeXp": 482,
-    "estHoursAtThisLevel": 0.0114,
+    "xpToNext": 470,
+    "cumulativeXp": 950,
+    "estHoursAtThisLevel": 0.0179,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 6,
-    "xpToNext": 500,
-    "cumulativeXp": 982,
-    "estHoursAtThisLevel": 0.0152,
+    "xpToNext": 725,
+    "cumulativeXp": 1675,
+    "estHoursAtThisLevel": 0.022,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 7,
-    "xpToNext": 1000,
-    "cumulativeXp": 1982,
-    "estHoursAtThisLevel": 0.025,
+    "xpToNext": 915,
+    "cumulativeXp": 2590,
+    "estHoursAtThisLevel": 0.0229,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 8,
-    "xpToNext": 1800,
-    "cumulativeXp": 3782,
-    "estHoursAtThisLevel": 0.0415,
+    "xpToNext": 1075,
+    "cumulativeXp": 3665,
+    "estHoursAtThisLevel": 0.0248,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 9,
-    "xpToNext": 3000,
-    "cumulativeXp": 6782,
-    "estHoursAtThisLevel": 0.0536,
+    "xpToNext": 1445,
+    "cumulativeXp": 5110,
+    "estHoursAtThisLevel": 0.0258,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 10,
-    "xpToNext": 5000,
-    "cumulativeXp": 11782,
-    "estHoursAtThisLevel": 0.0833,
+    "xpToNext": 1700,
+    "cumulativeXp": 6810,
+    "estHoursAtThisLevel": 0.0283,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 11,
-    "xpToNext": 6000,
-    "cumulativeXp": 17782,
-    "estHoursAtThisLevel": 0.0938,
+    "xpToNext": 1950,
+    "cumulativeXp": 8760,
+    "estHoursAtThisLevel": 0.0305,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 12,
-    "xpToNext": 7000,
-    "cumulativeXp": 24782,
-    "estHoursAtThisLevel": 0.1029,
+    "xpToNext": 2350,
+    "cumulativeXp": 11110,
+    "estHoursAtThisLevel": 0.0345,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 13,
-    "xpToNext": 9000,
-    "cumulativeXp": 33782,
-    "estHoursAtThisLevel": 0.0973,
+    "xpToNext": 3100,
+    "cumulativeXp": 14210,
+    "estHoursAtThisLevel": 0.0335,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 14,
-    "xpToNext": 9350,
-    "cumulativeXp": 43132,
-    "estHoursAtThisLevel": 0.0935,
+    "xpToNext": 3900,
+    "cumulativeXp": 18110,
+    "estHoursAtThisLevel": 0.039,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 15,
     "xpToNext": 9713,
-    "cumulativeXp": 52845,
+    "cumulativeXp": 27823,
     "estHoursAtThisLevel": 0.1104,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 16,
     "xpToNext": 10090,
-    "cumulativeXp": 62935,
+    "cumulativeXp": 37913,
     "estHoursAtThisLevel": 0.1051,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 17,
     "xpToNext": 10482,
-    "cumulativeXp": 73417,
+    "cumulativeXp": 48395,
     "estHoursAtThisLevel": 0.0989,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 18,
     "xpToNext": 10890,
-    "cumulativeXp": 84307,
+    "cumulativeXp": 59285,
     "estHoursAtThisLevel": 0.0923,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 19,
     "xpToNext": 11313,
-    "cumulativeXp": 95620,
+    "cumulativeXp": 70598,
     "estHoursAtThisLevel": 0.087,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 20,
     "xpToNext": 11752,
-    "cumulativeXp": 107372,
+    "cumulativeXp": 82350,
     "estHoursAtThisLevel": 0.0805,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 21,
     "xpToNext": 12209,
-    "cumulativeXp": 119581,
+    "cumulativeXp": 94559,
     "estHoursAtThisLevel": 0.0893,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 22,
     "xpToNext": 12683,
-    "cumulativeXp": 132264,
+    "cumulativeXp": 107242,
     "estHoursAtThisLevel": 0.0818,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 23,
     "xpToNext": 13176,
-    "cumulativeXp": 145440,
+    "cumulativeXp": 120418,
     "estHoursAtThisLevel": 0.087,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 24,
     "xpToNext": 13688,
-    "cumulativeXp": 159128,
+    "cumulativeXp": 134106,
     "estHoursAtThisLevel": 0.0779,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 25,
     "xpToNext": 14219,
-    "cumulativeXp": 173347,
+    "cumulativeXp": 148325,
     "estHoursAtThisLevel": 0.0801,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 26,
     "xpToNext": 14772,
-    "cumulativeXp": 188119,
+    "cumulativeXp": 163097,
     "estHoursAtThisLevel": 0.0796,
     "estDaysAtThisLevel": 0.0
   },
   {
     "level": 27,
     "xpToNext": 15346,
-    "cumulativeXp": 203465,
+    "cumulativeXp": 178443,
     "estHoursAtThisLevel": 0.0779,
     "estDaysAtThisLevel": 0.0078
   },
   {
     "level": 28,
     "xpToNext": 15942,
-    "cumulativeXp": 219407,
+    "cumulativeXp": 194385,
     "estHoursAtThisLevel": 0.0814,
     "estDaysAtThisLevel": 0.0068
   },
   {
     "level": 29,
     "xpToNext": 16561,
-    "cumulativeXp": 235968,
+    "cumulativeXp": 210946,
     "estHoursAtThisLevel": 0.0819,
     "estDaysAtThisLevel": 0.0059
   },
   {
     "level": 30,
     "xpToNext": 17205,
-    "cumulativeXp": 253173,
+    "cumulativeXp": 228151,
     "estHoursAtThisLevel": 0.0798,
     "estDaysAtThisLevel": 0.005
   },
   {
     "level": 31,
     "xpToNext": 17873,
-    "cumulativeXp": 271046,
+    "cumulativeXp": 246024,
     "estHoursAtThisLevel": 0.0801,
     "estDaysAtThisLevel": 0.0042
   },
   {
     "level": 32,
     "xpToNext": 18567,
-    "cumulativeXp": 289613,
+    "cumulativeXp": 264591,
     "estHoursAtThisLevel": 0.0809,
     "estDaysAtThisLevel": 0.0035
   },
   {
     "level": 33,
     "xpToNext": 19289,
-    "cumulativeXp": 308902,
+    "cumulativeXp": 283880,
     "estHoursAtThisLevel": 0.0813,
     "estDaysAtThisLevel": 0.0029
   },
   {
     "level": 34,
     "xpToNext": 20038,
-    "cumulativeXp": 328940,
+    "cumulativeXp": 303918,
     "estHoursAtThisLevel": 0.0805,
     "estDaysAtThisLevel": 0.0047
   },
   {
     "level": 35,
     "xpToNext": 20817,
-    "cumulativeXp": 349757,
+    "cumulativeXp": 324735,
     "estHoursAtThisLevel": 0.0801,
     "estDaysAtThisLevel": 0.0038
   },
   {
     "level": 36,
     "xpToNext": 21625,
-    "cumulativeXp": 371382,
+    "cumulativeXp": 346360,
     "estHoursAtThisLevel": 0.0819,
     "estDaysAtThisLevel": 0.0046
   },
   {
     "level": 37,
     "xpToNext": 22466,
-    "cumulativeXp": 393848,
+    "cumulativeXp": 368826,
     "estHoursAtThisLevel": 0.0821,
     "estDaysAtThisLevel": 0.0036
   },
   {
     "level": 38,
     "xpToNext": 23338,
-    "cumulativeXp": 417186,
+    "cumulativeXp": 392164,
     "estHoursAtThisLevel": 0.082,
     "estDaysAtThisLevel": 0.0037
   },
   {
     "level": 39,
     "xpToNext": 24245,
-    "cumulativeXp": 441431,
+    "cumulativeXp": 416409,
     "estHoursAtThisLevel": 0.0829,
     "estDaysAtThisLevel": 0.0042
   },
   {
     "level": 40,
     "xpToNext": 25187,
-    "cumulativeXp": 466618,
+    "cumulativeXp": 441596,
     "estHoursAtThisLevel": 0.084,
     "estDaysAtThisLevel": 0.0042
   },
   {
     "level": 41,
     "xpToNext": 26166,
-    "cumulativeXp": 492784,
+    "cumulativeXp": 467762,
     "estHoursAtThisLevel": 0.0845,
     "estDaysAtThisLevel": 0.0043
   },
   {
     "level": 42,
     "xpToNext": 27182,
-    "cumulativeXp": 519966,
+    "cumulativeXp": 494944,
     "estHoursAtThisLevel": 0.0855,
     "estDaysAtThisLevel": 0.0043
   },
   {
     "level": 43,
     "xpToNext": 28238,
-    "cumulativeXp": 548204,
+    "cumulativeXp": 523182,
     "estHoursAtThisLevel": 0.0865,
     "estDaysAtThisLevel": 0.0043
   },
   {
     "level": 44,
     "xpToNext": 29335,
-    "cumulativeXp": 577539,
+    "cumulativeXp": 552517,
     "estHoursAtThisLevel": 0.0875,
     "estDaysAtThisLevel": 0.0043
   },
   {
     "level": 45,
     "xpToNext": 30475,
-    "cumulativeXp": 608014,
+    "cumulativeXp": 582992,
     "estHoursAtThisLevel": 0.0886,
     "estDaysAtThisLevel": 0.0044
   },
   {
     "level": 46,
     "xpToNext": 46462,
-    "cumulativeXp": 654476,
+    "cumulativeXp": 629454,
     "estHoursAtThisLevel": 0.1317,
     "estDaysAtThisLevel": 0.0066
   },
   {
     "level": 47,
     "xpToNext": 72123,
-    "cumulativeXp": 726599,
+    "cumulativeXp": 701577,
     "estHoursAtThisLevel": 0.1994,
     "estDaysAtThisLevel": 0.01
   },
   {
     "level": 48,
     "xpToNext": 114045,
-    "cumulativeXp": 840644,
+    "cumulativeXp": 815622,
     "estHoursAtThisLevel": 0.3077,
     "estDaysAtThisLevel": 0.0154
   },
   {
     "level": 49,
     "xpToNext": 183785,
-    "cumulativeXp": 1024429,
+    "cumulativeXp": 999407,
     "estHoursAtThisLevel": 0.4843,
     "estDaysAtThisLevel": 0.0242
   },
   {
     "level": 50,
     "xpToNext": 301987,
-    "cumulativeXp": 1326416,
+    "cumulativeXp": 1301394,
     "estHoursAtThisLevel": 0.7775,
     "estDaysAtThisLevel": 0.0389
   },
   {
     "level": 51,
     "xpToNext": 506196,
-    "cumulativeXp": 1832612,
+    "cumulativeXp": 1807590,
     "estHoursAtThisLevel": 1.2739,
     "estDaysAtThisLevel": 0.0637
   },
   {
     "level": 52,
     "xpToNext": 865985,
-    "cumulativeXp": 2698597,
+    "cumulativeXp": 2673575,
     "estHoursAtThisLevel": 2.1312,
     "estDaysAtThisLevel": 0.1066
   },
   {
     "level": 53,
     "xpToNext": 1512781,
-    "cumulativeXp": 4211378,
+    "cumulativeXp": 4186356,
     "estHoursAtThisLevel": 3.6423,
     "estDaysAtThisLevel": 0.1821
   },
   {
     "level": 54,
     "xpToNext": 2699768,
-    "cumulativeXp": 6911146,
+    "cumulativeXp": 6886124,
     "estHoursAtThisLevel": 6.3619,
     "estDaysAtThisLevel": 0.3181
   },
   {
     "level": 55,
     "xpToNext": 4924643,
-    "cumulativeXp": 11835789,
+    "cumulativeXp": 11810767,
     "estHoursAtThisLevel": 11.3625,
     "estDaysAtThisLevel": 0.5681
   },
   {
     "level": 56,
     "xpToNext": 9186162,
-    "cumulativeXp": 21021951,
+    "cumulativeXp": 20996929,
     "estHoursAtThisLevel": 20.7603,
     "estDaysAtThisLevel": 1.038
   },
   {
     "level": 57,
     "xpToNext": 17531492,
-    "cumulativeXp": 38553443,
+    "cumulativeXp": 38528421,
     "estHoursAtThisLevel": 38.8221,
     "estDaysAtThisLevel": 1.9411
   },
   {
     "level": 58,
     "xpToNext": 34248694,
-    "cumulativeXp": 72802137,
+    "cumulativeXp": 72777115,
     "estHoursAtThisLevel": 74.3392,
     "estDaysAtThisLevel": 3.717
   },
   {
     "level": 59,
     "xpToNext": 68521248,
-    "cumulativeXp": 141323385,
+    "cumulativeXp": 141298363,
     "estHoursAtThisLevel": 145.835,
     "estDaysAtThisLevel": 7.2917
   },
   {
     "level": 60,
     "xpToNext": 140468558,
-    "cumulativeXp": 281791943,
+    "cumulativeXp": 281766921,
     "estHoursAtThisLevel": 293.2388,
     "estDaysAtThisLevel": 14.6619
   },
   {
     "level": 61,
     "xpToNext": 199465352,
-    "cumulativeXp": 481257295,
+    "cumulativeXp": 481232273,
     "estHoursAtThisLevel": 408.5587,
     "estDaysAtThisLevel": 20.4279
   },
   {
     "level": 62,
     "xpToNext": 283240801,
-    "cumulativeXp": 764498096,
+    "cumulativeXp": 764473074,
     "estHoursAtThisLevel": 569.4055,
     "estDaysAtThisLevel": 28.4703
   },
   {
     "level": 63,
     "xpToNext": 402201937,
-    "cumulativeXp": 1166700033,
+    "cumulativeXp": 1166675011,
     "estHoursAtThisLevel": 793.814,
     "estDaysAtThisLevel": 39.6907
   },
   {
     "level": 64,
     "xpToNext": 571126750,
-    "cumulativeXp": 1737826783,
+    "cumulativeXp": 1737801761,
     "estHoursAtThisLevel": 1106.9851,
     "estDaysAtThisLevel": 55.3493
   },
   {
     "level": 65,
     "xpToNext": 810999985,
-    "cumulativeXp": 2548826768,
+    "cumulativeXp": 2548801746,
     "estHoursAtThisLevel": 1544.1402,
     "estDaysAtThisLevel": 77.207
   },
   {
     "level": 66,
     "xpToNext": 1151619979,
-    "cumulativeXp": 3700446747,
+    "cumulativeXp": 3700421725,
     "estHoursAtThisLevel": 2154.517,
     "estDaysAtThisLevel": 107.7258
   },
   {
     "level": 67,
     "xpToNext": 1635300370,
-    "cumulativeXp": 5335747117,
+    "cumulativeXp": 5335722095,
     "estHoursAtThisLevel": 3006.9608,
     "estDaysAtThisLevel": 150.348
   },
   {
     "level": 68,
     "xpToNext": 2322126526,
-    "cumulativeXp": 7657873643,
+    "cumulativeXp": 7657848621,
     "estHoursAtThisLevel": 4197.753,
     "estDaysAtThisLevel": 209.8877
   },
   {
     "level": 69,
     "xpToNext": 3297419666,
-    "cumulativeXp": 10955293309,
+    "cumulativeXp": 10955268287,
     "estHoursAtThisLevel": 5861.5709,
     "estDaysAtThisLevel": 293.0785
   },
   {
     "level": 70,
     "xpToNext": 4682335926,
-    "cumulativeXp": 15637629235,
+    "cumulativeXp": 15637604213,
     "estHoursAtThisLevel": 8186.8357,
     "estDaysAtThisLevel": 409.3418
   },
   {
     "level": 71,
     "xpToNext": 6648917015,
-    "cumulativeXp": 22286546250,
+    "cumulativeXp": 22286521228,
     "estHoursAtThisLevel": 11437.2092,
     "estDaysAtThisLevel": 571.8605
   },
   {
     "level": 72,
     "xpToNext": 9441462162,
-    "cumulativeXp": 31728008412,
+    "cumulativeXp": 31727983390,
     "estHoursAtThisLevel": 15981.7061,
     "estDaysAtThisLevel": 799.0853
   },
   {
     "level": 73,
     "xpToNext": 13406876270,
-    "cumulativeXp": 45134884682,
+    "cumulativeXp": 45134859660,
     "estHoursAtThisLevel": 22336.8828,
     "estDaysAtThisLevel": 1116.8441
   },
   {
     "level": 74,
     "xpToNext": 19037764303,
-    "cumulativeXp": 64172648985,
+    "cumulativeXp": 64172623963,
     "estHoursAtThisLevel": 31225.9544,
     "estDaysAtThisLevel": 1561.2977
   },
   {
     "level": 75,
     "xpToNext": 27033625310,
-    "cumulativeXp": 91206274295,
+    "cumulativeXp": 91206249273,
     "estHoursAtThisLevel": 43661.6446,
     "estDaysAtThisLevel": 2183.0822
   },
   {
     "level": 76,
     "xpToNext": 38387747941,
-    "cumulativeXp": 129594022236,
+    "cumulativeXp": 129593997214,
     "estHoursAtThisLevel": 61062.3138,
     "estDaysAtThisLevel": 3053.1157
   },
   {
     "level": 77,
     "xpToNext": 54510602076,
-    "cumulativeXp": 184104624312,
+    "cumulativeXp": 184104599290,
     "estHoursAtThisLevel": 85414.7547,
     "estDaysAtThisLevel": 4270.7377
   },
   {
     "level": 78,
     "xpToNext": 77405054948,
-    "cumulativeXp": 261509679260,
+    "cumulativeXp": 261509654238,
     "estHoursAtThisLevel": 119502.4429,
     "estDaysAtThisLevel": 5975.1221
   },
   {
     "level": 79,
     "xpToNext": 109915178026,
-    "cumulativeXp": 371424857286,
+    "cumulativeXp": 371424832264,
     "estHoursAtThisLevel": 167225.6012,
     "estDaysAtThisLevel": 8361.2801
   },
   {
     "level": 80,
     "xpToNext": 156079552796,
-    "cumulativeXp": 527504410082,
+    "cumulativeXp": 527504385060,
     "estHoursAtThisLevel": 234050.0726,
     "estDaysAtThisLevel": 11702.5036
   },
   {
     "level": 81,
     "xpToNext": 221632964971,
-    "cumulativeXp": 749137375053,
+    "cumulativeXp": 749137350031,
     "estHoursAtThisLevel": 327636.9225,
     "estDaysAtThisLevel": 16381.8461
   },
   {
     "level": 82,
     "xpToNext": 314718810258,
-    "cumulativeXp": 1063856185311,
+    "cumulativeXp": 1063856160289,
     "estHoursAtThisLevel": 458725.649,
     "estDaysAtThisLevel": 22936.2824
   },
   {
     "level": 83,
     "xpToNext": 446900710567,
-    "cumulativeXp": 1510756895878,
+    "cumulativeXp": 1510756870856,
     "estHoursAtThisLevel": 642373.3159,
     "estDaysAtThisLevel": 32118.6658
   },
   {
     "level": 84,
     "xpToNext": 634599009005,
-    "cumulativeXp": 2145355904883,
+    "cumulativeXp": 2145355879861,
     "estHoursAtThisLevel": 899693.2533,
     "estDaysAtThisLevel": 44984.6627
   },
   {
     "level": 85,
     "xpToNext": 901130592787,
-    "cumulativeXp": 3046486497670,
+    "cumulativeXp": 3046486472648,
     "estHoursAtThisLevel": 1260295.027,
     "estDaysAtThisLevel": 63014.7513
   },
   {
     "level": 86,
     "xpToNext": 1279605441758,
-    "cumulativeXp": 4326091939428,
+    "cumulativeXp": 4326091914406,
     "estHoursAtThisLevel": 1765708.9265,
     "estDaysAtThisLevel": 88285.4463
   },
   {
     "level": 87,
     "xpToNext": 1817039727296,
-    "cumulativeXp": 6143131666724,
+    "cumulativeXp": 6143131641702,
     "estHoursAtThisLevel": 2474192.7809,
     "estDaysAtThisLevel": 123709.639
   },
   {
     "level": 88,
     "xpToNext": 2580196412761,
-    "cumulativeXp": 8723328079485,
+    "cumulativeXp": 8723328054463,
     "estHoursAtThisLevel": 3467479.8604,
     "estDaysAtThisLevel": 173373.993
   },
   {
     "level": 89,
     "xpToNext": 3663878906120,
-    "cumulativeXp": 12387206985605,
+    "cumulativeXp": 12387206960583,
     "estHoursAtThisLevel": 4860252.7764,
     "estDaysAtThisLevel": 243012.6388
   },
   {
     "level": 90,
     "xpToNext": 5202708046691,
-    "cumulativeXp": 17589915032296,
+    "cumulativeXp": 17589915007274,
     "estHoursAtThisLevel": 6813446.0773,
     "estDaysAtThisLevel": 340672.3039
   },
   {
     "level": 91,
     "xpToNext": 7387845426301,
-    "cumulativeXp": 24977760458597,
+    "cumulativeXp": 24977760433575,
     "estHoursAtThisLevel": 9552926.851,
     "estDaysAtThisLevel": 477646.3426
   },
   {
     "level": 92,
     "xpToNext": 10490740505348,
-    "cumulativeXp": 35468500963945,
+    "cumulativeXp": 35468500938923,
     "estHoursAtThisLevel": 13395730.3366,
     "estDaysAtThisLevel": 669786.5168
   },
   {
     "level": 93,
     "xpToNext": 14896851517594,
-    "cumulativeXp": 50365352481539,
+    "cumulativeXp": 50365352456517,
     "estHoursAtThisLevel": 18786909.8488,
     "estDaysAtThisLevel": 939345.4924
   },
   {
     "level": 94,
     "xpToNext": 21153529154984,
-    "cumulativeXp": 71518881636523,
+    "cumulativeXp": 71518881611501,
     "estHoursAtThisLevel": 26351300.5843,
     "estDaysAtThisLevel": 1317565.0292
   },
   {
     "level": 95,
     "xpToNext": 30038011400077,
-    "cumulativeXp": 101556893036600,
+    "cumulativeXp": 101556893011578,
     "estHoursAtThisLevel": 36966240.5175,
     "estDaysAtThisLevel": 1848312.0259
   },
   {
     "level": 96,
     "xpToNext": 42653976188109,
-    "cumulativeXp": 144210869224709,
+    "cumulativeXp": 144210869199687,
     "estHoursAtThisLevel": 51863743.0967,
     "estDaysAtThisLevel": 2593187.1548
   },
   {
     "level": 97,
     "xpToNext": 60568646187115,
-    "cumulativeXp": 204779515411824,
+    "cumulativeXp": 204779515386802,
     "estHoursAtThisLevel": 72774063.4898,
     "estDaysAtThisLevel": 3638703.1745
   },
   {
     "level": 98,
     "xpToNext": 86007477585703,
-    "cumulativeXp": 290786992997527,
+    "cumulativeXp": 290786992972505,
     "estHoursAtThisLevel": 102127447.3752,
     "estDaysAtThisLevel": 5106372.3688
   }

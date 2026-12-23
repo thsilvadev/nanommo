@@ -38,7 +38,7 @@
         },
         {
           "itemId": "part_slime_rare",
-          "chance": 0.02
+          "chance": 0.002
         },
         {
           "itemId": "equip_head_phys_t1",
@@ -181,7 +181,7 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": false
     },
     {
       "id": "mon_mutantbee",
@@ -280,7 +280,7 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": false
     },
     {
       "id": "mon_thornsprout",
@@ -306,7 +306,7 @@
       },
       "sustainPressure": false,
       "ability": null,
-      "xpReward": 15,
+      "xpReward": 110,
       "designNote": "Bark-like hide shrugs off arrows but burns easily under spellfire.",
       "drops": [
         {
