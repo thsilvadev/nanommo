@@ -33,7 +33,7 @@ Só os níveis 1 a 14 mudam em `char_xp_curve.json`. Do 15 em diante, nada.
 | Nível | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Hoje | 17 | 25 | 40 | 100 | 300 | 500 | 1000 | 1800 | 3000 | 5000 | 6000 | 7000 | 9000 | 9350 |
-| Novo | 45 | 95 | 145 | 195 | 470 | 725 | 915 | 1075 | 1445 | 2740 | 3205 | 3915 | 5095 | 6425 |
+| Novo | 45 | 95 | 145 | 195 | 470 | 725 | 915 | 1075 | 1445 | 1700 | 1950 | 2350 | 3100 | 3900 |
 
 - Todos mantêm o nível [T]. O XP guardado é o do nível atual, então nada precisa ser convertido; quem já tiver mais do que o novo custo sobe na próxima vitória.
 - Os campos derivados do arquivo (acumulado e estimativas) são recalculados.

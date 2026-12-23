@@ -32,8 +32,9 @@ const BUILDS = {
 const MAP_BY_LEVEL = [[45, 'kwaioua_forest_6'], [41, 'caete_3'], [30, 'caete_4'], [25, 'wastelands_1'], [21, 'wastelands_0'], [18, 'ipora_beach_1'],
   [14, 'ipora_beach_0'], [10, 'menace_hills_0'], [8, 'green_grounds_4'], [5, 'green_grounds_1'], [1, 'green_grounds_0']];
 const mapFor = (level) => maps[`map_${MAP_BY_LEVEL.find(([from]) => level >= from)[1]}`];
-const tier = (level) => (level >= 15 ? 3 : level >= 8 ? 2 : 1);
-const potions = (level) => (level < 10 ? 'small' : level < 20 ? 'medium' : 'large');
+// What a player really wears: T1 from the shop, T2 drops from 18 on, T3 from 35 on (level requirements 18 / 35).
+const tier = (level) => (level >= 35 ? 3 : level >= 18 ? 2 : 1);
+const potions = (level) => (level < 13 ? 'small' : level < 30 ? 'medium' : 'large');
 
 /** First node to its next node's prerequisite, then the second node, then whatever is left. */
 function ranksFor(category, points) {
@@ -66,7 +67,7 @@ function snapshotFor(weapon, level, mastery) {
   const derived = s.BattleEngine.calculateDerivedStats(level, attributes, equipment);
   const skillDefs = Object.fromEntries(Object.entries(ranks).map(([id, rank]) => [id, { ...s.resolveRankScaledSkill(skills[id], rank), masteryRank: rank }]));
   const hands = [{ slot: 'mainHand', category: weapon, twoHanded: !off }, ...(off ? [{ slot: 'offHand', category: off, twoHanded: false }] : [])];
-  const moveSpeed = 50 + level + (level >= 15 ? 30 : level >= 8 ? 15 : level >= 3 ? 10 : 0);
+  const moveSpeed = 50 + level + (tier(level) === 3 ? 30 : tier(level) === 2 ? 15 : level >= 3 ? 10 : 0);
   const bow = weapon === 'bow';
   return { elementalRulesVersion: 1, ...derived, ...attributes, hp: derived.maxHp, sp: derived.maxSp, moveSpeed, moveSpeedBase: moveSpeed, characterId: 'c', characterName: 'c',
     // Staff and Rod: MEASURE_MAGIC_BASIC=1 reproduces the rule before the 2026-12 foundation.
