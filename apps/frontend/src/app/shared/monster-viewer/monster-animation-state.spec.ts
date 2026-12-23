@@ -46,6 +46,10 @@ describe('monsterAnimationState', () => {
     expect(monsterAnimationState(battle(events), t0 + 6000)).toEqual({ dead: { startedAtMs: t0 + 6000 } });
     expect(monsterAnimationState(battle(events), t0 + 60000)).toEqual({ dead: { startedAtMs: t0 + 6000 } });
   });
+  it('does not walk when it pulls its target: the one that moves is the other', () => {
+    const pulled = battle([{ tick: 4, actor: 'monster', target: 'character', action: 'move', reason: 'pull' }]);
+    expect(monsterAnimationState(pulled, t0 + 2100).walking).toBeUndefined();
+  });
   it('walks while it steps across the grid, and stops after its last step', () => {
     const moving = battle([
       { tick: 1, actor: 'monster', action: 'move', hpRemaining: { character: 30, monster: 10 } },

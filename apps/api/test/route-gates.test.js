@@ -31,7 +31,7 @@ for (const [mapId, [level, roster]] of Object.entries(route)) {
   const map = byId.get(mapId);
   assert.equal(map.recommendedLevel, level, `${mapId} recommended level`);
   assert.deepEqual(Object.fromEntries(map.monsters.map(entry => [entry.monsterId.replace(/^mon_/, ''), entry.presenceRate])), roster, `${mapId} roster`);
-  assert.ok(Math.abs(Object.values(roster).reduce((sum, weight) => sum + weight, 0) - 100) < 0.001, `${mapId} weights total 100`);
+  assert.ok(Math.abs(map.monsters.reduce((sum, entry) => sum + entry.presenceRate, 0) - 100) < 0.001, `${mapId} weights total 100`);
   // Every row lists the map's own monsters as raid candidates; only an actual raid has odds.
   for (const entry of map.monsters) {
     const candidates = entry.raid.candidates.map(candidate => candidate.monsterId);

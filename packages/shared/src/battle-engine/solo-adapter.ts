@@ -14,7 +14,7 @@ export function simulateBattleV2Solo(
   monsterDefinition:Parameters<typeof BattleEngine.simulateBattle>[1],
   gambitPage:Parameters<typeof BattleEngine.simulateBattle>[2],
   seed:string,
-  options:LegacyOptions&{maxTicks?:number;persistedInput?:BattleInputV2;/** Weaker monster fighting beside the main one. */raidMonsterDefinition?:MonsterDefinition|null}={},
+  options:LegacyOptions&{maxTicks?:number;persistedInput?:BattleInputV2;/** Monster, not stronger than the main one, fighting beside it. */raidMonsterDefinition?:MonsterDefinition|null}={},
 ):SoloBattleResultV2 {
   const characterId=options.persistedInput?.actors.find(actor=>actor.kind==='character')?.id??characterSnapshot.characterId??'character';const monsterId=options.persistedInput?.actors.find(actor=>actor.kind==='monster'&&actor.encounterRole!=='raid')?.id??`monster:${String(monsterDefinition.id??'monster')}:0`;
   const snapshotOf=(definition:MonsterDefinition):CombatantSnapshot=>({...BattleEngine.buildMonsterSnapshot(definition),skills:options.monsterSkillDefs??{},skillDefs:options.monsterSkillDefs??{}});

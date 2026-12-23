@@ -45,7 +45,8 @@ assert.deepEqual(catalogSkills[MUD].reaction, { trigger: 'basic_hit', chance: 0.
 assert.deepEqual(catalogSkills[SNARE].reaction, { trigger: 'damaged', chance: 0.2, cooldownTicks: 20, minDistance: 2, pull: true });
 const venom = catalogSkills[VENOM].reaction;
 assert.deepEqual({ ...venom, damagePerTick: undefined }, { trigger: 'damaged', chance: 0.15, maxDistance: 1, damageType: 'physical', applyStatus: 'poison', damagePerTick: undefined, durationTicks: 60, damageIntervalTicks: 10 });
-assert.ok(venom.damagePerTick >= 30, 'the measured damage is at least the 30 of the first draft');
+// The numbers come from measurement; the two texts must say the one in use.
+for (const text of [catalogSkills[VENOM].description, catalogSkills[VENOM].descriptionPt]) assert.ok(text.includes(` ${venom.damagePerTick} `), `${venom.damagePerTick} in: ${text}`);
 assert.equal(statuses.sticky_mud.attackSpeedPenaltyPerStack, 10);
 assert.equal(statuses.sticky_mud.maxStacks, 5);
 assert.deepEqual([monsters.mon_mudcrawler.passiveSkills, monsters.mon_giantspider.passiveSkills, monsters.mon_venomviper.passiveSkills], [[MUD], [SNARE], [VENOM]]);

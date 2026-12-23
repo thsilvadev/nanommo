@@ -8,7 +8,7 @@ const shared = require('@nanommo/shared');
 const { BattleService } = require('../dist/apps/api/src/modules/battle/battle.service');
 const { SharedBattleService } = require('../dist/apps/api/src/modules/party/shared-battle.service');
 const { InventoryService } = require('../dist/apps/api/src/modules/inventory/inventory.service');
-const { courtesyInventory } = require('../dist/apps/api/src/modules/tournament/tournament-loadout');
+const { courtesyInventory, tournamentActor } = require('../dist/apps/api/src/modules/tournament/tournament-loadout');
 const { InventoryItem, GambitPage, MapKillCounter, EquippedItem, Character } = require('../dist/apps/api/src/database/entities');
 
 const root = path.resolve(__dirname, '../../..');
@@ -129,8 +129,23 @@ async function manual() {
   assert.deepEqual(consumed, ['pot_hp_medium']);
 }
 
+// A real tournament fight: a level 1 character's fighter drinks a large potion (level 30 outside the tournament).
 function tournament() {
   assert.deepEqual(courtesyInventory(data, ['pot_hp_large', 'pot_sp_large']), { pot_hp_large: 4, pot_sp_large: 4 });
+  const statuses = JSON.parse(fs.readFileSync(path.join(root, 'status_effects.json'), 'utf8')).statusEffects;
+  const arena = { ...data, getSkillsForWeapon: () => [], getStatusEffects: () => statuses };
+  const clone = (id, gambits, courtesy) => tournamentActor(arena, { id, name: id, kind: 'player', team: 'x', level: 1, locked: true, gear: [], mastery: [], gambits, courtesy, diet: [] }, 'seed:' + id);
+  const hurt = [{ priority: 1, conditions: [{ id: 'self_hp', params: { comparator: 'lt', unit: 'percent', value: 99 } }], action: { id: 'use_item', params: { itemId: 'pot_hp_large' } }, enabled: true }];
+  const attack = [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'attack' }, enabled: true }];
+  const drinker = clone('low', hurt, ['pot_hp_large']), foe = clone('foe', attack, []);
+  const result = shared.simulateBattleV2({
+    version: 2, tournamentRulesVersion: 2, balanceRulesVersion: 1, elementalRulesVersion: 1, movementRulesVersion: 1, itemRulesVersion: 1, skillRulesVersion: 1,
+    seed: 'cup:1', tickDurationMs: 500, maxTicks: 120,
+    actors: [{ ...drinker, team: 'a', position: { row: 5, column: 4 }, snapshot: { ...drinker.snapshot, hp: 10 } },
+      { ...foe, team: 'b', position: { row: 5, column: 5 } }],
+    definitions: { items: Object.fromEntries(Object.keys(drinker.inventory).map(id => [id, data.getItemById(id)])), statuses: Object.fromEntries(statuses.map(s => [s.id, s])) },
+  });
+  assert.ok(result.events.some(e => e.action === 'use_item' && e.actorId === 'low' && e.payload.itemId === 'pot_hp_large'), 'the large potion is drunk');
 }
 
 (async () => {
