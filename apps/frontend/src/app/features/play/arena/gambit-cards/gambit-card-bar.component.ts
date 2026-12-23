@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, Vie
 import { TOWN_MAP_ID } from '@nanommo/shared';
 import { ApiService } from '../../../../core/api.service';
 import { CatalogService } from '../../../../core/catalog.service';
-import { InventoryStore } from '../../../../core/game.store';
+import { CharacterStore, InventoryStore } from '../../../../core/game.store';
 import { LocaleService } from '../../../../core/locale.service';
 import type { GambitLine } from '../../../../core/game.models';
 import { gambitLineWarning, type GambitWarningContext } from '../../../gambit/gambit-line-warning';
@@ -52,6 +52,7 @@ export class GambitCardBarComponent {
   protected readonly locale = inject(LocaleService);
   private readonly catalog = inject(CatalogService);
   private readonly inventory = inject(InventoryStore);
+  private readonly character = inject(CharacterStore);
   private readonly api = inject(ApiService);
   private readonly zone = inject(NgZone);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
@@ -72,6 +73,7 @@ export class GambitCardBarComponent {
       skills, items, mastery: mastery ?? [], t: (en) => this.locale.t(en),
       equippedWeaponTypes: this.inventory.equipment().map((row) => (this.catalog.item(row.itemId) as { weaponType?: string } | undefined)?.weaponType).filter((w): w is string => !!w),
       stock: {},
+      level: (this.character.character() as { level?: number } | null)?.level,
     };
     for (const row of this.inventory.items()) if (row.location !== 'warehouse') warningCtx.stock![row.itemId] = (warningCtx.stock![row.itemId] ?? 0) + Number(row.quantity ?? 0);
     return buildGambitCards(lines, {
