@@ -1817,7 +1817,7 @@
     },
     {
       "id": "mon_giantmosquito",
-      "name": "Giant Mosquito",
+      "name": "Giant Carapanã",
       "level": 27,
       "moveSpd": 81,
       "hp": 1512,
@@ -1840,7 +1840,7 @@
       "sustainPressure": false,
       "ability": null,
       "xpReward": 598,
-      "designNote": "Giant Mosquito: evasive role with data-driven weapon/element counterplay.",
+      "designNote": "Giant Carapanã: evasive role with data-driven weapon/element counterplay.",
       "drops": [
         {
           "itemId": "part_giantmosquito_common",

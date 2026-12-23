@@ -857,10 +857,10 @@
     },
     {
       "id": "part_giantmosquito_common",
-      "name": "Giant Mosquito Wing",
+      "name": "Giant Carapanã Wing",
       "type": "monster_part",
       "tier": 3,
-      "description": "A pair of delicate giant mosquito wings with visible veins and a translucent sheen.",
+      "description": "A pair of delicate giant carapanã wings with visible veins and a translucent sheen.",
       "rarity": "common",
       "droppedBy": [
         "mon_giantmosquito"
@@ -875,10 +875,10 @@
     },
     {
       "id": "part_giantmosquito_rare",
-      "name": "Iridescent Mosquito Wing",
+      "name": "Iridescent Carapanã Wing",
       "type": "monster_part",
       "tier": 3,
-      "description": "A rare pair of iridescent giant mosquito wings, their fine veins flashing with color.",
+      "description": "A rare pair of iridescent giant carapanã wings, their fine veins flashing with color.",
       "rarity": "rare",
       "droppedBy": [
         "mon_giantmosquito"

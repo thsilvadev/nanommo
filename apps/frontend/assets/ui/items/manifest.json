@@ -1103,14 +1103,14 @@
     "svg_noframe": "svg-noframe/monster_parts/part_needlebackstalker_rare.svg"
   },
   "part_giantmosquito_common": {
-    "name": "Giant Mosquito Common Part",
+    "name": "Giant Carapanã Common Part",
     "category": "monster_parts",
     "rarity": "common",
     "svg": "svg/monster_parts/part_giantmosquito_common.svg",
     "svg_noframe": "svg-noframe/monster_parts/part_giantmosquito_common.svg"
   },
   "part_giantmosquito_rare": {
-    "name": "Giant Mosquito Rare Part",
+    "name": "Giant Carapanã Rare Part",
     "category": "monster_parts",
     "rarity": "rare",
     "svg": "svg/monster_parts/part_giantmosquito_rare.svg",
