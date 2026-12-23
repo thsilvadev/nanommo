@@ -38,6 +38,13 @@ assert.ok(plain >= 9 && plain <= 11, `ATK-sized basic attack, got ${plain}`);
 assert.equal(hit({ mdefPercent: 90 }), plain, 'MDEF does not reduce it');
 assert.ok(hit({ def: 100 }) < plain, 'DEF reduces it');
 
+// A stored input that says 'magic' (queued before Staff and Rod turned physical) still replays as MATK against MDEF.
+const stored = { basicAttackDamageType: 'magic' };
+const magic = hit({}, undefined, stored);
+assert.ok(magic >= 450 && magic <= 550, `MATK-sized basic attack, got ${magic}`);
+assert.equal(hit({ def: 100 }, undefined, stored), magic, 'DEF does not reduce it');
+assert.ok(hit({ mdefPercent: 50 }, undefined, stored) < magic, 'MDEF reduces it');
+
 // Fire Ball rank 5: MATK x 0.8 + 100. Without matkMultiplier a definition keeps the old number.
 const ball = { ...resolveRankScaledSkill(fireBall, 5), masteryRank: 5, baseCastTicks: 0, effect: { ...fireBall.effect, burnChance: 0 } };
 const oldBall = { ...ball, effect: { type: 'magic_damage', flatPerRank: 20 } };
