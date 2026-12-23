@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '../../..');
 const shared = require(path.join(root, 'packages/shared/dist'));
 const { BattleService } = require('../dist/apps/api/src/modules/battle/battle.service');
 const { SharedBattleService } = require('../dist/apps/api/src/modules/party/shared-battle.service');
+const { PartyService } = require('../dist/apps/api/src/modules/party/party.service');
 
 const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 const statusList = read('status_effects.json').statusEffects;
@@ -184,6 +185,48 @@ const timed = (type, extra = {}) => ({ type, appliedAtTick: 0, expiresAtTick: 10
   const dodgeClean = await partyDodgeRate([]), dodgeSlowed = await partyDodgeRate([timed('heavy_slow', { moveSpeedPenalty: 70 })]);
   assert.ok(Math.abs(dodgeClean - 0.91) < 0.05, `about 91%, got ${dodgeClean}`);
   assert.ok(Math.abs(dodgeSlowed - 0.09) < 0.05, `about 9%, got ${dodgeSlowed}`);
+
+  // ---- party trip: as long as the solo trip with the same slow ------------------------
+  async function partyTrip(statusEffects, mapLength) {
+    const now = Date.parse('2026-12-23T12:00:00Z'), queries = [];
+    const service = Object.create(PartyService.prototype);
+    const source = { id: 'from', type: 'grind', mapLength, coordinates: { x: 0, y: 0 } }, next = { id: 'to', type: 'grind', mapLength, coordinates: { x: 1, y: 0 } };
+    Object.assign(service, {
+      // The snapshot's speed carries no statuses (as BattleService builds it).
+      battle: { buildCharacterSnapshot: async () => ({ moveSpeed: 116 }) },
+      data: { getMapById: (id) => (id === 'from' ? source : next), getStatusEffects: () => statusList },
+      reserveClock: async () => {}, changed: async () => {},
+    });
+    const leader = { id: 'c', level: 66, statusEffects };
+    const activity = { kind: 'route', destinationMapId: 'to', routeMapIds: ['from', 'to'], segmentIndex: 0, participantIds: ['c'] };
+    const ctx = { now, party: { id: 'p', leaderCharacterId: 'c', mapId: 'from', activity }, characters: [leader], members: [{ characterId: 'c' }],
+      manager: { query: async (...args) => queries.push(args), getRepository: () => ({ save: async (x) => x }) } };
+    await service.advanceRoute(ctx, true);
+    assert.equal(leader.travelIntent.segmentDueAt, activity.segmentDueAt);
+    return (activity.segmentDueAt - now) / 1000;
+  }
+  // What MapService does every second: accrue with the last duration, then take the speed of that moment.
+  function soloTrip(statusEffects, mapLength) {
+    const start = Date.parse('2026-12-23T12:00:00Z');
+    const duration = (at) => shared.calculateTravelDurationSeconds(shared.calculateWorldMoveSpeed({ level: 66 }, [], [], statusEffects, at), mapLength);
+    let progress = 0, last = start, previous = duration(start);
+    for (let now = start + 1000; ; now += 1000) {
+      const step = shared.accrueTravelSegmentProgress(progress, last, now, previous);
+      if (step.completed) return (step.completedAt - start) / 1000;
+      progress = step.progress; last = now; previous = duration(now);
+    }
+  }
+  const slowFor = (seconds, extra = {}) => ({ type: 'heavy_slow', moveSpeedPenalty: 70, expiresAt: new Date(Date.parse('2026-12-23T12:00:00Z') + seconds * 1000).toISOString(), ...extra });
+  const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1.01, `${label}: party ${actual} s, solo ${expected} s`);
+  const freeTrip = await partyTrip([], 100);
+  near(freeTrip, soloTrip([], 100), 'no slow');
+  assert.equal(await partyTrip([slowFor(-1)], 100), freeTrip, 'an expired slow does not count');
+  const slowTrip = await partyTrip([slowFor(3600)], 100);
+  assert.ok(slowTrip > freeTrip * 1.5, `slower: ${slowTrip} against ${freeTrip}`);
+  near(slowTrip, soloTrip([slowFor(3600)], 100), 'slow for the whole trip');
+  near(await partyTrip([slowFor(25)], 100), soloTrip([slowFor(25)], 100), 'slow that ends on the way');
+  // Speed 0: the trip waits for the slow to end, as solo does.
+  near(await partyTrip([slowFor(25, { moveSpeedPenalty: 200 })], 100), soloTrip([slowFor(25, { moveSpeedPenalty: 200 })], 100), 'stopped');
 
   console.log(`flaming-pound-slow: one roll for Burn and Heavy Slow; flee solo ${clean}%->${slowed}%, party ${partyClean}->${partySlowed}, party dodge ${dodgeClean}->${dodgeSlowed}`);
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -7,7 +7,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { Character, User, BattleQueueEntry, InventoryItem, GambitPage, MapKillCounter, EquippedItem } from '../../database/entities';
-import { Mulberry32, rngForIndex, mulberry32Seed, TOWN_MAP_ID, findCardinalRoute, calculateTravelDurationSeconds, isInstantTownExitEdge } from '@nanommo/shared';
+import { Mulberry32, rngForIndex, mulberry32Seed, TOWN_MAP_ID, findCardinalRoute, calculateTravelDurationSeconds, isInstantTownExitEdge, statusMovePenalty } from '@nanommo/shared';
 import { BattleService, calculateEncounterSearchDelayMs } from '../battle/battle.service';
 import { DataService } from '../data/data.service';
 import { assertPartyJoin, nextPartyLeader, advanceTeleport, townGuardHungry } from './party-policy';
@@ -18,6 +18,22 @@ export interface PartyRow { id: string; kind: 'manual'|'auto'; leaderCharacterId
 export interface PartyMemberRow { partyId: string; characterId: string; orderIndex: number; pendingLeave: boolean; reason?: string }
 export interface PartyContext { manager: EntityManager; characters: Character[]; party: PartyRow|null; members: PartyMemberRow[]; now: number }
 class MembershipChanged extends Error {}
+
+/**
+ * How long a route segment takes from `now`. Solo travel re-reads its speed every second, so a slow that ends on the
+ * way only slows the part walked under it; a party segment is timed once, so the same is added up here.
+ */
+function slowedTravelMs(moveSpeed:number,mapLength:number,statuses:any[],definitions:Record<string,any>,now:number):number{
+  const timed=statuses.map(status=>({status,until:Date.parse(String(status?.expiresAt))})).filter(x=>x.until>now);
+  const durationAt=(at:number)=>calculateTravelDurationSeconds(moveSpeed-statusMovePenalty(timed.filter(x=>x.until>at).map(x=>x.status),definitions),mapLength)*1000;
+  let at=now,left=1;
+  for(const until of timed.map(x=>x.until).sort((a,b)=>a-b)){
+    const duration=durationAt(at);
+    if(duration*left<=until-at)break;
+    left-=(until-at)/duration;at=until;
+  }
+  return at-now+durationAt(at)*left;
+}
 
 @Injectable()
 export class PartyService {
@@ -460,7 +476,9 @@ export class PartyService {
     else{
       const source=this.data.getMapById(a.routeMapIds[a.segmentIndex]),next=this.data.getMapById(a.routeMapIds[a.segmentIndex+1]);
       const snapshot=await this.battle.buildCharacterSnapshot(leader,leader.hpCurrent,leader.spCurrent,ctx.now);
-      const duration=isInstantTownExitEdge(source,next)?0:calculateTravelDurationSeconds(Number(snapshot.moveSpeed??0),Number(source.mapLength??25))*1000;
+      // The leader's speed sets the pace. The snapshot's speed carries no statuses: a slow still running counts here.
+      const definitions=Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]));
+      const duration=isInstantTownExitEdge(source,next)?0:slowedTravelMs(Number(snapshot.moveSpeed??0),Number(source.mapLength??25),leader.statusEffects??[],definitions,ctx.now);
       a.segmentStartedAt=ctx.now;a.segmentDueAt=ctx.now+duration;a.remainingMs=duration;
       for(const id of a.participantIds){const c=ctx.characters.find(c=>c.id===id)!;c.travelIntent={kind:'route',partyId:p.id,destinationMapId:a.destinationMapId,routeMapIds:a.routeMapIds,segmentIndex:a.segmentIndex,segmentProgress:0,lastDurationSeconds:duration/1000,lastAccruedAt:new Date(ctx.now).toISOString(),segmentDueAt:a.segmentDueAt};await ctx.manager.getRepository(Character).save(c);}
     }
