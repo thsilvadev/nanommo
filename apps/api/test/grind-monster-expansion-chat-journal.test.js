@@ -47,7 +47,7 @@ function testCatalogue() {
   assert.equal(mantis.isAggressive, false);
   assert.equal(bee.isAggressive, false);
   assert.equal(treant.level, 38);
-  assert.equal(treant.xpReward, 885, 'Flaming Treant follows the standard monster XP curve');
+  assert.equal(treant.xpReward, 975, 'Flaming Treant pays above the standard curve since the 2026-12-23 route');
   assert.equal(treant.isAggressive, true);
   assert.equal(treant.basicAttackDamageType, 'melee');
   assert.equal(treant.combatStyle, 'melee');

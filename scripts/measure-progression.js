@@ -2,6 +2,7 @@
 // Minutes of chained hunting to reach each level, per weapon, on the real battle engine and current catalogues.
 //   node scripts/measure-progression.js [--every-level] [weapon ...]      (needs `pnpm --filter @nanommo/shared build`)
 // Assumes: recommended map, HP potion at 40%, unlimited potions, on-time shop gear without rolls, always fed.
+// MEASURE_REALISTIC=1: statuses last between fights and the Gambit uses Antidotes. MEASURE_SEED=x: another draw.
 // Leaves out: travel, gathering, cooking, party, raids. About 1 minute for the six weapons, one process each.
 const path = require('node:path');
 const { fork } = require('node:child_process');
@@ -29,8 +30,10 @@ const BUILDS = {
   staff: { split: { int: 0.6, dex: 0.25, vit: 0.15 }, caster: true },
   rod: { off: 'rune', split: { int: 0.55, dex: 0.2, vit: 0.25 }, caster: true },
 };
-const MAP_BY_LEVEL = [[45, 'kwaioua_forest_6'], [41, 'caete_3'], [30, 'caete_4'], [25, 'wastelands_1'], [21, 'wastelands_0'], [18, 'ipora_beach_1'],
-  [14, 'ipora_beach_0'], [10, 'menace_hills_0'], [8, 'green_grounds_4'], [5, 'green_grounds_1'], [1, 'green_grounds_0']];
+// The route of 2026-12-23. Passages (Gods Bridge, Wastelands 0, Kwaiouá 0 and 2) are crossed, not hunted: see measure-gates.js.
+const MAP_BY_LEVEL = [[45, 'kwaioua_forest_4'], [42, 'kwaioua_forest_7'], [39, 'caete_3'], [36, 'caete_5'], [33, 'kwaioua_forest_6'], [30, 'caete_4'],
+  [27, 'kwaioua_forest_1'], [23, 'wastelands_2'], [18, 'wastelands_1'], [16, 'ipora_beach_1'], [13, 'ipora_beach_0'],
+  [10, 'menace_hills_0'], [8, 'green_grounds_4'], [5, 'green_grounds_1'], [1, 'green_grounds_0']];
 const mapFor = (level) => maps[`map_${MAP_BY_LEVEL.find(([from]) => level >= from)[1]}`];
 // What a player really wears: T1 from the shop, T2 drops from 18 on, T3 from 35 on (level requirements 18 / 35).
 const tier = (level) => (level >= 35 ? 3 : level >= 18 ? 2 : 1);
@@ -76,10 +79,11 @@ function snapshotFor(weapon, level, mastery) {
     hpRegenPerTenTicks: derived.hpRegenPerTenTicks + 4, spRegenPerTenTicks: derived.spRegenPerTenTicks + 1 };
 }
 
-function gambitFor(snapshot, level, caster) {
+function gambitFor(snapshot, level, caster, antidote) {
   const below = (id, value) => [{ id, params: { comparator: 'lt', unit: 'percent', value } }];
   const use = (kind) => ({ id: 'use_item', params: { itemId: `pot_${kind}_${potions(level)}` } });
   const lines = [{ conditions: below('self_hp', 40), action: use('hp') }];
+  if (antidote) lines.push({ conditions: [{ id: 'self_has_status', params: { status: 'poison' } }], action: { id: 'use_item', params: { itemId: 'antidote' } } });
   if (snapshot.skills.light_of_heaven) lines.push({ conditions: below('self_hp', 50), action: { id: 'use_skill', target: 'self', params: { skillId: 'light_of_heaven', target: 'self' } } });
   if (caster) lines.push({ conditions: below('self_sp', 30), action: use('sp') });
   for (const skillId of ['power_strike', 'heavy_swing', 'blinkstrike', 'wisp_flow', 'fire_ball']) if (snapshot.skills[skillId]) lines.push({ conditions: [{ id: 'always' }], action: { id: 'use_skill', params: { skillId } } });
@@ -87,56 +91,69 @@ function gambitFor(snapshot, level, caster) {
   return lines.map((line, index) => ({ ...line, priority: index + 1 }));
 }
 
-/** XP/h, deaths/h, potions/h and mastery XP/h while hunting at a fixed level. */
-function hunt(weapon, level, hours, mastery, seed) {
+/** Rates per hour while hunting at a fixed level. `carry` takes statuses (poison, Antidote Ward) into the next fight, as the queue does. */
+function hunt(weapon, level, hours, mastery, seed, { map = mapFor(level), antidote = false, carry = false } = {}) {
   const rng = new s.Mulberry32(seed);
-  const map = mapFor(level);
   const base = snapshotFor(weapon, level, mastery);
-  const gambit = gambitFor(base, level, BUILDS[weapon].caster);
+  const gambit = gambitFor(base, level, BUILDS[weapon].caster, antidote);
   const total = map.monsters.reduce((sum, row) => sum + row.presenceRate, 0);
   const gained = {};
-  let time = 0, xp = 0, deaths = 0, used = 0, hp = base.maxHp, sp = base.maxSp, cooldowns = {};
+  let time = 0, xp = 0, deaths = 0, used = 0, antidotes = 0, escapes = 0, fights = 0, hp = base.maxHp, sp = base.maxSp, cooldowns = {}, statuses = [];
   for (let fight = 0; time < hours * 3600 && fight < 4000; fight++) {
+    fights++;
     let roll = rng.next() * total;
     const monster = monsters[(map.monsters.find((row) => (roll -= row.presenceRate) < 0) ?? map.monsters[0]).monsterId];
     const search = 3 + rng.next() * 4;
     time += search;
+    const startMs = Math.round(time * 1000);
     const regens = Math.floor(search / 5 + rng.next());
     const snapshot = { ...base, hp: Math.max(1, Math.min(base.maxHp, hp + regens * base.hpRegenPerTenTicks)), sp: Math.min(base.maxSp, sp + regens * base.spRegenPerTenTicks),
+      ...(carry ? { statusEffects: s.statusEffectsForBattle(statuses, startMs, 500) } : {}),
       cooldowns: Object.fromEntries(Object.entries(cooldowns).map(([key, ticks]) => [key, ticks - Math.round(search * 2)]).filter(([, ticks]) => ticks > 0)) };
     const inventory = Object.fromEntries(['hp', 'sp'].map((kind) => [`pot_${kind}_${potions(level)}`, 99]));
+    if (antidote) inventory.antidote = 99;
     const result = s.simulateBattleV2Solo(snapshot, monster, gambit, `${seed}:${fight}`, { statusEffectDefs, monsterSkillDefs, itemDefinitions: items, inventory });
     time += result.durationTicks / 2;
     cooldowns = result.cooldownsAfter;
-    used += result.itemsConsumed.reduce((sum, row) => sum + row.quantity, 0);
+    for (const row of result.itemsConsumed) { if (row.itemId === 'antidote') antidotes += row.quantity; else used += row.quantity; }
     const awards = s.calculateMasteryXpAwards({ header: { characterSnapshot: snapshot }, events: result.log.events }, { twoHandedAction: 2, oneHandedAction: 1, shieldOnHit: 1, runeOnHit: 1 });
     for (const [key, value] of Object.entries(awards)) gained[key] = (gained[key] ?? 0) + value;
-    if (result.outcome === 'win') { xp += s.resolveXpGain(monster, 'win', level); hp = result.hpAfter; sp = result.spAfter; }
+    if (result.outcome === 'win') {
+      if (result.log.header.escaped?.includes('monster')) escapes++; // an escape pays nothing
+      else xp += s.resolveXpGain(monster, 'win', level);
+      hp = result.hpAfter; sp = result.spAfter;
+      if (carry) statuses = s.persistStatusEffectsAtCheckpoint(result.statusEffectsAfter ?? [], Math.max(0, result.durationTicks - 1), startMs + Math.max(1, result.durationTicks) * 500, 500);
+    }
     else { deaths++; time += 60; hp = base.maxHp; sp = base.maxSp; }
   }
   const h = time / 3600;
-  return { xp: xp / h, deaths: deaths / h, potions: used / h, mastery: Object.fromEntries(Object.entries(gained).map(([key, value]) => [key, value / h])) };
+  return { xp: xp / h, deaths: deaths / h, potions: used / h, antidotes: antidotes / h, escapes: escapes / h, fights: fights / h, mastery: Object.fromEntries(Object.entries(gained).map(([key, value]) => [key, value / h])) };
 }
 
-function measure(weapon, seed = '') {
+/** Minutes to reach each level. `onLevel(level, mastery)` runs when each level is reached. */
+function measure(weapon, seed = '', { until = 50, onLevel, ...hunting } = {}) {
   const mastery = {};
   const minutes = {};
   let hours = 0;
-  for (let level = 1; level < 50; level++) {
+  for (let level = 1; level < until; level++) {
     // Mastery points arrive in the middle of a level: early levels are measured in slices so a new skill counts at once.
     const parts = level < 15 ? 8 : 1;
     for (let part = 0; part < parts; part++) {
-      const rate = hunt(weapon, level, level < 15 ? 0.3 : 1.3, mastery, `r${level}:${part}${seed}`);
+      const rate = hunt(weapon, level, level < 15 ? 0.3 : 1.3, mastery, `r${level}:${part}${seed}`, hunting);
       const spent = xpToNext(level) / parts / Math.max(1, rate.xp - rate.deaths * 0.02 * xpToNext(level));
       hours += spent;
       for (const [key, value] of Object.entries(rate.mastery)) mastery[key] = (mastery[key] ?? 0) + value * spent;
     }
     minutes[level + 1] = Math.round(hours * 60);
+    onLevel?.(level + 1, mastery);
   }
   return minutes;
 }
 
-if (process.argv[2] === '--child') { process.send(measure(process.argv[3])); process.disconnect(); }
+const REALISTIC = process.env.MEASURE_REALISTIC ? { carry: true, antidote: true } : {}; // statuses last between fights and the Gambit uses Antidotes
+
+if (require.main !== module) module.exports = { BUILDS, maps, monsters, hunt, measure, potions, tier };
+else if (process.argv[2] === '--child') { process.send(measure(process.argv[3], process.argv[4], REALISTIC)); process.disconnect(); }
 else {
   const args = process.argv.slice(2);
   const everyLevel = args.includes('--every-level');
@@ -145,7 +162,7 @@ else {
   const levels = everyLevel ? Array.from({ length: 49 }, (_, index) => index + 2) : [5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
   for (const weapon of weapons) if (!BUILDS[weapon]) { console.error(`Unknown weapon "${weapon}". Use: ${Object.keys(BUILDS).join(', ')}`); process.exit(1); }
   Promise.all(weapons.map((weapon) => new Promise((resolve, reject) => {
-    const child = fork(__filename, ['--child', weapon]);
+    const child = fork(__filename, ['--child', weapon, process.env.MEASURE_SEED ?? '']);
     child.on('message', resolve); child.on('exit', (code) => code && reject(new Error(`${weapon} failed`)));
   }))).then((results) => {
     const median = (values) => { const sorted = [...values].sort((a, b) => a - b); const mid = sorted.length >> 1; return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2); };

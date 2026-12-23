@@ -10,6 +10,7 @@ const byId = new Map(maps.map(map => [map.id, map]));
 assert.equal(read('apps/frontend/public/data/maps.json'), text, 'frontend mirrors maps.json');
 
 // The route with dangerous passages (2026-12-23): map, recommended level and who appears, in percent.
+// Kwaiouá 0 and 2 got more Brutes than the first table: with an Antidote, level 17 walked through (scripts/measure-gates.js).
 const route = {
   map_gods_bridge: [13, { mudflatcrocodile: 65, bandit: 35 }],
   map_ipora_beach_0: [14, { sandscorpion: 45, bandit: 35, mudflatcrocodile: 20 }],
@@ -17,9 +18,9 @@ const route = {
   map_wastelands_0: [20, { giantmosquito: 35, ridgebreaker: 35, needlebackstalker: 30 }],
   map_wastelands_1: [23, { bandit: 50, giantmosquito: 40, needlebackstalker: 10 }],
   map_wastelands_2: [26, { rootboundbrute: 35, giantmosquito: 35, bandit: 20, ridgebreaker: 10 }],
-  map_kwaioua_forest_0: [24, { rootboundbrute: 40, venomviper: 25, kwaiouaranger: 20, giantspider: 15 }],
+  map_kwaioua_forest_0: [24, { rootboundbrute: 45, venomviper: 20, kwaiouaranger: 20, giantspider: 15 }],
   map_kwaioua_forest_1: [27, { rootboundbrute: 45, kwaiouaranger: 25, venomviper: 20, giantspider: 10 }],
-  map_kwaioua_forest_2: [24, { rootboundbrute: 40, giantspider: 35, venomviper: 25 }],
+  map_kwaioua_forest_2: [24, { rootboundbrute: 55, giantspider: 25, venomviper: 20 }],
   map_kwaioua_forest_4: [45, { flamingtreant: 30, arcanewisp: 22.4, kwaiouaranger: 22.4, venomviper: 11.2, rootboundbrute: 14 }],
   map_kwaioua_forest_6: [33, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
   map_kwaioua_forest_7: [42, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
@@ -40,6 +41,12 @@ for (const [mapId, [level, roster]] of Object.entries(route)) {
     }
   }
 }
+
+// The two monsters that got harder on the route pay more than the standard curve, so levels 30 to 45 keep their pace.
+const monster = id => JSON.parse(read('monsters.json')).monsters.find(row => row.id === id);
+assert.equal(monster('mon_rootboundbrute').xpReward, 750);
+assert.equal(monster('mon_flamingtreant').xpReward, 975);
+assert.equal(read('apps/frontend/public/data/monsters.json'), read('monsters.json'), 'frontend mirrors monsters.json');
 
 const raids = maps.flatMap(map => map.monsters.flatMap(entry => entry.raid.candidates.filter(candidate => candidate.chance !== 0)
   .map(candidate => `${map.id}: ${entry.monsterId} + ${candidate.monsterId} ${candidate.chance}%`)));

@@ -718,7 +718,7 @@
       "monsters": [
         {
           "monsterId": "mon_rootboundbrute",
-          "presenceRate": 40,
+          "presenceRate": 45,
           "raid": {
             "candidates": [
               {
@@ -742,7 +742,7 @@
         },
         {
           "monsterId": "mon_venomviper",
-          "presenceRate": 25,
+          "presenceRate": 20,
           "raid": {
             "candidates": [
               {
@@ -972,7 +972,7 @@
       "monsters": [
         {
           "monsterId": "mon_rootboundbrute",
-          "presenceRate": 40,
+          "presenceRate": 55,
           "raid": {
             "candidates": [
               {
@@ -992,7 +992,7 @@
         },
         {
           "monsterId": "mon_giantspider",
-          "presenceRate": 35,
+          "presenceRate": 25,
           "raid": {
             "candidates": [
               {
@@ -1012,7 +1012,7 @@
         },
         {
           "monsterId": "mon_venomviper",
-          "presenceRate": 25,
+          "presenceRate": 20,
           "raid": {
             "candidates": [
               {
