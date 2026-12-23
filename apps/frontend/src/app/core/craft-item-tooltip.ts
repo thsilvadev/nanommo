@@ -38,10 +38,12 @@ export function craftItemTooltipLines(item: any, context: CraftTooltipContext = 
     if(e.type==='heal_hp')effects.push(t(`Restores ${e.amount} HP.`,`Restaura ${e.amount} HP.`));
     if(e.type==='heal_sp')effects.push(t(`Restores ${e.amount} SP.`,`Restaura ${e.amount} SP.`));
     if(e.type==='heal_hp_sp')effects.push(t(`Restores ${e.hpAmount} HP and ${e.spAmount} SP.`,`Restaura ${e.hpAmount} HP e ${e.spAmount} SP.`));
+    const known:Record<string,string>={poison:t('Poison','Veneno'),bleed:t('Bleeding','Sangramento'),freeze:t('Freeze','Congelamento'),stun:t('Stun','Atordoamento')};
+    const curedStatus=known[e.status]??(context.statusName?.(e.status)||t('the harmful effect','o efeito negativo'));
+    // A cure that also wards: its duration is how long it keeps the status away.
+    const wards=e.type==='cure_status'&&!!e.grantStatus;
     if(e.type==='cure_status') {
-      const known:Record<string,string>={poison:t('Poison','Veneno'),bleed:t('Bleeding','Sangramento'),freeze:t('Freeze','Congelamento'),stun:t('Stun','Atordoamento')};
-      const status=known[e.status]??(context.statusName?.(e.status)||t('the harmful effect','o efeito negativo'));
-      effects.push(t(`Removes ${status}.`,`Remove ${status}.`));
+      effects.push(t(`Removes ${curedStatus}.`,`Remove ${curedStatus}.`));
     }
     if(e.type==='revive_full_cleanse')effects.push(t('When your Upon Death Gambit activates, revives you with full HP and SP and removes all buffs and debuffs.','Quando seu Gambit Ao Morrer é ativado, revive você com HP e SP completos e remove todos os efeitos positivos e negativos.'));
     if(e.type==='revive_ally')effects.push(t(`Revives a knocked-out ally with ${e.hpPercent??50}% HP and ${e.spPercent??50}% SP, preserving their other effects.`,`Revive um aliado nocauteado com ${e.hpPercent??50}% de HP e ${e.spPercent??50}% de SP, preservando os demais efeitos.`));
@@ -55,7 +57,11 @@ export function craftItemTooltipLines(item: any, context: CraftTooltipContext = 
       add('Base regeneration','Regeneração base',t(`${Number(e.hpRegenPerTenTicks??0)} HP and ${Number(e.spRegenPerTenTicks??0)} SP every 10 seconds.`,`${Number(e.hpRegenPerTenTicks??0)} HP e ${Number(e.spRegenPerTenTicks??0)} SP a cada 10 segundos.`));
     }
     if(effects.length)add('Effect','Efeito',effects.join(' '));
-    if(Number(e.durationSeconds)>0)add(e.type==='food_buff'?'Digestion':'Duration',e.type==='food_buff'?'Digestão':'Duração',e.type==='food_buff'&&e.durationSeconds>=60?t(`${e.durationSeconds/60} minutes`,`${e.durationSeconds/60} minutos`):t(`${e.durationSeconds} seconds`,`${e.durationSeconds} segundos`));
+    if(wards&&Number(e.durationSeconds)>0) {
+      const seconds=Number(e.durationSeconds),minutes=seconds/60;
+      const span=Number.isInteger(minutes)?t(`${minutes} minute${minutes===1?'':'s'}`,`${minutes} minuto${minutes===1?'':'s'}`):t(`${seconds} seconds`,`${seconds} segundos`);
+      add(`Protection against ${curedStatus}`,`Proteção contra ${curedStatus}`,span);
+    } else if(Number(e.durationSeconds)>0)add(e.type==='food_buff'?'Digestion':'Duration',e.type==='food_buff'?'Digestão':'Duração',e.type==='food_buff'&&e.durationSeconds>=60?t(`${e.durationSeconds/60} minutes`,`${e.durationSeconds/60} minutos`):t(`${e.durationSeconds} seconds`,`${e.durationSeconds} segundos`));
     const cooldown=Number(item.cooldownInSeconds??item.cooldownSeconds??0);
     if(cooldown>0) {
       const group=isSuper?t('Super Tonics','Super Tônicos'):isPotion?t('Potions','Poções'):isTonic?t('Tonics','Tônicos'):'';

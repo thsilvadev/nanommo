@@ -13,6 +13,12 @@ assert.match(text('food_bread'),/4 HP.*1 SP.*every 10 seconds/);assert.doesNotMa
 assert.match(text('tonic_fontoura'),/Defense.*15/);assert.match(text('tonic_fontoura'),/30 seconds/);
 assert.match(text('mat_bronze_ingot'),/Blacksmith/);
 assert.match(text('antidote',{portuguese:true}),/Remove Veneno/);
+// A curing item that also wards says what it protects against and for how long, from its data.
+assert.match(text('antidote'),/Protection against Poison: 3 minutes/);assert.doesNotMatch(text('antidote'),/Duration|180 seconds/);
+assert.match(text('antidote',{portuguese:true}),/Proteção contra Veneno: 3 minutos/);assert.doesNotMatch(text('antidote',{portuguese:true}),/Duração|180 segundos/);
+const warding=seconds=>lines({...item('antidote'),effect:{...item('antidote').effect,durationSeconds:seconds}}).map(l=>l.label+': '+l.value).join('\n');
+assert.match(warding(360),/Protection against Poison: 6 minutes/);assert.match(warding(60),/: 1 minute$/m);assert.match(warding(90),/: 90 seconds$/m);
+assert.match(text('tonic_fontoura'),/Duration: 30 seconds/);
 const ids=new Set(['cooking','alchemy','blacksmith'].flatMap(p=>require('../../../'+p+'_recipes.json').recipes.flatMap(r=>[r.outputItemId,...r.ingredients.map(i=>i.itemId)])));
 for(const id of ids){assert(item(id),id);const value=text(id);assert(value.length>20,id+' has player details');assert.doesNotMatch(value,/[a-z]+_[a-z]+|[{}]|"enabled"/,id+' must not expose data keys or JSON');}
 const safe=lines({...item('equip_sword_t2'),requiredUnlock:'equipment_access_t2',internalData:{debug:true}}).map(l=>l.value).join(' ');assert.doesNotMatch(safe,/equipment_access|debug/);
