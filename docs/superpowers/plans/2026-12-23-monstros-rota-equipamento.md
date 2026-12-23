@@ -76,7 +76,7 @@
 
 - [ ] **Step 1: Write the failing test:** every `part_*` asked by a T2 or T3 recipe belongs to a monster present in `maps.json`; the reward of `forest_ancient_teardrop` is a T3 shoe.
 - [ ] **Step 2: Run it** → FAIL on `cape_*_t2`, `body_*_t3` and the quest
-- [ ] **Step 3: Data.** T2 capes: `part_needlebackstalker_rare` × 1. T3 bodies: `part_kwaiouaranger_rare` × 3. Quest: `equip_shoes_fire_t3`. T4 stays `availability: "future"`; its Cinder Golem parts wait for the expansion.
+- [ ] **Step 3: Data.** T2 capes: `part_needlebackstalker_rare` × 1. T3 bodies: `part_kwaioua_ranger_rare` × 3. Quest: `equip_shoes_fire_t3`. T4 stays `availability: "future"`; its Cinder Golem parts wait for the expansion.
 - [ ] **Step 4:** Sync, BUILD; run it → PASS
 - [ ] **Step 5: Commit** `fix(craft): T2 capes and T3 armor use parts that drop`
 
