@@ -700,7 +700,7 @@
         "action": {
           "id": "use_item",
           "params": {
-            "itemId": "pot_hp_medium"
+            "itemId": "pot_hp_small"
           }
         }
       },

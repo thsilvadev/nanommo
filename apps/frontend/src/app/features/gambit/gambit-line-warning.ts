@@ -9,6 +9,8 @@ export interface GambitWarningContext {
   tournament?: { items: string[] };
   /** Item quantities in the bag; when given, a use_item line on an empty item warns. */
   stock?: Record<string, number>;
+  /** Character level: a potion above it is skipped by the server. */
+  level?: number;
   /** Localizer for the English warning texts (pt entries in LocaleService); without it they stay English. */
   t?: (en: string) => string;
 }
@@ -56,6 +58,8 @@ export function gambitLineWarning(line: GambitLine, ctx: GambitWarningContext): 
   const t = ctx.t ?? ((x: string) => x);
   if (skillUnavailable(l, ctx)) return t(SKILL_RANK_TEXT);
   if (skillEquipmentMissing(l, ctx)) return t(EQUIPMENT_TEXT);
+  const levelReq = isItem && !ctx.tournament ? Number(ctx.items.find(item => item.id === itemId)?.levelReq ?? 0) : 0;
+  if (ctx.level !== undefined && levelReq > ctx.level) return t(`You can drink this from level ${levelReq}.`);
   if (ctx.stock && isItem && itemId && Number(ctx.stock[itemId] ?? 0) <= 0) return t(OUT_OF_STOCK_TEXT);
   return '';
 }

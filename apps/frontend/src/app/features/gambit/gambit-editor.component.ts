@@ -105,6 +105,7 @@ export class GambitEditorComponent implements OnInit, DoCheck, OnDestroy {
        ? this.tournamentWeapons
        : this.inventory.equipment().map(row => this.catalog.item(row.itemId)?.weaponType).filter((w): w is any => !!w),
      tournament: this.tournament ? { items: this.tournamentItems } : undefined,
+     level: this.tournament ? undefined : (this.character.character() as any)?.level,
      t: (en) => this.locale.t(en)
    });
  }
