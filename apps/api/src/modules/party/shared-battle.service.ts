@@ -32,6 +32,7 @@ export class SharedBattleService {
     const roster:any[]=[];
     const raids:Array<{monsterId:string;raidMonsterId:string}>=[];
     const startAt=new Date(clock.dueAt).getTime();
+    const definitions={items:Object.fromEntries(Object.values(this.data.getItems()??{}).flat().filter((x:any)=>x&&typeof x==='object'&&x.id).map((x:any)=>[x.id,x])),skills:Object.fromEntries(this.data.getMonsterSkills().map((x:any)=>[x.id,x])),statuses:Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]))};
     for(const member of ctx.members){
       const c=ctx.characters.find(c=>c.id===member.characterId)!;
       if(c.hpCurrent<=0)throw new BadRequestException('KO member cannot start encounter');
@@ -41,7 +42,7 @@ export class SharedBattleService {
       Object.assign(snapshot,basicAttackForWeapons(weapons));
       const gambits=c.activeGambitPageId?await ctx.manager.getRepository(GambitPage).findOneBy({id:c.activeGambitPageId,characterId:c.id}):null;
       if(gambits)gambits.lines=normalizeLegacyGambitLines(gambits.lines);
-      actors.push({id:c.id,name:c.name,orderIndex:member.orderIndex,kind:'character',team:'a',position:{row:0,column:0},snapshot,gambits,inventory:await this.inventoryMap(ctx.manager,c.id)});
+      actors.push({id:c.id,name:c.name,orderIndex:member.orderIndex,kind:'character',team:'a',position:{row:0,column:0},snapshot,gambits,inventory:Shared.usableInventory(await this.inventoryMap(ctx.manager,c.id),definitions.items,snapshot.level)});
       let counter=await ctx.manager.getRepository(MapKillCounter).findOneBy({characterId:c.id,mapId:p.mapId});
       if(!counter)counter=await ctx.manager.getRepository(MapKillCounter).save(ctx.manager.getRepository(MapKillCounter).create({characterId:c.id,mapId:p.mapId,epoch:0,mapKillCount:0,perMonsterKillCount:{}}));
       const pool=this.data.getMonstersInMap(p.mapId);if(!pool.length)throw new BadRequestException('Empty encounter roster');
@@ -64,7 +65,6 @@ export class SharedBattleService {
       }
       if(!fight){await this.advanceCounters(ctx,roster);await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);return false;}
     }
-    const definitions={items:Object.fromEntries(Object.values(this.data.getItems()??{}).flat().filter((x:any)=>x&&typeof x==='object'&&x.id).map((x:any)=>[x.id,x])),skills:Object.fromEntries(this.data.getMonsterSkills().map((x:any)=>[x.id,x])),statuses:Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]))};
     const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,seed:clock.seed,tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions};
     // Formation is resolved by the pure engine, not by database order.
     const result=Shared.simulateBattleV2(input);

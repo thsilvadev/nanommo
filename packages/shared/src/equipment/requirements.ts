@@ -6,3 +6,11 @@ export function unmetEquipmentRequirement(item: { levelReq?: number; strReq?: nu
   if (who.level < Number(item.levelReq ?? 1)) return 'level';
   return who.str < Number(item.strReq ?? 0) ? 'str' : null;
 }
+
+/**
+ * What a character of this level can drink in a battle: the engine never sees a locked consumable, so a Gambit line
+ * naming one is skipped and nothing of it is spent. The bag itself is untouched, and gear is not this rule's business.
+ */
+export function usableInventory(map: Record<string, number>, items: Record<string, { type?: string; levelReq?: number } | undefined>, level: number): Record<string, number> {
+  return Object.fromEntries(Object.entries(map).filter(([id]) => items[id]?.type !== 'consumable' || level >= Number(items[id]?.levelReq ?? 1)));
+}

@@ -15,6 +15,7 @@ import {
   BattleEngine,
   combatCooldownDurations,
   simulateBattleV2Solo,
+  usableInventory,
   rollRaidMonsterId,
   effectiveItemDefinition,
   GambitEvaluator,
@@ -1090,9 +1091,11 @@ export class BattleService {
 
       // ---- Gambit is evaluated INSIDE the engine, per gauge fire (SPEC §7.3)
       const regenTickOffset = Math.max(0, Math.floor((nextStartTime.getTime() - regenAnchor) / MS_PER_TICK));
-      const startingInventory = { ...workingInventory };
+      // Potions above the character's level stay out of the battle. The queued row keeps this map, so a later
+      // level-up changes only battles generated after it.
+      const startingInventory = usableInventory(workingInventory, itemDefinitions, Number(snapshot.level));
       const simulation = simulateBattleV2Solo(snapshot, monster, gambitPage, seed, {
-        inventory: workingInventory,
+        inventory: { ...startingInventory },
         itemDefinitions,
         monsterSkillDefs,
         statusEffectDefs,

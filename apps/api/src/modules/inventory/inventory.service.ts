@@ -86,6 +86,12 @@ export function buildDietStateAfterFoodConsumption(
   return { ...next, nextLevel };
 }
 
+function assertDrinkingLevel(item: { type?: string; levelReq?: number }, level: number): void {
+  if (item.type === 'consumable' && level < Number(item.levelReq ?? 1)) {
+    throw new BadRequestException(`You can drink this from level ${item.levelReq}.`);
+  }
+}
+
 @Injectable()
 export class InventoryService {
   private readonly logger = new Logger(InventoryService.name);
@@ -837,6 +843,7 @@ export class InventoryService {
     } else if (await this.getItemCount(characterId, itemId, manager) <= 0) {
       throw new BadRequestException('Insufficient item quantity');
     }
+    assertDrinkingLevel(item, character.level);
     const effect = item.effect ?? {};
     if (item.type==='food' && effect.type==='food_buff') {
       const levels = normalizeDietState(character.diet,character.dietLevels).dietLevels;
@@ -874,6 +881,7 @@ export class InventoryService {
 
       const count = await this.getItemCount(characterId, itemId, tx);
       if (count <= 0) throw new BadRequestException('Insufficient item quantity');
+      assertDrinkingLevel(item, character.level);
 
       const effect = item.effect ?? {};
       if (item.type === 'food' && effect.type === 'food_buff') {

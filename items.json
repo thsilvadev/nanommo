@@ -1223,6 +1223,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 10,
+      "levelReq": 1,
       "description": "Restores 70 HP when used."
     },
     {
@@ -1238,6 +1239,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 20,
       "cooldownInSeconds": 10,
+      "levelReq": 13,
       "description": "Restores 180 HP when used."
     },
     {
@@ -1253,6 +1255,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 45,
       "cooldownInSeconds": 10,
+      "levelReq": 30,
       "description": "Restores 450 HP when used."
     },
     {
@@ -1268,6 +1271,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 10,
+      "levelReq": 1,
       "description": "Restores 50 SP when used."
     },
     {
@@ -1283,6 +1287,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 20,
       "cooldownInSeconds": 10,
+      "levelReq": 13,
       "description": "Restores 150 SP when used."
     },
     {
@@ -1298,6 +1303,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 45,
       "cooldownInSeconds": 10,
+      "levelReq": 30,
       "description": "Restores 380 SP when used."
     },
     {

@@ -385,6 +385,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
 /** Server sentences that carry a number. */
 const NUMBERED_SENTENCES: Array<[RegExp, (n: string) => string]> = [
   [/^You need (\d+) STR to wear this\.$/, n => `Você precisa de ${n} de STR para usar isto.`],
+  [/^You can drink this from level (\d+)\.$/, n => `Você pode beber isto a partir do nível ${n}.`],
   [/^Free (\d+) more bag slots? first\. Heavy gear goes to your bag when attributes reset\.$/,
     n => `Libere mais ${n} ${n === '1' ? 'espaço' : 'espaços'} na mochila. O equipamento pesado vai para lá quando os atributos são resetados.`],
 ];
