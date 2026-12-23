@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { ApiService } from '../../core/api.service';
 import { CatalogService } from '../../core/catalog.service';
 import { BattleStore, CharacterStore, InventoryStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
@@ -10,7 +12,10 @@ import { LessonTipComponent } from './lesson-tip.component';
 import { LessonId, LessonTips, nextLesson } from './lesson-tips';
 
 const IDS: LessonId[] = ['poison', 'aggressive', 'hungry', 'potions'];
-const clear = (...characters: string[]) => characters.forEach(c => IDS.forEach(id => localStorage.removeItem(`nanommo:lesson:${c}:${id}`)));
+const clear = (...characters: string[]) => {
+  characters.forEach(c => [...IDS.map(id => `nanommo:lesson:${c}:${id}`), `nanommo:hunt:${c}`].forEach(key => localStorage.removeItem(key)));
+  sessionStorage.removeItem('nanommo:lesson:elsewhere');
+};
 
 describe('lesson tips', () => {
   const all = { hungry: true, hpPotions: 0, caughtWhileGathering: true, poisoned: true };
@@ -57,19 +62,27 @@ describe('lesson tips memory', () => {
 describe('lesson tip card', () => {
   const character = signal<any>(null), inventoryState = signal('idle'), items = signal<any[]>([]);
   const entry = signal<any>(null), shared = signal<any>(null), timers = signal<any[]>([]), now = signal(0);
+  const party = signal<any>(null);
+  let history: any[] | 'offline' = [];
   const start = Date.parse('2026-12-23T12:00:00Z');
-  const settled = { id: 'a', status: 'town', hungry: false, lastGrindStance: 'hunting', discoveredMapIds: ['map_town'] };
+  const settled = { id: 'a', status: 'town', hungry: false, lastGrindStance: 'hunting' };
+  const hunting = { ...settled, status: 'grinding' };
+  const starving = { ...settled, hungry: true };
   const gathering = { ...settled, status: 'grinding', lastGrindStance: 'gathering' };
   const fight = (id: string, monsterId = 'angry') => ({ id, monsterId, startAt: new Date(start).toISOString(), endAt: new Date(start + 5000).toISOString() });
   const catalog = {
     items: () => [{ id: 'pot' }],
     item: (id: string) => ({ pot: { effect: { type: 'heal_hp' } }, elixir: { effect: { type: 'heal_hp_sp' } }, mana: { effect: { type: 'heal_sp' } } } as any)[id],
-    maps: () => [{ id: 'map_town', type: 'town' }, { id: 'map_outpost', type: 'town' }, { id: 'map_green_grounds_0', type: 'grind' }],
     monster: (id: string) => ({ isAggressive: id === 'angry' }),
   };
 
   beforeEach(() => {
     clear('a');
+    party.set(null); history = [];
+    configure();
+  });
+
+  function configure() {
     character.set(null); inventoryState.set('idle'); items.set([]); entry.set(null); shared.set(null); timers.set([]); now.set(start + 1000);
     TestBed.configureTestingModule({
       imports: [LessonTipComponent],
@@ -77,14 +90,18 @@ describe('lesson tip card', () => {
         { provide: CharacterStore, useValue: { character } },
         { provide: InventoryStore, useValue: { state: inventoryState, items } },
         { provide: BattleStore, useValue: { active: entry } },
-        { provide: PartyStore, useValue: { battle: shared, party: () => null } },
+        { provide: PartyStore, useValue: { battle: shared, party } },
+        { provide: ApiService, useValue: { get: () => history === 'offline' ? throwError(() => new Error('offline')) : of(history) } },
         { provide: CombatTimersService, useValue: { own: timers } },
         { provide: CatalogService, useValue: catalog },
         { provide: UiClockService, useValue: { now } },
       ],
     });
-  });
+  }
   afterEach(() => clear('a'));
+  /** The page is closed and opened again: the services start over, the browser storage stays. */
+  const reload = () => { TestBed.resetTestingModule(); configure(); return render(); };
+  const settle = () => new Promise(resolve => setTimeout(resolve));
 
   function render() {
     const fixture = TestBed.createComponent(LessonTipComponent);
@@ -113,12 +130,64 @@ describe('lesson tip card', () => {
     expect(text()).toContain('Your potions are running out.');
   });
 
-  it('speaks of hunger only to someone who already left town and is back without food', () => {
-    const { text } = render();
-    loaded({ ...settled, hungry: true, discoveredMapIds: ['map_town', 'map_outpost'] });
-    expect(text()).toBe('');
-    loaded({ ...settled, hungry: true, discoveredMapIds: ['map_town', 'map_green_grounds_0'] });
-    expect(text()).toContain('You got hungry and stopped hunting.');
+  /** One read of the character, as the server sends it, with the defeat check answered. */
+  async function read(card: ReturnType<typeof render>, value: any) {
+    loaded(value);
+    card.text();
+    await settle();
+    return card.text();
+  }
+  const HUNGRY = 'You got hungry and stopped hunting.';
+
+  it('says nothing to someone already in town and hungry, as on the first load after release', async () => {
+    const card = render();
+    expect(await read(card, starving)).toBe('');
+  });
+
+  it('warns when hunger brings a hunter to town, until the character eats', async () => {
+    const card = render();
+    expect(await read(card, hunting)).toBe('');
+    expect(await read(card, { ...hunting, hungry: true })).toBe('');
+    expect(await read(card, starving)).toContain(HUNGRY);
+    expect(await read(card, settled)).toBe('');
+  });
+
+  it('warns a gatherer whose hunt ended while the page was closed, and keeps the tip over reloads', async () => {
+    await read(render(), gathering);
+    history = [{ outcome: 'win' }];
+    expect(await read(reload(), starving)).toContain(HUNGRY);
+    const card = reload();
+    expect(await read(card, starving)).toContain(HUNGRY);
+    card.close();
+    expect(await read(reload(), starving)).toBe('');
+  });
+
+  it('asks again on the next read when the history cannot be read', async () => {
+    const card = render();
+    await read(card, hunting);
+    history = 'offline';
+    expect(await read(card, starving)).toBe('');
+    history = [];
+    expect(await read(card, { ...starving })).toContain(HUNGRY);
+  });
+
+  it('stays silent after walking home and digesting there', async () => {
+    const card = render();
+    await read(card, hunting);
+    await read(card, { ...hunting, travelIntent: { destinationMapId: 'map_town' } });
+    expect(await read(card, starving)).toBe('');
+    await read(card, hunting);
+    await read(card, settled);
+    expect(await read(card, starving)).toBe('');
+  });
+
+  it('stays silent when a defeat ended the hunt', async () => {
+    const card = render();
+    await read(card, hunting);
+    history = [{ outcome: 'loss' }, { outcome: 'win' }];
+    expect(await read(card, starving)).toBe('');
+    await read(card, hunting);
+    expect(await read(reload(), starving)).toBe('');
   });
 
   it('keeps the aggressive tip after the gathering fight ends, until it is closed', () => {
@@ -146,6 +215,37 @@ describe('lesson tip card', () => {
     now.set(start - 1000);
     entry.set(fight('2'));
     expect(text()).toBe('');
+  });
+
+  it('does not blame gathering for a fight met on the road', () => {
+    const { text } = render();
+    loaded({ ...gathering, travelIntent: { destinationMapId: 'map_town' } });
+    entry.set(fight('1'));
+    expect(text()).toBe('');
+    party.set({ routeActivity: { kind: 'route' } });
+    character.set(gathering);
+    entry.set(fight('2'));
+    expect(text()).toBe('');
+    party.set(null);
+    expect(text()).toBe('');
+  });
+
+  it('remembers a hunting fight after the page is left or reloaded', () => {
+    const card = render();
+    loaded({ ...gathering, lastGrindStance: 'hunting' });
+    entry.set(fight('1'));
+    card.text();
+    const again = reload();
+    loaded(gathering);
+    entry.set(fight('1'));
+    expect(again.text()).toBe('');
+  });
+
+  it('notices an aggressive raider beside a calm monster', () => {
+    const { text } = render();
+    loaded(gathering);
+    entry.set({ ...fight('1', 'calm'), log: { header: { raidMonsterId: 'angry' } } });
+    expect(text()).toContain('This monster is aggressive');
   });
 
   it('sees an aggressive enemy in a shared gathering battle', () => {

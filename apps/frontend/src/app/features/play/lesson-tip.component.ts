@@ -1,12 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ApiService } from '../../core/api.service';
 import { CatalogService } from '../../core/catalog.service';
 import { BattleStore, CharacterStore, InventoryStore } from '../../core/game.store';
+import { Character } from '../../core/game.models';
 import { LocaleService } from '../../core/locale.service';
 import { isSharedBattleCurrent } from '../../core/party-projection';
 import { PartyStore } from '../../core/party.store';
 import { UiClockService } from '../../core/ui-clock.service';
 import { CombatTimersService } from './combat-timers.service';
-import { LessonId, LessonTips, nextLesson } from './lesson-tips';
+import { huntAfter, LessonId, LessonTips, nextLesson } from './lesson-tips';
 
 const COPY: Record<LessonId, string> = {
   hungry: 'You got hungry and stopped hunting. Eat something from your bag. One wheat makes one bread in the city kitchen.',
@@ -76,22 +79,21 @@ export class LessonTipComponent {
   private readonly catalog = inject(CatalogService);
   private readonly timers = inject(CombatTimersService);
   private readonly now = inject(UiClockService).now;
+  private readonly api = inject(ApiService);
+  private confirming = false;
 
   /** An empty bag that is still loading is not an empty bag. Later reloads keep the last read. */
   private readonly bagRead = signal(false);
   /** A fight or a poison lasts seconds: the tip stays until this character closes it. */
   private readonly happened = signal(new Set<string>());
-  /** Battles seen outside the gathering stance: switching stance keeps them running, but they were not gathering. */
-  private readonly startedElsewhere = new Set<string>();
 
   readonly lesson = computed(() => {
     const character = this.character.character();
     if (!character || !this.bagRead() || !this.catalog.items().length) return null;
     const happened = this.happened();
     return nextLesson({
-      // The diet is also empty on a brand new character, who has not hunted yet: ask that they left town once.
-      hungry: character.hungry && character.status === 'town' && !character.travelIntent
-        && this.catalog.maps().some(map => map.type !== 'town' && (character.discoveredMapIds ?? []).includes(map.id)),
+      // Still hungry, and it was hunger that ended the hunt: being hungry in town is not enough.
+      hungry: character.hungry && this.tips.hunt(character.id) === 'starved',
       hpPotions: this.inventory.items()
         .filter(row => ['heal_hp', 'heal_hp_sp'].includes((this.catalog.item(row.itemId) as any)?.effect?.type))
         .reduce((total, row) => total + row.quantity, 0),
@@ -103,6 +105,10 @@ export class LessonTipComponent {
   constructor() {
     effect(() => {
       if (this.inventory.state() === 'loaded') this.bagRead.set(true);
+    }, { allowSignalWrites: true });
+    effect(() => {
+      const character = this.character.character();
+      if (character) untracked(() => this.followHunt(character));
     }, { allowSignalWrites: true });
     effect(() => {
       const id = this.character.character()?.id;
@@ -119,6 +125,23 @@ export class LessonTipComponent {
     if (character) this.tips.dismiss(character.id, id);
   }
 
+  private followHunt(character: Character) {
+    const hunt = huntAfter(this.tips.hunt(character.id), character);
+    this.tips.setHunt(character.id, hunt);
+    if (hunt === 'checking') void this.ruleOutDefeat(character.id);
+  }
+
+  /** A defeat also ends a hunt, and hunger may set in later: then the last battle is a loss. */
+  private async ruleOutDefeat(characterId: string) {
+    if (this.confirming) return;
+    this.confirming = true;
+    try {
+      const history = await firstValueFrom(this.api.get<{ outcome: 'win' | 'loss' }[]>('/battles/history'));
+      if (this.tips.hunt(characterId) === 'checking') this.tips.setHunt(characterId, history[0]?.outcome === 'loss' ? null : 'starved');
+    } catch { /* Still 'checking': the next read asks again. */ }
+    finally { this.confirming = false; }
+  }
+
   private remember(key: string) {
     this.happened.update(previous => previous.has(key) ? previous : new Set(previous).add(key));
   }
@@ -131,10 +154,10 @@ export class LessonTipComponent {
     const fight = party ?? entry;
     if (!character || !fight) return false;
     if (character.lastGrindStance !== 'gathering' || character.travelIntent || this.party.party()?.routeActivity) {
-      this.startedElsewhere.add(fight.id);
+      this.tips.markElsewhere(fight.id);
       return false;
     }
-    if (character.status !== 'grinding' || this.startedElsewhere.has(fight.id)) return false;
+    if (character.status !== 'grinding' || this.tips.wasElsewhere(fight.id)) return false;
     if (now < Date.parse(fight.startAt) || now >= Date.parse(fight.endAt)) return false;
     const foes = party
       ? party.snapshot.actors.filter(actor => actor.kind === 'monster').map(actor => actor.definitionId ?? actor.monsterId)
