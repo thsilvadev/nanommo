@@ -849,11 +849,11 @@ The authoritative encounter-search count is grinder-specific: `status = grinding
 
 ### 11.4.1 Raids (2026-12-22)
 
-A second, weaker monster (the raider) sometimes joins the main monster, in solo and party battles. `maps.json` owns the odds: `raid.candidates[].chance` of the main monster's entry on that map, exclusive and cumulative, at most 5 each, and the raider's level must be below the main monster's (`scripts/validate-party-catalog.js`). A raider does not have to spawn on the map by itself. In a party every member's main monster rolls separately.
+A second monster (the raider), never stronger than the main one, sometimes joins the main monster, in solo and party battles. `maps.json` owns the odds: `raid.candidates[].chance` of the main monster's entry on that map, exclusive and cumulative, at most 5 each, and the raider's level must not be above the main monster's (`scripts/validate-party-catalog.js`). A raider does not have to spawn on the map by itself. In a party every member's main monster rolls separately.
 
 | Map | Raid (5% when the main monster appears) |
 |---|---|
-| Menace Hills 3 | Dire Wolf + Field Bat |
+| Menace Hills 3 | Dire Wolf + another Dire Wolf |
 | Wastelands 2 | Bandit + Dire Wolf; Ridgebreaker + Sand Scorpion |
 | Kwaiouá Forest 7 | Kwaiouá Ranger + Venom Viper |
 | Caetê 0 | Moonleaf Arcanist + Giant Spider |

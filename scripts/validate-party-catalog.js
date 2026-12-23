@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..');
 const read = name => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
 const maps = read('maps.json').maps;
 const species = new Map(read('monsters.json').monsters.map(row => [row.id, Number(row.level)]));
-// A raider adds surprise, not an impossible fight: rare, and weaker than the monster it joins.
+// A raider adds surprise, not an impossible fight: rare, and no stronger than the monster it joins.
 const MAX_RAID_CHANCE = 5;
 const catalogue = read('items.json');
 const items = new Map(Object.values(catalogue).flatMap(rows => Array.isArray(rows) ? rows : []).map(row => [row.id, row]));
@@ -24,7 +24,7 @@ for (const map of maps) for (const entry of map.monsters) {
     assert.ok(typeof candidate.chance === 'number' && Number.isFinite(candidate.chance) && candidate.chance >= 0 && candidate.chance <= 100, `${map.id}: invalid raid chance`);
     if (candidate.chance > 0) {
       assert.ok(candidate.chance <= MAX_RAID_CHANCE, `${map.id}: raid ${entry.monsterId} + ${candidate.monsterId} is above ${MAX_RAID_CHANCE}%`);
-      assert.ok(species.get(candidate.monsterId) < species.get(entry.monsterId), `${map.id}: raider ${candidate.monsterId} must be weaker than ${entry.monsterId}`);
+      assert.ok(species.get(candidate.monsterId) <= species.get(entry.monsterId), `${map.id}: raider ${candidate.monsterId} must not be stronger than ${entry.monsterId}`);
     }
     total += candidate.chance;
   }

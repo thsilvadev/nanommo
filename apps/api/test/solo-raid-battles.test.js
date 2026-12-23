@@ -47,6 +47,14 @@ function setup({chance=100,stance='hunting',principal=bandit}={}){
 }
 
 async function generation(){
+  // Menace Hills 3 (2026-12-23): the raider of a Dire Wolf is another Dire Wolf.
+  const pack=setup({principal:wolf});await pack.service.queueBattlesLocked('c',1);
+  const [both]=pack.queue;
+  assert.equal(both.monsterId,'mon_wolf');assert.equal(both.log.header.raidMonsterId,'mon_wolf');assert.equal(both.outcome,'win');
+  assert.equal(both.xpGain,2*xpOf(wolf),'XP of both wolves');assert.equal(both.drops.length,2,'each wolf rolls its own drop');
+  assert.equal(await pack.service.announceSoloRaid(both.id),true);
+  assert.deepEqual(pack.journal.map(r=>r.message),['A Dire Wolf joins the Dire Wolf!']);
+
   const plain=setup({chance:0});await plain.service.queueBattlesLocked('c',2);
   assert.equal(plain.queue.length,2);
   assert(plain.queue.every(b=>!b.log.header.raidMonsterId&&b.xpGain===xpOf(bandit)&&b.drops.length===1));

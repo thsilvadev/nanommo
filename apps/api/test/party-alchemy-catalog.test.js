@@ -57,7 +57,7 @@ assert.deepEqual(raids.sort(), [
   'map_caete_1: mon_sacredforestguardian + mon_rootboundbrute 5%',
   'map_forest_ruins_3: mon_brokensentinel + mon_arcanewisp 5%',
   'map_kwaioua_forest_7: mon_kwaiouaranger + mon_venomviper 5%',
-  'map_menace_hills_3: mon_direwolf + mon_fieldbat 5%',
+  'map_menace_hills_3: mon_direwolf + mon_direwolf 5%',
   'map_wastelands_2: mon_bandit + mon_direwolf 5%',
   'map_wastelands_2: mon_ridgebreaker + mon_sandscorpion 5%',
 ]);

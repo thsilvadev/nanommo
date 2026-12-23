@@ -10,6 +10,28 @@ assert.equal(new Set(root.map(m => m.id)).size, 41, 'unique IDs');
 assert.equal(new Set(root.map(m => `${m.coordinates.x},${m.coordinates.y}`)).size, 41, 'unique coordinates');
 assert.equal(root.filter(m => m.type === 'town').length, 5, 'five Towns');
 assert.equal(root.filter(m => m.type === 'grind').length, 36, '36 grind maps');
+// The route (2026-12-23): map, recommended level and who appears, in percent.
+const route = {
+  map_gods_bridge: [13, { mudflatcrocodile: 65, bandit: 35 }],
+  map_ipora_beach_0: [14, { sandscorpion: 45, bandit: 35, mudflatcrocodile: 20 }],
+  map_ipora_beach_1: [16, { bandit: 45, saltfangcrab: 35, sandscorpion: 20 }],
+  map_wastelands_0: [20, { giantmosquito: 35, ridgebreaker: 35, needlebackstalker: 30 }],
+  map_wastelands_1: [23, { bandit: 50, giantmosquito: 40, needlebackstalker: 10 }],
+  map_wastelands_2: [26, { rootboundbrute: 35, giantmosquito: 35, bandit: 20, ridgebreaker: 10 }],
+  map_kwaioua_forest_0: [24, { rootboundbrute: 40, venomviper: 25, kwaiouaranger: 20, giantspider: 15 }],
+  map_kwaioua_forest_1: [27, { rootboundbrute: 45, kwaiouaranger: 25, venomviper: 20, giantspider: 10 }],
+  map_kwaioua_forest_2: [24, { rootboundbrute: 40, giantspider: 35, venomviper: 25 }],
+  map_kwaioua_forest_4: [45, { flamingtreant: 30, arcanewisp: 22.4, kwaiouaranger: 22.4, venomviper: 11.2, rootboundbrute: 14 }],
+  map_kwaioua_forest_6: [33, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
+  map_kwaioua_forest_7: [42, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
+  map_caete_5: [36, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
+  map_caete_3: [39, { moonleafarcanist: 40, flamingtreant: 35, kwaiouaranger: 25 }],
+};
+for (const [mapId, [level, roster]] of Object.entries(route)) {
+  const map = root.find(m => m.id === mapId);
+  assert.equal(map.recommendedLevel, level, `${mapId} recommended level`);
+  assert.deepEqual(Object.fromEntries(map.monsters.map(e => [e.monsterId.replace(/^mon_/, ''), e.presenceRate])), roster, `${mapId} route roster`);
+}
 const gatherableByMap = new Map([
   ['map_green_grounds_0', ['mat_wheat','mat_milk']], ['map_green_grounds_1', ['mat_cabbage','mat_carrot','mat_honeycomb']],
   ['map_green_grounds_2', ['mat_cabbage','mat_carrot']], ['map_green_grounds_3', ['mat_wheat']], ['map_green_grounds_4', ['mat_sugar','mat_honeycomb']], ['map_green_grounds_5', ['mat_sugar']],
