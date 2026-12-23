@@ -637,7 +637,7 @@
       "damageType": "magical",
       "element": "neutral",
       "description": "Stings for magic damage with a 50% chance to poison: 13 magic damage every 5 seconds for 30 seconds.",
-      "descriptionPt": "Ferroa causando dano mágico, com 50% de chance de envenenar: 13 de dano mágico a cada 5 segundos, por 30 segundos."
+      "descriptionPt": "Dá uma ferroada de dano mágico, com 50% de chance de envenenar: 13 de dano mágico a cada 5 segundos, por 30 segundos."
     },
     {
       "id": "monster_skill_prowess",
