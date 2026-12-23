@@ -145,7 +145,7 @@
 .cooking-modal-header span { color:#a99472; font:14px Arial; }
 .cooking-modal-header button { border:0; background:transparent; color:#cdb88f; font:30px Arial; cursor:pointer; }
 .cooking-recipes { display:flex; flex-direction:column; gap:8px; overflow-y:auto; min-height:0; }
-.cooking-recipe { display:flex; align-items:center; gap:14px; min-height:104px; padding:10px 12px; border:1px solid #4e3924; background:linear-gradient(100deg,#21170f,#17100b); }
+.cooking-recipe { display:flex; flex:none; align-items:center; gap:14px; min-height:104px; padding:10px 12px; border:1px solid #4e3924; background:linear-gradient(100deg,#21170f,#17100b); }
 .cooking-recipe.locked { opacity:.7; border-color:#33271b; }
 .cooking-item-icon { position:relative; flex:0 0 62px; width:62px; height:62px; }
 .cooking-food-icon { display:block; width:62px; height:62px; object-fit:contain; }

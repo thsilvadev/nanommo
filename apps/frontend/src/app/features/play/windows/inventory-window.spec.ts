@@ -69,8 +69,8 @@ describe('Inventory window', () => {
 
   it('starts open over the canvas with the whole grid, and sorts from its title bar', () => {
     expect(windows.isOpen('inventory')).toBeTrue();
-    expect(bag().getBoundingClientRect().left).toBe(900 - 260 - 16);
-    expect(bag().getBoundingClientRect().top).toBe(170);
+    expect(bag().getBoundingClientRect().left).toBe(900 - 260 - 110);
+    expect(bag().getBoundingClientRect().top).toBe(116);
     expect(bag().querySelectorAll('.inv-slot').length).toBe(50);
     const slots = Array.from(bag().querySelectorAll('.inv-slot')).map((slot) => slot.getBoundingClientRect());
     expect(slots[4].top).toBe(slots[0].top);

@@ -14,10 +14,10 @@ import { LocaleService } from '../../core/locale.service';
   styles: [`
     :host {
       position: absolute;
-      right: 18px;
-      top: 106px; /* under the map button */
+      right: 112px;
+      top: 54px; /* beside the map button, under "Players in map"; the bag opens right below */
       z-index: 8;
-      width: min(17rem, calc(100% - 7rem)); /* one line in both languages: the bag opens right below */
+      width: min(17rem, calc(100% - 9rem));
     }
     :host(.by-tile) { width: min(14rem, calc(100% - 7rem)); right: auto; left: .75rem; top: auto; bottom: calc(var(--canvas-bottom, 0px) + .75rem); }
     aside {

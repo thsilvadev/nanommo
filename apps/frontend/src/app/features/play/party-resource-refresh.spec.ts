@@ -17,7 +17,7 @@ describe('party resource notification reconciliation',()=>{
     Object.assign(play,{actions:{start:()=>{},stop:()=>{}},character,inventory,battle,socket,
       loginMusic:{fadeOut:()=>Promise.resolve()},browserNotifications:{syncExistingSubscription:()=>{}},
       town:{start:()=>{},stop:()=>{}},party:{start:()=>{},stop:()=>{}},gameAudio:{start:()=>{},destroy:()=>{}},
-      catalog:{load:()=>Promise.resolve()},loadActiveGambitTitle:()=>Promise.resolve(),gamePreload:{start:()=>{}},townScene:{},tryShowConnectionTip:()=>{}});
+      catalog:{load:()=>Promise.resolve()},progression:{loadMastery:()=>Promise.resolve()},gamePreload:{start:()=>{}},townScene:{},tryShowConnectionTip:()=>{}});
     play.ngOnInit();connection.next('connected');tick(100);flushMicrotasks();
     character.load.calls.reset();inventory.load.calls.reset();battle.load.calls.reset();
     connection.next('disconnected');connection.next('connected');tick(100);flushMicrotasks();
@@ -30,7 +30,7 @@ describe('party resource notification reconciliation',()=>{
     const events=new Map<string,Subject<any>>();const connection=new Subject<string>();
     const character={load:jasmine.createSpy('character.load').and.resolveTo()},inventory={load:jasmine.createSpy('inventory.load').and.resolveTo()},battle={load:jasmine.createSpy('battle.load').and.resolveTo(),bindEvents:()=>{}};
     const play:any=Object.create(PlayComponent.prototype);
-    Object.assign(play,{actions:{start:()=>{},stop:()=>{}},character,inventory,battle,loginMusic:{fadeOut:()=>Promise.resolve()},browserNotifications:{syncExistingSubscription:()=>{}},socket:{connect:()=>{},onConnectionState:()=>connection,on:(event:string)=>{let subject=events.get(event);if(!subject){subject=new Subject();events.set(event,subject);}return subject;}},town:{start:()=>{},stop:()=>{}},party:{start:()=>{},stop:()=>{}},gameAudio:{start:()=>{},destroy:()=>{}},catalog:{load:()=>Promise.resolve()},loadActiveGambitTitle:()=>Promise.resolve(),gamePreload:{start:()=>{}},townScene:{}});
+    Object.assign(play,{actions:{start:()=>{},stop:()=>{}},character,inventory,battle,loginMusic:{fadeOut:()=>Promise.resolve()},browserNotifications:{syncExistingSubscription:()=>{}},socket:{connect:()=>{},onConnectionState:()=>connection,on:(event:string)=>{let subject=events.get(event);if(!subject){subject=new Subject();events.set(event,subject);}return subject;}},town:{start:()=>{},stop:()=>{}},party:{start:()=>{},stop:()=>{}},gameAudio:{start:()=>{},destroy:()=>{}},catalog:{load:()=>Promise.resolve()},progression:{loadMastery:()=>Promise.resolve()},gamePreload:{start:()=>{}},townScene:{}});
     play.ngOnInit();flushMicrotasks();character.load.calls.reset();inventory.load.calls.reset();battle.load.calls.reset();
     events.get('party:actionUpdated')?.next({refresh:true});tick(100);flushMicrotasks();
     expect(character.load).toHaveBeenCalledTimes(1);expect(inventory.load).toHaveBeenCalledTimes(1);expect(battle.load).toHaveBeenCalledTimes(1);
@@ -44,7 +44,7 @@ describe('party resource notification reconciliation',()=>{
       const inventory={load:jasmine.createSpy('inventory.load').and.resolveTo(),applyRealtimeSnapshot:jasmine.createSpy('inventory.applyRealtimeSnapshot')};
       const battle={load:jasmine.createSpy('battle.load').and.resolveTo(),bindEvents:()=>{}};
       const play:any=Object.create(PlayComponent.prototype);
-      Object.assign(play,{actions:{start:()=>{},stop:()=>{}},character,inventory,battle,loginMusic:{fadeOut:()=>Promise.resolve()},browserNotifications:{syncExistingSubscription:()=>{}},socket:{connect:()=>{},onConnectionState:()=>connection,on:(event:string)=>{let subject=events.get(event);if(!subject){subject=new Subject();events.set(event,subject);}return subject;}},town:{start:()=>{},stop:()=>{}},party:{start:()=>{},stop:()=>{}},gameAudio:{start:()=>{},destroy:()=>{}},catalog:{load:()=>Promise.resolve()},loadActiveGambitTitle:()=>Promise.resolve(),gamePreload:{start:()=>{}},townScene:{}});
+      Object.assign(play,{actions:{start:()=>{},stop:()=>{}},character,inventory,battle,loginMusic:{fadeOut:()=>Promise.resolve()},browserNotifications:{syncExistingSubscription:()=>{}},socket:{connect:()=>{},onConnectionState:()=>connection,on:(event:string)=>{let subject=events.get(event);if(!subject){subject=new Subject();events.set(event,subject);}return subject;}},town:{start:()=>{},stop:()=>{}},party:{start:()=>{},stop:()=>{}},gameAudio:{start:()=>{},destroy:()=>{}},catalog:{load:()=>Promise.resolve()},progression:{loadMastery:()=>Promise.resolve()},gamePreload:{start:()=>{}},townScene:{}});
       play.ngOnInit();flushMicrotasks();character.load.calls.reset();inventory.load.calls.reset();battle.load.calls.reset();
       return {play,events,character,inventory,battle};
     }

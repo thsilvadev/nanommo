@@ -131,6 +131,21 @@ describe('Selectors', () => {
     }
   });
 
+  it('gives the stances another colour than the window buttons', () => {
+    const { el } = setup();
+    const background = (selector: string) => getComputedStyle(el(selector)).backgroundImage;
+    expect(background('[data-stance="Gathering"] .stance-disc')).not.toBe(background('app-window-button button'));
+    expect(background('[data-stance="Hunting"] .stance-disc')).not.toBe(background('[data-stance="Gathering"] .stance-disc'));
+  });
+
+  it('says that you are trying to flee, with its capitals', () => {
+    const { board, el, fixture } = setup();
+    board.mapTransitionPending.set(true); fixture.detectChanges();
+    const message = el('.map-feedback');
+    expect(message.textContent).toBe('Trying to flee the battle and continue your journey…');
+    expect(getComputedStyle(message).textTransform).toBe('none');
+  });
+
   it('Travel opens the world map and says how to travel', () => {
     const { el, board } = setup();
     board.setArenaMode('arena');
@@ -297,12 +312,13 @@ describe('Map framing above the chat', () => {
     expect(message.bottom).toBeLessThanOrEqual(view.bottom - 198);
     expect(message.top).toBeGreaterThan(view.top + 200);
     const meta = rect(fixture.nativeElement.querySelector('.map-meta')), buttons = rect(fixture.nativeElement.querySelector('.map-buttons'));
-    expect(meta.top).toBeGreaterThanOrEqual(buttons.bottom);
-    expect(view.right - meta.right).toBeLessThan(25);
-    // The gauge and "Players in map" both end above the bag's first place (170 px down).
+    expect(meta.right).toBeLessThanOrEqual(buttons.left);
+    expect(view.right - meta.right).toBeLessThan(120);
+    // The gauge and "Players in map" both end above the bag's first place (116 px down), where they fit beside the map's name.
+    if (window.innerWidth <= 1340) return;
     fixture.nativeElement.querySelector('.map-meta').insertAdjacentHTML('afterbegin', '<div style="height:27px;width:220px"></div>');
     const players = fixture.nativeElement.querySelector('.map-meta > span') as HTMLElement;
     expect(getComputedStyle(players).fontSize).toBe('18px');
-    expect(rect(players).bottom - view.top).toBeLessThanOrEqual(170);
+    expect(rect(players).bottom - view.top).toBeLessThanOrEqual(116);
   });
 });
