@@ -24,6 +24,7 @@
     </div>
   </header>
   <main class="game-board">
+    <app-lesson-tip [hidden]="!(is('/play/grind') || is('/play'))" />
     <aside class="zone-left"><app-party-panel /></aside>
     <section #centre class="zone-center"><router-outlet /></section>
     <aside class="zone-right"><app-grind-info /></aside>

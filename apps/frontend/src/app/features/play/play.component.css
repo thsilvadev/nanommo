@@ -161,6 +161,7 @@
   display: inline-flex;
 }
 .game-board {
+  position: relative;
   height: calc(100dvh - var(--nm-topbar-height));
   display: grid;
   grid-template-columns: minmax(310px, 18vw) minmax(840px, 1fr) minmax(
