@@ -12,7 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { DataService } from '../data/data.service';
 import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tournament-bracket';
 import { drawTournament } from './tournament-draw';
-import { botGear, courtesyDiet, courtesyInventory, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, lockGambitLines, withoutLineIds, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
+import { botGear, courtesyDiet, courtesyInventory, storedCourtesy, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, lockGambitLines, withoutLineIds, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
 import { TournamentDiagnostics } from './tournament-diagnostics';
 import { stripGambitLineIds, tournamentOwn } from '../battle/gambit-line-privacy';
@@ -146,7 +146,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         [rollTournamentMastery(this.data, botCategory, 10, `${seed}:${drawEntry.id}:${botCategory}`)];
       roster.push({ ...drawEntry, team: TOURNAMENT_COLORS[Math.floor(index / 5)], level: character?.level ?? 99,
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
-        gear, showcaseGear: gear.map(({ slot, itemId }) => ({ slot, itemId })), courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: lockGambitLines(page?.lines, () => fighterDefaultGambits(this.data, gear, mastery)),
+        gear, showcaseGear: gear.map(({ slot, itemId }) => ({ slot, itemId })), courtesy: storedCourtesy(this.data, setup?.courtesy ?? DEFAULT_COURTESY), diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: lockGambitLines(page?.lines, () => fighterDefaultGambits(this.data, gear, mastery)),
         onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery,
         selectedEmblem: character?.selectedEmblem ?? null,
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
@@ -422,7 +422,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const fighter = cup?.phase === 'preparation' && now < cup.deadline ? cup.roster.find(entry => entry.id === characterId) : undefined;
       const page = await this.gambitPage(manager, characterId);
       const gear = fighter ? fighter.gear : saved ? this.resolveGear(options, saved.gear) : await this.equipped(manager, characterId);
-      const courtesy = fighter ? fighter.courtesy : saved?.courtesy ?? DEFAULT_COURTESY;
+      const courtesy = storedCourtesy(this.data, fighter ? fighter.courtesy : saved?.courtesy ?? DEFAULT_COURTESY);
       const diet = fighter?.diet ?? saved?.diet ?? defaultCourtesyDiet(this.data);
       return {
         now, saved: !!saved, gear, courtesy, diet, options,
@@ -449,7 +449,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const options = await this.gearOptions(manager, characterId);
       const gear = body?.gear ? this.validateGear(options, body.gear, fighter?.level ?? Number(character?.level ?? 1)) :
         saved ? this.resolveGear(options, saved.gear) : await this.equipped(manager, characterId);
-      const courtesy = body?.courtesy ?? saved?.courtesy ?? DEFAULT_COURTESY;
+      const courtesy = body?.courtesy ?? storedCourtesy(this.data, saved?.courtesy ?? DEFAULT_COURTESY);
       if (!Array.isArray(courtesy) || courtesy.length > 4 || courtesy.some(id => typeof id !== 'string')) throw new BadRequestException('Invalid preparation');
       courtesyInventory(this.data, courtesy);
       const diet = body?.diet ?? saved?.diet ?? defaultCourtesyDiet(this.data);
@@ -519,7 +519,9 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           main: fighter.mastery.filter(row => row.level === highest && highest > 0).map(row => row.category),
           ...(prep ? { locked: fighter.locked } : {}),
           ...(prep && !visibleBuild && fighter.showcaseGear ? { showcaseGear: fighter.showcaseGear } : {}),
-          ...(visibleBuild ? { gear: fighter.gear, gearInfluence: gearInfluence(fighter.gear), attributes: fighter.attributes, mastery: fighter.mastery, courtesy: fighter.courtesy,
+          ...(visibleBuild ? { gear: fighter.gear, gearInfluence: gearInfluence(fighter.gear), attributes: fighter.attributes, mastery: fighter.mastery,
+            // A champion's carried-over actor may still hold the Antidote: show what it really brings.
+            courtesy: fighter.actor?.inventory.antidote ? fighter.courtesy : storedCourtesy(this.data, fighter.courtesy),
             diet: fighter.diet ?? defaultCourtesyDiet(this.data) } : {}),
         };
       };

@@ -130,6 +130,18 @@ export function courtesyInventory(data: DataService, selections: string[]): Reco
   return inventory;
 }
 
+/**
+ * A STORED pick, saved while the Antidote still counted as a potion, may hold two tonics: the Antidote gives way.
+ * A choice the player is saving now is never filtered; courtesyInventory refuses it.
+ */
+export function storedCourtesy(data: DataService, selections: string[]): string[] {
+  const tonics = (selections ?? []).filter(id => data.getItemById(id)?.alchemyCategory === 'tonics');
+  if (tonics.length <= 1 || !tonics.includes('antidote')) return selections;
+  // With another tonic picked the Antidote goes; two Antidotes keep one.
+  const keep = tonics.every(id => id === 'antidote') ? selections.indexOf('antidote') : -1;
+  return selections.filter((id, index) => id !== 'antidote' || index === keep);
+}
+
 /** Foods a fighter may pick for the courtesy Diet: every catalogue food. */
 export function tournamentFoods(data: DataService): any[] {
   return (Object.values(data.getItems() ?? {}) as any[]).flat().filter(item => item?.type === 'food' && item.effect?.type === 'food_buff');
@@ -211,6 +223,6 @@ export function tournamentActor(data: DataService, fighter: TournamentFighter, s
       basicAttackRange: weapons.includes('bow') ? 8 : 0,
       ...courtesyDiet(data, fighter.diet ?? defaultCourtesyDiet(data)),
     },
-    gambits: fighter.gambits, inventory: courtesyInventory(data, fighter.courtesy),
+    gambits: fighter.gambits, inventory: courtesyInventory(data, storedCourtesy(data, fighter.courtesy)),
   };
 }
