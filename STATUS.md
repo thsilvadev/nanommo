@@ -1,3 +1,10 @@
+### Ferreiro/Alquimia/Cozinha: textos das receitas não se sobrepõem mais — 2026-12-22
+
+Branch `worktree-fix-craft-modal-overlap`. Só CSS do frontend (`vendor-panel.css`); sem push nem deploy.
+
+- **Causa:** `.cooking-recipes` é uma coluna flex e o `min-height:104px` do cartão substituía o mínimo automático, então o cartão encolhia abaixo do conteúdo. Agora `.cooking-recipe` tem `flex:none`; a lista rola.
+- **Validação (2026-12-22):** Chromium com o CSS real e uma receita de 5 ingredientes e 2 avisos, em 1500 e 700 px: antes 12 de 12 cartões vazavam, depois nenhum. Não visto no jogo; build do Angular não rodado.
+
 ### Janelas do jogo, entrega 2: Atributos, Maestria, Profissões, Missões e Emblemas em janelas — 2026-12-22
 
 Branch `feat/game-windows-2`. Só frontend. **Sem migration, sem push nem deploy.** Spec: `docs/superpowers/specs/2026-12-22-game-windows-design.md` ("Delivery 2"); OpenSpec `openspec/changes/game-windows-2/`.
