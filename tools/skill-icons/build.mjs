@@ -408,6 +408,15 @@ const ICONS = {
     + `<path d="M30 110C10 84 30 60 64 66C96 72 116 50 98 22" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M30 110C10 84 30 60 64 66C96 72 116 50 98 22" fill="none" stroke="#7ff4ff" stroke-width="4.5" stroke-linecap="round"/>`
     + spark(100, 20, 10) + spark(28, 30, 7)
     + rim,
+  /** Moonhush: a pale crescent over sealed lips, on midnight blue. */
+  monster_skill_moonhush: () => bg('#c9d4ff', '#3a4bb0', '#070b2a', 0.5, 0.35)
+    + glow('#ffffff', 58, 46, 46, 0.7)
+    + `<path d="M76 8C46 12 24 34 24 62C24 90 48 110 78 106C60 96 52 80 52 60C52 38 60 20 76 8Z" fill="${lg(['#ffffff', '#dfe6ff', '#8f9ee8'])}" ${O}/>`
+    + `<path d="M58 92Q76 78 90 88Q104 78 122 92Q106 112 90 112Q74 112 58 92Z" fill="${lg(['#ffb0c8', '#b8407a'])}" ${O_THIN}/>`
+    + `<path d="M62 93Q90 100 118 93" stroke="${INK}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+    + `<path d="M76 84V110M90 86V114M104 84V110" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M76 84V110M90 86V114M104 84V110" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>`
+    + spark(102, 28, 13) + spark(112, 58, 7) + spark(16, 108, 8)
+    + rim,
   /** Flaming Pound: a burning fist on charcoal (tells apart from the fire spells). */
   monster_skill_flaming_pound: () => bg('#6b4a3a', '#2a1a14', '#080403', 0.5, 0.6)
     + `<g transform="translate(0 -4)">${flame(['#ffe680', '#ff6a00', '#c41a00'], ['#fff6c0', '#ffb030'])}</g>`

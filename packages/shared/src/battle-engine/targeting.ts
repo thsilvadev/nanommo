@@ -49,6 +49,8 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     for(const condition of conditions){const id=String(condition.id??'');const scope=id.startsWith('ally_')?'ally':id.startsWith('foe_')?'foe':'self';grouped[scope].push(condition);}
     const matches=(condition:any,subject:BattleActorState):boolean=>{
       const id=String(condition.id??''); if(id==='upon_death')return self.hp<=0;
+      // Nothing to attack with or at, whatever the reason; reach is not asked. An attack line cannot ask this of itself.
+      if(id==='cannot_attack')return gauge!=='attack'&&!selectGroupGambit(actor,self,states,'attack',definitions,()=>0,elementalRulesVersion);
       if(/_(lowest|highest|nearest|furthest)/.test(id))return true;
       if(id==='foe_in_range')return Math.max(0,gridDistance(self.position,subject.position)-1)===Number(condition.params?.value??condition.value);
       if(id==='ally_targeted_by_foe')return states.some(s=>s.team!==self.team&&s.hp>0&&s.targetId===subject.id);

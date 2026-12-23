@@ -2079,8 +2079,7 @@
         {
           "priority": 2,
           "condition": {
-            "type": "self_has_status",
-            "status": "disarm"
+            "type": "cannot_attack"
           },
           "action": {
             "type": "use_skill",
@@ -2816,6 +2815,17 @@
       "gambit": [
         {
           "priority": 1,
+          "condition": {
+            "type": "foe_missing_status",
+            "status": "silence"
+          },
+          "action": {
+            "type": "use_skill",
+            "skillId": "monster_skill_moonhush"
+          }
+        },
+        {
+          "priority": 2,
           "condition": {
             "type": "always"
           },

@@ -215,7 +215,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(holyBurn)dealt=damage(self,target,amount,'pure',`skill:${skillId}:${target.id}`,false);
       else target.hp=Math.min(target.maxHp,target.hp+amount);
     }
-    else if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationTicks,{sourceSkillId:skillId,...(e.reflectPercent!==undefined?{reflectPercent:Number(e.reflectPercent)}:{})});
+    else if(type==='apply_status'&&e.status){
+      // statusChance (absent: always lands, no random number drawn).
+      if(e.statusChance===undefined||stream(self,`status:${skillId}:${target.id}`).chance(Number(e.statusChance)))applyStatus(self,target,e.status,e.durationTicks,{sourceSkillId:skillId,...(e.reflectPercent!==undefined?{reflectPercent:Number(e.reflectPercent)}:{})});
+    }
     else if(type!=='arcane_dynamo_passive') {
       if(type==='blinkstrike'&&skillRules) {
         // Behind, left, right, front, then diagonals; nowhere free → a Miss (SP and cooldown already spent, no jump).

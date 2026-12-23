@@ -917,6 +917,34 @@
           "description": "Ataques básicos que acertam têm 30% de chance de causar Burn e Heavy Slow por 25 segundos. O Heavy Slow tira 70 de velocidade."
         }
       }
+    },
+    {
+      "id": "monster_skill_moonhush",
+      "name": "Moonhush",
+      "kind": "active",
+      "target": "foe",
+      "spCost": 30,
+      "cooldownTicks": 40,
+      "baseCastTicks": 4,
+      "ranged": true,
+      "maxRange": 7,
+      "effects": [
+        {
+          "type": "apply_status",
+          "status": "silence",
+          "chance": 0.5,
+          "durationTicks": 10
+        }
+      ],
+      "effect": {
+        "type": "apply_status",
+        "status": "silence",
+        "statusChance": 0.5,
+        "durationTicks": 10
+      },
+      "description": "Casts for 2 seconds and has a 50% chance to Silence the target for 5 seconds. It fails if the caster is interrupted. Recharges in 20 seconds.",
+      "descriptionPt": "Conjura por 2 segundos e tem 50% de chance de aplicar Silence no alvo por 5 segundos. Se quem conjura for interrompido, a habilidade falha. Recarrega em 20 segundos.",
+      "element": "neutral"
     }
   ],
   "legacySkills": [
