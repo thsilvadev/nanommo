@@ -46,7 +46,18 @@ Nível 15 em 4h25 (meta de 3h30 a 4h45). A simulação caça sem viagem, coleta 
 
 **Jogado no jogo rodando:** [FINALIZAR PELO CONTROLADOR]
 
-**Achado e não corrigido (anterior a esta entrega):** a viagem em grupo ignora o Slow (`party.service.ts:462`), enquanto a viagem sozinho conta.
+**Corrigido depois da revisão final (2026-12-23):**
+
+- A viagem em grupo conta o Slow do líder e leva o mesmo tempo que a viagem sozinho, inclusive quando o efeito acaba no meio do trecho. Falta: um Slow pego numa luta no meio de um trecho em grupo só pesa a partir do trecho seguinte.
+- Peça vestida sem o requisito avisa na dica que, se sair, não volta ainda. Linha de Gambit com poção acima do nível mostra o aviso na linha.
+- Recusa de equipar por nível em português, também no grupo; puxão da teia no log em português; o ícone de silêncio do Moonhush só aparece quando o silêncio acerta; o Gambit de exemplo usa poção pequena.
+
+**Para o texto da versão:**
+
+- Quem já veste um equipamento sem cumprir o requisito continua com ele, mas não consegue vesti-lo de novo se tirar, e o refino pede que ele esteja fora do corpo.
+- Poções médias e grandes em um Gambit são puladas abaixo dos níveis 13 e 30.
+- Personagens deixados offline em um mapa alterado vão encontrar os monstros novos.
+- Batalhas que já estavam na fila mantêm o resultado antigo.
 
 ### Fundação da progressão (níveis 1 a 15) — 2026-12-23
 
