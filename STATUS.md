@@ -1,3 +1,25 @@
+### Rod: ramo de cura e ramo do necromante — 2026-12-24
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-rod-armas-e-sons-design.md` (Entrega 5); plano `docs/superpowers/plans/2026-12-23-rod.md`. **Nada foi enviado (sem push, merge nem deploy); não existe migration nova e nenhuma rodou.**
+
+- **Árvore de 30 pontos, dois ramos.** Cura: Dispel, Savior's Martyr, Life Blow. Necromante: Madness, Necromastery, Necromancer. Com 20 pontos não dá para ter Life Blow e Necromancer juntos.
+- **Almas e servo** são status do personagem (`necromastering`, `servant`): atravessam lutas, fila pronta, relogin e reinício da API. O servo some ao cair, ao acabar o tempo, com a morte do dono e ao chegar numa cidade; as almas só somem com morte ou Dispel.
+- **Gambit:** `madness`, `necromastering` e `servant` entraram nas condições de status ("Self: missing status Madness").
+- **Derrota sem morte** agora também salva os status e as recargas do fim da luta (antes ficavam os de antes dela).
+
+**Medido** com `node scripts/measure-rod.js`, árvore cheia, poção de SP:
+
+| | Antes | Agora | Esperado no plano |
+|---|---|---|---|
+| Sozinho, nível 37, Caetê 3 | 11,1 mil XP/h | 23,6 mil | 22 mil ±25% |
+| Sozinho, nível 45, Kwaiouá 7 | 10,4 mil XP/h | 19,9 mil ±0,6 | 14 a 16 mil ±25% (até 20,0) |
+| Conjunto completo de essências no 45 | +77% | +45% | até 45% (só medido, sem mexer) |
+| Grupo de três no 56, Ruins 0, com healer no lugar da Greatsword | 18,5 mil por pessoa, 47 mortes/h | 24,1 mil, 11 mortes/h | 80% ou mais, com menos mortes |
+
+- O 45 está no teto do limite. Motivo: o Arcane Wisp resiste a Holy e tem 60 de MDEF; o Rod sozinho leva 394 s nele e, com os golpes físicos do servo, 233 s. `SERVANT_STAT_SHARE` continua em 0,4; com 0,35 daria 18,7 mil e com 0,3, 17,7 mil. **Decisão do usuário pendente.**
+
+**Validação:** 312 arquivos de teste e validadores, um a um: as mesmas 54 falhas de antes do plano. Karma em lotes (play, arena, gambit, core): nenhuma falha fora da base. Tipos, carga dos catálogos e build de produção passaram. 800 lutas antigas aleatórias: eventos idênticos no motor antigo e no novo (antes da rodada final de correções). Jogado numa cópia isolada, com banco descartável: capturar, invocar, reiniciar a API com o servo vivo, trocar de mapa, entrar na cidade e entrar de novo na conta. **Não foi jogado à mão:** o ramo de cura em grupo (coberto por testes que passam pelo acerto real da party).
+
 ### Essências: 29 itens raros, Dona Zefa, "Others" e o brilho — 2026-12-24
 
 Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-essencias-design.md`; plano `docs/superpowers/plans/2026-12-23-essencias.md`. **Nada foi enviado (sem push, merge nem deploy); não existe migration nova e nenhuma rodou.**

@@ -1,3 +1,12 @@
+## Rod: aura lida na hora e servo como ator da luta — 2026-12-24
+
+- **Aura lida, nunca gravada nos inimigos.** Madness é um status só do conjurador; `strongestFoeAura` (`battle-engine/foe-aura.ts`) é consultada a cada leitura de MDEF. Quem entra depois já é afetado, e a aura acaba num lugar só. As telas usam a mesma função para o ícone.
+- **Entre lutas, o servo é só um status do dono** (`{ type: 'servant', monsterId, hp, expiresAt }`), que usa o caminho de persistência que já existia, sem tabela nem coluna nova. Na luta ele vira mais um ator (`servantOf`), criado por `bringServant` e fora de `input.actors`: por isso nenhum código de recompensa, quest, maestria ou penalidade o enxerga.
+- **Os monstros que podem virar servo são congelados com a luta** (`definitions.servants`), então um replay não depende do catálogo de hoje.
+- **`servantOf` é a regra única de alvo:** condições e curas de aliado o ignoram, e a pergunta "alguém está de pé?" também. `SERVANT_STAT_SHARE` (`battle-engine/servant.ts`) é o único botão de força.
+- **`endsOnKo`** marca o status que acaba na queda do dono (Madness, almas, servo), para nenhum reviver trazê-lo de volta.
+- **Duas exigências numa skill:** `prerequisite` continua sendo o pai na árvore; `alsoRequires` soma outras. Quem lê os dois é `skillGates`.
+
 ## Essências: carga congelada na luta e aura que só conhece o tier — 2026-12-24
 
 - **Contexto:** 29 essências dão atributos, passivas e ativas a uma peça de equipamento. A luta é simulada antes de acontecer e pode ser revista meses depois, quando os números do catálogo já mudaram.
