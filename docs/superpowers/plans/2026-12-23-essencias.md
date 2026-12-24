@@ -71,7 +71,7 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 ```
   `POST /equipment/essence/socket { essenceInventoryItemId, equipmentInventoryItemId }`.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - capacity: T1 of every slot 0; T2–T4 helmet, armor, shoes, one-handed weapon, shield, rune 1; greatsword, bow, staff 2; cape and accessory 0
   - `weapon` fits any weapon in either hand, including the second dagger, and never a shield or rune
   - an equipped piece, one reserved by `pendingEquipmentChanges`, or one in storage is refused
@@ -80,10 +80,10 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
   - a second essence on a full piece is refused; a greatsword takes two different ones, never two equal
   - refinement up and down keeps the essences; breaking the piece loses them
   - Market, mail and storage keep `essences`; a piece with a non-tradable quest mark stays non-tradable
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4:** BUILD; run it, `paje-piata-spitz-crafting-refinement.test.js`, `player-market-mailbox-contract.test.js`, `equipment-pending-full-inventory.test.js` → PASS
-- [ ] **Step 5: Commit** `feat(equipment): essences go into T2+ gear`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.**
+- [x] **Step 4:** BUILD; run it, `paje-piata-spitz-crafting-refinement.test.js`, `player-market-mailbox-contract.test.js`, `equipment-pending-full-inventory.test.js` → PASS
+- [x] **Step 5: Commit** `feat(equipment): essences go into T2+ gear`
 
 ### Task 3: Passive effects in combat
 
