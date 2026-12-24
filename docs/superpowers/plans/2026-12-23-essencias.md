@@ -49,12 +49,12 @@ interface EssenceDefinition { monsterId: string; slot: 'weapon' | 'shield' | 'ru
   skill?: { id: string; level: number } }
 ```
 
-- [ ] **Step 1: Write the failing test:** 29 essences, one for each monster present in some map or raid and none for `duneraider`, `mirageStalker`, `cindergolem`; slots count 7 weapon, 5 shield, 2 rune, 5 head, 6 body, 4 shoes; each monster has exactly one essence drop at `0.0005`; 17 carry a `skill` whose level is below that skill's max; the other 12 carry stats, damageTaken or flags; every value equals the spec's tables; names exist in both languages; no other item is called "Essence".
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.** Rarity `epic`, vendor price 1000g, Market allowed. Icon: the monster's face inside a coloured drop, made with `tools/item-illustrations`, not by hand. **Animated**, like `mat_bliss_stone` and `mat_divine_shard`: a looping transparent APNG per essence (the drop breathes, light runs over it), at most 80 KB each, with the still SVG for framed use. `CatalogService.itemIcon()` picks the animated file from the item's type instead of its two hard-coded ids.
-- [ ] **Step 4: Chat.** Finding one publishes to the world channel, once per drop, solo and party: "{name} found {item}!" / "{name} encontrou {item}!". Follow `announceCraft` with its dedupe key.
-- [ ] **Step 5:** Sync, BUILD; run it, `validate-monster-catalog.js`, `drop-roll-per-character-stream.test.js`, `expanded-drop-capacity.test.js` → PASS
-- [ ] **Step 6: Commit** `feat(items): monster essences`
+- [x] **Step 1: Write the failing test:** 29 essences, one for each monster present in some map or raid and none for `duneraider`, `mirageStalker`, `cindergolem`; slots count 7 weapon, 5 shield, 2 rune, 5 head, 6 body, 4 shoes; each monster has exactly one essence drop at `0.0005`; 17 carry a `skill` whose level is below that skill's max; the other 12 carry stats, damageTaken or flags; every value equals the spec's tables; names exist in both languages; no other item is called "Essence".
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.** Rarity `epic`, vendor price 1000g, Market allowed. Icon: the monster's face inside a coloured drop, made with `tools/item-illustrations`, not by hand. **Animated**, like `mat_bliss_stone` and `mat_divine_shard`: a looping transparent APNG per essence (the drop breathes, light runs over it), at most 80 KB each, with the still SVG for framed use. `CatalogService.itemIcon()` picks the animated file from the item's type instead of its two hard-coded ids.
+- [x] **Step 4: Chat.** Finding one publishes to the world channel, once per drop, solo and party: "{name} found {item}!" / "{name} encontrou {item}!". Follow `announceCraft` with its dedupe key.
+- [x] **Step 5:** Sync, BUILD; run it, `validate-monster-catalog.js`, `drop-roll-per-character-stream.test.js`, `expanded-drop-capacity.test.js` → PASS
+- [x] **Step 6: Commit** `feat(items): monster essences`
 
 ### Task 2: Socketing
 
