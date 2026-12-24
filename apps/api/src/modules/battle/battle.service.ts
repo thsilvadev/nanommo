@@ -938,10 +938,13 @@ export class BattleService {
 
     // The next fights carry on from the last one of this map, waiting, running or over. Both indexes feed every
     // seed, so a queue rebuilt after a loadout change finds the same encounters, raids, dodges and drops again.
-    const previousBattle = currentQueue[currentQueue.length - 1] ?? await this.battleQueueRepo.findOne({
+    // A reservation already carries its own place; the history is read only when this map has nothing queued either.
+    const previousBattle = reservedEncounter ? null : currentQueue.filter((entry) => entry.mapId === mapId).pop() ?? await this.battleQueueRepo.findOne({
       where: { characterId, mapId }, order: { startAt: 'DESC' }, select: { id: true, sequenceIndex: true, seedUsed: true },
     });
-    const firstSequenceIndex = Number(reservedEncounter?.roster?.[0]?.sequenceIndex ?? (previousBattle?.sequenceIndex ?? -1) + 1);
+    // The queue is read in sequence order, so new rows also stay behind a leftover row of another map.
+    const lastSequenceIndex = Math.max(-1, previousBattle?.sequenceIndex ?? -1, ...currentQueue.map((entry) => entry.sequenceIndex));
+    const firstSequenceIndex = Number(reservedEncounter?.roster?.[0]?.sequenceIndex ?? lastSequenceIndex + 1);
     // The kill counter leads only when the chain has nothing to follow: a new epoch, or fights won in a party.
     let projectedMapKillCount = Math.max(
       Number(counter.mapKillCount),

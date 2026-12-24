@@ -173,6 +173,27 @@ async function main() {
     Object.assign(w.character, { status: 'grinding', currentMapId: MAP }); await w.service.queueBattles('c', 5);
     sameDraws(next.slice(1), await w.draws(), 'after a stalemate');
   }
+  { // A leftover row of another map is not the last fight of this one: nothing already fought comes back.
+    const w = await start();
+    for (let fight = 0; fight < 2; fight++) { // fled: spent, though the kill count stays at 0
+      const running = await w.during(); Object.assign(running, { resolved: true, cancellationReason: 'flee', cancelledAt: new Date() });
+      await w.service.encounterClocks.consumeProjection(running);
+    }
+    const next = await w.draws(), fought = w.rows.filter((row) => row.resolved).map((row) => row.seedUsed);
+    await w.service.cancelPendingBattles('c');
+    await w.queueRepo.save({ ...w.rows[0], id: undefined, resolved: false, mapId: 'map_other', sequenceIndex: 0, seedUsed: 'c:map_other:mon_a:0:0:0' });
+    await w.service.queueBattles('c', 5);
+    const mine = (await w.queue()).filter((row) => row.mapId === MAP);
+    assert.deepEqual(mine.slice(0, next.length).map((row) => row.monsterId), next.map((draw) => draw.monster), 'it goes on where it was');
+    assert(mine.every((row) => !fought.includes(row.seedUsed)), 'no fight of this map is repeated');
+  }
+  { // The last fight is looked up in the history only when neither the queue nor a reservation knows it.
+    const w = await start(), { findOne } = w.queueRepo; let lookups = 0;
+    w.queueRepo.findOne = (options) => { if (options.order?.startAt) lookups++; return findOne(options); };
+    await w.finish(); assert.equal(lookups, 0, 'top-up behind waiting fights');
+    await w.save(12); assert.equal(lookups, 0, 'rebuilt from the reservation');
+    await w.during(); await w.save(13); await w.finish(); assert.equal(lookups, 1, 'empty queue, nothing reserved');
+  }
   { // Death starts a new epoch: a fresh draw.
     const w = await start(); await w.finish(); const before = await w.draws(); const running = await w.during(); running.hpAfter = 0;
     await w.service.resolveBattle(running.id); assert.equal(w.character.status, 'town');
