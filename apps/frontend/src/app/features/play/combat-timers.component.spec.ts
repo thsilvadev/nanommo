@@ -42,6 +42,19 @@ describe('combat HUD rendering', () => {
     expect(icon.querySelector('[role=tooltip]').textContent).toContain('3');
     fixture.destroy();
   });
+  it('names the monster of each soul, one whole sentence in each language', () => {
+    const fixture=TestBed.createComponent(CombatTimersComponent);
+    const locale=TestBed.inject(LocaleService), before=locale.locale();
+    const names=()=>{fixture.componentRef.setInput('timers',['mon_a','mon_b'].map((monsterId,i)=>({key:`status:necromastering:${i}`,kind:'status',id:'necromastering',remainingSeconds:Infinity,fraction:0,monsterId})));
+      fixture.detectChanges();return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.combat-timer strong')).map(row=>row.textContent);};
+    (fixture.componentInstance.catalog as any).monster=(id:string)=>id==='mon_a'?{id,name:'Slime'}:undefined;
+    locale.locale.set('en-US');
+    expect(names()).toEqual(['Soul of Slime','Soul of mon_b']);
+    locale.locale.set('pt-BR');
+    expect(names()[0]).toBe('Alma de Slime');
+    locale.locale.set(before);
+    fixture.destroy();
+  });
   it('shows the aura of a foe as a debuff that names its caster, one whole sentence in each language', () => {
     const fixture=TestBed.createComponent(CombatTimersComponent);
     const locale=TestBed.inject(LocaleService), before=locale.locale();

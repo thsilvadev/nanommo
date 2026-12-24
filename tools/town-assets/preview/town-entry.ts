@@ -8,7 +8,7 @@ import { TOWN_TO_CAMERA } from '../../../apps/frontend/src/app/features/play/tow
 import { auraMaterial } from '../../../apps/frontend/src/app/shared/character-viewer/gear-aura';
 import { TownPerfMeter } from '../../../apps/frontend/src/app/features/play/town-scene/town-perf';
 
-interface Setup { mapId: string; now: number; stress: number; cap?: number; noFauna?: boolean; essence?: boolean; clan?: boolean }
+interface Setup { mapId: string; now: number; stress: number; cap?: number; noFauna?: boolean; essence?: boolean; clan?: boolean; souls?: boolean }
 
 const SELF_ID = 'self';
 /** Gear the synthetic characters wear (a few looks, so a crowd isn't one uniform). */
@@ -29,6 +29,8 @@ let walkers: TownRosterEntry[] = [];
 let noFauna = false;
 /** --clan: the --stress crowd stands together in rows around the self, as for a group photo. */
 let clan = false;
+/** --souls: how many each one holds. */
+let souls = 0;
 
 function entry(id: string, name: string, seedKey: string): TownRosterEntry {
   const prng = new Mulberry32(mulberry32Seed(seedKey));
@@ -46,7 +48,7 @@ function entry(id: string, name: string, seedKey: string): TownRosterEntry {
 /** The self standing still at (x, z) (a click-to-move that only starts in an hour). */
 function selfAt(x: number, z: number): TownRosterEntry {
   const level = deckOver(x, z)?.id ?? null;
-  return { ...entry(SELF_ID, 'You', 'harness:self'), equipment: OUTFITS[1], move: { fromX: x, fromZ: z, toX: x, toZ: z, at: clock + 3_600_000, fromLevel: level, toLevel: level } };
+  return { ...entry(SELF_ID, 'You', 'harness:self'), souls, equipment: OUTFITS[1], move: { fromX: x, fromZ: z, toX: x, toZ: z, at: clock + 3_600_000, fromLevel: level, toLevel: level } };
 }
 
 /**
@@ -88,6 +90,9 @@ function deckOver(x: number, z: number) {
   noFauna = !!opts.noFauna;
   const [scenes, maps, npcs, catalog, items] = await Promise.all(['town_scenes.json', 'maps.json', 'npc_catalog.json', 'appearance_catalog.json', 'items.json'].map((f) => fetch(`/data/${f}`).then((r) => r.json())));
   walkers = townStressEntries(opts.stress, clock, catalog as AppearanceCatalog, items.equipment ?? []);
+  // Everyone holds two souls, the self included (selfAt).
+  souls = opts.souls ? 2 : 0;
+  if (souls) walkers = walkers.map((w) => ({ ...w, souls }));
   // Everyone in a whole set, with an essence in every piece.
   if (opts.essence) walkers = walkers.map((w, i) => {
     const kind = i % 2 ? 'magic' : 'phys', t = 2 + (i % 2);

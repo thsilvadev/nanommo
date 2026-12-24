@@ -88,6 +88,8 @@ interface LogEvent {
   castStartedAtTick?: number;
   /** Move events only. */
   reason?: string;
+  /** A skill outside every gauge (a soul kept): no blow, no cast ended. */
+  reaction?: true;
   hpRemaining?: { character?: number };
 }
 
@@ -172,7 +174,7 @@ function characterActions(events: LogEvent[], timeOf: (tick: number) => number):
       openCast = null;
       continue;
     }
-    if (e.action !== 'attack' && e.action !== 'use_skill') continue;
+    if (e.action !== 'attack' && e.action !== 'use_skill' || e.reaction) continue;
     let castStart: number | null = null;
     if (e.action === 'use_skill') {
       if (Number.isFinite(e.castStartedAtTick) && Number(e.castStartedAtTick) < tick) castStart = Number(e.castStartedAtTick);

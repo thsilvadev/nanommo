@@ -29,14 +29,16 @@ type Ev = Partial<ArenaEvent> & { tick: number; actorId: string; action: string 
 /** Hero (team a) against foes; every event gets the state of everyone, with the statuses switched on by then. */
 function make(id: string, actors: ArenaActorDef[], events: Ev[], states: Array<{ tick: number; actor: string; effects: any[] }> = []): ArenaBattle {
   const cells = Object.fromEntries(actors.map((a) => [a.id, { ...a.start }]));
+  const fallen = new Set<string>();
   const on: Record<string, any[]> = {};
   const all = [...events, ...states.map((s) => ({ tick: s.tick, actorId: s.actor, action: 'bench_state', _s: s }))].sort((a, b) => a.tick - b.tick || (a.action === 'bench_state' ? -1 : 0) - (b.action === 'bench_state' ? -1 : 0));
   return {
     id: `bench-${id}`, startAtMs: START, endAtMs: START + 60_000, tickMs: TICK, flee: null, outcome: null, selfId: 'hero', mapId: 'map_green_grounds_0', actors,
     events: all.map((e: any) => {
       if (e._s) on[e._s.actor] = e._s.effects;
+      if (e.action === 'ko') fallen.add(e.actorId);
       if (e.action === 'move') cells[['push', 'knockback'].includes(e.payload.reason) ? e.targetIds[0] : e.actorId] = e.payload.to;
-      return { targetIds: [], payload: {}, ...e, actorStates: Object.fromEntries(actors.map((a) => [a.id, { hp: a.hp, sp: a.sp, position: { ...cells[a.id] }, statusEffects: on[a.id] ?? [] }])) };
+      return { targetIds: [], payload: {}, ...e, actorStates: Object.fromEntries(actors.map((a) => [a.id, { hp: fallen.has(a.id) ? 0 : a.hp, sp: a.sp, position: { ...cells[a.id] }, statusEffects: on[a.id] ?? [] }])) };
     }),
   };
 }
@@ -98,7 +100,7 @@ function itemBench(id: string, thrown: boolean): Bench {
   return { battle: make(`${id}${thrown}`, actors, [{ tick: HIT, actorId: 'hero', action: 'use_item', targetIds: [thrown ? 'ally' : 'hero'], payload: { type: 'action', itemId: id, healAmount: id.includes('sp') ? 0 : 70, spGain: id.includes('hp') ? 0 : 50 } }]), from: HIT * TICK - 450, to: HIT * TICK + 900 };
 }
 function statusBench(id: string): Bench {
-  const stacks = { freeze: 3, bleed: 5, web_pack: 5, sticky_mud: 5, prowess: 5, magic_prowess: 5 }[id] ?? 1;
+  const stacks = { freeze: 3, bleed: 5, web_pack: 5, sticky_mud: 5, prowess: 5, magic_prowess: 5, necromastering: 2 }[id] ?? 1;
   const list = (n: number) => Array.from({ length: n }, () => ({ type: id, expiresAtTick: 60 }));
   const actors = [hero('sword', 4), actor('foe', 'b', 5, 6)];
   return { battle: make(id, actors, [{ tick: 14, actorId: 'foe', action: 'status_tick', targetIds: ['hero'], payload: { type: 'status', statusId: id, damage: 5 } }],
@@ -154,6 +156,17 @@ function frostHeartBench(): Bench {
     { tick: HIT + 8, actorId: 'hero', action: 'status_expire', targetIds: ['hero'], payload: { type: 'status', statusId: 'frost_heart' } },
   ], [{ tick: HIT, actor: 'hero', effects: [{ type: 'frost_heart', expiresAtTick: HIT + 8 }] }, { tick: HIT + 8, actor: 'hero', effects: [] }]), from: HIT * TICK - 200, to: (HIT + 8) * TICK + 500 };
 }
+/** Necromastery: a friend's blow takes the first foe down and the second falls to the keeper: two souls, then Dispel. */
+function necromasteryBench(): Bench {
+  const souls = (n: number) => Array.from({ length: n }, () => ({ type: 'necromastering' }));
+  const kept = (tick: number, by: string, foe: string): Ev[] => [
+    { tick, actorId: by, action: 'attack', targetIds: [foe], payload: { type: 'action', damage: 60, hit: true } }, { tick, actorId: foe, action: 'ko' },
+    { tick, actorId: 'hero', action: 'use_skill', targetIds: [foe], payload: { type: 'action', skillId: 'necromastery', damage: 0, hit: true, reaction: true } },
+  ];
+  return { battle: make('necromastery', [hero('rod', 3), actor('ally', 'a', 4, 5, { look: LOOKS['sword'] }), actor('one', 'b', 4, 6, { monsterId: 'mon_slime' }), actor('two', 'b', 5, 4, { monsterId: 'mon_direwolf' })],
+    [...kept(HIT, 'ally', 'one'), ...kept(HIT + 6, 'hero', 'two'), { tick: HIT + 14, actorId: 'hero', action: 'status_expire', targetIds: ['hero'], payload: { type: 'status', statusId: 'necromastering' } }],
+    [{ tick: HIT, actor: 'hero', effects: souls(1) }, { tick: HIT + 6, actor: 'hero', effects: souls(2) }, { tick: HIT + 14, actor: 'hero', effects: [] }]), from: HIT * TICK - 300, to: (HIT + 14) * TICK + 700 };
+}
 /** Five against ten, everyone busy: the crowd the limits were made for. */
 function crowdBench(): Bench {
   const weapons = ['sword', 'greatsword', 'bow', 'staff', 'rod'];
@@ -184,7 +197,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
-Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:blink': blinkBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:blink': blinkBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);

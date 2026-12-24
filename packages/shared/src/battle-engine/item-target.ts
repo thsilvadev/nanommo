@@ -37,7 +37,7 @@ export function legacyItemTarget(conditionIds: string[], effectType: string | nu
   return conditionIds.some((id) => String(id ?? '').startsWith('ally_')) ? 'ally' : 'self';
 }
 
-export const isKoCondition = (condition: { id?: string; status?: string; params?: Record<string, unknown> } | null | undefined, scope: 'self' | 'ally') =>
+export const isKoCondition = (condition: { id?: string; status?: string; params?: Record<string, unknown> } | null | undefined, scope: GambitItemTarget) =>
   condition?.id === `${scope}_has_status` && String(condition?.params?.['status'] ?? condition?.status ?? '').toLowerCase() === 'ko';
 
 /**
@@ -85,10 +85,17 @@ export function lineTargetSide(actionId: string | undefined, conditions: Readonl
 export const skillFitsScopes = (skillTarget: string | undefined, scopes: readonly string[]): boolean =>
   !skillTarget || skillTarget === 'any' || (skillTarget === 'party' ? scopes.some((scope) => scope !== 'foe') : scopes.includes(skillTarget));
 
-/** The KO rule of the revive items, for a skill that revives (Life Blow): only a line with Ally: Status = KO can use it. */
-export function reviveSkillError(conditions: ReadonlyArray<ScopedCondition>, skill: { name?: string; effect?: { type?: string } } | null | undefined): string | null {
-  if (skill?.effect?.type !== 'revive_skill' || conditions.some((condition) => isKoCondition(condition, 'ally'))) return null;
-  return `${skill.name} can only be used as Ally: Status = KO`;
+/** Effect type of the skill that keeps the soul of a foe that falls (Necromastery). */
+export const CAPTURE_SOUL = 'capture_soul';
+/** Skills that act on the fallen, and on whose side: a revive (Life Blow) and a soul kept (Necromastery). */
+const KO_SKILL_SCOPES: Readonly<Record<string, 'ally' | 'foe' | undefined>> = { revive_skill: 'ally', [CAPTURE_SOUL]: 'foe' };
+
+/** The KO rule of the revive items, for the skills that act on the fallen: only a line with that side's Status = KO can use one. */
+export function koSkillError(conditions: ReadonlyArray<ScopedCondition>, skill: { name?: string; effect?: { type?: string } } | null | undefined): string | null {
+  const type = String(skill?.effect?.type ?? '');
+  const scope = KO_SKILL_SCOPES[type];
+  if (!scope || conditions.some((condition) => isKoCondition(condition, scope))) return null;
+  return `${skill!.name} can only be used as ${label(scope)}: Status = KO`;
 }
 
 /** `itemTargetError` for a whole line: a KO condition rules, else the condition on the item's side. */

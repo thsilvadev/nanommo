@@ -27,6 +27,17 @@ function tiny(events: Ev[], opts: { aStyle?: 'melee' | 'bow'; ally?: boolean } =
 const hp = (id: string, value: number) => ({ [id]: { hp: value, sp: 10 } });
 
 describe('projectArenaBattle', () => {
+  it('a soul kept is no blow: the cast under way goes on, and no swing is played', () => {
+    const events: Ev[] = [
+      { tick: 2, actorId: 'a', action: 'cast_start', targetIds: ['b'], payload: { type: 'cast', skillId: 'fire_ball', resolvesAtTick: 10 } },
+      { tick: 10, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'fire_ball', damage: 9, hit: true } },
+    ];
+    const soul: Ev = { tick: 5, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'necromastery', damage: 0, hit: true, reaction: true } };
+    const plain = tiny(events), kept = tiny([events[0], soul, events[1]]);
+    for (const tick of [4, 5.2, 8]) expect(actor(kept, 'a', at(kept, tick)).cast).toEqual(actor(plain, 'a', at(plain, tick)).cast!);
+    expect(actor(tiny([soul]), 'a', at(kept, 5) + 50).anim.oneShot).toBeUndefined();
+  });
+
   it('a bomb from the stands: the stadium (no fighter) throws it, the fighter it hits flinches and shows 350', () => {
     const cell = { row: 5, column: 5 };
     const b = tiny([

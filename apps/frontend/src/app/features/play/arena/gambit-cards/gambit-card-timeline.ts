@@ -97,6 +97,8 @@ function buildDecisions(battle: ArenaBattle, actorId: string, cards: GambitCard[
       }
       case 'use_skill': {
         const id: string | null = e.payload?.['gambitLineId'] ?? null;
+        // Outside every gauge (a soul kept): its card flashes, and the cast or the walk goes on.
+        if (e.payload?.['reaction']) { const lineId = lineOf(e, cards, 'use_skill'); finish(open(lineId, groupOf(lineId, cards, 'cast'), t, false), t); break; }
         const closes = cast && cast.tick < e.tick && (id && cast.lineId ? id === cast.lineId : String(e.payload?.['skillId'] ?? '') === cast.skillId);
         if (cast && closes) finish(skill = cast.draft, t + ACTION_TAIL_MS);
         else {

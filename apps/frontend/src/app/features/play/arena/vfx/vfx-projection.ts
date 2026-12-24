@@ -208,10 +208,12 @@ function build(battle: ArenaBattle): VfxIndex {
       }
       case 'use_skill': {
         const recipe = skillVfx(skillId);
-        const cast = open.get(id); open.delete(id);
+        const cast = p['reaction'] ? undefined : open.get(id);
+        if (cast) open.delete(id);
         const castStart = cast && cast.skillId === skillId && cast.startMs < t ? cast.startMs : null;
         let released = t;
-        if (recipe.travel && targetId && targetId !== id) released = travel(recipe.travel, recipe.color, `${key}t`, t, castStart ?? before, self, to);
+        // An answer throws nothing: what it takes comes back.
+        if (recipe.travel && targetId && targetId !== id && !p['reaction']) released = travel(recipe.travel, recipe.color, `${key}t`, t, castStart ?? before, self, to);
         if (castStart !== null) pieces(recipe.cast, recipe.color, `${key}c`, castStart, self, self, { endMs: released });
         if (recipe.area) {
           const center = cellOf(recipe.area.center === 'target' ? targetId : id);

@@ -781,13 +781,14 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 | Savior's Martyr | 3 | Dispel 2 | 120/160/200 | 10/8/6 s | 20 s | Heals every living member of the party for 12/16/20% of their own max HP |
 | Life Blow | 5 | Savior's Martyr 2 | 150/175/200/225/250 | 8/7/6/5/4 s | 60 s | A KO ally returns with 20/30/40/50/60% HP |
 | Madness | 5 | Light Wisp 5 and Light of Heaven 5 | 80 | 2 s | 60 s | Aura for 60 s: every living foe has 3/6/9/12/15 less MDEF |
-| Necromastery | 2 | Madness 3 | 0 | none | none | Not in the engine yet |
+| Necromastery | 2 | Madness 3 | 0 | none | none | Keeps the soul of a monster that falls, up to 1/2 souls; +5 MATK and +5 MDEF for each |
 | Necromancer | 3 | Necromastery 2 | 200 | 3 s | 30 s | Not in the engine yet |
 
 - **Dispel** follows `polarity` in `status_effects.json`; a status without it stays, and so do food and essences. With nothing to remove the Gambit line is skipped.
 - **Savior's Martyr** has target `party`: Self and Ally conditions can set it off, and a fallen ally only counts for a line that asks for KO.
 - **Life Blow** only takes the condition Ally: Status = KO. The ally returns with the SP it fell with and no status. If the ally is already up when the cast ends, the cast fizzles: no SP, no recharge. Death costs XP only to whoever ends the fight fallen, so an ally revived in time loses nothing.
 - **Madness** is a buff on the caster (`madness`) and nothing is written on the foes: the engine reads it from whoever carries it each time magic hurts someone (skills, magic basic attacks, areas, Burn, magic Poison, Magic Reflection). MDEF can go below zero, and then magic does more than its raw damage. DEF never changes. With two casters only the stronger counts. It ends at once if the caster falls or loses it to Dispel; what is left of it goes into the next fight, like the other timed buffs. Each foe shows its icon with "Madness of (caster)".
+- **Necromastery** only takes the condition Foe: Status = KO (a second condition also counts, read on the foe that fell). It answers inside the fall itself, before the victory is decided, so the last monster gives its soul too. It uses no gauge, SP or cast, interrupts nothing the caster is doing, and counts as one skill use for Mastery. Stun and Silence block it. Each necromancer on the other side keeps one soul per fall. No soul comes from a player, a servant, a monster that got away, or one of rank `miniboss` or `boss`. A soul is one `necromastering` status with its `monsterId` and `monsterLevel`, without an end: it goes from fight to fight, through relogin and town, and stays if the Rod is taken off. With no room, the oldest leaves. Dispel and the owner's fall clear them all, and a revive does not bring them back. One skull per soul circles the owner in the arena, on the hunting screen and in town, for everyone to see; the tooltip says "Soul of (monster)".
 
 ### 9.0.1 Others (2026-12-24)
 

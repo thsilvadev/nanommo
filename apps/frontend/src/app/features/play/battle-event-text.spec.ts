@@ -10,6 +10,14 @@ describe('party heal text', () => {
   });
 });
 
+describe('soul text', () => {
+  it('tells whose soul was kept, in both languages', () => {
+    const soul = { action: 'use_skill', payload: { type: 'action', skillId: 'necromastery', damage: 0, hit: true, reaction: true } };
+    expect(battleEventText(soul, 'Ana', 'Slime', () => 'Necromastery')).toBe('Ana keeps the soul of Slime with Necromastery.');
+    expect(battleEventText(soul, 'Ana', 'Slime', () => 'Necromastery', 'pt-BR')).toBe('Ana guardou a alma de Slime com Necromastery.');
+  });
+});
+
 describe('battle movement text', () => {
   const text = (event: any) => battleEventText(event, 'thiagoarcher', 'Bandit', id => id);
 

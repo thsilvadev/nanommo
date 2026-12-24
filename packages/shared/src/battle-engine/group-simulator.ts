@@ -11,6 +11,7 @@ import { createActorStates } from './actors';
 import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition, wallCells } from './grid';
 import { actionParams, blinkAwayCell, cannotAct, dispellableStatuses, isImmuneToDamage, isUntargetable, isUntouchableByPush, selectGroupGambit, TargetedGambitChoice } from './targeting';
 import { activeGambitLines } from './active-gambits';
+import { CAPTURE_SOUL } from './item-target';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
 import { BOMB_PUSH_DIRECTIONS, bombPushTarget, TOURNAMENT_BOMB, TOURNAMENT_SUDDEN_DEATH_SECONDS, tournamentBombGapTicks } from './tournament-bombs';
@@ -165,6 +166,16 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const choice=selectGroupGambit(actorById.get(self.id)!,self,units,'cast',definitions,()=>stream(self,'death-target').next(),elementalRules?1:0);
     const deathCondition=choice?.line.conditions?.some((condition:any)=>condition.id==='upon_death'||(condition.id==='self_has_status'&&String(condition.params?.status??condition.status??'').toLowerCase()==='ko'));
     if(deathCondition&&choice?.action.id==='use_item'&&definitions.items?.[String(actionParams(choice.action).itemId)]?.effect?.type==='revive_full_cleanse')decided(self,choice.line.id,()=>resolveItem(self,choice.action,self));
+    captureSoul(self);
+  };
+  /** A monster that just fell leaves its soul to each foe with a line for it, before anyone asks whether the fight is over. */
+  const captureSoul=(fallen:BattleActorState)=>{
+    const monster=actorById.get(fallen.id)!;
+    if(fallen.hp>0||monster.kind!=='monster'||fallen.escaped||monster.rank||monster.servantOf)return;
+    for(const keeper of units.filter(u=>u.team!==fallen.team&&u.kind==='character'&&u.hp>0&&!hasStatus(u,'stun'))) {
+      const choice=selectGroupGambit(actorById.get(keeper.id)!,keeper,units,'soul',definitions,()=>0,elementalRules?1:0,fallen);
+      if(choice)decided(keeper,choice.line.id,()=>resolveSkill(keeper,choice.action,fallen));
+    }
   };
   const absorbMagic=(target:BattleActorState,value:number):number=>{
     for(const status of [...target.statusEffects??[]]) if(statusId(status)==='magic_barrier') {const absorbed=Math.min(value,Math.max(0,Number(status.absorbRemaining??0)));value-=absorbed;status.absorbRemaining=Number(status.absorbRemaining??0)-absorbed;if(status.absorbRemaining<=0){target.statusEffects=(target.statusEffects??[]).filter(current=>current!==status);record(target,[target],'status_expire',{type:'status',statusId:'magic_barrier'});}}
@@ -363,6 +374,12 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const gone=dispellableStatuses(self,target,definitions);target.statusEffects=(target.statusEffects??[]).filter(s=>!gone.includes(s));
       for(const [i,status] of gone.entries())if(gone.findIndex(s=>statusId(s)===statusId(status))===i)statusEnded(target,status);
     }
+    else if(type===CAPTURE_SOUL&&e.applyStatus){
+      // One status each, in the order they came. No room: the oldest go.
+      const souls=(self.statusEffects??[]).filter(s=>statusId(s)===e.applyStatus);
+      for(const oldest of souls.slice(0,Math.max(0,souls.length+1-rank))){self.statusEffects=self.statusEffects!.filter(s=>s!==oldest);statusEnded(self,oldest);}
+      applyStatus(self,self,e.applyStatus,undefined,{sourceSkillId:skillId,monsterId:String(actorById.get(target.id)!.definitionId??''),monsterLevel:Number(target.level??1),matkBonus:Number(e.matkBonus??0),mdefPercentBonus:Number(e.mdefPercentBonus??0)});
+    }
     else if(type==='revive_skill')revive(self,target,Number(byRank(e.hpPercentByRank,rank)),null,true);
     // Its area opens after the use_skill below.
     else if(type==='channel'){}
@@ -441,14 +458,15 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         if(gridKey(from)!==gridKey(target.position)){record(self,[target],'move',{type:'move',from,to:{...target.position},reason:'push'});interruptCast(target,'displaced');if(e.targetDebuffOnSuccessfulPush)applyStatus(self,target,String(e.targetDebuffOnSuccessfulPush),Number(e.targetDebuffDurationTicks??12),{sourceSkillId:skillId,moveSpeedMultiplier:Number(e.targetMoveSpeedMultiplier??0.2)});}
       }
     }
-    record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(splashRaw!==null?immune(target):{}),spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
+    record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(type===CAPTURE_SOUL?{reaction:true as const}:{}),...(splashRaw!==null?immune(target):{}),spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
     // The caster is the target; everyone else standing gets the same share of their own max HP. Splashes: one use of the skill.
     if(type==='party_heal')for(const ally of units.filter(u=>u.team===self.team&&u.hp>0&&u.id!==target.id)){const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+Math.floor(ally.maxHp*healShare));if(ally.hp>before)record(self,[ally],'splash',{type:'action',skillId,hit:true,healAmount:ally.hp-before});}
     if(stolen)record(self,[target],'steal',{type:'action',skillId,itemId:stolen});
     if(target.team!==self.team&&target.hp>0){selfReact(target,'skill_aimed');const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
-    const lethal=target.hp<=0;
-    if(target.hp<=0)death(target);if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
+    // The one whose soul was kept had already fallen.
+    const lethal=target.hp<=0&&type!==CAPTURE_SOUL;
+    if(lethal)death(target);if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
     const radius=Number(e.areaRadius??0);
     if(radius>0&&splashRaw!==null&&target.team!==self.team)for(const foe of units.filter(u=>u.team!==self.team&&u.hp>0&&u.id!==target.id&&gridDistance(areaCentre,u.position)<=radius)){
       if(self.hp<=0)break;

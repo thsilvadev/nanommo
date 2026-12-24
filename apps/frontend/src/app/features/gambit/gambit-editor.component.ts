@@ -1,7 +1,7 @@
 import { LocaleService } from '../../core/locale.service';
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { ActionStateComponent } from '../../shared/action-state.component';
-import { conditionScopeOf, GAMBIT_ITEM_TARGETS, isSelectorCondition, itemTargetErrorFor, itemTargetsForScope, legacyItemTarget, lineScopeOf, lineTargetSide, normalizeElement, normalizeLegacyGambitLines, reviveSkillError, skillFitsScopes, type GambitItemTarget, type GrantedSkill } from '@nanommo/shared';
+import { conditionScopeOf, GAMBIT_ITEM_TARGETS, isSelectorCondition, itemTargetErrorFor, itemTargetsForScope, koSkillError, legacyItemTarget, lineScopeOf, lineTargetSide, normalizeElement, normalizeLegacyGambitLines, skillFitsScopes, type GambitItemTarget, type GrantedSkill } from '@nanommo/shared';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Component, effect, inject, signal, Input, Output, EventEmitter, OnInit, DoCheck, OnDestroy } from '@angular/core';
@@ -94,7 +94,7 @@ export class GambitEditorComponent implements OnInit, DoCheck, OnDestroy {
  private chosenSide(line:any,conditions:any[]):GambitItemTarget|undefined{const action=line.action;const itemId=action?.params?.itemId??action?.itemId;const skillId=action?.params?.skillId??action?.skillId;return lineTargetSide(action?.id,conditions,{itemTarget:itemId?this.itemTarget(line):undefined,skillTarget:skillId?this.catalog.skills().find((s:any)=>s.id===skillId)?.target:undefined})}
  /** The side the action must stay on: that of a selector on a two-condition line. */
  private selectorSide(line:any):GambitItemTarget|undefined{const conditions=line?.conditions??[];const selector=conditions.length>1?conditions.find((row:any)=>isSelectorCondition(row.id)):undefined;return selector?conditionScopeOf(selector.id):undefined}
- private skillAllowed(line:any,skill:any):boolean{const scopes=this.scopesOf(line).map(scope=>scope.toLowerCase());const side=this.selectorSide(line);const conditions=line.conditions??[];const lands=lineTargetSide('use_skill',conditions,{skillTarget:skill.target});return skillFitsScopes(skill.target,scopes)&&!reviveSkillError(conditions,skill)&&(!side||lands===side)}
+ private skillAllowed(line:any,skill:any):boolean{const scopes=this.scopesOf(line).map(scope=>scope.toLowerCase());const side=this.selectorSide(line);const conditions=line.conditions??[];const lands=lineTargetSide('use_skill',conditions,{skillTarget:skill.target});return skillFitsScopes(skill.target,scopes)&&!koSkillError(conditions,skill)&&(!side||lands===side)}
  /** An either-side skill on an Ally + Foe line: say that the first condition picks who it lands on. */
  firstConditionPicks(line:any):boolean{if(line?.action?.id!=='use_skill')return false;const scopes=this.scopesOf(line);const id=line.action.params?.skillId??line.action.skillId;return scopes.includes('Ally')&&scopes.includes('Foe')&&this.catalog.skills().find((s:any)=>s.id===id)?.target==='any'}
  private scopesOf(line:any):string[]{return (line?.conditions??[]).map((row:any)=>this.conditionOptions().find((condition:any)=>condition.id===row.id)?.scope??'Self')}

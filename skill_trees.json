@@ -897,6 +897,12 @@
         "target": "foe",
         "ranged": true,
         "maxRange": 9,
+        "effect": {
+          "type": "capture_soul",
+          "applyStatus": "necromastering",
+          "matkBonus": 5,
+          "mdefPercentBonus": 5
+        },
         "element": "shadow"
       },
       {

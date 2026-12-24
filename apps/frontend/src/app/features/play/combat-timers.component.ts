@@ -33,6 +33,7 @@ export class CombatTimersComponent {
   name(timer:CombatTimer): string {
     // 'Madness of {caster}': each aura has its whole sentence in the translations.
     if (timer.caster!==undefined) return this.locale.t(`${this.locale.localized(this.definition(timer),'name',timer.id)} of {caster}`).replace('{caster}',()=>timer.caster!);
+    if (timer.monsterId) return this.locale.t('Soul of {monster}').replace('{monster}',()=>this.locale.localized(this.catalog.monster(timer.monsterId!),'name',timer.monsterId!));
     const category:Record<string,string>={potion:'Potions',tonic:'Tonics',super_tonic:'Super Tonics'};
     return timer.kind==='item' && category[timer.id] ? this.locale.t(category[timer.id]) : this.locale.localized(this.definition(timer),'name',timer.id.replace(/_/g,' '));
   }

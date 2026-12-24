@@ -400,6 +400,22 @@ describe('TownRuntime (real WebGL)', () => {
     expect(lit()).toBe(0); // out of view
   });
 
+  it('one skull per soul circles its owner, and nothing at all is there without any', async () => {
+    const rt = await start([entry('hero'), entry('ana', { souls: 2 } as any), entry('bia', { souls: 1 } as any)], 'hero');
+    const of = (id: string) => ((rt as any).characters.get(id) as TownCharacter).object3d.children.filter((c) => c.name === 'souls') as THREE.Mesh[];
+    expect(of('hero')).toEqual([]);
+    expect(of('ana').map((m) => m.userData['souls'])).toEqual([2]);
+    expect(of('bia').map((m) => m.userData['souls'])).toEqual([1]);
+    expect(of('bia')[0].material).withContext('one material for everyone').toBe(of('ana')[0].material);
+    const ana = (rt as any).characters.get('ana') as TownCharacter, disposed = spyOn(of('ana')[0].geometry, 'dispose');
+    ana.setEntry({ ...ana.entry, souls: 1 });
+    expect(of('ana')[0].geometry).withContext('one shape per count').toBe(of('bia')[0].geometry);
+    ana.setEntry({ ...ana.entry, souls: 0 });
+    expect(of('ana')).toEqual([]);
+    ana.dispose();
+    expect(disposed).not.toHaveBeenCalled();
+  });
+
   it('awake character has no dead progress', async () => {
     const rt = await start([entry('hero')], 'hero');
     expect(rt.deadProgressOf('hero')).toBeNull();

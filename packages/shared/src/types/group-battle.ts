@@ -26,6 +26,8 @@ export interface CombatEffectDefinition {
   disarmTicksByRank?: number[];
   /** `self_status_buff` with an aura: the points of MDEF every foe of its caster loses while it lasts. */
   foesMdefPenaltyByRank?: number[];
+  /** `capture_soul`, and what a status gives its owner: points of MATK. */
+  matkBonus?: number;
   /** Item that can only be thrown at a foe. */
   foeOnly?: boolean;
   /** The skill is skipped without this item in the bag, and spends one. */
@@ -114,6 +116,10 @@ export interface BattleActor {
   snapshot: CombatantSnapshot; gambits: GroupGambitPage; inventory: Record<string, number>;
   name?: string; definitionId?: string; encounterRole?: 'principal'|'raid'; orderIndex?: number; principalActorId?: ActorId;
   attackIntervalTicks?: number; damageTakenMultiplier?: Record<string, number>;
+  /** A monster above the ordinary ones, from the catalogue: nobody can keep its soul. */
+  rank?: 'miniboss' | 'boss';
+  /** Who raised it from a soul: it leaves none. */
+  servantOf?: ActorId;
   weaponCategoryDamageTakenMultiplier?: Record<string, number>;
 }
 export interface BattleInputV2 { /** 1: sudden death at 300 s with lightning; 2: sudden death at 240 s with bombs from the stands. */ tournamentRulesVersion?: 1 | 2; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; /** 1: Blink Strike lands behind/sides/front/diagonals or misses; stun, silence and push interrupt a pending cast (absent: legacy inputs, replayed as generated). */ skillRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number; /** Grind: when this many ticks have passed, the living monsters flee, for sure (absent: never; tournaments and older fights). */ foesFleeAtTick?: number }
@@ -145,7 +151,7 @@ export type ActorEventPayload =
   /** `target_lost` (targetIds: who vanished) uses it too. */
   | { type:'target'; previousTargetId?: ActorId }
   | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'|'blink'|'knockback'; /** Skill that pulled or threw back (reasons 'pull' and 'knockback'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean; /** status_expire: a foe ended it. */ revealed?:true; /** status_expire: the cooldown that starts now. */ cooldown?:{key:string;durationTicks:number} }
   | { type:'ground'; groundId:number; skillId:string; skillRank?:number; /** ground_start. */ cells?:GridPosition[]; expiresAtTick?:number }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }

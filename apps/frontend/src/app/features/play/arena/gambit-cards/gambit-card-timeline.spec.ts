@@ -24,6 +24,16 @@ const battle = (events: ArenaEvent[], me: Partial<ArenaActorDef> = {}): ArenaBat
 const frame = (frames: GambitCardFrame[], id: string) => frames.find(f => f.id === id)!;
 
 describe('gambitDecisions', () => {
+  it('a soul kept in the middle of a cast flashes its own card and ends no cast', () => {
+    const cards = indexed([card('spell', 'use_skill', { skillId: 'ball' }), card('soul', 'use_skill', { skillId: 'necromastery' })]);
+    const ds = gambitDecisions(battle([
+      ev(4, 'cast_start', { skillId: 'ball', resolvesAtTick: 10, gambitLineId: 'spell' }),
+      ev(6, 'use_skill', { skillId: 'necromastery', gambitLineId: 'soul', reaction: true }),
+      ev(10, 'use_skill', { skillId: 'ball', gambitLineId: 'spell' }),
+    ]), ME, cards);
+    expect(ds.map((d) => [d.lineId, d.actionStartMs, d.endMs])).toEqual([['spell', 2000, 5000 + ACTION_TAIL_MS], ['soul', 3000, 3000 + MIN_FLASH_MS]]);
+  });
+
   it('attack with id after reorder', () => {
     const cards = indexed([card('a1', 'attack'), card('b2', 'attack')]);
     const ds = gambitDecisions(battle([ev(10, 'attack', { gambitLineId: 'b2' })]), ME, cards);

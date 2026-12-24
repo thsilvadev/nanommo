@@ -52,9 +52,9 @@ const adaptedCheckpoint=s.simulateBattleV2Solo(adapterStats,{...monster,hp:10000
 
 const lethal=input({hp:10,maxHp:100,atk:0,hpRegenPerTenTicks:100},{atk:20});lethal.actors[1].attackIntervalTicks=20;assert.equal(s.replayBattleV2(lethal,19).actorsAfter.a.hp,0,'regen cannot rescue a combatant killed on the boundary tick');
 // Exercise every active catalog entry with its actual effect and rank-scaled cost.
-// Life Blow needs a fallen ally, which a duel does not have: rod-healer.test.js.
+// Life Blow needs a fallen ally, which a duel does not have, and Necromastery a foe that falls: rod-healer.test.js, necromastery.test.js.
 const catalog=require('../../../skill_trees.json');
-for(const definition of Object.values(catalog.trees).flat().filter(d=>d.kind==='active'&&d.effect&&d.effect.type!=='revive_skill')) {
+for(const definition of Object.values(catalog.trees).flat().filter(d=>d.kind==='active'&&d.effect&&!['revive_skill','capture_soul'].includes(d.effect.type))) {
  const resolved={...s.resolveRankScaledSkill(definition,3),masteryRank:3,baseCastTicks:0};
  const battle=input({hp:50,maxHp:10000,sp:10000,maxSp:10000,skills:{[definition.id]:true},skillDefs:{[definition.id]:resolved}},{hp:10000,maxHp:10000});
  battle.actors[0].gambits={lines:[{conditions:[{id:'always'}],action:{id:'use_skill',skillId:definition.id}}]};battle.actors[1].gambits={lines:[]};

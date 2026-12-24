@@ -3,6 +3,7 @@ import { CONSUMABLE_POOL_SENTINEL } from './rewards';
 import { GambitEvaluator } from './index';
 import { activeGambitLines } from './active-gambits';
 import { gridKey } from './grid';
+import { CAPTURE_SOUL } from './item-target';
 export const stableActorOrder = (a:{id:string;orderIndex?:number},b:{id:string;orderIndex?:number}):number => (a.orderIndex??0)-(b.orderIndex??0) || (a.id<b.id?-1:a.id>b.id?1:0);
 export function firstHostileStyle(actor:BattleActor):'melee'|'ranged' {
   const snapshot={...actor.snapshot};
@@ -11,7 +12,8 @@ export function firstHostileStyle(actor:BattleActor):'melee'|'ranged' {
     if(!GambitEvaluator.isActionLegal(line.action,snapshot,actor.inventory)) continue;
     if(line.action.id==='attack') return snapshot.basicAttackDamageType==='ranged'||Number(snapshot.basicAttackRange??0)>0||snapshot.combatStyle==='ranged'?'ranged':'melee';
     const skill:CombatSkillDefinition=snapshot.skillDefs?.[line.action.params?.skillId??line.action.skillId];
-    if(line.action.id==='use_skill'&&skill&&(!skill.target||skill.target==='foe')) return skill.ranged?'ranged':'melee';
+    // A soul is kept from wherever its owner stands: that line says nothing about reach.
+    if(line.action.id==='use_skill'&&skill&&skill.effect?.type!==CAPTURE_SOUL&&(!skill.target||skill.target==='foe')) return skill.ranged?'ranged':'melee';
   }
   return 'ranged';
 }

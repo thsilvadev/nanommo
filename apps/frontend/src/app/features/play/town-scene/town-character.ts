@@ -22,6 +22,7 @@ import { boneRegion, visibleBodyGeometry } from '../../../shared/character-viewe
 import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
 import { BowShotState, poseBowShot, type HeldBow } from '../../../shared/character-viewer/bow-shot';
 import { GreatswordState, greatswordHoldWeight, itemLength, poseGreatsword, type HeldGreatsword } from '../../../shared/character-viewer/greatsword-pose';
+import { showSouls } from '../../../shared/character-viewer/soul-skulls';
 import { gripMatrix } from '../../../shared/character-viewer/grip';
 import type { LoadedGear } from '../../../shared/character-viewer/gear-manifest';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
@@ -455,6 +456,8 @@ export class TownCharacter {
   private bubble: SpeechBubble | null = null;
   /** Player shop sign over the head, while the entry carries `shop` (see town-shop-bubble.ts). */
   private shopBubble: ShopBubble | null = null;
+  /** The souls it holds, circling it (soul-skulls.ts); nothing without any. */
+  private souls: THREE.Mesh | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   /** A one-off clip (Smashing Spree swing) that takes over until it ends, facing `face`. */
   private oneShot: { clip: TownClip; face: [number, number] } | null = null;
@@ -516,6 +519,7 @@ export class TownCharacter {
     }
     this.updatePlate();
     this.updateShop();
+    this.updateSouls();
     // Meshes built while the LOD had already switched shadows off pick that up on the next update.
     this.ready = this.build().then(() => { this.shadowDirty = true; });
   }
@@ -561,6 +565,7 @@ export class TownCharacter {
     this.entry = entry;
     this.updatePlate();
     this.updateShop();
+    this.updateSouls();
     if (this.gearBody) this.gearPending = this.dress();
   }
 
@@ -1089,6 +1094,12 @@ export class TownCharacter {
     this.shopBubble = new ShopBubble(title, this.entry.characterId);
     this.shopBubble.sprite.visible = false; // the next update decides
     this.object3d.add(this.shopBubble.sprite);
+  }
+
+  /** Players in town; the arena draws them itself, from the battle (ArenaActorView). */
+  private updateSouls(): void {
+    if (this.opts.npc || this.opts.arena || this.opts.portrait) return;
+    this.souls = showSouls(this.object3d, this.souls, this.entry.souls ?? 0);
   }
 
   private updatePlate(): void {

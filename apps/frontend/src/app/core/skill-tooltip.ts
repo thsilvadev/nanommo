@@ -84,6 +84,10 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
       if (e.type === 'dispel') effects.push({label: t('Debuffs removed from an ally, buffs from a foe', 'Debuffs tirados de um aliado, buffs de um inimigo'), values: [t('All', 'Todos')]});
       if (e.type === 'party_heal') row(t('Maximum HP restored','HP máximo recuperado'), r => Math.round(Number(e.healPercentMaxHpByRank[r-1]) * 100), '%');
       if (e.type === 'revive_skill') row(t('HP on returning','HP ao voltar'), r => Number(e.hpPercentByRank[r-1]), '%');
+      if (e.type === 'capture_soul') {
+        row(t('Souls held','Almas guardadas'), r => r);
+        effects.push({label: t('Magic Attack from each soul', 'Ataque Mágico de cada alma'), values: [`+${Number(e.matkBonus)}`]}, {label: t('Magic Defense from each soul', 'Defesa Mágica de cada alma'), values: [`+${Number(e.mdefPercentBonus)}`]});
+      }
       if (e.cooldownFromEnd) note = t('The cooldown starts when the effect ends.', 'A recarga só começa quando o efeito acaba.');
   }
   if (!skill.maxRank) {

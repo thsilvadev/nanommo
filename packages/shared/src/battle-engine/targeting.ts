@@ -2,7 +2,7 @@ import type { BattleActor, BattleActorState, BattleDefinitionsV2, GroupGambitAct
 import type { CombatantSnapshot, GambitGaugeType } from './index';
 import { activeGambitLines } from './active-gambits';
 import { GambitEvaluator } from './index';
-import { conditionScopeOf, isKoCondition, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
+import { CAPTURE_SOUL, conditionScopeOf, isKoCondition, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
 import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
@@ -31,8 +31,11 @@ export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],defi
 export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast||!!unit.channel||!!unit.fleeing;
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
-/** All conditions constrain one candidate; selector conditions order the surviving set. */
-export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1):TargetedGambitChoice|null {
+/**
+ * All conditions constrain one candidate; selector conditions order the surviving set.
+ * Gauge 'soul': no gauge at all, the moment `fallen` falls. Only a skill that captures souls answers, only then, and only about `fallen`.
+ */
+export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee'|'soul',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1,fallen?:BattleActorState):TargetedGambitChoice|null {
   const lines=GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits)).lines;
   let rangedForChoice=false;let field:Map<string,number>|undefined;const distanceCache=new Map<string,number>();
   const candidateDistance=(target:BattleActorState):number=>{
@@ -48,7 +51,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
   };
   const seen=(s:BattleActorState):boolean=>s.team===self.team||!isUntargetable(s,definitions);
   for(const line of [...lines].sort((a,b)=>(a.priority??999)-(b.priority??999))) {
-    const action:GroupGambitAction=line.action;if(gauge==='flee'?action.id!=='flee':gauge==='attack'?action.id!=='attack':!['use_skill','use_item'].includes(action.id??''))continue;
+    const action:GroupGambitAction=line.action;if(gauge==='flee'?action.id!=='flee':gauge==='attack'?action.id!=='attack':gauge==='soul'?action.id!=='use_skill':!['use_skill','use_item'].includes(action.id??''))continue;
     if(isActionBlocked(self,String(action.id),definitions))continue;
     const params=actionParams(action);
     // Battles frozen with the old placeholder flee line, which has no preparation, never flee.
@@ -63,9 +66,10 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?lineScopeOf(conditions):skill?.target==='party'?'self':skill?.target??(hasAllyCondition?'ally':'self');
     const revive=item?.effect?.type==='revive_ally'||item?.effect?.type==='revive_half'||item?.effect?.type==='revive_full_cleanse';
     const skillType=action.id==='use_skill'?skill?.effect?.type:undefined;
+    if((skillType===CAPTURE_SOUL)!==(gauge==='soul')||(gauge==='soul'&&!conditions.some((c:any)=>isKoCondition(c,'foe'))))continue;
     // The fallen cast nothing: these must not hide the Fairy line below them.
     if(self.hp<=0&&(skillType==='revive_skill'||skillType==='dispel'))continue;
-    let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
+    let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>gauge==='soul'?s===fallen:(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
     // Dispel: only someone with something to take off. With none the line is skipped.
     if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
     // A foe-only item never lands on its own side, a line saved without a target included.

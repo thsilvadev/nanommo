@@ -372,6 +372,21 @@
           "description": "Uma aura sombria: enquanto ela dura, todo inimigo de quem a conjurou fica com menos Defesa Mágica. Ela acaba se quem conjurou cair ou levar Dispel."
         }
       }
+    },
+    {
+      "id": "necromastering",
+      "name": "Necromastering",
+      "stackable": true,
+      "statusDurationTicks": 0,
+      "maxStacks": 2,
+      "polarity": "buff",
+      "endsOnKo": true,
+      "description": "The soul of a monster that fell: 5 more Magic Attack and 5 more Magic Defense. It stays until its owner falls or is hit by Dispel, or until a newer soul takes its place.",
+      "locales": {
+        "pt-BR": {
+          "description": "A alma de um monstro que caiu: 5 a mais de Ataque Mágico e 5 a mais de Defesa Mágica. Ela fica até quem a guarda cair ou levar Dispel, ou até uma alma mais nova tomar o lugar dela."
+        }
+      }
     }
   ]
 }

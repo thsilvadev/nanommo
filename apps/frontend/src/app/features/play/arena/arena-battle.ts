@@ -102,7 +102,7 @@ function common(actor: any): Omit<ArenaActorDef, 'look' | 'monsterId' | 'attackS
 
 export interface SharedActorLook {
   sex: Sex; heightCm: number; appearance: CharacterAppearance | null; dominantHand?: 'right' | 'left' | null;
-  equipment?: VisibleEquipment | null; refinement?: VisibleRefinement | null; essence?: VisibleEssence | null;
+  equipment?: VisibleEquipment | null; refinement?: VisibleRefinement | null; essence?: VisibleEssence | null; souls?: number;
 }
 
 /** A character's look as the API sends it (party state, shared battle) → what the arena draws. */
@@ -112,6 +112,6 @@ export function arenaLook(look: SharedActorLook | null, options: ArenaBattleOpti
   const hands = options.handTypes?.(equipment) ?? { main: null, off: null };
   return {
     sex: look.sex, heightCm: look.heightCm, appearance: look.appearance, dominantHand: look.dominantHand === 'left' ? 'left' : 'right',
-    equipment, refinement: look.refinement ?? null, essence: look.essence ?? null, mainHandType: hands.main, offHandType: hands.off,
+    equipment, refinement: look.refinement ?? null, essence: look.essence ?? null, souls: look.souls ?? 0, mainHandType: hands.main, offHandType: hands.off,
   };
 }

@@ -94,6 +94,14 @@ describe('combat timer projection', () => {
     expect(projectCombatTimers(base(),start-1)).toEqual([]);
   });
 
+  it('each soul is a row of its own with its monster and no end', () => {
+    const statusEffects = [{type:'necromastering',monsterId:'mon_slime'},{type:'rage',stacks:2},{type:'necromastering',monsterId:'mon_slime'}];
+    const souls = persistentCombatTimers({statusEffects},start).filter(row=>row.id==='necromastering');
+    expect(souls.map(row=>row.monsterId)).toEqual(['mon_slime','mon_slime']);
+    expect(new Set(souls.map(row=>row.key)).size).toBe(2);
+    expect(souls.every(row=>row.remainingSeconds===Infinity&&row.stacks===undefined)).toBeTrue();
+  });
+
   describe('an aura of the other side', () => {
     const at = (tick: number) => start+tick*500;
     const lit = (points: number, expiresAtTick = 60) => ({hp:50,sp:10,statusEffects:[{type:'madness',foesMdefPenalty:points,expiresAtTick}]});

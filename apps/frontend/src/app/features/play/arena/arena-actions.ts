@@ -134,7 +134,7 @@ function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => nu
       open = { tick: e.tick, skillId: String(e.payload['skillId'] ?? ''), resolvesAtTick: Number(e.payload['endsAtTick']), channel: true };
       continue;
     }
-    if (!STRIKES.has(e.action)) continue;
+    if (!STRIKES.has(e.action) || e.payload['reaction']) continue;
     const castFrom = e.action === 'use_skill' && open && open.tick < e.tick ? open : null;
     open = null;
     out.push({

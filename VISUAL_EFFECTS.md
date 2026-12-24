@@ -67,7 +67,8 @@ frost_lance: {
 Statuses have `aura` (loops while it lasts), `tick` (periodic damage), `end` (expired or used up), and `body`
 for those drawn on the model itself: `stun` (stars and held pose), `ice` (Freeze: climbs with the stacks, the body
 keeps moving), `block` (Frost Heart: the whole body shut in ice, standing still), `pulse` (Rage: white glow once a
-second) and `veil` (Invisible: see-through, or gone for its foes).
+second), `veil` (Invisible: see-through, or gone for its foes) and `souls` (Necromastering: one skull per stack
+circling the body, `shared/character-viewer/soul-skulls.ts`, also on the walk between battles and in town).
 
 ### Pieces
 

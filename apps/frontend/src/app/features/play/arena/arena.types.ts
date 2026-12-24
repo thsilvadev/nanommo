@@ -15,6 +15,8 @@ export interface ArenaCell { row: number; column: number }
 export interface ArenaCharacterLook {
   sex: Sex; heightCm: number; appearance: CharacterAppearance; dominantHand: 'right' | 'left';
   equipment: VisibleEquipment; refinement: VisibleRefinement | null; essence?: VisibleEssence | null;
+  /** Souls it holds (Necromastery) between battles; in one, its statuses say. */
+  souls?: number;
   mainHandType: HandWeaponType | null; offHandType: HandWeaponType | null;
 }
 

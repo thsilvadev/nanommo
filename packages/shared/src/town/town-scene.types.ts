@@ -294,6 +294,8 @@ export interface TownRosterEntry {
   refinement?: VisibleRefinement;
   /** Tier of the visible pieces with an essence; absent on older servers. */
   essence?: VisibleEssence;
+  /** Souls it holds (Necromastery): as many skulls circle it. Absent on older servers. */
+  souls?: number;
   /** Player shop bubble: set only with a shop title and an active Market listing; absent on older servers. */
   shop?: TownShop | null;
 }

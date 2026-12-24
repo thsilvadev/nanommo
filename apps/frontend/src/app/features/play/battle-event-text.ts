@@ -26,7 +26,10 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'status_stack_lessened': return `${target}'s ${status} fades (${e.remainingStacks ?? e.stackCount ?? 0} stacks).`;
     case 'status_damage': return `${target} takes ${Number(e.damage ?? 0)} ${status} damage.`;
     case 'attack': return e.hit === false || Number(e.damage ?? 0) === 0 ? `${actor} misses ${target}!` : `${actor} hits ${target} for ${e.damage} damage${e.crit ? ' — CRITICAL!' : '.'}`;
-    case 'use_skill': return `${actor} uses ${skill} on ${target}${Number(e.damage) > 0 ? ` for ${e.damage} damage` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}.`;
+    case 'use_skill':
+      // Necromastery, outside its owner's turn.
+      if (e.reaction) return pt ? `${actor} guardou a alma de ${target} com ${skill}.` : `${actor} keeps the soul of ${target} with ${skill}.`;
+      return `${actor} uses ${skill} on ${target}${Number(e.damage) > 0 ? ` for ${e.damage} damage` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}.`;
     // A monster of its own kind or a worn essence: life drawn from the blow, DEF or damage given back.
     case 'lifesteal': return pt ? `${actor} recuperou ${e.healAmount} de HP com ${skill}.` : `${actor} gets ${e.healAmount} HP back with ${skill}.`;
     case 'reflect':

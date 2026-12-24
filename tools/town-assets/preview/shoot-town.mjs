@@ -6,6 +6,7 @@
 // other shots show every animal idle at home)
 // (default: default + max_* + close).
 // --essence: the --stress crowd in whole sets, an essence in every piece; --perf then alternates windows with and without the auras.
+// --souls: everyone holds two souls (Necromastery).
 // --clan: the --stress crowd stands in rows around the self (a group photo).
 // --perf: after each shot, ~2 s warm-up then ~5 s of the real render loop on a live clock: average fps.
 // Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium) and a built @nanommo/shared.
@@ -24,7 +25,7 @@ const { chromium } = createRequire(path.join(repo, 'package.json'))('playwright'
 
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? 'true']; }));
 const [outDir, mapId, ...only] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu] [--perf] [--cap=N] [--no-fauna] [--essence]'); process.exit(2); }
+if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu] [--perf] [--cap=N] [--no-fauna] [--essence] [--souls]'); process.exit(2); }
 const shots = only.length ? only : ['default', 'max_n', 'max_s', 'max_e', 'max_w', 'close'];
 const stress = Number(flags.stress ?? 0);
 const cap = flags.cap ? Number(flags.cap) : undefined;
@@ -67,7 +68,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => typeof window.setup === 'function', null, { timeout: 60000 }).catch((e) => { console.error(errors.join('\n')); throw e; });
-const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap, noFauna: !!flags['no-fauna'], essence: !!flags.essence, clan: !!flags.clan }).catch((e) => { console.error(errors.join('\n')); throw e; });
+const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap, noFauna: !!flags['no-fauna'], essence: !!flags.essence, clan: !!flags.clan, souls: !!flags.souls }).catch((e) => { console.error(errors.join('\n')); throw e; });
 console.log('setup', JSON.stringify(setup));
 if (flags.perf) console.log('gpu', await page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2');

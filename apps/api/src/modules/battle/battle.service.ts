@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { basicAttackForWeapons, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines, stolenDrops } from '@nanommo/shared';
+import { basicAttackForWeapons, CAPTURE_SOUL, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines, stolenDrops } from '@nanommo/shared';
 import { addGrantedSkills, equipmentElementSnapshot, essenceSnapshot, EssenceLoadout, movementEquipment, slowShare } from '@nanommo/shared';
 import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
@@ -35,6 +35,7 @@ import {
   normalizePersistentStatusEffects,
   statusEffectsForBattle,
   persistStatusEffectsAtCheckpoint,
+  statusEffectsAfterKo,
 } from '@nanommo/shared';
 import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, slowedMoveSpeed, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
@@ -1103,7 +1104,7 @@ export class BattleService {
         if (id === 'use_skill') {
           const skillId = action.skillId ?? action.params?.skillId;
           const def = loadout.skillDefs[skillId];
-          return !!loadout.skills[skillId] && !!def && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
+          return !!loadout.skills[skillId] && !!def && def.effect?.type !== CAPTURE_SOUL && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
         }
         if (id === 'use_item') {
           const itemId = action.itemId ?? action.params?.itemId;
@@ -2295,6 +2296,8 @@ export class BattleService {
     character.lastSeenAt = new Date();
     character.hpCurrent = 1;
     character.spCurrent = 0;
+    // The row still holds the statuses it entered this fight with: souls and auras end at the fall.
+    if (character.statusEffects?.length) character.statusEffects = statusEffectsAfterKo(character.statusEffects, this.dataService.getStatusEffects());
     character.pendingMapTransition = null;
 
     const xpLoss = deathXpLoss(this.dataService.getXpToNextLevel(character.level), Number(character.xp));

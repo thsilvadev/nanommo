@@ -29,6 +29,14 @@ describe('vfxAt', () => {
     expect(of(b, at(6), 'travel').length).toBe(0);
   });
 
+  it('a soul comes to its keeper from who fell, and leaves the cast in the hand', () => {
+    const [start, end] = cast('fire_ball', 2, 8);
+    const b = battle([start, { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'necromastery', damage: 0, hit: true, reaction: true } }, end]);
+    expect(of(b, at(4) - 1, 'travel').length).withContext('nothing is thrown').toBe(0);
+    expect(of(b, at(4) + 100, 'travel')[0]).toEqual(jasmine.objectContaining({ from: { actorId: 'b', cell: null }, to: { actorId: 'a', cell: null } }));
+    expect(casting(b, at(4) + 100)).toBe(casting(battle([start, end]), at(4) + 100));
+  });
+
   it('a projectile never leaves before the cast started', () => {
     const b = battle(cast('fire_ball', 6, 6.4));
     expect(of(b, at(6) - 1, 'travel').length).toBe(0);

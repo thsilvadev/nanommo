@@ -45,6 +45,8 @@ interface Shot { battle: () => ArenaBattle; region: ArenaRegionId; at: (b: Arena
   propAt?: { kind: string; x: number } }
 const SHOTS: Record<string, Shot> = {
   walk: { battle: solo, region: 'green_grounds', mode: 'walk', at: (b) => b.startAtMs - 6000 },
+  // Between battles, two souls held (Necromastery).
+  walk_souls: { battle: () => { const b = solo(); for (const x of b.actors) if (x.look) x.look = { ...x.look, souls: 2 }; return b; }, region: 'green_grounds', mode: 'walk', at: (b) => b.startAtMs - 6000 },
   walk_green_grounds: { battle: solo, region: 'green_grounds', mode: 'walk', at: (b) => b.startAtMs - 6000 },
   walk_menace_hills: { battle: solo, region: 'menace_hills', mode: 'walk', at: (b) => b.startAtMs - 6000 },
   walk_kwaioua_forest: { battle: solo, region: 'kwaioua_forest', mode: 'walk', at: (b) => b.startAtMs - 6000 },

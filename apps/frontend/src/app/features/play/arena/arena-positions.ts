@@ -24,7 +24,7 @@ export interface ArenaActorPose {
   hp: number; sp: number;
   statuses: ArenaStatusVisual[];
   statusSinceMs: Partial<Record<ArenaStatusVisual, number>>;
-  /** Every status on the body (what it looks like: vfx/vfx-recipes.ts). Absent: none. */
+  /** Every status on the body (what it looks like: vfx/vfx-recipes.ts). Absent: nothing told yet. */
   effects?: ArenaEffect[];
   deadAtMs: number | null;
   fleeing: { sinceMs: number } | null;
@@ -69,7 +69,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
     const t = timeOf(e.tick);
     if (e.action === 'target' && e.targetIds[0] && e.targetIds[0] !== e.actorId) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0] });
     if (e.action === 'target_lost' && e.targetIds[0]) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0], untilMs: t });
-    if (ACTS.has(e.action)) index.actors.get(e.actorId)?.acts.push(t);
+    if (ACTS.has(e.action) && !e.payload?.['reaction']) index.actors.get(e.actorId)?.acts.push(t);
     if (e.action === 'flee_success') { const runner = index.actors.get(e.actorId); if (runner) runner.escapedAtMs = t; }
     if (!e.actorStates) continue;
     for (const [id, state] of Object.entries(e.actorStates)) {
@@ -147,9 +147,9 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
     const tail = firstDeath !== null && nowMs >= firstDeath && deadAtMs === null ? null : walkOnBeforeDeath(actor, firstDeath, nowMs);
     if (tail) { column += tail.column; row += tail.row; moving = tail.moving; }
     // A status ends on its own tick, with or without an event to say so; a fallen body carries none.
-    const effects = point && deadAtMs === null ? point.effects.filter((x) => x.expiresAtMs === null || nowMs < x.expiresAtMs) : [];
+    const effects = !point ? undefined : deadAtMs === null ? point.effects.filter((x) => x.expiresAtMs === null || nowMs < x.expiresAtMs) : [];
     const statusSinceMs: ArenaActorPose['statusSinceMs'] = {};
-    for (const x of effects) if (STATUS_VISUALS[x.id]) statusSinceMs[STATUS_VISUALS[x.id]] = x.sinceMs;
+    for (const x of effects ?? []) if (STATUS_VISUALS[x.id]) statusSinceMs[STATUS_VISUALS[x.id]] = x.sinceMs;
     const statuses = (Object.keys(statusSinceMs) as ArenaStatusVisual[]).sort();
 
     let facing: 1 | -1 = def.team === 'a' ? 1 : -1;
@@ -184,7 +184,7 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
       facing = away; headingRad = away * Math.PI / 2; moving = null;
       fleeing = { sinceMs: actor.escapedAtMs };
     }
-    return { id: def.id, column, row, facing, headingRad, moving, hp, sp, statuses, statusSinceMs, effects, deadAtMs, fleeing };
+    return { id: def.id, column, row, facing, headingRad, moving, hp, sp, statuses, statusSinceMs, ...(effects ? { effects } : {}), deadAtMs, fleeing };
   });
 }
 

@@ -127,6 +127,24 @@ describe('ArenaActorView flyers', () => {
     v.dispose();
   });
 
+  it('souls: as the battle tells, kept on the walk until the look says otherwise', () => {
+    const look = (souls: number) => ({ sex: 'male', heightCm: 180, appearance: {}, dominantHand: 'right', equipment: {}, refinement: null, mainHandType: null, offHandType: null, souls }) as any;
+    const factory = { create: () => new Promise(() => undefined), createBody: () => new Promise(() => undefined) } as any;
+    const v = new ArenaActorView({ id: 'bee', team: 'a', kind: 'character', name: 'Ana', look: look(1), monsterId: null }, factory);
+    const held = (stacks: number) => frame({ effects: stacks ? [{ id: 'necromastering', stacks, sinceMs: 0, expiresAtMs: null }] : [] });
+    v.update(frame(), 1000, []);
+    expect(v.soulsShown()).withContext('a battle that has told nothing yet').toBe(1);
+    v.update(held(2), 2000, []);
+    expect(v.soulsShown()).toBe(2);
+    v.setLook(look(1)); v.update(frame(), 3000, []);
+    expect(v.soulsShown()).withContext('the look of before the battle').toBe(2);
+    v.setLook(look(2)); v.update(frame(), 4000, []);
+    expect(v.soulsShown()).toBe(2);
+    v.update(held(0), 5000, []);
+    expect(v.soulsShown()).withContext('Dispel, or the fall').toBe(0);
+    v.dispose();
+  });
+
   it('teleport: a blue light column rises from the feet to the top of the view, and goes away after', () => {
     const v = view('mon_gravelhorn');
     v.update(frame({ teleport: { startedAtMs: 1000 } }), 1350, []);

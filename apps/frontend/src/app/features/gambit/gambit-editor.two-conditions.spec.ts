@@ -24,6 +24,7 @@ describe('GambitEditorComponent — two conditions per line', () => {
     { id: 'light', name: 'Light', kind: 'active', category: 'staff', target: 'any' },
     { id: 'life_blow', name: 'Life Blow', kind: 'active', category: 'staff', target: 'ally', effect: { type: 'revive_skill' } },
     { id: 'martyr', name: 'Martyr', kind: 'active', category: 'staff', target: 'party', effect: { type: 'party_heal' } },
+    { id: 'necromastery', name: 'Necromastery', kind: 'active', category: 'staff', target: 'foe', effect: { type: 'capture_soul' } },
   ];
   beforeAll(async () => { catalog = await fetch('/data/gambit_catalog.json').then(r => r.json()); });
 
@@ -269,6 +270,17 @@ describe('GambitEditorComponent — two conditions per line', () => {
     expect(offered([ko('ally')])).toEqual(['life_blow', 'martyr']);
     expect(offered([ko('ally'), hp('self')])).toEqual(['life_blow', 'martyr']);
     expect(offered([ko('foe')])).toEqual([]);
+  });
+
+  it('offers Necromastery only on Foe: Status = KO, alone or with a second condition', async () => {
+    const { editor, line: l } = await mount(line([hp('foe')], { id: 'use_skill', params: {} }));
+    editor.mastery.set([{ weaponType: 'staff', skillRanks: { necromastery: 1 } }]);
+    const ko = (scope: string) => ({ id: `${scope}_has_status`, params: { status: 'ko' } });
+    const offered = (conditions: any[]) => { l.conditions = conditions; return editor.skillChoices(l).map((c: any) => c.skillId); };
+    expect(offered([hp('foe')])).toEqual([]);
+    expect(offered([ko('ally')])).toEqual([]);
+    expect(offered([ko('foe')])).toEqual(['necromastery']);
+    expect(offered([ko('foe'), hp('self')])).toEqual(['necromastery']);
   });
 
   it('joins two sides on the Gambit card with "e"', async () => {

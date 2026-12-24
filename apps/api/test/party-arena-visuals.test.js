@@ -21,7 +21,7 @@ const appearance = { v: 1, hair: 2, hairColor: 1, skin: 1, face: 0, nose: 0, mou
   assert.equal(calls.length, 1, 'one query for all characters');
   assert.deepEqual(calls[0].params, [['c1', 'c2']]);
   assert.match(calls[0].sql, /equipped_items/);
-  assert.deepEqual(looks.get('c1'), { sex: 'female', heightCm: 168, appearance, dominantHand: 'left', equipment: { mainHand: 'equip_bow_t1', body: 'equip_body_phys_t2' }, refinement: { mainHand: 11 }, essence: null });
+  assert.deepEqual(looks.get('c1'), { sex: 'female', heightCm: 168, appearance, dominantHand: 'left', equipment: { mainHand: 'equip_bow_t1', body: 'equip_body_phys_t2' }, refinement: { mainHand: 11 }, essence: null, souls: 0 });
   assert.equal(looks.get('c2'), null, 'no appearance → no look');
   assert.equal((await loadArenaLooks(async () => { throw new Error('must not query'); }, [], () => undefined)).size, 0);
 

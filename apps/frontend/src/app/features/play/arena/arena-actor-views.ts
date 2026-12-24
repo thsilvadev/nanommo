@@ -9,6 +9,7 @@ import { defaultAppearance, type TownRosterEntry } from '@nanommo/shared';
 import type { AnimationState } from '../../../shared/character-animation/animation-state';
 import { animationStateToMonster } from '../../../shared/monster-viewer/monster-animation-state';
 import { MonsterModel, loadMonsterManifest, monsterManifestKey, type MonsterManifestEntry } from '../../../shared/monster-viewer/monster-model';
+import { showSouls } from '../../../shared/character-viewer/soul-skulls';
 import { TownCharacter, type TownCharacterFactory } from '../town-scene/town-character';
 import type { ArenaFlash } from '../../../shared/battle-feedback-style';
 import type { ArenaActorFrame, ArenaFeedback } from './arena-actions';
@@ -172,6 +173,10 @@ export class ArenaActorView {
   private ice: THREE.Group | null = null;
   private block: THREE.Group | null = null;
   private beam: THREE.Group | null = null;
+  private souls: THREE.Mesh | null = null;
+  /** As the battle last told; between battles, as the look does once it changes. */
+  private soulCount = 0;
+  private lookSouls = 0;
   private readonly owned: Array<{ dispose(): void }> = [];
   /** Materials this view cloned for itself (flash and fade never touch shared materials). */
   private readonly tinter = new ArenaTint();
@@ -184,6 +189,7 @@ export class ArenaActorView {
   constructor(readonly visual: ArenaActorVisual, private readonly factory: TownCharacterFactory, manifest: Promise<Record<string, MonsterManifestEntry>> = loadMonsterManifest()) {
     this.object3d.name = `arena:${visual.id}`;
     this.lookKey = JSON.stringify(visual.look);
+    this.soulCount = this.lookSouls = visual.look?.souls ?? 0;
     const loads = visual.kind === 'character' ? !!visual.look : !!visual.monsterId;
     this.posable = loads ? new EmptyPosable() : new PlaceholderPosable(visual.team === 'a' ? '#8fa6c8' : '#9a8f86');
     this.object3d.add(this.posable.object3d);
@@ -209,6 +215,7 @@ export class ArenaActorView {
     if (key === this.lookKey) return;
     this.lookKey = key;
     if (!look) return;
+    if ((look.souls ?? 0) !== this.lookSouls) this.soulCount = this.lookSouls = look.souls ?? 0;
     const entry = rosterEntry(this.visual.id, this.visual.name, look);
     if (this.posable instanceof CharacterModel) this.posable.setEntry(entry);
     else this.swap(new CharacterModel(this.factory, entry));
@@ -250,6 +257,9 @@ export class ArenaActorView {
     this.updateIce(block ? 0 : frame.effects?.find((e) => statusVfx(e.id)?.body === 'ice')?.stacks ?? 0, this.posable.height());
     this.updateBlock(block ? nowMs - block.sinceMs : null, this.posable.height());
     this.updateBeam(frame.teleport ?? null, nowMs);
+    // Walkers, and a battle that has told nothing yet, carry no statuses: the souls stay as they were.
+    if (frame.effects) this.soulCount = frame.effects.find((e) => statusVfx(e.id)?.body === 'souls')?.stacks ?? 0;
+    this.souls = showSouls(this.fx, this.souls, this.soulCount);
 
     // Hit flash: the newest flash on this actor, fading over FLASH_MS.
     const hit = feedback.filter((f) => f.targetId === this.visual.id && f.flash && nowMs - f.atMs < FLASH_MS).pop();
@@ -362,6 +372,9 @@ export class ArenaActorView {
       mesh.rotation.y = (nowMs / 900) * (i % 2 ? -1 : 1);
     });
   }
+
+  /** Skulls circling it (tests). */
+  soulsShown(): number { return this.souls?.userData['souls'] ?? 0; }
 
   /** Teleport light column shown (tests). */
   beamVisible(): boolean { return !!this.beam?.visible; }

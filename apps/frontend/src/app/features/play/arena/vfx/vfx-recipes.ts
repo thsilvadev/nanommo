@@ -10,7 +10,7 @@
 
 /** Colour = element of the skill. The last ones are for what is not elemental. */
 export type VfxColor = 'fire' | 'holy' | 'water' | 'earth' | 'wind' | 'shadow' | 'steel'
-  | 'poison' | 'nature' | 'hp' | 'sp' | 'blood' | 'web' | 'smoke' | 'crit' | 'rage' | 'moon' | 'bomb';
+  | 'poison' | 'nature' | 'hp' | 'sp' | 'blood' | 'web' | 'smoke' | 'crit' | 'rage' | 'moon' | 'bomb' | 'soul';
 /** [light, main, dark] */
 export const VFX_PALETTE: Record<VfxColor, readonly [string, string, string]> = {
   fire: ['#ffe27a', '#ff8a1f', '#c9320c'], holy: ['#fffbe0', '#ffd84d', '#d9920f'], water: ['#f0fcff', '#7fd6ff', '#2f7fd0'],
@@ -18,7 +18,7 @@ export const VFX_PALETTE: Record<VfxColor, readonly [string, string, string]> = 
   steel: ['#ffffff', '#dfe8f2', '#8e9bab'], poison: ['#d6ff8a', '#6fd13a', '#2d7a1c'], nature: ['#e4ffb0', '#5fc94f', '#2b7a34'],
   hp: ['#ffd0d0', '#ff4d5a', '#b3162c'], sp: ['#d3ecff', '#4da3ff', '#1c55c9'], blood: ['#e0303a', '#a80f1c', '#5c0610'],
   web: ['#ffffff', '#e9e6da', '#b8b3a0'], smoke: ['#e6e2da', '#b3ada3', '#7a746b'], crit: ['#fffbd0', '#ffe23d', '#f0a010'],
-  rage: ['#ffffff', '#ffffff', '#d8d8d8'], moon: ['#ffffff', '#c9d4ff', '#7f8fe0'],
+  soul: ['#d8ffc4', '#5cf07a', '#0f7a3c'], rage: ['#ffffff', '#ffffff', '#d8d8d8'], moon: ['#ffffff', '#c9d4ff', '#7f8fe0'],
   /** The tournament's bombs: [red light, red, the dark iron of the ball]. */
   bomb: ['#ffd0c4', '#ff2a1a', '#4a4250'],
 };
@@ -138,7 +138,7 @@ export interface StatusVfx {
   /** When it ends on its own or is used up. */
   end?: readonly VfxPiece[];
   /** Drawn by the actor view instead of as particles. */
-  body?: 'stun' | 'ice' | 'block' | 'pulse' | 'veil';
+  body?: 'stun' | 'ice' | 'block' | 'pulse' | 'veil' | 'souls';
 }
 
 export const VFX_TRAVEL_MS = 450;
@@ -290,8 +290,11 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     color: 'shadow', cast: [{ kind: 'gather', tile: 'glow', size: 0.9 }, { kind: 'ring', from: 1.6, to: 0.3, flat: true, at: 'feet', repeat: 2 }],
     impact: [{ kind: 'flash', size: 1.8, ms: 260 }, { kind: 'ring', from: 0.4, to: 5, flat: true, at: 'feet', ms: 800 }, { kind: 'burst', tile: 'flame', n: 9, size: 0.45, spread: 1, rise: 0.9, ms: 600 }, { kind: 'burst', tile: 'puff', n: 9, size: 0.6, spread: 1.3, rise: 0.4, ms: 700 }],
   },
-  // Placeholder until its task of the Rod plan gives it its effect.
-  necromastery: { color: 'shadow', impact: [{ kind: 'rise', tile: 'wisp', n: 5, size: 0.4, ms: 800 }, { kind: 'flash', size: 1.3, ms: 260 }], noTravel: 'the soul leaves the body where it fell' },
+  // The soul rises from the body that fell and goes to its keeper, whom it circles from then on (the status).
+  necromastery: {
+    color: 'soul', impact: [{ kind: 'flash', size: 1.3, ms: 260 }, { kind: 'rise', tile: 'wisp', n: 6, size: 0.4, ms: 800 }, { kind: 'burst', tile: 'flame', n: 6, size: 0.4, spread: 0.6, rise: 0.8, ms: 600 }],
+    travel: { tile: 'wisp', size: 0.8, path: 'arc', ms: 500, returns: true },
+  },
   // Placeholder until its task of the Rod plan gives it its effect.
   necromancer: { color: 'shadow', cast: [{ kind: 'gather', tile: 'rune', size: 0.9 }, { kind: 'orbit', tile: 'wisp', n: 2, size: 0.4 }], impact: [{ kind: 'ring', from: 0.3, to: 2, flat: true, at: 'feet', ms: 700 }, { kind: 'spiral', tile: 'wisp', n: 8, size: 0.35, ms: 900 }] },
   // Shield
@@ -464,6 +467,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   blind: { color: 'earth', group: 'control', aura: [{ kind: 'orbit', tile: 'puff', n: 3, size: 0.3, height: 'head' }] },
   // Dark flames around whoever carries it: free, so that no other aura hides who is behind the foes' lost defense.
   madness: { color: 'shadow', group: 'free', aura: [{ kind: 'ground', tile: 'puff', n: 5, size: 0.7 }, { kind: 'rise', tile: 'flame', n: 9, size: 0.46 }], end: [{ kind: 'ring', from: 1.8, to: 0.3, flat: true, at: 'feet', ms: 400 }, { kind: 'burst', tile: 'puff', n: 7, size: 0.5, spread: 0.9, rise: 0.6, ms: 500 }] },
+  // One skull per soul, drawn around the body by the actor view; free, so that no aura hides how many there are.
+  necromastering: { color: 'soul', group: 'free', body: 'souls', end: [{ kind: 'burst', tile: 'wisp', n: 5, size: 0.4, spread: 0.7, rise: 1, ms: 600 }, { kind: 'burst', tile: 'puff', n: 5, size: 0.4, spread: 0.6, rise: 0.4, ms: 500, color: 'smoke' }] },
   antidote_ward: { color: 'nature', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 2, size: 0.24 }] },
 };
 

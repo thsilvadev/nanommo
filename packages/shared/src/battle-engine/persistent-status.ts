@@ -76,6 +76,12 @@ export function statusEffectsForBattle(source: unknown, battleStartsAtMs: number
   });
 }
 
+/** What a Character that fell in battle keeps: everything but what ends at the fall (`endsOnKo` in the catalogue). */
+export function statusEffectsAfterKo(source: unknown, definitions: ReadonlyArray<{ id: string; endsOnKo?: boolean }>): any[] {
+  const gone = new Set(definitions.filter((definition) => definition.endsOnKo === true).map((definition) => definition.id));
+  return (Array.isArray(source) ? source : []).filter((status: any) => !gone.has(String(status?.type ?? status?.id ?? '')));
+}
+
 export function persistStatusEffectsAtCheckpoint(
   source: unknown,
   checkpointTick: number,

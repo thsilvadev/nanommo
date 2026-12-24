@@ -35,6 +35,12 @@ describe('Comparative skill tooltip',()=>{
     expect(el.querySelector('.metric-cast')!.parentElement!.textContent).toContain('3 s / 1 s');
     expect(Array.from(el.querySelectorAll('footer div')).map(d=>d.textContent)).toEqual(['Requires Light Wisp · Rank 3','Requires Light of Heaven · Rank 5']);
   });
+  it('Necromastery tells how many souls each rank holds and what each one gives',()=>{
+    const f=render(1);
+    f.componentInstance.skill={id:'necromastery',name:'Necromastery',kind:'active',maxRank:2,target:'foe',spCost:0,effect:{type:'capture_soul',matkBonus:5,mdefPercentBonus:5}};f.detectChanges();
+    const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
+    expect(rows).toEqual(['Souls held1 / 2','Magic Attack from each soul+5','Magic Defense from each soul+5']);
+  });
   it('distinguishes pending allocation from committed rank',()=>{
     expect(render(2,true).nativeElement.querySelector('.skill-card-pending')).not.toBeNull();
   });

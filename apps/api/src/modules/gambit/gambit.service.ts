@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { essenceSkillDefinition, normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineTargetSide, reviveSkillError, skillFitsScopes, type GambitItemTarget } from '@nanommo/shared';
+import { essenceSkillDefinition, normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, koSkillError, lineTargetSide, skillFitsScopes, type GambitItemTarget } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -265,8 +265,8 @@ export class GambitService {
       const target = skill?.target;
       // 'any' (Light of Heaven): the condition scope picks self, an ally or a foe.
       if (!skillFitsScopes(target, scopes)) errors.push({ path: `${path}.action`, message: `Skill target ${target} is incompatible with condition target ${scopes.join('/')}` });
-      const reviveProblem = reviveSkillError(conditions, skill);
-      if (reviveProblem) errors.push({ path: `${path}.action`, message: reviveProblem });
+      const koProblem = koSkillError(conditions, skill);
+      if (koProblem) errors.push({ path: `${path}.action`, message: koProblem });
     }
 
     // --- action: must exist, and its skill/item refs must be real
