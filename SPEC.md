@@ -771,6 +771,10 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 - **A channel is one action, like an attack or a cast:** while it lasts no Gambit line is read, not even a potion line above it. Stun, Silence, a push or a pull, and death end it; the SP is not returned.
 - Cast times are before CTR. The numbers live in `skill_trees.json`; this table follows it.
 
+### 9.0.1 Others (2026-12-24)
+
+A ninth entry in the weapon list, "Others", shows the active and passive skills given by worn essences: level, the numbers of that level, and the essence and piece they come from. It has no points. A granted active is an ordinary `use_skill` line in the Gambit; a line whose essence is no longer worn stays in the page and is skipped. Essences that only give stats are read in the piece's tooltip.
+
 ### 9.1 Mastery tree interaction and live progress
 
 The Mastery workspace shows one selected category at a time, with its skill tree on the left and all eight Mastery categories on the right. Each skill node is a 64×64 icon only (no label text inside a rectangular card). Each skill stays one row below its prerequisite (`treeLayout`). Locked, available-to-learn, learned, and max-rank states must be distinguishable without making the node into a text card.
@@ -818,6 +822,16 @@ Every equipment item **template** in `items.json` defines:
 **Requirements (2026-12-23).** `levelReq` by tier: T1 1, T2 18, T3 35, T4 50. Heavy gear also asks for STR (`strReq`): armor and shield 9 / 30 / 60 / 90, physical helmet and cape 7 / 14 / 26 / 38. Only the character's base STR counts, never the bonus of gear or buffs. `unmetEquipmentRequirement` (`packages/shared/src/equipment/requirements.ts`) is the one rule for equipping alone, in a party and in the tournament; gear already worn stays on. The Oracle respec moves the heavy pieces it would leave without STR to the bag; without room for all of them nothing happens and no Soul Tokens are charged.
 
 Equipment tooltips show the actual stats granted by the item instance (fixed stats plus its rolled Attribute, when present). Roll-generation metadata, vendor/economic fields and stack metadata are not presented as granted stats.
+
+### 10.3.1 Essences (2026-12-24)
+
+Each of the 29 monsters found on maps can drop its essence (0.05% per kill, announced in the world chat). Steal never takes one.
+
+- **Fits:** the slot the essence names (weapon, shield, rune, helmet, armor or shoes), on T2 gear or better. Capes and accessories never take one. One per piece; a two-handed weapon holds two different ones.
+- **Using it:** double click or "Use essence", then a piece that is in the bag and not worn. A piece taken by a listing, a mail or a queued action is refused. During a fight the request waits for the fight to end. The essence is bound: only Dona Zefa separates them (§12.1.5).
+- **What it gives:** stats, a passive skill or an active skill, always something that monster has. Skill levels are in `skill_trees.json` (`essence_*`), the item's own level in `items.json` (`essence.skill`). The same skill learned through Mastery and given by an essence uses the higher level; two equal essences do not add up.
+- **Following the piece:** `instanceData.essences` survives refining, the warehouse, mail, the Market and the tournament. A piece that breaks in refining takes its essence with it.
+- **Glow:** a pulsing outline in the tier colour around the piece (portrait, town, arena, tournament) and around its icon. Refining still glows inside the piece. In town, at most the 15 nearest characters show it.
 
 ### 10.4 Item categories
 
@@ -994,6 +1008,10 @@ Not-hungry branch: "I'm fine, prayer. Came to get blessed for battle." → "The 
 ### 12.1.4 Cecilia
 
 `cecilia` offers the independent non-repeatable `cecilia_lucky_ring` quest from `quests.json`. The NPC action is `What can you do?`; selecting it opens the requirements dialogue directly, with `I’ll take the job.` as the acceptance button. The redundant opening offer step and quest-title action label are not used. The quest requires 20 `part_slime_common` and 20 `part_fieldbat_common`, then explicitly turns in to Cecilia for one `equip_accessory_sor_t1` (Worn Lucky Ring). The quest title is visible only in the Character → Quests menu. The ring has no normal `dropPool`; its new quest reward instance is blocked from Market listings through per-instance `instanceData.questReward` provenance, while legacy copies without that metadata remain tradable.
+
+### 12.1.5 Dona Zefa (2026-12-24)
+
+`dona_zefa`, the healer of Kwaiouá Taba, separates an essence from its piece. The player picks what survives: the gear (refinement intact, socket free, the essence destroyed; with two, the player names the one that goes) or the essence (back to the bag, both of them if there were two, and the gear destroyed). Price by tier: T2 40,000g, T3 100,000g, T4 200,000g. The piece must be in the bag, and the request carries it as shown: if it changed since, nothing is spent.
 
 ### 12.2 Warehouse
 

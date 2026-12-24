@@ -1,3 +1,28 @@
+### Essências: 29 itens raros, Dona Zefa, "Others" e o brilho — 2026-12-24
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-essencias-design.md`; plano `docs/superpowers/plans/2026-12-23-essencias.md`. **Nada foi enviado (sem push, merge nem deploy); não existe migration nova e nenhuma rodou.**
+
+- **Item:** 0,05% por monstro morto, com aviso no chat do mundo. T2 a T4; um encaixe, dois na arma de duas mãos. Mora em `instanceData.essences` da peça e vai com ela para refino, armazém, correio, Market e torneio.
+- **Usar:** clique duplo ou "Usar essência" abre a lista de peças da mochila; no meio de uma luta, o pedido espera a luta acabar.
+- **Dona Zefa** (Kwaiouá Taba) separa: 40 mil (T2), 100 mil (T3), 200 mil (T4). Você perde a essência ou a peça.
+- **Passivas** entram na luta como dados congelados (`snapshot.essence`); **ativas** viram linha de Gambit; as duas aparecem em "Others" / "Outras".
+- **Brilho:** aura da cor do tier em volta da peça (retrato, cidade, arena, torneio) e ícone com brilho e faíscas. Na cidade, só as 15 pessoas mais próximas, você sempre incluído.
+
+**Limites de balanceamento que NÃO fecharam (esperam decisão do usuário; o catálogo está com os números da spec).** `node scripts/measure-essences.js`:
+
+| Nível 45, Kwaiouá 7, melhor conjunto | Dagger | Bow | Greatsword | Sword | Rod | Staff |
+|---|---|---|---|---|---|---|
+| XP/h com as 5 | +40% | +68% | +67% | +51% | +74% | +2% |
+| Limite do plano | 15 a 30 | 15 a 30 | 15 a 30 | 15 a 30 | até 45 | 5 ou mais |
+| Sem a Opening Spear | +7% | +24% | +15% | +14% | | |
+| Duelo contra a mesma build sem essências (limite 80%) | 94% | 99% | 100% | 97% | 82% | 94% |
+
+- Baixar só a Opening Spear não resolve: sem ela, o duelo ainda dá de 80 a 97% nas armas físicas. No Rod, quase tudo vem do Ice Bolt da Wraith.
+- Passagens no nível 18, T2, conjunto completo: Sword, Greatsword e Staff continuam barrados; Dagger, Bow e Rod gastam menos de 20% a mais de poção em pelo menos uma das duas (sem essência nenhuma os três já ficavam abaixo de 20%).
+- Lifesteal poupa de 6 a 12 poções por hora e não muda a XP; de 4 a 19% da cura vem do dano que sobra no último golpe. O Greater Poison do jogador é de 5 a 13% do dano dele.
+
+**Validação:** 308 arquivos de teste e validadores, um a um: nenhuma falha fora da baseline da fila. Karma de play, shared e core comparado com a base da branch: nenhuma falha nova. Build de produção e carga dos catálogos passaram. Jogado numa cópia isolada, com banco descartável: usar (pedido duplicado gasta uma só), vestir, "Outras", skill concedida no Gambit e na luta, refino, correio, Market e as duas escolhas da Dona Zefa. Na jogada apareceu, e foi corrigido, o brilho deslocado nas peças vestidas.
+
 ### Maestria 20, Dagger e Staff: fechamento — 2026-12-24
 
 Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-maestria-dagger-staff-design.md`; plano `docs/superpowers/plans/2026-12-23-maestria-dagger-staff.md`. **Nada foi enviado (sem push, merge nem deploy) e nenhuma migration rodou.** A curva nova de maestria não pode ir ao ar antes da migration do plano 6.
