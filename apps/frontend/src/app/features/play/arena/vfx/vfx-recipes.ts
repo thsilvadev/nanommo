@@ -493,7 +493,7 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   war_cry_def: { color: 'holy', group: 'free', aura: [{ kind: 'icon', tile: 'shield' }] },
   magic_barrier: { color: 'sp', group: 'buff', aura: [{ kind: 'shell', alpha: 0.3 }], end: [{ kind: 'burst', tile: 'bubble', n: 10, size: 0.3, spread: 1.2, ms: 400 }, { kind: 'ring', from: 1.1, to: 1.9, ms: 300 }] },
   rage: { color: 'rage', group: 'free', body: 'pulse', aura: [{ kind: 'rise', tile: 'puff', n: 3, size: 0.34, at: 'head' }] },
-  concentrated: { color: 'wind', group: 'buff', aura: [{ kind: 'rise', tile: 'spark', n: 4, size: 0.18 }] },
+  concentrated: { color: 'wind', group: 'buff', aura: [{ kind: 'orbit', tile: 'spark', n: 3, size: 0.42 }, { kind: 'rise', tile: 'spark', n: 4, size: 0.28 }] },
   prowess: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 1, size: 0.34, perStack: true }] },
   magic_prowess: { color: 'holy', group: 'buff', aura: [{ kind: 'orbit', tile: 'wisp', n: 1, size: 0.36, perStack: true }] },
   physical_reflection: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'plate', n: 4, size: 0.5 }] },
