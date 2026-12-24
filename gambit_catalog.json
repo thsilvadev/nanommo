@@ -2,10 +2,10 @@
   "meta": {
     "pagesPerCharacter": 3,
     "maxGambitsPerPage": 20,
-    "maxConditionsPerLine": 1,
+    "maxConditionsPerLine": 2,
     "onlyOneActivePageAtATime": true,
     "pageSwitchAllowedOnlyOutOfBattle": true,
-    "executionRule": "Each tick, evaluate enabled lines top to bottom. The first line whose single scoped condition is true and whose action is currently legal performs its action and ends the tick. If a matching action is illegal, continue to the next line.",
+    "executionRule": "Each tick, evaluate enabled lines top to bottom. The first line whose conditions (1 or 2, joined by AND) are true and whose action is currently legal performs its action and ends the tick. If a matching action is illegal, continue to the next line.",
     "botFallbackPage": "If the active page produces no legal action on a tick (all conditions false or all matching actions illegal), the character does nothing that tick (idles) and simply re-evaluates on the next tick.",
     "uiRule": "Any gambit line referencing a skill not unlocked/equipped, or an item with 0 stock, must render greyed-out in the editor with a tooltip explaining why it cannot fire."
   },
@@ -150,6 +150,27 @@
       ]
     },
     {
+      "id": "self_cannot_attack",
+      "label": "Self: cannot attack",
+      "scope": "Self",
+      "category": "self",
+      "params": []
+    },
+    {
+      "id": "self_surrounded",
+      "label": "Self: foes next to me, at least",
+      "scope": "Self",
+      "category": "self",
+      "params": [
+        {
+          "name": "value",
+          "type": "number",
+          "min": 2,
+          "integer": true
+        }
+      ]
+    },
+    {
       "id": "ally_has_status",
       "label": "Ally: Status = …",
       "scope": "Ally",
@@ -289,6 +310,13 @@
       ]
     },
     {
+      "id": "foe_casting",
+      "label": "Foe: is casting",
+      "scope": "Foe",
+      "category": "foe",
+      "params": []
+    },
+    {
       "id": "foe_has_status",
       "label": "Foe: Status = …",
       "scope": "Foe",
@@ -325,6 +353,13 @@
             "antidote_ward",
             "ko"
           ]
+        },
+        {
+          "name": "stacks",
+          "type": "number",
+          "min": 1,
+          "integer": true,
+          "optional": true
         }
       ]
     },

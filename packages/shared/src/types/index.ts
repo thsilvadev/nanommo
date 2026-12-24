@@ -75,7 +75,8 @@ export interface GambitLine {
   /** Stable line id; the V2 engine logs it as `gambitLineId` on the events this line chose. */
   id?: string;
   priority: number;
-  conditions: [GambitCondition];
+  /** Joined by AND. */
+  conditions: [GambitCondition] | [GambitCondition, GambitCondition];
   action: GambitAction;
 }
 

@@ -26,6 +26,7 @@ export function gambitConditionTemplate(def: { id: string; label?: string; scope
   const ko = params?.status === 'ko';
   if (def.id.endsWith('_has_status')) return `When ${scope} ${ko ? 'is KO' : 'has {value}'}`;
   if (def.id.endsWith('_missing_status')) return `When ${scope} ${ko ? 'is not KO' : 'does not have {value}'}`;
+  if (def.id === 'self_surrounded') return 'When {value} or more foes are next to [Self]';
   if (def.id === 'foe_in_range') return 'When [Foe] is at range {value}';
   if (def.id === 'foe_element_weak') return 'When [Foe] {value}-weak';
   // Conditions without parameters: the catalogue label without its "Scope: " prefix.
@@ -52,14 +53,16 @@ export function gambitLineSentence(line: GambitLine, ctx: GambitSentenceContext)
   } else {
     conditions.forEach((cond, i) => {
       if (i > 0) plain(' ' + t('and') + ' ');
+      // The second condition goes on in lower case: "… and when …".
+      const joined = (sentence: string) => i > 0 ? sentence.charAt(0).toLowerCase() + sentence.slice(1) : sentence;
       const def = ctx.conditions.find(c => c.id === cond.id);
       // Legacy/unknown condition (upon_death, ...): no scope word.
-      if (!def) return fill(t('When [Special condition]'), {}, 'foe');
+      if (!def) return fill(joined(t('When [Special condition]')), {}, 'foe');
       const p = cond.params ?? cond;
       const value = def.id === 'foe_element_weak' ? t(String(p.element ?? ''))
-        : /_status$/.test(def.id) ? ctx.statusName?.(String(p.status)) ?? String(p.status)
+        : /_status$/.test(def.id) ? (Number(p.stacks) > 1 ? p.stacks + ' ' : '') + (ctx.statusName?.(String(p.status)) ?? String(p.status))
         : `${p.value ?? 0}${p.unit === 'percent' ? '%' : ''}`;
-      fill(t(gambitConditionTemplate(def, p)), { value }, gambitToneOfScope(def.scope));
+      fill(joined(t(gambitConditionTemplate(def, p))), { value }, gambitToneOfScope(def.scope));
     });
     plain(', ');
   }

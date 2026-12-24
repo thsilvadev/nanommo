@@ -2,7 +2,7 @@
  * Who a gambit `use_item` line uses its item on. Shared by the engine, the
  * server-side gambit validator and the gambit editor.
  *
- * The condition picks the subject (each line has exactly one condition):
+ * The conditions (one, or two joined by AND) pick the subject:
  *   Self:  → Use item (Self)
  *   Ally:  → Use item (Ally) on the ally that met the condition, or Use item (Self)
  *   Foe:   → Use item (Foe) on the foe that met the condition, or Use item (Self)
@@ -57,6 +57,25 @@ export function itemTargetError(
   if (target === 'ally' && isKoCondition(condition, 'ally') && !(effectType && REVIVE_ALLY.has(effectType))) return 'Only a revive item can be used on a KO ally';
   if (target === 'foe' && (item?.type === 'food' || effectType === 'food_buff')) return 'Food cannot be used on a foe';
   return null;
+}
+
+type ScopedCondition = Parameters<typeof itemTargetError>[1];
+
+/** The side a line is about: its first Ally or Foe condition, else Self. */
+export const lineScopeOf = (conditions: ReadonlyArray<{ id?: string } | null | undefined>): GambitItemTarget =>
+  conditions.map((condition) => conditionScopeOf(condition?.id)).find((scope) => scope !== 'self') ?? 'self';
+
+/** Conditions that order the candidates instead of filtering them; a line takes only one. */
+export const isSelectorCondition = (conditionId: string | null | undefined): boolean => /_(lowest|highest|nearest|furthest)/.test(String(conditionId ?? ''));
+
+/** `itemTargetError` for a whole line: a KO condition rules, else the condition on the item's side. */
+export function itemTargetErrorFor(target: GambitItemTarget, conditions: ReadonlyArray<ScopedCondition>, item: Parameters<typeof itemTargetError>[2]): string | null {
+  const governing = conditions.find((c) => isKoCondition(c, 'self'))
+    ?? (target === 'foe' ? undefined : conditions.find((c) => isKoCondition(c, 'ally')))
+    ?? conditions.find((c) => conditionScopeOf(c?.id) === target)
+    ?? conditions.find((c) => conditionScopeOf(c?.id) !== 'self')
+    ?? conditions[0];
+  return itemTargetError(target, governing, item);
 }
 
 const label = (t: GambitItemTarget) => (t === 'self' ? 'Self' : t === 'ally' ? 'Ally' : 'Foe');

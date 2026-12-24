@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, itemTargetError, legacyItemTarget, type GambitItemTarget } from '@nanommo/shared';
+import { normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, type GambitItemTarget } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,8 +12,8 @@ import { ensureLineIds } from './gambit-line-ids';
 
 /** SPEC §8.4: at most 20 gambit lines per page. */
 const MAX_LINES_PER_PAGE = 20;
-/** SPEC §8.4: exactly 1 condition per line. */
-const MIN_CONDITIONS_PER_LINE = 1;
+/** A line takes 1 or 2 conditions, joined by AND. */
+const MAX_CONDITIONS_PER_LINE = 2;
 
 export interface GambitValidationError {
   /** Dotted path into the request body, e.g. `lines[2].conditions[0].id`. */
@@ -125,8 +125,8 @@ export class GambitService {
 
       if (spec.type === 'number') {
         const numericValue = Number(value);
-        if (!Number.isFinite(numericValue) || (spec.min !== undefined && numericValue < Number(spec.min)) || (spec.max !== undefined && numericValue > Number(spec.max))) {
-          errors.push({ path: `${path}.${spec.name}`, message: `${kind} "${id}" param "${spec.name}" must be a valid number${spec.min !== undefined ? ` >= ${spec.min}` : ''}${spec.max !== undefined ? ` and <= ${spec.max}` : ''}` });
+        if (!Number.isFinite(numericValue) || (spec.integer && !Number.isInteger(numericValue)) || (spec.min !== undefined && numericValue < Number(spec.min)) || (spec.max !== undefined && numericValue > Number(spec.max))) {
+          errors.push({ path: `${path}.${spec.name}`, message: `${kind} "${id}" param "${spec.name}" must be a valid ${spec.integer ? 'whole number' : 'number'}${spec.min !== undefined ? ` >= ${spec.min}` : ''}${spec.max !== undefined ? ` and <= ${spec.max}` : ''}` });
         }
         if (spec.name === 'value' && params.unit === 'percent' && numericValue > 100) {
           errors.push({ path: `${path}.${spec.name}`, message: 'percentage values must not exceed 100' });
@@ -191,35 +191,41 @@ export class GambitService {
       }
     }
 
-    // --- exactly one condition per line; combinators are no longer part of the contract
-    const conditions = line.conditions;
-    if (!Array.isArray(conditions) || conditions.length !== 1) {
-      errors.push({
-        path: `${path}.conditions`,
-        message: `a gambit line must have exactly 1 condition (got ${Array.isArray(conditions) ? conditions.length : 'non-array'})`,
-      });
+    // --- one or two conditions joined by AND; there are no other combinators
+    const conditions: any[] = Array.isArray(line.conditions) ? line.conditions : [];
+    if (conditions.length < 1) {
+      errors.push({ path: `${path}.conditions`, message: 'a gambit line must have at least 1 condition' });
+    } else if (conditions.length > MAX_CONDITIONS_PER_LINE) {
+      errors.push({ path: `${path}.conditions`, message: 'A line takes at most 2 conditions.' });
     } else {
-      this.validateNode(conditions[0], 'condition', `${path}.conditions[0]`, errors);
+      conditions.forEach((condition, i) => this.validateNode(condition, 'condition', `${path}.conditions[${i}]`, errors));
     }
 
     if (line.combinator !== undefined && line.combinator !== null) {
       errors.push({
         path: `${path}.combinator`,
-        message: 'combinator is no longer supported; each gambit line has exactly 1 condition',
+        message: 'combinator is no longer supported; conditions are always joined by AND',
       });
     }
 
-    const condition = Array.isArray(conditions) ? conditions[0] : null;
-    const conditionParams = GambitService.readParams(condition);
-    const isSelfKo = condition?.id === 'self_has_status' && String(conditionParams.status ?? '').toLowerCase() === 'ko';
+    const ids = conditions.map((condition) => String(condition?.id ?? ''));
+    if (ids.filter(isSelectorCondition).length > 1) {
+      errors.push({ path: `${path}.conditions`, message: 'A line takes only one lowest, highest, nearest or furthest condition.' });
+    }
+    if (ids.includes('self_cannot_attack') && line.action?.id === 'attack') {
+      errors.push({ path: `${path}.action`, message: 'An attack line cannot use Self: cannot attack.' });
+    }
+
+    const isSelfKo = conditions.some((condition) => condition?.id === 'self_has_status' && String(GambitService.readParams(condition).status ?? '').toLowerCase() === 'ko');
     if (isSelfKo) {
+      if (conditions.length > 1) errors.push({ path: `${path}.conditions`, message: 'Self: Status = KO takes no second condition.' });
       const actionParams = GambitService.readParams(line.action);
       if (line.action?.id !== 'use_item' || actionParams.itemId !== 'fairy_in_a_bottle') {
         errors.push({ path: `${path}.action`, message: 'Self: Status = KO can only use Fairy in a Bottle' });
       }
     }
 
-    // use_item: Use item (Self/Ally/Foe) must fit the condition scope, and revive items their KO line.
+    // use_item: Use item (Self/Ally/Foe) must fit a condition scope, and revive items their KO line.
     if (line.action?.id === 'use_item') {
       const actionParams = GambitService.readParams(line.action);
       const rawTarget = actionParams.target;
@@ -227,8 +233,8 @@ export class GambitService {
         errors.push({ path: `${path}.action.target`, message: `use_item target must be one of ${GAMBIT_ITEM_TARGETS.join(', ')}` });
       } else {
         const item = actionParams.itemId ? this.dataService.getItemById(String(actionParams.itemId)) : null;
-        const target = (rawTarget as GambitItemTarget | undefined) ?? legacyItemTarget([String(condition?.id ?? '')], item?.effect?.type);
-        const problem = itemTargetError(target, condition, item);
+        const target = (rawTarget as GambitItemTarget | undefined) ?? legacyItemTarget(ids, item?.effect?.type);
+        const problem = itemTargetErrorFor(target, conditions, item);
         if (problem && !(isSelfKo && problem.startsWith('Self: Status = KO'))) errors.push({ path: `${path}.action`, message: problem });
       }
     }
@@ -237,10 +243,10 @@ export class GambitService {
       const skillId = GambitService.readParams(line.action).skillId;
       const trees = this.dataService.getSkillTrees()?.trees ?? {};
       const skill: any = Object.values(trees).flat().find((entry: any) => entry.id === skillId);
-      const scope = String(condition?.id ?? '').startsWith('foe_') ? 'foe' : String(condition?.id ?? '').startsWith('ally_') ? 'ally' : 'self';
+      const scopes = [...new Set(ids.map(conditionScopeOf))];
       const target = skill?.target;
       // 'any' (Light of Heaven): the condition scope picks self, an ally or a foe.
-      if (target && target !== 'any' && target !== scope) errors.push({ path: `${path}.action`, message: `Skill target ${target} is incompatible with condition target ${scope}` });
+      if (target && target !== 'any' && !scopes.includes(target)) errors.push({ path: `${path}.action`, message: `Skill target ${target} is incompatible with condition target ${scopes.join('/')}` });
     }
 
     // --- action: must exist, and its skill/item refs must be real
@@ -364,7 +370,7 @@ export class GambitService {
     return GambitService.translated(await this.gambitPageRepo.findOneBy({ id: pageId }));
   }
 
-  /** Persist the canonical one-condition line shape and discard legacy null combinators. */
+  /** Persist the canonical line shape and discard legacy null combinators. */
   canonicalizeLines(lines: any[]): any[] {
     const canonical = lines.map((line: any) => {
       const { combinator: _legacyCombinator, ...rest } = line;
@@ -375,7 +381,7 @@ export class GambitService {
         if (copy.params && ['light', 'ice', 'lightning'].includes(copy.params.element)) copy.params.element = normalizeElement(copy.params.element);
         return copy;
       };
-      return { ...rest, conditions: [normalizeNode(line.conditions[0])], action: normalizeNode(line.action) };
+      return { ...rest, conditions: line.conditions.map(normalizeNode), action: normalizeNode(line.action) };
     });
     return ensureLineIds(canonical).lines;
   }

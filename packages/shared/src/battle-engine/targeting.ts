@@ -2,7 +2,7 @@ import type { BattleActor, BattleActorState, BattleDefinitionsV2, GroupGambitAct
 import type { CombatantSnapshot, GambitGaugeType } from './index';
 import { activeGambitLines } from './active-gambits';
 import { GambitEvaluator } from './index';
-import { conditionScopeOf, itemTargetError, legacyItemTarget, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
+import { conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
 import { findGridPathToRange, gridDistance, gridDistanceField, gridKey } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
@@ -12,6 +12,8 @@ export function actorDistance(self:BattleActorState,target:BattleActorState,stat
   const path=findGridPathToRange(self.position,target.position,states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position),1);
   return path?.length??Infinity;
 }
+/** `foe_casting`: preparing a skill right now. */
+export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast;
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
 /** All conditions constrain one candidate; selector conditions order the surviving set. */
@@ -40,8 +42,8 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     const hasAllyCondition=conditions.some((condition:any)=>String(condition.id??'').startsWith('ally_'));
     // use_item: an explicit target (self/ally/foe) follows the shared rules; lines saved before it keep the legacy choice.
     const explicitItemTarget=action.id==='use_item'&&GAMBIT_ITEM_TARGETS.includes(params.target as GambitItemTarget)?params.target as GambitItemTarget:null;
-    if(action.id==='use_item'&&params.target!==undefined&&(!explicitItemTarget||itemTargetError(explicitItemTarget,conditions[0],item)))continue;
-    const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?conditionScopeOf(String(conditions[0]?.id??'')):skill?.target??(hasAllyCondition?'ally':'self');
+    if(action.id==='use_item'&&params.target!==undefined&&(!explicitItemTarget||itemTargetErrorFor(explicitItemTarget,conditions,item)))continue;
+    const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?lineScopeOf(conditions):skill?.target??(hasAllyCondition?'ally':'self');
     const revive=item?.effect?.type==='revive_ally'||item?.effect?.type==='revive_half'||item?.effect?.type==='revive_full_cleanse';
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>revive?s.hp<=0:s.hp>0);
     if(action.id==='use_item'&&revive&&self.hp<=0&&item?.effect?.type!=='revive_full_cleanse')continue;
@@ -51,8 +53,13 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     const matches=(condition:any,subject:BattleActorState):boolean=>{
       const id=String(condition.id??''); if(id==='upon_death')return self.hp<=0;
       // Nothing to attack with or at, whatever the reason; reach is not asked. An attack line cannot ask this of itself.
-      if(id==='cannot_attack')return gauge!=='attack'&&!selectGroupGambit(actor,self,states,'attack',definitions,()=>0,elementalRulesVersion);
-      if(/_(lowest|highest|nearest|furthest)/.test(id))return true;
+      if(id==='cannot_attack'||id==='self_cannot_attack')return gauge!=='attack'&&!selectGroupGambit(actor,self,states,'attack',definitions,()=>0,elementalRulesVersion);
+      if(isSelectorCondition(id))return true;
+      if(id==='foe_casting')return isCasting(subject);
+      if(id==='self_surrounded')return states.filter(s=>s.team!==self.team&&s.hp>0&&gridDistance(self.position,s.position)<=1).length>=Number(condition.params?.value??condition.value??2);
+      // "3 Freeze": a stacking status counted; without `stacks` the plain has-status check below answers.
+      const stacks=id==='foe_has_status'?Number(condition.params?.stacks??condition.stacks??1):1;
+      if(stacks>1){const wanted=String(condition.params?.status??condition.status??'').toLowerCase();return (subject.statusEffects??[]).reduce((n:number,s:any)=>n+(String(s.type??s.id??'').toLowerCase()===wanted?Number(s.stacks??1):0),0)>=stacks;}
       if(id==='foe_in_range')return Math.max(0,gridDistance(self.position,subject.position)-1)===Number(condition.params?.value??condition.value);
       if(id==='ally_targeted_by_foe')return states.some(s=>s.team!==self.team&&s.hp>0&&s.targetId===subject.id);
       if(id==='ally_targeted_by_ally')return states.some(s=>s.team===self.team&&s.id!==subject.id&&s.hp>0&&s.targetId===subject.id);
@@ -71,7 +78,8 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
       (!grouped.foe.length||(actionScope==='foe'?groupMatches(grouped.foe,candidate):foePool.some(subject=>groupMatches(grouped.foe,subject))))
     );
     if(!candidates.length)continue;
-    const selector=conditions.map((c:any)=>String(c.id??'')).find((s:string)=>/_(lowest|highest|nearest|furthest)/.test(s));
+    // With two conditions, a selector of another side ("ally with lowest DEF" AND a foe condition) does not reorder the targets.
+    const selector=conditions.map((c:any)=>String(c.id??'')).find((s:string)=>isSelectorCondition(s)&&(conditions.length<2||conditionScopeOf(s)===actionScope));
     const value=(s:BattleActorState):number=>{
       if(!selector)return candidateDistance(s);
       if(selector.endsWith('nearest')||selector.endsWith('furthest'))return candidateDistance(s);
@@ -81,7 +89,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     };
     const descending=selector?.includes('highest')||selector?.endsWith('furthest');
     candidates.sort((a,b)=>{const av=value(a),bv=value(b);const diff=av===bv?0:(av<bv?-1:1);return (descending?-diff:diff)||(a.id<b.id?-1:1);});
-    const randomKo=actionScope==='ally'&&conditions.some((c:any)=>String(c.id)==='ally_has_status'&&String(c.params?.status??c.status).toLowerCase()==='ko');
+    const randomKo=!selector&&actionScope==='ally'&&conditions.some((c:any)=>String(c.id)==='ally_has_status'&&String(c.params?.status??c.status).toLowerCase()==='ko');
     const target=randomKo?candidates[Math.floor(random()*candidates.length)]:candidates[0];
     return {action,line,target};
   }

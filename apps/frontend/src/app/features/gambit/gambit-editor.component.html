@@ -21,31 +21,35 @@
             [class.disabled]="line.enabled===false" [class.missing-equipment]="lineWarning(line)" [class.scope-self]="conditionScope(line)==='Self'" [class.scope-ally]="conditionScope(line)==='Ally'" [class.scope-foe]="conditionScope(line)==='Foe'">
             <div class="priority">{{i+1}}</div>
             <div class="line-main">
-                <div class="node-block condition-block"><select class="condition-select" [ngModel]="line.conditions[0].id"
-                        (ngModelChange)="changeCondition(line,0,$event)"><optgroup label="Self"><option *ngFor="let c of conditionsForScope('Self')" [value]="c.id">{{c.label}}</option></optgroup><optgroup label="Ally"><option *ngFor="let c of conditionsForScope('Ally')" [value]="c.id">{{c.label}}</option></optgroup><optgroup label="Foe"><option *ngFor="let c of conditionsForScope('Foe')" [value]="c.id">{{c.label}}</option></optgroup>
+                <div class="condition-column">
+                <div class="node-block condition-block" *ngFor="let cond of line.conditions; let ci=index; trackBy: conditionKey"><select class="condition-select" [ngModel]="cond.id"
+                        (ngModelChange)="changeCondition(line,ci,$event)"><optgroup label="Self"><option *ngFor="let c of conditionsForScope('Self',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup><optgroup label="Ally"><option *ngFor="let c of conditionsForScope('Ally',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup><optgroup label="Foe"><option *ngFor="let c of conditionsForScope('Foe',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup>
                     </select>
                     <div class="param-row"><ng-container
-                            *ngFor="let spec of paramSpecs(line.conditions[0],'condition',line)"><label><span [class.sr-only]="!showParamLabel(spec.name)">{{paramLabel(spec.name)}}</span><ng-container
+                            *ngFor="let spec of paramSpecs(cond,'condition',line)"><label><span [class.sr-only]="!showParamLabel(spec.name)">{{locale.t(paramLabel(spec.name))}}</span><ng-container
                                     [ngSwitch]="spec.type"><select *ngSwitchCase="'enum'"
-                                        [ngModel]="paramValue(line.conditions[0],spec.name)"
-                                        (ngModelChange)="setParam(line.conditions[0],spec.name,$event)">
-                                        <option *ngFor="let v of spec.values" [value]="v">{{paramOptionLabel(v)}}</option>
+                                        [ngModel]="paramValue(cond,spec.name)"
+                                        (ngModelChange)="setParam(cond,spec.name,$event)">
+                                        <option *ngFor="let v of specValues(spec,line,cond)" [value]="v">{{paramOptionLabel(v)}}</option>
                                     </select><select *ngSwitchCase="'itemRef'"
-                                        [ngModel]="paramValue(line.conditions[0],spec.name)"
-                                        (ngModelChange)="setParam(line.conditions[0],spec.name,$event)">
+                                        [ngModel]="paramValue(cond,spec.name)"
+                                        (ngModelChange)="setParam(cond,spec.name,$event)">
                                         <option value="">Select item...</option>
                                         <option *ngFor="let item of itemOptionsForLine(line)" [value]="item.id">{{item.name}}
                                         </option>
                                     </select><select *ngSwitchCase="'skillRef'"
-                                        [ngModel]="paramValue(line.conditions[0],spec.name)"
-                                        (ngModelChange)="setParam(line.conditions[0],spec.name,$event)">
+                                        [ngModel]="paramValue(cond,spec.name)"
+                                        (ngModelChange)="setParam(cond,spec.name,$event)">
                                         <option value="">Select skill...</option>
                                         <option *ngFor="let skill of skillOptions(line)" [value]="skill.id">{{skill.name}}
                                         </option>
-                                    </select><input *ngSwitchDefault [type]="spec.type==='number'?'number':'text'" [attr.min]="inputMin(spec)" [attr.max]="inputMax(spec,line.conditions[0])"
-                                        [ngModel]="paramValue(line.conditions[0],spec.name)"
-                                        (ngModelChange)="setParam(line.conditions[0],spec.name,valueForInput(spec,$event))"></ng-container></label></ng-container>
+                                    </select><input *ngSwitchDefault [type]="spec.type==='number'?'number':'text'" [attr.min]="inputMin(spec)" [attr.placeholder]="spec.name==='stacks'?'1':null" [attr.max]="inputMax(spec,cond)"
+                                        [ngModel]="paramValue(cond,spec.name)"
+                                        (ngModelChange)="setParam(cond,spec.name,valueForInput(spec,$event))"></ng-container></label></ng-container>
                     </div>
+                    <button type="button" class="remove-condition" *ngIf="ci>0" (click)="removeCondition(line,ci)" [attr.aria-label]="locale.t('Remove condition')" [attr.title]="locale.t('Remove condition')">×</button>
+                </div>
+                <button type="button" class="add-condition" *ngIf="line.conditions.length<2&&!isKoCondition(line)" (click)="addCondition(line)">{{locale.t('+ And')}}</button>
                 </div>
                 <div class="node-block action-block"><small aria-label="Action" title="Action">►</small><select [ngModel]="actionKey(line)"
                         (ngModelChange)="changeAction(line,$event)">
@@ -85,6 +89,6 @@
     </ng-template>
     <p *ngIf="error()" class="error">{{error()}}</p>
     <div *ngIf="validation().length" class="validation"><b>Server validation</b>
-        <div *ngFor="let e of validation()">{{e.path}} — {{e.message}}</div>
+        <div *ngFor="let e of validation()">{{e.path}} — {{locale.t(e.message)}}</div>
     </div>
 </section>

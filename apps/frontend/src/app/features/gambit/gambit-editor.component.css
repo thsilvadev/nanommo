@@ -180,6 +180,43 @@
 .condition-block {
   grid-template-columns: minmax(135px, .85fr) minmax(0, 1.15fr);
 }
+.condition-column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.condition-block {
+  position: relative;
+}
+.condition-block + .condition-block {
+  padding-right: 30px;
+}
+.remove-condition {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 30px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #98614d;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.add-condition {
+  align-self: flex-start;
+  background: #24170e;
+  border: 1px solid #5c4227;
+  border-radius: 6px;
+  color: #c1a36c;
+  padding: 3px 10px;
+  font: 13px Arial;
+  cursor: pointer;
+}
 .param-row {
   display: flex;
   flex-wrap: nowrap;

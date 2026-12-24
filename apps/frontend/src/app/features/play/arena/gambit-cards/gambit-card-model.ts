@@ -28,9 +28,10 @@ export function gambitToneOfScope(scope: string | undefined): GambitCardTone {
   return scope === 'Self' || scope === 'Ally' ? 'ally' : 'foe';
 }
 
+/** Red as soon as one condition looks at a foe (or is unknown/legacy). */
 export function gambitToneOf(line: GambitLine, conditions: Array<{ id: string; scope: string }>): GambitCardTone {
-  const id = line.conditions?.[0]?.id;
-  return gambitToneOfScope(conditions.find(c => c.id === id)?.scope);
+  const tones = (line.conditions ?? []).map(cond => gambitToneOfScope(conditions.find(c => c.id === cond.id)?.scope));
+  return tones.length && tones.every(tone => tone === 'ally') ? 'ally' : 'foe';
 }
 
 export function buildGambitCards(lines: GambitLine[], ctx: GambitCardContext): GambitCard[] {
