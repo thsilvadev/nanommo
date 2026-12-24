@@ -79,6 +79,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const skillId=String(actionParams(unit.pendingCast.action).skillId);unit.pendingCast=null;
     record(unit,[unit],'cast_interrupted',{type:'cast_interrupted',skillId,cause});
   };
+  /** Move Speed as it is now, slows included. */
+  const speedNow=(unit:BattleActorState)=>Math.max(0,Number(unit.moveSpeedBase??unit.moveSpeed??50)-statusMovePenalty(unit.statusEffects,definitions.statuses));
+  const byRank=<T>(values:T[]|undefined,rank:number):T|undefined=>values?.[Math.min(rank,values.length)-1];
   const flagged=(unit:BattleActorState,flag:'revealable'|'retreat'|'nextBasicAttackCrit'):any[]=>(unit.statusEffects??[]).filter(s=>definitions.statuses?.[statusId(s)]?.[flag]===true);
   /** Every foe aiming at a unit that vanished loses it: the cast on its way fizzles (nothing spent), the target is forgotten. */
   const loseSight=(unit:BattleActorState)=>{
@@ -102,11 +105,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(target.statusEffects?.some(s=>definitions.statuses?.[statusId(s)]?.blocksStatuses?.includes(id)))return;
     if(elementalRules&&id==='burn'){extra={...extra,...burnStatusPayload(source.matk+sumStatus(source,'matkBonus'),def,tick)};duration=Number(def.statusDurationTicks??50);}
     const existing=(target.statusEffects??[]).filter(s=>statusId(s)===id);
-    if(!def.stackable&&existing.length&&def.reapplication!=='refresh')return;
+    // replacedByStronger (Poison): more damage per tick takes over, with its own duration and rhythm; never the reverse.
+    const stronger=def.replacedByStronger===true&&Number(extra.damagePerTick??0)>Math.max(0,...existing.map(s=>Number(s.damagePerTick??0)));
+    if(!def.stackable&&existing.length&&def.reapplication!=='refresh'&&!stronger)return;
     if(!def.stackable)target.statusEffects=(target.statusEffects??[]).filter(s=>statusId(s)!==id);
     else if(existing.length>=Math.max(1,Number(def.maxStacks??1)))return;
     const interval=Number(extra.damageIntervalTicks??def.damageIntervalTicks??10);
-    target.statusEffects!.push({type:id,appliedAtTick:tick,...((duration??Number(def.statusDurationTicks??0))>0?{expiresAtTick:tick+Number(duration??def.statusDurationTicks)}:{}),sourceActorId:source.id,...(elementalRules?{sourceActor:source.kind==='monster'?'monster':'character'}:{}),sourceSkillId:String(extra.sourceSkillId??''),...(def.moveSpeedPenalty!==undefined?{moveSpeedPenalty:def.moveSpeedPenalty}:{}),...(def.attackSpeedPenalty!==undefined?{attackSpeedPenalty:def.attackSpeedPenalty}:{}),...(def.damagePerStack!==undefined?{damagePerTick:def.damagePerStack,damageIntervalTicks:interval,nextDamageAtTick:tick+interval}:{}),...extra});
+    target.statusEffects!.push({type:id,appliedAtTick:tick,...((duration??Number(def.statusDurationTicks??0))>0?{expiresAtTick:tick+Number(duration??def.statusDurationTicks)}:{}),sourceActorId:source.id,...(elementalRules?{sourceActor:source.kind==='monster'?'monster':'character'}:{}),sourceSkillId:String(extra.sourceSkillId??''),...(def.moveSpeedPenalty!==undefined?{moveSpeedPenalty:def.moveSpeedPenalty}:{}),...(def.attackSpeedPenalty!==undefined?{attackSpeedPenalty:def.attackSpeedPenalty}:{}),...(def.accuracyBonus!==undefined?{accuracyBonus:def.accuracyBonus}:{}),...(def.damagePerStack!==undefined?{damagePerTick:def.damagePerStack,damageIntervalTicks:interval,nextDamageAtTick:tick+interval}:{}),...extra});
     if(id==='stun')interruptCast(target,'stun');else if(id==='silence'||id==='silenced')interruptCast(target,'silence');
     record(source,[target],'status_apply',{type:'status',statusId:id,...(elementalRules?{sourceSkillId:String(extra.sourceSkillId??''),...(extra.sourceSkillId==='monster_skill_flaming_pound'?{passiveProc:true}:{})}:{})});
     if(def.untargetable===true)loseSight(target);
@@ -160,7 +165,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(type==='revive_ally'||type==='revive_half')revive(self,target,Number(e.hpPercent??50),Number(e.spPercent??50),false);
     if(type==='cure_status'||type==='heal_status')target.statusEffects=(target.statusEffects??[]).filter(s=>statusId(s)!==e.status);
     if(type==='cure_status'&&e.grantStatus)applyStatus(self,target,e.grantStatus,secondsToBattleTicks(Number(e.durationSeconds??0)));
-    if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationSeconds!==undefined?secondsToBattleTicks(e.durationSeconds):undefined,{...Object.fromEntries(['defBonus','mdefPercentBonus','attackSpeedMultiplier','castTimeReductionMultiplier'].filter(k=>e[k]!==undefined).map(k=>[k,Number(e[k])]))});
+    // A thrown poison carries its own hits; other items only their bonuses.
+    if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationSeconds!==undefined?secondsToBattleTicks(e.durationSeconds):undefined,{...(e.status==='poison'&&e.damagePerTick!==undefined?{sourceSkillId:itemId,...poisonPayload(self,e)}:{}),...Object.fromEntries(['defBonus','mdefPercentBonus','attackSpeedMultiplier','castTimeReductionMultiplier'].filter(k=>e[k]!==undefined).map(k=>[k,Number(e[k])]))});
     if(type==='food_buff') {
       const ticks=secondsToBattleTicks(Number(e.durationSeconds??0));const old=self.dietLevelByFood??{};const level=Object.prototype.hasOwnProperty.call(old,itemId)?Math.min(3,Number(old[itemId])+1):0;self.dietLevelByFood={...old,[itemId]:level};
       const buff={itemId,hpRegenPerTenTicks:effectiveFoodStatValue(Number(e.hpRegenPerTenTicks??0),level),spRegenPerTenTicks:effectiveFoodStatValue(Number(e.spRegenPerTenTicks??0),level),remainingTicks:ticks};self.foodBuffs=[...(self.foodBuffs??[]).filter(b=>b.itemId!==itemId),buff];self.foodDigestRemainingTicksByItem![itemId]=ticks;
@@ -211,6 +217,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const resolveSkill=(self:BattleActorState,action:GroupGambitAction,target:BattleActorState)=>{
     const skillId=String(actionParams(action).skillId);const def:CombatSkillDefinition|null=actionSkillDefinition(self,action)??(self.kind==='monster'?definitions.skills?.[skillId]??null:null);if(!def)return;const e=def.effect??{type:''};const rank=Math.max(1,Number(def.masteryRank??1));const rankEvent=actionParams(action).skillRank!==undefined?{skillRank:rank}:{};
     const baseCost=Number(def.spCost??0);const dynamoRank=Number(self.skillDefs?.arcane_dynamo?.masteryRank??0);const spCost=Math.max(0,baseCost);if(self.sp<spCost)return;
+    if(e.requiresItemId&&!(Number(self.inventory[e.requiresItemId])>0))return;
+    let stolen:string|undefined;
     const type=String(e.type??'');const spBefore=self.sp;self.sp-=spCost;
     // cooldownFromEnd: the time the status lasts comes first; statusEnded sets it again when it ends early.
     const buffTicks=type==='self_status_buff'?Number(e.statusDurationTicksByRank?.[Math.min(rank,e.statusDurationTicksByRank.length)-1]??e.durationTicks??19998):0;
@@ -229,6 +237,16 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const eligible=Object.keys(target.inventory).filter(id=>target.inventory[id]>0&&definitions.items?.[id]?.effect?.type!=='food_buff'&&definitions.items?.[id]?.type!=='food').sort();
       if(eligible.length&&rng.chance(Math.max(0,Number(e.chance??0.1)-luck))){const itemId=rng.pick(eligible);const quantity=Math.min(target.inventory[itemId],Math.max(1,Number(definitions.items?.[itemId]?.maxStack??target.inventory[itemId])));target.inventory[itemId]-=quantity;const old=target.itemsConsumed.find(i=>i.itemId===itemId);if(old)old.quantity+=quantity;else target.itemsConsumed.push({itemId,quantity});record(self,[target],'item_stolen',{type:'action',skillId,itemId});}
     }
+    else if(type==='weapon_poison'&&e.applyStatus){
+      const itemId=String(e.requiresItemId);self.inventory[itemId]--;const consumed=self.itemsConsumed.find(x=>x.itemId===itemId);if(consumed)consumed.quantity++;else self.itemsConsumed.push({itemId,quantity:1});
+      // Not `damagePerTick`: the status sits on the wielder and must not hurt it.
+      applyStatus(self,target,e.applyStatus,e.durationTicks,{sourceSkillId:skillId,procChance:Number(e.procChance),poisonDamagePerTick:Number(byRank(e.damagePerTickByRank,rank)),poisonIntervalTicks:Number(e.damageIntervalTicks),poisonDurationTicks:Number(e.poisonDurationTicks)});
+    }
+    else if(type==='steal'){
+      const rng=stream(self,`steal:${target.id}`);const faster=Math.max(0,speedNow(self)-speedNow(target));
+      const chance=Math.min(Number(e.maxChance),Number(byRank(e.chanceByRank,rank))+Math.floor(faster/Number(e.moveSpeedPerBonus))*Number(e.bonusChance));
+      if(target.stealTable?.length&&!target.robbed&&rng.chance(chance)){stolen=rng.weightedPick(target.stealTable).itemId;target.robbed=true;(self.stolenItems??=[]).push(stolen);}
+    }
     else if(type==='defense_buff')applyStatus(self,target,'war_cry_def',Number(e.durationTicks??20),{sourceSkillId:skillId,defBonus:Number(e.defBonusPerRank??10)*rank});
     else if(type==='magic_barrier')applyStatus(self,target,'magic_barrier',Number(e.durationTicks??600),{sourceSkillId:skillId,absorbRemaining:Number(e.absorbPerRank??100)*rank});
     else if(Number(e.healPercentMaxHp??0)>0||Number(e.healAmount??0)>0)target.hp=Math.min(target.maxHp,target.hp+Number(e.healAmount??Math.floor(target.maxHp*Number(e.healPercentMaxHp))));
@@ -241,7 +259,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     else if(type==='apply_status'&&e.status){
       // statusChance (absent: always lands, no random number drawn).
-      if(e.statusChance===undefined||stream(self,`status:${skillId}:${target.id}`).chance(Number(e.statusChance)))applyStatus(self,target,e.status,e.durationTicks,{sourceSkillId:skillId,...(e.reflectPercent!==undefined?{reflectPercent:Number(e.reflectPercent)}:{})});
+      const chance=byRank(e.statusChanceByRank,rank)??e.statusChance;
+      if(chance===undefined||stream(self,`status:${skillId}:${target.id}`).chance(Number(chance)))applyStatus(self,target,e.status,e.durationTicks,{sourceSkillId:skillId,...(e.reflectPercent!==undefined?{reflectPercent:Number(e.reflectPercent)}:{})});
     }
     else if(type!=='arcane_dynamo_passive') {
       if(type==='blinkstrike'&&skillRules) {
@@ -279,6 +298,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       }
     }
     record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
+    if(stolen)record(self,[target],'steal',{type:'action',skillId,itemId:stolen});
     if(target.team!==self.team&&target.hp>0){const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
     const lethal=target.hp<=0;
@@ -304,7 +324,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   const resolveAttack=(self:BattleActorState,target:BattleActorState)=>{
     const rng=stream(self,`attack:${target.id}`);const focus=self.skillDefs?.fearless_focus;const focusRank=Number(focus?.masteryRank??0);const distance=Math.max(0,gridDistance(self.position,target.position)-1);
-    const accuracy=self.accuracy+focusRank*Number(focus?.effect?.accuracyPerRank??5)+(focusRank>0?distance*Number(focus?.effect?.accuracyPerSpace??5):0);
+    const accuracy=self.accuracy+sumStatus(self,'accuracyBonus')+focusRank*Number(focus?.effect?.accuracyPerRank??5)+(focusRank>0?distance*Number(focus?.effect?.accuracyPerSpace??5):0);
     const focusAtk=focusRank*Number(focus?.effect?.atkPerRank??5)+(focusRank>0?distance*Number(focus?.effect?.atkPerSpace??5):0);
     const hit=rng.chance(BattleEngine.calculateHitChance(accuracy,target.evasion)/100);const rolledCrit=hit&&rng.chance(self.critChance/100);let dealt=0;
     // An ambush waits for the first blow that lands and is spent by it.
@@ -319,6 +339,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       dealt=damageComponents.reduce((a,b)=>a+b,0);
       const swordRank=Number(self.skillDefs?.swordsmanship?.masteryRank??0);const bleed=definitions.statuses?.bleed;
       if(swordRank>0&&bleed&&stream(self,`swordsmanship:${target.id}`).chance(Number(bleed.procChancePerRank??0.01)*swordRank))applyStatus(self,target,'bleed',undefined,{sourceSkillId:'swordsmanship',damagePerTick:Number(bleed.damagePerStack??5)*swordRank,damageIntervalTicks:Number(bleed.damageIntervalTicks??10),nextDamageAtTick:tick+Number(bleed.damageIntervalTicks??10),damageType:'pure'});
+      // Venom Blade: one roll per landed basic attack, with a dagger still in hand.
+      const blade=(self.statusEffects??[]).find(s=>statusId(s)==='venom_blade');
+      if(blade&&daggerHands>0&&target.hp>0&&stream(self,`venom-blade:${target.id}`).chance(Number(blade.procChance)))applyStatus(self,target,'poison',Number(blade.poisonDurationTicks),{sourceSkillId:'venom_blade',...poisonPayload(self,{damagePerTick:Number(blade.poisonDamagePerTick),damageIntervalTicks:Number(blade.poisonIntervalTicks)})});
       const dynamoRank=Number(self.skillDefs?.arcane_dynamo?.masteryRank??0);if(dynamoRank>0)self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);
       const shieldRank=Number(target.skillDefs?.shield_bash?.masteryRank??0);if(shieldRank>0&&distance===0&&rng.chance(Math.min(1,0.02*shieldRank)))applyStatus(target,self,'stun',10,{sourceSkillId:'shield_bash'});
       if(elementalRules&&target.hp>0&&self.passiveSkills?.includes('monster_skill_flaming_pound')) {
@@ -383,8 +406,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // Nobody left to get away from: the fight ends as it stands.
     if(!units.some(u=>u.team!==self.team&&u.hp>0))return;
     self.fleeing=null;
-    const speed=(unit:BattleActorState)=>Math.max(0,Number(unit.moveSpeedBase??unit.moveSpeed??50)-statusMovePenalty(unit.statusEffects,definitions.statuses));
-    const chancePercent=calculateFleeChancePercent(speed(self),Math.max(0,...units.filter(u=>u.team!==self.team&&u.hp>0).map(speed)),5);
+    const chancePercent=calculateFleeChancePercent(speedNow(self),Math.max(0,...units.filter(u=>u.team!==self.team&&u.hp>0).map(speedNow)),5);
     const success=stream(self,'flee').nextPercent()<chancePercent;
     if(success){self.escaped=true;self.pendingCast=null;}
     record(self,[self],success?'flee_success':'flee_fail',{type:'flee',chancePercent});

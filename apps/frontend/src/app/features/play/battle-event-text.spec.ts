@@ -82,3 +82,16 @@ describe('someone goes invisible', () => {
     expect(say(end())).not.toContain('revealed');
   });
 });
+
+describe('Steal', () => {
+  const event = { action: 'steal', payload: { type: 'action', skillId: 'steal', itemId: 'mat_herbs' } };
+  const say = (own: boolean, locale?: 'pt-BR') => battleEventText(event, 'Ana', 'Slime', () => 'Herbs', locale, own);
+  it('tells the thief what it got', () => {
+    expect(say(true)).toBe('You stole Herbs.');
+    expect(say(true, 'pt-BR')).toBe('Você roubou Herbs.');
+  });
+  it('names an ally who stole', () => {
+    expect(say(false)).toBe('Ana stole Herbs.');
+    expect(say(false, 'pt-BR')).toBe('Ana roubou Herbs.');
+  });
+});

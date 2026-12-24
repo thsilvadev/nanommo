@@ -17,6 +17,15 @@ export interface CombatEffectDefinition {
   /** cure_status: status granted to the target after the cure, for `durationSeconds`. */
   grantStatus?: string;
   statusChance?: number; statusDurationTicks?: number; statusDurationTicksByRank?: number[];
+  statusChanceByRank?: number[];
+  /** Item that can only be thrown at a foe. */
+  foeOnly?: boolean;
+  /** The skill is skipped without this item in the bag, and spends one. */
+  requiresItemId?: string;
+  /** `weapon_poison`: chance per landed basic attack, and the poison it leaves. */
+  procChance?: number; damagePerTickByRank?: number[]; damageIntervalTicks?: number; poisonDurationTicks?: number;
+  /** `steal`: chance by rank, plus `bonusChance` per `moveSpeedPerBonus` Move Speed over the target, up to `maxChance`. */
+  chanceByRank?: number[]; moveSpeedPerBonus?: number; bonusChance?: number; maxChance?: number;
   /** Area skills: every other living foe within this Chebyshev distance of the centre takes the same damage. */
   areaRadius?: number;
   /** Centre of `areaRadius`: the caster (default) or the cell the target stood on when hit. */
@@ -53,7 +62,10 @@ export interface CombatSkillDefinition {
 }
 export interface CombatItemDefinition { id?: string; type: string; alchemyCategory?: string; cooldownInSeconds?: number; cooldownSeconds?: number; maxStack?:number; effect?: CombatEffectDefinition }
 export interface BattleDefinitionsV2 { items?: Record<string, CombatItemDefinition>; skills?: Record<string, CombatSkillDefinition>; statuses?: Record<string, Partial<StatusEffectDefinition>> }
+export interface StealEntry { itemId: string; weight: number }
 export interface BattleActor {
+  /** What Steal can take from this monster, frozen with the encounter. */
+  stealTable?: StealEntry[];
   id: ActorId; kind: BattleActorKind; team: TeamId; position: GridPosition;
   snapshot: CombatantSnapshot; gambits: GroupGambitPage; inventory: Record<string, number>;
   name?: string; definitionId?: string; encounterRole?: 'principal'|'raid'; orderIndex?: number; principalActorId?: ActorId;
@@ -67,6 +79,11 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   inventory: Record<string, number>; targetId?: ActorId;
   attackGauge: number; attackPreparationStartsAtTick?: number; castGauge: number; movementGauge: number; pendingCast: PendingCastV2 | null;
   itemsConsumed: Array<{ itemId: string; quantity: number }>;
+  stealTable?: StealEntry[];
+  /** Already stolen from: once per monster, whoever it was. */
+  robbed?: boolean;
+  /** What this actor stole; its own only if the fight is won and it survives. */
+  stolenItems?: string[];
   /** Escape being prepared (monsters with a `flee` line). */
   fleeing?: { resolvesAtTick: number } | null; fleeAttempted?: boolean; escaped?: boolean;
 }

@@ -68,6 +68,6 @@ export class SharedBattlePanelComponent {
   eventTone(event: SharedEvent) { const actor=this.party.battle()?.snapshot.actors.find(a=>a.id===event.actorId); return battleEventTone({...event, actor:actor?.team==='a'?'character':'monster'}); }
   eventText(event:SharedEvent):string {
     return battleEventText(event, this.actorName(event.actorId), (event.targetIds??[]).map(id=>this.actorName(id)).join(', ') || this.actorName(event.actorId),
-      (id,kind)=>String(kind==='item'?this.catalog.itemName(id):kind==='status'?this.catalog.statusEffect(id)?.name??id.replace(/_/g,' '):this.catalog.skills().find((s:any)=>s.id===id)?.name??id.replace(/_/g,' ')), this.locale.locale());
+      (id,kind)=>String(kind==='item'?this.catalog.itemName(id):kind==='status'?this.catalog.statusEffect(id)?.name??id.replace(/_/g,' '):this.catalog.skills().find((s:any)=>s.id===id)?.name??id.replace(/_/g,' ')), this.locale.locale(), event.actorId===this.character.character()?.id);
   }
 }

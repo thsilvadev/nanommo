@@ -214,6 +214,26 @@
       "outputItemId": "super_tonic_sapupema_tea",
       "xpReward": 90,
       "order": 10
+    },
+    {
+      "id": "deadly_poison",
+      "name": "Deadly Poison",
+      "category": "tonics",
+      "requiredLevel": 1,
+      "ingredients": [
+        {
+          "itemId": "mat_herbs",
+          "quantity": 4
+        },
+        {
+          "itemId": "part_venomviper_common",
+          "quantity": 2
+        }
+      ],
+      "outputItemId": "deadly_poison",
+      "outputQuantity": 10,
+      "xpReward": 8,
+      "order": 11
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { basicAttackForWeapons, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines } from '@nanommo/shared';
+import { basicAttackForWeapons, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines, stolenDrops } from '@nanommo/shared';
 import { equipmentElementSnapshot } from '@nanommo/shared';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
@@ -1157,6 +1157,9 @@ export class BattleService {
         rewards.drops = [...rewards.drops, ...raidRewards.drops];
       }
 
+      // Stolen items are granted like drops (capacity, flight and death included), an escaped monster's too.
+      rewards.drops = [...rewards.drops, ...stolenDrops(simulation.outcome, { hp: simulation.hpAfter, stolenItems: simulation.stolenItems })];
+
       projectedMapKillCount += 1;
       if (!escaped.includes('monster')) projectedPerMonster[monsterId] = (projectedPerMonster[monsterId] ?? 0) + 1;
 
@@ -1983,6 +1986,11 @@ export class BattleService {
     await this.idleJournal.gotAway(characterId, name, key);
   }
 
+  /** System feed line of an item the Character stole, once per key. */
+  async announceSteal(characterId: string, itemId: string, key: string): Promise<void> {
+    await this.idleJournal.youStole(characterId, String(this.dataService.getItemById(itemId)?.name ?? itemId), key);
+  }
+
   /** System feed line of a raid, once per key. */
   async announceRaid(characterId: string, monsterId: string, raidMonsterId: string, key: string): Promise<void> {
     const name = (id: string) => String(this.dataService.getMonsterById(id)?.name ?? id);
@@ -2015,7 +2023,10 @@ export class BattleService {
       }
       const itemId = String(event?.itemId ?? '');
       if (!itemId) continue;
-      if (event.action === 'use_item') {
+      if (event.action === 'steal') {
+        // Only what the fight really left in the thief's hands.
+        if (battle.outcome === 'win' && !battle.cancellationReason) await this.announceSteal(characterId, itemId, `battle-steal:${battle.id}:${itemId}`);
+      } else if (event.action === 'use_item') {
         const definition = this.dataService.getItemById(itemId);
         if (definition?.effect?.type !== 'food_buff') continue;
         const available = Number(remaining.get(itemId) ?? 0);

@@ -57,9 +57,12 @@ for(const definition of Object.values(catalog.trees).flat().filter(d=>d.kind==='
  const resolved={...s.resolveRankScaledSkill(definition,3),masteryRank:3,baseCastTicks:0};
  const battle=input({hp:50,maxHp:10000,sp:10000,maxSp:10000,skills:{[definition.id]:true},skillDefs:{[definition.id]:resolved}},{hp:10000,maxHp:10000});
  battle.actors[0].gambits={lines:[{conditions:[{id:'always'}],action:{id:'use_skill',skillId:definition.id}}]};battle.actors[1].gambits={lines:[]};
+ // Venom Blade spends a Deadly Poison; Steal needs something to take.
+ if(definition.effect.requiresItemId)battle.actors[0].inventory={[definition.effect.requiresItemId]:1};
+ if(definition.effect.type==='steal')battle.actors[1].stealTable=[{itemId:'loot',weight:1}];
  const res=s.replayBattleV2(battle,0);const event=res.events.find(e=>e.action==='use_skill'&&e.actorId==='a');assert(event,definition.id+' executes');
  assert.equal(res.actorsAfter.a.sp,10000-resolved.spCost,definition.id+' pays rank-scaled SP exactly once');
- if(definition.target==='foe')assert(event.payload.damage>0,definition.id+' applies damage');
+ if(definition.target==='foe'&&!['steal','apply_status'].includes(definition.effect.type))assert(event.payload.damage>0,definition.id+' applies damage');
  if(definition.effect.type==='magic_barrier')assert(res.actorsAfter.a.statusEffects.some(x=>x.absorbRemaining===300));
  if(definition.effect.type==='defense_buff')assert(res.actorsAfter.a.statusEffects.some(x=>x.defBonus===30));
  if(definition.effect.type==='self_heal')assert(res.actorsAfter.a.hp>50);

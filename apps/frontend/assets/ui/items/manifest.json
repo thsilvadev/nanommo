@@ -369,6 +369,16 @@
     "png128": "png/128/antidote.png",
     "png256": "png/256/antidote.png"
   },
+  "deadly_poison": {
+    "name": "Deadly Poison",
+    "category": "consumables",
+    "rarity": "uncommon",
+    "svg": "svg/consumables/deadly_poison.svg",
+    "svg_noframe": "svg-noframe/consumables/deadly_poison.svg",
+    "png64": "png/64/deadly_poison.png",
+    "png128": "png/128/deadly_poison.png",
+    "png256": "png/256/deadly_poison.png"
+  },
   "food_bread": {
     "name": "Bread",
     "category": "consumables",

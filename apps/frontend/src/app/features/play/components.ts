@@ -1515,7 +1515,7 @@ export class GrindInfo {
     const entry: any = this.battle.active();
     const names = { character: player, monster: this.monster(entry?.monsterId ?? '')?.name ?? 'Monster', raid: entry && this.raider(entry)?.name };
     return battleEventText(e, battleSideName(e.actor, names), battleSideName(e.target, names),
-      (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')), this.locale.locale());
+      (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')), this.locale.locale(), e.actor === 'character');
   }
   /** Whether that monster has already got away at this point of the replay. */
   escaped(entry: any, side: 'monster' | 'raid') { const tick = this.elapsedTicks(entry); return this.events(entry).some((e: any) => e.action === 'flee_success' && e.actor === side && Number(e.tick ?? 0) <= tick); }

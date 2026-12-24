@@ -168,6 +168,10 @@ export interface StatusEffectDefinition {
   retreat?: boolean;
   /** Status its owner is left with when this one ends. */
   statusOnEnd?: string;
+  /** A new one with more damage per tick takes the place of the one there, with its own full duration. */
+  replacedByStronger?: boolean;
+  /** Added to the owner's Accuracy while the status lasts. */
+  accuracyBonus?: number;
   /** The next basic attack that lands is a critical hit, and spends the status. */
   nextBasicAttackCrit?: boolean;
 }

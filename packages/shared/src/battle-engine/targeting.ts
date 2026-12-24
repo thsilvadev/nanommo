@@ -53,6 +53,10 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?lineScopeOf(conditions):skill?.target??(hasAllyCondition?'ally':'self');
     const revive=item?.effect?.type==='revive_ally'||item?.effect?.type==='revive_half'||item?.effect?.type==='revive_full_cleanse';
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>(revive?s.hp<=0:s.hp>0)&&seen(s));
+    // A foe-only item never lands on its own side, a line saved without a target included.
+    if(action.id==='use_item'&&item?.effect?.foeOnly&&actionScope!=='foe')continue;
+    // Steal: only a monster with something to take, once. With none the line is skipped.
+    if(action.id==='use_skill'&&skill?.effect?.type==='steal')candidates=candidates.filter(s=>!s.robbed&&!!s.stealTable?.length);
     if(action.id==='use_item'&&revive&&self.hp<=0&&item?.effect?.type!=='revive_full_cleanse')continue;
     if(!GambitEvaluator.isActionLegal(action,snapshot(self),self.inventory,definitions.items??{}))continue;
     const grouped={self:[] as any[],ally:[] as any[],foe:[] as any[]};

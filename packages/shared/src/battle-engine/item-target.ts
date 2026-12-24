@@ -10,6 +10,7 @@
  * Sapupema Leaf Tea (revives an ally): only Ally: Status = KO → Use item (Ally).
  * A KO ally only takes a revive item (anything else would never fire).
  * Any other consumable may be used on a foe and applies its normal effect there.
+ * An offensive one (`effect.foeOnly`, Deadly Poison) only on a foe.
  *
  * Lines saved before `target` existed keep their old behaviour (`legacyItemTarget`).
  */
@@ -46,11 +47,12 @@ const isKoCondition = (condition: { id?: string; status?: string; params?: Recor
 export function itemTargetError(
   target: GambitItemTarget,
   condition: { id?: string; status?: string; params?: Record<string, unknown> } | null | undefined,
-  item: { type?: string; effect?: { type?: string } } | null | undefined,
+  item: { type?: string; effect?: { type?: string; foeOnly?: unknown } } | null | undefined,
 ): string | null {
   const scope = conditionScopeOf(condition?.id);
   if (!itemTargetsForScope(scope).includes(target)) return `Use item (${label(target)}) is not available for a ${label(scope)} condition`;
   const effectType = item?.effect?.type;
+  if (item?.effect?.foeOnly && target !== 'foe') return 'This item can only be used on a foe';
   if (isKoCondition(condition, 'self') && effectType !== REVIVE_SELF) return 'Self: Status = KO can only use Fairy in a Bottle';
   if (effectType === REVIVE_SELF && !(target === 'self' && isKoCondition(condition, 'self'))) return 'Fairy in a Bottle can only be used as Self: Status = KO → Use item (Self)';
   if (effectType && REVIVE_ALLY.has(effectType) && !(target === 'ally' && isKoCondition(condition, 'ally'))) return 'This item can only be used as Ally: Status = KO → Use item (Ally)';

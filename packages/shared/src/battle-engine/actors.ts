@@ -1,4 +1,5 @@
-import type { BattleActor, BattleActorState, CombatSkillDefinition } from '../types/group-battle';
+import type { BattleActor, BattleActorState, CombatSkillDefinition, StealEntry } from '../types/group-battle';
+import { CONSUMABLE_POOL_SENTINEL } from './rewards';
 import { GambitEvaluator } from './index';
 import { activeGambitLines } from './active-gambits';
 import { gridKey } from './grid';
@@ -50,6 +51,19 @@ export function placeBattleActors(actors:BattleActor[]):BattleActor[] {
   }
   return out;
 }
+/**
+ * What Steal can take from a species: its monster parts, materials and consumables, each weighted by its drop chance
+ * (the consumable pool shares its chance evenly). No equipment, essence or quest item. The drop rolls never read it.
+ */
+export function buildStealTable(monster:{drops?:Array<{itemId:string;chance?:number}>},items:Record<string,any>):StealEntry[] {
+  const open=(item:any):boolean=>!!item&&['monster_part','material','consumable','food'].includes(item.type)&&item.questOnly!==true;
+  const pool=Object.values(items).filter(item=>open(item)&&(item.type==='consumable'||item.type==='food')).map(item=>String(item.id)).sort();
+  return (monster.drops??[]).flatMap(drop=>{
+    const chance=Number(drop.chance);if(!(chance>0))return [];
+    if(drop.itemId===CONSUMABLE_POOL_SENTINEL)return pool.map(itemId=>({itemId,weight:chance/pool.length}));
+    return open(items[drop.itemId])?[{itemId:drop.itemId,weight:chance}]:[];
+  });
+}
 export function createActorStates(actors:BattleActor[]):Record<string,BattleActorState> {
   const states:Record<string,BattleActorState>={};const counts=new Map<string,number>();
   for(const a of actors) if(a.kind==='monster') counts.set(a.name??a.definitionId??a.id,(counts.get(a.name??a.definitionId??a.id)??0)+1);
@@ -57,7 +71,7 @@ export function createActorStates(actors:BattleActor[]):Record<string,BattleActo
   for(const a of actors) {
     const key=a.name??a.definitionId??a.id; const index=(indexes.get(key)??0)+1;indexes.set(key,index);
     const s=JSON.parse(JSON.stringify(a.snapshot)) as BattleActorState;
-    states[a.id]={...s,id:a.id,name:a.kind==='monster'&&(counts.get(key)??0)>1?`${key} ${index}`:key,kind:a.kind,team:a.team,position:{...a.position},inventory:{...a.inventory},statusEffects:s.statusEffects??[],cooldowns:s.cooldowns??{},foodBuffs:s.foodBuffs??(s.foodBuffTicksRemaining&&s.foodBuffItemId?[{itemId:s.foodBuffItemId,hpRegenPerTenTicks:s.foodBuffHpRegenPerTenTicks??0,spRegenPerTenTicks:s.foodBuffSpRegenPerTenTicks??0,remainingTicks:s.foodBuffTicksRemaining}]:[]),foodDigestRemainingTicksByItem:s.foodDigestRemainingTicksByItem??{},dietLevelByFood:s.dietLevelByFood??{},attackGauge:0,castGauge:0,movementGauge:s.movementGauge??0,pendingCast:null,itemsConsumed:[],hp:Math.max(0,Math.min(s.maxHp,s.hp)),sp:Math.max(0,Math.min(s.maxSp,s.sp))};
+    states[a.id]={...s,id:a.id,name:a.kind==='monster'&&(counts.get(key)??0)>1?`${key} ${index}`:key,kind:a.kind,team:a.team,position:{...a.position},inventory:{...a.inventory},...(a.stealTable?{stealTable:a.stealTable}:{}),statusEffects:s.statusEffects??[],cooldowns:s.cooldowns??{},foodBuffs:s.foodBuffs??(s.foodBuffTicksRemaining&&s.foodBuffItemId?[{itemId:s.foodBuffItemId,hpRegenPerTenTicks:s.foodBuffHpRegenPerTenTicks??0,spRegenPerTenTicks:s.foodBuffSpRegenPerTenTicks??0,remainingTicks:s.foodBuffTicksRemaining}]:[]),foodDigestRemainingTicksByItem:s.foodDigestRemainingTicksByItem??{},dietLevelByFood:s.dietLevelByFood??{},attackGauge:0,castGauge:0,movementGauge:s.movementGauge??0,pendingCast:null,itemsConsumed:[],hp:Math.max(0,Math.min(s.maxHp,s.hp)),sp:Math.max(0,Math.min(s.maxSp,s.sp))};
   }
   return states;
 }

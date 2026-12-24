@@ -164,24 +164,24 @@
           "rank": 5
         },
         "spCost": 0,
-        "description": "Guaranteed ATK damage; reposition in front of target; rank cooldown 100/85/70/55/40 ticks.",
-        "effectDescription": "Guaranteed ATK damage; reposition in front of target; rank cooldown 100/85/70/55/40 ticks.",
+        "description": "Guaranteed ATK damage; reposition in front of target; rank cooldown 60/50/40/30/20 ticks.",
+        "effectDescription": "Guaranteed ATK damage; reposition in front of target; rank cooldown 60/50/40/30/20 ticks.",
         "requiresWeaponEquipped": "dagger",
         "spCostByRank": [
-          0,
-          0,
-          0,
-          0,
-          0
+          10,
+          20,
+          30,
+          40,
+          50
         ],
         "baseCastTicks": 0,
-        "cooldownTicks": 200,
+        "cooldownTicks": 60,
         "cooldownTicksByRank": [
-          100,
-          85,
-          70,
-          55,
-          40
+          60,
+          50,
+          40,
+          30,
+          20
         ],
         "target": "foe",
         "maxRange": 8,
@@ -255,6 +255,16 @@
         "baseCastTicks": 0,
         "cooldownTicks": 0,
         "target": "self",
+        "effect": {
+          "type": "weapon_poison",
+          "requiresItemId": "deadly_poison",
+          "applyStatus": "venom_blade",
+          "durationTicks": 120,
+          "procChance": 0.2,
+          "damagePerTickByRank": [10, 18, 26, 34, 42],
+          "damageIntervalTicks": 10,
+          "poisonDurationTicks": 60
+        },
         "element": "neutral"
       },
       {
@@ -283,6 +293,13 @@
           60
         ],
         "target": "foe",
+        "effect": {
+          "type": "steal",
+          "chanceByRank": [0.02, 0.03, 0.04, 0.05],
+          "moveSpeedPerBonus": 20,
+          "bonusChance": 0.01,
+          "maxChance": 0.1
+        },
         "element": "neutral"
       },
       {
@@ -305,6 +322,12 @@
         "baseCastTicks": 0,
         "cooldownTicks": 40,
         "target": "foe",
+        "effect": {
+          "type": "apply_status",
+          "status": "silence",
+          "statusChanceByRank": [0.4, 0.55, 0.7],
+          "durationTicks": 10
+        },
         "element": "neutral"
       },
       {
@@ -327,6 +350,12 @@
         "baseCastTicks": 0,
         "cooldownTicks": 40,
         "target": "foe",
+        "effect": {
+          "type": "apply_status",
+          "status": "blind",
+          "statusChanceByRank": [0.4, 0.55, 0.7],
+          "durationTicks": 12
+        },
         "element": "neutral"
       }
     ],

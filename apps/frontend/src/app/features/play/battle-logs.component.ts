@@ -36,6 +36,6 @@ export class BattleLogsComponent {
     // Party battles name every actor themselves (allies, numbered foes).
     const actor=event.actorName??battleSideName(event.actor,names), target=event.targetName??battleSideName(event.target,names);
     return battleEventText(event,actor,target,
-      (id,kind)=>String(kind==='item'?this.catalog.itemName(id):kind==='status'?this.catalog.statusEffect(id)?.name??id.replace(/_/g,' '):this.catalog.skills().find((s:any)=>s.id===id)?.name??id.replace(/_/g,' ')),this.locale.locale());
+      (id,kind)=>String(kind==='item'?this.catalog.itemName(id):kind==='status'?this.catalog.statusEffect(id)?.name??id.replace(/_/g,' '):this.catalog.skills().find((s:any)=>s.id===id)?.name??id.replace(/_/g,' ')),this.locale.locale(),event.actor==='character');
   }
 }

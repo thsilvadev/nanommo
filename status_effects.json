@@ -103,7 +103,8 @@
       "stackable": false,
       "statusDurationTicks": 30,
       "maxStacks": 1,
-      "polarity": "debuff"
+      "polarity": "debuff",
+      "replacedByStronger": true
     },
     {
       "id": "antidote_ward",
@@ -287,6 +288,37 @@
       "locales": {
         "pt-BR": {
           "description": "Por 5 segundos, o primeiro ataque básico que acertar é crítico garantido."
+        }
+      }
+    },
+    {
+      "id": "venom_blade",
+      "name": "Venom Blade",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "description": "The weapon is poisoned: each basic attack that lands may poison the target.",
+      "locales": {
+        "pt-BR": {
+          "description": "A arma está envenenada: cada ataque básico que acertar pode envenenar o alvo."
+        }
+      }
+    },
+    {
+      "id": "blind",
+      "name": "Blind",
+      "stackable": false,
+      "statusDurationTicks": 12,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "debuff",
+      "accuracyBonus": -40,
+      "description": "Takes 40 Accuracy away.",
+      "locales": {
+        "pt-BR": {
+          "description": "Tira 40 de Precisão."
         }
       }
     }

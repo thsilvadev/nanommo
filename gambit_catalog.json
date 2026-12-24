@@ -47,6 +47,8 @@
             "antidote_ward",
             "invisible",
             "ambush",
+            "venom_blade",
+            "blind",
             "ko",
             "ko"
           ]
@@ -90,6 +92,8 @@
             "antidote_ward",
             "invisible",
             "ambush",
+            "venom_blade",
+            "blind",
             "ko"
           ]
         }
@@ -212,6 +216,8 @@
             "antidote_ward",
             "invisible",
             "ambush",
+            "venom_blade",
+            "blind",
             "ko",
             "ko"
           ]
@@ -255,6 +261,8 @@
             "antidote_ward",
             "invisible",
             "ambush",
+            "venom_blade",
+            "blind",
             "ko"
           ]
         }
@@ -361,6 +369,8 @@
             "violent_shot_slow",
             "antidote_ward",
             "ambush",
+            "venom_blade",
+            "blind",
             "ko"
           ]
         },
@@ -409,6 +419,8 @@
             "violent_shot_slow",
             "antidote_ward",
             "ambush",
+            "venom_blade",
+            "blind",
             "ko"
           ]
         }

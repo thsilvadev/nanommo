@@ -4,6 +4,10 @@ export interface GroupRewardParticipant { characterId:string;alive:boolean;order
 export interface GroupRewardMonster { id:string;monsterId:string;killed:boolean;xp:number;drops:ResolvedDrop[] }
 export interface GroupQuestDrop { id:string;monsterId:string;itemId:string;chancePercent:number;quantity:number;eligible:Array<{characterId:string;questInstanceId:string}> }
 export interface GroupActorRewards { xpGain:number;goldGain:0;drops:ResolvedDrop[];questDrops:Array<{itemId:string;quantity:number;questInstanceId:string;objectiveId:string}>;killedMonsterIds:string[] }
+/** What a thief keeps: only out of a won fight it survived (an escaped monster's item included). */
+export function stolenDrops(outcome:'win'|'loss',thief?:{hp:number;stolenItems?:string[]}):ResolvedDrop[] {
+  return outcome==='win'&&thief&&thief.hp>0?(thief.stolenItems??[]).map(itemId=>({itemId,quantity:1})):[];
+}
 /** One common drop roll is supplied per killed monster; ownership is rolled once per unit. */
 export function allocateGroupRewards(input:{seed:string;outcome:'win'|'loss'|'fled';participants:GroupRewardParticipant[];monsters:GroupRewardMonster[];questDrops?:GroupQuestDrop[]}):Record<string,GroupActorRewards> {
   const sorted=[...input.participants].sort((a,b)=>(a.orderIndex??0)-(b.orderIndex??0)||(a.characterId<b.characterId?-1:a.characterId>b.characterId?1:0));

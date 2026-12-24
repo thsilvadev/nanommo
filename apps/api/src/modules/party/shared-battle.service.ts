@@ -48,7 +48,7 @@ export class SharedBattleService {
       const pool=this.data.getMonstersInMap(p.mapId);if(!pool.length)throw new BadRequestException('Empty encounter roster');
       const mon=rngForIndex(mulberry32Seed(`${c.id}:${p.mapId}:${counter.epoch}`),Number(counter.mapKillCount)).weightedPick(pool);
       roster.push({characterId:c.id,monsterId:mon.id,epoch:counter.epoch,killIndex:counter.mapKillCount});
-      const add=(def:any,index:number)=>actors.push({id:`monster:${c.id}:${index}`,name:def.name,definitionId:def.id,orderIndex:member.orderIndex+(index?10:0),principalActorId:c.id,encounterRole:index?'raid':'principal',kind:'monster',team:'b',position:{row:0,column:9},snapshot:BattleEngine.buildMonsterSnapshot(def),gambits:def.gambit??def.gambits??[],inventory:{},attackIntervalTicks:Number(def.atkSpeedTicks??6),damageTakenMultiplier:def.damageTakenMultiplier,weaponCategoryDamageTakenMultiplier:def.weaponCategoryDamageTakenMultiplier});
+      const add=(def:any,index:number)=>actors.push({id:`monster:${c.id}:${index}`,stealTable:Shared.buildStealTable(def,definitions.items),name:def.name,definitionId:def.id,orderIndex:member.orderIndex+(index?10:0),principalActorId:c.id,encounterRole:index?'raid':'principal',kind:'monster',team:'b',position:{row:0,column:9},snapshot:BattleEngine.buildMonsterSnapshot(def),gambits:def.gambit??def.gambits??[],inventory:{},attackIntervalTicks:Number(def.atkSpeedTicks??6),damageTakenMultiplier:def.damageTakenMultiplier,weaponCategoryDamageTakenMultiplier:def.weaponCategoryDamageTakenMultiplier});
       add(mon,0);
       const candidates=this.data.getMapById(p.mapId)?.monsters.find((m:any)=>m.monsterId===mon.id)?.raid?.candidates??[];
       const raidMonsterId=Shared.rollRaidMonsterId(candidates,`${clock.seed}:${c.id}:raid`);
@@ -150,8 +150,11 @@ export class SharedBattleService {
         const mastery=Shared.calculateGroupMasteryXpAwards(input,result,getMasteryXpPolicy())[c.id]??{};
         for(const [category,xp]of Object.entries(mastery)){const repo=ctx.manager.getRepository(WeaponProficiency);let prof=await repo.findOneBy({characterId:c.id,weaponType:category});if(!prof)prof=repo.create({characterId:c.id,weaponType:category,xp:0,level:0,spentSkillPoints:0,skillRanks:{}});prof.xp=addMasteryXp(prof.xp,xp);prof.level=masteryLevelForXp(prof.xp);await repo.save(prof);}
       }
+      // A stolen item is the thief's alone, and follows the same capacity rule as any drop.
+      const stolen=Shared.stolenDrops(win?'win':'loss',after);
+      for(const drop of stolen)await this.battle.announceSteal(c.id,drop.itemId,`battle-steal:${locked.id}:${c.id}:${drop.itemId}`);
       const grantedDrops:any[]=[];
-      for(const drop of awards[c.id].drops){
+      for(const drop of [...awards[c.id].drops,...stolen]){
         if(await this.inventory.canFitInventoryDrop(c.id,drop.itemId,1,ctx.manager)){
           await this.inventory.addItem(c.id,drop.itemId,1,'inventory',drop.instanceData,ctx.manager);
           c.knownItemIds=[...new Set([...(c.knownItemIds??[]),drop.itemId])];

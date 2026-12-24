@@ -280,7 +280,8 @@ function build(battle: ArenaBattle): VfxIndex {
         pieces([{ kind: 'bolt' }, { kind: 'burst', tile: 'spark', n: 6, size: 0.3, spread: 0.9 }], color, `${key}r`, t, to, self);
         break;
       }
-      case 'item_stolen': if (targetId) goBack(STOLEN_TRAVEL, 'earth', `${key}l`, t, targetId, id); break;
+      // A monster's Pickpocket and the player's Steal: the pouch flies back to the thief.
+      case 'item_stolen': case 'steal': if (targetId) goBack(STOLEN_TRAVEL, 'earth', `${key}l`, t, targetId, id); break;
       case 'sp_refund': pieces(SKILL_VFX['arcane_dynamo'].self, SKILL_VFX['arcane_dynamo'].color, `${key}s`, t, self, self); break;
       case 'tournament_lightning': pieces(LIGHTNING_VFX, 'moon', `${key}z`, t, to, to); break;
       // A bomb from the stands (the actor is the stadium, no fighter): thrown onto its cell, then blinking there, its 3x3 marked, until it blows.

@@ -55,6 +55,9 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
     case 'magic_barrier': description=t('Creates a barrier that absorbs magic damage.', 'Cria uma barreira que absorve dano mágico.'); row(t('Damage absorbed','Dano absorvido'),r=>Number(e.absorbPerRank)*r); note=t(`Lasts up to ${Number(e.durationTicks)/2} seconds.`, `Dura até ${Number(e.durationTicks)/2} segundos.`); break;
     default: description=String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
       if (Array.isArray(e.statusDurationTicksByRank)) row(t('Duration','Duração'), r => Number(e.statusDurationTicksByRank[r-1]) / 2, ' s');
+      if (Array.isArray(e.chanceByRank)) row(t('Steal chance','Chance de roubo'), r => Math.round(Number(e.chanceByRank[r-1]) * 100), '%');
+      if (Array.isArray(e.statusChanceByRank)) { row(t('Chance','Chance'), r => Math.round(Number(e.statusChanceByRank[r-1]) * 100), '%'); row(t('Duration','Duração'), () => Number(e.durationTicks) / 2, ' s'); }
+      if (Array.isArray(e.damagePerTickByRank)) row(t('Poison damage','Dano do veneno'), r => Number(e.damagePerTickByRank[r-1]));
       if (e.cooldownFromEnd) note = t('The cooldown starts when the effect ends.', 'A recarga só começa quando o efeito acaba.');
   }
   if (!skill.maxRank) {

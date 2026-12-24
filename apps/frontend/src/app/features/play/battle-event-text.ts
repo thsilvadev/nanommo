@@ -1,5 +1,5 @@
 /** One readable vocabulary for live solo, shared and historical battle logs. */
-export function battleEventText(event: any, actor: string, target: string, name: (id: string, kind: string) => string, locale?: string): string {
+export function battleEventText(event: any, actor: string, target: string, name: (id: string, kind: string) => string, locale?: string, own = false): string {
   const e = { ...event, ...(event.payload ?? {}) };
   const skill = (e.skillId ? name(String(e.skillId), 'skill') : 'a skill') + (e.skillRank !== undefined ? ` lv ${e.skillRank}` : '');
   const statusId = e.statusId ?? e.status ?? e.statusApplied;
@@ -23,6 +23,11 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'use_skill': return `${actor} uses ${skill} on ${target}${Number(e.damage) > 0 ? ` for ${e.damage} damage` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}.`;
     case 'splash': return `${actor}'s ${skill} also hits ${target} for ${Number(e.damage ?? 0)} damage.`;
     case 'use_item': return `${actor} uses ${name(String(e.itemId ?? ''), 'item') || 'an item'}${target && target !== actor ? ` on ${target}` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}${Number(e.spGain) > 0 ? ` and ${e.spGain} SP` : ''}.`;
+    case 'steal': {
+      const item = name(String(e.itemId ?? ''), 'item') || 'an item';
+      if (own) return locale === 'pt-BR' ? `Você roubou ${item}.` : `You stole ${item}.`;
+      return locale === 'pt-BR' ? `${actor} roubou ${item}.` : `${actor} stole ${item}.`;
+    }
     case 'regen': {
       if (e.hpGain != null || e.spGain != null) return `${actor} regenerates ${[Number(e.hpGain) > 0 ? `${e.hpGain} HP` : '', Number(e.spGain) > 0 ? `${e.spGain} SP` : ''].filter(Boolean).join(' and ') || '0 HP'}.`;
       return `${actor} regenerates ${Number(e.amount ?? 0)} ${String(e.resource ?? 'HP').replace(/_regen$/, '').toUpperCase()}.`;
@@ -64,7 +69,7 @@ export function battleEventTone(event: any): string {
   if (['regen', 'sp_regen', 'revive'].includes(e.action) || Number(e.healAmount) > 0 && !Number(e.damage)) return 'healing';
   if (['attack', 'use_skill', 'splash', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return foe ? 'incoming' : 'outgoing'; // my blows and my allies' (party) are outgoing
   if (String(e.action).startsWith('status')) return 'status';
-  if (['cast_start', 'use_skill', 'use_item'].includes(e.action) || String(e.action).startsWith('flee')) return 'skill';
+  if (['cast_start', 'use_skill', 'use_item', 'steal'].includes(e.action) || String(e.action).startsWith('flee')) return 'skill';
   return 'muted';
 }
 export function visibleBattleEvent(event: any): boolean {

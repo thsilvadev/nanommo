@@ -119,6 +119,9 @@ export class IdleJournalService {
   stolen(characterId: string, monsterName: string, quantity: number, itemName: string, key: string) {
     return this.record(characterId, `${monsterName} has stolen ${quantity}x ${itemName} from you! Such a shame...`, key);
   }
+  youStole(characterId: string, itemName: string, key: string) {
+    return this.record(characterId, `You stole ${itemName}.`, key);
+  }
   ate(characterId: string, itemName: string, key: string) {
     return this.record(characterId, `You just ate ${itemName}`, key);
   }

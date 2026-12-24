@@ -187,14 +187,20 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
       { kind: 'ring', from: 1.5, to: 0.2, flat: true, at: 'feet', ms: 400 },
     ],
   },
-  // Placeholder until Task 5 gives it its effect.
-  venom_blade: { color: 'poison', cast: [{ kind: 'gather', tile: 'drop', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
-  // Placeholder until Task 5 gives it its effect.
-  steal: { color: 'moon', cast: [{ kind: 'gather', tile: 'hand', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
-  // Placeholder until Task 5 gives it its effect.
-  throatchaser: { color: 'shadow', cast: [{ kind: 'gather', tile: 'silence', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
-  // Placeholder until Task 5 gives it its effect.
-  sand_in_the_eyes: { color: 'earth', cast: [{ kind: 'gather', tile: 'puff', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  // Venom Blade: poison runs down the blade, then green drops climb the arm.
+  venom_blade: {
+    color: 'poison', cast: [{ kind: 'gather', tile: 'drop', size: 0.8 }],
+    impact: [{ kind: 'spiral', tile: 'drop', n: 9, size: 0.24, ms: 600 }, { kind: 'slash', size: 1.4, angles: [-60], ms: 260, at: 'hand' }, { kind: 'flash', size: 1.3, ms: 220, at: 'hand' }],
+  },
+  // Steal: a quick hand at the pockets; the pouch only flies back when something was taken (the `steal` event).
+  steal: { color: 'moon', impact: [{ kind: 'sprite', tile: 'hand', size: 0.7, spin: true, ms: 350 }, { kind: 'burst', tile: 'spark', n: 5, size: 0.22, spread: 0.6, ms: 300 }] },
+  // Throatchaser: one cut across the throat.
+  throatchaser: { color: 'shadow', impact: [{ kind: 'slash', size: 1.8, angles: [0], ms: 240, at: 'head' }, { kind: 'burst', tile: 'puff', n: 5, size: 0.35, spread: 0.6, ms: 350, at: 'head' }, HIT] },
+  // Sand in the Eyes: a handful thrown at the face.
+  sand_in_the_eyes: {
+    color: 'earth', travel: { tile: 'puff', size: 0.5, path: 'arc', ms: 250, trail: 'spark' },
+    impact: [{ kind: 'burst', tile: 'puff', n: 10, size: 0.4, spread: 0.8, ms: 450, at: 'head' }, { kind: 'burst', tile: 'spark', n: 8, size: 0.2, spread: 1, ms: 350, at: 'head' }],
+  },
   // Bow
   fearless_focus: { color: 'holy', none: 'shown as a small white point on the arrow tip (a little stronger with distance)' },
   violent_shot: {
@@ -344,6 +350,8 @@ export const ITEM_VFX: Record<string, VfxRecipe> = {
   antidote: { color: 'poison', impact: [{ kind: 'rise', tile: 'puff', n: 8, size: 0.45, ms: 600 }, { kind: 'ring', from: 0.4, to: 1.5, ms: 450, color: 'nature' }] },
   elixir: elixir(14, 0.26), elixir_greater: elixir(14, 0.26), greater_elixir: elixir(20, 0.3),
   mega_elixir: elixir(26, 0.32, [{ kind: 'ring', from: 0.3, to: 1.9, flat: true, at: 'feet', color: 'holy', ms: 550 }, { kind: 'ring', from: 0.3, to: 1.6, color: 'holy', ms: 500 }]),
+  // Deadly Poison, thrown (the bottle flies by itself): it bursts into green fumes.
+  deadly_poison: { color: 'poison', impact: [{ kind: 'burst', tile: 'bubble', n: 12, size: 0.34, spread: 0.9, rise: 0.3, ms: 500 }, { kind: 'burst', tile: 'puff', n: 6, size: 0.5, spread: 0.5, ms: 500 }, { kind: 'ring', from: 0.3, to: 1.5, flat: true, at: 'feet', ms: 450 }] },
   tonic_fontoura: { color: 'earth', impact: [{ kind: 'shell', grow: true, ms: 600 }, { kind: 'rise', tile: 'rock', n: 7, size: 0.26, ms: 600 }] },
   tonic_kombucha: { color: 'shadow', impact: [{ kind: 'shell', grow: true, ms: 600 }, { kind: 'rise', tile: 'bubble', n: 7, size: 0.24, ms: 600 }] },
   tonic_haste_shot: { color: 'wind', impact: [{ kind: 'streaks', tile: 'slash', n: 6, size: 0.7, ms: 600 }, { kind: 'ring', from: 0.3, to: 1.6, ms: 350 }] },
@@ -383,6 +391,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   // The body itself goes see-through (or away, for its foes).
   invisible: { color: 'smoke', group: 'free', body: 'veil', end: [{ kind: 'burst', tile: 'puff', n: 9, size: 0.6, spread: 0.9, rise: 0.3, ms: 450 }, { kind: 'flash', size: 1.5, ms: 220, color: 'shadow' }] },
   ambush: { color: 'crit', group: 'buff', aura: [{ kind: 'sprite', tile: 'spark', size: 0.45, at: 'hand', spin: true }] },
+  venom_blade: { color: 'poison', group: 'buff', aura: [{ kind: 'drip', tile: 'drop', n: 2, size: 0.18, at: 'hand' }, { kind: 'sprite', tile: 'glow', size: 0.45, at: 'hand' }] },
+  blind: { color: 'earth', group: 'control', aura: [{ kind: 'orbit', tile: 'puff', n: 3, size: 0.3, height: 'head' }] },
   antidote_ward: { color: 'nature', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 2, size: 0.24 }] },
 };
 

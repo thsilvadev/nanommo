@@ -1,11 +1,11 @@
 import { BattleEngine, CombatantSnapshot } from './index';
-import { placeBattleActors } from './actors';
+import { buildStealTable, placeBattleActors } from './actors';
 import { replayBattleV2, simulateBattleV2 } from './group-simulator';
 import type { ActorEvent, BattleActor, BattleInputV2, BattleResultV2 } from '../types/group-battle';
 
 type MonsterDefinition=Parameters<typeof BattleEngine.simulateBattle>[1];
 type LegacyOptions=NonNullable<Parameters<typeof BattleEngine.simulateBattle>[4]>;
-export type SoloBattleResultV2=ReturnType<typeof BattleEngine.simulateBattle>&{v2Input:BattleInputV2;v2Result:BattleResultV2};
+export type SoloBattleResultV2=ReturnType<typeof BattleEngine.simulateBattle>&{stolenItems?:string[];v2Input:BattleInputV2;v2Result:BattleResultV2};
 /** Which side of the legacy view an actor is on: 'monster' is the main monster, 'raid' the helper that joined it. */
 type LegacySide='character'|'monster'|'raid';
 /** New solo encounters use the multi-actor executor while existing consumers can read their legacy view. */
@@ -19,7 +19,7 @@ export function simulateBattleV2Solo(
   const characterId=options.persistedInput?.actors.find(actor=>actor.kind==='character')?.id??characterSnapshot.characterId??'character';const monsterId=options.persistedInput?.actors.find(actor=>actor.kind==='monster'&&actor.encounterRole!=='raid')?.id??`monster:${String(monsterDefinition.id??'monster')}:0`;
   const snapshotOf=(definition:MonsterDefinition):CombatantSnapshot=>({...BattleEngine.buildMonsterSnapshot(definition),skills:options.monsterSkillDefs??{},skillDefs:options.monsterSkillDefs??{}});
   const monsterSnapshot=options.persistedInput?.actors.find(actor=>actor.id===monsterId)?.snapshot??snapshotOf(monsterDefinition);
-  const foe=(definition:MonsterDefinition,id:string,snapshot:CombatantSnapshot,encounterRole:'principal'|'raid'):BattleActor=>({id,kind:'monster',team:'b',position:{row:5,column:9},snapshot,gambits:definition.gambit??[],inventory:{},name:definition.name??definition.id,definitionId:definition.id,principalActorId:characterId,encounterRole,attackIntervalTicks:definition.atkSpeedTicks,damageTakenMultiplier:definition.damageTakenMultiplier,weaponCategoryDamageTakenMultiplier:definition.weaponCategoryDamageTakenMultiplier});
+  const foe=(definition:MonsterDefinition,id:string,snapshot:CombatantSnapshot,encounterRole:'principal'|'raid'):BattleActor=>({id,kind:'monster',team:'b',position:{row:5,column:9},snapshot,gambits:definition.gambit??[],inventory:{},name:definition.name??definition.id,stealTable:buildStealTable(definition,options.itemDefinitions??{}),definitionId:definition.id,principalActorId:characterId,encounterRole,attackIntervalTicks:definition.atkSpeedTicks,damageTakenMultiplier:definition.damageTakenMultiplier,weaponCategoryDamageTakenMultiplier:definition.weaponCategoryDamageTakenMultiplier});
   const raider=options.raidMonsterDefinition;
   const input:BattleInputV2=options.persistedInput??{version:2,balanceRulesVersion:1,elementalRulesVersion:characterSnapshot.elementalRulesVersion??1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,seed,tickDurationMs:500,definitions:{items:options.itemDefinitions??{},skills:options.monsterSkillDefs??{},statuses:options.statusEffectDefs??{}},regenTickOffset:options.regenTickOffset??0,...(options.maxTicks!==undefined?{maxTicks:options.maxTicks}:{}),actors:placeBattleActors([
     {id:characterId,kind:'character',team:'a',position:{row:5,column:0},snapshot:{...characterSnapshot,isPlayerCharacter:true},gambits:gambitPage,inventory:{...options.inventory},name:characterSnapshot.characterName??characterId},
@@ -49,6 +49,7 @@ export function simulateBattleV2Solo(
     log:{header:{engineVersion:2,monsterId:monsterDefinition.id??null,seedUsed:seed,characterSnapshot:{...characterSnapshot,position:startingSelf.position.column,gridPosition:startingSelf.position},monsterSnapshot:{...monsterSnapshot,position:startingFoe.position.column,gridPosition:startingFoe.position},...(escaped.length?{escaped}:{}),...(raidActor?{raidMonsterId:raidActor.definitionId??null,raidSnapshot:{...raidActor.snapshot,position:raidActor.position.column,gridPosition:raidActor.position}}:{}),v2Input:input},events,v2Events:result.events,finalPositions:{character:self.position.column,monster:mainFoe.position.column,...(raidFoe?{raid:raidFoe.position.column}:{})},outcome:result.outcome,durationTicks:result.durationTicks},
     checkpoint:options.stopAfterTick!==undefined?{tick:Math.max(0,result.durationTicks-1),hp:self.hp,sp:self.sp,monsterHp:mainFoe.hp,monsterSp:mainFoe.sp,statusEffects:self.statusEffects??[],monsterStatusEffects:mainFoe.statusEffects??[],
       foes:input.actors.filter(actor=>actor.kind==='monster'&&!result.actorsAfter[actor.id].escaped).map(actor=>({actorId:actor.id,monsterId:actor.definitionId??null,hp:result.actorsAfter[actor.id].hp,statusEffects:result.actorsAfter[actor.id].statusEffects??[]})),cooldowns:{...self.cooldowns},foodBuffs:self.foodBuffs??[],foodDigestRemainingTicksByItem:{...self.foodDigestRemainingTicksByItem},inventoryAfter:{...self.inventory},battleEnded:result.ended}:undefined,
+    ...(self.stolenItems?{stolenItems:self.stolenItems}:{}),
     v2Input:input,v2Result:result,
   };
 }

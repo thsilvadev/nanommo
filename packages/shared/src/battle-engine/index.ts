@@ -234,6 +234,10 @@ export class GambitEvaluator {
         if (!definition && params.skillRank !== undefined) return false;
         const spCost = Number(definition?.spCost ?? 0);
         if (self.sp < spCost) return false;
+        const need = definition?.effect?.requiresItemId;
+        if (need && !((inventory[need] ?? 0) > 0)) return false;
+        // A weapon still poisoned is not poisoned again: the item would be spent for nothing.
+        if (definition?.effect?.type === 'weapon_poison' && (self.statusEffects ?? []).some((status: any) => (status.type ?? status.id) === definition.effect.applyStatus)) return false;
         return true;
       }
 

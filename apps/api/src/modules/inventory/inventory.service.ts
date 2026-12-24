@@ -852,6 +852,7 @@ export class InventoryService {
       if (pending.length) throw new BadRequestException('This food is already queued');
       return;
     }
+    if (effect.foeOnly) throw new BadRequestException('This item can only be used on a foe, through a Gambit');
     if (effect.type==='revive_ally') throw new BadRequestException('This item requires a KO ally selected by a Gambit');
     if (effect.type==='revive_full_cleanse') throw new BadRequestException('This item can only be triggered by the Upon Death Gambit condition');
     const key=consumableCooldownKey(item,itemId);
@@ -892,6 +893,7 @@ export class InventoryService {
       }
 
       const effectType = String(effect.type ?? '');
+      if (effect.foeOnly) throw new BadRequestException('This item can only be used on a foe, through a Gambit');
       if (effectType === 'revive_ally') throw new BadRequestException('This item requires a KO ally selected by a Gambit');
       if (effectType === 'revive_full_cleanse') throw new BadRequestException('This item can only be triggered by the Upon Death Gambit condition');
       const sharedKey = consumableCooldownKey(item, itemId);
