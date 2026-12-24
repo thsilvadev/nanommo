@@ -6,6 +6,7 @@
 // other shots show every animal idle at home)
 // (default: default + max_* + close).
 // --essence: the --stress crowd in whole sets, an essence in every piece; --perf then alternates windows with and without the auras.
+// --clan: the --stress crowd stands in rows around the self (a group photo).
 // --perf: after each shot, ~2 s warm-up then ~5 s of the real render loop on a live clock: average fps.
 // Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium) and a built @nanommo/shared.
 // The catalogues come from the repo root (town_scenes.json, maps.json), not the frontend mirror.
@@ -66,7 +67,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => typeof window.setup === 'function', null, { timeout: 60000 }).catch((e) => { console.error(errors.join('\n')); throw e; });
-const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap, noFauna: !!flags['no-fauna'], essence: !!flags.essence }).catch((e) => { console.error(errors.join('\n')); throw e; });
+const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap, noFauna: !!flags['no-fauna'], essence: !!flags.essence, clan: !!flags.clan }).catch((e) => { console.error(errors.join('\n')); throw e; });
 console.log('setup', JSON.stringify(setup));
 if (flags.perf) console.log('gpu', await page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2');

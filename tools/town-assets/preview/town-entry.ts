@@ -5,10 +5,10 @@ import { defaultAppearance, Mulberry32, mulberry32Seed, type AppearanceCatalog, 
 import { createTownRuntime, type TownRuntime } from '../../../apps/frontend/src/app/features/play/town-scene/town-runtime';
 import { townStressEntries } from '../../../apps/frontend/src/app/features/play/town-scene/town-stress';
 import { TOWN_TO_CAMERA } from '../../../apps/frontend/src/app/features/play/town-scene/npc-occlusion';
-import { auraMaterials } from '../../../apps/frontend/src/app/shared/character-viewer/gear-aura';
+import { auraMaterial } from '../../../apps/frontend/src/app/shared/character-viewer/gear-aura';
 import { TownPerfMeter } from '../../../apps/frontend/src/app/features/play/town-scene/town-perf';
 
-interface Setup { mapId: string; now: number; stress: number; cap?: number; noFauna?: boolean; essence?: boolean }
+interface Setup { mapId: string; now: number; stress: number; cap?: number; noFauna?: boolean; essence?: boolean; clan?: boolean }
 
 const SELF_ID = 'self';
 /** Gear the synthetic characters wear (a few looks, so a crowd isn't one uniform). */
@@ -27,6 +27,8 @@ let liveSince: number | null = null;
 let walkers: TownRosterEntry[] = [];
 /** --no-fauna: the town without its animals (perf baseline). */
 let noFauna = false;
+/** --clan: the --stress crowd stands together in rows around the self, as for a group photo. */
+let clan = false;
 
 function entry(id: string, name: string, seedKey: string): TownRosterEntry {
   const prng = new Mulberry32(mulberry32Seed(seedKey));
@@ -92,6 +94,7 @@ function deckOver(x: number, z: number) {
     const equipment = { head: `equip_head_${kind}_t${t}`, body: `equip_body_${kind}_t${t}`, cape: `equip_cape_${kind}_t${t}`, shoes: 'equip_shoes_fire_t3', mainHand: i % 2 ? 'equip_staff_t3' : 'equip_greatsword_t2' };
     return { ...w, equipment, essence: { head: t, body: t, cape: t, shoes: 3, mainHand: i % 2 ? 3 : 2 } as TownRosterEntry['essence'] };
   });
+  clan = !!opts.clan;
   def = (scenes.towns as TownSceneDef[]).find((t) => t.mapId === opts.mapId) ?? null;
   if (!def) throw new Error(`No town scene for ${opts.mapId}`);
   const npcNames: Record<string, string> = {};
@@ -127,10 +130,19 @@ function deckOver(x: number, z: number) {
   if (f && !animal) throw new Error(`No animal ${f[1]} in ${d.mapId}`);
   (rt as any).setFauna(noFauna ? [] : faunaLegs(f?.[1], (f?.[2] as TownFaunaGait) ?? 'idle'));
   await (rt as any).faunaLoaded();
+  if (clan) {
+    const perRow = Math.ceil(Math.sqrt(walkers.length * 2)), rows = Math.ceil(walkers.length / perRow);
+    walkers = walkers.map((w, i) => {
+      const row = Math.floor(i / perRow), x = self[0] + ((i % perRow) - (perRow - 1) / 2) * 1.3, z = self[1] + (row - rows / 2) * 1.5 - 1;
+      return { ...w, move: { fromX: x, fromZ: z, toX: x, toZ: z, at: clock + 3_600_000, fromLevel: null, toLevel: null } };
+    });
+  }
   const roster = [selfAt(self[0], self[1]), ...walkers];
   // Same ids every shot: entries update in place (no spawn aura after the first roster).
   rt.setCharacters(roster, SELF_ID);
   await rt.settled();
+  // Clothes load after the bodies.
+  await Promise.all([...(rt as any).characters.values()].map((c: any) => c.gearReady()));
   // Camera: top-down at a distance, or the close-up level 1.
   cam._level = null;
   if (animal) {
@@ -163,7 +175,7 @@ function deckOver(x: number, z: number) {
  * `measureMs` is averaged (town-perf's meter). The fixed clock is restored after.
  */
 /** Shows or hides every essence aura, to compare the same scene with and without them. */
-(window as any).auras = (on: boolean) => { for (const m of auraMaterials()) m.visible = on; };
+(window as any).auras = (on: boolean) => { auraMaterial().visible = on; };
 (window as any).perf = async (warmMs = 2000, measureMs = 5000) => {
   const rt = runtime as any;
   const meter = new TownPerfMeter();

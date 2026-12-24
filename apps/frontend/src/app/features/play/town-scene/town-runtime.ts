@@ -42,8 +42,6 @@ const SHATTER_MS = 950;
 /** Vases fade out this fast when the event ends. */
 const VASE_FADE_MS = 400;
 const GRAVITY = 9.8;
-/** Essence auras drawn at once: yours, then the nearest in view. All of a crowd of 40 cost up to 13 % of the frame rate. */
-export const TOWN_ESSENCE_AURAS = 15;
 /** The drawn set (town-draw-cap) is re-evaluated at most this often, not every frame. */
 const DRAW_CAP_REFRESH_MS = 1000;
 
@@ -946,7 +944,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const lodOf = (pose: TownPose) => townLod(Math.hypot(pose.x - target.x, pose.z - target.z), this.frustum.containsPoint(point.set(pose.x, (pose.y ?? 0) + 1, pose.z)));
     const now = this.init.now();
     const drawn = this.drawnSet(now);
-    const glowing: { character: TownCharacter; distance: number }[] = [];
+    const around = new THREE.Sphere(new THREE.Vector3(), 1.6); // a character with its weapon
     for (const [id, character] of this.characters) {
       // Over the cap: hidden (no pose, no mixer), kept loaded so it comes back at once.
       const show = drawn.has(id);
@@ -956,10 +954,10 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const lod = lodOf(pose);
       character.update(pose, dtMs, lod, now, this.walkingByHand(character.entry.move, now));
       if (!character.hasEssenceAura()) continue;
-      if (lod !== 'full') character.showEssenceAura(false);
-      else glowing.push({ character, distance: id === this.selfId ? -1 : Math.hypot(pose.x - target.x, pose.z - target.z) });
+      // Everyone on screen glows, however many they are.
+      around.center.set(pose.x, (pose.y ?? 0) + 1, pose.z);
+      character.showEssenceAura(this.frustum.intersectsSphere(around));
     }
-    glowing.sort((a, b) => a.distance - b.distance).forEach(({ character }, i) => character.showEssenceAura(i < TOWN_ESSENCE_AURAS));
     for (const [id, npc] of this.npcs) {
       const standing = this.npcPoses.get(id);
       const pose = !standing ? positionAt(this.init.def, this.nav, npc.entry, now)

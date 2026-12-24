@@ -4,6 +4,7 @@
  * the piece itself. Geometries and materials are shared by the whole page: never dispose them.
  */
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { EssenceGlow } from '@nanommo/shared';
 
 /** The colours of the item names (`tier-2` to `tier-5` in styles.css). */
@@ -11,10 +12,13 @@ export const ESSENCE_GLOW_COLORS: Record<EssenceGlow, string> = { 2: '#5fc46b', 
 
 const TIME = { get value(): number { return (performance.now() / 1000) % 3600; } };
 
-function auraMaterial(tier: EssenceGlow): THREE.MeshBasicMaterial {
-  const material = new THREE.MeshBasicMaterial({ color: ESSENCE_GLOW_COLORS[tier], side: THREE.BackSide, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false });
+let shared: THREE.MeshBasicMaterial | null = null;
+/** One material for every glow: the tier's colour is painted on the vertices, so a character's whole glow is one draw. */
+export function auraMaterial(): THREE.MeshBasicMaterial {
+  if (shared) return shared;
+  const material = shared = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false });
   // Premultiplied: the light adds up, but it also covers part of what is behind it. Plain adding turned white over light ground.
-  material.name = `GearAura${tier}`;
+  material.name = 'GearAura';
   material.customProgramCacheKey = () => 'gear-aura';
   material.onBeforeCompile = (shader) => {
     shader.uniforms['uAuraTime'] = TIME;
@@ -45,16 +49,29 @@ function auraMaterial(tier: EssenceGlow): THREE.MeshBasicMaterial {
   return material;
 }
 
-let materials: THREE.MeshBasicMaterial[] | null = null;
-/** One material per colour, tier 2 first. */
-export const auraMaterials = (): THREE.MeshBasicMaterial[] => materials ??= ([2, 3, 4, 5] as const).map(auraMaterial);
+/** Paints a whole geometry in the tier's colour. */
+export function paintAura(geometry: THREE.BufferGeometry, tier: EssenceGlow): THREE.BufferGeometry {
+  const colour = new THREE.Color(ESSENCE_GLOW_COLORS[tier]), values = new Float32Array(geometry.getAttribute('position').count * 3);
+  for (let i = 0; i < values.length; i += 3) colour.toArray(values, i);
+  geometry.setAttribute('color', new THREE.BufferAttribute(values, 3));
+  return geometry;
+}
 
-const shells = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
-/** The piece with one normal per place instead of per face: pushed out, a hard edge would open into gaps. */
-export function auraGeometry(source: THREE.BufferGeometry): THREE.BufferGeometry {
-  let shell = shells.get(source);
-  if (shell) return shell;
-  shell = source.clone();
+const shells = new WeakMap<THREE.BufferGeometry, Map<EssenceGlow, THREE.BufferGeometry>>();
+/** The glow of a piece held as its own object. */
+export function auraGeometry(source: THREE.BufferGeometry, tier: EssenceGlow): THREE.BufferGeometry {
+  let byTier = shells.get(source);
+  if (!byTier) shells.set(source, (byTier = new Map()));
+  let shell = byTier.get(tier);
+  if (!shell) byTier.set(tier, (shell = auraShell(paintAura(source.clone(), tier))));
+  return shell;
+}
+
+/**
+ * The painted piece with one normal per place instead of per face: pushed out, a hard edge would open into gaps.
+ * The corners its faces repeat are then the same, and are joined: far fewer to move on every frame.
+ */
+export function auraShell(shell: THREE.BufferGeometry): THREE.BufferGeometry {
   shell.deleteAttribute('uv');
   if (!shell.getAttribute('normal')) shell.computeVertexNormals();
   const position = shell.getAttribute('position'), normal = shell.getAttribute('normal');
@@ -72,6 +89,7 @@ export function auraGeometry(source: THREE.BufferGeometry): THREE.BufferGeometry
     (sum.lengthSq() > 1e-4 ? own.copy(sum) : own.fromBufferAttribute(normal, i)).normalize().toArray(smooth, i * 3);
   }
   shell.setAttribute('normal', new THREE.Float32BufferAttribute(smooth, 3));
-  shells.set(source, shell);
-  return shell;
+  const joined = mergeVertices(shell);
+  joined.computeBoundingSphere();
+  return joined;
 }

@@ -10,7 +10,7 @@ import { refineGlint, resolveHandAttachments, type HandWeaponType, type RefineGl
 import type { BodyAsset } from './body-asset';
 import type { GearVisual, HideBand, LoadedGear, Region } from './gear-manifest';
 import { gripMatrix } from './grip';
-import { auraGeometry, auraMaterials } from './gear-aura';
+import { auraGeometry, auraMaterial, auraShell, paintAura } from './gear-aura';
 
 export interface GearPlan {
   /** Head/body/cape/shoes visuals, in slot order. */
@@ -81,8 +81,7 @@ const ATTRIBUTES = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'] as co
 export function mergedAuraGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, opts: { includeWeapons: boolean }): THREE.BufferGeometry | null {
   const lit = plan.auras.flatMap((aura, i) => (aura ? [i] : [])), weapons = opts.includeWeapons ? plan.weapons.filter((w) => w.aura) : [];
   if (!lit.length && !weapons.length) return null;
-  // Its groups pick a colour instead of a shimmer: tier 2 is slot 0.
-  const only = { ...plan, visuals: lit.map((i) => plan.visuals[i]), glints: lit.map((i) => (plan.auras[i] as number) - 2), weapons: weapons.map((w) => ({ ...w, glint: w.aura - 2 })) };
+  const only = { ...plan, visuals: lit.map((i) => plan.visuals[i]), glints: lit.map((i) => plan.auras[i]), weapons: weapons.map((w) => ({ ...w, glint: w.aura })) };
   return mergeGear(gear, sex, body, only, opts.includeWeapons, true);
 }
 
@@ -90,7 +89,7 @@ export function mergedGearGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, 
   return mergeGear(gear, sex, body, plan, opts.includeWeapons, false);
 }
 
-/** What the merge reads of a plan; each part's `glint` is its material slot. */
+/** What the merge reads of a plan; each part's `glint` is its material slot, or the tier it glows in. */
 interface MergePlan { visuals: string[]; glints: number[]; weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: number }[] }
 
 function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan, includeWeapons: boolean, aura: boolean): THREE.BufferGeometry | null {
@@ -153,7 +152,8 @@ function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan,
       }
     }
     // Refined pieces: one group per part, its material slot = its shimmer (0 plain, 1 silver, 2 gold).
-    const glinting = partGlints.some((g) => g > 0);
+    if (aura) parts.forEach((part, i) => paintAura(part, partGlints[i] as EssenceGlow));
+    const glinting = !aura && partGlints.some((g) => g > 0);
     result = mergeGeometries(parts, glinting);
     if (glinting) {
       result.groups.forEach((group, i) => { group.materialIndex = partGlints[i] ?? 0; });
@@ -167,7 +167,7 @@ function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan,
       result.clearGroups();
       for (const g of groups) result.addGroup(g.start, g.count, g.materialIndex);
     }
-    if (aura) result = auraGeometry(result);
+    if (aura) result = auraShell(result);
     result.computeBoundingSphere();
   }
   byKey.set(key, result);
@@ -254,7 +254,7 @@ export function gearMesh(geometry: THREE.BufferGeometry, gear: LoadedGear, skele
 
 /** The glow around the pieces with an essence, on the same skeleton as the gear. */
 export function auraMesh(geometry: THREE.BufferGeometry, skeleton: THREE.Skeleton, bindMatrix: THREE.Matrix4): THREE.SkinnedMesh {
-  const mesh = new THREE.SkinnedMesh(geometry, geometry.groups.length ? auraMaterials() : auraMaterials()[0]);
+  const mesh = new THREE.SkinnedMesh(geometry, auraMaterial());
   mesh.name = 'GearAura';
   mesh.frustumCulled = false;
   mesh.bind(skeleton, bindMatrix);
@@ -267,7 +267,7 @@ export function addAura(item: THREE.Object3D, tier: EssenceGlow | 0): void {
   const meshes: THREE.Mesh[] = [];
   item.traverse((o) => { if ((o as THREE.Mesh).isMesh && !isBowString(o)) meshes.push(o as THREE.Mesh); });
   for (const mesh of meshes) {
-    const aura = new THREE.Mesh(auraGeometry(mesh.geometry), auraMaterials()[tier - 2]);
+    const aura = new THREE.Mesh(auraGeometry(mesh.geometry, tier), auraMaterial());
     aura.name = 'GearAura';
     aura.frustumCulled = false;
     mesh.add(aura);

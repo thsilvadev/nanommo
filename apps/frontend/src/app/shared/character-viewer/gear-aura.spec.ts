@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CharacterAssetCache } from './character-asset-cache';
 import type { BodyAsset } from './body-asset';
 import type { LoadedGear } from './gear-manifest';
-import { ESSENCE_GLOW_COLORS, auraGeometry, auraMaterials } from './gear-aura';
+import { ESSENCE_GLOW_COLORS, auraGeometry, auraMaterial } from './gear-aura';
 import { addAura, auraMesh, gearMesh, mergedAuraGeometry, mergedGearGeometry, planGear } from './gear-merge';
 
 describe('gear aura', () => {
@@ -15,6 +15,11 @@ describe('gear aura', () => {
     const cache = new CharacterAssetCache((url) => loader.loadAsync(url), '/assets/character/');
     [body, gear] = await Promise.all([cache.body('male'), cache.gear()]);
   });
+
+  const colours = (g: THREE.BufferGeometry) => {
+    const c = g.getAttribute('color') as THREE.BufferAttribute;
+    return [...new Set(Array.from({ length: c.count }, (_, i) => '#' + new THREE.Color().fromBufferAttribute(c, i).getHexString()))].sort();
+  };
 
   it('adds nothing for pieces without an essence', () => {
     expect(mergedAuraGeometry(gear, 'male', body, plan(null, { body: 12 }), { includeWeapons: true })).toBeNull();
@@ -29,21 +34,22 @@ describe('gear aura', () => {
     const used = (m: THREE.Mesh) => m.geometry.groups.map((g) => (m.material as THREE.Material[])[g.materialIndex!].name);
     expect(used(mesh)).toContain('GearGlintGold');
     const aura = auraMesh(mergedAuraGeometry(gear, 'male', body, p, { includeWeapons: true })!, body.body.skeleton, body.body.bindMatrix);
-    expect(used(aura)).toEqual(['GearAura3']);
-    const blue = (aura.material as THREE.MeshBasicMaterial[])[1];
-    expect('#' + blue.color.getHexString()).toBe(ESSENCE_GLOW_COLORS[3]);
+    expect(colours(aura.geometry)).toEqual([ESSENCE_GLOW_COLORS[3]]);
+    const blue = aura.material as THREE.MeshBasicMaterial;
     expect(blue.side).toBe(THREE.BackSide);
     expect(blue.premultipliedAlpha).toBeTrue();
     expect(blue.depthWrite).toBeFalse();
   });
 
-  it('covers only the lit pieces, one colour each, and uses tier 2 when it is alone', () => {
+  it('covers only the lit pieces, one colour each, all in one draw', () => {
     const count = (g: THREE.BufferGeometry) => g.getIndex()!.count;
     const all = mergedAuraGeometry(gear, 'male', body, plan({ body: 3, mainHand: 2 }), { includeWeapons: true })!;
     const bow = mergedAuraGeometry(gear, 'male', body, plan({ mainHand: 2 }), { includeWeapons: true })!;
     const suit = mergedAuraGeometry(gear, 'male', body, plan({ body: 3 }), { includeWeapons: true })!;
     expect(count(all)).toBe(count(bow) + count(suit));
-    expect(auraMesh(bow, body.body.skeleton, body.body.bindMatrix).material).toBe(auraMaterials()[0]);
+    expect(colours(all)).toEqual([ESSENCE_GLOW_COLORS[2], ESSENCE_GLOW_COLORS[3]].sort());
+    expect(all.groups.length).toBe(0);
+    expect(auraMesh(all, body.body.skeleton, body.body.bindMatrix).material).toBe(auraMaterial());
     expect(mergedAuraGeometry(gear, 'male', body, plan({ mainHand: 2 }), { includeWeapons: false })).toBeNull();
   });
 
@@ -56,8 +62,10 @@ describe('gear aura', () => {
 
   it('joins the normals of a hard edge, and shares the shell between uses', () => {
     const box = new THREE.BoxGeometry();
-    const shell = auraGeometry(box);
-    expect(auraGeometry(box)).toBe(shell);
+    const shell = auraGeometry(box, 3);
+    expect(auraGeometry(box, 3)).toBe(shell);
+    expect(auraGeometry(box, 4)).not.toBe(shell);
+    expect(shell.getAttribute('position').count).toBe(8); // its 24 corners are 8 places
     const at = new Map<string, string>();
     const p = shell.getAttribute('position'), n = shell.getAttribute('normal');
     for (let i = 0; i < p.count; i++) {
