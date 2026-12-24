@@ -150,17 +150,17 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 **Interfaces:**
 - Produces: effects `blink_away`, `ground_wall`; ground cells `{ id, cells, expiresAtTick, ownerId, team }` with events `ground_start`, `ground_end`; move reasons `blink`, `knockback`; status `frost_heart` with `immuneToDamage`, `untouchableByPush` and `blocksActions: 'all'`.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - Ice Bolt: Water, `0.6 × MATK + 15 × rank`, 1 `freeze` per hit, cast 8, cooldown 2, 10 SP per rank
   - Blink: cast 0, cooldown 60/40, 30 SP; lands on the free cell whose nearest living foe is farthest, ties by row then column; surrounded in a corner it still lands on a free cell or does nothing
   - Fire Wall: 3 cells on the adjacent side facing the target, 16/18/20/22 ticks, cast 6, cooldown 80, SP 40/50/60/70; a foe entering, or already standing there, takes `0.2 × MATK + 10 × rank` and goes back up to 2 cells, stopping at units and edges; its cast is interrupted; it does not walk around the wall; allies pass; ranged foes are not affected at range
   - Frost Heart: 8/12/16/20/24 ticks, cast 0, cooldown 120, SP 20/25/30/35/40; zero damage from hits, area and damage over time; no attack, skill, potion or step; push and pull do nothing; other cooldowns and status timers keep running; attacks aimed at it are spent
   - Fire Ball on a target with 3 Freeze: +30% and the Freeze is gone; with 2, nothing special
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Visual.** Wall as three flames that stay on their cells; Frost Heart as a block of ice around the body, readable at arena distance.
-- [ ] **Step 5:** Sync, BUILD; run it, `cast-interruption.test.js`, `area-skills.test.js`, both validators → PASS
-- [ ] **Step 6: Commit** `feat(battle): Ice Bolt, Blink, Fire Wall and Frost Heart`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Visual.** Wall as three flames that stay on their cells; Frost Heart as a block of ice around the body, readable at arena distance.
+- [x] **Step 5:** Sync, BUILD; run it, `cast-interruption.test.js`, `area-skills.test.js`, both validators → PASS
+- [x] **Step 6: Commit** `feat(battle): Ice Bolt, Blink, Fire Wall and Frost Heart`
 
 ### Task 7: Blizzard, the first channel
 
@@ -187,9 +187,9 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 
 **Files:** `monsters.json`; update `elemental-catalog.test.js:7`; `elemental-combat.test.js` keeps its own explicit elements
 
-- [ ] **Step 1:** Change the expected element to `fire` and add: Fire deals 0.5×, Water 1.5×. Run → FAIL
-- [ ] **Step 2:** `element: "fire"`; its description already says its bark resists fire. Sync, BUILD; run both tests and `validate-monster-catalog.js` → PASS
-- [ ] **Step 3: Commit** `feat(world): Flaming Treant is a Fire monster`
+- [x] **Step 1:** Change the expected element to `fire` and add: Fire deals 0.5×, Water 1.5×. Run → FAIL
+- [x] **Step 2:** `element: "fire"`; its description already says its bark resists fire. Sync, BUILD; run both tests and `validate-monster-catalog.js` → PASS
+- [x] **Step 3: Commit** `feat(world): Flaming Treant is a Fire monster`
 
 ### Task 9: Measure, document, look
 
