@@ -295,7 +295,7 @@
       "id": "venom_blade",
       "name": "Venom Blade",
       "stackable": false,
-      "statusDurationTicks": 120,
+      "statusDurationTicks": 600,
       "maxStacks": 1,
       "reapplication": "refresh",
       "polarity": "buff",

@@ -37,7 +37,7 @@ São 30 pontos. Assassino completo gasta 18; ladrão completo, 18. Ninguém leva
 - **Shadow Step:** invisível por 3/6/9/12/15s. Não ataca nem usa skill, mas usa poções. Afasta-se do alvo até a borda. Sozinho, o monstro fica parado; em grupo, ele troca de alvo. SP 20/25/30/35/40, recarga de 60s contada do fim.
   - Dano em área acerta e revela. Veneno e Burn continuam tirando HP, sem revelar.
   - **[proposta]** O primeiro golpe ao sair é crítico garantido: vira defesa e ataque.
-- **Venom Blade:** gasta 1 **Deadly Poison** e envenena a arma por 60s. Cada golpe tem 20% de chance de causar 10/18/26/34/42 de dano a cada 5s, por 30s.
+- **Venom Blade:** gasta 1 **Deadly Poison** e envenena a arma por 5 minutos. Cada golpe tem 30% de chance de causar 10/18/26/34/42 de dano a cada 5s, por 30s.
   - Deadly Poison também funciona sozinho, usado no inimigo (dano do nível 1). Craft de Alchemy: 4 Herbs + 2 Viper Fangs rendem 10, ~79g cada. O Venom Sac que eu tinha sugerido vale 13.500g; ficaria caro demais.
 - **Steal:** 2/3/4/5% + 1% a cada 20 de vantagem em velocidade, teto de 10%. Recarga 90/80/70/60s (medido em 2026-12-23: com 60/50/40/30s o rank 4 somava 13 a 17% de ouro/h, acima do teto de 10%), uma vez por monstro. Não pega equipamento nem essência, e não mexe no drop normal. O item roubado é seu se você não morrer, mesmo que o monstro fuja.
   - O item é sorteado com a mesma raridade do drop, para não virar fábrica de item raro.

@@ -248,9 +248,9 @@
           "rank": 3
         },
         "spCost": 0,
-        "description": "Spends 1 Deadly Poison to poison your weapon for 60 seconds. Each hit has a 20% chance to deal 10/18/26/34/42 damage every 5 seconds for 30 seconds.",
-        "descriptionPt": "Gasta 1 Deadly Poison para envenenar sua arma por 60 segundos. Cada golpe tem 20% de chance de causar 10/18/26/34/42 de dano a cada 5 segundos por 30 segundos.",
-        "effectDescription": "Spends 1 Deadly Poison to poison your weapon for 60 seconds. Each hit has a 20% chance to deal 10/18/26/34/42 damage every 5 seconds for 30 seconds.",
+        "description": "Spends 1 Deadly Poison to poison your weapon for 5 minutes. Each hit has a 30% chance to deal 10/18/26/34/42 damage every 5 seconds for 30 seconds.",
+        "descriptionPt": "Gasta 1 Deadly Poison para envenenar sua arma por 5 minutos. Cada golpe tem 30% de chance de causar 10/18/26/34/42 de dano a cada 5 segundos por 30 segundos.",
+        "effectDescription": "Spends 1 Deadly Poison to poison your weapon for 5 minutes. Each hit has a 30% chance to deal 10/18/26/34/42 damage every 5 seconds for 30 seconds.",
         "requiresWeaponEquipped": "dagger",
         "baseCastTicks": 0,
         "cooldownTicks": 0,
@@ -259,8 +259,8 @@
           "type": "weapon_poison",
           "requiresItemId": "deadly_poison",
           "applyStatus": "venom_blade",
-          "durationTicks": 120,
-          "procChance": 0.2,
+          "durationTicks": 600,
+          "procChance": 0.3,
           "damagePerTickByRank": [10, 18, 26, 34, 42],
           "damageIntervalTicks": 10,
           "poisonDurationTicks": 60

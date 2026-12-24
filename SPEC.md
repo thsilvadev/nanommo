@@ -746,7 +746,7 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 | Double Strike | 5 | | passive | | 5% per rank, for each Dagger, of one extra hit |
 | Blinkstrike | 5 | Double Strike 5 | 10/20/30/40/50 | 30/25/20/15/10 s | Moves next to the target and deals ATK damage; never misses |
 | Shadow Step | 5 | Blinkstrike 3 | 20/25/30/35/40 | 60 s, from the end of the effect | Invisible for 3/6/9/12/15 s |
-| Venom Blade | 5 | Shadow Step 3 | 0, and 1 Deadly Poison | none | For 60 s, each hit has a 20% chance of 10/18/26/34/42 damage every 5 s for 30 s |
+| Venom Blade | 5 | Shadow Step 3 | 0, and 1 Deadly Poison | none | For 5 min, each hit has a 30% chance of 10/18/26/34/42 damage every 5 s for 30 s |
 | Steal | 4 | Blinkstrike 3 | 0 | 90/80/70/60 s | 2/3/4/5% to steal an item, plus 1% for every 20 Move Speed over the target, up to 10% |
 | Throatchaser | 3 | Steal 3 | 40 | 20 s | 40/55/70% to Silence for 5 s |
 | Sand in the Eyes | 3 | Steal 3 | 40 | 20 s | 40/55/70% to Blind (-40 Accuracy) for 6 s |

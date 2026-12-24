@@ -129,13 +129,13 @@ test('battles frozen before this keep the first poison', () => {
 
 // ---- Venom Blade ------------------------------------------------------------------
 const bladeThenHit = page(['always', use('venom_blade')], ['always', ATTACK]);
-test('Venom Blade spends one Deadly Poison for 120 ticks and is skipped while the blade is still poisoned', () => {
-  const result = fight([hero(own(ranked('venom_blade')), bladeThenHit, { deadly_poison: 5 }), monster()], { maxTicks: 119 });
+test('Venom Blade spends one Deadly Poison for 600 ticks (5 minutes) and is skipped while the blade is still poisoned', () => {
+  const result = fight([hero(own(ranked('venom_blade')), bladeThenHit, { deadly_poison: 5 }), monster()], { maxTicks: 599 });
   assert.equal(uses(result, 'venom_blade').length, 1);
   assert.equal(result.actorsAfter.c.inventory.deadly_poison, 4);
   assert.deepEqual(result.actorsAfter.c.itemsConsumed, [{ itemId: 'deadly_poison', quantity: 1 }]);
-  assert.equal(result.actorsAfter.c.statusEffects.find((s) => s.type === 'venom_blade').expiresAtTick, uses(result, 'venom_blade')[0].tick + 120);
-  assert.equal(uses(fight([hero(own(ranked('venom_blade')), bladeThenHit, { deadly_poison: 5 }), monster()], { maxTicks: 260 }), 'venom_blade').length, 3);
+  assert.equal(result.actorsAfter.c.statusEffects.find((s) => s.type === 'venom_blade').expiresAtTick, uses(result, 'venom_blade')[0].tick + 600);
+  assert.equal(uses(fight([hero(own(ranked('venom_blade')), bladeThenHit, { deadly_poison: 5 }), monster()], { maxTicks: 1260 }), 'venom_blade').length, 3);
 });
 
 test('without the item the line is skipped and the next one acts', () => {
@@ -144,7 +144,7 @@ test('without the item the line is skipped and the next one acts', () => {
   assert.ok(of(result, 'attack', 'c').length > 0);
 });
 
-test('each landed blow has a 20% chance of 10/18/26/34/42 every 10 ticks for 60', () => {
+test('each landed blow has a 30% chance of 10/18/26/34/42 every 10 ticks for 60', () => {
   [10, 18, 26, 34, 42].forEach((damage, i) => {
     let blows = 0, procs = 0;
     for (let seed = 0; seed < 60; seed++) {
@@ -152,7 +152,7 @@ test('each landed blow has a 20% chance of 10/18/26/34/42 every 10 ticks for 60'
       const first = of(result, 'attack', 'c')[0];
       blows++; if (applied(result, 'poison', 'm').some((e) => e.tick === first.tick)) procs++;
     }
-    assert.ok(procs / blows > 0.08 && procs / blows < 0.34, `${procs}/${blows}`);
+    assert.ok(procs / blows > 0.15 && procs / blows < 0.47, `${procs}/${blows}`);
     const long = fight([hero(own(ranked('venom_blade', i + 1)), bladeThenHit, { deadly_poison: 1 }), monster()], { maxTicks: 119 });
     const start = applied(long, 'poison', 'm')[0];
     const hits = ticksOf(long, 'poison', 'm').filter((e) => e.tick <= start.tick + 60);
