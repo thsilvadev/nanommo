@@ -294,7 +294,7 @@ function introScene(input: ArenaTimelineInput, walk: Walk, next: ArenaBattle | n
   // Speed of the eased move at this point (columns per second, per column of distance).
   const pace = introMs > 0 ? (6 * f * (1 - f)) / (introMs / 1000) : 0;
   const rows = formation(input.party, walk.column);
-  const actors: ArenaActorFrame[] = next.actors.map((def) => {
+  const actors: ArenaActorFrame[] = next.actors.filter((def) => def.joinsAtMs === undefined).map((def) => {
     const slot = input.party.findIndex((m) => m.id === def.id);
     const to = { row: def.start.row, column: def.start.column + offset };
     let column: number, row: number, base: 'Idle' | 'Walk' | 'Sprint', facing: 1 | -1;

@@ -61,7 +61,7 @@ describe('party components in constrained viewports',()=>{
   it('the feed names a servant after its owner, on the side of the party',()=>{
     (TestBed.inject(LocaleService) as any).localized=(value:any,key:string,fallback:string)=>value?.[key]??fallback;
     const id='servant:ally1:mon_slime:0';
-    battle.update(value=>({...value!,log:{...value!.log,events:[{tick:0,actorId:id,targetIds:['ally1'],action:'servant_join',payload:{type:'servant',monsterId:'mon_slime',name:'Slime'}},{tick:1,actorId:id,targetIds:['wolf'],action:'attack',payload:{type:'action',damage:7,hit:true}}]}}));
+    battle.update(value=>({...value!,log:{...value!.log,events:[{tick:1,actorId:id,targetIds:['ally1'],action:'servant_join',payload:{type:'servant',monsterId:'mon_slime',name:'Slime'}},{tick:1,actorId:id,targetIds:['wolf'],action:'attack',payload:{type:'action',damage:7,hit:true}}]}}));
     clock.set(start+50000);
     const fixture=TestBed.createComponent(RenderingHost);fixture.detectChanges();
     const rows=[...fixture.nativeElement.querySelectorAll('.shared-event')].map((e:any)=>e.textContent);

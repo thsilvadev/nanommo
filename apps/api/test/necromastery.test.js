@@ -129,6 +129,7 @@ test('full: the oldest gives way, and is told; rank 1 holds one', () => {
   const foes = [monster('m1', 5, 9, doomed(2)), monster('m2', 4, 9, doomed(4)), monster('m3', 3, 9, doomed(6)), wait()];
   const two = fight([necro('n', 5, 1), ...foes], { maxTicks: 12 });
   assert.deepEqual([souls(two, 'n'), of(two, 'status_expire', 'n').map((e) => [e.tick, e.payload.statusId])], [['mon_m2', 'mon_m3'], [[6, 'necromastering']]]);
+  assert.equal(of(two, 'status_expire', 'n')[0].payload.replaced, true, 'the screens tell a swap from a loss');
   assert.deepEqual(souls(fight([necro('n', 5, 1, { rank: 1 }), ...foes], { maxTicks: 12 }), 'n'), ['mon_m3']);
   // The line may ask for less than what was learned; the page's rank is the one that counts.
   assert.deepEqual(souls(fight([necro('n', 5, 1, { lines: [[ko('foe'), use('necromastery', 1)]] }), ...foes], { maxTicks: 12 }), 'n'), ['mon_m3']);

@@ -627,6 +627,21 @@ test('town by death: servant and souls are both gone; by a fight it could not wi
   assert.deepEqual([idle.character.status, kinds(idle.character)], ['town', ['necromastering']]);
 });
 
+test('a fight nobody won still leaves the souls kept in it, and never the servant', async () => {
+  const w = await hunting({ statusEffects: luggage(), lines: [attack] });
+  const [row] = await w.queue(), kept = [...luggage(), { ...luggage().find((s) => s.type === 'necromastering'), monsterId: 'mon_new' }];
+  Object.assign(row, { outcome: 'loss', hpAfter: 5 }); row.log.finalCharacterStatusEffects = kept;
+  await w.finish();
+  assert.deepEqual(w.character.statusEffects.map((s) => [s.type, s.monsterId]), kept.filter((s) => s.type !== 'servant').map((s) => [s.type, s.monsterId]));
+});
+
+test('"missing status" can ask for Madness, a soul or a servant', () => {
+  const catalog = read('gambit_catalog.json');
+  const lists = catalog.conditions.filter((c) => JSON.stringify(c).includes('"venom_blade"'));
+  assert.equal(lists.length, 6);
+  for (const c of lists) for (const id of ['madness', 'necromastering', 'servant']) assert.ok(JSON.stringify(c).includes(`"${id}"`), `${c.id}: ${id}`);
+});
+
 test('town by the order given during a fight, by hunger, and by the start of the API', async () => {
   const asked = await hunting({ statusEffects: luggage(), lines: [attack], atk: 60 });
   asked.character.pendingMapTransition = { destinationMapId: TOWN, reason: 'town_request' };

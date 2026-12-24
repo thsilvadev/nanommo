@@ -116,6 +116,10 @@ describe('a servant between battles', () => {
     const before = solo([join(2)]), now = START + LENGTH + 1500;
     expect(walkingServants(before, later([join(0)]), now).map((a) => a.id)).toEqual([SERVANT]);
     expect(walkingServants(before, later([join(5)]), now)).toEqual([]);
+    const next = later([join(5)]);
+    const intro = arenaScene({ nowMs: next.startAtMs - 600, current: null, previous: before, next, nextStartAtMs: next.startAtMs, party: [{ id: SELF, look: null }], selfId: SELF, gatherAtMs: null });
+    expect(intro.phase).toBe('intro');
+    expect(intro.frame.actors.map((a) => a.id)).withContext('not raised yet: it does not walk in').toEqual([SELF, FOE]);
   });
 
   it('it takes the free row next to its owner and nobody else moves', () => {

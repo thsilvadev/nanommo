@@ -173,6 +173,13 @@ test('the cast takes 6 or 2 ticks and it recharges in 20', () => {
 
 // ---- Savior's Martyr -------------------------------------------------------------------
 const martyr = (rank, line = always, o = {}) => hero('c', 5, 1, { hp: 100, ...own(now(ranked('saviors_martyr', rank))), ...o }, page([line, use('saviors_martyr')]));
+test('the last status ran out during the cast: it fizzles, no SP and no cooldown spent', () => {
+  const brief = on('slow', { expiresAtTick: 3 });
+  const result = fight([hero('c', 5, 1, own(ranked('dispel', 1)), page([{ id: 'ally_has_status', params: { status: 'slow' } }, use('dispel')])), hero('d', 6, 1, { statusEffects: [brief] }), far()], { maxTicks: 14 });
+  assert.deepEqual(of(result, 'cast_fizzle').map((e) => [e.tick, e.payload.skillId]), [[6, 'dispel']]);
+  assert.deepEqual([uses(result, 'dispel').length, result.actorsAfter.c.sp, result.actorsAfter.c.cooldowns['skill:dispel'] ?? 0], [0, 1000, 0]);
+});
+
 test('heals each member for 12/16/20% of their own maximum HP, the caster too, for no HP', () => {
   [[1, 0.12, 120], [2, 0.16, 160], [3, 0.2, 200]].forEach(([rank, share, sp]) => {
     const result = fight([martyr(rank), hero('d', 0, 9, { hp: 100, maxHp: 2000 }), hero('e', 9, 0, { hp: 990 }), hero('f', 7, 1, { hp: 0 }), monster('m', 5, 9, { hp: 500 })], { maxTicks: 1 });

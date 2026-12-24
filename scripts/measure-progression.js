@@ -2,7 +2,7 @@
 // Minutes of chained hunting to reach each level, per weapon, on the real battle engine and current catalogues.
 //   node scripts/measure-progression.js [--every-level] [weapon[:path] ...]      (needs `pnpm --filter @nanommo/shared build`)
 // Also prints the character level at which each weapon's Mastery reaches 5, 10, 15 and 20. A path is a way down a branching tree
-// (PATHS below); without one, Dagger goes assassin and Staff goes ice.
+// (PATHS below); without one, Dagger goes assassin, Staff goes ice and Rod goes necromancer.
 // Assumes: recommended map, HP potion at 40%, unlimited potions, on-time shop gear without rolls, always fed.
 // MEASURE_REALISTIC=1: statuses last between fights and the Gambit uses Antidotes. MEASURE_SEED=x: another draw.
 // MEASURE_SP_POTIONS=1: every weapon drinks SP potions below 30%, not only Staff and Rod.
@@ -43,6 +43,11 @@ const PATHS = {
   staff: {
     ice: [['fire_ball', 5], ['fire_blast', 1], ['ice_bolt', 5], ['frost_heart', 5], ['blizzard', 4]],
     fire: [['fire_ball', 5], ['fire_blast', 5], ['blink', 2], ['fire_wall', 4], ['ice_bolt', 4]],
+  },
+  rod: {
+    necromancer: [['light_of_heaven', 5], ['wisp_flow', 5], ['madness', 3], ['necromastery', 2], ['necromancer', 3], ['madness', 5]],
+    healer: [['light_of_heaven', 5], ['wisp_flow', 3], ['dispel', 2], ['saviors_martyr', 2], ['life_blow', 5], ['wisp_flow', 5], ['saviors_martyr', 3]],
+    light: [['light_of_heaven', 5], ['wisp_flow', 5]], // the tree before the branches
   },
 };
 const splitName = (name) => { const [weapon, path] = name.split(':'); return { weapon, path: path ?? Object.keys(PATHS[weapon] ?? {})[0] }; };
@@ -137,6 +142,9 @@ function gambitFor(snapshot, level, sp, antidote) {
   cast('blink', inRange(0), 'self');
   cast('fire_wall', inRange(1)); cast('fire_wall', inRange(0));
   cast('blizzard', inRange(0));
+  cast('necromastery', [{ id: 'foe_has_status', params: { status: 'ko' } }]);
+  cast('necromancer', always, 'self');
+  cast('madness', always, 'self');
   cast('ice_bolt', always); // its short cooldown lets one Fire Ball in between
   for (const skillId of ['power_strike', 'heavy_swing', 'blinkstrike', 'wisp_flow', 'fire_ball']) cast(skillId, always);
   lines.push({ conditions: [{ id: 'always' }], action: { id: 'attack' } });
@@ -171,7 +179,7 @@ function hunt(weapon, level, hours, mastery, seed, { map = mapFor(level), antido
     const inventory = Object.fromEntries(['hp', 'sp'].map((kind) => [`pot_${kind}_${potions(level)}`, 99]));
     if (antidote) inventory.antidote = 99;
     if (base.skills.venom_blade) inventory.deadly_poison = 99;
-    const result = s.simulateBattleV2Solo(snapshot, monster, gambit, `${seed}:${fight}`, { statusEffectDefs, monsterSkillDefs, itemDefinitions: items, inventory });
+    const result = s.simulateBattleV2Solo(snapshot, monster, gambit, `${seed}:${fight}`, { statusEffectDefs, monsterSkillDefs, itemDefinitions: items, inventory, monsterById: (id) => monsters[id] });
     time += result.durationTicks / 2;
     cooldowns = result.cooldownsAfter;
     for (const row of result.itemsConsumed) { if (row.itemId === 'antidote') antidotes += row.quantity; else if (row.itemId === 'deadly_poison') poisons += row.quantity; else used += row.quantity; }

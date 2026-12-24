@@ -101,7 +101,7 @@ describe('a raid in the solo panels', () => {
     const entry = battle(undefined, { ...hero, statusEffects: [{ type: 'servant', monsterId: 'mon_direwolf', hp: 50, appliedAtTick: 0, expiresAtTick: 600 }] });
     now.set(START + 10_000);
     const { el } = panel(entry), feed = el.querySelector('.event-feed')!.textContent!;
-    expect(feed).toContain('Dire Wolf of Hero joins the fight!');
+    expect(feed).withContext('it was already standing').not.toContain('joins the fight');
     expect(feed).toContain('Dire Wolf of Hero hits Bandit');
     expect(feed).not.toContain('servant');
     expect(el.querySelector('.raider')).toBeNull();

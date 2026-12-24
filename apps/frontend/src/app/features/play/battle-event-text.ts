@@ -106,6 +106,10 @@ export function battleEventTone(event: any): string {
 export function visibleBattleEvent(event: any): boolean {
   // The skill's own line already says it: `ground_start` and `channel_start` are for the arena.
   if (['range_blocked', 'action_suppressed', 'ground_start', 'channel_start'].includes(event.action)) return false;
+  // Already standing when the fight began: it was told when it was raised.
+  if (event.action === 'servant_join') return Number(event.tick ?? 0) > 0;
+  // The soul that takes its place has its own line.
+  if (event.action === 'status_expire' && (event.replaced ?? event.payload?.replaced)) return false;
   // Ran its course, or its caster fell: `ground_end` and `ko` have their own lines.
   if (event.action === 'channel_end') return !['done', 'death'].includes(event.cause ?? event.payload?.cause);
   if (event.action !== 'regen' && event.action !== 'sp_regen') return true;

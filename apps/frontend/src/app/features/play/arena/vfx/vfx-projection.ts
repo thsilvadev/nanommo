@@ -299,7 +299,7 @@ function build(battle: ArenaBattle): VfxIndex {
         break;
       }
       case 'status_expire': {
-        const status = p['statusId'] === 'servant' ? null : statusVfx(String(p['statusId'] ?? '')); // the servant's own fall shows it
+        const status = p['statusId'] === 'servant' || p['replaced'] ? null : statusVfx(String(p['statusId'] ?? '')); // the servant's own fall shows it; a soul that gives way to another is no loss
         if (status) pieces(status.end, status.color, `${key}e`, t, to, to);
         break;
       }

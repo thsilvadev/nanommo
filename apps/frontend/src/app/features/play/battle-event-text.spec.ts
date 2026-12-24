@@ -24,6 +24,14 @@ describe('servant text', () => {
     expect(battleEventText(join, 'Slime of Ana', 'Ana', id => id)).toBe('Slime of Ana joins the fight!');
     expect(battleEventText(join, 'Slime de Ana', 'Ana', id => id, 'pt-BR')).toBe('Slime de Ana entrou na luta!');
   });
+
+  it('says nothing of the servant that was already standing, nor of a soul that gives way to a newer one', () => {
+    const join = (tick: number) => visibleBattleEvent({ action: 'servant_join', tick, payload: { type: 'servant' } });
+    expect([join(0), join(6)]).toEqual([false, true]);
+    const gone = (payload: object) => visibleBattleEvent({ action: 'status_expire', tick: 6, payload: { type: 'status', statusId: 'necromastering', ...payload } });
+    expect([gone({ replaced: true }), gone({})]).toEqual([false, true]);
+    expect(visibleBattleEvent({ action: 'status_expire', tick: 6, statusId: 'necromastering', replaced: true })).withContext('the flat solo log').toBeFalse();
+  });
 });
 
 describe('battle movement text', () => {

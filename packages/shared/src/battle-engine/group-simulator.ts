@@ -117,15 +117,15 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
   };
   /** What follows a status that just left its owner: a cooldown counted from its end, and the status it leaves behind. */
-  const statusEnded=(unit:BattleActorState,status:any,revealed=false)=>{
+  const statusEnded=(unit:BattleActorState,status:any,{revealed=false,replaced=false}={})=>{
     const id=statusId(status);const skillId=String(status.sourceSkillId??'');const skill=unit.skillDefs?.[skillId];
     const durationTicks=skill?.effect?.cooldownFromEnd===true&&skill.effect.applyStatus===id?Number(skill.cooldownTicks??0):0;const key=`skill:${skillId}`;
     if(durationTicks>0)unit.cooldowns![key]=durationTicks;
-    record(unit,[unit],'status_expire',{type:'status',statusId:id,...(revealed?{revealed:true}:{}),...(durationTicks>0?{cooldown:{key,durationTicks}}:{})});
+    record(unit,[unit],'status_expire',{type:'status',statusId:id,...(revealed?{revealed:true}:{}),...(replaced?{replaced:true}:{}),...(durationTicks>0?{cooldown:{key,durationTicks}}:{})});
     if(id===SERVANT_STATUS){const servant=servants.get(unit.id);if(servant){servant.hp=0;death(servant);}}
     const left=definitions.statuses?.[id]?.statusOnEnd;if(left&&unit.hp>0)applyStatus(unit,unit,left,undefined,{sourceSkillId:skillId});
   };
-  const reveal=(unit:BattleActorState,byFoe=true)=>{for(const status of flagged(unit,'revealable')){unit.statusEffects=unit.statusEffects!.filter(s=>s!==status);statusEnded(unit,status,byFoe);}};
+  const reveal=(unit:BattleActorState,byFoe=true)=>{for(const status of flagged(unit,'revealable')){unit.statusEffects=unit.statusEffects!.filter(s=>s!==status);statusEnded(unit,status,{revealed:byFoe});}};
   const applyStatus=(source:BattleActorState,target:BattleActorState,id:string,duration?:number,extra:Record<string,number|string|boolean>={})=>{
     const def=definitions.statuses?.[id]??{};
     // A ward on the target (blocksStatuses) keeps the status from landing at all.
@@ -401,7 +401,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     else if(type===CAPTURE_SOUL&&e.applyStatus){
       // One status each, in the order they came. No room: the oldest go.
       const souls=(self.statusEffects??[]).filter(s=>statusId(s)===e.applyStatus);
-      for(const oldest of souls.slice(0,Math.max(0,souls.length+1-rank))){self.statusEffects=self.statusEffects!.filter(s=>s!==oldest);statusEnded(self,oldest);}
+      for(const oldest of souls.slice(0,Math.max(0,souls.length+1-rank))){self.statusEffects=self.statusEffects!.filter(s=>s!==oldest);statusEnded(self,oldest,{replaced:true});}
       applyStatus(self,self,e.applyStatus,undefined,{sourceSkillId:skillId,monsterId:String(actorById.get(target.id)!.definitionId??''),monsterLevel:Number(target.level??1),matkBonus:Number(e.matkBonus??0),mdefPercentBonus:Number(e.mdefPercentBonus??0)});
     }
     else if(type===SUMMON_SERVANT){
@@ -804,8 +804,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.pendingCast) {
         const pending=self.pendingCast;
         if(pending.resolvesAtTick<=tick){self.pendingCast=null;const original=states[pending.targetId];const skill=self.skillDefs?.[String(actionParams(pending.action).skillId)]??definitions.skills?.[String(actionParams(pending.action).skillId)];
-          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up; for Necromancer: the soul gone).
-          if(original&&(skill?.effect?.type!==SUMMON_SERVANT||soulToRaise(self,definitions))&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
+          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up; for Necromancer: the soul gone; for Dispel: nothing left to take off).
+          if(original&&(skill?.effect?.type!==SUMMON_SERVANT||soulToRaise(self,definitions))&&(skill?.effect?.type!=='dispel'||dispellableStatuses(self,original,definitions).length>0)&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
           else record(self,original?[original]:[],'cast_fizzle',{type:'action',skillId:String(actionParams(pending.action).skillId)});
           if(self.kind==='monster'&&self.hp>0&&!self.channel){const next=choose(actor,self,'cast');const nextSkillId=String(next? actionParams(next.action).skillId:'');const nextDef:CombatSkillDefinition=self.skillDefs?.[nextSkillId]??{};const duration=Math.max(0,Number(nextDef.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS));const range=Math.max(0,Number(nextDef.maxRange??(nextDef.ranged?7:1))-1);if(next?.action.id==='use_skill'&&nextSkillId===String(actionParams(pending.action).skillId)&&Number(nextDef.cooldownTicks??0)===0&&duration>0&&inRange(self,next.target,range)){self.pendingCast={action:JSON.parse(JSON.stringify(next.action)),targetId:next.target.id,resolvesAtTick:tick+duration,startedAtTick:tick,...(typeof next.line.id==='string'?{lineId:next.line.id}:{})};decided(self,next.line.id,()=>record(self,[next.target],'cast_start',{type:'cast',skillId:nextSkillId,resolvesAtTick:tick+duration}));}}
         }

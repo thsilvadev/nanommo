@@ -1430,6 +1430,8 @@ export class BattleService {
         this.advanceResourceRegenCheckpoint(character, battle.endAt);
         character.status = 'town';
         character.currentMapId = character.savedTownMapId ?? TOWN_MAP_ID;
+        if (Array.isArray(battle.log?.finalCharacterStatusEffects)) character.statusEffects = battle.log.finalCharacterStatusEffects;
+        if (battle.log?.finalCharacterCooldowns && typeof battle.log.finalCharacterCooldowns === 'object') character.consumableCooldowns = battle.log.finalCharacterCooldowns;
         dismissServant(character);
         character.travelIntent = null;
         character.pendingMapTransition = null;
