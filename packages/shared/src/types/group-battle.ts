@@ -120,7 +120,7 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   stealTable?: StealEntry[];
   /** Already stolen from: once per monster, whoever it was. */
   robbed?: boolean;
-  /** What this actor stole; its own only if the fight is won and it survives. */
+  /** What this actor stole; its own whenever it ends the fight alive, won or not. */
   stolenItems?: string[];
   /** Foes whose first basic hit from this actor already landed ('opening' passives). */
   opened?: ActorId[];

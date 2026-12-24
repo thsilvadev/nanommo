@@ -231,7 +231,7 @@ Character creation bootstrap (one time only): seed the starter pack with 50 `pot
 | id | uuid, PK | |
 | characterId | uuid, FK | |
 | weaponType | varchar(16) | one of `sword`, `greatsword`, `dagger`, `bow`, `staff`, `rod`, `shield`, `rune` |
-| level | int, default 0 | 0–10; derived from cumulative Mastery XP by the shared threshold table (§6.5) |
+| level | int, default 0 | 0–20; derived from cumulative Mastery XP by the shared threshold table (§6.5) |
 | xp | bigint, default 0 | cumulative Mastery XP for this category |
 | spentSkillPoints | int, default 0 | ranks purchased in this category; must not exceed Mastery level |
 | skillRanks | jsonb, default `{}` | map from skill ID to allocated rank; ranks survive death |
@@ -500,9 +500,19 @@ Implemented as written in `battle.service.ts:545-546`; verified by `apps/api/tes
 
 Mastery XP is awarded transactionally when the authoritative BattleService resolves a battle, using only the immutable equipment snapshot and actions recorded by that battle. Defaults are 2 XP for a successful offensive action with a two-handed weapon; 1 XP for each occupied one-handed weapon hand per successful offensive action; and 1 defensive XP for each equipped Shield or Rune when an incoming enemy attack/ability is confirmed as landed. Two Daggers therefore credit 2 XP to Dagger per eligible offensive action. Basic-attack misses award no offensive XP. An action skipped because it is unlearned, unequipped, on cooldown, or lacks SP awards no XP. An incoming miss awards no defensive XP. A battle retry or duplicate delivery MUST NOT award the same Mastery XP twice.
 
-All eight categories (sword, greatsword, dagger, bow, staff, rod, shield, rune) begin at level 0, 0 XP, and no learned ranks. Mastery level is capped at 10 and earned XP/levels/ranks survive death. The canonical shared data source must define the threshold table; frontend/backend must not independently derive it. Mastery thresholds are shared and continuous; validate their pacing against the active character XP curve and level-gap-adjusted rewards rather than treating older action-count checkpoints as current guarantees. The DEX/Bow milestone discrepancy described near the end of this document remains unresolved; do not add a special-case discontinuity without a design decision.
+All eight categories (sword, greatsword, dagger, bow, staff, rod, shield, rune) begin at level 0, 0 XP, and no learned ranks. Mastery level is capped at 20 and earned XP/levels/ranks survive death. The canonical shared data source must define the threshold table; frontend/backend must not independently derive it. Mastery thresholds are shared and continuous; validate their pacing against the active character XP curve and level-gap-adjusted rewards rather than treating older action-count checkpoints as current guarantees.
 
-Mastery level-up XP is generated recursively: level 1 requires 50 XP; for each subsequent level, `nextRequiredXP = floor((currentRequiredXP + 50) × 1.5)`. This yields per-level requirements of 50, 150, 300, 525, 862, 1,368, ... and automatically supports a future cap increase. The current cap remains 10. The deterministic calibration harness is an action-count proxy: it reads cumulative character XP, cycles eligible monsters, applies the 0.25 global rate per kill and estimates actions as `ceil(monster HP / (5 × character level))`. It does not model the full level-gap penalty or real battle timing, so its Mastery level outputs are regression indicators only, not approved pacing targets. The formula replaces the fixed threshold table and avoids a manually maintained list when the cap grows. Validate final pacing against actual combat stats and measured kill cadence. The DEX/Bow milestone remains open. Threshold changes belong only in the shared Mastery progression function/table.
+The cumulative XP at which each level starts is `MASTERY_LEVEL_XP_THRESHOLDS` (`packages/shared/src/battle-engine/mastery-rewards.ts`, 2026-12-23):
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| XP | 50 | 200 | 500 | 1,025 | 1,887 | 2,787 | 3,837 | 5,037 | 6,437 | 8,037 |
+
+| Level | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| XP | 9,887 | 11,937 | 14,237 | 16,787 | 19,587 | 22,637 | 25,987 | 29,637 | 33,637 | 37,987 |
+
+At level 20 a category stops gaining XP, in solo and in party alike (`addMasteryXp`), and the screen says "Max level", so everyone starts from the same point if the cap ever rises. XP stored on the old curve (cap 10 at 21,152) is converted once, by the migration that ships with this curve and must run before the new API serves players, to the same level and the same share of that level (`rebaseMasteryXp`); XP above the old cap becomes exactly 8,037. Measured pace: Mastery 10 falls between Character levels 23 and 34, depending on the weapon. Change the curve only in the shared table.
 
 Four API environment settings control reward amounts and must be validated as non-negative integers at boot: MASTERY_XP_TWO_HANDED_ACTION=2, MASTERY_XP_ONE_HANDED_ACTION=1, MASTERY_XP_SHIELD_ON_HIT=1, and MASTERY_XP_RUNE_ON_HIT=1. Environment parsing belongs to the API, never the shared simulator.
 
@@ -546,7 +556,7 @@ Every action, without exception, also has a **cooldown** in ticks after it resol
 
 On every tick where a combatant's `attackGauge` or `castGauge` fires:
 1. Walk the active gambit page's lines top to bottom, filtered to only lines whose action type matches the gauge that fired (an Attack-gauge fire can only trigger `attack`; a Cast-gauge fire can trigger `use_skill`, `use_item`, `defend`, or `wait`).
-2. For each line, evaluate its condition(s) (1 or 2, combined with AND/OR per §8).
+2. For each line, evaluate its condition(s) (1 or 2, both must be true, §8).
 3. If the condition is true, check whether the **action is currently legal**: skill unlocked for the equipped weapon AND off cooldown AND enough SP; item present in inventory (`quantity > 0`) AND its cooldown category is free; etc.
 4. First line that is both **condition-true** and **legal** executes and ends evaluation for that gauge-fire. A line that is condition-true but illegal is skipped entirely (does not block evaluation, per the confirmed rule) — the next line is checked as if the illegal one didn't exist.
 5. If no line qualifies, the combatant does nothing this gauge-fire (gauge still resets and starts refilling toward the next fire). No implicit attack, auto-approach or fallback is added outside the configured legal lines. Movement intent is created only by a legal selected out-of-range action. The separate movement gauge starts at 0 at battle start/T0 and accumulates effective Move Speed on every tick whether or not intent exists. This gauge is only a charging meter: movement requires an active legal out-of-range approach intent. With intent, movement is evaluated only on every second combat tick (one-second boundaries); if the gauge is >= 200, move at most one space, subtract 200 and retain overflow. Effective Move Speed is still accumulated on every 500 ms tick. Without a legal intent, no movement occurs but accrued gauge remains banked; lack of intent must not stop accumulation or erase progress.
@@ -584,7 +594,7 @@ On the `BattleQueueEntry` whose `outcome = 'loss'`:
 - XP loss per §6.4 applied
 - `Character.lastDeathLog` is **overwritten** with this battle's full log (§7.7) — only the single most recent death is ever kept, per spec
 - Any remaining not-yet-resolved queue entries after this one are deleted (they were never valid — they assumed the character survived)
-- Leaving the map — by death or by walking back to Town — rolls that map's `MapKillCounter` `epoch` forward and resets `mapKillCount`/`perMonsterKillCount` (§11.2), so every re-entry draws a **fresh** encounter sequence instead of replaying the run that just ended. A loss never advances `mapKillCount`, so without this a character that keeps dying on the same map would be handed the same stream from the same index — the killer included — on every single re-entry.
+- Death rolls that map's `MapKillCounter` `epoch` forward and resets `mapKillCount`/`perMonsterKillCount` (§11.2), so the next visit draws a **fresh** encounter sequence. A loss never advances `mapKillCount`, so without this a character that keeps dying on the same map would meet the same killer again on every re-entry. Walking out of a map does not do this (§11.2).
 - Frontend is notified via `characterDied` socket event so it can route the player to the Town view and surface the "last death" button/modal
 
 ### 7.7 Battle log format
@@ -646,8 +656,7 @@ Modeled directly on Final Fantasy XII's Gambit system, adapted for a single cont
 ```ts
 type GambitLine = {
   priority: number;                 // 1-20, execution order
-  conditions: GambitCondition[];    // length 1 or 2
-  combinator: 'AND' | 'OR' | null;  // null if only 1 condition
+  conditions: GambitCondition[];    // length 1 or 2; both must be true
   action: GambitAction;
 }
 type GambitCondition = { id: string; params?: Record<string, string|number> } // id from gambit_catalog.json "conditions"
@@ -664,11 +673,20 @@ Percentage conditions expose their threshold through `params` (for example `self
 
 Gambit actions are target-aware: the action's catalog params define the valid target selector where applicable (`self`, `foe`, or another legal target). The frontend must expose those params rather than hiding them, and the engine must execute the selected target deterministically. Things like "ticks elapsed", "cooldown ready", "mana sufficient", "potions in stock" are not player-facing conditions — they are legality checks the engine performs automatically.
 
+**Two conditions (2026-12-23).** The editor's "+ And" adds a second condition; no line takes more than two.
+
+- Two conditions about the foe must hold for the **same** foe, and two about an ally for the same ally.
+- With conditions about different sides, the one on the action's side picks the target. For a skill that takes any target, the first condition picks it, and the editor says so.
+- Example: `Foe: Status = Freeze, 3 stacks` and `Foe: HP > 30%` → Blizzard.
+- New conditions: `foe_casting` (preparing or channeling a skill), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
+
 ### 8.4 Validation (server-side, mandatory — client is not trusted)
 
 On every `GambitPage` write:
 - `lines.length <= 20`
-- each line's `conditions.length` is 1 or 2; `combinator` is `null` iff length is 1
+- each line's `conditions.length` is 1 or 2; a `combinator` is refused (conditions are always joined by AND)
+- a line takes at most one lowest / highest / nearest / furthest condition; with two conditions it must be about the side the action targets
+- `self_cannot_attack` cannot be on an `attack` line, and Self: KO takes no second condition
 - every `condition.id` and `action.id` exist in `gambit_catalog.json`
 - every `condition.params`/`action.params` match the expected shape/enum from the catalog entry (e.g. `band` must be one of the 5 valid values)
 - `use_skill` actions reference a real `skillId` from `skill_trees.json` (existence only — legality re: weapon-equipped is a runtime concern, not a save-time rejection, since the player might configure a page for a weapon they plan to equip later)
@@ -684,9 +702,9 @@ Gambit item choices show only item IDs known to the character; item quantity rem
 
 ## 9. Mastery Skill Trees
 
-skill_trees.json is the canonical definition source for eight Mastery categories with exactly two current skills each (16 player skills total), plus the existing monster-only skills. Skill progression is purchased with Mastery points; the retired automatic unlock schedule at proficiency levels 1/5/10/20/30/40/50 does not apply.
+skill_trees.json is the canonical definition source for eight Mastery categories with branching trees in Dagger (7 skills) and Staff (7), and two skills in each of the others, plus the existing monster-only skills. Skill progression is purchased with Mastery points; the retired automatic unlock schedule at proficiency levels 1/5/10/20/30/40/50 does not apply.
 
-Each category has node 1 and node 2. Node 1 accepts ranks 1–5. Node 2 is unavailable until node 1 is rank 5, then accepts ranks 1–5. Each category grants one point per Mastery level gained, for a maximum of ten points at Mastery 10. The data/validation contract must support per-skill maxRank from 1 through 10 even though current nodes use five ranks. A passive only operates while the source equipment is present in the immutable battle snapshot. An active skill is usable only when it is learned at rank 1 or greater, its required equipment is present, enough SP is available, and its cooldown is ready. Its Gambit line remains saveable but is unavailable when a requirement is not met. The one-time rollout reset clears every existing row's allocated skill ranks and spent-skill-point count while preserving each category's XP and level; every point earned at the preserved level becomes available again. The cheat endpoint `POST /reset-skilltree/:characterName` performs this same reset transactionally for one exact, unambiguous character name and is development/administrative-only.
+A skill opens when its prerequisite reaches the rank the tree asks for (§9.0). Each category grants one point per Mastery level gained, for a maximum of twenty points at Mastery 20. Per-skill `maxRank` may be from 1 through 10. A passive only operates while the source equipment is present in the immutable battle snapshot. An active skill is usable only when it is learned at rank 1 or greater, its required equipment is present, enough SP is available, and its cooldown is ready. Its Gambit line remains saveable but is unavailable when a requirement is not met. The one-time rollout reset clears every existing row's allocated skill ranks and spent-skill-point count while preserving each category's XP and level; every point earned at the preserved level becomes available again. The cheat endpoint `POST /reset-skilltree/:characterName` performs this same reset transactionally for one exact, unambiguous character name and is development/administrative-only.
 
 The exact current effects, costs, cooldowns, status behavior, and position interactions for Swordsmanship/Power Strike, Brutality/Heavy Swing, Double Strike/Blinkstrike, Shield Bash/War Cry, Fire Ball/Fire Blast, Light Wisp/Light of Heaven, Fearless Focus/Violent Shot, and Arcane Dynamo/Magic Barrier are governed by the hand-equipment-mastery-skills OpenSpec change and the skill catalogue. Current combat remains one character versus one monster; do not implement party support, multi-target AoE, PvP, or 5v5 combat as part of this contract. Positional skills must reuse the shared battle-distance-movement API.
 
@@ -696,16 +714,55 @@ Arcane Dynamo replaces Stored Essence as Rune node 1; Magic Barrier requires Arc
 
 Each category's pending Mastery rank draft is local and independent. Switching categories preserves each draft. Apply and Reset operate only on the currently selected category; Reset discards that category's pending additions only, never committed ranks. Apply submits the selected category's draft as one validated/idempotent transaction under `BattleService.runFutureCombatMutation()`; the active battle remains unchanged and only eligible future queue entries are invalidated/rebuilt. Pending `N/max` ranks and next-rank numeric increments are green; after commit they are shown in the normal color. The skill icon itself has no text/card and no tooltip controls. Tooltips show deterministic skill formulas/current rank values and bold every number, but never predict final damage after target DEF/MDEF and random variance.
 
-The category Mastery tree renders each skill as a 64×64 icon only, with node 1 above node 2 and visible connector lines. The visuals must remain extensible to later branches/nodes. Create 16 custom, high-quality PNG skill icons inspired by `project/skill_icons.png` (do not merely reuse unrelated sheet sprites), with the visual subject matching each skill's effect. On `/play/grind`, monsters expose icons for the monster skill IDs referenced by their own Gambit, using the same icon/tooltip pattern. Tooltips open on hover/focus, never contain controls, and show all applicable mechanics; numeric values are bold. When ranks are staged but not applied, rank-aware preview values show the next/current pending values with each increment rendered green, for example `64 (+15)`. After Apply commits those ranks, the ordinary value is shown in the normal color.
+The category Mastery tree renders each skill as a 64×64 icon only, with the first skill centred at the top, the branches laid out symmetrically below it and connector lines between them; name and rank show on hover or focus. Create 16 custom, high-quality PNG skill icons inspired by `project/skill_icons.png` (do not merely reuse unrelated sheet sprites), with the visual subject matching each skill's effect. On `/play/grind`, monsters expose icons for the monster skill IDs referenced by their own Gambit, using the same icon/tooltip pattern. Tooltips open on hover/focus, never contain controls, and show all applicable mechanics; numeric values are bold. When ranks are staged but not applied, rank-aware preview values show the next/current pending values with each increment rendered green, for example `64 (+15)`. After Apply commits those ranks, the ordinary value is shown in the normal color.
 
 Mastery rank allocation is staged, not saved per icon click. Clicking a skill icon stages one rank if the selected category has points and the rank/prerequisites permit it. The visible `N/5` rank increases in green while pending. Apply submits and atomically commits the staged plan; after success the rank is shown in its normal color and tooltips reflect the committed definition. UI Reset discards pending allocations in the selected category only and can never refund an already committed rank. As a one-time data reset during rollout, all existing characters' ranks across all categories are cleared: preserve each proficiency row's character/category identity, `level` and `xp`, set `skillRanks = {}` and `spentSkillPoints = 0`, and do not rerun the reset on application startup. This restores every point earned at the preserved level for redistribution without erasing progress. The development/administrative cheat `POST /reset-skilltree/:characterName` applies the same reset to one exact, unambiguous character name; it is transactional, idempotent, guarded against unauthorized/production access, preserves all category XP and levels, and rejects missing/ambiguous targets without mutation. Mastery XP, levels and available points are per category and never transfer between weapon categories. Successful Apply must use the existing `BattleService.runFutureCombatMutation()` boundary so current battle snapshots/jobs remain untouched and only future queue entries are invalidated/rebuilt.
 
 ---
 
 
+### 9.0 Branching trees and point rules (2026-12-23)
+
+- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger and Staff trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
+- A skill has at most one `prerequisite` (`{ skillId, rank }`), and one skill may open several, so a tree can branch. A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
+- The other six categories still have two skills. The second needs rank 5 of the first, except Light Wisp, which needs Light of Heaven rank 1.
+- Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses.
+
+**Dagger**
+
+| Skill | Ranks | Needs | SP by rank | Recharge | Effect |
+|---|---|---|---|---|---|
+| Double Strike | 5 | | passive | | 5% per rank, for each Dagger, of one extra hit |
+| Blinkstrike | 5 | Double Strike 5 | 10/20/30/40/50 | 30/25/20/15/10 s | Moves next to the target and deals ATK damage; never misses |
+| Shadow Step | 5 | Blinkstrike 3 | 20/25/30/35/40 | 60 s, from the end of the effect | Invisible for 3/6/9/12/15 s |
+| Venom Blade | 5 | Shadow Step 3 | 0, and 1 Deadly Poison | none | For 60 s, each hit has a 20% chance of 10/18/26/34/42 damage every 5 s for 30 s |
+| Steal | 4 | Blinkstrike 3 | 0 | 90/80/70/60 s | 2/3/4/5% to steal an item, plus 1% for every 20 Move Speed over the target, up to 10% |
+| Throatchaser | 3 | Steal 3 | 40 | 20 s | 40/55/70% to Silence for 5 s |
+| Sand in the Eyes | 3 | Steal 3 | 40 | 20 s | 40/55/70% to Blind (-40 Accuracy) for 6 s |
+
+- **Invisible:** no foe can target the character, who cannot attack or use skills but still uses items, and walks away from the foes. Area damage hits and reveals; Poison and Burn keep hurting without revealing. However it ends, the first basic attack that lands within 5 seconds is a sure critical (`ambush`). Invisibility left over goes into the next fight; if it runs out between two fights, there is no sure critical.
+- **Steal** works once per monster, for the whole party, and never takes equipment or essences. It does not change the normal drops. The thief keeps the item whenever it ends the fight alive: victory, flight, stalemate, or a monster that escaped. A full bag loses it, as with any drop.
+
+**Staff**
+
+| Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Fire Ball | 5 | | 10 per rank | 5 s | 1 s | 0.8 × MATK + 20 per rank, 5% Burn; +10% for each Freeze on the target, and all of them are gone |
+| Fire Blast | 5 | Fire Ball 5 | 100 per rank | 8 s | 25 s | MATK + 50 per rank in 3×3, 50% Burn |
+| Blink | 2 | Fire Blast 5 | 30 | none | 30/20 s | Moves to the free cell farthest from the foes |
+| Fire Wall | 4 | Fire Blast 5 | 40/50/60/70 | 3 s | 40 s | A 1×3 wall for 8/9/10/11 s: 0.2 × MATK + 10 per rank to whoever touches it, pushed back 2 cells |
+| Ice Bolt | 5 | Fire Blast 1 | 10 per rank | 4 s | 1 s | Water: 0.6 × MATK + 15 per rank, and 1 Freeze for 15 s (up to 3) |
+| Frost Heart | 5 | Ice Bolt 5 | 20/25/30/35/40 | none | 60 s | 4/6/8/10/12 s without taking damage or being pushed or pulled; no action, movement or item |
+| Blizzard | 4 | Frost Heart 5 | 500/550/600/650 | none | 60 s | Channeled for 10 s: 3×3 on the ground around the target, one blast per second of 0.6 × MATK + 72 per rank; foes inside lose 25% of Attack Speed, CTR and Move Speed |
+
+- Each Freeze takes 25 Attack Speed and 25 Move Speed. The monsters' own Ice Bolt keeps its 5-second Freeze.
+- Fire Wall and Blizzard stay on their cells. A foe that leaves the Blizzard stops taking damage.
+- **A channel is one action, like an attack or a cast:** while it lasts no Gambit line is read, not even a potion line above it. Stun, Silence, a push or a pull, and death end it; the SP is not returned.
+- Cast times are before CTR. The numbers live in `skill_trees.json`; this table follows it.
+
 ### 9.1 Mastery tree interaction and live progress
 
-The Mastery workspace shows one selected category at a time, with its skill tree on the left and all eight Mastery categories on the right. Each skill node is a 64×64 icon only (no label text inside a rectangular card). The current tree renders node 1 above node 2, connected vertically; node 2 stays below its prerequisite. The layout must accommodate future branching and additional nodes without changing the two-node layout contract. Locked, available-to-learn, learned, and max-rank states must be distinguishable without making the node into a text card.
+The Mastery workspace shows one selected category at a time, with its skill tree on the left and all eight Mastery categories on the right. Each skill node is a 64×64 icon only (no label text inside a rectangular card). Each skill stays one row below its prerequisite (`treeLayout`). Locked, available-to-learn, learned, and max-rank states must be distinguishable without making the node into a text card.
 
 Hover/focus on a skill icon opens a readable tooltip with the skill name, kind, rank/cap, prerequisite/unlock requirement, description and authoritative mechanical details: SP cost, cast time, cooldown, damage/healing/defense/stat changes, proc chance, stack count/duration, range/position effects, as applicable. Show rank-aware values from the canonical skill definition/resolver rather than duplicating balance numbers in Angular. Every numerical value in skill tooltips is bold. Tooltips must remain keyboard-focusable and avoid clipping beyond the viewport.
 
@@ -808,9 +865,11 @@ nextDrops(monsterId, perMonsterKillCount[monsterId]) =
     if rngForIndex(`${monsterId}:${perMonsterKillCount[monsterId]}`) < drop.chance: award it
 ```
 
+- **One stream per map, followed fight by fight.** `encounterIndex` is the index of the last fight of this map (waiting, running or over: won, lost or fled) plus one, and never less than `mapKillCount`. A Gambit, equipment or attribute change simulates the next fights again, but each keeps its monster, raid, search time, dodge roll and drop rolls.
+
 This is **mathematically identical** in outcome and reproducibility to a pre-generated 10,000-length array (same determinism, same "pre-calculated luck" feel, fully replayable for debugging), but costs two integers per `(character, map)` row in Postgres instead of megabytes of JSON per character. `mulberry32` (or `xoshiro128**`) must be implemented once in `packages/shared/battle-engine/prng.ts` and used **everywhere** randomness is needed in this game (drops, monster selection, hit/crit rolls, equipment attribute rolls) — never `Math.random()` anywhere in deterministic code paths.
 
-- **Epoch rollover:** when `mapKillCount` (or a given monster's `perMonsterKillCount`) reaches **10,000**, increment `epoch` and reset the relevant counter(s) to 0. Because the seed incorporates `epoch`, this "feels" like a fresh 10,000-length sequence without ever materializing one, and — as originally intended — it happens for free, with zero precomputation lag, since nothing was ever stored to begin with. Leaving a Grind map is the second trigger — death and every confirmed departure to Town or another map roll `epoch` forward and reset both counters (§7.6) — so re-entering a map never replays the encounter stream that just ended.
+- **Epoch rollover:** when `mapKillCount` (or a given monster's `perMonsterKillCount`) reaches **10,000**, increment `epoch` and reset the relevant counter(s) to 0. Because the seed incorporates `epoch`, this "feels" like a fresh 10,000-length sequence without ever materializing one, and — as originally intended — it happens for free, with zero precomputation lag, since nothing was ever stored to begin with. Two other things roll it: **death** on that map (§7.6), and the end of a won fight that sends the character out of it by itself, either to Town with no food active or through a stored deferred transition of older data. **Ordinary travel does not:** a character that walks out and comes back finds the fights that were left there. This is deliberate, because the next fights can be known ahead and a fresh draw for leaving would let a player redraw them at will.
 
 ### 11.3 Monster archetype matchups
 
@@ -1410,7 +1469,7 @@ Each successful Ice Bolt cast has a seeded 25% chance to apply the `freeze` stat
 
 The semantic equipment slots are `mainHand` (primary) and `offHand` (secondary), regardless of the character's persisted `dominantHand` (`right` or `left`). The client mirrors the visual slots for left-handed characters; combat and API slot names do not change. Primary one-handed weapons are Sword, Dagger, and Rod. Greatsword, Bow, and Staff occupy both hands. Dagger is the only secondary weapon; Shield and Rune are secondary equipment. A secondary item no longer requires a primary: the primary hand may be empty while the secondary is occupied, and removing the primary keeps the secondary equipped. Double-clicking a Dagger fills an empty primary first, then an empty secondary beside a compatible one-handed primary. Sword + Sword is forbidden; two Daggers are allowed. Catalogue slot and `twoHanded` metadata are authoritative. A two-handed equip returns a conflicting off-hand item to inventory. Secondary weapon ATK contributes at half value; its other attributes and effects remain full strength.
 
-Mastery has eight fully independent categories: Sword, Greatsword, Dagger, Bow, Staff, Rod, Shield, and Rune. Each category separately owns its Mastery XP, derived level, available skill points, spent points, and learned ranks. XP/actions earned with Bow do not increase Rod Mastery; only eligible actions/defensive rewards for the corresponding equipped category increase that category. New and migrated categories begin at level 0 and 0 XP with no allocated skill ranks. Each category caps at level 10 and earned progression survives death. The canonical per-level XP requirement is recursive: level 1 requires 50 XP; each next level requires `floor((previous requirement + 50) × 1.5)`. The current cap is 10, but the shared formula supports higher levels without adding table entries. `weapon_xp_curve.json` is legacy/reference data, not the Mastery threshold source. The Character UI shows level-relative progress (`total XP - current level threshold` over the next threshold gap), cumulative XP in accessible detail, and available points as `max(0, level - spentSkillPoints)`. Mastery progress is shown relative to the current level’s cumulative threshold and the next level’s formula-derived XP requirement. Each level gained in that category grants one skill point for that category only. Each category has two skill nodes: node one accepts five ranks, then node two opens for up to five ranks. The system supports per-skill maximum ranks from one through ten. Mastery rewards are calculated from executed actions and landed defensive actions recorded in the immutable battle snapshot, then applied once in the BattleService battle-resolution transaction. Defaults are 2 XP per two-handed offensive action, 1 XP per occupied one-handed hand per offensive action, and 1 XP for an equipped Shield or Rune per landed incoming action. A basic-attack miss earns no offensive XP.
+Mastery has eight fully independent categories: Sword, Greatsword, Dagger, Bow, Staff, Rod, Shield, and Rune. Each category separately owns its Mastery XP, derived level, available skill points, spent points, and learned ranks. XP/actions earned with Bow do not increase Rod Mastery; only eligible actions/defensive rewards for the corresponding equipped category increase that category. New and migrated categories begin at level 0 and 0 XP with no allocated skill ranks. Each category caps at level 20 and earned progression survives death; the thresholds are in §6.5. `weapon_xp_curve.json` is legacy/reference data, not the Mastery threshold source. The Character UI shows level-relative progress (`total XP - current level threshold` over the next threshold gap), cumulative XP in accessible detail, and available points as `max(0, level - spentSkillPoints)`. Mastery progress is shown relative to the current level’s cumulative threshold and the next level’s formula-derived XP requirement. Each level gained in that category grants one skill point for that category only. Trees may branch, and each skill opens at the rank its prerequisite asks for (§9.0). The system supports per-skill maximum ranks from one through ten. Mastery rewards are calculated from executed actions and landed defensive actions recorded in the immutable battle snapshot, then applied once in the BattleService battle-resolution transaction. Defaults are 2 XP per two-handed offensive action, 1 XP per occupied one-handed hand per offensive action, and 1 XP for an equipped Shield or Rune per landed incoming action. A basic-attack miss earns no offensive XP.
 
 Current combat remains a single character versus one monster. Positional Mastery abilities use the shared eight-position battle lane and its canonical distance and movement APIs. The battle engine must not introduce a second range or movement model. Current single-target effects remain single-target; party support, AoE, and executable group combat require a separate approved change. Future PvE and PvP may support up to five combatants versus five combatants, with lane, targeting, movement, and area rules specified separately.
 
@@ -1553,7 +1612,7 @@ During Gathering, each aggressive candidate uses the deterministic pre-combat FL
 
 ## Grind monster expansion and regional Gathering — 2026-10-21
 
-`maps.json` owns all encounter rosters and weighted material pools; its public frontend copy mirrors the root file. `mon_mutantbee` (level 5, aggressive melee), `mon_giantmantis` (level 36, non-aggressive melee, Evasion 150), and `mon_flamingtreant` (level 38, aggressive melee, Earth affinity with the Flaming Pound passive) are explicit catalogue records. Their combat attributes, final world Move Speed, XP rewards and drops remain data-driven. The Giant Mantis is now an additional non-aggressive species; the current passive set is Slime, Thornsprout, Saltfang Crab, Moonleaf Arcanist and Giant Mantis.
+`maps.json` owns all encounter rosters and weighted material pools; its public frontend copy mirrors the root file. `mon_mutantbee` (level 5, aggressive melee), `mon_giantmantis` (level 36, non-aggressive melee, Evasion 150), and `mon_flamingtreant` (level 38, aggressive melee, Fire affinity since 2026-12-23, with the Flaming Pound passive) are explicit catalogue records. Their combat attributes, final world Move Speed, XP rewards and drops remain data-driven. The Giant Mantis is now an additional non-aggressive species; the current passive set is Slime, Thornsprout, Saltfang Crab, Moonleaf Arcanist and Giant Mantis.
 
 Mutant Bee's `monster_skill_sting` costs 30 SP, has a 4-tick (two-second) cast and 30-tick (15-second) cooldown, and applies Tip of Pain to itself. The next physical basic-attack attempt doubles raw ATK before normal hit resolution and mitigation, consumes the buff even on a miss, and applies 20-tick (10-second) Disarm only on a successful hit. The shared simulator records the status application, empowerment and consumption in the event timeline.
 
@@ -1631,15 +1690,15 @@ Weapon enchantment affects only basic attacks, not defense or skill elements. Re
 
 Approved monster affinities:
 - Neutral: Slime, Field Bat, Mutant Bee, Dire Wolf, Mudflat Crocodile, Needleback Stalker, Giant Spider, Dune Raider, Venom Viper, Bandit, Giant Mosquito, Kwaiouá Ranger, Giant Mantis, Moonleaf Arcanist, Broken Sentinel.
-- Earth: Thornsprout, Mudcrawler, Gravelhorn, Sand Scorpion, Ridgebreaker, Rootbound Brute, Flaming Treant, Sacred Forest Guardian, Aramaian Warden.
-- Water: Saltfang Crab. Fire: Cinder Golem. Wind: Mirage Stalker.
+- Earth: Thornsprout, Mudcrawler, Gravelhorn, Sand Scorpion, Ridgebreaker, Rootbound Brute, Sacred Forest Guardian, Aramaian Warden.
+- Water: Saltfang Crab. Fire: Cinder Golem, Flaming Treant (Earth until 2026-12-23). Wind: Mirage Stalker.
 - Holy: Unicorn, Arcane Wisp. Shadow: Ruins Guardian, Bone Knight, Wailing Wraith.
 
 This replaces the old per-species elemental resistance/multiplier lists, including Thornsprout's former 2x fire weakness, Giant Spider's former fire weakness and Flaming Treant's fire immunity. Weapon-category and melee/ranged/magic damage-taken modifiers remain separate.
 
 Burn is defined in `status_effects.json`: `element: fire`, `damageType: magical`, `burnDamage: source_matk_div_5`, `statusDurationTicks: 50`, `damageIntervalTicks: 10`, one stack and refresh on reapplication. At 500 ms per tick this means 25-second duration and five-second tick intervals. Expiration retains the existing before-actions ordering. Capture effective source MATK / 5 when applying Burn; each damage tick uses current target MDEF, affinity and any applicable magic barrier. Fire Ball/Fire Blast retain their own 5%/50% proc chances but no longer own Burn duration, cadence or formula. Legacy carried Burn instances with missing damage type/element resolve as magical/fire. Persist periodic damage deadlines as absolute `nextDamageAt`, converting them into battle-relative ticks on the next encounter, while retaining source and captured potency.
 
-Flaming Treant is Earth. Its `monster_skill_flaming_pound` passive, Flaming Pound, has a 20% seeded chance after each landed basic attack against a surviving target to apply canonical Burn. It cannot proc on a miss, active skill or periodic tick; it does not consume an action, cast or Gambit. The physical/Earth basic strike and magical/Fire Burn remain distinct. Register the passive through `passiveSkills`, with its established skill icon/tooltip presentation and source attribution in status events.
+Flaming Treant is Fire: Fire deals half damage to it and Water 50% more. Its `monster_skill_flaming_pound` passive, Flaming Pound, has a 30% seeded chance after each landed basic attack against a surviving target to apply canonical Burn and Heavy Slow (-70 Move Speed) together, both for 25 seconds. Heavy Slow does not add up with Slow: only the stronger one counts. It cannot proc on a miss, active skill or periodic tick; it does not consume an action, cast or Gambit. The physical/Fire basic strike and magical/Fire Burn remain distinct. Register the passive through `passiveSkills`, with its established skill icon/tooltip presentation and source attribution in status events.
 
 New immutable encounter inputs carry `elementalRulesVersion: 1`. Replays of stored V2 inputs without this marker retain pre-change elemental rules. Solo FLEE uses the stored `v2Input` where available instead of rebuilding an encounter from current catalogues.
 
