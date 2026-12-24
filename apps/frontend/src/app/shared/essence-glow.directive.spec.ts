@@ -32,4 +32,15 @@ describe('EssenceGlowDirective', () => {
     expect(layer()).toBeNull();
     expect(frame().className).toBe('item-illustration');
   });
+
+  it('lies exactly on an image that its slot centres with a transform', () => {
+    const { fixture, layer } = make();
+    const image = fixture.nativeElement.querySelector('img') as HTMLElement;
+    image.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)';
+    fixture.componentInstance.data.set({ essences: ['slime_essence'] });
+    fixture.detectChanges();
+    layer()!.style.position = 'absolute'; // styles.css is not loaded here
+    const a = image.getBoundingClientRect(), b = layer()!.getBoundingClientRect();
+    for (const side of ['left', 'top', 'width', 'height'] as const) expect(b[side]).withContext(side).toBeCloseTo(a[side], 0);
+  });
 });

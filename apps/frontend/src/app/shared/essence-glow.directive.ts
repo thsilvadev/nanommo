@@ -41,7 +41,7 @@ export class EssenceGlowDirective implements OnDestroy {
   private place(): void {
     if (!this.layer) return;
     const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = this.image;
-    Object.assign(this.layer.style, { left: `${offsetLeft}px`, top: `${offsetTop}px`, width: `${offsetWidth}px`, height: `${offsetHeight}px` });
+    Object.assign(this.layer.style, { left: `${offsetLeft}px`, top: `${offsetTop}px`, width: `${offsetWidth}px`, height: `${offsetHeight}px`, transform: getComputedStyle(this.image).transform });
   }
   private clear(): void { this.observer?.disconnect(); this.observer = null; this.layer?.remove(); this.layer = null; }
 }

@@ -11,7 +11,7 @@ const { shared: s, items, maps, monsters } = m;
 const SEEDS = Number(process.env.SEEDS || 8), HOURS = Number(process.env.HOURS || 6), DUELS = Number(process.env.DUELS || 300);
 const WEAPONS = (process.env.WEAPONS || 'dagger,bow,greatsword,sword,rod,staff').split(',');
 
-// Mastery reached at 18 and at 45, from measure-progression.js.
+// Mastery assumed at 18 and at 45.
 const MASTERY = { 18: 8, 45: 16 };
 const masteryOf = (weapon, level) => Object.fromEntries([weapon.split(':')[0], m.BUILDS[weapon.split(':')[0]].off].filter(Boolean).map((id) => [id, s.MASTERY_LEVEL_XP_THRESHOLDS[MASTERY[level]]]));
 const id = (monster) => `essence_${monster}`;
@@ -34,9 +34,8 @@ function runHunt({ weapon, level, map, essences, spear }) {
   const tweak = (snapshot) => withSpear(snapshot, spear);
   const xpLost = 0.02 * require('../char_xp_curve.json').find((row) => row.level === level).xpToNext;
   const rows = Array.from({ length: SEEDS }, (_, index) => {
-    const n = { lifesteal: 0, lifestealOver: 0, poisonDamage: 0, reflected: 0 };
     const rate = m.hunt(weapon, level, HOURS, masteryOf(weapon, level), `essence:${level}:${map}:${index}`, { map: maps[`map_${map}`], carry: true, antidote: true, essences, tweak });
-    return { ...rate, ...n, net: rate.xp - rate.deaths * xpLost };
+    return { ...rate, net: rate.xp - rate.deaths * xpLost };
   });
   const mean = (key) => rows.reduce((sum, row) => sum + row[key], 0) / SEEDS;
   const error = (key) => 2 * Math.sqrt(rows.reduce((sum, row) => sum + (row[key] - mean(key)) ** 2, 0) / Math.max(1, SEEDS - 1) / SEEDS);
