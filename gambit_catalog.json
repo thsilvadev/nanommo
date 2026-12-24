@@ -166,6 +166,7 @@
           "name": "value",
           "type": "number",
           "min": 2,
+          "max": 8,
           "integer": true
         }
       ]

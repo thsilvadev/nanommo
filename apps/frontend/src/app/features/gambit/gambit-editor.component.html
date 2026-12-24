@@ -23,7 +23,7 @@
             <div class="line-main">
                 <div class="condition-column">
                 <div class="node-block condition-block" *ngFor="let cond of line.conditions; let ci=index; trackBy: conditionKey"><select class="condition-select" [ngModel]="cond.id"
-                        (ngModelChange)="changeCondition(line,ci,$event)"><optgroup label="Self"><option *ngFor="let c of conditionsForScope('Self',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup><optgroup label="Ally"><option *ngFor="let c of conditionsForScope('Ally',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup><optgroup label="Foe"><option *ngFor="let c of conditionsForScope('Foe',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup>
+                        (ngModelChange)="changeCondition(line,ci,$event)"><optgroup [label]="locale.t('Self')"><option *ngFor="let c of conditionsForScope('Self',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup><optgroup [label]="locale.t('Ally')"><option *ngFor="let c of conditionsForScope('Ally',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup><optgroup [label]="locale.t('Foe')"><option *ngFor="let c of conditionsForScope('Foe',line,ci)" [value]="c.id">{{locale.t(c.label)}}</option></optgroup>
                     </select>
                     <div class="param-row"><ng-container
                             *ngFor="let spec of paramSpecs(cond,'condition',line)"><label><span [class.sr-only]="!showParamLabel(spec.name)">{{locale.t(paramLabel(spec.name))}}</span><ng-container
@@ -50,6 +50,7 @@
                     <button type="button" class="remove-condition" *ngIf="ci>0" (click)="removeCondition(line,ci)" [attr.aria-label]="locale.t('Remove condition')" [attr.title]="locale.t('Remove condition')">×</button>
                 </div>
                 <button type="button" class="add-condition" *ngIf="line.conditions.length<2&&!isKoCondition(line)" (click)="addCondition(line)">{{locale.t('+ And')}}</button>
+                <small class="target-hint" *ngIf="firstConditionPicks(line)">{{locale.t('The first condition picks the target.')}}</small>
                 </div>
                 <div class="node-block action-block"><small aria-label="Action" title="Action">►</small><select [ngModel]="actionKey(line)"
                         (ngModelChange)="changeAction(line,$event)">

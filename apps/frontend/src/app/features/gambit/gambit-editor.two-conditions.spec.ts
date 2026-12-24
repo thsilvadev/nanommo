@@ -21,6 +21,7 @@ describe('GambitEditorComponent — two conditions per line', () => {
     { id: 'blizzard', name: 'Blizzard', kind: 'active', category: 'staff', target: 'foe' },
     { id: 'heal', name: 'Heal', kind: 'active', category: 'staff', target: 'ally' },
     { id: 'ward', name: 'Ward', kind: 'active', category: 'staff', target: 'self' },
+    { id: 'light', name: 'Light', kind: 'active', category: 'staff', target: 'any' },
   ];
   beforeAll(async () => { catalog = await fetch('/data/gambit_catalog.json').then(r => r.json()); });
 
@@ -36,7 +37,7 @@ describe('GambitEditorComponent — two conditions per line', () => {
         { provide: CharacterStore, useValue: { character: () => ({ level: 9, knownItemIds: items.map(i => i.id), activeGambitPageId: 'p' }) } },
         { provide: InventoryStore, useValue: { items: empty, equipment: empty, load: async () => undefined } },
         { provide: BrowserNotificationsService, useValue: { hasAcknowledged: () => true, acknowledge: async () => undefined } },
-        { provide: CatalogService, useValue: { gambits: () => catalog, items: () => items, skills: () => skills, item: (id: string) => items.find(i => i.id === id), statusEffect: (id: string) => ({ name: id, stackable: id === 'freeze' }), load: async () => undefined } },
+        { provide: CatalogService, useValue: { gambits: () => catalog, items: () => items, skills: () => skills, item: (id: string) => items.find(i => i.id === id), statusEffect: (id: string) => ({ name: id, stackable: id === 'freeze' || id === 'bleed', maxStacks: id === 'freeze' ? 3 : id === 'bleed' ? 5 : undefined }), load: async () => undefined } },
       ],
     });
     spyOn(TestBed.inject(LocaleService), 'locale').and.returnValue(locale);
@@ -44,7 +45,7 @@ describe('GambitEditorComponent — two conditions per line', () => {
     const editor = fixture.componentInstance;
     spyOn(editor, 'load').and.resolveTo();
     editor.pages.set([page as any]);
-    editor.mastery.set([{ weaponType: 'staff', skillRanks: { blizzard: 1, heal: 1, ward: 1 } }]);
+    editor.mastery.set([{ weaponType: 'staff', skillRanks: { blizzard: 1, heal: 1, ward: 1, light: 1 } }]);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     return { fixture, editor, line: page.lines[0], el: fixture.nativeElement as HTMLElement };
   }
@@ -95,7 +96,7 @@ describe('GambitEditorComponent — two conditions per line', () => {
   it('offers skills and items of either side', async () => {
     const { editor } = await mount(line([hp('foe')]));
     const both = line([hp('self'), hp('foe')], { id: 'use_skill', params: {} });
-    expect(editor.skillOptions(both).map((s: any) => s.id)).toEqual(['blizzard', 'ward']);
+    expect(editor.skillOptions(both).map((s: any) => s.id)).toEqual(['blizzard', 'ward', 'light']);
     expect(editor.itemTargetsForLine(both)).toEqual(['foe', 'self']);
     expect(editor.conditionScope(both)).toBe('Foe');
     const allyFoe = line([hp('ally'), hp('foe')], { id: 'use_item', params: { target: 'foe', itemId: 'mega_elixir' } });
@@ -122,13 +123,133 @@ describe('GambitEditorComponent — two conditions per line', () => {
     expect(l.conditions[0]).toEqual({ id: 'self_surrounded', params: { value: 2 } });
   });
 
-  it('reads both conditions on the Gambit card, joined by "e"', async () => {
+  it('speaks Portuguese in the condition dropdown and its parameters', async () => {
+    const { el } = await mount(line([{ id: 'foe_has_status', params: { status: 'freeze' } }, { id: 'self_hp', params: { comparator: 'lt', unit: 'value', value: 1 } }]), 'pt-BR');
+    const locale = TestBed.inject(LocaleService);
+    for (const def of catalog.conditions) expect(locale.t(def.label)).withContext(def.id).not.toBe(def.label);
+    expect(Array.from(el.querySelectorAll('.condition-select optgroup')).slice(0, 3).map((g: any) => g.label)).toEqual(['Você', 'Aliado', 'Inimigo']);
+    expect(el.querySelector('.condition-column')!.textContent).toContain('Inimigo: com o status');
+    expect(Array.from(el.querySelectorAll('.condition-column label > span')).map(s => s.textContent!.trim())).toEqual(['Status', 'Mín. de acúmulos', 'Operador', 'Unidade', 'Valor']);
+    expect(el.querySelector('.condition-column')!.textContent).toContain('Valor fixo');
+  });
+
+  it('says which condition picks the target, only for an either-side skill on an Ally + Foe line', async () => {
+    const light = { id: 'use_skill', params: { skillId: 'light', skillRank: 1 } };
+    const { el } = await mount(line([hp('ally'), hp('foe')], light), 'pt-BR');
+    expect(el.querySelector('.target-hint')!.textContent!.trim()).toBe('A primeira condição escolhe o alvo.');
+    const editor = TestBed.createComponent(GambitEditorComponent).componentInstance;
+    expect(editor.firstConditionPicks(line([hp('self'), hp('foe')], light))).toBeFalse();
+    expect(editor.firstConditionPicks(line([hp('ally'), hp('foe')]))).toBeFalse();
+  });
+
+  it('does not offer a selector of the other side than the action targets, nor an action off its side', async () => {
+    const { editor } = await mount(line([hp('foe')]));
+    const ids = (l: any, scope: string, index = 1) => editor.conditionsForScope(scope, l, index).map((c: any) => c.id);
+    expect(ids(line([hp('foe'), hp('ally')]), 'Ally')).not.toContain('ally_lowest_hp');
+    expect(ids(line([hp('foe'), hp('ally')], { id: 'use_skill', params: {} }), 'Ally')).toContain('ally_lowest_hp');
+    expect(ids(line([hp('ally'), hp('foe')], { id: 'use_skill', params: { skillId: 'heal' } }), 'Foe')).not.toContain('foe_nearest');
+    expect(ids(line([hp('foe')]), 'Ally', 0)).withContext('one condition is free').toContain('ally_lowest_hp');
+    const picked = line([{ id: 'ally_lowest_hp', params: {} }, hp('foe')], { id: 'use_skill', params: {} });
+    expect(editor.actionChoicesForLine(picked).map((c: any) => c.key)).toEqual(['use_skill', 'use_item:ally']);
+    expect(editor.skillOptions(picked).map((s: any) => s.id)).toEqual(['heal', 'light']);
+  });
+
+  it('clears an action the changed conditions no longer allow', async () => {
+    const { editor } = await mount(line([hp('foe')]));
+    const l: any = line([hp('self'), hp('foe')], { id: 'use_skill', params: { skillId: 'blizzard', skillRank: 1 } });
+    editor.removeCondition(l, 1);
+    expect(l.action).toEqual({ id: 'use_skill', params: {} });
+    const kept: any = line([hp('self'), hp('foe')], { id: 'use_skill', params: { skillId: 'blizzard', skillRank: 1 } });
+    editor.removeCondition(kept, 0);
+    expect(kept.action.params.skillId).toBe('blizzard');
+    editor.changeCondition(kept, 0, 'ally_hp');
+    expect(kept.action).toEqual({ id: 'use_skill', params: {} });
+    const item: any = line([hp('foe'), hp('ally')], { id: 'use_item', params: { target: 'foe', itemId: 'mega_elixir' } });
+    editor.changeCondition(item, 1, 'ally_lowest_hp');
+    expect(item.action.params.target).toBe('ally');
+    expect(editor.firstConditionPicks(item)).toBeFalse();
+  });
+
+  it('keeps stacks and adjacent foes within what can happen', async () => {
+    const { editor, line: l } = await mount(line([{ id: 'foe_has_status', params: { status: 'bleed' } }]));
+    const c = () => l.conditions[0];
+    editor.setParam(c(), 'stacks', 9);
+    expect(c().params.stacks).toBe(5);
+    editor.setParam(c(), 'status', 'freeze');
+    expect(c().params.stacks).toBe(3);
+    editor.changeCondition(l as any, 0, 'self_surrounded');
+    editor.setParam(c(), 'value', 12);
+    expect(c().params.value).toBe(8);
+  });
+
+  it('colours an Ally + Foe line by its target, in the editor and on the card alike', async () => {
+    const { editor } = await mount(line([hp('foe')]));
+    const cases: Array<[any[], any, string, string]> = [
+      [[hp('ally'), hp('foe')], { id: 'attack' }, 'Foe', 'foe'],
+      [[hp('foe'), hp('ally')], { id: 'use_skill', params: { skillId: 'heal' } }, 'Ally', 'ally'],
+      [[hp('ally'), hp('foe')], { id: 'use_skill', params: { skillId: 'light' } }, 'Ally', 'ally'],
+      [[hp('ally'), hp('foe')], { id: 'use_item', params: { target: 'self' } }, 'Self', 'ally'],
+      [[hp('self'), hp('foe')], { id: 'attack' }, 'Foe', 'foe'],
+      [[hp('foe')], { id: 'use_item', params: { target: 'self' } }, 'Foe', 'foe'],
+    ];
+    for (const [conditions, action, scope, tone] of cases) {
+      const l = line(conditions, action);
+      expect(editor.conditionScope(l)).toBe(scope);
+      expect(gambitToneOf(l as any, catalog.conditions, skills)).toBe(tone as any);
+    }
+  });
+
+  it('translates the server refusals', async () => {
     await mount(line([hp('foe')]), 'pt-BR');
     const locale = TestBed.inject(LocaleService);
-    const ctx = { conditions: catalog.conditions, skills, items, t: (s: string) => locale.t(s), statusName: () => 'Freeze' };
-    const two = line([{ id: 'foe_has_status', params: { status: 'freeze', stacks: 3 } }, { id: 'foe_hp', params: { comparator: 'gt', unit: 'percent', value: 30 } }], { id: 'use_skill', params: { skillId: 'blizzard' } });
-    expect(gambitLineSentence(two as any, ctx).map(p => p.text).join(''))
-      .toBe('Quando um Inimigo estiver com 3 Freeze e quando o HP de um Inimigo estiver acima de 30%, usar Blizzard');
+    for (const message of ['A lowest, highest, nearest or furthest condition must be about who the action targets.', 'This status does not stack that high.', 'Adjacent foes go from 2 to 8.',
+      'action "use_skill" requires param "skillId"', 'action "use_item" requires param "itemId"']) expect(locale.t(message)).not.toBe(message);
+  });
+
+  describe('on the Gambit card', () => {
+    const blizzard = { id: 'use_skill', params: { skillId: 'blizzard' } };
+    const freeze = { id: 'foe_has_status', params: { status: 'freeze', stacks: 3 } };
+    const low = hp('foe');
+    const sentence = (conditions: any[], t: (s: string) => string) => gambitLineSentence(line(conditions, blizzard) as any,
+      { conditions: catalog.conditions, skills, items, t, statusName: () => 'Freeze' }).map(p => p.text).join('');
+    const en = (s: string) => s;
+    let pt: (s: string) => string;
+    beforeEach(() => {
+      const locale = TestBed.inject(LocaleService);
+      spyOn(locale, 'locale').and.returnValue('pt-BR');
+      pt = s => locale.t(s);
+    });
+
+    it('names a shared foe or ally once', () => {
+      expect(sentence([freeze, low], pt)).toBe('Quando houver um Inimigo com 3 Freeze e com menos de 30% de HP, usar Blizzard');
+      expect(sentence([freeze, low], en)).toBe('When there is a Foe with 3 Freeze and below 30% HP, use Blizzard');
+      expect(sentence([hp('ally'), { id: 'ally_has_status', params: { status: 'ko' } }], pt)).toBe('Quando houver um Aliado com menos de 30% de HP e nocauteado, usar Blizzard');
+      expect(sentence([hp('ally'), { id: 'ally_targeted_by_foe' }], en)).toBe('When there is an Ally below 30% HP and targeted by a foe, use Blizzard');
+      expect(sentence([{ id: 'foe_lowest_hp' }, freeze], pt)).toBe('Quando houver um Inimigo com 3 Freeze, escolhendo o de menor HP, usar Blizzard');
+      expect(sentence([freeze, { id: 'foe_nearest' }], en)).toBe('When there is a Foe with 3 Freeze, picking the nearest, use Blizzard');
+    });
+
+    it('keeps two sides as two whole sentences', () => {
+      expect(sentence([hp('self'), low], pt)).toBe('Quando seu HP estiver abaixo de 30% e quando o HP de um Inimigo estiver abaixo de 30%, usar Blizzard');
+    });
+
+    it('has a phrase for every Foe and Ally condition of the catalogue', () => {
+      for (const def of catalog.conditions.filter((c: any) => c.scope !== 'Self')) {
+        for (const status of ['poison', 'ko']) {
+          const conditions = [{ id: def.id, params: { comparator: 'gt', value: 1, status, element: 'fire' } }, hp(def.scope.toLowerCase())];
+          const english = sentence(conditions, en), portuguese = sentence(conditions, pt);
+          expect(english).withContext(def.id).toContain('When there is');
+          expect(portuguese).withContext(def.id).toContain('Quando houver um');
+          expect(portuguese).withContext(def.id).not.toMatch(/picking| with | below | above |targeting|knocked|casting| that /);
+        }
+      }
+    });
+  });
+
+  it('joins two sides on the Gambit card with "e"', async () => {
+    await mount(line([hp('foe')]), 'pt-BR');
+    const locale = TestBed.inject(LocaleService);
+    const ctx = { conditions: catalog.conditions, skills, items, t: (s: string) => locale.t(s) };
     const surrounded = line([{ id: 'self_surrounded', params: { value: 2 } }]);
     expect(gambitLineSentence(surrounded as any, ctx).map(p => p.text).join('')).toBe('Quando 2 ou mais inimigos estiverem colados em você, atacar');
     expect(gambitToneOf(line([hp('self'), hp('foe')]) as any, catalog.conditions)).toBe('foe');

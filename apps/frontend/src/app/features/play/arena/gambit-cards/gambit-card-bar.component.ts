@@ -78,6 +78,7 @@ export class GambitCardBarComponent {
     for (const row of this.inventory.items()) if (row.location !== 'warehouse') warningCtx.stock![row.itemId] = (warningCtx.stock![row.itemId] ?? 0) + Number(row.quantity ?? 0);
     return buildGambitCards(lines, {
       conditions: this.catalog.gambits().conditions,
+      skills,
       iconOf: (action: any) => {
         const params = action?.params ?? {};
         const kind = action?.id ?? action?.type;

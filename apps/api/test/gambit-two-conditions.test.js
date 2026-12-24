@@ -136,7 +136,7 @@ assert.equal(pick(surrounded(3), near), null);
 }
 
 // --- validation: solo, party and tournament -------------------------------------
-const data = { getGambitCatalog: () => catalog, getItemById: (id) => items[id], getSkillTrees: () => trees };
+const data = { getGambitCatalog: () => catalog, getItemById: (id) => items[id], getSkillTrees: () => trees, getStatusEffects: () => read('status_effects.json').statusEffects };
 const good = (conditions, action = attack) => ({ priority: 1, enabled: true, conditions, action });
 const dry = c('self_hp', { comparator: 'lt', unit: 'percent', value: 50 });
 const TOO_MANY = 'A line takes at most 2 conditions.';
@@ -160,6 +160,23 @@ const TOO_MANY = 'A line takes at most 2 conditions.';
   assert.deepEqual(await messages(good([c('self_surrounded', { value: 2 }), c('foe_nearest')], useSkill('fire_ball'))), []);
   assert.deepEqual(await messages(good([c('self_cannot_attack'), c('foe_casting')], useSkill('fire_ball'))), []);
   assert.deepEqual(await messages(good([c('self_cannot_attack')])), ['An attack line cannot use Self: cannot attack.']);
+  // A selector of the other side than the action's target does nothing: refused with two conditions.
+  const OFF_SIDE = 'A lowest, highest, nearest or furthest condition must be about who the action targets.';
+  const allyLow = c('ally_lowest_hp');
+  assert.deepEqual(await messages(good([allyLow, low])), [OFF_SIDE]);
+  assert.deepEqual(await messages(good([c('foe_nearest'), dry], useItem('mega_elixir', 'self'))), [OFF_SIDE]);
+  assert.deepEqual(await messages(good([allyLow, low], useItem('mega_elixir', 'ally'))), []);
+  assert.deepEqual(await messages(good([c('foe_nearest'), dry], useSkill('fire_ball'))), []);
+  assert.deepEqual(await messages(good([c('foe_nearest')], useItem('mega_elixir', 'self'))), [], 'saved one-condition lines still save');
+  // Lines that could never fire.
+  const freezeAt = (stacks, status = 'freeze') => good([c('foe_has_status', { status, stacks })]);
+  assert.deepEqual(await messages(freezeAt(3)), []);
+  for (const line of [freezeAt(4), freezeAt(2, 'stun')]) assert.deepEqual(await messages(line), ['This status does not stack that high.']);
+  assert.deepEqual(await messages(good([c('self_surrounded', { value: 8 }), c('foe_nearest')])), []);
+  assert.deepEqual(await messages(good([c('self_surrounded', { value: 9 }), c('foe_nearest')])), ['Adjacent foes go from 2 to 8.']);
+  // Retired condition ids are translated in the second slot too.
+  assert.deepEqual(s.normalizeLegacyGambitLines([good([dry, c('foe_hp_band', { band: 'CRITICAL' })])])[0].conditions,
+    [dry, c('foe_hp', { comparator: 'lt', unit: 'percent', value: 10 })]);
   // KO: only Fairy in a Bottle, and no second condition, whichever comes first.
   const ko = c('self_has_status', { status: 'ko' });
   const fairy = useItem('fairy_in_a_bottle', 'self');

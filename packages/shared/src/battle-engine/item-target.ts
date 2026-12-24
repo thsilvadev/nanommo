@@ -68,6 +68,17 @@ export const lineScopeOf = (conditions: ReadonlyArray<{ id?: string } | null | u
 /** Conditions that order the candidates instead of filtering them; a line takes only one. */
 export const isSelectorCondition = (conditionId: string | null | undefined): boolean => /_(lowest|highest|nearest|furthest)/.test(String(conditionId ?? ''));
 
+/**
+ * The side a line's action lands on, or undefined while that is not known (no skill chosen yet).
+ * `itemTarget` is the use_item target; `skillTarget` the catalogue target of the use_skill skill.
+ */
+export function lineTargetSide(actionId: string | undefined, conditions: ReadonlyArray<{ id?: string } | null | undefined>,
+  { itemTarget, skillTarget }: { itemTarget?: string; skillTarget?: string }): GambitItemTarget | undefined {
+  if (actionId === 'attack') return 'foe';
+  const side = actionId === 'use_item' ? itemTarget : actionId === 'use_skill' ? (skillTarget === 'any' ? lineScopeOf(conditions) : skillTarget) : undefined;
+  return side as GambitItemTarget | undefined;
+}
+
 /** `itemTargetError` for a whole line: a KO condition rules, else the condition on the item's side. */
 export function itemTargetErrorFor(target: GambitItemTarget, conditions: ReadonlyArray<ScopedCondition>, item: Parameters<typeof itemTargetError>[2]): string | null {
   const governing = conditions.find((c) => isKoCondition(c, 'self'))

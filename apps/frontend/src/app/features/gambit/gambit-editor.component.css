@@ -217,6 +217,10 @@
   font: 13px Arial;
   cursor: pointer;
 }
+.target-hint {
+  font: 13px/1.3 Arial;
+  color: #b39b74;
+}
 .param-row {
   display: flex;
   flex-wrap: nowrap;

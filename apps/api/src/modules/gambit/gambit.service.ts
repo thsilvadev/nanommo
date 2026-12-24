@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, type GambitItemTarget } from '@nanommo/shared';
+import { normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineTargetSide, type GambitItemTarget } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -126,7 +126,8 @@ export class GambitService {
       if (spec.type === 'number') {
         const numericValue = Number(value);
         if (!Number.isFinite(numericValue) || (spec.integer && !Number.isInteger(numericValue)) || (spec.min !== undefined && numericValue < Number(spec.min)) || (spec.max !== undefined && numericValue > Number(spec.max))) {
-          errors.push({ path: `${path}.${spec.name}`, message: `${kind} "${id}" param "${spec.name}" must be a valid ${spec.integer ? 'whole number' : 'number'}${spec.min !== undefined ? ` >= ${spec.min}` : ''}${spec.max !== undefined ? ` and <= ${spec.max}` : ''}` });
+          const plain = id === 'self_surrounded' ? 'Adjacent foes go from 2 to 8.' : undefined;
+          errors.push({ path: `${path}.${spec.name}`, message: plain ?? `${kind} "${id}" param "${spec.name}" must be a valid ${spec.integer ? 'whole number' : 'number'}${spec.min !== undefined ? ` >= ${spec.min}` : ''}${spec.max !== undefined ? ` and <= ${spec.max}` : ''}` });
         }
         if (spec.name === 'value' && params.unit === 'percent' && numericValue > 100) {
           errors.push({ path: `${path}.${spec.name}`, message: 'percentage values must not exceed 100' });
@@ -208,6 +209,13 @@ export class GambitService {
       });
     }
 
+    for (const [i, condition] of conditions.entries()) {
+      const { status, stacks } = GambitService.readParams(condition);
+      if (condition?.id !== 'foe_has_status' || !(Number(stacks) > 1)) continue;
+      const def: any = this.dataService.getStatusEffects().find((entry: any) => entry.id === status);
+      if (Number(stacks) > (def?.stackable ? Number(def.maxStacks ?? 1) : 1)) errors.push({ path: `${path}.conditions[${i}].stacks`, message: 'This status does not stack that high.' });
+    }
+
     const ids = conditions.map((condition) => String(condition?.id ?? ''));
     if (ids.filter(isSelectorCondition).length > 1) {
       errors.push({ path: `${path}.conditions`, message: 'A line takes only one lowest, highest, nearest or furthest condition.' });
@@ -236,6 +244,18 @@ export class GambitService {
         const target = (rawTarget as GambitItemTarget | undefined) ?? legacyItemTarget(ids, item?.effect?.type);
         const problem = itemTargetErrorFor(target, conditions, item);
         if (problem && !(isSelfKo && problem.startsWith('Self: Status = KO'))) errors.push({ path: `${path}.action`, message: problem });
+      }
+    }
+
+    // With two conditions a selector orders only the action's own side; elsewhere it would do nothing.
+    // One-condition lines saved before are left alone ("Foe: nearest" → drink a potion).
+    if (conditions.length === 2) {
+      const params = GambitService.readParams(line.action);
+      const skill: any = Object.values(this.dataService.getSkillTrees()?.trees ?? {}).flat().find((entry: any) => entry.id === params.skillId);
+      const itemTarget = params.target ?? legacyItemTarget(ids, this.dataService.getItemById(String(params.itemId))?.effect?.type);
+      const side = lineTargetSide(line.action?.id, conditions, { itemTarget, skillTarget: skill?.target });
+      if (side && ids.some((id) => isSelectorCondition(id) && conditionScopeOf(id) !== side)) {
+        errors.push({ path: `${path}.conditions`, message: 'A lowest, highest, nearest or furthest condition must be about who the action targets.' });
       }
     }
 
