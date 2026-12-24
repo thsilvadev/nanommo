@@ -24,6 +24,11 @@ describe('Mastery tree', () => {
   const node = (id: string) => q(`[data-skill="${id}"]`);
   const center = (element: Element) => { const r = element.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
   const ranks = () => progression.masteryDraft()['dagger'] ?? {};
+  const frame = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const card = async () => {
+    await settle(); await frame();
+    return Array.from(document.querySelectorAll<HTMLElement>('.nm-floating-tooltip')).find((e) => e.style.display !== 'none' && e.style.visibility === 'visible') ?? null;
+  };
   const tap = async (id: string) => { button(id).dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true })); button(id).click(); await settle(); };
 
   beforeEach(async () => {
@@ -87,10 +92,31 @@ describe('Mastery tree', () => {
     expect(q<HTMLElement>('.bar i').style.width).toBe('100%');
   });
 
+  it('by keyboard, focus opens the tooltip and Enter adds; the button is described', async () => {
+    button('shadow_step').focus(); // what Tab does
+    expect((await card())!.textContent).toContain('Shadow Step');
+    button('shadow_step').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    button('shadow_step').click(); // what Enter does on a button
+    await settle();
+    expect(ranks()['shadow_step']).toBe(1);
+    const about = document.getElementById(button('shadow_step').getAttribute('aria-describedby')!)!.textContent;
+    expect(about).toContain('Shadow Step text');
+    expect(about).toContain('Requires Blinkstrike · Rank 3');
+  });
+
   it('on touch the first tap opens the tooltip and the second adds the point', async () => {
     await tap('shadow_step');
     expect(ranks()['shadow_step']).toBeUndefined();
     expect(document.activeElement).toBe(button('shadow_step'));
+    const shown = (await card())!;
+    expect(shown.textContent).toContain('Shadow Step');
+    const box = shown.getBoundingClientRect(), icon = button('shadow_step').getBoundingClientRect();
+    expect(box.top >= icon.bottom || box.bottom <= icon.top).withContext('the card leaves the icon free').toBeTrue();
+    const open = (await card())!;
+    open.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+    expect(open.style.display).withContext('lifting the finger off the card keeps it').not.toBe('none');
+    open.click();
+    expect(open.style.display).withContext('a tap on it closes it').toBe('none');
     await tap('shadow_step');
     expect(ranks()['shadow_step']).toBe(1);
     await tap('sand_in_the_eyes');

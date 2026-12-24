@@ -19,7 +19,7 @@ import { clampWindow } from './window-geometry';
   template: `
     @for (def of shown(); track def.id) {
       <section class="game-window" role="dialog" aria-modal="false" [attr.data-window-id]="def.id" [attr.aria-label]="locale.t(def.title)"
-        [class.is-closed]="!store.isOpen(def.id)" [style.width.px]="def.width" [style.z-index]="store.order(def.id) + 1"
+        [class.is-closed]="!store.isOpen(def.id)" [style.width.px]="widthOf(def)" [style.z-index]="store.order(def.id) + 1"
         [style.left.px]="places()[def.id]?.x" [style.top.px]="places()[def.id]?.y"
         [style.max-height]="'max(240px, calc(100dvh - ' + ((places()[def.id]?.y ?? 0) + 8) + 'px))'" (pointerdown)="store.bringToFront(def.id)">
         <header class="game-window__bar" (pointerdown)="startMove(def, $event)" (pointermove)="onMove($event)" (pointerup)="endMove($event)" (pointercancel)="endMove($event)">
@@ -68,10 +68,14 @@ export class WindowLayerComponent {
     const view = this.view(), moving = this.moving(), places: Partial<Record<GameWindowId, WindowPoint>> = {};
     if (view) for (const def of this.shown()) {
       const wanted = moving?.id === def.id ? moving.at : this.store.position(def.id) ?? def.defaultPosition(this.canvas()(), def.width);
-      places[def.id] = clampWindow(wanted, def.width, view);
+      const at = clampWindow(wanted, this.widthOf(def), view);
+      places[def.id] = this.fills(def) ? { x: 0, y: at.y } : at;
     }
     return places;
   });
+
+  private fills(def: GameWindowDef): boolean { return !!def.fillsPhone && (this.view()?.w ?? 600) < 600; }
+  protected widthOf(def: GameWindowDef): number { return this.fills(def) ? this.view()!.w : def.width; }
 
   constructor() {
     afterNextRender(() => this.measure());

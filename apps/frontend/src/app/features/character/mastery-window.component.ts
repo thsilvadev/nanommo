@@ -5,6 +5,7 @@ import { CatalogService } from '../../core/catalog.service';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { MasteryRow, ProgressionStore } from '../../core/progression.store';
+import { skillTooltipModel } from '../../core/skill-tooltip';
 import { SkillTooltipComponent } from '../../shared/skill-tooltip.component';
 import { weaponTypeIcon } from '../../shared/weapon-type-icon';
 import { TooltipPositionDirective } from '../play/tooltip-position.directive';
@@ -29,9 +30,11 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
             <div class="skill" [attr.data-skill]="skill.id" [style.--x]="tree().at[skill.id].x" [style.--row]="tree().at[skill.id].row"
               [class.locked]="rank(skill) === 0 && !met(skill)" [class.unlearned]="rank(skill) === 0 && met(skill)" [class.maxed]="rank(skill) >= skill.maxRank" [class.pending]="rank(skill) > savedRank(skill)">
               <button #node type="button" [attr.aria-label]="skill.name + ', ' + locale.t('Rank') + ' ' + rank(skill) + ' / ' + skill.maxRank" [attr.aria-disabled]="saving() || !canAllocate(skill)"
-                (pointerdown)="pointer = $event.pointerType" (blur)="armed = null" (click)="press(skill, node)">
+                [attr.aria-describedby]="'mastery-about-' + skill.id"
+                (pointerenter)="point($event)" (pointerdown)="point($event); pointer = $event.pointerType" (keydown)="point(); pointer = ''" (blur)="armed = null" (click)="press(skill, node)">
                 <img [src]="'/assets/ui/skill-icons/' + skill.id + '.svg'" alt="">
               </button>
+              <span class="about" [id]="'mastery-about-' + skill.id">{{ about(skill) }}</span>
               <div class="item-tooltip mastery-tooltip" role="tooltip"><app-skill-tooltip [skill]="skill" [rank]="rank(skill)" [pending]="rank(skill) > savedRank(skill)" [prerequisiteName]="prerequisite(skill)" /></div>
             </div>
           }
@@ -42,7 +45,7 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
           <button type="button" class="apply" [disabled]="saving() || !hasDraft()" (click)="apply()">{{ locale.t(saving() ? 'Applying…' : 'Apply') }}</button>
         </div>
       </section>
-      <section>
+      <section class="weapons">
         <h3>{{ locale.t('Weapons') }}</h3>
         @for (weapon of weapons; track weapon[0]) {
           <button type="button" class="weapon" [class.selected]="selectedWeapon() === weapon[0]" [attr.aria-pressed]="selectedWeapon() === weapon[0]" (click)="selectWeapon(weapon[0])">
@@ -69,6 +72,9 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
     .lines path.lit { stroke: #e0b45c; }
     .skill { position: absolute; left: calc(var(--col) * (var(--x) + 0.5) - var(--icon) / 2); top: calc(var(--step) * (var(--row) + 0.5) - var(--icon) / 2); width: var(--icon); height: var(--icon); }
     .skill button { display: block; width: var(--icon); height: var(--icon); padding: 0; border: 0; border-radius: 4px; background: #110c09; touch-action: manipulation; }
+    .about { display: none; }
+    /* Away from the gold rim of a maxed icon, in a colour no state uses. */
+    .skill button:focus-visible { outline: 2px solid #7fd8ff; outline-offset: 5px; }
     .skill img { display: block; width: var(--icon); height: var(--icon); }
     .skill button:hover img { filter: brightness(1.2); }
     .skill.unlearned img { filter: grayscale(0.7) brightness(0.9); }
@@ -83,6 +89,14 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
     .weapon .dot { width: 26px; height: 26px; margin: -5px; }
     .weapon b { color: #d2b474; }
     .weapon.selected { border-color: #b58b4c; background: #342316; color: #f0d9ac; }
+    /* A phone: the weapons go under the tree, as icons with their level. */
+    @media (max-width: 599px) {
+      .columns { grid-template-columns: minmax(0, 1fr); }
+      .weapons { display: flex; flex-wrap: wrap; gap: 5px; }
+      .weapons h3 { flex-basis: 100%; margin: 0; }
+      .weapon { display: flex; width: auto; min-height: 40px; margin: 0; }
+      .weapon span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    }
   `],
 })
 export class MasteryWindowComponent {
@@ -156,6 +170,16 @@ export class MasteryWindowComponent {
   protected rank(skill: any): number { return Number(this.ranks()[skill?.id] ?? 0); }
   protected savedRank(skill: any): number { return Number(this.progression.masteryRows()[this.selectedWeapon()]?.skillRanks?.[skill.id] ?? 0); }
   protected prerequisite(skill: any): string { return this.skills().find((other) => other.id === skill.prerequisite?.skillId)?.name ?? ''; }
+  /** The description and the requirement, for screen readers. */
+  protected about(skill: any): string {
+    const text = skillTooltipModel(skill, this.locale.locale() === 'pt-BR').description;
+    return skill.prerequisite ? `${text} ${this.locale.t('Requires')} ${this.prerequisite(skill)} · ${this.locale.t('Rank')} ${skill.prerequisite.rank}` : text;
+  }
+  /** A finger gets the card docked away from the icon it is on; mouse and keyboard keep it beside the pointer. */
+  protected point(event?: PointerEvent): void {
+    const button = (event?.currentTarget ?? document.activeElement) as HTMLElement | null;
+    button?.parentElement?.querySelector('.item-tooltip')?.classList.toggle('tooltip-dock', event?.pointerType === 'touch');
+  }
   protected met(skill: any): boolean {
     return !skill.prerequisite || this.rank(this.skills().find((other) => other.id === skill.prerequisite.skillId)) >= skill.prerequisite.rank;
   }

@@ -31,7 +31,11 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
   private readonly onLeave = () => {
     this.cancelHide(); this.hideTimer=setTimeout(()=>this.hide(),140);
   };
-  private readonly onFloatingLeave = () => this.hide();
+  // A docked card may cover other icons. A finger lifting off it is not leaving: hiding it then would let the browser's
+  // click fall through to the icon under it. A tap on it closes it instead.
+  private get docked(): boolean { return this.host.classList.contains('tooltip-dock'); }
+  private readonly onFloatingLeave = (event: PointerEvent) => { if (!(this.docked && event.pointerType === 'touch')) this.hide(); };
+  private readonly onFloatingClick = () => { if (this.docked) this.hide(); };
   private readonly onKeyDown = (event: KeyboardEvent) => { if(event.key==='Escape')this.hide(); };
   private readonly onFocusIn = (e: FocusEvent) => {
     if (!this.enabled) return;
@@ -102,6 +106,7 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
       this.floating.removeAttribute('style');
       this.floating.addEventListener('pointerenter',this.cancelHide);
       this.floating.addEventListener('pointerleave',this.onFloatingLeave);
+      this.floating.addEventListener('click',this.onFloatingClick);
       this.floating.addEventListener('keydown',this.onKeyDown);
       this.floating.addEventListener('focusout',this.onFocusOut);
       this.floating.tabIndex = 0;
@@ -129,6 +134,8 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
       this.raf = 0;
       if (!this.floating || TooltipPositionDirective.active !== this) return;
       const el = this.floating, margin = 10, gap = 14;
+      if (this.host.classList.contains('tooltip-dock')) { this.dock(el); return; }
+      el.style.maxHeight = el.style.overflowY = '';
       const rect = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       const x = this.pointer.x, y = this.pointer.y;
       const right = x + gap, left = x - rect.width - gap;
@@ -139,6 +146,21 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
       el.style.top = `${nextTop}px`;
       el.style.visibility = 'visible';
     });
+  }
+
+  /** Touch: at the bottom of the screen, or at the top when that would cover the anchor, cut to the room there is. */
+  private dock(el: HTMLElement): void {
+    const margin = 8, anchor = this.anchor.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    el.style.maxHeight = el.style.overflowY = '';
+    const { width, height } = el.getBoundingClientRect();
+    const below = vh - anchor.bottom - 2 * margin, above = anchor.top - 2 * margin;
+    const bottom = height <= below || (height > above && below >= above);
+    const room = Math.max(0, bottom ? below : above);
+    if (height > room) { el.style.maxHeight = `${room}px`; el.style.overflowY = 'auto'; }
+    el.style.left = `${Math.max(margin, (vw - width) / 2)}px`;
+    el.style.top = `${bottom ? vh - margin - Math.min(height, room) : margin}px`;
+    el.style.visibility = 'visible';
   }
 
   private hide() {

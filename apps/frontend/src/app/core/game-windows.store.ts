@@ -11,6 +11,8 @@ export interface GameWindowDef {
   key: string;
   icon: string;
   width: number;
+  /** Below 600 px of screen it takes the whole width, at the left edge. */
+  fillsPhone?: boolean;
   openByDefault: boolean;
   /** Stays in the DOM, hidden, while closed (the inventory: items can be dropped into it as it opens). */
   keepMounted: boolean;
