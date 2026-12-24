@@ -1,5 +1,5 @@
 // Direct-execution Node test: `node apps/api/test/staff-skills.test.js` (after building shared).
-// Ice Bolt, Blink, Fire Wall, Frost Heart, and Fire Ball melting three Freeze.
+// Ice Bolt, Blink, Fire Wall, Frost Heart, and Fire Ball melting the Freeze.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -116,23 +116,18 @@ test('Ice Bolt: 0.6 x MATK + 15 x rank of Water, one Freeze per hit, up to three
 });
 
 // ---- Fire Ball melts --------------------------------------------------------------
-test('a mage alone gathers 3 Freeze, which last 15 s each; a fast enough one (200 of Cast Time Reduction) melts them with its next Fire Ball', () => {
+test('a real rotation, three Ice Bolts and a Fire Ball: the ball finds 2 Freeze at CTR 0 and 3 at CTR 200', () => {
   const bolt = at(staff.ice_bolt, 5), ball = at(staff.fire_ball, 5, { effect: { ...staff.fire_ball.effect, burnChance: 0 } });
+  const cold = { ...ball, effect: { ...ball.effect, consumeStatus: undefined } };
   const lines = page([{ id: 'foe_has_status', params: { status: 'freeze', stacks: 3 } }, use('fire_ball')], ['always', use('ice_bolt')]);
-  // 11 ticks from one Ice Bolt to the next with no CTR: the third lands with the other two still there.
-  const slowest = fight([mage(5, 2, own(bolt), always('ice_bolt')), monster(5, 8)], { maxTicks: 31 });
-  assert.deepEqual([uses(slowest, 'ice_bolt').map((e) => e.tick), slowest.actorsAfter.m.statusEffects.filter((s) => s.type === 'freeze').length], [[8, 19, 30], 3]);
-  const quick = { castTimeReduction: 200 };
-  for (const seed of ['a', 'b', 'c']) {
-    const result = fight([mage(5, 2, { ...own(bolt, ball), ...quick }, lines), monster(5, 8)], { seed, maxTicks: 60 });
-    const [melt] = uses(result, 'fire_ball');
-    const frozenAt = applied(result, 'freeze').filter((e) => e.tick < melt.tick).map((e) => e.tick);
-    assert.equal(frozenAt.length, 3); assert.ok(melt.tick - frozenAt[0] < 30, `${frozenAt} then ${melt.tick}`);
-    // The same roll of the same tick, by a Fire Ball that melts nothing.
-    const plain = fight([mage(5, 2, { ...own(bolt, { ...ball, effect: { ...ball.effect, consumeStatus: undefined } }), ...quick }, lines), monster(5, 8)], { seed, maxTicks: 60 });
-    assert.equal(uses(plain, 'fire_ball')[0].tick, melt.tick);
-    assert.ok(Math.abs(melt.payload.damage / uses(plain, 'fire_ball')[0].payload.damage - 1.3) < 0.01);
-    assert.equal(ended(result, 'freeze')[0].tick, melt.tick);
+  for (const [castTimeReduction, stacks] of [[0, 2], [200, 3]]) for (const seed of ['a', 'b', 'c']) {
+    const rotation = (fire) => fight([mage(5, 2, { ...own(bolt, fire), castTimeReduction }, lines), monster(5, 8)], { seed, maxTicks: 60 });
+    const result = rotation(ball), plain = rotation(cold);
+    const [melt] = uses(result, 'fire_ball'), [same] = uses(plain, 'fire_ball');
+    assert.equal(uses(result, 'ice_bolt').filter((e) => e.tick < melt.tick).length, 3);
+    // The same roll of the same tick, by a Fire Ball that melts nothing: what stood there, and what it was worth.
+    assert.deepEqual([same.tick, same.actorStates.m.statusEffects.filter((s) => s.type === 'freeze').length], [melt.tick, stacks], `CTR ${castTimeReduction}`);
+    assert.ok(Math.abs(melt.payload.damage / same.payload.damage - (1 + stacks / 10)) < 0.01);
     assert.ok(!melt.actorStates.m.statusEffects.some((s) => s.type === 'freeze'));
   }
   // Untouched, one stack stands for 30 ticks. The monsters' Ice Bolt keeps the 10 of the catalogue.
@@ -140,22 +135,20 @@ test('a mage alone gathers 3 Freeze, which last 15 s each; a fast enough one (20
   assert.deepEqual([applied(single, 'freeze')[0].tick, ended(single, 'freeze')[0].tick], [0, 30]);
   assert.deepEqual([catalogSkills.monster_skill_ice_bolt.effect.statusDurationTicks, statuses.freeze.statusDurationTicks], [undefined, 10]);
 });
-test('Fire Ball on 3 Freeze: +30% and the Freeze is gone; on 2, nothing special', () => {
+test('Fire Ball: +10% for each Freeze on the target, and they are all gone', () => {
   const ball = (o = {}) => own(at(staff.fire_ball, 5, { ...now, effect: { ...staff.fire_ball.effect, burnChance: 0, ...o } }));
   const shot = (stacks, seed = 's', o = {}, status = []) => fight([mage(5, 2, ball(o), always('fire_ball')), monster(5, 8, { statusEffects: [...freeze(stacks), ...status] })], { seed, maxTicks: 1 });
   const damage = (result) => uses(result, 'fire_ball')[0].payload.damage;
   const left = (result) => result.actorsAfter.m.statusEffects.map((s) => s.type);
   for (const seed of ['a', 'b', 'c', 'd']) {
     const plain = damage(shot(0, seed));
-    assert.equal(damage(shot(2, seed)), plain);
-    assert.ok(Math.abs(damage(shot(3, seed)) / plain - 1.3) < 0.01, `${damage(shot(3, seed))} / ${plain}`);
+    for (const stacks of [1, 2, 3]) assert.ok(Math.abs(damage(shot(stacks, seed)) / plain - (1 + stacks / 10)) < 0.01, `${stacks}: ${damage(shot(stacks, seed))} / ${plain}`);
   }
-  assert.deepEqual(left(shot(2)), ['freeze', 'freeze']);
+  for (const stacks of [1, 2, 3]) { assert.deepEqual(left(shot(stacks)), []); assert.equal(ended(shot(stacks), 'freeze').length, 1, 'said once'); }
   assert.deepEqual(left(shot(3, 's', {}, [running('slow')])), ['slow'], 'only the Freeze is spent');
-  assert.equal(ended(shot(3), 'freeze').length, 1, 'said once');
-  assert.equal(ended(shot(2), 'freeze').length, 0);
+  assert.equal(ended(shot(0), 'freeze').length, 0);
   // A battle frozen before this carries the old effect.
-  const old = { consumeStatus: undefined, consumeStacks: undefined, consumeMultiplier: undefined };
+  const old = { consumeStatus: undefined, consumeBonusPerStack: undefined };
   assert.equal(damage(shot(3, 'a', old)), damage(shot(0, 'a')));
   assert.equal(left(shot(3, 'a', old)).length, 3);
 });

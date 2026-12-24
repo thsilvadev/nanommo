@@ -155,7 +155,7 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
   - Blink: cast 0, cooldown 60/40, 30 SP; lands on the free cell whose nearest living foe is farthest, ties by row then column; surrounded in a corner it still lands on a free cell or does nothing
   - Fire Wall: 3 cells on the adjacent side facing the target, 16/18/20/22 ticks, cast 6, cooldown 80, SP 40/50/60/70; a foe entering, or already standing there, takes `0.2 × MATK + 10 × rank` and goes back up to 2 cells, stopping at units and edges; its cast is interrupted; it does not walk around the wall; allies pass; ranged foes are not affected at range
   - Frost Heart: 8/12/16/20/24 ticks, cast 0, cooldown 120, SP 20/25/30/35/40; zero damage from hits, area and damage over time; no attack, skill, potion or step; push and pull do nothing; other cooldowns and status timers keep running; attacks aimed at it are spent
-  - Fire Ball on a target with 3 Freeze: +30% and the Freeze is gone; with 2, nothing special
+  - Fire Ball: +10% for each Freeze on the target when it lands (1, 2 or 3), and all of them are gone (user, 2026-12-23)
 - [x] **Step 2: Run it** → FAIL
 - [x] **Step 3: Implement.**
 - [x] **Step 4: Visual.** Wall as three flames that stay on their cells; Frost Heart as a block of ice around the body, readable at arena distance.

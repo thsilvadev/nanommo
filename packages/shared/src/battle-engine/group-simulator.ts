@@ -374,10 +374,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       splashRaw=raw;splashType=damageType;
       if(!elementalRules&&def.element)raw*=Number(target.elementalDamageTakenMultiplier?.[def.element]??(target.elementalResistances?.includes(def.element)?0.5:1));
       reach=gridDistance(self.position,target.position);
-      // Fire on a frozen foe (consumeStatus): enough stacks add to this hit and are gone.
-      const spent=e.consumeStatus?(target.statusEffects??[]).filter(s=>statusId(s)===e.consumeStatus):[];const melts=spent.length>0&&spent.length>=Number(e.consumeStacks??1);
-      dealt=damage(self,target,melts?raw*Number(e.consumeMultiplier??1):raw,damageType,`skill:${skillId}:${target.id}`,true,def.element);
-      if(melts){target.statusEffects=target.statusEffects!.filter(s=>!spent.includes(s));statusEnded(target,spent[0]);}
+      // Fire on a frozen foe (consumeStatus): every stack it finds adds to this hit, and they are all gone.
+      const spent=e.consumeStatus?(target.statusEffects??[]).filter(s=>statusId(s)===e.consumeStatus):[];
+      dealt=damage(self,target,spent.length?raw*(1+spent.length*Number(e.consumeBonusPerStack??0)):raw,damageType,`skill:${skillId}:${target.id}`,true,def.element);
+      if(spent.length){target.statusEffects=target.statusEffects!.filter(s=>!spent.includes(s));statusEnded(target,spent[0]);}
       applySkillStatus(self,target,skillId,e,rank);
       // Push along the target's row to the furthest reachable column, never through another unit nor past a barrier (met at the end).
       if(type==='physical_push'&&target.hp>0&&!isUntouchableByPush(target,definitions)) {

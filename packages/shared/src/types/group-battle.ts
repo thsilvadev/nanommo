@@ -32,8 +32,8 @@ export interface CombatEffectDefinition {
   areaCenter?: 'caster' | 'target';
   /** Who the skill's status can land on: the main target (default) or everyone the area hits, each with its own roll. */
   areaStatus?: 'target' | 'all';
-  /** Damage: against a target with `consumeStacks` of this status, times `consumeMultiplier`, and the status is spent. */
-  consumeStatus?: string; consumeStacks?: number; consumeMultiplier?: number;
+  /** Damage: each stack of this status on the target adds `consumeBonusPerStack` (0.1: +10%), and they are all spent. */
+  consumeStatus?: string; consumeBonusPerStack?: number;
   /** `ground_wall`: how long it stands, and how far it throws a foe back. Its damage: `matkMultiplier` and `flatPerRank`. */
   durationTicksByRank?: number[]; pushCells?: number;
   /**
