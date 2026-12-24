@@ -40,6 +40,9 @@ export const ARROW_TIP = 0.76;
 const STEP_MS = 1000 / 12;
 const LOOP_MS = 1100;
 const CELL_M = 2.4;
+/** A standing fire (`blaze`): how fast it grows and dies down, how often it flickers, and its tongues ([across the cell, height]). */
+const BLAZE_RISE_MS = 300, BLAZE_DIE_MS = 400, BLAZE_BEAT_MS = 125;
+const BLAZE_TONGUES: ReadonlyArray<readonly [number, number]> = [[-1, 0.42], [0, 1], [1, 0.5]];
 const GROUP_ORDER: Record<StatusVfx['group'], number> = { free: 0, control: 1, dot: 2, buff: 3 };
 /** Tiles that are light rather than matter. */
 const LIGHT: Partial<Record<VfxTile, number>> = { glow: 0.35, spark: 0.5, ember: 0.5, flame: 0.35, wisp: 0.45, ring: 0.45, beam: 0.6, bolt: 0.5, rune: 0.4, fairy: 0.2, star: 0.2, shell: 0.35, slash: 0.3, cell: 0.35 };
@@ -70,7 +73,7 @@ export function shownEffects(effects: readonly ArenaEffect[]): ArenaEffect[] {
 }
 
 /** What a piece is played with: how far along it is, and whether it repeats. */
-interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean; /** ms until the cue ends. */ left: number }
+interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean; /** ms since the cue started, and until it ends. */ since: number; left: number }
 
 export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly ArenaActorFrame[]; world: VfxWorld; nowMs: number }): VfxFrame {
   const { cues, actors, world, nowMs } = input;
@@ -107,7 +110,7 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     if (cue.type === 'travel') { if (from) fly(cue, from, to); continue; }
     const t = clamp((nowMs - cue.startMs) / Math.max(1, cue.endMs - cue.startMs));
     const age = (Math.floor((nowMs - cue.startMs) / STEP_MS) * STEP_MS) / Math.max(1, cue.endMs - cue.startMs);
-    play(cue.piece, to, from ?? to, { now: nowMs, t: cue.casting ? t : clamp(age), loop: cue.casting, seed: cue.seed, stacks: 1, color: cue.color, socket: cue.socket, icon: 0, moving: false, left: cue.endMs - nowMs });
+    play(cue.piece, to, from ?? to, { now: nowMs, t: cue.casting ? t : clamp(age), loop: cue.casting, seed: cue.seed, stacks: 1, color: cue.color, socket: cue.socket, icon: 0, moving: false, since: nowMs - cue.startMs, left: cue.endMs - nowMs });
   }
 
   for (const actor of actors) {
@@ -118,7 +121,7 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     for (const effect of shownEffects(actor.effects)) {
       const vfx = statusVfx(effect.id)!;
       for (const [i, piece] of vfx.aura!.entries()) {
-        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, left: Infinity });
+        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, since: Infinity, left: Infinity });
         if (piece.kind === 'icon') icon++;
       }
     }
@@ -323,6 +326,25 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
         for (let i = 1; i < joints.length; i++) {
           const p = joints[i - 1], q = joints[i], dir = { x: q.x - p.x, y: q.y - p.y, z: q.z - p.z };
           push({ ...lerp(p, q, 0.5), w: Math.hypot(dir.x, dir.y, dir.z) * 1.15, h: piece.tile === 'web' ? 0.22 : 0.34, tile: 'bolt', color: i % 2 ? light : main, alpha: clamp((1 - o.t) / 0.5), axis: dir });
+        }
+        break;
+      }
+      case 'blaze': {
+        // Tongues of fire standing side by side on the cell, each flickering at its own pace; the ground glows under them.
+        const lit = clamp(o.since / BLAZE_RISE_MS) * clamp(o.left / BLAZE_DIE_MS), beat = Math.floor(o.now / BLAZE_BEAT_MS);
+        // The camera looks along the columns: one row to the left, the next to the right, so that a wall seen end-on is still three fires.
+        const x = b.x + (Math.floor(b.z / CELL_M) % 2 ? 0.2 : -0.2) * CELL_M;
+        push({ x: b.x, y: 0.05, z: b.z, w: CELL_M * 1.25, tile: 'glow', color: main, alpha: 0.6 * lit, flat: true, pull: 0 });
+        for (const [i, [across, tall_]] of BLAZE_TONGUES.entries()) {
+          const flicker = 0.82 + 0.3 * rand(o.seed + beat, i), h = piece.size * tall_ * flicker * lit, w = piece.size * (0.3 + 0.4 * tall_), sway = (rand(o.seed + beat, i + 20) - 0.5) * 0.16;
+          const at = { x: x + across * CELL_M * 0.26 + sway, z: b.z + (i % 2 ? 0.35 : 0) };
+          push({ ...at, y: h / 2, w, h, tile: 'flame', color: dark, alpha: 0.9, pull: 0.1 });
+          push({ ...at, y: h * 0.4, w: w * 0.78, h: h * 0.78, tile: 'flame', color: main, alpha: 0.95, pull: 0.2 });
+          push({ ...at, y: h * 0.27, w: w * 0.45, h: h * 0.48, tile: 'flame', color: light, pull: 0.3 });
+        }
+        for (let i = 0; i < 4; i++) {
+          const p = frac(step / 1300 + i / 4 + rand(o.seed, i) * 0.2);
+          push({ x: b.x + (rand(o.seed, i + 5) - 0.5) * CELL_M * 0.9 + Math.sin(p * 7 + i) * 0.12, y: 0.4 + p * piece.size * 1.15, z: b.z + 0.2, w: 0.17, tile: 'ember', color: i % 2 ? light : main, alpha: fade(p) * lit, pull: 0.4 });
         }
         break;
       }

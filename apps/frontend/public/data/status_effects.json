@@ -321,6 +321,24 @@
           "description": "Tira 40 de Precisão."
         }
       }
+    },
+    {
+      "id": "frost_heart",
+      "name": "Frost Heart",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "immuneToDamage": true,
+      "untouchableByPush": true,
+      "blocksActions": "all",
+      "description": "Inside a block of ice: takes no damage and cannot be pushed or pulled, but cannot act, move or drink potions either.",
+      "locales": {
+        "pt-BR": {
+          "description": "Dentro de um bloco de gelo: não toma dano e ninguém empurra nem puxa, mas também não dá para agir, andar nem beber poção."
+        }
+      }
     }
   ]
 }

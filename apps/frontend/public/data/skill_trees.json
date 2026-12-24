@@ -453,7 +453,10 @@
           "base": "matk",
           "matkMultiplier": 0.8,
           "flatPerRank": 20,
-          "burnChance": 0.05
+          "burnChance": 0.05,
+          "consumeStatus": "freeze",
+          "consumeStacks": 3,
+          "consumeMultiplier": 1.3
         },
         "element": "fire"
       },
@@ -515,6 +518,9 @@
           40
         ],
         "target": "self",
+        "effect": {
+          "type": "blink_away"
+        },
         "element": "neutral"
       },
       {
@@ -546,6 +552,19 @@
         "ranged": true,
         "maxRange": 9,
         "damageType": "magical",
+        "effect": {
+          "type": "ground_wall",
+          "base": "matk",
+          "matkMultiplier": 0.2,
+          "flatPerRank": 10,
+          "durationTicksByRank": [
+            16,
+            18,
+            20,
+            22
+          ],
+          "pushCells": 2
+        },
         "element": "fire"
       },
       {
@@ -572,6 +591,14 @@
         "ranged": true,
         "maxRange": 9,
         "damageType": "magical",
+        "effect": {
+          "type": "magic_damage",
+          "base": "matk",
+          "matkMultiplier": 0.6,
+          "flatPerRank": 15,
+          "applyStatus": "freeze",
+          "statusChance": 1
+        },
         "element": "water"
       },
       {
@@ -601,6 +628,17 @@
         "baseCastTicks": 0,
         "cooldownTicks": 120,
         "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "frost_heart",
+          "statusDurationTicksByRank": [
+            8,
+            12,
+            16,
+            20,
+            24
+          ]
+        },
         "element": "water"
       },
       {

@@ -44,6 +44,18 @@ describe('emitVfx', () => {
     expect(quads[0].x).toBeGreaterThan(arrows[0].at.x);
   });
 
+  it('a standing fire stays on its cell, as tall as a person, and dies down where it stood', () => {
+    const cell = { row: 5, column: 3 }, spot = world.cell(cell), anchor = { actorId: null, cell };
+    const fire = { type: 'piece', key: 'g', piece: SKILL_VFX['fire_wall'].ground![0], socket: 'body', color: 'fire', casting: true, startMs: 0, endMs: 8000, from: anchor, to: anchor, seed: 5 } as VfxCue;
+    const flames = (now: number) => emit(now, [fire]).quads.filter((q) => q.tile === 'flame');
+    const top = (now: number) => Math.max(...flames(now).map((q) => q.y + q.h / 2));
+    for (const now of [1000, 3333, 7000]) {
+      expect(flames(now).every((q) => Math.abs(q.x - spot.x) < 1.2 && Math.abs(q.z - spot.z) < 1.2)).toBeTrue();
+      expect(top(now)).toBeGreaterThan(1.6);
+    }
+    expect(top(7950)).toBeLessThan(top(7000) / 2);
+  });
+
   it('a target that is gone is skipped', () => {
     expect(emit(100, [travel({ to: { actorId: 'nobody', cell: null } })]).quads).toEqual([]);
   });

@@ -4,6 +4,12 @@ export function battleEventText(event: any, actor: string, target: string, name:
   const skill = (e.skillId ? name(String(e.skillId), 'skill') : 'a skill') + (e.skillRank !== undefined ? ` lv ${e.skillRank}` : '');
   const statusId = e.statusId ?? e.status ?? e.statusApplied;
   const status = statusId ? name(String(statusId), 'status') : 'an effect';
+  const pt = locale === 'pt-BR';
+  // A blow on someone who takes no damage now (Frost Heart).
+  if (e.immune === true && ['attack', 'use_skill', 'splash'].includes(e.action)) {
+    if (e.action === 'attack') return pt ? `${actor} acertou ${target}, mas não causou dano nenhum.` : `${actor} hits ${target}, but it does no damage at all.`;
+    return pt ? `${actor} usou ${skill} em ${target}, mas não causou dano nenhum.` : `${actor}'s ${skill} hits ${target}, but it does no damage at all.`;
+  }
   switch (e.action) {
     case 'target': case 'target_changed': return `${actor} targets ${target}.`;
     case 'target_lost': return locale === 'pt-BR' ? `${actor} perdeu ${target} de vista.` : `${actor} loses sight of ${target}.`;
@@ -21,7 +27,12 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'status_damage': return `${target} takes ${Number(e.damage ?? 0)} ${status} damage.`;
     case 'attack': return e.hit === false || Number(e.damage ?? 0) === 0 ? `${actor} misses ${target}!` : `${actor} hits ${target} for ${e.damage} damage${e.crit ? ' — CRITICAL!' : '.'}`;
     case 'use_skill': return `${actor} uses ${skill} on ${target}${Number(e.damage) > 0 ? ` for ${e.damage} damage` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}.`;
-    case 'splash': return `${actor}'s ${skill} also hits ${target} for ${Number(e.damage ?? 0)} damage.`;
+    case 'splash':
+      // From what the skill left on the ground: nobody else was hit first.
+      if (e.groundId !== undefined) return pt ? `${skill} de ${actor} atingiu ${target} e causou ${Number(e.damage ?? 0)} de dano.` : `${actor}'s ${skill} hits ${target} for ${Number(e.damage ?? 0)} damage.`;
+      return `${actor}'s ${skill} also hits ${target} for ${Number(e.damage ?? 0)} damage.`;
+    case 'ground_start': return pt ? `${skill} de ${actor} tomou o chão.` : `${actor}'s ${skill} covers the ground.`;
+    case 'ground_end': return pt ? `${skill} de ${actor} acabou.` : `${actor}'s ${skill} is over.`;
     case 'use_item': return `${actor} uses ${name(String(e.itemId ?? ''), 'item') || 'an item'}${target && target !== actor ? ` on ${target}` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}${Number(e.spGain) > 0 ? ` and ${e.spGain} SP` : ''}.`;
     case 'steal': {
       const item = name(String(e.itemId ?? ''), 'item') || 'an item';
@@ -51,6 +62,13 @@ export function battleEventText(event: any, actor: string, target: string, name:
         const pushArrow = arrow === ' →' ? ' -->' : arrow === ' ←' ? ' <--' : '';
         return `${actor} pushes ${target} for ( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}${pushArrow}.`;
       }
+      const casas = `( ${spaces} ) ${spaces === 1 ? 'casa' : 'casas'}`, away = `( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}`;
+      if (e.reason === 'blink') return pt ? `${actor} se teleportou para ${casas} de distância.` : `${actor} blinks ${away} away.`;
+      if (e.reason === 'knockback') {
+        const thrownBy = e.sourceSkillId ? name(String(e.sourceSkillId), 'skill') : '';
+        if (pt) return thrownBy ? `${thrownBy} de ${actor} jogou ${target} ${casas} para trás.` : `${actor} jogou ${target} ${casas} para trás.`;
+        return `${thrownBy ? `${actor}'s ${thrownBy}` : actor} throws ${target} ${away} back.`;
+      }
       return `${actor} moves ( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}${arrow}.`;
     }
     case 'ko': return `${actor} is knocked out!`;
@@ -73,7 +91,8 @@ export function battleEventTone(event: any): string {
   return 'muted';
 }
 export function visibleBattleEvent(event: any): boolean {
-  if (['range_blocked', 'action_suppressed'].includes(event.action)) return false;
+  // The skill's own line already says it: `ground_start` is for the arena.
+  if (['range_blocked', 'action_suppressed', 'ground_start'].includes(event.action)) return false;
   if (event.action !== 'regen' && event.action !== 'sp_regen') return true;
   const e = { ...event, ...(event.payload ?? {}) };
   return Number(e.hpGain ?? 0) > 0 || Number(e.spGain ?? 0) > 0 || Number(e.amount ?? 0) > 0;

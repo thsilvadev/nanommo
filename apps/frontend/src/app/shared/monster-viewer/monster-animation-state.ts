@@ -56,7 +56,7 @@ export function monsterAnimationState(activeBattle: AnimationBattleEntry | null,
     .pop();
   if (hit) state.hit = { startedAtMs: timeOf(Number(hit.tick)) };
   const tickMs = timeOf(1) - timeOf(0);
-  const moves = events.filter((e) => e.actor === 'monster' && e.action === 'move' && e.reason !== 'pull').map((e) => Number(e.tick));
+  const moves = events.filter((e) => e.actor === 'monster' && e.action === 'move' && e.reason !== 'pull' && e.reason !== 'knockback').map((e) => Number(e.tick));
   state.walking = moves.some((tick, i) => {
     const next = moves[i + 1];
     const endTick = next !== undefined && next - tick <= MAX_STEP_GAP_TICKS ? next : tick + LAST_STEP_TICKS;

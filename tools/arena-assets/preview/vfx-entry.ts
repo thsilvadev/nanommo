@@ -18,7 +18,7 @@ const LOOKS: Record<string, ArenaCharacterLook> = {
   staff: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_staff_t2' }, mainHandType: 'staff' }),
   rod: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_rod_t2' }, mainHandType: 'rod' }),
 };
-const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
+const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', ice_bolt: 'staff', blink: 'staff', fire_wall: 'staff', frost_heart: 'staff', blizzard: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
 const monsters = (monstersJson as any).monsters as any[];
 const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_sticky_mud: 'mon_mudcrawler', monster_skill_silk_snare: 'mon_giantspider', monster_skill_greater_poison: 'mon_venomviper', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant' };
 const ownerOf = (skill: string): string => OWNERS[skill] ?? monsters.find((m) => JSON.stringify(m).includes(`"${skill}"`))?.id ?? 'mon_direwolf';
@@ -35,7 +35,7 @@ function make(id: string, actors: ArenaActorDef[], events: Ev[], states: Array<{
     id: `bench-${id}`, startAtMs: START, endAtMs: START + 60_000, tickMs: TICK, flee: null, outcome: null, selfId: 'hero', mapId: 'map_green_grounds_0', actors,
     events: all.map((e: any) => {
       if (e._s) on[e._s.actor] = e._s.effects;
-      if (e.action === 'move') cells[e.payload.reason === 'push' ? e.targetIds[0] : e.actorId] = e.payload.to;
+      if (e.action === 'move') cells[['push', 'knockback'].includes(e.payload.reason) ? e.targetIds[0] : e.actorId] = e.payload.to;
       return { targetIds: [], payload: {}, ...e, actorStates: Object.fromEntries(actors.map((a) => [a.id, { hp: a.hp, sp: a.sp, position: { ...cells[a.id] }, statusEffects: on[a.id] ?? [] }])) };
     }),
   };
@@ -98,6 +98,41 @@ function statusBench(id: string): Bench {
   return { battle: make(id, actors, [{ tick: 14, actorId: 'foe', action: 'status_tick', targetIds: ['hero'], payload: { type: 'status', statusId: id, damage: 5 } }],
     [{ tick: 1, actor: 'hero', effects: list(1) }, { tick: 1, actor: 'foe', effects: list(stacks) }, { tick: 8, actor: 'hero', effects: list(Math.min(2, stacks)) }]), from: 2000, to: 7200 };
 }
+/** Fire Wall between the caster and three foes: one already at its side, one walking into it, one far off; it burns for 8 s. */
+function wallBench(): Bench {
+  const cells = [4, 5, 6].map((row) => ({ row, column: 4 }));
+  const h = hero('staff', 3), actors = [h, actor('foe', 'b', 5, 4), actor('walker', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('ally', 'a', 7, 2, { look: LOOKS['sword'] })];
+  const thrown = (tick: number, id: string, row: number, from: number, to: number): Ev[] => [
+    { tick, actorId: 'hero', action: 'splash', targetIds: [id], payload: { type: 'action', skillId: 'fire_wall', groundId: 0, damage: 42, hit: true } },
+    { tick, actorId: 'hero', action: 'move', targetIds: [id], payload: { type: 'move', from: { row, column: from }, to: { row, column: to }, reason: 'knockback', sourceSkillId: 'fire_wall' } },
+  ];
+  const step = (tick: number, id: string, row: number, from: number): Ev => ({ tick, actorId: id, action: 'move', targetIds: ['hero'], payload: { type: 'move', from: { row, column: from }, to: { row, column: from - 1 }, reason: 'approach' } });
+  return {
+    battle: make('fire_wall', actors, [
+      { tick: 1, actorId: 'hero', action: 'cast_start', targetIds: ['foe'], payload: { type: 'cast', skillId: 'fire_wall', resolvesAtTick: HIT } },
+      { tick: HIT, actorId: 'hero', action: 'ground_start', payload: { type: 'ground', groundId: 0, skillId: 'fire_wall', cells, expiresAtTick: HIT + 16 } },
+      { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'fire_wall', damage: 0, hit: true } },
+      ...thrown(HIT, 'foe', 5, 4, 6), step(9, 'walker', 4, 7), step(11, 'walker', 4, 6), ...thrown(13, 'walker', 4, 5, 7),
+      { tick: HIT + 16, actorId: 'hero', action: 'ground_end', payload: { type: 'ground', groundId: 0, skillId: 'fire_wall' } },
+    ]), from: HIT * TICK - 900, to: (HIT + 16) * TICK + 300,
+  };
+}
+/** Blink: from beside the foe to the far corner, at once. */
+function blinkBench(): Bench {
+  const h = hero('staff', 4);
+  return { battle: make('blink', [h, actor('foe', 'b', 5, 5)], [
+    { tick: HIT, actorId: 'hero', action: 'move', targetIds: ['hero'], payload: { type: 'move', from: h.start, to: { row: 7, column: 1 }, reason: 'blink' } },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'blink', damage: 0, hit: true } },
+  ]), from: HIT * TICK - 200, to: HIT * TICK + 700 };
+}
+/** Frost Heart: shut in, hit twice for nothing, and out. */
+function frostHeartBench(): Bench {
+  const blow = (tick: number): Ev => ({ tick, actorId: 'foe', action: 'attack', targetIds: ['hero'], payload: { type: 'action', damage: 0, hit: true, immune: true } });
+  return { battle: make('frost_heart', [hero('staff', 4), actor('foe', 'b', 5, 5)], [
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'frost_heart', damage: 0, hit: true } }, blow(9), blow(12),
+    { tick: HIT + 8, actorId: 'hero', action: 'status_expire', targetIds: ['hero'], payload: { type: 'status', statusId: 'frost_heart' } },
+  ], [{ tick: HIT, actor: 'hero', effects: [{ type: 'frost_heart', expiresAtTick: HIT + 8 }] }, { tick: HIT + 8, actor: 'hero', effects: [] }]), from: HIT * TICK - 200, to: (HIT + 8) * TICK + 500 };
+}
 /** Five against ten, everyone busy: the crowd the limits were made for. */
 function crowdBench(): Bench {
   const weapons = ['sword', 'greatsword', 'bow', 'staff', 'rod'];
@@ -128,6 +163,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:blink': blinkBench, 'skill:frost_heart': frostHeartBench });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);

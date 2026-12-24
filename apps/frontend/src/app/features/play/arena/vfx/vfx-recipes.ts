@@ -79,6 +79,8 @@ export type VfxPiece = Common & (
   | { kind: 'bolt'; tile?: 'bolt' | 'web' }
   /** Wind (or runes) streaking at the arms. */
   | { kind: 'streaks'; tile: VfxTile; n: number; size: number }
+  /** A standing fire on its cell (`size`: metres tall): it grows, burns and dies down in place. */
+  | { kind: 'blaze'; size: number }
   /** A bomb sitting on the ground, its red light blinking faster and faster until it blows (bombBlink). */
   | { kind: 'bomb'; size: number }
 );
@@ -112,7 +114,9 @@ export interface VfxRecipe {
    * lit during the last second of the cast, then `pieces` on each cell.
    */
   area?: { center: 'caster' | 'target'; radius: number; pieces: readonly VfxPiece[] };
-  /** On each extra foe an area skill hits (default: the impact). */
+  /** What it leaves lying on the ground (`ground_start` … `ground_end`): on each of those cells, looping for as long as it lasts. */
+  ground?: readonly VfxPiece[];
+  /** On each extra foe an area skill hits, and on whoever meets what it left on the ground (default: the impact). */
   splash?: readonly VfxPiece[];
   /** Passives: at whoever received the status this skill applied. */
   proc?: readonly VfxPiece[];
@@ -132,7 +136,7 @@ export interface StatusVfx {
   /** When it ends on its own or is used up. */
   end?: readonly VfxPiece[];
   /** Drawn by the actor view instead of as particles. */
-  body?: 'stun' | 'ice' | 'pulse' | 'veil';
+  body?: 'stun' | 'ice' | 'block' | 'pulse' | 'veil';
 }
 
 export const VFX_TRAVEL_MS = 450;
@@ -221,14 +225,29 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     area: { center: 'target', radius: 1, pieces: [{ kind: 'burst', tile: 'flame', n: 5, size: 1.25, spread: 0.8, rise: 1.5, ms: VFX_AREA_MS, at: 'feet' }, { kind: 'burst', tile: 'ember', n: 3, size: 0.16, spread: 1, rise: 2.4, ms: VFX_AREA_MS, at: 'feet' }] },
     splash: [{ kind: 'flash', size: 2.2, ms: 220 }, { kind: 'burst', tile: 'flame', n: 8, size: 0.6, spread: 0.9, rise: 0.8 }],
   },
-  // Placeholder until Task 6 gives it its effect.
-  ice_bolt: { color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }], noTravel: 'placeholder' },
-  // Placeholder until Task 6 gives it its effect.
-  blink: { color: 'shadow', cast: [{ kind: 'gather', tile: 'spark', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
-  // Placeholder until Task 6 gives it its effect.
-  fire_wall: { color: 'fire', cast: [{ kind: 'gather', tile: 'flame', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }], noTravel: 'placeholder' },
-  // Placeholder until Task 6 gives it its effect.
-  frost_heart: { color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  ice_bolt: {
+    color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 0.8 }],
+    travel: { tile: 'shard', size: 1, path: 'straight', trail: 'spark' },
+    impact: [{ kind: 'flash', size: 1.7, ms: 200 }, { kind: 'burst', tile: 'shard', n: 9, size: 0.34, spread: 1.1, rise: 0.4 }, { kind: 'burst', tile: 'puff', n: 4, size: 0.5, spread: 0.6, at: 'feet' }],
+  },
+  // Blink: light closes on the body where it stood (`self`) and opens where it now stands (`impact`).
+  blink: {
+    color: 'sp',
+    self: [{ kind: 'ring', from: 1.5, to: 0.1, ms: 300 }, { kind: 'beam', width: 0.7, ms: 300 }, { kind: 'burst', tile: 'spark', n: 9, size: 0.3, spread: 0.9, rise: 0.9 }],
+    impact: [{ kind: 'flash', size: 2, ms: 260 }, { kind: 'ring', from: 0.2, to: 1.7, flat: true, at: 'feet' }, { kind: 'burst', tile: 'spark', n: 9, size: 0.3, spread: 1.2, rise: 0.3 }],
+  },
+  // Fire Wall: three standing fires, one per cell, there until the wall ends.
+  fire_wall: {
+    color: 'fire', cast: [{ kind: 'gather', tile: 'flame', size: 1.1 }, { kind: 'rise', tile: 'ember', n: 6, size: 0.18 }],
+    ground: [{ kind: 'blaze', size: 2.1 }],
+    splash: [{ kind: 'flash', size: 2, ms: 220 }, { kind: 'burst', tile: 'flame', n: 10, size: 0.7, spread: 0.9, rise: 0.8 }, { kind: 'burst', tile: 'ember', n: 6, size: 0.18, spread: 1.4, rise: 0.6 }],
+    noTravel: 'it rises from the ground in front of the caster',
+  },
+  // Frost Heart: the ice closes in and shuts on the body (the status draws the block).
+  frost_heart: {
+    color: 'water',
+    impact: [{ kind: 'ring', from: 2.2, to: 0.4, ms: 260 }, { kind: 'flash', size: 2.6, ms: 260 }, { kind: 'burst', tile: 'shard', n: 10, size: 0.3, spread: 1.4, rise: 0.3 }],
+  },
   // Placeholder until Task 7 gives it its effect.
   blizzard: { color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }], noTravel: 'placeholder' },
   // Rod
@@ -392,6 +411,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   invisible: { color: 'smoke', group: 'free', body: 'veil', end: [{ kind: 'burst', tile: 'puff', n: 9, size: 0.6, spread: 0.9, rise: 0.3, ms: 450 }, { kind: 'flash', size: 1.5, ms: 220, color: 'shadow' }] },
   ambush: { color: 'crit', group: 'buff', aura: [{ kind: 'sprite', tile: 'spark', size: 0.45, at: 'hand', spin: true }] },
   venom_blade: { color: 'poison', group: 'buff', aura: [{ kind: 'drip', tile: 'drop', n: 2, size: 0.18, at: 'hand' }, { kind: 'sprite', tile: 'glow', size: 0.45, at: 'hand' }] },
+  // Shut inside a block of ice, which shatters when it is over.
+  frost_heart: { color: 'water', group: 'free', body: 'block', end: [{ kind: 'flash', size: 2, ms: 220 }, { kind: 'burst', tile: 'shard', n: 16, size: 0.42, spread: 1.5, rise: 0.8, ms: 600 }, { kind: 'burst', tile: 'puff', n: 6, size: 0.6, spread: 0.9, at: 'feet' }] },
   blind: { color: 'earth', group: 'control', aura: [{ kind: 'orbit', tile: 'puff', n: 3, size: 0.3, height: 'head' }] },
   antidote_ward: { color: 'nature', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 2, size: 0.24 }] },
 };

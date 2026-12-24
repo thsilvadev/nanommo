@@ -1,5 +1,5 @@
 import { GrindInfo } from './components';
-import { battleEventText, battleEventTone } from './battle-event-text';
+import { battleEventText, battleEventTone, visibleBattleEvent } from './battle-event-text';
 
 describe('battle movement text', () => {
   const text = (event: any) => battleEventText(event, 'thiagoarcher', 'Bandit', id => id);
@@ -93,5 +93,34 @@ describe('Steal', () => {
   it('names an ally who stole', () => {
     expect(say(false)).toBe('Ana stole Herbs.');
     expect(say(false, 'pt-BR')).toBe('Ana roubou Herbs.');
+  });
+});
+
+describe('Staff skills in the log', () => {
+  const NAMES: Record<string, string> = { fire_wall: 'Fire Wall', ice_bolt: 'Ice Bolt' };
+  const text = (event: any, locale?: string) => battleEventText(event, 'Hero', 'Wolf', (id) => NAMES[id] ?? id, locale);
+  const move = (reason: string, from: number, to: number) => ({ action: 'move', payload: { type: 'move', from: { row: 5, column: from }, to: { row: 5, column: to }, reason, ...(reason === 'knockback' ? { sourceSkillId: 'fire_wall' } : {}) } });
+
+  it('a blow on someone who takes no damage is not a miss', () => {
+    const blow = { action: 'attack', payload: { type: 'action', damage: 0, hit: true, immune: true } };
+    expect(text(blow)).toBe('Hero hits Wolf, but it does no damage at all.');
+    expect(text(blow, 'pt-BR')).toBe('Hero acertou Wolf, mas não causou dano nenhum.');
+    expect(text({ action: 'use_skill', payload: { ...blow.payload, skillId: 'ice_bolt' } })).toBe("Hero's Ice Bolt hits Wolf, but it does no damage at all.");
+    expect(text({ action: 'attack', payload: { type: 'action', damage: 0, hit: false } })).toBe('Hero misses Wolf!');
+  });
+
+  it('the wall hits, throws back and ends in its own words', () => {
+    const hit = { action: 'splash', payload: { type: 'action', skillId: 'fire_wall', groundId: 0, damage: 30, hit: true } };
+    expect(text(hit)).toBe("Hero's Fire Wall hits Wolf for 30 damage.");
+    expect(text(hit, 'pt-BR')).toBe('Fire Wall de Hero atingiu Wolf e causou 30 de dano.');
+    expect(text(move('knockback', 2, 4))).toBe("Hero's Fire Wall throws Wolf ( 2 ) spaces back.");
+    expect(text(move('knockback', 2, 3), 'pt-BR')).toBe('Fire Wall de Hero jogou Wolf ( 1 ) casa para trás.');
+    expect(text({ action: 'ground_end', payload: { type: 'ground', groundId: 0, skillId: 'fire_wall' } }, 'pt-BR')).toBe('Fire Wall de Hero acabou.');
+    expect(visibleBattleEvent({ action: 'ground_start' })).withContext('the skill line already says it').toBeFalse();
+  });
+
+  it('Blink says how far it went', () => {
+    expect(text(move('blink', 4, 9))).toBe('Hero blinks ( 5 ) spaces away.');
+    expect(text(move('blink', 4, 9), 'pt-BR')).toBe('Hero se teleportou para ( 5 ) casas de distância.');
   });
 });

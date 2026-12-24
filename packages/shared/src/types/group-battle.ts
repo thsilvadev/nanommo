@@ -32,6 +32,10 @@ export interface CombatEffectDefinition {
   areaCenter?: 'caster' | 'target';
   /** Who the skill's status can land on: the main target (default) or everyone the area hits, each with its own roll. */
   areaStatus?: 'target' | 'all';
+  /** Damage: against a target with `consumeStacks` of this status, times `consumeMultiplier`, and the status is spent. */
+  consumeStatus?: string; consumeStacks?: number; consumeMultiplier?: number;
+  /** `ground_wall`: how long it stands, and how far it throws a foe back. Its damage: `matkMultiplier` and `flatPerRank`. */
+  durationTicksByRank?: number[]; pushCells?: number;
   /** `reveal`: every foe this close to the caster (grid distance) loses its `revealable` statuses. */
   radius?: number;
   /** The skill's cooldown only starts when the status it gives its caster ends. */
@@ -73,6 +77,8 @@ export interface BattleActor {
   weaponCategoryDamageTakenMultiplier?: Record<string, number>;
 }
 export interface BattleInputV2 { /** 1: sudden death at 300 s with lightning; 2: sudden death at 240 s with bombs from the stands. */ tournamentRulesVersion?: 1 | 2; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; /** 1: Blink Strike lands behind/sides/front/diagonals or misses; stun, silence and push interrupt a pending cast (absent: legacy inputs, replayed as generated). */ skillRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number }
+/** Cells of the grid under an effect of `ownerId`, until `expiresAtTick` (its fall does not end it). `ground_start` / `ground_end` tell the arena. */
+export interface GroundArea { id: number; skillId: string; cells: GridPosition[]; expiresAtTick: number; ownerId: ActorId; team: TeamId }
 export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number; /** Gambit line that started the cast (log-only). */ lineId?: string }
 export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   id: ActorId; name: string; kind: BattleActorKind; team: TeamId; position: GridPosition;
@@ -90,9 +96,10 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
 export type ActorEventPayload =
   /** `target_lost` (targetIds: who vanished) uses it too. */
   | { type:'target'; previousTargetId?: ActorId }
-  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'; /** Skill that pulled (reason 'pull'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
+  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'|'blink'|'knockback'; /** Skill that pulled or threw back (reasons 'pull' and 'knockback'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean; /** status_expire: a foe ended it. */ revealed?:true; /** status_expire: the cooldown that starts now. */ cooldown?:{key:string;durationTicks:number} }
+  | { type:'ground'; groundId:number; skillId:string; skillRank?:number; /** ground_start. */ cells?:GridPosition[]; expiresAtTick?:number }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }
   | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
   /** flee_start (resolvesAtTick), flee_cancel (cause), flee_fail / flee_success (chancePercent). */

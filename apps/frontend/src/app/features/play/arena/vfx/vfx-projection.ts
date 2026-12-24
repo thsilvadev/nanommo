@@ -139,9 +139,11 @@ function build(battle: ArenaBattle): VfxIndex {
   const open = new Map<string, OpenCast>();
   const lastAct = new Map<string, number>();
   const bombs = new Map(tournamentBombs(battle).map((b) => [b.bombId, b]));
+  /** When what lies on the ground was taken off it (by its id): on time, or before. */
+  const groundEnds = new Map(battle.events.filter((e) => e.action === 'ground_end').map((e) => [Number(e.payload['groundId']), timeOf(e.tick)]));
   /** Passive moments already drawn: one blow may leave two statuses (Flaming Pound: Burn and Heavy Slow). */
   const procs = new Set<string>();
-  /** Where someone pushed (or who blinked away) on this tick was standing before. */
+  /** Where someone pushed, thrown back or blinking on this tick was standing before. */
   let pushedTick = -1; const pushedFrom = new Map<string, ArenaCell>();
   const fleeMs = battle.flee?.atMs ?? Infinity;
 
@@ -171,8 +173,8 @@ function build(battle: ArenaBattle): VfxIndex {
     const targetId = e.targetIds[0] ?? null;
     const skillId = String(p['skillId'] ?? '');
     if (pushedTick !== e.tick) { pushedTick = e.tick; pushedFrom.clear(); }
-    if (e.action === 'move' && p['reason'] === 'push' && targetId && p['from']) pushedFrom.set(targetId, p['from']);
-    if (e.action === 'move' && p['reason'] === 'blinkstrike' && p['from']) pushedFrom.set(id, p['from']);
+    if (e.action === 'move' && (p['reason'] === 'push' || p['reason'] === 'knockback') && targetId && p['from']) pushedFrom.set(targetId, p['from']);
+    if (e.action === 'move' && (p['reason'] === 'blinkstrike' || p['reason'] === 'blink') && p['from']) pushedFrom.set(id, p['from']);
     // The log states where everyone is after the event; a pushed target was hit where it stood before.
     if (e.actorStates) for (const [who, s] of Object.entries(e.actorStates)) if (s.position) cells.set(who, s.position);
     const hitAt = (who: string | null): VfxAnchor => anchor(who, who ? pushedFrom.get(who) ?? null : null);
@@ -214,7 +216,8 @@ function build(battle: ArenaBattle): VfxIndex {
           areaCells(center, recipe.area.radius).forEach((cell, i) => pieces(recipe.area!.pieces, recipe.color, `${key}a${i}`, t, anchor(null, cell), self));
         }
         pieces(recipe.self, recipe.color, `${key}s`, t, hitAt(id), self);
-        pieces(recipe.impact, recipe.color, `${key}i`, t, to, self);
+        // On oneself: where the caster now stands (Blink arrives there).
+        pieces(recipe.impact, recipe.color, `${key}i`, t, targetId && targetId !== id ? to : self, self);
         if (recipe.travel?.returns && targetId) goBack(recipe.travel, recipe.color, `${key}r`, t, targetId, id);
         lastAct.set(id, t);
         break;
@@ -222,6 +225,13 @@ function build(battle: ArenaBattle): VfxIndex {
       case 'splash': {
         const recipe = skillVfx(skillId);
         pieces(recipe.splash ?? recipe.impact, recipe.color, `${key}i`, t, to, self);
+        break;
+      }
+      // Left on the ground: on its cells, whoever stands there, until it is taken off (or its time is up, when the log does not say yet).
+      case 'ground_start': {
+        const recipe = skillVfx(skillId);
+        const endMs = Math.min(groundEnds.get(Number(p['groundId'])) ?? timeOf(Number(p['expiresAtTick'])), battle.endAtMs);
+        ((p['cells'] ?? []) as ArenaCell[]).forEach((cell, i) => pieces(recipe.ground, recipe.color, `${key}g${i}`, t, anchor(null, cell), anchor(null, cell), { endMs }));
         break;
       }
       case 'attack': {

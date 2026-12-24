@@ -10,7 +10,7 @@ assert(h.description.includes('maximum HP'));assert(h.description.includes('comp
 assert.deepEqual(h.effects[0].values,[50,100,150,200,250]);
 assert.deepEqual(h.metrics.find(m=>m.icon==='mana').values,[30,60,90,120,150]);
 assert.deepEqual(h.metrics.find(m=>m.icon==='cooldown').values,[0,0,0,0,0]);
-for(const skill of skills){const m=model(skill);assert(m.description.length>10);assert(!/floor\(|MATK|ATK\s*[+*/]|\bint\b/.test(m.description),skill.id);assert(m.effects.length>0||!skill.effect,skill.id);if(!skill.effect)assert.equal(model(skill,true).description,skill.descriptionPt,skill.id);}
+for(const skill of skills){const m=model(skill);assert(m.description.length>10);assert(!/floor\(|MATK|ATK\s*[+*/]|\bint\b/.test(m.description),skill.id);assert(m.effects.length>0||!skill.effect||skill.effect.type==='blink_away',skill.id);if(!skill.effect)assert.equal(model(skill,true).description,skill.descriptionPt,skill.id);}
 assert(model(skills.find(s=>s.id==='wisp_flow'),true).description.includes('metade'));
 console.log('skill-tooltip-presentation: passed');
 const overload=require('../../../skill_trees.json').monsterSkills.find(s=>s.id==='monster_skill_psychic_overload');
@@ -37,3 +37,11 @@ assert.deepEqual(model(fireBall).effects[0].values,[20,40,60,80,100]);
 const shadowStep=model(skills.find(s=>s.id==='shadow_step'));
 assert.deepEqual(shadowStep.effects[0].values,[3,6,9,12,15],'how long the invisibility lasts at each rank');
 assert(shadowStep.note.includes('cooldown'));
+assert(/3 stacks of Freeze.*30% more damage/.test(model(fireBall).note)&&model(fireBall).note.startsWith('Burn'),'Fire Ball says it melts the ice, beside Burn');
+assert(/3 acúmulos de Freeze.*30%/.test(model(fireBall,true).note));
+const iceBolt=model(skills.find(s=>s.id==='ice_bolt'));
+assert(iceBolt.description.includes('60% of your Magic Attack'));assert.deepEqual(iceBolt.effects[0].values,[15,30,45,60,75]);assert(iceBolt.note.includes('1 stack of Freeze'));
+const fireWall=model(skills.find(s=>s.id==='fire_wall'));
+assert(/20% of your Magic Attack/.test(fireWall.description)&&/up to 2 cells/.test(fireWall.description));
+assert.deepEqual(fireWall.effects.map(x=>x.values),[[10,20,30,40],[8,9,10,11]],'damage and duration at each rank');
+assert.deepEqual(model(skills.find(s=>s.id==='frost_heart')).effects.map(x=>x.values),[[4,6,8,10,12]]);

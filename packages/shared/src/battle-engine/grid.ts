@@ -49,6 +49,24 @@ export function nearestFreeAdjacentPosition(center: GridPosition, from: GridPosi
     .filter(p => validGridPosition(p) && !occupied.has(gridKey(p)))
     .sort((a, b) => gridDistance(a, from) - gridDistance(b, from) || squared(a) - squared(b))[0] ?? null;
 }
+/** Blink: the free cell whose nearest foe is farthest, ties by row then column; null when no cell is farther than `from`. */
+export function farthestFreeCell(from: GridPosition, foes: GridPosition[], blocked: GridPosition[]): GridPosition | null {
+  const occupied = new Set(blocked.map(gridKey));
+  const room = (p: GridPosition) => Math.min(...foes.map(foe => gridDistance(p, foe)));
+  let best: GridPosition | null = null; let most = foes.length ? room(from) : Infinity;
+  for (let row = 0; row < BATTLE_GRID_SIZE; row++) for (let column = 0; column < BATTLE_GRID_SIZE; column++) {
+    const cell = { row, column };
+    if (!occupied.has(gridKey(cell)) && room(cell) > most) { best = cell; most = room(cell); }
+  }
+  return best;
+}
+/** Three cells side by side next to `caster`, on the side `target` is (on an exact diagonal: along the row), and the way out of them. */
+export function wallCells(caster: GridPosition, target: GridPosition): { cells: GridPosition[]; away: GridPosition } {
+  const rows = target.row - caster.row; const columns = target.column - caster.column;
+  const away = Math.abs(rows) > Math.abs(columns) ? { row: Math.sign(rows), column: 0 } : { row: 0, column: Math.sign(columns) || 1 };
+  const cells = [-1, 0, 1].map(side => ({ row: caster.row + away.row + (away.row ? 0 : side), column: caster.column + away.column + (away.column ? 0 : side) }));
+  return { cells: cells.filter(validGridPosition), away };
+}
 /**
  * Blink Strike landing cells around `target`, in preference order, off-grid cells removed:
  * behind, left, right, front, then back-left, back-right, front-left, front-right.

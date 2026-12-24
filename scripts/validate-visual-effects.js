@@ -42,9 +42,9 @@ function checkPieces(where, pieces) {
 function checkRecipe(where, recipe) {
   if (!recipe) return;
   if (!vfx.VFX_PALETTE[recipe.color]) bad(`${where}: unknown colour "${recipe.color}"`);
-  const shows = ['cast', 'impact', 'self', 'proc', 'splash'].some((beat) => list(recipe[beat])) || recipe.travel || recipe.area;
+  const shows = ['cast', 'impact', 'self', 'proc', 'splash', 'ground'].some((beat) => list(recipe[beat])) || recipe.travel || recipe.area;
   if (!shows && !recipe.none) bad(`${where}: shows nothing (say why in "none")`);
-  for (const beat of ['cast', 'impact', 'self', 'proc', 'splash']) checkPieces(`${where}.${beat}`, recipe[beat]);
+  for (const beat of ['cast', 'impact', 'self', 'proc', 'splash', 'ground']) checkPieces(`${where}.${beat}`, recipe[beat]);
   checkPieces(`${where}.area`, recipe.area?.pieces);
   if (recipe.travel && recipe.travel.tile !== 'arrow') checkPieces(`${where}.travel`, [recipe.travel]);
 }
@@ -62,6 +62,7 @@ for (const skill of skills) {
   const radius = Number(effect.areaRadius ?? 0), center = effect.areaCenter ?? 'caster';
   if (radius > 0 && !recipe.area && !recipe.splash && !recipe.impact) bad(`${where}: hits an area but the extra foes show nothing ("area", "splash" or "impact")`);
   if (recipe.area && (recipe.area.radius !== radius || recipe.area.center !== center)) bad(`${where}: the recipe shows ${recipe.area.center}/${recipe.area.radius}, the catalogue hits ${center}/${radius}`);
+  if (effect.durationTicksByRank && !list(recipe.ground)) bad(`${where}: stays on the ground with nothing lying there (add "ground")`);
   if (skill.ranged === true && skill.target !== 'self' && !recipe.travel && !recipe.noTravel && !recipe.none) bad(`${where}: reaches ${skill.maxRange} cells with nothing flying (add "travel", or say why in "noTravel")`);
 }
 for (const [id, recipe] of Object.entries(vfx.ITEM_VFX)) checkRecipe(`consumable "${id}"`, recipe);

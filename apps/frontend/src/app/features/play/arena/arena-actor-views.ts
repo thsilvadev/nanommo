@@ -1,7 +1,7 @@
 /**
  * One combatant in the arena scene: its model (a dressed character, a monster, or a
  * placeholder until/unless one loads), posed from its ArenaActorFrame, plus what the
- * frame says around it — blob shadow, cast ring, stun stars, sleep z's, ice block,
+ * frame says around it — blob shadow, cast ring, stun stars, sleep z's, the ice of Freeze and Frost Heart,
  * hit flash, exit (sink and fade).
  */
 import * as THREE from 'three';
@@ -32,6 +32,11 @@ export const ARENA_PULSE_MS = 1000;
 const PULSE_STRENGTH = 0.75;
 /** How much of the body the ice covers at 1, 2 and 3 stacks of Freeze: feet, waist, chest. */
 export const ARENA_ICE_COVER = [0.22, 0.48, 0.74] as const;
+/** Frost Heart: the block closes over the head (of the body's height), in this long. */
+export const ARENA_BLOCK_COVER = 1.16;
+const BLOCK_CLOSE_MS = 220;
+/** A frozen body shows blue through the ice. */
+const BLOCK_TINT = 0.55;
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Glow of a pulsing body at `now`, 0..1 (a steady half glow when the system asks for less motion). */
 export function arenaPulse(nowMs: number, still = false): number {
@@ -165,6 +170,7 @@ export class ArenaActorView {
   private stars: THREE.Sprite[] = [];
   private zs: THREE.Sprite[] = [];
   private ice: THREE.Group | null = null;
+  private block: THREE.Group | null = null;
   private beam: THREE.Group | null = null;
   private readonly owned: Array<{ dispose(): void }> = [];
   /** Materials this view cloned for itself (flash and fade never touch shared materials). */
@@ -240,7 +246,9 @@ export class ArenaActorView {
 
     this.updateStars(frame.statuses.includes('stun'), head, nowMs);
     this.updateZs(frame.statuses.includes('sleep'), head, nowMs);
-    this.updateIce(frame.effects?.find((e) => statusVfx(e.id)?.body === 'ice')?.stacks ?? 0, this.posable.height());
+    const block = frame.effects?.find((e) => statusVfx(e.id)?.body === 'block');
+    this.updateIce(block ? 0 : frame.effects?.find((e) => statusVfx(e.id)?.body === 'ice')?.stacks ?? 0, this.posable.height());
+    this.updateBlock(block ? nowMs - block.sinceMs : null, this.posable.height());
     this.updateBeam(frame.teleport ?? null, nowMs);
 
     // Hit flash: the newest flash on this actor, fading over FLASH_MS.
@@ -248,6 +256,7 @@ export class ArenaActorView {
     const strength = hit ? 1 - (nowMs - hit.atMs) / FLASH_MS : 0;
     const pulsing = hit ? undefined : frame.effects?.find((e) => statusVfx(e.id)?.body === 'pulse');
     if (pulsing) this.tint(VFX_PALETTE[statusVfx(pulsing.id)!.color][0], arenaPulse(nowMs, this.still), opacity);
+    else if (block && !hit) this.tint(VFX_PALETTE[statusVfx(block.id)!.color][1], BLOCK_TINT, opacity);
     else this.tint(hit?.flash ? FLASH_COLORS[hit.flash] : '#000000', strength, opacity);
   }
 
@@ -256,6 +265,7 @@ export class ArenaActorView {
     this.posable.dispose();
     this.pending?.dispose();
     this.beam?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); });
+    this.block?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); });
     this.ice?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); });
     for (const s of [...this.stars, ...this.zs]) s.material.dispose();
     for (const o of this.owned) o.dispose();
@@ -385,6 +395,40 @@ export class ArenaActorView {
 
   /** How high the ice reaches, metres above the feet (tests). */
   iceHeight(): number { return this.ice?.visible ? this.ice.children[0].scale.y : 0; }
+
+  /** Frost Heart: the whole body inside one thick, faceted block of ice, two lumps grown against its foot. */
+  private updateBlock(sinceMs: number | null, body: number): void {
+    if (sinceMs !== null && !this.block) {
+      const ice = new THREE.MeshPhysicalMaterial({ color: '#5fbdf5', emissive: '#1d6fae', emissiveIntensity: 0.55, transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0, clearcoat: 1, flatShading: true, depthWrite: false });
+      const edge = new THREE.LineBasicMaterial({ color: '#e8faff', transparent: true, opacity: 0.8 });
+      this.block = new THREE.Group();
+      this.block.name = 'ice-block';
+      // [across, front, how tall, how wide, turn, lean]: the block, then the lumps at its foot.
+      for (const [x, z, tall, wide, turn, lean] of [[0, 0, 1, 1, 0.55, 0], [-0.62, 0.42, 0.34, 0.5, 0.2, 0.22], [0.66, 0.36, 0.46, 0.46, 0.9, -0.2]]) {
+        // Four broad faces narrowing a little, and a chipped top.
+        const shaft = new THREE.CylinderGeometry(0.72 * wide, 0.86 * wide, 0.88 * tall, 4, 1); shaft.translate(0, 0.44 * tall, 0);
+        const top = new THREE.CylinderGeometry(0.44 * wide, 0.72 * wide, 0.12 * tall, 4, 1); top.translate(0, 0.94 * tall, 0);
+        for (const geometry of [shaft, top]) {
+          const part = new THREE.Group();
+          part.add(new THREE.Mesh(geometry, ice), new THREE.LineSegments(new THREE.EdgesGeometry(geometry), edge));
+          part.position.set(x, 0, z); part.rotation.set(0, turn, lean);
+          this.block.add(part);
+        }
+      }
+      this.block.traverse((o) => { o.renderOrder = 15; });
+      this.fx.add(this.block);
+    }
+    if (!this.block) return;
+    this.block.visible = sinceMs !== null;
+    if (sinceMs === null) return;
+    const width = Math.max(1, Math.min(2, body * 0.55));
+    const closed = Math.min(1, Math.max(0, sinceMs / BLOCK_CLOSE_MS));
+    this.block.position.y = this.hover;
+    this.block.scale.set(width, Math.max(0.05, closed) * body * ARENA_BLOCK_COVER, width);
+  }
+
+  /** How high the block of ice reaches, metres above the feet; 0 without one (tests). */
+  blockHeight(): number { return this.block?.visible ? this.block.scale.y : 0; }
 }
 
 interface Authored { emissive: THREE.Color | null; transparent: boolean; opacity: number }

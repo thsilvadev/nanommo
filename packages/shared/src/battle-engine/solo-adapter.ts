@@ -39,6 +39,7 @@ export function simulateBattleV2Solo(
     if(payload.type==='status'){const {type,statusId,...status}=payload;return {...base,...status,...(payload.sourceActor?{actor:payload.sourceActor==='monster'&&actor==='raid'?actor:payload.sourceActor}:{}),status:statusId,statusEffects:state[event.targetIds[0]]?.statusEffects};}
     if(payload.type==='cast')return {...base,skillId:payload.skillId,...(payload.skillRank!==undefined?{skillRank:payload.skillRank}:{}),resolvesAtTick:payload.resolvesAtTick};
     if(payload.type==='move')return {...base,fromPosition:payload.from.column,toPosition:payload.to.column,fromGridPosition:payload.from,toGridPosition:payload.to,reason:payload.reason,...(payload.sourceSkillId?{sourceSkillId:payload.sourceSkillId}:{})};
+    if(payload.type==='ground'){const {type,...ground}=payload;return {...base,...ground};}
     if(payload.type==='flee'){const {type,...escape}=payload;return {...base,...escape};}
     if(payload.type==='regen')return {...base,hpGain:payload.hpGain,spGain:payload.spGain};
     return base;

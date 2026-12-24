@@ -133,6 +133,21 @@ describe('arenaPositions', () => {
     expect(pose(b, 'b', at(b, 4) + 1000).column).toBe(1);
   });
 
+  it('a wall throws back whoever met it, not the one who raised it', () => {
+    const b = tiny([{ tick: 4, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 2 }, to: { row: 5, column: 4 }, reason: 'knockback', sourceSkillId: 'fire_wall' } }]);
+    b.actors[1].start = { row: 5, column: 2 };
+    expect(pose(b, 'a', at(b, 4) + 1000).column).toBe(0);
+    expect(pose(b, 'b', at(b, 4) + 100).moving).toBe('slide');
+    expect(pose(b, 'b', at(b, 4) + 1000).column).toBe(4);
+  });
+
+  it('Blink is there at once: nothing is seen crossing the field', () => {
+    const b = tiny([{ tick: 4, actorId: 'a', targetIds: ['a'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 0, column: 9 }, reason: 'blink' } }]);
+    expect(pose(b, 'a', at(b, 4) - 1).column).toBe(0);
+    const there = pose(b, 'a', at(b, 4));
+    expect([there.row, there.column, there.moving]).toEqual([0, 9, null]);
+  });
+
   it('a revive puts the revived actor on its new cell', () => {
     const b = tiny([{ tick: 4, actorId: 'b', targetIds: ['a'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 4, column: 0 }, reason: 'revive' } }]);
     expect(pose(b, 'a', at(b, 4)).row).toBe(4);

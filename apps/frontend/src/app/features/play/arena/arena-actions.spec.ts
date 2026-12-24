@@ -136,6 +136,18 @@ describe('projectArenaBattle', () => {
     expect(fb.map((f) => [f.targetId, f.text, f.style])).toEqual([['a', 'Interrupted!', 'miss']]);
   });
 
+  it('inside Frost Heart the body stands still and every blow reads Immune', () => {
+    const iced = { a: { hp: 100, sp: 10, statusEffects: [{ type: 'frost_heart', expiresAtTick: 12 }] } } as ArenaEvent['actorStates'];
+    const b = tiny([
+      { tick: 4, actorId: 'a', action: 'status_apply', targetIds: ['a'], payload: { type: 'status', statusId: 'frost_heart' }, actorStates: iced },
+      { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['a'], payload: { type: 'action', skillId: 'frost_heart', damage: 0, hit: true }, actorStates: iced },
+      { tick: 6, actorId: 'b', action: 'attack', targetIds: ['a'], payload: { type: 'action', damage: 0, hit: true, immune: true }, actorStates: iced },
+    ]);
+    expect(projectArenaBattle(b, at(b, 6) + 10).feedback.map((f) => [f.targetId, f.text, f.flash])).toEqual([['a', 'Immune', null]]);
+    for (const now of [at(b, 4) + 100, at(b, 6) + 100]) expect(actor(b, 'a', now).anim).toEqual({ base: 'CombatIdle', freezeAtMs: at(b, 4) });
+    expect(actor(b, 'a', at(b, 12) + 10).anim.freezeAtMs).withContext('the ice is gone').toBeUndefined();
+  });
+
   it('a blocked Blink Strike is a Miss with no dash', () => {
     const b = tiny([
       { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'blinkstrike', damage: 0, hit: false, reason: 'blink_blocked' } },

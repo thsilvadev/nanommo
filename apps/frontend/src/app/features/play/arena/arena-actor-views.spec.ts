@@ -114,6 +114,19 @@ describe('ArenaActorView flyers', () => {
     v.dispose();
   });
 
+  it('Frost Heart shuts the whole body in ice, over the head, instead of the ice of Freeze', () => {
+    const v = view('mon_gravelhorn');
+    const iced = frame({ effects: [{ id: 'freeze', stacks: 3, sinceMs: 0, expiresAtMs: null }, { id: 'frost_heart', stacks: 1, sinceMs: 1000, expiresAtMs: null }] });
+    v.update(iced, 1050, []);
+    expect(v.blockHeight()).withContext('closing').toBeLessThan(v.headHeight());
+    v.update(iced, 2000, []);
+    expect(v.blockHeight()).toBeGreaterThan(v.headHeight());
+    expect(v.iceHeight()).toBe(0);
+    v.update(frame(), 3000, []);
+    expect(v.blockHeight()).toBe(0);
+    v.dispose();
+  });
+
   it('teleport: a blue light column rises from the feet to the top of the view, and goes away after', () => {
     const v = view('mon_gravelhorn');
     v.update(frame({ teleport: { startedAtMs: 1000 } }), 1350, []);

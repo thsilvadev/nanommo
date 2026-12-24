@@ -3,7 +3,7 @@ import type { CombatantSnapshot, GambitGaugeType } from './index';
 import { activeGambitLines } from './active-gambits';
 import { GambitEvaluator } from './index';
 import { conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
-import { findGridPathToRange, gridDistance, gridDistanceField, gridKey } from './grid';
+import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
   if(self.id===target.id) return 0;
@@ -17,6 +17,14 @@ const statusDefinitions=(unit:BattleActorState,definitions:BattleDefinitionsV2)=
 export const isUntargetable=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.untargetable===true);
 /** A status keeps the unit from this Gambit action (`blocksActions`). */
 export const isActionBlocked=(unit:BattleActorState,actionId:string,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.blocksActions==='all'||(def?.blocksActions?.includes(actionId)??false));
+/** A status keeps it from everything, walking included (`blocksActions: 'all'`). */
+export const cannotAct=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.blocksActions==='all');
+/** It loses no HP now (status flag `immuneToDamage`). */
+export const isImmuneToDamage=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.immuneToDamage===true);
+/** Nobody else can move it now (status flag `untouchableByPush`). */
+export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
+/** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
+export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
 /** `foe_casting`: preparing a skill right now. */
 export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast;
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
@@ -59,6 +67,8 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     if(action.id==='use_skill'&&skill?.effect?.type==='steal')candidates=candidates.filter(s=>!s.robbed&&!!s.stealTable?.length);
     if(action.id==='use_item'&&revive&&self.hp<=0&&item?.effect?.type!=='revive_full_cleanse')continue;
     if(!GambitEvaluator.isActionLegal(action,snapshot(self),self.inventory,definitions.items??{}))continue;
+    // Blink: already as far as it gets, the line is skipped.
+    if(action.id==='use_skill'&&skill?.effect?.type==='blink_away'&&!blinkAwayCell(self,states,definitions))continue;
     const grouped={self:[] as any[],ally:[] as any[],foe:[] as any[]};
     for(const condition of conditions){const id=String(condition.id??'');const scope=id.startsWith('ally_')?'ally':id.startsWith('foe_')?'foe':'self';grouped[scope].push(condition);}
     const matches=(condition:any,subject:BattleActorState):boolean=>{

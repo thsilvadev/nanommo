@@ -160,8 +160,12 @@ export interface StatusEffectDefinition {
   blocksStatuses?: string[];
   /** No foe can choose its owner as a target; whoever was aiming at the owner loses it. */
   untargetable?: boolean;
-  /** Gambit actions its owner cannot take ('attack', 'use_skill', 'use_item', 'flee'), or 'all'. */
+  /** Gambit actions its owner cannot take ('attack', 'use_skill', 'use_item', 'flee'), or 'all': then it does not walk either. */
   blocksActions?: string[] | 'all';
+  /** Its owner loses no HP, whatever the source. It can still be aimed at, and the blow is spent. */
+  immuneToDamage?: boolean;
+  /** Nobody else can move its owner. */
+  untouchableByPush?: boolean;
   /** An area blow that hits the owner, or a `reveal` effect near it, ends the status. */
   revealable?: boolean;
   /** The owner walks away from its foes instead of towards them. */

@@ -2,12 +2,12 @@ import { actionSkillDefinition } from './action-skill';
 import { consumableCooldownKey } from './combat-timers';
 import { elementalMultiplier, basicAttackElementMultiplier, normalizeElement } from '../elements';
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
-import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, GridPosition, BattleInputV2, BattleResultV2, CombatEffectDefinition, CombatSkillDefinition, GroupGambitAction } from '../types/group-battle';
+import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, GridPosition, BattleInputV2, BattleResultV2, CombatEffectDefinition, CombatSkillDefinition, GroundArea, GroupGambitAction } from '../types/group-battle';
 import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
 import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
-import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition } from './grid';
-import { actionParams, isUntargetable, selectGroupGambit, TargetedGambitChoice } from './targeting';
+import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition, wallCells } from './grid';
+import { actionParams, blinkAwayCell, cannotAct, isImmuneToDamage, isUntargetable, isUntouchableByPush, selectGroupGambit, TargetedGambitChoice } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
@@ -141,6 +141,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     return value;
   };
   const damage=(source:BattleActorState,target:BattleActorState,raw:number,damageType:string,domain:string,variance=true,element:unknown='neutral',elementScale?:number):number=>{
+    if(isImmuneToDamage(target,definitions))return 0;
     let final=damageType==='pure'?raw:damageType==='magical'||damageType==='magic'?BattleEngine.calculateMagicDamage(raw,Math.min(100,target.mdefPercent+sumStatus(target,'mdefPercentBonus'))):BattleEngine.calculatePhysicalDamage(raw,target.def+sumStatus(target,'defBonus'));
     const actor=actorById.get(target.id)!;const archetype=damageType==='magical'||damageType==='magic'?'magic':source.basicAttackDamageType==='ranged'?'ranged':'melee';
     final*=Number(actor.damageTakenMultiplier?.[archetype]??1);
@@ -150,6 +151,42 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     let value=Math.max(0,Math.floor(final));
     if(['magical','magic'].includes(damageType))value=absorbMagic(target,value);
     target.hp=Math.max(0,target.hp-value);return value;
+  };
+  /** Stamped on a blow against someone who takes no damage now. */
+  const immune=(target:BattleActorState):{immune?:true}=>isImmuneToDamage(target,definitions)?{immune:true}:{};
+  // Effects lying on the ground. A foe of `team` that comes into one with `onEnter` meets it (at most once per tick each).
+  interface Ground extends GroundArea { keys:Set<string>; metAtTick:Map<string,number>; onEnter?:(unit:BattleActorState,stepped?:GridPosition)=>void }
+  const grounds:Ground[]=[];let groundCount=0;
+  const openGround=(owner:BattleActorState,skillId:string,rank:number,cells:GridPosition[],durationTicks:number,onEnter?:Ground['onEnter']):Ground=>{
+    const ground:Ground={id:groundCount++,skillId,cells,expiresAtTick:tick+durationTicks,ownerId:owner.id,team:owner.team,keys:new Set(cells.map(gridKey)),metAtTick:new Map(),...(onEnter?{onEnter}:{})};
+    grounds.push(ground);record(owner,[],'ground_start',{type:'ground',groundId:ground.id,skillId,skillRank:rank,cells:cells.map(cell=>({...cell})),expiresAtTick:ground.expiresAtTick});
+    return ground;
+  };
+  const closeGround=(ground:Ground)=>{grounds.splice(grounds.indexOf(ground),1);record(states[ground.ownerId],[],'ground_end',{type:'ground',groundId:ground.id,skillId:ground.skillId});};
+  const foesOn=(ground:Ground)=>units.filter(u=>u.team!==ground.team&&u.hp>0&&ground.keys.has(gridKey(u.position)));
+  /** What bars this cell to the unit. */
+  const barrierAt=(unit:BattleActorState,cell:GridPosition)=>grounds.find(g=>g.onEnter&&g.team!==unit.team&&g.keys.has(gridKey(cell)));
+  /** `stepped`: the way it was walking, still outside the area. Absent: it is inside. */
+  const meetGround=(ground:Ground,unit:BattleActorState,stepped?:GridPosition)=>{
+    if(unit.hp<=0||ground.metAtTick.get(unit.id)===tick)return;
+    ground.metAtTick.set(unit.id,tick);ground.onEnter!(unit,stepped);
+  };
+  /** After someone was put on another cell by anything but its own steps. */
+  const landed=(unit:BattleActorState)=>{const ground=barrierAt(unit,unit.position);if(ground)meetGround(ground,unit);};
+  /** Back up to `cells`, stopping at units, edges and the next barrier (which it then meets). */
+  const knockBack=(source:BattleActorState,unit:BattleActorState,way:GridPosition,cells:number,skillId:string)=>{
+    if(unit.hp<=0||isUntouchableByPush(unit,definitions))return;
+    const from={...unit.position};const occupied=new Set(blocked(unit).map(gridKey));
+    for(let i=0;i<cells;i++) {
+      const next={row:unit.position.row+way.row,column:unit.position.column+way.column};
+      if(!validGridPosition(next)||occupied.has(gridKey(next)))break;
+      // Thrown from one wall to another and back: the one it already met this tick is as good as an edge.
+      const barrier=barrierAt(unit,next);if(barrier?.metAtTick.get(unit.id)===tick)break;
+      unit.position=next;if(barrier)break;
+    }
+    if(gridKey(from)===gridKey(unit.position))return;
+    record(source,[unit],'move',{type:'move',from,to:{...unit.position},reason:'knockback',sourceSkillId:skillId});
+    interruptCast(unit,'displaced');landed(unit);
   };
   function resolveItem(self:BattleActorState,action:GroupGambitAction,target:BattleActorState):void {
     const itemId=String(actionParams(action).itemId);const def=definitions.items?.[itemId];if(!def||(self.inventory[itemId]??0)<=0)return;
@@ -194,7 +231,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(blow.distance<Number(reaction.minDistance??0)||blow.distance>Number(reaction.maxDistance??Infinity))continue;
       const cooldownKey=`skill:${skillId}`;if(Number(owner.cooldowns![cooldownKey]??0)>0)continue;
       // Already beside the owner, or nowhere to land: nothing happens and the cooldown is kept.
-      const landing=reaction.pull&&gridDistance(owner.position,other.position)>1?nearestFreeAdjacentPosition(owner.position,other.position,blocked(other)):null;
+      const landing=reaction.pull&&!isUntouchableByPush(other,definitions)&&gridDistance(owner.position,other.position)>1?nearestFreeAdjacentPosition(owner.position,other.position,blocked(other)):null;
       if(reaction.pull&&!landing)continue;
       if(!stream(owner,`reaction:${skillId}:${other.id}`).chance(reaction.chance))continue;
       if(reaction.cooldownTicks)owner.cooldowns![cooldownKey]=reaction.cooldownTicks;
@@ -202,7 +239,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(landing) {
         const from={...other.position};other.position=landing;
         record(owner,[other],'move',{type:'move',from,to:{...landing},reason:'pull',sourceSkillId:skillId});
-        interruptCast(other,'displaced');
+        interruptCast(other,'displaced');landed(other);
       }
     }
   };
@@ -231,8 +268,23 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // Area skills (effect.areaRadius): the same raw damage reaches every other living foe around the centre (effect.areaCenter).
     const areaCentre={...(e.areaCenter==='target'?target:self).position};
     let splashRaw:number|null=null;let splashType='physical';
+    let wall:Ground|null=null;
+    const stood=[self,target].map(unit=>({unit,cell:gridKey(unit.position)}));
     if(type==='rage'){target.statusEffects=(target.statusEffects??[]).filter(s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity!=='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
     else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId});
+    else if(type==='blink_away'){const to=blinkAwayCell(self,units,definitions);if(to){const from={...self.position};self.position=to;record(self,[self],'move',{type:'move',from,to:{...to},reason:'blink'});}}
+    else if(type==='ground_wall'){
+      const {cells,away}=wallCells(self.position,target.position);const raw=self.matk*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;const element=def.element;
+      const id=groundCount;
+      wall=openGround(self,skillId,rank,cells,Number(byRank(e.durationTicksByRank,rank)),(unit,stepped)=>{
+        const hit=damage(self,unit,raw,'magical',`ground:${id}:${unit.id}`,true,element);
+        // A splash like any extra hit of a skill: no cooldown, SP or mastery count.
+        record(self,[unit],'splash',{type:'action',skillId,groundId:id,damage:hit,damageType:'magical',hit:true,...immune(unit)});
+        if(unit.hp<=0)death(unit);else reveal(unit);
+        reflect(self,unit,hit,'magical');
+        knockBack(self,unit,stepped?{row:-stepped.row,column:-stepped.column}:away,Number(e.pushCells??0),skillId);
+      });
+    }
     else if(type==='reveal'){for(const foe of units.filter(u=>u.team!==self.team&&u.hp>0&&gridDistance(self.position,u.position)<=Number(e.radius??1)))reveal(foe);}
     else if(type==='pickpocket'){
       const rng=stream(self,`pickpocket:${target.id}`);const luck=e.saveButtLuck===true?Math.min(10,Math.max(0,Number(target.luk??0)))/100:0;
@@ -286,10 +338,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       splashRaw=raw;splashType=damageType;
       if(!elementalRules&&def.element)raw*=Number(target.elementalDamageTakenMultiplier?.[def.element]??(target.elementalResistances?.includes(def.element)?0.5:1));
       reach=gridDistance(self.position,target.position);
-      dealt=damage(self,target,raw,damageType,`skill:${skillId}:${target.id}`,true,def.element);
+      // Fire on a frozen foe (consumeStatus): enough stacks add to this hit and are gone.
+      const spent=e.consumeStatus?(target.statusEffects??[]).filter(s=>statusId(s)===e.consumeStatus):[];const melts=spent.length>0&&spent.length>=Number(e.consumeStacks??1);
+      dealt=damage(self,target,melts?raw*Number(e.consumeMultiplier??1):raw,damageType,`skill:${skillId}:${target.id}`,true,def.element);
+      if(melts){target.statusEffects=target.statusEffects!.filter(s=>!spent.includes(s));statusEnded(target,spent[0]);}
       applySkillStatus(self,target,skillId,e,rank);
       // Push along the target's row to the furthest reachable column, never through another unit.
-      if(type==='physical_push'&&target.hp>0) {
+      if(type==='physical_push'&&target.hp>0&&!isUntouchableByPush(target,definitions)) {
         const from={...target.position};
         // New row-end pushes break equal-column ties towards the nearest horizontal edge.
         const direction=target.position.column===self.position.column&&e.sameColumnPushToNearestEdge===true
@@ -300,7 +355,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         if(gridKey(from)!==gridKey(target.position)){record(self,[target],'move',{type:'move',from,to:{...target.position},reason:'push'});interruptCast(target,'displaced');if(e.targetDebuffOnSuccessfulPush)applyStatus(self,target,String(e.targetDebuffOnSuccessfulPush),Number(e.targetDebuffDurationTicks??12),{sourceSkillId:skillId,moveSpeedMultiplier:Number(e.targetMoveSpeedMultiplier??0.2)});}
       }
     }
-    record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
+    record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(splashRaw!==null?immune(target):{}),spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
     if(stolen)record(self,[target],'steal',{type:'action',skillId,itemId:stolen});
     if(target.team!==self.team&&target.hp>0){const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
@@ -312,15 +367,18 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       // Full damage, its own roll; a status only with areaStatus 'all' (Disarm and Stun stay on the target). Not a use_skill: no cooldown, SP or mastery count.
       const hit=damage(self,foe,splashRaw,splashType,`skill:${skillId}:${foe.id}`,true,def.element);
       if(e.areaStatus==='all')applySkillStatus(self,foe,skillId,e,rank);
-      record(self,[foe],'splash',{type:'action',skillId,damage:hit,damageType:splashType,hit:true});
+      record(self,[foe],'splash',{type:'action',skillId,damage:hit,damageType:splashType,hit:true,...immune(foe)});
       if(foe.hp<=0)death(foe);else reveal(foe);reflect(self,foe,hit,splashType);
     }
     // Last: a pull moves the caster, which must not change who this skill already hit.
     if(dealt>0&&!lethal)react('damaged',target,self,{distance:reach,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical')});
+    // A wall meets whoever this skill put on it, once everything else is settled.
+    if(wall)for(const foe of foesOn(wall))meetGround(wall,foe);
+    else if(grounds.length)for(const {unit,cell} of stood)if(gridKey(unit.position)!==cell)landed(unit);
   };
   const reflect=(source:BattleActorState,target:BattleActorState,dealt:number,damageType:string)=>{
     const type=['magic','magical'].includes(damageType)?'magic_reflection':'physical_reflection';const status=(target.statusEffects??[]).find(s=>statusId(s)===type);
-    if(!status||dealt<=0||source.hp<=0)return;
+    if(!status||dealt<=0||source.hp<=0||isImmuneToDamage(source,definitions))return;
     const raw=dealt*Number(status.reflectPercent??30)/100;
     const reflected=Math.floor(type==='magic_reflection'?BattleEngine.calculateMagicDamage(raw,Math.min(100,source.mdefPercent+sumStatus(source,'mdefPercentBonus'))):BattleEngine.calculatePhysicalDamage(raw,source.def+sumStatus(source,'defBonus')));
     source.hp=Math.max(0,source.hp-reflected);record(target,[source],'reflect',{type:'action',damage:reflected,damageType,hit:true});if(source.hp<=0)death(source);
@@ -360,7 +418,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     if(tip){self.statusEffects=(self.statusEffects??[]).filter(s=>statusId(s)!=='tip_of_pain');if(hit&&target.hp>0)applyStatus(self,target,'disarm',20,{sourceSkillId:'monster_skill_sting'});}
     if(ambush.length)self.statusEffects=self.statusEffects!.filter(s=>!ambush.includes(s));
-    record(self,[target],'attack',{type:'action',damage:dealt,damageType,hit,crit,...(count>1?{damageComponents}:{})});
+    record(self,[target],'attack',{type:'action',damage:dealt,damageType,hit,crit,...(hit?immune(target):{}),...(count>1?{damageComponents}:{})});
     for(const status of ambush)statusEnded(self,status);
     const lethal=target.hp<=0;const reach=gridDistance(self.position,target.position);
     if(target.hp<=0)death(target);reflect(self,target,dealt,damageType);
@@ -375,10 +433,17 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     self.moveSpeed=Math.max(0,(Number(self.moveSpeedBase??self.moveSpeed??50)-penalty)*multiplier);
     return self.movementGauge>=200;
   };
+  /** A step into a barrier ends against it: the step is spent, and it does what it does. */
+  const barred=(self:BattleActorState,next:GridPosition):boolean=>{
+    const ground=barrierAt(self,next);if(!ground)return false;
+    if(ground.metAtTick.get(self.id)===tick){self.movementGauge=Math.min(self.movementGauge,200);return true;}
+    self.movementGauge-=200;meetGround(ground,self,{row:next.row-self.position.row,column:next.column-self.position.column});return true;
+  };
   const approach=(self:BattleActorState,target:BattleActorState,range:number)=>{
     self.movementIntent=true;self.movementIntentRange=range;
     if(!readyToStep(self))return;
     const path=findGridPathToRange(self.position,target.position,blocked(self),range+1);if(!path?.length){self.movementGauge=Math.min(self.movementGauge,200);return;}
+    if(barred(self,path[0]))return;
     const from={...self.position};self.position={...path[0]};self.movementGauge-=200;
     record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'approach'});
   };
@@ -397,6 +462,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     let next:GridPosition|null=null;let best=here;
     for(const cell of gridNeighbors(self.position)){if(occupied.has(gridKey(cell)))continue;const there=room(cell);if(farther(there,best)&&(!atEdge||here.cells<=1)){next=cell;best=there;}}
     if(!next){self.movementGauge=Math.min(self.movementGauge,200);return;}
+    if(barred(self,next))return;
     const from={...self.position};self.position=next;self.movementGauge-=200;
     record(self,[self],'move',{type:'move',from,to:{...next},reason:'retreat'});
   };
@@ -452,6 +518,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       unit.castLockTicks = 0;
       unit.attackPreparationStartsAtTick = tick + 1;
     }
+    for (const ground of [...grounds]) closeGround(ground);
     record(units[0], units, 'tournament_restart', { type: 'lifecycle', reason: 'revive' });
   };
   // Rules v2 sudden death: bombs explode (damage to everyone alive in the 3x3, then pushes from the rim inwards), then
@@ -462,12 +529,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const inArea = (unit: BattleActorState) => unit.hp > 0 && gridDistance(unit.position, bomb.cell) <= TOURNAMENT_BOMB.radius;
       const hit = units.filter(inArea);
       for (const unit of hit) {
-        unit.hp = Math.max(0, unit.hp - TOURNAMENT_BOMB.damage);
-        record(unit, [unit], 'tournament_bomb_explode', { type: 'action', bombId: bomb.id, cell: { ...bomb.cell }, damage: TOURNAMENT_BOMB.damage, damageType: 'pure' });
+        const dealt = isImmuneToDamage(unit, definitions) ? 0 : TOURNAMENT_BOMB.damage;
+        unit.hp = Math.max(0, unit.hp - dealt);
+        record(unit, [unit], 'tournament_bomb_explode', { type: 'action', bombId: bomb.id, cell: { ...bomb.cell }, damage: dealt, damageType: 'pure', ...immune(unit) });
         if (unit.hp === 0) death(unit); else reveal(unit);
       }
       // Farthest first, so the rim moves out of the way of those nearer the centre (stable on ties).
-      const pushed = hit.filter(unit => unit.hp > 0).map((unit, order) => ({ unit, order }))
+      const pushed = hit.filter(unit => unit.hp > 0 && !isUntouchableByPush(unit, definitions)).map((unit, order) => ({ unit, order }))
         .sort((x, y) => gridDistance(y.unit.position, bomb.cell) - gridDistance(x.unit.position, bomb.cell) || x.order - y.order)
         .map(({ unit }) => unit);
       for (const unit of pushed) {
@@ -479,6 +547,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         unit.position = to;
         record(unit, [unit], 'move', { type: 'move', from, to: { ...to }, reason: 'push' });
         interruptCast(unit, 'displaced');
+        landed(unit);
       }
       durationTicks = tick + 1;
       if (!living('a').length && !living('b').length) restartTournament();
@@ -496,6 +565,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
   };
   for(tick=0;tick<maxTicks&&tick<=throughTick;tick++) {
+    for(const ground of grounds.filter(g=>g.expiresAtTick<=tick))closeGround(ground);
     if (tournamentVersion === 1 && tick >= suddenDeathTick && (tick - suddenDeathTick) % lightningInterval === 0) {
       const ordered = (team: string) => living(team).sort((a, b) =>
         (actorById.get(a.id)?.orderIndex ?? 0) - (actorById.get(b.id)?.orderIndex ?? 0));
@@ -504,8 +574,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         const other = nextLightningTeam === 'a' ? 'b' : 'a';
         const target = queues[nextLightningTeam].shift() ?? queues[other].shift();
         if (!target) break;
-        target.hp = Math.max(0, target.hp - lightningDamage);
-        record(target, [target], 'tournament_lightning', { type: 'action', damage: lightningDamage, damageType: 'pure' });
+        const dealt = isImmuneToDamage(target, definitions) ? 0 : lightningDamage;
+        target.hp = Math.max(0, target.hp - dealt);
+        record(target, [target], 'tournament_lightning', { type: 'action', damage: dealt, damageType: 'pure', ...immune(target) });
         lightningDamage += 20;
         if (target.hp === 0) death(target);
         nextLightningTeam = target.team === 'a' ? 'b' : 'a';
@@ -525,6 +596,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.hp>0)for(const s of self.statusEffects??[]) {
         const def=definitions.statuses?.[statusId(s)]??{};const interval=Number(s.damageIntervalTicks??def.damageIntervalTicks??10);const next=Number(s.nextDamageAtTick??Number(s.appliedAtTick??0)+interval);
         if(Number(s.damagePerTick??def.damagePerStack??0)>0&&tick>=next){
+          // Out of reach of any damage, the rhythm goes on.
+          if(isImmuneToDamage(self,definitions)){s.nextDamageAtTick=tick+Math.max(1,interval);continue;}
           const raw=Math.max(0,Number(s.damagePerTick??def.damagePerStack??0));
           const profile=periodicDamageProfile(s,def);
           let dealt=elementalRules?periodicDamageAmount(raw,s,def,self,self.mdefPercent+sumStatus(self,'mdefPercentBonus')):s.damageType==='magic'?Math.floor(BattleEngine.calculateMagicDamage(raw,Math.min(100,self.mdefPercent+sumStatus(self,'mdefPercentBonus')))):raw;
@@ -543,6 +616,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     for(const actor of actors) {
       const self=states[actor.id];if(self.hp<=0||hasStatus(self,'stun'))continue;
       self.movementIntent=false;
+      if(cannotAct(self,definitions))continue;
       // Standing still (in range, casting) earns at most the next step: no banked dash afterwards (it also voided slows).
       if(tick>0)self.movementGauge=(cappedMovement?Math.min(Number(self.movementGauge),200):Number(self.movementGauge))+Number(self.moveSpeed??self.moveSpeedBase??50);
       // Preparing to escape: nothing else happens until it resolves or is cancelled.

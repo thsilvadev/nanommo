@@ -42,6 +42,40 @@ describe('vfxAt', () => {
     expect(silence([...moonhush, { tick: 6, actorId: 'a', action: 'status_apply', targetIds: ['b'], payload: { type: 'status', statusId: 'silence', sourceSkillId: 'monster_skill_moonhush' } }])).toBe(1);
   });
 
+  describe('what a skill leaves on the ground', () => {
+    const cells = [4, 5, 6].map((row) => ({ row, column: 2 }));
+    const wall = (tick: number, expiresAtTick: number, groundId = 0): Ev => ({ tick, actorId: 'a', action: 'ground_start', payload: { type: 'ground', groundId, skillId: 'fire_wall', cells, expiresAtTick } });
+    const gone = (tick: number, groundId = 0): Ev => ({ tick, actorId: 'a', action: 'ground_end', payload: { type: 'ground', groundId, skillId: 'fire_wall' } });
+    const fires = (b: ArenaBattle, now: number) => of(b, now, 'piece').filter((c) => c.piece.kind === 'blaze').map((c) => c.to);
+
+    it('the wall stands on its three cells from its first tick to its last, whenever the arena is opened', () => {
+      const events = [wall(6, 22), gone(22)];
+      expect(fires(battle(events), at(6) - 1)).toEqual([]);
+      for (const now of [at(6), at(13) + 137, at(22) - 1]) expect(fires(battle(events), now)).withContext(`opened at ${now}`).toEqual(cells.map((cell) => ({ actorId: null, cell })));
+      expect(fires(battle(events), at(22))).toEqual([]);
+    });
+
+    it('a wall taken away early goes then; one the log has not ended yet stands until its time, never past the battle', () => {
+      expect(fires(battle([wall(6, 22), gone(12)]), at(12))).toEqual([]);
+      expect(fires(battle([wall(6, 22, 1), gone(12, 0)]), at(20)).length).withContext('the end of another one').toBe(3);
+      const open = battle([wall(6, 22)]);
+      expect(fires(open, at(22) - 1).length).toBe(3);
+      expect(fires(open, at(22))).toEqual([]);
+      expect(fires({ ...open, endAtMs: at(10) }, at(10))).toEqual([]);
+    });
+  });
+
+  it('Blink leaves light where the caster stood and opens it where it lands', () => {
+    const from = { row: 5, column: 1 }, to = { row: 0, column: 9 };
+    const b = battle([
+      { tick: 4, actorId: 'a', action: 'move', targetIds: ['a'], payload: { type: 'move', from, to, reason: 'blink' } },
+      { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['a'], payload: { type: 'action', skillId: 'blink', damage: 0, hit: true } },
+    ]);
+    const cues = of(b, at(4) + 10, 'piece');
+    expect(cues.some((c) => c.to.cell?.column === from.column)).withContext('where it stood').toBeTrue();
+    expect(cues.some((c) => c.to.actorId === 'a' && c.to.cell === null)).withContext('on the caster itself').toBeTrue();
+  });
+
   it('an arrow that misses flies past and marks nobody', () => {
     const shot = (hit: boolean) => battle([{ tick: 4, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', hit, damage: hit ? 5 : 0 } }], { a: { attackStyle: 'bow' } });
     expect(of(shot(true), at(4) + 50, 'travel').length).toBe(0);

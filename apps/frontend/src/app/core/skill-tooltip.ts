@@ -27,7 +27,16 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
           ? t(`Deals magic damage equal to ${percent}% of your Magic Attack, plus the bonus below, to the target and every foe around it (3×3).`, `Causa dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo, ao alvo e a todos os inimigos ao redor dele (3×3).`)
           : t(`Deals magic damage equal to ${percent}% of your Magic Attack, plus the bonus below.`, `Causa dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo.`);
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
-      if(e.burnChance) { row(t('Burn chance','Chance de Queimadura'), () => Number(e.burnChance) * 100, '%'); note = t('Burn follows the elemental status rules.', 'A Queimadura segue as regras de status elementais.'); } break;
+      if(e.burnChance) { row(t('Burn chance','Chance de Queimadura'), () => Number(e.burnChance) * 100, '%'); note = t('Burn follows the elemental status rules.', 'A Queimadura segue as regras de status elementais.'); }
+      if(e.consumeStatus === 'freeze') { const more = Math.round((Number(e.consumeMultiplier ?? 1) - 1) * 100), stacks = Number(e.consumeStacks ?? 1); note = [note, t(`On a target with ${stacks} stacks of Freeze, it melts the ice: ${more}% more damage, and the Freeze is gone.`, `Se o alvo estiver com ${stacks} acúmulos de Freeze, o gelo derrete: o dano sobe ${more}% e o Freeze some.`)].filter(Boolean).join(' '); }
+      if(e.applyStatus === 'freeze') note = t('Each hit applies 1 stack of Freeze, which lowers Move Speed and Attack Speed.', 'Cada acerto aplica 1 acúmulo de Freeze, que reduz a Velocidade de Movimento e a Velocidade de Ataque.'); break;
+    }
+    case 'ground_wall': {
+      const percent = Math.round(Number(e.matkMultiplier ?? 1) * 100);
+      description = t(`Raises a wall of fire 3 cells wide right in front of you. A foe that touches it takes magic damage equal to ${percent}% of your Magic Attack, plus the bonus below, and is thrown back up to ${e.pushCells} cells.`, `Ergue uma parede de fogo de 3 casas bem na sua frente. O inimigo que encostar nela sofre dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo, e é jogado até ${e.pushCells} casas para trás.`);
+      row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
+      row(t('Duration','Duração'), r => Number(e.durationTicksByRank?.[r-1] ?? 0) / 2, ' s');
+      note = t('Your allies walk through it unharmed.', 'Seus aliados passam por ela sem se queimar.'); break;
     }
     case 'physical_damage':
       description = Number(e.atkMultiplier ?? 1) === 1.1

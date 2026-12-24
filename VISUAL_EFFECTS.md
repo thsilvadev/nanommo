@@ -59,18 +59,20 @@ frost_lance: {
 | `impact` | on the hit | target |
 | `self` | on the hit | caster |
 | `area` | the cells light up during the last second of the cast, then `pieces` on every cell | 3×3 (or `radius`) |
-| `splash` | on each extra foe of an area skill (default: `impact`) | that foe |
+| `ground` | on every cell of what the skill leaves lying there, looping from `ground_start` until `ground_end` (or its `expiresAtTick`) | those cells |
+| `splash` | on each extra foe of an area skill, and on whoever meets what it left on the ground (default: `impact`) | that foe |
 | `proc` | passives: when the status they cause is applied | whoever got it |
 | `none` / `noTravel` | the reason why nothing shows / nothing flies; required in those cases | — |
 
 Statuses have `aura` (loops while it lasts), `tick` (periodic damage), `end` (expired or used up), and `body`
-for the three drawn on the model itself: `stun` (stars and held pose), `ice` (climbs with the stacks, the body
-keeps moving) and `pulse` (Rage: white glow once a second).
+for those drawn on the model itself: `stun` (stars and held pose), `ice` (Freeze: climbs with the stacks, the body
+keeps moving), `block` (Frost Heart: the whole body shut in ice, standing still), `pulse` (Rage: white glow once a
+second) and `veil` (Invisible: see-through, or gone for its foes).
 
 ### Pieces
 
 `burst`, `flash`, `ring`, `slash`, `sweep`, `beam`, `rise`, `drip`, `spiral`, `orbit`, `shell`, `gather`, `sprite`,
-`icon`, `ground`, `threads`, `bolt`, `streaks`, `bomb`: each one is documented at its type in `vfx-recipes.ts`. Paths:
+`icon`, `ground`, `threads`, `bolt`, `streaks`, `blaze` (a standing fire), `bomb`: each one is documented at its type in `vfx-recipes.ts`. Paths:
 `straight`, `arc`, `zigzag`, `meteor`, `lob` (from the stands). Sizes are metres; a cell is 2.4 m and a character 1.8 m. `perStack`
 multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas.ts`) before adding a kind.
 

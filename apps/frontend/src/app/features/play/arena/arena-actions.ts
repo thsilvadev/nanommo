@@ -145,6 +145,9 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
     return { ...pose, anim: { base: 'CombatIdle', oneShot: { clip: 'Dead', startedAtMs: pose.deadAtMs, speed: 1 } }, cast: null };
   }
   const anim: AnimationState = { base };
+  // Shut in ice (vfx-recipes `body: 'block'`): standing as it was, nothing moves it.
+  const iced = pose.effects?.find((e) => statusVfx(e.id)?.body === 'block');
+  if (iced) return { ...pose, anim: { base: 'CombatIdle', freezeAtMs: iced.sinceMs }, cast };
   const disabled = pose.statusSinceMs.stun ?? pose.statusSinceMs.sleep;
   if (disabled !== undefined) {
     anim.oneShot = { clip: 'Stun', startedAtMs: disabled, speed: 1 };
@@ -258,6 +261,8 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
       out.push({ key, targetId: e.actorId, atMs, text: 'Interrupted!', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && p['hit'] === false) {
       out.push({ key, targetId, atMs, text: 'Miss', style: 'miss', flash: null });
+    } else if (DAMAGING.has(e.action) && p['immune'] === true) {
+      out.push({ key, targetId, atMs, text: 'Immune', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && Number(p['damage'] ?? 0) > 0) {
       const style: DamageFeedbackStyle = battle.tournament ? (p['crit'] === true ? 'critical' : 'monster-damage') : own ? 'character-damage' : p['crit'] === true ? 'critical' : 'monster-damage';
       out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament ? 'white' : flashColor({ action: e.action, crit: p['crit'] === true }, own) });
