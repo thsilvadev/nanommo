@@ -486,6 +486,23 @@ export class VendorStore {
     } catch(e:any) { this.respecError.set(this.locale.t(e?.error?.message ?? 'Respec rejected')); }
     finally { this.busy.set(false); }
   }
+  /** Dona Zefa: keeps the piece or its essences and destroys the rest. Answers why it was refused, already translated, or null. */
+  async splitEssence(row:InventoryItem,keep:'equipment'|'essence',essenceId?:string):Promise<string|null>{
+    if(this.busy()) return this.t('One moment...');
+    this.busy.set(true);
+    try {
+      const result=await firstValueFrom(this.api.post<{snapshot?:Parameters<InventoryStore['applyMutationSnapshot']>[0]}>('/town/essence/split',
+        {inventoryItemId:row.id,itemId:row.itemId,instanceData:row.instanceData??null,keep,...(essenceId?{essenceId}:{})}).pipe(timeout(8000)));
+      if(result?.snapshot) this.inventory.applyMutationSnapshot(result.snapshot);
+      else await Promise.allSettled([this.character.load(),this.inventory.load()]);
+      this.audio.play('respec');
+      return null;
+    } catch(e:any) {
+      // It may have gone through without an answer: the bag is read again either way.
+      await Promise.allSettled([this.character.load(),this.inventory.load()]);
+      return this.t(e instanceof TimeoutError || !e?.status || e.status>=500 ? 'Could not complete the operation due to a connection error.' : e?.error?.message ?? 'Vendor transaction rejected');
+    } finally { this.busy.set(false); }
+  }
   selectNpc(id:string){
     if(!id){this.resetForTownEntry(false);return;}
     // Choosing an NPC replaces a selected player (one blue ring at a time).

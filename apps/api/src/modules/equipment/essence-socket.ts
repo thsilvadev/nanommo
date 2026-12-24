@@ -8,7 +8,7 @@ import { InventoryItem } from '../../database/entities/inventory-item.entity';
 import type { DataService } from '../data/data.service';
 import type { EssenceSocketDto } from './dto/essence-socket.dto';
 
-/** Why an essence cannot go into a piece: a stable code for the client and its English text. */
+/** Why an essence cannot go into a piece, or come out of it: a stable code for the client and its English text. */
 export const ESSENCE_REFUSALS = {
   ESSENCE_NOT_FOUND: 'That essence is no longer in your bag.',
   ESSENCE_GEAR_NOT_FOUND: 'That gear must be in your bag, unequipped.',
@@ -18,11 +18,16 @@ export const ESSENCE_REFUSALS = {
   ESSENCE_SLOT: 'This essence does not fit that gear.',
   ESSENCE_FULL: 'That gear cannot hold any more essences.',
   ESSENCE_DUPLICATE: 'That gear already holds this essence.',
+  ESSENCE_SPLIT_PLACE: 'Only Dona Zefa, in Kwaiouá Taba, can pull an essence out.',
+  ESSENCE_SPLIT_EMPTY: 'That gear holds no essence.',
+  ESSENCE_SPLIT_CHOICE: 'Choose which essence will be destroyed.',
+  ESSENCE_SPLIT_GOLD: 'You do not have enough gold.',
+  ESSENCE_SPLIT_ROOM: 'There is no room in your bag for both essences. Free a slot first.',
 } as const;
 type Refusal = keyof typeof ESSENCE_REFUSALS;
 const RULE_REFUSALS = { tier: 'ESSENCE_TIER', slot: 'ESSENCE_SLOT', full: 'ESSENCE_FULL', duplicate: 'ESSENCE_DUPLICATE' } as const;
 
-function refuse(code: Refusal): never {
+export function refuse(code: Refusal): never {
   const body = { code, message: ESSENCE_REFUSALS[code] };
   if (code === 'ESSENCE_GEAR_CHANGED') throw new ConflictException(body);
   throw code.endsWith('_NOT_FOUND') ? new NotFoundException(body) : new BadRequestException(body);
@@ -62,7 +67,7 @@ function assertFits(data: DataService, essence: InventoryItem, gear: InventoryIt
 }
 
 /** Item actions waiting for the battle to end; refuses a piece one of them will equip. */
-async function actionsOnHold(manager: EntityManager, characterId: string, gear: InventoryItem): Promise<Array<QueuedEssenceSocket & { id: string }>> {
+export async function actionsOnHold(manager: EntityManager, characterId: string, gear: InventoryItem): Promise<Array<QueuedEssenceSocket & { id: string }>> {
   const pending: Array<{ id: string; kind: string; payload: any }> = await manager.query(
     `SELECT id,kind,payload FROM character_action_intents WHERE "characterId"=$1 AND status='pending' AND kind IN ('equip','essence_socket')`, [characterId]);
   // An equip that names no row takes the first one of that item, which may be this piece.

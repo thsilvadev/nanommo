@@ -214,8 +214,8 @@ export interface XpCurveEntry {
   estDaysAtThisLevel: number;
 }
 
-export type NpcCapabilityType = 'vendor' | 'dialogue' | 'storage' | 'cooking' | 'mailbox' | 'alchemy' | 'blacksmith' | 'refinement' | 'respec';
-export interface TownNpc { id: string; name: string; location: 'town'; types: NpcCapabilityType[]; greeting?: string; monologue?: string; locales?: Record<string, Record<string, string>>; }
+export type NpcCapabilityType = 'vendor' | 'dialogue' | 'storage' | 'cooking' | 'mailbox' | 'alchemy' | 'blacksmith' | 'refinement' | 'respec' | 'essence_split';
+export interface TownNpc { id: string; name: string; location: 'town'; types: NpcCapabilityType[]; greeting?: string; monologue?: string; locales?: Record<string, Record<string, string>>; essenceSplit?: { priceByTier: Record<string, number> }; }
 export interface VendorNpc extends TownNpc { types: ['vendor']; }
 export interface DialogueNpc extends TownNpc { types: ['dialogue']; }
 

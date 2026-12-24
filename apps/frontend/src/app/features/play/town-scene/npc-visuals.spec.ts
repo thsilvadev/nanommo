@@ -34,6 +34,8 @@ describe('NPC_VISUALS registry', () => {
     expect(costume('william')).toEqual(jasmine.arrayContaining(['giant-backpack']));
     expect(costume('oracle')).toEqual(jasmine.arrayContaining(['faceless']));
     expect(propKinds('cecilia')).toEqual(jasmine.arrayContaining(['crystal-ball', 'cards']));
+    expect(costume('dona_zefa')).toEqual(jasmine.arrayContaining(['headscarf', 'long-skirt', 'herb-sprig']));
+    expect((NPC_VISUALS['dona_zefa'].figure as Extract<NpcVisualDef['figure'], { kind: 'body' }>).appearance.hairColor).toBe(4); // an old woman
   });
 
   it('follows the review of 2026-11-18', () => {

@@ -58,6 +58,7 @@ import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { GameWindowsStore } from '../../core/game-windows.store';
 import { ScreenDialogDirective } from '../../shared/screen-dialog.directive';
+import { EssenceSplitComponent } from './essence-split.component';
 import { WindowButtonComponent } from './windows/window-button.component';
 import { ChatNoticeService } from '../../core/chat-notice.service';
 import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkDragPreview, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
@@ -1217,7 +1218,7 @@ export class InventoryGrid implements OnDestroy {
   dragData(it: any) { return { source: 'inventory', ...it } }
 }
 
-@Component({ selector: 'app-vendor-panel', standalone: true, imports: [ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
+@Component({ selector: 'app-vendor-panel', standalone: true, imports: [EssenceSplitComponent, ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
 `/* Refinement workbench: a proper RPG inventory + selected-item forge. */
 .refinement-modal { width:min(900px,94vw); min-width:0; padding:22px; background:radial-gradient(ellipse at top,#292016 0,#17100b 52%,#100b08 100%); border-color:#a47a3d; }
 .refinement-workbench { display:grid; grid-template-columns:minmax(230px, .85fr) minmax(300px, 1.25fr); gap:18px; align-items:start; }

@@ -1,0 +1,77 @@
+@if (rows().length) {
+  <button type="button" class="cooking-open-button" (click)="show()">{{say('Separate an essence')}}</button>
+} @else if (!open()) {
+  <p class="spoken">{{say('Nothing got stuck in your things, child. If an essence ever does, bring me the gear in your bag.')}}</p>
+}
+
+<ng-template [appScreenDialog]="open()">
+  <div class="backdrop" (click)="close()">
+    <section class="split" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" aria-labelledby="essence-split-title" (click)="$event.stopPropagation()">
+      <header>
+        <h2 id="essence-split-title">{{say('Separate an essence')}}</h2>
+        <button type="button" class="close" [attr.aria-label]="say('Close')" [disabled]="busy()" (click)="close()">×</button>
+      </header>
+      <p class="gold">{{say('You have {n} gold.', { n: gp(gold()) })}}</p>
+      @if (done()) { <p class="spoken" role="status">{{done()}}</p> }
+
+      @if (rows().length) {
+        <h3>{{say('Which gear?')}}</h3>
+        <div class="pieces">
+          @for (row of rows(); track row.id) {
+            <button type="button" class="piece" [class.selected]="piece()?.id === row.id" [attr.aria-pressed]="piece()?.id === row.id" [disabled]="busy()" (click)="pick(row)">
+              <img [src]="catalog.itemIcon(row.itemId)" alt="">
+              <span [class]="catalog.itemTitleClass(row.itemId, row.instanceData)">{{name(row)}}</span>
+              <span class="item-tooltip craft-item-tooltip has-illustration" role="tooltip">
+                <app-item-illustration [itemId]="row.itemId" /><strong [class]="catalog.itemTitleClass(row.itemId, row.instanceData)">{{name(row)}}</strong>
+                @for (line of catalog.craftItemTooltipLines(row.itemId, row.instanceData); track $index) {
+                  <span [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
+                }
+              </span>
+            </button>
+          }
+        </div>
+      } @else if (!done()) {
+        <p class="spoken">{{say('Nothing got stuck in your things, child. If an essence ever does, bring me the gear in your bag.')}}</p>
+      }
+
+      @if (piece(); as row) {
+        <div class="cards">
+          <article class="card" [class.selected]="keep() === 'equipment'" (click)="choose('equipment')">
+            <button type="button" class="card-title" [attr.aria-pressed]="keep() === 'equipment'" [disabled]="busy()">
+              <img [src]="catalog.itemIcon(row.itemId)" alt="">{{say('Keep the equipment')}}
+            </button>
+            <p>{{gearStays(row)}}</p>
+            <p class="loss">{{essenceGoes()}}</p>
+            @if (essences().length > 1) {
+              <div class="which" role="group" [attr.aria-label]="say('Choose the essence you will lose')">
+                @for (id of essences(); track id) {
+                  <button type="button" [class.lost]="keep() === 'equipment' && lost() === id" [attr.aria-pressed]="keep() === 'equipment' && lost() === id" [disabled]="busy()" (click)="choose('equipment', id)">
+                    <img [src]="catalog.itemIcon(id)" alt="">{{essence(id)}}
+                  </button>
+                }
+              </div>
+            }
+            <ng-container *ngTemplateOutlet="cost" />
+          </article>
+          <article class="card" [class.selected]="keep() === 'essence'" (click)="choose('essence')">
+            <button type="button" class="card-title" [attr.aria-pressed]="keep() === 'essence'" [disabled]="busy()">
+              @for (id of essences(); track id) { <img [src]="catalog.itemIcon(id)" alt=""> }
+              {{say(essences().length > 1 ? 'Keep the essences' : 'Keep the essence')}}
+            </button>
+            <p>{{essencesReturn()}}</p>
+            <p class="loss">{{gearGoes(row)}}</p>
+            <ng-container *ngTemplateOutlet="cost" />
+          </article>
+        </div>
+        @if (error()) { <p class="refusal" role="alert">{{error()}}</p> }
+        <button type="button" class="final" [disabled]="!ready()" (click)="confirm()">{{finalText(row)}}</button>
+      } @else if (error()) { <p class="refusal" role="alert">{{error()}}</p> }
+    </section>
+  </div>
+</ng-template>
+
+<ng-template #cost>
+  <p class="price" [class.short]="missingGold()">{{say('Price: {n} gold', { n: gp(price()) })}}
+    @if (missingGold()) { <small>{{say('You are {n} gold short.', { n: gp(missingGold()) })}}</small> }
+  </p>
+</ng-template>

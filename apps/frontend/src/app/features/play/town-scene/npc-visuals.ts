@@ -18,7 +18,9 @@ export type NpcCostume =
   | 'leaf-crown' | 'leaf-bundles' | 'star-hat' | 'big-nose' | 'faceless' | 'long-robe' | 'staff'
   | 'headscarf' | 'skirt' | 'no-hood' | 'pipe'
   // Santa (Christmas 2026)
-  | 'santa-hat' | 'santa-beard' | 'santa-coat';
+  | 'santa-hat' | 'santa-beard' | 'santa-coat'
+  // Dona Zefa
+  | 'shawl' | 'long-skirt' | 'herb-sprig';
 /** Pack models (props.glb nodes) and primitives built here. */
 export type NpcPropKind =
   | 'anvil' | 'hammer' | 'tongs' | 'bucket' | 'chest' | 'table' | 'counter' | 'pot' | 'cauldron'
@@ -139,6 +141,11 @@ export const NPC_VISUALS: Record<string, NpcVisualDef> = {
     figure: { kind: 'body', sex: 'male', heightCm: 180, appearance: { skin: 0, hair: 1, hairColor: 4, facialHair: 0 }, outfit: 'male-peasant', paint: { shirt: '#c41420', pants: '#b0121c' }, belly: 2, costume: ['chubby', 'santa-coat', 'santa-beard', 'santa-hat'] },
     props: [{ kind: 'toy-sack', x: -0.95, z: -0.85 }],
     dances: true,
+  },
+  // Dona Zefa, the old healer who prays over people: white hair under a headscarf, long skirt, a sprig of herbs in her hand.
+  dona_zefa: {
+    figure: { kind: 'body', sex: 'female', heightCm: 154, appearance: { skin: 3, hair: 3, hairColor: 4 }, outfit: 'female-peasant', paint: { shirt: '#efe6d2' }, costume: ['headscarf', 'shawl', 'long-skirt', 'hide-legs', 'herb-sprig'] },
+    props: [{ kind: 'stool', x: 0.95, z: -0.6 }, { kind: 'candles', x: -0.9, z: -0.7 }, { kind: 'gourds', x: 0.55, z: -1.15 }],
   },
   // The post office is just a mailbox.
   mailbox: { figure: { kind: 'none' }, props: [{ kind: 'mailbox', x: 0, z: -0.35 }] },
@@ -465,10 +472,32 @@ export function dressCostume(model: THREE.Object3D, figure: NpcFigureBody, skinC
         break;
       }
       case 'headscarf': {
-        const scarf = part(geo('scarf', () => new THREE.SphereGeometry(0.125, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5)), cloth('#8a2a4a'));
-        scarf.scale.set(1.1, 1.05, 1.2);
-        onHead(scarf, 0, 0.045, -0.05);
-        onHead(part(geo('scarf-knot', () => new THREE.SphereGeometry(0.04, 8, 6)), npcMaterial('#8a2a4a')), 0, 0, -0.18);
+        // Over the head and the ears, tied under the chin; open at the front for the face.
+        const red = npcMaterial('#b03a48', { side: THREE.DoubleSide, flatShading: false }), scarf = new THREE.Group();
+        const profile = (points: number[][]) => points.map(([r, y]) => new THREE.Vector2(r, y));
+        const cap = part(geo('scarf', () => new THREE.LatheGeometry(profile([[0.127, 0.012], [0.124, 0.045], [0.108, 0.085], [0.075, 0.112], [0.035, 0.124], [0, 0.127]]), 22)), red);
+        const fall = part(geo('scarf-fall', () => new THREE.LatheGeometry(profile([[0.092, -0.2], [0.106, -0.155], [0.12, -0.095], [0.127, -0.035], [0.127, 0.014]]), 18, Math.PI * 0.3, Math.PI * 1.4)), red);
+        const tail = part(geo('scarf-tail', () => new THREE.ConeGeometry(0.1, 0.15, 12)), red, 0, -0.22, -0.075);
+        tail.rotation.x = Math.PI - 0.25;
+        tail.scale.z = 0.35;
+        const knot = part(geo('scarf-knot', () => new THREE.SphereGeometry(0.02, 8, 6)), red, 0, -0.178, 0.09);
+        scarf.add(cap, fall, tail, knot);
+        for (const side of [-1, 1]) {
+          const strap = part(geo('scarf-strap', () => new THREE.BoxGeometry(0.1, 0.034, 0.01)), red, side * 0.045, -0.163, 0.077);
+          strap.rotation.set(0, side * 0.45, side * 0.3);
+          const end = part(geo('scarf-end', () => new THREE.ConeGeometry(0.02, 0.07, 5)), red, side * 0.018, -0.215, 0.092);
+          end.rotation.z = side * 0.3;
+          scarf.add(strap, end);
+        }
+        // White hair parted under it, down to the temples.
+        const hair = npcMaterial('#d9d6cf');
+        for (const side of [-1, 1]) {
+          const lock = part(geo('scarf-hair', () => new THREE.CapsuleGeometry(0.014, 0.07, 3, 7)), hair, side * 0.05, 0.012, 0.092);
+          lock.rotation.set(0, side * 0.5, side * 1.05);
+          scarf.add(lock);
+        }
+        scarf.scale.z = 1.14;
+        onHead(scarf, 0, 0.045, -0.055);
         break;
       }
       case 'pipe': {
@@ -576,6 +605,40 @@ export function dressCostume(model: THREE.Object3D, figure: NpcFigureBody, skinC
         // A flared skirt from the waist.
         onBone('pelvis', part(geo('skirt', () => new THREE.CylinderGeometry(0.19, 0.36, 0.42, 16, 1, true)), cloth('#5a2a6a')), 0, -0.13, 0);
         break;
+      case 'shawl': {
+        // A shawl over the shoulders.
+        const shawl = part(geo('shawl', () => new THREE.LatheGeometry([[0.3, -0.27], [0.285, -0.2], [0.26, -0.1], [0.2, -0.025], [0.09, 0.015]].map(([r, y]) => new THREE.Vector2(r, y)), 20)), npcMaterial('#d9a441', { side: THREE.DoubleSide, flatShading: false }));
+        shawl.scale.z = 0.72;
+        // Fitted on the Idle pose, which leans the shoulders back.
+        pin(model, bone('neck_01'), shawl, [0, 0.02, -0.045]);
+        break;
+      }
+      case 'long-skirt': {
+        // Down to the ankles, with a hem band and an apron cord at the waist.
+        const skirt = new THREE.Group();
+        skirt.add(part(geo('long-skirt', () => new THREE.CylinderGeometry(0.15, 0.36, 1.0, 18, 1, true)), cloth('#3f5f8a'), 0, 0.04, 0));
+        skirt.add(part(geo('long-skirt-hem', () => new THREE.CylinderGeometry(0.345, 0.365, 0.07, 18, 1, true)), cloth('#e3c56a'), 0, -0.4, 0));
+        const cord = part(geo('long-skirt-cord', () => new THREE.TorusGeometry(0.152, 0.016, 6, 18)), npcMaterial('#e3c56a'), 0, 0.53, 0);
+        cord.rotation.x = Math.PI / 2;
+        skirt.add(cord);
+        onBone('pelvis', skirt, 0, -0.4, 0.01);
+        break;
+      }
+      case 'herb-sprig': {
+        // A sprig of rue: a stem held in the fist, paired leaves up to the tip.
+        const sprig = new THREE.Group();
+        sprig.add(part(geo('sprig-stem', () => new THREE.CylinderGeometry(0.007, 0.01, 0.4, 5)), npcMaterial('#5d7a35'), 0, 0.12, 0));
+        const leaf = geo('sprig-leaf', () => new THREE.SphereGeometry(0.035, 6, 4));
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.4, up = 0.1 + i * 0.027, out = 0.055 * (1 - i / 14);
+          const l = part(leaf, npcMaterial(i % 2 ? '#5fa04a' : '#7dbb5a'), Math.sin(a) * out, up, Math.cos(a) * out);
+          l.scale.set(0.75, 1.25, 0.75);
+          sprig.add(l);
+        }
+        sprig.rotation.x = 0.55;
+        pin(model, bone('hand_r'), sprig, [0, 0, 0.03]);
+        break;
+      }
     }
   }
   return animators;

@@ -2,6 +2,7 @@ import { Controller, Get, Post, UseGuards, Request, Body, Param, NotFoundExcepti
 import { TownService } from './town.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CharacterService } from '../character/character.service';
+import { EssenceSplitDto } from './dto/essence-split.dto';
 
 @Controller('town')
 @UseGuards(JwtAuthGuard)
@@ -64,6 +65,15 @@ export class TownController {
   async respecAtOracle(@Request() req: any, @Param('npcId') npcId: string) {
     if (npcId !== 'oracle') throw new NotFoundException('Respec service not found');
     return this.townService.respecAtOracle(await this.characterId(req));
+  }
+
+  @Post('essence/split')
+  async splitEssence(@Request() req: any, @Body() body: EssenceSplitDto) {
+    const characterId = await this.characterId(req);
+    const split = await this.townService.splitEssence(characterId, body);
+    // The gold is spent by now: a failed read must not look like a refusal.
+    const snapshot = await this.townService.readSaleSnapshot(characterId).catch(() => undefined);
+    return { split, snapshot };
   }
 
   @Get('npcs/:npcId/dialogue')

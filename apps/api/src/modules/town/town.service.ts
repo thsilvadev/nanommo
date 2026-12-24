@@ -20,6 +20,9 @@ import { Queue } from 'bull';
 import { createHash, randomUUID } from 'crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { BattleService } from '../battle/battle.service';
+import { refuse } from '../equipment/essence-socket';
+import { splitEssence } from './essence-split';
+import type { EssenceSplitDto } from './dto/essence-split.dto';
 
 const GOLD_CAP = 1_000_000_000_000;
 
@@ -358,7 +361,7 @@ export class TownService {
 
   private npcPublic(npc: any) {
     const types = Array.isArray(npc.types) ? npc.types : [];
-    return { id: npc.id, name: npc.name, locales: npc.locales ?? null, location: npc.location, types, greeting: npc.greeting ?? npc.vendor?.greeting, monologue: npc.monologue, greetingLocales: npc.locales ? Object.fromEntries(Object.entries(npc.locales).map(([locale, values]: any) => [locale, values.greeting])) : null, monologueLocales: npc.locales ? Object.fromEntries(Object.entries(npc.locales).map(([locale, values]: any) => [locale, values.monologue])) : null };
+    return { id: npc.id, name: npc.name, locales: npc.locales ?? null, location: npc.location, types, greeting: npc.greeting ?? npc.vendor?.greeting, monologue: npc.monologue, greetingLocales: npc.locales ? Object.fromEntries(Object.entries(npc.locales).map(([locale, values]: any) => [locale, values.greeting])) : null, monologueLocales: npc.locales ? Object.fromEntries(Object.entries(npc.locales).map(([locale, values]: any) => [locale, values.monologue])) : null, ...(npc.essenceSplit ? { essenceSplit: npc.essenceSplit } : {}) };
   }
 
   async getTownNPCs(characterId: string) {
@@ -393,6 +396,16 @@ export class TownService {
       return { soulTokens, refundedAttributePoints: refunded };
     }));
     return { ...result, character: await this.characterService.getCharacterDtoById(characterId) };
+  }
+
+  /** Dona Zefa pulls the essences out of a bagged piece. Immediate, also in a party, as the refinement is: nobody fights from a town. */
+  async splitEssence(characterId: string, seen: EssenceSplitDto) {
+    return this.battleService.runFutureCombatMutation(characterId, () => this.characterRepo.manager.transaction(async manager => {
+      const character = await this.characterForTown(manager, characterId);
+      const zefa = this.npcCatalog().find((npc: any) => npc.types?.includes('essence_split'));
+      if (!zefa || !this.dataService.getMapById(character.currentMapId)?.npcIds?.includes(zefa.id)) refuse('ESSENCE_SPLIT_PLACE');
+      return splitEssence(manager, this.dataService, this.inventoryService, character, zefa.essenceSplit.priceByTier, seen);
+    }));
   }
 
   /**

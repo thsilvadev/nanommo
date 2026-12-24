@@ -17,7 +17,7 @@
       <app-npc-portrait #npc3d class="npc-3d" [npcId]="npc.id" [style.visibility]="npc3d.ready() ? 'visible' : 'hidden'"
         role="img" [attr.aria-label]="vendor.localized(npc, 'name', npc.name)" />
     </div>
-    <div class="vendor-title"><strong>{{vendor.localized(npc, 'name', npc.name)}}</strong><span>{{npc.types.join(' / ') | uppercase}}</span></div>
+    <div class="vendor-title"><strong>{{vendor.localized(npc, 'name', npc.name)}}</strong><span>{{(npc.types.includes('essence_split') ? vendor.t('Essences') : npc.types.join(' / ')) | uppercase}}</span></div>
 
     <section class="quest-dialogue npc-conversation" *ngIf="npcConversationText(npc)" [class.quest-interaction]="showingQuestResponse()">
       <p class="quest-text" [class.is-typing]="interactionTyping()" [class.is-complete]="!interactionTyping()"
@@ -251,6 +251,7 @@
     <ng-container *ngIf="npc.types.includes('refinement')">
       <button type="button" class="cooking-open-button refinement-open-button" *ngIf="!interactionTyping()" (click)="vendor.openRefinement()">{{vendor.t('Refine equipment')}}</button>
     </ng-container>
+    <app-essence-split *ngIf="npc.types.includes('essence_split') && !interactionTyping()" [npc]="npc" />
     <ng-container *ngIf="npc.types.includes('cooking')">
       <button type="button" class="cooking-open-button crafting-open-button" *ngIf="!interactionTyping()" (click)="vendor.openCooking()">{{vendor.t("I'd like to cook")}}</button>
     </ng-container>
