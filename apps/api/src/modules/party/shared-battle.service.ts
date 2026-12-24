@@ -116,9 +116,9 @@ export class SharedBattleService {
         const frozen=input.rewardSnapshot ?? (!input.balanceRulesVersion ? legacyRewards : null);
         const definition=frozen?.monsters?.[monster.definitionId] ?? this.data.getMonsterById(monster.definitionId);totalXp+=Number(definition.xpReward??0);
         const rewardInput={monster:definition,mapId:locked.mapId,outcome:'win' as const,items:frozen?.items??this.data.getItems(),killIndex:Number(locked.result?.roster?.find(r=>monster.id.includes(r.characterId))?.killIndex??0),seed:`${locked.seed}:${monster.id}:drops`,characterLevel:Math.max(...participants.map(a=>a.snapshot.level)),globalItemDrops:frozen?.globalItemDrops??this.data.getGlobalItemDrops()?.drops??[]};
-        const rewards=resolveRewards(rewardInput);
+        const rewards=resolveRewards(rewardInput),essences=Shared.essenceItemIds(rewardInput.items);
         let dropIndex=0;for(const drop of rewards.drops??[])for(let unit=0;unit<drop.quantity;unit++){
-          const extra = ['mat_leather','mat_wood','mat_silkthread','mat_glue'].includes(drop.itemId) || (drop.itemId==='mat_meat' && ['mon_mudflatcrocodile','mon_unicorn'].includes(definition.id));
+          const extra = ['mat_leather','mat_wood','mat_silkthread','mat_glue'].includes(drop.itemId) || (drop.itemId==='mat_meat' && ['mon_mudflatcrocodile','mon_unicorn'].includes(definition.id)) || essences.has(drop.itemId);
           const domain=extra?`${locked.seed}:${monster.id}:balance-loot:${drop.itemId}:${unit}`:`${locked.seed}:${monster.id}:loot:${dropIndex++}`;
           const recipient=new Mulberry32(domain).pick(alive);awards[recipient].drops.push({...drop,quantity:1});}
         // The bonus belongs to its wearer, not to the group: what only the bonus dropped is raffled among everyone
@@ -164,6 +164,7 @@ export class SharedBattleService {
       awards[c.id].drops=grantedDrops;
       // Said by the outbox worker, once this settlement has committed.
       const kept=grantedDrops.filter((d:any)=>d.stolen).map((d:any)=>d.itemId);
+      const essences=grantedDrops.map((d:any)=>d.itemId).filter((id:string)=>this.data.getItemById?.(id)?.type==='essence');
       if(grantedDrops.length)await this.event(ctx.manager,c.id,'inventory:obtained',{items:grantedDrops.map((d:any)=>({itemId:d.itemId,quantity:Number(d.quantity??1)})),source:'party_battle'});
       if(win&&alive.includes(c.id))for(const monster of killed)await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1));
       if (c.hpCurrent <= 0) {
@@ -182,7 +183,7 @@ export class SharedBattleService {
       }
       await ctx.manager.getRepository(Character).save(c);
       await ctx.manager.query('UPDATE shared_battle_participants SET result=$3 WHERE "battleId"=$1 AND "characterId"=$2',[locked.id,c.id,JSON.stringify({...awards[c.id],hp:c.hpCurrent,sp:c.spCurrent})]);
-      await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved',...(gotAway.length?{gotAway}:{}),...(kept.length?{stolen:kept}:{})});
+      await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved',...(gotAway.length?{gotAway}:{}),...(kept.length?{stolen:kept}:{}),...(essences.length?{essences:{name:c.name,itemIds:essences}}:{})});
       await this.event(ctx.manager,c.id,'party:updated',{refresh:true});
       await this.event(ctx.manager,c.id,'battle:resolved',{hydrate:true,entryId:locked.id,startAt:locked.startAt,endAt:fled?new Date(ctx.now):locked.endAt,tickDurationMs:500,outcome:win?'win':'loss',xpGain:awards[c.id].xp,goldGain:0,drops:awards[c.id].drops,cancelled:fled,cancellationReason:fled?'flee':undefined});
     }

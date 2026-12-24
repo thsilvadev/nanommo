@@ -220,7 +220,7 @@
     "png256": "png/256/part_brokensentinel_rare.png"
   },
   "part_wraith_common": {
-    "name": "Wraith Essence",
+    "name": "Wraith Shroud",
     "category": "monster_parts",
     "rarity": "common",
     "svg": "svg/monster_parts/part_wraith_common.svg",

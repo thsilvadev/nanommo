@@ -25,8 +25,8 @@ for (const file of files) {
 const walk = (value, out = []) => { if (Array.isArray(value)) value.forEach((v) => walk(v, out)); else if (value && typeof value === 'object') { if (typeof value.id === 'string' && value.type) out.push(value); else Object.values(value).forEach((v) => walk(v, out)); } return out; };
 const illustrations = JSON.parse(read('apps/frontend/assets/ui/items/illustrations/manifest.json')).items;
 for (const item of walk(JSON.parse(read('items.json')))) {
-  const folder = { equipment: 'equipment', monster_part: 'monster_parts', material: 'materials' }[item.type] ?? 'consumables';
-  const file = ['mat_bliss_stone', 'mat_divine_shard'].includes(item.id) ? item.id + '_alpha.png' : item.id + '.svg';
+  const folder = { equipment: 'equipment', monster_part: 'monster_parts', material: 'materials', essence: 'essences' }[item.type] ?? 'consumables';
+  const file = item.type === 'essence' || (item.usableFor ?? []).includes('equipment_refinement') ? item.id + '_alpha.png' : item.id + '.svg';
   assert.ok(exists(`/assets/ui/items/svg-noframe/${folder}/${file}`), item.id + ' has an icon');
   if (illustrations[item.id]) assert.ok(exists('/assets/ui/items/illustrations/' + illustrations[item.id]), item.id + ' illustration exists');
 }

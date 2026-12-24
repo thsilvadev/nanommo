@@ -32,7 +32,7 @@ export function craftItemTooltipLines(item: any, context: CraftTooltipContext = 
   const isSuper=category==='super_tonics';
   const isPotion=category==='potions';
   const isTonic=category==='tonics';
-  const type=item.type==='equipment'?names[item.weaponType]??names[item.slot]??t('Equipment','Equipamento'):item.type==='food'?t('Food','Alimento'):isSuper?t('Super Tonic','Super Tônico'):isPotion?t('Potion','Poção'):isTonic?t('Tonic','Tônico'):item.type==='monster_part'?t('Monster material','Material de monstro'):t('Crafting material','Material de fabricação');
+  const type=item.type==='equipment'?names[item.weaponType]??names[item.slot]??t('Equipment','Equipamento'):item.type==='food'?t('Food','Alimento'):isSuper?t('Super Tonic','Super Tônico'):isPotion?t('Potion','Poção'):isTonic?t('Tonic','Tônico'):item.type==='monster_part'?t('Monster material','Material de monstro'):item.type==='essence'?t('Essence','Essência'):t('Crafting material','Material de fabricação');
   add('Type','Tipo',type);
   const description=e.type==='food_buff'?t('A prepared food that restores HP and SP over time while it is being digested.','Um alimento preparado que regenera HP e SP ao longo da digestão.'):context.description??item.description;
   if(typeof description==='string'&&description)rows.push({label:'',value:description});

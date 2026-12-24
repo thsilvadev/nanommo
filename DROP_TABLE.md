@@ -67,4 +67,4 @@
 | 31 | Viper Fang | Monsterpart | 10.00% | 3,040 | Venom Viper |
 | 32 | Wisp Spark | Monsterpart | 10.00% | 4,265 | Arcane Wisp |
 | 33 | Wolf Fang | Monsterpart | 10.00% | 1,570 | Dire Wolf Alpha |
-| 34 | Wraith Essence | Monsterpart | 10.00% | 4,020 | Wailing Wraith |
+| 34 | Wraith Shroud | Monsterpart | 10.00% | 4,020 | Wailing Wraith |

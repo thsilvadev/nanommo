@@ -38,6 +38,7 @@ import {
 } from '@nanommo/shared';
 import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, slowedMoveSpeed, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
+import { ChatService } from '../chat/chat.service';
 import { rollBattleFlee, rollPreCombatDodge } from './raid';
 import { EncounterClockService } from './encounter-clock.service';
 import { partyBattleDetail, partyHistoryEntry, type PartyBattleRow } from './party-battle-history';
@@ -143,6 +144,7 @@ export class BattleService {
     private readonly notifications: NotificationsService,
     private readonly moduleRef: ModuleRef,
     @Optional() private readonly encounterClocks?: EncounterClockService,
+    @Optional() private readonly chat?: ChatService,
   ) {}
 
   partyCoordinator(): PartyService | null {
@@ -926,7 +928,7 @@ export class BattleService {
       this.dataService.getStatusEffects().map((status: any) => [status.id, status]),
     );
     const itemCatalog = this.dataService.getItems() ?? {};
-    const itemDefinitions = Object.fromEntries([...(itemCatalog.consumables ?? []), ...(itemCatalog.equipment ?? []), ...(itemCatalog.monsterParts ?? []), ...(itemCatalog.materials ?? [])].map((item: any) => [item.id, item]));
+    const itemDefinitions = Object.fromEntries([...(itemCatalog.consumables ?? []), ...(itemCatalog.equipment ?? []), ...(itemCatalog.monsterParts ?? []), ...(itemCatalog.materials ?? []), ...(itemCatalog.essences ?? [])].map((item: any) => [item.id, item]));
 
     // SPEC §11.2: seed = mulberry32Seed(`${characterId}:${mapId}:${epoch}`)
     const encounterSeed = mulberry32Seed(`${characterId}:${mapId}:${counter.epoch}`);
@@ -1596,7 +1598,10 @@ export class BattleService {
       return false;
     }
 
-    if ('dropNotificationState' in result && result.dropNotificationState) await this.publishDropNotices(result.character.id, result.dropNotificationState);
+    if ('dropNotificationState' in result && result.dropNotificationState) {
+      await this.publishDropNotices(result.character.id, result.dropNotificationState);
+      await this.announceSoloEssences(result.character, battleId, result.dropNotificationState.granted);
+    }
 
     await this.publishCommittedBattleJournal(
       result.character.id,
@@ -1749,7 +1754,7 @@ export class BattleService {
         battle.seedUsed,
         {
           inventory: { ...start.inventory },
-          itemDefinitions: Object.fromEntries([...(this.dataService.getItems()?.consumables ?? []), ...(this.dataService.getItems()?.equipment ?? []), ...(this.dataService.getItems()?.monsterParts ?? []), ...(this.dataService.getItems()?.materials ?? [])].map((item: any) => [item.id, item])),
+          itemDefinitions: Object.fromEntries([...(this.dataService.getItems()?.consumables ?? []), ...(this.dataService.getItems()?.equipment ?? []), ...(this.dataService.getItems()?.monsterParts ?? []), ...(this.dataService.getItems()?.materials ?? []), ...(this.dataService.getItems()?.essences ?? [])].map((item: any) => [item.id, item])),
           monsterSkillDefs: Object.fromEntries(this.dataService.getMonsterSkills().map((skill: any) => [skill.id, skill])),
           statusEffectDefs: Object.fromEntries(this.dataService.getStatusEffects().map((status: any) => [status.id, status])),
           regenTickOffset: Number(start.regenTickOffset ?? 0),
@@ -1939,7 +1944,7 @@ export class BattleService {
         body: { 'pt-BR': 'Seu inventário acabou de ficar cheio.', 'en-US': 'Your inventory just became full.' },
       });
       for (const itemId of state.discardedRareDrops) {
-        const name = itemId === 'mat_bliss_stone' ? 'Bliss Stone' : 'Divine Shard';
+        const name = String(this.dataService.getItemById(itemId)?.name ?? itemId);
         await this.notifications.publish(characterId, {
           kind: 'rare_drop_discarded', target: 'inventory',
           title: { 'pt-BR': 'Item descartado!', 'en-US': 'Item discarded!' },
@@ -1961,7 +1966,7 @@ export class BattleService {
         const quantity = Number(drop.quantity ?? 1);
         if (!(await this.inventoryService.canFitInventoryDrop(character.id, drop.itemId, quantity, manager))) {
           this.logger.warn(`Discarded battle drop character=${character.id} battle=${battle.id} item=${drop.itemId} quantity=${quantity}: Inventory capacity insufficient`);
-          if (drop.itemId === 'mat_bliss_stone' || drop.itemId === 'mat_divine_shard') result.discardedRareDrops.push(drop.itemId);
+          if (drop.itemId === 'mat_bliss_stone' || drop.itemId === 'mat_divine_shard' || this.isEssence(drop.itemId)) result.discardedRareDrops.push(drop.itemId);
           continue;
         }
         await this.inventoryService.addItem(character.id, drop.itemId, quantity, 'inventory', drop.instanceData, manager);
@@ -2001,6 +2006,21 @@ export class BattleService {
   /** System feed line of an item the Character stole and kept, once per key. */
   async announceSteal(characterId: string, itemId: string, key: string): Promise<void> {
     await this.idleJournal.youStole(characterId, String(this.dataService.getItemById(itemId)?.name ?? itemId), key);
+  }
+
+  private isEssence(itemId: string): boolean {
+    return this.dataService.getItemById?.(itemId)?.type === 'essence';
+  }
+
+  /** World chat line of an essence that reached the bag of a Character, once per key. */
+  async announceEssenceFind(name: string, itemId: string, key: string): Promise<void> {
+    await this.chat?.announceEssenceFind(name, itemId, key);
+  }
+
+  /** After the settlement has committed; a failed line never holds back the battle. */
+  private async announceSoloEssences(character: Pick<Character, 'id' | 'name'>, battleId: string, granted: Array<{ itemId: string }>): Promise<void> {
+    for (const [index, { itemId }] of granted.filter((drop) => this.isEssence(drop.itemId)).entries()) await this.announceEssenceFind(character.name, itemId, `${battleId}:${character.id}:${index}`)
+      .catch((error) => this.logger.warn(`Essence announcement failed for ${character.id}: ${error instanceof Error ? error.message : String(error)}`));
   }
 
   /** System feed line of a raid, once per key. */

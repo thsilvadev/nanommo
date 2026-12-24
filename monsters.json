@@ -67,6 +67,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_slime",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -162,6 +166,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_fieldbat",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -250,6 +258,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_mutantbee",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -349,6 +361,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_thornsprout",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -441,6 +457,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_mudcrawler",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -533,6 +553,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_direwolf",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -636,6 +660,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_gravelhorn",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -728,6 +756,10 @@
         {
           "itemId": "mat_meat",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_mudflatcrocodile",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -816,6 +848,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_sandscorpion",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -969,6 +1005,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_ridgebreaker",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1101,6 +1141,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_saltfangcrab",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1237,6 +1281,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_needlebackstalker",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1372,6 +1420,10 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_giantspider",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1638,6 +1690,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_venomviper",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1770,6 +1826,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_bandit",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1932,6 +1992,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_giantmosquito",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2064,6 +2128,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_rootboundbrute",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2221,6 +2289,10 @@
         {
           "itemId": "mat_meat",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_unicorn",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2372,6 +2444,10 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_kwaiouaranger",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2527,6 +2603,10 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_giantmantis",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2667,6 +2747,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_flamingtreant",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2810,6 +2894,10 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_moonleafarcanist",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3101,6 +3189,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_arcanewisp",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3269,6 +3361,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_sacredforestguardian",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3419,6 +3515,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_aramaianwarden",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3569,6 +3669,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_ruinsguardian",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3719,6 +3823,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_boneknight",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3874,6 +3982,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_brokensentinel",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -4162,6 +4274,10 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_wraith",
+          "chance": 0.0005
         }
       ],
       "gambit": [

@@ -1320,6 +1320,104 @@
       "element": "neutral"
     }
   ],
+  "essenceSkills": [
+    {
+      "id": "essence_sting",
+      "name": "Sting",
+      "kind": "active",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_enraged_strike",
+      "name": "Enraged Strike",
+      "kind": "active",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_ground_slam",
+      "name": "Ground Slam",
+      "kind": "active",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_moonhush",
+      "name": "Moonhush",
+      "kind": "active",
+      "maxRank": 5
+    },
+    {
+      "id": "essence_magic_reflection",
+      "name": "Magic Reflection",
+      "kind": "active",
+      "maxRank": 5
+    },
+    {
+      "id": "essence_regenerate",
+      "name": "Regenerate",
+      "kind": "active",
+      "maxRank": 5
+    },
+    {
+      "id": "essence_pickpocket",
+      "name": "Pickpocket",
+      "kind": "active",
+      "maxRank": 5
+    },
+    {
+      "id": "essence_lifesteal",
+      "name": "Lifesteal",
+      "kind": "passive",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_channel",
+      "name": "Channel",
+      "kind": "passive",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_flaming_pound",
+      "name": "Flaming Pound",
+      "kind": "passive",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_opening_spear",
+      "name": "Opening Spear",
+      "kind": "passive",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_greater_poison",
+      "name": "Greater Poison",
+      "kind": "passive",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_physical_reflection",
+      "name": "Physical Reflection",
+      "kind": "passive",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_spines",
+      "name": "Spines",
+      "kind": "passive",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_rage",
+      "name": "Rage",
+      "kind": "passive",
+      "maxRank": 3
+    },
+    {
+      "id": "essence_silk_snare",
+      "name": "Silk Snare",
+      "kind": "passive",
+      "maxRank": 3
+    }
+  ],
   "legacySkills": [
     {
       "id": "stored_essence",

@@ -128,3 +128,28 @@ describe('Elemental affinity tooltips and replacement comparisons',()=>{
     ]));
   });
 });
+
+describe('Essences in the catalogue',()=>{
+  const essence={id:'essence_slime',name:'Slime Essence',type:'essence',rarity:'epic',stackable:true,maxStack:20,sellPriceToVendor:1000,marketBasePrice:2500,
+    essence:{monsterId:'mon_slime',slot:'head',damageTaken:{magic:0.92,melee:1.05}},description:'The essence of a Slime.',
+    locales:{'en-US':{name:'Slime Essence',description:'The essence of a Slime.'},'pt-BR':{name:'Slime Essence',description:'A essência de Slime.'}}};
+  let catalog:CatalogService,locale:LocaleService;
+  beforeEach(()=>{
+    locale=new LocaleService();locale.setLocale('en-US');catalog=new CatalogService(locale);
+    catalog.items.set([essence,{id:'mat_bliss_stone',name:'Bliss Stone',type:'material',usableFor:['equipment_refinement']},{id:'mat_glue',name:'Glue',type:'material'},{id:'gone',name:'Gone',type:'consumable'}] as any);
+  });
+  afterEach(()=>locale.setLocale('en-US'));
+  it('has a looping icon by its type, like the refinement gems, and a still framed one',()=>{
+    expect(catalog.itemIcon('essence_slime')).toBe('/assets/ui/items/svg-noframe/essences/essence_slime_alpha.png');
+    expect(catalog.itemIcon('essence_slime',true)).toBe('/assets/ui/items/svg/essences/essence_slime.svg');
+    expect(catalog.itemIcon('mat_bliss_stone')).toBe('/assets/ui/items/svg-noframe/materials/mat_bliss_stone_alpha.png');
+    expect(catalog.itemIcon('mat_bliss_stone',true)).toBe('/assets/ui/items/svg/materials/mat_bliss_stone.svg');
+    expect(catalog.itemIcon('mat_glue')).toBe('/assets/ui/items/svg-noframe/materials/mat_glue.svg');
+    expect(catalog.itemIcon('gone')).toBe('/assets/ui/items/svg-noframe/consumables/gone.svg');
+  });
+  it('shows its type and description, and no raw catalogue field',()=>{
+    expect(catalog.itemTooltipLines('essence_slime').map((line:any)=>[line.label,line.value])).toEqual([['Type','Essence'],['','The essence of a Slime.']]);
+    locale.setLocale('pt-BR');
+    expect(catalog.itemTooltipLines('essence_slime').map((line:any)=>line.value)).toEqual(['Essência','A essência de Slime.']);
+  });
+});

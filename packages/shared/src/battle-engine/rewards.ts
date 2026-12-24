@@ -1,4 +1,5 @@
 import { Mulberry32, rngForIndex } from './prng';
+import { essenceItemIds } from '../essences';
 
 /**
  * SPEC §11.5 Drop rates (confirmed, apply per kill - multiple can trigger)
@@ -39,6 +40,7 @@ export interface ItemsCatalog {
   equipment?: any[];
   monsterParts?: any[];
   materials?: any[];
+  essences?: any[];
 }
 
 /**
@@ -254,12 +256,15 @@ export function resolveRewards(params: {
   if (outcome !== 'win') {
     return { xpGain: 0, goldGain: 0, drops: [] };
   }
+  const own = resolveDrops(monster, mapId, items, killIndex, seed, dropWindow), essences = essenceItemIds(items);
   return {
     xpGain: resolveXpGain(monster, outcome, characterLevel ?? Number(monster?.level ?? 1)),
     goldGain: 0,
     drops: [
-      ...resolveDrops(monster, mapId, items, killIndex, seed, dropWindow),
+      ...own.filter((drop) => !essences.has(drop.itemId)),
       ...resolveGlobalItemDrops(monster, globalItemDrops ?? [], killIndex, seed, dropWindow),
+      // Last, so that finding an essence moves no other drop (a party raffles each drop by its place in this list).
+      ...own.filter((drop) => essences.has(drop.itemId)),
     ],
   };
 }

@@ -2,6 +2,8 @@ import { unmetEquipmentRequirement, ELEMENTS, elementalResistances, isNpcInSeaso
 
 export const ELEMENT_NAMES:Record<string,string>={neutral:'Neutral',earth:'Earth',water:'Water',fire:'Fire',wind:'Wind',holy:'Holy',shadow:'Shadow'};
 import { craftItemTooltipLines, requirementLines } from './craft-item-tooltip';
+/** Essences and the refinement gems have a looping picture (`<id>_alpha.png`) in the frameless set. */
+const isAnimatedItem=(item:any):boolean=>item?.type==='essence'||(item?.usableFor??[]).includes('equipment_refinement');
 
 import { Injectable, signal } from '@angular/core';
 import { GambitCatalog, ItemDefinition, MonsterDefinition, WeaponCurve } from './game.models';
@@ -32,7 +34,7 @@ export class CatalogService {
    getAlchemyRecipes: () => this.npcPriceRecipes()[1],
    getBlacksmithRecipes: () => this.npcPriceRecipes()[2],
  };
- async load():Promise<void>{if(this.loadPromise)return this.loadPromise;const pending=(async()=>{const get=async<T>(p:string)=>fetch('/data/'+p).then(r=>{if(!r.ok)throw new Error('Unable to load catalogue '+p);return r.json() as Promise<T>});const [i,m,mp,g,w,s,se,npcs,vendor,...recipes]=await Promise.all([get<any>('items.json'),get<any>('monsters.json'),get<any>('maps.json'),get<GambitCatalog>('gambit_catalog.json'),get<WeaponCurve[]>('weapon_xp_curve.json'),get<any>('skill_trees.json'),get<any>('status_effects.json'),get<any>('npc_catalog.json'),get<any>('npc_vendor.json'),get<any>('cooking_recipes.json'),get<any>('alchemy_recipes.json'),get<any>('blacksmith_recipes.json')]);this.npcPriceRecipes.set(recipes);this.items.set([...(i.consumables??[]),...(i.equipment??[]),...(i.monsterParts??[]),...(i.materials??[])]);this.monsters.set(m.monsters??[]);this.maps.set(mp.maps??[]);this.gambits.set(g);this.weaponCurve.set(w);this.skills.set([...Object.values(s.trees??{}).flat(),...(s.monsterSkills??[]).map((skill:any)=>({...skill,category:'monster'}))]);this.statusEffects.set(se.statusEffects??[]);this.npcCatalog.set(npcs.npcs??[]);this.npcVendor.set(vendor??null);})();this.loadPromise=pending.catch(error=>{this.loadPromise=null;throw error});return this.loadPromise;}
+ async load():Promise<void>{if(this.loadPromise)return this.loadPromise;const pending=(async()=>{const get=async<T>(p:string)=>fetch('/data/'+p).then(r=>{if(!r.ok)throw new Error('Unable to load catalogue '+p);return r.json() as Promise<T>});const [i,m,mp,g,w,s,se,npcs,vendor,...recipes]=await Promise.all([get<any>('items.json'),get<any>('monsters.json'),get<any>('maps.json'),get<GambitCatalog>('gambit_catalog.json'),get<WeaponCurve[]>('weapon_xp_curve.json'),get<any>('skill_trees.json'),get<any>('status_effects.json'),get<any>('npc_catalog.json'),get<any>('npc_vendor.json'),get<any>('cooking_recipes.json'),get<any>('alchemy_recipes.json'),get<any>('blacksmith_recipes.json')]);this.npcPriceRecipes.set(recipes);this.items.set([...(i.consumables??[]),...(i.equipment??[]),...(i.monsterParts??[]),...(i.materials??[]),...(i.essences??[])]);this.monsters.set(m.monsters??[]);this.maps.set(mp.maps??[]);this.gambits.set(g);this.weaponCurve.set(w);this.skills.set([...Object.values(s.trees??{}).flat(),...(s.monsterSkills??[]).map((skill:any)=>({...skill,category:'monster'}))]);this.statusEffects.set(se.statusEffects??[]);this.npcCatalog.set(npcs.npcs??[]);this.npcVendor.set(vendor??null);})();this.loadPromise=pending.catch(error=>{this.loadPromise=null;throw error});return this.loadPromise;}
  setEquippedEquipment(rows:any[]){this.equippedEquipment.set(rows??[]);}
  /** The player's own character, for marking the requirements it does not meet yet. */
  private wearer:()=>{level:number;str:number}|null|undefined=()=>null;
@@ -48,7 +50,7 @@ export class CatalogService {
  itemName(id:string,instanceData?:any){const item:any=this.item(id);if(!item)return id;const name=this.locale.localized(item,'name',item.name)||id;const level=Math.max(0,Math.min(12,Math.floor(Number(instanceData?.refinementLevel??0))));return level?name+' +'+level:name;}
  itemTypeLabel(idOrType:string){
   const item:any=this.item(idOrType);const type=String(item?.type??idOrType??'');
-  const labels:Record<string,string>={equipment:'Equipment',monster_part:'Monster Part',material:'Material',consumable:'Consumable',food:'Consumable'};
+  const labels:Record<string,string>={equipment:'Equipment',monster_part:'Monster Part',material:'Material',essence:'Essence',consumable:'Consumable',food:'Consumable'};
   return this.locale.t(labels[type]??'Item');
  }
  craftItemName(id:string,instanceData?:any){return this.item(id)?this.itemName(id,instanceData):this.locale.t('Item');}
@@ -98,7 +100,7 @@ export class CatalogService {
    if(ownWorn&&equippedSlot&&wearer&&unmetEquipmentRequirement(d,wearer))lines.push({label:'',value:this.locale.t('If you take this off, you can\'t wear it again yet.'),warning:true});
    return [category,...(descriptionLine?[descriptionLine]:[]),...requirements,...lines];
   }
-  const hidden=d.type==='consumable'||d.type==='food'?new Set(['vendorSells','stackable','maxStack','sellPriceToVendor','alchemyCategory','levelReq']):d.type==='monster_part'||d.type==='material'?new Set(['usableFor','sellPriceToVendor','stackable','maxStack','droppedBy']):new Set<string>();
+  const hidden=d.type==='consumable'||d.type==='food'?new Set(['vendorSells','stackable','maxStack','sellPriceToVendor','alchemyCategory','levelReq']):d.type==='monster_part'||d.type==='material'?new Set(['usableFor','sellPriceToVendor','stackable','maxStack','droppedBy']):d.type==='essence'?new Set(['essence','rarity','sellPriceToVendor','marketBasePrice','stackable','maxStack']):new Set<string>();
   const keys=Object.keys(d);const stop=Math.max(0,keys.indexOf('tier'));const visible=stop>0?keys.slice(0,stop):keys;
   const details=visible.filter(k=>!['id','name','type','description','locales'].includes(k)&&!hidden.has(k)&&d[k]!==undefined&&d[k]!==null&&d[k]!=='').map(k=>({label:k==='effect'?this.locale.t('Effect'):k.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase()),value:k==='effect'?this.formatItemEffect(d[k]):typeof d[k]==='object'?JSON.stringify(d[k]):String(d[k])}));
   return [category,...(descriptionLine?[descriptionLine]:[]),...requirements,...details];
@@ -224,5 +226,5 @@ export class CatalogService {
    return npc?{...npc,id:npc.id,name:this.locale.localized(npc,'name',npc.name),location:npc.location,types:Array.isArray(npc.types)?npc.types:[],greeting:this.locale.localized(npc,'greeting',npc.greeting??npc.vendor?.greeting),monologue:this.locale.localized(npc,'monologue',npc.monologue)}:null;
   }).filter((npc):npc is NonNullable<typeof npc>=>npc!==null);
  }
- itemIcon(id:string,framed=false){const item=this.item(id);const folder=item?.type==='equipment'?'equipment':item?.type==='monster_part'?'monster_parts':item?.type==='material'?'materials':'consumables';const variant=framed?'svg':'svg-noframe';const animatedMaterial=!framed&&(id==='mat_bliss_stone'||id==='mat_divine_shard');const filename=animatedMaterial?`${id}_alpha.png`:`${id}.svg`;return `/assets/ui/items/${variant}/${folder}/${filename}`;} mapList(){return this.maps()} monster(id:string){return this.monsters().find(x=>x.id===id);}
+ itemIcon(id:string,framed=false){const item=this.item(id);const folder=item?.type==='equipment'?'equipment':item?.type==='monster_part'?'monster_parts':item?.type==='material'?'materials':item?.type==='essence'?'essences':'consumables';const variant=framed?'svg':'svg-noframe';const animated=!framed&&isAnimatedItem(item);const filename=animated?`${id}_alpha.png`:`${id}.svg`;return `/assets/ui/items/${variant}/${folder}/${filename}`;} mapList(){return this.maps()} monster(id:string){return this.monsters().find(x=>x.id===id);}
 }

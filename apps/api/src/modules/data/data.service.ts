@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { SmashingSpreeConfig, validateSmashingSpreeConfig } from '../town-event/smashing-spree.types';
 import * as fs from 'fs';
 import * as path from 'path';
-import { validateAppearanceCatalog, validateTownScenes } from '@nanommo/shared';
+import { validateAppearanceCatalog, validateEssences, validateTownScenes } from '@nanommo/shared';
 import type { AppearanceCatalog, StatusEffectDefinition, TownSceneDef } from '@nanommo/shared';
 
 const hasLocalizedText = (value: any): boolean =>
@@ -104,6 +104,8 @@ export class DataService implements OnModuleInit {
         }
       }
     }
+    const essenceErrors = validateEssences(this.items, monsters, this.skillTrees);
+    if (essenceErrors.length) throw new Error('Invalid essences: ' + essenceErrors.join('; '));
     const materials = this.items?.materials;
     if (!Array.isArray(materials)) throw new Error('items.json must define a materials array');
     const materialIds = new Set<string>();
@@ -159,7 +161,7 @@ export class DataService implements OnModuleInit {
     const recipeRows = Array.isArray(this.cookingRecipes?.recipes) ? this.cookingRecipes.recipes : null;
     if (!recipeRows || recipeRows.length !== 7) throw new Error('cooking_recipes.json must define exactly seven recipes');
     const recipeIds = new Set<string>();
-    const itemIds = new Set([...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || [])].map((item: any) => item.id));
+    const itemIds = new Set([...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || []), ...(this.items.essences || [])].map((item: any) => item.id));
     const orderedRecipes = [...recipeRows].sort((a: any, b: any) => Number(a.order) - Number(b.order));
     for (const recipe of recipeRows) {
       if (!recipe?.id || recipeIds.has(recipe.id) || !Number.isInteger(Number(recipe.requiredLevel)) || Number(recipe.requiredLevel) < 1 || !Number.isInteger(Number(recipe.xpReward)) || Number(recipe.xpReward) < 1 || !Number.isInteger(Number(recipe.order))) throw new Error(`Invalid or duplicate Cooking recipe ${recipe?.id}`);
@@ -177,7 +179,7 @@ export class DataService implements OnModuleInit {
     const uncle = npcRows.filter((npc: any) => npc.id === 'uncle_phillip');
     if (uncle.length !== 1 || uncle[0].name !== 'Uncle Phillip' || uncle[0].location !== 'town' || JSON.stringify(uncle[0].types) !== '["cooking"]' || uncle[0].greeting !== 'Hmmm… delicious… this might go well with tha - Oy! Young traveler! I know you have a great taste for food. You wanna use my kitchen? Fell free to, oy!') throw new Error('npc_catalog.json must define Uncle Phillip with the canonical greeting and cooking-only capability');
     const questIds = new Set<string>();
-    const validItemRows = [...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || [])];
+    const validItemRows = [...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || []), ...(this.items.essences || [])];
     const validItemIds = new Set(validItemRows.map((x: any) => String(x.id)));
     for (const item of validItemRows) {
       if (item.dropChanceBonus !== undefined && (item.type !== 'equipment' || !(Number(item.dropChanceBonus?.multiplier) > 1) || !isIsoInstant(item.dropChanceBonus?.until))) throw new Error(`Item ${item.id} has an invalid dropChanceBonus`);
@@ -466,6 +468,7 @@ export class DataService implements OnModuleInit {
       ...(this.items.equipment || []),
       ...(this.items.monsterParts || []),
       ...(this.items.materials || []),
+      ...(this.items.essences || []),
     ];
     return allItems.find((item: any) => item.id === itemId);
   }

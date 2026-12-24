@@ -26,3 +26,4 @@ export * from './npc-price-policy';
 export * from './pix-donations';
 export * from './admin';
 export * from './seasonal';
+export * from './essences';

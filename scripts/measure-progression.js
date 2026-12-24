@@ -14,7 +14,7 @@ const byId = (rows) => Object.fromEntries(rows.map((row) => [row.id, row]));
 const monsters = byId(json('monsters.json').monsters);
 const maps = byId(json('maps.json').maps);
 const catalogue = json('items.json');
-const items = byId([...catalogue.consumables, ...catalogue.materials, ...catalogue.monsterParts, ...catalogue.equipment]);
+const items = byId([...catalogue.consumables, ...catalogue.materials, ...catalogue.monsterParts, ...catalogue.equipment, ...catalogue.essences]);
 const trees = json('skill_trees.json');
 const skills = byId(Object.values(trees.trees).flat());
 const monsterSkillDefs = byId(trees.monsterSkills);

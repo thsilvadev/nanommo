@@ -49,7 +49,7 @@ Complete catalogue: 148 items. Names, IDs, and descriptions are sourced from ite
 | Mirage Pelt | part_mirageStalker_rare | A mirage stalker pelt that seems to distort the air around its fibers. |
 | Sentinel Rune | part_brokensentinel_common | A rune fragment recovered from an ancient sentinel. |
 | Intact Rune Core | part_brokensentinel_rare | An intact rune core that still holds a sentinel’s old enchantment. |
-| Wraith Essence | part_wraith_common | A wisp of condensed spectral essence, cold to the touch. |
+| Wraith Shroud | part_wraith_common | A torn strip of a wraith's shroud, cold to the touch. |
 | Soulbound Chain | part_wraith_rare | A soulbound chain link that hums with trapped spiritual energy. |
 | Wisp Spark | part_arcanewisp_common | A small spark of arcane light left behind by a wandering wisp. |
 | Condensed Mana Shard | part_arcanewisp_rare | A condensed mana shard with unusually stable magical energy. |
