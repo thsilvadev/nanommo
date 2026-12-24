@@ -34,13 +34,13 @@
                                     </select><select *ngSwitchCase="'itemRef'"
                                         [ngModel]="paramValue(cond,spec.name)"
                                         (ngModelChange)="setParam(cond,spec.name,$event)">
-                                        <option value="">Select item...</option>
+                                        <option value="">{{locale.t('Select item...')}}</option>
                                         <option *ngFor="let item of itemOptionsForLine(line)" [value]="item.id">{{item.name}}
                                         </option>
                                     </select><select *ngSwitchCase="'skillRef'"
                                         [ngModel]="paramValue(cond,spec.name)"
                                         (ngModelChange)="setParam(cond,spec.name,$event)">
-                                        <option value="">Select skill...</option>
+                                        <option value="">{{locale.t('Select skill...')}}</option>
                                         <option *ngFor="let skill of skillOptions(line)" [value]="skill.id">{{skill.name}}
                                         </option>
                                     </select><input *ngSwitchDefault [type]="spec.type==='number'?'number':'text'" [attr.min]="inputMin(spec)" [attr.placeholder]="spec.name==='stacks'?'1':null" [attr.max]="inputMax(spec,cond)"
@@ -65,13 +65,13 @@
                                     </select><select *ngSwitchCase="'itemRef'"
                                         [ngModel]="paramValue(line.action,spec.name)"
                                         (ngModelChange)="setParam(line.action,spec.name,$event);selectDiscoveredOption('item',$event)">
-                                        <option value="">Select item...</option>
+                                        <option value="">{{locale.t('Select item...')}}</option>
                                         <option *ngFor="let item of itemOptionsForLine(line)" [value]="item.id">{{item.name}}{{!notifications.hasAcknowledged(itemDiscoveryKey(item.id)) ? ' •' : ''}}
                                         </option>
                                     </select><select *ngSwitchCase="'skillRef'" class="skill-rank-selector"
                                         [value]="skillChoiceValue(line)"
                                         (change)="selectSkillChoice(line,$any($event.target).value)">
-                                        <option value="">Select skill...</option>
+                                        <option value="">{{locale.t('Select skill...')}}</option>
                                         <option *ngFor="let choice of skillChoicesForLine(line); trackBy:skillChoiceKey" [value]="choice.key" [selected]="choice.key === skillChoiceValue(line)">{{choice.label}}{{!notifications.hasAcknowledged(skillDiscoveryKey(choice.skillId)) ? ' •' : ''}}</option>
                                     </select><input *ngSwitchDefault [type]="spec.type==='number'?'number':'text'" [attr.min]="spec.min??null"
                                         [ngModel]="paramValue(line.action,spec.name)"

@@ -71,6 +71,16 @@ describe('GambitEditorComponent — two conditions per line', () => {
     expect(el.querySelector('.add-condition')!.textContent!.trim()).toBe('+ E');
   });
 
+  it('speaks Portuguese in the action menu, the skill list and the item list', async () => {
+    const texts = (el: Element | null) => Array.from(el!.querySelectorAll('option')).map(o => o.textContent!.trim());
+    const { fixture, editor, el, line: l } = await mount(line([hp('foe')], { id: 'use_skill', params: { skillId: 'blizzard', skillRank: 3 } }), 'pt-BR');
+    expect(texts(el.querySelector('.action-block select'))).toEqual(['Atacar o alvo atual', 'Usar habilidade...', 'Usar item no inimigo...', 'Usar item em mim...']);
+    expect(texts(el.querySelector('.skill-rank-selector'))).toEqual(['Escolha a habilidade...', 'Blizzard nv. 1', 'Light nv. 1', 'Blizzard nv. 3 (indisponível)']);
+    editor.changeAction(l, 'use_item:self'); fixture.detectChanges();
+    expect(texts(el.querySelector('.action-block .param-row select'))[0]).toBe('Escolha o item...');
+    expect(editor.actionChoicesForLine(line([hp('ally')])).map(a => a.label)).toContain('Usar item no aliado...');
+  });
+
   it('keeps both conditions when it prepares the page to be saved', async () => {
     const { editor, line: l } = await mount(line([{ id: 'foe_has_status', params: { status: 'freeze', stacks: 3 } }, hp('foe')]));
     editor.normalizeLegacyLines();
