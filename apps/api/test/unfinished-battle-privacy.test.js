@@ -32,11 +32,17 @@ function assertPlayable(entries, rows, exit) {
   for (const entry of entries) {
     const row = wire(rows.find((candidate) => candidate.id === entry.id));
     for (const key of ['id', 'characterId', 'sequenceIndex', 'tickDurationMs', 'mapId', 'monsterId', 'startAt', 'endAt', 'outcome', 'hpAfter', 'spAfter', 'resolved']) assert.deepEqual(entry[key], row[key], `${exit}: ${key}`);
-    for (const key of ['events', 'v2Events', 'outcome', 'durationTicks', 'searchStartAt', 'searchEndAt']) assert.deepEqual(entry.log[key], row.log[key], `${exit}: log.${key}`);
-    const { header } = entry.log, stored = row.log.header;
-    for (const key of ['characterSnapshot', 'monsterSnapshot', 'raidMonsterId', 'raidSnapshot', 'tickDurationMs']) assert.deepEqual(header[key], stored[key], `${exit}: header.${key}`);
-    assert.deepEqual(header.v2Input.definitions, stored.v2Input.definitions);
-    assert.deepEqual(header.v2Input.actors, stored.v2Input.actors.map(({ inventory, ...actor }) => actor), `${exit}: actors`);
+    // Nothing but the named fields goes out: a new one stays private until it is added here and in queue-entry-privacy.ts.
+    const only = (sent, whole, fields, where) => {
+      assert.deepEqual(Object.keys(sent).filter((key) => !fields.includes(key)), [], `${exit}: ${where} has a field nobody listed`);
+      for (const key of fields) assert.deepEqual(sent[key], whole[key], `${exit}: ${where}.${key}`);
+    };
+    const { header: { v2Input: { actors, ...input }, ...header }, ...log } = entry.log, stored = row.log.header;
+    only(log, row.log, ['events', 'v2Events', 'outcome', 'durationTicks', 'searchStartAt'], 'log');
+    only(header, stored, ['characterSnapshot', 'monsterSnapshot', 'raidMonsterId', 'raidSnapshot', 'tickDurationMs'], 'header');
+    only(input, stored.v2Input, ['definitions', 'tickDurationMs'], 'v2Input');
+    assert.equal(actors.length, stored.v2Input.actors.length);
+    actors.forEach((actor, index) => only(actor, stored.v2Input.actors[index], ['id', 'name', 'kind', 'team', 'position', 'snapshot', 'definitionId', 'principalActorId', 'encounterRole'], 'actor'));
   }
 }
 

@@ -16,6 +16,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { applyQueuedEssenceSocket, validateQueuedEssenceSocket } from '../equipment/essence-socket';
 import { QuestService } from '../quests/quest.service';
 import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
+import { secretSeed } from '../../config/reward-draw';
 import type { PartyContext } from './party.service';
 import { loadArenaLooks } from './party-arena';
 import { dietAfterSharedBattle } from './party-diet';
@@ -67,7 +68,7 @@ export class SharedBattleService {
       }
       if(!fight){await this.advanceCounters(ctx,roster);await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);return false;}
     }
-    const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,foesFleeAtTick:Shared.ENDLESS_FIGHT_TICKS,seed:clock.seed,tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions};
+    const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,foesFleeAtTick:Shared.ENDLESS_FIGHT_TICKS,seed:secretSeed('fight',clock.seed),rewardSeed:secretSeed('reward',clock.seed),tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions};
     // Formation is resolved by the pure engine, not by database order.
     const result=Shared.simulateBattleV2(input);
     if(!result.ended)throw new Error('Battle simulation exceeded execution limit; refusing terminal result');
@@ -110,24 +111,26 @@ export class SharedBattleService {
       const main=a.encounterRole==='raid'?input.actors.find((m:any)=>m.kind==='monster'&&m.encounterRole!=='raid'&&m.principalActorId===a.principalActorId):null;
       return main&&main.name===a.name?{name:Shared.raiderName(a.name,main.name)}:a.definitionId;
     });
+    // Battles stored before the secret pay from the seed they were given.
+    const rewardSeed:string=input.rewardSeed??locked.seed;
     const awards:Record<string,{xp:number;drops:any[]}> = Object.fromEntries(participants.map(a=>[a.id,{xp:0,drops:[]}]));
     if(win){
       let totalXp=0;
       for(const monster of killed){
         const frozen=input.rewardSnapshot ?? (!input.balanceRulesVersion ? legacyRewards : null);
         const definition=frozen?.monsters?.[monster.definitionId] ?? this.data.getMonsterById(monster.definitionId);totalXp+=Number(definition.xpReward??0);
-        const rewardInput={monster:definition,mapId:locked.mapId,outcome:'win' as const,items:frozen?.items??this.data.getItems(),killIndex:Number(locked.result?.roster?.find(r=>monster.id.includes(r.characterId))?.killIndex??0),seed:`${locked.seed}:${monster.id}:drops`,characterLevel:Math.max(...participants.map(a=>a.snapshot.level)),globalItemDrops:frozen?.globalItemDrops??this.data.getGlobalItemDrops()?.drops??[]};
+        const rewardInput={monster:definition,mapId:locked.mapId,outcome:'win' as const,items:frozen?.items??this.data.getItems(),killIndex:Number(locked.result?.roster?.find(r=>monster.id.includes(r.characterId))?.killIndex??0),seed:`${rewardSeed}:${monster.id}:drops`,characterLevel:Math.max(...participants.map(a=>a.snapshot.level)),globalItemDrops:frozen?.globalItemDrops??this.data.getGlobalItemDrops()?.drops??[]};
         const rewards=resolveRewards(rewardInput),essences=Shared.essenceItemIds(rewardInput.items);
         let dropIndex=0;for(const drop of rewards.drops??[])for(let unit=0;unit<drop.quantity;unit++){
           const extra = ['mat_leather','mat_wood','mat_silkthread','mat_glue'].includes(drop.itemId) || (drop.itemId==='mat_meat' && ['mon_mudflatcrocodile','mon_unicorn'].includes(definition.id)) || essences.has(drop.itemId);
-          const domain=extra?`${locked.seed}:${monster.id}:balance-loot:${drop.itemId}:${unit}`:`${locked.seed}:${monster.id}:loot:${dropIndex++}`;
+          const domain=extra?`${rewardSeed}:${monster.id}:balance-loot:${drop.itemId}:${unit}`:`${rewardSeed}:${monster.id}:loot:${dropIndex++}`;
           const recipient=new Mulberry32(domain).pick(alive);awards[recipient].drops.push({...drop,quantity:1});}
         // The bonus belongs to its wearer, not to the group: what only the bonus dropped is raffled among everyone
         // as usual and lands only when a wearer wins it. A wearer gets twice their own share; nobody gets less.
         const best=Math.max(1,...alive.map(id=>Number(input.dropMultipliers?.[id]??1)));
         if(best>1)resolveRewards({...rewardInput,dropWindow:{from:1,to:best}}).drops.forEach((drop,index)=>{
           for(let unit=0;unit<drop.quantity;unit++){
-            const recipient=new Mulberry32(`${locked.seed}:${monster.id}:bonus-loot:${drop.itemId}:${index}:${unit}`).pick(alive);
+            const recipient=new Mulberry32(`${rewardSeed}:${monster.id}:bonus-loot:${drop.itemId}:${index}:${unit}`).pick(alive);
             if(Number(input.dropMultipliers?.[recipient]??1)>=best)awards[recipient].drops.push({...drop,quantity:1});
           }
         });
@@ -167,7 +170,7 @@ export class SharedBattleService {
       const kept=grantedDrops.filter((d:any)=>d.stolen).map((d:any)=>d.itemId);
       const essences=grantedDrops.map((d:any)=>d.itemId).filter((id:string)=>this.data.getItemById?.(id)?.type==='essence');
       if(grantedDrops.length)await this.event(ctx.manager,c.id,'inventory:obtained',{items:grantedDrops.map((d:any)=>({itemId:d.itemId,quantity:Number(d.quantity??1)})),source:'party_battle'});
-      if(win&&alive.includes(c.id))for(const monster of killed)await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1));
+      if(win&&alive.includes(c.id))for(const monster of killed)await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1),input.rewardSeed?`${input.rewardSeed}:${monster.id}`:undefined);
       if (c.hpCurrent <= 0) {
         const xpLoss = Shared.deathXpLoss(this.data.getXpToNextLevel(c.level), Number(c.xp));
         const respawnTownId = c.savedTownMapId ?? TOWN_MAP_ID;

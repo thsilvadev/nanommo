@@ -10,6 +10,7 @@ import { DataService } from '../data/data.service';
 import { BattleService } from '../battle/battle.service';
 import { MapPresenceService } from '../presence/map-presence.service';
 import { TownRosterService } from '../presence/town-roster.service';
+import { secretSeed } from '../../config/reward-draw';
 import { TOWN_MAP_ID, movementEquipment, findCardinalRoute, findSavedTownWaypointIndex, isInstantTownExitEdge, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, deterministicIntInclusive, calculateGatheringDurationSeconds, gatheringLevelForXp, rollRaidMonsterId, Mulberry32 } from '@nanommo/shared';
 import { essenceDefinitions } from '../equipment/worn-essences';
 import { rollPreCombatDodge } from '../battle/raid';
@@ -974,7 +975,7 @@ export class MapService {
         // the same transaction without changing the ordinary Gathering selection/output.
         await this.questService.applyGatheringBonuses(manager, character, String(character.currentMapId), cycleIndex);
         if (Array.isArray(map.gatheringPool) && map.gatheringPool.length) {
-          const roll = deterministicIntInclusive(`${character.id}:${character.currentMapId}:${cycleIndex}:material`, 1, 100);
+          const roll = deterministicIntInclusive(secretSeed('gathering', `${character.id}:${character.currentMapId}:${cycleIndex}:material`), 1, 100);
           let total = 0; let selected: any = null;
           for (const entry of map.gatheringPool) { total += Number(entry.weight); if (roll <= total) { selected = entry; break; } }
           if (selected && await this.inventoryService.canFitInventoryDrop(characterId, String(selected.itemId), 1, manager)) {

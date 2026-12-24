@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { assertRewardDrawSecret } from './config/reward-draw';
 import { installMinuteLogFiles } from './logging/minute-log-files';
 import { installRecentLogBuffer } from './logging/recent-log-buffer';
 
@@ -11,6 +12,8 @@ async function bootstrap() {
   installRecentLogBuffer();
 
   const app = await NestFactory.create(AppModule);
+  // After the modules: ConfigModule is what loads .env.
+  assertRewardDrawSecret(process.env, (text) => new Logger('Bootstrap').warn(text));
 
   // Trust only the first proxy (Caddy) - enables Express to read X-Forwarded-For header for rate limiting
   const expressApp = app.getHttpAdapter().getInstance();

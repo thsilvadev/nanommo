@@ -51,6 +51,7 @@ import { IdleJournalService } from '../chat/chat-history.service';
 import { GatewayService, BattleResolvedPayload, CharacterLeveledUpPayload, CharacterDiedPayload, ObtainedSource } from '../gateway/gateway.service';
 import { MapPresenceService } from '../presence/map-presence.service';
 import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
+import { secretSeed } from '../../config/reward-draw';
 import { getBattleRuntimeConfig } from '../../config/battle-runtime.config';
 import { QuestService } from '../quests/quest.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -1082,6 +1083,8 @@ export class BattleService {
         snapshot.sp = chainSp;
       }
       const seed = reservation?.seed ?? `${characterId}:${mapId}:${monsterId}:${sequenceIndex}:${counter.epoch}:${killIndex}`;
+      // `seed` names the fight and can be guessed; what is drawn comes from these.
+      const rewardSeed = secretSeed('reward', seed);
 
       // Freeze the entry combat style into this immutable battle snapshot. Bow basic
       // attacks and any enabled, available ranged Foe skill/item make the player ranged.
@@ -1115,7 +1118,7 @@ export class BattleService {
       // Potions above the character's level stay out of the battle. The queued row keeps this map, so a later
       // level-up changes only battles generated after it.
       const startingInventory = usableInventory(workingInventory, itemDefinitions, Number(snapshot.level));
-      const simulation = simulateBattleV2Solo(snapshot, monster, gambitPage, seed, {
+      const simulation = simulateBattleV2Solo(snapshot, monster, gambitPage, secretSeed('fight', seed), {
         inventory: { ...startingInventory },
         itemDefinitions,
         monsterSkillDefs,
@@ -1151,21 +1154,21 @@ export class BattleService {
       //      drops from monsters.json chances (SPEC §11.5) - only on a win.
       // A monster that got away pays nothing and counts as no kill; the encounter itself still happened.
       const escaped: string[] = simulation.log?.header?.escaped ?? [];
-      const rewardFor = (defeated: any, rewardSeed: string, side: 'monster' | 'raid') => resolveRewards({
+      const rewardFor = (defeated: any, drawSeed: string, side: 'monster' | 'raid') => resolveRewards({
         monster: defeated,
         mapId,
         outcome: escaped.includes(side) ? 'loss' : simulation.outcome,
         items: this.dataService.getItems(),
         killIndex,
-        seed: rewardSeed,
+        seed: drawSeed,
         characterLevel: Number(snapshot?.level ?? 1),
         globalItemDrops: this.dataService.getGlobalItemDrops()?.drops ?? [],
         dropWindow: { from: 0, to: equippedDropMultiplier(worldEquipmentRows.map((row: any) => row.definition), battleEndTime) },
       });
-      const rewards = rewardFor(monster, seed, 'monster');
+      const rewards = rewardFor(monster, rewardSeed, 'monster');
       if (raidMonster) {
         // Both monsters of a raid pay; the encounter sequence below still advances once, for the main one.
-        const raidRewards = rewardFor(raidMonster, `${seed}:raid`, 'raid');
+        const raidRewards = rewardFor(raidMonster, `${rewardSeed}:raid`, 'raid');
         rewards.xpGain += raidRewards.xpGain;
         rewards.goldGain += raidRewards.goldGain;
         rewards.drops = [...rewards.drops, ...raidRewards.drops];
@@ -1193,9 +1196,10 @@ export class BattleService {
         startAt: new Date(nextStartTime),
         endAt: new Date(nextStartTime.getTime() + battleDurationMs),
         outcome: simulation.outcome,
-        log: { ...simulation.log, header: { ...(simulation.log?.header ?? {}), tickDurationMs: BATTLE_TICK_DURATION_MS }, mapId, searchStartAt: searchStartTime.toISOString(), searchEndAt: nextStartTime.toISOString(), finalCharacterStatusEffects: JSON.parse(JSON.stringify(chainStatusEffects)), finalCharacterCooldowns: JSON.parse(JSON.stringify(chainCooldownExpiries)) },
+        log: { ...simulation.log, header: { ...(simulation.log?.header ?? {}), seedUsed: seed, tickDurationMs: BATTLE_TICK_DURATION_MS }, mapId, searchStartAt: searchStartTime.toISOString(), searchEndAt: nextStartTime.toISOString(), finalCharacterStatusEffects: JSON.parse(JSON.stringify(chainStatusEffects)), finalCharacterCooldowns: JSON.parse(JSON.stringify(chainCooldownExpiries)) },
         itemsConsumed: simulation.itemsConsumed,
         startingSnapshot: {
+          rewardSeed,
           snapshot: JSON.parse(JSON.stringify(snapshot)),
           gambitPage: JSON.parse(JSON.stringify(gambitPage ?? null)),
           inventory: startingInventory,
@@ -1508,10 +1512,12 @@ export class BattleService {
       const worn = (battle.startingSnapshot as any)?.worldEquipment ?? [];
       const dropMultiplier = equippedDropMultiplier(worn.map((row: any) => row.definition), battle.endAt.getTime());
       const escaped: string[] = battle.log?.header?.escaped ?? [];
-      if (!escaped.includes('monster')) await this.questService.recordBattleVictory(manager, character, battle, false, dropMultiplier);
+      // Frozen with the fight; rows queued before it existed go on with the battle's id.
+      const questSeed: string = (battle.startingSnapshot as any)?.rewardSeed ?? battle.id;
+      if (!escaped.includes('monster')) await this.questService.recordBattleVictory(manager, character, battle, false, dropMultiplier, questSeed);
       const raidMonsterId = battle.log?.header?.raidMonsterId;
       if (raidMonsterId && !escaped.includes('raid')) {
-        await this.questService.recordBattleVictory(manager, character, { id: `${battle.id}:raid`, monsterId: String(raidMonsterId), mapId: battle.mapId, endAt: battle.endAt }, false, dropMultiplier);
+        await this.questService.recordBattleVictory(manager, character, { id: `${battle.id}:raid`, monsterId: String(raidMonsterId), mapId: battle.mapId, endAt: battle.endAt }, false, dropMultiplier, `${questSeed}:raid`);
       }
       const killCounter = await this.incrementKillCounter(character.id, battle.mapId, battle.monsterId, manager, !escaped.includes('monster'));
       const previousMapId = character.currentMapId;
