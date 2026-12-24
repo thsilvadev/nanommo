@@ -1,3 +1,16 @@
+### Maestria 20, Dagger e Staff: fechamento — 2026-12-24
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-maestria-dagger-staff-design.md`; plano `docs/superpowers/plans/2026-12-23-maestria-dagger-staff.md`. **Nada foi enviado (sem push, merge nem deploy) e nenhuma migration rodou.** A curva nova de maestria não pode ir ao ar antes da migration do plano 6.
+
+- **Maestria até 20**, árvores novas de Dagger e Staff, duas condições por linha de Gambit, `foe_casting` (vê também o monstro que prepara a fuga).
+- **Venom Blade:** 1 Deadly Poison dura 5 minutos e atravessa lutas; 30% por golpe (decisão do usuário). Medido: +3% de XP/h no 45 e +4% no 50; duelo contra a mesma build sem os pontos, 56% (45) e 65% (torneio); contra adversário com Antídoto, 49% e 45%.
+- **Luta sem fim:** no grind, solo ou grupo, aos 15 minutos os monstros vivos fogem. Ninguém vai para a cidade, quem fugiu não paga nada e o ladrão vivo fica com o que roubou. Antes, a luta rodava 100.000 ticks e dava erro. Lutas já gravadas não mudam.
+- **Sorteio com segredo do servidor:** drops, roubo, itens de quest e materiais da coleta saem de uma semente que só o servidor calcula (chave derivada do `JWT_SECRET`, sem variável nova). Salvar o Gambit mantém o mesmo sorteio. Em produção a API não sobe sem `JWT_SECRET`. O log de lutas futuras agora só leva campos listados.
+
+**Validação:** todos os testes de `apps/api/test` e os `scripts/validate-*`, um a um: nenhuma falha fora da baseline da fila e 4 da lista curadas. `tsc` dos specs, build de produção e carga dos catálogos passaram. Jogado numa cópia isolada, com banco descartável: cada skill nova numa luta real, ícones e contadores, Venom Blade em 300 s entre lutas, luta de 15 minutos até o fim e luta em grupo.
+
+**Visto e deixado para o plano 7:** o bloco de gelo do Frost Heart quase some na névoa da Kwaiouá Forest.
+
 ### Monstros com comportamento, equipamento com requisito e rota nova — 2026-12-23
 
 Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-monstros-rota-equipamento-design.md`; plano `docs/superpowers/plans/2026-12-23-monstros-rota-equipamento.md`. **Nada foi enviado (sem push, merge nem deploy), não existe migration nova e nenhuma rodou.**

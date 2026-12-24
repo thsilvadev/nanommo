@@ -1,6 +1,6 @@
 # Maestria 20, Dagger, Staff e duas condições Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Mastery goes to 20 on a curve players can live, Dagger and Staff get full 30-point trees, and a Gambit line can hold two conditions.
 
@@ -193,10 +193,10 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 
 ### Task 9: Measure, document, look
 
-- [ ] **Step 1: Staff.** Hunt solo with the final code and compare with the prototype: ice in Caetê 3 at 37 about 23k XP/h and 5 deaths/h, fire about 14k and 12; two Brutes at 45 in 15–20 s with Blizzard. Off by more than 25%: find why before touching numbers.
-- [ ] **Step 2: Dagger.** Assassin and thief at 24, 37 and 45 against today's Dagger: XP/h between 85% and 125%. Shadow Step rank 5 plus potions must not win a fight at 10 levels above that rank 0 loses in every seed. Steal adds at most 10% gold/h. Adjust SP or cooldown only, and tell the user what changed.
-- [ ] **Step 3: Pace.** `node scripts/measure-progression.js` extended to mastery 20: mastery 10 between character levels 20 and 34 for every weapon; median time to level 50 within 5% of before this plan.
-- [ ] **Step 4: Run every test and validator named here again**, plus the frontend production build. No new failure against the setup list.
-- [ ] **Step 5: Play it** with `pnpm dev:local`: both trees, a two-condition line, each new skill once, a Blizzard held to its last blast with a potion line above waiting for it.
-- [ ] **Step 6: Docs.** `STATUS.md`, `SPEC.md` (mastery curve and cap, trees, conditions), `ARCHITECTURE.md` (ground cells, channel, status flags), `VISUAL_EFFECTS.md` (persistent ground pieces).
-- [ ] **Step 7: Commit** `docs: mastery 20, Dagger and Staff`
+- [x] **Step 1: Staff.** Hunt solo with the final code and compare with the prototype: ice in Caetê 3 at 37 about 23k XP/h and 5 deaths/h, fire about 14k and 12; two Brutes at 45 in 15–20 s with Blizzard. Off by more than 25%: find why before touching numbers.
+- [x] **Step 2: Dagger.** Assassin and thief at 24, 37 and 45 against today's Dagger: XP/h between 85% and 125%. Shadow Step rank 5 plus potions must not win a fight at 10 levels above that rank 0 loses in every seed. Steal adds at most 10% gold/h. Adjust SP or cooldown only, and tell the user what changed.
+- [x] **Step 3: Pace.** `node scripts/measure-progression.js` extended to mastery 20: mastery 10 between character levels 20 and 34 for every weapon; median time to level 50 within 5% of before this plan.
+- [x] **Step 4: Run every test and validator named here again**, plus the frontend production build. No new failure against the setup list.
+- [x] **Step 5: Play it** with `pnpm dev:local`: both trees, a two-condition line, each new skill once, a Blizzard held to its last blast with a potion line above waiting for it.
+- [x] **Step 6: Docs.** `STATUS.md`, `SPEC.md` (mastery curve and cap, trees, conditions), `ARCHITECTURE.md` (ground cells, channel, status flags), `VISUAL_EFFECTS.md` (persistent ground pieces).
+- [x] **Step 7: Commit** `docs: mastery 20, Dagger and Staff`

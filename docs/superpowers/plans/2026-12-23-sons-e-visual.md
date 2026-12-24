@@ -76,6 +76,7 @@
 
 - [ ] **Step 1: Contact sheet.** One image per weapon and one for statuses, monsters and essences, made by the bench, all at arena distance over a light and a dark region.
 - [ ] **Step 2: Judge** against `VISUAL_EFFECTS.md`: colour says element, size says strength, pixels stay hard, nothing covers HP bars or numbers. Blizzard, Execute and Life Blow must look the most expensive. Root, Freeze, Stun and Frost Heart must be told apart at a glance.
+  - Already found (2026-12-24): in the fog of Kwaiouá Forest, at casting distance, the ice block of Frost Heart almost vanishes with the mage inside.
 - [ ] **Step 3: Fix** each finding and rerun the sheet. Five players and five foes with effects running keep 95% of the frame rate they have without them.
 - [ ] **Step 4: Show the user** the sheets before and after, and the running bench.
 - [ ] **Step 5: Commit** `feat(vfx): one look for the new skills`
