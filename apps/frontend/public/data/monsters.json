@@ -2562,7 +2562,7 @@
       "evasion": 108,
       "critChance": 4.8,
       "atkSpeedTicks": 16,
-      "element": "earth",
+      "element": "fire",
       "favoredAgainstArchetype": "balanced",
       "favoredAgainstArchetypeLabel": "All-rounder",
       "damageTakenMultiplier": {
