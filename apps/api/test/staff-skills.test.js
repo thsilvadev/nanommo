@@ -296,10 +296,11 @@ test('two mages: pushed by one wall into the other it burns in both, once each p
   assert.ok(Object.values(perTick).every((n) => n === 1), JSON.stringify(perTick));
   assert.equal(result.termination, 'limit');
   assert.deepEqual(replayBattleV2(input(actors, { maxTicks: 40 }), 12).events, result.events.filter((e) => e.tick <= 12), 'a replay stops with the same events');
-  // Both walls on the same cells: whoever touches them first pushes it out of the other's.
+  // Both walls on the same cells: a touch is a touch of both, once each.
   const same = fight([mage(5, 4, casts(4), always('fire_wall')), mage(4, 4, casts(4), always('fire_wall'), 'd'), monster(5, 9, walks(100), attacks)], { maxTicks: 22 });
-  const ticks = burns(same, 'm').map((e) => e.tick);
-  assert.equal(new Set(ticks).size, ticks.length, 'one burn per touch');
+  const touches = {}; for (const e of burns(same, 'm')) (touches[e.tick] ??= []).push(e.actorId);
+  assert.ok(Object.keys(touches).length > 0);
+  for (const [tick, by] of Object.entries(touches)) assert.deepEqual(by.sort(), ['c', 'd'], `tick ${tick}`);
 });
 
 test('a push from another skill can throw a foe into the wall', () => {
@@ -310,6 +311,41 @@ test('a push from another skill can throw a foe into the wall', () => {
   assert.deepEqual(moves(pushed, 'push', 'm').map((e) => e.payload.to), [cell(5, 5)]);
   assert.equal(burns(pushed, 'm').length, 1);
   assert.deepEqual(moves(pushed, 'knockback', 'm').map((e) => e.payload.to), [cell(5, 3)]);
+});
+
+test('a push from another skill stops at the first wall in its way, which the foe then meets', () => {
+  const shot = at(violentShot, 1, { baseCastTicks: 1 });
+  // From column 2 towards 9, with nobody in the way; the arrow leaves once the wall is up.
+  const shove = (team) => fight([{ ...mage(4, 6, casts(4), always('fire_wall')), team }, mage(5, 0, own(shot), page([{ id: 'foe_has_status', params: { status: 'slow' } }, use('violent_shot')]), 'archer'),
+    monster(5, 2, { statusEffects: [running('slow')] })], { maxTicks: 3 });
+  const pushed = shove('a');
+  assert.deepEqual(of(pushed, 'ground_start')[0].payload.cells.filter((c) => c.row === 5), [cell(5, 5)]);
+  assert.deepEqual(moves(pushed, 'push', 'm').map((e) => e.payload.to), [cell(5, 5)]);
+  assert.equal(burns(pushed, 'm').length, 1);
+  assert.deepEqual(moves(pushed, 'knockback', 'm').map((e) => e.payload.to), [cell(5, 3)]);
+  // Its own side's wall does not stop it.
+  assert.deepEqual(moves(shove('b'), 'push', 'm').map((e) => e.payload.to), [cell(5, 9)]);
+});
+
+test('a storm over a wall: the foe walking in takes both, on its feet and thrown back', () => {
+  const storm = own(at(staff.blizzard, 4, now));
+  const result = fight([mage(5, 4, casts(4), always('fire_wall')), mage(0, 4, storm, always('blizzard'), 'd'), monster(5, 6, walks(100), attacks)], { maxTicks: 14 });
+  const areas = of(result, 'ground_start').map((e) => new Set(e.payload.cells.map((c) => `${c.row}:${c.column}`)));
+  assert.ok(areas.length === 2 && [...areas[0]].some((c) => areas[1].has(c)), 'they share cells');
+  assert.ok(burns(result, 'm').length > 0 && moves(result, 'knockback', 'm').length > 0);
+  assert.ok(of(result, 'splash', 'd').length > 0 && applied(result, 'blizzard').length > 0);
+});
+
+test('whoever is revived on an enemy wall meets it', () => {
+  const tea = { tea: { id: 'tea', type: 'consumable', effect: { type: 'revive_ally', hpPercent: 50, spPercent: 0 } } };
+  // The fallen lies at (5, 5), where the wall goes up; its friend revives it from far away.
+  const healer = { ...rival(0, 9, {}, page([{ id: 'ally_has_status', params: { status: 'ko' } }, { id: 'use_item', params: { itemId: 'tea', target: 'ally' } }]), 'healer'), inventory: { tea: 1 } };
+  const result = simulateBattleV2({ ...input([mage(5, 6, casts(4), always('fire_wall')), rival(5, 5, { hp: 0, maxHp: 1000 }, NONE, 'fallen'), healer, monster(5, 2, {}, NONE, 'bait')], { maxTicks: 6 }), definitions: { ...input([]).definitions, items: tea } });
+  const back = of(result, 'revive')[0], fire = of(result, 'ground_start')[0];
+  assert.ok(back && fire && back.tick >= fire.tick && back.tick <= 6, 'revived while the wall stands');
+  assert.deepEqual(burns(result, 'fallen').map((e) => e.tick), [back.tick]);
+  assert.equal(of(result, 'use_item')[0].payload.healAmount, 500, 'the item healed what it heals');
+  assert.equal(moves(result, 'knockback', 'fallen').length, 1);
 });
 
 test('the caster falls: the wall burns out its time; it can win the fight', () => {

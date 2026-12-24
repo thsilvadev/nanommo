@@ -190,15 +190,21 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     for(const unit of units)for(const status of unit.statusEffects??[])if(status.fromGround===true)
       status.expiresAtTick=Math.max(tick+1,...grounds.filter(g=>g.status===statusId(status)&&foesOn(g).includes(unit)).map(g=>g.expiresAtTick));
   };
-  /** What bars this cell to the unit. */
-  const barrierAt=(unit:BattleActorState,cell:GridPosition)=>grounds.find(g=>g.onEnter&&g.team!==unit.team&&g.keys.has(gridKey(cell)));
+  /** What bars this cell to the unit: two walls may share it, and touching one there is touching both. */
+  const barriersAt=(unit:BattleActorState,cell:GridPosition)=>grounds.filter(g=>g.onEnter&&g.team!==unit.team&&g.keys.has(gridKey(cell)));
   /** `stepped`: the way it was walking, still outside the area. Absent: it is inside. */
   const meetGround=(ground:Ground,unit:BattleActorState,stepped?:GridPosition)=>{
     if(unit.hp<=0||ground.metAtTick.get(unit.id)===tick)return;
     ground.metAtTick.set(unit.id,tick);ground.onEnter!(unit,stepped);
   };
-  /** After someone was put on another cell by anything but its own steps. */
-  const landed=(unit:BattleActorState)=>{const ground=barrierAt(unit,unit.position);if(ground)meetGround(ground,unit);};
+  /** After someone was put on another cell by anything but its own steps, or stood up again on one. */
+  const landed=(unit:BattleActorState)=>{for(const ground of barriersAt(unit,unit.position))meetGround(ground,unit);};
+  /** One cell on, for a unit being thrown; false when it goes no further. */
+  const thrownTo=(unit:BattleActorState,next:GridPosition):boolean=>{
+    // Thrown from one wall to another and back: the one it already met this tick is as good as an edge.
+    const barriers=barriersAt(unit,next);if(barriers.some(g=>g.metAtTick.get(unit.id)===tick))return false;
+    unit.position=next;return !barriers.length;
+  };
   /** Back up to `cells`, stopping at units, edges and the next barrier (which it then meets). */
   const knockBack=(source:BattleActorState,unit:BattleActorState,way:GridPosition,cells:number,skillId:string)=>{
     if(unit.hp<=0||isUntouchableByPush(unit,definitions))return;
@@ -206,9 +212,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     for(let i=0;i<cells;i++) {
       const next={row:unit.position.row+way.row,column:unit.position.column+way.column};
       if(!validGridPosition(next)||occupied.has(gridKey(next)))break;
-      // Thrown from one wall to another and back: the one it already met this tick is as good as an edge.
-      const barrier=barrierAt(unit,next);if(barrier?.metAtTick.get(unit.id)===tick)break;
-      unit.position=next;if(barrier)break;
+      if(!thrownTo(unit,next))break;
     }
     if(gridKey(from)===gridKey(unit.position))return;
     record(source,[unit],'move',{type:'move',from,to:{...unit.position},reason:'knockback',sourceSkillId:skillId});
@@ -239,6 +243,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     self.castLockTicks=2;
     record(self,[target],'use_item',{type:'action',itemId,...(Number(cooldowns[cooldownKey])>0?{cooldown:{key:cooldownKey,durationTicks:cooldowns[cooldownKey]}}:{}),healAmount:target.hp-hpBefore,spGain:target.sp-spBefore});
+    // After the item said what it healed.
+    if(hpBefore<=0&&target.hp>0)landed(target);
   }
   /** What a poison carries: its hits, their rhythm and, for a fixed damage, the hit still owed on the expiry tick. */
   const poisonPayload=(source:BattleActorState,e:{damagePerTick?:number;damageIntervalTicks?:number}):Record<string,number|string|boolean>=>{
@@ -371,7 +377,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       dealt=damage(self,target,melts?raw*Number(e.consumeMultiplier??1):raw,damageType,`skill:${skillId}:${target.id}`,true,def.element);
       if(melts){target.statusEffects=target.statusEffects!.filter(s=>!spent.includes(s));statusEnded(target,spent[0]);}
       applySkillStatus(self,target,skillId,e,rank);
-      // Push along the target's row to the furthest reachable column, never through another unit.
+      // Push along the target's row to the furthest reachable column, never through another unit nor past a barrier (met at the end).
       if(type==='physical_push'&&target.hp>0&&!isUntouchableByPush(target,definitions)) {
         const from={...target.position};
         // New row-end pushes break equal-column ties towards the nearest horizontal edge.
@@ -379,7 +385,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
           ? (target.position.column<BATTLE_GRID_SIZE/2?-1:1)
           : target.position.column>=self.position.column?1:-1;
         const occupied=new Set(blocked(target).map(gridKey));
-        while(e.pushToRowEnd===true||gridDistance(self.position,target.position)-1<Number(e.targetDistance??6)) {const next={row:target.position.row,column:target.position.column+direction};if(!validGridPosition(next)||occupied.has(gridKey(next)))break;target.position=next;}
+        while(e.pushToRowEnd===true||gridDistance(self.position,target.position)-1<Number(e.targetDistance??6)) {const next={row:target.position.row,column:target.position.column+direction};if(!validGridPosition(next)||occupied.has(gridKey(next))||!thrownTo(target,next))break;}
         if(gridKey(from)!==gridKey(target.position)){record(self,[target],'move',{type:'move',from,to:{...target.position},reason:'push'});interruptCast(target,'displaced');if(e.targetDebuffOnSuccessfulPush)applyStatus(self,target,String(e.targetDebuffOnSuccessfulPush),Number(e.targetDebuffDurationTicks??12),{sourceSkillId:skillId,moveSpeedMultiplier:Number(e.targetMoveSpeedMultiplier??0.2)});}
       }
     }
@@ -479,9 +485,11 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   /** A step into a barrier ends against it: the step is spent, and it does what it does. */
   const barred=(self:BattleActorState,next:GridPosition):boolean=>{
-    const ground=barrierAt(self,next);if(!ground)return false;
-    if(ground.metAtTick.get(self.id)===tick){self.movementGauge=Math.min(self.movementGauge,200);return true;}
-    self.movementGauge-=200;meetGround(ground,self,{row:next.row-self.position.row,column:next.column-self.position.column});return true;
+    const barriers=barriersAt(self,next);if(!barriers.length)return false;
+    const fresh=barriers.filter(g=>g.metAtTick.get(self.id)!==tick);
+    if(!fresh.length){self.movementGauge=Math.min(self.movementGauge,200);return true;}
+    const stepped={row:next.row-self.position.row,column:next.column-self.position.column};
+    self.movementGauge-=200;for(const ground of fresh)meetGround(ground,self,stepped);return true;
   };
   const approach=(self:BattleActorState,target:BattleActorState,range:number)=>{
     self.movementIntent=true;self.movementIntentRange=range;
