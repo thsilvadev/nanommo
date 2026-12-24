@@ -1,8 +1,8 @@
 /**
  * Icons of the monster essences: the monster's face (its own 3D model) inside a coloured drop.
  *   npm run essences [-- <monster> ...]
- * Writes, per essence, the looping `svg-noframe/essences/<id>_alpha.png` (APNG) and the still, framed
- * `svg/essences/<id>.svg`, plus `contact-essences.png` for review (gitignored). Framing and colours: essences/config.mjs.
+ * Writes, per essence, the looping `svg-noframe/essences/<id>_alpha.png` (APNG), the still `<id>.svg` shown
+ * until that one has downloaded, and the still framed `svg/essences/<id>.svg`, plus `contact-essences.png` for review (gitignored). Framing and colours: essences/config.mjs.
  */
 import fs from 'node:fs'; import path from 'node:path';
 import sharp from 'sharp';
@@ -31,6 +31,9 @@ async function fitLoop(id, strip) {
   throw new Error(`${id} does not fit in ${MAX_BYTES} bytes`);
 }
 
+/** The first moment of the loop, same size and place, so that the switch to the loop does not show. */
+const plain = (name, webp) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}" role="img" aria-label="${name}"><title>${name}</title><image width="${SIZE}" height="${SIZE}" href="data:image/webp;base64,${webp.toString('base64')}"/></svg>\n`;
+
 fs.mkdirSync(outAnimated, { recursive: true });
 fs.mkdirSync(outStill, { recursive: true });
 const { page, close } = await openPage();
@@ -45,7 +48,9 @@ try {
     const apng = await fitLoop(id, strip);
     fs.writeFileSync(path.join(outAnimated, `${id}_alpha.png`), apng);
     const still = sharp(Buffer.from(art.still, 'base64'), { raw: { width: SIZE, height: SIZE, channels: 4 } });
-    fs.writeFileSync(path.join(outStill, `${id}.svg`), framed(id, names[id] ?? id, await still.clone().webp({ quality: 88 }).toBuffer()));
+    const webp = await still.clone().webp({ quality: 88 }).toBuffer(), name = names[id] ?? id;
+    fs.writeFileSync(path.join(outAnimated, `${id}.svg`), plain(name, webp));
+    fs.writeFileSync(path.join(outStill, `${id}.svg`), framed(id, name, webp));
     cells.push(await still.png().toBuffer());
     total += apng.length;
     console.log(id, `${(apng.length / 1024).toFixed(1)} KB`);

@@ -128,11 +128,11 @@ test('every granted level is below the highest level of its skill', () => {
   for (const item of essences) if (item.essence.skill) assert.ok(item.essence.skill.level >= 1 && item.essence.skill.level < max[item.essence.skill.id], item.id);
 });
 
-test('icons: a looping picture of at most 80 KB and a still one', () => {
+test('icons: a looping picture of at most 80 KB, a still one that stands in for it and a framed one', () => {
   for (const item of essences) {
     const animated = fs.readFileSync(path.join(root, `apps/frontend/assets/ui/items/svg-noframe/essences/${item.id}_alpha.png`));
     assert.ok(animated.includes('acTL') && animated.length <= 80 * 1024, `${item.id}: ${animated.length} bytes`);
-    assert.ok(fs.readFileSync(path.join(root, `apps/frontend/assets/ui/items/svg/essences/${item.id}.svg`), 'utf8').includes(`<title>${item.name}</title>`), item.id);
+    for (const set of ['svg', 'svg-noframe']) assert.ok(fs.readFileSync(path.join(root, `apps/frontend/assets/ui/items/${set}/essences/${item.id}.svg`), 'utf8').includes(`<title>${item.name}</title>`), `${set} ${item.id}`);
   }
 });
 
@@ -256,6 +256,29 @@ test('solo: said once, only for what reached the bag', async () => {
   await service.announceSoloEssences({ id: 'c', name: 'Hero' }, 'battle', granted);
   const source = fs.readFileSync(path.join(root, 'apps/api/src/modules/battle/battle.service.ts'), 'utf8');
   assert.match(source, /publishDropNotices\(result\.character\.id[^\n]*\n[^\n]*announceSoloEssences\(result\.character, battleId, result\.dropNotificationState\.granted\)/, 'right after the committed settlement');
+});
+
+test('a full bag: the lost essence is notified by name, in both languages, and nobody announces it', async () => {
+  const settle = async (canFit) => {
+    const service = Object.create(BattleService.prototype), notices = [], said = [], added = [];
+    Object.assign(service, {
+      dataService: { getItemById: (id) => byId[id] }, logger: { warn() {}, log() {}, debug() {} }, chat: { announceEssenceFind: async (...args) => said.push(args) },
+      inventoryService: { canFitInventoryDrop: async () => canFit, addItem: async (_c, itemId) => added.push(itemId) },
+      notifications: { publish: async (characterId, notice) => notices.push([characterId, notice]) }, gatewayService: { publishItemsObtained: async () => {} },
+    });
+    const manager = { getRepository: () => ({ count: async () => 5 }), query: async () => [{ inventory_extra_slots: 0, warehouse_extra_slots: 0, gambit_extra_pages: 0 }] };
+    const character = { id: 'c', name: 'Hero', knownItemIds: [] };
+    const state = await service.grantBattleDropsBestEffort(character, { id: 'battle', drops: [{ itemId: 'mat_glue', quantity: 1 }, { itemId: 'essence_slime', quantity: 1 }] }, manager);
+    await service.publishDropNotices('c', state);
+    await service.announceSoloEssences(character, 'battle', state.granted);
+    return { notices: notices.filter(([, notice]) => notice.kind === 'rare_drop_discarded'), said, added };
+  };
+  const full = await settle(false);
+  assert.deepEqual([full.added, full.said], [[], []]);
+  assert.deepEqual(full.notices, [['c', { kind: 'rare_drop_discarded', target: 'inventory', title: { 'pt-BR': 'Item descartado!', 'en-US': 'Item discarded!' },
+    body: { 'pt-BR': 'Você dropou Slime Essence, mas o inventário estava cheio!', 'en-US': 'You dropped Slime Essence, but your inventory was full!' }, data: { itemId: 'essence_slime' } }]], 'one notice, and none for the common glue');
+  const room = await settle(true);
+  assert.deepEqual([room.added, room.notices, room.said.length], [['mat_glue', 'essence_slime'], [], 1]);
 });
 
 /** A won party fight of a and b against one Slime: every grant, and what the worker says afterwards. */

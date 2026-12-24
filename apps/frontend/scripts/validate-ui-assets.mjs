@@ -21,6 +21,8 @@ for (const item of itemRows) {
     // Same rule as CatalogService.itemIcon().
     const animated = variant === 'svg-noframe' && (item.type === 'essence' || (item.usableFor ?? []).includes('equipment_refinement'));
     const filename = animated ? `${item.id}_alpha.png` : `${item.id}.svg`;
+    // The still picture of an essence, shown until its loop has downloaded.
+    if (animated && item.type === 'essence' && !fs.existsSync(path.join(assets, 'items', variant, folder, `${item.id}.svg`))) missing.push(`${item.id}: /assets/ui/items/${variant}/${folder}/${item.id}.svg`);
     const file = path.join(assets, 'items', variant, folder, filename);
     const relative = path.join('items', variant, folder, filename);
     if (!fs.existsSync(file)) missing.push(`${item.id}: /assets/ui/${relative.replaceAll(path.sep, '/')}`);

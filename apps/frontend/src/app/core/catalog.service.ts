@@ -226,5 +226,22 @@ export class CatalogService {
    return npc?{...npc,id:npc.id,name:this.locale.localized(npc,'name',npc.name),location:npc.location,types:Array.isArray(npc.types)?npc.types:[],greeting:this.locale.localized(npc,'greeting',npc.greeting??npc.vendor?.greeting),monologue:this.locale.localized(npc,'monologue',npc.monologue)}:null;
   }).filter((npc):npc is NonNullable<typeof npc>=>npc!==null);
  }
- itemIcon(id:string,framed=false){const item=this.item(id);const folder=item?.type==='equipment'?'equipment':item?.type==='monster_part'?'monster_parts':item?.type==='material'?'materials':item?.type==='essence'?'essences':'consumables';const variant=framed?'svg':'svg-noframe';const animated=!framed&&isAnimatedItem(item);const filename=animated?`${id}_alpha.png`:`${id}.svg`;return `/assets/ui/items/${variant}/${folder}/${filename}`;} mapList(){return this.maps()} monster(id:string){return this.monsters().find(x=>x.id===id);}
+ /** Icon of an item. An essence shows its still picture until its loop, which is not on the loading screen, has downloaded. */
+ itemIcon(id:string,framed=false){
+  const item=this.item(id);
+  if(framed||!isAnimatedItem(item)||item?.type==='essence'&&!this.essenceLoopReady(id))return this.iconPath(id,framed,'.svg');
+  return this.iconPath(id,false,'_alpha.png');
+ }
+ /** Icon the loading screen downloads: as itemIcon(), but the still picture of an essence, and asks for no loop. */
+ itemPreloadIcon(id:string){const item=this.item(id);return item?.type==='essence'?this.iconPath(id,false,'.svg'):this.itemIcon(id);}
+ private iconPath(id:string,framed:boolean,ending:string){const type=this.item(id)?.type;const folder=type==='equipment'?'equipment':type==='monster_part'?'monster_parts':type==='material'?'materials':type==='essence'?'essences':'consumables';return `/assets/ui/items/${framed?'svg':'svg-noframe'}/${folder}/${id}${ending}`;}
+ private readonly readyLoops=signal<Record<string,HTMLImageElement>>({});
+ private readonly askedLoops=new Set<string>();
+ /** Asks for the loop the first time the essence is shown; a loop that fails leaves the still picture. */
+ private essenceLoopReady(id:string):boolean{
+  if(!this.askedLoops.has(id)){this.askedLoops.add(id);this.loadLoop(this.iconPath(id,false,'_alpha.png')).then(image=>this.readyLoops.update(ready=>({...ready,[id]:image})),()=>undefined);}
+  return id in this.readyLoops();
+ }
+ private async loadLoop(url:string):Promise<HTMLImageElement>{const image=new Image();image.src=url;await image.decode();return image;}
+ mapList(){return this.maps()} monster(id:string){return this.monsters().find(x=>x.id===id);}
 }

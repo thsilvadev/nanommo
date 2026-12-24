@@ -139,8 +139,26 @@ describe('Essences in the catalogue',()=>{
     catalog.items.set([essence,{id:'mat_bliss_stone',name:'Bliss Stone',type:'material',usableFor:['equipment_refinement']},{id:'mat_glue',name:'Glue',type:'material'},{id:'gone',name:'Gone',type:'consumable'}] as any);
   });
   afterEach(()=>locale.setLocale('en-US'));
-  it('has a looping icon by its type, like the refinement gems, and a still framed one',()=>{
-    expect(catalog.itemIcon('essence_slime')).toBe('/assets/ui/items/svg-noframe/essences/essence_slime_alpha.png');
+  const still='/assets/ui/items/svg-noframe/essences/essence_slime.svg',loop='/assets/ui/items/svg-noframe/essences/essence_slime_alpha.png';
+  it('shows an essence still until its loop has downloaded, asked for once, when first shown',async()=>{
+    let arrive!:(image:HTMLImageElement)=>void;
+    const load=spyOn(catalog as any,'loadLoop').and.returnValue(new Promise(done=>arrive=done));
+    expect(catalog.itemPreloadIcon('essence_slime')).toBe(still);
+    catalog.itemIcon('essence_slime',true);
+    expect(load).not.toHaveBeenCalled();
+    expect(catalog.itemIcon('essence_slime')).toBe(still);
+    expect(catalog.itemIcon('essence_slime')).toBe(still);
+    expect(load.calls.allArgs() as any).toEqual([[loop]]);
+    arrive(new Image());await Promise.resolve();await Promise.resolve();
+    expect(catalog.itemIcon('essence_slime')).toBe(loop);
+  });
+  it('keeps the still picture when the loop does not load',async()=>{
+    const load=spyOn(catalog as any,'loadLoop').and.rejectWith(new Error('404'));
+    catalog.itemIcon('essence_slime');await Promise.resolve();await Promise.resolve();
+    expect(catalog.itemIcon('essence_slime')).toBe(still);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+  it('has a looping icon for the refinement gems, and a still framed one for all',()=>{
     expect(catalog.itemIcon('essence_slime',true)).toBe('/assets/ui/items/svg/essences/essence_slime.svg');
     expect(catalog.itemIcon('mat_bliss_stone')).toBe('/assets/ui/items/svg-noframe/materials/mat_bliss_stone_alpha.png');
     expect(catalog.itemIcon('mat_bliss_stone',true)).toBe('/assets/ui/items/svg/materials/mat_bliss_stone.svg');

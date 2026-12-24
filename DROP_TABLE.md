@@ -5,6 +5,7 @@
 > Notes:
 > - `item_consumable_random_map_tier` resolves to a tier-appropriate consumable at roll time.
 > - Equipment rolls resolve to a specific equipment piece at roll time based on the map's equipment pool.
+> - Every monster found in the world also drops its own essence at 0.05% (not listed below; see `essences` in `items.json`).
 
 | # | Item | Type | Drop Rate | Sell Price | Monster |
 | --- | --- | --- | --- | --- | --- |
