@@ -153,6 +153,15 @@ describe('gambitDecisions', () => {
     expect(ds[1]).toEqual(jasmine.objectContaining({ lineId: 's2', actionStartMs: 6000, endMs: 6000 + MIN_FLASH_MS }));
   });
 
+  it('a held skill keeps its card up until it ends', () => {
+    const cards = indexed([card('s1', 'use_skill', { skillId: 'storm' }), card('i1', 'use_item', { itemId: 'potion' })]);
+    const start = [ev(4, 'use_skill', { skillId: 'storm', gambitLineId: 's1' }), ev(4, 'channel_start', { skillId: 'storm', endsAtTick: 24, gambitLineId: 's1' })];
+    const cut = gambitDecisions(battle([...start, ev(10, 'channel_end', { cause: 'gambit' }), ev(10, 'use_item', { itemId: 'potion', gambitLineId: 'i1' })]), ME, cards);
+    expect(cut.map(d => [d.lineId, d.actionStartMs])).toEqual([['s1', 2000], ['i1', 5000]]);
+    expect(cut[0].endMs).toBe(5000 + ACTION_TAIL_MS);
+    expect(gambitDecisions(battle(start), ME, cards)[0].endMs).withContext('an end the log does not know yet').toBe(12000);
+  });
+
   it('a fizzled or interrupted cast ends at that event, still flashing at least 600 ms', () => {
     const cards = indexed([card('s1', 'use_skill', { skillId: 'bolt' })]);
     const ds = gambitDecisions(battle([

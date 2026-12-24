@@ -54,7 +54,7 @@ frost_lance: {
 
 | Field | Plays | At |
 | --- | --- | --- |
-| `cast` | from `cast_start` until the skill resolves (or leaves the hand) | caster |
+| `cast` | from `cast_start` until the skill resolves (or leaves the hand); a held skill: from `channel_start` to `channel_end` | caster |
 | `travel` | 450 ms before the hit, landing on it (`ms` to change; a meteor takes 600) | caster → target |
 | `impact` | on the hit | target |
 | `self` | on the hit | caster |
@@ -72,7 +72,7 @@ second) and `veil` (Invisible: see-through, or gone for its foes).
 ### Pieces
 
 `burst`, `flash`, `ring`, `slash`, `sweep`, `beam`, `rise`, `drip`, `spiral`, `orbit`, `shell`, `gather`, `sprite`,
-`icon`, `ground`, `threads`, `bolt`, `streaks`, `blaze` (a standing fire), `bomb`: each one is documented at its type in `vfx-recipes.ts`. Paths:
+`icon`, `ground`, `threads`, `bolt`, `streaks`, `blaze` (a standing fire), `flurry` (a cell under a snowstorm), `bomb`: each one is documented at its type in `vfx-recipes.ts`. Paths:
 `straight`, `arc`, `zigzag`, `meteor`, `lob` (from the stands). Sizes are metres; a cell is 2.4 m and a character 1.8 m. `perStack`
 multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas.ts`) before adding a kind.
 

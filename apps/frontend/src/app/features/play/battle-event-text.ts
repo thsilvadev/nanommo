@@ -33,6 +33,9 @@ export function battleEventText(event: any, actor: string, target: string, name:
       return `${actor}'s ${skill} also hits ${target} for ${Number(e.damage ?? 0)} damage.`;
     case 'ground_start': return pt ? `${skill} de ${actor} tomou o chão.` : `${actor}'s ${skill} covers the ground.`;
     case 'ground_end': return pt ? `${skill} de ${actor} acabou.` : `${actor}'s ${skill} is over.`;
+    case 'channel_end':
+      if (e.cause === 'gambit') return pt ? `${actor} largou ${skill} para fazer outra coisa.` : `${actor} lets go of ${skill} to do something else.`;
+      return pt ? `${actor} não conseguiu manter ${skill}.` : `${actor} could not keep ${skill} going.`;
     case 'use_item': return `${actor} uses ${name(String(e.itemId ?? ''), 'item') || 'an item'}${target && target !== actor ? ` on ${target}` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}${Number(e.spGain) > 0 ? ` and ${e.spGain} SP` : ''}.`;
     case 'steal': {
       const item = name(String(e.itemId ?? ''), 'item') || 'an item';
@@ -91,8 +94,10 @@ export function battleEventTone(event: any): string {
   return 'muted';
 }
 export function visibleBattleEvent(event: any): boolean {
-  // The skill's own line already says it: `ground_start` is for the arena.
-  if (['range_blocked', 'action_suppressed', 'ground_start'].includes(event.action)) return false;
+  // The skill's own line already says it: `ground_start` and `channel_start` are for the arena.
+  if (['range_blocked', 'action_suppressed', 'ground_start', 'channel_start'].includes(event.action)) return false;
+  // Ran its course, or its caster fell: `ground_end` and `ko` have their own lines.
+  if (event.action === 'channel_end') return !['done', 'death'].includes(event.cause ?? event.payload?.cause);
   if (event.action !== 'regen' && event.action !== 'sp_regen') return true;
   const e = { ...event, ...(event.payload ?? {}) };
   return Number(e.hpGain ?? 0) > 0 || Number(e.spGain ?? 0) > 0 || Number(e.amount ?? 0) > 0;

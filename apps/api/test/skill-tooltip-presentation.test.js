@@ -44,4 +44,8 @@ assert(iceBolt.description.includes('60% of your Magic Attack'));assert.deepEqua
 const fireWall=model(skills.find(s=>s.id==='fire_wall'));
 assert(/20% of your Magic Attack/.test(fireWall.description)&&/up to 2 cells/.test(fireWall.description));
 assert.deepEqual(fireWall.effects.map(x=>x.values),[[10,20,30,40],[8,9,10,11]],'damage and duration at each rank');
+const blizzard=model(skills.find(s=>s.id==='blizzard'));
+assert(/3×3.*10 seconds.*60% of your Magic Attack.*every second/.test(blizzard.description)&&/Gambit line above it/.test(blizzard.note));
+assert(/3×3.*10 segundos.*60%.*a cada segundo/.test(model(skills.find(s=>s.id==='blizzard'),true).description));
+assert.deepEqual(blizzard.effects[0].values,[72,144,216,288]);
 assert.deepEqual(model(skills.find(s=>s.id==='frost_heart')).effects.map(x=>x.values),[[4,6,8,10,12]]);

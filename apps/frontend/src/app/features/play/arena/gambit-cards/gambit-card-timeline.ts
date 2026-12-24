@@ -41,8 +41,10 @@ function buildDecisions(battle: ArenaBattle, actorId: string, cards: GambitCard[
   const drafts: Draft[] = [];
   /** The approach being walked (consecutive steps of one line), until its action or another decision. */
   let approach: Draft | null = null;
-  /** The cast in progress, closed by its use_skill, cast_fizzle, cast_interrupted, the actor's ko or a tournament restart. */
+  /** The cast (or the held skill) in progress, closed by its use_skill, cast_fizzle, cast_interrupted, channel_end, the actor's ko or a tournament restart. */
   let cast: { draft: Draft; tick: number; skillId: string; lineId: string | null } | null = null;
+  /** The last skill used: a `channel_start` right after it keeps its card up. */
+  let skill: Draft | null = null;
 
   const finish = (draft: Draft, endMs: number) => { draft.endMs = Math.max(endMs, draft.actionStartMs + MIN_FLASH_MS); };
   /**
@@ -96,14 +98,20 @@ function buildDecisions(battle: ArenaBattle, actorId: string, cards: GambitCard[
       case 'use_skill': {
         const id: string | null = e.payload?.['gambitLineId'] ?? null;
         const closes = cast && cast.tick < e.tick && (id && cast.lineId ? id === cast.lineId : String(e.payload?.['skillId'] ?? '') === cast.skillId);
-        if (cast && closes) finish(cast.draft, t + ACTION_TAIL_MS);
+        if (cast && closes) finish(skill = cast.draft, t + ACTION_TAIL_MS);
         else {
           const lineId = lineOf(e, cards, 'use_skill');
-          finish(open(lineId, groupOf(lineId, cards, 'cast'), t), t);
+          finish(skill = open(lineId, groupOf(lineId, cards, 'cast'), t), t);
         }
         cast = null;
         break;
       }
+      case 'channel_start':
+        if (!skill) break;
+        finish(skill, timeOf(Number(e.payload?.['endsAtTick'])));
+        cast = { draft: skill, tick: e.tick, skillId: '', lineId: null };
+        break;
+      case 'channel_end':
       case 'cast_fizzle':
       case 'cast_interrupted':
         if (cast) finish(cast.draft, t + ACTION_TAIL_MS);

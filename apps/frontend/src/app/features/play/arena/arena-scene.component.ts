@@ -19,7 +19,7 @@ import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } fro
 import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './arena-runtime';
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
 import { arenaLook } from './arena-battle';
-import { FLEE_CAST_ID } from './arena-actions';
+import { FLEE_CAST_ID, castBarFill } from './arena-actions';
 import { placeNumber, stackHud, NUMBER_HOLD_MS, type PlacedHud, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
@@ -443,7 +443,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
         huds.push({ x: anchor.x, y, height });
         hud.update(anchor.x, y,
           maxHp > 0 ? a.hp / maxHp : 0, maxSp > 0 ? a.sp / maxSp : null,
-          a.cast ? (now - a.cast.startedAtMs) / Math.max(1, a.cast.endsAtMs - a.cast.startedAtMs) : null,
+          a.cast ? castBarFill(a.cast, now) : null,
           a.cast?.skillId === FLEE_CAST_ID ? this.locale.t('Fleeing') : '');
       }
     }

@@ -36,6 +36,11 @@ export interface CombatEffectDefinition {
   consumeStatus?: string; consumeStacks?: number; consumeMultiplier?: number;
   /** `ground_wall`: how long it stands, and how far it throws a foe back. Its damage: `matkMultiplier` and `flatPerRank`. */
   durationTicksByRank?: number[]; pushCells?: number;
+  /**
+   * `channel`: for `durationTicks` its caster only holds an area on the ground (`areaRadius` around `areaCenter`, fixed).
+   * Every `intervalTicks` it deals `matkMultiplier` and `flatPerRank` to the foes in it; `groundStatus` is on whoever stands there.
+   */
+  intervalTicks?: number; groundStatus?: string;
   /** `reveal`: every foe this close to the caster (grid distance) loses its `revealable` statuses. */
   radius?: number;
   /** The skill's cooldown only starts when the status it gives its caster ends. */
@@ -79,11 +84,15 @@ export interface BattleActor {
 export interface BattleInputV2 { /** 1: sudden death at 300 s with lightning; 2: sudden death at 240 s with bombs from the stands. */ tournamentRulesVersion?: 1 | 2; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; /** 1: Blink Strike lands behind/sides/front/diagonals or misses; stun, silence and push interrupt a pending cast (absent: legacy inputs, replayed as generated). */ skillRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number }
 /** Cells of the grid under an effect of `ownerId`, until `expiresAtTick` (its fall does not end it). `ground_start` / `ground_end` tell the arena. */
 export interface GroundArea { id: number; skillId: string; cells: GridPosition[]; expiresAtTick: number; ownerId: ActorId; team: TeamId }
-export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number; /** Gambit line that started the cast (log-only). */ lineId?: string }
+export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number; /** Gambit line that started the cast (log-only). */ lineId?: string; /** Of that line, when the skill is a channel. */ linePriority?: number }
+export type ChannelEndCause = 'done'|'stun'|'silence'|'displaced'|'gambit'|'death';
+/** A skill being held: the caster does nothing else until `endsAtTick`, or until something ends it (a Gambit line above `linePriority` too). */
+export interface ChannelV2 { skillId: string; center: GridPosition; startedAtTick: number; endsAtTick: number; linePriority: number; /** Its area on the ground. */ groundId: number }
 export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   id: ActorId; name: string; kind: BattleActorKind; team: TeamId; position: GridPosition;
   inventory: Record<string, number>; targetId?: ActorId;
   attackGauge: number; attackPreparationStartsAtTick?: number; castGauge: number; movementGauge: number; pendingCast: PendingCastV2 | null;
+  channel?: ChannelV2 | null;
   itemsConsumed: Array<{ itemId: string; quantity: number }>;
   stealTable?: StealEntry[];
   /** Already stolen from: once per monster, whoever it was. */
@@ -102,6 +111,8 @@ export type ActorEventPayload =
   | { type:'ground'; groundId:number; skillId:string; skillRank?:number; /** ground_start. */ cells?:GridPosition[]; expiresAtTick?:number }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }
   | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
+  /** channel_start (center, endsAtTick), channel_end (cause). Its blasts are `splash` events with the `groundId`. */
+  | { type:'channel'; skillId:string; skillRank?:number; groundId:number; center?:GridPosition; endsAtTick?:number; cause?:ChannelEndCause; gambitLineId?:string }
   /** flee_start (resolvesAtTick), flee_cancel (cause), flee_fail / flee_success (chancePercent). */
   | { type:'flee'; resolvesAtTick?:number; cause?:'stun'|'silence'|'displaced'; chancePercent?:number }
   | { type:'regen'; hpGain:number; spGain:number }

@@ -4,6 +4,7 @@
  * global-chat messages. Every viewer sees the same line: the pick is a hash of the battle and the event.
  */
 import type { ArenaCell, ArenaEvent } from '../arena/arena.types';
+import { channelInterrupted } from '../arena/vfx/vfx-projection';
 
 export interface SpeechLine { en: string; pt: string }
 
@@ -135,6 +136,9 @@ export class SpeechDirector {
           if (p['crit'] === true && p['hit'] !== false) this.chance(e.actorId, 'crit', seed, nowMs, 0.35);
           break;
         }
+        case 'channel_end':
+          if (channelInterrupted(e)) this.line(e.actorId, 'interrupted', seed, nowMs, false);
+          break;
         case 'cast_interrupted':
           this.casting.delete(e.actorId);
           this.line(e.actorId, 'interrupted', seed, nowMs, false);

@@ -81,6 +81,8 @@ export type VfxPiece = Common & (
   | { kind: 'streaks'; tile: VfxTile; n: number; size: number }
   /** A standing fire on its cell (`size`: metres tall): it grows, burns and dies down in place. */
   | { kind: 'blaze'; size: number }
+  /** A cell under a snowstorm: a cloud, frost on the ground, flakes driven by the wind, and ice breaking out of it every `everyMs`. */
+  | { kind: 'flurry'; everyMs: number }
   /** A bomb sitting on the ground, its red light blinking faster and faster until it blows (bombBlink). */
   | { kind: 'bomb'; size: number }
 );
@@ -248,8 +250,14 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     color: 'water',
     impact: [{ kind: 'ring', from: 2.2, to: 0.4, ms: 260 }, { kind: 'flash', size: 2.6, ms: 260 }, { kind: 'burst', tile: 'shard', n: 10, size: 0.3, spread: 1.4, rise: 0.3 }],
   },
-  // Placeholder until Task 7 gives it its effect.
-  blizzard: { color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }], noTravel: 'placeholder' },
+  // Blizzard: held for ten seconds. `cast` plays at the caster for as long as it holds; a blast a second, on the cells and on whoever stands there.
+  blizzard: {
+    color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 1.2 }, { kind: 'ring', from: 0.4, to: 1.2, flat: true, at: 'feet' }, { kind: 'orbit', tile: 'shard', n: 3, size: 0.26 }],
+    impact: [{ kind: 'flash', size: 2.4, ms: 260 }, { kind: 'ring', from: 0.4, to: 3.4, flat: true, at: 'feet', ms: 500 }],
+    ground: [{ kind: 'flurry', everyMs: 1000 }],
+    splash: [{ kind: 'flash', size: 1.6, ms: 200 }, { kind: 'burst', tile: 'shard', n: 8, size: 0.34, spread: 1, rise: 0.6, ms: 400 }],
+    noTravel: 'the storm breaks around the target',
+  },
   // Rod
   light_of_heaven: {
     color: 'holy', cast: [{ kind: 'gather', tile: 'spark', size: 0.9 }, { kind: 'rise', tile: 'spark', n: 6, size: 0.22 }],
@@ -413,6 +421,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   venom_blade: { color: 'poison', group: 'buff', aura: [{ kind: 'drip', tile: 'drop', n: 2, size: 0.18, at: 'hand' }, { kind: 'sprite', tile: 'glow', size: 0.45, at: 'hand' }] },
   // Shut inside a block of ice, which shatters when it is over.
   frost_heart: { color: 'water', group: 'free', body: 'block', end: [{ kind: 'flash', size: 2, ms: 220 }, { kind: 'burst', tile: 'shard', n: 16, size: 0.42, spread: 1.5, rise: 0.8, ms: 600 }, { kind: 'burst', tile: 'puff', n: 6, size: 0.6, spread: 0.9, at: 'feet' }] },
+  // The storm around it says the rest.
+  blizzard: { color: 'water', group: 'free', aura: [{ kind: 'ground', tile: 'puff', n: 4, size: 0.45 }] },
   blind: { color: 'earth', group: 'control', aura: [{ kind: 'orbit', tile: 'puff', n: 3, size: 0.3, height: 'head' }] },
   antidote_ward: { color: 'nature', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 2, size: 0.24 }] },
 };

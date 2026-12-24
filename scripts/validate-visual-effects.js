@@ -62,7 +62,7 @@ for (const skill of skills) {
   const radius = Number(effect.areaRadius ?? 0), center = effect.areaCenter ?? 'caster';
   if (radius > 0 && !recipe.area && !recipe.splash && !recipe.impact) bad(`${where}: hits an area but the extra foes show nothing ("area", "splash" or "impact")`);
   if (recipe.area && (recipe.area.radius !== radius || recipe.area.center !== center)) bad(`${where}: the recipe shows ${recipe.area.center}/${recipe.area.radius}, the catalogue hits ${center}/${radius}`);
-  if (effect.durationTicksByRank && !list(recipe.ground)) bad(`${where}: stays on the ground with nothing lying there (add "ground")`);
+  if ((effect.durationTicksByRank || effect.groundStatus) && !list(recipe.ground)) bad(`${where}: stays on the ground with nothing lying there (add "ground")`);
   if (skill.ranged === true && skill.target !== 'self' && !recipe.travel && !recipe.noTravel && !recipe.none) bad(`${where}: reaches ${skill.maxRange} cells with nothing flying (add "travel", or say why in "noTravel")`);
 }
 for (const [id, recipe] of Object.entries(vfx.ITEM_VFX)) checkRecipe(`consumable "${id}"`, recipe);

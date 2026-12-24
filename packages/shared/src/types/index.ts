@@ -146,6 +146,9 @@ export interface StatusEffectDefinition {
   moveSpeedPenalty?: number;
   moveSpeedPenaltyPerStack?: number;
   moveSpeedMultiplier?: number;
+  /** Below 1 only: a slow. What a buff multiplies is on the status its item gives. */
+  attackSpeedMultiplier?: number;
+  castTimeReductionMultiplier?: number;
   attackSpeedPenalty?: number;
   attackSpeedPenaltyPerStack?: number;
   matkBonusPerStack?: number;

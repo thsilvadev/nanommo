@@ -339,6 +339,23 @@
           "description": "Dentro de um bloco de gelo: não toma dano e ninguém empurra nem puxa, mas também não dá para agir, andar nem beber poção."
         }
       }
+    },
+    {
+      "id": "blizzard",
+      "name": "Blizzard",
+      "stackable": false,
+      "statusDurationTicks": 20,
+      "maxStacks": 1,
+      "polarity": "debuff",
+      "attackSpeedMultiplier": 0.75,
+      "castTimeReductionMultiplier": 0.75,
+      "moveSpeedMultiplier": 0.75,
+      "description": "Inside the storm: 25% less Attack Speed, Cast Time Reduction and Move Speed. It ends half a second after stepping out.",
+      "locales": {
+        "pt-BR": {
+          "description": "No meio da nevasca: 25% a menos de velocidade de ataque, de redução de conjuração e de movimento. Passa meio segundo depois de sair."
+        }
+      }
     }
   ]
 }

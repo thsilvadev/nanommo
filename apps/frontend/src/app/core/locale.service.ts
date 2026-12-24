@@ -379,6 +379,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Element":"Elemento",
     "Absolute":"Valor fixo",
     "KO":"Nocaute",
+    "If a line above can act, even one for a potion, this skill stops and the SP does not come back.":"Se uma linha acima puder agir, até a de poção, esta skill para e o SP não volta.",
     "The first condition picks the target.":"A primeira condição escolhe o alvo.",
     "A lowest, highest, nearest or furthest condition must be about who the action targets.":"A condição de menor, maior, mais perto ou mais longe precisa ser sobre quem a ação mira.",
     "This status does not stack that high.":"Esse status não acumula tanto assim.",

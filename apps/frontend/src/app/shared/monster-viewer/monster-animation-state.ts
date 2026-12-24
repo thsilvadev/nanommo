@@ -75,8 +75,8 @@ function monsterActions(events: Array<{ tick?: number; actor?: string; action?: 
   for (const e of events) {
     if (e.actor !== 'monster') continue;
     const tick = Number(e.tick);
-    if (e.action === 'cast_start') { openCast = tick; continue; }
-    const ends = e.action === 'cast_fizzle' || e.action === 'cast_interrupted';
+    if (e.action === 'cast_start' || e.action === 'channel_start') { openCast = tick; continue; }
+    const ends = e.action === 'cast_fizzle' || e.action === 'cast_interrupted' || e.action === 'channel_end';
     const resolves = STRIKES.has(String(e.action)) || ends;
     if (!resolves) continue;
     const impact = timeOf(tick);

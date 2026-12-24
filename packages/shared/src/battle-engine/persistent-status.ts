@@ -87,7 +87,8 @@ export function persistStatusEffectsAtCheckpoint(
   const persisted: any[] = [];
 
   for (const raw of statuses) {
-    if (!raw || typeof raw !== 'object') continue;
+    // `fromGround`: only while standing there (inside a Blizzard). Leaving the fight is leaving the ground.
+    if (!raw || typeof raw !== 'object' || raw.fromGround === true) continue;
     const status = { ...raw };
     const expiryTick = status.expiresAtTick === undefined || status.expiresAtTick === null
       ? Number.NaN

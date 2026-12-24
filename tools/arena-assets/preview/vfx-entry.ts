@@ -117,6 +117,21 @@ function wallBench(): Bench {
     ]), from: HIT * TICK - 900, to: (HIT + 16) * TICK + 300,
   };
 }
+/** Blizzard, held for ten seconds: a foe that stays, one that walks out of it, and one it never reaches. `cut`: the caster is stunned half-way. */
+function stormBench(cut = false): Bench {
+  const cells = [4, 5, 6].flatMap((row) => [5, 6, 7].map((column) => ({ row, column }))), ends = HIT + (cut ? 9 : 20);
+  const h = hero('staff', 1), actors = [h, actor('foe', 'b', 5, 6, { monsterId: 'mon_rootboundbrute' }), actor('walker', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 8, { monsterId: 'mon_slime' })];
+  const events: Ev[] = [
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'blizzard', damage: 0, hit: true } },
+    { tick: HIT, actorId: 'hero', action: 'ground_start', payload: { type: 'ground', groundId: 0, skillId: 'blizzard', cells, expiresAtTick: HIT + 20 } },
+    { tick: HIT, actorId: 'hero', action: 'channel_start', targetIds: ['foe'], payload: { type: 'channel', skillId: 'blizzard', groundId: 0, center: { row: 5, column: 6 }, endsAtTick: HIT + 20 } },
+  ];
+  for (let tick = HIT + 2; tick <= ends; tick += 2) for (const id of ['foe', 'walker']) if (id === 'foe' || tick < HIT + 8) events.push({ tick, actorId: 'hero', action: 'splash', targetIds: [id], payload: { type: 'action', skillId: 'blizzard', groundId: 0, damage: 132, hit: true } });
+  for (const [i, column] of [6, 5, 4].entries()) events.push({ tick: HIT + 3 + i * 3, actorId: 'walker', action: 'move', targetIds: ['hero'], payload: { type: 'move', from: { row: 4, column: column + 1 }, to: { row: 4, column }, reason: 'approach' } });
+  events.push({ tick: ends, actorId: 'hero', action: 'channel_end', targetIds: ['hero'], payload: { type: 'channel', skillId: 'blizzard', groundId: 0, cause: cut ? 'stun' : 'done' } }, { tick: ends, actorId: 'hero', action: 'ground_end', payload: { type: 'ground', groundId: 0, skillId: 'blizzard' } });
+  const inside = (tick: number, id: string, last: number) => [{ tick, actor: id, effects: [{ type: 'blizzard', expiresAtTick: HIT + 20 }] }, { tick: last, actor: id, effects: [] }];
+  return { battle: make(`blizzard${cut}`, actors, events.sort((a, b) => a.tick - b.tick), [...inside(HIT, 'foe', ends + 1), ...inside(HIT, 'walker', HIT + 10), ...(cut ? [{ tick: ends, actor: 'hero', effects: [{ type: 'stun', expiresAtTick: ends + 6 }] }] : [])]), from: HIT * TICK - 200, to: ends * TICK + 700 };
+}
 /** Blink: from beside the foe to the far corner, at once. */
 function blinkBench(): Bench {
   const h = hero('staff', 4);
@@ -163,7 +178,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
-Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:blink': blinkBench, 'skill:frost_heart': frostHeartBench });
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:blink': blinkBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);

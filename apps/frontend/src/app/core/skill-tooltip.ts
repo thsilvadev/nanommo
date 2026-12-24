@@ -38,6 +38,13 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
       row(t('Duration','Duração'), r => Number(e.durationTicksByRank?.[r-1] ?? 0) / 2, ' s');
       note = t('Your allies walk through it unharmed.', 'Seus aliados passam por ela sem se queimar.'); break;
     }
+    case 'channel': {
+      const percent = Math.round(Number(e.matkMultiplier ?? 1) * 100), side = Number(e.areaRadius ?? 0) * 2 + 1, seconds = Number(e.durationTicks) / 2, every = Number(e.intervalTicks) / 2;
+      const beat = every === 1 ? t('every second', 'a cada segundo') : t(`every ${every} seconds`, `a cada ${every} segundos`);
+      description = t(`You hold a storm over a ${side}×${side} area around the target for ${seconds} seconds. Foes inside take magic damage equal to ${percent}% of your Magic Attack, plus the bonus below, ${beat}.`, `Você mantém uma tempestade numa área de ${side}×${side} em volta do alvo por ${seconds} segundos. Quem estiver dentro sofre dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo, ${beat}.`);
+      row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
+      note = t('Inside it, foes lose 25% of Attack Speed, Cast Time Reduction and Move Speed. You do nothing else meanwhile. Stun, Silence, a push or a pull ends it, and so does any Gambit line above it that can act, a potion included. The SP does not come back.', 'Dentro dela, os inimigos perdem 25% de Velocidade de Ataque, de Redução do Tempo de Conjuração e de Velocidade de Movimento. Enquanto isso, você não faz mais nada. Ela para se você tomar Stun ou Silence, se for empurrado ou puxado, ou se uma linha acima dela no Gambit puder agir, até a de poção. O SP não volta.'); break;
+    }
     case 'physical_damage':
       description = Number(e.atkMultiplier ?? 1) === 1.1
         ? t('Deals physical damage equal to 110% of your Attack, plus the bonus below, to the target and nearby foes.', 'Causa dano físico igual a 110% do seu Ataque, mais o bônus abaixo, ao alvo e inimigos próximos.')

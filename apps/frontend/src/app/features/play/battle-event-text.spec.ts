@@ -119,6 +119,17 @@ describe('Staff skills in the log', () => {
     expect(visibleBattleEvent({ action: 'ground_start' })).withContext('the skill line already says it').toBeFalse();
   });
 
+  it('a held skill says why it stopped, and nothing when it ran its course', () => {
+    const end = (cause: string) => ({ action: 'channel_end', payload: { type: 'channel', skillId: 'fire_wall', groundId: 0, cause } });
+    expect(text(end('stun'))).toBe('Hero could not keep Fire Wall going.');
+    expect(text(end('displaced'), 'pt-BR')).toBe('Hero não conseguiu manter Fire Wall.');
+    expect(text(end('gambit'))).toBe('Hero lets go of Fire Wall to do something else.');
+    expect(text(end('gambit'), 'pt-BR')).toBe('Hero largou Fire Wall para fazer outra coisa.');
+    expect(['done', 'death', 'stun', 'silence', 'displaced', 'gambit'].filter((cause) => visibleBattleEvent(end(cause)))).toEqual(['stun', 'silence', 'displaced', 'gambit']);
+    expect(visibleBattleEvent({ action: 'channel_end', cause: 'done' })).withContext('the flat solo log').toBeFalse();
+    expect(visibleBattleEvent({ action: 'channel_start' })).toBeFalse();
+  });
+
   it('Blink says how far it went', () => {
     expect(text(move('blink', 4, 9))).toBe('Hero blinks ( 5 ) spaces away.');
     expect(text(move('blink', 4, 9), 'pt-BR')).toBe('Hero se teleportou para ( 5 ) casas de distância.');

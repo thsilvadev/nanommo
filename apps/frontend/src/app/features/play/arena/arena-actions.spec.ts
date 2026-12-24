@@ -2,7 +2,7 @@ import { ARROW_FLIGHT_SECONDS, CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS } from '../.
 import { MONSTER_ATTACK_LEAD_MS } from '../../../shared/monster-viewer/monster-animation-state';
 import { flashColor } from '../../../shared/battle-hit-feedback';
 import { fromSoloEntry } from './arena-battle';
-import { ARENA_FEEDBACK_MS, projectArenaBattle } from './arena-actions';
+import { castBarFill, ARENA_FEEDBACK_MS, projectArenaBattle } from './arena-actions';
 import type { ArenaBattle, ArenaEvent } from './arena.types';
 import { SOLO_V2_ENTRY } from './fixtures/solo-v2.fixture';
 
@@ -134,6 +134,29 @@ describe('projectArenaBattle', () => {
     expect(actor(b, 'a', at(b, 5) + 1).anim.cast).toBeUndefined();
     const fb = projectArenaBattle(b, at(b, 5) + 10).feedback;
     expect(fb.map((f) => [f.targetId, f.text, f.style])).toEqual([['a', 'Interrupted!', 'miss']]);
+  });
+
+  const held = (from: number, to: number | null, cause = 'done'): Array<Partial<ArenaEvent> & { tick: number; actorId: string; action: string }> => [
+    { tick: from, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'blizzard', damage: 0, hit: true } },
+    { tick: from, actorId: 'a', action: 'channel_start', targetIds: ['b'], payload: { type: 'channel', skillId: 'blizzard', groundId: 0, endsAtTick: from + 20 } },
+    ...(to === null ? [] : [{ tick: to, actorId: 'a', action: 'channel_end', targetIds: ['a'], payload: { type: 'channel', skillId: 'blizzard', groundId: 0, cause } }]),
+  ];
+  it('a held skill empties its bar, with the casting pose, whenever the arena is opened', () => {
+    for (const b of [tiny(held(2, 22)), tiny(held(2, null))]) {
+      const fill = (tick: number) => castBarFill(actor(b, 'a', at(b, tick)).cast!, at(b, tick));
+      expect(fill(2)).toBe(1);
+      expect(fill(7)).toBeCloseTo(0.75, 5);
+      expect(fill(21)).toBeCloseTo(0.05, 5);
+      expect(actor(b, 'a', at(b, 12)).anim.cast).toEqual({ startedAtMs: at(b, 2), endsAtMs: at(b, 22) });
+      expect(actor(b, 'a', at(b, 22) + 1).cast).toBeNull();
+    }
+    expect(castBarFill({ startedAtMs: 0, endsAtMs: 100, skillId: 'fire_ball' }, 25)).withContext('a cast fills it').toBe(0.25);
+  });
+
+  it('a held skill says Interrupted! only when someone else ended it', () => {
+    const said = (cause: string) => { const b = tiny(held(2, 9, cause)); expect(actor(b, 'a', at(b, 9) + 1).cast).toBeNull(); return projectArenaBattle(b, at(b, 9) + 10).feedback.map((f) => f.text); };
+    for (const cause of ['stun', 'silence', 'displaced']) expect(said(cause)).withContext(cause).toEqual(['Interrupted!']);
+    for (const cause of ['gambit', 'death', 'done']) expect(said(cause)).withContext(cause).toEqual([]);
   });
 
   it('inside Frost Heart the body stands still and every blow reads Immune', () => {

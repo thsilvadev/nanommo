@@ -55,6 +55,22 @@ describe('vfxAt', () => {
       expect(fires(battle(events), at(22))).toEqual([]);
     });
 
+    it('a storm: its nine cells and the busy hands of its caster, whenever the arena is opened, until it is let go', () => {
+      const nine = areaCells({ row: 5, column: 5 }, 1);
+      const storm = (end: number | null): Ev[] => [
+        { tick: 6, actorId: 'a', action: 'ground_start', payload: { type: 'ground', groundId: 0, skillId: 'blizzard', cells: nine, expiresAtTick: 26 } },
+        { tick: 6, actorId: 'a', action: 'channel_start', targetIds: ['b'], payload: { type: 'channel', skillId: 'blizzard', groundId: 0, endsAtTick: 26 } },
+        ...(end === null ? [] : [{ tick: end, actorId: 'a', action: 'channel_end', targetIds: ['a'], payload: { type: 'channel', skillId: 'blizzard', groundId: 0, cause: 'stun' } }, { tick: end, actorId: 'a', action: 'ground_end', payload: { type: 'ground', groundId: 0, skillId: 'blizzard' } }]),
+      ];
+      const snow = (b: ArenaBattle, now: number) => of(b, now, 'piece').filter((c) => c.piece.kind === 'flurry').length;
+      const hands = (b: ArenaBattle, now: number) => of(b, now, 'piece').filter((c) => c.piece.kind === 'gather' && c.to.actorId === 'a').length;
+      for (const [end, last] of [[26, 26], [null, 26], [13, 13]] as Array<[number | null, number]>) {
+        const b = battle(storm(end));
+        for (const now of [at(6), at(10) + 137, at(last) - 1]) expect([snow(b, now), hands(b, now)]).withContext(`end ${end}, opened at ${now}`).toEqual([9, 1]);
+        expect([snow(b, at(last)), hands(b, at(last))]).toEqual([0, 0]);
+      }
+    });
+
     it('a wall taken away early goes then; one the log has not ended yet stands until its time, never past the battle', () => {
       expect(fires(battle([wall(6, 22), gone(12)]), at(12))).toEqual([]);
       expect(fires(battle([wall(6, 22, 1), gone(12, 0)]), at(20)).length).withContext('the end of another one').toBe(3);

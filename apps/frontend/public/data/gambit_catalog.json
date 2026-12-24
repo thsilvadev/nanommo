@@ -49,6 +49,7 @@
             "ambush",
             "venom_blade",
             "blind",
+            "blizzard",
             "ko",
             "ko"
           ]
@@ -94,6 +95,7 @@
             "ambush",
             "venom_blade",
             "blind",
+            "blizzard",
             "ko"
           ]
         }
@@ -219,6 +221,7 @@
             "venom_blade",
             "blind",
             "frost_heart",
+            "blizzard",
             "ko",
             "ko"
           ]
@@ -265,6 +268,7 @@
             "venom_blade",
             "blind",
             "frost_heart",
+            "blizzard",
             "ko"
           ]
         }
@@ -374,6 +378,7 @@
             "venom_blade",
             "blind",
             "frost_heart",
+            "blizzard",
             "ko"
           ]
         },
@@ -425,6 +430,7 @@
             "venom_blade",
             "blind",
             "frost_heart",
+            "blizzard",
             "ko"
           ]
         }

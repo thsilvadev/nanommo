@@ -25,13 +25,26 @@ export const isImmuneToDamage=(unit:BattleActorState,definitions:BattleDefinitio
 export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
 export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
-/** `foe_casting`: preparing a skill right now. */
-export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast;
+/** `foe_casting`: preparing a skill, or holding one, right now. */
+export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast||!!unit.channel;
+/** The chosen action happens where the unit stands: it does not have to walk first. */
+const inReach=(self:BattleActorState,{action,target}:TargetedGambitChoice,definitions:BattleDefinitionsV2):boolean=>{
+  if(!['attack','use_skill'].includes(String(action.id))||target.id===self.id)return true;
+  const id=String(actionParams(action).skillId);const skill=action.id==='use_skill'?self.skillDefs?.[id]??definitions.skills?.[id]:null;
+  if(skill?.effect?.type==='blinkstrike')return true;
+  const range=skill?Number(skill.maxRange??(skill.ranged?7:1)):1+Number(self.basicAttackRange??(self.basicAttackDamageType==='ranged'?6:0));
+  return gridDistance(self.position,target.position)<=Math.max(1,range);
+};
+/** A Gambit line above `priority` could act this very moment. It ends a channel, and keeps one from starting. */
+export const lineAboveCanAct=(actor:BattleActor,self:BattleActorState,states:BattleActorState[],priority:number,definitions:BattleDefinitionsV2,gauges:Array<GambitGaugeType|'flee'>,elementalRulesVersion:0|1=1):boolean=>gauges.some(gauge=>{
+  const choice=selectGroupGambit(actor,self,states,gauge,definitions,()=>0,elementalRulesVersion,priority);
+  return !!choice&&inReach(self,choice,definitions);
+});
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
 /** All conditions constrain one candidate; selector conditions order the surviving set. */
-export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1):TargetedGambitChoice|null {
-  const lines=GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits)).lines;
+export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1,/** Only the lines above this priority. */above=Infinity):TargetedGambitChoice|null {
+  const lines=GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits)).lines.filter(line=>!((line.priority??999)>=above));
   let rangedForChoice=false;let field:Map<string,number>|undefined;const distanceCache=new Map<string,number>();
   const candidateDistance=(target:BattleActorState):number=>{
     if(target.id===self.id)return 0;
@@ -69,6 +82,8 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     if(!GambitEvaluator.isActionLegal(action,snapshot(self),self.inventory,definitions.items??{}))continue;
     // Blink: already as far as it gets, the line is skipped.
     if(action.id==='use_skill'&&skill?.effect?.type==='blink_away'&&!blinkAwayCell(self,states,definitions))continue;
+    // A channel an attack line above would stop at once is not even started (skill and item lines above were asked already).
+    if(action.id==='use_skill'&&skill?.effect?.type==='channel'&&lineAboveCanAct(actor,self,states,line.priority??999,definitions,['attack'],elementalRulesVersion))continue;
     const grouped={self:[] as any[],ally:[] as any[],foe:[] as any[]};
     for(const condition of conditions){const id=String(condition.id??'');const scope=id.startsWith('ally_')?'ally':id.startsWith('foe_')?'foe':'self';grouped[scope].push(condition);}
     const matches=(condition:any,subject:BattleActorState):boolean=>{

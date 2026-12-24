@@ -43,6 +43,9 @@ const CELL_M = 2.4;
 /** A standing fire (`blaze`): how fast it grows and dies down, how often it flickers, and its tongues ([across the cell, height]). */
 const BLAZE_RISE_MS = 300, BLAZE_DIE_MS = 400, BLAZE_BEAT_MS = 125;
 const BLAZE_TONGUES: ReadonlyArray<readonly [number, number]> = [[-1, 0.42], [0, 1], [1, 0.5]];
+/** A storm on its cell (`flurry`): how it comes and goes, how long one blast shows, and the ice it raises ([across, depth, height]). */
+const FLURRY_RISE_MS = 300, FLURRY_DIE_MS = 350, FLURRY_BLAST_MS = 420;
+const FLURRY_SPIKES: ReadonlyArray<readonly [number, number, number]> = [[-0.32, 0.1, 0.8], [0.05, -0.25, 1.15], [0.34, 0.2, 0.7]];
 const GROUP_ORDER: Record<StatusVfx['group'], number> = { free: 0, control: 1, dot: 2, buff: 3 };
 /** Tiles that are light rather than matter. */
 const LIGHT: Partial<Record<VfxTile, number>> = { glow: 0.35, spark: 0.5, ember: 0.5, flame: 0.35, wisp: 0.45, ring: 0.45, beam: 0.6, bolt: 0.5, rune: 0.4, fairy: 0.2, star: 0.2, shell: 0.35, slash: 0.3, cell: 0.35 };
@@ -345,6 +348,25 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
         for (let i = 0; i < 4; i++) {
           const p = frac(step / 1300 + i / 4 + rand(o.seed, i) * 0.2);
           push({ x: b.x + (rand(o.seed, i + 5) - 0.5) * CELL_M * 0.9 + Math.sin(p * 7 + i) * 0.12, y: 0.4 + p * piece.size * 1.15, z: b.z + 0.2, w: 0.17, tile: 'ember', color: i % 2 ? light : main, alpha: fade(p) * lit, pull: 0.4 });
+        }
+        break;
+      }
+      case 'flurry': {
+        const lit = clamp(o.since / FLURRY_RISE_MS) * clamp(o.left / FLURRY_DIE_MS);
+        push({ x: b.x, y: 0.05, z: b.z, w: CELL_M * 1.3, tile: 'glow', color: main, alpha: 0.5 * lit, flat: true, pull: 0 });
+        push({ x: b.x, y: 0.06, z: b.z, w: CELL_M * 0.98, tile: 'cell', color: light, alpha: 0.35 * lit, flat: true, add: 0, pull: 0 });
+        // One wind over the whole storm: every flake drives the same way as it falls.
+        for (let i = 0; i < 8; i++) {
+          const p = frac(step / 800 + i / 8 + rand(o.seed, i) * 0.15);
+          push({ x: b.x + (rand(o.seed, i + 5) - 0.5) * CELL_M + (p - 0.5) * 1.5, y: 0.1 + (1 - p) * 2.6, z: b.z + (rand(o.seed, i + 25) - 0.5) * CELL_M, w: 0.2 + 0.14 * rand(o.seed, i + 60), tile: 'spark', color: '#ffffff', alpha: fade(p) * lit, pull: 0.1 });
+        }
+        // The cloud it falls from, over the heads.
+        for (let i = 0; i < 2; i++) push({ x: b.x + (i - 0.5) * 1.2 + Math.sin(step / 900 + o.seed + i) * 0.12, y: 3.1 + 0.25 * rand(o.seed, i + 70), z: b.z + (rand(o.seed, i + 80) - 0.5) * 1.2, w: 1.7, h: 1.1, tile: 'puff', color: i ? '#dfeaf5' : light, alpha: 0.8 * lit, pull: 0 });
+        const blast = (o.since % piece.everyMs) / FLURRY_BLAST_MS;
+        if (o.since < piece.everyMs || blast >= 1) break;
+        for (const [i, [across, depth, tall_]] of FLURRY_SPIKES.entries()) {
+          const h = tall_ * (0.8 + 0.4 * rand(o.seed, i + 40)) * Math.min(1, blast * 5) * clamp((1 - blast) / 0.4);
+          push({ x: b.x + across * CELL_M, y: h / 2, z: b.z + depth * CELL_M, w: h, h: 0.42, tile: 'shard', color: i % 2 ? main : light, alpha: 0.95, axis: { x: 0, y: 1, z: 0 }, pull: 0.2 });
         }
         break;
       }

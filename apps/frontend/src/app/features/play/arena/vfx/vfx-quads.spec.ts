@@ -56,6 +56,20 @@ describe('emitVfx', () => {
     expect(top(7950)).toBeLessThan(top(7000) / 2);
   });
 
+  it('a storm covers its cell in snow, and the ice breaks out once a second', () => {
+    const cell = { row: 5, column: 3 }, spot = world.cell(cell), anchor = { actorId: null, cell };
+    const snow = { type: 'piece', key: 'g', piece: SKILL_VFX['blizzard'].ground![0], socket: 'body', color: 'water', casting: true, startMs: 0, endMs: 10_000, from: anchor, to: anchor, seed: 5 } as VfxCue;
+    const quads = (now: number, tile: string) => emit(now, [snow]).quads.filter((q) => q.tile === tile);
+    for (const now of [700, 4321, 9000]) {
+      expect(quads(now, 'spark').length).toBeGreaterThan(2);
+      expect(quads(now, 'spark').every((q) => Math.abs(q.x - spot.x) < 2.4 && Math.abs(q.z - spot.z) < 1.3 && q.y > 0 && q.y < 3)).toBeTrue();
+    }
+    expect(quads(150, 'shard').length).withContext('no blast in the first second').toBe(0);
+    for (const second of [1000, 5000, 9000]) { expect(quads(second + 150, 'shard').length).toBe(3); expect(quads(second + 600, 'shard').length).toBe(0); }
+    // Nine cells of it leave room for everything else on screen.
+    expect(emit(5150, [snow]).quads.length * 9).toBeLessThan(VFX_MAX_QUADS / 2);
+  });
+
   it('a target that is gone is skipped', () => {
     expect(emit(100, [travel({ to: { actorId: 'nobody', cell: null } })]).quads).toEqual([]);
   });

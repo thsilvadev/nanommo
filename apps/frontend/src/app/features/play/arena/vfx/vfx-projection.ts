@@ -27,6 +27,9 @@ export type VfxCue = CueBase & (
   | { type: 'warn'; cells: ArenaCell[] }
 );
 
+/** A held skill someone else ended. The caster's own Gambit, its death and its last second are not interruptions. */
+export const channelInterrupted = (e: { action: string; payload?: ArenaEvent['payload'] }): boolean => e.action === 'channel_end' && ['stun', 'silence', 'displaced'].includes(String(e.payload?.['cause']));
+
 const GRID = 10;
 const BUCKET_MS = 500;
 interface VfxIndex { startAtMs: number; buckets: Map<number, VfxCue[]> }
@@ -227,6 +230,13 @@ function build(battle: ArenaBattle): VfxIndex {
         pieces(recipe.splash ?? recipe.impact, recipe.color, `${key}i`, t, to, self);
         break;
       }
+      // Held: the caster's hands stay busy until it ends (its area on the ground ends with it).
+      case 'channel_start': {
+        const recipe = skillVfx(skillId);
+        pieces(recipe.cast, recipe.color, `${key}h`, t, self, self, { endMs: Math.min(groundEnds.get(Number(p['groundId'])) ?? timeOf(Number(p['endsAtTick'])), battle.endAtMs) });
+        break;
+      }
+      case 'channel_end': if (channelInterrupted(e)) pieces(FIZZLE_VFX, 'smoke', `${key}f`, t, self, self); break;
       // Left on the ground: on its cells, whoever stands there, until it is taken off (or its time is up, when the log does not say yet).
       case 'ground_start': {
         const recipe = skillVfx(skillId);
