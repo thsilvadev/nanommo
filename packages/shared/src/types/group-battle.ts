@@ -1,5 +1,6 @@
 import type { CombatantSnapshot } from '../battle-engine';
 import type { StatusEffectDefinition } from './index';
+import type { MonsterRank } from '../battle-engine/ranks';
 
 export type ActorId = string;
 export type TeamId = 'a' | 'b';
@@ -116,8 +117,8 @@ export interface BattleActor {
   snapshot: CombatantSnapshot; gambits: GroupGambitPage; inventory: Record<string, number>;
   name?: string; definitionId?: string; encounterRole?: 'principal'|'raid'; orderIndex?: number; principalActorId?: ActorId;
   attackIntervalTicks?: number; damageTakenMultiplier?: Record<string, number>;
-  /** A monster above the ordinary ones, from the catalogue: nobody can keep its soul. */
-  rank?: 'miniboss' | 'boss';
+  /** A monster above the ordinary ones, from the catalogue: `ranks.ts` says what it is immune to. */
+  rank?: MonsterRank;
   /** Who raised it from a soul: it leaves none. No input lists its servants: the engine brings each one in from its owner's `servant` status. */
   servantOf?: ActorId;
   weaponCategoryDamageTakenMultiplier?: Record<string, number>;
@@ -137,6 +138,8 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   attackGauge: number; attackPreparationStartsAtTick?: number; castGauge: number; movementGauge: number; pendingCast: PendingCastV2 | null;
   channel?: ChannelV2 | null;
   itemsConsumed: Array<{ itemId: string; quantity: number }>;
+  /** See `BattleActor.rank`. */
+  rank?: MonsterRank;
   stealTable?: StealEntry[];
   /** Already stolen from: once per monster, whoever it was. */
   robbed?: boolean;
@@ -162,8 +165,10 @@ export type ActorEventPayload =
   | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
   /** channel_start (center, endsAtTick), channel_end (cause). Its blasts are `splash` events with the `groundId`. */
   | { type:'channel'; skillId:string; skillRank?:number; groundId:number; center?:GridPosition; endsAtTick?:number; cause?:ChannelEndCause; gambitLineId?:string }
-  /** flee_start (resolvesAtTick), flee_cancel (cause), flee_fail / flee_success (chancePercent). */
-  | { type:'flee'; resolvesAtTick?:number; cause?:'stun'|'silence'|'displaced'; chancePercent?:number }
+  /** flee_start (resolvesAtTick), flee_cancel (cause), flee_fail / flee_success (chancePercent; cause 'root': held by roots, so 0). */
+  | { type:'flee'; resolvesAtTick?:number; cause?:'stun'|'silence'|'displaced'|'root'; chancePercent?:number }
+  /** `immune`: what the actor tried on the target and its rank does not suffer (a status id, 'push' or 'pull'). */
+  | { type:'immune'; effect:string; sourceSkillId?:string }
   | { type:'regen'; hpGain:number; spGain:number }
   /** `servant_join`: a servant (the actor) comes in beside its owner (the target), at the start or as it is raised. Its fall is a `ko`. */
   | { type:'servant'; monsterId:string; name:string; maxHp:number; maxSp:number; moveSpeed:number }

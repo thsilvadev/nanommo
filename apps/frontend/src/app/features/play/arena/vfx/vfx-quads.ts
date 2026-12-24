@@ -75,6 +75,9 @@ export function shownEffects(effects: readonly ArenaEffect[]): ArenaEffect[] {
   return [...free, ...known.filter((e) => order(e) > 0).sort((a, b) => order(a) - order(b) || a.sinceMs - b.sinceMs).slice(0, VFX_MAX_AURAS)];
 }
 
+/** How long each root takes to climb. */
+const ROOTS_CLIMB_MS = 450;
+
 /** What a piece is played with: how far along it is, and whether it repeats. */
 interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean; /** ms since the cue started, and until it ends. */ since: number; left: number }
 
@@ -124,7 +127,7 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     for (const effect of shownEffects(actor.effects)) {
       const vfx = statusVfx(effect.id)!;
       for (const [i, piece] of vfx.aura!.entries()) {
-        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, since: Infinity, left: Infinity });
+        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, since: Math.max(0, nowMs - effect.sinceMs), left: Infinity });
         if (piece.kind === 'icon') icon++;
       }
     }
@@ -311,6 +314,15 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
         push({ x: b.x, y: b.head, z: b.z, w: 0.62, tile: piece.tile, color: '#ffffff', alpha: 1, ox: -0.72 - o.icon * 0.6, oy: -0.2 + 0.04 * Math.sin(o.now / 400), pull: 1 });
         break;
       case 'ground':
+        // Roots stand up around the feet, one after the other, and stay.
+        if (piece.tile === 'vine') {
+          for (let i = 0; i < piece.n; i++) {
+            const a = (i / piece.n) * Math.PI * 2 + 0.5, up = o.loop ? easeOut(clamp((o.since - i * 60) / ROOTS_CLIMB_MS)) : 1;
+            const h = Math.max(piece.size, tall * 0.28) * (0.8 + 0.3 * rand(o.seed, i)) * up;
+            if (h > 0) push({ x: b.x + Math.cos(a) * r * 0.75, y: b.feet + h / 2, z: b.z + Math.sin(a) * r * 0.55 + 0.1, w: Math.max(piece.size, r * 1.1), h, tile: 'vine', color: '#ffffff', alpha: 1, rot: 0.05 * Math.sin(o.now / 500 + i * 2), pull: Math.sin(a) > 0 ? 0.7 : 0.1 });
+          }
+          break;
+        }
         for (let i = 0; i < piece.n; i++) {
           const a = (i / piece.n) * Math.PI * 2 + rand(o.seed, i), puff = piece.tile === 'puff', p = frac(step / 800 + i / piece.n);
           const drift = puff || piece.tile === 'rock' ? p : 0;

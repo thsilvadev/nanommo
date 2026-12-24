@@ -171,6 +171,8 @@ export interface StatusEffectDefinition {
   immuneToDamage?: boolean;
   /** Nobody else can move its owner. */
   untouchableByPush?: boolean;
+  /** Move Speed 0 in the fight: its owner takes no step and never gets away. It is no slow: the map does not read it. */
+  rooted?: boolean;
   /** An area blow that hits the owner, or a `reveal` effect near it, ends the status. */
   revealable?: boolean;
   /** The owner walks away from its foes instead of towards them. */

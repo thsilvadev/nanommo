@@ -6,7 +6,7 @@ import { Inject, forwardRef, BadRequestException, HttpException, Injectable, Log
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
-import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, isUntargetable, statusMovePenalty, slowedMoveSpeed, gridDistance, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
+import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, fleeChance, isRooted, isUntargetable, statusMovePenalty, slowedMoveSpeed, gridDistance, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
 import { GambitService } from '../gambit/gambit.service';
 import * as Shared from '@nanommo/shared';
 import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency, EquippedItem } from '../../database/entities';
@@ -277,13 +277,17 @@ export class SharedBattleService {
   }
   /**
    * Every living enemy contests one member, which rolls against it: one lost roll and nobody gets away.
+   * A member held by roots cannot leave, so nobody does.
    * It is the member the enemy targets; with no living target, the nearest of those hidden from it (ties: the first of the party).
    */
   private async attemptFlee(ctx:PartyContext,row:any,state:any,c:Character,remove:(id:string,reason:string)=>Promise<void>):Promise<boolean>{
     c.fleeNextAttemptAt=new Date(ctx.now+10000);
-    const attempt=c.fleeAttemptIndex++;let success=true;
+    const attempt=c.fleeAttemptIndex++;
     const after=state.actorsAfter,definitions=row.snapshot.definitions??{};
     const members=row.snapshot.actors.filter((a:any)=>a.team==='a'&&after[a.id].hp>0);
+    const rooted=(actor:any)=>isRooted(after[actor.id].statusEffects,definitions.statuses);
+    // Its own roots first: that is the line the leader reads.
+    const held=[...members.filter((a:any)=>a.id===c.id),...members].find(rooted);let success=!held;
     // After a servant, a foe is up against its owner.
     const contested=(foe:any)=>after[foe.targetId]?.hp>0?members.find((a:any)=>a.id===(after[foe.targetId].servantOf??foe.targetId))
       :members.filter((a:any)=>isUntargetable(after[a.id],definitions)).reduce((near:any,a:any)=>near&&gridDistance(after[near.id].position,foe.position)<=gridDistance(after[a.id].position,foe.position)?near:a,undefined);
@@ -291,12 +295,12 @@ export class SharedBattleService {
       const a=contested(after[enemy.id]);if(!a)continue;
       // As solo: the slows each side carries at this moment of the fight count against its speed.
       const speed=(actor:any)=>slowedMoveSpeed(Number(actor.snapshot.moveSpeed??0),after[actor.id].statusEffects,definitions.statuses,Shared.slowShare(actor.snapshot.essence));
-      const chance=calculateFleeChancePercent(speed(a),speed(enemy),Number(a.snapshot.luk??5));
+      const chance=fleeChance({moveSpeed:speed(a),luk:Number(a.snapshot.luk??5),rooted:rooted(a)},speed(enemy));
       if(new Mulberry32(`${row.seed}:flee:${attempt}:${a.id}:${enemy.id}`).nextPercent()>=chance)success=false;
     }
     await ctx.manager.getRepository(Character).save(c);
     if(success)await this.resolve(ctx,row,remove,true,state);
-    else await this.event(ctx.manager,c.id,'party:actionUpdated',{status:'failed',message:'Flee failed'});
+    else await this.event(ctx.manager,c.id,'party:actionUpdated',{status:'failed',message:'Flee failed',...(held?{rootedFlee:{holding:held.id===c.id?null:String(held.name??''),key:`battle-rooted:${row.id}:${attempt}`}}:{})});
     return success;
   }
   async enqueue(ctx:PartyContext,id:string,requestId:string,kind:string,payload:any){

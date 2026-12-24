@@ -276,6 +276,7 @@ function currentSwing(swings: Swing[], nowMs: number, overlapping: boolean): Swi
 function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): ArenaFeedback[] {
   const team = new Map(battle.actors.map((a) => [a.id, a.team]));
   const out: ArenaFeedback[] = [];
+  const shrugged = new Set<string>();
   battle.events.forEach((e: ArenaEvent, index) => {
     const atMs = timeOf(e.tick);
     const p = e.payload ?? {};
@@ -289,6 +290,11 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
       out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament && !['burn','poison'].includes(status) ? 'white' : flashColor({ action: e.action, status }, own) });
     } else if (e.action === 'cast_interrupted' || e.action === 'flee_cancel' || channelInterrupted(e)) {
       out.push({ key, targetId: e.actorId, atMs, text: 'Interrupted!', style: 'miss', flash: null });
+    } else if (e.action === 'immune') {
+      // Once per blow, whatever the number of things it shrugs off.
+      const once = `${e.tick}:${targetId}`;
+      if (!shrugged.has(once)) out.push({ key, targetId, atMs, text: 'Immune', style: 'miss', flash: null });
+      shrugged.add(once);
     } else if (DAMAGING.has(e.action) && p['hit'] === false) {
       out.push({ key, targetId, atMs, text: 'Miss', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && p['immune'] === true) {

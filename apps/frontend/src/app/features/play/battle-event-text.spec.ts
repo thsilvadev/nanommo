@@ -102,6 +102,22 @@ describe('the raider in the Grind panel', () => {
   });
 });
 
+describe('Root and immunities', () => {
+  const say = (event: any, locale?: string) => battleEventText(event, 'Bandit', 'Golem', (id) => (id === 'stun' ? 'Stun' : id), locale);
+  it('says the roots are why it did not get away', () => {
+    const held = { action: 'flee_fail', payload: { type: 'flee', chancePercent: 0, cause: 'root' } };
+    expect(say(held)).toBe('The roots kept Bandit from getting away.');
+    expect(say(held, 'pt-BR')).toBe('As raízes não deixaram Bandit fugir.');
+    expect(say({ action: 'flee_fail', payload: { type: 'flee', chancePercent: 40 } })).toBe('Bandit failed to get away.');
+  });
+  it('says what a boss does not suffer', () => {
+    const immune = (effect: string) => ({ action: 'immune', payload: { type: 'immune', effect } });
+    expect([say(immune('stun')), say(immune('stun'), 'pt-BR')]).toEqual(['Golem is immune to Stun.', 'Golem é imune a Stun.']);
+    expect([say(immune('push')), say(immune('push'), 'pt-BR')]).toEqual(['Nobody can push Golem.', 'Ninguém consegue empurrar Golem.']);
+    expect([say(immune('pull')), say(immune('pull'), 'pt-BR')]).toEqual(['Nobody can pull Golem.', 'Ninguém consegue puxar Golem.']);
+  });
+});
+
 describe('someone goes invisible', () => {
   const say = (event: any, locale?: 'pt-BR') => battleEventText(event, 'Bandit', 'Ana', id => id, locale);
   it('says who lost sight of whom', () => {

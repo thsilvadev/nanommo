@@ -15,7 +15,14 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'target_lost': return locale === 'pt-BR' ? `${actor} perdeu ${target} de vista.` : `${actor} loses sight of ${target}.`;
     case 'flee_start': return locale === 'pt-BR' ? `${actor} está tentando fugir.` : `${actor} is trying to get away.`;
     case 'flee_cancel': return locale === 'pt-BR' ? `A fuga de ${actor} foi interrompida.` : `${actor}'s escape was stopped.`;
-    case 'flee_fail': return locale === 'pt-BR' ? `${actor} não conseguiu fugir.` : `${actor} failed to get away.`;
+    // Its rank does not suffer what was tried on it.
+    case 'immune':
+      if (e.effect === 'push') return pt ? `Ninguém consegue empurrar ${target}.` : `Nobody can push ${target}.`;
+      if (e.effect === 'pull') return pt ? `Ninguém consegue puxar ${target}.` : `Nobody can pull ${target}.`;
+      return pt ? `${target} é imune a ${name(String(e.effect), 'status')}.` : `${target} is immune to ${name(String(e.effect), 'status')}.`;
+    case 'flee_fail':
+      if (e.cause === 'root') return pt ? `As raízes não deixaram ${actor} fugir.` : `The roots kept ${actor} from getting away.`;
+      return locale === 'pt-BR' ? `${actor} não conseguiu fugir.` : `${actor} failed to get away.`;
     case 'flee_success': return locale === 'pt-BR' ? `${actor} escapou.` : `${actor} got away.`;
     case 'cast_start': return `${actor} begins casting ${skill}.`;
     case 'cast_cancel': case 'cast_cancelled': return `${actor}'s ${skill} was interrupted.`;

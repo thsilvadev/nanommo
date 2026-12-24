@@ -182,6 +182,15 @@ describe('projectArenaBattle', () => {
     expect(actor(b, 'a', at(b, 12) + 10).anim.freezeAtMs).withContext('the ice is gone').toBeUndefined();
   });
 
+  it('a blow whose effects a boss does not suffer shows its damage and one Immune', () => {
+    const b = tiny([
+      { tick: 4, actorId: 'a', action: 'immune', targetIds: ['b'], payload: { type: 'immune', effect: 'stun', sourceSkillId: 'blow' } },
+      { tick: 4, actorId: 'a', action: 'immune', targetIds: ['b'], payload: { type: 'immune', effect: 'push', sourceSkillId: 'blow' } },
+      { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'blow', damage: 30, hit: true } },
+    ]);
+    expect(projectArenaBattle(b, at(b, 4) + 10).feedback.map((f) => [f.targetId, f.text])).toEqual([['b', 'Immune'], ['b', '30']]);
+  });
+
   it('a blocked Blink Strike is a Miss with no dash', () => {
     const b = tiny([
       { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'blinkstrike', damage: 0, hit: false, reason: 'blink_blocked' } },

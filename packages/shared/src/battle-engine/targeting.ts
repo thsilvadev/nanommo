@@ -4,6 +4,8 @@ import { activeGambitLines } from './active-gambits';
 import { GambitEvaluator } from './index';
 import { CAPTURE_SOUL, conditionScopeOf, isKoCondition, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
 import { SUMMON_SERVANT, soulToRaise } from './servant';
+import { isImmune } from './ranks';
+import { isRooted } from '../world-activity';
 import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
@@ -22,8 +24,10 @@ export const isActionBlocked=(unit:BattleActorState,actionId:string,definitions:
 export const cannotAct=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.blocksActions==='all');
 /** It loses no HP now (status flag `immuneToDamage`). */
 export const isImmuneToDamage=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.immuneToDamage===true);
-/** Nobody else can move it now (status flag `untouchableByPush`, or an essence that roots it). */
-export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
+/** Nobody else can move it now (its rank, status flag `untouchableByPush`, or an essence that roots it). */
+export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2,how:'push'|'pull'='push'):boolean=>isImmune(unit,how)||unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
+/** The skill carries its caster to its target, so roots hold it back. Blink does not: it is a teleport, not a step. */
+export const isHeldBack=(self:BattleActorState,effectType:string|undefined,definitions:BattleDefinitionsV2):boolean=>effectType==='blinkstrike'&&isRooted(self.statusEffects,definitions.statuses);
 /** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). */
 export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
@@ -73,6 +77,9 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team&&!s.servantOf:s.team!==self.team).filter(s=>gauge==='soul'?s===fallen:(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
     // Dispel: only someone with something to take off. With none the line is skipped.
     if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
+    // Stealing, a soul or a status and nothing else, on someone whose rank does not suffer it: skipped too. A blow that also does it still hits.
+    const only=(action.id==='use_item'?item:skill)?.effect;const lone=only?.type==='apply_status'?only.status:only?.type;
+    if(lone)candidates=candidates.filter(s=>!isImmune(s,lone));
     // A foe-only item never lands on its own side, a line saved without a target included.
     if(action.id==='use_item'&&item?.effect?.foeOnly&&actionScope!=='foe')continue;
     // Steal: only a monster with something to take, once, and weak enough when the skill asks. With none the line is skipped.
@@ -82,6 +89,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     if(!GambitEvaluator.isActionLegal(action,snapshot(self),self.inventory,definitions.items??{}))continue;
     // Necromancer: with no soul it may use, or a servant standing, the line is skipped.
     if(skillType===SUMMON_SERVANT&&!soulToRaise(self,definitions))continue;
+    if(isHeldBack(self,skillType,definitions))continue;
     // Blink: already as far as it gets, the line is skipped.
     if(action.id==='use_skill'&&skill?.effect?.type==='blink_away'&&!blinkAwayCell(self,states,definitions))continue;
     const grouped={self:[] as any[],ally:[] as any[],foe:[] as any[]};

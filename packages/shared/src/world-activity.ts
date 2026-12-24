@@ -99,8 +99,13 @@ export function groundMoveMultiplier(statuses: readonly any[] | null | undefined
 /** A slow written as a multiplier, when only a share of what it takes counts (0.5 at half: 0.75). */
 export const easedMultiplier = (multiplier: number, share: number): number => share === 1 || multiplier >= 1 ? multiplier : 1 - (1 - multiplier) * share;
 
+/** Held by a status that lets its owner take no step (`rooted` in the catalogue: Root). */
+export const isRooted = (statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): boolean =>
+  (statuses ?? []).some((status) => definitions[String(status?.type ?? status?.id ?? '')]?.rooted === true);
+
 /** Move Speed under every slow of this moment of a fight: what any flee compares, a monster's or a player's. */
 export function slowedMoveSpeed(base: number, statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  if (isRooted(statuses, definitions)) return 0;
   return Math.max(0, base - statusMovePenalty(statuses, definitions, share)) * groundMoveMultiplier(statuses, definitions, share);
 }
 
@@ -211,6 +216,11 @@ export function calculateFleeChancePercent(characterMoveSpd: number, monsterMove
   const t = (speedChance - 1) / 98;
   const edgeWeight = 4 * t * (1 - t);
   return Math.max(1, Math.min(99, speedChance + 0.10 * (luckScore - speedChance) * edgeWeight));
+}
+
+/** The chance of someone who tries to leave a fight: the speed contest, or 0 while roots hold them. */
+export function fleeChance(runner: { moveSpeed: number; luk?: number; rooted?: boolean }, chaserSpeed: number): number {
+  return runner.rooted ? 0 : calculateFleeChancePercent(runner.moveSpeed, chaserSpeed, runner.luk ?? 5);
 }
 
 export function deterministicIntInclusive(seed: string, min: number, max: number): number {

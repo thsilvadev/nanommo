@@ -307,6 +307,22 @@
       }
     },
     {
+      "id": "root",
+      "name": "Root",
+      "stackable": false,
+      "statusDurationTicks": 10,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "debuff",
+      "rooted": true,
+      "description": "Roots hold the feet: no walking, no Blink Strike and no way to flee. Attacks in reach, skills and items still work.",
+      "locales": {
+        "pt-BR": {
+          "description": "Raízes prendem os pés: não dá para andar, usar Blink Strike nem fugir. Atacar quem está ao alcance, usar skills e usar itens continua valendo."
+        }
+      }
+    },
+    {
       "id": "blind",
       "name": "Blind",
       "stackable": false,

@@ -79,6 +79,11 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
           await this.inventory.recordSplitFailure(event.characterId,event.payload.splitFailure,`split:${event.payload.id}`);
           delete event.payload.splitFailure;
         }
+        if(event.event==='party:actionUpdated' && event.payload?.rootedFlee){
+          await this.battle.announceRootedFlee(event.characterId,event.payload.rootedFlee.holding,event.payload.rootedFlee.key)
+            .catch(error=>this.logger.warn(`Rooted flee announcement failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`));
+          delete event.payload.rootedFlee;
+        }
         if(event.event==='battle:sharedUpdated' && Array.isArray(event.payload?.raids)){
           // System feed only; a failed line must not hold back the battle itself.
           for(const [index,raid] of event.payload.raids.entries())await this.battle.announceRaid(event.characterId,raid.monsterId,raid.raidMonsterId,`raid:${event.payload.battleId}:${index}`)

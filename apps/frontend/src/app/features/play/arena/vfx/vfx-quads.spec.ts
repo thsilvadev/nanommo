@@ -56,6 +56,19 @@ describe('emitVfx', () => {
     expect(top(7950)).toBeLessThan(top(7000) / 2);
   });
 
+  it('roots climb around the feet and stay for as long as the status does', () => {
+    const vines = (now: number) => emit(now, [], [actor('a', [effect('root', 1, 1000)])]).quads.filter((q) => q.tile === 'vine');
+    const top = (now: number) => Math.max(0, ...vines(now).map((q) => q.y + q.h / 2));
+    expect(top(1000)).toBe(0);
+    expect(top(1150)).toBeGreaterThan(0);
+    expect(top(1150)).toBeLessThan(top(2000));
+    for (const now of [2000, 9000, 60000]) {
+      expect(vines(now).length).toBe(5);
+      expect(top(now)).withContext('below the waist').toBeLessThan(1);
+      expect(vines(now).every((q) => Math.abs(q.y - q.h / 2) < 0.01)).withContext('out of the ground').toBeTrue();
+    }
+  });
+
   it('a storm covers its cell in snow, and the ice breaks out once a second', () => {
     const cell = { row: 5, column: 3 }, spot = world.cell(cell), anchor = { actorId: null, cell };
     const snow = { type: 'piece', key: 'g', piece: SKILL_VFX['blizzard'].ground![0], socket: 'body', color: 'water', casting: true, startMs: 0, endMs: 10_000, from: anchor, to: anchor, seed: 5 } as VfxCue;

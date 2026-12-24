@@ -38,7 +38,7 @@ import {
   statusEffectsAfterKo,
   dismissServant,
 } from '@nanommo/shared';
-import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, slowedMoveSpeed, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
+import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, isRooted, slowedMoveSpeed, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { ChatService } from '../chat/chat.service';
 import { rollBattleFlee, rollPreCombatDodge } from './raid';
@@ -1813,13 +1813,14 @@ export class BattleService {
         : Math.max(0, Number(start.worldMoveSpd) - statusMovePenalty(checkpointStatuses, statusDefs)));
       const totalLuk = Number(start.snapshot.luk ?? character.luk ?? 5);
       const attemptIndex = Math.max(0, Number(intent.fleeAttemptIndex ?? 0));
+      const rooted = isRooted(checkpoint.statusEffects, statusDefs);
       // Every living monster is after a solo character: each one must be outrun.
       const { escaped, chance, rolls } = rollBattleFlee(livingFoes.map((foe) => ({
         moveSpeed: slowedMoveSpeed(Number(this.dataService.getMonsterById(String(foe.monsterId ?? battle.monsterId))?.moveSpd ?? 0), foe.statusEffects, statusDefs),
-      })), characterMoveSpd, totalLuk, `${battle.id}:flee:${attemptIndex}`);
+      })), characterMoveSpd, totalLuk, `${battle.id}:flee:${attemptIndex}`, rooted);
       const roll = rolls.join('/');
       if (!escaped) {
-        this.logger.warn(`FLEE failed character=${characterId} battle=${battle.id} attempt=${attemptIndex + 1} chance=${chance}% roll=${roll}`);
+        this.logger.warn(`FLEE failed character=${characterId} battle=${battle.id} attempt=${attemptIndex + 1} chance=${chance}% roll=${roll}${rooted ? ' rooted' : ''}`);
         character.fleeAttemptIndex = attemptIndex + 1;
         character.fleeNextAttemptAt = new Date(timestamp + 10_000);
         intent.fleeAttemptIndex = character.fleeAttemptIndex;
@@ -1827,7 +1828,7 @@ export class BattleService {
         intent.fleeNextAttemptAt = character.fleeNextAttemptAt.toISOString();
         character.travelIntent = intent;
         await characterRepo.save(character);
-        return { kind: 'failed' as const, retryAt: timestamp + 10_000, intent: { ...intent }, battleId: battle.id };
+        return { kind: 'failed' as const, retryAt: timestamp + 10_000, intent: { ...intent }, battleId: battle.id, rooted };
       }
 
       this.logger.log(`FLEE succeeded character=${characterId} battle=${battle.id} attempt=${attemptIndex + 1} chance=${chance}% roll=${roll}`);
@@ -1925,6 +1926,7 @@ export class BattleService {
 
     if (result.kind === 'stale' || result.kind === 'not-active') return result.kind;
     if (result.kind === 'failed') {
+      if (result.rooted) await this.announceRootedFlee(characterId, null, `battle-rooted:${result.battleId}:${Number(result.intent.fleeAttemptIndex)}`);
       await this.scheduleFleeAttempt(characterId, result.intent, result.battleId, Math.max(250, result.retryAt - Date.now()));
       return 'failed';
     }
@@ -2029,6 +2031,11 @@ export class BattleService {
   async announceEscape(characterId: string, monster: string | { name: string }, key: string): Promise<void> {
     const name = typeof monster === 'string' ? String(this.dataService.getMonsterById(monster)?.name ?? monster) : monster.name;
     await this.idleJournal.gotAway(characterId, name, key);
+  }
+
+  /** System feed line of a flee that roots made impossible, once per key. `holding`: the member they hold, or null when it is the reader. */
+  async announceRootedFlee(characterId: string, holding: string | null, key: string): Promise<void> {
+    await this.idleJournal.heldByRoots(characterId, holding, key);
   }
 
   /** System feed line of an item the Character stole and kept, once per key. */

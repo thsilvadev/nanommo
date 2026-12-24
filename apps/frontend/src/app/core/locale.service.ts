@@ -368,7 +368,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Aruandê, traveler. What brings you to Kwaiouá-Taba?":"Aruandê, viajante. O que traz você a Kwaiouá-Taba?",
     "I would like to brew a potion.":"Quero preparar uma poção.","I came to ask about the forest.":"Vim perguntar sobre a floresta.",
     "Nothing for now.":"Nada por enquanto","I'd like to cook":"Quero cozinhar","COOK":"COZINHAR","UNCLE PHILLIP'S KITCHEN":"COZINHA DO TIO PHILLIP",
-    "You can only sleep in town.":"Você só pode dormir na cidade.","You can only do that in town.":"Você só pode fazer isso na cidade.","Unknown command.":"Comando desconhecido.","{name} declined the invite.":"{name} recusou o convite.","{name} did not answer the invite.":"{name} não respondeu ao convite.","The character is already in a group.":"O personagem já está em um grupo.","offline":"offline","Town":"Cidade","Map":"Mapa","Arena":"Arena","Character":"Personagem","Miss":"Errou", "Interrupted!":"Interrompido!","The arena needs WebGL, which this browser cannot provide.":"A arena precisa de WebGL, que este navegador não oferece.",
+    "You can only sleep in town.":"Você só pode dormir na cidade.","You can only do that in town.":"Você só pode fazer isso na cidade.","Unknown command.":"Comando desconhecido.","{name} declined the invite.":"{name} recusou o convite.","{name} did not answer the invite.":"{name} não respondeu ao convite.","The character is already in a group.":"O personagem já está em um grupo.","offline":"offline","Town":"Cidade","Map":"Mapa","Arena":"Arena","Character":"Personagem","Miss":"Errou","Immune":"Imune", "Interrupted!":"Interrompido!","The arena needs WebGL, which this browser cannot provide.":"A arena precisa de WebGL, que este navegador não oferece.",
     "monster drop":"item de monstro","deliver items":"entregar itens","kill monster":"derrotar monstro","objective":"objetivo","Type":"Tipo","Effect":"Efeito","Equipment":"Equipamento","Monster Part":"Parte de Monstro","Material":"Material","Essence":"Essência","Consumable":"Consumível","Item":"Item",
     "This item is out of stock. The Gambit is skipped until you have more.":"Este item acabou. A linha será pulada até você conseguir mais.", "The selected rank of this skill has not been learned. The Gambit is skipped until it is available.":"Você ainda não aprendeu este nível da skill. A linha será pulada até você aprender.", "This Gambit will not run because the required weapon is not equipped.":"Esta linha não funciona sem a arma necessária equipada.", "fire":"fogo", "water":"água", "earth":"terra", "wind":"vento", "holy":"sagrado", "shadow":"sombra",
     // Gambit cards: one sentence per condition ([..] scope word, {..} highlighted value).
@@ -593,6 +593,9 @@ export class LocaleService {
     if (gotAway && this.locale() === 'pt-BR') return `${gotAway[1]} escapou.`;
     const stole = /^You stole (.+)\.$/.exec(message);
     if (stole && this.locale() === 'pt-BR') return `Você roubou ${stole[1]}.`;
+    if (this.locale() === 'pt-BR' && message === 'You are held by roots: there is no way to flee until they let go.') return 'As raízes estão te prendendo: não dá para fugir até elas soltarem.';
+    const held = /^(.+) is held by roots: the party cannot flee until they let go\.$/.exec(message);
+    if (held && this.locale() === 'pt-BR') return `As raízes estão prendendo ${held[1]}: o grupo não consegue fugir até elas soltarem.`;
     const joined = /^(.+) joins the fight!$/.exec(message);
     if (joined && this.locale() === 'pt-BR') return `${joined[1]} entrou na luta!`;
     const splitPrefix = 'Inventory split failed: ';

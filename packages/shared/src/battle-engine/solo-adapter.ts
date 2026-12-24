@@ -47,6 +47,7 @@ export function simulateBattleV2Solo(
     if(payload.type==='channel')return {...base,skillId:payload.skillId,...(payload.endsAtTick!==undefined?{endsAtTick:payload.endsAtTick}:{}),...(payload.cause?{cause:payload.cause}:{})};
     if(payload.type==='ground'){const {type,...ground}=payload;return {...base,...ground};}
     if(payload.type==='flee'){const {type,...escape}=payload;return {...base,...escape};}
+    if(payload.type==='immune'){const {type,...immunity}=payload;return {...base,...immunity};}
     if(payload.type==='servant'){const {type,...joined}=payload;return {...base,...joined};}
     if(payload.type==='regen')return {...base,hpGain:payload.hpGain,spGain:payload.spGain};
     return base;

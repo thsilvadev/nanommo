@@ -108,6 +108,10 @@ export class IdleJournalService {
   fled(characterId: string, monsterName: string, key: string) {
     return this.record(characterId, `You managed to flee the battle against ${monsterName}`, key);
   }
+  /** `memberName`: who the roots hold, when it is not the reader. */
+  heldByRoots(characterId: string, memberName: string | null, key: string) {
+    return this.record(characterId, memberName ? `${memberName} is held by roots: the party cannot flee until they let go.` : 'You are held by roots: there is no way to flee until they let go.', key, 'error');
+  }
   gotAway(characterId: string, monsterName: string, key: string) {
     return this.record(characterId, `${monsterName} got away.`, key);
   }

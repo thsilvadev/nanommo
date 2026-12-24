@@ -29,7 +29,7 @@ export const VFX_TILES = [
   'leaf', 'ring', 'slash', 'beam', 'rock', 'bolt', 'bottle', 'hand',
   'pouch', 'spear', 'dagger', 'stinger', 'web', 'plate', 'rune', 'fairy',
   'claw', 'disarm', 'silence', 'shield', 'mud', 'cell', 'star', 'crack',
-  'shell', 'root', 'wisp', 'bomb',
+  'shell', 'root', 'wisp', 'bomb', 'vine',
 ] as const;
 export type VfxTile = typeof VFX_TILES[number];
 export type VfxSocket = 'hand' | 'body' | 'head' | 'feet';
@@ -440,6 +440,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   freeze: { color: 'water', group: 'free', body: 'ice', end: [{ kind: 'burst', tile: 'shard', n: 6, size: 0.26, spread: 0.8, at: 'feet' }] },
   slow: { color: 'earth', group: 'control', aura: [{ kind: 'ground', tile: 'mud', n: 3, size: 0.8 }] },
   heavy_slow: { color: 'earth', group: 'control', aura: [{ kind: 'ground', tile: 'mud', n: 4, size: 1 }, { kind: 'ground', tile: 'rock', n: 5, size: 0.45 }] },
+  // Free: held is held, whatever else is on the body.
+  root: { color: 'nature', group: 'free', aura: [{ kind: 'ground', tile: 'vine', n: 5, size: 0.7 }], end: [{ kind: 'burst', tile: 'leaf', n: 7, size: 0.26, spread: 0.8, at: 'feet', ms: 450 }] },
   violent_shot_slow: { color: 'smoke', group: 'control', aura: [{ kind: 'ground', tile: 'puff', n: 4, size: 0.5 }] },
   web_pack: { color: 'web', group: 'control', aura: [{ kind: 'threads' }] },
   sticky_mud: { color: 'earth', group: 'control', aura: [{ kind: 'drip', tile: 'mud', n: 2, size: 0.3, perStack: true }] },

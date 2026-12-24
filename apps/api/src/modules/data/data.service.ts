@@ -96,6 +96,7 @@ export class DataService implements OnModuleInit {
       if (!monster?.id || monsterIds.has(monster.id)) throw new Error(`Duplicate or missing monster ID: ${monster?.id}`);
       monsterIds.add(monster.id);
       if (typeof monster.isAggressive !== 'boolean' || !Number.isFinite(Number(monster.moveSpd)) || Number(monster.moveSpd) < 0) throw new Error(`Monster ${monster.id} must define boolean isAggressive and non-negative moveSpd`);
+      if (monster.rank !== undefined && !['miniboss', 'boss'].includes(monster.rank)) throw new Error(`Invalid rank for monster ${monster.id}: ${monster.rank}`);
       const passiveMonsterIds = new Set(['mon_slime', 'mon_thornsprout', 'mon_saltfangcrab', 'mon_moonleafarcanist', 'mon_giantmantis', 'mon_unicorn', 'mon_fieldbat', 'mon_mutantbee']);
       if (monster.isAggressive === passiveMonsterIds.has(monster.id)) throw new Error(`Unexpected isAggressive value for ${monster.id}`);
       for (const field of ['level', 'hp', 'atk', 'matk', 'def', 'accuracy', 'evasion', 'xpReward']) {

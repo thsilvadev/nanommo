@@ -2014,6 +2014,7 @@ export type { ProjectedStatusStack } from './status-timeline';
 export * from './grid';
 export * from './actors';
 export * from './targeting';
+export * from './ranks';
 export * from './foe-aura';
 export * from './souls';
 export * from './servant';
