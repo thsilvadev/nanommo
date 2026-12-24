@@ -52,6 +52,8 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'reflect':
       if (e.skillId) return pt ? `${skill} de ${actor} devolveu ${Number(e.damage ?? 0)} de dano a ${target}.` : `${actor}'s ${skill} returns ${Number(e.damage ?? 0)} damage to ${target}.`;
       return pt ? `${actor} devolveu ${Number(e.damage ?? 0)} de dano a ${target}.` : `${actor} returns ${Number(e.damage ?? 0)} damage to ${target}.`;
+    // Guardian Link: the actor was hit, and the target takes part of it.
+    case 'damage_shared': return pt ? `${target} tomou ${Number(e.damage ?? 0)} de dano no lugar de ${actor}.` : `${target} takes ${Number(e.damage ?? 0)} damage in place of ${actor}.`;
     case 'splash':
       // Savior's Martyr on the rest of the party.
       if (Number(e.healAmount) > 0) return pt ? `${skill} de ${actor} também curou ${target} em ${e.healAmount} de HP.` : `${actor}'s ${skill} also restores ${e.healAmount} HP to ${target}.`;
@@ -92,6 +94,7 @@ export function battleEventText(event: any, actor: string, target: string, name:
         return `${actor} pushes ${target} for ( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}${pushArrow}.`;
       }
       const casas = `( ${spaces} ) ${spaces === 1 ? 'casa' : 'casas'}`, away = `( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}`;
+      if (e.reason === 'charge') return pt ? `${actor} correu ${casas} para cima de ${target}.` : `${actor} charges ${away} at ${target}.`;
       if (e.reason === 'blink') return pt ? `${actor} se teleportou para ${casas} de distância.` : `${actor} blinks ${away} away.`;
       if (e.reason === 'knockback') {
         const thrownBy = e.sourceSkillId ? name(String(e.sourceSkillId), 'skill') : '';
@@ -116,6 +119,8 @@ export function battleEventTone(event: any): string {
   if (foe && ['regen', 'sp_regen'].includes(e.action)) return 'foe-regen';
   if (['regen', 'sp_regen', 'revive'].includes(e.action) || Number(e.healAmount) > 0 && !Number(e.damage)) return 'healing';
   if (['attack', 'use_skill', 'splash', 'reflect', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return foe ? 'incoming' : 'outgoing'; // my blows and my allies' (party) are outgoing
+  // Its actor is whoever was being hit.
+  if (e.action === 'damage_shared') return foe ? 'outgoing' : 'incoming';
   if (String(e.action).startsWith('status')) return 'status';
   if (['cast_start', 'use_skill', 'use_item', 'steal'].includes(e.action) || String(e.action).startsWith('flee')) return 'skill';
   return 'muted';

@@ -450,6 +450,77 @@
       }
     },
     {
+      "id": "provoke",
+      "name": "Provoke",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "tiedToSource": true,
+      "endsUnseen": true,
+      "polarity": "buff",
+      "description": "Drawing the blows of every foe around: more Defense while it lasts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Chamando a briga para si: tem mais Defesa enquanto isso durar."
+        }
+      }
+    },
+    {
+      "id": "provoked",
+      "name": "Provoked",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "tiedToSource": true,
+      "endsUnseen": true,
+      "forcesTarget": true,
+      "polarity": "debuff",
+      "description": "Can only aim at whoever provoked it, with attacks and with skills.",
+      "locales": {
+        "pt-BR": {
+          "description": "Só consegue mirar em quem provocou, com ataques e com skills."
+        }
+      }
+    },
+    {
+      "id": "guarded",
+      "name": "Guarded",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "endsOnKo": true,
+      "strongestBy": "share",
+      "tiedToSource": true,
+      "polarity": "buff",
+      "description": "An ally takes part of the damage in its place. Only the strongest link counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Um aliado toma parte do dano no lugar dele. Só o elo mais forte conta."
+        }
+      }
+    },
+    {
+      "id": "bulwark",
+      "name": "Bulwark",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "immuneTo": ["stun", "root", "push", "pull"],
+      "polarity": "buff",
+      "description": "Feet planted: no Stun, no Root, and nobody pushes or pulls it.",
+      "locales": {
+        "pt-BR": {
+          "description": "Pés fincados no chão: não toma Stun nem Root, e ninguém empurra nem puxa."
+        }
+      }
+    },
+    {
       "id": "blind",
       "name": "Blind",
       "stackable": false,

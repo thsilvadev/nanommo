@@ -7,7 +7,8 @@ import { CAPTURE_SOUL, conditionScopeOf, isKoCondition, isSelectorCondition, ite
 import { SUMMON_SERVANT, soulToRaise } from './servant';
 import { isImmune } from './ranks';
 import { isRooted } from '../world-activity';
-import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey } from './grid';
+import type { GridPosition } from '../types/group-battle';
+import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey, gridLine } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
   if(self.id===target.id) return 0;
@@ -31,14 +32,28 @@ export const isSkillImmune=(unit:BattleActorState,definitions:BattleDefinitionsV
 export const isOutOfReach=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):boolean=>self.id!==target.id&&self.team===target.team&&isSkillImmune(target,definitions);
 /** Its HP does not go below 1 now (status flag `undying`). */
 export const isUndying=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.undying===true);
+/** This never happens to it: its rank does not suffer it, or a status keeps it out (`immuneTo`). A status id, 'push', 'pull' or an effect type. */
+export const withstands=(unit:BattleActorState,effect:string,definitions:BattleDefinitionsV2):boolean=>isImmune(unit,effect)||statusDefinitions(unit,definitions).some(def=>def?.immuneTo?.includes(effect)===true);
+/** The skill or item does one thing to its target (steal, keep a soul, give a status) and that one withstands it. A blow that also does it still hits. */
+export const doesNothingTo=(e:CombatEffectDefinition|undefined,target:BattleActorState,definitions:BattleDefinitionsV2):boolean=>{const lone=e?.type==='apply_status'?e.status:e?.type;return !!lone&&withstands(target,lone,definitions);};
+/** Whom its attacks and its skills for foes must aim at now (status flag `forcesTarget`). */
+export const forcedTarget=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2):BattleActorState|undefined=>{
+  const status=(self.statusEffects??[]).find((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.forcesTarget===true);
+  return status&&states.find(s=>s.id===status.byActorId&&s.hp>0&&s.team!==self.team&&!isUntargetable(s,definitions));
+};
 /** Nobody else can move it now (its rank, status flag `untouchableByPush`, or an essence that roots it). */
-export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2,how:'push'|'pull'='push'):boolean=>isImmune(unit,how)||unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
-/** The skill carries its caster to its target, so roots hold it back. Blink does not: it is a teleport, not a step. */
-export const isHeldBack=(self:BattleActorState,effectType:string|undefined,definitions:BattleDefinitionsV2):boolean=>effectType==='blinkstrike'&&isRooted(self.statusEffects,definitions.statuses);
+export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2,how:'push'|'pull'='push'):boolean=>withstands(unit,how,definitions)||unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
+/** The skill carries its caster to its target, so roots hold it back. Blink does not: it takes its caster away, and through anything. */
+export const isHeldBack=(self:BattleActorState,effectType:string|undefined,definitions:BattleDefinitionsV2):boolean=>(effectType==='blinkstrike'||effectType==='charge')&&isRooted(self.statusEffects,definitions.statuses);
+/** The cells a charge runs over, in a straight line up to beside its target. Null: someone, or what `walled` says bars it, is in the way. */
+export const chargeRun=(self:BattleActorState,target:BattleActorState,states:BattleActorState[],walled:(unit:BattleActorState,cell:GridPosition)=>boolean):GridPosition[]|null=>{
+  const run=gridLine(self.position,target.position).slice(0,Math.max(0,gridDistance(self.position,target.position)-1));const taken=new Set(states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>gridKey(s.position)));
+  return run.some(cell=>taken.has(gridKey(cell))||walled(self,cell))?null:run;
+};
 /** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). Nothing from someone no skill has any effect on. */
 export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>self.id!==target.id&&isSkillImmune(target,definitions)?[]:(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
 /** The numbers a skill writes on the status it gives, at this rank. */
-export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus','defPenalty','lowHpDamageBonus'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
+export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus','defPenalty','lowHpDamageBonus','defBonus','share'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
 /** Every foe this close, hidden or not: whom a skill that reveals (`radius`) looks at. */
 export const foesWithin=(self:BattleActorState,states:BattleActorState[],radius:number):BattleActorState[]=>states.filter(s=>s.team!==self.team&&s.hp>0&&gridDistance(self.position,s.position)<=radius);
 /** Whoever a party skill reaches: everyone of its side still standing, servants aside. */
@@ -62,9 +77,10 @@ function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
 /**
  * All conditions constrain one candidate; selector conditions order the surviving set.
+ * Provoked (`forcedTarget`): of the foes, only one is a candidate, and the conditions are asked of it.
  * Gauge 'soul': no gauge at all, the moment `fallen` falls. Only a skill that captures souls answers, only then, and only about `fallen`.
  */
-export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee'|'soul',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1,fallen?:BattleActorState):TargetedGambitChoice|null {
+export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee'|'soul',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1,fallen?:BattleActorState,/** A cell the unit cannot run over (a foe's wall). */walled:(unit:BattleActorState,cell:GridPosition)=>boolean=()=>false):TargetedGambitChoice|null {
   const lines=GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits)).lines;
   let rangedForChoice=false;let field:Map<string,number>|undefined;const distanceCache=new Map<string,number>();
   const candidateDistance=(target:BattleActorState):number=>{
@@ -78,6 +94,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     }
     distanceCache.set(target.id,distance);return distance;
   };
+  const forced=gauge==='soul'?undefined:forcedTarget(self,states,definitions);
   const seen=(s:BattleActorState):boolean=>s.team===self.team||!isUntargetable(s,definitions);
   for(const line of [...lines].sort((a,b)=>(a.priority??999)-(b.priority??999))) {
     const action:GroupGambitAction=line.action;if(gauge==='flee'?action.id!=='flee':gauge==='attack'?action.id!=='attack':gauge==='soul'?action.id!=='use_skill':!['use_skill','use_item'].includes(action.id??''))continue;
@@ -99,12 +116,13 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     // The fallen cast nothing: these must not hide the Fairy line below them.
     if(self.hp<=0&&(skillType==='revive_skill'||skillType==='dispel'))continue;
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team&&!s.servantOf:s.team!==self.team).filter(s=>gauge==='soul'?s===fallen:(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
+    if(forced&&actionScope==='foe')candidates=candidates.filter(s=>s===forced);
     // Dispel: only someone with something to take off. With none the line is skipped.
     if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
     if(action.id==='use_skill')candidates=candidates.filter(s=>!hasNothingToSpend(skill?.effect,s)&&!isOutOfReach(self,s,definitions));
-    // Stealing, a soul or a status and nothing else, on someone whose rank does not suffer it: skipped too. A blow that also does it still hits.
-    const only=(action.id==='use_item'?item:skill)?.effect;const lone=only?.type==='apply_status'?only.status:only?.type;
-    if(lone)candidates=candidates.filter(s=>!isImmune(s,lone));
+    // Stealing, a soul or a status and nothing else, on someone who withstands it: skipped too.
+    candidates=candidates.filter(s=>!doesNothingTo((action.id==='use_item'?item:skill)?.effect,s,definitions));
+    if(action.id==='use_skill'&&skill?.effect?.othersOnly)candidates=candidates.filter(s=>s.id!==self.id);
     // A foe-only item never lands on its own side, a line saved without a target included.
     if(action.id==='use_item'&&item?.effect?.foeOnly&&actionScope!=='foe')continue;
     // Steal: only a monster with something to take, once, and weak enough when the skill asks. With none the line is skipped.
@@ -115,6 +133,10 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     // Necromancer: with no soul it may use, or a servant standing, the line is skipped.
     if(skillType===SUMMON_SERVANT&&!soulToRaise(self,definitions))continue;
     if(isHeldBack(self,skillType,definitions))continue;
+    // Shield Charge: from here, only whoever it can run up to. Someone farther than that is walked up to first.
+    if(skillType==='charge')candidates=candidates.filter(s=>gridDistance(self.position,s.position)>Number(skill!.maxRange??1)||!!chargeRun(self,s,states,walled));
+    // Provoke: nobody around to provoke, or nobody can aim at its caster anyway.
+    if(skillType==='provoke'&&(isUntargetable(self,definitions)||!foesWithin(self,states,Number(skill!.effect!.areaRadius??1)).some(s=>seen(s)&&!withstands(s,String(skill!.effect!.status),definitions))))continue;
     // Only the strongest counts, and it is not this one.
     if(action.id==='use_skill')candidates=candidates.filter(s=>!isOutdone(self,action,s,states,definitions));
     // Blink: already as far as it gets, the line is skipped.

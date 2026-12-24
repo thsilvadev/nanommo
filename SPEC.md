@@ -734,9 +734,9 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 
 ### 9.0 Branching trees and point rules (2026-12-23)
 
-- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff, Rod, Bow, Sword and Greatsword trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
+- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff, Rod, Bow, Sword, Greatsword and Shield trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
 - A skill has at most one `prerequisite` (`{ skillId, rank }`), its parent in the tree, and one skill may open several, so a tree can branch. `alsoRequires` adds more gates of the same shape (Dispel and Madness). A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
-- The Shield and the Rune still have two skills. The second needs rank 5 of the first.
+- The Rune still has two skills. The second needs rank 5 of the first.
 - Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses. A passive behind a skill the page never uses (Rally) is left alone.
 
 **Dagger**
@@ -860,6 +860,26 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 - **Blood Rage** (`blood_rage`, a buff) reads the HP at each blow, basic attacks included. Pure damage, damage over time and damage given back do not grow. The 15% counts for any damage taken that is not pure, and adds to Hunter's Mark. What is left of it goes into the next fight; a fall ends it, and Dispel takes it.
 - **Last Stand** (`last_stand`) answers any loss of HP: blows, skills, damage over time, damage given back, the tournament's bombs. It comes before the Fairy, which is not spent. While it lasts, HP does not go below 1 and healing works. Afterwards the next killing blow kills, or the Fairy saves. Not again in the same fight, not even after a Fairy; ready again in the next one. Its window does not go into the next fight. Neither a buff nor a debuff for Dispel.
 - **Reaper** heals only if its own blow is what brings the target down. One who is raised at once by a Fairy, or saved by Last Stand, was not. The last kill of a fight counts.
+
+**Shield (2026-12-24)**
+
+| Skill | Ranks | Needs | SP | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Shield Bash | 5 | | passive | | | (unchanged) A basic attack taken from beside may stun whoever struck |
+| War Cry | 5 | Shield Bash 5 | (unchanged) | | | +10 DEF per rank for 15 s |
+| Provoke | 3 | War Cry 3 | 40/50/60 | none | 25 s | For 4/6/8 s every foe in the 3×3 can only aim at the caster, who gets +5/10/15 DEF |
+| Guardian Link | 4 | Provoke 3 | 30 | 1 s | 60 s | For 60 s, 10/20/30/40% of the damage an ally would take goes to the caster as pure damage. 8 cells |
+| Bulwark | 3 | Guardian Link 3 | 30/40/50 | none | 60 s | For 4/6/8 s no Stun, Root, push or pull; frees from Root |
+| Shield Charge | 5 | War Cry 3 | 26 | none | 20 s | Runs up to 6 cells in a straight line and hits on arrival: 0.4 × ATK + 0.4/0.55/0.7/0.85/1 × DEF |
+| Shield Throw | 5 | Shield Charge 3 | 20 | 1 s | 15 s | 0.5 × ATK + 0.6/0.8/1/1.2/1.4 × DEF and Stun for 0.5 s. 7 cells |
+
+- The Shield is worn in the off hand: these skills go with any main weapon that leaves room for it. "DEF" counts gear, refinement and buffs, War Cry and Provoke included.
+- **Provoke** (`provoked`, a debuff on the foe; `provoke`, a buff on the caster). A provoked foe, player or monster, has only the caster as a target for attacks, foe skills and thrown items; what is for itself, its allies or the area around itself works as always. A cast already under way keeps its target. Out of reach, it walks to the caster; held by Root, it waits until one of the two ends. Its Gambit lines still count, read on the caster alone. With two provokers, the last one is obeyed. It ends at once if the caster falls or can no longer be seen. Bosses do not suffer it. The Gambit skips the line when there is nobody around to provoke.
+- **Guardian Link** (`guarded`, a buff on the ally). The share is taken from the final loss of HP, after DEF, barriers and every other modifier, whatever the source: blows, damage over time, damage given back, the tournament's bombs. The caster's part is never reduced, given back, or shared again, and can kill, with Last Stand and the Fairy working as usual. The attacker's Lifesteal and the kill count on the whole blow. The strongest link on an ally counts. It needs an ally that is neither the caster nor a servant, so alone the line is skipped. It ends when either of the two falls. If the caster can take no damage (Frost Heart), the ally takes it all. In the log it is the event `damage_shared`, and the blow says how much of it was `shared`.
+- **Bulwark** (`bulwark`, a buff). Other debuffs still land, slows included. Being stunned, one cannot cast it, so what it frees from in practice is Root.
+- **Shield Charge** arrives in the tick it is used, in the free cell beside the target. Anyone in the way, a foe's Fire Wall or Root: the line is skipped and nothing is spent. Beside the target already, it is just the blow. It is not a teleport. A target in the middle of a Whirlwind is reached, and not hurt.
+- **Shield Throw** interrupts casts. Bosses are hurt and not stunned.
+- What is left of the four statuses goes into the next fight; the link and Provoke only if whoever gave them is there, standing. A fall ends them.
 
 ### 9.0.1 Others (2026-12-24)
 

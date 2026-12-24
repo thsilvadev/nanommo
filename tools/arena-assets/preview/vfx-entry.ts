@@ -212,6 +212,52 @@ function reaperBench(): Bench {
     { tick: HIT, actorId: 'hero', action: 'lifesteal', targetIds: ['foe'], payload: { type: 'action', skillId: 'reaper', healAmount: 15 } },
   ]), from: (HIT - 3) * TICK + 300, to: HIT * TICK + 1500 };
 }
+/** Provoke: two foes around the shield turn on it, and one farther away goes on with its friend. */
+function provokeBench(): Bench {
+  const actors = [hero('sword', 4), actor('ally', 'a', 7, 2, { look: LOOKS['staff'] }), actor('foe', 'b', 5, 5), actor('near', 'b', 4, 3, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 4, { monsterId: 'mon_slime' })];
+  const aims = (tick: number, id: string, at: string): Ev => ({ tick, actorId: id, action: 'target', targetIds: [at], payload: { type: 'target' } });
+  return { battle: make('provoke', actors, [
+    ...['foe', 'near', 'out'].map((id) => aims(1, id, 'ally')), aims(HIT + 1, 'foe', 'hero'), aims(HIT + 1, 'near', 'hero'),
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'provoke', damage: 0, hit: true } },
+  ], [{ tick: HIT, actor: 'hero', effects: [{ type: 'provoke', expiresAtTick: HIT + 16 }] }, ...['foe', 'near'].map((id) => ({ tick: HIT, actor: id, effects: [{ type: 'provoked', expiresAtTick: HIT + 16 }] }))]), from: HIT * TICK - 200, to: HIT * TICK + 1700 };
+}
+/** Guardian Link: cast on the ally in front, who then takes two blows; the guard takes its part of each. */
+function guardianLinkBench(): Bench {
+  const actors = [hero('sword', 3), actor('ally', 'a', 4, 5, { look: LOOKS['staff'] }), actor('foe', 'b', 4, 6)];
+  const blow = (tick: number): Ev[] => [{ tick, actorId: 'foe', action: 'attack', targetIds: ['ally'], payload: { type: 'action', damage: 50, shared: 20, hit: true } }, { tick, actorId: 'ally', action: 'damage_shared', targetIds: ['hero'], payload: { type: 'action', skillId: 'guardian_link', damage: 20, damageType: 'pure', hit: true } }];
+  return { battle: make('guardian_link', actors, [
+    { tick: HIT - 2, actorId: 'hero', action: 'cast_start', targetIds: ['ally'], payload: { type: 'cast', skillId: 'guardian_link', resolvesAtTick: HIT } },
+    { tick: HIT, actorId: 'hero', action: 'status_apply', targetIds: ['ally'], payload: { type: 'status', statusId: 'guarded', sourceSkillId: 'guardian_link' } },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['ally'], payload: { type: 'action', skillId: 'guardian_link', damage: 0, hit: true } }, ...blow(HIT + 3), ...blow(HIT + 6),
+  ], [{ tick: HIT, actor: 'ally', effects: [{ type: 'guarded', expiresAtTick: HIT + 120 }] }]), from: (HIT - 2) * TICK, to: (HIT + 6) * TICK + 900 };
+}
+/** Bulwark: planted, and a push that does nothing. */
+function bulwarkBench(): Bench {
+  const actors = [hero('sword', 4), actor('foe', 'b', 5, 7, { kind: 'character', look: LOOKS['bow'], attackStyle: 'bow', monsterId: null })];
+  return { battle: make('bulwark', actors, [
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'bulwark', damage: 0, hit: true } },
+    { tick: HIT + 3, actorId: 'foe', action: 'immune', targetIds: ['hero'], payload: { type: 'immune', effect: 'push', sourceSkillId: 'violent_shot' } }, { tick: HIT + 3, actorId: 'foe', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'violent_shot', damage: 25, hit: true } },
+  ], [{ tick: HIT, actor: 'hero', effects: [{ type: 'bulwark', expiresAtTick: HIT + 8 }] }, { tick: HIT + 8, actor: 'hero', effects: [] }]), from: HIT * TICK - 100, to: (HIT + 3) * TICK + 900 };
+}
+/** Shield Charge: six cells, slantwise. */
+function chargeBench(): Bench {
+  const from = { row: 7, column: 1 }, to = { row: 5, column: 7 };
+  const actors = [actor('hero', 'a', from.row, from.column, { look: LOOKS['sword'], attackStyle: 'melee' }), actor('foe', 'b', 5, 8)];
+  return { battle: make('shield_charge', actors, [
+    { tick: 1, actorId: 'hero', action: 'target', targetIds: ['foe'], payload: { type: 'target' } },
+    { tick: HIT, actorId: 'hero', action: 'move', targetIds: ['foe'], payload: { type: 'move', from, to, reason: 'charge', sourceSkillId: 'shield_charge' } },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'shield_charge', damage: 64, hit: true } },
+  ]), from: HIT * TICK - 520, to: HIT * TICK + 600 };
+}
+/** Shield Throw: out, a stun that cuts a cast, and back; the hand is empty meanwhile. */
+function shieldThrowBench(): Bench {
+  const actors = [hero('sword', 2), actor('foe', 'b', 5, 7, { kind: 'character', look: LOOKS['staff'], monsterId: null })];
+  return { battle: make('shield_throw', actors, [
+    { tick: HIT - 2, actorId: 'hero', action: 'cast_start', targetIds: ['foe'], payload: { type: 'cast', skillId: 'shield_throw', resolvesAtTick: HIT } }, { tick: HIT - 3, actorId: 'foe', action: 'cast_start', targetIds: ['hero'], payload: { type: 'cast', skillId: 'fire_ball', resolvesAtTick: HIT + 4 } },
+    { tick: HIT, actorId: 'foe', action: 'cast_interrupted', targetIds: ['foe'], payload: { type: 'cast_interrupted', skillId: 'fire_ball', cause: 'stun' } as any },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'shield_throw', damage: 58, hit: true } },
+  ], [{ tick: HIT, actor: 'foe', effects: [{ type: 'stun', expiresAtTick: HIT + 1 }] }, { tick: HIT + 1, actor: 'foe', effects: [] }]), from: HIT * TICK - 600, to: HIT * TICK + 700 };
+}
 /** Rally: a foe falls, and the party goes faster. */
 function rallyBench(): Bench {
   const actors = [hero('sword', 4), actor('ally', 'a', 6, 3, { look: LOOKS['staff'] }), actor('friend', 'a', 3, 3, { look: LOOKS['rod'] }), actor('foe', 'b', 5, 5)], mine = ['hero', 'ally', 'friend'];
@@ -303,7 +349,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
-Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:riposte': riposteBench, 'skill:execute:wasted': wastedBench, 'skill:rally': rallyBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true), 'skill:whirlwind': whirlwindBench, 'skill:whirlwind:cut': () => whirlwindBench(true), 'skill:earthbreaker': earthbreakerBench, 'skill:last_stand': lastStandBench, 'skill:reaper': reaperBench });
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:riposte': riposteBench, 'skill:execute:wasted': wastedBench, 'skill:rally': rallyBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true), 'skill:whirlwind': whirlwindBench, 'skill:whirlwind:cut': () => whirlwindBench(true), 'skill:earthbreaker': earthbreakerBench, 'skill:last_stand': lastStandBench, 'skill:reaper': reaperBench, 'skill:provoke': provokeBench, 'skill:guardian_link': guardianLinkBench, 'skill:bulwark': bulwarkBench, 'skill:shield_charge': chargeBench, 'skill:shield_throw': shieldThrowBench });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);

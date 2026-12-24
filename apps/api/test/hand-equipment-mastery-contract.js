@@ -29,7 +29,7 @@ for (const secondary of ['dagger','shield','rune']) {
 }
 assert.deepEqual(Object.keys(skillTrees).sort(), ['bow','dagger','greatsword','rod','rune','shield','staff','sword']);
 for (const [category, skills] of Object.entries(skillTrees)) {
-  assert.equal(skills.length, { dagger: 7, staff: 7, rod: 8, bow: 7, sword: 7, greatsword: 7 }[category] ?? 2, `${category} has its current skills`);
+  assert.equal(skills.length, { dagger: 7, staff: 7, rod: 8, bow: 7, sword: 7, greatsword: 7, shield: 7 }[category] ?? 2, `${category} has its current skills`);
   assert.ok(skills.every((skill) => ['active','passive'].includes(skill.kind)));
 }
 assert.equal(effectiveWeaponAttack({ fixedStats: { atk: 120 } }, 'mainHand'), 120);

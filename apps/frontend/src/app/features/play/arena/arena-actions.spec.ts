@@ -54,6 +54,26 @@ describe('projectArenaBattle', () => {
     expect(actor(b, 'a', at(b, 10) + 50).anim.hit).toBeUndefined();
   });
 
+  it('Guardian Link: each one shows its own part of the blow, and the guard flinches', () => {
+    const b = tiny([
+      { tick: 4, actorId: 'b', action: 'attack', targetIds: ['c'], payload: { type: 'action', damage: 50, shared: 20, hit: true }, actorStates: { ...hp('c', 70), ...hp('a', 80) } },
+      { tick: 4, actorId: 'c', action: 'damage_shared', targetIds: ['a'], payload: { type: 'action', skillId: 'guardian_link', damage: 20, damageType: 'pure', hit: true } },
+    ], { ally: true });
+    const frame = projectArenaBattle(b, at(b, 4) + 50);
+    expect(frame.feedback.map((f) => [f.targetId, f.text])).toEqual([['c', '30'], ['a', '20']]);
+    expect(actor(b, 'a', at(b, 4) + 50).anim.hit).toBeDefined();
+    expect(actor(b, 'c', at(b, 4) + 50).anim.oneShot).withContext('whoever is guarded strikes nobody').toBeUndefined();
+  });
+
+  it('Shield Throw empties the hand until the shield is back', () => {
+    const b = tiny([
+      { tick: 2, actorId: 'a', action: 'cast_start', targetIds: ['b'], payload: { type: 'cast', skillId: 'shield_throw', resolvesAtTick: 4 } },
+      { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'shield_throw', damage: 20, hit: true } },
+    ]);
+    expect([-600, -200, 200, 900].map((ms) => !!actor(b, 'a', at(b, 4) + ms).shieldAway)).toEqual([false, true, true, false]);
+    expect(actor(b, 'b', at(b, 4) + 200).shieldAway).toBeUndefined();
+  });
+
   it('a melee swing starts on its hit tick', () => {
     const b = tiny([{ tick: 4, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', damage: 12, hit: true } }]);
     const a = actor(b, 'a', at(b, 4) + 300);

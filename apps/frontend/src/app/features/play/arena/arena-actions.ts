@@ -29,13 +29,15 @@ export interface ArenaActorFrame extends ArenaActorPose {
   exit?: number;
   /** Teleporting since this instant: kneeling inside a column of blue light (set by arena-phase). */
   teleport?: { startedAtMs: number };
+  /** Its shield is in the air (Shield Throw): the hand is empty. */
+  shieldAway?: true;
 }
 export interface ArenaFrame { actors: ArenaActorFrame[]; feedback: ArenaFeedback[]; vfx: VfxCue[]; wiped: boolean; ended: boolean }
 
 export const ARENA_FEEDBACK_MS = 1100;
 const SP_NUMBER_DELAY_MS = 350;
 const STRIKES = new Set(['attack', 'use_skill']);
-const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning', 'tournament_bomb_explode']);
+const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'damage_shared', 'use_item', 'reflect', 'tournament_lightning', 'tournament_bomb_explode']);
 /** Damage the log records as the hit fighter's own event (the stadium's bombs): a flinch all the same. */
 const SELF_HIT = new Set(['tournament_bomb_explode']);
 const DOT = new Set(['status_tick', 'status_damage']);
@@ -87,10 +89,12 @@ export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFra
   const gone = new Map(actors.flatMap((a) => (a.veil?.hidden ? [[a.id, a.veil.sinceMs] as const] : [])));
   const unseen = (id: string | null, sinceMs: number) => id !== null && sinceMs > (gone.get(id) ?? Infinity);
   const teamA = actors.filter((a) => { const def = battle.actors.find((d) => d.id === a.id)!; return def.team === 'a' && !def.servantOf; });
+  const vfx = vfxAt(battle, nowMs);
+  for (const cue of vfx) if (cue.type === 'travel' && cue.travel.held) { const thrower = actors.find((a) => a.id === cue.by); if (thrower) thrower.shieldAway = true; }
   return {
     actors,
     feedback: feedbackAt(index.feedback, nowMs).filter((f) => !unseen(f.targetId, f.atMs)),
-    vfx: vfxAt(battle, nowMs).filter((c) => !unseen(c.to.actorId, c.startMs) && !unseen(c.from.actorId, c.startMs)),
+    vfx: vfx.filter((c) => !unseen(c.to.actorId, c.startMs) && !unseen(c.from.actorId, c.startMs)),
     wiped: teamA.length > 0 && teamA.every((a) => a.deadAtMs !== null && a.deadAtMs <= nowMs),
     ended: nowMs >= battle.endAtMs || (battle.flee !== null && nowMs >= battle.flee.atMs),
   };
@@ -297,6 +301,9 @@ function currentSwing(swings: Swing[], nowMs: number, overlapping: boolean): Swi
   return null;
 }
 
+/** What its target loses to a blow: a guard's part (Guardian Link) has its own number, over the guard. */
+const taken = (p: ArenaEvent['payload']): number => Math.floor(Number(p['damage'])) - Number(p['shared'] ?? 0);
+
 /** Every floating number of the battle, in time order. */
 function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): ArenaFeedback[] {
   const team = new Map(battle.actors.map((a) => [a.id, a.team]));
@@ -312,7 +319,7 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
     if (DOT.has(e.action) && Number(p['damage'] ?? 0) > 0) {
       const status = String(p['statusId'] ?? '');
       const style = damageFeedbackStyle({ action: 'status_damage', status });
-      out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament && !['burn','poison'].includes(status) ? 'white' : flashColor({ action: e.action, status }, own) });
+      out.push({ key, targetId, atMs, text: String(taken(p)), style, flash: battle.tournament && !['burn','poison'].includes(status) ? 'white' : flashColor({ action: e.action, status }, own) });
     } else if (e.action === 'cast_interrupted' || e.action === 'flee_cancel' || channelInterrupted(e)) {
       out.push({ key, targetId: e.actorId, atMs, text: 'Interrupted!', style: 'miss', flash: null });
     } else if (e.action === 'immune') {
@@ -326,7 +333,7 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
       out.push({ key, targetId, atMs, text: 'Immune', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && Number(p['damage'] ?? 0) > 0) {
       const style: DamageFeedbackStyle = battle.tournament ? (p['crit'] === true ? 'critical' : 'monster-damage') : own ? 'character-damage' : p['crit'] === true ? 'critical' : 'monster-damage';
-      out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament ? 'white' : flashColor({ action: e.action, crit: p['crit'] === true }, own) });
+      out.push({ key, targetId, atMs, text: String(taken(p)), style, flash: battle.tournament ? 'white' : flashColor({ action: e.action, crit: p['crit'] === true }, own) });
     } else if (Number(p['healAmount'] ?? 0) > 0) {
       out.push({ key, targetId, atMs, text: `+${Math.floor(Number(p['healAmount']))}`, style: 'heal', flash: null });
     }

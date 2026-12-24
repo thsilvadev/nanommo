@@ -12,7 +12,7 @@ export type MonsterRank = 'miniboss' | 'boss';
 const MINIBOSS_IMMUNE = ['time_rune', CAPTURE_SOUL, 'steal', 'pickpocket', 'push', 'pull'];
 const RANKS: Record<MonsterRank, { immune: readonly string[]; halfDuration: readonly string[]; halfDamage: readonly string[] }> = {
   miniboss: { immune: MINIBOSS_IMMUNE, halfDuration: [], halfDamage: [] },
-  boss: { immune: [...MINIBOSS_IMMUNE, 'stun', 'root', 'silence', 'disarm', 'provoke'], halfDuration: ['slow', 'heavy_slow', 'freeze', 'blind'], halfDamage: ['execute'] },
+  boss: { immune: [...MINIBOSS_IMMUNE, 'stun', 'root', 'silence', 'disarm', 'provoked'], halfDuration: ['slow', 'heavy_slow', 'freeze', 'blind'], halfDamage: ['execute'] },
 };
 type Ranked = { rank?: MonsterRank };
 

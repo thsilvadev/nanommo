@@ -42,9 +42,9 @@ function checkPieces(where, pieces) {
 function checkRecipe(where, recipe) {
   if (!recipe) return;
   if (!vfx.VFX_PALETTE[recipe.color]) bad(`${where}: unknown colour "${recipe.color}"`);
-  const shows = ['cast', 'impact', 'self', 'proc', 'splash', 'ground'].some((beat) => list(recipe[beat])) || recipe.travel || recipe.flight || recipe.area;
+  const shows = ['cast', 'impact', 'self', 'proc', 'splash', 'ground', 'run'].some((beat) => list(recipe[beat])) || recipe.travel || recipe.flight || recipe.area;
   if (!shows && !recipe.none) bad(`${where}: shows nothing (say why in "none")`);
-  for (const beat of ['cast', 'impact', 'self', 'proc', 'splash', 'ground']) checkPieces(`${where}.${beat}`, recipe[beat]);
+  for (const beat of ['cast', 'impact', 'self', 'proc', 'splash', 'ground', 'run']) checkPieces(`${where}.${beat}`, recipe[beat]);
   checkPieces(`${where}.area`, recipe.area?.pieces);
   for (const beat of ['travel', 'flight']) if (recipe[beat] && recipe[beat].tile !== 'arrow') checkPieces(`${where}.${beat}`, [recipe[beat]]);
 }
@@ -63,6 +63,7 @@ for (const skill of skills) {
   if (radius > 0 && !recipe.area && !recipe.splash && !recipe.impact) bad(`${where}: hits an area but the extra foes show nothing ("area", "splash" or "impact")`);
   if (recipe.area && (recipe.area.radius !== radius || recipe.area.center !== center)) bad(`${where}: the recipe shows ${recipe.area.center}/${recipe.area.radius}, the catalogue hits ${center}/${radius}`);
   if ((effect.type === 'projectile') !== !!recipe.flight) bad(`${where}: "flight" is for what the engine flies cell by cell (effect type "projectile"), and only for that`);
+  if ((effect.type === 'charge') !== list(recipe.run)) bad(`${where}: "run" is for a skill that runs its caster to the target (effect type "charge"), and only for that`);
   if ((effect.durationTicksByRank || effect.groundStatus) && !list(recipe.ground)) bad(`${where}: stays on the ground with nothing lying there (add "ground")`);
   for (const ms of [recipe.spinMs, ...(recipe.cast ?? []).filter((p) => p.kind === 'whirl').map((p) => p.everyMs)]) if (ms !== undefined && ms !== Number(effect.intervalTicks) * 500) bad(`${where}: turns every ${ms} ms, the catalogue strikes every ${effect.intervalTicks} ticks`);
   if (skill.ranged === true && skill.target !== 'self' && !recipe.travel && !recipe.flight && !recipe.noTravel && !recipe.none) bad(`${where}: reaches ${skill.maxRange} cells with nothing flying (add "travel", or say why in "noTravel")`);

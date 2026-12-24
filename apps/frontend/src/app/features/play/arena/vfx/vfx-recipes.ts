@@ -30,6 +30,7 @@ export const VFX_TILES = [
   'pouch', 'spear', 'dagger', 'stinger', 'web', 'plate', 'rune', 'fairy',
   'claw', 'disarm', 'silence', 'shield', 'mud', 'cell', 'star', 'crack',
   'shell', 'root', 'wisp', 'bomb', 'vine', 'mark',
+  'anger',
 ] as const;
 export type VfxTile = typeof VFX_TILES[number];
 export type VfxSocket = 'hand' | 'body' | 'head' | 'feet';
@@ -104,6 +105,8 @@ export interface VfxTravel {
   rings?: boolean;
   /** Goes back to the caster after reaching the target. */
   returns?: boolean;
+  /** It is the shield of its caster, whose hand is empty until it is back. */
+  held?: true;
 }
 
 export interface VfxRecipe {
@@ -122,11 +125,13 @@ export interface VfxRecipe {
   area?: { center: 'caster' | 'target'; radius: number; pieces: readonly VfxPiece[]; fall?: VfxTravel };
   /** A held skill (channel) whose caster turns on its feet, weapon held out: one turn in this long, each ending on a blow (the catalogue's `intervalTicks`). */
   spinMs?: number;
+  /** A charge: on each cell its caster runs over, as it passes. */
+  run?: readonly VfxPiece[];
   /** What it leaves lying on the ground (`ground_start` … `ground_end`): on each of those cells, looping for as long as it lasts. */
   ground?: readonly VfxPiece[];
   /** On each extra foe an area skill hits, and on whoever meets what it left on the ground (default: the impact). */
   splash?: readonly VfxPiece[];
-  /** Passives: at whoever received the status this skill applied. An active skill that heals on a kill: at whoever is healed. */
+  /** Passives and links: at whoever received the status this skill applied, or takes damage through it (Guardian Link). An active skill that heals on a kill: at whoever is healed. */
   proc?: readonly VfxPiece[];
   /** Why there is nothing to see (required when the recipe shows nothing). */
   none?: string;
@@ -400,6 +405,35 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     color: 'holy', cast: [{ kind: 'flash', size: 1, at: 'body' }],
     impact: [{ kind: 'ring', from: 0.4, to: 2.4, flat: true, at: 'feet', ms: 500 }, { kind: 'ring', from: 0.3, to: 1.9, at: 'head', ms: 450 }, { kind: 'rise', tile: 'shield', n: 3, size: 0.45, ms: 600 }],
   },
+  // Provoke: a roar behind the shield; whoever is caught by it sees red (the mark beside the head).
+  provoke: {
+    color: 'fire',
+    impact: [{ kind: 'flash', size: 2.2, ms: 240 }, { kind: 'ring', from: 0.4, to: 3.4, flat: true, at: 'feet', ms: 460 }, { kind: 'ring', from: 0.4, to: 1.7, at: 'head', ms: 380 }, { kind: 'rise', tile: 'shield', n: 3, size: 0.5, ms: 600, color: 'crit' }],
+    area: { center: 'caster', radius: 1, pieces: [{ kind: 'burst', tile: 'anger', n: 2, size: 0.5, spread: 0.4, rise: 1.6, at: 'feet', ms: 700 }, { kind: 'burst', tile: 'puff', n: 2, size: 0.45, spread: 0.6, at: 'feet', ms: 500, color: 'smoke' }] },
+  },
+  // Guardian Link: a line of light from the guard to the ally; the same line, the other way, each time the guard takes its part (`proc`).
+  guardian_link: {
+    color: 'holy', noTravel: 'the line itself crosses (proc)', cast: [{ kind: 'gather', tile: 'shield', size: 0.7 }],
+    impact: [{ kind: 'shell', grow: true, ms: 650 }, { kind: 'rise', tile: 'shield', n: 3, size: 0.4, ms: 650 }, { kind: 'ring', from: 0.3, to: 1.6, flat: true, at: 'feet', ms: 450 }],
+    proc: [{ kind: 'bolt', ms: 320 }, { kind: 'burst', tile: 'shield', n: 3, size: 0.34, spread: 0.7, rise: 0.3, ms: 420 }, { kind: 'flash', size: 1.1, ms: 180 }],
+  },
+  // Bulwark: planted, the ground cracks under the feet and stone closes around them.
+  bulwark: {
+    color: 'earth',
+    impact: [{ kind: 'ring', from: 2.4, to: 0.5, flat: true, at: 'feet', ms: 380 }, { kind: 'burst', tile: 'rock', n: 10, size: 0.45, spread: 1.2, rise: 0.9, at: 'feet', ms: 600 }, { kind: 'burst', tile: 'puff', n: 7, size: 0.6, spread: 1.2, at: 'feet', ms: 600, color: 'smoke' }, { kind: 'rise', tile: 'shield', n: 2, size: 0.6, ms: 650, color: 'steel' }],
+  },
+  // Shield Charge: dust on the way (`run`), then the whole weight of it.
+  shield_charge: {
+    color: 'steel',
+    run: [{ kind: 'burst', tile: 'puff', n: 5, size: 0.65, spread: 0.7, rise: 0.3, at: 'feet', ms: 650, color: 'smoke' }],
+    impact: [{ kind: 'flash', size: 2.4, ms: 200 }, { kind: 'ring', from: 0.4, to: 2.4, ms: 320 }, { kind: 'sprite', tile: 'shield', size: 1.3, at: 'body', ms: 260 }, { kind: 'burst', tile: 'star', n: 7, size: 0.4, spread: 1.4, rise: 0.4, color: 'crit' }, HIT],
+  },
+  // Shield Throw: out of the hand, off the target and back onto the arm.
+  shield_throw: {
+    color: 'steel', cast: [{ kind: 'gather', tile: 'spark', size: 0.8 }],
+    travel: { tile: 'shield', size: 1, path: 'straight', ms: 400, spin: true, returns: true, held: true, trail: 'spark', color: 'crit' },
+    impact: [{ kind: 'flash', size: 1.8, ms: 180 }, { kind: 'burst', tile: 'star', n: 5, size: 0.4, spread: 1.1, rise: 0.4, color: 'crit' }, HIT],
+  },
   // Rune
   arcane_dynamo: { color: 'sp', self: [{ kind: 'burst', tile: 'spark', n: 4, size: 0.25, spread: 0.5, at: 'hand', ms: 350 }, { kind: 'flash', size: 0.7, at: 'hand', ms: 250 }] },
   magic_barrier: {
@@ -548,6 +582,12 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   disarm: { color: 'steel', group: 'free', aura: [{ kind: 'icon', tile: 'disarm' }] },
   silence: { color: 'steel', group: 'free', aura: [{ kind: 'icon', tile: 'silence' }] },
   war_cry_def: { color: 'holy', group: 'free', aura: [{ kind: 'icon', tile: 'shield' }] },
+  provoke: { color: 'fire', group: 'buff', aura: [{ kind: 'orbit', tile: 'shield', n: 2, size: 0.42 }, { kind: 'rise', tile: 'spark', n: 3, size: 0.26 }] },
+  // Free: whom it is after is what its friends want to know.
+  provoked: { color: 'fire', group: 'free', aura: [{ kind: 'icon', tile: 'anger' }] },
+  guarded: { color: 'holy', group: 'buff', aura: [{ kind: 'orbit', tile: 'shield', n: 1, size: 0.42 }, { kind: 'shell', alpha: 0.12 }], end: [{ kind: 'burst', tile: 'spark', n: 6, size: 0.24, spread: 0.8, ms: 350 }] },
+  // Free: whoever tries to stun it or move it has to see why it stays.
+  bulwark: { color: 'earth', group: 'free', aura: [{ kind: 'ground', tile: 'rock', n: 7, size: 0.5 }, { kind: 'shell', alpha: 0.16 }], end: [{ kind: 'burst', tile: 'rock', n: 7, size: 0.34, spread: 0.9, at: 'feet', ms: 450 }] },
   magic_barrier: { color: 'sp', group: 'buff', aura: [{ kind: 'shell', alpha: 0.3 }], end: [{ kind: 'burst', tile: 'bubble', n: 10, size: 0.3, spread: 1.2, ms: 400 }, { kind: 'ring', from: 1.1, to: 1.9, ms: 300 }] },
   rage: { color: 'rage', group: 'free', body: 'pulse', aura: [{ kind: 'rise', tile: 'puff', n: 3, size: 0.34, at: 'head' }] },
   riposte: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'dagger', n: 2, size: 0.5 }, { kind: 'sprite', tile: 'spark', size: 0.5, at: 'hand', spin: true }] },

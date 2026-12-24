@@ -484,6 +484,8 @@ export class TownCharacter {
   private gearBody: { root: THREE.Object3D; template: BodyAsset; sex: Sex } | null = null;
   private dressedKey: string | null = null;
   private essenceAura: THREE.SkinnedMesh | null = null;
+  /** The gear without its shield (Shield Throw), fused the first time it leaves the hand; null: no shield. */
+  private shieldless: { mesh: THREE.SkinnedMesh; whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null; aura: { whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null } | null } | null = null;
   private dressSeq = 0;
   private gearPending: Promise<void> = Promise.resolve();
 
@@ -607,6 +609,7 @@ export class TownCharacter {
     const fused = bow && plan ? { ...plan, weapons: plan.weapons.filter((w) => w !== bow) } : plan;
     const geometry = fused && gear ? mergedGearGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
     const aura = fused && gear ? mergedAuraGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
+    this.shieldless = null;
     this.essenceAura = aura ? auraMesh(aura, body.skeleton, body.bindMatrix) : null;
     if (this.essenceAura) body.parent!.add(this.essenceAura);
     this.holdBow(root, template, bow && gear ? { gear, ...bow } : null);
@@ -623,6 +626,11 @@ export class TownCharacter {
       const mesh = gearMesh(geometry, gear, body.skeleton, body.bindMatrix);
       mesh.castShadow = TOWN_CHARACTER_SHADOWS;
       body.parent!.add(mesh);
+      const bare = this.opts.arena && fused!.weapons.some((w) => w.type === 'shield') ? { ...fused!, weapons: fused!.weapons.filter((w) => w.type !== 'shield') } : null;
+      if (bare) this.shieldless = {
+        mesh, whole: geometry, bare: () => mergedGearGeometry(gear, sex, template, bare, { includeWeapons: true }),
+        aura: aura && { whole: aura, bare: () => mergedAuraGeometry(gear, sex, template, bare, { includeWeapons: true }) },
+      };
     }
     root.traverse((o) => {
       if (o.name === 'town:hair') o.visible = !plan?.hidesHair;
@@ -649,6 +657,16 @@ export class TownCharacter {
   clipWeight(name: string): number { return (this.animated?.actions.get(name) ?? this.actions.get(name as TownClip))?.getEffectiveWeight() ?? 0; }
   /** Skeleton bones by name (arena: bow pose, HUD anchors); null until built. */
   bones(): Map<string, THREE.Bone> | null { return this.skeletonBones; }
+
+  /** Arena: the shield in the hand, or out of it while it flies. */
+  holdShield(held: boolean): void {
+    const swap = this.shieldless;
+    if (!swap || held === (swap.mesh.geometry === swap.whole)) return;
+    const bare = held ? null : swap.bare();
+    if (!held && !bare) return;
+    swap.mesh.geometry = bare ?? swap.whole;
+    if (swap.aura && this.essenceAura) { const lit = held ? swap.aura.whole : swap.aura.bare(); this.essenceAura.visible = !!lit; if (lit) this.essenceAura.geometry = lit; }
+  }
 
   /** Arena: stand at (x, z) turned `yaw`, posed by `state` at `nowMs`. */
   drive(state: AnimationState, nowMs: number, x: number, z: number, yaw: number): void {

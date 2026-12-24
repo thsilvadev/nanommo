@@ -1430,6 +1430,159 @@
           "durationTicks": 30
         },
         "element": "neutral"
+      },
+      {
+        "id": "provoke",
+        "name": "Provoke",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "war_cry",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "For 4/6/8 seconds every foe around you (3×3) can only aim at you, with attacks and with skills. Whatever they were already casting keeps its target. Meanwhile you gain 5/10/15 Defense. It ends early if you fall or turn invisible.",
+        "descriptionPt": "Por 4/6/8 segundos, todos os inimigos à sua volta (3×3) só conseguem mirar em você, com ataques e com skills. O que eles já estavam conjurando mantém o alvo. Enquanto isso, você ganha 5/10/15 de Defesa. Acaba antes se você cair ou ficar invisível.",
+        "effectDescription": "For 4/6/8 seconds every foe around you (3×3) can only aim at you, with attacks and with skills. Whatever they were already casting keeps its target. Meanwhile you gain 5/10/15 Defense. It ends early if you fall or turn invisible.",
+        "requiresWeaponEquipped": "shield",
+        "spCostByRank": [40, 50, 60],
+        "baseCastTicks": 0,
+        "cooldownTicks": 50,
+        "target": "self",
+        "effect": {
+          "type": "provoke",
+          "areaRadius": 1,
+          "status": "provoked",
+          "applyStatus": "provoke",
+          "statusDurationTicksByRank": [8, 12, 16],
+          "defBonusByRank": [5, 10, 15]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "guardian_link",
+        "name": "Guardian Link",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "provoke",
+          "rank": 3
+        },
+        "spCost": 30,
+        "description": "Links you to an ally for 60 seconds: 10/20/30/40% of the damage they would take comes to you instead. Nothing reduces your part, and it can bring you down. Links do not add up: only the strongest one on an ally counts. It ends if either of you falls.",
+        "descriptionPt": "Liga você a um aliado por 60 segundos: 10/20/30/40% do dano que ele ia tomar vem para você. Nada diminui a sua parte, e ela pode derrubar você. Os elos não somam: só o mais forte em cada aliado conta. Acaba se um dos dois cair.",
+        "effectDescription": "Links you to an ally for 60 seconds: 10/20/30/40% of the damage they would take comes to you instead. Nothing reduces your part, and it can bring you down. Links do not add up: only the strongest one on an ally counts. It ends if either of you falls.",
+        "requiresWeaponEquipped": "shield",
+        "baseCastTicks": 2,
+        "cooldownTicks": 120,
+        "target": "ally",
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "apply_status",
+          "status": "guarded",
+          "durationTicks": 120,
+          "shareByRank": [0.1, 0.2, 0.3, 0.4],
+          "othersOnly": true
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "bulwark",
+        "name": "Bulwark",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "guardian_link",
+          "rank": 3
+        },
+        "spCost": 30,
+        "description": "You plant your feet for 4/6/8 seconds: nothing stuns or roots you, and nobody pushes or pulls you. Using it also frees you from Root.",
+        "descriptionPt": "Você finca os pés no chão por 4/6/8 segundos: não toma Stun nem Root, e ninguém empurra nem puxa você. Usar a skill também solta você do Root.",
+        "effectDescription": "You plant your feet for 4/6/8 seconds: nothing stuns or roots you, and nobody pushes or pulls you. Using it also frees you from Root.",
+        "requiresWeaponEquipped": "shield",
+        "spCostByRank": [30, 40, 50],
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "bulwark",
+          "statusDurationTicksByRank": [8, 12, 16],
+          "cureStatuses": ["stun", "root"]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "shield_charge",
+        "name": "Shield Charge",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "war_cry",
+          "rank": 3
+        },
+        "spCost": 26,
+        "description": "You run up to 6 cells in a straight line behind your shield and hit the target as you reach it: physical damage equal to 40% of your Attack plus 40/55/70/85/100% of your Defense. You stop right beside it. You cannot run through anyone in the way or through a foe's Fire Wall, and Root holds you back.",
+        "descriptionPt": "Você corre até 6 casas em linha reta atrás do escudo e bate no alvo assim que chega: causa dano físico igual a 40% do seu Ataque mais 40/55/70/85/100% da sua Defesa. Você para colado nele. Não dá para passar por quem estiver no caminho nem pela Fire Wall de um inimigo, e com Root você não sai do lugar.",
+        "effectDescription": "You run up to 6 cells in a straight line behind your shield and hit the target as you reach it: physical damage equal to 40% of your Attack plus 40/55/70/85/100% of your Defense. You stop right beside it. You cannot run through anyone in the way or through a foe's Fire Wall, and Root holds you back.",
+        "requiresWeaponEquipped": "shield",
+        "baseCastTicks": 0,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "damageType": "physical",
+        "maxRange": 7,
+        "effect": {
+          "type": "charge",
+          "atkMultiplier": 0.4,
+          "defMultiplierByRank": [0.4, 0.55, 0.7, 0.85, 1]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "shield_throw",
+        "name": "Shield Throw",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "shield_charge",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "You throw your shield at a foe up to 7 cells away and it flies back to your arm: physical damage equal to 50% of your Attack plus 60/80/100/120/140% of your Defense. The target is stunned for 0.5 seconds, enough to interrupt a cast.",
+        "descriptionPt": "Você arremessa o escudo num inimigo a até 7 casas e ele volta voando para o seu braço: causa dano físico igual a 50% do seu Ataque mais 60/80/100/120/140% da sua Defesa. O alvo toma Stun por 0,5 segundo, o bastante para interromper uma conjuração.",
+        "effectDescription": "You throw your shield at a foe up to 7 cells away and it flies back to your arm: physical damage equal to 50% of your Attack plus 60/80/100/120/140% of your Defense. The target is stunned for 0.5 seconds, enough to interrupt a cast.",
+        "requiresWeaponEquipped": "shield",
+        "baseCastTicks": 2,
+        "cooldownTicks": 30,
+        "target": "foe",
+        "damageType": "physical",
+        "ranged": true,
+        "maxRange": 7,
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplier": 0.5,
+          "defMultiplierByRank": [0.6, 0.8, 1, 1.2, 1.4],
+          "applyStatus": "stun",
+          "statusDurationTicks": 1
+        },
+        "element": "neutral"
       }
     ],
     "rune": [

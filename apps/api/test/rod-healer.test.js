@@ -124,7 +124,8 @@ const cleric = (line, o = {}, rank = 1, extra = {}) => hero('c', 5, 1, { ...own(
 const DEBUFFS = Object.values(catalogStatuses).filter((s) => s.polarity === 'debuff').map((s) => s.id);
 // Whirlwind lets no skill in, Dispel included: greatsword-tree.test.js.
 const BUFFS = Object.values(statuses).filter((s) => s.polarity === 'buff' && !s.skillImmune).map((s) => s.id);
-const every = [...DEBUFFS, ...BUFFS, 'plain'].map((id) => on(id));
+// Some last only while whoever gave them stands (Provoke, Guardian Link): given by the caster.
+const every = [...DEBUFFS, ...BUFFS, 'plain'].map((id) => on(id, catalogStatuses[id]?.tiedToSource ? { byActorId: 'c' } : {}));
 
 test('on an ally: every debuff, nothing else; the caster can be that ally', () => {
   // Silence would stop the caster and Invisible its actions: only the ally carries them.

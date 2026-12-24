@@ -37,6 +37,24 @@ describe('vfxAt', () => {
     expect(casting(b, at(4) + 100)).toBe(casting(battle([start, end]), at(4) + 100));
   });
 
+  it('a charge raises dust on each cell as it runs over it', () => {
+    const b = battle([
+      { tick: 6, actorId: 'a', action: 'move', targetIds: ['b'], payload: { type: 'move', from: { row: 5, column: 1 }, to: { row: 5, column: 4 }, reason: 'charge', sourceSkillId: 'shield_charge' } },
+      { tick: 6, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'shield_charge', damage: 9, hit: true } },
+    ]);
+    const dust = (now: number) => of(b, now, 'piece').filter((c) => c.to.cell).map((c) => c.to.cell!.column);
+    expect(dust(at(6) - 230)).toEqual([]);
+    expect(dust(at(6) - 200)).toEqual([1]);
+    expect(dust(at(6) - 1)).toEqual([1, 2, 3]);
+    expect(of(b, at(6), 'piece').filter((c) => c.to.actorId === 'b').length).toBe(SKILL_VFX['shield_charge'].impact!.length);
+  });
+
+  it('Guardian Link: a line from whoever was hit to the guard', () => {
+    const b = battle([{ tick: 6, actorId: 'c', action: 'damage_shared', targetIds: ['a'], payload: { type: 'action', skillId: 'guardian_link', damage: 9, damageType: 'pure', hit: true } }]);
+    const line = of(b, at(6), 'piece').find((c) => c.piece.kind === 'bolt')!;
+    expect([line.from!.actorId, line.to.actorId]).toEqual(['c', 'a']);
+  });
+
   it('a projectile never leaves before the cast started', () => {
     const b = battle(cast('fire_ball', 6, 6.4));
     expect(of(b, at(6) - 1, 'travel').length).toBe(0);

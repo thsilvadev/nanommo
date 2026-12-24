@@ -142,7 +142,7 @@ test('Root crosses to the next fight like every timed status, and takes nothing 
 
 // ---- ranks ----------------------------------------------------------------------------
 test('one table: what each rank is immune to, and what only half reaches', () => {
-  const mini = ['time_rune', 'capture_soul', 'steal', 'pickpocket', 'push', 'pull'], boss = [...mini, 'stun', 'root', 'silence', 'disarm', 'provoke'];
+  const mini = ['time_rune', 'capture_soul', 'steal', 'pickpocket', 'push', 'pull'], boss = [...mini, 'stun', 'root', 'silence', 'disarm', 'provoked'];
   for (const effect of [...boss, 'slow', 'freeze', 'blind', 'burn', 'bleed', 'poison']) {
     assert.equal(isImmune({ rank: 'miniboss' }, effect), mini.includes(effect), `miniboss ${effect}`);
     assert.equal(isImmune({ rank: 'boss' }, effect), boss.includes(effect), `boss ${effect}`);

@@ -121,6 +121,23 @@ describe('Root and immunities', () => {
   });
 });
 
+describe('Shield skills in the log', () => {
+  const say = (event: any, locale?: string) => battleEventText(event, 'Ana', 'Bruno', (id) => id, locale);
+  it('says who took the damage for whom', () => {
+    const shared = { action: 'damage_shared', payload: { type: 'action', skillId: 'guardian_link', damage: 20, hit: true } };
+    expect(say(shared)).toBe('Bruno takes 20 damage in place of Ana.');
+    expect(say(shared, 'pt-BR')).toBe('Bruno tomou 20 de dano no lugar de Ana.');
+    expect(visibleBattleEvent(shared)).toBeTrue();
+    expect([battleEventTone({ ...shared, actor: 'ally', target: 'character' }), battleEventTone({ ...shared, actor: 'monster', target: 'monster' })]).toEqual(['incoming', 'outgoing']);
+  });
+  it('says how far the charge ran', () => {
+    const run = (to: number) => ({ action: 'move', payload: { type: 'move', from: { row: 5, column: 1 }, to: { row: 5, column: to }, reason: 'charge' } });
+    expect(say(run(5))).toBe('Ana charges ( 4 ) spaces at Bruno.');
+    expect(say(run(5), 'pt-BR')).toBe('Ana correu ( 4 ) casas para cima de Bruno.');
+    expect(say(run(2), 'pt-BR')).toBe('Ana correu ( 1 ) casa para cima de Bruno.');
+  });
+});
+
 describe('someone goes invisible', () => {
   const say = (event: any, locale?: 'pt-BR') => battleEventText(event, 'Bandit', 'Ana', id => id, locale);
   it('says who lost sight of whom', () => {

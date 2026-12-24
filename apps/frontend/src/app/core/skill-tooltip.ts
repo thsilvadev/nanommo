@@ -10,7 +10,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
   const row = (label: string, fn: (rank: number) => number, unit = '') => effects.push({label, values: ranks.map(fn), unit});
   let description = '', note = '';
   // A damage with its own share at each rank is told by the skill's text and the rows below it.
-  switch (skill.category === 'essence' ? 'essence' : Array.isArray(e.atkMultiplierByRank ?? e.atkMultiplierPerStackByRank) ? 'by_rank' : e.type) {
+  switch (skill.category === 'essence' ? 'essence' : Array.isArray(e.atkMultiplierByRank ?? e.atkMultiplierPerStackByRank ?? e.defMultiplierByRank) ? 'by_rank' : e.type) {
     case 'essence':
       description = String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? '');
       effects.push(...essenceRows(skill, t)); break;
@@ -79,6 +79,13 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
     case 'magic_barrier': description=t('Creates a barrier that absorbs magic damage.', 'Cria uma barreira que absorve dano mágico.'); row(t('Damage absorbed','Dano absorvido'),r=>Number(e.absorbPerRank)*r); note=t(`Lasts up to ${Number(e.durationTicks)/2} seconds.`, `Dura até ${Number(e.durationTicks)/2} segundos.`); break;
     default: description=String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
       if (Array.isArray(e.atkMultiplierByRank)) row(t('Damage from your Attack','Dano do seu Ataque'), r => Math.round(Number(e.atkMultiplierByRank[r-1]) * 100), '%');
+      if (Array.isArray(e.defMultiplierByRank)) {
+        effects.push({label: t('Damage from your Attack','Dano do seu Ataque'), values: [Math.round(Number(e.atkMultiplier) * 100)], unit: '%'});
+        row(t('Damage from your Defense','Dano da sua Defesa'), r => Math.round(Number(e.defMultiplierByRank[r-1]) * 100), '%');
+        if (e.applyStatus === 'stun') effects.push({label: t('Stun duration','Duração do Stun'), values: [Number(e.statusDurationTicks) / 2], unit: ' s'});
+      }
+      if (Array.isArray(e.defBonusByRank)) row(t('Defense bonus','Bônus de Defesa'), r => Number(e.defBonusByRank[r-1]));
+      if (Array.isArray(e.shareByRank)) row(t('Damage you take in their place','Dano que você toma no lugar do aliado'), r => Math.round(Number(e.shareByRank[r-1]) * 100), '%');
       if (Array.isArray(e.atkMultiplierPerStackByRank)) row(t('Damage from your Attack for each Bleed','Dano do seu Ataque por Bleed'), r => Math.round(Number(e.atkMultiplierPerStackByRank[r-1]) * 100), '%');
       if (Array.isArray(e.lowHpDamageBonusByRank)) row(t('Extra damage with almost no HP left','Dano a mais com o HP quase no fim'), r => Math.round(Number(e.lowHpDamageBonusByRank[r-1]) * 100), '%');
       if (e.killHealPercent) effects.push({label: t('HP recovered on a kill', 'HP recuperado ao derrubar o alvo'), values: [Number(e.killHealPercent)], unit: '%'});

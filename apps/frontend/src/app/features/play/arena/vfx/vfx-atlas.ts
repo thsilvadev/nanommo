@@ -74,6 +74,12 @@ const DRAW: Record<VfxTile, (g: Ctx) => void> = {
     }
     disc(g, K, 16, 16, 3.6); disc(g, '#ffd9d9', 16, 16, 2.2);
   },
+  // The four swollen veins of a comic's anger.
+  anger: (g) => {
+    for (const [color, wide] of [[K, 7.5], ['#ff4a1f', 4.2]] as const) for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      g.strokeStyle = color; g.lineWidth = wide; g.lineCap = 'round'; g.beginPath(); g.moveTo(16 + x * 4, 16 + y * 12); g.quadraticCurveTo(16 + x * 4, 16 + y * 4, 16 + x * 12, 16 + y * 4); g.stroke();
+    }
+  },
 };
 
 /** Alpha in a handful of steps: soft gradients become bands, edges become pixels. */

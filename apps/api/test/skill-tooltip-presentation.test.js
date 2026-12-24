@@ -52,7 +52,12 @@ assert.deepEqual(rows('earthbreaker'),{'Dano do seu Ataque':'50/60/70/80%','Dura
 assert.deepEqual(rows('blood_rage'),{'Dano a mais com o HP quase no fim':'20/30/40/50/60%'});
 assert.deepEqual(rows('last_stand'),{'Duração':'3/5 s'});
 assert.deepEqual(rows('reaper'),{'Dano do seu Ataque':'120/140/160/180%','HP recuperado ao derrubar o alvo':'15%'});
-for(const id of ['arrow_rain','pinning_shot','rupture','execute','whirlwind','earthbreaker','reaper'])assert.equal(model(skills.find(s=>s.id===id),true).description,skills.find(s=>s.id===id).descriptionPt,id+' speaks for itself');
+assert.deepEqual(rows('provoke'),{'Bônus de Defesa':'5/10/15','Duração':'4/6/8 s'});
+assert.deepEqual(rows('guardian_link'),{'Dano que você toma no lugar do aliado':'10/20/30/40%'});
+assert.deepEqual(rows('bulwark'),{'Duração':'4/6/8 s'});
+assert.deepEqual(rows('shield_charge'),{'Dano do seu Ataque':'40%','Dano da sua Defesa':'40/55/70/85/100%'});
+assert.deepEqual(rows('shield_throw'),{'Dano do seu Ataque':'50%','Dano da sua Defesa':'60/80/100/120/140%','Duração do Stun':'0.5 s'});
+for(const id of ['shield_charge','shield_throw','arrow_rain','pinning_shot','rupture','execute','whirlwind','earthbreaker','reaper'])assert.equal(model(skills.find(s=>s.id===id),true).description,skills.find(s=>s.id===id).descriptionPt,id+' speaks for itself');
 const shadowStep=model(skills.find(s=>s.id==='shadow_step'));
 assert.deepEqual(shadowStep.effects[0].values,[3,6,9,12,15],'how long the invisibility lasts at each rank');
 assert(shadowStep.note.includes('cooldown'));

@@ -189,6 +189,14 @@ export interface StatusEffectDefinition {
   replacedByStronger?: boolean;
   /** Never two at once, and never a weaker one over a stronger: the number of the status instance that says which is which. An equal one starts it again only with `reapplication: 'refresh'`. */
   strongestBy?: string;
+  /** What cannot happen to its owner: status ids, and the two ways of being moved ('push', 'pull'). */
+  immuneTo?: string[];
+  /** While it lasts, its owner may only aim attacks and skills for foes at whoever gave it (`byActorId`). */
+  forcesTarget?: boolean;
+  /** It carries who gave it (`byActorId`) and leaves the moment that one falls. */
+  tiedToSource?: boolean;
+  /** With `tiedToSource`: also the moment that one can no longer be chosen by its foes. */
+  endsUnseen?: boolean;
   /** A share more of any damage its owner takes that is not pure (0.15: 15% more). A skill may give its own number by rank instead. */
   damageTakenBonus?: number;
   /** Added to the owner's Accuracy while the status lasts. */

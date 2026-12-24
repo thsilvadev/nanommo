@@ -10,7 +10,7 @@ import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
 import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridLine, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition, wallCells } from './grid';
 import { damageFactor, durationFactor, isImmune } from './ranks';
-import { actionParams, blinkAwayCell, cannotAct, dispellableStatuses, foesWithin, hasNothingToSpend, isHeldBack, isImmuneToDamage, isOutdone, isOutOfReach, isSkillImmune, isUndying, isUntargetable, isUntouchableByPush, partyOf, selectGroupGambit, statusNumbers, TargetedGambitChoice } from './targeting';
+import { actionParams, blinkAwayCell, cannotAct, chargeRun, dispellableStatuses, doesNothingTo, foesWithin, hasNothingToSpend, isHeldBack, isImmuneToDamage, isOutdone, isOutOfReach, isSkillImmune, isUndying, isUntargetable, isUntouchableByPush, partyOf, selectGroupGambit, statusNumbers, TargetedGambitChoice, withstands } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { CAPTURE_SOUL } from './item-target';
 import { SERVANT_STATUS, SUMMON_SERVANT, soulToRaise } from './servant';
@@ -23,6 +23,8 @@ const statusId=(s:any):string=>String(s.type??s.id??'');
 const hasStatus=(s:BattleActorState,id:string):boolean=>(s.statusEffects??[]).some(x=>statusId(x)===id);
 const sumStatus=(s:BattleActorState,key:string):number=>(s.statusEffects??[]).reduce((n,x)=>n+Number(x[key]??0),0);
 const multiplyStatus=(s:BattleActorState,key:string):number=>(s.statusEffects??[]).reduce((n,x)=>n*Math.max(1,Number(x[key]??1)),1);
+/** Skills that only do something to their target: on someone no skill has any effect on, they do nothing at all. */
+const ON_TARGET_ALONE=new Set(['rage','self_status_buff','dispel',CAPTURE_SOUL,'revive_skill','pickpocket','weapon_poison','steal','defense_buff','magic_barrier','heal_max_hp','party_heal','self_heal','heal','apply_status']);
 function assertInput(input:BattleInputV2):void {
   if(input.version!==2||input.tickDurationMs!==500)throw new Error('V2 requires 500 ms ticks');
   const ids=new Set<string>();const positions=new Set<string>();
@@ -87,7 +89,16 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   let decision:{actorId:string;lineId:string}|null=null;const STAMPED=new Set(['attack','use_item','use_skill','cast_start','channel_start','move']);
   const stamp=(self:BattleActorState,action:string,payload:ActorEventPayload):ActorEventPayload=>decision&&self.id===decision.actorId&&STAMPED.has(action)&&(action!=='move'||(payload as {reason?:string}).reason==='approach')?{...payload,gambitLineId:decision.lineId} as ActorEventPayload:payload;
   const decided=<T>(self:BattleActorState,lineId:string|undefined,run:()=>T):T=>{const previous=decision;decision=typeof lineId==='string'?{actorId:self.id,lineId}:null;try{return run();}finally{decision=previous;}};
-  const record=(self:BattleActorState,targets:BattleActorState[],action:string,payload:ActorEventPayload)=>events.push({...actorEvent(tick,self,targets,action,stamp(self,action,payload)),actorStates:Object.fromEntries(units.map(s=>[s.id,{hp:s.hp,sp:s.sp,position:{...s.position},statusEffects:JSON.parse(JSON.stringify(s.statusEffects??[])),...(s.targetId?{targetId:s.targetId}:{})}]))});
+  /** What a guard still owes for the damage of someone it is linked to: paid right after the event that tells of that damage. */
+  const owed=new Map<string,{guard:BattleActorState;amount:number}>();
+  const record=(self:BattleActorState,targets:BattleActorState[],action:string,payload:ActorEventPayload):void=>{
+    const hurt='damage' in payload?targets.find(t=>owed.has(t.id)):undefined;
+    if(!hurt){push(self,targets,action,payload);return;}
+    const {guard,amount}=owed.get(hurt.id)!;owed.delete(hurt.id);
+    push(self,targets,action,{...payload,shared:amount} as ActorEventPayload);
+    payShare(self,hurt,guard,amount);
+  };
+  const push=(self:BattleActorState,targets:BattleActorState[],action:string,payload:ActorEventPayload)=>events.push({...actorEvent(tick,self,targets,action,stamp(self,action,payload)),actorStates:Object.fromEntries(units.map(s=>[s.id,{hp:s.hp,sp:s.sp,position:{...s.position},statusEffects:JSON.parse(JSON.stringify(s.statusEffects??[])),...(s.targetId?{targetId:s.targetId}:{})}]))});
   /** Whoever keeps a team in the fight: servants do not. */
   const living=(team:string)=>units.filter(s=>s.team===team&&s.hp>0&&!s.servantOf);
   const blocked=(self:BattleActorState)=>units.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position);
@@ -123,10 +134,15 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const flagged=(unit:BattleActorState,flag:'revealable'|'retreat'|'nextBasicAttackCrit'):any[]=>(unit.statusEffects??[]).filter(s=>definitions.statuses?.[statusId(s)]?.[flag]===true);
   /** Every foe aiming at a unit that vanished loses it: the cast on its way fizzles (nothing spent), the target is forgotten. */
   const loseSight=(unit:BattleActorState)=>{
+    letGo(unit,'endsUnseen');
     for(const foe of units.filter(u=>u.team!==unit.team)) {
       if(foe.pendingCast?.targetId===unit.id){const skillId=String(actionParams(foe.pendingCast.action).skillId);foe.pendingCast=null;record(foe,[unit],'cast_fizzle',{type:'action',skillId});}
       if(foe.targetId===unit.id){foe.targetId=undefined;if(foe.hp>0)record(foe,[unit],'target_lost',{type:'target'});}
     }
+  };
+  /** The statuses that last no longer than their giver (`tiedToSource`), or than it can be seen (`endsUnseen`). */
+  const letGo=(giver:BattleActorState,why:'tiedToSource'|'endsUnseen')=>{
+    for(const unit of units)for(const status of (unit.statusEffects??[]).filter(s=>s.byActorId===giver.id&&definitions.statuses?.[statusId(s)]?.[why]===true)){unit.statusEffects=unit.statusEffects!.filter(s=>s!==status);statusEnded(unit,status);}
   };
   /** What follows a status that just left its owner: a cooldown counted from its end, and the status it leaves behind. */
   const statusEnded=(unit:BattleActorState,status:any,{revealed=false,replaced=false}={})=>{
@@ -144,9 +160,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
    * they bring along, by what already runs on the target, nor by damage given back. A skill never fails on its own user.
    */
   const reaches=(source:BattleActorState,target:BattleActorState):boolean=>source===target||!isSkillImmune(target,definitions);
-  /** Its rank does not suffer this: nothing happens, and the arena says so over it. */
+  /** It withstands this: nothing happens, and the arena says so over it. */
   const shrugsOff=(source:BattleActorState,target:BattleActorState,effect:string,sourceSkillId:string):boolean=>{
-    if(!isImmune(target,effect))return false;
+    if(!withstands(target,effect,definitions))return false;
     record(source,[target],'immune',{type:'immune',effect,...(sourceSkillId?{sourceSkillId}:{})});return true;
   };
   const applyStatus=(source:BattleActorState,target:BattleActorState,id:string,duration?:number,extra:Record<string,number|string|boolean>={})=>{
@@ -165,7 +181,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(!def.stackable)target.statusEffects=(target.statusEffects??[]).filter(s=>statusId(s)!==id);
     else if(existing.length>=Math.max(1,Number(def.maxStacks??1)))return;
     const interval=Number(extra.damageIntervalTicks??def.damageIntervalTicks??10);
-    target.statusEffects!.push({type:id,appliedAtTick:tick,...((duration??Number(def.statusDurationTicks??0))>0?{expiresAtTick:tick+Number(duration??def.statusDurationTicks)}:{}),sourceActorId:source.id,...(elementalRules?{sourceActor:source.kind==='monster'?'monster':'character'}:{}),sourceSkillId:String(extra.sourceSkillId??''),...(def.moveSpeedPenalty!==undefined?{moveSpeedPenalty:def.moveSpeedPenalty}:{}),...(def.attackSpeedPenalty!==undefined?{attackSpeedPenalty:def.attackSpeedPenalty}:{}),...(def.accuracyBonus!==undefined?{accuracyBonus:def.accuracyBonus}:{}),...(def.damageTakenBonus!==undefined?{damageTakenBonus:def.damageTakenBonus}:{}),...(def.skillImmune===true?{skillImmune:true}:{}),...(def.damagePerStack!==undefined?{damagePerTick:def.damagePerStack,damageIntervalTicks:interval,nextDamageAtTick:tick+interval}:{}),...extra});
+    target.statusEffects!.push({type:id,appliedAtTick:tick,...((duration??Number(def.statusDurationTicks??0))>0?{expiresAtTick:tick+Number(duration??def.statusDurationTicks)}:{}),sourceActorId:source.id,...(elementalRules?{sourceActor:source.kind==='monster'?'monster':'character'}:{}),sourceSkillId:String(extra.sourceSkillId??''),...(def.moveSpeedPenalty!==undefined?{moveSpeedPenalty:def.moveSpeedPenalty}:{}),...(def.attackSpeedPenalty!==undefined?{attackSpeedPenalty:def.attackSpeedPenalty}:{}),...(def.accuracyBonus!==undefined?{accuracyBonus:def.accuracyBonus}:{}),...(def.damageTakenBonus!==undefined?{damageTakenBonus:def.damageTakenBonus}:{}),...(def.skillImmune===true?{skillImmune:true}:{}),...(def.tiedToSource===true?{byActorId:source.id}:{}),...(def.damagePerStack!==undefined?{damagePerTick:def.damagePerStack,damageIntervalTicks:interval,nextDamageAtTick:tick+interval}:{}),...extra});
     if(id==='stun')interruptCast(target,'stun');else if(id==='silence'||id==='silenced')interruptCast(target,'silence');
     record(source,[target],'status_apply',{type:'status',statusId:id,...(elementalRules?{sourceSkillId:String(extra.sourceSkillId??''),...(extra.sourceSkillId==='monster_skill_flaming_pound'?{passiveProc:true}:{})}:{})});
     if(def.untargetable===true)loseSight(target);
@@ -215,6 +231,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // A fallen body is there for all to see.
     reveal(self,false);
     for(const status of (self.statusEffects??[]).filter(s=>definitions.statuses?.[statusId(s)]?.endsOnKo===true)){self.statusEffects=self.statusEffects!.filter(s=>s!==status);statusEnded(self,status);}
+    letGo(self,'tiedToSource');
     const choice=selectGroupGambit(actorById.get(self.id)!,self,units,'cast',definitions,()=>stream(self,'death-target').next(),elementalRules?1:0);
     const deathCondition=choice?.line.conditions?.some((condition:any)=>condition.id==='upon_death'||(condition.id==='self_has_status'&&String(condition.params?.status??condition.status??'').toLowerCase()==='ko'));
     if(deathCondition&&choice?.action.id==='use_item'&&definitions.items?.[String(actionParams(choice.action).itemId)]?.effect?.type==='revive_full_cleanse')decided(self,choice.line.id,()=>resolveItem(self,choice.action,self));
@@ -253,14 +270,33 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   /**
    * Every loss of HP comes through here, whatever dealt it. Last Stand: the first one of the fight that would bring its owner down leaves
    * 1 HP, and nothing brings it down while the status lasts. It never fell, so no Fairy is spent.
+   * Guardian Link: part of it is not lost here at all but by the guard (`payShare`), as it is and never shared again.
    */
-  const loseHp=(unit:BattleActorState,amount:number)=>{
+  const loseHp=(unit:BattleActorState,amount:number,sharing=true)=>{
+    const link=sharing?guardOf(unit):undefined;const part=link?Math.floor(amount*link.share):0;
+    if(part>0){amount-=part;owed.set(unit.id,{guard:link!.guard,amount:(owed.get(unit.id)?.amount??0)+part});}
     if(!(amount>=unit.hp)||unit.hp<=0){unit.hp=Math.max(0,unit.hp-amount);return;}
     if(isUndying(unit,definitions)){unit.hp=1;return;}
     const skill=unit.skillDefs?.last_stand;const rank=Number(skill?.masteryRank??0);
     if(!(rank>0)||unit.spentSkills?.includes('last_stand')){unit.hp=0;return;}
     (unit.spentSkills??=[]).push('last_stand');unit.hp=1;
     applyStatus(unit,unit,String(skill.effect.applyStatus),byRank(skill.effect.statusDurationTicksByRank,rank),{sourceSkillId:'last_stand',thisFight:true});
+  };
+  /** Who takes part of its damage now, and how much. A guard out of reach of any damage takes none, and the whole stays with its friend. */
+  const guardOf=(unit:BattleActorState):{guard:BattleActorState;share:number}|undefined=>{
+    const link=(unit.statusEffects??[]).find(s=>Number(s.share)>0);
+    const guard=link&&units.find(u=>u.id===link.byActorId&&u!==unit&&u.team===unit.team&&u.hp>0);
+    return guard&&!isImmuneToDamage(guard,definitions)?{guard,share:Number(link!.share)}:undefined;
+  };
+  /** Fallen by a share while something was still going through the units it hits: it is no longer one of them. */
+  const fellGuarding=new Set<string>();
+  const isGone=(unit:BattleActorState):boolean=>unit.hp<=0&&fellGuarding.has(unit.id);
+  /** The guard's part. Not a skill nor a blow on it: nothing cuts it, answers it or gives it back. */
+  const payShare=(source:BattleActorState,hurt:BattleActorState,guard:BattleActorState,amount:number)=>{
+    if(guard.hp<=0)return;
+    loseHp(guard,amount,false);
+    record(hurt,[guard],'damage_shared',{type:'action',skillId:'guardian_link',damage:amount,damageType:'pure',hit:true});
+    if(guard.hp<=0){fellGuarding.add(guard.id);death(guard,states[source.id]);}
   };
   /** What an essence leaves of a blow that is Fire by this share. */
   const fireTaken=(taken:{fire?:number},share:number)=>1-share*(1-Number(taken.fire??1));
@@ -307,7 +343,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const channel=self.channel!;
     const ground=grounds.find(g=>g.id===channel.groundId);
     // A blow sent back may kill the caster half-way.
-    if(ground?.blast&&(tick-channel.startedAtTick)%ground.blast.everyTicks===0)for(const foe of foesOn(ground)){if(!self.channel)break;ground.blast.hit(foe);}
+    if(ground?.blast&&(tick-channel.startedAtTick)%ground.blast.everyTicks===0)for(const foe of foesOn(ground)){if(!self.channel)break;if(!isGone(foe))ground.blast.hit(foe);}
     if(tick>=channel.endsAtTick)endChannel(self,'done');
   };
   /** Whoever stands on a ground with a `status` has it until that ground ends; whoever does not loses it one tick later. */
@@ -331,6 +367,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const strike=(flight:Flight)=>{
     const owner=states[flight.ownerId];const cell=gridKey(flight.cells[flight.crossed]);
     for(const foe of units.filter(u=>u.team!==flight.team&&u.hp>0&&gridKey(u.position)===cell&&!flight.hitIds.includes(u.id))) {
+      if(isGone(foe))continue;
       flight.hitIds.push(foe.id);
       if(!reaches(owner,foe)){passesBy(owner,foe,{skillId:flight.skillId,projectileId:flight.id},'magical');continue;}
       const hit=damage(owner,foe,flight.raw*(1+flight.bonusPerCell*flight.crossed),'magical',`projectile:${flight.id}:${foe.id}`,true,flight.element);
@@ -347,6 +384,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const settleFlights=()=>{for(const flight of [...flights])if(tick>=flight.nextCellTick){strike(flight);if(flight.crossed===flight.cells.length-1)land(flight);}};
   /** What bars this cell to the unit: two walls may share it, and touching one there is touching both. */
   const barriersAt=(unit:BattleActorState,cell:GridPosition)=>grounds.filter(g=>g.onEnter&&g.team!==unit.team&&g.keys.has(gridKey(cell)));
+  const walled=(unit:BattleActorState,cell:GridPosition):boolean=>barriersAt(unit,cell).length>0;
   /** `stepped`: the way it was walking, still outside the area. Absent: it is inside. */
   const meetGround=(ground:Ground,unit:BattleActorState,stepped?:GridPosition)=>{
     if(unit.hp<=0||ground.metAtTick.get(unit.id)===tick)return;
@@ -426,7 +464,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const cooldownKey=`skill:${skillId}`;if(Number(owner.cooldowns![cooldownKey]??0)>0)continue;
       // Already beside the owner, or nowhere to land: nothing happens and the cooldown is kept.
       const landing=reaction.pull&&!isUntouchableByPush(other,definitions,'pull')&&gridDistance(owner.position,other.position)>1?nearestFreeAdjacentPosition(owner.position,other.position,blocked(other)):null;
-      if(reaction.pull&&!landing&&!(isImmune(other,'pull')&&gridDistance(owner.position,other.position)>1))continue;
+      if(reaction.pull&&!landing&&!(withstands(other,'pull',definitions)&&gridDistance(owner.position,other.position)>1))continue;
       if(reaction.chance!==undefined&&!stream(owner,`reaction:${skillId}:${other.id}`).chance(reaction.chance))continue;
       if(reaction.cooldownTicks)owner.cooldowns![cooldownKey]=reaction.cooldownTicks;
       if(reaction.applyStatus)applyStatus(owner,other,reaction.applyStatus,reaction.durationTicks,{sourceSkillId:skillId,...(reaction.applyStatus==='poison'?poisonPayload(owner,reaction):{}),...(reaction.burnPower==='highest'?{burnPower:Math.max(owner.atk+sumStatus(owner,'atkBonus'),owner.matk+sumStatus(owner,'matkBonus'))}:{})});
@@ -461,6 +499,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const skillId=String(actionParams(action).skillId);const def:CombatSkillDefinition|null=actionSkillDefinition(self,action)??(self.kind==='monster'?definitions.skills?.[skillId]??null:null);if(!def)return;const e=def.effect??{type:''};const rank=Math.max(1,Number(def.masteryRank??1));const rankEvent=actionParams(action).skillRank!==undefined?{skillRank:rank}:{};
     const baseCost=Number(def.spCost??0);const dynamoRank=Number(self.skillDefs?.arcane_dynamo?.masteryRank??0);const spCost=Math.max(0,baseCost);if(self.sp<spCost)return;
     if(e.requiresItemId&&!(Number(self.inventory[e.requiresItemId])>0))return;
+    const run=e.type==='charge'?chargeRun(self,target,units,walled):[];if(!run)return;
     let stolen:string|undefined;
     const type=String(e.type??'');const spBefore=self.sp;self.sp-=spCost;
     // cooldownFromEnd: the time the status lasts comes first; statusEnded sets it again when it ends early.
@@ -478,14 +517,22 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     /** Used for nothing: a miss, with the SP and the cooldown gone. */
     const wasted=(reason:'blink_blocked'|'too_healthy')=>record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:0,damageType:def.damageType??'physical',hit:false,crit:false,spSpent:spCost,healAmount:0,reason});
     // Someone no skill has any effect on: a blow lands for nothing (and still hits those around), anything else does nothing at all. What acts
-    // elsewhere (the ground, an arrow, a whole party) asks about each one it meets.
+    // elsewhere (the ground, an arrow, a whole party) asks about each one it meets. A type in neither list is a blow: the branch of the blows
+    // asks `through` itself, and what comes before the blow (a charge) happens all the same.
     const through=reaches(self,target);
-    const blow=healShare<=0&&!Number(e.healAmount??0)&&(type===''||['physical_damage','physical_push','blinkstrike'].includes(type)||type.startsWith('magic_damage'));
-    const elsewhere=['ground_wall','channel','projectile','party_buff','reveal'].includes(type);
+    const elsewhere=['ground_wall','channel','projectile','party_buff','reveal','provoke'].includes(type);
+    const onTargetAlone=healShare>0||Number(e.healAmount??0)>0||ON_TARGET_ALONE.has(type);
     const stood=[self,target].map(unit=>({unit,cell:gridKey(unit.position)}));
-    if(!through&&!blow&&!elsewhere){}
+    if(!through&&onTargetAlone){}
     else if(type==='rage'){target.statusEffects=(target.statusEffects??[]).filter(s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity!=='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
-    else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId,...(e.disarmTicksByRank?{disarmTicks:byRank(e.disarmTicksByRank,rank)!}:{}),...(e.foesMdefPenaltyByRank?{foesMdefPenalty:byRank(e.foesMdefPenaltyByRank,rank)!}:{}),...statusNumbers(e,rank)});
+    else if(type==='self_status_buff'&&e.applyStatus){
+      if(e.cureStatuses)for(const status of (target.statusEffects??[]).filter(s=>e.cureStatuses!.includes(statusId(s)))){target.statusEffects=target.statusEffects!.filter(s=>s!==status);statusEnded(target,status);}
+      applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId,...(e.disarmTicksByRank?{disarmTicks:byRank(e.disarmTicksByRank,rank)!}:{}),...(e.foesMdefPenaltyByRank?{foesMdefPenalty:byRank(e.foesMdefPenaltyByRank,rank)!}:{}),...statusNumbers(e,rank)});
+    }
+    else if(type==='provoke'&&e.applyStatus&&e.status){
+      const lasts=byRank(e.statusDurationTicksByRank,rank);applyStatus(self,self,e.applyStatus,lasts,{sourceSkillId:skillId,...statusNumbers(e,rank)});
+      for(const foe of foesWithin(self,units,Number(e.areaRadius??1)))if(reaches(self,foe))applyStatus(self,foe,e.status,lasts,{sourceSkillId:skillId});
+    }
     else if(type==='blink_away'){const to=blinkAwayCell(self,units,definitions);if(to){const from={...self.position};self.position=to;record(self,[self],'move',{type:'move',from,to:{...to},reason:'blink'});}}
     else if(type==='ground_wall'){
       const {cells,away}=wallCells(self.position,target.position);const raw=power(self,'matk')*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;const element=def.element;
@@ -571,9 +618,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         if(gridKey(landing)!==gridKey(self.position)){const from={...self.position};self.position={...landing};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}
       }
       else if(type==='blinkstrike') {const path=findGridPathToRange(self.position,target.position,blocked(self),1);if(path?.length){const from={...self.position};self.position={...path[path.length-1]};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}}
+      if(run.length){const from={...self.position};self.position={...run[run.length-1]};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'charge',sourceSkillId:skillId});}
       const atk=power(self,'atk'),matk=power(self,'matk');
       let raw=atk;
-      if(type==='physical_damage')raw=e.multiplierPerRank===true?atk*rank:atk*Number(byRank(e.atkMultiplierByRank,rank)??e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank;
+      if(type==='physical_damage'||type==='charge')raw=e.multiplierPerRank===true?atk*rank:atk*Number(byRank(e.atkMultiplierByRank,rank)??e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank+(e.defMultiplierByRank?defense(self)*byRank(e.defMultiplierByRank,rank)!:0);
       if(type==='physical_push')raw=Number(e.damagePerRank??50)*rank;
       if(type==='magic_damage')raw=matk*Number(e.matkMultiplier??1)+Number(e.flatPerRank??0)*rank;
       if(type==='magic_damage_remaining_sp')raw=matk+self.sp;
@@ -616,9 +664,12 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // Reaper: brought down for good, not raised again at once by its own Fairy.
     if(lethal&&e.killHealPercent&&self.hp>0&&target.hp<=0){const before=self.hp;self.hp=Math.min(self.maxHp,before+Math.floor(self.maxHp*Number(e.killHealPercent)/100));if(self.hp>before)record(self,[target],'lifesteal',{type:'action',skillId,healAmount:self.hp-before});}
     if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
+    // Provoke lands for nothing on someone no skill has any effect on, and it is shown.
+    if(type==='provoke')for(const foe of foesWithin(self,units,Number(e.areaRadius??1)))if(!reaches(self,foe))passesBy(self,foe,{skillId},'physical');
     const radius=Number(e.areaRadius??0);
     if(radius>0&&splashRaw!==null&&target.team!==self.team)for(const foe of units.filter(u=>u.team!==self.team&&u.hp>0&&u.id!==target.id&&gridDistance(areaCentre,u.position)<=radius)){
       if(self.hp<=0)break;
+      if(isGone(foe))continue;
       if(!reaches(self,foe)){passesBy(self,foe,{skillId},splashType);continue;}
       // Full damage, its own roll; a status only with areaStatus 'all' (Disarm and Stun stay on the target). Not a use_skill: no cooldown, SP or mastery count.
       const hit=damage(self,foe,splashRaw,splashType,`skill:${skillId}:${foe.id}`,true,def.element);
@@ -790,7 +841,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     record(self,[self],success?'flee_success':'flee_fail',{type:'flee',chancePercent,...(rooted?{cause:'root' as const}:{})});
   };
   const escapedActorIds:string[]=[];
-  const choose=(actor:BattleActor,self:BattleActorState,gauge:'attack'|'cast')=>selectGroupGambit(actor,self,units,gauge,definitions,()=>stream(self,`target:${gauge}`).next(),elementalRules?1:0);
+  const choose=(actor:BattleActor,self:BattleActorState,gauge:'attack'|'cast')=>selectGroupGambit(actor,self,units,gauge,definitions,()=>stream(self,`target:${gauge}`).next(),elementalRules?1:0,undefined,walled);
+  // A tie to someone who is not here (another fight's guard) holds nothing.
+  for(const unit of units)if(unit.statusEffects?.some(s=>definitions.statuses?.[statusId(s)]?.tiedToSource))unit.statusEffects=unit.statusEffects.filter(s=>!definitions.statuses?.[statusId(s)]?.tiedToSource||units.some(u=>u.id===s.byActorId&&u.hp>0));
   // The servants that were standing when the fight began. One nobody can describe any more is gone.
   for(const owner of [...units])for(const status of (owner.statusEffects??[]).filter(s=>statusId(s)===SERVANT_STATUS))
     if(owner.hp>0&&Number(status.hp)>0&&!servants.has(owner.id)&&definitions.servants?.[String(status.monsterId)])bringServant(owner,status);
@@ -845,6 +898,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const inArea = (unit: BattleActorState) => unit.hp > 0 && gridDistance(unit.position, bomb.cell) <= TOURNAMENT_BOMB.radius;
       const hit = units.filter(inArea);
       for (const unit of hit) {
+        if (isGone(unit)) continue;
         const dealt = isImmuneToDamage(unit, definitions) ? 0 : TOURNAMENT_BOMB.damage;
         loseHp(unit, dealt);
         record(unit, [unit], 'tournament_bomb_explode', { type: 'action', bombId: bomb.id, cell: { ...bomb.cell }, damage: dealt, damageType: 'pure', ...immune(unit) });
@@ -892,6 +946,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         const other = nextLightningTeam === 'a' ? 'b' : 'a';
         const target = queues[nextLightningTeam].shift() ?? queues[other].shift();
         if (!target) break;
+        if (isGone(target)) continue;
         const dealt = isImmuneToDamage(target, definitions) ? 0 : lightningDamage;
         loseHp(target, dealt);
         record(target, [target], 'tournament_lightning', { type: 'action', damage: dealt, damageType: 'pure', ...immune(target) });
@@ -952,8 +1007,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.pendingCast) {
         const pending=self.pendingCast;
         if(pending.resolvesAtTick<=tick){self.pendingCast=null;const original=states[pending.targetId];const skill=self.skillDefs?.[String(actionParams(pending.action).skillId)]??definitions.skills?.[String(actionParams(pending.action).skillId)];
-          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up; for Necromancer: the soul gone; for Dispel: nothing left to take off; for a status only the strongest of which counts: one came that it does not beat; for Rupture: no Bleed left; for Blink Strike: roots came; for an ally: no skill has any effect on it now).
-          if(original&&!isHeldBack(self,skill?.effect?.type,definitions)&&(skill?.effect?.type!==SUMMON_SERVANT||soulToRaise(self,definitions))&&(skill?.effect?.type!=='dispel'||dispellableStatuses(self,original,definitions).length>0)&&!isOutdone(self,pending.action,original,units,definitions)&&!hasNothingToSpend(skill?.effect,original)&&!isOutOfReach(self,original,definitions)&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
+          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up; for Necromancer: the soul gone; for Dispel: nothing left to take off; for a status only the strongest of which counts: one came that it does not beat; for one its target withstands by now: Bulwark; for Rupture: no Bleed left; for Blink Strike: roots came; for an ally: no skill has any effect on it now).
+          if(original&&!isHeldBack(self,skill?.effect?.type,definitions)&&(skill?.effect?.type!==SUMMON_SERVANT||soulToRaise(self,definitions))&&(skill?.effect?.type!=='dispel'||dispellableStatuses(self,original,definitions).length>0)&&!isOutdone(self,pending.action,original,units,definitions)&&!hasNothingToSpend(skill?.effect,original)&&!isOutOfReach(self,original,definitions)&&!doesNothingTo(skill?.effect,original,definitions)&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
           else record(self,original?[original]:[],'cast_fizzle',{type:'action',skillId:String(actionParams(pending.action).skillId)});
           if(self.kind==='monster'&&self.hp>0&&!self.channel){const next=choose(actor,self,'cast');const nextSkillId=String(next? actionParams(next.action).skillId:'');const nextDef:CombatSkillDefinition=self.skillDefs?.[nextSkillId]??{};const duration=Math.max(0,Number(nextDef.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS));const range=Math.max(0,Number(nextDef.maxRange??(nextDef.ranged?7:1))-1);if(next?.action.id==='use_skill'&&nextSkillId===String(actionParams(pending.action).skillId)&&Number(nextDef.cooldownTicks??0)===0&&duration>0&&inRange(self,next.target,range)){self.pendingCast={action:JSON.parse(JSON.stringify(next.action)),targetId:next.target.id,resolvesAtTick:tick+duration,startedAtTick:tick,...(typeof next.line.id==='string'?{lineId:next.line.id}:{})};decided(self,next.line.id,()=>record(self,[next.target],'cast_start',{type:'cast',skillId:nextSkillId,resolvesAtTick:tick+duration}));}}
         }

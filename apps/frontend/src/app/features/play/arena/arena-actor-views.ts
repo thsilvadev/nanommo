@@ -108,6 +108,7 @@ class CharacterModel implements Posable {
   }
   get object3d() { return this.character.object3d; }
   drive(state: AnimationState, nowMs: number, yaw: number) { this.character.drive(state, nowMs, 0, 0, yaw); }
+  holdShield(held: boolean) { this.character.holdShield(held); }
   height() { return ((this.character.entry.heightCm ?? 175) / 100) * 1.02; }
   setEntry(entry: TownRosterEntry) { this.character.setEntry(entry); }
   dispose() { this.character.dispose(); }
@@ -244,6 +245,7 @@ export class ArenaActorView {
     if (this.pending?.ready) this.commit();
     const yaw = frame.headingRad ?? frame.facing * Math.PI / 2;
     this.posable.drive(frame.anim, nowMs, yaw);
+    if (this.posable instanceof CharacterModel) this.posable.holdShield(!frame.shieldAway);
     const exit = frame.exit ?? 0;
     const fading = frame.veil ? Math.min(1, Math.max(0, (nowMs - frame.veil.sinceMs) / VEIL_FADE_MS)) : 0;
     this.hidden = !!frame.veil?.hidden;

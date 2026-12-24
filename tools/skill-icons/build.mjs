@@ -450,6 +450,36 @@ const ICONS = {
     + `<path d="M36 56L40 84M54 46L56 86" stroke="#6b3a10" stroke-width="4" stroke-linecap="round"/>`
     + `<path d="M24 76Q40 54 70 48" stroke="#fff" stroke-opacity=".6" stroke-width="3" fill="none" stroke-linecap="round"/>`
     + rim,
+  /** Shield: Provoke. An angry shield that every arrow points at. Magenta. */
+  provoke: () => bg('#ff9ad8', '#b3126f', '#25001a')
+    + rays(64, 62, 8, 44, 66, '#ffd1ee', 5, 0.5, 0.39)
+    + ['M4 46L24 60L4 74Z', 'M124 46L104 60L124 74Z', 'M50 124L64 106L78 124Z'].map((d) => `<path d="${d}" fill="#ffe14a" ${O_THIN}/>`).join('')
+    + `<g transform="translate(9 4) scale(.86)">${shield(lg(['#ff6a3a', '#a3101a']), ['#ffe9a8', '#c27a1c'], `<path d="M36 44L58 56L56 66L40 60Z M92 44L70 56L72 66L88 60Z" fill="#fff6c8" ${O_THIN}/><path d="M46 82L54 74L64 80L74 74L82 82L74 88L64 84L54 88Z" fill="#fff6c8" ${O_THIN}/>`)}</g>`
+    + rim,
+  /** Shield: Guardian Link. A big shield chained to a small heart it keeps. Green. */
+  guardian_link: () => bg('#c9ffb8', '#1f9a4a', '#03240f')
+    + `<g transform="translate(-14 -6) scale(.78)">${shield(lg(['#4fe08a', '#0c6a3a']), ['#fff6d0', '#c9922a'], `<path d="M58 36H70V54H88V66H70V88H58V66H40V54H58Z" fill="#fff6d0" ${O_THIN}/>`)}</g>`
+    + `<g transform="translate(62 62) scale(.52)">${heart(lg(['#ffc0cc', '#ff3a62', '#8a0a2c']))}</g>`
+    + `<g fill="none" stroke-linecap="round"><path d="M62 60L88 84" stroke="${INK}" stroke-width="16"/><ellipse cx="66" cy="63" rx="10" ry="6" transform="rotate(43 66 63)" stroke="#ffe27a" stroke-width="5"/><ellipse cx="78" cy="75" rx="10" ry="6" transform="rotate(43 78 75)" stroke="#fff6d0" stroke-width="5"/></g>`
+    + rim,
+  /** Shield: Bulwark. A tower shield planted among rocks. Stone on slate. */
+  bulwark: () => bg('#e9dcc0', '#7b6a55', '#1b140d', 0.5, 0.35)
+    + `<path d="M30 12H98V84L64 116L30 84Z" fill="${lg(['#f3f6fa', '#93a1b3', '#3f4b5e'], 0, 0, 1, 1)}" ${O}/>`
+    + `<path d="M40 22H88V78L64 102L40 78Z" fill="${lg(['#d9882f', '#7a3a0c'], 0, 0, 1, 1)}"/><path d="M64 22V102M40 50H88" stroke="#f3f6fa" stroke-width="8"/><circle cx="64" cy="50" r="11" fill="#ffe27a" ${O_THIN}/>`
+    + `<path d="M4 124L10 96L30 88L44 104L58 100L70 108L86 98L98 88L118 98L124 124Z" fill="${lg(['#b49a78', '#5e4830', '#291b0f'], 0, 0, 0, 1)}" ${O}/><path d="M14 104L28 98M92 104L108 102" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>`
+    + rim,
+  /** Shield: Shield Charge. A shield running to the right, leaving streaks. Blue steel on orange. */
+  shield_charge: () => bg('#ffe27a', '#f0780f', '#3d1400', 0.7, 0.5)
+    + `<g stroke-linecap="round" fill="none"><path d="M6 34H52M4 58H44M4 82H44M10 104H56" stroke="${INK}" stroke-width="14"/><path d="M6 34H52M4 58H44M4 82H44M10 104H56" stroke="#fff6d8" stroke-width="7"/></g>`
+    + `<g transform="translate(20 4) rotate(-14 64 64) scale(.9) translate(8 6)">${shield(lg(['#7fc4ff', '#1b4fae']), ['#f8fbff', '#7a8aa6'], `<path d="M44 44L76 62L44 84L52 63Z" fill="#fff" ${O_THIN}/>`)}</g>`
+    + `<path d="M112 18L124 8M116 34L126 32M112 104L124 114" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`
+    + rim,
+  /** Shield: Shield Throw. A round shield whirling away and coming back. Gold on violet. */
+  shield_throw: () => bg('#d9c2ff', '#5b2bd0', '#10023a', 0.6, 0.4)
+    + `<g fill="none" stroke-linecap="round"><path d="M10 100C22 52 44 28 78 22" stroke="${INK}" stroke-width="15"/><path d="M10 100C22 52 44 28 78 22" stroke="#ffffff" stroke-width="7"/><path d="M108 88C92 112 62 120 34 112" stroke="${INK}" stroke-width="15"/><path d="M108 88C92 112 62 120 34 112" stroke="#8ff5ff" stroke-width="7"/></g><path d="M42 98L18 108L40 124Z" fill="#8ff5ff" ${O_THIN}/>`
+    + `<ellipse cx="76" cy="54" rx="40" ry="34" transform="rotate(-24 76 54)" fill="${lg(['#fff6c8', '#f0a81e', '#8a4a08'])}" ${O}/><ellipse cx="76" cy="54" rx="27" ry="22" transform="rotate(-24 76 54)" fill="${lg(['#ff7a5a', '#b3121f'])}" ${O_THIN}/><ellipse cx="76" cy="54" rx="11" ry="9" transform="rotate(-24 76 54)" fill="#ffe9a8" ${O_THIN}/>`
+    + `<path d="M46 50Q54 32 74 27" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/>`
+    + rim,
   /** Rune passive: SP refund. A rune stone in a ring of returning arrows, indigo and cyan. */
   arcane_dynamo: () => bg('#7f8bff', '#2a2ab8', '#070630')
     + `<path d="M64 16A48 48 0 0 1 110 52" fill="none" stroke="#7ff4ff" stroke-width="7" stroke-linecap="round"/><path d="M112 40L112 58L96 52Z" fill="#7ff4ff"/>`

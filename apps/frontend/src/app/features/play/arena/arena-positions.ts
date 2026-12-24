@@ -32,6 +32,8 @@ export interface ArenaActorPose {
 
 export const ARENA_DASH_MS = 150;
 export const ARENA_SLIDE_MS = 250;
+/** Shield Charge: how long each cell of the run takes. */
+export const ARENA_CHARGE_CELL_MS = 75;
 export const ARENA_FLEE_SPEED_CELLS_PER_S = 6;
 /** The engine fills a movement gauge by `moveSpeed` per tick and steps at 200. */
 const MOVE_GAUGE = 200;
@@ -49,7 +51,7 @@ export function moveDurationMs(moveSpeed: number | null, tickMs: number): number
 }
 
 /** `paceMs`: how long one step takes at the actor's speed then (walks only; the walk on after a death uses it). */
-interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number; kind: 'walk' | 'dash' | 'slide' | 'snap'; paceMs?: number }
+interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number; kind: 'walk' | 'dash' | 'slide' | 'snap'; paceMs?: number; /** A charge: when its blow lands. */ strikesAtMs?: number }
 
 /** One actor's recorded state after an event: everything a pose needs, computed once per battle. */
 interface StatePoint { t: number; hp: number; sp: number; effects: ArenaEffect[]; deadAtMs: number | null }
@@ -243,6 +245,12 @@ function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null
     if (!payload.from || !payload.to) continue;
     const t = timeOf(e.tick);
     if (payload.reason === 'blinkstrike') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_DASH_MS, kind: 'dash' });
+    // It gets there as its blow lands, like an approach; with no room before it (it acted a moment ago), a dash.
+    else if (payload.reason === 'charge') {
+      const cells = Math.max(Math.abs(payload.to.row - payload.from.row), Math.abs(payload.to.column - payload.from.column));
+      const startMs = Math.min(t, Math.max(t - Math.max(ARENA_DASH_MS, cells * ARENA_CHARGE_CELL_MS), previousEnd));
+      steps.push({ from: payload.from, to: payload.to, startMs, endMs: Math.max(t, startMs + ARENA_DASH_MS), kind: 'dash', strikesAtMs: t });
+    }
     else if (payload.reason === 'push' || payload.reason === 'pull' || payload.reason === 'knockback') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_SLIDE_MS, kind: 'slide' });
     else if (payload.reason === 'revive' || payload.reason === 'blink') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t, kind: 'snap' });
     else {
@@ -256,6 +264,11 @@ function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null
     previousEnd = steps[steps.length - 1].endMs;
   }
   return steps;
+}
+
+/** When the charge whose blow lands at `atMs` runs, and from where to where. */
+export function chargeRunAt(battle: ArenaBattle, actorId: string, atMs: number): { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number } | null {
+  return indexOf(battle).actors.get(actorId)?.steps.find((s) => s.strikesAtMs === atMs) ?? null;
 }
 
 export type { ArenaEvent };

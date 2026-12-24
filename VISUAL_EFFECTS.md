@@ -62,7 +62,8 @@ frost_lance: {
 | `area` | the cells light up during the last second of the cast, then `pieces` on every cell; `fall` is what comes down on each of them, landing on the hit | 3×3 (or `radius`) |
 | `ground` | on every cell of what the skill leaves lying there, looping from `ground_start` until `ground_end` (or its `expiresAtTick`) | those cells |
 | `splash` | on each extra foe of an area skill, and on whoever meets what it left on the ground or let fly (default: `impact`) | that foe |
-| `proc` | passives: when the status they cause is applied, or when they return damage (Spines); a skill that heals on a kill (Reaper): as it heals | whoever got it |
+| `run` | a charge (effect type `charge`): on each cell its caster runs over, as it passes. The run arrives as the blow lands | those cells |
+| `proc` | passives: when the status they cause is applied, or when they return damage (Spines); a skill that heals on a kill (Reaper): as it heals; Guardian Link: each time the guard takes its part, drawn from the ally | whoever got it |
 | `spinMs` | a held skill whose caster turns on its feet, weapon held out: one turn in this long, at full speed as each ends (the catalogue's `intervalTicks`) | caster |
 | `none` / `noTravel` | the reason why nothing shows / nothing flies; required in those cases | — |
 

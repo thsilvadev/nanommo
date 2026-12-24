@@ -65,6 +65,14 @@ export interface CombatEffectDefinition {
   lowHpDamageBonusByRank?: number[];
   /** `physical_damage`: a blow that brings its target down heals this share of the caster's max HP. */
   killHealPercent?: number;
+  /** Damage: this share of its caster's DEF of that moment (gear, refinement and statuses) on top of the rest. */
+  defMultiplierByRank?: number[];
+  /** What a status gives: points of DEF, and the share of its owner's damage that goes to whoever gave it. */
+  defBonusByRank?: number[]; shareByRank?: number[];
+  /** A skill for allies that its caster cannot use on itself. */
+  othersOnly?: boolean;
+  /** `self_status_buff`: what it takes off its caster first. */
+  cureStatuses?: string[];
   /** `rally_passive`: the Attack Speed `applyStatus` gives the party. */
   attackSpeedMultiplierByRank?: number[];
   /** `reveal`, `party_buff`: every foe this close to the caster (grid distance) loses its `revealable` statuses. */
@@ -78,7 +86,7 @@ export interface CombatEffectDefinition {
   matkScaleDenominator?: number; burnChance?: number; burnIntervalTicks?: number; burnDurationTicks?: number;
   hpRegenPerTenTicks?: number; spRegenPerTenTicks?: number; defBonus?: number; mdefPercentBonus?: number;
   attackSpeedMultiplier?: number; castTimeReductionMultiplier?: number;
-  [key: string]: string | number | boolean | number[] | undefined;
+  [key: string]: string | number | boolean | number[] | string[] | undefined;
 }
 /**
  * A passive skill as data: a monster's (`reaction` of its skill) or a worn essence's (`essence.reactions` of the snapshot).
@@ -175,8 +183,8 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
 export type ActorEventPayload =
   /** `target_lost` (targetIds: who vanished) uses it too. */
   | { type:'target'; previousTargetId?: ActorId }
-  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'|'blink'|'knockback'; /** Skill that pulled or threw back (reasons 'pull' and 'knockback'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; /** What flew into the target (`projectile_start`). */ projectileId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; /** `no_effect`: no skill has any effect on the target now (Whirlwind); `immune` comes with it. */ reason?:'blink_blocked'|'too_healthy'|'no_effect'; /** attack: Riposte met it. No miss: nothing of it happened, and the `reflect` after it is its own damage. */ parried?:true; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
+  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'|'blink'|'knockback'|'charge'; /** Skill that pulled or threw back (reasons 'pull' and 'knockback'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; /** How much of `damage` went to whoever guards the target (Guardian Link): a `damage_shared` event follows, from the target to that one. */ shared?:number; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; /** What flew into the target (`projectile_start`). */ projectileId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; /** `no_effect`: no skill has any effect on the target now (Whirlwind); `immune` comes with it. */ reason?:'blink_blocked'|'too_healthy'|'no_effect'; /** attack: Riposte met it. No miss: nothing of it happened, and the `reflect` after it is its own damage. */ parried?:true; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean; /** status_expire: a foe ended it. */ revealed?:true; /** status_expire: a newer one took its place (a soul when all are held). */ replaced?:true; /** status_expire: the cooldown that starts now. */ cooldown?:{key:string;durationTicks:number} }
   | { type:'ground'; groundId:number; skillId:string; skillRank?:number; /** ground_start. */ cells?:GridPosition[]; expiresAtTick?:number }
   /** projectile_start (from, cells, nextCellTick), projectile_end. Its hits are `splash` events with the `projectileId`. */

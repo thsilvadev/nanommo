@@ -6,6 +6,7 @@
  */
 import type { ArenaBattle, ArenaCell, ArenaEvent } from '../arena.types';
 import { ARENA_CELL_M } from '../arena-camera';
+import { chargeRunAt } from '../arena-positions';
 import { STAND_X } from '../stadium/stadium-layout';
 import {
   ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, PARRY_VFX, REFLECT_VFX, SKILL_VFX, STATUS_VFX, STOLEN_TRAVEL,
@@ -22,7 +23,7 @@ interface CueBase {
 export type VfxCue = CueBase & (
   | { type: 'piece'; piece: VfxPiece; socket: VfxSocket; casting: boolean }
   /** `power` 0..1: white point on the arrow tip (Fearless Focus). `miss`: flies past the target. */
-  | { type: 'travel'; travel: VfxTravel; hitMs: number; miss: boolean; power: number }
+  | { type: 'travel'; travel: VfxTravel; hitMs: number; miss: boolean; power: number; /** Who threw it, on its way back too. */ by: string | null }
   /** Cells about to be hit. */
   | { type: 'warn'; cells: ArenaCell[] }
 );
@@ -166,7 +167,7 @@ function build(battle: ArenaBattle): VfxIndex {
   const travel = (spec: VfxTravel, color: VfxColor, key: string, hitMs: number, notBefore: number, from: VfxAnchor, to: VfxAnchor, opts: { miss?: boolean; power?: number } = {}): number => {
     const startMs = Math.max(hitMs - (spec.ms ?? VFX_TRAVEL_MS), Math.min(notBefore, hitMs));
     // A miss flies on past the target for as long as it took to cross one more cell or so.
-    add({ type: 'travel', key, travel: spec, color: spec.color ?? color, startMs, hitMs, endMs: hitMs + (opts.miss ? 180 : 0), from, to, seed: vfxSeed(`${battle.id}:${key}`), miss: !!opts.miss, power: opts.power ?? 0 });
+    add({ type: 'travel', key, travel: spec, color: spec.color ?? color, startMs, hitMs, endMs: hitMs + (opts.miss ? 180 : 0), from, to, seed: vfxSeed(`${battle.id}:${key}`), miss: !!opts.miss, power: opts.power ?? 0, by: from.actorId });
     return startMs;
   };
   const warn = (recipe: VfxRecipe, key: string, castStartMs: number, hitMs: number, center: ArenaCell) => {
@@ -263,7 +264,7 @@ function build(battle: ArenaBattle): VfxIndex {
         const line = (p['cells'] ?? []) as ArenaCell[], first = Number(p['nextCellTick']);
         if (recipe.flight) line.forEach((cell, i) => {
           const hitMs = timeOf(first + i), startMs = hitMs - battle.tickMs;
-          add({ type: 'travel', key: `${key}v${i}`, travel: recipe.flight!, color: recipe.flight!.color ?? recipe.color, startMs, hitMs, endMs: Math.min(hitMs, goneMs), from: i ? anchor(null, line[i - 1]) : anchor(id, p['from'] ?? null), to: anchor(null, cell), seed: vfxSeed(`${battle.id}:${key}`), miss: false, power: 0 });
+          add({ type: 'travel', key: `${key}v${i}`, travel: recipe.flight!, color: recipe.flight!.color ?? recipe.color, startMs, hitMs, endMs: Math.min(hitMs, goneMs), from: i ? anchor(null, line[i - 1]) : anchor(id, p['from'] ?? null), to: anchor(null, cell), seed: vfxSeed(`${battle.id}:${key}`), miss: false, power: 0, by: id });
         });
         break;
       }
@@ -299,6 +300,15 @@ function build(battle: ArenaBattle): VfxIndex {
         break;
       }
       case 'move': {
+        // A charge: what it raises on the way, cell by cell as it runs over them.
+        const run = p['reason'] === 'charge' ? chargeRunAt(battle, id, t) : null, raised = run && skillVfx(String(p['sourceSkillId'] ?? '')).run;
+        if (run && raised) {
+          const cells = Math.max(Math.abs(run.to.row - run.from.row), Math.abs(run.to.column - run.from.column));
+          for (let i = 0; i < cells; i++) {
+            const at = anchor(null, { row: run.from.row + ((run.to.row - run.from.row) * i) / cells, column: run.from.column + ((run.to.column - run.from.column) * i) / cells });
+            pieces(raised, skillVfx(String(p['sourceSkillId'])).color, `${key}u${i}`, run.startMs + ((run.endMs - run.startMs) * i) / cells, at, at);
+          }
+        }
         // A pull applies no status: the move itself is the passive's moment (the silk from the spider to the one it drags).
         if (p['reason'] !== 'pull' || !targetId) break;
         const recipe = SKILL_VFX[String(p['sourceSkillId'] ?? '')];
@@ -320,6 +330,12 @@ function build(battle: ArenaBattle): VfxIndex {
       case 'status_expire': {
         const status = p['statusId'] === 'servant' || p['replaced'] ? null : statusVfx(String(p['statusId'] ?? '')); // the servant's own fall shows it; a soul that gives way to another is no loss
         if (status) pieces(status.end, status.color, `${key}e`, t, to, to);
+        break;
+      }
+      // Guardian Link: along the line between the two, from whoever was hit to the guard.
+      case 'damage_shared': {
+        const recipe = skillVfx(skillId);
+        pieces(recipe.proc, recipe.color, `${key}g`, t, to, self);
         break;
       }
       case 'lifesteal': {
@@ -393,6 +409,6 @@ function build(battle: ArenaBattle): VfxIndex {
   /** Something flying from the target back to the caster, after the hit. */
   function goBack(spec: VfxTravel, color: VfxColor, key: string, atMs: number, fromId: string, toId: string): void {
     const ms = spec.ms ?? VFX_TRAVEL_MS;
-    add({ type: 'travel', key, travel: spec, color: spec.color ?? color, startMs: atMs, hitMs: atMs + ms, endMs: atMs + ms, from: anchor(fromId), to: anchor(toId), seed: vfxSeed(key), miss: false, power: 0 });
+    add({ type: 'travel', key, travel: spec, color: spec.color ?? color, startMs: atMs, hitMs: atMs + ms, endMs: atMs + ms, from: anchor(fromId), to: anchor(toId), seed: vfxSeed(key), miss: false, power: 0, by: toId });
   }
 }
