@@ -22,6 +22,7 @@ const trees = json('skill_trees.json');
 const skills = byId(Object.values(trees.trees).flat());
 const monsterSkillDefs = byId(trees.monsterSkills);
 const statusEffectDefs = byId(json('status_effects.json').statusEffects);
+const ESSENCE_DEFS = { item: (id) => items[id], skill: (id) => s.essenceSkillDefinition(trees, id) };
 const curve = json('char_xp_curve.json');
 const xpToNext = (level) => curve.find((row) => row.level === level).xpToNext;
 
@@ -75,8 +76,8 @@ function ranksFor(category, points, path) {
   return Object.fromEntries(Object.entries(ranks).filter(([, rank]) => rank > 0));
 }
 
-/** `chosenRanks` replaces what the Mastery would have bought. */
-function snapshotFor(name, level, mastery, chosenRanks) {
+/** `chosenRanks` replaces what the Mastery would have bought. `essences`: ids of the essences in the worn pieces. */
+function snapshotFor(name, level, mastery, chosenRanks, essences = []) {
   const { weapon, path } = splitName(name);
   const { off, split, caster } = BUILDS[weapon];
   const t = tier(level);
@@ -94,17 +95,21 @@ function snapshotFor(name, level, mastery, chosenRanks) {
   });
   const ranks = { ...chosenRanks };
   if (!chosenRanks) for (const category of new Set([weapon, off].filter(Boolean))) Object.assign(ranks, ranksFor(category, s.masteryLevelForXp(mastery[category] ?? 0), path));
+  const essence = s.resolveEssences([{ item: { id: 'worn' }, instanceData: { essences } }], ESSENCE_DEFS);
+  s.addEssenceStats(equipment, essence.stats);
   attributes.str += 6 * (ranks.brutality ?? 0);
   const derived = s.BattleEngine.calculateDerivedStats(level, attributes, equipment);
   const skillDefs = Object.fromEntries(Object.entries(ranks).map(([id, rank]) => [id, { ...s.resolveRankScaledSkill(skills[id], rank), masteryRank: rank }]));
+  s.addGrantedSkills(skillDefs, essence, ESSENCE_DEFS.skill);
+  for (const { id, level: granted } of essence.skills) if (skillDefs[id] && granted > (ranks[id] ?? 0)) { ranks[id] = granted; skillDefs[id] = { ...s.resolveRankScaledSkill(skillDefs[id], granted), masteryRank: granted }; }
   const hands = [{ slot: 'mainHand', category: weapon, twoHanded: !off }, ...(off ? [{ slot: 'offHand', category: off, twoHanded: false }] : [])];
-  const moveSpeed = 50 + level + (tier(level) === 3 ? 30 : tier(level) === 2 ? 15 : level >= 3 ? 10 : 0);
+  const moveSpeed = 50 + level + (tier(level) === 3 ? 30 : tier(level) === 2 ? 15 : level >= 3 ? 10 : 0) + (essence.stats.moveSpeed ?? 0);
   const bow = weapon === 'bow';
   return { elementalRulesVersion: 1, ...derived, ...attributes, hp: derived.maxHp, sp: derived.maxSp, moveSpeed, moveSpeedBase: moveSpeed, characterId: 'c', characterName: 'c',
     // Staff and Rod: MEASURE_MAGIC_BASIC=1 reproduces the rule before the 2026-12 foundation.
     basicAttackDamageType: bow ? 'ranged' : caster && process.env.MEASURE_MAGIC_BASIC ? 'magic' : 'melee', basicAttackRange: bow ? 8 : 0, combatStyle: bow || caster ? 'ranged' : 'melee',
     skillDefs, skills: ranks, equippedWeaponTypes: hands.map((hand) => hand.category), masteryEquipment: hands,
-    hpRegenPerTenTicks: derived.hpRegenPerTenTicks + 4, spRegenPerTenTicks: derived.spRegenPerTenTicks + 1 };
+    hpRegenPerTenTicks: derived.hpRegenPerTenTicks + 4, spRegenPerTenTicks: derived.spRegenPerTenTicks + 1, ...s.essenceSnapshot(essence) };
 }
 
 /** One page for every build: a line only exists when its skill was bought. `sp`: SP potions below 30%. */
@@ -118,6 +123,12 @@ function gambitFor(snapshot, level, sp, antidote) {
   const always = [{ id: 'always' }];
   const inRange = (value) => [{ id: 'foe_in_range', params: { value } }];
   const cast = (skillId, conditions, target) => { if (snapshot.skills[skillId]) lines.push({ conditions, action: { id: 'use_skill', ...(target ? { target } : {}), params: { skillId, ...(target ? { target } : {}) } } }); };
+  cast('essence_regenerate', below('self_hp', 50), 'self');
+  cast('essence_magic_reflection', always, 'self');
+  cast('essence_moonhush', [{ id: 'foe_casting' }]);
+  cast('essence_sting', [{ id: 'self_missing_status', params: { status: 'tip_of_pain' } }], 'self');
+  cast('essence_enraged_strike', always);
+  cast('essence_ground_slam', inRange(0));
   cast('venom_blade', always, 'self');
   cast('steal', always);
   cast('shadow_step', below('self_hp', 40), 'self'); // the HP potion above it is on cooldown
@@ -134,12 +145,12 @@ function gambitFor(snapshot, level, sp, antidote) {
 
 /**
  * Rates per hour while hunting at a fixed level. `carry` takes statuses (poison, Antidote Ward) into the next fight, as the queue does.
- * `sp`: SP potions (casters always). `ranks`: instead of what the Mastery buys. `page(lines)` may rewrite the Gambit.
+ * `sp`: SP potions (casters always). `ranks`: instead of what the Mastery buys. `essences`: worn ones. `page(lines)` may rewrite the Gambit.
  * `tweak(snapshot)` tries a number before it is in the catalogue. `onFight(result, monster)` sees every fight.
  */
-function hunt(weapon, level, hours, mastery, seed, { map = mapFor(level), antidote = false, carry = false, sp: spPotions = !!BUILDS[splitName(weapon).weapon].caster, ranks, page, tweak, onFight } = {}) {
+function hunt(weapon, level, hours, mastery, seed, { map = mapFor(level), antidote = false, carry = false, sp: spPotions = !!BUILDS[splitName(weapon).weapon].caster, ranks, essences, page, tweak, onFight } = {}) {
   const rng = new s.Mulberry32(seed);
-  const base = snapshotFor(weapon, level, mastery, ranks);
+  const base = snapshotFor(weapon, level, mastery, ranks, essences);
   tweak?.(base);
   const lines = gambitFor(base, level, spPotions, antidote);
   const gambit = page ? page(lines).map((line, index) => ({ ...line, priority: index + 1 })) : lines;
