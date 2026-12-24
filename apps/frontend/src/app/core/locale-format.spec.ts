@@ -13,6 +13,15 @@ describe('LocaleService number formatting', () => {
     expect(locale.journalText('Dire Wolf 2 joins the fight!')).toBe('Dire Wolf 2 joins the fight!');
   });
 
+  it('says a theft and the foe-only refusals in Portuguese', () => {
+    locale.locale.set('pt-BR');
+    expect(locale.journalText('You stole Herbs.')).toBe('Você roubou Herbs.');
+    expect(locale.t('This item can only be used on a foe, through a Gambit')).toBe('Este item só pode ser usado em um inimigo, pelo Gambit.');
+    expect(locale.t('This item can only be used on a foe')).toBe('Este item só pode ser usado em um inimigo.');
+    locale.locale.set('en-US');
+    expect(locale.journalText('You stole Herbs.')).toBe('You stole Herbs.');
+  });
+
   it('formats numbers for pt-BR and en-US', () => {
     locale.locale.set('pt-BR');
     expect(locale.formatNumber(61500)).toBe('61.500');

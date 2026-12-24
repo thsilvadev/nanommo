@@ -241,6 +241,8 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     'Inventory space is reserved for your active crafting session': 'O espaço no inventário está reservado para a fabricação em andamento.',
     'Items are reserved for your active crafting session': 'Alguns itens estão reservados para a fabricação em andamento.',
     'This item cannot be split': 'Não é possível separar este item.',
+    'This item can only be used on a foe': 'Este item só pode ser usado em um inimigo.',
+    'This item can only be used on a foe, through a Gambit': 'Este item só pode ser usado em um inimigo, pelo Gambit.',
     'Quest-only items cannot be sold': 'Itens de missão não podem ser vendidos.',
     'Quest-only items cannot be discarded': 'Itens de missão não podem ser descartados.',
     'Quest-only items cannot be split': 'Itens de missão não podem ser separados.',
@@ -529,6 +531,8 @@ export class LocaleService {
   journalText(message: string): string {
     const gotAway = /^(.+) got away\.$/.exec(message);
     if (gotAway && this.locale() === 'pt-BR') return `${gotAway[1]} escapou.`;
+    const stole = /^You stole (.+)\.$/.exec(message);
+    if (stole && this.locale() === 'pt-BR') return `Você roubou ${stole[1]}.`;
     const joined = /^(.+) joins the fight!$/.exec(message);
     if (joined && this.locale() === 'pt-BR') return `${joined[1]} entrou na luta!`;
     const splitPrefix = 'Inventory split failed: ';

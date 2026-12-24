@@ -972,7 +972,9 @@ export class InventoryGrid implements OnDestroy {
   elapsedTick() { const b = this.battle.active(); return b ? (battleTickAt(b, this.now()) ?? -1) : -1 }
   displayQuantity(it: any) { return Number(it.quantity ?? 0) }
   canUse(item: any) {
-    return ['consumable', 'food'].includes(this.itemDefinition(item)?.type ?? '');
+    const definition: any = this.itemDefinition(item);
+    // A foe-only item is thrown by the Gambit; the server refuses it from the bag.
+    return ['consumable', 'food'].includes(definition?.type ?? '') && !definition.effect?.foeOnly;
   }
   canSplit(item: any) {
     const definition = this.itemDefinition(item);

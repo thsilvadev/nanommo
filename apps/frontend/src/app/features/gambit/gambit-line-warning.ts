@@ -61,5 +61,9 @@ export function gambitLineWarning(line: GambitLine, ctx: GambitWarningContext): 
   const levelReq = isItem && !ctx.tournament ? Number(ctx.items.find(item => item.id === itemId)?.levelReq ?? 0) : 0;
   if (ctx.level !== undefined && levelReq > ctx.level) return t(`You can drink this from level ${levelReq}.`);
   if (ctx.stock && isItem && itemId && Number(ctx.stock[itemId] ?? 0) <= 0) return t(OUT_OF_STOCK_TEXT);
+  // A skill that spends an item (Venom Blade and its Deadly Poison) is skipped without it.
+  const skillId = action?.params?.skillId ?? action?.skillId;
+  const spends = (action?.id ?? action?.type) === 'use_skill' ? ctx.skills.find((s: any) => s.id === skillId)?.effect?.requiresItemId : undefined;
+  if (ctx.stock && spends && Number(ctx.stock[spends] ?? 0) <= 0) return t(OUT_OF_STOCK_TEXT);
   return '';
 }

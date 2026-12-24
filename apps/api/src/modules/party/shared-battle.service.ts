@@ -151,8 +151,7 @@ export class SharedBattleService {
         for(const [category,xp]of Object.entries(mastery)){const repo=ctx.manager.getRepository(WeaponProficiency);let prof=await repo.findOneBy({characterId:c.id,weaponType:category});if(!prof)prof=repo.create({characterId:c.id,weaponType:category,xp:0,level:0,spentSkillPoints:0,skillRanks:{}});prof.xp=addMasteryXp(prof.xp,xp);prof.level=masteryLevelForXp(prof.xp);await repo.save(prof);}
       }
       // A stolen item is the thief's alone, and follows the same capacity rule as any drop.
-      const stolen=Shared.stolenDrops(win?'win':'loss',after);
-      for(const drop of stolen)await this.battle.announceSteal(c.id,drop.itemId,`battle-steal:${locked.id}:${c.id}:${drop.itemId}`);
+      const stolen=Shared.stolenDrops(after);
       const grantedDrops:any[]=[];
       for(const drop of [...awards[c.id].drops,...stolen]){
         if(await this.inventory.canFitInventoryDrop(c.id,drop.itemId,1,ctx.manager)){
@@ -163,6 +162,8 @@ export class SharedBattleService {
       }
       // Results and outbox reflect grants, not rolls discarded for capacity.
       awards[c.id].drops=grantedDrops;
+      // Said by the outbox worker, once this settlement has committed.
+      const kept=grantedDrops.filter((d:any)=>d.stolen).map((d:any)=>d.itemId);
       if(grantedDrops.length)await this.event(ctx.manager,c.id,'inventory:obtained',{items:grantedDrops.map((d:any)=>({itemId:d.itemId,quantity:Number(d.quantity??1)})),source:'party_battle'});
       if(win&&alive.includes(c.id))for(const monster of killed)await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1));
       if (c.hpCurrent <= 0) {
@@ -181,7 +182,7 @@ export class SharedBattleService {
       }
       await ctx.manager.getRepository(Character).save(c);
       await ctx.manager.query('UPDATE shared_battle_participants SET result=$3 WHERE "battleId"=$1 AND "characterId"=$2',[locked.id,c.id,JSON.stringify({...awards[c.id],hp:c.hpCurrent,sp:c.spCurrent})]);
-      await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved',...(gotAway.length?{gotAway}:{})});
+      await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved',...(gotAway.length?{gotAway}:{}),...(kept.length?{stolen:kept}:{})});
       await this.event(ctx.manager,c.id,'party:updated',{refresh:true});
       await this.event(ctx.manager,c.id,'battle:resolved',{hydrate:true,entryId:locked.id,startAt:locked.startAt,endAt:fled?new Date(ctx.now):locked.endAt,tickDurationMs:500,outcome:win?'win':'loss',xpGain:awards[c.id].xp,goldGain:0,drops:awards[c.id].drops,cancelled:fled,cancellationReason:fled?'flee':undefined});
     }

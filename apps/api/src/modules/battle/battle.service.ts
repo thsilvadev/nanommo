@@ -1157,8 +1157,8 @@ export class BattleService {
         rewards.drops = [...rewards.drops, ...raidRewards.drops];
       }
 
-      // Stolen items are granted like drops (capacity, flight and death included), an escaped monster's too.
-      rewards.drops = [...rewards.drops, ...stolenDrops(simulation.outcome, { hp: simulation.hpAfter, stolenItems: simulation.stolenItems })];
+      // Stolen items follow the drops' capacity rule and are the thief's whenever it lives, an escaped monster's too.
+      rewards.drops = [...rewards.drops, ...stolenDrops({ hp: simulation.hpAfter, stolenItems: simulation.stolenItems })];
 
       projectedMapKillCount += 1;
       if (!escaped.includes('monster')) projectedPerMonster[monsterId] = (projectedPerMonster[monsterId] ?? 0) + 1;
@@ -1412,13 +1412,15 @@ export class BattleService {
         const pending = await battleRepo.find({ where: { characterId: character.id, resolved: false } });
         const discardedBattleIds = pending.filter(entry => entry.id !== battle.id).map(entry => entry.id);
         if (discardedBattleIds.length) await battleRepo.delete({ id: In(discardedBattleIds) });
+        // Nothing drops from a fight not won; what was stolen is still the living thief's.
+        const dropNotificationState = await this.grantBattleDropsBestEffort(character, { ...battle, drops: (battle.drops ?? []).filter((drop: any) => drop.stolen) } as BattleQueueEntry, manager);
         await characterRepo.save(character);
         battle.resolved = true;
         await battleRepo.save(battle);
         await this.encounterClocks?.consumeProjection(battle, manager);
         await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, character.id, battle.endAt);
         return { alreadyResolved: false as const, kind: 'survived-loss' as const, battle, character,
-          previousMapId: battle.mapId, discardedBattleIds, committedConsumptions };
+          previousMapId: battle.mapId, discardedBattleIds, committedConsumptions, dropNotificationState };
       }
 
       // --- XP and combat result
@@ -1594,32 +1596,14 @@ export class BattleService {
       return false;
     }
 
-    if (result.kind === 'win' && result.dropNotificationState) {
-      // Only reached on the first successful resolution (duplicates returned above): one toast per real grant.
-      await this.gatewayService.publishItemsObtained(result.character.id, result.dropNotificationState.granted, 'battle');
-      try {
-        if (result.dropNotificationState.inventoryBecameFull) await this.notifications.publish(result.character.id, {
-          kind: 'inventory_full', target: 'inventory',
-          title: { 'pt-BR': 'Inventário cheio!', 'en-US': 'Inventory full!' },
-          body: { 'pt-BR': 'Seu inventário acabou de ficar cheio.', 'en-US': 'Your inventory just became full.' },
-        });
-        for (const itemId of result.dropNotificationState.discardedRareDrops) {
-          const name = itemId === 'mat_bliss_stone' ? 'Bliss Stone' : 'Divine Shard';
-          await this.notifications.publish(result.character.id, {
-            kind: 'rare_drop_discarded', target: 'inventory',
-            title: { 'pt-BR': 'Item descartado!', 'en-US': 'Item discarded!' },
-            body: { 'pt-BR': `Você dropou ${name}, mas o inventário estava cheio!`, 'en-US': `You dropped ${name}, but your inventory was full!` },
-            data: { itemId },
-          });
-        }
-      } catch (error) { this.logger.warn(`Battle drop notification failed: ${error instanceof Error ? error.message : String(error)}`); }
-    }
+    if ('dropNotificationState' in result && result.dropNotificationState) await this.publishDropNotices(result.character.id, result.dropNotificationState);
 
     await this.publishCommittedBattleJournal(
       result.character.id,
       result.battle,
       result.committedConsumptions ?? [],
       result.autoFedItems ?? [],
+      'dropNotificationState' in result ? result.dropNotificationState?.stolen : [],
     );
 
     // BullMQ, Redis presence and Socket.IO are deliberately outside the database
@@ -1896,10 +1880,13 @@ export class BattleService {
       intent.scheduledJobId = `travel-${characterId}-${Number(intent.generation ?? 0)}-${intent.scheduleVersion}`;
       character.travelIntent = intent;
       const equipmentChanged = await this.equipmentService.applyPendingEquipmentChanges(character.id, manager, character);
+      const journalEvents = (Array.isArray(battle.log?.events) ? battle.log.events : []).filter((event: any) => Number(event?.tick ?? 0) <= Number(checkpoint.tick));
+      // Only what was stolen before the escape; the row's own drops (a win that never happened) are not granted.
+      const stolen = stolenDrops({ hp: Number(checkpoint.hp), stolenItems: journalEvents.filter((event: any) => event.action === 'steal').map((event: any) => String(event.itemId)) });
+      const dropNotificationState = await this.grantBattleDropsBestEffort(character, { ...battle, drops: stolen } as BattleQueueEntry, manager);
       await characterRepo.save(character);
       await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, characterId, new Date(timestamp));
-      const journalEvents = (Array.isArray(battle.log?.events) ? battle.log.events : []).filter((event: any) => Number(event?.tick ?? 0) <= Number(checkpoint.tick));
-      return { kind: 'cancelled' as const, battleId: battle.id, character, previousMapId: character.currentMapId, obsolete, intent, equipmentChanged, previousTravelJobId, committedConsumptions, journalEvents, battleForJournal: { ...battle, log: { header: battle.log?.header, events: journalEvents } } };
+      return { kind: 'cancelled' as const, battleId: battle.id, character, dropNotificationState, previousMapId: character.currentMapId, obsolete, intent, equipmentChanged, previousTravelJobId, committedConsumptions, journalEvents, battleForJournal: { ...battle, log: { header: battle.log?.header, events: journalEvents } } };
     }));
 
     if (result.kind === 'stale' || result.kind === 'not-active') return result.kind;
@@ -1908,7 +1895,8 @@ export class BattleService {
       return 'failed';
     }
 
-    await this.publishCommittedBattleJournal(characterId, result.battleForJournal, result.committedConsumptions, []);
+    await this.publishDropNotices(characterId, result.dropNotificationState);
+    await this.publishCommittedBattleJournal(characterId, result.battleForJournal, result.committedConsumptions, [], result.dropNotificationState.stolen);
     await this.idleJournal.fled(characterId, this.foeNames(result.battleForJournal).join(' and '), `battle-flee:${result.battleId}`);
     try { await this.bullQueue.getJob(result.battleId).then(job => job?.remove()).catch(() => undefined); } catch { /* committed cancellation wins */ }
     if (result.previousTravelJobId) {
@@ -1939,8 +1927,30 @@ export class BattleService {
     await this.gatewayService.publishItemsObtained(characterId, items, source);
   }
 
-  private async grantBattleDropsBestEffort(character: Character, battle: BattleQueueEntry, manager: EntityManager): Promise<{ inventoryBecameFull: boolean; discardedRareDrops: string[]; granted: Array<{ itemId: string; quantity: number }> }> {
-    const result = { inventoryBecameFull: false, discardedRareDrops: [] as string[], granted: [] as Array<{ itemId: string; quantity: number }> };
+  /** Post-commit toast and alerts of what a settlement granted or had to discard. */
+  private async publishDropNotices(characterId: string, state: { inventoryBecameFull: boolean; discardedRareDrops: string[]; granted: Array<{ itemId: string; quantity: number }> }): Promise<void> {
+    // Only reached on the first successful resolution (duplicates returned above): one toast per real grant.
+    if (state.granted.length) await this.gatewayService.publishItemsObtained(characterId, state.granted, 'battle');
+    try {
+      if (state.inventoryBecameFull) await this.notifications.publish(characterId, {
+        kind: 'inventory_full', target: 'inventory',
+        title: { 'pt-BR': 'Inventário cheio!', 'en-US': 'Inventory full!' },
+        body: { 'pt-BR': 'Seu inventário acabou de ficar cheio.', 'en-US': 'Your inventory just became full.' },
+      });
+      for (const itemId of state.discardedRareDrops) {
+        const name = itemId === 'mat_bliss_stone' ? 'Bliss Stone' : 'Divine Shard';
+        await this.notifications.publish(characterId, {
+          kind: 'rare_drop_discarded', target: 'inventory',
+          title: { 'pt-BR': 'Item descartado!', 'en-US': 'Item discarded!' },
+          body: { 'pt-BR': `Você dropou ${name}, mas o inventário estava cheio!`, 'en-US': `You dropped ${name}, but your inventory was full!` },
+          data: { itemId },
+        });
+      }
+    } catch (error) { this.logger.warn(`Battle drop notification failed: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+
+  private async grantBattleDropsBestEffort(character: Character, battle: BattleQueueEntry, manager: EntityManager): Promise<{ inventoryBecameFull: boolean; discardedRareDrops: string[]; granted: Array<{ itemId: string; quantity: number }>; stolen: string[] }> {
+    const result = { inventoryBecameFull: false, discardedRareDrops: [] as string[], granted: [] as Array<{ itemId: string; quantity: number }>, stolen: [] as string[] };
     if (!Array.isArray(battle.drops) || battle.drops.length === 0) return result;
     const inventoryRepo = manager.getRepository(InventoryItem);
     let inventoryRows = await inventoryRepo.count({ where: { characterId: character.id, location: 'inventory' } });
@@ -1955,6 +1965,7 @@ export class BattleService {
         }
         await this.inventoryService.addItem(character.id, drop.itemId, quantity, 'inventory', drop.instanceData, manager);
         result.granted.push({ itemId: drop.itemId, quantity });
+        if ((drop as any).stolen) result.stolen.push(drop.itemId);
         const nextCount = await inventoryRepo.count({ where: { characterId: character.id, location: 'inventory' } });
         if (inventoryRows < capacity && nextCount >= capacity) result.inventoryBecameFull = true;
         inventoryRows = nextCount;
@@ -1986,7 +1997,7 @@ export class BattleService {
     await this.idleJournal.gotAway(characterId, name, key);
   }
 
-  /** System feed line of an item the Character stole, once per key. */
+  /** System feed line of an item the Character stole and kept, once per key. */
   async announceSteal(characterId: string, itemId: string, key: string): Promise<void> {
     await this.idleJournal.youStole(characterId, String(this.dataService.getItemById(itemId)?.name ?? itemId), key);
   }
@@ -2011,6 +2022,7 @@ export class BattleService {
     battle: BattleQueueEntry,
     committedConsumptions: Array<{ itemId: string; quantity: number }>,
     autoFedItems: string[],
+    stolenItems: string[] = [],
   ): Promise<void> {
     const remaining = new Map<string, number>();
     for (const row of committedConsumptions) remaining.set(row.itemId, (remaining.get(row.itemId) ?? 0) + Math.max(0, Number(row.quantity ?? 0)));
@@ -2023,10 +2035,7 @@ export class BattleService {
       }
       const itemId = String(event?.itemId ?? '');
       if (!itemId) continue;
-      if (event.action === 'steal') {
-        // Only what the fight really left in the thief's hands.
-        if (battle.outcome === 'win' && !battle.cancellationReason) await this.announceSteal(characterId, itemId, `battle-steal:${battle.id}:${itemId}`);
-      } else if (event.action === 'use_item') {
+      if (event.action === 'use_item') {
         const definition = this.dataService.getItemById(itemId);
         if (definition?.effect?.type !== 'food_buff') continue;
         const available = Number(remaining.get(itemId) ?? 0);
@@ -2041,6 +2050,8 @@ export class BattleService {
         await this.idleJournal.stolen(characterId, event.actor === 'raid' ? raidMonsterName ?? monsterName : monsterName, quantity, String(this.dataService.getItemById(itemId)?.name ?? itemId), `battle-theft:${battle.id}:${Number(event.tick ?? 0)}:${itemId}`);
       }
     }
+    // Only what really reached the bag: one line per theft.
+    for (const [index, itemId] of stolenItems.entries()) await this.announceSteal(characterId, itemId, `battle-steal:${battle.id}:${index}`);
     for (let index = 0; index < autoFedItems.length; index++) {
       const itemId = autoFedItems[index];
       await this.idleJournal.ate(characterId, String(this.dataService.getItemById(itemId)?.name ?? itemId), `auto-feed-battle:${battle.id}:${index}:${itemId}`);

@@ -248,17 +248,16 @@ test('a new encounter freezes the table on the monster and keeps the stolen item
   assert.fail('no steal in 200 fights');
 });
 
-test('granted on victory, also when the monster escaped; never on defeat or death', () => {
+test('kept by a living thief, never by a dead one', () => {
   const pocket = { hp: 5, stolenItems: ['mat_herbs'] };
-  assert.deepEqual(stolenDrops('win', pocket), [{ itemId: 'mat_herbs', quantity: 1 }]);
-  assert.deepEqual(stolenDrops('loss', pocket), []);
-  assert.deepEqual(stolenDrops('win', { ...pocket, hp: 0 }), []);
+  assert.deepEqual(stolenDrops(pocket), [{ itemId: 'mat_herbs', quantity: 1, stolen: true }]);
+  assert.deepEqual(stolenDrops({ ...pocket, hp: 0 }), []);
 });
 
 test('party: the thief gets it, the normal drop roll is the same, a full bag discards it, death loses it', async () => {
   const slime = monsters.find((m) => m.id === 'mon_slime');
   const settle = async ({ stolen = [], hp = 100, full = false, escaped = false }) => {
-    const service = Object.create(SharedBattleService.prototype), grants = [], journal = [];
+    const service = Object.create(SharedBattleService.prototype), grants = [];
     const players = ['a', 'b'].map((id) => ({ id, kind: 'character', team: 'a', inventory: {}, snapshot: { level: 1, maxHp: 100, maxSp: 50, masteryEquipment: [] } }));
     const row = { id: 'battle', state: 'started', mapId: 'map_green_grounds_0', seed: 's', revision: 1, startAt: new Date(0), endAt: new Date(1000),
       snapshot: { balanceRulesVersion: 1, rewardSnapshot: { monsters: { mon_slime: slime }, items: catalog, globalItemDrops: [] }, actors: [...players, { id: 'monster:a:0', kind: 'monster', team: 'b', definitionId: 'mon_slime' }] },
@@ -269,12 +268,12 @@ test('party: the thief gets it, the normal drop roll is the same, a full bag dis
     Object.assign(service, {
       data: { getMonsterById: () => slime, getItems: () => catalog, getGlobalItemDrops: () => ({ drops: [] }), getXpToNextLevel: () => 1000 },
       inventory: { canFitInventoryDrop: async (id) => !(full && id === 'b'), addItem: async (id, itemId) => grants.push({ id, itemId }) },
-      quests: { recordBattleVictory: async () => {} }, battle: { announceSteal: async (id, itemId) => journal.push({ id, itemId }), announceEscape: async () => {} },
+      quests: { recordBattleVictory: async () => {} }, battle: { announceEscape: async () => {} },
     });
     const ctx = { characters: players.map((a) => ({ id: a.id, level: 1, xp: 0, unspentAttributePoints: 0, dietLevels: {}, knownItemIds: [] })), manager, now: 1000 };
     await service.resolve(ctx, row, async () => {});
     assert.equal(await service.resolve(ctx, row, async () => {}), false, 'a redelivered job grants nothing');
-    return { grants, journal };
+    return { grants };
   };
   const stolen = ['mat_bronze_ingot'];
   const plain = await settle({});
@@ -309,14 +308,17 @@ const sure = (id) => ({ ...ranked(id), effect: { ...ranked(id).effect, statusCha
 test('Blind takes 40 Accuracy through the normal formula', () => {
   let normal = 0, blind = 0, total = 0;
   const seeing = { accuracy: 100 };
+  // Evasion high enough that the two rates are not both at the 95% ceiling, where Blind would change nothing.
+  const [clear, dark] = [100, 60].map((accuracy) => BattleEngine.calculateHitChance(accuracy, 100) / 100);
+  assert.ok(clear - dark > 0.1, `${clear} vs ${dark}`);
   for (let seed = 0; seed < 800; seed++) {
     for (const blinded of [false, true]) {
-      const result = fight([hero({ ...own(sure('sand_in_the_eyes')), evasion: 20 }, blinded ? page(['always', use('sand_in_the_eyes')]) : page()), monster(seeing, monsterAttack)], { seed: `b${seed}`, maxTicks: 8 });
+      const result = fight([hero({ ...own(sure('sand_in_the_eyes')), evasion: 100 }, blinded ? page(['always', use('sand_in_the_eyes')]) : page()), monster(seeing, monsterAttack)], { seed: `b${seed}`, maxTicks: 8 });
       for (const e of of(result, 'attack', 'm')) { if (blinded) { blind += e.payload.hit ? 1 : 0; } else { normal += e.payload.hit ? 1 : 0; total++; } }
     }
   }
-  assert.ok(Math.abs(normal / total - BattleEngine.calculateHitChance(100, 20) / 100) < 0.03, `${normal / total}`);
-  assert.ok(Math.abs(blind / total - BattleEngine.calculateHitChance(60, 20) / 100) < 0.03, `${blind / total}`);
+  assert.ok(Math.abs(normal / total - clear) < 0.03, `${normal / total}`);
+  assert.ok(Math.abs(blind / total - dark) < 0.03, `${blind / total}`);
 });
 
 test('Silence cancels a monster cast and an escape being prepared', () => {
