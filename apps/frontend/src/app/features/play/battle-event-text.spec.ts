@@ -1,6 +1,15 @@
 import { GrindInfo } from './components';
 import { battleEventText, battleEventTone, visibleBattleEvent } from './battle-event-text';
 
+describe('party heal text', () => {
+  it('tells what the others got back, in both languages', () => {
+    const heal = { action: 'splash', payload: { type: 'action', skillId: 'saviors_martyr', healAmount: 120, hit: true } };
+    const name = () => "Savior's Martyr";
+    expect(battleEventText(heal, 'Ana', 'Bia', name)).toBe("Ana's Savior's Martyr also restores 120 HP to Bia.");
+    expect(battleEventText(heal, 'Ana', 'Bia', name, 'pt-BR')).toBe("Savior's Martyr de Ana também curou Bia em 120 de HP.");
+  });
+});
+
 describe('battle movement text', () => {
   const text = (event: any) => battleEventText(event, 'thiagoarcher', 'Bandit', id => id);
 

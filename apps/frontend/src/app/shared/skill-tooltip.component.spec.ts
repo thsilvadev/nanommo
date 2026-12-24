@@ -27,6 +27,14 @@ describe('Comparative skill tooltip',()=>{
     const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
     expect(rows.length).toBe(2);expect(rows[1]).toBe('Move Speed of foes inside-40%');
   });
+  it('shows a cast time that changes by rank, and one line for each skill it asks for',()=>{
+    const f=render(1);
+    f.componentInstance.gateNames={wisp_flow:'Light Wisp',light_of_heaven:'Light of Heaven'};
+    f.componentInstance.skill={id:'dispel',name:'Dispel',kind:'active',maxRank:2,target:'any',spCost:40,baseCastTicks:6,baseCastTicksByRank:[6,2],cooldownTicks:20,ranged:true,maxRange:8,effect:{type:'dispel'},prerequisite:{skillId:'wisp_flow',rank:3},alsoRequires:[{skillId:'light_of_heaven',rank:5}]};f.detectChanges();
+    const el:HTMLElement=f.nativeElement;
+    expect(el.querySelector('.metric-cast')!.parentElement!.textContent).toContain('3 s / 1 s');
+    expect(Array.from(el.querySelectorAll('footer div')).map(d=>d.textContent)).toEqual(['Requires Light Wisp · Rank 3','Requires Light of Heaven · Rank 5']);
+  });
   it('distinguishes pending allocation from committed rank',()=>{
     expect(render(2,true).nativeElement.querySelector('.skill-card-pending')).not.toBeNull();
   });

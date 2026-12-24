@@ -18,7 +18,7 @@ const LOOKS: Record<string, ArenaCharacterLook> = {
   staff: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_staff_t2' }, mainHandType: 'staff' }),
   rod: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_rod_t2' }, mainHandType: 'rod' }),
 };
-const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', ice_bolt: 'staff', blink: 'staff', fire_wall: 'staff', frost_heart: 'staff', blizzard: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
+const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', ice_bolt: 'staff', blink: 'staff', fire_wall: 'staff', frost_heart: 'staff', blizzard: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', dispel: 'rod', saviors_martyr: 'rod', life_blow: 'rod', madness: 'rod', necromastery: 'rod', necromancer: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
 const monsters = (monstersJson as any).monsters as any[];
 const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_sticky_mud: 'mon_mudcrawler', monster_skill_silk_snare: 'mon_giantspider', monster_skill_greater_poison: 'mon_venomviper', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant', monster_skill_lifesteal: 'mon_giantmosquito', monster_skill_spines: 'mon_needlebackstalker' };
 const ownerOf = (skill: string): string => OWNERS[skill] ?? monsters.find((m) => JSON.stringify(m).includes(`"${skill}"`))?.id ?? 'mon_direwolf';
@@ -52,12 +52,12 @@ function skillBench(id: string, landed = true): Bench {
   const twin = id.replace('essence_', 'monster_skill_');
   const pull = twin === 'monster_skill_silk_snare';
   // Worn by a sword: the blow is struck from the next cell.
-  const far = !!recipe.travel && !['essence_lifesteal', 'essence_opening_spear'].includes(id) || pull || ['fire_blast', 'light_of_heaven', 'monster_skill_psychic_overload'].includes(id);
+  const far = !!recipe.travel && !['essence_lifesteal', 'essence_opening_spear'].includes(id) || pull || ['fire_blast', 'light_of_heaven', 'dispel', 'life_blow', 'necromastery', 'monster_skill_psychic_overload'].includes(id);
   const h = hero(mine ? WEAPON[id] ?? 'sword' : 'sword', far || id === 'blinkstrike' ? 3 : 4);
   const foe = actor('foe', 'b', 5, far || id === 'blinkstrike' ? 6 : 5, mine ? {} : { monsterId: ownerOf(id) });
   if (id === 'fearless_focus') h.passives = [id];
   const [me, other] = mine ? ['hero', 'foe'] : ['foe', 'hero'];
-  const selfTarget = ['shadow_step', 'venom_blade', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
+  const selfTarget = ['shadow_step', 'venom_blade', 'saviors_martyr', 'madness', 'necromancer', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
   const target = selfTarget ? me : other;
   const extra = recipe.area ? (id === 'fire_blast' ? [actor('near', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 8, { monsterId: 'mon_slime' })] : [actor('ally', 'a', 4, 4, { look: LOOKS['staff'] })]) : id === 'heavy_swing' ? [actor('near', 'b', 6, 4, { monsterId: 'mon_slime' })] : [];
   const actors = [h, foe, ...extra];

@@ -52,14 +52,17 @@ const adaptedCheckpoint=s.simulateBattleV2Solo(adapterStats,{...monster,hp:10000
 
 const lethal=input({hp:10,maxHp:100,atk:0,hpRegenPerTenTicks:100},{atk:20});lethal.actors[1].attackIntervalTicks=20;assert.equal(s.replayBattleV2(lethal,19).actorsAfter.a.hp,0,'regen cannot rescue a combatant killed on the boundary tick');
 // Exercise every active catalog entry with its actual effect and rank-scaled cost.
+// Life Blow needs a fallen ally, which a duel does not have: rod-healer.test.js.
 const catalog=require('../../../skill_trees.json');
-for(const definition of Object.values(catalog.trees).flat().filter(d=>d.kind==='active'&&d.effect)) {
+for(const definition of Object.values(catalog.trees).flat().filter(d=>d.kind==='active'&&d.effect&&d.effect.type!=='revive_skill')) {
  const resolved={...s.resolveRankScaledSkill(definition,3),masteryRank:3,baseCastTicks:0};
  const battle=input({hp:50,maxHp:10000,sp:10000,maxSp:10000,skills:{[definition.id]:true},skillDefs:{[definition.id]:resolved}},{hp:10000,maxHp:10000});
  battle.actors[0].gambits={lines:[{conditions:[{id:'always'}],action:{id:'use_skill',skillId:definition.id}}]};battle.actors[1].gambits={lines:[]};
  // Venom Blade spends a Deadly Poison; Steal needs something to take.
  if(definition.effect.requiresItemId)battle.actors[0].inventory={[definition.effect.requiresItemId]:1};
  if(definition.effect.type==='steal')battle.actors[1].stealTable=[{itemId:'loot',weight:1}];
+ // Dispel needs something to take off.
+ if(definition.effect.type==='dispel'){battle.actors[0].snapshot.statusEffects=[{type:'mark',appliedAtTick:0,expiresAtTick:100}];battle.definitions.statuses={...battle.definitions.statuses,mark:{id:'mark',polarity:'debuff'}};}
  const res=s.replayBattleV2(battle,0);const event=res.events.find(e=>e.action==='use_skill'&&e.actorId==='a');assert(event,definition.id+' executes');
  assert.equal(res.actorsAfter.a.sp,10000-resolved.spCost,definition.id+' pays rank-scaled SP exactly once');
  if(definition.target==='foe'&&!['steal','apply_status','ground_wall','channel'].includes(definition.effect.type))assert(event.payload.damage>0,definition.id+' applies damage');

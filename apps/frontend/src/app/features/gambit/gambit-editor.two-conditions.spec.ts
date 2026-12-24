@@ -22,6 +22,8 @@ describe('GambitEditorComponent — two conditions per line', () => {
     { id: 'heal', name: 'Heal', kind: 'active', category: 'staff', target: 'ally' },
     { id: 'ward', name: 'Ward', kind: 'active', category: 'staff', target: 'self' },
     { id: 'light', name: 'Light', kind: 'active', category: 'staff', target: 'any' },
+    { id: 'life_blow', name: 'Life Blow', kind: 'active', category: 'staff', target: 'ally', effect: { type: 'revive_skill' } },
+    { id: 'martyr', name: 'Martyr', kind: 'active', category: 'staff', target: 'party', effect: { type: 'party_heal' } },
   ];
   beforeAll(async () => { catalog = await fetch('/data/gambit_catalog.json').then(r => r.json()); });
 
@@ -254,6 +256,19 @@ describe('GambitEditorComponent — two conditions per line', () => {
         }
       }
     });
+  });
+
+  it('offers Life Blow only on Ally: Status = KO, and a party skill on Self and Ally lines', async () => {
+    const { editor, line: l } = await mount(line([hp('ally')], { id: 'use_skill', params: {} }));
+    editor.mastery.set([{ weaponType: 'staff', skillRanks: { life_blow: 1, martyr: 1 } }]);
+    const ko = (scope: string) => ({ id: `${scope}_has_status`, params: { status: 'ko' } });
+    const offered = (conditions: any[]) => { l.conditions = conditions; return editor.skillChoices(l).map((c: any) => c.skillId); };
+    expect(offered([hp('ally')])).toEqual(['martyr']);
+    expect(offered([hp('self')])).toEqual(['martyr']);
+    expect(offered([hp('foe')])).toEqual([]);
+    expect(offered([ko('ally')])).toEqual(['life_blow', 'martyr']);
+    expect(offered([ko('ally'), hp('self')])).toEqual(['life_blow', 'martyr']);
+    expect(offered([ko('foe')])).toEqual([]);
   });
 
   it('joins two sides on the Gambit card with "e"', async () => {

@@ -140,6 +140,8 @@ export interface FoodBuff {
 export interface StatusEffectDefinition {
   id: string;
   name: string;
+  /** Dispel takes the buffs of a foe and the debuffs of an ally; without it the status stays. */
+  polarity?: 'buff' | 'debuff';
   stackable: boolean;
   statusDurationTicks: number;
   maxStacks?: number;

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { treeLayout, BattleEngine, resolveRankScaledSkill } = require('../../../packages/shared/dist');
+const { treeLayout, skillGates, BattleEngine, resolveRankScaledSkill } = require('../../../packages/shared/dist');
 const { CharacterService } = require('../dist/apps/api/src/modules/character/character.service.js');
 const { rollTournamentMastery } = require('../dist/apps/api/src/modules/tournament/tournament-loadout.js');
 
@@ -19,6 +19,12 @@ const SPEC = {
     blink: [2, 'fire_blast', 5], fire_wall: [4, 'fire_blast', 5],
     ice_bolt: [5, 'fire_blast', 1], frost_heart: [5, 'ice_bolt', 5], blizzard: [4, 'frost_heart', 5],
   },
+  // Dispel and Madness also ask for Light of Heaven 5 (`alsoRequires`): rod-healer.test.js.
+  rod: {
+    light_of_heaven: [5], wisp_flow: [5, 'light_of_heaven', 1],
+    dispel: [2, 'wisp_flow', 3], saviors_martyr: [3, 'dispel', 2], life_blow: [5, 'saviors_martyr', 2],
+    madness: [5, 'wisp_flow', 5], necromastery: [2, 'madness', 3], necromancer: [3, 'necromastery', 2],
+  },
 };
 // Each build, in an order that respects the gates.
 const BUILDS = {
@@ -26,8 +32,10 @@ const BUILDS = {
   assassin: ['dagger', { double_strike: 5, blinkstrike: 3, shadow_step: 5, venom_blade: 5 }],
   ice: ['staff', { fire_ball: 5, fire_blast: 1, ice_bolt: 5, frost_heart: 5, blizzard: 4 }],
   fire: ['staff', { fire_ball: 5, fire_blast: 5, blink: 2, fire_wall: 4 }],
+  healer: ['rod', { light_of_heaven: 5, wisp_flow: 3, dispel: 2, saviors_martyr: 2, life_blow: 5 }],
+  necromancer: ['rod', { light_of_heaven: 5, wisp_flow: 5, madness: 5, necromastery: 2, necromancer: 3 }],
 };
-const COST = { thief: 18, assassin: 18, ice: 20, fire: 16 };
+const COST = { thief: 18, assassin: 18, ice: 20, fire: 16, healer: 17, necromancer: 20 };
 
 function service(category) {
   const row = { characterId: 'c', weaponType: category, level: 20, xp: 0, spentSkillPoints: 0, skillRanks: {} };
@@ -41,7 +49,7 @@ function service(category) {
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-test('the Dagger and Staff trees are the diagrams of the spec, 30 points each', () => {
+test('the Dagger, Staff and Rod trees are the diagrams of the spec, 30 points each', () => {
   for (const [category, expected] of Object.entries(SPEC)) {
     const actual = Object.fromEntries(trees[category].map((s) => [s.id, s.prerequisite ? [s.maxRank, s.prerequisite.skillId, s.prerequisite.rank] : [s.maxRank]]));
     assert.deepEqual(actual, expected, category);
@@ -53,7 +61,7 @@ test('the Dagger and Staff trees are the diagrams of the spec, 30 points each', 
   }
 });
 
-test('the four builds allocate one point at a time', async () => {
+test('the builds allocate one point at a time', async () => {
   for (const [name, [category, build]] of Object.entries(BUILDS)) {
     const svc = service(category), ranks = {};
     for (const [id, target] of Object.entries(build)) for (let rank = 1; rank <= target; rank++) {
@@ -102,8 +110,8 @@ test('the layout: centred root, one row per depth, no overlap, mirrored', () => 
     assert.equal(new Set(nodes.map((n) => `${n.x},${n.row}`)).size, nodes.length, category + ' overlaps');
     for (const n of nodes) for (const other of nodes) if (n !== other && n.row === other.row) assert(Math.abs(n.x - other.x) >= 1, `${category}: ${n.id} touches ${other.id}`);
     assert.deepEqual(edges.map((e) => [e.from, e.to, e.rank]).sort(),
-      skills.filter((s) => s.prerequisite).map((s) => [s.prerequisite.skillId, s.id, s.prerequisite.rank]).sort(), category);
-    for (const edge of edges) assert.equal(at[edge.to].row, at[edge.from].row + 1);
+      skills.flatMap((s) => skillGates(s).map((gate) => [gate.skillId, s.id, gate.rank])).sort(), category);
+    for (const s of skills) if (s.prerequisite) assert.equal(at[s.id].row, at[s.prerequisite.skillId].row + 1);
   }
   for (const category of Object.keys(trees).filter((c) => !SPEC[c])) assert.deepEqual(treeLayout(trees[category]).nodes.map((n) => [n.x, n.row]), [[0, 0], [0, 1]], category);
   const sum = (layout, row) => layout.nodes.filter((n) => n.row === row).reduce((total, n) => total + n.x, 0);
@@ -121,7 +129,7 @@ test('the layout: centred root, one row per depth, no overlap, mirrored', () => 
 
 test('a learned new skill that has no effect yet does not crash a battle', () => {
   const statuses = Object.fromEntries(require(path.join(root, 'status_effects.json')).statusEffects.map((x) => [x.id, x]));
-  for (const category of ['dagger', 'staff']) for (const def of trees[category]) {
+  for (const category of ['dagger', 'staff', 'rod']) for (const def of trees[category]) {
     const skill = { ...resolveRankScaledSkill(def, def.maxRank), masteryRank: def.maxRank };
     const snapshot = { characterName: 'c', level: 10, hp: 500, maxHp: 500, sp: 5000, maxSp: 5000, atk: 50, matk: 50, def: 0, mdefPercent: 0, accuracy: 500, evasion: 0, critChance: 0,
       agi: 5, dex: 5, attackSpeed: 0, castTimeReduction: 0, hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, combatStyle: 'melee', basicAttackDamageType: 'melee', basicAttackRange: 0,

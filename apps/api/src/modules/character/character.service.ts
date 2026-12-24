@@ -14,7 +14,7 @@ import { Injectable, BadRequestException, NotFoundException, Logger, ConflictExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Character, WeaponProficiency, GambitPage, EquippedItem, InventoryItem, BattleQueueEntry } from '@/database/entities';
-import { CharacterDto, Attribute, WeaponType, BattleEngine, effectiveWeaponAttack, sumAttributeBonuses, applyAttributeBonuses, masteryPassiveAttributeBonuses, type AttributeBonuses, effectiveFoodStatValue } from '@nanommo/shared';
+import { CharacterDto, Attribute, WeaponType, BattleEngine, effectiveWeaponAttack, sumAttributeBonuses, applyAttributeBonuses, masteryPassiveAttributeBonuses, skillGates, type AttributeBonuses, effectiveFoodStatValue } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { addEssenceStats, effectiveItemDefinition, movementEquipment, rolledStatValue, calculateWorldMoveSpeed } from '@nanommo/shared';
 import { essenceDefinitions, grantedSkills, wornEssences } from '../equipment/worn-essences';
@@ -414,7 +414,7 @@ export class CharacterService {
       if (spent > Number(row.level)) throw new BadRequestException('Target ranks exceed available Mastery points');
       for (const [id, rank] of Object.entries(ranks)) {
         const skill: any = allowed.get(id);
-        if (skill.prerequisite && Number(ranks[skill.prerequisite.skillId] ?? 0) < Number(skill.prerequisite.rank)) throw new BadRequestException(`Prerequisite not met for ${id}`);
+        if (skillGates(skill).some((gate) => Number(ranks[gate.skillId] ?? 0) < Number(gate.rank))) throw new BadRequestException(`Prerequisite not met for ${id}`);
       }
       row.skillRanks = ranks; row.spentSkillPoints = spent;
       const saved = await repo.save(row);

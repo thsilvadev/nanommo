@@ -20,6 +20,8 @@ export interface CombatEffectDefinition {
   statusChanceByRank?: number[];
   /** `physical_damage`, a status that returns damage, and a heal of a share of the max HP: their number at each rank. */
   atkMultiplierByRank?: number[]; reflectPercentByRank?: number[]; healPercentMaxHpByRank?: number[];
+  /** `revive_skill`: the share of its max HP the KO ally comes back with. */
+  hpPercentByRank?: number[];
   /** `tip_of_pain`: how long the blow it empowers disarms. */
   disarmTicksByRank?: number[];
   /** Item that can only be thrown at a foe. */
@@ -94,7 +96,7 @@ export interface MonsterReaction {
   pull?: true;
 }
 export interface CombatSkillDefinition {
-  id?: string; /** 'any': the line's condition scope picks self, an ally or a foe. */ target?: 'self' | 'ally' | 'foe' | 'any'; damageType?: string; element?: string;
+  id?: string; /** 'any': the line's condition scope picks self, an ally or a foe. 'party': cast on oneself for the whole team. */ target?: 'self' | 'ally' | 'foe' | 'any' | 'party'; damageType?: string; element?: string;
   ranged?: boolean; maxRange?: number; baseCastTicks?: number; spCost?: number; cooldownTicks?: number;
   /** Once in each fight, whatever the cooldown; an interrupted cast does not count. */
   oncePerBattle?: boolean;

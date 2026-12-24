@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { masteryProgressForXp, treeLayout } from '@nanommo/shared';
+import { masteryProgressForXp, skillGates, treeLayout } from '@nanommo/shared';
 import { ApiService } from '../../core/api.service';
 import { CatalogService } from '../../core/catalog.service';
 import { CharacterStore } from '../../core/game.store';
@@ -26,7 +26,7 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
         <p class="points" [class.some]="points() > 0">{{ pointsText() }}</p>
         <div class="tree" [style.--cols]="tree().cols" [style.--rows]="tree().rows">
           <svg class="lines" [attr.viewBox]="'0 0 ' + tree().cols + ' ' + tree().rows" preserveAspectRatio="none" aria-hidden="true">
-            @for (line of tree().lines; track line.to) { <path [attr.data-to]="line.to" [attr.d]="line.d" [class.lit]="line.lit" /> }
+            @for (line of tree().lines; track line.from + line.to) { <path [attr.data-from]="line.from" [attr.data-to]="line.to" [attr.d]="line.d" [class.lit]="line.lit" /> }
           </svg>
           @for (skill of skills(); track skill.id) {
             <div class="skill" [attr.data-skill]="skill.id" [style.--x]="tree().at[skill.id].x" [style.--row]="tree().at[skill.id].row"
@@ -37,7 +37,7 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
                 <img [src]="'/assets/ui/skill-icons/' + skill.id + '.svg'" alt="">
               </button>
               <span class="about" [id]="'mastery-about-' + skill.id">{{ about(skill) }}</span>
-              <div class="item-tooltip mastery-tooltip" role="tooltip"><app-skill-tooltip [skill]="skill" [rank]="rank(skill)" [pending]="rank(skill) > savedRank(skill)" [prerequisiteName]="prerequisite(skill)" /></div>
+              <div class="item-tooltip mastery-tooltip" role="tooltip"><app-skill-tooltip [skill]="skill" [rank]="rank(skill)" [pending]="rank(skill) > savedRank(skill)" [gateNames]="names()" /></div>
             </div>
           }
         </div>
@@ -126,7 +126,7 @@ export class MasteryWindowComponent {
     const at = Object.fromEntries(nodes.map((node) => [node.id, node]));
     const lines = edges.map(({ from, to, rank }) => {
       const a = at[from], b = at[to];
-      return { to, lit: this.rank(skills.find((skill) => skill.id === from)) >= rank, d: `M ${a.x + half + 0.5} ${a.row + 0.5} V ${a.row + 1} H ${b.x + half + 0.5} V ${b.row + 0.5}` };
+      return { from, to, lit: this.rank(skills.find((skill) => skill.id === from)) >= rank, d: `M ${a.x + half + 0.5} ${a.row + 0.5} V ${a.row + 1} H ${b.x + half + 0.5} V ${b.row + 0.5}` };
     });
     // Lit lines last: they share their first stretch with the unlit ones.
     lines.sort((a, b) => Number(a.lit) - Number(b.lit));
@@ -172,11 +172,11 @@ export class MasteryWindowComponent {
 
   protected rank(skill: any): number { return Number(this.ranks()[skill?.id] ?? 0); }
   protected savedRank(skill: any): number { return Number(this.progression.masteryRows()[this.selectedWeapon()]?.skillRanks?.[skill.id] ?? 0); }
-  protected prerequisite(skill: any): string { return this.skills().find((other) => other.id === skill.prerequisite?.skillId)?.name ?? ''; }
-  /** The description and the requirement, for screen readers. */
+  protected readonly names = computed<Record<string, string>>(() => Object.fromEntries(this.skills().map((skill) => [skill.id, skill.name])));
+  /** The description and the requirements, for screen readers. */
   protected about(skill: any): string {
     const text = skillTooltipModel(skill, this.locale.locale() === 'pt-BR').description;
-    return skill.prerequisite ? `${text} ${this.locale.t('Requires')} ${this.prerequisite(skill)} · ${this.locale.t('Rank')} ${skill.prerequisite.rank}` : text;
+    return [text, ...skillGates(skill).map((gate) => `${this.locale.t('Requires')} ${this.names()[gate.skillId] ?? ''} · ${this.locale.t('Rank')} ${gate.rank}`)].join(' ');
   }
   /** A finger gets the card docked away from the icon it is on; mouse and keyboard keep it beside the pointer. */
   protected point(event?: PointerEvent): void {
@@ -184,7 +184,7 @@ export class MasteryWindowComponent {
     button?.parentElement?.querySelector('.item-tooltip')?.classList.toggle('tooltip-dock', event?.pointerType === 'touch');
   }
   protected met(skill: any): boolean {
-    return !skill.prerequisite || this.rank(this.skills().find((other) => other.id === skill.prerequisite.skillId)) >= skill.prerequisite.rank;
+    return skillGates(skill).every((gate) => this.rank({ id: gate.skillId }) >= gate.rank);
   }
   protected canAllocate(skill: any): boolean {
     const used = Object.values(this.ranks()).reduce((sum, rank) => sum + Number(rank || 0), 0);

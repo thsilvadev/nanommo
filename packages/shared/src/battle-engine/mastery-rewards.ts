@@ -96,6 +96,10 @@ export function resolveRankScaledSkill(definition: any, rankValue: number, store
     resolved.cooldownTicks = Number(resolved.cooldownTicksByRank[Math.min(rank, resolved.cooldownTicksByRank.length) - 1]
       ?? resolved.cooldownTicks ?? 0);
   }
+  if (Array.isArray(resolved.baseCastTicksByRank)) {
+    resolved.baseCastTicks = Number(resolved.baseCastTicksByRank[Math.min(rank, resolved.baseCastTicksByRank.length) - 1]
+      ?? resolved.baseCastTicks ?? 0);
+  }
   return resolved;
 }
 

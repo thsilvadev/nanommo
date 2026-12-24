@@ -742,6 +742,172 @@
           "preCostSpDivisor": 0
         },
         "element": "holy"
+      },
+      {
+        "id": "dispel",
+        "name": "Dispel",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 2,
+        "prerequisite": {
+          "skillId": "wisp_flow",
+          "rank": 3
+        },
+        "alsoRequires": [
+          {
+            "skillId": "light_of_heaven",
+            "rank": 5
+          }
+        ],
+        "spCost": 40,
+        "description": "Removes every debuff from you or an ally, or every buff from a foe. Your Gambit condition picks the side, and the line is skipped when there is nothing to remove. Food and essences are never removed.",
+        "descriptionPt": "Tira todos os debuffs de você ou de um aliado, ou todos os buffs de um inimigo. A condição do seu Gambit escolhe o lado, e a linha é pulada quando não há nada para tirar. Comida e essências nunca saem.",
+        "effectDescription": "Removes every debuff from you or an ally, or every buff from a foe. Your Gambit condition picks the side, and the line is skipped when there is nothing to remove. Food and essences are never removed.",
+        "requiresWeaponEquipped": "rod",
+        "baseCastTicks": 6,
+        "baseCastTicksByRank": [6, 2],
+        "cooldownTicks": 20,
+        "target": "any",
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "dispel"
+        },
+        "element": "holy"
+      },
+      {
+        "id": "saviors_martyr",
+        "name": "Savior's Martyr",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "dispel",
+          "rank": 2
+        },
+        "spCost": 120,
+        "description": "Heals everyone in your party who is still standing, you included, for 12/16/20% of their own maximum HP. It costs you no HP.",
+        "descriptionPt": "Cura todo mundo do seu grupo que ainda estiver de pé, você também, em 12/16/20% do HP máximo de cada um. Não custa HP.",
+        "effectDescription": "Heals everyone in your party who is still standing, you included, for 12/16/20% of their own maximum HP. It costs you no HP.",
+        "requiresWeaponEquipped": "rod",
+        "spCostByRank": [120, 160, 200],
+        "baseCastTicks": 20,
+        "baseCastTicksByRank": [20, 16, 12],
+        "cooldownTicks": 40,
+        "target": "party",
+        "effect": {
+          "type": "party_heal",
+          "healPercentMaxHpByRank": [0.12, 0.16, 0.2]
+        },
+        "element": "holy"
+      },
+      {
+        "id": "life_blow",
+        "name": "Life Blow",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "saviors_martyr",
+          "rank": 2
+        },
+        "spCost": 150,
+        "description": "Brings a knocked out ally back with 20/30/40/50/60% of their maximum HP and the SP they had left. Every buff and debuff on them is gone. If they are already up when the cast ends, nothing happens and no SP is spent. Works only with the condition Ally: Status = KO.",
+        "descriptionPt": "Traz de volta um aliado nocauteado com 20/30/40/50/60% do HP máximo e o SP que ele ainda tinha. Todos os buffs e debuffs dele somem. Se ele já estiver de pé no fim da conjuração, nada acontece e o SP não é gasto. Só funciona com a condição Aliado: com o status Nocaute.",
+        "effectDescription": "Brings a knocked out ally back with 20/30/40/50/60% of their maximum HP and the SP they had left. Every buff and debuff on them is gone. If they are already up when the cast ends, nothing happens and no SP is spent. Works only with the condition Ally: Status = KO.",
+        "requiresWeaponEquipped": "rod",
+        "spCostByRank": [150, 175, 200, 225, 250],
+        "baseCastTicks": 16,
+        "baseCastTicksByRank": [16, 14, 12, 10, 8],
+        "cooldownTicks": 120,
+        "target": "ally",
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "revive_skill",
+          "hpPercentByRank": [20, 30, 40, 50, 60]
+        },
+        "element": "holy"
+      },
+      {
+        "id": "madness",
+        "name": "Madness",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "wisp_flow",
+          "rank": 5
+        },
+        "alsoRequires": [
+          {
+            "skillId": "light_of_heaven",
+            "rank": 5
+          }
+        ],
+        "spCost": 80,
+        "description": "Surrounds you with a dark aura for 1 minute. While it lasts, every foe has 3/6/9/12/15 less Magic Defense. It ends if you fall or if a foe uses Dispel on you.",
+        "descriptionPt": "Envolve você numa aura sombria por 1 minuto. Enquanto ela dura, todo inimigo fica com 3/6/9/12/15 a menos de Defesa Mágica. Ela acaba se você cair ou se um inimigo usar Dispel em você.",
+        "effectDescription": "Surrounds you with a dark aura for 1 minute. While it lasts, every foe has 3/6/9/12/15 less Magic Defense. It ends if you fall or if a foe uses Dispel on you.",
+        "requiresWeaponEquipped": "rod",
+        "baseCastTicks": 4,
+        "cooldownTicks": 120,
+        "target": "self",
+        "element": "shadow"
+      },
+      {
+        "id": "necromastery",
+        "name": "Necromastery",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 2,
+        "prerequisite": {
+          "skillId": "madness",
+          "rank": 3
+        },
+        "spCost": 0,
+        "description": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
+        "descriptionPt": "Quando um monstro cai, você guarda a alma dele. Cabem até 1/2 almas, e cada uma dá 5 de Ataque Mágico e 5 de Defesa Mágica. Quando não cabe mais, a alma nova toma o lugar da mais antiga. Você perde todas se cair ou se um inimigo usar Dispel em você. Funciona com a condição Inimigo: com o status Nocaute.",
+        "effectDescription": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
+        "requiresWeaponEquipped": "rod",
+        "baseCastTicks": 0,
+        "cooldownTicks": 0,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "element": "shadow"
+      },
+      {
+        "id": "necromancer",
+        "name": "Necromancer",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "necromastery",
+          "rank": 2
+        },
+        "spCost": 200,
+        "description": "Spends a soul to raise that monster as your servant for 5/10/15 minutes. It has 40% of the monster's HP, Attack, Magic Attack, Defense and Magic Defense, keeps its speed and accuracy, and fights with its own skills. You can have one servant at a time, and the monster can be at most 5 levels above you. It does not recover HP between fights, and it is gone if you fall or reach a town. It cannot be used in the Tournament.",
+        "descriptionPt": "Gasta uma alma para erguer aquele monstro como seu servo por 5/10/15 minutos. Ele tem 40% do HP, do Ataque, do Ataque Mágico, da Defesa e da Defesa Mágica do monstro, mantém a velocidade e a precisão e luta com as próprias skills. Você só pode ter um servo por vez, e o monstro pode estar no máximo 5 níveis acima de você. Ele não recupera HP entre as lutas e some se você cair ou chegar numa cidade. Não pode ser usada no Torneio.",
+        "effectDescription": "Spends a soul to raise that monster as your servant for 5/10/15 minutes. It has 40% of the monster's HP, Attack, Magic Attack, Defense and Magic Defense, keeps its speed and accuracy, and fights with its own skills. You can have one servant at a time, and the monster can be at most 5 levels above you. It does not recover HP between fights, and it is gone if you fall or reach a town. It cannot be used in the Tournament.",
+        "requiresWeaponEquipped": "rod",
+        "baseCastTicks": 6,
+        "cooldownTicks": 60,
+        "target": "self",
+        "element": "shadow"
       }
     ],
     "shield": [

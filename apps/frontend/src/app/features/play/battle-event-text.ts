@@ -33,6 +33,8 @@ export function battleEventText(event: any, actor: string, target: string, name:
       if (e.skillId) return pt ? `${skill} de ${actor} devolveu ${Number(e.damage ?? 0)} de dano a ${target}.` : `${actor}'s ${skill} returns ${Number(e.damage ?? 0)} damage to ${target}.`;
       return pt ? `${actor} devolveu ${Number(e.damage ?? 0)} de dano a ${target}.` : `${actor} returns ${Number(e.damage ?? 0)} damage to ${target}.`;
     case 'splash':
+      // Savior's Martyr on the rest of the party.
+      if (Number(e.healAmount) > 0) return pt ? `${skill} de ${actor} também curou ${target} em ${e.healAmount} de HP.` : `${actor}'s ${skill} also restores ${e.healAmount} HP to ${target}.`;
       // From what the skill left on the ground: nobody else was hit first.
       if (e.groundId !== undefined) return pt ? `${skill} de ${actor} atingiu ${target} e causou ${Number(e.damage ?? 0)} de dano.` : `${actor}'s ${skill} hits ${target} for ${Number(e.damage ?? 0)} damage.`;
       return `${actor}'s ${skill} also hits ${target} for ${Number(e.damage ?? 0)} damage.`;

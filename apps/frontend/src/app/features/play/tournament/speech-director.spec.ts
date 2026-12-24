@@ -91,6 +91,14 @@ describe('SpeechDirector', () => {
     expect(d.bubbles(20_000).every((b) => b.actorId.startsWith('a'))).toBeTrue();
   });
 
+  it('lets whoever was revived speak again, not only the healer', () => {
+    const d = new SpeechDirector('m1', fighters);
+    d.onEvents([ev(2, 'a1', 'ko', {}, ['a1'])], 1000);
+    expect(d.say('a1', 'hey', 1100)).toBeFalse();
+    d.onEvents([ev(8, 'a2', 'revive', {}, ['a1'])], 4000);
+    expect(d.say('a1', 'back', 4100)).toBeTrue();
+  });
+
   describe('chat', () => {
     it('lets a living fighter say a chat message that nothing interrupts, and ends it if they die', () => {
       const d = new SpeechDirector('m1', fighters);

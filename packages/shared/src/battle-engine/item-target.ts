@@ -37,7 +37,7 @@ export function legacyItemTarget(conditionIds: string[], effectType: string | nu
   return conditionIds.some((id) => String(id ?? '').startsWith('ally_')) ? 'ally' : 'self';
 }
 
-const isKoCondition = (condition: { id?: string; status?: string; params?: Record<string, unknown> } | null | undefined, scope: 'self' | 'ally') =>
+export const isKoCondition = (condition: { id?: string; status?: string; params?: Record<string, unknown> } | null | undefined, scope: 'self' | 'ally') =>
   condition?.id === `${scope}_has_status` && String(condition?.params?.['status'] ?? condition?.status ?? '').toLowerCase() === 'ko';
 
 /**
@@ -77,8 +77,18 @@ export const isSelectorCondition = (conditionId: string | null | undefined): boo
 export function lineTargetSide(actionId: string | undefined, conditions: ReadonlyArray<{ id?: string } | null | undefined>,
   { itemTarget, skillTarget }: { itemTarget?: string; skillTarget?: string }): GambitItemTarget | undefined {
   if (actionId === 'attack') return 'foe';
-  const side = actionId === 'use_item' ? itemTarget : actionId === 'use_skill' ? (skillTarget === 'any' ? lineScopeOf(conditions) : skillTarget) : undefined;
+  const side = actionId === 'use_item' ? itemTarget : actionId === 'use_skill' ? (skillTarget === 'any' ? lineScopeOf(conditions) : skillTarget === 'party' ? 'self' : skillTarget) : undefined;
   return side as GambitItemTarget | undefined;
+}
+
+/** A skill's catalogue target against the sides a line's conditions look at: 'any' takes any, 'party' (Savior's Martyr) one's own. */
+export const skillFitsScopes = (skillTarget: string | undefined, scopes: readonly string[]): boolean =>
+  !skillTarget || skillTarget === 'any' || (skillTarget === 'party' ? scopes.some((scope) => scope !== 'foe') : scopes.includes(skillTarget));
+
+/** The KO rule of the revive items, for a skill that revives (Life Blow): only a line with Ally: Status = KO can use it. */
+export function reviveSkillError(conditions: ReadonlyArray<ScopedCondition>, skill: { name?: string; effect?: { type?: string } } | null | undefined): string | null {
+  if (skill?.effect?.type !== 'revive_skill' || conditions.some((condition) => isKoCondition(condition, 'ally'))) return null;
+  return `${skill.name} can only be used as Ally: Status = KO`;
 }
 
 /** `itemTargetError` for a whole line: a KO condition rules, else the condition on the item's side. */

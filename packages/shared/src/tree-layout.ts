@@ -1,7 +1,12 @@
+export interface SkillGate { skillId: string; rank: number }
+/** Everything a skill asks for: its parent in the tree first, then `alsoRequires`. */
+export const skillGates = (skill: { prerequisite?: SkillGate | null; alsoRequires?: SkillGate[] }): SkillGate[] =>
+  [...(skill.prerequisite ? [skill.prerequisite] : []), ...(skill.alsoRequires ?? [])];
+
 /** Where each skill of a tree sits: `x` in icon columns around the root (0), `row` the depth under it. */
 export interface TreeLayout {
   nodes: Array<{ id: string; x: number; row: number }>;
-  /** One line per prerequisite; `rank` is what `from` needs. */
+  /** One line per gate; `rank` is what `from` needs. */
   edges: Array<{ from: string; to: string; rank: number }>;
 }
 
@@ -10,7 +15,7 @@ export interface TreeLayout {
  * they and their subtrees mirror each other around their parent; with an odd number of siblings the deepest branch
  * takes the middle and hangs straight down.
  */
-export function treeLayout(skills: ReadonlyArray<{ id: string; prerequisite?: { skillId: string; rank: number } | null }>): TreeLayout {
+export function treeLayout(skills: ReadonlyArray<{ id: string; prerequisite?: SkillGate | null; alsoRequires?: SkillGate[] }>): TreeLayout {
   const ids = new Set(skills.map(skill => skill.id));
   const parentOf = (skill: (typeof skills)[number]) => skill.prerequisite && ids.has(skill.prerequisite.skillId) ? skill.prerequisite.skillId : null;
   const children = (id: string | null): string[] => skills.filter(skill => parentOf(skill) === id).map(skill => skill.id);
@@ -33,6 +38,6 @@ export function treeLayout(skills: ReadonlyArray<{ id: string; prerequisite?: { 
     });
   };
   place(children(null), 0, 0);
-  const edges = skills.filter(parentOf).map(skill => ({ from: skill.prerequisite!.skillId, to: skill.id, rank: Number(skill.prerequisite!.rank) }));
+  const edges = skills.flatMap(skill => skillGates(skill).filter(gate => ids.has(gate.skillId)).map(gate => ({ from: gate.skillId, to: skill.id, rank: Number(gate.rank) })));
   return { nodes, edges };
 }

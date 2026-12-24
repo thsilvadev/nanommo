@@ -8,7 +8,7 @@ import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from '.
 import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
 import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition, wallCells } from './grid';
-import { actionParams, blinkAwayCell, cannotAct, isImmuneToDamage, isUntargetable, isUntouchableByPush, selectGroupGambit, TargetedGambitChoice } from './targeting';
+import { actionParams, blinkAwayCell, cannotAct, dispellableStatuses, isImmuneToDamage, isUntargetable, isUntouchableByPush, selectGroupGambit, TargetedGambitChoice } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
@@ -147,10 +147,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(passive.applyStatus)applyStatus(owner,owner,passive.applyStatus,passive.durationTicks,{sourceSkillId:passive.skillId,...Object.fromEntries((['atkBonus','matkBonus','attackSpeedMultiplier','reflectPercent'] as const).flatMap(key=>passive[key]===undefined?[]:[[key,passive[key]!]]))});
     }
   };
-  const revive=(self:BattleActorState,target:BattleActorState,hpPercent:number,spPercent:number,cleanse:boolean)=>{
+  const revive=(self:BattleActorState,target:BattleActorState,hpPercent:number,/** Null: the SP it fell with. */spPercent:number|null,cleanse:boolean)=>{
     const position=nearestFreeGridPosition(target.position,blocked(target));
     if(gridKey(position)!==gridKey(target.position)){const from={...target.position};target.position=position;record(self,[target],'move',{type:'move',from,to:{...position},reason:'revive'});}
-    target.hp=Math.max(1,Math.floor(target.maxHp*hpPercent/100));target.sp=Math.floor(target.maxSp*spPercent/100);if(cleanse)target.statusEffects=[];
+    target.hp=Math.max(1,Math.floor(target.maxHp*hpPercent/100));if(spPercent!==null)target.sp=Math.floor(target.maxSp*spPercent/100);if(cleanse)target.statusEffects=[];
     target.pendingCast=null;target.attackGauge=0;target.castGauge=0;
     record(self,[target],'revive',{type:'lifecycle',reason:'revive'});
   };
@@ -353,6 +353,11 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         knockBack(self,unit,stepped?{row:-stepped.row,column:-stepped.column}:away,Number(e.pushCells??0),skillId);
       });
     }
+    else if(type==='dispel'){
+      const gone=dispellableStatuses(self,target,definitions);target.statusEffects=(target.statusEffects??[]).filter(s=>!gone.includes(s));
+      for(const [i,status] of gone.entries())if(gone.findIndex(s=>statusId(s)===statusId(status))===i)statusEnded(target,status);
+    }
+    else if(type==='revive_skill')revive(self,target,Number(byRank(e.hpPercentByRank,rank)),null,true);
     // Its area opens after the use_skill below.
     else if(type==='channel'){}
     else if(type==='reveal'){for(const foe of units.filter(u=>u.team!==self.team&&u.hp>0&&gridDistance(self.position,u.position)<=Number(e.radius??1)))reveal(foe);}
@@ -431,6 +436,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       }
     }
     record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(splashRaw!==null?immune(target):{}),spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
+    // The caster is the target; everyone else standing gets the same share of their own max HP. Splashes: one use of the skill.
+    if(type==='party_heal')for(const ally of units.filter(u=>u.team===self.team&&u.hp>0&&u.id!==target.id)){const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+Math.floor(ally.maxHp*healShare));if(ally.hp>before)record(self,[ally],'splash',{type:'action',skillId,hit:true,healAmount:ally.hp-before});}
     if(stolen)record(self,[target],'steal',{type:'action',skillId,itemId:stolen});
     if(target.team!==self.team&&target.hp>0){selfReact(target,'skill_aimed');const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
@@ -465,7 +472,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     // A wall meets whoever this skill put on it, once everything else is settled.
     if(wall)for(const foe of foesOn(wall))meetGround(wall,foe);
-    else if(grounds.length)for(const {unit,cell} of stood)if(gridKey(unit.position)!==cell)landed(unit);
+    else if(grounds.length)for(const {unit,cell} of stood)if(gridKey(unit.position)!==cell||(unit===target&&type==='revive_skill'))landed(unit);
   };
   const reflect=(source:BattleActorState,target:BattleActorState,dealt:number,damageType:string)=>{
     const type=['magic','magical'].includes(damageType)?'magic_reflection':'physical_reflection';const status=(target.statusEffects??[]).find(s=>statusId(s)===type);
@@ -738,8 +745,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.pendingCast) {
         const pending=self.pendingCast;
         if(pending.resolvesAtTick<=tick){self.pendingCast=null;const original=states[pending.targetId];const skill=self.skillDefs?.[String(actionParams(pending.action).skillId)]??definitions.skills?.[String(actionParams(pending.action).skillId)];
-          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle.
-          if(original&&original.hp>0&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
+          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up).
+          if(original&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
           else record(self,original?[original]:[],'cast_fizzle',{type:'action',skillId:String(actionParams(pending.action).skillId)});
           if(self.kind==='monster'&&self.hp>0&&!self.channel){const next=choose(actor,self,'cast');const nextSkillId=String(next? actionParams(next.action).skillId:'');const nextDef:CombatSkillDefinition=self.skillDefs?.[nextSkillId]??{};const duration=Math.max(0,Number(nextDef.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS));const range=Math.max(0,Number(nextDef.maxRange??(nextDef.ranged?7:1))-1);if(next?.action.id==='use_skill'&&nextSkillId===String(actionParams(pending.action).skillId)&&Number(nextDef.cooldownTicks??0)===0&&duration>0&&inRange(self,next.target,range)){self.pendingCast={action:JSON.parse(JSON.stringify(next.action)),targetId:next.target.id,resolvesAtTick:tick+duration,startedAtTick:tick,...(typeof next.line.id==='string'?{lineId:next.line.id}:{})};decided(self,next.line.id,()=>record(self,[next.target],'cast_start',{type:'cast',skillId:nextSkillId,resolvesAtTick:tick+duration}));}}
         }

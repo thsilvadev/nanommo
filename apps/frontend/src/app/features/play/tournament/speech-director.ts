@@ -149,7 +149,8 @@ export class SpeechDirector {
           break;
         }
         case 'ko': this.onKo(e.actorId, seed, nowMs); break;
-        case 'revive': this.dead.delete(e.actorId); this.lowHpSaid.delete(e.actorId); break;
+        // Whoever comes back: the actor is the one who revived them.
+        case 'revive': { const back = e.targetIds?.[0] ?? e.actorId; this.dead.delete(back); this.lowHpSaid.delete(back); break; }
         default:
           if (p['crit'] === true && p['hit'] !== false) this.chance(e.actorId, 'crit', seed, nowMs, 0.35);
       }

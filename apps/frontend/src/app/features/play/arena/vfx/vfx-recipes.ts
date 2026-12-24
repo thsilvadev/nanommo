@@ -269,6 +269,28 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     travel: { tile: 'wisp', size: 0.8, path: 'zigzag', trail: 'spark', ms: 550 },
     impact: [{ kind: 'flash', size: 2, ms: 260 }, { kind: 'burst', tile: 'spark', n: 12, size: 0.32, spread: 1.2 }],
   },
+  dispel: {
+    color: 'holy', cast: [{ kind: 'gather', tile: 'rune', size: 0.8 }, { kind: 'orbit', tile: 'spark', n: 4, size: 0.2 }],
+    // What was on them is pulled out and thrown off.
+    impact: [{ kind: 'ring', from: 1.5, to: 0.2, at: 'body', ms: 320 }, { kind: 'flash', size: 1.6, ms: 240, delay: 260 }, { kind: 'burst', tile: 'rune', n: 7, size: 0.32, spread: 1.4, rise: 0.8, ms: 600, delay: 260 }],
+    noTravel: 'the seal breaks on the target itself',
+  },
+  saviors_martyr: {
+    color: 'holy', cast: [{ kind: 'gather', tile: 'glow', size: 1.1 }, { kind: 'spiral', tile: 'spark', n: 10, size: 0.22, color2: 'hp' }, { kind: 'ring', from: 1.4, to: 0.4, flat: true, at: 'feet', repeat: 2 }],
+    impact: [{ kind: 'beam', width: 1.7, ms: 700 }, { kind: 'ring', from: 0.4, to: 4.5, flat: true, at: 'feet', ms: 800 }, { kind: 'rise', tile: 'spark', n: 12, size: 0.28, ms: 700 }],
+    splash: [{ kind: 'beam', width: 1, ms: 600 }, { kind: 'rise', tile: 'spark', n: 8, size: 0.26, ms: 650 }, { kind: 'flash', size: 1.3, ms: 260, color: 'hp' }],
+  },
+  life_blow: {
+    color: 'holy', cast: [{ kind: 'gather', tile: 'glow', size: 1 }, { kind: 'orbit', tile: 'spark', n: 5, size: 0.22, height: 'head' }],
+    impact: [{ kind: 'beam', width: 1.8, ms: 900 }, { kind: 'ring', from: 0.2, to: 1.8, flat: true, at: 'feet', ms: 600 }, { kind: 'spiral', tile: 'leaf', n: 14, size: 0.24, ms: 1000, color2: 'nature' }, { kind: 'flash', size: 2.4, ms: 320, delay: 300 }],
+    noTravel: 'the breath of life comes down on the fallen',
+  },
+  // Placeholder until its task of the Rod plan gives it its effect.
+  madness: { color: 'shadow', cast: [{ kind: 'gather', tile: 'glow', size: 0.9 }], impact: [{ kind: 'ring', from: 0.4, to: 4, flat: true, at: 'feet', ms: 700 }, { kind: 'burst', tile: 'puff', n: 9, size: 0.6, spread: 1.3, rise: 0.5, ms: 700 }] },
+  // Placeholder until its task of the Rod plan gives it its effect.
+  necromastery: { color: 'shadow', impact: [{ kind: 'rise', tile: 'wisp', n: 5, size: 0.4, ms: 800 }, { kind: 'flash', size: 1.3, ms: 260 }], noTravel: 'the soul leaves the body where it fell' },
+  // Placeholder until its task of the Rod plan gives it its effect.
+  necromancer: { color: 'shadow', cast: [{ kind: 'gather', tile: 'rune', size: 0.9 }, { kind: 'orbit', tile: 'wisp', n: 2, size: 0.4 }], impact: [{ kind: 'ring', from: 0.3, to: 2, flat: true, at: 'feet', ms: 700 }, { kind: 'spiral', tile: 'wisp', n: 8, size: 0.35, ms: 900 }] },
   // Shield
   shield_bash: { color: 'crit', proc: [{ kind: 'bolt' }, { kind: 'burst', tile: 'star', n: 5, size: 0.4, spread: 0.9, rise: 0.5, at: 'head' }, { kind: 'flash', size: 1.6, ms: 200 }] },
   war_cry: {

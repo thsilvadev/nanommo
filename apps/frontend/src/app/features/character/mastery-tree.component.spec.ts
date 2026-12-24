@@ -16,6 +16,38 @@ const SKILLS = [
   skill('steal', 'Steal', 4, 'blinkstrike', 3), skill('throatchaser', 'Throatchaser', 3, 'steal', 3), skill('sand_in_the_eyes', 'Sand in the Eyes', 3, 'steal', 3),
 ];
 
+/** Two gates on one skill, as Dispel and Madness have. */
+describe('Mastery tree with a double gate', () => {
+  it('asks for both ranks, says both and draws a line for each', async () => {
+    const rod = (id: string, name: string, extra: object = {}) => ({ id, name, kind: 'active', category: 'rod', maxRank: 5, description: name + ' text', prerequisite: null, ...extra });
+    const skills = [rod('light_of_heaven', 'Light of Heaven'), rod('wisp_flow', 'Light Wisp', { prerequisite: { skillId: 'light_of_heaven', rank: 1 } }),
+      rod('dispel', 'Dispel', { prerequisite: { skillId: 'wisp_flow', rank: 3 }, alsoRequires: [{ skillId: 'light_of_heaven', rank: 5 }] })];
+    const api = { get: () => of([{ weaponType: 'rod', level: 20, xp: 37_987, spentSkillPoints: 7, skillRanks: { light_of_heaven: 4, wisp_flow: 3 } }]), post: () => of({}) };
+    TestBed.configureTestingModule({ providers: [
+      { provide: ApiService, useValue: api }, { provide: CharacterStore, useValue: { character: signal<any>({ id: 'hero' }) } },
+      { provide: CatalogService, useValue: { items: signal([]), skills: signal(skills), itemName: (id: string) => id } },
+    ] });
+    TestBed.inject(LocaleService).setLocale('en-US');
+    const f = TestBed.createComponent(MasteryWindowComponent), el: HTMLElement = f.nativeElement;
+    f.componentInstance.selectWeapon('rod');
+    const settle = async () => { for (let i = 0; i < 4; i++) { f.detectChanges(); await Promise.resolve(); } f.detectChanges(); };
+    await settle();
+    const dispel = () => el.querySelector('[data-skill="dispel"]')!, press = (id: string) => el.querySelector<HTMLButtonElement>(`[data-skill="${id}"] button`)!.click();
+    const lit = () => Array.from(el.querySelectorAll('path[data-to="dispel"]')).filter((p) => p.classList.contains('lit')).map((p) => p.getAttribute('data-from'));
+    expect(dispel().classList).toContain('locked');
+    expect(lit()).toEqual(['wisp_flow']);
+    expect(dispel().querySelector('.about')!.textContent).toBe('Dispel text Requires Light Wisp · Rank 3 Requires Light of Heaven · Rank 5');
+    press('dispel'); await settle();
+    expect(dispel().classList).not.toContain('pending');
+    press('light_of_heaven'); await settle();
+    expect(dispel().classList).not.toContain('locked');
+    expect(lit().sort()).toEqual(['light_of_heaven', 'wisp_flow']);
+    press('dispel'); await settle();
+    expect(dispel().classList).toContain('pending');
+    f.destroy(); localStorage.removeItem('nanommo.mastery.weapon.hero');
+  });
+});
+
 describe('Mastery tree', () => {
   let f: ComponentFixture<MasteryWindowComponent>, progression: ProgressionStore;
   const settle = async () => { for (let i = 0; i < 4; i++) { f.detectChanges(); await Promise.resolve(); } f.detectChanges(); };

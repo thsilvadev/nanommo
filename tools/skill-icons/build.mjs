@@ -283,6 +283,54 @@ const ICONS = {
     + glow('#ffffff', 20, 98, 18, 0.9) + `<circle cx="20" cy="98" r="6" fill="#fff" ${O_THIN}/>`
     + spark(40, 34, 8) + spark(96, 96, 7)
     + rim,
+  /** Rod: dispel. A chain of light snapping in two, pale violet. */
+  dispel: () => bg('#fdf3ff', '#b48ae8', '#2c1450', 0.5, 0.45)
+    + rays(64, 64, 12, 18, 58, '#ffffff', 5, 0.75)
+    + [[34, 88], [94, 40]].map(([x, y]) => `<rect x="${x - 25}" y="${y - 13}" width="50" height="26" rx="13" transform="rotate(-38 ${x} ${y})" fill="none" stroke="${INK}" stroke-width="17"/><rect x="${x - 25}" y="${y - 13}" width="50" height="26" rx="13" transform="rotate(-38 ${x} ${y})" fill="none" stroke="${lg(['#ffffff', '#ffd97a'])}" stroke-width="10"/>`).join('')
+    + glow('#ffffff', 64, 64, 26, 1) + spark(64, 64, 24)
+    + spark(28, 30, 9) + spark(102, 98, 9)
+    + rim,
+  /** Rod: party heal. Open wings of light around a cross, rose and gold. */
+  saviors_martyr: () => bg('#ffe9ee', '#e2607e', '#4a0718', 0.5, 0.35)
+    + rays(64, 52, 16, 34, 62, '#fff3c8', 4, 0.75)
+    + [1, -1].map((s) => `<path d="M72 74C82 44 100 28 120 24C120 40 116 50 110 56C114 60 112 72 104 76C104 86 92 94 74 92Z" transform="translate(64 0) scale(${s} 1) translate(-64 0)" fill="${lg(['#ffffff', '#ffe0a0'])}" ${O}/>`).join('')
+    + `<path d="M55 20H73V42H92V60H73V108H55V60H36V42H55Z" fill="${lg(['#fffbe0', '#ffc93d', '#d9860f'], 0, 0, 0, 1)}" ${O}/>`
+    + `<path d="M60 26V102" stroke="#fff" stroke-opacity=".8" stroke-width="3"/>`
+    + rim,
+  /** Rod: revive. A sprout of light rising out of an open hand, green gold. */
+  life_blow: () => bg('#f6ffd2', '#6fbf3a', '#0f3310', 0.5, 0.35)
+    + `<path d="M46 0H82L76 92H52Z" fill="${lg(['#ffffff', '#f7ffb0'], 0, 0, 0, 1)}" opacity=".6"/>`
+    + `<path d="M64 92V46" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M64 92V46" stroke="#d8f28a" stroke-width="6" stroke-linecap="round"/>`
+    + `<path d="M64 58C40 58 28 44 26 24C48 24 62 36 64 58Z" fill="${lg(['#eaffb0', '#4fae2e'])}" ${O}/><path d="M64 48C66 28 80 16 102 16C100 36 88 48 64 48Z" fill="${lg(['#f6ffc8', '#6cc93a'])}" ${O}/>`
+    + `<path d="M14 88C30 82 42 90 52 94H78C90 88 104 78 116 82C112 98 92 116 66 116C40 116 22 106 14 88Z" fill="${lg(['#ffe0b8', '#d08a50'], 0, 0, 0, 1)}" ${O}/>`
+    + spark(28, 62, 8) + spark(102, 62, 9)
+    + rim,
+  /** Rod: magic defense aura. A staring eye in dark flames, magenta on black. */
+  madness: () => bg('#d96bff', '#5c0f8a', '#0d0118')
+    + rays(64, 64, 9, 34, 60, '#e08aff', 9, 0.55, 0.2)
+    + `<path d="M10 64Q64 14 118 64Q64 114 10 64Z" fill="${lg(['#fff0ff', '#d6a0e8'], 0, 0, 0, 1)}" ${O}/>`
+    + `<circle cx="64" cy="64" r="22" fill="${rg(['#ffe14a', '#ff3d6e', '#5a0030'])}" ${O_THIN}/><path d="M64 44Q72 64 64 84Q56 64 64 44Z" fill="${INK}"/>`
+    + `<path d="M22 62L36 58M20 68L38 70M106 62L92 58M108 68L90 70" stroke="#c0123c" stroke-width="3" stroke-linecap="round"/>`
+    + `<circle cx="56" cy="54" r="5" fill="#fff"/>`
+    + rim,
+  /** Rod: keeps souls. A wisp with a face inside a lantern, ghost green on violet. */
+  necromastery: () => bg('#8f7bd8', '#35206e', '#08031a')
+    + `<path d="M44 26A20 16 0 0 1 84 26" fill="none" stroke="${INK}" stroke-width="12"/><path d="M44 26A20 16 0 0 1 84 26" fill="none" stroke="#b9a27a" stroke-width="6"/>`
+    + `<path d="M34 28H94V40H34ZM30 102H98V116H30Z" fill="${lg(['#e6cf9a', '#7a5a2a'], 0, 0, 0, 1)}" ${O}/>`
+    + `<rect x="36" y="40" width="56" height="62" fill="#0c1f24" ${O_THIN}/>` + glow('#6dffc4', 64, 72, 36, 0.95)
+    + `<path d="M64 44C70 56 84 60 82 80C80 92 74 88 70 96C66 90 62 90 58 96C54 88 48 92 46 80C44 62 58 58 64 44Z" fill="${lg(['#ffffff', '#5fe8b0'], 0, 0, 0, 1)}" ${O_THIN}/>`
+    + `<circle cx="57" cy="74" r="4.5" fill="${INK}"/><circle cx="71" cy="74" r="4.5" fill="${INK}"/><path d="M60 84Q64 80 68 84" stroke="${INK}" stroke-width="3" fill="none"/>`
+    + `<path d="M42 40V102M86 40V102" stroke="#cdb27c" stroke-width="4"/>`
+    + rim,
+  /** Rod: raises a servant. A horned skull rising from a grave of green light. */
+  necromancer: () => bg('#b6ff8a', '#1f6b3a', '#03120b', 0.5, 0.75)
+    + glow('#caff9a', 64, 108, 56, 0.9)
+    + [1, -1].map((s) => `<path d="M88 44C104 40 112 26 108 10C122 28 118 56 94 64Z" transform="translate(64 0) scale(${s} 1) translate(-64 0)" fill="${lg(['#f4e6c0', '#8a6a3a'])}" ${O}/>`).join('')
+    + `<path d="M64 20C88 20 100 36 98 58C97 70 90 74 88 80V96H40V80C38 74 31 70 30 58C28 36 40 20 64 20Z" fill="${lg(['#ffffff', '#d8d2b4', '#8f8a68'], 0, 0, 0, 1)}" ${O}/>`
+    + `<path d="M40 54Q50 46 58 58Q54 72 44 70Q38 64 40 54ZM88 54Q78 46 70 58Q74 72 84 70Q90 64 88 54Z" fill="${INK}"/><circle cx="50" cy="61" r="4.5" fill="#8dff5a"/><circle cx="78" cy="61" r="4.5" fill="#8dff5a"/>`
+    + `<path d="M64 68L58 80H70ZM52 84V96M64 84V96M76 84V96" stroke="${INK}" stroke-width="4" fill="${INK}"/>`
+    + `<path d="M8 128C16 104 34 112 40 100C52 112 76 112 88 100C94 112 112 104 120 128Z" fill="${lg(['#3f7a3a', '#0d2a16'], 0, 0, 0, 1)}" ${O}/>`
+    + rim,
   /** Shield passive: stun on block. A blue shield with impact stars. */
   shield_bash: () => bg('#6fc3ff', '#1464d1', '#03163d')
     + rays(64, 64, 10, 50, 62, '#e0f4ff', 4, 0.7)

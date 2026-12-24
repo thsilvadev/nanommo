@@ -12,7 +12,7 @@ import { AutosaveQueue, type AutosaveStatus } from '../../tournament/autosave-qu
 export type GambitCardsMode = 'grind' | 'tournament' | 'off';
 
 /** Skills that never hit a foe (same list the battle engine uses to skip target checks). */
-const NON_DAMAGE_EFFECTS = ['self_heal', 'defense_buff', 'magic_barrier', 'arcane_dynamo_passive'];
+const NON_DAMAGE_EFFECTS = ['self_heal', 'defense_buff', 'magic_barrier', 'arcane_dynamo_passive', 'dispel', 'party_heal', 'revive_skill'];
 
 const byPriority = (lines: GambitLine[]) => [...lines].sort((a, b) => a.priority - b.priority);
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));

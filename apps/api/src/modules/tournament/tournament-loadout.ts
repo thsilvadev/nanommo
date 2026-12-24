@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ensureLineIds } from '../gambit/gambit-line-ids';
-import { addEssenceStats, addGrantedSkills, essenceSnapshot, BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, basicAttackForWeapons } from '@nanommo/shared';
+import { addEssenceStats, addGrantedSkills, essenceSnapshot, BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, skillGates, basicAttackForWeapons } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { reservedAttributePoints, tournamentAttributes, TournamentAttributes } from './tournament-attributes';
@@ -109,15 +109,17 @@ export function rollTournamentMastery(data: DataService, category: string, level
   const page = new Set((WEAPON_SKILL_LINES[category] ?? []).map(line => line.skillId));
   const useful = nodes.filter(node => node.kind === 'passive' || page.has(node.id));
   const limits = new Map<string, number>(useful.map(node => [node.id, Number(node.maxRank ?? 5)]));
-  for (const node of useful) {
-    for (let gate = node.prerequisite; gate; gate = nodes.find(parent => parent.id === gate.skillId)?.prerequisite) {
+  const open = (node: any): void => {
+    for (const gate of skillGates(node)) {
       limits.set(gate.skillId, Math.max(limits.get(gate.skillId) ?? 0, gate.rank));
+      open(nodes.find(parent => parent.id === gate.skillId) ?? {});
     }
-  }
+  };
+  useful.forEach(open);
   for (let spent = 0; spent < level; spent++) {
     const eligible = nodes.filter(node =>
       (ranks[node.id] ?? 0) < (limits.get(node.id) ?? 0) &&
-      (!node.prerequisite || (ranks[node.prerequisite.skillId] ?? 0) >= node.prerequisite.rank));
+      skillGates(node).every(gate => (ranks[gate.skillId] ?? 0) >= gate.rank));
     if (!eligible.length) break;
     const picked = rng.pick(eligible);
     ranks[picked.id] = (ranks[picked.id] ?? 0) + 1;

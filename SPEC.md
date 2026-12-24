@@ -734,9 +734,9 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 
 ### 9.0 Branching trees and point rules (2026-12-23)
 
-- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger and Staff trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
-- A skill has at most one `prerequisite` (`{ skillId, rank }`), and one skill may open several, so a tree can branch. A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
-- The other six categories still have two skills. The second needs rank 5 of the first, except Light Wisp, which needs Light of Heaven rank 1.
+- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff and Rod trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
+- A skill has at most one `prerequisite` (`{ skillId, rank }`), its parent in the tree, and one skill may open several, so a tree can branch. `alsoRequires` adds more gates of the same shape (Dispel and Madness). A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
+- The other five categories still have two skills. The second needs rank 5 of the first.
 - Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses.
 
 **Dagger**
@@ -770,6 +770,23 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 - Fire Wall and Blizzard stay on their cells. A foe that leaves the Blizzard stops taking damage.
 - **A channel is one action, like an attack or a cast:** while it lasts no Gambit line is read, not even a potion line above it. Stun, Silence, a push or a pull, and death end it; the SP is not returned.
 - Cast times are before CTR. The numbers live in `skill_trees.json`; this table follows it.
+
+**Rod (2026-12-24)**
+
+| Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Light of Heaven | 5 | | 30 per rank | 4 s | none | Heals 50 per rank, plus 1% of the target's max HP for every 20 MATK |
+| Light Wisp | 5 | Light of Heaven 1 | 5 per rank | 6 s | 1 s | Holy: 0.5 × MATK + 20 per rank |
+| Dispel | 2 | Light Wisp 3 and Light of Heaven 5 | 40 | 3/1 s | 10 s | Removes every debuff from an ally (or the caster), or every buff from a foe |
+| Savior's Martyr | 3 | Dispel 2 | 120/160/200 | 10/8/6 s | 20 s | Heals every living member of the party for 12/16/20% of their own max HP |
+| Life Blow | 5 | Savior's Martyr 2 | 150/175/200/225/250 | 8/7/6/5/4 s | 60 s | A KO ally returns with 20/30/40/50/60% HP |
+| Madness | 5 | Light Wisp 5 and Light of Heaven 5 | 80 | 2 s | 60 s | Not in the engine yet |
+| Necromastery | 2 | Madness 3 | 0 | none | none | Not in the engine yet |
+| Necromancer | 3 | Necromastery 2 | 200 | 3 s | 30 s | Not in the engine yet |
+
+- **Dispel** follows `polarity` in `status_effects.json`; a status without it stays, and so do food and essences. With nothing to remove the Gambit line is skipped.
+- **Savior's Martyr** has target `party`: Self and Ally conditions can set it off, and a fallen ally only counts for a line that asks for KO.
+- **Life Blow** only takes the condition Ally: Status = KO. The ally returns with the SP it fell with and no status. If the ally is already up when the cast ends, the cast fizzles: no SP, no recharge. Death costs XP only to whoever ends the fight fallen, so an ally revived in time loses nothing.
 
 ### 9.0.1 Others (2026-12-24)
 

@@ -206,7 +206,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Unable to delete account": "Não foi possível excluir a conta",
     "Tournament Champions": "Campeões do torneio",
     'You can cook:':'Você sabe cozinhar:', 'You can forge:':'Você sabe forjar:', 'You can brew:':'Você sabe preparar:', 'Roughly one resource per {time} in an empty 25-sized map. The bigger and more crowded the map, the longer it takes.':'Cerca de um recurso a cada {time} num mapa vazio de tamanho 25. Quanto maior e mais cheio o mapa, mais demora.',
-    'Base cast time':'Conjuração base', 'Physical damage':'Dano físico', 'Magic damage':'Dano mágico', 'Requires':'Requer', 'Rank':'Rank', 'Active':'Ativa', 'Passive':'Passiva', 'Self':'Você', 'Ally':'Aliado', 'Foe':'Inimigo', 'Self, ally or foe':'Você, aliado ou inimigo',
+    'Base cast time':'Conjuração base', 'Physical damage':'Dano físico', 'Magic damage':'Dano mágico', 'Requires':'Requer', 'Your party':'Seu grupo', 'Rank':'Rank', 'Active':'Ativa', 'Passive':'Passiva', 'Self':'Você', 'Ally':'Aliado', 'Foe':'Inimigo', 'Self, ally or foe':'Você, aliado ou inimigo',
     'Your shop title': 'Título da sua lojinha', 'e.g. Fresh potions!': 'ex.: Poções fresquinhas!',
     'Shown over your head in town while you have an active listing.': 'Aparece sobre sua cabeça na cidade enquanto você tiver um anúncio ativo.',
     'Shop title saved.': 'Título da lojinha salvo.', 'Shop title removed.': 'Título da lojinha removido.',

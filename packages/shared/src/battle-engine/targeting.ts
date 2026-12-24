@@ -2,7 +2,7 @@ import type { BattleActor, BattleActorState, BattleDefinitionsV2, GroupGambitAct
 import type { CombatantSnapshot, GambitGaugeType } from './index';
 import { activeGambitLines } from './active-gambits';
 import { GambitEvaluator } from './index';
-import { conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
+import { conditionScopeOf, isKoCondition, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
 import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
@@ -23,6 +23,8 @@ export const cannotAct=(unit:BattleActorState,definitions:BattleDefinitionsV2):b
 export const isImmuneToDamage=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.immuneToDamage===true);
 /** Nobody else can move it now (status flag `untouchableByPush`, or an essence that roots it). */
 export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
+/** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). */
+export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
 export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
 /** `foe_casting`: preparing a skill or an escape, or holding a skill, right now. */
@@ -58,9 +60,14 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     // use_item: an explicit target (self/ally/foe) follows the shared rules; lines saved before it keep the legacy choice.
     const explicitItemTarget=action.id==='use_item'&&GAMBIT_ITEM_TARGETS.includes(params.target as GambitItemTarget)?params.target as GambitItemTarget:null;
     if(action.id==='use_item'&&params.target!==undefined&&(!explicitItemTarget||itemTargetErrorFor(explicitItemTarget,conditions,item)))continue;
-    const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?lineScopeOf(conditions):skill?.target??(hasAllyCondition?'ally':'self');
+    const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?lineScopeOf(conditions):skill?.target==='party'?'self':skill?.target??(hasAllyCondition?'ally':'self');
     const revive=item?.effect?.type==='revive_ally'||item?.effect?.type==='revive_half'||item?.effect?.type==='revive_full_cleanse';
-    let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>(revive?s.hp<=0:s.hp>0)&&seen(s));
+    const skillType=action.id==='use_skill'?skill?.effect?.type:undefined;
+    // The fallen cast nothing: these must not hide the Fairy line below them.
+    if(self.hp<=0&&(skillType==='revive_skill'||skillType==='dispel'))continue;
+    let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
+    // Dispel: only someone with something to take off. With none the line is skipped.
+    if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
     // A foe-only item never lands on its own side, a line saved without a target included.
     if(action.id==='use_item'&&item?.effect?.foeOnly&&actionScope!=='foe')continue;
     // Steal: only a monster with something to take, once, and weak enough when the skill asks. With none the line is skipped.
@@ -91,7 +98,8 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
       if(id==='foe_not_targeted_by_ally')return !states.some(s=>s.team===self.team&&s.id!==self.id&&s.targetId===subject.id);
       return GambitEvaluator.evaluateCondition(condition,id.startsWith('ally_')?snapshot(subject):snapshot(self),{...snapshot(subject),elementalRulesVersion},self.inventory);
     };
-    const allyPool=states.filter(s=>s.team===self.team);
+    // A party skill does nothing for the fallen: one counts only for a line that asks for KO.
+    const allyPool=states.filter(s=>s.team===self.team&&(skill?.target!=='party'||s.hp>0||conditions.some((c:any)=>isKoCondition(c,'ally'))));
     const foePool=states.filter(s=>s.team!==self.team&&s.hp>0&&seen(s));
     const groupMatches=(group:any[],subject:BattleActorState)=>group.every(condition=>matches(condition,subject));
     candidates=candidates.filter(candidate=>

@@ -80,6 +80,9 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
       if (Array.isArray(e.chanceByRank)) row(t('Steal chance','Chance de roubo'), r => Math.round(Number(e.chanceByRank[r-1]) * 100), '%');
       if (Array.isArray(e.statusChanceByRank)) { row(t('Chance','Chance'), r => Math.round(Number(e.statusChanceByRank[r-1]) * 100), '%'); row(t('Duration','Duração'), () => Number(e.durationTicks) / 2, ' s'); }
       if (Array.isArray(e.damagePerTickByRank)) row(t('Poison damage','Dano do veneno'), r => Number(e.damagePerTickByRank[r-1]));
+      if (e.type === 'dispel') effects.push({label: t('Debuffs removed from an ally, buffs from a foe', 'Debuffs tirados de um aliado, buffs de um inimigo'), values: [t('All', 'Todos')]});
+      if (e.type === 'party_heal') row(t('Maximum HP restored','HP máximo recuperado'), r => Math.round(Number(e.healPercentMaxHpByRank[r-1]) * 100), '%');
+      if (e.type === 'revive_skill') row(t('HP on returning','HP ao voltar'), r => Number(e.hpPercentByRank[r-1]), '%');
       if (e.cooldownFromEnd) note = t('The cooldown starts when the effect ends.', 'A recarga só começa quando o efeito acaba.');
   }
   if (!skill.maxRank) {
@@ -94,8 +97,8 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
     metrics.push({label:'SP', icon:'mana',values:ranks.map(r=>Number(skill.spCostByRank?.[r-1] ?? (skill.spCostPerRank !== undefined ? skill.spCostPerRank*r : skill.spCost ?? 0)))});
     if (skill.oncePerBattle) metrics.push({label:t('Cooldown','Recarga'),icon:'cooldown',values:[t('Once per fight','Uma vez por luta')]});
     else metrics.push({label:t('Cooldown','Recarga'),icon:'cooldown',unit:' s',values:ranks.map(r=>Number(skill.cooldownTicksByRank?.[r-1] ?? skill.cooldownTicks ?? 0)/2)});
-    metrics.push({label:t('Base cast time','Conjuração base'),icon:'cast',unit:' s',values:[Number(skill.baseCastTicks ?? 0)/2]});
-    const range = e.type === 'blinkstrike' ? t('Any','Qualquer') : skill.target === 'self' && skill.maxRange === undefined ? t('Self','Você') : Number(skill.maxRange ?? (skill.ranged ? 7 : 1));
+    metrics.push({label:t('Base cast time','Conjuração base'),icon:'cast',unit:' s',values:Array.isArray(skill.baseCastTicksByRank) ? ranks.map(r=>Number(skill.baseCastTicksByRank[r-1])/2) : [Number(skill.baseCastTicks ?? 0)/2]});
+    const range = e.type === 'blinkstrike' ? t('Any','Qualquer') : skill.target === 'party' ? t('Your party','Seu grupo') : skill.target === 'self' && skill.maxRange === undefined ? t('Self','Você') : Number(skill.maxRange ?? (skill.ranged ? 7 : 1));
     metrics.push({label:t('Range','Alcance'),icon:'range',values:[range]});
   }
   return {description,note,effects,metrics};
