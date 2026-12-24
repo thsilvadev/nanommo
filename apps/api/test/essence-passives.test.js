@@ -343,7 +343,7 @@ test('Opening Spear leaves both blows of Double Strike as they are', () => {
 });
 test('Opening Spear 1 and 3: one Bleed and five, for sure', () => {
   for (const [level, bleeds] of [[1, 1], [3, 5]])
-    for (let seed = 0; seed < 20; seed++) assert.equal(applied(fight([hero(4, { accuracy: 1000, essence: worn('sacredforestguardian', level) }, attack), foe(5)], { seed: `level:${seed}`, maxTicks: 14 }), 'bleed').length, bleeds);
+    for (let seed = 0; seed < 20; seed++) assert.equal(applied(fight([hero(4, { essence: worn('sacredforestguardian', level) }, attack), foe(5)], { seed: `level:${seed}`, maxTicks: 100 }), 'bleed').length, bleeds);
 });
 
 // ---- Flaming Pound ---------------------------------------------------------------------------
