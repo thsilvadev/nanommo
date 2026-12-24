@@ -1633,6 +1633,152 @@
           "durationTicks": 600
         },
         "element": "neutral"
+      },
+      {
+        "id": "null_rune",
+        "name": "Null Rune",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "magic_barrier",
+          "rank": 3
+        },
+        "spCost": 130,
+        "description": "A rune shields you or an ally for 4/6/8 seconds. It takes every debuff off first, and while it lasts no magic damage, Silence or debuff gets through. Physical damage, pushes, heals and buffs still do. A foe's Dispel takes the shield away.",
+        "descriptionPt": "Uma runa protege você ou um aliado por 4/6/8 segundos. Primeiro ela tira todos os debuffs e, enquanto dura, nenhum dano mágico, Silence ou debuff passa. Dano físico, empurrões, curas e buffs continuam valendo. O Dispel de um inimigo acaba com a proteção.",
+        "effectDescription": "A rune shields you or an ally for 4/6/8 seconds. It takes every debuff off first, and while it lasts no magic damage, Silence or debuff gets through. Physical damage, pushes, heals and buffs still do. A foe's Dispel takes the shield away.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "any",
+        "targets": ["self", "ally"],
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "null_rune",
+          "applyStatus": "null_rune",
+          "statusDurationTicksByRank": [8, 12, 16],
+          "skipWhileOn": true
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "mana_burn",
+        "name": "Mana Burn",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "null_rune",
+          "rank": 2
+        },
+        "spCost": 52,
+        "description": "Burns up to 30/60/90/120 SP of a foe and deals that same amount as magic damage, which Magic Defense reduces as usual. A foe with no SP takes nothing, and your Gambit skips it.",
+        "descriptionPt": "Queima até 30/60/90/120 de SP de um inimigo e causa essa mesma quantia em dano mágico, que a Defesa Mágica reduz como sempre. Quem está sem SP não toma nada, e o seu Gambit pula esse alvo.",
+        "effectDescription": "Burns up to 30/60/90/120 SP of a foe and deals that same amount as magic damage, which Magic Defense reduces as usual. A foe with no SP takes nothing, and your Gambit skips it.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 2,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "damageType": "magical",
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "mana_burn",
+          "burnSpByRank": [30, 60, 90, 120]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "elemental_infusion",
+        "name": "Elemental Infusion",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "magic_barrier",
+          "rank": 3
+        },
+        "spCost": 26,
+        "description": "Your weapon takes on an element for 60 seconds, and your basic attacks with it: Fire, Water, Earth or Wind, one for each rank. You pick the element in the Gambit line, among the ranks you have learned. It takes the place of any other element on the weapon. Physical skills stay neutral.",
+        "descriptionPt": "Sua arma ganha um elemento por 60 segundos, e seus ataques básicos também: Fogo, Água, Terra ou Vento, um para cada nível. Você escolhe o elemento na linha do Gambit, entre os níveis que já aprendeu. Ele entra no lugar de qualquer outro elemento da arma. Skills físicas continuam neutras.",
+        "effectDescription": "Your weapon takes on an element for 60 seconds, and your basic attacks with it: Fire, Water, Earth or Wind, one for each rank. You pick the element in the Gambit line, among the ranks you have learned. It takes the place of any other element on the weapon. Physical skills stay neutral.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 0,
+        "cooldownTicks": 10,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "infused",
+          "durationTicks": 120,
+          "elementByRank": ["fire", "water", "earth", "wind"]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "overload",
+        "name": "Overload",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "elemental_infusion",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "Your next damaging skill within 10 seconds deals 30/45/60/75% more damage, with every hit it makes. After it you cannot use skills for 4 seconds, but attacks and items still work. A skill that fails spends the bonus too.",
+        "descriptionPt": "Sua próxima skill de dano em até 10 segundos causa 30/45/60/75% a mais de dano, em todos os golpes que ela der. Depois dela você fica 4 segundos sem usar skills, mas ainda ataca e usa itens. Se a skill falhar, o bônus se perde do mesmo jeito.",
+        "effectDescription": "Your next damaging skill within 10 seconds deals 30/45/60/75% more damage, with every hit it makes. After it you cannot use skills for 4 seconds, but attacks and items still work. A skill that fails spends the bonus too.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 0,
+        "cooldownTicks": 60,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "overload",
+          "durationTicks": 20,
+          "bonusByRank": [0.3, 0.45, 0.6, 0.75],
+          "skipWhileOn": true
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "time_rune",
+        "name": "Time Rune",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "magic_barrier",
+          "rank": 5
+        },
+        "spCost": 40,
+        "description": "Takes 2/4/6/8/10 seconds off every skill recharging on you, on an ally or on a foe. You pick who in the Gambit line. On a foe, it can bait a skill out before its time. It does not work on Time Rune itself, on skills used once per fight or on items.",
+        "descriptionPt": "Tira 2/4/6/8/10 segundos de todas as skills que estão recarregando em você, num aliado ou num inimigo. Você escolhe em quem na linha do Gambit. No inimigo, serve para fazer ele gastar uma skill antes da hora. Não vale para a própria Time Rune, para skills de uma vez por luta nem para itens.",
+        "effectDescription": "Takes 2/4/6/8/10 seconds off every skill recharging on you, on an ally or on a foe. You pick who in the Gambit line. On a foe, it can bait a skill out before its time. It does not work on Time Rune itself, on skills used once per fight or on items.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "any",
+        "targets": ["self", "ally", "foe"],
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "time_rune",
+          "cutTicksByRank": [4, 8, 12, 16, 20]
+        },
+        "element": "neutral"
       }
     ]
   },

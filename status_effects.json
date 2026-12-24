@@ -521,6 +521,72 @@
       }
     },
     {
+      "id": "null_rune",
+      "name": "Null Rune",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "immuneToMagic": true,
+      "blocksDebuffs": true,
+      "polarity": "buff",
+      "description": "Takes no magic damage, and no Silence or debuff lands. Physical damage, pushes, heals and buffs still do.",
+      "locales": {
+        "pt-BR": {
+          "description": "Não toma dano mágico, Silence nem debuff. Dano físico, empurrões, curas e buffs continuam valendo."
+        }
+      }
+    },
+    {
+      "id": "infused",
+      "name": "Infused",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "infusesWeapon": true,
+      "polarity": "buff",
+      "description": "The weapon has an element, and basic attacks strike with it. Physical skills stay neutral.",
+      "locales": {
+        "pt-BR": {
+          "description": "A arma está com um elemento, e os ataques básicos batem com ele. Skills físicas continuam neutras."
+        }
+      }
+    },
+    {
+      "id": "overload",
+      "name": "Overload",
+      "stackable": false,
+      "statusDurationTicks": 20,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "polarity": "buff",
+      "description": "The next damaging skill hits harder. After it, no skills for 4 seconds.",
+      "locales": {
+        "pt-BR": {
+          "description": "A próxima skill de dano bate mais forte. Depois dela, são 4 segundos sem usar skills."
+        }
+      }
+    },
+    {
+      "id": "overheated",
+      "name": "Overheated",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "blocksActions": ["use_skill"],
+      "description": "Cannot use skills. Attacks and items still work, and Dispel does not take it off.",
+      "locales": {
+        "pt-BR": {
+          "description": "Não consegue usar skills. Ainda dá para atacar e usar itens, e o Dispel não tira isso."
+        }
+      }
+    },
+    {
       "id": "blind",
       "name": "Blind",
       "stackable": false,

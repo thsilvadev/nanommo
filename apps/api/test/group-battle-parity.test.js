@@ -63,6 +63,8 @@ for(const definition of Object.values(catalog.trees).flat().filter(d=>d.kind==='
  if(definition.effect.type==='steal')battle.actors[1].stealTable=[{itemId:'loot',weight:1}];
  // Dispel needs something to take off.
  if(definition.effect.type==='dispel'){battle.actors[0].snapshot.statusEffects=[{type:'mark',appliedAtTick:0,expiresAtTick:100}];battle.definitions.statuses={...battle.definitions.statuses,mark:{id:'mark',polarity:'debuff'}};}
+ // Time Rune needs something recharging.
+ if(definition.effect.type==='time_rune')battle.actors[0].snapshot.cooldowns={'skill:other':50};
  // Rupture needs a Bleed.
  if(definition.effect.atkMultiplierPerStackByRank)battle.actors[1].snapshot.statusEffects=[{type:'bleed',appliedAtTick:0,damagePerTick:5,nextDamageAtTick:10}];
  // Execute only strikes someone nearly dead.

@@ -8,6 +8,20 @@ describe('combat timer projection', () => {
     expect(rows[0].id).toBe('potion');expect(rows[0].remainingSeconds).toBe(3.5);expect(rows[0].fraction).toBe(.35);
     expect(projectCombatTimers(base(),start+4500)).toEqual([]);
   });
+  it('Time Rune: what is left of each recharge it cut, whoever cast it, and nothing of one that is over', () => {
+    const input={...base(),snapshot:{cooldowns:{'skill:a':61,'skill:b':11},cooldownDurations:{'skill:a':80,'skill:b':80}},events:[
+      {tick:10,actorId:'friend',targetIds:['hero'],action:'use_skill',payload:{skillId:'time_rune',cooldownsCut:{'skill:a':30,'skill:b':0}}},
+      {tick:12,actorId:'friend',targetIds:['other'],action:'use_skill',payload:{skillId:'time_rune',cooldownsCut:{'skill:a':1}}},
+    ] as any[]};
+    const left=(tick:number)=>projectCombatTimers(input,start+tick*500).map(row=>[row.key,row.remainingSeconds]);
+    expect(left(9)).toEqual([['skill:a',25.5],['skill:b',0.5]]);
+    expect(left(10)).toEqual([['skill:a',15]]);
+    expect(left(14)).toEqual([['skill:a',13]]);
+  });
+  it('an infused weapon carries its element', () => {
+    const input={...base(),snapshot:{statusEffects:[{type:'infused',element:'water',expiresAtTick:60}]}};
+    expect(projectCombatTimers(input,start).map(row=>[row.id,row.element])).toEqual([['infused','water']]);
+  });
   it('accounts for the executor decrement at tick zero only for opening cooldowns', () => {
     const input={...base(),snapshot:{cooldowns:{'item:potion':1}}};
     expect(projectCombatTimers(input,start)).toEqual([]);

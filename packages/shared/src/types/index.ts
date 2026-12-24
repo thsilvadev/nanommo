@@ -171,6 +171,12 @@ export interface StatusEffectDefinition {
   immuneToDamage?: boolean;
   /** No skill has any effect on its owner, from foe or friend. Basic attacks, and what already ran on it, still do. */
   skillImmune?: boolean;
+  /** Magic damage does nothing to its owner, basic attacks and what is given back included. */
+  immuneToMagic?: boolean;
+  /** No status with the polarity `debuff` lands on its owner. */
+  blocksDebuffs?: boolean;
+  /** The `element` this status carries is that of its owner's weapon: basic attacks strike with it, in place of any other. */
+  infusesWeapon?: boolean;
   /** Its owner's HP does not go below 1. */
   undying?: boolean;
   /** Nobody else can move its owner. */

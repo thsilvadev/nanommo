@@ -1,4 +1,4 @@
-import { conditionScopeOf, legacyItemTarget, lineTargetSide } from '@nanommo/shared';
+import { conditionScopeOf, legacyItemTarget, lineTargetSide, skillTargetOf } from '@nanommo/shared';
 import type { GambitLine } from '../../../../core/game.models';
 
 export type GambitCardGroup = 'attack' | 'cast';
@@ -21,7 +21,7 @@ export interface GambitCard {
 
 export interface GambitCardContext {
   conditions: Array<{ id: string; scope: string }>;
-  skills?: Array<{ id: string; target?: string }>;
+  skills?: Array<{ id: string; target?: string; targets?: readonly string[] }>;
   iconOf: (action: GambitLine['action']) => string | null;
   warning: (line: GambitLine) => string;
 }
@@ -34,7 +34,7 @@ export function gambitToneOfScope(scope: string | undefined): GambitCardTone {
  * The side that colours a line, in the arena and in the editor: its first Ally or Foe condition, else its own; a line
  * that looks at both an ally and a foe takes the side its action lands on.
  */
-export function gambitLineScope(line: GambitLine, conditions: Array<{ id: string; scope: string }>, skills: Array<{ id: string; target?: string }> = []): string | undefined {
+export function gambitLineScope(line: GambitLine, conditions: Array<{ id: string; scope: string }>, skills: Array<{ id: string; target?: string; targets?: readonly string[] }> = []): string | undefined {
   const rows: any[] = line.conditions ?? [];
   const scopes = rows.map(row => conditions.find(c => c.id === row.id)?.scope);
   const first = scopes.find(scope => scope === 'Ally' || scope === 'Foe') ?? scopes[0];
@@ -44,12 +44,12 @@ export function gambitLineScope(line: GambitLine, conditions: Array<{ id: string
   const skillId = params.skillId ?? action?.skillId;
   const side = lineTargetSide(action?.id ?? action?.type, rows, {
     itemTarget: params.target ?? action?.target ?? legacyItemTarget(rows.map(row => String(row.id)), undefined),
-    skillTarget: skills.find(skill => skill.id === skillId)?.target,
+    skillTarget: skillTargetOf(skills.find(skill => skill.id === skillId), params.target, rows),
   }) ?? conditionScopeOf(rows.find(row => conditionScopeOf(row.id) !== 'self')?.id);
   return side === 'self' ? 'Self' : side === 'ally' ? 'Ally' : 'Foe';
 }
 
-export function gambitToneOf(line: GambitLine, conditions: Array<{ id: string; scope: string }>, skills?: Array<{ id: string; target?: string }>): GambitCardTone {
+export function gambitToneOf(line: GambitLine, conditions: Array<{ id: string; scope: string }>, skills?: Array<{ id: string; target?: string; targets?: readonly string[] }>): GambitCardTone {
   return gambitToneOfScope(gambitLineScope(line, conditions, skills));
 }
 

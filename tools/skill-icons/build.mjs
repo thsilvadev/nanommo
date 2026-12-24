@@ -496,6 +496,39 @@ const ICONS = {
     + `<path d="M34 46Q46 26 70 24" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/>`
     + spark(98, 30, 9) + spark(36, 98, 7)
     + rim,
+  /** Rune: Null Rune. A pale rune stone with everything around it struck out. White on black violet. */
+  null_rune: () => bg('#6a5a94', '#1d1433', '#020106')
+    + glow('#ffffff', 64, 64, 58, 0.5)
+    + `<path d="M64 14L102 38L96 98L64 116L32 98L26 38Z" fill="${lg(['#ffffff', '#d3d6ea', '#7d82a6'])}" ${O}/>`
+    + `<path d="M64 34V96M64 50L84 38M64 50L44 38M64 80L82 92M64 80L46 92" stroke="#1d1433" stroke-width="8" stroke-linecap="round" fill="none"/>`
+    + `<path d="M14 114L114 14" stroke="${INK}" stroke-width="20" stroke-linecap="round"/><path d="M14 114L114 14" stroke="#ff5a7a" stroke-width="11" stroke-linecap="round"/>`
+    + rim,
+  /** Rune: Mana Burn. A blue drop on fire. Orange over deep blue. */
+  mana_burn: () => bg('#5ab0ff', '#123a9e', '#020a26', 0.5, 0.8)
+    + flame(['#fff27a', '#ff7a1e', '#c4200c'], ['#fff6c8', '#ffb23a'])
+    + `<path d="M64 46C80 68 88 80 86 93C84 108 74 116 64 116C54 116 44 108 42 93C40 80 48 68 64 46Z" fill="${lg(['#dff4ff', '#3a98ff', '#0c2f9e'], 0.3, 0, 0.7, 1)}" ${O}/>`
+    + `<path d="M54 92Q54 80 62 70" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>`
+    + rim,
+  /** Rune: Elemental Infusion. A sword inside the four elements. */
+  elemental_infusion: () => `<path d="M0 0H64V64H0Z" fill="${lg(['#ffd23a', '#e8330f'])}"/><path d="M64 0H128V64H64Z" fill="${lg(['#0f5bd0', '#7fe0ff'], 1, 0, 0, 1)}"/><path d="M0 64H64V128H0Z" fill="${lg(['#c08a3a', '#4a2a0c'], 1, 0, 0, 1)}"/><path d="M64 64H128V128H64Z" fill="${lg(['#d6ffe6', '#1f9a6a'])}"/>`
+    + `<path d="M22 14C30 24 38 30 34 42C30 50 16 50 13 41C11 33 20 30 22 14Z" fill="#fff27a" ${O_THIN}/><path d="M104 12C112 24 118 30 115 40C112 49 96 49 93 40C90 30 98 24 104 12Z" fill="#e6f8ff" ${O_THIN}/>`
+    + `<path d="M10 112L20 88L36 92L42 112Z" fill="#e2b468" ${O_THIN}/><path d="M86 92H108Q118 88 112 80M84 104H116" stroke="${INK}" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M86 92H108Q118 88 112 80M84 104H116" stroke="#ffffff" stroke-width="6" fill="none" stroke-linecap="round"/>`
+    + glow('#ffffff', 64, 60, 44, 0.8)
+    + sword({ blade: ['#ffffff', '#f3f0ff', '#8d86b8'] })
+    + rim,
+  /** Rune: Overload. A cracked core throwing lightning. Yellow on hot magenta. */
+  overload: () => bg('#ffd0f4', '#d4147a', '#2b0018')
+    + rays(64, 64, 12, 40, 62, '#fff27a', 6, 0.9)
+    + `<circle cx="64" cy="64" r="36" fill="${rg(['#ffffff', '#ffe23d', '#f07a10'], 0.45, 0.4)}" ${O}/>`
+    + `<path d="M74 22L44 68H62L50 108L88 56H68Z" fill="#ffffff" ${O}/>`
+    + rim,
+  /** Rune: Time Rune. An hourglass and the arrow that turns it back. Teal on night blue. */
+  time_rune: () => bg('#bdfff2', '#0f8f96', '#021c2a')
+    + `<path d="M104 88A46 46 0 1 1 106 44" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/><path d="M104 88A46 46 0 1 1 106 44" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/><path d="M112 20L114 56L84 44Z" fill="#ffffff" ${O_THIN}/>`
+    + `<path d="M42 30H86V38C86 52 72 58 70 64C72 70 86 76 86 90V98H42V90C42 76 56 70 58 64C56 58 42 52 42 38Z" fill="${lg(['#ffffff', '#c6f4ff', '#6fb7cf'])}" ${O}/>`
+    + `<path d="M50 44H78C74 54 66 56 64 62C62 56 54 54 50 44Z M48 92C50 80 62 80 64 74C66 80 78 80 80 92Z" fill="#ffc21a"/>`
+    + `<path d="M36 26H92M36 102H92" stroke="${INK}" stroke-width="16" stroke-linecap="round"/><path d="M36 26H92M36 102H92" stroke="#ffc85a" stroke-width="9" stroke-linecap="round"/>`
+    + rim,
 
   /** Legacy (no longer learnable): a stoppered vial of essence, muted amber. */
   stored_essence: () => bg('#e8c98a', '#8a6a3a', '#1e1408')

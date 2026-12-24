@@ -12,6 +12,8 @@ export interface CombatTimer {
   caster?: string;
   /** Necromastering: the monster this soul was of. Servant: the monster it is. */
   monsterId?: string;
+  /** Elemental Infusion: the element on the weapon. */
+  element?: string;
 }
 export interface CombatTimerDefinitions { items?: Record<string, any>; skills?: Record<string, any> }
 export interface CombatTimerInput {
@@ -35,7 +37,7 @@ function statusTimers(statuses: any[], remaining: (status: any) => number): Comb
     // Each soul is its own row: it says whose it was, and only one of them may go.
     if (id === SOUL_STATUS) { const key = `status:${id}:${rows.size}`; rows.set(key, {key,kind:'status',id,remainingSeconds:seconds,fraction:0,monsterId:String(status.monsterId ?? '')}); continue; }
     const old = rows.get(id);
-    rows.set(id, {key:`status:${id}`,kind:'status',id,remainingSeconds:Math.max(old?.remainingSeconds ?? 0, seconds),fraction:0,stacks:(old?.stacks ?? 0)+Math.max(1,Number(status.stacks ?? 1)),...(id === SERVANT_STATUS ? {monsterId:String(status.monsterId ?? '')} : {})});
+    rows.set(id, {key:`status:${id}`,kind:'status',id,remainingSeconds:Math.max(old?.remainingSeconds ?? 0, seconds),fraction:0,stacks:(old?.stacks ?? 0)+Math.max(1,Number(status.stacks ?? 1)),...(id === SERVANT_STATUS ? {monsterId:String(status.monsterId ?? '')} : {}),...(typeof status.element === 'string' ? {element:status.element} : {})});
   }
   return [...rows.values()];
 }
@@ -73,6 +75,11 @@ export function projectCombatTimers(input: CombatTimerInput, now: number): Comba
     for (const caster of casters) {
       const state = event.actorStates?.[caster.id];
       if (state) { caster.hp = Number(state.hp ?? caster.hp); caster.statusEffects = state.statusEffects ?? caster.statusEffects; }
+    }
+    // Time Rune: what is left of each recharge it cut, whoever cast it.
+    if (event.payload?.cooldownsCut && event.targetIds?.[0] === input.actorId) for (const [key, left] of Object.entries(event.payload.cooldownsCut)) {
+      const timer = deadlines.get(key);
+      if (timer) deadlines.set(key,{...timer,end:start+(Number(event.tick)+Number(left))*tickMs});
     }
     if ((event.actorId ?? event.actor) !== input.actorId || !['use_skill','use_item','status_expire','status_apply','move'].includes(event.action)) continue;
     const payload = event.payload ?? event;

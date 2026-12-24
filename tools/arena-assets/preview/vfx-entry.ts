@@ -59,7 +59,7 @@ function skillBench(id: string, landed = true): Bench {
   const foe = actor('foe', 'b', 5, far || id === 'blinkstrike' ? 6 : 5, mine ? {} : { monsterId: ownerOf(id) });
   if (id === 'fearless_focus') h.passives = [id];
   const [me, other] = mine ? ['hero', 'foe'] : ['foe', 'hero'];
-  const selfTarget = ['blood_rage', 'shadow_step', 'venom_blade', 'saviors_martyr', 'madness', 'necromancer', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
+  const selfTarget = ['blood_rage', 'shadow_step', 'venom_blade', 'saviors_martyr', 'madness', 'necromancer', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'time_rune', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
   const target = selfTarget ? me : other;
   const extra = recipe.area ? (['fire_blast', 'arrow_rain'].includes(id) ? [actor('near', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 8, { monsterId: 'mon_slime' })] : [actor('ally', 'a', 4, 4, { look: LOOKS['staff'] })]) : id === 'heavy_swing' ? [actor('near', 'b', 6, 4, { monsterId: 'mon_slime' })] : [];
   const actors = [h, foe, ...extra];
@@ -258,6 +258,30 @@ function shieldThrowBench(): Bench {
     { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'shield_throw', damage: 58, hit: true } },
   ], [{ tick: HIT, actor: 'foe', effects: [{ type: 'stun', expiresAtTick: HIT + 1 }] }, { tick: HIT + 1, actor: 'foe', effects: [] }]), from: HIT * TICK - 600, to: HIT * TICK + 700 };
 }
+/** Null Rune on an ally: a Burn goes out, and a Fire Ball does nothing. */
+function nullRuneBench(): Bench {
+  const actors = [hero('sword', 2), actor('ally', 'a', 5, 4, { look: LOOKS['staff'] }), actor('foe', 'b', 5, 7, { kind: 'character', look: LOOKS['staff'], monsterId: null })];
+  return { battle: make('null_rune', actors, [
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['ally'], payload: { type: 'action', skillId: 'null_rune', damage: 0, hit: true } },
+    { tick: HIT + 1, actorId: 'foe', action: 'cast_start', targetIds: ['ally'], payload: { type: 'cast', skillId: 'fire_ball', resolvesAtTick: HIT + 3 } }, { tick: HIT + 3, actorId: 'foe', action: 'use_skill', targetIds: ['ally'], payload: { type: 'action', skillId: 'fire_ball', damage: 0, hit: true, immune: true } },
+  ], [{ tick: 1, actor: 'ally', effects: [{ type: 'burn', expiresAtTick: 40 }] }, { tick: HIT, actor: 'ally', effects: [{ type: 'null_rune', expiresAtTick: HIT + 16 }] }]), from: HIT * TICK - 200, to: (HIT + 3) * TICK + 700 };
+}
+/** Elemental Infusion: the four elements one after the other, each with a blow. */
+function infusionBench(): Bench {
+  const actors = [hero('sword', 4), actor('foe', 'b', 5, 5)];
+  const at = (i: number) => HIT + i * 3;
+  return { battle: make('elemental_infusion', actors, ['fire', 'water', 'earth', 'wind'].flatMap((_, i): Ev[] => [
+    { tick: at(i), actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'elemental_infusion', damage: 0, hit: true } }, { tick: at(i) + 2, actorId: 'hero', action: 'attack', targetIds: ['foe'], payload: { type: 'action', damage: 20, hit: true } },
+  ]), ['fire', 'water', 'earth', 'wind'].map((element, i) => ({ tick: at(i), actor: 'hero', effects: [{ type: 'infused', element, expiresAtTick: 200 }] }))), from: HIT * TICK - 100, to: at(4) * TICK };
+}
+/** Overload, the Fire Ball it was for, and the heat after it. */
+function overloadBench(): Bench {
+  const actors = [actor('hero', 'a', 5, 3, { look: LOOKS['staff'] }), actor('foe', 'b', 5, 7)];
+  return { battle: make('overload', actors, [
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'overload', damage: 0, hit: true } },
+    { tick: HIT + 1, actorId: 'hero', action: 'cast_start', targetIds: ['foe'], payload: { type: 'cast', skillId: 'fire_ball', resolvesAtTick: HIT + 4 } }, { tick: HIT + 4, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'fire_ball', damage: 90, hit: true } },
+  ], [{ tick: HIT, actor: 'hero', effects: [{ type: 'overload', expiresAtTick: HIT + 20 }] }, { tick: HIT + 4, actor: 'hero', effects: [{ type: 'overheated', expiresAtTick: HIT + 12 }] }]), from: HIT * TICK - 100, to: (HIT + 8) * TICK };
+}
 /** Rally: a foe falls, and the party goes faster. */
 function rallyBench(): Bench {
   const actors = [hero('sword', 4), actor('ally', 'a', 6, 3, { look: LOOKS['staff'] }), actor('friend', 'a', 3, 3, { look: LOOKS['rod'] }), actor('foe', 'b', 5, 5)], mine = ['hero', 'ally', 'friend'];
@@ -349,7 +373,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
-Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:riposte': riposteBench, 'skill:execute:wasted': wastedBench, 'skill:rally': rallyBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true), 'skill:whirlwind': whirlwindBench, 'skill:whirlwind:cut': () => whirlwindBench(true), 'skill:earthbreaker': earthbreakerBench, 'skill:last_stand': lastStandBench, 'skill:reaper': reaperBench, 'skill:provoke': provokeBench, 'skill:guardian_link': guardianLinkBench, 'skill:bulwark': bulwarkBench, 'skill:shield_charge': chargeBench, 'skill:shield_throw': shieldThrowBench });
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:riposte': riposteBench, 'skill:execute:wasted': wastedBench, 'skill:rally': rallyBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true), 'skill:whirlwind': whirlwindBench, 'skill:whirlwind:cut': () => whirlwindBench(true), 'skill:earthbreaker': earthbreakerBench, 'skill:last_stand': lastStandBench, 'skill:reaper': reaperBench, 'skill:provoke': provokeBench, 'skill:guardian_link': guardianLinkBench, 'skill:bulwark': bulwarkBench, 'skill:shield_charge': chargeBench, 'skill:shield_throw': shieldThrowBench, 'skill:null_rune': nullRuneBench, 'skill:elemental_infusion': infusionBench, 'skill:overload': overloadBench });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);

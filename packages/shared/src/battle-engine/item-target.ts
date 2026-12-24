@@ -71,8 +71,18 @@ export const lineScopeOf = (conditions: ReadonlyArray<{ id?: string } | null | u
 export const isSelectorCondition = (conditionId: string | null | undefined): boolean => /_(lowest|highest|nearest|furthest)/.test(String(conditionId ?? ''));
 
 /**
+ * Who a skill is for in this line. One with `targets` (Null Rune, Time Rune) asks: `params.target` answers, 'ally' being someone else.
+ * A line without an answer goes to the side of its conditions, or to the first of `targets`.
+ */
+export function skillTargetOf(skill: { target?: string; targets?: readonly string[] } | null | undefined, asked: unknown, conditions: ReadonlyArray<{ id?: string } | null | undefined>): string | undefined {
+  if (!skill?.targets?.length) return skill?.target;
+  const answer = skill.targets.includes(String(asked)) ? String(asked) : lineScopeOf(conditions);
+  return skill.targets.includes(answer) ? answer : skill.targets[0];
+}
+
+/**
  * The side a line's action lands on, or undefined while that is not known (no skill chosen yet).
- * `itemTarget` is the use_item target; `skillTarget` the catalogue target of the use_skill skill.
+ * `itemTarget` is the use_item target; `skillTarget` who the use_skill skill is for (`skillTargetOf`).
  */
 export function lineTargetSide(actionId: string | undefined, conditions: ReadonlyArray<{ id?: string } | null | undefined>,
   { itemTarget, skillTarget }: { itemTarget?: string; skillTarget?: string }): GambitItemTarget | undefined {

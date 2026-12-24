@@ -1,6 +1,7 @@
 import type { GambitLine } from '../../../../core/game.models';
 import { gambitToneOfScope } from './gambit-card-model';
-import { isSelectorCondition } from '@nanommo/shared';
+import { isSelectorCondition, skillTargetOf } from '@nanommo/shared';
+import { ELEMENT_NAMES } from '../../../../core/catalog.service';
 
 export interface SentencePart { text: string; tone: 'plain' | 'ally' | 'foe' | 'value' }
 
@@ -113,8 +114,12 @@ export function gambitLineSentence(line: GambitLine, ctx: GambitSentenceContext)
   if (kind === 'use_skill') {
     const id = params.skillId ?? action.skillId;
     const rank = params.skillRank ?? action.skillRank;
-    const name = id != null && ctx.skillName ? ctx.skillName(String(id)) : ctx.skills.find(s => s.id === id)?.name ?? String(id ?? '');
-    fill(t(rank !== undefined ? 'use {name} rank {rank}' : 'use {name}'), { name, rank: String(rank) });
+    const skill = ctx.skills.find(s => s.id === id);
+    const name = id != null && ctx.skillName ? ctx.skillName(String(id)) : skill?.name ?? String(id ?? '');
+    // A rank that is an element (Elemental Infusion), and a skill the line aims by itself (Time Rune).
+    const element = ELEMENT_NAMES[skill?.effect?.elementByRank?.[Number(rank) - 1]];
+    const on = skill?.targets ? ({ self: ' on yourself', ally: ' on an ally', foe: ' on a foe' } as Record<string, string>)[skillTargetOf(skill, params.target, conditions)!] : '';
+    fill(t((element ? 'use {name}: {element}' : rank !== undefined ? 'use {name} rank {rank}' : 'use {name}') + on), { name, rank: String(rank), element: element ? t(element) : '' });
   } else if (kind === 'use_item') {
     const id = params.itemId ?? action.itemId;
     fill(t('use {name}'), { name: id != null && ctx.itemName ? ctx.itemName(String(id)) : ctx.items.find(i => i.id === id)?.name ?? String(id ?? '') });

@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { essenceSkillDefinition, normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, koSkillError, lineTargetSide, skillFitsScopes, type GambitItemTarget } from '@nanommo/shared';
+import { essenceSkillDefinition, normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, koSkillError, lineTargetSide, skillFitsScopes, skillTargetOf, type GambitItemTarget } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -252,15 +252,17 @@ export class GambitService {
       const params = GambitService.readParams(line.action);
       const skill = this.characterSkill(params.skillId);
       const itemTarget = params.target ?? legacyItemTarget(ids, this.dataService.getItemById(String(params.itemId))?.effect?.type);
-      const side = lineTargetSide(line.action?.id, conditions, { itemTarget, skillTarget: skill?.target });
+      const side = lineTargetSide(line.action?.id, conditions, { itemTarget, skillTarget: skillTargetOf(skill, params.target, conditions) });
       if (side && ids.some((id) => isSelectorCondition(id) && conditionScopeOf(id) !== side)) {
         errors.push({ path: `${path}.conditions`, message: 'A lowest, highest, nearest or furthest condition must be about who the action targets.' });
       }
     }
 
     if (line.action?.id === 'use_skill') {
-      const skillId = GambitService.readParams(line.action).skillId;
+      const { skillId, target: asked } = GambitService.readParams(line.action);
       const skill = this.characterSkill(skillId);
+      // Null Rune, Time Rune: the line says on whom, among those the skill takes.
+      if (skill?.targets && asked !== undefined && !skill.targets.includes(asked)) errors.push({ path: `${path}.action.target`, message: `use_skill target must be one of ${skill.targets.join(', ')}` });
       const scopes = [...new Set(ids.map(conditionScopeOf))];
       const target = skill?.target;
       // 'any' (Light of Heaven): the condition scope picks self, an ally or a foe.

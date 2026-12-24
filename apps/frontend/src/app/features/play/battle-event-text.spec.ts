@@ -10,6 +10,23 @@ describe('party heal text', () => {
   });
 });
 
+describe('Rune text', () => {
+  const say = (event: object, name: string, locale?: string) => battleEventText({ action: 'use_skill', payload: { type: 'action', hit: true, damage: 0, ...event } }, 'Ana', 'Bia', () => name, locale);
+  it('Elemental Infusion says the element, not a level', () => {
+    expect(say({ skillId: 'elemental_infusion', skillRank: 2, infusedElement: 'water' }, 'Elemental Infusion')).toBe('Ana uses Elemental Infusion: Water on Bia.');
+    expect(say({ skillId: 'elemental_infusion', skillRank: 4, infusedElement: 'wind' }, 'Elemental Infusion', 'pt-BR')).toContain('Elemental Infusion: Vento');
+  });
+  it('Mana Burn says the SP that went, with or without damage', () => {
+    const burn = { skillId: 'mana_burn', skillRank: 2, spBurned: 60, damage: 48 }, none = { ...burn, damage: 0, immune: true };
+    expect([say(burn, 'Mana Burn'), say(none, 'Mana Burn')]).toEqual(["Ana's Mana Burn lv 2 burns 60 SP of Bia for 48 damage.", "Ana's Mana Burn lv 2 burns 60 SP of Bia, but it does no damage at all."]);
+    expect([say(burn, 'Mana Burn', 'pt-BR'), say(none, 'Mana Burn', 'pt-BR')]).toEqual(['Mana Burn lv 2 de Ana queimou 60 de SP de Bia e causou 48 de dano.', 'Mana Burn lv 2 de Ana queimou 60 de SP de Bia, mas não causou dano nenhum.']);
+  });
+  it('Time Rune says whose cooldowns are shorter', () => {
+    const cut = { skillId: 'time_rune', skillRank: 1, cooldownsCut: { 'skill:heal': 4 } };
+    expect([say(cut, 'Time Rune'), say(cut, 'Time Rune', 'pt-BR')]).toEqual(["Ana's Time Rune lv 1 shortens the cooldowns of Bia.", 'Time Rune lv 1 de Ana encurtou as recargas de Bia.']);
+  });
+});
+
 describe('soul text', () => {
   it('tells whose soul was kept, in both languages', () => {
     const soul = { action: 'use_skill', payload: { type: 'action', skillId: 'necromastery', damage: 0, hit: true, reaction: true } };

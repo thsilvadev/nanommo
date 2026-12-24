@@ -1,7 +1,10 @@
+const INFUSION_NAMES: Record<string, readonly [en: string, pt: string]> = { fire: ['Fire', 'Fogo'], water: ['Water', 'Água'], earth: ['Earth', 'Terra'], wind: ['Wind', 'Vento'] };
 /** One readable vocabulary for live solo, shared and historical battle logs. */
 export function battleEventText(event: any, actor: string, target: string, name: (id: string, kind: string) => string, locale?: string, own = false): string {
   const e = { ...event, ...(event.payload ?? {}) };
-  const skill = (e.skillId ? name(String(e.skillId), 'skill') : 'a skill') + (e.skillRank !== undefined ? ` lv ${e.skillRank}` : '');
+  // The rank of Elemental Infusion is the element it puts on the weapon.
+  const infusion = INFUSION_NAMES[String(e.infusedElement)]?.[locale === 'pt-BR' ? 1 : 0];
+  const skill = (e.skillId ? name(String(e.skillId), 'skill') : 'a skill') + (infusion ? `: ${infusion}` : e.skillRank !== undefined ? ` lv ${e.skillRank}` : '');
   const statusId = e.statusId ?? e.status ?? e.statusApplied;
   const status = statusId ? name(String(statusId), 'status') : 'an effect';
   const pt = locale === 'pt-BR';
@@ -10,7 +13,12 @@ export function battleEventText(event: any, actor: string, target: string, name:
     const what = e.itemId ? name(String(e.itemId), 'item') || 'an item' : skill;
     return pt ? `${what} de ${actor} não teve efeito nenhum em ${target}.` : `${actor}'s ${what} has no effect on ${target}.`;
   }
-  // A blow on someone who takes no damage now (Frost Heart).
+  if (e.action === 'use_skill' && e.spBurned !== undefined) {
+    if (Number(e.damage) > 0) return pt ? `${skill} de ${actor} queimou ${e.spBurned} de SP de ${target} e causou ${e.damage} de dano.` : `${actor}'s ${skill} burns ${e.spBurned} SP of ${target} for ${e.damage} damage.`;
+    return pt ? `${skill} de ${actor} queimou ${e.spBurned} de SP de ${target}, mas não causou dano nenhum.` : `${actor}'s ${skill} burns ${e.spBurned} SP of ${target}, but it does no damage at all.`;
+  }
+  if (e.action === 'use_skill' && e.cooldownsCut) return pt ? `${skill} de ${actor} encurtou as recargas de ${target}.` : `${actor}'s ${skill} shortens the cooldowns of ${target}.`;
+  // A blow on someone who takes no damage now (Frost Heart), or none from magic (Null Rune).
   if (e.immune === true && ['attack', 'use_skill', 'splash'].includes(e.action)) {
     if (e.action === 'attack') return pt ? `${actor} acertou ${target}, mas não causou dano nenhum.` : `${actor} hits ${target}, but it does no damage at all.`;
     return pt ? `${actor} usou ${skill} em ${target}, mas não causou dano nenhum.` : `${actor}'s ${skill} hits ${target}, but it does no damage at all.`;

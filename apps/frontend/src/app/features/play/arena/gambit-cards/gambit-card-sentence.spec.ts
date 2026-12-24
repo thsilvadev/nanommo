@@ -24,6 +24,14 @@ describe('gambitLineSentence', () => {
     for (const part of [{ text: 'Foe', tone: 'foe' }, { text: '30%', tone: 'value' }, { text: 'Fire Bolt', tone: 'value' }, { text: '2', tone: 'value' }]) expect(parts).toContain(part as any);
     expect(gambitLineSentence(make({ id: 'self_hp', params: { comparator: 'gt', unit: 'value', value: 5 } }), en)).toContain({ text: 'Self', tone: 'ally' });
   });
+  it('names the element of Elemental Infusion and who Time Rune is for', () => {
+    const rune = [{ id: 'elemental_infusion', name: 'Elemental Infusion', effect: { elementByRank: ['fire', 'water', 'earth', 'wind'] } }, { id: 'time_rune', name: 'Time Rune', target: 'any', targets: ['self', 'ally', 'foe'] }];
+    const said = (params: object) => gambitLineSentence(make({ id: 'foe_hp', params: { comparator: 'lt', unit: 'percent', value: 30 } }, { id: 'use_skill', params }), { ...en, skills: rune }).map((p) => p.text).join('').split(', ')[1];
+    expect(said({ skillId: 'elemental_infusion', skillRank: 2 })).toBe('use Elemental Infusion: Water');
+    expect(said({ skillId: 'time_rune', skillRank: 2, target: 'self' })).toBe('use Time Rune rank 2 on yourself');
+    expect(said({ skillId: 'time_rune', target: 'ally' })).toBe('use Time Rune on an ally');
+    expect(said({ skillId: 'time_rune' })).withContext('a line without a target follows its condition').toBe('use Time Rune on a foe');
+  });
   it('says the range is exact, as the engine checks it', () => {
     expect(text(make({ id: 'foe_in_range', params: { value: '3' } }), en)).toBe('When Foe is at range 3, use Fire Bolt');
   });

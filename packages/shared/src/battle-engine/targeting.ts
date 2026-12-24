@@ -1,12 +1,13 @@
-import type { BattleActor, BattleActorState, BattleDefinitionsV2, CombatEffectDefinition, GroupGambitAction, GroupGambitLine } from '../types/group-battle';
+import type { BattleActor, BattleActorState, BattleDefinitionsV2, CombatEffectDefinition, CombatSkillDefinition, GroupGambitAction, GroupGambitLine } from '../types/group-battle';
 import type { CombatantSnapshot, GambitGaugeType } from './index';
 import { activeGambitLines } from './active-gambits';
 import { actionSkillDefinition } from './action-skill';
 import { GambitEvaluator } from './index';
-import { CAPTURE_SOUL, conditionScopeOf, isKoCondition, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
+import { CAPTURE_SOUL, conditionScopeOf, isKoCondition, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, skillTargetOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
 import { SUMMON_SERVANT, soulToRaise } from './servant';
 import { isImmune } from './ranks';
 import { isRooted } from '../world-activity';
+import { normalizeElement } from '../elements';
 import type { GridPosition } from '../types/group-battle';
 import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey, gridLine } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
@@ -26,14 +27,16 @@ export const isActionBlocked=(unit:BattleActorState,actionId:string,definitions:
 export const cannotAct=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.blocksActions==='all');
 /** It loses no HP now (status flag `immuneToDamage`). */
 export const isImmuneToDamage=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.immuneToDamage===true);
+/** A blow of this kind does nothing to it: no damage does, or only magic damage (status flag `immuneToMagic`). */
+export const takesNone=(unit:BattleActorState,damageType:string,definitions:BattleDefinitionsV2):boolean=>isImmuneToDamage(unit,definitions)||(['magic','magical'].includes(damageType)&&statusDefinitions(unit,definitions).some(def=>def?.immuneToMagic===true));
 /** No skill of anyone else has any effect on it now (status flag `skillImmune`): the simulator asks through `reaches`. */
 export const isSkillImmune=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.skillImmune===true);
 /** An ally no skill has any effect on: nobody of its side spends one on it. A foe tries all the same, and it lands for nothing. */
 export const isOutOfReach=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):boolean=>self.id!==target.id&&self.team===target.team&&isSkillImmune(target,definitions);
 /** Its HP does not go below 1 now (status flag `undying`). */
 export const isUndying=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.undying===true);
-/** This never happens to it: its rank does not suffer it, or a status keeps it out (`immuneTo`). A status id, 'push', 'pull' or an effect type. */
-export const withstands=(unit:BattleActorState,effect:string,definitions:BattleDefinitionsV2):boolean=>isImmune(unit,effect)||statusDefinitions(unit,definitions).some(def=>def?.immuneTo?.includes(effect)===true);
+/** This never happens to it: its rank does not suffer it, or a status keeps it out (`immuneTo`, `blocksDebuffs`). A status id, 'push', 'pull' or an effect type. */
+export const withstands=(unit:BattleActorState,effect:string,definitions:BattleDefinitionsV2):boolean=>isImmune(unit,effect)||statusDefinitions(unit,definitions).some(def=>def?.immuneTo?.includes(effect)===true||(def?.blocksDebuffs===true&&definitions.statuses?.[effect]?.polarity==='debuff'));
 /** The skill or item does one thing to its target (steal, keep a soul, give a status) and that one withstands it. A blow that also does it still hits. */
 export const doesNothingTo=(e:CombatEffectDefinition|undefined,target:BattleActorState,definitions:BattleDefinitionsV2):boolean=>{const lone=e?.type==='apply_status'?e.status:e?.type;return !!lone&&withstands(target,lone,definitions);};
 /** Whom its attacks and its skills for foes must aim at now (status flag `forcesTarget`). */
@@ -53,7 +56,7 @@ export const chargeRun=(self:BattleActorState,target:BattleActorState,states:Bat
 /** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). Nothing from someone no skill has any effect on. */
 export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>self.id!==target.id&&isSkillImmune(target,definitions)?[]:(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
 /** The numbers a skill writes on the status it gives, at this rank. */
-export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus','defPenalty','lowHpDamageBonus','defBonus','share'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
+export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus','defPenalty','lowHpDamageBonus','defBonus','share','bonus'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
 /** Every foe this close, hidden or not: whom a skill that reveals (`radius`) looks at. */
 export const foesWithin=(self:BattleActorState,states:BattleActorState[],radius:number):BattleActorState[]=>states.filter(s=>s.team!==self.team&&s.hp>0&&gridDistance(self.position,s.position)<=radius);
 /** Whoever a party skill reaches: everyone of its side still standing, servants aside. */
@@ -69,6 +72,28 @@ export const isOutdone=(self:BattleActorState,action:GroupGambitAction,target:Ba
 };
 /** A blow made only of the stacks it spends (`atkMultiplierPerStackByRank`), on someone with none: nothing to do. */
 export const hasNothingToSpend=(e:CombatEffectDefinition|undefined,target:BattleActorState):boolean=>!!e?.atkMultiplierPerStackByRank&&!(target.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.consumeStatus);
+/** The element a status put on its weapon (`infusesWeapon`). */
+export const infusedElement=(unit:BattleActorState,definitions:BattleDefinitionsV2):string|undefined=>(unit.statusEffects??[]).find((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.infusesWeapon===true)?.element;
+/** A recharge this long is how the monsters' skills say "once per fight". */
+const ONCE_PER_FIGHT_TICKS=1998;
+/** The skill recharges running on it that Time Rune can cut: not its own, nor of what is used once per fight, nor one that only starts when a status ends. */
+export const runningRecharges=(unit:BattleActorState):string[]=>Object.keys(unit.cooldowns??{}).filter(key=>{
+  if(!key.startsWith('skill:')||!(Number(unit.cooldowns![key])>0))return false;
+  const skill:CombatSkillDefinition|undefined=unit.skillDefs?.[key.slice('skill:'.length)];const e=skill?.effect;
+  return e?.type!=='time_rune'&&!skill?.oncePerBattle&&Number(skill?.cooldownTicks??0)<ONCE_PER_FIGHT_TICKS&&!(e?.cooldownFromEnd===true&&(unit.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.applyStatus));
+});
+/** Mana Burn on someone with no SP, Time Rune with nothing to cut, a status still there (`skipWhileOn`), an element the weapon already has: nothing to do. */
+export const changesNothing=(self:BattleActorState,action:GroupGambitAction,target:BattleActorState,definitions:BattleDefinitionsV2):boolean=>{
+  const e:CombatEffectDefinition|undefined=self.skillDefs?.[String(actionParams(action).skillId)]?.effect;if(!e)return false;
+  if(e.type==='mana_burn')return !(target.sp>0);
+  if(e.type==='time_rune')return !runningRecharges(target).length;
+  if(e.elementByRank){
+    const element=e.elementByRank[Math.min(Number(actionSkillDefinition(self,action)?.masteryRank??1),e.elementByRank.length)-1];const infused=infusedElement(target,definitions);
+    const hands=infused!==undefined?[infused]:target.basicAttackElements?.length?target.basicAttackElements.map(hand=>hand.element):[target.basicAttackElement];
+    return hands.every(hand=>normalizeElement(hand)===element);
+  }
+  return e.skipWhileOn===true&&(target.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.applyStatus);
+};
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
 export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
 /** `foe_casting`: preparing a skill or an escape, or holding a skill, right now. */
@@ -109,7 +134,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     // use_item: an explicit target (self/ally/foe) follows the shared rules; lines saved before it keep the legacy choice.
     const explicitItemTarget=action.id==='use_item'&&GAMBIT_ITEM_TARGETS.includes(params.target as GambitItemTarget)?params.target as GambitItemTarget:null;
     if(action.id==='use_item'&&params.target!==undefined&&(!explicitItemTarget||itemTargetErrorFor(explicitItemTarget,conditions,item)))continue;
-    const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?lineScopeOf(conditions):skill?.target==='party'?'self':skill?.target??(hasAllyCondition?'ally':'self');
+    const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.targets?skillTargetOf(skill,params.target,conditions):skill?.target==='any'?lineScopeOf(conditions):skill?.target==='party'?'self':skill?.target??(hasAllyCondition?'ally':'self');
     const revive=item?.effect?.type==='revive_ally'||item?.effect?.type==='revive_half'||item?.effect?.type==='revive_full_cleanse';
     const skillType=action.id==='use_skill'?skill?.effect?.type:undefined;
     if((skillType===CAPTURE_SOUL)!==(gauge==='soul')||(gauge==='soul'&&!conditions.some((c:any)=>isKoCondition(c,'foe'))))continue;
@@ -119,10 +144,10 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     if(forced&&actionScope==='foe')candidates=candidates.filter(s=>s===forced);
     // Dispel: only someone with something to take off. With none the line is skipped.
     if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
-    if(action.id==='use_skill')candidates=candidates.filter(s=>!hasNothingToSpend(skill?.effect,s)&&!isOutOfReach(self,s,definitions));
+    if(action.id==='use_skill')candidates=candidates.filter(s=>!hasNothingToSpend(skill?.effect,s)&&!isOutOfReach(self,s,definitions)&&!changesNothing(self,action,s,definitions));
     // Stealing, a soul or a status and nothing else, on someone who withstands it: skipped too.
     candidates=candidates.filter(s=>!doesNothingTo((action.id==='use_item'?item:skill)?.effect,s,definitions));
-    if(action.id==='use_skill'&&skill?.effect?.othersOnly)candidates=candidates.filter(s=>s.id!==self.id);
+    if(action.id==='use_skill'&&(skill?.effect?.othersOnly||(skill?.targets&&actionScope==='ally')))candidates=candidates.filter(s=>s.id!==self.id);
     // A foe-only item never lands on its own side, a line saved without a target included.
     if(action.id==='use_item'&&item?.effect?.foeOnly&&actionScope!=='foe')continue;
     // Steal: only a monster with something to take, once, and weak enough when the skill asks. With none the line is skipped.

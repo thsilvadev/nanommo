@@ -144,6 +144,8 @@ export interface StatusVfx {
   /** Who yields when more than two looping auras are on one body: control stays first, buffs go first. `free`: never counts. */
   group: 'control' | 'dot' | 'buff' | 'free';
   aura?: readonly VfxPiece[];
+  /** The aura takes the colour of the element the status carries (Elemental Infusion). */
+  inElement?: true;
   /** When it deals its periodic damage. */
   tick?: readonly VfxPiece[];
   /** When it ends on its own or is used up. */
@@ -440,6 +442,32 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     color: 'sp', cast: [{ kind: 'gather', tile: 'rune', size: 0.7 }, { kind: 'orbit', tile: 'rune', n: 3, size: 0.35 }],
     impact: [{ kind: 'shell', grow: true, ms: 600 }, { kind: 'ring', from: 0.4, to: 1.5, flat: true, at: 'feet', ms: 450 }, { kind: 'rise', tile: 'rune', n: 5, size: 0.3, ms: 600 }],
   },
+  // Null Rune: the rune drawn under the feet closes on the body, and whatever was on it is wiped away.
+  null_rune: {
+    color: 'moon', noTravel: 'the rune is drawn on whoever it is for', cast: [{ kind: 'gather', tile: 'rune', size: 0.8 }],
+    impact: [{ kind: 'flash', size: 2, ms: 220 }, { kind: 'sprite', tile: 'rune', size: 1.7, at: 'body', ms: 420 }, { kind: 'ring', from: 2.4, to: 0.5, flat: true, at: 'feet', ms: 420 }, { kind: 'ring', from: 1.8, to: 0.4, ms: 380 }, { kind: 'burst', tile: 'puff', n: 7, size: 0.45, spread: 1.4, rise: 0.4, ms: 500, color: 'shadow' }],
+  },
+  // Mana Burn: a spark that sets the target's own SP alight, blue going up in smoke.
+  mana_burn: {
+    color: 'sp', cast: [{ kind: 'gather', tile: 'flame', size: 0.9 }, { kind: 'orbit', tile: 'rune', n: 2, size: 0.32 }],
+    travel: { tile: 'rune', size: 0.9, path: 'straight', trail: 'flame', spin: true },
+    impact: [{ kind: 'flash', size: 1.8, ms: 200 }, { kind: 'rise', tile: 'flame', n: 11, size: 0.55, ms: 750 }, { kind: 'burst', tile: 'bubble', n: 9, size: 0.3, spread: 1.2, rise: 0.6, ms: 500 }, { kind: 'burst', tile: 'puff', n: 5, size: 0.5, spread: 0.6, rise: 1.2, ms: 700, color: 'shadow' }],
+  },
+  // Elemental Infusion: light runs into the weapon; its colour stays there (status `infused`).
+  elemental_infusion: {
+    color: 'moon',
+    impact: [{ kind: 'sprite', tile: 'star', size: 1.1, at: 'hand', ms: 380, spin: true }, { kind: 'flash', size: 1.3, at: 'hand', ms: 240 }, { kind: 'ring', from: 1.3, to: 0.2, at: 'hand', ms: 340 }, { kind: 'burst', tile: 'spark', n: 9, size: 0.3, spread: 0.9, at: 'hand', ms: 420 }],
+  },
+  // Overload: more power than the body should hold.
+  overload: {
+    color: 'crit',
+    impact: [{ kind: 'flash', size: 2, ms: 200 }, { kind: 'ring', from: 0.3, to: 1.8, ms: 340 }, { kind: 'spiral', tile: 'spark', n: 14, size: 0.36, color2: 'sp', ms: 600 }, { kind: 'burst', tile: 'rune', n: 6, size: 0.36, spread: 1.1, rise: 0.5, ms: 480 }],
+  },
+  // Time Rune: hands of light turning back around the body.
+  time_rune: {
+    color: 'holy', noTravel: 'the rune opens on whoever it is for', cast: [{ kind: 'gather', tile: 'rune', size: 0.8 }],
+    impact: [{ kind: 'sprite', tile: 'rune', size: 1.5, at: 'body', ms: 650, spin: true }, { kind: 'ring', from: 1.9, to: 1.5, ms: 650 }, { kind: 'ring', from: 1.9, to: 0.4, flat: true, repeat: 2, at: 'feet', ms: 650 }, { kind: 'orbit', tile: 'spark', n: 6, size: 0.4, ms: 650 }],
+  },
   stored_essence: { color: 'sp', none: 'legacy skill, no longer obtainable' },
 
   // Monsters
@@ -589,6 +617,12 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   // Free: whoever tries to stun it or move it has to see why it stays.
   bulwark: { color: 'earth', group: 'free', aura: [{ kind: 'ground', tile: 'rock', n: 7, size: 0.5 }, { kind: 'shell', alpha: 0.16 }], end: [{ kind: 'burst', tile: 'rock', n: 7, size: 0.34, spread: 0.9, at: 'feet', ms: 450 }] },
   magic_barrier: { color: 'sp', group: 'buff', aura: [{ kind: 'shell', alpha: 0.3 }], end: [{ kind: 'burst', tile: 'bubble', n: 10, size: 0.3, spread: 1.2, ms: 400 }, { kind: 'ring', from: 1.1, to: 1.9, ms: 300 }] },
+  // Free: whoever throws magic at it has to see why nothing happens.
+  null_rune: { color: 'moon', group: 'free', aura: [{ kind: 'shell', alpha: 0.2 }, { kind: 'orbit', tile: 'rune', n: 4, size: 0.46 }], end: [{ kind: 'burst', tile: 'rune', n: 7, size: 0.32, spread: 1, ms: 420 }] },
+  // On the weapon, in the colour of its element.
+  infused: { color: 'moon', group: 'free', inElement: true, aura: [{ kind: 'sprite', tile: 'glow', size: 0.8, at: 'hand' }, { kind: 'drip', tile: 'spark', n: 2, size: 0.24, at: 'hand' }] },
+  overload: { color: 'crit', group: 'buff', aura: [{ kind: 'streaks', tile: 'bolt', n: 3, size: 0.55 }, { kind: 'rise', tile: 'spark', n: 6, size: 0.32 }] },
+  overheated: { color: 'smoke', group: 'free', aura: [{ kind: 'rise', tile: 'puff', n: 5, size: 0.42, at: 'head' }, { kind: 'rise', tile: 'ember', n: 4, size: 0.26, color: 'fire' }] },
   rage: { color: 'rage', group: 'free', body: 'pulse', aura: [{ kind: 'rise', tile: 'puff', n: 3, size: 0.34, at: 'head' }] },
   riposte: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'dagger', n: 2, size: 0.5 }, { kind: 'sprite', tile: 'spark', size: 0.5, at: 'hand', spin: true }] },
   rally: { color: 'holy', group: 'buff', aura: [{ kind: 'streaks', tile: 'slash', n: 3, size: 0.6 }, { kind: 'rise', tile: 'spark', n: 3, size: 0.22 }] },

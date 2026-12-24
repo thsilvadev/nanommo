@@ -12,7 +12,7 @@ import { combineMovePenalties, easedMultiplier } from '@nanommo/shared';
 
 export type ArenaStatusVisual = 'stun' | 'freeze' | 'sleep';
 /** A status on an actor right now. */
-export interface ArenaEffect { id: string; stacks: number; sinceMs: number; expiresAtMs: number | null }
+export interface ArenaEffect { id: string; stacks: number; sinceMs: number; expiresAtMs: number | null; /** Elemental Infusion: what is on the weapon. */ element?: string }
 export interface ArenaActorPose {
   id: string;
   /** Fractional grid coordinates (between cells while moving; column < 0 when fleeing off-screen). */
@@ -88,7 +88,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
 }
 
 /** The statuses on a body after an event: stacks counted, `sinceMs` kept while a status stays on, the last stack's end. */
-function effectsOf(raw: Array<{ id?: string; type?: string; expiresAtTick?: number }>, before: ArenaEffect[], t: number, timeOf: (tick: number) => number): ArenaEffect[] {
+function effectsOf(raw: Array<{ id?: string; type?: string; expiresAtTick?: number; element?: string }>, before: ArenaEffect[], t: number, timeOf: (tick: number) => number): ArenaEffect[] {
   if (!raw.length) return before.length ? [] : before;
   const out = new Map<string, ArenaEffect>();
   for (const s of raw) {
@@ -97,7 +97,7 @@ function effectsOf(raw: Array<{ id?: string; type?: string; expiresAtTick?: numb
     const same = out.get(id);
     if (same) { same.stacks++; same.expiresAtMs = same.expiresAtMs === null || ends === null ? null : Math.max(same.expiresAtMs, ends); continue; }
     const old = before.find((x) => x.id === id && (x.expiresAtMs === null || t <= x.expiresAtMs));
-    out.set(id, { id, stacks: 1, sinceMs: old?.sinceMs ?? t, expiresAtMs: ends });
+    out.set(id, { id, stacks: 1, sinceMs: old?.sinceMs ?? t, expiresAtMs: ends, ...(s.element !== undefined ? { element: s.element } : {}) });
   }
   return [...out.values()];
 }

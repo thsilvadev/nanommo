@@ -76,6 +76,10 @@
                                     </select><input *ngSwitchDefault [type]="spec.type==='number'?'number':'text'" [attr.min]="spec.min??null"
                                         [ngModel]="paramValue(line.action,spec.name)"
                                         (ngModelChange)="setParam(line.action,spec.name,valueForInput(spec,$event))"></ng-container></label></ng-container>
+                        <label *ngIf="skillTargets(line).length"><span class="sr-only">{{locale.t('Target')}}</span><select class="skill-target-selector"
+                                [ngModel]="skillTarget(line)" (ngModelChange)="setParam(line.action,'target',$event)">
+                                <option *ngFor="let target of skillTargets(line)" [value]="target">{{skillTargetLabel(target)}}</option>
+                            </select></label>
                     </div>
                 </div>
             </div>

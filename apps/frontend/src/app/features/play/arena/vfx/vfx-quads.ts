@@ -127,7 +127,7 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     for (const effect of shownEffects(actor.effects)) {
       const vfx = statusVfx(effect.id)!;
       for (const [i, piece] of vfx.aura!.entries()) {
-        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, since: Math.max(0, nowMs - effect.sinceMs), left: Infinity });
+        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: (vfx.inElement && effect.element !== undefined && Object.hasOwn(VFX_PALETTE, effect.element) ? effect.element as VfxColor : undefined) ?? piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, since: Math.max(0, nowMs - effect.sinceMs), left: Infinity });
         if (piece.kind === 'icon') icon++;
       }
     }

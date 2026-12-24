@@ -29,6 +29,24 @@ export function equipmentAffinity(rows: readonly { slot?: string; definition?: a
   const boots = rows.find(row => (row.slot ?? row.definition?.slot) === 'shoes');
   return itemAffinity(boots?.definition);
 }
+/** Only Elemental Infusion gives one of these to a weapon; Holy and Shadow may come from elsewhere. Shoes give the body its own. */
+const INFUSION_ELEMENTS: readonly Element[] = ['fire', 'water', 'earth', 'wind'];
+export const INFUSION_SKILL = 'elemental_infusion';
+/** Whatever else in the catalogues would put one of them on a weapon: no errors, or the API does not start. */
+export function weaponElementErrors(items: any, skillTrees: any, statuses: any): string[] {
+  const errors: string[] = [];
+  const reserved = (values: unknown[]) => values.flat().some(value => INFUSION_ELEMENTS.includes(normalizeElement(value)));
+  const infusing = new Set((Array.isArray(statuses) ? statuses : statuses?.statusEffects ?? []).filter((status: any) => status.infusesWeapon === true).map((status: any) => status.id));
+  /** An effect or a reaction that puts an infusing status on someone. */
+  const infuses = (effect: any) => !!effect && (infusing.has(effect.applyStatus) || infusing.has(effect.status)) && reserved([effect.element, effect.elementByRank]);
+  for (const item of Object.values(items ?? {}).filter(Array.isArray).flat() as any[]) {
+    if ((item?.weaponType && reserved([weaponElement(item)])) || infuses(item?.effect) || reserved([item?.essence?.element, item?.essence?.weaponElement]) || item?.essence?.skill?.id === INFUSION_SKILL) errors.push(`item ${item.id} gives a weapon element that only ${INFUSION_SKILL} may give`);
+  }
+  for (const skill of [...Object.values(skillTrees?.trees ?? {}).flat(), ...(skillTrees?.monsterSkills ?? []), ...(skillTrees?.essenceSkills ?? [])] as any[]) {
+    if (skill?.id !== INFUSION_SKILL && [skill?.effect, ...(skill?.effects ?? []), skill?.reaction, ...(skill?.byRank ?? [])].some(infuses)) errors.push(`skill ${skill.id} gives a weapon element that only ${INFUSION_SKILL} may give`);
+  }
+  return errors;
+}
 /** Instance enchantments override catalogue elements. An enchantment never changes defense. */
 export function weaponElement(definition: any, instanceData?: any): Element {
   return normalizeElement(instanceData?.enchantedElement ?? instanceData?.element ?? definition?.element ?? definition?.fixedStats?.element);

@@ -2,7 +2,7 @@ import type { ArenaActorFrame } from '../arena-actions';
 import type { VfxCue } from './vfx-projection';
 import { ATLAS_ROWS, ATLAS_TILE_PX, drawAtlas, tileIndex } from './vfx-atlas';
 import { ARROW_SCALE, ARROW_TIP, VFX_MAX_AURAS, VFX_MAX_QUADS, emitVfx, shownEffects, type VfxWorld } from './vfx-quads';
-import { SKILL_VFX, STATUS_VFX, VFX_TILES } from './vfx-recipes';
+import { SKILL_VFX, STATUS_VFX, VFX_PALETTE, VFX_TILES } from './vfx-recipes';
 
 const SPOTS: Record<string, number> = { a: 0, b: 10 };
 const world: VfxWorld = {
@@ -15,6 +15,11 @@ const travel = (over: object): VfxCue => ({ type: 'travel', key: 'k', travel: SK
 const emit = (nowMs: number, cues: VfxCue[], actors: ArenaActorFrame[] = []) => emitVfx({ cues, actors, world, nowMs });
 
 describe('emitVfx', () => {
+  it('an infused weapon shines in the colour of its element', () => {
+    const colours = (element: string) => new Set(emit(250, [], [actor('a', [{ ...effect('infused'), element } as ReturnType<typeof effect>])]).quads.map((q) => q.color));
+    for (const element of ['fire', 'water', 'earth', 'wind'] as const) for (const colour of colours(element)) expect(VFX_PALETTE[element] as readonly string[]).withContext(element).toContain(colour);
+  });
+
   it('a projectile goes from the hand to the body', () => {
     const x = (now: number) => Math.max(...emit(now, [travel({})]).quads.map((q) => q.x));
     expect(x(0)).toBeCloseTo(0.5, 1);

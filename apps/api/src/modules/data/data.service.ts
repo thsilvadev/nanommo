@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { SmashingSpreeConfig, validateSmashingSpreeConfig } from '../town-event/smashing-spree.types';
 import * as fs from 'fs';
 import * as path from 'path';
-import { validateAppearanceCatalog, validateEssences, validateTownScenes } from '@nanommo/shared';
+import { validateAppearanceCatalog, validateEssences, validateTownScenes, weaponElementErrors } from '@nanommo/shared';
 import type { AppearanceCatalog, StatusEffectDefinition, TownSceneDef } from '@nanommo/shared';
 
 const hasLocalizedText = (value: any): boolean =>
@@ -107,6 +107,8 @@ export class DataService implements OnModuleInit {
     }
     const essenceErrors = validateEssences(this.items, monsters, this.skillTrees);
     if (essenceErrors.length) throw new Error('Invalid essences: ' + essenceErrors.join('; '));
+    const elementErrors = weaponElementErrors(this.items, this.skillTrees, this.statusEffects);
+    if (elementErrors.length) throw new Error('Invalid weapon element: ' + elementErrors.join('; '));
     const materials = this.items?.materials;
     if (!Array.isArray(materials)) throw new Error('items.json must define a materials array');
     const materialIds = new Set<string>();

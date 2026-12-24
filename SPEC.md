@@ -734,9 +734,8 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 
 ### 9.0 Branching trees and point rules (2026-12-23)
 
-- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff, Rod, Bow, Sword, Greatsword and Shield trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
+- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. Every tree costs 30: nobody buys a whole one, and a build picks a branch.
 - A skill has at most one `prerequisite` (`{ skillId, rank }`), its parent in the tree, and one skill may open several, so a tree can branch. `alsoRequires` adds more gates of the same shape (Dispel and Madness). A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
-- The Rune still has two skills. The second needs rank 5 of the first.
 - Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses. A passive behind a skill the page never uses (Rally) is left alone.
 
 **Dagger**
@@ -880,6 +879,27 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 - **Shield Charge** arrives in the tick it is used, in the free cell beside the target. Anyone in the way, a foe's Fire Wall or Root: the line is skipped and nothing is spent. Beside the target already, it is just the blow. It is not a teleport. A target in the middle of a Whirlwind is reached, and not hurt.
 - **Shield Throw** interrupts casts. Bosses are hurt and not stunned.
 - What is left of the four statuses goes into the next fight; the link and Provoke only if whoever gave them is there, standing. A fall ends them.
+
+**Rune (2026-12-24)**
+
+| Skill | Ranks | Needs | SP | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Arcane Dynamo | 5 | | passive | | | (unchanged) SP back after each successful basic attack or skill |
+| Magic Barrier | 5 | Arcane Dynamo 5 | (unchanged) | | | Absorbs 100 magic damage per rank |
+| Null Rune | 3 | Magic Barrier 3 | 130 | none | 60 s | On oneself or an ally: takes every debuff off, and for 4/6/8 s no magic damage, Silence or other debuff gets in. 8 cells |
+| Mana Burn | 4 | Null Rune 2 | 52 | 1 s | 20 s | Takes up to 30/60/90/120 SP from a foe and does as much magic damage. 8 cells |
+| Elemental Infusion | 4 | Magic Barrier 3 | 26 | none | 5 s | The caster's weapon is Fire (rank 1), Water (2), Earth (3) or Wind (4) for 60 s |
+| Overload | 4 | Elemental Infusion 3 | 40 | none | 30 s | The next skill that does damage, within 10 s, does 30/45/60/75% more; then no skills for 4 s |
+| Time Rune | 5 | Magic Barrier 5 | 40 | none | 60 s | Takes 2/4/6/8/10 s off every skill recharge running on oneself, an ally or a foe. 8 cells |
+
+- **The element of a weapon.** Elemental Infusion is the **only** source of Fire, Water, Earth and Wind on a weapon. Holy and Shadow may come from others. A weapon has one element at most, and the last one applied takes the place of the one before. The API does not start with a catalogue that breaks this (`weaponElementErrors`): no weapon, item, essence or other skill may give one of those four. The element of the body (shoes) is another thing and has no such rule.
+- **Null Rune** (`null_rune`, a buff) lasts its whole time, however much is thrown at it. Magic damage of any source does nothing: skills, magic basic attacks, what lies on the ground, what is given back. Physical and pure damage, pushes, pulls, heals and buffs get through; a physical blow keeps its element. A physical skill that carries a debuff hurts and leaves none. Provoke, Hunter's Mark and Bleed are debuffs and do not land. Damage over time that was running goes away with the other debuffs. A foe's Dispel takes the rune off. The line says on whom, oneself or an ally, and is skipped while that one still has it.
+- **Mana Burn** does as much damage as the SP it really took, by the ordinary magic rules: Magic Defense, Magic Barrier and the usual variance count. Monsters have SP and are burned too. The Gambit does not aim it at whoever has none left, and if the target runs out during the cast it fizzles and costs nothing. A foe left without the SP of the skill it is casting does not get to cast it.
+- **Elemental Infusion** (`infused`, a buff). The line picks the element by its rank, and only learned ranks count. It is the element of the basic attacks, magic ones included and in both hands, in place of what the weapon had; skills keep their own, and so does the body. A line whose element is already on the weapon is skipped. What is left of it goes into the next fight.
+- **Overload** (`overload`, a buff). Only a skill that does damage spends it, and does so even if it misses or fails (Execute on a healthy target). Everything that skill hits carries the bonus: areas, arrows, a Fire Wall, every blow of a held skill. The bonus comes after every defense. The damage over time it leaves does not grow. Then comes `overheated`, which stops skills and nothing else, so the Gambit goes on to attacks and items; for a held skill it starts when the skill ends. It cannot be dispelled. Overload before Execute is the trick of the tree.
+- **Time Rune** never touches its own recharge, those of items, skills used once per fight, or a recharge that only starts when an effect ends and that effect is still on. Recharges of passives count. On a foe it brings skills back early, as bait. Bosses do not suffer it. The line says on whom: oneself, an ally or a foe; with nothing to cut, it is skipped.
+- In the lines of Null Rune and Time Rune, "an ally" is somebody else. A line saved without a target follows the side of its conditions.
+- What is left of the four statuses goes into the next fight. A fall ends them, the element of the weapon excepted.
 
 ### 9.0.1 Others (2026-12-24)
 
