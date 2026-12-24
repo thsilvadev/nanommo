@@ -27,6 +27,9 @@ function catalogueRules() {
     assert.equal(item.strReq, row ? row[item.tier - 1] : undefined, item.id + ' strReq');
   }
   assert.equal(equipment.filter(item => item.strReq).length, 16);
+  // The row under the description shows the requirement; a number written into the text goes stale.
+  const texts = item => [item.description, item.descriptionPt, ...Object.values(item.locales ?? {}).map(locale => locale.description)].filter(Boolean);
+  for (const item of equipment) for (const text of texts(item)) assert.doesNotMatch(text, /(level|nível)\s*\d/i, item.id);
 }
 
 function helper() {

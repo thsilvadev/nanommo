@@ -1808,7 +1808,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level sword for adventurers requiring level 1. Base attributes: +11 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level sword for adventurers. Base attributes: +11 Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_sword_t2",
@@ -1883,7 +1883,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced sword for adventurers requiring level 8. Base attributes: +28 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced sword for adventurers. Base attributes: +28 Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_sword_t3",
@@ -1958,7 +1958,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient sword for adventurers requiring level 15. Base attributes: +52 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient sword for adventurers. Base attributes: +52 Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_greatsword_t1",
@@ -2028,7 +2028,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level greatsword for adventurers requiring level 1. Base attributes: +17 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level greatsword for adventurers. Base attributes: +17 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_greatsword_t2",
@@ -2098,7 +2098,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced greatsword for adventurers requiring level 8. Base attributes: +41 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced greatsword for adventurers. Base attributes: +41 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_greatsword_t3",
@@ -2168,7 +2168,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient greatsword for adventurers requiring level 15. Base attributes: +76 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient greatsword for adventurers. Base attributes: +76 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_knife",
@@ -2204,7 +2204,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level dagger for adventurers requiring level 1. Base attributes: +11 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level dagger for adventurers. Base attributes: +11 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_dagger_t1",
@@ -2281,7 +2281,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level dagger for adventurers requiring level 1. Base attributes: +9 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level dagger for adventurers. Base attributes: +9 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_dagger_t2",
@@ -2358,7 +2358,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced dagger for adventurers requiring level 8. Base attributes: +23 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced dagger for adventurers. Base attributes: +23 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_dagger_t3",
@@ -2435,7 +2435,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient dagger for adventurers requiring level 15. Base attributes: +44 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient dagger for adventurers. Base attributes: +44 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_bow_t1",
@@ -2505,7 +2505,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level bow for adventurers requiring level 1. Base attributes: +21 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level bow for adventurers. Base attributes: +21 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_bow_t2",
@@ -2575,7 +2575,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced bow for adventurers requiring level 8. Base attributes: +45 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced bow for adventurers. Base attributes: +45 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_bow_t3",
@@ -2645,7 +2645,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient bow for adventurers requiring level 15. Base attributes: +79 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient bow for adventurers. Base attributes: +79 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_staff_t1",
@@ -2715,7 +2715,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level staff for adventurers requiring level 1. Base attributes: +12 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level staff for adventurers. Base attributes: +12 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_staff_t2",
@@ -2785,7 +2785,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced staff for adventurers requiring level 8. Base attributes: +26 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced staff for adventurers. Base attributes: +26 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_staff_t3",
@@ -2855,7 +2855,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient staff for adventurers requiring level 15. Base attributes: +48 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient staff for adventurers. Base attributes: +48 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rod_t1",
@@ -2930,7 +2930,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level rod for adventurers requiring level 1. Base attributes: +8 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level rod for adventurers. Base attributes: +8 Magic Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rod_t2",
@@ -3005,7 +3005,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced rod for adventurers requiring level 8. Base attributes: +18 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced rod for adventurers. Base attributes: +18 Magic Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rod_t3",
@@ -3080,7 +3080,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient rod for adventurers requiring level 15. Base attributes: +32 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient rod for adventurers. Base attributes: +32 Magic Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_shield_t1",
@@ -3141,7 +3141,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level shield for adventurers requiring level 1. Base attributes: +10 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level shield for adventurers. Base attributes: +10 Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_shield_t2",
@@ -3202,7 +3202,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced shield for adventurers requiring level 8. Base attributes: +22 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced shield for adventurers. Base attributes: +22 Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_shield_t3",
@@ -3263,7 +3263,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient shield for adventurers requiring level 15. Base attributes: +40 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient shield for adventurers. Base attributes: +40 Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rune_t1",
@@ -3324,7 +3324,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level rune for adventurers requiring level 1. Base attributes: +2 Defense, +10 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level rune for adventurers. Base attributes: +2 Defense, +10 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rune_t2",
@@ -3385,7 +3385,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced rune for adventurers requiring level 8. Base attributes: +5 Defense, +20 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced rune for adventurers. Base attributes: +5 Defense, +20 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rune_t3",
@@ -3446,7 +3446,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient rune for adventurers requiring level 15. Base attributes: +10 Defense, +35 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient rune for adventurers. Base attributes: +10 Defense, +35 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t1",
@@ -3509,7 +3509,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level head armor for adventurers requiring level 1. Base attributes: +4 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level head armor for adventurers. Base attributes: +4 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_magic_t1",
@@ -3571,7 +3571,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level head armor for adventurers requiring level 1. Base attributes: +3 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level head armor for adventurers. Base attributes: +3 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t2",
@@ -3634,7 +3634,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced head armor for adventurers requiring level 8. Base attributes: +9 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced head armor for adventurers. Base attributes: +9 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_magic_t2",
@@ -3696,7 +3696,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced head armor for adventurers requiring level 8. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced head armor for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t3",
@@ -3759,7 +3759,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient head armor for adventurers requiring level 15. Base attributes: +16 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient head armor for adventurers. Base attributes: +16 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_magic_t3",
@@ -3821,7 +3821,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient head armor for adventurers requiring level 15. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient head armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t1",
@@ -3884,7 +3884,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level chest armor for adventurers requiring level 1. Base attributes: +8 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level chest armor for adventurers. Base attributes: +8 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_magic_t1",
@@ -3946,7 +3946,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level chest armor for adventurers requiring level 1. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level chest armor for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t2",
@@ -4009,7 +4009,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced chest armor for adventurers requiring level 8. Base attributes: +18 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced chest armor for adventurers. Base attributes: +18 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_magic_t2",
@@ -4071,7 +4071,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced chest armor for adventurers requiring level 8. Base attributes: +12 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced chest armor for adventurers. Base attributes: +12 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t3",
@@ -4134,7 +4134,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient chest armor for adventurers requiring level 15. Base attributes: +32 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient chest armor for adventurers. Base attributes: +32 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_magic_t3",
@@ -4196,7 +4196,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient chest armor for adventurers requiring level 15. Base attributes: +18 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient chest armor for adventurers. Base attributes: +18 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t1",
@@ -4259,7 +4259,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level cape for adventurers requiring level 1. Base attributes: +3 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level cape for adventurers. Base attributes: +3 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_magic_t1",
@@ -4321,7 +4321,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level cape for adventurers requiring level 1. Base attributes: +2 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level cape for adventurers. Base attributes: +2 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t2",
@@ -4384,7 +4384,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced cape for adventurers requiring level 8. Base attributes: +7 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced cape for adventurers. Base attributes: +7 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_magic_t2",
@@ -4446,7 +4446,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced cape for adventurers requiring level 8. Base attributes: +4 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced cape for adventurers. Base attributes: +4 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t3",
@@ -4509,7 +4509,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient cape for adventurers requiring level 15. Base attributes: +12 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient cape for adventurers. Base attributes: +12 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_magic_t3",
@@ -4571,7 +4571,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient cape for adventurers requiring level 15. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient cape for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_sor_t1",
@@ -4628,7 +4628,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level accessory for adventurers requiring level 1. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_dex_t1",
@@ -4689,7 +4689,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level accessory for adventurers requiring level 1. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_sor_t2",
@@ -4750,7 +4750,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced accessory for adventurers requiring level 8. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_dex_t2",
@@ -4811,7 +4811,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced accessory for adventurers requiring level 8. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_sor_t3",
@@ -4872,7 +4872,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient accessory for adventurers requiring level 15. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_dex_t3",
@@ -4933,7 +4933,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient accessory for adventurers requiring level 15. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_shoes_earth_t2",
@@ -5240,7 +5240,7 @@
           "name": "Traveler’s Boots"
         }
       },
-      "description": "An entry-level pair of boots for adventurers requiring level 1. Base attributes: +1 Defense, +10 Move Speed. It may gain bonus attributes when dropped or crafted.",
+      "description": "An entry-level pair of boots for adventurers. Base attributes: +1 Defense, +10 Move Speed. It may gain bonus attributes when dropped or crafted.",
       "randomRollOnDrop": {
         "enabled": true,
         "statsPool": [
