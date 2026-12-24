@@ -110,18 +110,18 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 **Interfaces:**
 - Produces: status flags `untargetable: true` and `blocksActions: ['attack', 'use_skill']` in `status_effects.json`; status `invisible`, status `ambush` (next basic attack is a critical hit); effect `{ type: 'reveal', radius: number }`.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - lasts 6/12/18/24/30 ticks; SP 20/25/30/35/40; the 120-tick cooldown starts when it ends
   - no attack or skill while invisible; potions work and do not end it; the character walks away from the foes until an edge
   - foes cannot choose it: alone, the monster stands still; in a party, it turns to someone else; a cast already aimed at it fizzles
   - damage over time ticks without revealing; area damage hits and reveals
   - on leaving, the first basic attack within 10 ticks is critical, only one
   - against Rootbound Brute the invisible player triggers Rage; Aramaian Warden uses Reveal instead, which ends invisibility within 1 cell of it and does nothing farther away
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.** Reveal: Warden line `cannot_attack → monster_skill_reveal`, SP 20, cast 2 ticks, cooldown 20 ticks.
-- [ ] **Step 4: Visual.** The body turns translucent for its owner and allies; the enemy side in PvP sees it vanish.
-- [ ] **Step 5:** Sync, BUILD; run it and both validators → PASS
-- [ ] **Step 6: Commit** `feat(battle): Shadow Step and Reveal`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.** Reveal: Warden line `cannot_attack → monster_skill_reveal`, SP 20, cast 2 ticks, cooldown 20 ticks.
+- [x] **Step 4: Visual.** The body turns translucent for its owner and allies; the enemy side in PvP sees it vanish.
+- [x] **Step 5:** Sync, BUILD; run it and both validators → PASS
+- [x] **Step 6: Commit** `feat(battle): Shadow Step and Reveal`
 
 ### Task 5: The other Dagger skills
 
@@ -130,18 +130,18 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 **Interfaces:**
 - Produces: item `deadly_poison` (offensive tonic, target Foe); status `venom_blade`, status `blind` (−40 accuracy); `stealTable: Array<{ itemId: string; weight: number }>` frozen on the monster actor; event `steal` with `itemId`.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - Blink Strike: cooldown 60/50/40/30/20 ticks, SP 10/20/30/40/50
   - Deadly Poison: 4 Herbs + 2 Viper Fangs give 10; used on a foe it deals 10 every 10 ticks for 60 ticks; shares the tonic cooldown
   - Venom Blade consumes one, lasts 120 ticks, 20% per hit to deal 10/18/26/34/42 every 10 ticks for 60; without the item the line is skipped; a stronger poison replaces a weaker one, never the reverse
   - Steal: 2/3/4/5% plus 1% per 20 Move Speed of advantage, never above 10%; cooldown 120/100/80/60; one success per monster; table has no equipment, no essence, no quest item; weights are the drop chances; the normal drop roll is unchanged
   - a stolen item is granted on victory, also when the monster escaped, and never on defeat; full bag follows the drop rule
   - Throatchaser: 40/55/70% `silence` for 10 ticks. Sand in the Eyes: 40/55/70% `blind` for 12 ticks. 40 SP, cooldown 40 ticks each
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Feed.** "You stole {item}." / "Você roubou {item}."
-- [ ] **Step 5:** Sync, BUILD; run it, `party-alchemy-catalog.test.js`, `alchemy-tonics-battle.test.js`, `battle-drop-capacity-isolation.test.js`, both validators → PASS
-- [ ] **Step 6: Commit** `feat(battle): Dagger tree`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Feed.** "You stole {item}." / "Você roubou {item}."
+- [x] **Step 5:** Sync, BUILD; run it, `party-alchemy-catalog.test.js`, `alchemy-tonics-battle.test.js`, `battle-drop-capacity-isolation.test.js`, both validators → PASS
+- [x] **Step 6: Commit** `feat(battle): Dagger tree`
 
 ### Task 6: Ice Bolt, Blink, Fire Wall, Frost Heart
 
