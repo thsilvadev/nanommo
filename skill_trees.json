@@ -425,6 +425,162 @@
         },
         "damageType": "physical",
         "element": "neutral"
+      },
+      {
+        "id": "concentration",
+        "name": "Concentration",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "violent_shot",
+          "rank": 3
+        },
+        "spCost": 50,
+        "description": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Invisible foes right beside you are revealed.",
+        "descriptionPt": "Dá 3/4/5 a mais de DEX e AGI a todo mundo do seu grupo que ainda estiver de pé, você também, por 5 minutos. Inimigos invisíveis logo ao seu lado são descobertos.",
+        "effectDescription": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Invisible foes right beside you are revealed.",
+        "requiresWeaponEquipped": "bow",
+        "spCostByRank": [50, 100, 150],
+        "baseCastTicks": 4,
+        "cooldownTicks": 120,
+        "target": "party",
+        "effect": {
+          "type": "party_buff",
+          "applyStatus": "concentrated",
+          "statusDurationTicks": 600,
+          "dexBonusByRank": [3, 4, 5],
+          "agiBonusByRank": [3, 4, 5],
+          "radius": 1
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "arrow_rain",
+        "name": "Arrow Rain",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "concentration",
+          "rank": 2
+        },
+        "spCost": 33,
+        "description": "A rain of arrows deals physical damage equal to 80/90/100/110/120% of your Attack to the target and every foe around it (3×3).",
+        "descriptionPt": "Uma chuva de flechas causa dano físico igual a 80/90/100/110/120% do seu Ataque ao alvo e a todos os inimigos ao redor dele (3×3).",
+        "effectDescription": "A rain of arrows deals physical damage equal to 80/90/100/110/120% of your Attack to the target and every foe around it (3×3).",
+        "requiresWeaponEquipped": "bow",
+        "baseCastTicks": 4,
+        "cooldownTicks": 30,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [0.8, 0.9, 1, 1.1, 1.2],
+          "areaRadius": 1,
+          "areaCenter": "target"
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "pinning_shot",
+        "name": "Pinning Shot",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "violent_shot",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "Deals physical damage equal to 60/70/80/90% of your Attack and holds the target with Root for 2/3/4/5 seconds. It does not interrupt a cast.",
+        "descriptionPt": "Causa dano físico igual a 60/70/80/90% do seu Ataque e prende o alvo com Root por 2/3/4/5 segundos. Não interrompe conjuração.",
+        "effectDescription": "Deals physical damage equal to 60/70/80/90% of your Attack and holds the target with Root for 2/3/4/5 seconds. It does not interrupt a cast.",
+        "requiresWeaponEquipped": "bow",
+        "baseCastTicks": 2,
+        "cooldownTicks": 30,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [0.6, 0.7, 0.8, 0.9],
+          "applyStatus": "root",
+          "statusDurationTicksByRank": [4, 6, 8, 10]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "hunters_mark",
+        "name": "Hunter's Mark",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "pinning_shot",
+          "rank": 3
+        },
+        "spCost": 26,
+        "description": "Marks the target for 30 seconds. While the mark lasts, it takes 8/12/16% more damage from everyone, pure damage aside. Marks do not add up: only the strongest one counts.",
+        "descriptionPt": "Marca o alvo por 30 segundos. Enquanto a marca dura, ele toma 8/12/16% a mais de dano de todo mundo, menos o dano puro. As marcas não somam: só a mais forte conta.",
+        "effectDescription": "Marks the target for 30 seconds. While the mark lasts, it takes 8/12/16% more damage from everyone, pure damage aside. Marks do not add up: only the strongest one counts.",
+        "requiresWeaponEquipped": "bow",
+        "baseCastTicks": 0,
+        "cooldownTicks": 60,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "effect": {
+          "type": "apply_status",
+          "status": "hunters_mark",
+          "durationTicks": 60,
+          "damageTakenBonusByRank": [0.08, 0.12, 0.16]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "piercing_shot",
+        "name": "Piercing Shot",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "hunters_mark",
+          "rank": 2
+        },
+        "spCost": 33,
+        "description": "Shoots a slow arrow of magic that flies in a straight line to the edge of the field, one cell every half second, and goes through every foe it meets. It deals magic damage equal to 140/160/180/200/220% of your Magic Attack, plus 10% for each cell it crossed before the hit. Whoever leaves its path in time is not hit.",
+        "descriptionPt": "Dispara uma flecha mágica lenta que voa em linha reta até a borda do campo, uma casa a cada meio segundo, e atravessa todos os inimigos no caminho. Causa dano mágico igual a 140/160/180/200/220% do seu Ataque Mágico, mais 10% por casa que ela percorreu antes de acertar. Quem sair do caminho a tempo escapa.",
+        "effectDescription": "Shoots a slow arrow of magic that flies in a straight line to the edge of the field, one cell every half second, and goes through every foe it meets. It deals magic damage equal to 140/160/180/200/220% of your Magic Attack, plus 10% for each cell it crossed before the hit. Whoever leaves its path in time is not hit.",
+        "requiresWeaponEquipped": "bow",
+        "baseCastTicks": 6,
+        "cooldownTicks": 24,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "magical",
+        "effect": {
+          "type": "projectile",
+          "base": "matk",
+          "matkMultiplierByRank": [1.4, 1.6, 1.8, 2, 2.2],
+          "bonusPerCell": 0.1
+        },
+        "element": "neutral"
       }
     ],
     "staff": [

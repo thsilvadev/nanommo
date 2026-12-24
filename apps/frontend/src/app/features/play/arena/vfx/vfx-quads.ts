@@ -153,6 +153,9 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     if (cue.miss) { b.y += 0.45; b.z += 0.5; }
     if (travel.path === 'meteor') { const side = Math.sign(to.x - from.x) || from.facing; a.x = to.x - side * 4.5; a.y = to.aim + 9; a.z = to.z - 2; b.y = 0.5; }
     if (travel.path === 'lob') { a.x = from.x; a.y = LOB_FROM_Y; a.z = from.z; b.y = to.feet + travel.size * 0.45; }
+    // Level from one cell to the next; only the first step leaves the archer's hand.
+    const glide = travel.path === 'glide';
+    if (glide && !cue.from.actorId) { a.x = from.x; a.y = from.aim; a.z = from.z; }
     // The further, the higher.
     const lift = travel.path === 'arc' ? Math.min(travel.tile === 'arrow' ? 1 : 1.6, Math.hypot(b.x - a.x, b.z - a.z) * (travel.tile === 'arrow' ? 0.07 : 0.18))
       : travel.path === 'lob' ? 3 + Math.hypot(b.x - a.x, b.z - a.z) * 0.15 : 0;
@@ -173,17 +176,20 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
       const dir = { x: ahead.x - p.x, y: ahead.y - p.y, z: ahead.z - p.z };
       if (travel.trail) {
         for (let j = 5; j >= 1; j--) {
-          const back = at(Math.max(0, fk - j * 0.055)), shrink = 1 - j / 7;
+          const back = at(glide ? fk - j * 0.13 : Math.max(0, fk - j * 0.055)), shrink = 1 - j / 7;
           const wob = (rand(cue.seed, j + Math.floor(nowMs / STEP_MS)) - 0.5) * travel.size * 0.35;
           push({ x: back.x, y: back.y + wob, z: back.z, w: travel.size * shrink * (travel.trail === 'flame' ? 0.9 : 0.5), tile: travel.trail, color: j < 2 ? light : j < 4 ? main : dark, alpha: shrink });
         }
       }
       if (travel.rings) for (let j = 0; j < 3; j++) {
-        const back = at(Math.max(0, fk - 0.08 - j * 0.14));
+        const back = at(glide ? fk - 0.08 - j * 0.14 : Math.max(0, fk - 0.08 - j * 0.14));
         push({ x: back.x, y: back.y, z: back.z, w: 0.25, h: 0.6 + j * 0.35, tile: 'ring', color: main, alpha: 0.75 - j * 0.2, axis: dir });
       }
       if (travel.tile === 'arrow') {
-        arrows.push({ from: a, at: p, ahead, scale: travel.size });
+        // Its point, not its nock, is on the cell the engine says.
+        const back = glide ? (ARROW_SCALE * travel.size * ARROW_TIP) / (Math.hypot(dir.x, dir.y, dir.z) || 1) : 0;
+        const nock = { x: p.x - dir.x * back, y: p.y - dir.y * back, z: p.z - dir.z * back };
+        arrows.push({ from: a, at: nock, ahead: glide ? p : ahead, scale: travel.size });
         if (cue.power > 0) {
           const reach = (ARROW_SCALE * travel.size * ARROW_TIP) / (Math.hypot(dir.x, dir.y, dir.z) || 1);
           push({ x: p.x + dir.x * reach, y: p.y + dir.y * reach, z: p.z + dir.z * reach, w: 0.16 + cue.power * 0.1, tile: 'glow', color: '#ffffff', alpha: 0.45 + cue.power * 0.3, pull: 0.05 });

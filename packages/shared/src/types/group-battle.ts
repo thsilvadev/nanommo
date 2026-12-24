@@ -54,7 +54,11 @@ export interface CombatEffectDefinition {
    * Every `intervalTicks` it deals `matkMultiplier` and `flatPerRank` to the foes in it; `groundStatus` is on whoever stands there.
    */
   intervalTicks?: number; groundStatus?: string;
-  /** `reveal`: every foe this close to the caster (grid distance) loses its `revealable` statuses. */
+  /** `projectile`: `matkMultiplierByRank` of its caster's MATK, and this share more for each cell it crossed before the hit. */
+  matkMultiplierByRank?: number[]; bonusPerCell?: number;
+  /** What a status gives (`apply_status`, `party_buff`), at each rank: points of DEX and AGI, and a share more of the damage taken. */
+  dexBonusByRank?: number[]; agiBonusByRank?: number[]; damageTakenBonusByRank?: number[];
+  /** `reveal`, `party_buff`: every foe this close to the caster (grid distance) loses its `revealable` statuses. */
   radius?: number;
   /** The skill's cooldown only starts when the status it gives its caster ends. */
   cooldownFromEnd?: boolean;
@@ -128,6 +132,11 @@ export type ServantTemplate = Pick<BattleActor, 'name' | 'definitionId' | 'snaps
 export interface BattleInputV2 { /** 1: sudden death at 300 s with lightning; 2: sudden death at 240 s with bombs from the stands. */ tournamentRulesVersion?: 1 | 2; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; /** 1: Blink Strike lands behind/sides/front/diagonals or misses; stun, silence and push interrupt a pending cast (absent: legacy inputs, replayed as generated). */ skillRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number; /** Grind: when this many ticks have passed, the living monsters flee, for sure (absent: never; tournaments and older fights). */ foesFleeAtTick?: number }
 /** Cells of the grid under an effect of `ownerId`, until `expiresAtTick` (its fall does not end it). `ground_start` / `ground_end` tell the arena. */
 export interface GroundArea { id: number; skillId: string; cells: GridPosition[]; expiresAtTick: number; ownerId: ActorId; team: TeamId }
+/**
+ * Something on its way over the grid: on `cells[0]` at `nextCellTick`, then one cell each tick until the last. Every foe of `team`
+ * on its cell is hit, once each. It goes on when its owner falls and ends with the fight. `projectile_start` / `projectile_end` tell the arena.
+ */
+export interface Projectile { id: number; skillId: string; cells: GridPosition[]; nextCellTick: number; ownerId: ActorId; team: TeamId; hitIds: ActorId[] }
 export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number; /** Gambit line that started the cast (log-only). */ lineId?: string }
 export type ChannelEndCause = 'done'|'stun'|'silence'|'displaced'|'death';
 /** A skill being held: the caster does nothing else, and its Gambit is not read, until `endsAtTick` or until something ends it. */
@@ -158,9 +167,11 @@ export type ActorEventPayload =
   /** `target_lost` (targetIds: who vanished) uses it too. */
   | { type:'target'; previousTargetId?: ActorId }
   | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'|'blink'|'knockback'; /** Skill that pulled or threw back (reasons 'pull' and 'knockback'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; /** What flew into the target (`projectile_start`). */ projectileId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean; /** status_expire: a foe ended it. */ revealed?:true; /** status_expire: a newer one took its place (a soul when all are held). */ replaced?:true; /** status_expire: the cooldown that starts now. */ cooldown?:{key:string;durationTicks:number} }
   | { type:'ground'; groundId:number; skillId:string; skillRank?:number; /** ground_start. */ cells?:GridPosition[]; expiresAtTick?:number }
+  /** projectile_start (from, cells, nextCellTick), projectile_end. Its hits are `splash` events with the `projectileId`. */
+  | { type:'projectile'; projectileId:number; skillId:string; skillRank?:number; from?:GridPosition; cells?:GridPosition[]; nextCellTick?:number }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }
   | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
   /** channel_start (center, endsAtTick), channel_end (cause). Its blasts are `splash` events with the `groundId`. */

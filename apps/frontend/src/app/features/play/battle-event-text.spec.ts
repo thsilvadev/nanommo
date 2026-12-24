@@ -168,6 +168,13 @@ describe('Staff skills in the log', () => {
     expect(visibleBattleEvent({ action: 'ground_start' })).withContext('the skill line already says it').toBeFalse();
   });
 
+  it('a slow arrow hits in the same words, and its way is for the arena only', () => {
+    const hit = { action: 'splash', payload: { type: 'action', skillId: 'fire_wall', projectileId: 0, damage: 30, hit: true } };
+    expect(text(hit)).toBe("Hero's Fire Wall hits Wolf for 30 damage.");
+    expect(text(hit, 'pt-BR')).toBe('Fire Wall de Hero atingiu Wolf e causou 30 de dano.');
+    expect(['projectile_start', 'projectile_end'].filter((action) => visibleBattleEvent({ action }))).toEqual([]);
+  });
+
   it('a held skill says why it stopped, and nothing when it ran its course', () => {
     const end = (cause: string) => ({ action: 'channel_end', payload: { type: 'channel', skillId: 'fire_wall', groundId: 0, cause } });
     expect(text(end('stun'))).toBe('Hero could not keep Fire Wall going.');

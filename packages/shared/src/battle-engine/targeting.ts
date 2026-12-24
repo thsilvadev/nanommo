@@ -1,6 +1,7 @@
-import type { BattleActor, BattleActorState, BattleDefinitionsV2, GroupGambitAction, GroupGambitLine } from '../types/group-battle';
+import type { BattleActor, BattleActorState, BattleDefinitionsV2, CombatEffectDefinition, GroupGambitAction, GroupGambitLine } from '../types/group-battle';
 import type { CombatantSnapshot, GambitGaugeType } from './index';
 import { activeGambitLines } from './active-gambits';
+import { actionSkillDefinition } from './action-skill';
 import { GambitEvaluator } from './index';
 import { CAPTURE_SOUL, conditionScopeOf, isKoCondition, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
 import { SUMMON_SERVANT, soulToRaise } from './servant';
@@ -30,6 +31,21 @@ export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefini
 export const isHeldBack=(self:BattleActorState,effectType:string|undefined,definitions:BattleDefinitionsV2):boolean=>effectType==='blinkstrike'&&isRooted(self.statusEffects,definitions.statuses);
 /** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). */
 export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
+/** The numbers a skill writes on the status it gives, at this rank. */
+export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
+/** Every foe this close, hidden or not: whom a skill that reveals (`radius`) looks at. */
+export const foesWithin=(self:BattleActorState,states:BattleActorState[],radius:number):BattleActorState[]=>states.filter(s=>s.team!==self.team&&s.hp>0&&gridDistance(self.position,s.position)<=radius);
+/** Whoever a party skill reaches: everyone of its side still standing, servants aside. */
+export const partyOf=(self:BattleActorState,states:BattleActorState[]):BattleActorState[]=>states.filter(s=>s.team===self.team&&s.hp>0&&!s.servantOf);
+/** Only the strongest of this status counts (`strongestBy`) and everyone it would reach has a stronger one: the skill has nothing to do. */
+export const isOutdone=(self:BattleActorState,action:GroupGambitAction,target:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2):boolean=>{
+  const e:CombatEffectDefinition|undefined=self.skillDefs?.[String(actionParams(action).skillId)]?.effect;const party=e?.type==='party_buff';
+  const id=party?e!.applyStatus:e?.type==='apply_status'?e.status:undefined;const key=id&&definitions.statuses?.[id]?.strongestBy;
+  if(!e||!key)return false;
+  const strength=statusNumbers(e,Number(actionSkillDefinition(self,action)?.masteryRank??1))[key]??0;
+  if(party&&foesWithin(self,states,Number(e.radius??0)).some(s=>statusDefinitions(s,definitions).some(def=>def?.revealable===true)))return false;
+  return (party?partyOf(self,states):[target]).every(s=>(s.statusEffects??[]).some((x:any)=>String(x.type??x.id??'')===id&&Number(x[key]??0)>strength));
+};
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
 export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
 /** `foe_casting`: preparing a skill or an escape, or holding a skill, right now. */
@@ -90,6 +106,8 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     // Necromancer: with no soul it may use, or a servant standing, the line is skipped.
     if(skillType===SUMMON_SERVANT&&!soulToRaise(self,definitions))continue;
     if(isHeldBack(self,skillType,definitions))continue;
+    // Only the strongest counts, and it is not this one.
+    if(action.id==='use_skill')candidates=candidates.filter(s=>!isOutdone(self,action,s,states,definitions));
     // Blink: already as far as it gets, the line is skipped.
     if(action.id==='use_skill'&&skill?.effect?.type==='blink_away'&&!blinkAwayCell(self,states,definitions))continue;
     const grouped={self:[] as any[],ally:[] as any[],foe:[] as any[]};

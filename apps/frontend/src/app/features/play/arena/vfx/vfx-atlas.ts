@@ -66,6 +66,14 @@ const DRAW: Record<VfxTile, (g: Ctx) => void> = {
     climb('#4a2c16', '#a87438', (t) => [27 - 19 * t - 3 * Math.sin(t * 7), 32 - 20 * t + (t > 0.8 ? 14 * (t - 0.8) : 0)]);
     poly(g, '#6fbf3f', 24, 8, 27, 3, 31, 3, 29, 8); poly(g, '#4f9a30', 7, 12, 2, 10, 1, 6, 6, 7);
   },
+  // A hunter's sight, red on a dark rim so it reads over any map.
+  mark: (g) => {
+    for (const [color, wide] of [[K, 5.6], ['#ff3040', 2.8]] as const) {
+      g.strokeStyle = color; g.lineWidth = wide; g.beginPath(); g.arc(16, 16, 10.5, 0, 7); g.stroke();
+      for (const p of [[16, 3, 16, 9], [16, 23, 16, 29], [3, 16, 9, 16], [23, 16, 29, 16]]) line(g, color, wide, ...p);
+    }
+    disc(g, K, 16, 16, 3.6); disc(g, '#ffd9d9', 16, 16, 2.2);
+  },
 };
 
 /** Alpha in a handful of steps: soft gradients become bands, edges become pixels. */

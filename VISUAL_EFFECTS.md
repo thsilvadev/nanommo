@@ -56,11 +56,12 @@ frost_lance: {
 | --- | --- | --- |
 | `cast` | from `cast_start` until the skill resolves (or leaves the hand); a held skill: from `channel_start` to `channel_end` | caster |
 | `travel` | 450 ms before the hit, landing on it (`ms` to change; a meteor takes 600) | caster → target |
+| `flight` | what the server moves cell by cell (`projectile_start` … `projectile_end`, effect type `projectile`): over each cell on its own tick, at the engine's pace. It takes the place of `travel`, and its hits show `splash` | along its line |
 | `impact` | on the hit | target |
 | `self` | on the hit | caster |
-| `area` | the cells light up during the last second of the cast, then `pieces` on every cell | 3×3 (or `radius`) |
+| `area` | the cells light up during the last second of the cast, then `pieces` on every cell; `fall` is what comes down on each of them, landing on the hit | 3×3 (or `radius`) |
 | `ground` | on every cell of what the skill leaves lying there, looping from `ground_start` until `ground_end` (or its `expiresAtTick`) | those cells |
-| `splash` | on each extra foe of an area skill, and on whoever meets what it left on the ground (default: `impact`) | that foe |
+| `splash` | on each extra foe of an area skill, and on whoever meets what it left on the ground or let fly (default: `impact`) | that foe |
 | `proc` | passives: when the status they cause is applied, or when they return damage (Spines) | whoever got it |
 | `none` / `noTravel` | the reason why nothing shows / nothing flies; required in those cases | — |
 
@@ -79,7 +80,7 @@ the bench, `servants:` (each species, the servant in front of the wild one).
 
 `burst`, `flash`, `ring`, `slash`, `sweep`, `beam`, `rise`, `drip`, `spiral`, `orbit`, `shell`, `gather`, `sprite`,
 `icon`, `ground`, `threads`, `bolt`, `streaks`, `blaze` (a standing fire), `flurry` (a cell under a snowstorm), `bomb`: each one is documented at its type in `vfx-recipes.ts`. Paths:
-`straight`, `arc`, `zigzag`, `meteor`, `lob` (from the stands). Sizes are metres; a cell is 2.4 m and a character 1.8 m. `perStack`
+`straight`, `arc`, `zigzag`, `meteor`, `lob` (from the stands), `glide` (a flight's step, level and even). Sizes are metres; a cell is 2.4 m and a character 1.8 m. `perStack`
 multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas.ts`) before adding a kind.
 
 ## Rules of target

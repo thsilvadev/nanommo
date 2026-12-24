@@ -144,6 +144,8 @@ function build(battle: ArenaBattle): VfxIndex {
   const bombs = new Map(tournamentBombs(battle).map((b) => [b.bombId, b]));
   /** When what lies on the ground was taken off it (by its id): on time, or before. */
   const groundEnds = new Map(battle.events.filter((e) => e.action === 'ground_end').map((e) => [Number(e.payload['groundId']), timeOf(e.tick)]));
+  /** When what is in the air was gone (by its id): at the end of its line, or with the fight. */
+  const flightEnds = new Map(battle.events.filter((e) => e.action === 'projectile_end').map((e) => [Number(e.payload['projectileId']), timeOf(e.tick)]));
   /** Passive moments already drawn: one blow may leave two statuses (Flaming Pound: Burn and Heavy Slow). */
   const procs = new Set<string>();
   /** Where someone pushed, thrown back or blinking on this tick was standing before. */
@@ -221,7 +223,11 @@ function build(battle: ArenaBattle): VfxIndex {
         if (recipe.area) {
           const center = cellOf(recipe.area.center === 'target' ? targetId : id);
           warn(recipe, `${key}w`, castStart ?? t, t, center);
-          areaCells(center, recipe.area.radius).forEach((cell, i) => pieces(recipe.area!.pieces, recipe.color, `${key}a${i}`, t, anchor(null, cell), self));
+          areaCells(center, recipe.area.radius).forEach((cell, i) => {
+            const on = anchor(null, cell);
+            if (recipe.area!.fall) travel(recipe.area!.fall, recipe.color, `${key}d${i}`, t, castStart ?? before, on, on);
+            pieces(recipe.area!.pieces, recipe.color, `${key}a${i}`, t, on, self);
+          });
         }
         pieces(recipe.self, recipe.color, `${key}s`, t, hitAt(id), self);
         // On oneself: where the caster now stands (Blink arrives there).
@@ -247,6 +253,17 @@ function build(battle: ArenaBattle): VfxIndex {
         const recipe = skillVfx(skillId);
         const endMs = Math.min(groundEnds.get(Number(p['groundId'])) ?? timeOf(Number(p['expiresAtTick'])), battle.endAtMs);
         ((p['cells'] ?? []) as ArenaCell[]).forEach((cell, i) => pieces(recipe.ground, recipe.color, `${key}g${i}`, t, anchor(null, cell), anchor(null, cell), { endMs }));
+        break;
+      }
+      // In the air: one step a tick, over each cell at the moment the engine puts it there, until it is gone.
+      case 'projectile_start': {
+        const recipe = skillVfx(skillId);
+        const goneMs = Math.min(flightEnds.get(Number(p['projectileId'])) ?? Infinity, battle.endAtMs);
+        const line = (p['cells'] ?? []) as ArenaCell[], first = Number(p['nextCellTick']);
+        if (recipe.flight) line.forEach((cell, i) => {
+          const hitMs = timeOf(first + i), startMs = hitMs - battle.tickMs;
+          add({ type: 'travel', key: `${key}v${i}`, travel: recipe.flight!, color: recipe.flight!.color ?? recipe.color, startMs, hitMs, endMs: Math.min(hitMs, goneMs), from: i ? anchor(null, line[i - 1]) : anchor(id, p['from'] ?? null), to: anchor(null, cell), seed: vfxSeed(`${battle.id}:${key}`), miss: false, power: 0 });
+        });
         break;
       }
       case 'attack': {

@@ -44,6 +44,19 @@ describe('emitVfx', () => {
     expect(quads[0].x).toBeGreaterThan(arrows[0].at.x);
   });
 
+  it('a flight is even and level from cell to cell, its point where the engine says it is', () => {
+    const cell = (column: number) => ({ actorId: null, cell: { row: 0, column } });
+    const step = (column: number, startMs: number) => travel({ travel: SKILL_VFX['piercing_shot'].flight!, startMs, hitMs: startMs + 500, endMs: startMs + 500, from: cell(column), to: cell(column + 1) });
+    const point = (now: number, cue: VfxCue) => { const [arrow] = emit(now, [cue]).arrows; return arrow.ahead; };
+    expect(point(0, step(1, 0)).x).toBeCloseTo(2.4, 3);
+    expect(point(250, step(1, 0)).x).toBeCloseTo(3.6, 3);
+    expect(point(500, step(2, 500)).x).withContext('the next step goes on from there').toBeCloseTo(4.8, 3);
+    expect(point(499, step(1, 0)).x).toBeCloseTo(4.8, 1);
+    expect(point(499, step(1, 0)).y).toBeCloseTo(point(500, step(2, 500)).y, 5);
+    const [arrow] = emit(250, [step(1, 0)]).arrows;
+    expect(arrow.at.x).toBeLessThan(arrow.ahead.x);
+  });
+
   it('a standing fire stays on its cell, as tall as a person, and dies down where it stood', () => {
     const cell = { row: 5, column: 3 }, spot = world.cell(cell), anchor = { actorId: null, cell };
     const fire = { type: 'piece', key: 'g', piece: SKILL_VFX['fire_wall'].ground![0], socket: 'body', color: 'fire', casting: true, startMs: 0, endMs: 8000, from: anchor, to: anchor, seed: 5 } as VfxCue;

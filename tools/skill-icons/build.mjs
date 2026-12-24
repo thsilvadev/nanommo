@@ -189,6 +189,42 @@ const ICONS = {
     + `<path d="M14 98L40 72M20 114L52 82M8 84L28 66" stroke="#fffde0" stroke-width="4" stroke-linecap="round" opacity=".8"/>`
     + `<g transform="rotate(45 64 64) translate(0 -6)">${arrow({ fletch: ['#ffe14a', '#d96a00'] })}</g>`
     + rim,
+  /** Bow: Concentration. A drawn bow in a halo of light, gold on teal. */
+  concentration: () => bg('#8ffff0', '#0f8f94', '#02262c')
+    + rays(64, 64, 14, 42, 60, '#f4ffd8', 5, 0.6)
+    + `<circle cx="64" cy="64" r="38" fill="none" stroke="#fffbe0" stroke-width="4" opacity=".85"/>`
+    + `<path d="M46 12Q104 64 46 116" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path d="M46 12Q104 64 46 116" fill="none" stroke="${lg(['#fff3b0', '#f0a92a', '#8a4a10'], 0, 0, 0, 1)}" stroke-width="9" stroke-linecap="round"/>`
+    + `<path d="M46 14L26 64L46 114" fill="none" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/><path d="M46 14L26 64L46 114" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`
+    + `<g transform="translate(12 0) rotate(90 64 64) scale(.86) translate(10 6)">${arrow({ fletch: ['#d8fff4', '#17a08a'] })}</g>`
+    + spark(104, 28, 10) + spark(102, 102, 7)
+    + rim,
+  /** Bow: Arrow Rain. Three arrows coming down, steel blue. */
+  arrow_rain: () => bg('#dff0ff', '#4b7fb8', '#0a1a33', 0.4, 0.3)
+    + `<path d="M22 6L12 34M50 4L42 26M112 20L104 44M84 2L78 18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>`
+    + [[-28, -16, 0.72], [30, -12, 0.72], [0, 6, 0.95]].map(([x, y, size]) => `<g transform="translate(${x} ${y}) rotate(198 64 64) translate(64 64) scale(${size}) translate(-64 -64)">${arrow({ fletch: ['#fff2a8', '#e0701a'] })}</g>`).join('')
+    + rim,
+  /** Bow: Pinning Shot. An arrow driven into the ground, roots closing on it. Leaf green on brown. */
+  pinning_shot: () => bg('#d6ff7a', '#5c8a1e', '#1a1404', 0.5, 0.35)
+    + `<path d="M0 98Q32 86 64 96T128 92V128H0Z" fill="${lg(['#8a5a2b', '#3d2412'], 0, 0, 0, 1)}" ${O}/>`
+    + `<g transform="translate(2 -10) rotate(205 64 64)">${arrow({ fletch: ['#fff0a0', '#d9480f'] })}</g>`
+    + `<path d="M18 112C26 78 50 88 58 66M108 114C104 80 84 86 72 74M36 118C44 96 66 100 82 92" fill="none" stroke="${INK}" stroke-width="15" stroke-linecap="round"/>`
+    + `<path d="M18 112C26 78 50 88 58 66M108 114C104 80 84 86 72 74M36 118C44 96 66 100 82 92" fill="none" stroke="#7fc23a" stroke-width="8" stroke-linecap="round"/>`
+    + `<path d="M58 66L46 56L62 54Z M72 74L88 62L84 80Z" fill="#c9f27a" ${O_THIN}/>`
+    + rim,
+  /** Bow: Hunter's Mark. A red sight over a pair of eyes in the dark. */
+  hunters_mark: () => bg('#ff8a6a', '#a8101c', '#1c0206')
+    + `<path d="M34 60Q48 50 58 66Q44 72 34 60Z M94 60Q80 50 70 66Q84 72 94 60Z" fill="#ffe27a" ${O}/>`
+    + `<circle cx="64" cy="64" r="40" fill="none" stroke="${INK}" stroke-width="15"/><circle cx="64" cy="64" r="40" fill="none" stroke="#fff1ec" stroke-width="7"/>`
+    + `<path d="M64 8V38M64 90V120M8 64H34M94 64H120" stroke="${INK}" stroke-width="15" stroke-linecap="round"/><path d="M64 10V38M64 90V118M10 64H34M94 64H118" stroke="#ff4b4b" stroke-width="7" stroke-linecap="round"/>`
+    + rim,
+  /** Bow: Piercing Shot. An arrow of light through one ring after another, blue to violet. */
+  piercing_shot: () => bg('#bfe6ff', '#3550e0', '#0a0636', 0.68, 0.32)
+    + `<path d="M4 124L60 68" stroke="#e9f6ff" stroke-width="16" stroke-linecap="round" opacity=".45"/>`
+    + [[38, 90, 20], [60, 68, 26], [82, 46, 20]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.42}" transform="rotate(45 ${x} ${y})" fill="none" stroke="${INK}" stroke-width="8"/><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.42}" transform="rotate(45 ${x} ${y})" fill="none" stroke="#9fe0ff" stroke-width="4"/>`).join('')
+    + glow('#ffffff', 92, 36, 30, 0.8)
+    + `<g transform="rotate(45 64 64) translate(0 -4)">${arrow({ head: ['#ffffff', '#c8f0ff', '#5a7dff'], shaft: '#dff4ff', fletch: ['#d7b8ff', '#6a2fe0'] })}</g>`
+    + spark(106, 22, 13, '#ffffff')
+    + rim,
   /** Staff: fire ball. An orange comet over a deep night blue (tells apart from Fire Blast). */
   fire_ball: () => bg('#3d6bff', '#152a8c', '#040a26', 0.7, 0.3)
     + `<path d="M84 44C58 50 30 74 12 116C34 92 52 84 70 80C62 92 58 104 58 116C70 96 84 84 98 72Z" fill="${lg(['#ffe680', '#ff6a00', '#d91c00'], 1, 0, 0, 1)}" opacity=".95"/>`

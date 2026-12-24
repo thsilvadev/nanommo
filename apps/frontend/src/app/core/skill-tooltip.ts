@@ -9,7 +9,8 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
   const effects: SkillTooltipRow[] = [], metrics: SkillTooltipRow[] = [];
   const row = (label: string, fn: (rank: number) => number, unit = '') => effects.push({label, values: ranks.map(fn), unit});
   let description = '', note = '';
-  switch (skill.category === 'essence' ? 'essence' : e.type) {
+  // A damage with its own share at each rank is told by the skill's text and the rows below it.
+  switch (skill.category === 'essence' ? 'essence' : Array.isArray(e.atkMultiplierByRank) ? 'by_rank' : e.type) {
     case 'essence':
       description = String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? '');
       effects.push(...essenceRows(skill, t)); break;
@@ -76,7 +77,13 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
     case 'arcane_dynamo_passive': description=t('Restores SP after each successful basic attack or active skill.', 'Restaura SP após cada ataque básico bem-sucedido ou skill ativa.'); row(t('SP restored','SP restaurado'),r=>Number(e.spRefundPerRank)*r); break;
     case 'magic_barrier': description=t('Creates a barrier that absorbs magic damage.', 'Cria uma barreira que absorve dano mágico.'); row(t('Damage absorbed','Dano absorvido'),r=>Number(e.absorbPerRank)*r); note=t(`Lasts up to ${Number(e.durationTicks)/2} seconds.`, `Dura até ${Number(e.durationTicks)/2} segundos.`); break;
     default: description=String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
-      if (Array.isArray(e.statusDurationTicksByRank)) row(t('Duration','Duração'), r => Number(e.statusDurationTicksByRank[r-1]) / 2, ' s');
+      if (Array.isArray(e.atkMultiplierByRank)) row(t('Damage from your Attack','Dano do seu Ataque'), r => Math.round(Number(e.atkMultiplierByRank[r-1]) * 100), '%');
+      if (Array.isArray(e.matkMultiplierByRank)) row(t('Damage from your Magic Attack','Dano do seu Ataque Mágico'), r => Math.round(Number(e.matkMultiplierByRank[r-1]) * 100), '%');
+      if (e.bonusPerCell) effects.push({label: t('Extra damage for each cell crossed', 'Dano extra por casa percorrida'), values: [Math.round(Number(e.bonusPerCell) * 100)], unit: '%'});
+      if (Array.isArray(e.dexBonusByRank)) row('DEX', r => Number(e.dexBonusByRank[r-1]));
+      if (Array.isArray(e.agiBonusByRank)) row('AGI', r => Number(e.agiBonusByRank[r-1]));
+      if (Array.isArray(e.damageTakenBonusByRank)) row(t('Extra damage the target takes','Dano a mais que o alvo toma'), r => Math.round(Number(e.damageTakenBonusByRank[r-1]) * 100), '%');
+      if (Array.isArray(e.statusDurationTicksByRank)) row(e.applyStatus === 'root' ? t('Root duration','Duração do Root') : t('Duration','Duração'), r => Number(e.statusDurationTicksByRank[r-1]) / 2, ' s');
       if (Array.isArray(e.chanceByRank)) row(t('Steal chance','Chance de roubo'), r => Math.round(Number(e.chanceByRank[r-1]) * 100), '%');
       if (Array.isArray(e.statusChanceByRank)) { row(t('Chance','Chance'), r => Math.round(Number(e.statusChanceByRank[r-1]) * 100), '%'); row(t('Duration','Duração'), () => Number(e.durationTicks) / 2, ' s'); }
       if (Array.isArray(e.damagePerTickByRank)) row(t('Poison damage','Dano do veneno'), r => Number(e.damagePerTickByRank[r-1]));

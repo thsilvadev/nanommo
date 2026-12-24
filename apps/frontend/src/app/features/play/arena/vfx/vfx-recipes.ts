@@ -29,7 +29,7 @@ export const VFX_TILES = [
   'leaf', 'ring', 'slash', 'beam', 'rock', 'bolt', 'bottle', 'hand',
   'pouch', 'spear', 'dagger', 'stinger', 'web', 'plate', 'rune', 'fairy',
   'claw', 'disarm', 'silence', 'shield', 'mud', 'cell', 'star', 'crack',
-  'shell', 'root', 'wisp', 'bomb', 'vine',
+  'shell', 'root', 'wisp', 'bomb', 'vine', 'mark',
 ] as const;
 export type VfxTile = typeof VFX_TILES[number];
 export type VfxSocket = 'hand' | 'body' | 'head' | 'feet';
@@ -89,8 +89,8 @@ export type VfxPiece = Common & (
 
 export interface VfxTravel {
   tile: VfxTile | 'arrow'; color?: VfxColor; size: number;
-  /** `lob`: thrown high from the stands (the start is up in the seats). */
-  path: 'straight' | 'arc' | 'zigzag' | 'meteor' | 'lob';
+  /** `lob`: thrown high from the stands (the start is up in the seats). `glide`: a flight's step from one cell to the next, level and even. */
+  path: 'straight' | 'arc' | 'zigzag' | 'meteor' | 'lob' | 'glide';
   /** Flight time (default VFX_TRAVEL_MS). */
   ms?: number;
   trail?: VfxTile;
@@ -108,14 +108,16 @@ export interface VfxRecipe {
   color: VfxColor;
   cast?: readonly VfxPiece[];
   travel?: VfxTravel;
+  /** What crosses the grid at the server's pace (`projectile_start` … `projectile_end`): over each cell on its own tick. No `travel` then, and `splash` on whoever it hits. */
+  flight?: VfxTravel;
   impact?: readonly VfxPiece[];
   /** At the caster, when the skill resolves. */
   self?: readonly VfxPiece[];
   /**
    * The cells the engine hits (same centre and radius as the catalogue: the validator compares them):
-   * lit during the last second of the cast, then `pieces` on each cell.
+   * lit during the last second of the cast, then `pieces` on each cell. `fall`: what comes down on each of them, landing on the hit.
    */
-  area?: { center: 'caster' | 'target'; radius: number; pieces: readonly VfxPiece[] };
+  area?: { center: 'caster' | 'target'; radius: number; pieces: readonly VfxPiece[]; fall?: VfxTravel };
   /** What it leaves lying on the ground (`ground_start` … `ground_end`): on each of those cells, looping for as long as it lasts. */
   ground?: readonly VfxPiece[];
   /** On each extra foe an area skill hits, and on whoever meets what it left on the ground (default: the impact). */
@@ -213,6 +215,42 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     color: 'wind', cast: [{ kind: 'gather', tile: 'spark', size: 0.8 }, { kind: 'ring', from: 1, to: 0.3, repeat: 2, at: 'hand' }],
     travel: { tile: 'arrow', size: 1.8, path: 'straight', ms: 300, rings: true },
     impact: [{ kind: 'ring', from: 0.3, to: 2.2, ms: 350 }, { kind: 'burst', tile: 'puff', n: 9, size: 0.5, spread: 1.3, color: 'smoke' }, { kind: 'flash', size: 1.8, ms: 160 }],
+  },
+  // Concentration: on each of the party (`proc`), and a ring over the cells where nobody stays hidden.
+  concentration: {
+    color: 'wind', cast: [{ kind: 'gather', tile: 'spark', size: 0.9 }, { kind: 'ring', from: 1.4, to: 0.3, repeat: 3 }],
+    impact: [{ kind: 'ring', from: 0.4, to: 3.4, flat: true, at: 'feet', ms: 500 }],
+    proc: [{ kind: 'ring', from: 1.6, to: 0.2, at: 'head', ms: 380 }, { kind: 'flash', size: 1.6, ms: 240 }, { kind: 'rise', tile: 'spark', n: 9, size: 0.28, ms: 650 }],
+  },
+  // Arrow Rain: arrows out of the sky on all nine cells.
+  arrow_rain: {
+    color: 'steel', cast: [{ kind: 'gather', tile: 'spark', size: 0.9 }, { kind: 'rise', tile: 'spark', n: 6, size: 0.18 }],
+    self: [{ kind: 'ring', from: 0.3, to: 1.2, at: 'hand', ms: 260 }],
+    impact: [{ kind: 'flash', size: 2, ms: 200 }, { kind: 'burst', tile: 'spark', n: 8, size: 0.3, spread: 1.1 }],
+    area: {
+      center: 'target', radius: 1, fall: { tile: 'arrow', size: 1.3, path: 'meteor', ms: VFX_METEOR_MS, n: 2, trail: 'spark' },
+      pieces: [{ kind: 'burst', tile: 'puff', n: 4, size: 0.4, spread: 0.8, at: 'feet', ms: VFX_AREA_MS, color: 'smoke' }, { kind: 'burst', tile: 'spark', n: 4, size: 0.22, spread: 0.9, rise: 0.5, at: 'feet', ms: VFX_AREA_MS }],
+    },
+    splash: [{ kind: 'flash', size: 1.5, ms: 200 }, { kind: 'burst', tile: 'spark', n: 6, size: 0.26, spread: 0.9 }],
+    noTravel: 'the arrows come down from the sky, on every cell of the area',
+  },
+  // Pinning Shot: an arrow at the feet; the roots are the status.
+  pinning_shot: {
+    color: 'nature', cast: [{ kind: 'gather', tile: 'leaf', size: 0.7 }],
+    travel: { tile: 'arrow', size: 1.3, path: 'straight', ms: 300, trail: 'leaf' },
+    impact: [{ kind: 'flash', size: 1.5, ms: 180 }, { kind: 'burst', tile: 'rock', n: 6, size: 0.24, spread: 0.9, rise: 0.8, at: 'feet', color: 'earth' }, { kind: 'burst', tile: 'leaf', n: 7, size: 0.28, spread: 1, rise: 0.4, at: 'feet' }],
+  },
+  hunters_mark: {
+    color: 'blood',
+    impact: [{ kind: 'ring', from: 2.4, to: 0.3, ms: 380 }, { kind: 'sprite', tile: 'mark', size: 1.5, at: 'body', ms: 500, color: 'rage' }, { kind: 'flash', size: 1.4, ms: 220, delay: 300 }],
+    noTravel: 'the mark closes in on the target itself',
+  },
+  // Piercing Shot: the slow arrow (`flight`), and a hit on each foe it goes through.
+  piercing_shot: {
+    color: 'sp', cast: [{ kind: 'gather', tile: 'wisp', size: 1 }, { kind: 'orbit', tile: 'spark', n: 4, size: 0.24 }, { kind: 'ring', from: 1.3, to: 0.3, repeat: 3, at: 'hand' }],
+    self: [{ kind: 'ring', from: 0.3, to: 1.6, at: 'hand', ms: 320 }, { kind: 'flash', size: 1.6, ms: 200, at: 'hand' }],
+    flight: { tile: 'arrow', size: 1.4, path: 'glide', trail: 'wisp', rings: true },
+    splash: [{ kind: 'flash', size: 2.2, ms: 220 }, { kind: 'ring', from: 0.3, to: 1.7, ms: 350 }, { kind: 'burst', tile: 'spark', n: 10, size: 0.32, spread: 1.3 }],
   },
   // Staff
   fire_ball: {
@@ -441,6 +479,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   slow: { color: 'earth', group: 'control', aura: [{ kind: 'ground', tile: 'mud', n: 3, size: 0.8 }] },
   heavy_slow: { color: 'earth', group: 'control', aura: [{ kind: 'ground', tile: 'mud', n: 4, size: 1 }, { kind: 'ground', tile: 'rock', n: 5, size: 0.45 }] },
   // Free: held is held, whatever else is on the body.
+  // Everyone hits it harder: to be seen from afar, whatever else it has.
+  hunters_mark: { color: 'blood', group: 'free', aura: [{ kind: 'icon', tile: 'mark' }] },
   root: { color: 'nature', group: 'free', aura: [{ kind: 'ground', tile: 'vine', n: 5, size: 0.7 }], end: [{ kind: 'burst', tile: 'leaf', n: 7, size: 0.26, spread: 0.8, at: 'feet', ms: 450 }] },
   violent_shot_slow: { color: 'smoke', group: 'control', aura: [{ kind: 'ground', tile: 'puff', n: 4, size: 0.5 }] },
   web_pack: { color: 'web', group: 'control', aura: [{ kind: 'threads' }] },
@@ -453,6 +493,7 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   war_cry_def: { color: 'holy', group: 'free', aura: [{ kind: 'icon', tile: 'shield' }] },
   magic_barrier: { color: 'sp', group: 'buff', aura: [{ kind: 'shell', alpha: 0.3 }], end: [{ kind: 'burst', tile: 'bubble', n: 10, size: 0.3, spread: 1.2, ms: 400 }, { kind: 'ring', from: 1.1, to: 1.9, ms: 300 }] },
   rage: { color: 'rage', group: 'free', body: 'pulse', aura: [{ kind: 'rise', tile: 'puff', n: 3, size: 0.34, at: 'head' }] },
+  concentrated: { color: 'wind', group: 'buff', aura: [{ kind: 'rise', tile: 'spark', n: 4, size: 0.18 }] },
   prowess: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 1, size: 0.34, perStack: true }] },
   magic_prowess: { color: 'holy', group: 'buff', aura: [{ kind: 'orbit', tile: 'wisp', n: 1, size: 0.36, perStack: true }] },
   physical_reflection: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'plate', n: 4, size: 0.5 }] },

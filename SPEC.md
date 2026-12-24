@@ -734,9 +734,9 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 
 ### 9.0 Branching trees and point rules (2026-12-23)
 
-- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff and Rod trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
+- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff, Rod and Bow trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
 - A skill has at most one `prerequisite` (`{ skillId, rank }`), its parent in the tree, and one skill may open several, so a tree can branch. `alsoRequires` adds more gates of the same shape (Dispel and Madness). A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
-- The other five categories still have two skills. The second needs rank 5 of the first.
+- The other four categories still have two skills. The second needs rank 5 of the first.
 - Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses.
 
 **Dagger**
@@ -796,6 +796,28 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
   - It gives and gets no XP, drops, quest progress or Mastery. What it kills counts as killed by its team.
   - Between fights it is only the owner's `servant` status, with the monster, the HP it has left and `expiresAt` in real time. It does not recover HP; each fight starts it with full SP, no status and its skills ready. It is gone at zero HP, when its time is up (in the middle of a fight too) and when its owner reaches or passes through a town, by any road. The souls stay. The status is neither buff nor debuff, so Dispel leaves it.
   - In the arena it is the monster's own model, a little smaller, with green eyes and a green outline, its own number key for the camera and the name "(monster) of (owner)". It walks beside its owner between fights. The owner's status icon shows the time it has left.
+
+**Bow (2026-12-24)**
+
+| Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Fearless Focus | 5 | | passive | | | Basic attacks with the Bow: 5 per rank to Accuracy and ATK, and 5 more for each empty space to the target |
+| Violent Shot | 5 | Fearless Focus 5 | 20 per rank | 2 s | 18 s | 25 damage per rank, pushes the target to the end of its row and slows it |
+| Concentration | 3 | Violent Shot 3 | 50/100/150 | 2 s | 60 s | +3/4/5 DEX and AGI for the whole party for 5 min; reveals the invisible foes within 1 cell |
+| Arrow Rain | 5 | Concentration 2 | 33 | 2 s | 15 s | 0.8/0.9/1/1.1/1.2 × ATK on the target and every foe around it (3×3) |
+| Pinning Shot | 4 | Violent Shot 3 | 20 | 1 s | 15 s | 0.6/0.7/0.8/0.9 × ATK and Root for 2/3/4/5 s; never interrupts a cast |
+| Hunter's Mark | 3 | Pinning Shot 3 | 26 | none | 30 s | The target takes 8/12/16% more damage from everyone for 30 s |
+| Piercing Shot | 5 | Hunter's Mark 2 | 33 | 3 s | 12 s | A slow arrow: 1.4/1.6/1.8/2/2.2 × MATK, magic, +10% for each cell it crossed before the hit |
+
+- The five new skills reach 9 cells, like Violent Shot.
+- **Concentration** has target `party` (`party_buff`): everyone still standing gets the `concentrated` status, servants aside. The status only carries the points; the engine adds what they are worth to Accuracy (the Bow's 0.5 included), Evasion, Attack Speed and Cast Time Reduction each time it reads them, by the formulas of the character sheet. Nothing is written on the character, so it all ends with the status. It is a buff, and what is left of it goes into the next fight.
+- **Hunter's Mark** (`hunters_mark`) is one multiplier on the damage the target takes, whoever deals it: basic attacks, skills, areas, servants, Burn, magic Poison and what Magic or Physical Reflection sends back. `pure` damage does not count: Bleed, Holy on Shadow, Spines, the Tournament's bombs and lightning. It is a debuff, so Dispel takes it off a friend, and what is left of it goes into the next fight.
+- **The stronger one counts** (`strongestBy` in `status_effects.json`) for both statuses: a weaker one changes nothing while a stronger one is there, and an equal or stronger one takes its place with its own full time. The Gambit skips a line that would change nothing, and a cast overtaken by a stronger one fizzles: no SP, no recharge. For Concentration, an invisible foe within reach is also a reason to cast.
+- **Piercing Shot** lets go a projectile at the end of the cast, and its line is fixed there: from the archer through the cell the target is on, and on to the edge of the grid (`gridLine`; a step that falls exactly between two cells takes the lower row, or the lower column when the line runs along the rows). It is on the first cell one tick later and moves one cell per tick.
+  - It hits each foe once: whoever is on its cell when it arrives, and whoever steps or is thrown onto that cell in the same tick. A foe that leaves the cell in time is missed. Allies and their servants are never hit; invisible foes are hit and revealed.
+  - The damage uses the archer's MATK at the release. Fearless Focus does not add to it. A foe right beside the archer takes no bonus; one 5 cells away takes +40%.
+  - Each hit is magic skill damage like any other: MDEF, barriers, reflection, Frost Heart and the passives that answer to damage. One shot is one skill use for Mastery, whoever it hits.
+  - It goes on when the target or the archer falls, and ends at the edge or with the fight. Several may be in the air at once.
 
 ### 9.0.1 Others (2026-12-24)
 

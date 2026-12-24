@@ -323,6 +323,38 @@
       }
     },
     {
+      "id": "concentrated",
+      "name": "Concentrated",
+      "stackable": false,
+      "statusDurationTicks": 600,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "strongestBy": "dexBonus",
+      "polarity": "buff",
+      "description": "More DEX and AGI: better Accuracy, Evasion and Attack Speed, and shorter casts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Mais DEX e AGI: melhora a Precisão, a Evasão e a Velocidade de Ataque, e encurta as conjurações."
+        }
+      }
+    },
+    {
+      "id": "hunters_mark",
+      "name": "Hunter's Mark",
+      "stackable": false,
+      "statusDurationTicks": 60,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "strongestBy": "damageTakenBonus",
+      "polarity": "debuff",
+      "description": "Marked as prey: takes more damage from everyone, pure damage aside. Only the strongest mark counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Marcado como presa: toma mais dano de todo mundo, menos o dano puro. Só a marca mais forte conta."
+        }
+      }
+    },
+    {
       "id": "blind",
       "name": "Blind",
       "stackable": false,

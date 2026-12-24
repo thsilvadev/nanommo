@@ -68,6 +68,22 @@ export function wallCells(caster: GridPosition, target: GridPosition): { cells: 
   return { cells: cells.filter(validGridPosition), away };
 }
 /**
+ * The straight line from `from` through `through` and on to the edge of the grid: one cell a step (diagonals count), without `from`.
+ * A step that falls exactly between two cells takes the lower row (or column, when the line runs along the rows). Empty from a cell to itself.
+ */
+export function gridLine(from: GridPosition, through: GridPosition): GridPosition[] {
+  const rows = through.row - from.row; const columns = through.column - from.column;
+  const steps = Math.max(Math.abs(rows), Math.abs(columns)); const cells: GridPosition[] = [];
+  // Rounds halves down; `+ 0` keeps -0 out.
+  const at = (start: number, delta: number, step: number) => Math.ceil(start + (delta * step) / steps - 0.5) + 0;
+  for (let step = 1; steps > 0; step++) {
+    const cell = { row: at(from.row, rows, step), column: at(from.column, columns, step) };
+    if (!validGridPosition(cell)) break;
+    cells.push(cell);
+  }
+  return cells;
+}
+/**
  * Blink Strike landing cells around `target`, in preference order, off-grid cells removed:
  * behind, left, right, front, then back-left, back-right, front-left, front-right.
  * "Front" faces the caster; left/right are the caster's own as it looks at the target.

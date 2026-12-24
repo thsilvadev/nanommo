@@ -45,8 +45,8 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'splash':
       // Savior's Martyr on the rest of the party.
       if (Number(e.healAmount) > 0) return pt ? `${skill} de ${actor} também curou ${target} em ${e.healAmount} de HP.` : `${actor}'s ${skill} also restores ${e.healAmount} HP to ${target}.`;
-      // From what the skill left on the ground: nobody else was hit first.
-      if (e.groundId !== undefined) return pt ? `${skill} de ${actor} atingiu ${target} e causou ${Number(e.damage ?? 0)} de dano.` : `${actor}'s ${skill} hits ${target} for ${Number(e.damage ?? 0)} damage.`;
+      // From what the skill left on the ground or let fly: nobody else was hit first.
+      if (e.groundId !== undefined || e.projectileId !== undefined) return pt ? `${skill} de ${actor} atingiu ${target} e causou ${Number(e.damage ?? 0)} de dano.` : `${actor}'s ${skill} hits ${target} for ${Number(e.damage ?? 0)} damage.`;
       return `${actor}'s ${skill} also hits ${target} for ${Number(e.damage ?? 0)} damage.`;
     case 'ground_start': return pt ? `${skill} de ${actor} tomou o chão.` : `${actor}'s ${skill} covers the ground.`;
     case 'ground_end': return pt ? `${skill} de ${actor} acabou.` : `${actor}'s ${skill} is over.`;
@@ -111,8 +111,8 @@ export function battleEventTone(event: any): string {
   return 'muted';
 }
 export function visibleBattleEvent(event: any): boolean {
-  // The skill's own line already says it: `ground_start` and `channel_start` are for the arena.
-  if (['range_blocked', 'action_suppressed', 'ground_start', 'channel_start'].includes(event.action)) return false;
+  // The skill's own line already says it: `ground_start`, `channel_start` and a projectile's way are for the arena.
+  if (['range_blocked', 'action_suppressed', 'ground_start', 'channel_start', 'projectile_start', 'projectile_end'].includes(event.action)) return false;
   // Already standing when the fight began: it was told when it was raised.
   if (event.action === 'servant_join') return Number(event.tick ?? 0) > 0;
   // The soul that takes its place has its own line.

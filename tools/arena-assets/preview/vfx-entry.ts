@@ -18,7 +18,7 @@ const LOOKS: Record<string, ArenaCharacterLook> = {
   staff: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_staff_t2' }, mainHandType: 'staff' }),
   rod: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_rod_t2' }, mainHandType: 'rod' }),
 };
-const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', ice_bolt: 'staff', blink: 'staff', fire_wall: 'staff', frost_heart: 'staff', blizzard: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', dispel: 'rod', saviors_martyr: 'rod', life_blow: 'rod', madness: 'rod', necromastery: 'rod', necromancer: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
+const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', concentration: 'bow', arrow_rain: 'bow', pinning_shot: 'bow', hunters_mark: 'bow', piercing_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', ice_bolt: 'staff', blink: 'staff', fire_wall: 'staff', frost_heart: 'staff', blizzard: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', dispel: 'rod', saviors_martyr: 'rod', life_blow: 'rod', madness: 'rod', necromastery: 'rod', necromancer: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
 const monsters = (monstersJson as any).monsters as any[];
 const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_sticky_mud: 'mon_mudcrawler', monster_skill_silk_snare: 'mon_giantspider', monster_skill_greater_poison: 'mon_venomviper', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant', monster_skill_lifesteal: 'mon_giantmosquito', monster_skill_spines: 'mon_needlebackstalker' };
 const ownerOf = (skill: string): string => OWNERS[skill] ?? monsters.find((m) => JSON.stringify(m).includes(`"${skill}"`))?.id ?? 'mon_direwolf';
@@ -54,14 +54,14 @@ function skillBench(id: string, landed = true): Bench {
   const twin = id.replace('essence_', 'monster_skill_');
   const pull = twin === 'monster_skill_silk_snare';
   // Worn by a sword: the blow is struck from the next cell.
-  const far = !!recipe.travel && !['essence_lifesteal', 'essence_opening_spear'].includes(id) || pull || ['fire_blast', 'light_of_heaven', 'dispel', 'life_blow', 'necromastery', 'monster_skill_psychic_overload'].includes(id);
+  const far = !!recipe.travel && !['essence_lifesteal', 'essence_opening_spear'].includes(id) || pull || ['fire_blast', 'arrow_rain', 'hunters_mark', 'light_of_heaven', 'dispel', 'life_blow', 'necromastery', 'monster_skill_psychic_overload'].includes(id);
   const h = hero(mine ? WEAPON[id] ?? 'sword' : 'sword', far || id === 'blinkstrike' ? 3 : 4);
   const foe = actor('foe', 'b', 5, far || id === 'blinkstrike' ? 6 : 5, mine ? {} : { monsterId: ownerOf(id) });
   if (id === 'fearless_focus') h.passives = [id];
   const [me, other] = mine ? ['hero', 'foe'] : ['foe', 'hero'];
   const selfTarget = ['shadow_step', 'venom_blade', 'saviors_martyr', 'madness', 'necromancer', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
   const target = selfTarget ? me : other;
-  const extra = recipe.area ? (id === 'fire_blast' ? [actor('near', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 8, { monsterId: 'mon_slime' })] : [actor('ally', 'a', 4, 4, { look: LOOKS['staff'] })]) : id === 'heavy_swing' ? [actor('near', 'b', 6, 4, { monsterId: 'mon_slime' })] : [];
+  const extra = recipe.area ? (['fire_blast', 'arrow_rain'].includes(id) ? [actor('near', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 8, { monsterId: 'mon_slime' })] : [actor('ally', 'a', 4, 4, { look: LOOKS['staff'] })]) : id === 'heavy_swing' ? [actor('near', 'b', 6, 4, { monsterId: 'mon_slime' })] : [];
   const actors = [h, foe, ...extra];
   const p = { type: 'action', skillId: id, damage: selfTarget ? 0 : 42, hit: true };
   const events: Ev[] = [];
@@ -140,6 +140,31 @@ function stormBench(cut = false): Bench {
   const inside = (tick: number, id: string, last: number) => [{ tick, actor: id, effects: [{ type: 'blizzard', expiresAtTick: HIT + 20 }] }, { tick: last, actor: id, effects: [] }];
   return { battle: make(`blizzard${cut}`, actors, events.sort((a, b) => a.tick - b.tick), [...inside(HIT, 'foe', ends + 1), ...inside(HIT, 'walker', HIT + 10), ...(cut ? [{ tick: ends, actor: 'hero', effects: [{ type: 'stun', expiresAtTick: ends + 6 }] }] : [])]), from: HIT * TICK - 200, to: ends * TICK + 700 };
 }
+/** Piercing Shot: the slow arrow, one cell a tick to the edge: through a foe beside the archer, one that steps out of its way in time, one that hides and one that walks into it. */
+function arrowBench(): Bench {
+  const cells = [2, 3, 4, 5, 6, 7, 8, 9].map((column) => ({ row: 5, column })), first = HIT + 1;
+  const h = hero('bow', 1), slime = { monsterId: 'mon_slime' };
+  const actors = [h, actor('near', 'b', 5, 3, slime), actor('gone', 'b', 5, 5, slime), actor('late', 'b', 4, 7), actor('foe', 'b', 5, 9)];
+  const hit = (tick: number, id: string, damage: number): Ev => ({ tick, actorId: 'hero', action: 'splash', targetIds: [id], payload: { type: 'action', skillId: 'piercing_shot', projectileId: 0, damage, hit: true } });
+  const step = (tick: number, id: string, from: { row: number; column: number }, to: { row: number; column: number }): Ev => ({ tick, actorId: id, action: 'move', targetIds: ['hero'], payload: { type: 'move', from, to, reason: 'approach' } });
+  return { battle: make('piercing_shot', actors, [
+    { tick: 0, actorId: 'hero', action: 'cast_start', targetIds: ['foe'], payload: { type: 'cast', skillId: 'piercing_shot', resolvesAtTick: HIT } },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'piercing_shot', damage: 0, hit: true } },
+    { tick: HIT, actorId: 'hero', action: 'projectile_start', payload: { type: 'projectile', projectileId: 0, skillId: 'piercing_shot', from: h.start, cells, nextCellTick: first } },
+    hit(first + 1, 'near', 62), step(first + 2, 'gone', { row: 5, column: 5 }, { row: 6, column: 5 }), step(first + 5, 'late', { row: 4, column: 7 }, { row: 5, column: 7 }), hit(first + 5, 'late', 84), hit(first + 7, 'foe', 95),
+    { tick: first + 7, actorId: 'hero', action: 'projectile_end', payload: { type: 'projectile', projectileId: 0, skillId: 'piercing_shot' } },
+  ]), from: HIT * TICK - 600, to: (first + 7) * TICK + 500 };
+}
+/** Concentration: the whole party, and a foe that was hiding beside the archer. */
+function concentrationBench(): Bench {
+  const actors = [hero('bow', 4), actor('ally', 'a', 6, 3, { look: LOOKS['staff'] }), actor('friend', 'a', 3, 3, { look: LOOKS['sword'] }), actor('foe', 'b', 5, 7)];
+  const mine = ['hero', 'ally', 'friend'];
+  return { battle: make('concentration', actors, [
+    { tick: 2, actorId: 'hero', action: 'cast_start', targetIds: ['hero'], payload: { type: 'cast', skillId: 'concentration', resolvesAtTick: HIT } },
+    ...mine.map((who): Ev => ({ tick: HIT, actorId: 'hero', action: 'status_apply', targetIds: [who], payload: { type: 'status', statusId: 'concentrated', sourceSkillId: 'concentration' } })),
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'concentration', damage: 0, hit: true } },
+  ], mine.map((who) => ({ tick: HIT, actor: who, effects: [{ type: 'concentrated', expiresAtTick: 600 }] }))), from: HIT * TICK - 900, to: HIT * TICK + 1500 };
+}
 /** Blink: from beside the foe to the far corner, at once. */
 function blinkBench(): Bench {
   const h = hero('staff', 4);
@@ -213,7 +238,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
-Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);

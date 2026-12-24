@@ -34,6 +34,13 @@ for(const field of ['description','effectDescription']){
 const fireBall=skills.find(s=>s.id==='fire_ball');
 assert(model(fireBall).description.includes('80% of your Magic Attack'));assert(model(fireBall,true).description.includes('80% do seu Ataque Mágico'));
 assert.deepEqual(model(fireBall).effects[0].values,[20,40,60,80,100]);
+const rows=id=>Object.fromEntries(model(skills.find(s=>s.id===id),true).effects.map(x=>[x.label,x.values.join('/')+(x.unit??'')]));
+assert.deepEqual(rows('concentration'),{DEX:'3/4/5',AGI:'3/4/5'});
+assert.deepEqual(rows('arrow_rain'),{'Dano do seu Ataque':'80/90/100/110/120%'});
+assert.deepEqual(rows('pinning_shot'),{'Dano do seu Ataque':'60/70/80/90%','Duração do Root':'2/3/4/5 s'});
+assert.deepEqual(rows('hunters_mark'),{'Dano a mais que o alvo toma':'8/12/16%'});
+assert.deepEqual(rows('piercing_shot'),{'Dano do seu Ataque Mágico':'140/160/180/200/220%','Dano extra por casa percorrida':'10%'});
+for(const id of ['arrow_rain','pinning_shot'])assert.equal(model(skills.find(s=>s.id===id),true).description,skills.find(s=>s.id===id).descriptionPt,id+' speaks for itself');
 const shadowStep=model(skills.find(s=>s.id==='shadow_step'));
 assert.deepEqual(shadowStep.effects[0].values,[3,6,9,12,15],'how long the invisibility lasts at each rank');
 assert(shadowStep.note.includes('cooldown'));

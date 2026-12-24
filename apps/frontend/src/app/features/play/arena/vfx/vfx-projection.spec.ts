@@ -50,6 +50,46 @@ describe('vfxAt', () => {
     expect(silence([...moonhush, { tick: 6, actorId: 'a', action: 'status_apply', targetIds: ['b'], payload: { type: 'status', statusId: 'silence', sourceSkillId: 'monster_skill_moonhush' } }])).toBe(1);
   });
 
+  describe('what crosses the grid cell by cell', () => {
+    const cells = [2, 3, 4, 5].map((column) => ({ row: 5, column }));
+    const shot = (end: number | null): Ev[] => [
+      { tick: 6, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'piercing_shot', damage: 0, hit: true } },
+      { tick: 6, actorId: 'a', action: 'projectile_start', payload: { type: 'projectile', projectileId: 0, skillId: 'piercing_shot', from: { row: 5, column: 1 }, cells, nextCellTick: 7 } },
+      ...(end === null ? [] : [{ tick: end, actorId: 'a', action: 'projectile_end', payload: { type: 'projectile', projectileId: 0, skillId: 'piercing_shot' } }]),
+    ];
+    const flying = (b: ArenaBattle, now: number) => of(b, now, 'travel');
+
+    it('one step a tick, on each cell at the tick the server puts it there, whenever the arena is opened', () => {
+      expect(flying(battle(shot(10)), at(6) - 1)).toEqual([]);
+      cells.forEach((cell, i) => {
+        const now = flying(battle(shot(10)), at(6 + i) + 250);
+        expect(now.map((c) => [c.startMs, c.hitMs, c.to])).withContext(`step ${i}`).toEqual([[at(6 + i), at(7 + i), { actorId: null, cell }]]);
+        expect(now[0].from).toEqual(i ? { actorId: null, cell: cells[i - 1] } : { actorId: 'a', cell: { row: 5, column: 1 } });
+      });
+      expect(flying(battle(shot(10)), at(10))).toEqual([]);
+    });
+
+    it('a fight that ends takes it out of the air; one the log has not ended yet flies on, never past the battle', () => {
+      expect(flying(battle(shot(8)), at(8))).toEqual([]);
+      expect(flying(battle(shot(null)), at(9) + 100).length).toBe(1);
+      expect(flying({ ...battle(shot(null)), endAtMs: at(8) }, at(8))).toEqual([]);
+    });
+
+    it('nobody is hit as it leaves: the blow shows on each foe it goes through', () => {
+      const hit: Ev = { tick: 9, actorId: 'a', action: 'splash', targetIds: ['b'], payload: { type: 'action', skillId: 'piercing_shot', projectileId: 0, damage: 9, hit: true } };
+      const onFoe = (tick: number) => of(battle([...shot(10), hit]), at(tick), 'piece').filter((c) => c.to.actorId === 'b').length;
+      expect(onFoe(6)).toBe(0);
+      expect(onFoe(9)).toBeGreaterThan(0);
+    });
+  });
+
+  it('Arrow Rain comes down on all nine cells, landing on the hit', () => {
+    const b = battle(cast('arrow_rain', 0, 6)), falling = of(b, at(6) - 50, 'travel');
+    expect(falling.map((c) => c.to.cell)).toEqual(areaCells({ row: 5, column: 5 }, 1));
+    expect(falling.every((c) => c.hitMs === at(6))).toBeTrue();
+    expect(of(b, at(6), 'travel')).toEqual([]);
+  });
+
   describe('what a skill leaves on the ground', () => {
     const cells = [4, 5, 6].map((row) => ({ row, column: 2 }));
     const wall = (tick: number, expiresAtTick: number, groundId = 0): Ev => ({ tick, actorId: 'a', action: 'ground_start', payload: { type: 'ground', groundId, skillId: 'fire_wall', cells, expiresAtTick } });

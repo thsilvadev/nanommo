@@ -7,7 +7,7 @@ const { rollTournamentMastery } = require('../dist/apps/api/src/modules/tourname
 const root = path.resolve(__dirname, '../../..');
 const trees = require(path.join(root, 'skill_trees.json')).trees;
 
-// The two diagrams of the spec: id -> [maxRank, parent, rank needed in the parent].
+// The diagrams of the spec: id -> [maxRank, parent, rank needed in the parent].
 const SPEC = {
   dagger: {
     double_strike: [5], blinkstrike: [5, 'double_strike', 5],
@@ -25,6 +25,11 @@ const SPEC = {
     dispel: [2, 'wisp_flow', 3], saviors_martyr: [3, 'dispel', 2], life_blow: [5, 'saviors_martyr', 2],
     madness: [5, 'wisp_flow', 5], necromastery: [2, 'madness', 3], necromancer: [3, 'necromastery', 2],
   },
+  bow: {
+    fearless_focus: [5], violent_shot: [5, 'fearless_focus', 5],
+    concentration: [3, 'violent_shot', 3], arrow_rain: [5, 'concentration', 2],
+    pinning_shot: [4, 'violent_shot', 3], hunters_mark: [3, 'pinning_shot', 3], piercing_shot: [5, 'hunters_mark', 2],
+  },
 };
 // Each build, in an order that respects the gates.
 const BUILDS = {
@@ -34,8 +39,10 @@ const BUILDS = {
   fire: ['staff', { fire_ball: 5, fire_blast: 5, blink: 2, fire_wall: 4 }],
   healer: ['rod', { light_of_heaven: 5, wisp_flow: 3, dispel: 2, saviors_martyr: 2, life_blow: 5 }],
   necromancer: ['rod', { light_of_heaven: 5, wisp_flow: 5, madness: 5, necromastery: 2, necromancer: 3 }],
+  archer: ['bow', { fearless_focus: 5, violent_shot: 5, concentration: 3, arrow_rain: 5 }],
+  magicArcher: ['bow', { fearless_focus: 5, violent_shot: 3, pinning_shot: 4, hunters_mark: 3, piercing_shot: 5 }],
 };
-const COST = { thief: 18, assassin: 18, ice: 20, fire: 16, healer: 17, necromancer: 20 };
+const COST = { thief: 18, assassin: 18, ice: 20, fire: 16, healer: 17, necromancer: 20, archer: 18, magicArcher: 20 };
 
 function service(category) {
   const row = { characterId: 'c', weaponType: category, level: 20, xp: 0, spentSkillPoints: 0, skillRanks: {} };
@@ -49,7 +56,7 @@ function service(category) {
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-test('the Dagger, Staff and Rod trees are the diagrams of the spec, 30 points each', () => {
+test('the Dagger, Staff, Rod and Bow trees are the diagrams of the spec, 30 points each', () => {
   for (const [category, expected] of Object.entries(SPEC)) {
     const actual = Object.fromEntries(trees[category].map((s) => [s.id, s.prerequisite ? [s.maxRank, s.prerequisite.skillId, s.prerequisite.rank] : [s.maxRank]]));
     assert.deepEqual(actual, expected, category);
@@ -129,7 +136,7 @@ test('the layout: centred root, one row per depth, no overlap, mirrored', () => 
 
 test('a learned new skill that has no effect yet does not crash a battle', () => {
   const statuses = Object.fromEntries(require(path.join(root, 'status_effects.json')).statusEffects.map((x) => [x.id, x]));
-  for (const category of ['dagger', 'staff', 'rod']) for (const def of trees[category]) {
+  for (const category of ['dagger', 'staff', 'rod', 'bow']) for (const def of trees[category]) {
     const skill = { ...resolveRankScaledSkill(def, def.maxRank), masteryRank: def.maxRank };
     const snapshot = { characterName: 'c', level: 10, hp: 500, maxHp: 500, sp: 5000, maxSp: 5000, atk: 50, matk: 50, def: 0, mdefPercent: 0, accuracy: 500, evasion: 0, critChance: 0,
       agi: 5, dex: 5, attackSpeed: 0, castTimeReduction: 0, hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, combatStyle: 'melee', basicAttackDamageType: 'melee', basicAttackRange: 0,

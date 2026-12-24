@@ -49,6 +49,9 @@ export interface CombatantSnapshot {
   def: number;
   mdefPercent: number;
   accuracy: number;
+  /** Only with a weapon that multiplies the Accuracy (a Bow): what it multiplied, and by how much. */
+  accuracyBeforeWeaponPenalty?: number;
+  accuracyMultiplier?: number;
   evasion: number;
   critChance: number;
   hpRegenPerTenTicks: number;
@@ -412,7 +415,9 @@ export class BattleEngine {
     const spRegenPerTenTicks = 1 + Math.floor(int / 20);
     const critChance = 1 + Math.floor(luk * 0.3 * 10) / 10 + Number(equipment?.criticalChanceModifier ?? 0);
     return { maxHp, maxSp, atk, matk, def, mdefPercent, accuracy, evasion, critChance,
-      attackSpeed, castTimeReduction, hpRegenPerTenTicks, spRegenPerTenTicks, agi, dex, luk, level: characterLevel };
+      attackSpeed, castTimeReduction, hpRegenPerTenTicks, spRegenPerTenTicks, agi, dex, luk, level: characterLevel,
+      // What it takes to work the Accuracy out again when a status gives DEX in the fight.
+      ...(accuracyMultiplier !== 1 ? { accuracyBeforeWeaponPenalty, accuracyMultiplier } : {}) };
   }
 
   /**

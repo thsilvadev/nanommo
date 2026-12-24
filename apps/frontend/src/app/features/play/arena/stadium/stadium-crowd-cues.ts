@@ -10,7 +10,7 @@ type CueEvent = { action: string; actorId: string; payload?: Record<string, unkn
 
 const REACTION_GAP_MS = 1200;
 /** The area skills the crowd gasps at, and when: as the cast starts, as the skill lands, or both. */
-const AREA_SKILLS: Readonly<Record<string, readonly string[]>> = { fire_blast: ['cast_start'], heavy_swing: ['cast_start', 'use_skill'], blizzard: ['use_skill'] };
+const AREA_SKILLS: Readonly<Record<string, readonly string[]>> = { fire_blast: ['cast_start'], heavy_swing: ['cast_start', 'use_skill'], blizzard: ['use_skill'], arrow_rain: ['cast_start'] };
 const RANK: Record<CrowdCue, number> = { ko: 3, aoe: 2, crit: 1 };
 
 export class StadiumCrowdCues {

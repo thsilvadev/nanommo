@@ -183,6 +183,8 @@ export interface StatusEffectDefinition {
   statusOnEnd?: string;
   /** A new one with more damage per tick takes the place of the one there, with its own full duration. */
   replacedByStronger?: boolean;
+  /** Never two at once, and never a weaker one over a stronger: the number of the status instance that says which is which. */
+  strongestBy?: string;
   /** Added to the owner's Accuracy while the status lasts. */
   accuracyBonus?: number;
   /** The next basic attack that lands is a critical hit, and spends the status. */
