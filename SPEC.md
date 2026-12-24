@@ -825,10 +825,12 @@ rngForIndex(index) = mulberry32(seed, index)   // pure function: same (seed, ind
 nextMonsterId(mapId, mapKillCount) =
   weightedPick(mapMonsterList, rngForIndex(mapKillCount))   // uniform pick across the map's 5 monsters, TUNABLE weights (default: equal weight)
 
-nextDrops(monsterId, perMonsterKillCount[monsterId]) =
+nextDrops(monsterId, battleSeed) =
   for each drop entry in monster.drops (independent rolls, a kill CAN yield multiple items):
-    if rngForIndex(`${monsterId}:${perMonsterKillCount[monsterId]}`) < drop.chance: award it
+    if rngForIndex(`${battleSeed}:${monsterId}:${encounterIndex}`) < drop.chance: award it
 ```
+
+- **One stream per map, followed fight by fight.** `encounterIndex` is the index of the last fight of this map (waiting, running or over: won, lost or fled) plus one, and never less than `mapKillCount`. A Gambit, equipment or attribute change simulates the next fights again, but each keeps its monster, raid, search time, dodge roll and drop rolls.
 
 This is **mathematically identical** in outcome and reproducibility to a pre-generated 10,000-length array (same determinism, same "pre-calculated luck" feel, fully replayable for debugging), but costs two integers per `(character, map)` row in Postgres instead of megabytes of JSON per character. `mulberry32` (or `xoshiro128**`) must be implemented once in `packages/shared/battle-engine/prng.ts` and used **everywhere** randomness is needed in this game (drops, monster selection, hit/crit rolls, equipment attribute rolls) — never `Math.random()` anywhere in deterministic code paths.
 

@@ -48,7 +48,7 @@ async function solo() {
   const character = { id: 'actor-1', currentMapId: 'map-test', status: 'grinding', hpCurrent: 100, spCurrent: 100, level: 12, str: 5, agi: 5, dex: 5, vit: 5, int: 5, luk: 5, statusEffects: [], activeFoodBuff: food, diet: [], dietLevels: {}, activeGambitPageId: 'page-1', lastGrindStance: 'hunting', encounterCycle: {}, gatheringCycle: {} };
   Object.assign(service, {
     characterRepo: { findOne: async () => character, save: async value => value },
-    battleQueueRepo: { create: value => value, save: async value => { const saved = { id: `battle-${queue.length + 1}`, ...value }; queue.push(saved); return saved; } },
+    battleQueueRepo: { create: value => value, save: async value => { const saved = { id: `battle-${queue.length + 1}`, ...value }; queue.push(saved); return saved; }, findOne: async () => null },
     gambitPageRepo: { findOne: async () => gambit() },
     getBattleQueue: async () => [...queue],
     mapPresenceService: { countActiveGrinders: async () => 1 },

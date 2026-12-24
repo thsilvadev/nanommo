@@ -59,6 +59,12 @@ export { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 /** SPEC §11.2: epoch rollover once the counter reaches this many kills. */
 const EPOCH_ROLLOVER_AT = 10_000;
 
+/** Place of a fight in its map's encounter stream, the last part of its seed; -1 when it belongs to another epoch. */
+function encounterIndexOf(seed: string | undefined, epoch: number): number {
+  const [, seedEpoch, index] = /:(\d+):(\d+)$/.exec(seed ?? '') ?? [];
+  return index !== undefined && Number(seedEpoch) === Number(epoch) ? Number(index) : -1;
+}
+
 /** Combat tick timestamps are converted through this validated 500 ms runtime contract. */
 const BATTLE_TICK_DURATION_MS = getBattleRuntimeConfig().tickDurationMs;
 const MS_PER_TICK = BATTLE_TICK_DURATION_MS;
@@ -809,9 +815,6 @@ export class BattleService {
     const battlesToAdd = targetDepth - currentQueue.length;
     const newBattles: BattleQueueEntry[] = [];
 
-    const maxSequenceIndex =
-      currentQueue.length > 0 ? Math.max(...currentQueue.map((b) => b.sequenceIndex)) : Number(reservedEncounter?.roster?.[0]?.sequenceIndex ?? 0) - 1;
-
     // SPEC §7.4: battle N+1 starts from battle N's end state.
     let chainHp = character.hpCurrent;
     let chainSp = character.spCurrent;
@@ -933,10 +936,17 @@ export class BattleService {
     // SPEC §11.2: seed = mulberry32Seed(`${characterId}:${mapId}:${epoch}`)
     const encounterSeed = mulberry32Seed(`${characterId}:${mapId}:${counter.epoch}`);
 
-    // PROJECTED per-monster kill counts: the DB counter is only bumped on
-    // resolve, but we need a distinct drop index for each battle in this batch.
-    let projectedMapKillCount = counter.mapKillCount;
-    const projectedPerMonster = { ...(counter.perMonsterKillCount ?? {}) };
+    // The next fights carry on from the last one of this map, waiting, running or over. Both indexes feed every
+    // seed, so a queue rebuilt after a loadout change finds the same encounters, raids, dodges and drops again.
+    const previousBattle = currentQueue[currentQueue.length - 1] ?? await this.battleQueueRepo.findOne({
+      where: { characterId, mapId }, order: { startAt: 'DESC' }, select: { id: true, sequenceIndex: true, seedUsed: true },
+    });
+    const firstSequenceIndex = Number(reservedEncounter?.roster?.[0]?.sequenceIndex ?? (previousBattle?.sequenceIndex ?? -1) + 1);
+    // The kill counter leads only when the chain has nothing to follow: a new epoch, or fights won in a party.
+    let projectedMapKillCount = Math.max(
+      Number(counter.mapKillCount),
+      reservedEncounter ? encounterIndexOf(reservedEncounter.seed, counter.epoch) : encounterIndexOf(previousBattle?.seedUsed, counter.epoch) + 1,
+    );
 
     let nextStartTime =
       currentQueue.length > 0
@@ -962,7 +972,7 @@ export class BattleService {
     for (let i = 0; i < battlesToAdd + 100; i++) {
       if (newBattles.length >= battlesToAdd) break;
       const reservation = i === 0 && currentQueue.length === 0 ? reservedEncounter : null;
-      const sequenceIndex = reservation?.roster?.[0]?.sequenceIndex ?? maxSequenceIndex + 1 + newBattles.length;
+      const sequenceIndex = firstSequenceIndex + newBattles.length;
       const killIndex = projectedMapKillCount;
 
       // Every encounter has its own independently seeded 2–6 second + population search interval.
@@ -1144,7 +1154,7 @@ export class BattleService {
         mapId,
         outcome: escaped.includes(side) ? 'loss' : simulation.outcome,
         items: this.dataService.getItems(),
-        killIndex: projectedPerMonster[String(defeated.id)] ?? 0,
+        killIndex,
         seed: rewardSeed,
         characterLevel: Number(snapshot?.level ?? 1),
         globalItemDrops: this.dataService.getGlobalItemDrops()?.drops ?? [],
@@ -1163,7 +1173,6 @@ export class BattleService {
       rewards.drops = [...rewards.drops, ...stolenDrops({ hp: simulation.hpAfter, stolenItems: simulation.stolenItems })];
 
       projectedMapKillCount += 1;
-      if (!escaped.includes('monster')) projectedPerMonster[monsterId] = (projectedPerMonster[monsterId] ?? 0) + 1;
 
       const battleDurationMs = Math.max(BATTLE_TICK_DURATION_MS, simulation.durationTicks * MS_PER_TICK);
       const battleEndAtMs = nextStartTime.getTime() + battleDurationMs;

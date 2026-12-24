@@ -14,7 +14,7 @@ async function solo(weapon, rangedSkill=false) {
   const actorSnapshot = { level: 1, hp: 1000, sp: 1000, maxHp: 1000, maxSp: 1000, atk: 1000, matk: 1000, def: 0, mdefPercent: 0, accuracy: 1000, evasion: 0, critChance: 0, hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, agi: 5, dex: 5, luk: 5, attackSpeed: 100, castTimeReduction: 10, equippedWeaponTypes: [], skills: {}, skillDefs: {}, statusEffects: [], basicAttackRange: 0, basicAttackDamageType: 'melee', combatStyle: 'melee', moveSpeedBase: 50, foodBuffs: [{ itemId: 'food_bread', hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, remainingTicks: 180 }], foodBuffTicksRemaining: 180 };
 
   integrated.characterRepo = { findOne: async () => character, save: async value => value };
-  integrated.battleQueueRepo = { create: value => value, save: async value => { const saved = { id: `battle-${++serial}`, ...value }; queue.push(saved); return saved; } };
+  integrated.battleQueueRepo = { create: value => value, save: async value => { const saved = { id: `battle-${++serial}`, ...value }; queue.push(saved); return saved; }, findOne: async () => null };
   integrated.gambitPageRepo = { findOne: async () => ({ lines: [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'attack' } }, ...(rangedSkill ? [{priority:2,conditions:[{id:'always'}],action:{id:'use_skill',params:{skillId:'ranged_spell'}}}] : [])] }) };
   integrated.getBattleQueue = async () => [...queue];
   integrated.discardUnresolvedBattles = async (_id, keepId) => { const keep = queue.filter(row => row.id === keepId); queue.splice(0, queue.length, ...keep); };
