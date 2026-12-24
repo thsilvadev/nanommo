@@ -183,7 +183,7 @@ export interface StatusEffectDefinition {
   statusOnEnd?: string;
   /** A new one with more damage per tick takes the place of the one there, with its own full duration. */
   replacedByStronger?: boolean;
-  /** Never two at once, and never a weaker one over a stronger: the number of the status instance that says which is which. */
+  /** Never two at once, and never a weaker one over a stronger: the number of the status instance that says which is which. An equal one starts it again only with `reapplication: 'refresh'`. */
   strongestBy?: string;
   /** Added to the owner's Accuracy while the status lasts. */
   accuracyBonus?: number;

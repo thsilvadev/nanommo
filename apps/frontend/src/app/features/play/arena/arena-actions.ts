@@ -296,7 +296,7 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
       if (!shrugged.has(once)) out.push({ key, targetId, atMs, text: 'Immune', style: 'miss', flash: null });
       shrugged.add(once);
     } else if (DAMAGING.has(e.action) && p['hit'] === false) {
-      out.push({ key, targetId, atMs, text: 'Miss', style: 'miss', flash: null });
+      out.push({ key, targetId, atMs, text: p['parried'] ? 'Parry!' : p['reason'] === 'too_healthy' ? 'Too healthy!' : 'Miss', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && p['immune'] === true) {
       out.push({ key, targetId, atMs, text: 'Immune', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && Number(p['damage'] ?? 0) > 0) {

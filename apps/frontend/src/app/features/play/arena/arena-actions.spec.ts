@@ -201,6 +201,17 @@ describe('projectArenaBattle', () => {
     expect([a.row, a.column, a.moving]).toEqual([5, 4, null]);
   });
 
+  it('a parried blow and a wasted Execute say so, not Miss', () => {
+    const b = tiny([
+      { tick: 4, actorId: 'b', action: 'attack', targetIds: ['a'], payload: { type: 'action', damage: 0, hit: false, parried: true } },
+      { tick: 4, actorId: 'a', action: 'reflect', targetIds: ['b'], payload: { type: 'action', skillId: 'riposte', damage: 12, damageType: 'physical', hit: true } },
+      { tick: 8, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'execute', damage: 0, hit: false, reason: 'too_healthy' } },
+    ]);
+    const said = (tick: number) => projectArenaBattle(b, at(b, tick) + 10).feedback.map((f) => [f.targetId, f.text]);
+    expect(said(4)).toEqual([['a', 'Parry!'], ['b', '12']]);
+    expect(said(8)).toContain(['b', 'Too healthy!']);
+  });
+
   it('floating numbers: own side flashes white, the foe red, a crit is critical, a miss says Miss, a heal is green text', () => {
     const b = tiny([
       { tick: 2, actorId: 'b', action: 'attack', targetIds: ['a'], payload: { type: 'action', damage: 7, hit: true }, actorStates: hp('a', 93) },

@@ -46,18 +46,159 @@
           "skillId": "swordsmanship",
           "rank": 5
         },
-        "spCost": 30,
-        "description": "30 SP; ATK + 50 per rank; 10 second cooldown.",
-        "effectDescription": "30 SP; ATK + 50 per rank; 10 second cooldown.",
+        "spCost": 40,
+        "description": "40 SP; ATK + 50 per rank; leaves 1 Bleed on the target, with the damage of your Swordsmanship; 10 second cooldown.",
+        "effectDescription": "40 SP; ATK + 50 per rank; leaves 1 Bleed on the target, with the damage of your Swordsmanship; 10 second cooldown.",
         "requiresWeaponEquipped": "sword",
         "baseCastTicks": 4,
         "cooldownTicks": 20,
         "effect": {
           "type": "physical_damage",
           "base": "atk",
-          "flatPerRank": 50
+          "flatPerRank": 50,
+          "applyStatus": "bleed"
         },
         "target": "foe",
+        "element": "neutral"
+      },
+      {
+        "id": "riposte",
+        "name": "Riposte",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "power_strike",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "For 4/5/6/7 seconds you wait with the blade ready. The next melee basic attack aimed at you is parried: it does nothing to you, and whoever struck takes physical damage equal to their own Attack. It parries one attack only; ranged attacks and skills go through.",
+        "descriptionPt": "Por 4/5/6/7 segundos você espera com a lâmina pronta. O próximo ataque básico corpo a corpo contra você é aparado: ele não faz nada com você, e quem bateu toma dano físico igual ao próprio Ataque. Só apara um ataque; ataques à distância e skills passam direto.",
+        "effectDescription": "For 4/5/6/7 seconds you wait with the blade ready. The next melee basic attack aimed at you is parried: it does nothing to you, and whoever struck takes physical damage equal to their own Attack. It parries one attack only; ranged attacks and skills go through.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 40,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "riposte",
+          "statusDurationTicksByRank": [8, 10, 12, 14]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "rupture",
+        "name": "Rupture",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "riposte",
+          "rank": 3
+        },
+        "spCost": 26,
+        "description": "Tears every Bleed on the target open at once, whoever left them: physical damage equal to 35/40/45/50/60% of your Attack for each one, and they are all gone. With no Bleed on the target it is not used.",
+        "descriptionPt": "Rasga de uma vez todos os Bleeds do alvo, não importa quem os deixou: causa dano físico igual a 35/40/45/50/60% do seu Ataque por Bleed, e todos eles somem. Sem Bleed no alvo, ela não é usada.",
+        "effectDescription": "Tears every Bleed on the target open at once, whoever left them: physical damage equal to 35/40/45/50/60% of your Attack for each one, and they are all gone. With no Bleed on the target it is not used.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 2,
+        "cooldownTicks": 30,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "consumeStatus": "bleed",
+          "atkMultiplierPerStackByRank": [0.35, 0.4, 0.45, 0.5, 0.6]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "sunder",
+        "name": "Sunder",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "power_strike",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "Breaks the target's guard: 8/12/16/20 less Defense for 15 seconds, never below zero. It deals no damage. Sunders do not add up: only the strongest one counts.",
+        "descriptionPt": "Quebra a guarda do alvo: 8/12/16/20 a menos de Defesa por 15 segundos, sem passar de zero. Não causa dano. Os Sunders não somam: só o mais forte conta.",
+        "effectDescription": "Breaks the target's guard: 8/12/16/20 less Defense for 15 seconds, never below zero. It deals no damage. Sunders do not add up: only the strongest one counts.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 2,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "effect": {
+          "type": "apply_status",
+          "status": "sunder",
+          "durationTicks": 30,
+          "defPenaltyByRank": [8, 12, 16, 20]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "execute",
+        "name": "Execute",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "sunder",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "A heavy blow for the end of the fight: physical damage equal to 400/600/800/1000% of your Attack if the target has less than 20% of its HP when the blow lands. If it has more, the blow does nothing, and the SP is spent all the same.",
+        "descriptionPt": "Um golpe pesado para o fim da luta: causa dano físico igual a 400/600/800/1000% do seu Ataque se o alvo estiver com menos de 20% de HP na hora do golpe. Se ele tiver mais que isso, o golpe não faz nada, e o SP é gasto do mesmo jeito.",
+        "effectDescription": "A heavy blow for the end of the fight: physical damage equal to 400/600/800/1000% of your Attack if the target has less than 20% of its HP when the blow lands. If it has more, the blow does nothing, and the SP is spent all the same.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 6,
+        "cooldownTicks": 20,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [4, 6, 8, 10],
+          "targetHpBelowPercent": 20
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "rally",
+        "name": "Rally",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "passive",
+        "node": 5,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "execute",
+          "rank": 2
+        },
+        "spCost": 0,
+        "description": "When you bring a foe down, everyone in your party who is still standing, you included, gains 10/15/20% Attack Speed for 15 seconds. It goes on into the next fight. It does not add up: each new kill starts the time again.",
+        "descriptionPt": "Quando você derruba um inimigo, todo mundo do seu grupo que ainda estiver de pé, você também, ganha 10/15/20% de Velocidade de Ataque por 15 segundos. O efeito continua na próxima luta. Não acumula: cada novo abate recomeça o tempo.",
+        "effectDescription": "When you bring a foe down, everyone in your party who is still standing, you included, gains 10/15/20% Attack Speed for 15 seconds. It goes on into the next fight. It does not add up: each new kill starts the time again.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 0,
+        "effect": {
+          "type": "rally_passive",
+          "applyStatus": "rally",
+          "statusDurationTicks": 30,
+          "attackSpeedMultiplierByRank": [1.1, 1.15, 1.2]
+        },
         "element": "neutral"
       }
     ],

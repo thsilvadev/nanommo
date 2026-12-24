@@ -1,5 +1,5 @@
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from '../arena.types';
-import { TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_THROW, VFX_METEOR_MS, VFX_TRAVEL_MS, VFX_WARN_MS } from './vfx-recipes';
+import { PARRY_VFX, SKILL_VFX, TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_THROW, VFX_METEOR_MS, VFX_TRAVEL_MS, VFX_WARN_MS } from './vfx-recipes';
 import { areaCells, bombBlink, tournamentBombs, vfxAt, vfxSeed, type VfxCue } from './vfx-projection';
 
 type Ev = Partial<ArenaEvent> & { tick: number; actorId: string; action: string };
@@ -48,6 +48,22 @@ describe('vfxAt', () => {
     const moonhush = cast('monster_skill_moonhush', 2, 6);
     expect(silence(moonhush)).toBe(0);
     expect(silence([...moonhush, { tick: 6, actorId: 'a', action: 'status_apply', targetIds: ['b'], payload: { type: 'status', statusId: 'silence', sourceSkillId: 'monster_skill_moonhush' } }])).toBe(1);
+  });
+
+  it('a parried blow sparks on whoever parried, and comes back on whoever struck', () => {
+    const kinds = (events: Ev[], who: string) => of(battle(events), at(6), 'piece').filter((c) => c.to.actorId === who).map((c) => c.piece);
+    const blow = (payload: object): Ev => ({ tick: 6, actorId: 'b', action: 'attack', targetIds: ['a'], payload: { type: 'action', damage: 0, hit: false, ...payload } });
+    const back: Ev = { tick: 6, actorId: 'a', action: 'reflect', targetIds: ['b'], payload: { type: 'action', skillId: 'riposte', damage: 9, damageType: 'physical', hit: true } };
+    expect(kinds([blow({ parried: true }), back], 'a')).toEqual([...PARRY_VFX]);
+    expect(kinds([blow({ parried: true }), back], 'b')).toEqual([...SKILL_VFX['riposte'].proc!]);
+    expect(kinds([blow({})], 'a').map((piece) => piece.kind)).withContext('a miss is the swing alone').toEqual(['slash']);
+  });
+
+  it('an Execute on someone too healthy is a cut and nothing else', () => {
+    const [start, end] = cast('execute', 0, 6, false);
+    const seen = (reason?: string) => of(battle([start, { ...end, payload: { ...end.payload, hit: !reason, ...(reason ? { reason } : {}) } }]), at(6), 'piece').map((c) => c.piece.kind);
+    expect(new Set(seen('too_healthy'))).toEqual(new Set(['slash']));
+    expect(new Set(seen()).size).toBeGreaterThan(2);
   });
 
   describe('what crosses the grid cell by cell', () => {

@@ -355,6 +355,53 @@
       }
     },
     {
+      "id": "riposte",
+      "name": "Riposte",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "polarity": "buff",
+      "description": "Ready to parry: the next melee basic attack aimed at its owner does nothing, and whoever struck takes the damage of their own Attack.",
+      "locales": {
+        "pt-BR": {
+          "description": "Pronto para aparar: o próximo ataque básico corpo a corpo contra ele não faz nada, e quem bateu toma o dano do próprio Ataque."
+        }
+      }
+    },
+    {
+      "id": "sunder",
+      "name": "Sunder",
+      "stackable": false,
+      "statusDurationTicks": 30,
+      "maxStacks": 1,
+      "strongestBy": "defPenalty",
+      "polarity": "debuff",
+      "description": "Broken guard: less Defense, never below zero. Only the strongest Sunder counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Guarda quebrada: menos Defesa, sem passar de zero. Só o Sunder mais forte conta."
+        }
+      }
+    },
+    {
+      "id": "rally",
+      "name": "Rally",
+      "stackable": false,
+      "statusDurationTicks": 30,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "strongestBy": "attackSpeedMultiplier",
+      "polarity": "buff",
+      "description": "A foe has fallen: more Attack Speed.",
+      "locales": {
+        "pt-BR": {
+          "description": "Um inimigo caiu: mais Velocidade de Ataque."
+        }
+      }
+    },
+    {
       "id": "blind",
       "name": "Blind",
       "stackable": false,

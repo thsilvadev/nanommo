@@ -146,6 +146,39 @@ const ICONS = {
     + `<g transform="translate(64 60) scale(.86) rotate(180) translate(-64 -64)">${sword({ blade: ['#ffffff', '#e8eef7', '#8091a8'], guard: ['#ffffff', '#ffb020'] })}</g>`
     + spark(30, 34, 10) + spark(100, 46, 8)
     + rim,
+  /** Sword: Riposte. Two blades crossed, sparks where they meet. Steel blue. */
+  riposte: () => bg('#d8ecff', '#3f77c9', '#08122e')
+    + rays(64, 58, 12, 16, 50, '#fff7c2', 5, 0.75)
+    + `<g transform="rotate(-42 64 64) translate(0 2)">${sword({ blade: ['#ffc9b0', '#c25a3a', '#5a1a12'], guard: ['#c9a27a', '#6b3a1c'], grip: '#2a1410' })}</g>`
+    + `<g transform="rotate(42 64 64) translate(0 2)">${sword({ blade: ['#ffffff', '#dfeaf7', '#7c93b3'] })}</g>`
+    + glow('#ffffff', 64, 56, 20, 0.95) + spark(64, 56, 20)
+    + rim,
+  /** Sword: Rupture. A wound torn open by three cuts, blood flying. Dark red on pale rose. */
+  rupture: () => bg('#ffe3dc', '#e0596a', '#4a0614')
+    + `<path d="M20 30Q58 50 104 100Q62 84 20 30Z M56 14Q80 52 78 112Q56 66 56 14Z M112 30Q84 70 26 94Q58 50 112 30Z" fill="${lg(['#ff4a4a', '#a30016', '#4d0010'], 0, 0, 0, 1)}" ${O}/>`
+    + `<path d="M30 40Q60 56 90 88M62 28Q76 60 75 96M100 40Q78 66 42 84" fill="none" stroke="#ffb0a8" stroke-width="3" stroke-linecap="round"/>`
+    + `<path d="M22 100Q30 112 23 119Q14 112 22 100Z M104 104Q111 115 105 121Q97 115 104 104Z M100 12Q106 22 101 27Q94 22 100 12Z" fill="#d10a20" ${O_THIN}/>`
+    + rim,
+  /** Sword: Sunder. A shield split in two. Bronze on teal. */
+  sunder: () => bg('#b9fff0', '#1f8f86', '#04262b')
+    + `<g transform="translate(-7 3) rotate(-9 64 64)"><path d="M64 12L22 24C22 70 36 98 64 116L56 92L68 74L54 54L66 36Z" fill="${lg(['#ffe9a8', '#c27a1c', '#6d3a0e'])}" ${O}/><path d="M38 38Q38 72 54 94" fill="none" stroke="#fff3cf" stroke-width="4" stroke-linecap="round" opacity=".7"/></g>`
+    + `<g transform="translate(9 3) rotate(10 64 64)"><path d="M64 12L106 24C106 70 92 98 64 116L56 92L68 74L54 54L66 36Z" fill="${lg(['#ffd98a', '#a9601a', '#4f2808'])}" ${O}/></g>`
+    + `<path d="M64 6L52 34L70 52L54 74L70 94L62 122" fill="none" stroke="${INK}" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/><path d="M64 6L52 34L70 52L54 74L70 94L62 122" fill="none" stroke="#f4fffb" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`
+    + rim,
+  /** Sword: Execute. A blade falling on a skull in the dark. Blood red moon on black. */
+  execute: () => bg('#ff5a3c', '#7a0d12', '#0a0204', 0.5, 0.3)
+    + `<path d="M30 74C30 48 44 38 64 38S98 48 98 74C98 86 92 90 88 94V110H40V94C36 90 30 86 30 74Z" fill="${lg(['#fffdf2', '#d9ccb0', '#8a7a62'], 0, 0, 0, 1)}" ${O}/>`
+    + `<ellipse cx="48" cy="76" rx="9" ry="10" fill="${INK}"/><ellipse cx="80" cy="76" rx="9" ry="10" fill="${INK}"/><path d="M52 98V110M64 98V110M76 98V110" stroke="${INK}" stroke-width="4"/>`
+    + `<circle cx="48" cy="77" r="3.5" fill="#ff3a2a"/><circle cx="80" cy="77" r="3.5" fill="#ff3a2a"/>`
+    + `<g transform="translate(64 40) scale(.78) rotate(180) translate(-64 -64)">${sword({ blade: ['#ffffff', '#e6edf6', '#7b8aa0'], guard: ['#ffd0a0', '#b3301a'], long: 10 })}</g>`
+    + rim,
+  /** Sword passive: Rally. A war banner raised, gold on royal purple. */
+  rally: () => bg('#ffd9ff', '#7a35c9', '#1a0538')
+    + rays(70, 48, 14, 34, 64, '#fff2b0', 5, 0.6)
+    + `<rect x="30" y="10" width="9" height="112" rx="4" fill="${lg(['#ffe9b0', '#8a5a1e'], 0, 0, 1, 0)}" ${O_THIN}/><circle cx="34.5" cy="11" r="7" fill="#ffd34a" ${O_THIN}/>`
+    + `<path d="M39 20Q62 10 80 20T114 20L104 46L114 74Q96 82 78 74T39 76Z" fill="${lg(['#fff0a0', '#ffb01e', '#d9600a'], 0, 0, 0, 1)}" ${O}/>`
+    + `<g transform="translate(74 47) scale(.36) translate(-64 -64)">${sword()}</g>`
+    + rim,
   /** Greatsword passive: +STR. A huge clenched fist, deep red-brown with a war-paint glow. */
   brutality: () => bg('#ff8a3d', '#a3260c', '#240600')
     + glow('#ffd07a', 64, 66, 54, 0.6)

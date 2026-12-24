@@ -10,7 +10,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
   const row = (label: string, fn: (rank: number) => number, unit = '') => effects.push({label, values: ranks.map(fn), unit});
   let description = '', note = '';
   // A damage with its own share at each rank is told by the skill's text and the rows below it.
-  switch (skill.category === 'essence' ? 'essence' : Array.isArray(e.atkMultiplierByRank) ? 'by_rank' : e.type) {
+  switch (skill.category === 'essence' ? 'essence' : Array.isArray(e.atkMultiplierByRank ?? e.atkMultiplierPerStackByRank) ? 'by_rank' : e.type) {
     case 'essence':
       description = String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? '');
       effects.push(...essenceRows(skill, t)); break;
@@ -57,6 +57,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
         ? t('Deals physical damage equal to 110% of your Attack, plus the bonus below, to the target and nearby foes.', 'Causa dano físico igual a 110% do seu Ataque, mais o bônus abaixo, ao alvo e inimigos próximos.')
         : t('Deals physical damage equal to your Attack, plus the bonus below.', 'Causa dano físico igual ao seu Ataque, mais o bônus abaixo.');
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
+      if(e.applyStatus === 'bleed') note = t('It leaves 1 Bleed on the target, with the damage of your Swordsmanship.', 'Deixa 1 Bleed no alvo, com o dano da sua Swordsmanship.');
       if(e.applyStatus === 'disarm') row(t('Disarm duration','Duração de Desarmar'), r => Number(e.statusDurationTicksByRank?.[r-1] ?? e.statusDurationTicks ?? 0) / 2, ' s'); break;
     case 'blinkstrike':
       description = t('Moves in front of the target and deals guaranteed physical damage equal to your Attack.', 'Move você para a frente do alvo e causa dano físico garantido igual ao seu Ataque.');
@@ -78,11 +79,14 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
     case 'magic_barrier': description=t('Creates a barrier that absorbs magic damage.', 'Cria uma barreira que absorve dano mágico.'); row(t('Damage absorbed','Dano absorvido'),r=>Number(e.absorbPerRank)*r); note=t(`Lasts up to ${Number(e.durationTicks)/2} seconds.`, `Dura até ${Number(e.durationTicks)/2} segundos.`); break;
     default: description=String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
       if (Array.isArray(e.atkMultiplierByRank)) row(t('Damage from your Attack','Dano do seu Ataque'), r => Math.round(Number(e.atkMultiplierByRank[r-1]) * 100), '%');
+      if (Array.isArray(e.atkMultiplierPerStackByRank)) row(t('Damage from your Attack for each Bleed','Dano do seu Ataque por Bleed'), r => Math.round(Number(e.atkMultiplierPerStackByRank[r-1]) * 100), '%');
       if (Array.isArray(e.matkMultiplierByRank)) row(t('Damage from your Magic Attack','Dano do seu Ataque Mágico'), r => Math.round(Number(e.matkMultiplierByRank[r-1]) * 100), '%');
       if (e.bonusPerCell) effects.push({label: t('Extra damage for each cell crossed', 'Dano extra por casa percorrida'), values: [Math.round(Number(e.bonusPerCell) * 100)], unit: '%'});
       if (Array.isArray(e.dexBonusByRank)) row('DEX', r => Number(e.dexBonusByRank[r-1]));
       if (Array.isArray(e.agiBonusByRank)) row('AGI', r => Number(e.agiBonusByRank[r-1]));
       if (Array.isArray(e.damageTakenBonusByRank)) row(t('Extra damage the target takes','Dano a mais que o alvo toma'), r => Math.round(Number(e.damageTakenBonusByRank[r-1]) * 100), '%');
+      if (Array.isArray(e.defPenaltyByRank)) row(t('Defense taken from the target','Defesa tirada do alvo'), r => Number(e.defPenaltyByRank[r-1]));
+      if (Array.isArray(e.attackSpeedMultiplierByRank)) row(t('Attack Speed for your party','Velocidade de Ataque do grupo'), r => Math.round((Number(e.attackSpeedMultiplierByRank[r-1]) - 1) * 100), '%');
       if (Array.isArray(e.statusDurationTicksByRank)) row(e.applyStatus === 'root' ? t('Root duration','Duração do Root') : t('Duration','Duração'), r => Number(e.statusDurationTicksByRank[r-1]) / 2, ' s');
       if (Array.isArray(e.chanceByRank)) row(t('Steal chance','Chance de roubo'), r => Math.round(Number(e.chanceByRank[r-1]) * 100), '%');
       if (Array.isArray(e.statusChanceByRank)) { row(t('Chance','Chance'), r => Math.round(Number(e.statusChanceByRank[r-1]) * 100), '%'); row(t('Duration','Duração'), () => Number(e.durationTicks) / 2, ' s'); }

@@ -172,7 +172,31 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
   power_strike: {
     color: 'steel', cast: [{ kind: 'gather', tile: 'spark', size: 0.9 }],
     impact: [{ kind: 'slash', size: 3, angles: [-90], ms: 320 }, { kind: 'flash', size: 2, ms: 180 }, { kind: 'burst', tile: 'spark', n: 12, size: 0.35, spread: 1.3 }],
+    proc: [{ kind: 'burst', tile: 'drop', n: 7, size: 0.22, spread: 0.9, rise: 0.4, color: 'blood' }],
   },
+  // Riposte: the blade goes up; `proc` is the striker's own blow coming back at it (the parry itself: PARRY_VFX).
+  riposte: {
+    color: 'steel',
+    impact: [{ kind: 'slash', size: 1.8, angles: [90], ms: 320 }, { kind: 'ring', from: 1.6, to: 0.4, ms: 380 }, { kind: 'flash', size: 1.4, ms: 220, at: 'hand' }],
+    proc: [{ kind: 'slash', size: 2.2, angles: [-30, 30], ms: 280 }, { kind: 'flash', size: 1.8, ms: 200 }, { kind: 'burst', tile: 'spark', n: 10, size: 0.32, spread: 1.2 }],
+  },
+  // Rupture: every wound opens at once.
+  rupture: {
+    color: 'blood', cast: [{ kind: 'gather', tile: 'drop', size: 0.8 }],
+    impact: [{ kind: 'slash', size: 2.4, angles: [-50, 10, 60], ms: 320 }, { kind: 'flash', size: 1.8, ms: 200 }, { kind: 'burst', tile: 'drop', n: 18, size: 0.34, spread: 1.6, rise: 0.7, ms: 550 }, { kind: 'burst', tile: 'drop', n: 8, size: 0.26, spread: 1, rise: -0.3, delay: 90, ms: 450 }],
+  },
+  // Sunder: the guard breaks like a plate.
+  sunder: {
+    color: 'steel', cast: [{ kind: 'gather', tile: 'spark', size: 0.8 }],
+    impact: [{ kind: 'sprite', tile: 'shield', size: 1.3, ms: 240 }, { kind: 'slash', size: 2, angles: [-70], ms: 260 }, { kind: 'burst', tile: 'plate', n: 9, size: 0.36, spread: 1.4, rise: 0.5, delay: 120, ms: 550 }, { kind: 'burst', tile: 'puff', n: 5, size: 0.4, spread: 0.8, at: 'feet', color: 'smoke', delay: 120 }],
+  },
+  // Execute: one blow from above with everything in it. Wasted, only its cut shows (vfx-projection).
+  execute: {
+    color: 'blood', cast: [{ kind: 'gather', tile: 'ember', size: 1.2 }, { kind: 'ground', tile: 'puff', n: 5, size: 0.55, color: 'shadow' }, { kind: 'ring', from: 1.5, to: 0.3, repeat: 3, at: 'hand' }],
+    impact: [{ kind: 'slash', size: 3.8, angles: [-90], ms: 380 }, { kind: 'flash', size: 3, ms: 220 }, { kind: 'burst', tile: 'spark', n: 14, size: 0.4, spread: 1.7, color: 'crit' }, { kind: 'burst', tile: 'drop', n: 12, size: 0.3, spread: 1.4, rise: 0.6 }, { kind: 'ring', from: 0.4, to: 3, flat: true, at: 'feet', ms: 450, color: 'smoke' }],
+  },
+  // Rally: on each of the party as a foe falls.
+  rally: { color: 'holy', proc: [{ kind: 'ring', from: 0.4, to: 2, flat: true, at: 'feet', ms: 420 }, { kind: 'rise', tile: 'spark', n: 10, size: 0.3, ms: 650 }, { kind: 'flash', size: 1.6, ms: 220 }] },
   // Greatsword
   brutality: { color: 'steel', none: 'attribute bonus only, nothing happens in battle' },
   heavy_swing: {
@@ -481,6 +505,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   // Free: held is held, whatever else is on the body.
   // Everyone hits it harder: to be seen from afar, whatever else it has.
   hunters_mark: { color: 'blood', group: 'free', aura: [{ kind: 'icon', tile: 'mark' }] },
+  // Half of the reason to strike it now: beside the head, as Disarm.
+  sunder: { color: 'earth', group: 'free', aura: [{ kind: 'icon', tile: 'crack' }] },
   root: { color: 'nature', group: 'free', aura: [{ kind: 'ground', tile: 'vine', n: 5, size: 0.7 }], end: [{ kind: 'burst', tile: 'leaf', n: 7, size: 0.26, spread: 0.8, at: 'feet', ms: 450 }] },
   violent_shot_slow: { color: 'smoke', group: 'control', aura: [{ kind: 'ground', tile: 'puff', n: 4, size: 0.5 }] },
   web_pack: { color: 'web', group: 'control', aura: [{ kind: 'threads' }] },
@@ -493,6 +519,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   war_cry_def: { color: 'holy', group: 'free', aura: [{ kind: 'icon', tile: 'shield' }] },
   magic_barrier: { color: 'sp', group: 'buff', aura: [{ kind: 'shell', alpha: 0.3 }], end: [{ kind: 'burst', tile: 'bubble', n: 10, size: 0.3, spread: 1.2, ms: 400 }, { kind: 'ring', from: 1.1, to: 1.9, ms: 300 }] },
   rage: { color: 'rage', group: 'free', body: 'pulse', aura: [{ kind: 'rise', tile: 'puff', n: 3, size: 0.34, at: 'head' }] },
+  riposte: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'dagger', n: 2, size: 0.5 }, { kind: 'sprite', tile: 'spark', size: 0.5, at: 'hand', spin: true }] },
+  rally: { color: 'holy', group: 'buff', aura: [{ kind: 'streaks', tile: 'slash', n: 3, size: 0.6 }, { kind: 'rise', tile: 'spark', n: 3, size: 0.22 }] },
   concentrated: { color: 'wind', group: 'buff', aura: [{ kind: 'orbit', tile: 'spark', n: 3, size: 0.42 }, { kind: 'rise', tile: 'spark', n: 4, size: 0.28 }] },
   prowess: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 1, size: 0.34, perStack: true }] },
   magic_prowess: { color: 'holy', group: 'buff', aura: [{ kind: 'orbit', tile: 'wisp', n: 1, size: 0.36, perStack: true }] },
@@ -525,6 +553,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
 
 export const REFLECT_VFX = { physical: 'steel', magic: 'shadow' } as const satisfies Record<string, VfxColor>;
 export const FIZZLE_VFX: readonly VfxPiece[] = [{ kind: 'burst', tile: 'puff', n: 5, size: 0.4, spread: 0.4, rise: 0.6, at: 'hand', color: 'smoke' }];
+/** Two blades meeting, in front of whoever parried. */
+export const PARRY_VFX: readonly VfxPiece[] = [{ kind: 'flash', size: 1.8, ms: 180, color: 'crit' }, { kind: 'burst', tile: 'spark', n: 12, size: 0.34, spread: 1.2, ms: 380, color: 'crit' }, { kind: 'slash', size: 1.8, angles: [45], ms: 240, color: 'steel' }];
 /** The barrier taking a hit. */
 export const ABSORB_VFX: readonly VfxPiece[] = [{ kind: 'shell', alpha: 0.75, ms: 300, color: 'sp' }, { kind: 'burst', tile: 'spark', n: 5, size: 0.24, spread: 1, ms: 300, color: 'sp' }];
 export const LIGHTNING_VFX: readonly VfxPiece[] = [{ kind: 'beam', width: 0.7, ms: 220, color: 'moon' }, { kind: 'flash', size: 2.6, ms: 180, color: 'moon' }, { kind: 'burst', tile: 'spark', n: 9, size: 0.3, spread: 1.3, color: 'moon' }];

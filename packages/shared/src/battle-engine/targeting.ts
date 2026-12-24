@@ -32,20 +32,22 @@ export const isHeldBack=(self:BattleActorState,effectType:string|undefined,defin
 /** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). */
 export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
 /** The numbers a skill writes on the status it gives, at this rank. */
-export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
+export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus','defPenalty'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
 /** Every foe this close, hidden or not: whom a skill that reveals (`radius`) looks at. */
 export const foesWithin=(self:BattleActorState,states:BattleActorState[],radius:number):BattleActorState[]=>states.filter(s=>s.team!==self.team&&s.hp>0&&gridDistance(self.position,s.position)<=radius);
 /** Whoever a party skill reaches: everyone of its side still standing, servants aside. */
 export const partyOf=(self:BattleActorState,states:BattleActorState[]):BattleActorState[]=>states.filter(s=>s.team===self.team&&s.hp>0&&!s.servantOf);
-/** Only the strongest of this status counts (`strongestBy`) and everyone it would reach has a stronger one: the skill has nothing to do. */
+/** Only the strongest of this status counts (`strongestBy`) and everyone it would reach has a stronger one, or one as strong that no equal renews: the skill has nothing to do. */
 export const isOutdone=(self:BattleActorState,action:GroupGambitAction,target:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2):boolean=>{
   const e:CombatEffectDefinition|undefined=self.skillDefs?.[String(actionParams(action).skillId)]?.effect;const party=e?.type==='party_buff';
-  const id=party?e!.applyStatus:e?.type==='apply_status'?e.status:undefined;const key=id&&definitions.statuses?.[id]?.strongestBy;
+  const id=party?e!.applyStatus:e?.type==='apply_status'?e.status:undefined;const def=id?definitions.statuses?.[id]:undefined;const key=def?.strongestBy;
   if(!e||!key)return false;
   const strength=statusNumbers(e,Number(actionSkillDefinition(self,action)?.masteryRank??1))[key]??0;
   if(party&&foesWithin(self,states,Number(e.radius??0)).some(s=>statusDefinitions(s,definitions).some(def=>def?.revealable===true)))return false;
-  return (party?partyOf(self,states):[target]).every(s=>(s.statusEffects??[]).some((x:any)=>String(x.type??x.id??'')===id&&Number(x[key]??0)>strength));
+  return (party?partyOf(self,states):[target]).every(s=>(s.statusEffects??[]).some((x:any)=>String(x.type??x.id??'')===id&&(def.reapplication==='refresh'?Number(x[key]??0)>strength:Number(x[key]??0)>=strength)));
 };
+/** A blow made only of the stacks it spends (`atkMultiplierPerStackByRank`), on someone with none: nothing to do. */
+export const hasNothingToSpend=(e:CombatEffectDefinition|undefined,target:BattleActorState):boolean=>!!e?.atkMultiplierPerStackByRank&&!(target.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.consumeStatus);
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
 export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
 /** `foe_casting`: preparing a skill or an escape, or holding a skill, right now. */
@@ -93,6 +95,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team&&!s.servantOf:s.team!==self.team).filter(s=>gauge==='soul'?s===fallen:(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
     // Dispel: only someone with something to take off. With none the line is skipped.
     if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
+    if(action.id==='use_skill')candidates=candidates.filter(s=>!hasNothingToSpend(skill?.effect,s));
     // Stealing, a soul or a status and nothing else, on someone whose rank does not suffer it: skipped too. A blow that also does it still hits.
     const only=(action.id==='use_item'?item:skill)?.effect;const lone=only?.type==='apply_status'?only.status:only?.type;
     if(lone)candidates=candidates.filter(s=>!isImmune(s,lone));

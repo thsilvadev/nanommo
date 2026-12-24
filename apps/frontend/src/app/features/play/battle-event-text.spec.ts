@@ -210,3 +210,21 @@ describe('life drawn and damage returned', () => {
     expect(battleEventTone({ ...mirror, actor: 'monster' })).toBe('incoming');
   });
 });
+
+describe('Sword skills in the log', () => {
+  const text = (event: any, language?: string) => battleEventText(event, 'Hero', 'Wolf', (id) => ({ execute: 'Execute', riposte: 'Riposte' } as Record<string, string>)[id] ?? id, language);
+
+  it('a parry is no miss, and says what came back', () => {
+    const parried = { action: 'attack', payload: { type: 'action', damage: 0, hit: false, parried: true } };
+    expect(battleEventText(parried, 'Wolf', 'Hero', (id) => id)).toBe("Hero parries Wolf's attack!");
+    expect(battleEventText(parried, 'Wolf', 'Hero', (id) => id, 'pt-BR')).toBe('Hero aparou o ataque de Wolf!');
+    const back = { action: 'reflect', payload: { type: 'action', skillId: 'riposte', damage: 12, damageType: 'physical', hit: true } };
+    for (const language of ['en', 'pt-BR']) expect(text(back, language)).toMatch(/Riposte.*12|12.*Riposte/);
+  });
+
+  it('an Execute with nothing to show for it says why', () => {
+    const wasted = { action: 'use_skill', payload: { type: 'action', skillId: 'execute', damage: 0, hit: false, reason: 'too_healthy' } };
+    expect(text(wasted)).toBe("Wolf is too healthy: Hero's Execute does nothing.");
+    expect(text(wasted, 'pt-BR')).toBe('Wolf ainda tem vida demais: Execute de Hero não fez nada.');
+  });
+});

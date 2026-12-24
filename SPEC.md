@@ -636,7 +636,7 @@ The frontend's "last death" modal renders: how the battle started (map, monster,
 
 Battle-log event ownership is explicit: `actor`/`sourceActor` identify who caused an action or status, while `target` identifies the combatant whose state changed. Presentation must name the target for status application, stack changes, expiration, and damage-over-time; it must not use the source actor as the affected unit. For example, Swordsmanship Bleed procced by the character applies to the monster and should read as the monster gaining Bleed; each DoT entry must name the monster as the damage recipient and state the actual damage amount and status. The live Grind feed and Battle History use the same semantics. Do not change the actual target to compensate for a presentation bug.
 
-Bleed contract: Swordsmanship has a 1% proc chance per learned rank, applies at most five independent stacks to the foe, and each stack deals `damagePerStack × Swordsmanship rank` every five ticks (base catalogued damagePerStack = 5, so rank 5 deals 25 pure damage per stack per tick). Bleed damage type is `pure`: it bypasses physical DEF and MDEF and is not run through physical/magic mitigation. Status damage targets the unit losing HP, while actor/sourceActor identify the status source. A successful action can award Mastery XP once regardless of the number of damage components/status procs it generates; DoT ticks never award Mastery action XP.
+Bleed contract: Swordsmanship has a 1% proc chance per learned rank, applies at most five independent stacks to the foe, and each stack deals `damagePerStack × Swordsmanship rank` every ten ticks (5 s; base catalogued damagePerStack = 5, so rank 5 deals 25 pure damage per stack per tick). Bleed damage type is `pure`: it bypasses physical DEF and MDEF and is not run through physical/magic mitigation. Status damage targets the unit losing HP, while actor/sourceActor identify the status source. A successful action can award Mastery XP once regardless of the number of damage components/status procs it generates; DoT ticks never award Mastery action XP. Power Strike leaves the same Bleed, and Rupture spends them all (§9.0).
 
 ### Status-effect icon projection and target-aware presentation
 
@@ -734,10 +734,10 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 
 ### 9.0 Branching trees and point rules (2026-12-23)
 
-- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff, Rod and Bow trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
+- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff, Rod, Bow and Sword trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
 - A skill has at most one `prerequisite` (`{ skillId, rank }`), its parent in the tree, and one skill may open several, so a tree can branch. `alsoRequires` adds more gates of the same shape (Dispel and Madness). A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
-- The other four categories still have two skills. The second needs rank 5 of the first.
-- Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses.
+- The other three categories still have two skills. The second needs rank 5 of the first.
+- Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses. A passive behind a skill the page never uses (Rally) is left alone.
 
 **Dagger**
 
@@ -818,6 +818,27 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
   - The damage uses the archer's MATK at the release. Fearless Focus does not add to it. A foe right beside the archer takes no bonus; one 5 cells away takes +40%.
   - Each hit is magic skill damage like any other: MDEF, barriers, reflection, Frost Heart and the passives that answer to damage. One shot is one skill use for Mastery, whoever it hits.
   - It goes on when the target or the archer falls, and ends at the edge or with the fight. Several may be in the air at once.
+
+**Sword (2026-12-24)**
+
+| Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Swordsmanship | 5 | | passive | | | 1% per rank for a basic attack to leave 1 Bleed: 5 damage per rank every 5 s |
+| Power Strike | 5 | Swordsmanship 5 | 40 | 2 s | 10 s | ATK + 50 per rank, and always 1 Bleed on hit |
+| Riposte | 4 | Power Strike 3 | 20 | none | 20 s | For 4/5/6/7 s, parries the next melee basic attack aimed at its owner |
+| Rupture | 5 | Riposte 3 | 26 | 1 s | 15 s | 0.35/0.4/0.45/0.5/0.6 × ATK for each Bleed on the target, and takes them all |
+| Sunder | 4 | Power Strike 3 | 20 | 1 s | 20 s | No damage: -8/12/16/20 DEF for 15 s |
+| Execute | 4 | Sunder 3 | 40 | 3 s | 10 s | 4/6/8/10 × ATK on a target below 20% HP; nothing on any other |
+| Rally | 3 | Execute 2 | passive | | | A kill by its owner gives the whole party +10/15/20% Attack Speed for 15 s |
+
+- All the active skills reach 1 cell.
+- **Bleed** is one pile of at most 5 on each target, whoever left them. Each one keeps the damage and the name of who left it. With 5 there, a new one does nothing. Power Strike's carries the damage of its owner's Swordsmanship, and does not end by time.
+- **Riposte** (`riposte`, a buff): the parried blow does 0 damage and none of what comes with a hit (Lifesteal, Bleed, stuns). Whoever struck takes their own ATK as physical damage against their own DEF. It is spent on the first blow, also one that would have missed. Ranged attacks and skills go through and do not spend it. The returned damage cannot be parried or reflected, may kill, and the kill is the riposter's: experience, drops, soul and Rally. The blow's event is `attack` with `parried: true`, which is not a miss. It ends when its owner falls.
+- **Rupture** is one blow, so DEF counts once, with the ATK of who uses it. It takes every Bleed on the target, those of others included. The Gambit skips its line on a target with no Bleed; if they are gone by the end of the cast it fizzles: no SP, no recharge.
+- **Sunder** (`sunder`, a debuff) never takes DEF below 0. Only the stronger one counts. The Gambit skips its line on a target with an equal or stronger one. Dispel takes it off a friend.
+- **Execute** looks at the HP when the blow lands, not when the cast starts. Too much HP: no damage, 40 SP and the recharge spent all the same, and "Too healthy!" on screen (`reason: 'too_healthy'`). The Gambit casts it whenever its line says so, so the line should carry the HP condition. Half damage on Bosses.
+- **Rally** (`rally`, a buff) needs its owner standing. Any damage of the owner counts, Bleed included. Everyone of the party still standing gets it, servants aside. It does not stack: a new kill renews the time, and a weaker one changes nothing while a stronger one is there. The fall of a servant, or a kill by the owner's servant, gives nothing.
+- What is left of Riposte, Sunder and Rally goes into the next fight.
 
 ### 9.0.1 Others (2026-12-24)
 

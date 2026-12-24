@@ -69,7 +69,7 @@ function skillBench(id: string, landed = true): Bench {
   else if (twin === 'monster_skill_lifesteal') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 200, hit: true } }, { tick: HIT, actorId: me, action: 'lifesteal', targetIds: [other], payload: { type: 'action', skillId: id, healAmount: 10 } });
   else if (twin === 'monster_skill_spines') events.push({ tick: HIT, actorId: other, action: 'attack', targetIds: [me], payload: { type: 'action', damage: 40, hit: true } }, { tick: HIT, actorId: me, action: 'reflect', targetIds: [other], payload: { type: 'action', skillId: id, damage: 9, damageType: 'pure', hit: true } });
   else if (id === 'essence_opening_spear') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 300, hit: true, procSkillId: id } });
-  else if (recipe.proc && id !== 'monster_skill_moonhush') events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(twin) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
+  else if (recipe.proc && !['monster_skill_moonhush', 'power_strike'].includes(id)) events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(twin) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
   else if (id === 'arcane_dynamo') events.push({ tick: HIT, actorId: me, action: 'sp_refund', targetIds: [me], payload: { type: 'action', spGain: 10 } });
   else if (id === 'double_strike') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true, damageComponents: [20, 20] } });
   else if (id === 'fearless_focus') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true } });
@@ -84,7 +84,9 @@ function skillBench(id: string, landed = true): Bench {
     for (const x of extra) if (x.id !== 'out') events.push({ tick: HIT, actorId: me, action: 'splash', targetIds: [x.id], payload: p });
   }
   // The hero vanishes: see-through for its own player (its foe goes too, and is simply gone).
-  const states = id === 'shadow_step' ? ['hero', 'foe'].map((who) => ({ tick: HIT, actor: who, effects: [{ type: 'invisible', expiresAtTick: 60 }] })) : [];
+  const states = id === 'rupture' ? [{ tick: 1, actor: 'foe', effects: Array.from({ length: 5 }, () => ({ type: 'bleed' })) }, { tick: HIT, actor: 'foe', effects: [] }]
+    : id === 'sunder' ? [{ tick: HIT, actor: 'foe', effects: [{ type: 'sunder', expiresAtTick: 60 }] }]
+    : id === 'shadow_step' ? ['hero', 'foe'].map((who) => ({ tick: HIT, actor: who, effects: [{ type: 'invisible', expiresAtTick: 60 }] })) : [];
   return { battle: make(id, actors, events, states), from: HIT * TICK - 900, to: HIT * TICK + 700 };
 }
 function attackBench(id: string): Bench {
@@ -154,6 +156,30 @@ function arrowBench(): Bench {
     hit(first + 1, 'near', 62), step(first + 2, 'gone', { row: 5, column: 5 }, { row: 6, column: 5 }), step(first + 5, 'late', { row: 4, column: 7 }, { row: 5, column: 7 }), hit(first + 5, 'late', 84), hit(first + 7, 'foe', 95),
     { tick: first + 7, actorId: 'hero', action: 'projectile_end', payload: { type: 'projectile', projectileId: 0, skillId: 'piercing_shot' } },
   ]), from: HIT * TICK - 600, to: (first + 7) * TICK + 500 };
+}
+/** Riposte: the stance, a melee blow parried and given back, and one more that lands. */
+function riposteBench(): Bench {
+  const actors = [hero('sword', 4), actor('foe', 'b', 5, 5)], blow = (tick: number, payload: object): Ev => ({ tick, actorId: 'foe', action: 'attack', targetIds: ['hero'], payload: { type: 'action', ...payload } });
+  return { battle: make('riposte', actors, [
+    { tick: 3, actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'riposte', damage: 0, hit: true } },
+    blow(HIT, { damage: 0, hit: false, parried: true }), { tick: HIT, actorId: 'hero', action: 'reflect', targetIds: ['foe'], payload: { type: 'action', skillId: 'riposte', damage: 48, damageType: 'physical', hit: true } }, blow(HIT + 3, { damage: 21, hit: true }),
+  ], [{ tick: 3, actor: 'hero', effects: [{ type: 'riposte', expiresAtTick: 17 }] }, { tick: HIT, actor: 'hero', effects: [] }]), from: 3 * TICK - 100, to: (HIT + 3) * TICK + 300 };
+}
+/** Execute on a foe with too much HP left: the cut and nothing else. */
+function wastedBench(): Bench {
+  const actors = [hero('sword', 4), actor('foe', 'b', 5, 5)];
+  return { battle: make('execute-wasted', actors, [
+    { tick: 0, actorId: 'hero', action: 'cast_start', targetIds: ['foe'], payload: { type: 'cast', skillId: 'execute', resolvesAtTick: HIT } },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'execute', damage: 0, hit: false, reason: 'too_healthy' } },
+  ]), from: HIT * TICK - 600, to: HIT * TICK + 900 };
+}
+/** Rally: a foe falls, and the party goes faster. */
+function rallyBench(): Bench {
+  const actors = [hero('sword', 4), actor('ally', 'a', 6, 3, { look: LOOKS['staff'] }), actor('friend', 'a', 3, 3, { look: LOOKS['rod'] }), actor('foe', 'b', 5, 5)], mine = ['hero', 'ally', 'friend'];
+  return { battle: make('rally', actors, [
+    { tick: HIT, actorId: 'hero', action: 'attack', targetIds: ['foe'], payload: { type: 'action', damage: 40, hit: true } }, { tick: HIT, actorId: 'foe', action: 'ko', targetIds: ['foe'], payload: { type: 'lifecycle', reason: 'damage' } },
+    ...mine.map((who): Ev => ({ tick: HIT, actorId: 'hero', action: 'status_apply', targetIds: [who], payload: { type: 'status', statusId: 'rally', sourceSkillId: 'rally' } })),
+  ], mine.map((who) => ({ tick: HIT, actor: who, effects: [{ type: 'rally', expiresAtTick: HIT + 30 }] }))), from: HIT * TICK - 200, to: HIT * TICK + 1500 };
 }
 /** Concentration: the whole party, and a foe that was hiding beside the archer. */
 function concentrationBench(): Bench {
@@ -238,7 +264,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
-Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:riposte': riposteBench, 'skill:execute:wasted': wastedBench, 'skill:rally': rallyBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);

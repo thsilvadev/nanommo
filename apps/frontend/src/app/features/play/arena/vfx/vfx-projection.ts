@@ -8,7 +8,7 @@ import type { ArenaBattle, ArenaCell, ArenaEvent } from '../arena.types';
 import { ARENA_CELL_M } from '../arena-camera';
 import { STAND_X } from '../stadium/stadium-layout';
 import {
-  ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, REFLECT_VFX, SKILL_VFX, STATUS_VFX, STOLEN_TRAVEL,
+  ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, PARRY_VFX, REFLECT_VFX, SKILL_VFX, STATUS_VFX, STOLEN_TRAVEL,
   TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_FUSE, TOURNAMENT_BOMB_LAND, TOURNAMENT_BOMB_THROW,
   VFX_DRINK_MS, VFX_IMPACT_MS, VFX_TRAVEL_MS, VFX_WARN_MS, basicAttackVfx, itemVfx, skillVfx, statusVfx,
   type VfxColor, type VfxPiece, type VfxRecipe, type VfxSocket, type VfxTravel,
@@ -231,7 +231,8 @@ function build(battle: ArenaBattle): VfxIndex {
         }
         pieces(recipe.self, recipe.color, `${key}s`, t, hitAt(id), self);
         // On oneself: where the caster now stands (Blink arrives there).
-        pieces(recipe.impact, recipe.color, `${key}i`, t, targetId && targetId !== id ? to : self, self);
+        const wasted = p['reason'] === 'too_healthy';
+        pieces(wasted ? recipe.impact?.filter((x) => x.kind === 'slash') : recipe.impact, wasted ? 'smoke' : recipe.color, `${key}i`, t, targetId && targetId !== id ? to : self, self);
         if (recipe.travel?.returns && targetId) goBack(recipe.travel, recipe.color, `${key}r`, t, targetId, id);
         lastAct.set(id, t);
         break;
@@ -278,7 +279,8 @@ function build(battle: ArenaBattle): VfxIndex {
         }
         const crit = p['crit'] === true;
         const double = Array.isArray(p['damageComponents']) && p['damageComponents'].length > 1;
-        if (!miss) pieces(double ? SKILL_VFX['double_strike'].impact : recipe.impact, crit ? 'crit' : recipe.color, `${key}i`, t, to, self);
+        if (p['parried']) pieces(PARRY_VFX, recipe.color, `${key}i`, t, to, self);
+        else if (!miss) pieces(double ? SKILL_VFX['double_strike'].impact : recipe.impact, crit ? 'crit' : recipe.color, `${key}i`, t, to, self);
         else if (!recipe.travel) pieces(recipe.impact?.filter((x) => x.kind === 'slash'), recipe.color, `${key}i`, t, to, self);
         // A passive made this blow special (Opening Spear).
         const opening = miss ? undefined : SKILL_VFX[String(p['procSkillId'] ?? '')];

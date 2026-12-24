@@ -100,14 +100,17 @@ export function grindTournamentMastery(data: DataService, rows: Array<{ weaponTy
 
 /**
  * Seeded Mastery for bots, which have no grind. Points go only to passives and to the skills of the weapon's
- * default page; another skill on the way to one of them takes just the ranks its gate asks for.
+ * default page; another skill on the way to one of the page's takes just the ranks its gate asks for. A passive
+ * behind a skill the page never uses (Rally) is left alone: bots could spend all they have and not reach it.
  */
 export function rollTournamentMastery(data: DataService, category: string, level: number, seed: string): TournamentMastery {
   const ranks: Record<string, number> = {};
   const rng = new Mulberry32(seed);
   const nodes = data.getSkillsForWeapon(category).filter(node => !node.hidden && !node.deprecated);
   const page = new Set((WEAPON_SKILL_LINES[category] ?? []).map(line => line.skillId));
-  const useful = nodes.filter(node => node.kind === 'passive' || page.has(node.id));
+  const isUseful = (node: any): boolean => page.has(node.id) || (node.kind === 'passive' &&
+    skillGates(node).every(gate => nodes.some(parent => parent.id === gate.skillId && isUseful(parent))));
+  const useful = nodes.filter(isUseful);
   const limits = new Map<string, number>(useful.map(node => [node.id, Number(node.maxRank ?? 5)]));
   const open = (node: any): void => {
     for (const gate of skillGates(node)) {

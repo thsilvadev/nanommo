@@ -37,7 +37,7 @@ export interface CombatEffectDefinition {
   procChance?: number; damagePerTickByRank?: number[]; damageIntervalTicks?: number; poisonDurationTicks?: number;
   /** `steal`: chance by rank, plus `bonusChance` per `moveSpeedPerBonus` Move Speed over the target, up to `maxChance`. */
   chanceByRank?: number[]; moveSpeedPerBonus?: number; bonusChance?: number; maxChance?: number;
-  /** `steal`: only from a target below this share of its HP; the line is skipped otherwise. */
+  /** `steal`: only from a target below this share of its HP; the line is skipped otherwise. `physical_damage`: used all the same, for nothing. */
   targetHpBelowPercent?: number;
   /** Area skills: every other living foe within this Chebyshev distance of the centre takes the same damage. */
   areaRadius?: number;
@@ -47,6 +47,8 @@ export interface CombatEffectDefinition {
   areaStatus?: 'target' | 'all';
   /** Damage: each stack of this status on the target adds `consumeBonusPerStack` (0.1: +10%), and they are all spent. */
   consumeStatus?: string; consumeBonusPerStack?: number;
+  /** Or the stacks are the whole blow: this share of ATK for each one, and the line is skipped without any. */
+  atkMultiplierPerStackByRank?: number[];
   /** `ground_wall`: how long it stands, and how far it throws a foe back. Its damage: `matkMultiplier` and `flatPerRank`. */
   durationTicksByRank?: number[]; pushCells?: number;
   /**
@@ -56,8 +58,10 @@ export interface CombatEffectDefinition {
   intervalTicks?: number; groundStatus?: string;
   /** `projectile`: `matkMultiplierByRank` of its caster's MATK, and this share more for each cell it crossed before the hit. */
   matkMultiplierByRank?: number[]; bonusPerCell?: number;
-  /** What a status gives (`apply_status`, `party_buff`), at each rank: points of DEX and AGI, and a share more of the damage taken. */
-  dexBonusByRank?: number[]; agiBonusByRank?: number[]; damageTakenBonusByRank?: number[];
+  /** What a status gives (`apply_status`, `party_buff`), at each rank: points of DEX and AGI, a share more of the damage taken, and points of DEF it takes. */
+  dexBonusByRank?: number[]; agiBonusByRank?: number[]; damageTakenBonusByRank?: number[]; defPenaltyByRank?: number[];
+  /** `rally_passive`: the Attack Speed `applyStatus` gives the party. */
+  attackSpeedMultiplierByRank?: number[];
   /** `reveal`, `party_buff`: every foe this close to the caster (grid distance) loses its `revealable` statuses. */
   radius?: number;
   /** The skill's cooldown only starts when the status it gives its caster ends. */
@@ -167,7 +171,7 @@ export type ActorEventPayload =
   /** `target_lost` (targetIds: who vanished) uses it too. */
   | { type:'target'; previousTargetId?: ActorId }
   | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'|'blink'|'knockback'; /** Skill that pulled or threw back (reasons 'pull' and 'knockback'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; /** What flew into the target (`projectile_start`). */ projectileId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; /** What flew into the target (`projectile_start`). */ projectileId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'|'too_healthy'; /** attack: Riposte met it. No miss: nothing of it happened, and the `reflect` after it is its own damage. */ parried?:true; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean; /** status_expire: a foe ended it. */ revealed?:true; /** status_expire: a newer one took its place (a soul when all are held). */ replaced?:true; /** status_expire: the cooldown that starts now. */ cooldown?:{key:string;durationTicks:number} }
   | { type:'ground'; groundId:number; skillId:string; skillRank?:number; /** ground_start. */ cells?:GridPosition[]; expiresAtTick?:number }
   /** projectile_start (from, cells, nextCellTick), projectile_end. Its hits are `splash` events with the `projectileId`. */

@@ -28,6 +28,8 @@ describe('LocaleService number formatting', () => {
     expect(locale.journalText(own)).toBe('As raízes estão te prendendo: não dá para fugir até elas soltarem.');
     expect(locale.journalText(ally)).toBe('As raízes estão prendendo Ana: o grupo não consegue fugir até elas soltarem.');
     expect(locale.t('Immune')).toBe('Imune');
+    expect(locale.t('Parry!')).toBe('Aparou!');
+    expect(locale.t('Too healthy!')).toBe('Vida demais!');
     locale.locale.set('en-US');
     expect([locale.journalText(own), locale.journalText(ally)]).toEqual([own, ally]);
   });

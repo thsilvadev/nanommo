@@ -94,7 +94,7 @@ function run() {
   const categories = Object.keys(skillCatalog.trees).sort();
   assert.deepEqual(categories, ['bow','dagger','greatsword','rod','rune','shield','staff','sword']);
   for (const [category, all] of Object.entries(skillCatalog.trees)) {
-    assert.equal(all.length, { dagger: 7, staff: 7, rod: 8, bow: 7 }[category] ?? 2, category + ' has its current nodes');
+    assert.equal(all.length, { dagger: 7, staff: 7, rod: 8, bow: 7, sword: 7 }[category] ?? 2, category + ' has its current nodes');
     // The first two nodes; the rest of a branching tree is checked by skill-tree-shape.test.js.
     const entries = all.slice(0, 2);
     assert(entries.every((s) => s.category === category && s.maxRank === 5), category + ' current nodes use the category and five ranks');
@@ -111,8 +111,8 @@ function run() {
   const power = runActiveSkill('power_strike', { atk: 100000, monster: { hp: 75000 } });
   const powerHit = power.result.log.events.find((e) => e.action === 'use_skill' && e.skillId === 'power_strike');
   assert(powerHit, 'Power Strike executes');
-  assert.equal(powerHit.baseSpCost, 30);
-  assert.equal(powerHit.spSpent, 30);
+  assert.equal(powerHit.baseSpCost, 40);
+  assert.equal(powerHit.spSpent, 40);
   assert.equal(powerHit.hit, true);
   assert.equal(powerHit.crit, false);
   assert.equal(power.skill.cooldownTicks, 10);

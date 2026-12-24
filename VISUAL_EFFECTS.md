@@ -88,7 +88,8 @@ multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas
 - The target is the one in the event, never the actor's current target. Area effects follow the engine's
   `areaRadius` / `areaCenter`; the validator compares them, so what is lit is what is hit.
 - A pushed target is hit where it stood. A target that is gone is skipped.
-- A miss shows no impact: arrows and other shots fly past.
+- A miss shows no impact: arrows and other shots fly past. A blow parried by Riposte is no miss: `PARRY_VFX` on whoever parried, and
+  the skill's `proc` on whoever struck. An Execute on someone too healthy shows only its cut (`slash`), in grey.
 - An interrupted cast ends in a puff of smoke; nothing flies and nothing lights up.
 - Items used on oneself are drunk. Items used on someone else are thrown as a bottle of that item's colour.
 
