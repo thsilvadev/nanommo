@@ -1,8 +1,8 @@
 import { createHmac } from 'crypto';
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 
 const DEVELOPMENT_SECRET = 'dev_secret_key';
+/** The value of .env.example, which is not in the production image; the test compares the two. */
+const PUBLISHED_SECRET = 'super_secret_key_change_in_production_12345';
 
 /** The key signs tokens too: derive one of our own, so a draw never says anything about the tokens. */
 function drawKey(env: NodeJS.ProcessEnv): Buffer {
@@ -25,13 +25,5 @@ export function assertRewardDrawSecret(env: NodeJS.ProcessEnv, warn: (text: stri
   drawKey(env);
   const secret = env.JWT_SECRET?.trim();
   if (!secret) warn('JWT_SECRET is not set: tokens and reward draws use the development value.');
-  else if (secret === publishedExample()) warn('JWT_SECRET is the public value of .env.example: anyone can compute reward draws and sign tokens. Change it.');
-}
-
-/** The value in .env.example, when that file is around (the API runs from apps/api). */
-function publishedExample(): string | null {
-  for (const file of ['../../.env.example', '.env.example']) {
-    try { return /^JWT_SECRET=(.+)$/m.exec(readFileSync(resolve(process.cwd(), file), 'utf8'))?.[1].trim() ?? null; } catch { /* next */ }
-  }
-  return null;
+  else if (secret === PUBLISHED_SECRET) warn('JWT_SECRET is the public value of .env.example: anyone can compute reward draws and sign tokens. Change it.');
 }

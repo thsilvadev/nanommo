@@ -74,6 +74,9 @@ async function main() {
     draw.assertRewardDrawSecret({}, warn); assert.equal(said.length, 1);
     const example = /^JWT_SECRET=(.+)$/m.exec(require('node:fs').readFileSync(`${__dirname}/../../../.env.example`, 'utf8'))[1];
     draw.assertRewardDrawSecret({ JWT_SECRET: example }, warn); assert.equal(said.length, 2, 'the value of .env.example is public');
+    const from = process.cwd(); process.chdir(require('node:os').tmpdir()); // the production image has no .env.example
+    try { draw.assertRewardDrawSecret({ NODE_ENV: 'production', JWT_SECRET: example }, warn); } finally { process.chdir(from); }
+    assert.equal(said.length, 3, 'said in the container too');
     assert(!said.join().includes(example), 'the value is never written');
     await withSecret(undefined, async () => {
       const env = process.env.NODE_ENV; process.env.NODE_ENV = 'production';
