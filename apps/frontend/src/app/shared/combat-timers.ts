@@ -95,7 +95,8 @@ export function projectCombatTimers(input: CombatTimerInput, now: number): Comba
     if (ticks > 0) deadlines.set(cooldown.key,{end:start+(Number(event.tick)+ticks)*tickMs,duration:ticks*tickMs});
   }
   const left = (status:any) => status.expiresAt ? Math.max(0,(Date.parse(status.expiresAt)-now)/1000) : status.expiresAtTick == null ? Infinity : Math.max(0,(start+Number(status.expiresAtTick)*tickMs-now)/1000);
-  const aura = standing ? strongestFoeAura(casters,tick) : null;
+  // Whoever no skill has any effect on (Whirlwind) is out of its reach too, as in the engine.
+  const aura = standing && !statuses.some((status:any) => status?.skillImmune === true && Number(status.expiresAtTick ?? Infinity) > tick) ? strongestFoeAura(casters,tick) : null;
   const under = aura ? statusTimers([aura.status],left).map(timer => ({...timer,key:`aura:${timer.id}`,caster:aura.caster.name})) : [];
   return [...statusTimers(statuses,left),...under,...cooldownRows(deadlines,now)];
 }

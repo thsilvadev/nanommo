@@ -256,6 +256,22 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
         }
         break;
       }
+      // Behind the blade: it points where its owner faces, and the body turns towards +yaw.
+      case 'whirl': {
+        const yaw = b.headingRad ?? b.facing * Math.PI / 2, shown = clamp(o.since / 300) * clamp(o.left / 200);
+        for (const [reach, high, wide] of [[piece.radius, 0.1, 1], [piece.radius * 0.66, 0.35, 0.8]] as const) for (let j = 0; j < 13; j++) {
+          const a = yaw - 0.12 - j * 0.19, thin = 1 - j / 13;
+          push({ x: b.x + Math.sin(a) * reach, y: b.aim - 0.25 + high, z: b.z + Math.cos(a) * reach, w: reach * 0.3, h: 0.75 * wide * (0.35 + 0.65 * thin), tile: 'slash', color: j < 3 ? light : main, alpha: shown * thin * 0.9, axis: { x: Math.cos(a), y: 0, z: -Math.sin(a) }, pull: 0 });
+        }
+        // Dust dragged along the ground, and thrown outwards as a blow lands.
+        const blown = o.since < piece.everyMs ? 1 : clamp((o.since % piece.everyMs) / 500), out = blown < 1 ? easeOut(blown) : 0;
+        for (let i = 0; i < 9; i++) {
+          const a = yaw - (i / 9) * Math.PI * 1.6, reach = piece.radius * (0.35 + 0.35 * rand(o.seed, i) + 0.4 * out);
+          push({ x: b.x + Math.sin(a) * reach, y: 0.2 + 0.25 * rand(o.seed, i + 20), z: b.z + Math.cos(a) * reach, w: 0.45 + 0.4 * out, tile: 'puff', color: VFX_PALETTE.smoke[i % 2], alpha: shown * 0.55 * (1 - i / 11), rot: i });
+        }
+        if (blown < 1) push({ x: b.x, y: 0.07, z: b.z, w: 2 * piece.radius * (0.25 + 0.8 * out), tile: 'ring', color: main, alpha: 1 - blown, flat: true, pull: 0 });
+        break;
+      }
       case 'beam': {
         const alpha = clamp(o.t / 0.12) * clamp((1 - o.t) / 0.45), up = { x: 0, y: 1, z: 0 };
         push({ x: s.x, y: 6.5, z: s.z, w: 13, h: piece.width * (1.2 - 0.3 * o.t), tile: 'beam', color: main, alpha: alpha * 0.8, axis: up, pull: 0.3 });

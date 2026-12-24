@@ -18,7 +18,7 @@ const LOOKS: Record<string, ArenaCharacterLook> = {
   staff: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_staff_t2' }, mainHandType: 'staff' }),
   rod: look({ sex: 'female', heightCm: 168, equipment: { ...robe, mainHand: 'equip_rod_t2' }, mainHandType: 'rod' }),
 };
-const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', concentration: 'bow', arrow_rain: 'bow', pinning_shot: 'bow', hunters_mark: 'bow', piercing_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', ice_bolt: 'staff', blink: 'staff', fire_wall: 'staff', frost_heart: 'staff', blizzard: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', dispel: 'rod', saviors_martyr: 'rod', life_blow: 'rod', madness: 'rod', necromastery: 'rod', necromancer: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
+const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', whirlwind: 'greatsword', earthbreaker: 'greatsword', blood_rage: 'greatsword', last_stand: 'greatsword', reaper: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', concentration: 'bow', arrow_rain: 'bow', pinning_shot: 'bow', hunters_mark: 'bow', piercing_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', ice_bolt: 'staff', blink: 'staff', fire_wall: 'staff', frost_heart: 'staff', blizzard: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', dispel: 'rod', saviors_martyr: 'rod', life_blow: 'rod', madness: 'rod', necromastery: 'rod', necromancer: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
 const monsters = (monstersJson as any).monsters as any[];
 const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_sticky_mud: 'mon_mudcrawler', monster_skill_silk_snare: 'mon_giantspider', monster_skill_greater_poison: 'mon_venomviper', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant', monster_skill_lifesteal: 'mon_giantmosquito', monster_skill_spines: 'mon_needlebackstalker' };
 const ownerOf = (skill: string): string => OWNERS[skill] ?? monsters.find((m) => JSON.stringify(m).includes(`"${skill}"`))?.id ?? 'mon_direwolf';
@@ -59,7 +59,7 @@ function skillBench(id: string, landed = true): Bench {
   const foe = actor('foe', 'b', 5, far || id === 'blinkstrike' ? 6 : 5, mine ? {} : { monsterId: ownerOf(id) });
   if (id === 'fearless_focus') h.passives = [id];
   const [me, other] = mine ? ['hero', 'foe'] : ['foe', 'hero'];
-  const selfTarget = ['shadow_step', 'venom_blade', 'saviors_martyr', 'madness', 'necromancer', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
+  const selfTarget = ['blood_rage', 'shadow_step', 'venom_blade', 'saviors_martyr', 'madness', 'necromancer', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
   const target = selfTarget ? me : other;
   const extra = recipe.area ? (['fire_blast', 'arrow_rain'].includes(id) ? [actor('near', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 8, { monsterId: 'mon_slime' })] : [actor('ally', 'a', 4, 4, { look: LOOKS['staff'] })]) : id === 'heavy_swing' ? [actor('near', 'b', 6, 4, { monsterId: 'mon_slime' })] : [];
   const actors = [h, foe, ...extra];
@@ -173,6 +173,45 @@ function wastedBench(): Bench {
     { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'execute', damage: 0, hit: false, reason: 'too_healthy' } },
   ]), from: HIT * TICK - 600, to: HIT * TICK + 900 };
 }
+/** Whirlwind: three turns, three blows on whoever is around; an arrow that does nothing half-way. `cut`: stunned before the third. */
+function whirlwindBench(cut = false): Bench {
+  const cells = [4, 5, 6].flatMap((row) => [3, 4, 5].map((column) => ({ row, column }))), ends = HIT + (cut ? 9 : 12);
+  const actors = [hero('greatsword', 4), actor('foe', 'b', 5, 5), actor('near', 'b', 4, 3, { monsterId: 'mon_slime' }), actor('far', 'b', 5, 8, { kind: 'character', look: LOOKS['bow'], attackStyle: 'bow', monsterId: null })];
+  const spin = { type: 'channel', skillId: 'whirlwind', groundId: 0 };
+  return { battle: make(`whirlwind${cut}`, actors, [
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'whirlwind', damage: 0, hit: true } },
+    { tick: HIT, actorId: 'hero', action: 'ground_start', payload: { type: 'ground', groundId: 0, skillId: 'whirlwind', cells, expiresAtTick: HIT + 12 } },
+    { tick: HIT, actorId: 'hero', action: 'channel_start', targetIds: ['foe'], payload: { ...spin, center: { row: 5, column: 4 }, endsAtTick: HIT + 12 } as any },
+    ...[4, 8, 12].filter((t) => HIT + t <= ends).flatMap((t) => ['foe', 'near'].map((id): Ev => ({ tick: HIT + t, actorId: 'hero', action: 'splash', targetIds: [id], payload: { type: 'action', skillId: 'whirlwind', groundId: 0, damage: 51, hit: true } }))),
+    { tick: HIT + 6, actorId: 'far', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'violent_shot', damage: 0, hit: true, immune: true, reason: 'no_effect' } },
+    { tick: ends, actorId: 'hero', action: 'channel_end', targetIds: ['hero'], payload: { ...spin, cause: cut ? 'stun' : 'done' } as any }, { tick: ends, actorId: 'hero', action: 'ground_end', payload: { type: 'ground', groundId: 0, skillId: 'whirlwind' } },
+  ], [{ tick: HIT, actor: 'hero', effects: [{ type: 'whirlwind', expiresAtTick: HIT + 13 }] }, { tick: ends, actor: 'hero', effects: cut ? [{ type: 'stun', expiresAtTick: ends + 4 }] : [] }]), from: HIT * TICK - 200, to: ends * TICK + 1100 };
+}
+/** Earthbreaker: every foe around it, stunned. */
+function earthbreakerBench(): Bench {
+  const actors = [hero('greatsword', 4), actor('foe', 'b', 5, 5), actor('near', 'b', 6, 3, { monsterId: 'mon_slime' }), actor('out', 'b', 5, 7, { monsterId: 'mon_slime' })];
+  return { battle: make('earthbreaker', actors, [
+    { tick: HIT - 2, actorId: 'hero', action: 'cast_start', targetIds: ['foe'], payload: { type: 'cast', skillId: 'earthbreaker', resolvesAtTick: HIT } },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'earthbreaker', damage: 38, hit: true } },
+    { tick: HIT, actorId: 'hero', action: 'splash', targetIds: ['near'], payload: { type: 'action', skillId: 'earthbreaker', damage: 37, hit: true } },
+  ], ['foe', 'near'].map((who) => ({ tick: HIT, actor: who, effects: [{ type: 'stun', expiresAtTick: HIT + 6 }] }))), from: (HIT - 2) * TICK, to: HIT * TICK + 1300 };
+}
+/** Last Stand: the blow that should kill, two more that do nothing, and the end of it. */
+function lastStandBench(): Bench {
+  const blow = (tick: number): Ev => ({ tick, actorId: 'foe', action: 'attack', targetIds: ['hero'], payload: { type: 'action', damage: 90, hit: true } });
+  return { battle: make('last_stand', [hero('greatsword', 4), actor('foe', 'b', 5, 5)], [
+    { tick: HIT, actorId: 'hero', action: 'status_apply', targetIds: ['hero'], payload: { type: 'status', statusId: 'last_stand', sourceSkillId: 'last_stand' } }, blow(HIT), blow(HIT + 3), blow(HIT + 6),
+    { tick: HIT + 10, actorId: 'hero', action: 'status_expire', targetIds: ['hero'], payload: { type: 'status', statusId: 'last_stand' } },
+  ], [{ tick: HIT, actor: 'hero', effects: [{ type: 'last_stand', expiresAtTick: HIT + 10 }] }, { tick: HIT + 10, actor: 'hero', effects: [] }]), from: HIT * TICK - 200, to: (HIT + 10) * TICK + 600 };
+}
+/** Reaper: the kill, and the life it gives back. */
+function reaperBench(): Bench {
+  return { battle: make('reaper', [hero('greatsword', 4), actor('foe', 'b', 5, 5)], [
+    { tick: HIT - 3, actorId: 'hero', action: 'cast_start', targetIds: ['foe'], payload: { type: 'cast', skillId: 'reaper', resolvesAtTick: HIT } },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['foe'], payload: { type: 'action', skillId: 'reaper', damage: 98, hit: true } }, { tick: HIT, actorId: 'foe', action: 'ko', targetIds: ['foe'], payload: { type: 'lifecycle', reason: 'damage' } },
+    { tick: HIT, actorId: 'hero', action: 'lifesteal', targetIds: ['foe'], payload: { type: 'action', skillId: 'reaper', healAmount: 15 } },
+  ]), from: (HIT - 3) * TICK + 300, to: HIT * TICK + 1500 };
+}
 /** Rally: a foe falls, and the party goes faster. */
 function rallyBench(): Bench {
   const actors = [hero('sword', 4), actor('ally', 'a', 6, 3, { look: LOOKS['staff'] }), actor('friend', 'a', 3, 3, { look: LOOKS['rod'] }), actor('foe', 'b', 5, 5)], mine = ['hero', 'ally', 'friend'];
@@ -264,7 +303,7 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
-Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:riposte': riposteBench, 'skill:execute:wasted': wastedBench, 'skill:rally': rallyBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:riposte': riposteBench, 'skill:execute:wasted': wastedBench, 'skill:rally': rallyBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true), 'skill:whirlwind': whirlwindBench, 'skill:whirlwind:cut': () => whirlwindBench(true), 'skill:earthbreaker': earthbreakerBench, 'skill:last_stand': lastStandBench, 'skill:reaper': reaperBench });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);

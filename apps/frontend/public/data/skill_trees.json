@@ -267,6 +267,153 @@
         },
         "target": "foe",
         "element": "neutral"
+      },
+      {
+        "id": "whirlwind",
+        "name": "Whirlwind",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "heavy_swing",
+          "rank": 5
+        },
+        "spCost": 25,
+        "description": "For 6 seconds you spin with your greatsword: three slow turns, one every 2 seconds, each dealing physical damage equal to 80/95/110/125/140% of your Attack to every foe around you. Meanwhile no skill has any effect on you, whether it comes from a foe or a friend. Basic attacks still hurt, and so does damage over time you already had. You do nothing else until it ends.",
+        "descriptionPt": "Por 6 segundos você gira com a espada: são três giros lentos, um a cada 2 segundos, e cada um causa dano físico igual a 80/95/110/125/140% do seu Ataque em todos os inimigos à sua volta. Enquanto você gira, nenhuma skill tem efeito em você, nem de inimigo, nem de aliado. Ataques básicos ainda machucam, e o dano contínuo que você já tinha também. Você não faz mais nada até terminar.",
+        "effectDescription": "For 6 seconds you spin with your greatsword: three slow turns, one every 2 seconds, each dealing physical damage equal to 80/95/110/125/140% of your Attack to every foe around you. Meanwhile no skill has any effect on you, whether it comes from a foe or a friend. Basic attacks still hurt, and so does damage over time you already had. You do nothing else until it ends.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "channel",
+          "base": "atk",
+          "atkMultiplierByRank": [0.8, 0.95, 1.1, 1.25, 1.4],
+          "durationTicks": 12,
+          "intervalTicks": 4,
+          "areaRadius": 1,
+          "applyStatus": "whirlwind"
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "earthbreaker",
+        "name": "Earthbreaker",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "whirlwind",
+          "rank": 3
+        },
+        "spCost": 30,
+        "description": "You smash the ground with your greatsword: physical damage equal to 50/60/70/80% of your Attack to every foe around you, and all of them are stunned for 1.5/2/2.5/3 seconds. The Stun interrupts whatever they were casting.",
+        "descriptionPt": "Você quebra o chão com a espada: causa dano físico igual a 50/60/70/80% do seu Ataque em todos os inimigos à sua volta e deixa todos com Stun por 1,5/2/2,5/3 segundos. O Stun interrompe o que eles estiverem conjurando.",
+        "effectDescription": "You smash the ground with your greatsword: physical damage equal to 50/60/70/80% of your Attack to every foe around you, and all of them are stunned for 1.5/2/2.5/3 seconds. The Stun interrupts whatever they were casting.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 2,
+        "cooldownTicks": 60,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [0.5, 0.6, 0.7, 0.8],
+          "areaRadius": 1,
+          "applyStatus": "stun",
+          "areaStatus": "all",
+          "statusDurationTicksByRank": [3, 4, 5, 6]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "blood_rage",
+        "name": "Blood Rage",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "heavy_swing",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "For 60 seconds, the more HP you have lost, the harder you hit: up to 20/30/40/50/60% more damage when your HP is almost gone. In return, you take 15% more damage.",
+        "descriptionPt": "Por 60 segundos, quanto mais HP você perdeu, mais forte você bate: até 20/30/40/50/60% de dano a mais quando seu HP está quase no fim. Em troca, você toma 15% a mais de dano.",
+        "effectDescription": "For 60 seconds, the more HP you have lost, the harder you hit: up to 20/30/40/50/60% more damage when your HP is almost gone. In return, you take 15% more damage.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "blood_rage",
+          "durationTicks": 120,
+          "lowHpDamageBonusByRank": [0.2, 0.3, 0.4, 0.5, 0.6]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "last_stand",
+        "name": "Last Stand",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "passive",
+        "node": 4,
+        "maxRank": 2,
+        "prerequisite": {
+          "skillId": "blood_rage",
+          "rank": 3
+        },
+        "spCost": 0,
+        "description": "Once per fight, the first blow that would bring you down leaves you with 1 HP instead, and nothing brings you down for 3/5 seconds. Healing works as usual meanwhile. After that, the next blow that takes all your HP does bring you down.",
+        "descriptionPt": "Uma vez por luta, o primeiro golpe que ia te derrubar deixa você com 1 de HP, e nada te derruba por 3/5 segundos. Nesse tempo as curas funcionam normalmente. Depois disso, o próximo golpe que zerar seu HP derruba você.",
+        "effectDescription": "Once per fight, the first blow that would bring you down leaves you with 1 HP instead, and nothing brings you down for 3/5 seconds. Healing works as usual meanwhile. After that, the next blow that takes all your HP does bring you down.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 0,
+        "effect": {
+          "type": "last_stand_passive",
+          "applyStatus": "last_stand",
+          "statusDurationTicksByRank": [6, 10]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "reaper",
+        "name": "Reaper",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "last_stand",
+          "rank": 2
+        },
+        "spCost": 25,
+        "description": "Physical damage equal to 120/140/160/180% of your Attack. If this blow brings the target down, you recover 15% of your maximum HP.",
+        "descriptionPt": "Causa dano físico igual a 120/140/160/180% do seu Ataque. Se esse golpe derrubar o alvo, você recupera 15% do seu HP máximo.",
+        "effectDescription": "Physical damage equal to 120/140/160/180% of your Attack. If this blow brings the target down, you recover 15% of your maximum HP.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 3,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [1.2, 1.4, 1.6, 1.8],
+          "killHealPercent": 15
+        },
+        "element": "neutral"
       }
     ],
     "dagger": [

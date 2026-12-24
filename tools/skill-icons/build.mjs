@@ -193,6 +193,42 @@ const ICONS = {
     + `<g transform="rotate(-50 64 64) scale(.92) translate(5 6)">${sword({ blade: ['#ffffff', '#cfe0f0', '#5f7590'], guard: ['#ffe9a8', '#a9601a'], long: 6 })}</g>`
     + `<path d="M10 70l10 10M12 84l8-4" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`
     + rim,
+  /** Greatsword: Whirlwind. A blade held out in a spinning wind, seen from above. White on turquoise. */
+  whirlwind: () => bg('#d9fff6', '#19a7a0', '#02302f')
+    + `<g fill="none" stroke-linecap="round"><path d="M64 10A54 54 0 0 1 116 78M64 118A54 54 0 0 1 12 50" stroke="${INK}" stroke-width="17"/><path d="M64 10A54 54 0 0 1 116 78M64 118A54 54 0 0 1 12 50" stroke="#ffffff" stroke-width="9"/><path d="M64 28A36 36 0 0 1 98 74M64 100A36 36 0 0 1 30 54" stroke="${INK}" stroke-width="12"/><path d="M64 28A36 36 0 0 1 98 74M64 100A36 36 0 0 1 30 54" stroke="#8ff5ea" stroke-width="6"/></g>`
+    + `<path d="M126 70L112 96L100 70Z M2 58L16 32L28 58Z" fill="#ffffff" ${O_THIN}/>`
+    + `<g transform="rotate(48 64 64) translate(0 2)">${sword({ blade: ['#ffffff', '#d7e6f2', '#5f7c96'], guard: ['#ffe9a8', '#a9601a'], long: 8 })}</g>`
+    + rim,
+  /** Greatsword: Earthbreaker. The blade driven into ground that splits. Orange cracks on brown. */
+  earthbreaker: () => bg('#ffcf8a', '#8a4a18', '#1c0b03', 0.5, 0.7)
+    + rays(64, 84, 12, 26, 62, '#ffd98a', 5, 0.55)
+    + `<path d="M4 124L16 88L38 96L52 82L64 92L78 82L92 98L112 86L124 124Z" fill="${lg(['#c98a4a', '#6d3f1a', '#2c1507'], 0, 0, 0, 1)}" ${O}/>`
+    + `<path d="M64 88L54 104L66 112L58 126M64 94L82 108L98 106L108 120M58 98L38 108L26 122" fill="none" stroke="#ffb01e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 90L56 104L66 112L60 126" fill="none" stroke="#fff4b0" stroke-width="2.500" stroke-linecap="round"/>`
+    + `<g transform="translate(0 -14) rotate(180 64 64)">${sword({ blade: ['#ffffff', '#dbe6f0', '#6d8098'], guard: ['#ffe9a8', '#a9601a'], long: 6 })}</g>`
+    + `<path d="M14 66L28 60L30 76L18 80Z M98 58L114 64L110 78L98 74Z" fill="#a9682e" ${O_THIN}/>`
+    + rim,
+  /** Greatsword: Blood Rage. A heart burning in its own blood. Hot red on black. */
+  blood_rage: () => bg('#ff5a4a', '#8f0a14', '#120003', 0.5, 0.55)
+    + `<g transform="translate(0 -6)">${flame(['#ffb347', '#e8201a', '#6a0008'], ['#ffe9a0', '#ff6a1a'])}</g>`
+    + `<g transform="translate(0 22) scale(.72) translate(25 18)">${heart(lg(['#ff8a94', '#d1001f', '#4d000c']))}</g>`
+    + `<path d="M44 74L58 86L50 96L68 110" fill="none" stroke="#fff0c0" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>`
+    + rim,
+  /** Greatsword passive: Last Stand. A cracked shield that holds, planted in light. Gold on night blue. */
+  last_stand: () => bg('#fff3b0', '#2f4bb8', '#050a2c', 0.5, 0.5)
+    + rays(64, 62, 16, 44, 66, '#ffe66a', 6, 0.75)
+    + `<path d="M64 12L104 26C104 70 92 98 64 116C36 98 24 70 24 26Z" fill="${lg(['#fff6c8', '#ffc22e', '#a85c0a'], 0, 0, 1, 1)}" ${O}/>`
+    + `<path d="M64 24L94 34C93 68 84 90 64 104Z" fill="#7a3f06" opacity=".28"/>`
+    + `<path d="M84 22L70 42L82 54L64 72L74 84L60 104" fill="none" stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>`
+    + `<path d="M40 38Q40 66 50 82" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".75"/>`
+    + rim,
+  /** Greatsword: Reaper. A scythe-like blade sweeping up a soul. Pale green on violet black. */
+  reaper: () => bg('#b79bff', '#3d1a78', '#07020f', 0.4, 0.4)
+    + glow('#9affc0', 44, 88, 34, 0.75)
+    + `<path d="M104 8L112 14L50 122L41 117Z" fill="${lg(['#b98a5a', '#5a3517', '#2a1406'])}" ${O}/>`
+    + `<path d="M112 14C78 2 34 14 10 58C40 34 72 34 100 38Z" fill="${lg(['#ffffff', '#cfe0ee', '#6d7f98'], 0, 0, 1, 1)}" ${O}/>`
+    + `<path d="M98 30C70 24 42 30 22 48" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" opacity=".8"/>`
+    + `<path d="M22 116C14 96 30 92 28 74C44 84 52 98 44 116C38 124 26 124 22 116Z" fill="${lg(['#eafff0', '#6dffa8', '#0f8a4c'], 0, 0, 0, 1)}" ${O_THIN}/><circle cx="29" cy="106" r="3" fill="${INK}"/><circle cx="39" cy="106" r="3" fill="${INK}"/>`
+    + rim,
   /** Dagger passive: an extra hit. Two crossed daggers, violet. */
   double_strike: () => bg('#d48bff', '#6a1fb8', '#16042e')
     + glow('#ffe0ff', 64, 62, 46, 0.7)

@@ -122,7 +122,8 @@ test('numbers of the six new skills, text in both languages, icon', () => {
 // ---- Dispel -------------------------------------------------------------------------
 const cleric = (line, o = {}, rank = 1, extra = {}) => hero('c', 5, 1, { ...own(now(ranked('dispel', rank))), ...o }, page([line, use('dispel')]), extra);
 const DEBUFFS = Object.values(catalogStatuses).filter((s) => s.polarity === 'debuff').map((s) => s.id);
-const BUFFS = Object.values(statuses).filter((s) => s.polarity === 'buff').map((s) => s.id);
+// Whirlwind lets no skill in, Dispel included: greatsword-tree.test.js.
+const BUFFS = Object.values(statuses).filter((s) => s.polarity === 'buff' && !s.skillImmune).map((s) => s.id);
 const every = [...DEBUFFS, ...BUFFS, 'plain'].map((id) => on(id));
 
 test('on an ally: every debuff, nothing else; the caster can be that ally', () => {

@@ -19,7 +19,7 @@ export interface CombatEffectDefinition {
   grantStatus?: string;
   statusChance?: number; statusDurationTicks?: number; statusDurationTicksByRank?: number[];
   statusChanceByRank?: number[];
-  /** `physical_damage`, a status that returns damage, and a heal of a share of the max HP: their number at each rank. */
+  /** `physical_damage`, `channel` with ATK, a status that returns damage, and a heal of a share of the max HP: their number at each rank. */
   atkMultiplierByRank?: number[]; reflectPercentByRank?: number[]; healPercentMaxHpByRank?: number[];
   /** `revive_skill`: the share of its max HP the KO ally comes back with. */
   hpPercentByRank?: number[];
@@ -53,13 +53,18 @@ export interface CombatEffectDefinition {
   durationTicksByRank?: number[]; pushCells?: number;
   /**
    * `channel`: for `durationTicks` its caster only holds an area on the ground (`areaRadius` around `areaCenter`, fixed).
-   * Every `intervalTicks` it deals `matkMultiplier` and `flatPerRank` to the foes in it; `groundStatus` is on whoever stands there.
+   * Every `intervalTicks` it deals `matkMultiplier` and `flatPerRank` (`atkMultiplierByRank` when its damage is physical) to the foes in it;
+   * `groundStatus` is on whoever stands there, `applyStatus` on the caster until it ends.
    */
   intervalTicks?: number; groundStatus?: string;
   /** `projectile`: `matkMultiplierByRank` of its caster's MATK, and this share more for each cell it crossed before the hit. */
   matkMultiplierByRank?: number[]; bonusPerCell?: number;
   /** What a status gives (`apply_status`, `party_buff`), at each rank: points of DEX and AGI, a share more of the damage taken, and points of DEF it takes. */
   dexBonusByRank?: number[]; agiBonusByRank?: number[]; damageTakenBonusByRank?: number[]; defPenaltyByRank?: number[];
+  /** `self_status_buff`: how much more its owner's blows do with no HP left; the share of HP it lost gives the share of this. */
+  lowHpDamageBonusByRank?: number[];
+  /** `physical_damage`: a blow that brings its target down heals this share of the caster's max HP. */
+  killHealPercent?: number;
   /** `rally_passive`: the Attack Speed `applyStatus` gives the party. */
   attackSpeedMultiplierByRank?: number[];
   /** `reveal`, `party_buff`: every foe this close to the caster (grid distance) loses its `revealable` statuses. */
@@ -160,7 +165,7 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   stolenItems?: string[];
   /** Foes whose first basic hit from this actor already landed ('opening' passives). */
   opened?: ActorId[];
-  /** Its `oncePerBattle` skills already used in this fight. */
+  /** Its `oncePerBattle` skills, and its Last Stand, already used in this fight. */
   spentSkills?: string[];
   /** Escape being prepared (monsters with a `flee` line). */
   fleeing?: { resolvesAtTick: number } | null; fleeAttempted?: boolean; escaped?: boolean;
@@ -171,7 +176,7 @@ export type ActorEventPayload =
   /** `target_lost` (targetIds: who vanished) uses it too. */
   | { type:'target'; previousTargetId?: ActorId }
   | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'|'blink'|'knockback'; /** Skill that pulled or threw back (reasons 'pull' and 'knockback'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; /** What flew into the target (`projectile_start`). */ projectileId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'|'too_healthy'; /** attack: Riposte met it. No miss: nothing of it happened, and the `reflect` after it is its own damage. */ parried?:true; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; /** What flew into the target (`projectile_start`). */ projectileId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; /** `no_effect`: no skill has any effect on the target now (Whirlwind); `immune` comes with it. */ reason?:'blink_blocked'|'too_healthy'|'no_effect'; /** attack: Riposte met it. No miss: nothing of it happened, and the `reflect` after it is its own damage. */ parried?:true; /** use_skill answering something that happened (a soul kept as a foe falls): outside every gauge, so it ends no cast and is no blow. */ reaction?:true; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean; /** status_expire: a foe ended it. */ revealed?:true; /** status_expire: a newer one took its place (a soul when all are held). */ replaced?:true; /** status_expire: the cooldown that starts now. */ cooldown?:{key:string;durationTicks:number} }
   | { type:'ground'; groundId:number; skillId:string; skillRank?:number; /** ground_start. */ cells?:GridPosition[]; expiresAtTick?:number }
   /** projectile_start (from, cells, nextCellTick), projectile_end. Its hits are `splash` events with the `projectileId`. */

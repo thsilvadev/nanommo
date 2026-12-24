@@ -127,6 +127,12 @@ describe('combat timer projection', () => {
       expect(madness(sharedCombatTimers(battle,'bia',at(10)))).toEqual([]);
       expect(madness(sharedCombatTimers(battle,'wolf',at(60)))).toEqual([]);
     });
+    it('is not on a foe that no skill has any effect on, until that ends', () => {
+      const spinning = {...plain,statusEffects:[{type:'whirlwind',skillImmune:true,expiresAtTick:17}]};
+      const battle = party([state(4,{ana:lit(9),bia:plain,wolf:spinning,boar:plain})]);
+      expect([10,16,17].map(tick => madness(sharedCombatTimers(battle,'wolf',at(tick))).length)).toEqual([0,0,1]);
+      expect(madness(sharedCombatTimers(battle,'boar',at(10))).length).toBe(1);
+    });
     it('names the stronger of two, then whoever is left; a fallen foe shows none', () => {
       const battle = party([
         state(1,{ana:lit(3),bia:lit(15),wolf:plain,boar:plain}), state(5,{ana:lit(3),bia:{...lit(15),hp:0},wolf:plain,boar:{...plain,hp:0}}), state(9,{ana:plain,bia:{...plain,hp:0},wolf:plain,boar:{...plain,hp:0}}),

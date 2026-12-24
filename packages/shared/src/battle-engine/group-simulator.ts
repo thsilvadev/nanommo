@@ -10,7 +10,7 @@ import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
 import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridLine, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition, wallCells } from './grid';
 import { damageFactor, durationFactor, isImmune } from './ranks';
-import { actionParams, blinkAwayCell, cannotAct, dispellableStatuses, foesWithin, hasNothingToSpend, isHeldBack, isImmuneToDamage, isOutdone, isUntargetable, isUntouchableByPush, partyOf, selectGroupGambit, statusNumbers, TargetedGambitChoice } from './targeting';
+import { actionParams, blinkAwayCell, cannotAct, dispellableStatuses, foesWithin, hasNothingToSpend, isHeldBack, isImmuneToDamage, isOutdone, isOutOfReach, isSkillImmune, isUndying, isUntargetable, isUntouchableByPush, partyOf, selectGroupGambit, statusNumbers, TargetedGambitChoice } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { CAPTURE_SOUL } from './item-target';
 import { SERVANT_STATUS, SUMMON_SERVANT, soulToRaise } from './servant';
@@ -138,6 +138,12 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const left=definitions.statuses?.[id]?.statusOnEnd;if(left&&unit.hp>0)applyStatus(unit,unit,left,undefined,{sourceSkillId:skillId});
   };
   const reveal=(unit:BattleActorState,byFoe=true)=>{for(const status of flagged(unit,'revealable')){unit.statusEffects=unit.statusEffects!.filter(s=>s!==status);statusEnded(unit,status,{revealed:byFoe});}};
+  /**
+   * Does a skill of `source` have any effect on `target` now? The one question whatever a skill does asks before it touches someone: its
+   * blow, its status, a heal, a push, a blast from the ground, an arrow, a passive that answers a blow. Not asked by basic attacks and what
+   * they bring along, by what already runs on the target, nor by damage given back. A skill never fails on its own user.
+   */
+  const reaches=(source:BattleActorState,target:BattleActorState):boolean=>source===target||!isSkillImmune(target,definitions);
   /** Its rank does not suffer this: nothing happens, and the arena says so over it. */
   const shrugsOff=(source:BattleActorState,target:BattleActorState,effect:string,sourceSkillId:string):boolean=>{
     if(!isImmune(target,effect))return false;
@@ -159,7 +165,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(!def.stackable)target.statusEffects=(target.statusEffects??[]).filter(s=>statusId(s)!==id);
     else if(existing.length>=Math.max(1,Number(def.maxStacks??1)))return;
     const interval=Number(extra.damageIntervalTicks??def.damageIntervalTicks??10);
-    target.statusEffects!.push({type:id,appliedAtTick:tick,...((duration??Number(def.statusDurationTicks??0))>0?{expiresAtTick:tick+Number(duration??def.statusDurationTicks)}:{}),sourceActorId:source.id,...(elementalRules?{sourceActor:source.kind==='monster'?'monster':'character'}:{}),sourceSkillId:String(extra.sourceSkillId??''),...(def.moveSpeedPenalty!==undefined?{moveSpeedPenalty:def.moveSpeedPenalty}:{}),...(def.attackSpeedPenalty!==undefined?{attackSpeedPenalty:def.attackSpeedPenalty}:{}),...(def.accuracyBonus!==undefined?{accuracyBonus:def.accuracyBonus}:{}),...(def.damagePerStack!==undefined?{damagePerTick:def.damagePerStack,damageIntervalTicks:interval,nextDamageAtTick:tick+interval}:{}),...extra});
+    target.statusEffects!.push({type:id,appliedAtTick:tick,...((duration??Number(def.statusDurationTicks??0))>0?{expiresAtTick:tick+Number(duration??def.statusDurationTicks)}:{}),sourceActorId:source.id,...(elementalRules?{sourceActor:source.kind==='monster'?'monster':'character'}:{}),sourceSkillId:String(extra.sourceSkillId??''),...(def.moveSpeedPenalty!==undefined?{moveSpeedPenalty:def.moveSpeedPenalty}:{}),...(def.attackSpeedPenalty!==undefined?{attackSpeedPenalty:def.attackSpeedPenalty}:{}),...(def.accuracyBonus!==undefined?{accuracyBonus:def.accuracyBonus}:{}),...(def.damageTakenBonus!==undefined?{damageTakenBonus:def.damageTakenBonus}:{}),...(def.skillImmune===true?{skillImmune:true}:{}),...(def.damagePerStack!==undefined?{damagePerTick:def.damagePerStack,damageIntervalTicks:interval,nextDamageAtTick:tick+interval}:{}),...extra});
     if(id==='stun')interruptCast(target,'stun');else if(id==='silence'||id==='silenced')interruptCast(target,'silence');
     record(source,[target],'status_apply',{type:'status',statusId:id,...(elementalRules?{sourceSkillId:String(extra.sourceSkillId??''),...(extra.sourceSkillId==='monster_skill_flaming_pound'?{passiveProc:true}:{})}:{})});
     if(def.untargetable===true)loseSight(target);
@@ -219,7 +225,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const rally=(killer:BattleActorState,fallen:BattleActorState)=>{
     const skill=killer.skillDefs?.rally;const rank=Number(skill?.masteryRank??0);
     if(!(rank>0)||killer.hp<=0||fallen.hp>0||killer.team===fallen.team)return;
-    for(const ally of partyOf(killer,units))applyStatus(killer,ally,String(skill.effect.applyStatus),skill.effect.statusDurationTicks,{sourceSkillId:'rally',attackSpeedMultiplier:Number(byRank(skill.effect.attackSpeedMultiplierByRank,rank))});
+    for(const ally of partyOf(killer,units))if(reaches(killer,ally))applyStatus(killer,ally,String(skill.effect.applyStatus),skill.effect.statusDurationTicks,{sourceSkillId:'rally',attackSpeedMultiplier:Number(byRank(skill.effect.attackSpeedMultiplierByRank,rank))});
   };
   /** A monster that just fell leaves its soul to each foe with a line for it, before anyone asks whether the fight is over. */
   const captureSoul=(fallen:BattleActorState)=>{
@@ -235,13 +241,27 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     return value;
   };
   /** The points of MDEF the strongest aura of the other side takes from a unit now. */
-  const auraMdefPenalty=(target:BattleActorState):number=>Number(strongestFoeAura(units.filter(u=>u.team!==target.team),tick)?.status.foesMdefPenalty??0);
+  const auraMdefPenalty=(target:BattleActorState):number=>isSkillImmune(target,definitions)?0:Number(strongestFoeAura(units.filter(u=>u.team!==target.team),tick)?.status.foesMdefPenalty??0);
   /** MDEF against a blow of this moment. An aura may take it below zero: the magic then hurts more than its raw damage. */
   const magicDefense=(target:BattleActorState):number=>Math.min(100,target.mdefPercent+sumStatus(target,'mdefPercentBonus')-auraMdefPenalty(target));
   /** DEF against a blow of this moment, never below zero. */
   const defense=(target:BattleActorState):number=>Math.max(0,target.def+sumStatus(target,'defBonus')-sumStatus(target,'defPenalty'));
   /** What a mark on it makes of any damage that is not pure (`damageTakenBonus`). */
   const markedBy=(target:BattleActorState):number=>1+sumStatus(target,'damageTakenBonus');
+  /** What the HP its owner has lost makes of any damage it deals that is not pure (Blood Rage), read at each blow. */
+  const enraged=(source:BattleActorState):number=>1+sumStatus(source,'lowHpDamageBonus')*Math.max(0,1-source.hp/source.maxHp);
+  /**
+   * Every loss of HP comes through here, whatever dealt it. Last Stand: the first one of the fight that would bring its owner down leaves
+   * 1 HP, and nothing brings it down while the status lasts. It never fell, so no Fairy is spent.
+   */
+  const loseHp=(unit:BattleActorState,amount:number)=>{
+    if(!(amount>=unit.hp)||unit.hp<=0){unit.hp=Math.max(0,unit.hp-amount);return;}
+    if(isUndying(unit,definitions)){unit.hp=1;return;}
+    const skill=unit.skillDefs?.last_stand;const rank=Number(skill?.masteryRank??0);
+    if(!(rank>0)||unit.spentSkills?.includes('last_stand')){unit.hp=0;return;}
+    (unit.spentSkills??=[]).push('last_stand');unit.hp=1;
+    applyStatus(unit,unit,String(skill.effect.applyStatus),byRank(skill.effect.statusDurationTicksByRank,rank),{sourceSkillId:'last_stand',thisFight:true});
+  };
   /** What an essence leaves of a blow that is Fire by this share. */
   const fireTaken=(taken:{fire?:number},share:number)=>1-share*(1-Number(taken.fire??1));
   const damage=(source:BattleActorState,target:BattleActorState,raw:number,damageType:string,domain:string,variance=true,element:unknown='neutral',elementScale?:number,fireShare=normalizeElement(element)==='fire'?1:0,/** What is left of it on this target (`damageFactor`). */share=1):number=>{
@@ -252,15 +272,18 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const weapon=(source.equippedWeaponTypes??[]).find(type=>!['shield','rune'].includes(type));if(weapon)final*=Number(actor.weaponCategoryDamageTakenMultiplier?.[weapon]??1);
     const taken=damageType==='pure'?undefined:target.essence?.damageTaken;if(taken)final*=Number(taken[archetype]??1)*fireTaken(taken,fireShare);
     if(elementalRules&&damageType!=='pure')final*=elementScale??elementalMultiplier(element,target.element);
-    if(damageType!=='pure')final*=markedBy(target);
+    if(damageType!=='pure')final*=markedBy(target)*enraged(source);
     final*=share;
     if(variance)final=BattleEngine.applyDirectDamageVariance(final,stream(source,domain));
     let value=Math.max(0,Math.floor(final));
     if(['magical','magic'].includes(damageType))value=absorbMagic(target,value);
-    target.hp=Math.max(0,target.hp-value);return value;
+    loseHp(target,value);return value;
   };
   /** Stamped on a blow against someone who takes no damage now. */
   const immune=(target:BattleActorState):{immune?:true}=>isImmuneToDamage(target,definitions)?{immune:true}:{};
+  const NO_EFFECT={immune:true,reason:'no_effect'} as const;
+  /** An extra hit of a skill (`source` says which) on someone no skill has any effect on: it passes, and the arena says so. */
+  const passesBy=(self:BattleActorState,target:BattleActorState,source:{skillId:string;groundId?:number;projectileId?:number},damageType:string)=>record(self,[target],'splash',{type:'action',...source,damage:0,damageType,hit:true,...NO_EFFECT});
   // Effects lying on the ground. A foe of `team` that comes into one with `onEnter` meets it (at most once per tick each).
   interface Ground extends GroundArea { keys:Set<string>; metAtTick:Map<string,number>; onEnter?:(unit:BattleActorState,stepped?:GridPosition)=>void; /** What a channel does to each foe on it, and how often. */ blast?:{everyTicks:number;hit:(unit:BattleActorState)=>void}; /** On every foe standing on it. */ status?:string }
   const grounds:Ground[]=[];let groundCount=0;
@@ -271,11 +294,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   const closeGround=(ground:Ground)=>{grounds.splice(grounds.indexOf(ground),1);record(states[ground.ownerId],[],'ground_end',{type:'ground',groundId:ground.id,skillId:ground.skillId});};
   const foesOn=(ground:Ground)=>units.filter(u=>u.team!==ground.team&&u.hp>0&&ground.keys.has(gridKey(u.position)));
-  /** Nothing spent comes back, and what it held on the ground goes with it. */
+  /** Nothing spent comes back; what it held on the ground, and the status it gave its caster, go with it. */
   const endChannel=(unit:BattleActorState,cause:ChannelEndCause)=>{
     const channel=unit.channel;if(!channel)return;
     unit.channel=null;record(unit,[unit],'channel_end',{type:'channel',skillId:channel.skillId,groundId:channel.groundId,cause});
     const ground=grounds.find(g=>g.id===channel.groundId);if(ground)closeGround(ground);
+    const held=unit.skillDefs?.[channel.skillId]?.effect?.applyStatus;
+    if(held)for(const status of (unit.statusEffects??[]).filter(s=>statusId(s)===held)){unit.statusEffects=unit.statusEffects!.filter(s=>s!==status);statusEnded(unit,status);}
   };
   /** Its turn while it holds a skill: one action still happening, so no Gambit line is read until it ends. */
   const holdChannel=(self:BattleActorState)=>{
@@ -288,7 +313,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   /** Whoever stands on a ground with a `status` has it until that ground ends; whoever does not loses it one tick later. */
   const tendGrounds=()=>{
     if(!groundCount)return;
-    for(const ground of grounds)if(ground.status)for(const unit of foesOn(ground))if(!hasStatus(unit,ground.status))applyStatus(states[ground.ownerId],unit,ground.status,ground.expiresAtTick-tick,{sourceSkillId:ground.skillId,fromGround:true});
+    for(const ground of grounds)if(ground.status)for(const unit of foesOn(ground))if(!hasStatus(unit,ground.status)&&reaches(states[ground.ownerId],unit))applyStatus(states[ground.ownerId],unit,ground.status,ground.expiresAtTick-tick,{sourceSkillId:ground.skillId,fromGround:true});
     for(const unit of units)for(const status of unit.statusEffects??[])if(status.fromGround===true)
       status.expiresAtTick=Math.max(tick+1,...grounds.filter(g=>g.status===statusId(status)&&foesOn(g).includes(unit)).map(g=>g.expiresAtTick));
   };
@@ -307,6 +332,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const owner=states[flight.ownerId];const cell=gridKey(flight.cells[flight.crossed]);
     for(const foe of units.filter(u=>u.team!==flight.team&&u.hp>0&&gridKey(u.position)===cell&&!flight.hitIds.includes(u.id))) {
       flight.hitIds.push(foe.id);
+      if(!reaches(owner,foe)){passesBy(owner,foe,{skillId:flight.skillId,projectileId:flight.id},'magical');continue;}
       const hit=damage(owner,foe,flight.raw*(1+flight.bonusPerCell*flight.crossed),'magical',`projectile:${flight.id}:${foe.id}`,true,flight.element);
       record(owner,[foe],'splash',{type:'action',skillId:flight.skillId,projectileId:flight.id,damage:hit,damageType:'magical',hit:true,...immune(foe)});
       const lethal=foe.hp<=0;const reach=gridDistance(owner.position,foe.position);
@@ -353,7 +379,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   function resolveItem(self:BattleActorState,action:GroupGambitAction,target:BattleActorState):void {
     const itemId=String(actionParams(action).itemId);const def=definitions.items?.[itemId];if(!def||(self.inventory[itemId]??0)<=0)return;
-    const e=def.effect??{type:''};const type=String(e.type??'');
+    // Thrown by a foe at someone no skill has any effect on: spent for nothing.
+    const lands=self.team===target.team||reaches(self,target);
+    const e=lands?def.effect??{type:''}:{type:''};const type=String(e.type??'');
     if(['revive_ally','revive_half','revive_full_cleanse'].includes(type)&&target.hp>0)return;
     self.inventory[itemId]--;const consumed=self.itemsConsumed.find(x=>x.itemId===itemId);if(consumed)consumed.quantity++;else self.itemsConsumed.push({itemId,quantity:1});
     const cooldowns=self.cooldowns!;
@@ -375,7 +403,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       self.foodBuffItemId=itemId;self.foodBuffTicksRemaining=ticks;self.foodBuffHpRegenPerTenTicks=buff.hpRegenPerTenTicks;self.foodBuffSpRegenPerTenTicks=buff.spRegenPerTenTicks;
     }
     self.castLockTicks=2;
-    record(self,[target],'use_item',{type:'action',itemId,...(Number(cooldowns[cooldownKey])>0?{cooldown:{key:cooldownKey,durationTicks:cooldowns[cooldownKey]}}:{}),healAmount:target.hp-hpBefore,spGain:target.sp-spBefore});
+    record(self,[target],'use_item',{type:'action',itemId,...(Number(cooldowns[cooldownKey])>0?{cooldown:{key:cooldownKey,durationTicks:cooldowns[cooldownKey]}}:{}),healAmount:target.hp-hpBefore,spGain:target.sp-spBefore,...(lands?{}:NO_EFFECT)});
     // After the item said what it healed.
     if(hpBefore<=0&&target.hp>0)landed(target);
   }
@@ -389,7 +417,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
    * triggers another. A random number is drawn only when a reaction could act.
    */
   const react=(trigger:'basic_hit'|'damaged',owner:BattleActorState,other:BattleActorState,blow:{distance:number;damageType:string;/** A basic attack, and of which kind. */basicStyle?:string})=>{
-    if(owner.hp<=0||other.hp<=0||owner.team===other.team||isUntargetable(other,definitions))return;
+    if(owner.hp<=0||other.hp<=0||owner.team===other.team||isUntargetable(other,definitions)||(trigger==='damaged'&&!reaches(owner,other)))return;
     for(const reaction of passivesOn(owner,trigger)) {
       const skillId=reaction.skillId;if(other.hp<=0)return;
       if(reaction.basicStyle&&reaction.basicStyle!==blow.basicStyle)continue;
@@ -404,7 +432,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(reaction.applyStatus)applyStatus(owner,other,reaction.applyStatus,reaction.durationTicks,{sourceSkillId:skillId,...(reaction.applyStatus==='poison'?poisonPayload(owner,reaction):{}),...(reaction.burnPower==='highest'?{burnPower:Math.max(owner.atk+sumStatus(owner,'atkBonus'),owner.matk+sumStatus(owner,'matkBonus'))}:{})});
       if(reaction.alsoApplyStatus)applyStatus(owner,other,reaction.alsoApplyStatus,reaction.durationTicks,{sourceSkillId:skillId});
       const returned=Math.floor(defense(owner)*Number(reaction.returnDefPercent??0)/100);
-      if(returned>0&&!isImmuneToDamage(other,definitions)){other.hp=Math.max(0,other.hp-returned);record(owner,[other],'reflect',{type:'action',skillId,damage:returned,damageType:'pure',hit:true});if(other.hp<=0)death(other,owner);}
+      if(returned>0&&!isImmuneToDamage(other,definitions)){loseHp(other,returned);record(owner,[other],'reflect',{type:'action',skillId,damage:returned,damageType:'pure',hit:true});if(other.hp<=0)death(other,owner);}
       if(reaction.pull&&!landing)shrugsOff(owner,other,'pull',skillId);
       if(landing) {
         const from={...other.position};other.position=landing;
@@ -449,14 +477,21 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     let wall:Ground|null=null;
     /** Used for nothing: a miss, with the SP and the cooldown gone. */
     const wasted=(reason:'blink_blocked'|'too_healthy')=>record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:0,damageType:def.damageType??'physical',hit:false,crit:false,spSpent:spCost,healAmount:0,reason});
+    // Someone no skill has any effect on: a blow lands for nothing (and still hits those around), anything else does nothing at all. What acts
+    // elsewhere (the ground, an arrow, a whole party) asks about each one it meets.
+    const through=reaches(self,target);
+    const blow=healShare<=0&&!Number(e.healAmount??0)&&(type===''||['physical_damage','physical_push','blinkstrike'].includes(type)||type.startsWith('magic_damage'));
+    const elsewhere=['ground_wall','channel','projectile','party_buff','reveal'].includes(type);
     const stood=[self,target].map(unit=>({unit,cell:gridKey(unit.position)}));
-    if(type==='rage'){target.statusEffects=(target.statusEffects??[]).filter(s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity!=='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
-    else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId,...(e.disarmTicksByRank?{disarmTicks:byRank(e.disarmTicksByRank,rank)!}:{}),...(e.foesMdefPenaltyByRank?{foesMdefPenalty:byRank(e.foesMdefPenaltyByRank,rank)!}:{})});
+    if(!through&&!blow&&!elsewhere){}
+    else if(type==='rage'){target.statusEffects=(target.statusEffects??[]).filter(s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity!=='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
+    else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId,...(e.disarmTicksByRank?{disarmTicks:byRank(e.disarmTicksByRank,rank)!}:{}),...(e.foesMdefPenaltyByRank?{foesMdefPenalty:byRank(e.foesMdefPenaltyByRank,rank)!}:{}),...statusNumbers(e,rank)});
     else if(type==='blink_away'){const to=blinkAwayCell(self,units,definitions);if(to){const from={...self.position};self.position=to;record(self,[self],'move',{type:'move',from,to:{...to},reason:'blink'});}}
     else if(type==='ground_wall'){
       const {cells,away}=wallCells(self.position,target.position);const raw=power(self,'matk')*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;const element=def.element;
       const id=groundCount;
       wall=openGround(self,skillId,rank,cells,Number(byRank(e.durationTicksByRank,rank)),(unit,stepped)=>{
+        if(!reaches(self,unit)){passesBy(self,unit,{skillId,groundId:id},'magical');return;}
         const hit=damage(self,unit,raw,'magical',`ground:${id}:${unit.id}`,true,element);
         // A splash like any extra hit of a skill: no cooldown, SP or mastery count.
         record(self,[unit],'splash',{type:'action',skillId,groundId:id,damage:hit,damageType:'magical',hit:true,...immune(unit)});
@@ -487,10 +522,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // It leaves after the use_skill below, and hits nobody before the next tick.
     else if(type==='projectile'){}
     else if(type==='party_buff'&&e.applyStatus){
-      for(const ally of partyOf(self,units))applyStatus(self,ally,e.applyStatus,e.statusDurationTicks,{sourceSkillId:skillId,...statusNumbers(e,rank)});
-      if(e.radius!==undefined)for(const foe of foesWithin(self,units,e.radius))reveal(foe);
+      for(const ally of partyOf(self,units))if(reaches(self,ally))applyStatus(self,ally,e.applyStatus,e.statusDurationTicks,{sourceSkillId:skillId,...statusNumbers(e,rank)});
+      if(e.radius!==undefined)for(const foe of foesWithin(self,units,e.radius))if(reaches(self,foe))reveal(foe);
     }
-    else if(type==='reveal'){for(const foe of foesWithin(self,units,Number(e.radius??1)))reveal(foe);}
+    else if(type==='reveal'){for(const foe of foesWithin(self,units,Number(e.radius??1)))if(reaches(self,foe))reveal(foe);}
     else if(type==='pickpocket'){
       const rng=stream(self,`pickpocket:${target.id}`);const luck=e.saveButtLuck===true?Math.min(10,Math.max(0,Number(target.luk??0)))/100:0;
       const eligible=Object.keys(target.inventory).filter(id=>target.inventory[id]>0&&definitions.items?.[id]?.effect?.type!=='food_buff'&&definitions.items?.[id]?.type!=='food').sort();
@@ -551,14 +586,14 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(!elementalRules&&def.element)raw*=Number(target.elementalDamageTakenMultiplier?.[def.element]??(target.elementalResistances?.includes(def.element)?0.5:1));
       reach=gridDistance(self.position,target.position);
       // Fire on a frozen foe (consumeStatus): every stack it finds adds to this hit, and they are all gone.
-      const spent=e.consumeStatus?(target.statusEffects??[]).filter(s=>statusId(s)===e.consumeStatus):[];
+      const spent=through&&e.consumeStatus?(target.statusEffects??[]).filter(s=>statusId(s)===e.consumeStatus):[];
       // Rupture: they are the whole of it.
       if(e.atkMultiplierPerStackByRank)raw=atk*Number(byRank(e.atkMultiplierPerStackByRank,rank))*spent.length;
-      dealt=damage(self,target,spent.length?raw*(1+spent.length*Number(e.consumeBonusPerStack??0)):raw,damageType,`skill:${skillId}:${target.id}`,true,def.element,undefined,undefined,damageFactor(target,skillId));
+      if(through)dealt=damage(self,target,spent.length?raw*(1+spent.length*Number(e.consumeBonusPerStack??0)):raw,damageType,`skill:${skillId}:${target.id}`,true,def.element,undefined,undefined,damageFactor(target,skillId));
       if(spent.length){target.statusEffects=target.statusEffects!.filter(s=>!spent.includes(s));statusEnded(target,spent[0]);}
-      applySkillStatus(self,target,skillId,e,rank);
+      if(through)applySkillStatus(self,target,skillId,e,rank);
       // Push along the target's row to the furthest reachable column, never through another unit nor past a barrier (met at the end).
-      if(type==='physical_push'&&target.hp>0&&!shrugsOff(self,target,'push',skillId)&&!isUntouchableByPush(target,definitions)) {
+      if(type==='physical_push'&&through&&target.hp>0&&!shrugsOff(self,target,'push',skillId)&&!isUntouchableByPush(target,definitions)) {
         const from={...target.position};
         // New row-end pushes break equal-column ties towards the nearest horizontal edge.
         const direction=target.position.column===self.position.column&&e.sameColumnPushToNearestEdge===true
@@ -569,18 +604,22 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         if(gridKey(from)!==gridKey(target.position)){record(self,[target],'move',{type:'move',from,to:{...target.position},reason:'push'});interruptCast(target,'displaced');if(e.targetDebuffOnSuccessfulPush)applyStatus(self,target,String(e.targetDebuffOnSuccessfulPush),Number(e.targetDebuffDurationTicks??12),{sourceSkillId:skillId,moveSpeedMultiplier:Number(e.targetMoveSpeedMultiplier??0.2)});}
       }
     }
-    record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(type===CAPTURE_SOUL?{reaction:true as const}:{}),...(splashRaw!==null?immune(target):{}),spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
+    record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(type===CAPTURE_SOUL?{reaction:true as const}:{}),...(!through&&!elsewhere?NO_EFFECT:splashRaw!==null?immune(target):{}),spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
     // The caster is the target; everyone else standing gets the same share of their own max HP. Splashes: one use of the skill.
-    if(type==='party_heal')for(const ally of units.filter(u=>u.team===self.team&&u.hp>0&&u.id!==target.id&&!u.servantOf)){const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+Math.floor(ally.maxHp*healShare));if(ally.hp>before)record(self,[ally],'splash',{type:'action',skillId,hit:true,healAmount:ally.hp-before});}
+    if(type==='party_heal')for(const ally of units.filter(u=>u.team===self.team&&u.hp>0&&u.id!==target.id&&!u.servantOf&&reaches(self,u))){const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+Math.floor(ally.maxHp*healShare));if(ally.hp>before)record(self,[ally],'splash',{type:'action',skillId,hit:true,healAmount:ally.hp-before});}
     if(stolen)record(self,[target],'steal',{type:'action',skillId,itemId:stolen});
-    if(target.team!==self.team&&target.hp>0){selfReact(target,'skill_aimed');const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
+    if(target.team!==self.team&&target.hp>0&&through){selfReact(target,'skill_aimed');const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
     // The one whose soul was kept had already fallen.
     const lethal=target.hp<=0&&type!==CAPTURE_SOUL;
-    if(lethal)death(target,self);if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
+    if(lethal)death(target,self);
+    // Reaper: brought down for good, not raised again at once by its own Fairy.
+    if(lethal&&e.killHealPercent&&self.hp>0&&target.hp<=0){const before=self.hp;self.hp=Math.min(self.maxHp,before+Math.floor(self.maxHp*Number(e.killHealPercent)/100));if(self.hp>before)record(self,[target],'lifesteal',{type:'action',skillId,healAmount:self.hp-before});}
+    if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
     const radius=Number(e.areaRadius??0);
     if(radius>0&&splashRaw!==null&&target.team!==self.team)for(const foe of units.filter(u=>u.team!==self.team&&u.hp>0&&u.id!==target.id&&gridDistance(areaCentre,u.position)<=radius)){
       if(self.hp<=0)break;
+      if(!reaches(self,foe)){passesBy(self,foe,{skillId},splashType);continue;}
       // Full damage, its own roll; a status only with areaStatus 'all' (Disarm and Stun stay on the target). Not a use_skill: no cooldown, SP or mastery count.
       const hit=damage(self,foe,splashRaw,splashType,`skill:${skillId}:${foe.id}`,true,def.element);
       if(e.areaStatus==='all')applySkillStatus(self,foe,skillId,e,rank);
@@ -594,17 +633,21 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const reachCells=Number(e.areaRadius??0);const side=Array.from({length:reachCells*2+1},(_,i)=>i-reachCells);
       const cells=side.flatMap(r=>side.map(c=>({row:areaCentre.row+r,column:areaCentre.column+c}))).filter(validGridPosition);
       const durationTicks=Number(e.durationTicks);const ground=openGround(self,skillId,rank,cells,durationTicks);
-      const raw=power(self,'matk')*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;
+      const damageType=def.damageType==='physical'?'physical':'magical';
+      const raw=damageType==='physical'?power(self,'atk')*Number(byRank(e.atkMultiplierByRank,rank)):power(self,'matk')*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;
       ground.status=e.groundStatus;
       ground.blast={everyTicks:Number(e.intervalTicks),hit:foe=>{
         // Splashes of the one use_skill above, like Fire Wall's: no cooldown, SP or mastery count.
-        const hit=damage(self,foe,raw,'magical',`channel:${ground.id}:${foe.id}`,true,def.element);
-        record(self,[foe],'splash',{type:'action',skillId,groundId:ground.id,damage:hit,damageType:'magical',hit:true,...immune(foe)});
+        if(!reaches(self,foe)){passesBy(self,foe,{skillId,groundId:ground.id},damageType);return;}
+        const hit=damage(self,foe,raw,damageType,`channel:${ground.id}:${foe.id}`,true,def.element);
+        record(self,[foe],'splash',{type:'action',skillId,groundId:ground.id,damage:hit,damageType,hit:true,...immune(foe)});
         if(foe.hp<=0)death(foe,self);else reveal(foe);
-        reflect(self,foe,hit,'magical');
+        reflect(self,foe,hit,damageType);
       }};
       self.channel={skillId,center:areaCentre,startedAtTick:tick,endsAtTick:tick+durationTicks,groundId:ground.id};
       record(self,[target],'channel_start',{type:'channel',skillId,...rankEvent,groundId:ground.id,center:{...areaCentre},endsAtTick:tick+durationTicks});
+      // One tick more, so it covers the last blast: `endChannel` takes it off.
+      if(e.applyStatus)applyStatus(self,self,e.applyStatus,durationTicks+1,{sourceSkillId:skillId,thisFight:true});
     }
     // A wall meets whoever this skill put on it, once everything else is settled.
     if(wall)for(const foe of foesOn(wall))meetGround(wall,foe);
@@ -615,7 +658,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(!status||dealt<=0||source.hp<=0||isImmuneToDamage(source,definitions))return;
     const raw=dealt*Number(status.reflectPercent??30)/100;
     const reflected=Math.floor((type==='magic_reflection'?BattleEngine.calculateMagicDamage(raw,magicDefense(source)):BattleEngine.calculatePhysicalDamage(raw,defense(source)))*markedBy(source));
-    source.hp=Math.max(0,source.hp-reflected);record(target,[source],'reflect',{type:'action',damage:reflected,damageType,hit:true});if(source.hp<=0)death(source,target);
+    loseHp(source,reflected);record(target,[source],'reflect',{type:'action',damage:reflected,damageType,hit:true});if(source.hp<=0)death(source,target);
   };
   /**
    * Riposte: the first melee basic attack aimed at whoever holds the stance is parried, whatever it would have rolled. It does no damage
@@ -803,7 +846,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const hit = units.filter(inArea);
       for (const unit of hit) {
         const dealt = isImmuneToDamage(unit, definitions) ? 0 : TOURNAMENT_BOMB.damage;
-        unit.hp = Math.max(0, unit.hp - dealt);
+        loseHp(unit, dealt);
         record(unit, [unit], 'tournament_bomb_explode', { type: 'action', bombId: bomb.id, cell: { ...bomb.cell }, damage: dealt, damageType: 'pure', ...immune(unit) });
         if (unit.hp === 0) death(unit); else reveal(unit);
       }
@@ -850,7 +893,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         const target = queues[nextLightningTeam].shift() ?? queues[other].shift();
         if (!target) break;
         const dealt = isImmuneToDamage(target, definitions) ? 0 : lightningDamage;
-        target.hp = Math.max(0, target.hp - dealt);
+        loseHp(target, dealt);
         record(target, [target], 'tournament_lightning', { type: 'action', damage: dealt, damageType: 'pure', ...immune(target) });
         lightningDamage += 20;
         if (target.hp === 0) death(target);
@@ -880,7 +923,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
           const reaching=taken&&profile.damageType!=='pure'?raw*(magicTick?Number(taken.magic??1):1)*fireTaken(taken,normalizeElement(profile.element)==='fire'?1:0):raw;
           let dealt=elementalRules?periodicDamageAmount(profile.damageType==='pure'?reaching:reaching*markedBy(self),s,def,self,magicDefense(self)):s.damageType==='magic'?Math.floor(BattleEngine.calculateMagicDamage(raw,magicDefense(self))):raw;
           if(elementalRules&&statusId(s)==='burn'&&magicTick)dealt=absorbMagic(self,dealt);
-          self.hp=Math.max(0,self.hp-dealt);s.nextDamageAtTick=tick+Math.max(1,interval);
+          loseHp(self,dealt);s.nextDamageAtTick=tick+Math.max(1,interval);
           const sourceId=String(s.sourceActorId??'');
           const sourceActor=s.sourceActor??(sourceId.startsWith('monster:')?'monster':sourceId? 'character':self.kind==='monster'?'character':'monster');
           const source=states[sourceId]??(elementalRules?{id:sourceId||`carried:${sourceActor}`} as BattleActorState:self);
@@ -909,8 +952,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.pendingCast) {
         const pending=self.pendingCast;
         if(pending.resolvesAtTick<=tick){self.pendingCast=null;const original=states[pending.targetId];const skill=self.skillDefs?.[String(actionParams(pending.action).skillId)]??definitions.skills?.[String(actionParams(pending.action).skillId)];
-          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up; for Necromancer: the soul gone; for Dispel: nothing left to take off; for a status only the strongest of which counts: one came that it does not beat; for Rupture: no Bleed left; for Blink Strike: roots came).
-          if(original&&!isHeldBack(self,skill?.effect?.type,definitions)&&(skill?.effect?.type!==SUMMON_SERVANT||soulToRaise(self,definitions))&&(skill?.effect?.type!=='dispel'||dispellableStatuses(self,original,definitions).length>0)&&!isOutdone(self,pending.action,original,units,definitions)&&!hasNothingToSpend(skill?.effect,original)&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
+          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up; for Necromancer: the soul gone; for Dispel: nothing left to take off; for a status only the strongest of which counts: one came that it does not beat; for Rupture: no Bleed left; for Blink Strike: roots came; for an ally: no skill has any effect on it now).
+          if(original&&!isHeldBack(self,skill?.effect?.type,definitions)&&(skill?.effect?.type!==SUMMON_SERVANT||soulToRaise(self,definitions))&&(skill?.effect?.type!=='dispel'||dispellableStatuses(self,original,definitions).length>0)&&!isOutdone(self,pending.action,original,units,definitions)&&!hasNothingToSpend(skill?.effect,original)&&!isOutOfReach(self,original,definitions)&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
           else record(self,original?[original]:[],'cast_fizzle',{type:'action',skillId:String(actionParams(pending.action).skillId)});
           if(self.kind==='monster'&&self.hp>0&&!self.channel){const next=choose(actor,self,'cast');const nextSkillId=String(next? actionParams(next.action).skillId:'');const nextDef:CombatSkillDefinition=self.skillDefs?.[nextSkillId]??{};const duration=Math.max(0,Number(nextDef.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS));const range=Math.max(0,Number(nextDef.maxRange??(nextDef.ranged?7:1))-1);if(next?.action.id==='use_skill'&&nextSkillId===String(actionParams(pending.action).skillId)&&Number(nextDef.cooldownTicks??0)===0&&duration>0&&inRange(self,next.target,range)){self.pendingCast={action:JSON.parse(JSON.stringify(next.action)),targetId:next.target.id,resolvesAtTick:tick+duration,startedAtTick:tick,...(typeof next.line.id==='string'?{lineId:next.line.id}:{})};decided(self,next.line.id,()=>record(self,[next.target],'cast_start',{type:'cast',skillId:nextSkillId,resolvesAtTick:tick+duration}));}}
         }

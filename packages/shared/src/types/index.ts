@@ -169,6 +169,10 @@ export interface StatusEffectDefinition {
   blocksActions?: string[] | 'all';
   /** Its owner loses no HP, whatever the source. It can still be aimed at, and the blow is spent. */
   immuneToDamage?: boolean;
+  /** No skill has any effect on its owner, from foe or friend. Basic attacks, and what already ran on it, still do. */
+  skillImmune?: boolean;
+  /** Its owner's HP does not go below 1. */
+  undying?: boolean;
   /** Nobody else can move its owner. */
   untouchableByPush?: boolean;
   /** Move Speed 0 in the fight: its owner takes no step and never gets away. It is no slow: the map does not read it. */
@@ -185,6 +189,8 @@ export interface StatusEffectDefinition {
   replacedByStronger?: boolean;
   /** Never two at once, and never a weaker one over a stronger: the number of the status instance that says which is which. An equal one starts it again only with `reapplication: 'refresh'`. */
   strongestBy?: string;
+  /** A share more of any damage its owner takes that is not pure (0.15: 15% more). A skill may give its own number by rank instead. */
+  damageTakenBonus?: number;
   /** Added to the owner's Accuracy while the status lasts. */
   accuracyBonus?: number;
   /** The next basic attack that lands is a critical hit, and spends the status. */

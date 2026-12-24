@@ -80,6 +80,8 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
     default: description=String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
       if (Array.isArray(e.atkMultiplierByRank)) row(t('Damage from your Attack','Dano do seu Ataque'), r => Math.round(Number(e.atkMultiplierByRank[r-1]) * 100), '%');
       if (Array.isArray(e.atkMultiplierPerStackByRank)) row(t('Damage from your Attack for each Bleed','Dano do seu Ataque por Bleed'), r => Math.round(Number(e.atkMultiplierPerStackByRank[r-1]) * 100), '%');
+      if (Array.isArray(e.lowHpDamageBonusByRank)) row(t('Extra damage with almost no HP left','Dano a mais com o HP quase no fim'), r => Math.round(Number(e.lowHpDamageBonusByRank[r-1]) * 100), '%');
+      if (e.killHealPercent) effects.push({label: t('HP recovered on a kill', 'HP recuperado ao derrubar o alvo'), values: [Number(e.killHealPercent)], unit: '%'});
       if (Array.isArray(e.matkMultiplierByRank)) row(t('Damage from your Magic Attack','Dano do seu Ataque Mágico'), r => Math.round(Number(e.matkMultiplierByRank[r-1]) * 100), '%');
       if (e.bonusPerCell) effects.push({label: t('Extra damage for each cell crossed', 'Dano extra por casa percorrida'), values: [Math.round(Number(e.bonusPerCell) * 100)], unit: '%'});
       if (Array.isArray(e.dexBonusByRank)) row('DEX', r => Number(e.dexBonusByRank[r-1]));
@@ -87,7 +89,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
       if (Array.isArray(e.damageTakenBonusByRank)) row(t('Extra damage the target takes','Dano a mais que o alvo toma'), r => Math.round(Number(e.damageTakenBonusByRank[r-1]) * 100), '%');
       if (Array.isArray(e.defPenaltyByRank)) row(t('Defense taken from the target','Defesa tirada do alvo'), r => Number(e.defPenaltyByRank[r-1]));
       if (Array.isArray(e.attackSpeedMultiplierByRank)) row(t('Attack Speed for your party','Velocidade de Ataque do grupo'), r => Math.round((Number(e.attackSpeedMultiplierByRank[r-1]) - 1) * 100), '%');
-      if (Array.isArray(e.statusDurationTicksByRank)) row(e.applyStatus === 'root' ? t('Root duration','Duração do Root') : t('Duration','Duração'), r => Number(e.statusDurationTicksByRank[r-1]) / 2, ' s');
+      if (Array.isArray(e.statusDurationTicksByRank)) row(e.applyStatus === 'root' ? t('Root duration','Duração do Root') : e.applyStatus === 'stun' ? t('Stun duration','Duração do Stun') : t('Duration','Duração'), r => Number(e.statusDurationTicksByRank[r-1]) / 2, ' s');
       if (Array.isArray(e.chanceByRank)) row(t('Steal chance','Chance de roubo'), r => Math.round(Number(e.chanceByRank[r-1]) * 100), '%');
       if (Array.isArray(e.statusChanceByRank)) { row(t('Chance','Chance'), r => Math.round(Number(e.statusChanceByRank[r-1]) * 100), '%'); row(t('Duration','Duração'), () => Number(e.durationTicks) / 2, ' s'); }
       if (Array.isArray(e.damagePerTickByRank)) row(t('Poison damage','Dano do veneno'), r => Number(e.damagePerTickByRank[r-1]));

@@ -2,7 +2,7 @@ import { ARROW_FLIGHT_SECONDS, CLIP_SECONDS, DOUBLE_STRIKE_DELAY_MS } from '../.
 import { MONSTER_ATTACK_LEAD_MS } from '../../../shared/monster-viewer/monster-animation-state';
 import { flashColor } from '../../../shared/battle-hit-feedback';
 import { fromSoloEntry } from './arena-battle';
-import { castBarFill, ARENA_FEEDBACK_MS, projectArenaBattle } from './arena-actions';
+import { castBarFill, ARENA_FEEDBACK_MS, projectArenaBattle, spinTurns } from './arena-actions';
 import type { ArenaBattle, ArenaEvent } from './arena.types';
 import { SOLO_V2_ENTRY } from './fixtures/solo-v2.fixture';
 
@@ -168,6 +168,33 @@ describe('projectArenaBattle', () => {
     const said = (cause: string) => { const b = tiny(held(2, 9, cause)); expect(actor(b, 'a', at(b, 9) + 1).cast).toBeNull(); return projectArenaBattle(b, at(b, 9) + 10).feedback.map((f) => f.text); };
     for (const cause of ['stun', 'silence', 'displaced']) expect(said(cause)).withContext(cause).toEqual(['Interrupted!']);
     for (const cause of ['death', 'done']) expect(said(cause)).withContext(cause).toEqual([]);
+  });
+
+  const spinning = (to: number | null, cause = 'done') => tiny([
+    { tick: 2, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'whirlwind', damage: 0, hit: true } },
+    { tick: 2, actorId: 'a', action: 'channel_start', targetIds: ['b'], payload: { type: 'channel', skillId: 'whirlwind', groundId: 0, endsAtTick: 14 } },
+    ...(to === null ? [] : [{ tick: to, actorId: 'a', action: 'channel_end', targetIds: ['a'], payload: { type: 'channel', skillId: 'whirlwind', groundId: 0, cause } }]),
+  ]);
+  it('Whirlwind turns three times, facing the foe again as each blow lands, with the blade held out', () => {
+    for (const b of [spinning(14), spinning(null)]) {
+      const rest = actor(b, 'a', at(b, 2) - 1).headingRad ?? Math.PI / 2;
+      const turned = (now: number) => ((actor(b, 'a', now).headingRad ?? rest) - rest) / (2 * Math.PI);
+      let before = 0;
+      for (let ms = 50; ms < 6000; ms += 50) { const now = turned(at(b, 2) + ms); expect(now).withContext(`${ms}`).toBeGreaterThan(before); before = now; }
+      for (const [tick, turns] of [[6, 1], [10, 2]]) expect(turned(at(b, tick))).toBeCloseTo(turns, 5);
+      expect(turned(at(b, 14) - 1)).toBeCloseTo(3, 1);
+      const held = (tick: number) => { const shot = actor(b, 'a', at(b, tick)).anim.oneShot!; expect(shot.clip).toBe('Attack'); return at(b, tick) - shot.startedAtMs; };
+      expect(held(8)).toBeCloseTo(held(4), 5);
+      expect(held(12)).toBeCloseTo(held(4), 5);
+      expect(castBarFill(actor(b, 'a', at(b, 8)).cast!, at(b, 8))).toBeCloseTo(0.5, 5);
+    }
+    expect(spinTurns(0, 2000)).toBe(0);
+  });
+  it('Whirlwind cut short stops turning, and says so', () => {
+    const b = spinning(9, 'stun'), rest = actor(b, 'a', at(b, 2) - 1).headingRad;
+    expect(actor(b, 'a', at(b, 9) + 1).headingRad).toEqual(rest);
+    expect(actor(b, 'a', at(b, 9) + 1).cast).toBeNull();
+    expect(projectArenaBattle(b, at(b, 9) + 10).feedback.map((f) => f.text)).toEqual(['Interrupted!']);
   });
 
   it('inside Frost Heart the body stands still and every blow reads Immune', () => {

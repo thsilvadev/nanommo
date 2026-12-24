@@ -64,6 +64,7 @@ for (const skill of skills) {
   if (recipe.area && (recipe.area.radius !== radius || recipe.area.center !== center)) bad(`${where}: the recipe shows ${recipe.area.center}/${recipe.area.radius}, the catalogue hits ${center}/${radius}`);
   if ((effect.type === 'projectile') !== !!recipe.flight) bad(`${where}: "flight" is for what the engine flies cell by cell (effect type "projectile"), and only for that`);
   if ((effect.durationTicksByRank || effect.groundStatus) && !list(recipe.ground)) bad(`${where}: stays on the ground with nothing lying there (add "ground")`);
+  for (const ms of [recipe.spinMs, ...(recipe.cast ?? []).filter((p) => p.kind === 'whirl').map((p) => p.everyMs)]) if (ms !== undefined && ms !== Number(effect.intervalTicks) * 500) bad(`${where}: turns every ${ms} ms, the catalogue strikes every ${effect.intervalTicks} ticks`);
   if (skill.ranged === true && skill.target !== 'self' && !recipe.travel && !recipe.flight && !recipe.noTravel && !recipe.none) bad(`${where}: reaches ${skill.maxRange} cells with nothing flying (add "travel", or say why in "noTravel")`);
 }
 for (const [id, recipe] of Object.entries(vfx.ITEM_VFX)) checkRecipe(`consumable "${id}"`, recipe);

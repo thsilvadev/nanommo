@@ -241,6 +241,16 @@ describe('vfxAt', () => {
     expect(of(b, at(6) + 450, 'piece').every((c) => c.to.actorId === 'a')).toBeTrue();
   });
 
+  it('Reaper: life comes back from the one it brought down, and only then', () => {
+    const blow: Ev = { tick: 6, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'reaper', damage: 9, hit: true } };
+    const kill: Ev = { tick: 6, actorId: 'a', action: 'lifesteal', targetIds: ['b'], payload: { type: 'action', skillId: 'reaper', healAmount: 15 } };
+    expect(of(battle([blow]), at(6) + 100, 'travel').length).toBe(0);
+    const [life] = of(battle([blow, kill]), at(6) + 100, 'travel');
+    expect([life.from.actorId, life.to.actorId]).toEqual(['b', 'a']);
+    const onSelf = (events: Ev[]) => of(battle(events), at(6) + 450, 'piece').filter((c) => c.to.actorId === 'a').length;
+    expect(onSelf([blow, kill])).toBeGreaterThan(onSelf([blow]));
+  });
+
   it('Opening Spear shows on the blow it made special, and on no other', () => {
     const spears = (payload: object) => of(battle([{ tick: 6, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', damage: 9, hit: true, ...payload } }]), at(6), 'piece').filter((c) => (c.piece as { tile?: string }).tile === 'shard').length;
     expect(spears({ procSkillId: 'essence_opening_spear' })).toBe(1);

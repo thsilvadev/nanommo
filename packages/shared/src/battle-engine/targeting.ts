@@ -25,14 +25,20 @@ export const isActionBlocked=(unit:BattleActorState,actionId:string,definitions:
 export const cannotAct=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.blocksActions==='all');
 /** It loses no HP now (status flag `immuneToDamage`). */
 export const isImmuneToDamage=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.immuneToDamage===true);
+/** No skill of anyone else has any effect on it now (status flag `skillImmune`): the simulator asks through `reaches`. */
+export const isSkillImmune=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.skillImmune===true);
+/** An ally no skill has any effect on: nobody of its side spends one on it. A foe tries all the same, and it lands for nothing. */
+export const isOutOfReach=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):boolean=>self.id!==target.id&&self.team===target.team&&isSkillImmune(target,definitions);
+/** Its HP does not go below 1 now (status flag `undying`). */
+export const isUndying=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.undying===true);
 /** Nobody else can move it now (its rank, status flag `untouchableByPush`, or an essence that roots it). */
 export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2,how:'push'|'pull'='push'):boolean=>isImmune(unit,how)||unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
 /** The skill carries its caster to its target, so roots hold it back. Blink does not: it is a teleport, not a step. */
 export const isHeldBack=(self:BattleActorState,effectType:string|undefined,definitions:BattleDefinitionsV2):boolean=>effectType==='blinkstrike'&&isRooted(self.statusEffects,definitions.statuses);
-/** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). */
-export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
+/** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). Nothing from someone no skill has any effect on. */
+export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>self.id!==target.id&&isSkillImmune(target,definitions)?[]:(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
 /** The numbers a skill writes on the status it gives, at this rank. */
-export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus','defPenalty'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
+export const statusNumbers=(e:CombatEffectDefinition,rank:number):Record<string,number>=>Object.fromEntries((['dexBonus','agiBonus','damageTakenBonus','defPenalty','lowHpDamageBonus'] as const).flatMap(key=>{const values=e[`${key}ByRank`];return values?[[key,values[Math.min(rank,values.length)-1]]]:[];}));
 /** Every foe this close, hidden or not: whom a skill that reveals (`radius`) looks at. */
 export const foesWithin=(self:BattleActorState,states:BattleActorState[],radius:number):BattleActorState[]=>states.filter(s=>s.team!==self.team&&s.hp>0&&gridDistance(self.position,s.position)<=radius);
 /** Whoever a party skill reaches: everyone of its side still standing, servants aside. */
@@ -95,7 +101,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team&&!s.servantOf:s.team!==self.team).filter(s=>gauge==='soul'?s===fallen:(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
     // Dispel: only someone with something to take off. With none the line is skipped.
     if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
-    if(action.id==='use_skill')candidates=candidates.filter(s=>!hasNothingToSpend(skill?.effect,s));
+    if(action.id==='use_skill')candidates=candidates.filter(s=>!hasNothingToSpend(skill?.effect,s)&&!isOutOfReach(self,s,definitions));
     // Stealing, a soul or a status and nothing else, on someone whose rank does not suffer it: skipped too. A blow that also does it still hits.
     const only=(action.id==='use_item'?item:skill)?.effect;const lone=only?.type==='apply_status'?only.status:only?.type;
     if(lone)candidates=candidates.filter(s=>!isImmune(s,lone));

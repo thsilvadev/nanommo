@@ -53,6 +53,8 @@ export type VfxPiece = Common & (
   | { kind: 'slash'; size: number; angles: readonly number[]; tile?: 'slash' | 'claw' }
   /** A full turn of the blade around the caster. */
   | { kind: 'sweep'; radius: number }
+  /** What a blade held out leaves in the air behind it while its owner turns (`spinMs` of the recipe), out to `radius` metres, and the wind that opens on the ground at each blow (every `everyMs`). */
+  | { kind: 'whirl'; radius: number; everyMs: number }
   /** A column of light from the sky. */
   | { kind: 'beam'; width: number }
   /** Particles going up around the body (looping when it lasts). */
@@ -118,11 +120,13 @@ export interface VfxRecipe {
    * lit during the last second of the cast, then `pieces` on each cell. `fall`: what comes down on each of them, landing on the hit.
    */
   area?: { center: 'caster' | 'target'; radius: number; pieces: readonly VfxPiece[]; fall?: VfxTravel };
+  /** A held skill (channel) whose caster turns on its feet, weapon held out: one turn in this long, each ending on a blow (the catalogue's `intervalTicks`). */
+  spinMs?: number;
   /** What it leaves lying on the ground (`ground_start` … `ground_end`): on each of those cells, looping for as long as it lasts. */
   ground?: readonly VfxPiece[];
   /** On each extra foe an area skill hits, and on whoever meets what it left on the ground (default: the impact). */
   splash?: readonly VfxPiece[];
-  /** Passives: at whoever received the status this skill applied. */
+  /** Passives: at whoever received the status this skill applied. An active skill that heals on a kill: at whoever is healed. */
   proc?: readonly VfxPiece[];
   /** Why there is nothing to see (required when the recipe shows nothing). */
   none?: string;
@@ -203,6 +207,33 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     color: 'steel', cast: [{ kind: 'gather', tile: 'spark', size: 0.8 }, { kind: 'ground', tile: 'puff', n: 4, size: 0.5, color: 'earth' }],
     self: [{ kind: 'sweep', radius: 2.9, ms: 420 }],
     impact: [{ kind: 'slash', size: 2.2, angles: [0], ms: 260 }, { kind: 'burst', tile: 'puff', n: 6, size: 0.5, spread: 0.9, color: 'earth', at: 'feet' }, HIT],
+  },
+  // Whirlwind: three slow turns, the blade at full speed as each of them ends (the blow).
+  whirlwind: {
+    color: 'steel', spinMs: 2000,
+    cast: [{ kind: 'whirl', radius: 3.1, everyMs: 2000 }],
+    self: [{ kind: 'ring', from: 2.6, to: 0.6, flat: true, at: 'feet', ms: 400 }, { kind: 'burst', tile: 'puff', n: 8, size: 0.5, spread: 1.3, at: 'feet', ms: 550, color: 'smoke' }],
+    splash: [{ kind: 'slash', size: 2.4, angles: [0], ms: 280 }, { kind: 'flash', size: 1.6, ms: 180 }, { kind: 'burst', tile: 'spark', n: 9, size: 0.32, spread: 1.3 }, { kind: 'burst', tile: 'puff', n: 5, size: 0.45, spread: 0.9, color: 'earth', at: 'feet' }],
+  },
+  // Earthbreaker: the ground gives way on every cell it reaches.
+  earthbreaker: {
+    color: 'earth', cast: [{ kind: 'gather', tile: 'spark', size: 0.9, color: 'crit' }, { kind: 'ground', tile: 'rock', n: 5, size: 0.4 }],
+    self: [{ kind: 'flash', size: 2.4, ms: 200, at: 'feet', color: 'crit' }, { kind: 'ring', from: 0.4, to: 3.6, flat: true, at: 'feet', ms: 480 }, { kind: 'burst', tile: 'puff', n: 10, size: 0.8, spread: 2, at: 'feet', ms: 650, color: 'smoke' }],
+    area: { center: 'caster', radius: 1, pieces: [{ kind: 'burst', tile: 'rock', n: 6, size: 0.5, spread: 0.9, rise: 1.5, at: 'feet', ms: 650 }, { kind: 'burst', tile: 'puff', n: 3, size: 0.6, spread: 0.8, at: 'feet', ms: 600 }] },
+    impact: [{ kind: 'slash', size: 2.4, angles: [-90], ms: 280, color: 'steel' }, { kind: 'flash', size: 1.5, ms: 180 }, HIT],
+  },
+  // Blood Rage: blood comes up around the body; the status keeps it boiling.
+  blood_rage: {
+    color: 'blood',
+    impact: [{ kind: 'flash', size: 2.4, ms: 260 }, { kind: 'spiral', tile: 'drop', n: 12, size: 0.32, ms: 700 }, { kind: 'burst', tile: 'drop', n: 14, size: 0.3, spread: 1.4, rise: 0.8, ms: 600 }, { kind: 'ring', from: 0.3, to: 2.2, flat: true, at: 'feet', ms: 420 }],
+  },
+  // Last Stand: the blow that should have been the last one.
+  last_stand: { color: 'crit', proc: [{ kind: 'flash', size: 3, ms: 260 }, { kind: 'ring', from: 0.4, to: 2.6, ms: 480 }, { kind: 'burst', tile: 'spark', n: 16, size: 0.42, spread: 1.7, rise: 0.4, ms: 550 }] },
+  // Reaper: a scythe's cut; `proc` is the life of whoever it brought down, taken in.
+  reaper: {
+    color: 'shadow', cast: [{ kind: 'gather', tile: 'wisp', size: 1 }, { kind: 'rise', tile: 'puff', n: 5, size: 0.45 }],
+    impact: [{ kind: 'slash', size: 3.4, angles: [-25], ms: 380 }, { kind: 'flash', size: 2.2, ms: 200 }, { kind: 'burst', tile: 'wisp', n: 7, size: 0.45, spread: 1.3, rise: 0.8, ms: 600 }, { kind: 'burst', tile: 'drop', n: 8, size: 0.26, spread: 1.1, color: 'blood' }],
+    proc: [{ kind: 'gather', tile: 'drop', size: 0.28, at: 'body', ms: 360, delay: 330, color: 'blood' }, { kind: 'rise', tile: 'spark', n: 9, size: 0.3, ms: 650, delay: 400, color: 'hp' }, { kind: 'flash', size: 1.6, ms: 240, delay: 420, color: 'hp' }],
   },
   // Dagger
   double_strike: { color: 'steel', impact: [{ kind: 'slash', size: 1.7, angles: [-40], ms: 200 }, { kind: 'slash', size: 1.7, angles: [220], ms: 220, delay: 110 }, HIT] },
@@ -521,6 +552,11 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   rage: { color: 'rage', group: 'free', body: 'pulse', aura: [{ kind: 'rise', tile: 'puff', n: 3, size: 0.34, at: 'head' }] },
   riposte: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'dagger', n: 2, size: 0.5 }, { kind: 'sprite', tile: 'spark', size: 0.5, at: 'hand', spin: true }] },
   rally: { color: 'holy', group: 'buff', aura: [{ kind: 'streaks', tile: 'slash', n: 3, size: 0.6 }, { kind: 'rise', tile: 'spark', n: 3, size: 0.22 }] },
+  // The spin itself says the rest (`spinMs` of the skill); the shell: no skill gets in.
+  whirlwind: { color: 'wind', group: 'free', aura: [{ kind: 'shell', alpha: 0.16 }] },
+  blood_rage: { color: 'blood', group: 'buff', aura: [{ kind: 'rise', tile: 'flame', n: 5, size: 0.42 }, { kind: 'drip', tile: 'drop', n: 2, size: 0.2 }], end: [{ kind: 'burst', tile: 'puff', n: 5, size: 0.4, spread: 0.6, rise: 0.4, ms: 450, color: 'smoke' }] },
+  // Free: whoever is trying to bring it down has to see why it does not fall.
+  last_stand: { color: 'crit', group: 'free', aura: [{ kind: 'shell', alpha: 0.32 }, { kind: 'rise', tile: 'spark', n: 6, size: 0.34 }], end: [{ kind: 'ring', from: 1.6, to: 0.3, ms: 350 }, { kind: 'burst', tile: 'spark', n: 8, size: 0.28, spread: 0.9, ms: 400 }] },
   concentrated: { color: 'wind', group: 'buff', aura: [{ kind: 'orbit', tile: 'spark', n: 3, size: 0.42 }, { kind: 'rise', tile: 'spark', n: 4, size: 0.28 }] },
   prowess: { color: 'steel', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 1, size: 0.34, perStack: true }] },
   magic_prowess: { color: 'holy', group: 'buff', aura: [{ kind: 'orbit', tile: 'wisp', n: 1, size: 0.36, perStack: true }] },

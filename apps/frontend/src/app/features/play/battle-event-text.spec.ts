@@ -113,6 +113,9 @@ describe('Root and immunities', () => {
   it('says what a boss does not suffer', () => {
     const immune = (effect: string) => ({ action: 'immune', payload: { type: 'immune', effect } });
     expect([say(immune('stun')), say(immune('stun'), 'pt-BR')]).toEqual(['Golem is immune to Stun.', 'Golem é imune a Stun.']);
+    const spinning = { action: 'use_skill', payload: { type: 'action', skillId: 'violent_shot', damage: 0, hit: true, immune: true, reason: 'no_effect' } };
+    expect(say(spinning)).toMatch(/has no effect on Golem\.$/);
+    expect(say(spinning, 'pt-BR')).toMatch(/não teve efeito nenhum em Golem\.$/);
     expect([say(immune('push')), say(immune('push'), 'pt-BR')]).toEqual(['Nobody can push Golem.', 'Ninguém consegue empurrar Golem.']);
     expect([say(immune('pull')), say(immune('pull'), 'pt-BR')]).toEqual(['Nobody can pull Golem.', 'Ninguém consegue puxar Golem.']);
   });

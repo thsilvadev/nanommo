@@ -9,7 +9,7 @@ import { MONSTER_ATTACK_LEAD_MS, MONSTER_IMPACT_FRACTION } from '../../../shared
 import { damageFeedbackStyle, flashColor, type ArenaFlash, type DamageFeedbackStyle } from '../../../shared/battle-feedback-style';
 import { arenaPositions, type ArenaActorPose } from './arena-positions';
 import { basicAttackLeadMs, channelInterrupted, vfxAt, type VfxCue } from './vfx/vfx-projection';
-import { statusVfx } from './vfx/vfx-recipes';
+import { statusVfx, skillVfx } from './vfx/vfx-recipes';
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from './arena.types';
 
 export interface ArenaFeedback { key: string; targetId: string; atMs: number; text: string; style: DamageFeedbackStyle | 'heal' | 'sp' | 'miss'; flash: ArenaFlash | null }
@@ -164,6 +164,28 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
   return sunk > 0 ? { ...actingFrame(def, pose, nowMs, index), exit: sunk } : actingFrame(def, pose, nowMs, index);
 }
 
+/** Where in its swing a weapon is held out in front of the body (greatsword-pose.ts), and how long it takes to get there from rest. */
+const HELD_OUT = 0.18, HELD_OUT_MS = 300;
+const SWING_MS = CLIP_SECONDS.Attack * 1000;
+/**
+ * Turns done `sinceMs` into a spin of `turnMs` each (vfx-recipes `spinMs`). It starts from rest, slows down after each blow and is at
+ * full speed on the next, as a turn is complete.
+ */
+export function spinTurns(sinceMs: number, turnMs: number): number {
+  const u = Math.max(0, sinceMs) / turnMs, rush = 0.5;
+  return u < 1 ? (2 - rush) * u * u - (1 - rush) * u * u * u : u + rush * Math.sin(2 * Math.PI * u) / (2 * Math.PI);
+}
+/** The newest held skill that spins its caster: how far it turned, and where in its swing the weapon is. Null when it is over (its follow-through included). */
+function spinAt(actions: Action[], nowMs: number): { rad: number; swing: number } | null {
+  const last = actions.filter((a) => a.startsAtMs <= nowMs).pop();
+  const turnMs = last?.channel ? skillVfx(last.skillId).spinMs : undefined;
+  if (!last || !turnMs) return null;
+  if (nowMs < last.strikesAtMs) return { rad: spinTurns(nowMs - last.startsAtMs, turnMs) * 2 * Math.PI, swing: HELD_OUT * Math.min(1, (nowMs - last.startsAtMs) / HELD_OUT_MS) };
+  // The last blow carries the blade up and back to rest.
+  const swing = HELD_OUT + (nowMs - last.strikesAtMs) / SWING_MS;
+  return swing < 1 ? { rad: 0, swing } : null;
+}
+
 function actingFrame(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index: ActionIndex): ArenaActorFrame {
   const { actions, swings } = index.actions.get(def.id)!;
   const casting = actions.find((a) => a.casts && a.startsAtMs <= nowMs && nowMs < a.strikesAtMs) ?? null;
@@ -177,10 +199,13 @@ function actingFrame(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, in
   // Shut in ice (vfx-recipes `body: 'block'`): standing as it was, nothing moves it.
   const iced = pose.effects?.find((e) => statusVfx(e.id)?.body === 'block');
   if (iced) return { ...pose, anim: { base: 'CombatIdle', freezeAtMs: iced.sinceMs }, cast };
+  const spin = spinAt(actions, nowMs);
   const disabled = pose.statusSinceMs.stun ?? pose.statusSinceMs.sleep;
   if (disabled !== undefined) {
     anim.oneShot = { clip: 'Stun', startedAtMs: disabled, speed: 1 };
     anim.freezeAtMs = disabled;
+  } else if (spin && (cast || !pose.moving)) {
+    anim.oneShot = { clip: 'Attack', startedAtMs: nowMs - spin.swing * SWING_MS, speed: 1 };
   } else if (cast && cast.skillId !== FLEE_CAST_ID) {
     anim.cast = { startedAtMs: cast.startedAtMs, endsAtMs: cast.endsAtMs };
   } else if (!pose.fleeing) {
@@ -199,7 +224,7 @@ function actingFrame(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, in
     const startedAtMs = hit.t;
     if (nowMs < startedAtMs + CLIP_SECONDS[clip] * 1000) anim.hit = { clip, startedAtMs };
   }
-  return { ...pose, anim, cast };
+  return { ...pose, ...(spin?.rad && disabled === undefined ? { headingRad: (pose.headingRad ?? pose.facing * Math.PI / 2) + spin.rad } : {}), anim, cast };
 }
 
 /** Character rules (animation-state.ts): a melee swing starts on its hit, sped up to end before the next action; a bow shot opens early so the arrow lands on the hit. */

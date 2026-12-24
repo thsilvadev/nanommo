@@ -324,8 +324,10 @@ function build(battle: ArenaBattle): VfxIndex {
       }
       case 'lifesteal': {
         const recipe = skillVfx(skillId);
-        if (recipe.travel && targetId) goBack(recipe.travel, recipe.color, `${key}r`, t, targetId, id);
-        pieces(recipe.self, recipe.color, `${key}s`, t, self, self);
+        // A blow that heals on a kill (Reaper) throws nothing of its own: only the life flies.
+        const life = recipe.travel ?? (recipe.proc ? SKILL_VFX['monster_skill_lifesteal'].travel : undefined);
+        if (life && targetId) goBack(life, recipe.travel ? recipe.color : 'blood', `${key}r`, t, targetId, id);
+        pieces(recipe.proc ?? recipe.self, recipe.color, `${key}s`, t, self, self);
         break;
       }
       case 'reflect': {

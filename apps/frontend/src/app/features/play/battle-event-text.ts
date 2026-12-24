@@ -5,6 +5,11 @@ export function battleEventText(event: any, actor: string, target: string, name:
   const statusId = e.statusId ?? e.status ?? e.statusApplied;
   const status = statusId ? name(String(statusId), 'status') : 'an effect';
   const pt = locale === 'pt-BR';
+  // Whatever a skill or a thrown item tried on someone no skill has any effect on (Whirlwind).
+  if (e.reason === 'no_effect') {
+    const what = e.itemId ? name(String(e.itemId), 'item') || 'an item' : skill;
+    return pt ? `${what} de ${actor} não teve efeito nenhum em ${target}.` : `${actor}'s ${what} has no effect on ${target}.`;
+  }
   // A blow on someone who takes no damage now (Frost Heart).
   if (e.immune === true && ['attack', 'use_skill', 'splash'].includes(e.action)) {
     if (e.action === 'attack') return pt ? `${actor} acertou ${target}, mas não causou dano nenhum.` : `${actor} hits ${target}, but it does no damage at all.`;

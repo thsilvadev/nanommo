@@ -97,7 +97,8 @@ export function persistStatusEffectsAtCheckpoint(
 
   for (const raw of statuses) {
     // `fromGround`: only while standing there (inside a Blizzard). Leaving the fight is leaving the ground.
-    if (!raw || typeof raw !== 'object' || raw.fromGround === true) continue;
+    // `thisFight`: what belongs to one fight and ends with it (Whirlwind, Last Stand).
+    if (!raw || typeof raw !== 'object' || raw.fromGround === true || raw.thisFight === true) continue;
     const status = { ...raw };
     const expiryTick = status.expiresAtTick === undefined || status.expiresAtTick === null
       ? Number.NaN

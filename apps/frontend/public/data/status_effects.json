@@ -402,6 +402,54 @@
       }
     },
     {
+      "id": "whirlwind",
+      "name": "Whirlwind",
+      "stackable": false,
+      "statusDurationTicks": 13,
+      "maxStacks": 1,
+      "endsOnKo": true,
+      "polarity": "buff",
+      "skillImmune": true,
+      "description": "Spinning: no skill has any effect on its owner, from foe or friend. Basic attacks and damage over time already there still hurt.",
+      "locales": {
+        "pt-BR": {
+          "description": "Girando: nenhuma skill tem efeito nele, nem de inimigo, nem de aliado. Ataques básicos e o dano contínuo que ele já tinha ainda machucam."
+        }
+      }
+    },
+    {
+      "id": "blood_rage",
+      "name": "Blood Rage",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "polarity": "buff",
+      "damageTakenBonus": 0.15,
+      "description": "Hits harder the more HP is missing, and takes 15% more damage.",
+      "locales": {
+        "pt-BR": {
+          "description": "Bate mais forte quanto mais HP perdeu, e toma 15% a mais de dano."
+        }
+      }
+    },
+    {
+      "id": "last_stand",
+      "name": "Last Stand",
+      "stackable": false,
+      "statusDurationTicks": 6,
+      "maxStacks": 1,
+      "endsOnKo": true,
+      "undying": true,
+      "description": "Refuses to fall: HP does not go below 1 until this ends.",
+      "locales": {
+        "pt-BR": {
+          "description": "Não cai de jeito nenhum: o HP não passa de 1 para baixo enquanto isso durar."
+        }
+      }
+    },
+    {
       "id": "blind",
       "name": "Blind",
       "stackable": false,

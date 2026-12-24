@@ -734,9 +734,9 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 
 ### 9.0 Branching trees and point rules (2026-12-23)
 
-- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff, Rod, Bow and Sword trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
+- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. The Dagger, Staff, Rod, Bow, Sword and Greatsword trees cost 30 each: nobody buys a whole tree, and a build picks a branch.
 - A skill has at most one `prerequisite` (`{ skillId, rank }`), its parent in the tree, and one skill may open several, so a tree can branch. `alsoRequires` adds more gates of the same shape (Dispel and Madness). A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
-- The other three categories still have two skills. The second needs rank 5 of the first.
+- The Shield and the Rune still have two skills. The second needs rank 5 of the first.
 - Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses. A passive behind a skill the page never uses (Rally) is left alone.
 
 **Dagger**
@@ -839,6 +839,27 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 - **Execute** looks at the HP when the blow lands, not when the cast starts. Too much HP: no damage, 40 SP and the recharge spent all the same, and "Too healthy!" on screen (`reason: 'too_healthy'`). The Gambit casts it whenever its line says so, so the line should carry the HP condition. Half damage on Bosses.
 - **Rally** (`rally`, a buff) needs its owner standing. Any damage of the owner counts, Bleed included. Everyone of the party still standing gets it, servants aside. It does not stack: a new kill renews the time, and a weaker one changes nothing while a stronger one is there. The fall of a servant, or a kill by the owner's servant, gives nothing.
 - What is left of Riposte, Sunder and Rally goes into the next fight.
+
+**Greatsword (2026-12-24)**
+
+| Skill | Ranks | Needs | SP | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Brutality | 5 | | passive | | | +5 STR per rank |
+| Heavy Swing | 5 | Brutality 5 | (unchanged) | | | Area blow around its owner that disarms the target |
+| Whirlwind | 5 | Heavy Swing 5 | 25 | none | 60 s | Channeled for 6 s: a blow at 2, 4 and 6 s, 0.8/0.95/1.1/1.25/1.4 × ATK each on every foe in the 3×3 around its owner. Meanwhile no skill has any effect on its owner |
+| Earthbreaker | 4 | Whirlwind 3 | 30 | 1 s | 30 s | 0.5/0.6/0.7/0.8 × ATK and Stun for 1.5/2/2.5/3 s on every foe in the 3×3 |
+| Blood Rage | 5 | Heavy Swing 3 | 20 | none | 60 s | For 60 s, damage dealt × (1 + 0.2/0.3/0.4/0.5/0.6 × share of HP missing); damage taken × 1.15 |
+| Last Stand | 2 | Blood Rage 3 | passive | | | Once per fight, the first blow that would kill leaves 1 HP, and nothing kills for 3/5 s |
+| Reaper | 4 | Last Stand 2 | 25 | 1.5 s | 20 s | 1.2/1.4/1.6/1.8 × ATK; a kill heals 15% of max HP |
+
+- All the active skills reach 1 cell.
+- **Whirlwind** (`whirlwind`, a buff) is a channel by the rules of Blizzard: one action, no Gambit line, step, basic attack or potion until it ends, and the SP is not returned. Its area stays where it started, as its owner does not move.
+- **No skill has any effect** (status flag `skillImmune`): no damage, status, heal, push, pull or theft, from foe or friend, whether it comes from an aimed skill, an area, the ground, an arrow, a passive that answers a blow, Rally or a party buff. A foe's Madness does not reach it, and an item thrown by a foe is spent for nothing. The skill lands all the same: SP and recharge are spent and the others in its area are hit (`reason: 'no_effect'`, "Immune" on screen). The Gambit of a friend skips it as a target; a foe's does not, except for Dispel, which finds nothing to take.
+- Basic attacks still hurt it, with whatever comes with them (Bleed, poison, a monster's stun or pull), and so do the statuses it already had and damage given back. So only a stun, a Silence, a push or a pull that is not a skill ends the spin early, besides death.
+- **Earthbreaker** cuts the casts of whoever it stuns. Bosses are hurt and not stunned.
+- **Blood Rage** (`blood_rage`, a buff) reads the HP at each blow, basic attacks included. Pure damage, damage over time and damage given back do not grow. The 15% counts for any damage taken that is not pure, and adds to Hunter's Mark. What is left of it goes into the next fight; a fall ends it, and Dispel takes it.
+- **Last Stand** (`last_stand`) answers any loss of HP: blows, skills, damage over time, damage given back, the tournament's bombs. It comes before the Fairy, which is not spent. While it lasts, HP does not go below 1 and healing works. Afterwards the next killing blow kills, or the Fairy saves. Not again in the same fight, not even after a Fairy; ready again in the next one. Its window does not go into the next fight. Neither a buff nor a debuff for Dispel.
+- **Reaper** heals only if its own blow is what brings the target down. One who is raised at once by a Fairy, or saved by Last Stand, was not. The last kill of a fight counts.
 
 ### 9.0.1 Others (2026-12-24)
 
