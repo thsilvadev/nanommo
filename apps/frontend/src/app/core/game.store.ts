@@ -142,12 +142,17 @@ export class InventoryStore {
   if(Array.isArray(snapshot.inventory))this.applyMutationSnapshot(snapshot);
   else this.applyInventoryLayoutSnapshot(snapshot);
  }
+ holdsEssence(inventoryItemId:string,essenceId:string):boolean{return this.items().some(row=>row.id===inventoryItemId&&(row.instanceData?.['essences']??[]).includes(essenceId));}
  /** Puts an essence into a bagged piece, for good. Sends both as the bag shows them: the server refuses if either changed. */
  async socketEssence(essence:InventoryItem,piece:InventoryItem):Promise<'pending'|'applied'>{
+  let sent=false;
   const target={itemId:essence.itemId,inventoryItemId:essence.id,equipmentInventoryItemId:piece.id};
-  const snapshot=await this.actions.run('essence_socket',target,clientRequestId=>
-    firstValueFrom(this.api.post<EquipmentMutationResponse>('/equipment/essence/socket',{essenceInventoryItemId:essence.id,essenceItemId:essence.itemId,
-      equipmentInventoryItemId:piece.id,equipmentItemId:piece.itemId,equipmentInstanceData:piece.instanceData??null,clientRequestId}).pipe(timeout(8000))));
+  const snapshot=await this.actions.run('essence_socket',target,async clientRequestId=>{
+    // Sent again after a lost answer: if it went in the first time, the server would refuse the repeat.
+    if(sent){await this.load();if(this.holdsEssence(piece.id,essence.itemId))return {} as EquipmentMutationResponse;}
+    sent=true;
+    return firstValueFrom(this.api.post<EquipmentMutationResponse>('/equipment/essence/socket',{essenceInventoryItemId:essence.id,essenceItemId:essence.itemId,
+      equipmentInventoryItemId:piece.id,equipmentItemId:piece.itemId,equipmentInstanceData:piece.instanceData??null,clientRequestId}).pipe(timeout(8000)));});
   const status=combatIntentStatus(snapshot as any);
   if(typeof snapshot?.stateVersion==='number')this.applyMutationSnapshot(snapshot);
   return status;

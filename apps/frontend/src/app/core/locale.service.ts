@@ -296,6 +296,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     'There, clean as new. The essence stays with me.': 'Pronto, saiu limpinho. A essência fica comigo.',
     'There. The gear did not make it, but what was stuck in it is yours again.': 'Pronto. O equipamento não aguentou, mas o que estava grudado nele é seu de novo.',
     'Quest-only items cannot be stored in the Warehouse': 'Itens de missão não podem ser armazenados.',
+    'The server took too long to answer. The essence may still go into the piece: check it in a moment.': 'O servidor demorou para responder. A essência ainda pode entrar na peça: confira daqui a pouco.',
     'Could not complete the operation due to a connection error.': 'Não foi possível realizar operação por erro de conexão',
     'You can sell up to 12 stacks at once.': 'Você pode vender até 12 pilhas de uma vez.',
     'This vendor cannot buy this item': 'Este mercador não pode comprar este item.',

@@ -66,7 +66,12 @@ export class EssenceDialogComponent {
     } catch (error: any) {
       // The bag may have changed, or it went through without an answer: read it again either way.
       await this.inventory.load().catch(() => undefined);
-      const message = this.locale.t(error?.combatActionUncertain ? 'Could not complete the operation due to a connection error.' : error?.error?.message ?? error?.message ?? 'Unable to use item');
+      if (error?.combatActionUncertain) {
+        // The request is sent again on its own, so this is not a failure and must not invite another try.
+        if (!this.inventory.holdsEssence(piece.id, essence.itemId)) this.notices.error(this.locale.t('The server took too long to answer. The essence may still go into the piece: check it in a moment.'));
+        return this.finish();
+      }
+      const message = this.locale.t(error?.error?.message ?? error?.message ?? 'Unable to use item');
       // Without the essence the window is gone, and the message with it.
       if (this.inventory.items().some((row) => row.id === essence.id && row.itemId === essence.itemId)) this.error.set(message); else { this.notices.error(message); this.finish(); }
     } finally { this.busy.set(false); }

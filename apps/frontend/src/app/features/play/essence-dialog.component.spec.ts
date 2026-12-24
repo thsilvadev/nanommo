@@ -101,6 +101,25 @@ describe('Using an essence from the bag', () => {
     expect(notice).toHaveBeenCalledOnceWith('That essence is no longer in your bag.');
   });
 
+  it('when the answer is lost but the essence went in, it closes as done, even with more of them in the bag', async () => {
+    create([{ ...SLIME, quantity: 2 }, HELM], throwError(() => ({ name: 'TimeoutError' })));
+    await open(); await click('.piece');
+    remaining = [SLIME, { ...HELM, instanceData: { refinementLevel: 3, essences: ['essence_slime'] } }];
+    await click('.final');
+    expect(all('.use').length).toBe(0);
+    expect(notice).not.toHaveBeenCalled();
+    await store.actions.recover(); await settle();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(store.actions.item('essence_slime', 'slime')).toBeNull();
+  });
+
+  it('when the answer is lost and nothing is sure, it never says that it failed', async () => {
+    create([SLIME, HELM], throwError(() => ({ status: 503 })), 'pt-BR');
+    await open(); await click('.piece'); await click('.final');
+    expect(all('.use').length).toBe(0);
+    expect(notice).toHaveBeenCalledOnceWith('O servidor demorou para responder. A essência ainda pode entrar na peça: confira daqui a pouco.');
+  });
+
   it('in a party it closes and the essence waits in the queue', async () => {
     create([SLIME, HELM], of({ intent: { id: 'i', status: 'pending', target: { itemId: 'essence_slime', inventoryItemId: 'slime' } } }));
     await open(); await click('.piece'); await click('.final');
