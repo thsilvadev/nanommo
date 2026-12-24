@@ -29,7 +29,7 @@ Seven plans, all approved by the user on 2026-12-23. Run them **in this order**,
 Tick here when a plan's last commit is in, with its hash. A new session resumes at the first open box, and inside a plan at its first open step.
 
 - [x] 1 Foundation: `57906c61` (2026-12-23)
-- [ ] 2 Monsters, route, gear
+- [x] 2 Monsters, route, gear: `9f0e1860` (2026-12-23)
 - [ ] 3 Mastery, Dagger, Staff
 - [ ] 4 Essences
 - [ ] 5 Rod

@@ -39,7 +39,7 @@
 **Interfaces:**
 - Produces: `MASTERY_LEVEL_CAP = 20`; `addMasteryXp(xp: number, amount: number): number`; `rebaseMasteryXp(oldXp: number): number` (used by the queue's migration).
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
 
 ```js
 assert.deepEqual(MASTERY_LEVEL_XP_THRESHOLDS, [0, 50, 200, 500, 1025, 1887, 2787, 3837, 5037, 6437, 8037,
@@ -51,11 +51,11 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 ```
 
   Also: for every old XP from 0 to 21.152, `rebaseMasteryXp` keeps the old level, and progress inside a level keeps its percentage within one point.
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.** Thresholds become an explicit list. `masteryProgressForXp` compares with `MASTERY_LEVEL_CAP`, not with 10. The old thresholds stay as a private constant for `rebaseMasteryXp`. Both reward writers use `addMasteryXp`.
-- [ ] **Step 4: UI.** At the cap show "Max level" / "Nível máximo" and a full bar, never "n/0".
-- [ ] **Step 5:** BUILD; run it, `mastery-allocation-service.test.js`, the component spec → PASS
-- [ ] **Step 6: Commit** `feat(mastery): level 20 on a new curve; no XP past the cap`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.** Thresholds become an explicit list. `masteryProgressForXp` compares with `MASTERY_LEVEL_CAP`, not with 10. The old thresholds stay as a private constant for `rebaseMasteryXp`. Both reward writers use `addMasteryXp`.
+- [x] **Step 4: UI.** At the cap show "Max level" / "Nível máximo" and a full bar, never "n/0".
+- [x] **Step 5:** BUILD; run it, `mastery-allocation-service.test.js`, the component spec → PASS
+- [x] **Step 6: Commit** `feat(mastery): level 20 on a new curve; no XP past the cap`
 
 ### Task 2: Two conditions per line
 

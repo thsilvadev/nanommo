@@ -44,7 +44,8 @@ Nível 15 em 4h25 (meta de 3h30 a 4h45). A simulação caça sem viagem, coleta 
 
 **Não verificado:** a suíte Karma completa (o navegador cai no meio); nada contra banco de dados real; nada em produção.
 
-**Jogado no jogo rodando:** [FINALIZAR PELO CONTROLADOR]
+**Jogado no jogo rodando** (Postgres e Redis descartáveis; chances de raid, fuga e puxão aumentadas só na cópia de teste): equipar sem FOR recusado pelo menu e arrastando; respec com mochila cheia e com espaço, cobrando uma vez no clique duplo; poção média pulada abaixo do 13; Bandit escapando (solo, raid e party); puxão da Giant Spider, Greater Poison, Sticky Mud e a proteção do Antidote; Burn com Heavy Slow e fuga; Rage desarmado; Moonhush; preparação do torneio com peça pesada antiga. Achou quatro erros de tela e texto, corrigidos (b1132445, c480b82b, 95c373ed, 9f0e1860).
+**Não visto no jogo:** barra e painéis da fuga do Kwaiouá Ranger, ferreiro em 390 px, e o que mudou depois da revisão final (viagem em grupo com Slow, avisos de peça e de poção). **Verificação final em cópia limpa do commit 9f0e1860:** 236 passam, 54 falham, todas da lista de base; builds, `tsc` e catálogos OK.
 
 **Corrigido depois da revisão final (2026-12-23):**
 
