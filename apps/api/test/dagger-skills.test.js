@@ -176,10 +176,10 @@ const rate = (rank, speed, foeSpeed, n = 3000) => {
   return ok / n;
 };
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.012, `${actual} vs ${expected}`);
-test('chance 2/3/4/5% plus 1% per 20 Move Speed over the target, never above 10%; cooldown 120/100/80/60', () => {
+test('chance 2/3/4/5% plus 1% per 20 Move Speed over the target, never above 10%; cooldown 180/160/140/120', () => {
   near(rate(1, 50, 50), 0.02); near(rate(4, 50, 50), 0.05); near(rate(2, 90, 50), 0.05); near(rate(2, 69, 50), 0.03);
   near(rate(4, 400, 50), 0.10); near(rate(1, 10, 200), 0.02);
-  assert.deepEqual([1, 2, 3, 4].map((r) => ranked('steal', r).cooldownTicks), [120, 100, 80, 60]);
+  assert.deepEqual([1, 2, 3, 4].map((r) => ranked('steal', r).cooldownTicks), [180, 160, 140, 120]);
 });
 
 test('once per monster, for the whole party; the line is then skipped', () => {

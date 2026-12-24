@@ -285,12 +285,12 @@
         "effectDescription": "2/3/4/5% chance to steal an item from the target, plus 1% for every 20 Move Speed you have over it, up to 10%. Works once per monster and never takes equipment or essences.",
         "requiresWeaponEquipped": "dagger",
         "baseCastTicks": 0,
-        "cooldownTicks": 120,
+        "cooldownTicks": 180,
         "cooldownTicksByRank": [
-          120,
-          100,
-          80,
-          60
+          180,
+          160,
+          140,
+          120
         ],
         "target": "foe",
         "effect": {

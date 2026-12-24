@@ -134,7 +134,7 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
   - Blink Strike: cooldown 60/50/40/30/20 ticks, SP 10/20/30/40/50
   - Deadly Poison: 4 Herbs + 2 Viper Fangs give 10; used on a foe it deals 10 every 10 ticks for 60 ticks; shares the tonic cooldown
   - Venom Blade consumes one, lasts 120 ticks, 20% per hit to deal 10/18/26/34/42 every 10 ticks for 60; without the item the line is skipped; a stronger poison replaces a weaker one, never the reverse
-  - Steal: 2/3/4/5% plus 1% per 20 Move Speed of advantage, never above 10%; cooldown 120/100/80/60; one success per monster; table has no equipment, no essence, no quest item; weights are the drop chances; the normal drop roll is unchanged
+  - Steal: 2/3/4/5% plus 1% per 20 Move Speed of advantage, never above 10%; cooldown 180/160/140/120 (measured, 2026-12-23: 120/100/80/60 added 13 to 17% gold/h at rank 4, the limit is 10%); one success per monster; table has no equipment, no essence, no quest item; weights are the drop chances; the normal drop roll is unchanged
   - a stolen item is granted on victory, also when the monster escaped, and never on defeat; full bag follows the drop rule
   - Throatchaser: 40/55/70% `silence` for 10 ticks. Sand in the Eyes: 40/55/70% `blind` for 12 ticks. 40 SP, cooldown 40 ticks each
 - [x] **Step 2: Run it** → FAIL
