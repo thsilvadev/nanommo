@@ -21,6 +21,7 @@ const db = new DataSource({ type: 'postgres', url, entities: Object.values(entit
 const data = { getItemById: (id) => byId[id] ?? null, getMapById: (id) => ({ id, type: 'grind' }) };
 const shared = new SharedBattleService(db, {}, data, {}, {}, {});
 const party = new PartyService(db, {}, data, shared);
+party.get = async () => null; // the group window's view, not under test
 (async () => {
   await db.initialize();
   await db.synchronize(true);
@@ -36,18 +37,24 @@ const party = new PartyService(db, {}, data, shared);
   let slotIndex = 0;
   const give = async (itemId, quantity = 1, instanceData = null) => (await bag.save({ characterId: hero.id, location: 'inventory', slotIndex: slotIndex++, itemId, quantity, instanceData })).id;
   const row = (id) => bag.findOneBy({ id });
+  const request = async (essence, piece) => {
+    const [seenEssence, seenPiece] = await Promise.all([row(essence), row(piece)]);
+    return { essenceInventoryItemId: essence, essenceItemId: seenEssence?.itemId, equipmentInventoryItemId: piece, equipmentItemId: seenPiece.itemId, equipmentInstanceData: seenPiece.instanceData };
+  };
   const version = async () => (await characters.findOneBy({ id: hero.id })).stateVersion;
 
   for (let round = 0; round < 15; round++) {
     const bee = await give(BEE), pieces = await Promise.all(['equip_sword_t2', 'equip_dagger_t2', 'equip_greatsword_t2'].map((id) => give(id)));
-    const results = await Promise.allSettled(pieces.map((piece) => gear.socketEssence(hero.id, bee, piece)));
+    const requests = await Promise.all(pieces.map((piece) => request(bee, piece)));
+    const results = await Promise.allSettled(requests.map((one) => gear.socketEssence(hero.id, one)));
     assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
     for (const result of results) if (result.status === 'rejected') assert.equal(result.reason.getResponse?.().code, 'ESSENCE_NOT_FOUND', result.reason.stack);
     assert.equal(await row(bee), null);
     const held = (await Promise.all(pieces.map(row))).flatMap((piece) => piece.instanceData?.essences ?? []);
     assert.deepEqual(held, [BEE]);
     const stack = await give(WOLF, 5), sword = await give('equip_greatsword_t3', 1, { refinementLevel: 7 }), before = await version();
-    const clicks = await Promise.allSettled([1, 2, 3].map(() => gear.socketEssence(hero.id, stack, sword)));
+    const click = await request(stack, sword);
+    const clicks = await Promise.allSettled([1, 2, 3].map(() => gear.socketEssence(hero.id, click)));
     assert.equal(clicks.filter((click) => click.status === 'fulfilled').length, 1);
     assert.equal((await row(stack)).quantity, 4);
     assert.deepEqual((await row(sword)).instanceData, { refinementLevel: 7, essences: [WOLF] });
@@ -62,10 +69,11 @@ const party = new PartyService(db, {}, data, shared);
   await db.query('INSERT INTO party_members("partyId","characterId","orderIndex") VALUES($1,$2,0)', [partyId, hero.id]);
   await db.query(`INSERT INTO shared_battles(id,"mapId",seed,"startAt","endAt",state,snapshot,log) VALUES($1,'field','battle',clock_timestamp(),clock_timestamp()+interval '1 minute','started','{}','{}')`, [battleId]);
   await db.query('INSERT INTO active_battle_participants("characterId","battleId") VALUES($1,$2)', [hero.id, battleId]);
-  const command = async (essence, piece, request = randomUUID()) => {
-    await party.serialized([hero.id], (ctx) => shared.enqueue(ctx, hero.id, request, 'essence_socket', { essenceInventoryItemId: essence, equipmentInventoryItemId: piece }));
+  const command = async (essence, piece, requestId = randomUUID()) => {
+    const body = await request(essence, piece);
+    await party.serialized([hero.id], (ctx) => shared.enqueue(ctx, hero.id, requestId, 'essence_socket', body));
     await party.enqueueDrain(hero.id);
-    return (await db.query('SELECT status FROM character_action_intents WHERE "clientRequestId"=$1', [request]))[0].status;
+    return (await db.query('SELECT status FROM character_action_intents WHERE "clientRequestId"=$1', [requestId]))[0].status;
   };
   const clicks = await Promise.allSettled([command(bee, sword), command(bee, sword)]);
   assert.deepEqual(clicks.map((click) => click.value ?? click.reason.getResponse().code).sort(), ['ESSENCE_NOT_FOUND', 'pending']);
@@ -79,5 +87,17 @@ const party = new PartyService(db, {}, data, shared);
   assert(await version() > before);
   const [failed] = await db.query(`SELECT count(*)::int AS n FROM character_action_intents WHERE status<>'applied'`);
   assert.equal(failed.n, 0);
+
+  // Leaving the party with one on hold: the worker drains it for the character alone.
+  const slime = await give('essence_slime'), helmet = await give('equip_head_phys_t2');
+  await db.query('INSERT INTO active_battle_participants("characterId","battleId") VALUES($1,$2)', [hero.id, battleId]);
+  assert.equal(await command(slime, helmet), 'pending');
+  await party.leave(hero.id);
+  await db.query('DELETE FROM active_battle_participants WHERE "characterId"=$1', [hero.id]);
+  assert.equal((await party.member(hero.id)).pendingLeave, true, 'during the battle the member only asks to leave');
+  await party.leave(hero.id);
+  assert.equal(await party.member(hero.id), null);
+  await party.enqueueDrain(hero.id);
+  assert.deepEqual((await row(helmet)).instanceData, { essences: ['essence_slime'] }); assert.equal(await row(slime), null);
   console.log('essence-socket integration: parallel calls spend one essence once, and a party action waits for the battle');
 })().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => db.isInitialized && db.destroy());

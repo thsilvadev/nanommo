@@ -301,7 +301,7 @@ export class SharedBattleService {
     }
     if(kind==='gambit_update' && payload.lines!==undefined)await this.gambits.assertValidGambitPage(payload.lines,id,ctx.manager);
     if(kind==='discard_stack')payload=await this.inventory.validateQueuedDiscard(id,String(payload.inventoryItemId??''),ctx.manager);
-    if(kind==='essence_socket')payload=await validateQueuedEssenceSocket(ctx.manager,this.data,id,payload.essenceInventoryItemId,payload.equipmentInventoryItemId);
+    if(kind==='essence_socket')payload=await validateQueuedEssenceSocket(ctx.manager,this.data,id,payload);
     if(kind==='split_stack')payload=await this.inventory.validateQueuedSplit(id,payload.inventoryItemId,payload.quantity,ctx.manager);
     const count=Number((await ctx.manager.query(`SELECT count(*) AS n FROM character_action_intents WHERE "characterId"=$1 AND status='pending'`,[id]))[0].n);if(count>=32)throw new BadRequestException({code:'ACTION_QUEUE_FULL',message:'Too many pending actions'});
     const sequence=Number((await ctx.manager.query('SELECT coalesce(max(sequence),0)+1 AS n FROM character_action_intents WHERE "characterId"=$1',[id]))[0].n);

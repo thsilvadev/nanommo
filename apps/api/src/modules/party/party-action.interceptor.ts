@@ -21,7 +21,7 @@ export class PartyActionInterceptor implements NestInterceptor {
    case 'EquipmentController.unequipItem':kind='unequip';payload={slot:req.params.slot};break;
    case 'InventoryController.useConsumable':kind='use_item';payload=body;break;
    // Party members only, both: a change to the bag waits for the shared battle to end. Alone, it is immediate.
-   case 'EquipmentController.socketEssence':kind='essence_socket';payload={essenceInventoryItemId:body.essenceInventoryItemId,equipmentInventoryItemId:body.equipmentInventoryItemId};break;
+   case 'EquipmentController.socketEssence':kind='essence_socket';payload={essenceInventoryItemId:body.essenceInventoryItemId,essenceItemId:body.essenceItemId,equipmentInventoryItemId:body.equipmentInventoryItemId,equipmentItemId:body.equipmentItemId,equipmentInstanceData:body.equipmentInstanceData};break;
    // Discard: their party fights back to back, so an immediate discard would almost always
    // hit a shared battle. Solo discards stay immediate (InventoryController.discardStack).
    case 'InventoryController.discardStack':kind='discard_stack';payload={inventoryItemId:String(body.itemId??'')};break;

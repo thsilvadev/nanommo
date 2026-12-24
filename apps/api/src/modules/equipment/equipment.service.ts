@@ -12,6 +12,7 @@ import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeB
 import { BattleService } from '../battle/battle.service';
 import { createHash } from 'crypto';
 import { socketEssence } from './essence-socket';
+import type { EssenceSocketDto } from './dto/essence-socket.dto';
 
 import { effectiveItemDefinition, refinementDirectStatGain, refinementLevel, resolveRefinementFailure, rolledStatValue } from '@nanommo/shared';
 
@@ -324,10 +325,10 @@ export class EquipmentService {
   }
 
   /** Puts an essence from the bag into a bagged piece, for good. Anywhere, not only in town; a party member's is queued (PartyActionInterceptor). */
-  async socketEssence(characterId: string, essenceInventoryItemId: string, equipmentInventoryItemId: string) {
+  async socketEssence(characterId: string, seen: EssenceSocketDto) {
     return this.battleService.runFutureCombatMutation(characterId, () =>
       this.inventoryItemRepo.manager.transaction(manager =>
-        socketEssence(manager, this.dataService, characterId, essenceInventoryItemId, equipmentInventoryItemId)));
+        socketEssence(manager, this.dataService, characterId, seen)));
   }
 
   /**

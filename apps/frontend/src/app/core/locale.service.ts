@@ -249,6 +249,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     'essence_socket': 'Usar essência',
     'That essence is no longer in your bag.': 'Essa essência não está mais na sua mochila.',
     'That gear must be in your bag, unequipped.': 'O equipamento precisa estar na mochila, desequipado.',
+    'That gear changed. Pick it again.': 'Esse equipamento mudou. Escolha de novo.',
     'That gear will be equipped when the battle ends.': 'Você já mandou equipar essa peça. Ela entra quando a batalha acabar.',
     'Tier 1 gear cannot hold an essence.': 'Equipamento T1 não recebe essência.',
     'This essence does not fit that gear.': 'Essa essência não serve nesse equipamento.',

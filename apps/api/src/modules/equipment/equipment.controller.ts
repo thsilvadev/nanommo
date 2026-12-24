@@ -114,7 +114,7 @@ export class EquipmentController {
   @Post('essence/socket')
   async socketEssence(@Request() req: any, @Body() body: EssenceSocketDto) {
     const characterId = await this.getCharacterId(req.user.userId);
-    const essence = await this.equipmentService.socketEssence(characterId, body.essenceInventoryItemId, body.equipmentInventoryItemId);
+    const essence = await this.equipmentService.socketEssence(characterId, body);
     return { ...await this.getMutationSnapshot(characterId), essence };
   }
 

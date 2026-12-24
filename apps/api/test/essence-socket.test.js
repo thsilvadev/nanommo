@@ -98,6 +98,7 @@ function database(town = false) {
     if (sql.includes('count(*)') && sql.includes('character_action_intents')) return [{ n: intents.filter((row) => row.characterId === params[0] && row.status === 'pending').length }];
     if (sql.includes('max(sequence)')) return [{ n: intents.length + 1 }];
     if (sql.includes('"clientRequestId"=$2')) return intents.filter((row) => row.characterId === params[0] && row.clientRequestId === params[1]);
+    if (sql.includes("status='applied'") && sql.includes('ANY(')) return copy(intents.filter((row) => params[0].includes(row.id) && row.status === 'applied'));
     if (sql.includes('FROM character_action_intents')) return copy(intents.filter((row) => row.characterId === params[0] && row.status === 'pending' && (!sql.includes('kind IN') || sql.includes(`'${row.kind}'`))));
     if (sql.includes('active_battle_participants')) return sharedBattles.has(params[0]) ? [{ ok: 1 }] : [];
     if (/SAVEPOINT|party_outbox|UPDATE characters/.test(sql)) return [];
@@ -145,8 +146,11 @@ function game({ town = false } = {}) {
   };
   const row = (id) => db.tables.InventoryItem.find((one) => one.id === id);
   const hero = (id = 'c1') => db.tables.Character.find((one) => one.id === id);
-  const socket = (essence, piece, characterId = 'c1') => gear.socketEssence(characterId, essence, piece);
-  return { ...db, data, battle, inventory, gear, mail, market, shared, rebuilt, give, row, hero, socket };
+  /** The request of a browser that sees the bag as it is now, or as `then` says. */
+  const request = (essence, piece, then = {}) => ({ essenceInventoryItemId: essence, equipmentInventoryItemId: piece, essenceItemId: row(essence)?.itemId,
+    equipmentItemId: row(piece)?.itemId, equipmentInstanceData: copy(row(piece)?.instanceData), ...then });
+  const socket = (essence, piece, then) => gear.socketEssence('c1', request(essence, piece, then));
+  return { ...db, data, battle, inventory, gear, mail, market, shared, rebuilt, give, row, hero, request, socket };
 }
 /** The call is refused with this code and status, and nothing in the bag, the character or the queue moved. */
 async function refused(g, call, status, code) {
@@ -300,11 +304,11 @@ test('two calls at the same time: a single essence is spent once', async () => {
 });
 
 test('double click on the same piece: one leaves the stack, the second answers with an error', async () => {
-  for (const [piece, code] of [['equip_sword_t2', 'ESSENCE_FULL'], ['equip_greatsword_t2', 'ESSENCE_DUPLICATE']]) {
+  for (const piece of ['equip_sword_t2', 'equip_greatsword_t2']) {
     const g = game(), bee = g.give(BEE, { quantity: 4 }), id = g.give(piece);
     const results = await Promise.allSettled([g.socket(bee, id), g.socket(bee, id)]);
     assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
-    assert.equal(results.find((result) => result.status === 'rejected').reason.getResponse().code, code);
+    assert.equal(results.find((result) => result.status === 'rejected').reason.getResponse().code, 'ESSENCE_GEAR_CHANGED');
     assert.equal(g.row(bee).quantity, 3); assert.deepEqual(essenceIds(g.row(id).instanceData), [BEE]);
     assert.equal(g.rebuilt.length, 1);
   }
@@ -313,13 +317,14 @@ test('double click on the same piece: one leaves the stack, the second answers w
 // --- In a party -----------------------------------------------------------------------------------------------------
 test('in a party it waits for the battle to end like a discard; alone it is immediate', async () => {
   let member = { partyId: 'p' }, sent = null;
+  const seen = { essenceInventoryItemId: 'e', essenceItemId: BEE, equipmentInventoryItemId: 'g', equipmentItemId: 'equip_sword_t2', equipmentInstanceData: { essences: [] } };
   const party = { member: async () => member, enqueue: async (...args) => { sent = args; return { actions: [], intent: { id: 'i', status: 'pending' } }; } };
   const interceptor = new PartyActionInterceptor(party, { getCharacterByUserId: async () => ({ id: 'c1' }), getCharacterDtoById: async () => ({ id: 'c1', stateVersion: 4 }) },
     { getInventory: async () => [] }, { getEquipment: async () => [] });
-  const req = { user: { userId: 'u' }, params: {}, headers: {}, body: { essenceInventoryItemId: 'e', equipmentInventoryItemId: 'g', clientRequestId: 'req' } };
+  const req = { user: { userId: 'u' }, params: {}, headers: {}, body: { ...seen, clientRequestId: 'req' } };
   const context = { getType: () => 'http', switchToHttp: () => ({ getRequest: () => req }), getClass: () => ({ name: 'EquipmentController' }), getHandler: () => ({ name: 'socketEssence' }) };
   const answer = await lastValueFrom(interceptor.intercept(context, { handle: () => assert.fail('a party member must be queued') }));
-  assert.deepEqual(sent, ['c1', 'req', 'essence_socket', { essenceInventoryItemId: 'e', equipmentInventoryItemId: 'g' }]);
+  assert.deepEqual(sent, ['c1', 'req', 'essence_socket', seen]);
   assert.equal(answer.intent.status, 'pending');
   member = null; sent = null;
   assert.deepEqual(await lastValueFrom(interceptor.intercept(context, { handle: () => of('immediate') })), 'immediate');
@@ -330,7 +335,7 @@ test('in a party it waits for the battle to end like a discard; alone it is imme
 });
 
 const queue = (g, essenceInventoryItemId, equipmentInventoryItemId, request = randomUUID()) =>
-  g.manager.transaction((manager) => g.shared.enqueue({ manager, now: Date.now() }, 'c1', request, 'essence_socket', { essenceInventoryItemId, equipmentInventoryItemId }));
+  g.manager.transaction((manager) => g.shared.enqueue({ manager, now: Date.now() }, 'c1', request, 'essence_socket', g.request(essenceInventoryItemId, equipmentInventoryItemId)));
 /** What the end of the battle does with the actions on hold. */
 const battleEnds = async (g) => { for (const intent of g.intents.filter((row) => row.status === 'pending')) await g.manager.transaction((manager) => g.shared.executeIntent(manager, intent, () => g.shared.apply({ manager, now: Date.now() }, intent))); };
 
@@ -368,7 +373,7 @@ test('party: the essence never lands in the piece that took the place of the cho
   await queue(g, bee, sword);
   g.row(sword).instanceData = { refinementLevel: 1 };
   await battleEnds(g);
-  assert.equal(g.intents[0].status, 'failed'); assert.equal(g.intents[0].result.code, 'ESSENCE_GEAR_NOT_FOUND');
+  assert.equal(g.intents[0].status, 'failed'); assert.equal(g.intents[0].result.code, 'ESSENCE_GEAR_CHANGED');
   assert.equal(g.row(bee).quantity, 1); assert.deepEqual(g.row(sword).instanceData, { refinementLevel: 1 });
   // Chosen first, equipped after: the essence goes in and leaves with the piece.
   const h = game(), wolf = h.give(WOLF), bow = h.give('equip_bow_t2');
@@ -381,6 +386,83 @@ test('party: the essence never lands in the piece that took the place of the cho
   const k = game(), other = k.give(WOLF), staff = k.give('equip_staff_t2');
   await k.shared.enqueue({ manager: k.manager, now: Date.now() }, 'c1', 'eq', 'equip', { slot: 'mainHand', itemId: 'equip_staff_t2', inventoryItemId: staff });
   await refused(k, () => queue(k, other, staff), 400, 'ESSENCE_GEAR_RESERVED');
+});
+
+test('a stale screen: the row now holds something else, so nothing is spent', async () => {
+  const g = game(), bee = g.give(BEE), sword = g.give('equip_greatsword_t2', { instanceData: { ...rolls, essences: [WOLF] } });
+  const stale = [
+    { equipmentItemId: 'equip_greatsword_t3' },
+    { equipmentInstanceData: { ...rolls } },                                                  // had no essence yet
+    { equipmentInstanceData: { ...rolls, essences: ['essence_unicorn'] } },
+    { equipmentInstanceData: { ...rolls, refinementLevel: 8, essences: [WOLF] } },            // a better copy of the same sword was here
+    { equipmentInstanceData: undefined },
+    { essenceItemId: WOLF }, { essenceItemId: undefined },
+  ];
+  for (const then of stale) {
+    await refused(g, () => g.socket(bee, sword, then), 409, 'ESSENCE_GEAR_CHANGED');
+    await refused(g, () => g.manager.transaction((manager) => g.shared.enqueue({ manager, now: Date.now() }, 'c1', randomUUID(), 'essence_socket', g.request(bee, sword, then))), 409, 'ESSENCE_GEAR_CHANGED');
+  }
+  // The real thing: a swap between two copies of the same sword leaves the old one in the chosen row.
+  const h = game(), one = h.give(BEE), chosen = h.give('equip_greatsword_t2', { instanceData: { refinementLevel: 9 } });
+  h.repos.BattleQueueEntry.findOne = async () => null;
+  h.tables.EquippedItem.push({ id: 'worn', characterId: 'c1', slot: 'mainHand', itemId: 'equip_greatsword_t2', instanceData: { refinementLevel: 1 } });
+  const screen = h.request(one, chosen);
+  await h.gear.equipItem('c1', 'mainHand', 'equip_greatsword_t2', chosen);
+  await refused(h, () => h.gear.socketEssence('c1', screen), 409, 'ESSENCE_GEAR_CHANGED');
+});
+
+test('the request over HTTP: the DTO keeps what the browser saw, and a plain piece may send null or nothing', async () => {
+  const { ValidationPipe } = require('@nestjs/common');
+  const { EssenceSocketDto } = api('modules/equipment/dto/essence-socket.dto');
+  const pipe = new ValidationPipe({ whitelist: false, transform: true });
+  const read = (body) => pipe.transform(JSON.parse(JSON.stringify(body)), { type: 'body', metatype: EssenceSocketDto });
+  const g = game(), bee = g.give(BEE, { quantity: 3 }), sword = g.give('equip_greatsword_t2', { instanceData: { ...rolls, essences: [WOLF] } });
+  await g.gear.socketEssence('c1', await read(g.request(bee, sword)));
+  assert.deepEqual(g.row(sword).instanceData.essences, [WOLF, BEE]);
+  for (const nothing of [null, undefined]) await g.gear.socketEssence('c1', await read(g.request(bee, g.give('equip_bow_t2'), { equipmentInstanceData: nothing })));
+  for (const bad of [{ essenceInventoryItemId: 'x' }, { equipmentItemId: undefined }, { essenceItemId: 5 }, { equipmentInstanceData: 'x' }]) {
+    await assert.rejects(read(g.request(bee, sword, bad)), (error) => error.getStatus() === 400);
+  }
+});
+
+test('party: only the essences queued before it may have joined the piece', async () => {
+  const swapped = async (now) => {
+    const g = game(), bee = g.give(BEE), great = g.give('equip_greatsword_t2', { instanceData: { refinementLevel: 3 } });
+    await queue(g, bee, great);
+    g.row(great).instanceData = now;
+    await battleEnds(g);
+    assert.equal(g.intents[0].status, 'failed'); assert.equal(g.intents[0].result.code, 'ESSENCE_GEAR_CHANGED');
+    assert.equal(g.row(bee).quantity, 1); assert.deepEqual(g.row(great).instanceData, now);
+    return g;
+  };
+  await swapped({ refinementLevel: 3, essences: [WOLF] }); // an equal greatsword that already had one
+  const refined = await swapped({ refinementLevel: 4 });
+  assert.match(refined.intents[0].result.message, /gear changed/, 'refined in between: not "must be in your bag"');
+  // Two on hold: the first is refused, so the second finds the piece as it was chosen and goes in.
+  const g = game(), bee = g.give(BEE), wolf = g.give(WOLF), great = g.give('equip_greatsword_t2');
+  await queue(g, bee, great); await queue(g, wolf, great);
+  g.tables.InventoryItem.splice(g.tables.InventoryItem.findIndex((row) => row.id === bee), 1);
+  await battleEnds(g);
+  assert.deepEqual(g.intents.map((intent) => intent.status), ['failed', 'applied']);
+  assert.deepEqual(g.row(great).instanceData, { essences: [WOLF] });
+});
+
+test('party: the essence or the piece is listed, mailed or stored while the action waits', async () => {
+  const moves = {
+    listed: (g, id) => g.market.placeSellOrder('c1', g.row(id).itemId, 1, 1000, undefined, id),
+    mailed: (g, id) => g.mail.sendMail('c1', 'Hero c2', 'gift', 'x', undefined, g.row(id).itemId, 1, undefined, id),
+    stored: (g, id) => g.inventory.transferInventoryRow('c1', id, 'inventory', 'warehouse'),
+  };
+  for (const [name, move] of Object.entries(moves)) for (const which of ['essence', 'piece']) {
+    const g = game({ town: true }), bee = g.give(BEE), sword = g.give('equip_sword_t2', { instanceData: { ...rolls } });
+    await queue(g, bee, sword);
+    await move(g, which === 'essence' ? bee : sword);
+    const before = copy(g.tables);
+    await battleEnds(g);
+    assert.equal(g.intents[0].status, 'failed', `${which} ${name}`);
+    assert.equal(g.intents[0].result.code, which === 'essence' ? 'ESSENCE_NOT_FOUND' : 'ESSENCE_GEAR_NOT_FOUND', `${which} ${name}`);
+    assert.deepEqual(g.tables, before, `${which} ${name}: nothing is spent`);
+  }
 });
 
 // --- The essence stays with the piece -------------------------------------------------------------------------------
