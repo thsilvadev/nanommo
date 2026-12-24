@@ -67,14 +67,14 @@ export interface CombatEffectDefinition {
 export interface MonsterReaction {
   /**
    * 'basic_hit': its owner lands a basic attack. 'damaged': its owner takes a blow or a skill's direct damage. Neither on a killing blow.
-   * 'opening': the first basic attack its owner lands on each foe: `damageMultiplier`, and `stacks` of `applyStatus`.
+   * 'opening': the first basic attack its owner lands on each foe: `stacks` of `applyStatus`.
    * 'drain': its owner's basic attack did damage, a killing one included: heals `healPercent` of it.
    * 'skill_aimed': a foe's skill was aimed at its owner. 'afflicted': one of `statuses` landed on its owner. Both give the owner `applyStatus`.
    */
   trigger: 'basic_hit' | 'damaged' | 'opening' | 'drain' | 'skill_aimed' | 'afflicted';
   /** Absent: always. */
   chance?: number; cooldownTicks?: number;
-  damageMultiplier?: number; stacks?: number; healPercent?: number; statuses?: string[];
+  stacks?: number; healPercent?: number; statuses?: string[];
   /** 'afflicted': the status that set it off is gone at once. */
   cure?: true;
   /** Only a basic attack of this kind. */

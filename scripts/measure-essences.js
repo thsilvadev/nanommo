@@ -28,7 +28,7 @@ const SETS = {
 const WANTED = { dagger: [15, 30], bow: [15, 30], greatsword: [15, 30], sword: [15, 30], rod: [0, 45], staff: [5, Infinity] };
 const fits = (weapon, essence) => { const { off } = m.BUILDS[weapon], { slot } = essence.essence; return !['shield', 'rune'].includes(slot) || off === slot; };
 
-/** `spear`: Opening Spear numbers to try before they are in the catalogue, e.g. { damageMultiplier: 2.5, stacks: 1 }. */
+/** `spear`: Opening Spear numbers to try before they are in the catalogue, e.g. { stacks: 1 }. */
 const withSpear = (snapshot, spear) => { if (spear && snapshot.essence) snapshot.essence = { ...snapshot.essence, reactions: snapshot.essence.reactions.map((row) => (row.trigger === 'opening' ? { ...row, ...spear } : row)) }; };
 function runHunt({ weapon, level, map, essences, spear }) {
   const tweak = (snapshot) => withSpear(snapshot, spear);

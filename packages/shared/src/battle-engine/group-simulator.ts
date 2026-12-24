@@ -491,7 +491,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(hit) {
       const effectiveAtk=(magic?self.matk:self.atk)+sumStatus(self,magic?'matkBonus':'atkBonus')+focusAtk;
       // Double Strike: only the first of the two blows is the opening one.
-      for(let component=0;component<count;component++)damageComponents.push(damage(self,target,effectiveAtk*(crit?BattleEngine.CRIT_MULTIPLIER:1)*(tip?2:1)*(component===0?Number(opening?.damageMultiplier??1):1),damageType,`attack-variance:${target.id}:${component}`,true,'neutral',basicAttackElementMultiplier({...self,atk:effectiveAtk},target),target.essence?basicAttackElementShare({...self,atk:effectiveAtk},'fire'):0));
+      for(let component=0;component<count;component++)damageComponents.push(damage(self,target,effectiveAtk*(crit?BattleEngine.CRIT_MULTIPLIER:1)*(tip?2:1),damageType,`attack-variance:${target.id}:${component}`,true,'neutral',basicAttackElementMultiplier({...self,atk:effectiveAtk},target),target.essence?basicAttackElementShare({...self,atk:effectiveAtk},'fire'):0));
       dealt=damageComponents.reduce((a,b)=>a+b,0);
       const swordRank=Number(self.skillDefs?.swordsmanship?.masteryRank??0);const bleed=definitions.statuses?.bleed;
       if(swordRank>0&&bleed&&stream(self,`swordsmanship:${target.id}`).chance(Number(bleed.procChancePerRank??0.01)*swordRank))applyStatus(self,target,'bleed',undefined,{sourceSkillId:'swordsmanship',damagePerTick:Number(bleed.damagePerStack??5)*swordRank,damageIntervalTicks:Number(bleed.damageIntervalTicks??10),nextDamageAtTick:tick+Number(bleed.damageIntervalTicks??10),damageType:'pure'});

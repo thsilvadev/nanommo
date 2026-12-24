@@ -41,7 +41,7 @@ No nível 45 entram uns 9 mil de ouro por hora, antes das poções: a T3 custa p
 | Giant Carapanã (27) | **Lifesteal nv 1/3** |
 | Unicorn (31) | **Channel nv 1/3** ↪ para o Staff, que usa duas mãos, ter uma essência de mago |
 | Flaming Treant (38) | **Flaming Pound nv 1/3** |
-| Sacred Forest Guardian (50) | **Opening Spear nv 2/3**, bem mais forte |
+| Sacred Forest Guardian (50) | **Opening Spear nv 2/3** |
 
 ### Escudo (5)
 | Monstro | Efeito |
@@ -102,7 +102,7 @@ Negrito = o que a essência dá. Os níveis acima ficam prontos para o futuro; v
 | Passiva | Por nível |
 |---|---|
 | Lifesteal | **5** / 10 / 15% do dano básico |
-| Opening Spear | Primeiro golpe em cada inimigo: 2× e 50% de 1 Bleed / **3× e 3 Bleeds garantidos** / 4× e 5 Bleeds. Cada Bleed tira 10 a cada 5s, por 30s |
+| Opening Spear | Primeiro golpe em cada inimigo deixa 1 / **3** / 5 Bleeds garantidos, sem dano extra (decisão do usuário, 2026-12-24). Cada Bleed tira 10 a cada 5s, por 30s |
 | Flaming Pound | **10** / 20 / 30% por golpe: queima (ATK ou MATK ÷ 5 a cada 5s, por 25s) e Heavy Slow |
 | Channel | **+10** / 15 / 20 MATK por skill inimiga em você, até 5×, por 20s |
 | Physical Reflection | Devolve **30** / 40 / 50% por 15s |
@@ -135,7 +135,7 @@ Aba nova na janela de skills. Mostra as ativas e passivas que as suas essências
 | Rod | 11 | 16 (+45%), quase tudo do Ice Bolt contra o Treant de fogo |
 | Staff | 18 | 17: ainda não achei um conjunto que ajude na caça |
 
-- **Opening Spear nova:** sozinha dá +20 a 27% de XP. Vira a melhor essência ofensiva, digna do nível 50.
+- **Opening Spear (revista em 2026-12-24):** só os 3 Bleeds, sem dano extra. Sozinha dá +5 a 6% de XP. Com 3× de dano, o conjunto chegava a +68%.
 - **Crocodile:** +6 a 10% de XP no 45 para armas de uma mão, nada na Greatsword; o Bow perde um pouco. Como T1 não aceita essência, ela não fura a passagem da Gods Bridge.
 - **Regenerate com 150 SP:** boa para quem não usa SP. No Staff, tira o SP da Fire Ball e ele morre mais.
 

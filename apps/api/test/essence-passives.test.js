@@ -95,7 +95,7 @@ test('every passive of the catalogue has its levels, with the numbers of the spe
   assert.deepEqual(levels('lifesteal', 'healPercent'), [5, 10, 15]);
   assert.deepEqual(levels('channel', 'matkBonus'), [10, 15, 20]);
   assert.deepEqual(levels('flaming_pound', 'chance'), [0.1, 0.2, 0.3]);
-  assert.deepEqual(essenceSkills.essence_opening_spear.byRank, [{ damageMultiplier: 2, chance: 0.5, stacks: 1 }, { damageMultiplier: 3, stacks: 3 }, { damageMultiplier: 4, stacks: 5 }]);
+  assert.deepEqual(essenceSkills.essence_opening_spear.byRank, [{ stacks: 1 }, { stacks: 3 }, { stacks: 5 }]);
   assert.deepEqual(levels('greater_poison', 'chance'), [0.05, 0.1, 0.15]);
   assert.deepEqual(levels('silk_snare', 'chance'), [0.2, 0.3, 0.4]);
   assert.deepEqual(levels('physical_reflection', 'reflectPercent'), [30, 40, 50]);
@@ -288,11 +288,10 @@ test('the Giant Carapanã heals 10%', () => {
 
 // ---- Opening Spear -------------------------------------------------------------------------
 const spear = worn('sacredforestguardian');
-test('Opening Spear 2: three times the damage and 3 Bleeds on the first hit on each foe', () => {
+test('Opening Spear 2: 3 Bleeds on the first hit on each foe, and the hit itself is an ordinary one', () => {
   const run = (essence) => fight([hero(4, { atk: 1000, ...(essence ? { essence } : {}) }, attack), foe(5)], { maxTicks: 100 });
   const plain = hits(run(null), 'c'), result = run(spear), strong = hits(result, 'c');
-  assert.ok(Math.abs(strong[0].payload.damage / plain[0].payload.damage - 3) < 0.01);
-  assert.equal(strong[1].payload.damage, plain[1].payload.damage, 'the second is an ordinary one');
+  assert.deepEqual(strong.slice(0, 2).map((e) => e.payload.damage), plain.slice(0, 2).map((e) => e.payload.damage));
   assert.deepEqual([strong[0].payload.procSkillId, strong[1].payload.procSkillId], ['essence_opening_spear', undefined]);
   assert.equal(applied(result, 'bleed').length, 3);
   const at = strong[0].tick, ticks = events(result, 'status_tick');
@@ -301,7 +300,7 @@ test('Opening Spear 2: three times the damage and 3 Bleeds on the first hit on e
   assert.ok(ticks.every((e) => e.payload.damage === 10));
 });
 test('Opening Spear: a miss and an immune foe do not spend it; each foe, raider and wearer has its own', () => {
-  // The foe dodges at first: the first hit, whenever it comes, is the strong one.
+  // The foe dodges at first: the first hit, whenever it comes, is the one that counts.
   let missed = 0;
   for (let seed = 0; seed < 30; seed++) {
     const all = events(fight([hero(4, { accuracy: 60, essence: spear }, attack), foe(5, { evasion: 60 })], { seed: `miss:${seed}`, maxTicks: 160 }), 'attack');
@@ -335,22 +334,16 @@ test('Opening Spear: a skill neither uses nor gets it, and a foe that comes back
   const again = hits(back, 'c').filter((e) => e.tick > at && e.targetIds[0] === 'f');
   assert.ok(again.length && again.every((e) => !e.payload.procSkillId));
 });
-test('Opening Spear with a sure critical and with Double Strike', () => {
-  const ambush = { type: 'ambush', sourceActorId: 'c', expiresAtTick: 1000 };
+test('Opening Spear leaves both blows of Double Strike as they are', () => {
   const one = (o) => hits(fight([hero(4, { atk: 1000, ...o }, attack), foe(5)], { maxTicks: 40 }), 'c')[0].payload;
-  const crit = one({ statusEffects: [ambush] }), both = one({ statusEffects: [ambush], essence: spear });
-  assert.ok(crit.crit && both.crit);
-  assert.ok(Math.abs(both.damage / crit.damage - 3) < 0.01, 'the critical and the opening multiply');
   const twice = { equippedWeaponTypes: ['dagger', 'dagger'], masteryEquipment: [{ slot: 'mainHand', category: 'dagger', twoHanded: false }, { slot: 'offHand', category: 'dagger', twoHanded: false }], skillDefs: { double_strike: { ...treeSkills.double_strike, masteryRank: 10 } } };
-  const usual = one(twice).damageComponents, opened = one({ ...twice, essence: spear }).damageComponents;
-  assert.ok(Math.abs(opened[0] / usual[0] - 3) < 0.01);
-  assert.equal(opened[1], usual[1], 'only the first of the two blows');
+  const opened = one({ ...twice, essence: spear });
+  assert.equal(opened.procSkillId, 'essence_opening_spear');
+  assert.deepEqual(opened.damageComponents, one(twice).damageComponents);
 });
-test('Opening Spear 1 and 3: half the time one Bleed, and five for sure', () => {
-  let bled = 0; const one = worn('sacredforestguardian', 1);
-  for (let seed = 0; seed < 300; seed++) bled += applied(fight([hero(4, { essence: one }, attack), foe(5)], { seed: `half:${seed}`, maxTicks: 14 }), 'bleed').length;
-  assert.ok(Math.abs(bled / 300 - 0.5) < 0.08, `${bled}/300`);
-  assert.equal(applied(fight([hero(4, { essence: worn('sacredforestguardian', 3) }, attack), foe(5)], { maxTicks: 30 }), 'bleed').length, 5);
+test('Opening Spear 1 and 3: one Bleed and five, for sure', () => {
+  for (const [level, bleeds] of [[1, 1], [3, 5]])
+    for (let seed = 0; seed < 20; seed++) assert.equal(applied(fight([hero(4, { accuracy: 1000, essence: worn('sacredforestguardian', level) }, attack), foe(5)], { seed: `level:${seed}`, maxTicks: 14 }), 'bleed').length, bleeds);
 });
 
 // ---- Flaming Pound ---------------------------------------------------------------------------

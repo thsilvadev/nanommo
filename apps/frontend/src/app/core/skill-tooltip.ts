@@ -103,7 +103,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
 
 /** Label, unit and factor of each number an essence's skill changes by level: `effect.<key>ByRank` of an active, `byRank[].<key>` of a passive. */
 const ESSENCE_NUMBERS: Array<[key: string, en: string, br: string, unit: string, factor: number]> = [
-  ['damageMultiplier', 'First hit damage', 'Dano do primeiro golpe', '×', 1], ['atkMultiplier', 'Attack damage', 'Dano do Ataque', '×', 1],
+  ['atkMultiplier', 'Attack damage', 'Dano do Ataque', '×', 1],
   ['healPercentMaxHp', 'HP restored', 'HP recuperado', '%', 100], ['healPercent', 'Damage turned into HP', 'Dano que vira HP', '%', 1],
   ['reflectPercent', 'Damage returned', 'Dano devolvido', '%', 1], ['returnDefPercent', 'DEF returned', 'DEF devolvida', '%', 1],
   ['matkBonus', 'MATK for each skill', 'MATK por skill', '', 1], ['chance', 'Chance', 'Chance', '%', 100], ['statusChance', 'Chance', 'Chance', '%', 100],
