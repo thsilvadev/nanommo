@@ -311,6 +311,12 @@ test('a pushed bomb victim lets go, and the tournament keeps every rule', () => 
   for (const [tick] of displaced) assert.ok(of(result, 'move', 'c').some((e) => e.tick === tick && e.payload.reason === 'push'));
   assert.ok(displaced.length > 0);
 });
+test('the storm fills the movement gauge as a cast does: the first step comes as soon after either', () => {
+  const long = once('long', { type: 'apply_status', status: 'slow', durationTicks: 500 }, { baseCastTicks: 20 });
+  const firstStep = (skill) => { const result = fight([mage(5, 0, { ...own(skill), ...walks(50) }, page(['always', use(skill.id)], ['always', ATTACK])), monster(5, 7)], { maxTicks: 40 }); return of(result, 'move', 'c')[0].tick; };
+  assert.equal(firstStep(storm()), 21);
+  assert.equal(firstStep(long), 21);
+});
 test('leaving in the middle: the cost stays, the slow of a storm is not carried out of it', () => {
   const lines = [{ condition: { type: 'always' }, action: { type: 'use_skill', skillId: 'blizzard' } }];
   const whole = input([mage(5, 0), monster(5, 7, own(storm()), lines)]);

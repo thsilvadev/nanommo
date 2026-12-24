@@ -672,10 +672,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     for(const actor of actors) {
       const self=states[actor.id];if(self.hp<=0||hasStatus(self,'stun'))continue;
       self.movementIntent=false;
-      if(self.channel){holdChannel(self);self.attackGauge=0;continue;}
-      if(cannotAct(self,definitions))continue;
+      if(!self.channel&&cannotAct(self,definitions))continue;
       // Standing still (in range, casting) earns at most the next step: no banked dash afterwards (it also voided slows).
       if(tick>0)self.movementGauge=(cappedMovement?Math.min(Number(self.movementGauge),200):Number(self.movementGauge))+Number(self.moveSpeed??self.moveSpeedBase??50);
+      if(self.channel){holdChannel(self);self.attackGauge=0;continue;}
       // Preparing to escape: nothing else happens until it resolves or is cancelled.
       if(self.fleeing){if(self.fleeing.resolvesAtTick<=tick)resolveFlee(self);self.attackGauge=0;continue;}
       if(escapers.has(self.id)&&!self.fleeAttempted&&!self.pendingCast&&!silenced(self)) {
