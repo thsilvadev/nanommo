@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ArenaActorView, ArenaTint, arenaPulse } from './arena-actor-views';
+import { ARENA_VEIL_OPACITY, ArenaActorView, ArenaTint, arenaPulse } from './arena-actor-views';
 import type { ArenaActorFrame } from './arena-actions';
 import type { TownCharacterFactory } from '../town-scene/town-character';
 import { gearMaterial } from '../../../shared/character-viewer/gear-merge';
@@ -190,6 +190,26 @@ describe('ArenaActorView loading', () => {
     const view = new ArenaActorView({ id: 'm', team: 'b', kind: 'monster', name: 'Nobody', look: null, monsterId: 'mon_does_not_exist' }, factory, Promise.resolve({}));
     await until(() => { view.update(frame, 1000, []); return bodyMeshes(view).some((m) => m.geometry.type === 'CapsuleGeometry'); });
     expect(bodyMeshes(view).some((m) => m.geometry.type === 'CapsuleGeometry')).toBeTrue();
+    view.dispose();
+  });
+
+  it('an invisible body fades to see-through for its side, and is not drawn at all for its foes', async () => {
+    const factory = { prepare: () => Promise.resolve() } as unknown as TownCharacterFactory;
+    const view = new ArenaActorView({ id: 'm', team: 'b', kind: 'monster', name: 'Nobody', look: null, monsterId: 'mon_does_not_exist' }, factory, Promise.resolve({}));
+    await until(() => { view.update(frame, 1000, []); return bodyMeshes(view).length > 0; });
+    const opacity = () => Math.max(...bodyMeshes(view).map((m) => (m.material as THREE.Material).opacity));
+    view.update({ ...frame, veil: { sinceMs: 1000, hidden: false } }, 5000, []);
+    expect(opacity()).toBeCloseTo(ARENA_VEIL_OPACITY, 5);
+    expect(view.hidden).toBeFalse();
+    view.update({ ...frame, veil: { sinceMs: 6000, hidden: true } }, 6100, []);
+    expect(opacity()).withContext('still fading').toBeLessThan(1);
+    expect(view.hidden).toBeTrue();
+    view.update({ ...frame, veil: { sinceMs: 6000, hidden: true } }, 7000, []);
+    expect(view.object3d.visible).toBeFalse();
+    view.update(frame, 7100, []);
+    expect(view.object3d.visible).toBeTrue();
+    expect(opacity()).toBe(1);
+    expect(view.hidden).toBeFalse();
     view.dispose();
   });
 });

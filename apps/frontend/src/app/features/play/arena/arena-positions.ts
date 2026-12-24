@@ -53,7 +53,7 @@ interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number;
 
 /** One actor's recorded state after an event: everything a pose needs, computed once per battle. */
 interface StatePoint { t: number; hp: number; sp: number; effects: ArenaEffect[]; deadAtMs: number | null }
-interface ActorIndex { /** A monster that got away: from when. */ escapedAtMs: number | null; firstDeath: number | null; steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
+interface ActorIndex { /** A monster that got away: from when. */ escapedAtMs: number | null; firstDeath: number | null; steps: Step[]; states: StatePoint[]; /** Who it aims at from `t` on; `untilMs`: it lost sight of them then and keeps looking at that spot. */ targets: Array<{ t: number; id: string; untilMs?: number }>; acts: number[] }
 interface BattleIndex { actors: Map<string, ActorIndex> }
 const indices = new WeakMap<ArenaBattle, BattleIndex>();
 
@@ -68,6 +68,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
   for (const e of battle.events) {
     const t = timeOf(e.tick);
     if (e.action === 'target' && e.targetIds[0] && e.targetIds[0] !== e.actorId) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0] });
+    if (e.action === 'target_lost' && e.targetIds[0]) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0], untilMs: t });
     if (ACTS.has(e.action)) index.actors.get(e.actorId)?.acts.push(t);
     if (e.action === 'flee_success') { const runner = index.actors.get(e.actorId); if (runner) runner.escapedAtMs = t; }
     if (!e.actorStates) continue;
@@ -153,12 +154,12 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
 
     let facing: 1 | -1 = def.team === 'a' ? 1 : -1;
     const aimedAt = deadAtMs ?? nowMs;
-    const targetId = actor.targets[lastAtOrBefore(actor.targets, aimedAt)]?.id;
-    const target = targetId ? battle.actors.find((a) => a.id === targetId) : null;
+    const aim = actor.targets[lastAtOrBefore(actor.targets, aimedAt)];
+    const target = aim ? battle.actors.find((a) => a.id === aim.id) : null;
     let aimHeading = null;
     if (target) {
       // Aim at the target's last authoritative cell. Its next step might not have arrived yet.
-      const settled = placeAt(index.actors.get(target.id)!.steps, target.start, aimedAt, true);
+      const settled = placeAt(index.actors.get(target.id)!.steps, target.start, Math.min(aimedAt, aim.untilMs ?? Infinity), true);
       aimHeading = cellHeading({ row, column }, settled);
     }
     const followingStep = moving === 'walk' || moving === 'dash';

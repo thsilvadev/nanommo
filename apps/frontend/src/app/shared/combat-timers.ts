@@ -57,7 +57,7 @@ export function projectCombatTimers(input: CombatTimerInput, now: number): Comba
   for (const event of input.events ?? []) {
     if (Number(event.tick) > tick || !Number.isFinite(Number(event.tick))) continue;
     if (Array.isArray(event.actorStates?.[input.actorId]?.statusEffects)) statuses = event.actorStates[input.actorId].statusEffects;
-    if ((event.actorId ?? event.actor) !== input.actorId || !['use_skill','use_item'].includes(event.action)) continue;
+    if ((event.actorId ?? event.actor) !== input.actorId || !['use_skill','use_item','status_expire'].includes(event.action)) continue;
     const payload = event.payload ?? event;
     let cooldown = payload.cooldown;
     if (!cooldown) {

@@ -6,6 +6,7 @@ export function battleEventText(event: any, actor: string, target: string, name:
   const status = statusId ? name(String(statusId), 'status') : 'an effect';
   switch (e.action) {
     case 'target': case 'target_changed': return `${actor} targets ${target}.`;
+    case 'target_lost': return locale === 'pt-BR' ? `${actor} perdeu ${target} de vista.` : `${actor} loses sight of ${target}.`;
     case 'flee_start': return locale === 'pt-BR' ? `${actor} está tentando fugir.` : `${actor} is trying to get away.`;
     case 'flee_cancel': return locale === 'pt-BR' ? `A fuga de ${actor} foi interrompida.` : `${actor}'s escape was stopped.`;
     case 'flee_fail': return locale === 'pt-BR' ? `${actor} não conseguiu fugir.` : `${actor} failed to get away.`;
@@ -13,7 +14,9 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'cast_start': return `${actor} begins casting ${skill}.`;
     case 'cast_cancel': case 'cast_cancelled': return `${actor}'s ${skill} was interrupted.`;
     case 'status_apply': case 'status_applied': case 'status_refreshed': case 'status_stack_applied': return `${actor} applies ${status} to ${target}.`;
-    case 'status_expire': case 'status_expired': case 'status_ended': return `${target}'s ${status} expires.`;
+    case 'status_expire': case 'status_expired': case 'status_ended':
+      if (e.revealed) return locale === 'pt-BR' ? `${target} foi descoberto.` : `${target} is revealed!`;
+      return `${target}'s ${status} expires.`;
     case 'status_stack_lessened': return `${target}'s ${status} fades (${e.remainingStacks ?? e.stackCount ?? 0} stacks).`;
     case 'status_damage': return `${target} takes ${Number(e.damage ?? 0)} ${status} damage.`;
     case 'attack': return e.hit === false || Number(e.damage ?? 0) === 0 ? `${actor} misses ${target}!` : `${actor} hits ${target} for ${e.damage} damage${e.crit ? ' — CRITICAL!' : '.'}`;

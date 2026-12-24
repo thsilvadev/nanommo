@@ -158,6 +158,18 @@ export interface StatusEffectDefinition {
   reapplication?: 'refresh';
   /** While this status is active, these statuses cannot be applied to its owner. */
   blocksStatuses?: string[];
+  /** No foe can choose its owner as a target; whoever was aiming at the owner loses it. */
+  untargetable?: boolean;
+  /** Gambit actions its owner cannot take ('attack', 'use_skill', 'use_item', 'flee'), or 'all'. */
+  blocksActions?: string[] | 'all';
+  /** An area blow that hits the owner, or a `reveal` effect near it, ends the status. */
+  revealable?: boolean;
+  /** The owner walks away from its foes instead of towards them. */
+  retreat?: boolean;
+  /** Status its owner is left with when this one ends. */
+  statusOnEnd?: string;
+  /** The next basic attack that lands is a critical hit, and spends the status. */
+  nextBasicAttackCrit?: boolean;
 }
 
 // Runtime status instance stored in a combat snapshot.

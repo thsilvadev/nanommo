@@ -239,3 +239,15 @@ describe('moveDurationMs', () => {
   });
 });
 
+describe('a target that vanishes', () => {
+  it('its foe keeps looking at the spot where it disappeared, until it aims again', () => {
+    const aim = (tick: number) => ({ tick, actorId: 'b', action: 'target', targetIds: ['a'] });
+    const step = (tick: number, from: { row: number; column: number }, to: { row: number; column: number }) => ({ tick, actorId: 'a', action: 'move', payload: { reason: 'retreat', from, to } });
+    const walk = [step(4, { row: 5, column: 0 }, { row: 4, column: 0 }), step(8, { row: 4, column: 0 }, { row: 3, column: 0 }), step(12, { row: 3, column: 0 }, { row: 2, column: 0 })];
+    const heading = (events: any[], tick: number) => { const b = tiny(events); return pose(b, 'b', at(b, tick)).headingRad!; };
+    const blind = [aim(1), { tick: 2, actorId: 'b', action: 'target_lost', targetIds: ['a'], payload: { type: 'target' } }, ...walk];
+    expect(heading([aim(1), ...walk], 14)).withContext('a visible target is followed').not.toBeCloseTo(-Math.PI / 2, 2);
+    expect(Math.abs(heading(blind, 14))).toBeCloseTo(Math.PI / 2, 5);
+    expect(Math.abs(heading([...blind, aim(16)], 17))).not.toBeCloseTo(Math.PI / 2, 2);
+  });
+});

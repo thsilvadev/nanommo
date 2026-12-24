@@ -9,6 +9,7 @@ import { MONSTER_ATTACK_LEAD_MS, MONSTER_IMPACT_FRACTION } from '../../../shared
 import { damageFeedbackStyle, flashColor, type ArenaFlash, type DamageFeedbackStyle } from '../../../shared/battle-feedback-style';
 import { arenaPositions, type ArenaActorPose } from './arena-positions';
 import { basicAttackLeadMs, vfxAt, type VfxCue } from './vfx/vfx-projection';
+import { statusVfx } from './vfx/vfx-recipes';
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from './arena.types';
 
 export interface ArenaFeedback { key: string; targetId: string; atMs: number; text: string; style: DamageFeedbackStyle | 'heal' | 'sp' | 'miss'; flash: ArenaFlash | null }
@@ -16,6 +17,8 @@ export interface ArenaCastBar { startedAtMs: number; endsAtMs: number; skillId: 
 export interface ArenaActorFrame extends ArenaActorPose {
   anim: AnimationState;
   cast: ArenaCastBar | null;
+  /** Invisible since this instant: a see-through body for its own side, nothing at all (`hidden`) for the player fighting against it. */
+  veil?: { sinceMs: number; hidden: boolean };
   /** 0..1 while leaving the scene after a battle (set by arena-phase), absent otherwise. */
   exit?: number;
   /** Teleporting since this instant: kneeling inside a column of blue light (set by arena-phase). */
@@ -72,15 +75,26 @@ export function attackSwingStartMs(battle: ArenaBattle, actorId: string, tick: n
 export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFrame {
   const index = indexOf(battle);
   const poses = arenaPositions(battle, nowMs);
-  const actors = battle.actors.map((def, i) => frameOf(def, poses[i], nowMs, index));
+  const viewerTeam = battle.actors.find((a) => a.id === battle.selfId)?.team;
+  const actors = battle.actors.map((def, i) => veiled(frameOf(def, poses[i], nowMs, index), viewerTeam !== undefined && viewerTeam !== def.team));
+  // What happens to someone the viewer cannot see stays unseen: only the puff it vanished in is drawn.
+  const gone = new Map(actors.flatMap((a) => (a.veil?.hidden ? [[a.id, a.veil.sinceMs] as const] : [])));
+  const unseen = (id: string | null, sinceMs: number) => id !== null && sinceMs > (gone.get(id) ?? Infinity);
   const teamA = actors.filter((a) => battle.actors.find((d) => d.id === a.id)!.team === 'a');
   return {
     actors,
-    feedback: feedbackAt(index.feedback, nowMs),
-    vfx: vfxAt(battle, nowMs),
+    feedback: feedbackAt(index.feedback, nowMs).filter((f) => !unseen(f.targetId, f.atMs)),
+    vfx: vfxAt(battle, nowMs).filter((c) => !unseen(c.to.actorId, c.startMs) && !unseen(c.from.actorId, c.startMs)),
     wiped: teamA.length > 0 && teamA.every((a) => a.deadAtMs !== null && a.deadAtMs <= nowMs),
     ended: nowMs >= battle.endAtMs || (battle.flee !== null && nowMs >= battle.flee.atMs),
   };
+}
+
+/** Marks a body whose status veils it (vfx-recipes `body: 'veil'`); for a foe's eyes it also loses its auras and cast bar. */
+function veiled(frame: ArenaActorFrame, foeSide: boolean): ArenaActorFrame {
+  const veil = frame.effects?.find((e) => statusVfx(e.id)?.body === 'veil');
+  if (!veil) return frame;
+  return { ...frame, veil: { sinceMs: veil.sinceMs, hidden: foeSide }, ...(foeSide ? { effects: [], cast: null } : {}) };
 }
 
 /** `strikesAtMs`: the hit this swing delivers (its action's `strikesAtMs`). */

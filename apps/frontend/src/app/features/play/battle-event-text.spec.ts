@@ -68,3 +68,17 @@ describe('the raider in the Grind panel', () => {
     expect(raider('mon_bandit')).toBe('Dire Wolf');
   });
 });
+
+describe('someone goes invisible', () => {
+  const say = (event: any, locale?: 'pt-BR') => battleEventText(event, 'Bandit', 'Ana', id => id, locale);
+  it('says who lost sight of whom', () => {
+    expect(say({ action: 'target_lost', payload: { type: 'target' } })).toBe('Bandit loses sight of Ana.');
+    expect(say({ action: 'target_lost', payload: { type: 'target' } }, 'pt-BR')).toBe('Bandit perdeu Ana de vista.');
+  });
+  it('says it was found, and only then', () => {
+    const end = (revealed?: true) => ({ action: 'status_expire', payload: { type: 'status', statusId: 'invisible', revealed } });
+    expect(say(end(true))).toBe('Ana is revealed!');
+    expect(say(end(true), 'pt-BR')).toBe('Ana foi descoberto.');
+    expect(say(end())).not.toContain('revealed');
+  });
+});

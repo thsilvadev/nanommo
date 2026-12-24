@@ -34,3 +34,6 @@ for(const field of ['description','effectDescription']){
 const fireBall=skills.find(s=>s.id==='fire_ball');
 assert(model(fireBall).description.includes('80% of your Magic Attack'));assert(model(fireBall,true).description.includes('80% do seu Ataque Mágico'));
 assert.deepEqual(model(fireBall).effects[0].values,[20,40,60,80,100]);
+const shadowStep=model(skills.find(s=>s.id==='shadow_step'));
+assert.deepEqual(shadowStep.effects[0].values,[3,6,9,12,15],'how long the invisibility lasts at each rank');
+assert(shadowStep.note.includes('cooldown'));

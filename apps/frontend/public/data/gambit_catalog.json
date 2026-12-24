@@ -45,6 +45,8 @@
             "magic_prowess",
             "violent_shot_slow",
             "antidote_ward",
+            "invisible",
+            "ambush",
             "ko",
             "ko"
           ]
@@ -86,6 +88,8 @@
             "magic_prowess",
             "violent_shot_slow",
             "antidote_ward",
+            "invisible",
+            "ambush",
             "ko"
           ]
         }
@@ -206,6 +210,8 @@
             "magic_prowess",
             "violent_shot_slow",
             "antidote_ward",
+            "invisible",
+            "ambush",
             "ko",
             "ko"
           ]
@@ -247,6 +253,8 @@
             "magic_prowess",
             "violent_shot_slow",
             "antidote_ward",
+            "invisible",
+            "ambush",
             "ko"
           ]
         }
@@ -352,6 +360,7 @@
             "magic_prowess",
             "violent_shot_slow",
             "antidote_ward",
+            "ambush",
             "ko"
           ]
         },
@@ -399,6 +408,7 @@
             "magic_prowess",
             "violent_shot_slow",
             "antidote_ward",
+            "ambush",
             "ko"
           ]
         }

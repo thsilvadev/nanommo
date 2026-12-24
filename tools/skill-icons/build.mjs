@@ -470,6 +470,13 @@ const ICONS = {
     + `<path d="M30 110C10 84 30 60 64 66C96 72 116 50 98 22" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M30 110C10 84 30 60 64 66C96 72 116 50 98 22" fill="none" stroke="#7ff4ff" stroke-width="4.5" stroke-linecap="round"/>`
     + spark(100, 20, 10) + spark(28, 30, 7)
     + rim,
+  /** Reveal: a wide golden eye whose light finds a pale outline, amber on earth brown. */
+  monster_skill_reveal: () => bg('#ffd98a', '#9a5a14', '#1f0d02')
+    + rays(64, 60, 14, 44, 66, '#fff0b8', 5, 0.75)
+    + `<path d="M8 60Q64 8 120 60Q64 112 8 60Z" fill="${lg(['#fffdf0', '#f3dca4'])}" ${O}/>`
+    + `<circle cx="64" cy="60" r="25" fill="${rg(['#fff6a0', '#f0a010', '#7a3a04'], 0.45, 0.4, 0.6)}" ${O_THIN}/><path d="M64 38Q73 60 64 82Q55 60 64 38Z" fill="#1c0a02"/><circle cx="56" cy="51" r="5" fill="#ffffff"/>`
+    + `<path d="M30 106Q64 124 98 106" stroke="#ffe9a8" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="2 12"/>`
+    + rim,
   /** Moonhush: a pale crescent over sealed lips, on midnight blue. */
   monster_skill_moonhush: () => bg('#c9d4ff', '#3a4bb0', '#070b2a', 0.5, 0.35)
     + glow('#ffffff', 58, 46, 46, 0.7)

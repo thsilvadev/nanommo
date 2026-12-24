@@ -14,6 +14,15 @@ describe('combat timer projection', () => {
     input.events=[{tick:0,actorId:'hero',action:'use_item',payload:{cooldown:{key:'item:potion',durationTicks:20}}}];
     expect(projectCombatTimers(input,start)[0].remainingSeconds).toBe(10);
   });
+  it('restarts a recharge that only runs from the end of its effect', () => {
+    const input={...base(),snapshot:{},events:[
+      {tick:0,actorId:'hero',action:'use_skill',payload:{skillId:'shadow_step',cooldown:{key:'skill:shadow_step',durationTicks:150}}},
+      {tick:10,actorId:'hero',action:'status_expire',payload:{statusId:'invisible',revealed:true,cooldown:{key:'skill:shadow_step',durationTicks:120}}},
+    ]};
+    expect(projectCombatTimers(input,start+4000)[0].remainingSeconds).toBe(71);
+    expect(projectCombatTimers(input,start+5000)[0].remainingSeconds).toBe(60);
+    expect(projectCombatTimers(input,start+65000)).toEqual([]);
+  });
   it('ignores future events, cast starts, fizzles and other actors', () => {
     const input={...base(),snapshot:{},events:[
       {tick:1,actorId:'hero',action:'cast_start',payload:{skillId:'bolt'}},

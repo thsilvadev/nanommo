@@ -221,6 +221,18 @@
         "baseCastTicks": 0,
         "cooldownTicks": 120,
         "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "invisible",
+          "statusDurationTicksByRank": [
+            6,
+            12,
+            18,
+            24,
+            30
+          ],
+          "cooldownFromEnd": true
+        },
         "element": "neutral"
       },
       {
@@ -1210,6 +1222,22 @@
       },
       "description": "Casts for 2 seconds and has a 50% chance to Silence the target for 5 seconds. It fails if the caster is interrupted. Recharges in 20 seconds.",
       "descriptionPt": "Conjura por 2 segundos e tem 50% de chance de aplicar Silence no alvo por 5 segundos. Se quem conjura for interrompido, a habilidade falha. Recarrega em 20 segundos.",
+      "element": "neutral"
+    },
+    {
+      "id": "monster_skill_reveal",
+      "name": "Reveal",
+      "kind": "active",
+      "target": "self",
+      "spCost": 20,
+      "cooldownTicks": 20,
+      "baseCastTicks": 2,
+      "effect": {
+        "type": "reveal",
+        "radius": 1
+      },
+      "description": "When it cannot attack, it casts for 1 second and reveals every invisible foe right around it (3×3). Farther away, nobody is found. Recharges in 10 seconds.",
+      "descriptionPt": "Quando não consegue atacar, conjura por 1 segundo e revela todos os inimigos invisíveis ao redor (3×3). Quem estiver mais longe não é encontrado. Recarrega em 10 segundos.",
       "element": "neutral"
     }
   ],

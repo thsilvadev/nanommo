@@ -12,6 +12,11 @@ export function actorDistance(self:BattleActorState,target:BattleActorState,stat
   const path=findGridPathToRange(self.position,target.position,states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position),1);
   return path?.length??Infinity;
 }
+const statusDefinitions=(unit:BattleActorState,definitions:BattleDefinitionsV2)=>(unit.statusEffects??[]).map((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]);
+/** Its foes cannot choose it (status flag `untargetable`): no candidate, and no foe condition sees or counts it. */
+export const isUntargetable=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.untargetable===true);
+/** A status keeps the unit from this Gambit action (`blocksActions`). */
+export const isActionBlocked=(unit:BattleActorState,actionId:string,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.blocksActions==='all'||(def?.blocksActions?.includes(actionId)??false));
 /** `foe_casting`: preparing a skill right now. */
 export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast;
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
@@ -31,8 +36,10 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     }
     distanceCache.set(target.id,distance);return distance;
   };
+  const seen=(s:BattleActorState):boolean=>s.team===self.team||!isUntargetable(s,definitions);
   for(const line of [...lines].sort((a,b)=>(a.priority??999)-(b.priority??999))) {
     const action:GroupGambitAction=line.action;if(gauge==='flee'?action.id!=='flee':gauge==='attack'?action.id!=='attack':!['use_skill','use_item'].includes(action.id??''))continue;
+    if(isActionBlocked(self,String(action.id),definitions))continue;
     const params=actionParams(action);
     // Battles frozen with the old placeholder flee line, which has no preparation, never flee.
     if(gauge==='flee'&&!(Number(params.prepareTicks)>0))continue;
@@ -45,7 +52,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     if(action.id==='use_item'&&params.target!==undefined&&(!explicitItemTarget||itemTargetErrorFor(explicitItemTarget,conditions,item)))continue;
     const actionScope=action.id==='flee'?'self':action.id==='attack'?'foe':action.id==='use_item'?(explicitItemTarget??legacyItemTarget(conditions.map((c:any)=>String(c.id??'')),item?.effect?.type)):skill?.target==='any'?lineScopeOf(conditions):skill?.target??(hasAllyCondition?'ally':'self');
     const revive=item?.effect?.type==='revive_ally'||item?.effect?.type==='revive_half'||item?.effect?.type==='revive_full_cleanse';
-    let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>revive?s.hp<=0:s.hp>0);
+    let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>(revive?s.hp<=0:s.hp>0)&&seen(s));
     if(action.id==='use_item'&&revive&&self.hp<=0&&item?.effect?.type!=='revive_full_cleanse')continue;
     if(!GambitEvaluator.isActionLegal(action,snapshot(self),self.inventory,definitions.items??{}))continue;
     const grouped={self:[] as any[],ally:[] as any[],foe:[] as any[]};
@@ -56,12 +63,12 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
       if(id==='cannot_attack'||id==='self_cannot_attack')return gauge!=='attack'&&!selectGroupGambit(actor,self,states,'attack',definitions,()=>0,elementalRulesVersion);
       if(isSelectorCondition(id))return true;
       if(id==='foe_casting')return isCasting(subject);
-      if(id==='self_surrounded')return states.filter(s=>s.team!==self.team&&s.hp>0&&gridDistance(self.position,s.position)<=1).length>=Number(condition.params?.value??condition.value??2);
+      if(id==='self_surrounded')return states.filter(s=>s.team!==self.team&&s.hp>0&&seen(s)&&gridDistance(self.position,s.position)<=1).length>=Number(condition.params?.value??condition.value??2);
       // "3 Freeze": a stacking status counted; without `stacks` the plain has-status check below answers.
       const stacks=id==='foe_has_status'?Number(condition.params?.stacks??condition.stacks??1):1;
       if(stacks>1){const wanted=String(condition.params?.status??condition.status??'').toLowerCase();return (subject.statusEffects??[]).reduce((n:number,s:any)=>n+(String(s.type??s.id??'').toLowerCase()===wanted?Number(s.stacks??1):0),0)>=stacks;}
       if(id==='foe_in_range')return Math.max(0,gridDistance(self.position,subject.position)-1)===Number(condition.params?.value??condition.value);
-      if(id==='ally_targeted_by_foe')return states.some(s=>s.team!==self.team&&s.hp>0&&s.targetId===subject.id);
+      if(id==='ally_targeted_by_foe')return states.some(s=>s.team!==self.team&&s.hp>0&&seen(s)&&s.targetId===subject.id);
       if(id==='ally_targeted_by_ally')return states.some(s=>s.team===self.team&&s.id!==subject.id&&s.hp>0&&s.targetId===subject.id);
       if(id==='foe_targeting_self')return subject.targetId===self.id;
       if(id==='foe_targeting_leader')return subject.targetId===(self.partyLeaderId??self.id);
@@ -70,7 +77,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
       return GambitEvaluator.evaluateCondition(condition,id.startsWith('ally_')?snapshot(subject):snapshot(self),{...snapshot(subject),elementalRulesVersion},self.inventory);
     };
     const allyPool=states.filter(s=>s.team===self.team);
-    const foePool=states.filter(s=>s.team!==self.team&&s.hp>0);
+    const foePool=states.filter(s=>s.team!==self.team&&s.hp>0&&seen(s));
     const groupMatches=(group:any[],subject:BattleActorState)=>group.every(condition=>matches(condition,subject));
     candidates=candidates.filter(candidate=>
       groupMatches(grouped.self,self)&&

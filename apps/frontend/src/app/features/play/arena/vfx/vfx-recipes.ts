@@ -132,7 +132,7 @@ export interface StatusVfx {
   /** When it ends on its own or is used up. */
   end?: readonly VfxPiece[];
   /** Drawn by the actor view instead of as particles. */
-  body?: 'stun' | 'ice' | 'pulse';
+  body?: 'stun' | 'ice' | 'pulse' | 'veil';
 }
 
 export const VFX_TRAVEL_MS = 450;
@@ -179,8 +179,14 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     self: [{ kind: 'burst', tile: 'puff', n: 6, size: 0.6, spread: 0.7, color: 'smoke' }],
     impact: [{ kind: 'slash', size: 2, angles: [-20, 25], ms: 260, color: 'steel' }, HIT], noTravel: 'the caster itself jumps to the target',
   },
-  // Placeholder until Task 4 gives it its effect.
-  shadow_step: { color: 'shadow', cast: [{ kind: 'gather', tile: 'puff', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  // Shadow Step: smoke closes over the body, and the body fades (the status draws it).
+  shadow_step: {
+    color: 'shadow',
+    impact: [
+      { kind: 'burst', tile: 'puff', n: 9, size: 0.55, spread: 0.8, ms: 550, color: 'smoke' }, { kind: 'burst', tile: 'puff', n: 7, size: 0.5, spread: 0.9, rise: -0.4, ms: 550 },
+      { kind: 'ring', from: 1.5, to: 0.2, flat: true, at: 'feet', ms: 400 },
+    ],
+  },
   // Placeholder until Task 5 gives it its effect.
   venom_blade: { color: 'poison', cast: [{ kind: 'gather', tile: 'drop', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
   // Placeholder until Task 5 gives it its effect.
@@ -303,6 +309,11 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     proc: [{ kind: 'burst', tile: 'silence', n: 1, size: 0.6, spread: 0.1, rise: 0.6, at: 'head', ms: 600, delay: 250 }],
   },
   monster_skill_rage: { color: 'rage', cast: [{ kind: 'rise', tile: 'puff', n: 5, size: 0.4, at: 'head' }], impact: [{ kind: 'ring', from: 0.4, to: 2, ms: 400 }, { kind: 'burst', tile: 'puff', n: 8, size: 0.5, spread: 0.9, rise: 0.8, at: 'head' }] },
+  // Reveal: an eye of light opens and sweeps the 3x3 around the caster.
+  monster_skill_reveal: {
+    color: 'crit', cast: [{ kind: 'gather', tile: 'glow', size: 0.6 }, { kind: 'ring', from: 0.4, to: 1.2, repeat: 2, at: 'head' }],
+    impact: [{ kind: 'ring', from: 0.3, to: 3, flat: true, at: 'feet', ms: 600 }, { kind: 'flash', size: 2, ms: 260 }, { kind: 'burst', tile: 'spark', n: 14, size: 0.28, spread: 2, ms: 550 }],
+  },
   monster_skill_silk_prey: { color: 'web', proc: [{ kind: 'bolt', tile: 'web', ms: 260 }, { kind: 'burst', tile: 'web', n: 4, size: 0.6, spread: 0.4 }] },
   monster_skill_sticky_mud: { color: 'earth', proc: [{ kind: 'burst', tile: 'mud', n: 8, size: 0.34, spread: 0.7, ms: 450 }, { kind: 'burst', tile: 'mud', n: 4, size: 0.5, spread: 0.4, rise: -0.3, ms: 450, at: 'feet' }] },
   monster_skill_silk_snare: { color: 'web', proc: [{ kind: 'bolt', tile: 'web', ms: 550 }, { kind: 'burst', tile: 'web', n: 5, size: 0.7, spread: 0.4, ms: 550 }] },
@@ -369,6 +380,9 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   kombucha: { color: 'shadow', group: 'buff', aura: [{ kind: 'rise', tile: 'bubble', n: 3, size: 0.24 }] },
   haste_shot: { color: 'wind', group: 'buff', aura: [{ kind: 'streaks', tile: 'slash', n: 3, size: 0.7 }] },
   capo: { color: 'water', group: 'buff', aura: [{ kind: 'streaks', tile: 'rune', n: 2, size: 0.24 }] },
+  // The body itself goes see-through (or away, for its foes).
+  invisible: { color: 'smoke', group: 'free', body: 'veil', end: [{ kind: 'burst', tile: 'puff', n: 9, size: 0.6, spread: 0.9, rise: 0.3, ms: 450 }, { kind: 'flash', size: 1.5, ms: 220, color: 'shadow' }] },
+  ambush: { color: 'crit', group: 'buff', aura: [{ kind: 'sprite', tile: 'spark', size: 0.45, at: 'hand', spin: true }] },
   antidote_ward: { color: 'nature', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 2, size: 0.24 }] },
 };
 

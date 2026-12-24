@@ -320,7 +320,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   }
 
   private updateCamera(scene: ArenaSceneFrame, dtMs: number, nowMs: number): void {
-    const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
+    const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing && !a.veil?.hidden);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
     const shot = this.stadium ? stadiumFrame(cells, { width: Math.max(1, this.host.clientWidth), height: Math.max(1, this.host.clientHeight) }) : null;
     const framed = shot ?? frameCells(cells, this.camera.aspect, scene.origin, Math.max(0.25, 1 - this.bottomInset / Math.max(1, this.host.clientHeight)));
@@ -395,7 +395,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.anchors.clear();
     for (const [id, view] of this.views) {
       v.copy(view.object3d.position).setY(view.headHeight() + 0.35).project(this.camera);
-      const visible = v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
+      const visible = !view.hidden && v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
       this.anchors.set(id, { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible });
     }
   }

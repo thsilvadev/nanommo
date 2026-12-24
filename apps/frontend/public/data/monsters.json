@@ -3430,6 +3430,16 @@
           "action": {
             "type": "attack"
           }
+        },
+        {
+          "priority": 2,
+          "condition": {
+            "type": "cannot_attack"
+          },
+          "action": {
+            "type": "use_skill",
+            "skillId": "monster_skill_reveal"
+          }
         }
       ],
       "moveSpeedBase": 70,

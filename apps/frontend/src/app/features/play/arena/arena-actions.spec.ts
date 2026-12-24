@@ -259,3 +259,32 @@ describe('flashColor', () => {
     expect(gone.deadAtMs).toBeNull();
   });
 });
+
+describe('an invisible fighter', () => {
+  const on = [{ type: 'invisible', expiresAtTick: 20 }];
+  const state = (statusEffects: any[]) => ({ b: { hp: 90, sp: 10, statusEffects }, a: { hp: 90, sp: 10, statusEffects } });
+  const events = [
+    { tick: 4, actorId: 'b', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'shadow_step', hit: true }, actorStates: state(on) },
+    { tick: 8, actorId: 'b', action: 'status_tick', targetIds: ['b'], payload: { type: 'status', statusId: 'poison', damage: 7 }, actorStates: state(on) },
+    { tick: 20, actorId: 'b', action: 'status_expire', targetIds: ['b'], payload: { type: 'status', statusId: 'invisible' }, actorStates: state([]) },
+  ] as unknown as Ev[];
+  const frameAt = (selfId: string, tick: number, ms = 60) => { const b = { ...tiny(events), selfId }; return projectArenaBattle(b, at(b, tick) + ms); };
+  const see = (selfId: string, tick: number) => frameAt(selfId, tick).actors.map((a) => a.veil?.hidden);
+
+  it('is see-through for its own side and gone for the other', () => {
+    expect(see('a', 3)).toEqual([undefined, undefined]);
+    expect(see('a', 5)).toEqual([false, true]);
+    expect(see('b', 5)).toEqual([true, false]);
+    expect(see('', 5)).withContext('a spectator takes no side').toEqual([false, false]);
+    expect(see('a', 21)).toEqual([undefined, undefined]);
+  });
+
+  it('gives nothing away: no number, no aura, no effect on it; the puff it vanished in still shows', () => {
+    const onB = (selfId: string, tick: number) => { const f = frameAt(selfId, tick); return { numbers: f.feedback.filter((x) => x.targetId === 'b').length, cues: f.vfx.filter((c) => c.to.actorId === 'b').length, auras: f.actors[1].effects?.length ?? 0 }; };
+    expect(onB('b', 8).numbers).toBe(1);
+    expect(onB('b', 8).auras).toBe(1);
+    expect(onB('a', 4).cues).toBeGreaterThan(0);
+    expect(onB('a', 8)).toEqual({ numbers: 0, cues: 0, auras: 0 });
+    expect(onB('a', 20).cues).withContext('it comes back in smoke').toBeGreaterThan(0);
+  });
+});

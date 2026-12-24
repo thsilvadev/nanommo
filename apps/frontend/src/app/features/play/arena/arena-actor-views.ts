@@ -37,6 +37,9 @@ const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMe
 export function arenaPulse(nowMs: number, still = false): number {
   return still ? PULSE_STRENGTH / 2 : PULSE_STRENGTH * Math.pow(0.5 + 0.5 * Math.cos((nowMs / ARENA_PULSE_MS) * Math.PI * 2), 2);
 }
+/** An invisible body, for those who still see it: this see-through, after a short fade. */
+export const ARENA_VEIL_OPACITY = 0.45;
+const VEIL_FADE_MS = 300;
 const TEAM_RING: Record<ArenaTeam, string> = { a: '#ffcf5a', b: '#c070ff' };
 /** Teleport light column: rises from the feet past the top of the view in BEAM_RISE_MS. */
 export const ARENA_BEAM_HEIGHT_M = 16;
@@ -205,6 +208,9 @@ export class ArenaActorView {
     else this.swap(new CharacterModel(this.factory, entry));
   }
 
+  /** Invisible to the viewer: not drawn, and nothing hangs over its head. */
+  hidden = false;
+
   /** Head height above the ground, metres (status effects and the HUD anchor sit there); flyers included. */
   headHeight(): number { return this.hover + this.posable.height(); }
   /** The feet (flyers: up in the air). */
@@ -217,6 +223,10 @@ export class ArenaActorView {
     const yaw = frame.headingRad ?? frame.facing * Math.PI / 2;
     this.posable.drive(frame.anim, nowMs, yaw);
     const exit = frame.exit ?? 0;
+    const fading = frame.veil ? Math.min(1, Math.max(0, (nowMs - frame.veil.sinceMs) / VEIL_FADE_MS)) : 0;
+    this.hidden = !!frame.veil?.hidden;
+    this.object3d.visible = !this.hidden || fading < 1;
+    const opacity = (1 - exit) * (1 - fading * (1 - (this.hidden ? 0 : ARENA_VEIL_OPACITY)));
     this.hover = arenaHoverM(this.visual.kind === 'character' ? null : this.visual.monsterId, frame.deadAtMs, nowMs);
     const bob = this.posable instanceof PlaceholderPosable ? this.posable.object3d.position.y : 0;
     this.posable.object3d.position.y = bob + this.hover - exit * 0.6;
@@ -226,7 +236,7 @@ export class ArenaActorView {
     const ringMaterial = this.ring.material as THREE.MeshBasicMaterial;
     ringMaterial.opacity = frame.cast ? 0.55 + 0.25 * Math.sin(nowMs / 120) : 0;
     this.ring.scale.setScalar(frame.cast ? 1 + 0.08 * Math.sin(nowMs / 200) : 1);
-    (this.shadow.material as THREE.MeshBasicMaterial).opacity = 1 - exit;
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = opacity;
 
     this.updateStars(frame.statuses.includes('stun'), head, nowMs);
     this.updateZs(frame.statuses.includes('sleep'), head, nowMs);
@@ -237,8 +247,8 @@ export class ArenaActorView {
     const hit = feedback.filter((f) => f.targetId === this.visual.id && f.flash && nowMs - f.atMs < FLASH_MS).pop();
     const strength = hit ? 1 - (nowMs - hit.atMs) / FLASH_MS : 0;
     const pulsing = hit ? undefined : frame.effects?.find((e) => statusVfx(e.id)?.body === 'pulse');
-    if (pulsing) this.tint(VFX_PALETTE[statusVfx(pulsing.id)!.color][0], arenaPulse(nowMs, this.still), 1 - exit);
-    else this.tint(hit?.flash ? FLASH_COLORS[hit.flash] : '#000000', strength, 1 - exit);
+    if (pulsing) this.tint(VFX_PALETTE[statusVfx(pulsing.id)!.color][0], arenaPulse(nowMs, this.still), opacity);
+    else this.tint(hit?.flash ? FLASH_COLORS[hit.flash] : '#000000', strength, opacity);
   }
 
   dispose(): void {

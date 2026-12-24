@@ -23,6 +23,10 @@ export interface CombatEffectDefinition {
   areaCenter?: 'caster' | 'target';
   /** Who the skill's status can land on: the main target (default) or everyone the area hits, each with its own roll. */
   areaStatus?: 'target' | 'all';
+  /** `reveal`: every foe this close to the caster (grid distance) loses its `revealable` statuses. */
+  radius?: number;
+  /** The skill's cooldown only starts when the status it gives its caster ends. */
+  cooldownFromEnd?: boolean;
   durationTicks?: number; durationSeconds?: number; targetDistance?: number;
   /** Fixed poison damage per interval; absent: half the caster's MATK. */
   damagePerTick?: number;
@@ -67,10 +71,11 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   fleeing?: { resolvesAtTick: number } | null; fleeAttempted?: boolean; escaped?: boolean;
 }
 export type ActorEventPayload =
+  /** `target_lost` (targetIds: who vanished) uses it too. */
   | { type:'target'; previousTargetId?: ActorId }
-  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'; /** Skill that pulled (reason 'pull'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
+  | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'; /** Skill that pulled (reason 'pull'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
   | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
-  | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean }
+  | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean; /** status_expire: a foe ended it. */ revealed?:true; /** status_expire: the cooldown that starts now. */ cooldown?:{key:string;durationTicks:number} }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }
   | { type:'cast_interrupted'; skillId:string; cause:'stun'|'silence'|'displaced' }
   /** flee_start (resolvesAtTick), flee_cancel (cause), flee_fail / flee_success (chancePercent). */

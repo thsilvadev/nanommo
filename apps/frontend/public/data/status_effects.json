@@ -253,6 +253,42 @@
       "polarity": "debuff",
       "moveSpeedMultiplier": 0.2,
       "description": "A successful Violent Shot push reduces the target's Move Speed by 80% for 6 seconds."
+    },
+    {
+      "id": "invisible",
+      "name": "Invisible",
+      "stackable": false,
+      "statusDurationTicks": 6,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "untargetable": true,
+      "blocksActions": ["attack", "use_skill"],
+      "revealable": true,
+      "retreat": true,
+      "statusOnEnd": "ambush",
+      "description": "No foe can target someone invisible. They cannot attack or use skills, and they walk away from their foes. Area damage and Reveal end the effect.",
+      "locales": {
+        "pt-BR": {
+          "description": "Nenhum inimigo consegue mirar em quem está invisível. Não dá para atacar nem usar skills, e o personagem se afasta dos inimigos. Dano em área e Reveal acabam com o efeito."
+        }
+      }
+    },
+    {
+      "id": "ambush",
+      "name": "Ambush",
+      "stackable": false,
+      "statusDurationTicks": 10,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "nextBasicAttackCrit": true,
+      "description": "For 5 seconds, the first basic attack that lands is a sure critical.",
+      "locales": {
+        "pt-BR": {
+          "description": "Por 5 segundos, o primeiro ataque básico que acertar é crítico garantido."
+        }
+      }
     }
   ]
 }

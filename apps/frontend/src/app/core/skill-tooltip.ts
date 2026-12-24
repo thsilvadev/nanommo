@@ -54,6 +54,8 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
     case 'arcane_dynamo_passive': description=t('Restores SP after each successful basic attack or active skill.', 'Restaura SP após cada ataque básico bem-sucedido ou skill ativa.'); row(t('SP restored','SP restaurado'),r=>Number(e.spRefundPerRank)*r); break;
     case 'magic_barrier': description=t('Creates a barrier that absorbs magic damage.', 'Cria uma barreira que absorve dano mágico.'); row(t('Damage absorbed','Dano absorvido'),r=>Number(e.absorbPerRank)*r); note=t(`Lasts up to ${Number(e.durationTicks)/2} seconds.`, `Dura até ${Number(e.durationTicks)/2} segundos.`); break;
     default: description=String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
+      if (Array.isArray(e.statusDurationTicksByRank)) row(t('Duration','Duração'), r => Number(e.statusDurationTicksByRank[r-1]) / 2, ' s');
+      if (e.cooldownFromEnd) note = t('The cooldown starts when the effect ends.', 'A recarga só começa quando o efeito acaba.');
   }
   if (!skill.maxRank) {
     // Monster definitions have their own multipliers and descriptive contracts.
