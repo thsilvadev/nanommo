@@ -18,7 +18,8 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
   template: `
     <div class="columns">
       <section>
-        <h3>{{ weaponName() }}<small [title]="locale.t('Total XP: {n}').replace('{n}', '' + progress().totalXp)">{{ locale.t('Level') }} {{ progress().level }} · {{ progress().xpIntoLevel }}/{{ progress().xpToNextLevel }} XP</small></h3>
+        <h3>{{ weaponName() }}<small [title]="locale.t('Total XP: {n}').replace('{n}', '' + progress().totalXp)">{{ locale.t('Level') }} {{ progress().level }} · {{ maxed() ? locale.t('Max level') : progress().xpIntoLevel + '/' + progress().xpToNextLevel + ' XP' }}</small></h3>
+        <div class="bar"><i [style.width.%]="maxed() ? 100 : progress().xpIntoLevel / progress().xpToNextLevel * 100"></i></div>
         <p class="points" [class.some]="points() > 0">{{ pointsText() }}</p>
         <div class="tree">
           @for (skill of skills(); track skill.id) {
@@ -53,6 +54,8 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
     .columns { display: grid; grid-template-columns: minmax(0, 1fr) 176px; gap: 16px; padding: 4px 6px 2px; }
     h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
     h3 small { color: #b9a17e; font: 13px Arial, sans-serif; white-space: nowrap; }
+    .bar { height: 8px; margin: 0 0 8px; border: 1px solid #493521; background: #0b0907; }
+    .bar i { display: block; height: 100%; background: #c49a50; }
     .points { margin: 0 0 8px; color: #9c8b72; }
     .points.some { color: #f0cd7c; font-weight: 700; }
     .tree { display: grid; gap: 12px; }
@@ -91,6 +94,7 @@ export class MasteryWindowComponent {
   protected readonly weaponName = computed(() => this.locale.t(WEAPONS.find(([type]) => type === this.selectedWeapon())?.[1]));
   protected readonly skills = computed<any[]>(() => this.catalog.skills().filter((skill: any) => skill.category === this.selectedWeapon() && !skill.hidden && !skill.deprecated));
   readonly progress = computed(() => masteryProgressForXp(Number(this.progression.masteryRows()[this.selectedWeapon()]?.xp ?? 0)));
+  protected readonly maxed = computed(() => this.progress().nextLevelAtXp === null);
   readonly points = computed(() => this.progression.masteryPoints(this.selectedWeapon()));
   /** Ranks to save: the skills this tree shows, saved and drafted. */
   private readonly ranks = computed<Record<string, number>>(() => {

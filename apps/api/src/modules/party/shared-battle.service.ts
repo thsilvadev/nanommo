@@ -6,7 +6,7 @@ import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@ne
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
-import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, calculateMasteryXpAwards, calculateFleeChancePercent, statusMovePenalty, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
+import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, statusMovePenalty, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
 import { GambitService } from '../gambit/gambit.service';
 import * as Shared from '@nanommo/shared';
 import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency, EquippedItem } from '../../database/entities';
@@ -148,7 +148,7 @@ export class SharedBattleService {
       if(awards[c.id].xp){const xp=applyLevelXpResolution(Number(c.xp),c.level,awards[c.id].xp,level=>this.data.getXpToNextLevel(level));c.xp=xp.xp;c.level=xp.level;c.unspentAttributePoints+=xp.levelsGained*5;c.hpCurrent=Math.min(actor.snapshot.maxHp+xp.levelsGained*5,c.hpCurrent+xp.levelsGained*5);c.spCurrent=Math.min(actor.snapshot.maxSp+xp.levelsGained*2,c.spCurrent+xp.levelsGained*2);}
       if(!fled){
         const mastery=Shared.calculateGroupMasteryXpAwards(input,result,getMasteryXpPolicy())[c.id]??{};
-        for(const [category,xp]of Object.entries(mastery)){const repo=ctx.manager.getRepository(WeaponProficiency);let prof=await repo.findOneBy({characterId:c.id,weaponType:category});if(!prof)prof=repo.create({characterId:c.id,weaponType:category,xp:0,level:0,spentSkillPoints:0,skillRanks:{}});prof.xp=Number(prof.xp)+xp;prof.level=masteryLevelForXp(prof.xp);await repo.save(prof);}
+        for(const [category,xp]of Object.entries(mastery)){const repo=ctx.manager.getRepository(WeaponProficiency);let prof=await repo.findOneBy({characterId:c.id,weaponType:category});if(!prof)prof=repo.create({characterId:c.id,weaponType:category,xp:0,level:0,spentSkillPoints:0,skillRanks:{}});prof.xp=addMasteryXp(prof.xp,xp);prof.level=masteryLevelForXp(prof.xp);await repo.save(prof);}
       }
       const grantedDrops:any[]=[];
       for(const drop of awards[c.id].drops){

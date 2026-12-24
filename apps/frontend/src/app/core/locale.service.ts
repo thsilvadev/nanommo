@@ -8,7 +8,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Attributes": "Atributos", "Stats": "Estatísticas", "Mastery": "Maestria", "Weapons": "Armas",
     "No points to spend": "Nenhum ponto para gastar", "1 point to spend": "1 ponto para gastar", "{n} points to spend": "{n} pontos para gastar",
     "Reset": "Desfazer", "Apply": "Aplicar", "Applying…": "Aplicando…", "Could not apply the points.": "Não foi possível aplicar os pontos.",
-    "Total XP: {n}": "XP total: {n}",
+    "Total XP: {n}": "XP total: {n}", "Max level": "Nível máximo",
     "STR increases Physical ATK.": "FOR aumenta o ataque físico.", "AGI increases Attack Speed and Evasion.": "AGI aumenta a velocidade de ataque e a esquiva.",
     "DEX increases Accuracy and Cast Time Reduction.": "DES aumenta a precisão e reduz o tempo de conjuração.", "VIT increases Max HP and HP Regen.": "VIT aumenta o HP máximo e a regeneração de HP.",
     "INT increases Max SP, SP Regen and Magic ATK.": "INT aumenta o SP máximo, a regeneração de SP e o ataque mágico.", "LUK increases Critical Chance.": "SOR aumenta a chance de crítico.",

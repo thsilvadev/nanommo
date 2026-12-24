@@ -65,7 +65,7 @@ function snapshotFor(weapon, level, mastery) {
     for (const [key, value] of Object.entries(fixed.statBonus ?? {})) attributes[key.toLowerCase()] += value;
   });
   const ranks = {};
-  for (const category of new Set([weapon, off].filter(Boolean))) Object.assign(ranks, ranksFor(category, Math.min(10, s.masteryLevelForXp(mastery[category] ?? 0))));
+  for (const category of new Set([weapon, off].filter(Boolean))) Object.assign(ranks, ranksFor(category, s.masteryLevelForXp(mastery[category] ?? 0)));
   attributes.str += 6 * (ranks.brutality ?? 0);
   const derived = s.BattleEngine.calculateDerivedStats(level, attributes, equipment);
   const skillDefs = Object.fromEntries(Object.entries(ranks).map(([id, rank]) => [id, { ...s.resolveRankScaledSkill(skills[id], rank), masteryRank: rank }]));

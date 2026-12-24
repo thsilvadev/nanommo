@@ -9,7 +9,7 @@ import { BattleStore, CharacterStore } from './game.store';
 import { ProgressionStore } from './progression.store';
 
 // Mastery Level 7 starts at 5,382 XP: seven points.
-const LEVEL_7 = { weaponType: 'sword', level: 7, xp: 5_502, spentSkillPoints: 6, skillRanks: { heavy_swing: 5 } };
+const LEVEL_7 = { weaponType: 'sword', level: 7, xp: 3_957, spentSkillPoints: 6, skillRanks: { heavy_swing: 5 } };
 
 describe('ProgressionStore', () => {
   let character: ReturnType<typeof signal<any>>, resolved: ReturnType<typeof signal<any>>, open: ReturnType<typeof signal<boolean>>;

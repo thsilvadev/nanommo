@@ -25,6 +25,7 @@ import {
   resolveRewards,
   calculateMasteryXpAwards,
   masteryLevelForXp,
+  addMasteryXp,
   resolveRankScaledSkill,
   sumAttributeBonuses,
   applyAttributeBonuses,
@@ -2058,9 +2059,9 @@ export class BattleService {
       if (amount <= 0) continue;
       const row = await repo.findOne({ where: { characterId: battle.characterId, weaponType: category }, lock: { mode: 'pessimistic_write' } });
       if (!row) continue;
-      // Preserve cumulative XP. Level and available skill points are derived
+      // Cumulative XP, up to the cap. Level and available skill points are derived
       // from the single shared threshold table in the same battle transaction.
-      row.xp = Number(row.xp) + amount;
+      row.xp = addMasteryXp(row.xp, amount);
       row.level = masteryLevelForXp(Number(row.xp));
       await repo.save(row);
     }
