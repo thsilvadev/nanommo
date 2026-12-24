@@ -1026,7 +1026,47 @@
           "damageType": "physical"
         }
       ],
-      "element": "neutral"
+      "element": "neutral",
+      "description": "When it is disarmed, silenced or blinded, it returns 30% of the physical damage it takes for 15 seconds.",
+      "descriptionPt": "Quando é desarmado, silenciado ou cegado, devolve 30% do dano físico que levar por 15 segundos.",
+      "reaction": {
+        "trigger": "afflicted",
+        "statuses": [
+          "disarm",
+          "silence",
+          "blind"
+        ],
+        "applyStatus": "physical_reflection",
+        "durationTicks": 30,
+        "reflectPercent": 30
+      }
+    },
+    {
+      "id": "monster_skill_lifesteal",
+      "name": "Lifesteal",
+      "kind": "passive",
+      "target": "self",
+      "element": "neutral",
+      "description": "Each basic attack that hits heals it for 10% of the damage it does.",
+      "descriptionPt": "Cada ataque básico que acerta cura o monstro em 10% do dano que causou.",
+      "reaction": {
+        "trigger": "drain",
+        "healPercent": 10
+      }
+    },
+    {
+      "id": "monster_skill_spines",
+      "name": "Spines",
+      "kind": "passive",
+      "target": "foe",
+      "element": "neutral",
+      "description": "Whoever lands a melee basic attack on it takes 20% of its DEF as pure damage.",
+      "descriptionPt": "Quem acerta o monstro com um ataque básico corpo a corpo leva 20% da DEF dele como dano puro.",
+      "reaction": {
+        "trigger": "damaged",
+        "basicStyle": "melee",
+        "returnDefPercent": 20
+      }
     },
     {
       "id": "monster_skill_magic_reflection",
@@ -1366,55 +1406,256 @@
       "id": "essence_lifesteal",
       "name": "Lifesteal",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "description": "Each basic attack that hits heals you for 5% of the damage it does at level 1, 10% at level 2 and 15% at level 3.",
+      "descriptionPt": "Cada ataque básico que acerta cura você em 5% do dano que causou no nível 1, 10% no nível 2 e 15% no nível 3.",
+      "reaction": {
+        "trigger": "drain"
+      },
+      "byRank": [
+        {
+          "healPercent": 5
+        },
+        {
+          "healPercent": 10
+        },
+        {
+          "healPercent": 15
+        }
+      ]
     },
     {
       "id": "essence_channel",
       "name": "Channel",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "description": "Whenever an enemy aims a skill at you, you gain MATK for 20 seconds, up to 5 times: +10 each at level 1, +15 at level 2 and +20 at level 3.",
+      "descriptionPt": "Sempre que um inimigo mira uma skill em você, seu MATK sobe por 20 segundos, acumulando até 5 vezes: +10 cada no nível 1, +15 no nível 2 e +20 no nível 3.",
+      "reaction": {
+        "trigger": "skill_aimed",
+        "applyStatus": "magic_prowess",
+        "durationTicks": 40
+      },
+      "byRank": [
+        {
+          "matkBonus": 10
+        },
+        {
+          "matkBonus": 15
+        },
+        {
+          "matkBonus": 20
+        }
+      ]
     },
     {
       "id": "essence_flaming_pound",
       "name": "Flaming Pound",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "foe",
+      "element": "fire",
+      "description": "Each basic attack that hits has a chance to cause Burn and Heavy Slow for 25 seconds: 10% at level 1, 20% at level 2 and 30% at level 3. The Burn uses your ATK or your MATK, whichever is higher.",
+      "descriptionPt": "Cada ataque básico que acerta tem chance de causar Burn e Heavy Slow por 25 segundos: 10% no nível 1, 20% no nível 2 e 30% no nível 3. O Burn usa o maior entre o seu ATK e o seu MATK.",
+      "reaction": {
+        "trigger": "basic_hit",
+        "applyStatus": "burn",
+        "alsoApplyStatus": "heavy_slow",
+        "durationTicks": 50,
+        "burnPower": "highest"
+      },
+      "byRank": [
+        {
+          "chance": 0.1
+        },
+        {
+          "chance": 0.2
+        },
+        {
+          "chance": 0.3
+        }
+      ]
     },
     {
       "id": "essence_opening_spear",
       "name": "Opening Spear",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "description": "Your first basic attack that hits each enemy is much stronger. Level 1 does 2× the damage with a 50% chance of 1 Bleed, level 2 does 3× and always causes 3 Bleeds, and level 3 does 4× and always causes 5. Each Bleed takes 10 HP every 5 seconds for 30 seconds.",
+      "descriptionPt": "Seu primeiro ataque básico que acerta cada inimigo é bem mais forte. O nível 1 causa 2× o dano, com 50% de chance de 1 Bleed; o nível 2 causa 3× e sempre deixa 3 Bleeds; e o nível 3 causa 4× e sempre deixa 5. Cada Bleed tira 10 de HP a cada 5 segundos, por 30 segundos.",
+      "reaction": {
+        "trigger": "opening",
+        "applyStatus": "bleed",
+        "damagePerTick": 10,
+        "damageIntervalTicks": 10,
+        "durationTicks": 60
+      },
+      "byRank": [
+        {
+          "damageMultiplier": 2,
+          "chance": 0.5,
+          "stacks": 1
+        },
+        {
+          "damageMultiplier": 3,
+          "stacks": 3
+        },
+        {
+          "damageMultiplier": 4,
+          "stacks": 5
+        }
+      ]
     },
     {
       "id": "essence_greater_poison",
       "name": "Greater Poison",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "description": "When a physical blow hits you from the next space, you have a chance to poison the attacker: 5% at level 1, 10% at level 2 and 15% at level 3. The poison does 95 magic damage every 5 seconds for 30 seconds.",
+      "descriptionPt": "Quando você leva um golpe físico de perto, tem chance de envenenar quem atacou: 5% no nível 1, 10% no nível 2 e 15% no nível 3. O veneno causa 95 de dano mágico a cada 5 segundos, por 30 segundos.",
+      "reaction": {
+        "trigger": "damaged",
+        "maxDistance": 1,
+        "damageType": "physical",
+        "applyStatus": "poison",
+        "damagePerTick": 95,
+        "durationTicks": 60,
+        "damageIntervalTicks": 10
+      },
+      "byRank": [
+        {
+          "chance": 0.05
+        },
+        {
+          "chance": 0.1
+        },
+        {
+          "chance": 0.15
+        }
+      ]
     },
     {
       "id": "essence_physical_reflection",
       "name": "Physical Reflection",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "description": "When you are disarmed, silenced or blinded, you return part of the physical damage you take for 15 seconds: 30% at level 1, 40% at level 2 and 50% at level 3.",
+      "descriptionPt": "Quando você é desarmado, silenciado ou cegado, devolve parte do dano físico que levar por 15 segundos: 30% no nível 1, 40% no nível 2 e 50% no nível 3.",
+      "reaction": {
+        "trigger": "afflicted",
+        "statuses": [
+          "disarm",
+          "silence",
+          "blind"
+        ],
+        "applyStatus": "physical_reflection",
+        "durationTicks": 30
+      },
+      "byRank": [
+        {
+          "reflectPercent": 30
+        },
+        {
+          "reflectPercent": 40
+        },
+        {
+          "reflectPercent": 50
+        }
+      ]
     },
     {
       "id": "essence_spines",
       "name": "Spines",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "description": "Whoever lands a melee basic attack on you takes part of your DEF as pure damage: 20% at level 1, 30% at level 2 and 40% at level 3.",
+      "descriptionPt": "Quem acerta você com um ataque básico corpo a corpo leva parte da sua DEF como dano puro: 20% no nível 1, 30% no nível 2 e 40% no nível 3.",
+      "reaction": {
+        "trigger": "damaged",
+        "basicStyle": "melee"
+      },
+      "byRank": [
+        {
+          "returnDefPercent": 20
+        },
+        {
+          "returnDefPercent": 30
+        },
+        {
+          "returnDefPercent": 40
+        }
+      ]
     },
     {
       "id": "essence_rage",
       "name": "Rage",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "description": "When you are disarmed, you break free at once and go into Rage, with +20 ATK and twice the attack speed, at most once a minute. The Rage lasts 5 seconds at level 1, 10 at level 2 and 15 at level 3.",
+      "descriptionPt": "Quando você é desarmado, se livra na hora e entra em Rage, com +20 de ATK e o dobro da velocidade de ataque, no máximo uma vez por minuto. A Rage dura 5 segundos no nível 1, 10 no nível 2 e 15 no nível 3.",
+      "reaction": {
+        "trigger": "afflicted",
+        "statuses": [
+          "disarm"
+        ],
+        "cure": true,
+        "cooldownTicks": 120,
+        "applyStatus": "rage",
+        "atkBonus": 20,
+        "attackSpeedMultiplier": 2
+      },
+      "byRank": [
+        {
+          "durationTicks": 10
+        },
+        {
+          "durationTicks": 20
+        },
+        {
+          "durationTicks": 30
+        }
+      ]
     },
     {
       "id": "essence_silk_snare",
       "name": "Silk Snare",
       "kind": "passive",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "description": "When you are hit from 2 or more spaces away, you have a chance to pull the attacker to your side, at most once every 10 seconds: 20% at level 1, 30% at level 2 and 40% at level 3.",
+      "descriptionPt": "Quando você é acertado de 2 espaços ou mais, tem chance de puxar quem atacou para o seu lado, no máximo uma vez a cada 10 segundos: 20% no nível 1, 30% no nível 2 e 40% no nível 3.",
+      "reaction": {
+        "trigger": "damaged",
+        "cooldownTicks": 20,
+        "minDistance": 2,
+        "pull": true
+      },
+      "byRank": [
+        {
+          "chance": 0.2
+        },
+        {
+          "chance": 0.3
+        },
+        {
+          "chance": 0.4
+        }
+      ]
     }
   ],
   "legacySkills": [

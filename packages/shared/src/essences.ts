@@ -1,4 +1,7 @@
 /** Monster essences (items.json `essences`): one per monster found in the world, each made for one kind of equipment. */
+import type { MonsterReaction } from './types/group-battle';
+import { effectiveItemDefinition, essenceIds } from './item-instance';
+
 export const ESSENCE_SLOTS = ['weapon', 'shield', 'rune', 'head', 'body', 'shoes'] as const;
 export const ESSENCE_STATS = ['atk', 'def', 'evasion', 'attackSpeed', 'moveSpeed'] as const;
 export const ESSENCE_DAMAGE_KINDS = ['melee', 'ranged', 'magic', 'fire'] as const;
@@ -20,6 +23,70 @@ export interface EssenceDefinition {
   skill?: { id: string; level: number };
 }
 
+/** A passive skill of the worn essences, resolved to its level: plain data, the engine never looks up an essence. */
+export type EssenceReaction = MonsterReaction & { skillId: string };
+
+/** What the worn essences give. Two equal essences count once. */
+export interface EssenceLoadout {
+  /** Already added to the character's stats and Move Speed when a snapshot is built. */
+  stats: Partial<Record<EssenceStat, number>>;
+  damageTaken: Partial<Record<EssenceDamageKind, number>>;
+  flags: EssenceFlag[];
+  reactions: EssenceReaction[];
+  /** Every skill they grant, passives included. `sourceItemId`: the piece it is in. */
+  skills: Array<{ id: string; level: number; sourceItemId: string }>;
+}
+
+/** Where the definitions come from: an item by id, and a skill of `essenceSkills` by id. */
+export interface EssenceDefinitions { item: (id: string) => any; skill: (id: string) => any }
+
+/** A skill of `essenceSkills` at a level: `reaction` is what every level shares, `byRank` what each one sets. */
+export function essenceReaction(skill: any, level: number): EssenceReaction | null {
+  return skill?.kind === 'passive' && skill.reaction ? { ...skill.reaction, ...skill.byRank?.[level - 1], skillId: skill.id } : null;
+}
+
+export function resolveEssences(equipped: ReadonlyArray<{ item: any; instanceData: any }>, defs: EssenceDefinitions): EssenceLoadout {
+  const out: EssenceLoadout = { stats: {}, damageTaken: {}, flags: [], reactions: [], skills: [] };
+  const pieceOf = new Map<string, string>();
+  for (const { item, instanceData } of equipped) for (const id of essenceIds(instanceData)) if (!pieceOf.has(id)) pieceOf.set(id, String(item?.id ?? ''));
+  // By id, whatever order the pieces came in: the same gear always gives the same battle.
+  for (const id of [...pieceOf.keys()].sort()) {
+    const essence: EssenceDefinition | undefined = defs.item(id)?.essence;
+    if (!essence) continue;
+    for (const [stat, value] of Object.entries(essence.stats ?? {}) as Array<[EssenceStat, number]>) out.stats[stat] = (out.stats[stat] ?? 0) + value;
+    for (const [kind, value] of Object.entries(essence.damageTaken ?? {}) as Array<[EssenceDamageKind, number]>) out.damageTaken[kind] = (out.damageTaken[kind] ?? 1) * value;
+    for (const flag of essence.flags ?? []) if (!out.flags.includes(flag)) out.flags.push(flag);
+    if (!essence.skill) continue;
+    out.skills.push({ ...essence.skill, sourceItemId: pieceOf.get(id)! });
+    const reaction = essenceReaction(defs.skill(essence.skill.id), essence.skill.level);
+    if (reaction) out.reactions.push(reaction);
+  }
+  return out;
+}
+
+/** The snapshot's field; none without an essence, so nothing else changes. */
+export const essenceSnapshot = (essence: EssenceLoadout | undefined): { essence?: EssenceLoadout } =>
+  essence && Object.values(essence).some((part) => Object.keys(part).length > 0) ? { essence } : {};
+
+/** Adds the stats to the equipment totals that `calculateDerivedStats` reads. Move Speed is apart (`movementEquipment`). */
+export function addEssenceStats(equipment: { weaponFixedAtk?: number; def?: number; evasionModifier?: number; attackSpeedModifier?: number }, stats: EssenceLoadout['stats']): void {
+  equipment.weaponFixedAtk = Number(equipment.weaponFixedAtk ?? 0) + (stats.atk ?? 0);
+  equipment.def = Number(equipment.def ?? 0) + (stats.def ?? 0);
+  equipment.evasionModifier = Number(equipment.evasionModifier ?? 0) + (stats.evasion ?? 0);
+  equipment.attackSpeedModifier = Number(equipment.attackSpeedModifier ?? 0) + (stats.attackSpeed ?? 0);
+}
+
+/** The share of a slow that reaches its wearer. */
+export const slowShare = (essence: Pick<EssenceLoadout, 'flags'> | null | undefined): number => essence?.flags.includes('halfSlow') ? 0.5 : 1;
+
+/** The worn pieces as `calculateWorldMoveSpeed` reads them, with one more row for what the essences do to the movement. */
+export function movementEquipment(rows: readonly any[], defs: EssenceDefinitions): any[] {
+  const pieces = rows.map((row) => ({ ...row, definition: effectiveItemDefinition(defs.item(row.itemId), row.instanceData) }));
+  const essence = resolveEssences(pieces.map((row) => ({ item: row.definition, instanceData: row.instanceData })), defs);
+  const moveSpd = essence.stats.moveSpeed ?? 0, share = slowShare(essence);
+  return moveSpd || share < 1 ? [...pieces, { slot: 'essence', definition: { fixedStats: { moveSpd }, slowShare: share } }] : pieces;
+}
+
 /** Ids of the essences of an items.json; an older frozen catalogue has none. */
 export const essenceItemIds = (items: { essences?: any[] } | null | undefined): Set<string> => new Set((items?.essences ?? []).map((item: any) => String(item?.id)));
 
@@ -34,6 +101,7 @@ export function validateEssences(items: any, monsters: any[], skillTrees: any): 
   for (const skill of Object.values(skillTrees.trees ?? {}).flat() as any[]) maxLevel.set(skill.id, Number(skill.maxRank));
   for (const skill of skillTrees.essenceSkills) {
     if (!skill?.id || !skill.name || maxLevel.has(skill.id) || !['active', 'passive'].includes(skill.kind) || !Number.isInteger(skill.maxRank) || skill.maxRank < 1) errors.push(`invalid or duplicate essence skill ${skill?.id}`);
+    else if (skill.kind === 'passive' && (!skill.reaction?.trigger || !Array.isArray(skill.byRank) || skill.byRank.length !== skill.maxRank)) errors.push(`essence skill ${skill.id} needs a reaction and ${skill.maxRank} levels of numbers`);
     else maxLevel.set(skill.id, skill.maxRank);
   }
   const monsterIds = new Set((monsters ?? []).map((monster) => monster?.id));

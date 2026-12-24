@@ -180,16 +180,20 @@ describe('arenaPositions', () => {
   });
 
   it('Slow and Heavy Slow do not add up: the walk is paced by the stronger one', () => {
-    const walk = (statusEffects: Array<Record<string, unknown>>) => {
+    const walk = (statusEffects: Array<Record<string, unknown>>, slowShare?: number) => {
       const state = { hp: 100, sp: 10, statusEffects };
       const b = tiny([
         { tick: 10, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 5, column: 1 }, reason: 'approach' }, actorStates: { a: state } },
         { tick: 36, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 1 }, to: { row: 5, column: 2 }, reason: 'approach' }, actorStates: { a: state } },
       ]);
+      if (slowShare) b.actors.find((actor) => actor.id === 'a')!.slowShare = slowShare;
       return pose(b, 'a', at(b, 30)).column;
     };
     const heavy = { type: 'heavy_slow', moveSpeedPenalty: 70 };
     expect(walk([{ type: 'slow', moveSpeedPenalty: 50 }, heavy])).toBe(walk([heavy]));
+    // An essence that halves slows: the walk is paced as if by half of it.
+    expect(walk([heavy], 0.5)).toBe(walk([{ type: 'slow', moveSpeedPenalty: 35 }]));
+    expect(walk([heavy], 0.5)).not.toBe(walk([heavy]));
   });
 
   it('an actor killed on its way keeps walking until the blow lands', () => {

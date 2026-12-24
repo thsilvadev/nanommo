@@ -354,9 +354,21 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
   monster_skill_flaming_pound: { color: 'fire', proc: [{ kind: 'flash', size: 1.6, ms: 200 }, { kind: 'burst', tile: 'ember', n: 10, size: 0.18, spread: 1.2, rise: 0.6 }, { kind: 'burst', tile: 'flame', n: 5, size: 0.5, spread: 0.5, rise: 0.6 }, { kind: 'burst', tile: 'rock', color: 'earth', n: 6, size: 0.34, spread: 0.6, rise: -0.3, ms: 450, at: 'feet' }] },
   monster_skill_prowess: { color: 'steel', proc: [{ kind: 'ring', from: 1.6, to: 0.4, ms: 350 }, { kind: 'flash', size: 1.2, ms: 220 }] },
   monster_skill_channel: { color: 'holy', proc: [{ kind: 'ring', from: 1.6, to: 0.4, ms: 350 }, { kind: 'flash', size: 1.2, ms: 220 }] },
+  // Lifesteal: drops of blood fly from the wound back to whoever struck, and close on it.
+  monster_skill_lifesteal: {
+    color: 'blood', travel: { tile: 'drop', size: 0.45, path: 'arc', n: 3, ms: 420 },
+    self: [{ kind: 'gather', tile: 'drop', size: 0.24, at: 'body', ms: 360, delay: 330 }, { kind: 'flash', size: 1.3, ms: 220, delay: 420, color: 'hp' }],
+  },
+  // Spines: quills burst out of the one that was struck, into the one that struck it.
+  monster_skill_spines: { color: 'earth', proc: [{ kind: 'burst', tile: 'stinger', n: 10, size: 0.6, spread: 1.5, ms: 480 }, { kind: 'burst', tile: 'drop', color: 'blood', n: 5, size: 0.24, spread: 0.8, ms: 400 }, { kind: 'flash', size: 1.3, ms: 160 }] },
   monster_skill_physical_reflection: { color: 'steel', proc: [{ kind: 'flash', size: 1.8, ms: 220 }, { kind: 'burst', tile: 'plate', n: 5, size: 0.4, spread: 0.9 }] },
   monster_skill_magic_reflection: { color: 'shadow', impact: [{ kind: 'shell', grow: true, ms: 450 }, { kind: 'burst', tile: 'spark', n: 8, size: 0.26, spread: 0.9 }] },
 };
+
+// A passive essence looks like the monster's own skill.
+for (const id of ['lifesteal', 'channel', 'flaming_pound', 'opening_spear', 'greater_poison', 'physical_reflection', 'spines', 'silk_snare']) SKILL_VFX[`essence_${id}`] = SKILL_VFX[`monster_skill_${id}`];
+// Nobody casts this one: the Rage it leaves is its moment.
+SKILL_VFX['essence_rage'] = { color: 'rage', proc: SKILL_VFX['monster_skill_rage'].impact };
 
 // ---- battle items --------------------------------------------------------------
 

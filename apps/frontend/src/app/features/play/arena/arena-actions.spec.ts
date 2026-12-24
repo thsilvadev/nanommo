@@ -229,6 +229,11 @@ describe('projectArenaBattle', () => {
     expect(actor(b, 'b', at(b, 6)).effects).toEqual([{ id: 'freeze', stacks: 1, sinceMs: at(b, 3), expiresAtMs: null }]);
   });
 
+  it('Lifesteal: the green number is over whoever struck, not over the foe it came from', () => {
+    const b = tiny([{ tick: 4, actorId: 'a', action: 'lifesteal', targetIds: ['b'], payload: { type: 'action', skillId: 'essence_lifesteal', healAmount: 7 } }]);
+    expect(projectArenaBattle(b, at(b, 4) + 10).feedback.map((f) => [f.targetId, f.text, f.style])).toEqual([['a', '+7', 'heal']]);
+  });
+
   it('an item that restores both shows the HP, then the SP', () => {
     const b = tiny([{ tick: 4, actorId: 'a', action: 'use_item', targetIds: ['a'], payload: { type: 'action', itemId: 'x', healAmount: 40, spGain: 12 } }]);
     expect(projectArenaBattle(b, at(b, 4) + 10).feedback.map((f) => f.text)).toEqual(['+40']);

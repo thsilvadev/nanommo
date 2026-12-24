@@ -7,7 +7,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { Character, User, BattleQueueEntry, InventoryItem, GambitPage, MapKillCounter, EquippedItem } from '../../database/entities';
-import { Mulberry32, rngForIndex, mulberry32Seed, TOWN_MAP_ID, findCardinalRoute, calculateTravelDurationSeconds, isInstantTownExitEdge, statusMovePenalty } from '@nanommo/shared';
+import { Mulberry32, rngForIndex, mulberry32Seed, TOWN_MAP_ID, findCardinalRoute, calculateTravelDurationSeconds, isInstantTownExitEdge, slowShare, statusMovePenalty } from '@nanommo/shared';
 import { BattleService, calculateEncounterSearchDelayMs } from '../battle/battle.service';
 import { DataService } from '../data/data.service';
 import { assertPartyJoin, nextPartyLeader, advanceTeleport, townGuardHungry } from './party-policy';
@@ -19,14 +19,14 @@ export interface PartyMemberRow { partyId: string; characterId: string; orderInd
 export interface PartyContext { manager: EntityManager; characters: Character[]; party: PartyRow|null; members: PartyMemberRow[]; now: number }
 class MembershipChanged extends Error {}
 
-interface RoutePace { moveSpeed:number; mapLength:number; statuses:any[]; definitions:Record<string,any> }
+interface RoutePace { moveSpeed:number; mapLength:number; statuses:any[]; definitions:Record<string,any>; /** The part of a slow that reaches the leader. */ share:number }
 
 /** Walks the pace from `from`: the duration of the whole segment at each moment, piece by piece between slow expiries. */
-function pacePieces({moveSpeed,mapLength,statuses,definitions}:RoutePace,from:number){
+function pacePieces({moveSpeed,mapLength,statuses,definitions,share}:RoutePace,from:number){
   const timed=statuses.map(status=>({status,until:Date.parse(String(status?.expiresAt))})).filter(x=>x.until>from);
   return {
     expiries:timed.map(x=>x.until).sort((a,b)=>a-b),
-    durationAt:(at:number)=>calculateTravelDurationSeconds(moveSpeed-statusMovePenalty(timed.filter(x=>x.until>at).map(x=>x.status),definitions),mapLength)*1000,
+    durationAt:(at:number)=>calculateTravelDurationSeconds(moveSpeed-statusMovePenalty(timed.filter(x=>x.until>at).map(x=>x.status),definitions,share),mapLength)*1000,
   };
 }
 
@@ -123,7 +123,7 @@ export class PartyService {
     const leader=ctx.characters.find(c=>c.id===ctx.party!.leaderCharacterId)!;
     const snapshot=await this.battle.buildCharacterSnapshot(leader,leader.hpCurrent,leader.spCurrent,ctx.now);
     return {moveSpeed:Number(snapshot.moveSpeed??0),mapLength:Number(this.data.getMapById(a.routeMapIds[a.segmentIndex]).mapLength??25),
-      statuses:leader.statusEffects??[],definitions:Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]))};
+      share:slowShare(snapshot.essence),statuses:leader.statusEffects??[],definitions:Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]))};
   }
   /** A fight stops the trip: keep the share of the segment still ahead, under the slows it was being walked with. */
   private async pauseRoute(ctx:PartyContext,a:any,at:number){

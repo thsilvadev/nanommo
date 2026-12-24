@@ -2,7 +2,7 @@
  * Solo queue entries and shared (party) battles → one ArenaBattle, so the
  * projection and the renderer never know which source a battle came from.
  */
-import { raiderName } from '@nanommo/shared';
+import { raiderName, slowShare } from '@nanommo/shared';
 import type { CharacterAppearance, Sex, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
 import type { AttackStyle } from '../../../shared/character-animation/animation-state';
 import type { BattleQueueEntry } from '../../../core/game.models';
@@ -95,6 +95,7 @@ function common(actor: any): Omit<ArenaActorDef, 'look' | 'monsterId' | 'attackS
     maxHp: Number(snapshot.maxHp ?? snapshot.hp ?? 0), maxSp: Number(snapshot.maxSp ?? snapshot.sp ?? 0),
     hp: Number(snapshot.hp ?? 0), sp: Number(snapshot.sp ?? 0),
     moveSpeed: Number.isFinite(Number(snapshot.moveSpeed)) ? Number(snapshot.moveSpeed) : null,
+    ...(slowShare(snapshot.essence) < 1 ? { slowShare: slowShare(snapshot.essence) } : {}),
     ...(snapshot.skillDefs ? { passives: Object.keys(snapshot.skillDefs) } : {}),
   };
 }

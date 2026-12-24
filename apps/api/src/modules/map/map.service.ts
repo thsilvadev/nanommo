@@ -10,7 +10,8 @@ import { DataService } from '../data/data.service';
 import { BattleService } from '../battle/battle.service';
 import { MapPresenceService } from '../presence/map-presence.service';
 import { TownRosterService } from '../presence/town-roster.service';
-import { TOWN_MAP_ID, findCardinalRoute, findSavedTownWaypointIndex, isInstantTownExitEdge, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, deterministicIntInclusive, calculateGatheringDurationSeconds, gatheringLevelForXp, rollRaidMonsterId, Mulberry32 } from '@nanommo/shared';
+import { TOWN_MAP_ID, movementEquipment, findCardinalRoute, findSavedTownWaypointIndex, isInstantTownExitEdge, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, deterministicIntInclusive, calculateGatheringDurationSeconds, gatheringLevelForXp, rollRaidMonsterId, Mulberry32 } from '@nanommo/shared';
+import { essenceDefinitions } from '../equipment/worn-essences';
 import { rollPreCombatDodge } from '../battle/raid';
 import { EquipmentService } from '../equipment/equipment.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -547,7 +548,7 @@ export class MapService {
             let avoid = !foes.some((foe: any) => foe?.isAggressive);
             if (!avoid) {
               const equipmentRows = await this.equipmentService.getEquipment(characterId);
-              const gear = equipmentRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+              const gear = movementEquipment(equipmentRows, essenceDefinitions(this.dataService));
               // calculateWorldMoveSpeed already includes active status penalties; do not subtract them again.
               const worldSpeed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
               const dodge = rollPreCombatDodge(foes, worldSpeed, Number(character.luk ?? 5), `${character.id}:${character.currentMapId}:${cycle.cycleIndex - 1}:pre-combat-flee`);
@@ -655,7 +656,7 @@ export class MapService {
         const followingNode = this.dataService.getMapById(String(routeIds[segmentIndex + 2] ?? ''));
         if (followingNode && !isInstantTownExitEdge(destination, followingNode)) {
           const equipmentRows = await this.equipmentService.getEquipment(characterId);
-          const gear = equipmentRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+          const gear = movementEquipment(equipmentRows, essenceDefinitions(this.dataService));
           const nextSpeed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
           intent.lastDurationSeconds = nextSpeed > 0
             ? calculateTravelDurationSeconds(nextSpeed, Number(destination.mapLength ?? (destination.type === 'town' ? 0 : 25))) : null;
@@ -671,7 +672,7 @@ export class MapService {
       }
 
       const equipmentRows = await this.equipmentService.getEquipment(characterId);
-      const gear = equipmentRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+      const gear = movementEquipment(equipmentRows, essenceDefinitions(this.dataService));
       const speed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
       const durationSeconds = calculateTravelDurationSeconds(speed, Number(source.mapLength ?? (source.type === 'town' ? 0 : 25)));
       const lastAtRaw = Date.parse(String(intent.lastAccruedAt ?? now));
@@ -692,7 +693,7 @@ export class MapService {
         const followingNode = this.dataService.getMapById(String(routeIds[segmentIndex + 2] ?? ''));
         if (followingNode && !isInstantTownExitEdge(destination, followingNode)) {
           const followingEquipment = await this.equipmentService.getEquipment(characterId);
-          const followingGear = followingEquipment.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+          const followingGear = movementEquipment(followingEquipment, essenceDefinitions(this.dataService));
           const followingSpeed = calculateWorldMoveSpeed(character, followingGear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
           intent.lastDurationSeconds = followingSpeed > 0
             ? calculateTravelDurationSeconds(followingSpeed, Number(destination.mapLength ?? (destination.type === 'town' ? 0 : 25))) : null;

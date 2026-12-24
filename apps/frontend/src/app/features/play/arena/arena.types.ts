@@ -29,6 +29,8 @@ export interface ArenaActorDef {
   look: ArenaCharacterLook | null;
   attackStyle: AttackStyle;
   moveSpeed: number | null;
+  /** The part of a slow that reaches it (an essence halves them). Absent: all of it. */
+  slowShare?: number;
   /** Skills in the actor's snapshot (absent when the API does not send them: party battles). */
   passives?: string[];
 }

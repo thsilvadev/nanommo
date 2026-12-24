@@ -16,7 +16,8 @@ import { EntityManager, Repository } from 'typeorm';
 import { Character, WeaponProficiency, GambitPage, EquippedItem, InventoryItem, BattleQueueEntry } from '@/database/entities';
 import { CharacterDto, Attribute, WeaponType, BattleEngine, effectiveWeaponAttack, sumAttributeBonuses, applyAttributeBonuses, masteryPassiveAttributeBonuses, type AttributeBonuses, effectiveFoodStatValue } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
-import { effectiveItemDefinition, rolledStatValue, calculateWorldMoveSpeed } from '@nanommo/shared';
+import { addEssenceStats, effectiveItemDefinition, movementEquipment, rolledStatValue, calculateWorldMoveSpeed } from '@nanommo/shared';
+import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { heightBandFromCm, heightAttributeAdjustment, validateAppearanceInput, type AppearanceInput, type HeightBand } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { TournamentGambitPage } from '../../database/entities/tournament-gambit-page.entity';
@@ -130,6 +131,7 @@ export class CharacterService {
       equipment.attackSpeedModifier += rolledStatValue(row.instanceData, 'atkSpeed');
       equipment.castTimeReductionModifier += rolledStatValue(row.instanceData, 'castTimeReduction');
     }
+    addEssenceStats(equipment, wornEssences(this.dataService, equipped).stats);
     equipment.mdefPercent = Math.min(100, Math.max(0, equipment.mdefPercent));
     return equipment;
   }
@@ -773,7 +775,7 @@ export class CharacterService {
       blacksmithLevel: Math.max(1, Number(character.blacksmithLevel ?? 1)),
       blacksmithXp: Math.max(0, Number(character.blacksmithXp ?? 0)),
       craftingSession: character.craftingSession ?? null,
-      moveSpeed: calculateWorldMoveSpeed(character, equipped.map(row => ({ definition: effectiveItemDefinition(this.dataService.getItemById(row.itemId), row.instanceData) })), character.activeTempBuffs ?? [], character.statusEffects ?? []),
+      moveSpeed: calculateWorldMoveSpeed(character, movementEquipment(equipped, essenceDefinitions(this.dataService)), character.activeTempBuffs ?? [], character.statusEffects ?? []),
       gatheringCycle: character.gatheringCycle ?? { progress: 0, cycleIndex: 0, varianceSeconds: null, lastUpdatedAt: null },
       encounterCycle: character.encounterCycle ?? { cycleIndex: 0, nextAt: null },
       fleeAttemptIndex: Math.max(0, Number(character.fleeAttemptIndex ?? 0)),

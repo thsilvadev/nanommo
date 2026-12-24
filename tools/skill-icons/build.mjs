@@ -21,7 +21,7 @@ const PASSIVE = new Set();
   if (!node || typeof node !== 'object') return;
   if (node.kind === 'passive' && typeof node.id === 'string') PASSIVE.add(node.id);
   Object.values(node).forEach(walk);
-})([catalog.trees, catalog.monsterSkills]);
+})([catalog.trees, catalog.monsterSkills, catalog.essenceSkills]);
 const outArg = process.argv.indexOf('--out');
 const OUT = outArg > 0 ? path.resolve(process.argv[outArg + 1]) : path.resolve(here, '../../apps/frontend/assets/ui/skill-icons');
 
@@ -491,7 +491,25 @@ const ICONS = {
     + `<g transform="translate(0 -4)">${flame(['#ffe680', '#ff6a00', '#c41a00'], ['#fff6c0', '#ffb030'])}</g>`
     + `<g transform="translate(0 18) scale(.78) translate(18 6)">${fist(['#ffcf9a', '#b05a2a'])}</g>`
     + rim,
+  /** Lifesteal: two fangs closing on a heart, blood red on wine. */
+  monster_skill_lifesteal: () => bg('#ff8a9a', '#a00a2a', '#24000a', 0.5, 0.6)
+    + glow('#ffd0d0', 64, 74, 46, 0.7)
+    + `<g transform="translate(0 14) scale(.86) translate(10 14)">${heart(lg(['#ff9aa8', '#e0142e', '#6a0014']))}</g>`
+    + `<path d="M12 8H58C58 34 50 56 38 74C26 56 16 34 12 8Z M70 8H116C112 34 102 56 90 74C78 56 70 34 70 8Z" fill="${lg(['#ffffff', '#f6ead2', '#c8a878'], 0, 0, 0, 1)}" ${O}/>`
+    + `<path d="M24 16Q28 38 36 54M82 16Q84 38 90 54" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".9"/>`
+    + `<path d="M38 78C44 88 48 92 48 98A10 10 0 0 1 28 98C28 92 32 88 38 78Z" fill="#ff2a3e" ${O_THIN}/>`
+    + rim,
+  /** Spines: a fan of pale quills around a dark hide, on moss and sand. */
+  monster_skill_spines: () => bg('#f2e2a0', '#8a7a2a', '#1e1a06', 0.5, 0.75)
+    + [-72, -48, -24, 0, 24, 48, 72].map((a) => `<path transform="rotate(${a} 64 104)" d="M64 ${Math.abs(a) > 60 ? 26 : 8}L71 92H57Z" fill="${lg(['#ffffff', '#f0d8a8', '#8a5a2a'], 0, 0, 0, 1)}" ${O_THIN}/>`).join('')
+    + `<path d="M18 122C20 90 40 78 64 78C88 78 108 90 110 122Z" fill="${lg(['#a8743a', '#5a3414', '#2a1606'])}" ${O}/>`
+    + `<path d="M34 104Q46 90 62 89" stroke="#e8c080" stroke-width="5" fill="none" stroke-linecap="round"/>`
+    + spark(64, 12, 9) + spark(106, 38, 7)
+    + rim,
 };
+// The skill an essence grants wears the monster's icon.
+const TWIN = { enraged_strike: 'massive_damage', ground_slam: 'stun', regenerate: 'self_heal' };
+for (const { id } of catalog.essenceSkills) { const name = id.replace('essence_', ''); ICONS[id] = ICONS[`monster_skill_${TWIN[name] ?? name}`]; }
 
 function render(id, build) {
   defs = []; uid = 0;

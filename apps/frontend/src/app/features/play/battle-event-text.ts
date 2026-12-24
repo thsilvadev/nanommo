@@ -27,6 +27,11 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'status_damage': return `${target} takes ${Number(e.damage ?? 0)} ${status} damage.`;
     case 'attack': return e.hit === false || Number(e.damage ?? 0) === 0 ? `${actor} misses ${target}!` : `${actor} hits ${target} for ${e.damage} damage${e.crit ? ' — CRITICAL!' : '.'}`;
     case 'use_skill': return `${actor} uses ${skill} on ${target}${Number(e.damage) > 0 ? ` for ${e.damage} damage` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}.`;
+    // A monster of its own kind or a worn essence: life drawn from the blow, DEF or damage given back.
+    case 'lifesteal': return pt ? `${actor} recuperou ${e.healAmount} de HP com ${skill}.` : `${actor} gets ${e.healAmount} HP back with ${skill}.`;
+    case 'reflect':
+      if (e.skillId) return pt ? `${skill} de ${actor} devolveu ${Number(e.damage ?? 0)} de dano a ${target}.` : `${actor}'s ${skill} returns ${Number(e.damage ?? 0)} damage to ${target}.`;
+      return pt ? `${actor} devolveu ${Number(e.damage ?? 0)} de dano a ${target}.` : `${actor} returns ${Number(e.damage ?? 0)} damage to ${target}.`;
     case 'splash':
       // From what the skill left on the ground: nobody else was hit first.
       if (e.groundId !== undefined) return pt ? `${skill} de ${actor} atingiu ${target} e causou ${Number(e.damage ?? 0)} de dano.` : `${actor}'s ${skill} hits ${target} for ${Number(e.damage ?? 0)} damage.`;
@@ -87,7 +92,7 @@ export function battleEventTone(event: any): string {
   const foe = e.actor === 'monster' || e.actor === 'raid';
   if (foe && ['regen', 'sp_regen'].includes(e.action)) return 'foe-regen';
   if (['regen', 'sp_regen', 'revive'].includes(e.action) || Number(e.healAmount) > 0 && !Number(e.damage)) return 'healing';
-  if (['attack', 'use_skill', 'splash', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return foe ? 'incoming' : 'outgoing'; // my blows and my allies' (party) are outgoing
+  if (['attack', 'use_skill', 'splash', 'reflect', 'status_damage'].includes(e.action) && Number(e.damage) > 0) return foe ? 'incoming' : 'outgoing'; // my blows and my allies' (party) are outgoing
   if (String(e.action).startsWith('status')) return 'status';
   if (['cast_start', 'use_skill', 'use_item', 'steal'].includes(e.action) || String(e.action).startsWith('flee')) return 'skill';
   return 'muted';

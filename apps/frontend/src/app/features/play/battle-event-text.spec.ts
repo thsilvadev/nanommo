@@ -133,3 +133,24 @@ describe('Staff skills in the log', () => {
     expect(text(move('blink', 4, 9), 'pt-BR')).toBe('Hero se teleportou para ( 5 ) casas de distância.');
   });
 });
+
+describe('life drawn and damage returned', () => {
+  const names: Record<string, string> = { essence_lifesteal: 'Lifesteal', essence_spines: 'Spines' };
+  const say = (event: any, locale?: string) => battleEventText(event, 'Ana', 'Slime', (id) => names[id] ?? id, locale);
+
+  it('says who healed, with what, and by how much', () => {
+    const steal = { action: 'lifesteal', payload: { skillId: 'essence_lifesteal', healAmount: 7 } };
+    expect(say(steal)).toBe('Ana gets 7 HP back with Lifesteal.');
+    expect(say(steal, 'pt-BR')).toBe('Ana recuperou 7 de HP com Lifesteal.');
+    expect(battleEventTone(steal)).toBe('healing');
+  });
+
+  it('says what came back to the attacker', () => {
+    const spines = { action: 'reflect', payload: { skillId: 'essence_spines', damage: 9 } }, mirror = { action: 'reflect', payload: { damage: 30 } };
+    expect(say(spines)).toBe("Ana's Spines returns 9 damage to Slime.");
+    expect(say(spines, 'pt-BR')).toBe('Spines de Ana devolveu 9 de dano a Slime.');
+    expect(say(mirror)).toBe('Ana returns 30 damage to Slime.');
+    expect(say(mirror, 'pt-BR')).toBe('Ana devolveu 30 de dano a Slime.');
+    expect(battleEventTone({ ...mirror, actor: 'monster' })).toBe('incoming');
+  });
+});

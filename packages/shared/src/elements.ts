@@ -36,12 +36,21 @@ export function weaponElement(definition: any, instanceData?: any): Element {
 export interface BasicAttackElement { slot: 'mainHand' | 'offHand'; element: Element; attack: number }
 /** The existing combined strike keeps one hit/crit roll; secondary ATK carries its own element. */
 export function basicAttackElementMultiplier(source: { atk: number; element?: unknown; basicAttackElement?: unknown; basicAttackElements?: BasicAttackElement[] }, target: { element?: unknown }): number {
+  const { primary, secondary, secondaryShare } = basicAttackElements(source);
+  return elementalMultiplier(primary, target.element) * (1 - secondaryShare)
+    + elementalMultiplier(secondary, target.element) * secondaryShare;
+}
+function basicAttackElements(source: { atk: number; element?: unknown; basicAttackElement?: unknown; basicAttackElements?: BasicAttackElement[] }): { primary: unknown; secondary: unknown; secondaryShare: number } {
   const hands = source.basicAttackElements ?? [];
   const primary = hands.find(hand => hand.slot === 'mainHand');
   const secondary = hands.find(hand => hand.slot === 'offHand');
-  const secondaryShare = secondary ? Math.min(1, Math.max(0, secondary.attack) / Math.max(1, source.atk)) : 0;
-  return elementalMultiplier(primary?.element ?? source.basicAttackElement ?? source.element, target.element) * (1 - secondaryShare)
-    + elementalMultiplier(secondary?.element, target.element) * secondaryShare;
+  return { primary: primary?.element ?? source.basicAttackElement ?? source.element, secondary: secondary?.element,
+    secondaryShare: secondary ? Math.min(1, Math.max(0, secondary.attack) / Math.max(1, source.atk)) : 0 };
+}
+/** How much of a basic attack is of this element, 0 to 1 (each hand brings its own). */
+export function basicAttackElementShare(source: Parameters<typeof basicAttackElementMultiplier>[0], element: Element): number {
+  const { primary, secondary, secondaryShare } = basicAttackElements(source);
+  return (normalizeElement(primary) === element ? 1 - secondaryShare : 0) + (normalizeElement(secondary) === element ? secondaryShare : 0);
 }
 
 /** Resolve catalogue/instance weapon elements once when building an immutable encounter snapshot. */

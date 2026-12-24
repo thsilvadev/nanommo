@@ -4,6 +4,7 @@ import { elementalMultiplier, normalizeElement, basicAttackElementMultiplier, ty
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
 import { Mulberry32 } from './prng';
 import type { StatusEffectDefinition } from '../types';
+import type { EssenceLoadout } from '../essences';
 import { secondsToBattleTicks } from './time';
 
 export {
@@ -93,6 +94,8 @@ export interface CombatantSnapshot {
   basicAttackElement?: string;
   basicAttackElements?: BasicAttackElement[];
   passiveSkills?: string[];
+  /** What the worn essences do in a fight, already resolved. Absent: none worn. */
+  essence?: EssenceLoadout;
   characterName?: string;
   /** Distinguishes player-only rules such as Disarm from monster behavior. */
   isPlayerCharacter?: boolean;

@@ -20,7 +20,7 @@ const LOOKS: Record<string, ArenaCharacterLook> = {
 };
 const WEAPON: Record<string, string> = { heavy_swing: 'greatsword', double_strike: 'dagger', blinkstrike: 'dagger', shadow_step: 'dagger', venom_blade: 'dagger', steal: 'dagger', throatchaser: 'dagger', sand_in_the_eyes: 'dagger', fearless_focus: 'bow', violent_shot: 'bow', fire_ball: 'staff', fire_blast: 'staff', ice_bolt: 'staff', blink: 'staff', fire_wall: 'staff', frost_heart: 'staff', blizzard: 'staff', light_of_heaven: 'rod', wisp_flow: 'rod', arcane_dynamo: 'rod', magic_barrier: 'rod' };
 const monsters = (monstersJson as any).monsters as any[];
-const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_sticky_mud: 'mon_mudcrawler', monster_skill_silk_snare: 'mon_giantspider', monster_skill_greater_poison: 'mon_venomviper', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant' };
+const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardian', monster_skill_physical_reflection: 'mon_brokensentinel', monster_skill_silk_prey: 'mon_giantspider', monster_skill_sticky_mud: 'mon_mudcrawler', monster_skill_silk_snare: 'mon_giantspider', monster_skill_greater_poison: 'mon_venomviper', monster_skill_channel: 'mon_unicorn', monster_skill_flaming_pound: 'mon_flamingtreant', monster_skill_lifesteal: 'mon_giantmosquito', monster_skill_spines: 'mon_needlebackstalker' };
 const ownerOf = (skill: string): string => OWNERS[skill] ?? monsters.find((m) => JSON.stringify(m).includes(`"${skill}"`))?.id ?? 'mon_direwolf';
 const START = 1_800_000_000_000, TICK = 500;
 
@@ -48,8 +48,11 @@ const HIT = 6;
 function skillBench(id: string, landed = true): Bench {
   const recipe = SKILL_VFX[id];
   const mine = !id.startsWith('monster_skill_');
-  const pull = id === 'monster_skill_silk_snare';
-  const far = !!recipe.travel || pull || ['fire_blast', 'light_of_heaven', 'monster_skill_psychic_overload'].includes(id);
+  // An essence's passive plays as the monster's, from the hero.
+  const twin = id.replace('essence_', 'monster_skill_');
+  const pull = twin === 'monster_skill_silk_snare';
+  // Worn by a sword: the blow is struck from the next cell.
+  const far = !!recipe.travel && !['essence_lifesteal', 'essence_opening_spear'].includes(id) || pull || ['fire_blast', 'light_of_heaven', 'monster_skill_psychic_overload'].includes(id);
   const h = hero(mine ? WEAPON[id] ?? 'sword' : 'sword', far || id === 'blinkstrike' ? 3 : 4);
   const foe = actor('foe', 'b', 5, far || id === 'blinkstrike' ? 6 : 5, mine ? {} : { monsterId: ownerOf(id) });
   if (id === 'fearless_focus') h.passives = [id];
@@ -61,7 +64,10 @@ function skillBench(id: string, landed = true): Bench {
   const p = { type: 'action', skillId: id, damage: selfTarget ? 0 : 42, hit: true };
   const events: Ev[] = [];
   if (pull) events.push({ tick: HIT, actorId: me, action: 'move', targetIds: [other], payload: { type: 'move', from: h.start, to: { row: 5, column: 5 }, reason: 'pull', sourceSkillId: id } });
-  else if (recipe.proc && id !== 'monster_skill_moonhush') events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(id) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
+  else if (twin === 'monster_skill_lifesteal') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 200, hit: true } }, { tick: HIT, actorId: me, action: 'lifesteal', targetIds: [other], payload: { type: 'action', skillId: id, healAmount: 10 } });
+  else if (twin === 'monster_skill_spines') events.push({ tick: HIT, actorId: other, action: 'attack', targetIds: [me], payload: { type: 'action', damage: 40, hit: true } }, { tick: HIT, actorId: me, action: 'reflect', targetIds: [other], payload: { type: 'action', skillId: id, damage: 9, damageType: 'pure', hit: true } });
+  else if (id === 'essence_opening_spear') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 300, hit: true, procSkillId: id } });
+  else if (recipe.proc && id !== 'monster_skill_moonhush') events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(twin) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
   else if (id === 'arcane_dynamo') events.push({ tick: HIT, actorId: me, action: 'sp_refund', targetIds: [me], payload: { type: 'action', spGain: 10 } });
   else if (id === 'double_strike') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true, damageComponents: [20, 20] } });
   else if (id === 'fearless_focus') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true } });

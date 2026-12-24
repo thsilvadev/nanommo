@@ -54,10 +54,33 @@ export interface CombatEffectDefinition {
   attackSpeedMultiplier?: number; castTimeReductionMultiplier?: number;
   [key: string]: string | number | boolean | number[] | undefined;
 }
-/** A passive monster skill's answer to a blow, as data. It never fires from another reaction, a damage tick, a reflect or a splash. */
+/**
+ * A passive skill as data: a monster's (`reaction` of its skill) or a worn essence's (`essence.reactions` of the snapshot).
+ * It never fires from another reaction, a damage tick, a reflect or a splash.
+ */
 export interface MonsterReaction {
-  /** 'basic_hit': its owner lands a basic attack. 'damaged': its owner takes a blow or a skill's direct damage. */
-  trigger: 'basic_hit' | 'damaged'; chance: number; cooldownTicks?: number;
+  /**
+   * 'basic_hit': its owner lands a basic attack. 'damaged': its owner takes a blow or a skill's direct damage. Neither on a killing blow.
+   * 'opening': the first basic attack its owner lands on each foe: `damageMultiplier`, and `stacks` of `applyStatus`.
+   * 'drain': its owner's basic attack did damage, a killing one included: heals `healPercent` of it.
+   * 'skill_aimed': a foe's skill was aimed at its owner. 'afflicted': one of `statuses` landed on its owner. Both give the owner `applyStatus`.
+   */
+  trigger: 'basic_hit' | 'damaged' | 'opening' | 'drain' | 'skill_aimed' | 'afflicted';
+  /** Absent: always. */
+  chance?: number; cooldownTicks?: number;
+  damageMultiplier?: number; stacks?: number; healPercent?: number; statuses?: string[];
+  /** 'afflicted': the status that set it off is gone at once. */
+  cure?: true;
+  /** Only a basic attack of this kind. */
+  basicStyle?: 'melee';
+  /** The other unit takes this share of the owner's DEF of this moment, as pure damage. */
+  returnDefPercent?: number;
+  /** A second status, with the same roll. */
+  alsoApplyStatus?: string;
+  /** The Burn comes from the higher of ATK and MATK, not always from MATK. */
+  burnPower?: 'highest';
+  /** What the status its owner gets carries. */
+  atkBonus?: number; matkBonus?: number; attackSpeedMultiplier?: number; reflectPercent?: number;
   /** Grid distance to the other unit when the blow landed; adjacent = 1. */
   minDistance?: number; maxDistance?: number;
   damageType?: 'physical'; applyStatus?: string; damagePerTick?: number; durationTicks?: number; damageIntervalTicks?: number;
@@ -99,6 +122,8 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   robbed?: boolean;
   /** What this actor stole; its own only if the fight is won and it survives. */
   stolenItems?: string[];
+  /** Foes whose first basic hit from this actor already landed ('opening' passives). */
+  opened?: ActorId[];
   /** Escape being prepared (monsters with a `flee` line). */
   fleeing?: { resolvesAtTick: number } | null; fleeAttempted?: boolean; escaped?: boolean;
 }
@@ -106,7 +131,7 @@ export type ActorEventPayload =
   /** `target_lost` (targetIds: who vanished) uses it too. */
   | { type:'target'; previousTargetId?: ActorId }
   | { type:'move'; from:GridPosition; to:GridPosition; reason:'approach'|'blinkstrike'|'push'|'revive'|'pull'|'retreat'|'blink'|'knockback'; /** Skill that pulled or threw back (reasons 'pull' and 'knockback'). */ sourceSkillId?:string; /** Id of the gambit line that asked for this approach. */ gambitLineId?: string }
-  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
+  | { type:'action'; cooldown?:{key:string;durationTicks:number}; skillId?:string; skillRank?:number; itemId?:string; damage?:number; damageType?:string; damageComponents?:number[]; hit?:boolean; crit?:boolean; /** The target takes no damage now (Frost Heart). */ immune?:true; /** attack: the passive that made this blow special (Opening Spear). */ procSkillId?:string; /** The effect on the ground that dealt it (`ground_start`). */ groundId?:number; healAmount?:number; spGain?:number; spSpent?:number; statusApplied?:string; reason?:'blink_blocked'; /** Tournament rules v2 bombs (`tournament_bomb_land` / `tournament_bomb_explode`). */ bombId?:number; cell?:GridPosition; explodesAtTick?:number; /** Id of the gambit line that chose this attack / skill / item. */ gambitLineId?:string }
   | { type:'status'; statusId:string; damage?:number; sourceSkillId?:string; sourceActor?:'character'|'monster'; damageType?:string; element?:string; passiveProc?:boolean; /** status_expire: a foe ended it. */ revealed?:true; /** status_expire: the cooldown that starts now. */ cooldown?:{key:string;durationTicks:number} }
   | { type:'ground'; groundId:number; skillId:string; skillRank?:number; /** ground_start. */ cells?:GridPosition[]; expiresAtTick?:number }
   | { type:'cast'; skillId:string; skillRank?:number; resolvesAtTick:number; gambitLineId?:string }

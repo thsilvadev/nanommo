@@ -29,7 +29,7 @@ for (const item of itemRows) {
     checkBuilt(relative, item.id);
   }
 }
-const skills = [...Object.values(skillCatalog.trees ?? {}).flat(), ...(skillCatalog.monsterSkills ?? [])];
+const skills = [...Object.values(skillCatalog.trees ?? {}).flat(), ...(skillCatalog.monsterSkills ?? []), ...(skillCatalog.essenceSkills ?? [])];
 for (const skill of skills) {
   const file = path.join(assets, 'skill-icons', `${skill.id}.svg`);
   if (!fs.existsSync(file)) missing.push(`${skill.id}: /assets/ui/skill-icons/${skill.id}.svg`);

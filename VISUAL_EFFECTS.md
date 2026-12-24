@@ -61,7 +61,7 @@ frost_lance: {
 | `area` | the cells light up during the last second of the cast, then `pieces` on every cell | 3×3 (or `radius`) |
 | `ground` | on every cell of what the skill leaves lying there, looping from `ground_start` until `ground_end` (or its `expiresAtTick`) | those cells |
 | `splash` | on each extra foe of an area skill, and on whoever meets what it left on the ground (default: `impact`) | that foe |
-| `proc` | passives: when the status they cause is applied | whoever got it |
+| `proc` | passives: when the status they cause is applied, or when they return damage (Spines) | whoever got it |
 | `none` / `noTravel` | the reason why nothing shows / nothing flies; required in those cases | — |
 
 Statuses have `aura` (loops while it lasts), `tick` (periodic damage), `end` (expired or used up), and `body`

@@ -8,7 +8,7 @@
  * records it (the actor arrives on that tick).
  */
 import type { ArenaBattle, ArenaCell, ArenaEvent } from './arena.types';
-import { combineMovePenalties } from '@nanommo/shared';
+import { combineMovePenalties, easedMultiplier } from '@nanommo/shared';
 
 export type ArenaStatusVisual = 'stun' | 'freeze' | 'sleep';
 /** A status on an actor right now. */
@@ -63,7 +63,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
   if (index) return index;
   const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
   index = { actors: new Map() };
-  for (const def of battle.actors) index.actors.set(def.id, { escapedAtMs: null, firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
+  for (const def of battle.actors) index.actors.set(def.id, { escapedAtMs: null, firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf, def.slowShare), states: [], targets: [], acts: [] });
   const running = new Map(battle.actors.map((def) => [def.id, { effects: [] as ArenaEffect[], dead: null as number | null }]));
   for (const e of battle.events) {
     const t = timeOf(e.tick);
@@ -207,7 +207,7 @@ function walkOnBeforeDeath(actor: ActorIndex, deadAtMs: number | null, nowMs: nu
 }
 
 /** Move speed with the slows the actor carries then (status fields the engine copies onto each effect). */
-function effectiveMoveSpeed(base: number | null, statuses: Array<Record<string, unknown>> | undefined): number | null {
+function effectiveMoveSpeed(base: number | null, statuses: Array<Record<string, unknown>> | undefined, slowShare = 1): number | null {
   if (!statuses?.length) return base;
   const speed = base && base > 0 ? base : DEFAULT_MOVE_SPEED;
   const penalty = combineMovePenalties(statuses, (s) => Number(s['moveSpeedPenalty']));
@@ -215,7 +215,7 @@ function effectiveMoveSpeed(base: number | null, statuses: Array<Record<string, 
   for (const s of statuses) {
     if (Number.isFinite(Number(s['moveSpeedMultiplier']))) multiplier *= Math.max(0, Number(s['moveSpeedMultiplier']));
   }
-  return Math.max(1, (speed - penalty) * multiplier);
+  return Math.max(1, (speed - penalty * slowShare) * easedMultiplier(multiplier, slowShare));
 }
 
 /** Who a move event moves: a push, a pull, a throw back or a revive is the caster's event, the cells are its target's. */
@@ -225,7 +225,7 @@ function movedActorId(e: ArenaEvent): string {
 }
 
 /** The engine's recorded moves for one actor as on-screen windows. */
-function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null, timeOf: (tick: number) => number): Step[] {
+function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null, timeOf: (tick: number) => number, slowShare?: number): Step[] {
   const steps: Step[] = [];
   let previousEnd = battle.startAtMs;
   for (const e of battle.events) {
@@ -248,7 +248,7 @@ function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null
     else {
       // Approach: arrive on the tick, starting no earlier than the previous step ended. A step that
       // could not start before (taken on the tick a push slid the actor) walks on after it, briefly.
-      const pace = moveDurationMs(effectiveMoveSpeed(moveSpeed, e.actorStates?.[id]?.statusEffects as Array<Record<string, unknown>> | undefined), battle.tickMs);
+      const pace = moveDurationMs(effectiveMoveSpeed(moveSpeed, e.actorStates?.[id]?.statusEffects as Array<Record<string, unknown>> | undefined, slowShare), battle.tickMs);
       const startMs = Math.max(t - pace, previousEnd);
       const endMs = Math.max(t, startMs + Math.min(pace, battle.tickMs));
       steps.push({ from: payload.from, to: payload.to, startMs, endMs, kind: endMs > startMs ? 'walk' : 'snap', paceMs: pace });

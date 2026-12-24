@@ -21,8 +21,8 @@ export const isActionBlocked=(unit:BattleActorState,actionId:string,definitions:
 export const cannotAct=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.blocksActions==='all');
 /** It loses no HP now (status flag `immuneToDamage`). */
 export const isImmuneToDamage=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.immuneToDamage===true);
-/** Nobody else can move it now (status flag `untouchableByPush`). */
-export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
+/** Nobody else can move it now (status flag `untouchableByPush`, or an essence that roots it). */
+export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
 export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
 /** `foe_casting`: preparing a skill, or holding one, right now. */

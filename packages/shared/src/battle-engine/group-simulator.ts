@@ -1,6 +1,7 @@
 import { actionSkillDefinition } from './action-skill';
 import { consumableCooldownKey } from './combat-timers';
-import { elementalMultiplier, basicAttackElementMultiplier, normalizeElement } from '../elements';
+import { elementalMultiplier, basicAttackElementMultiplier, basicAttackElementShare, normalizeElement } from '../elements';
+import { slowShare, type EssenceReaction } from '../essences';
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
 import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, GridPosition, BattleInputV2, BattleResultV2, CombatEffectDefinition, CombatSkillDefinition, ChannelEndCause, GroundArea, GroupGambitAction } from '../types/group-battle';
 import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
@@ -12,7 +13,7 @@ import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
 import { BOMB_PUSH_DIRECTIONS, bombPushTarget, TOURNAMENT_BOMB, TOURNAMENT_SUDDEN_DEATH_SECONDS, tournamentBombGapTicks } from './tournament-bombs';
-import { calculateFleeChancePercent, combineMovePenalties, slowedMoveSpeed } from '../world-activity';
+import { calculateFleeChancePercent, combineMovePenalties, easedMultiplier, slowedMoveSpeed } from '../world-activity';
 
 const statusId=(s:any):string=>String(s.type??s.id??'');
 const hasStatus=(s:BattleActorState,id:string):boolean=>(s.statusEffects??[]).some(x=>statusId(x)===id);
@@ -58,7 +59,15 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const actorById=new Map(actors.map(a=>[a.id,a]));
   const states=createActorStates(input.actors);const units=actors.map(a=>states[a.id]);const events:ActorEvent[]=[];
   const definitions=input.definitions??{};
+  // An essence's extra cell, only for what already reaches far.
+  for(const state of units)if(state.essence?.flags.includes('rangePlusOne')) {
+    if(state.basicAttackDamageType==='ranged')state.basicAttackRange=Number(state.basicAttackRange??6)+1;
+    state.skillDefs=Object.fromEntries(Object.entries(state.skillDefs??{}).map(([id,def])=>[id,def.ranged===true?{...def,maxRange:Number(def.maxRange??7)+1}:def]));
+  }
   for(const state of units){state.skillDefs={...definitions.skills,...state.skillDefs};if(state.kind==='monster'&&!state.skills)state.skills={...definitions.skills};state.moveSpeedBase=Number(state.moveSpeedBase??state.moveSpeed??50);}
+  // The passives that act by themselves: a monster's skills, and what the worn essences brought.
+  const passives=new Map<string,EssenceReaction[]>(units.map(unit=>[unit.id,[...(unit.passiveSkills??[]).flatMap(skillId=>{const reaction=unit.skillDefs?.[skillId]?.reaction;return reaction?[{...reaction,skillId}]:[];}),...(unit.essence?.reactions??[])]]));
+  const passivesOn=(unit:BattleActorState,trigger:EssenceReaction['trigger'])=>passives.get(unit.id)!.filter(p=>p.trigger===trigger);
   const maxTicks=input.maxTicks??100000;
   let tick=0;let durationTicks=0;let termination:BattleResultV2['termination']='stalemate';let ended=false;
   const stream=(self:BattleActorState,domain:string)=>new Mulberry32(`${input.seed}:${self.id}:${tick}:${domain}`);
@@ -85,7 +94,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   /** Slows written on the status itself, as a share of the whole (0.75: 25% less); 1 when there is none. */
   const slowedTo=(unit:BattleActorState,key:'attackSpeedMultiplier'|'castTimeReductionMultiplier'):number=>(unit.statusEffects??[]).reduce((n,s)=>n*Math.min(1,Number(definitions.statuses?.[statusId(s)]?.[key]??1)),1);
   /** Move Speed as it is now, slows included. */
-  const speedNow=(unit:BattleActorState)=>slowedMoveSpeed(Number(unit.moveSpeedBase??unit.moveSpeed??50),unit.statusEffects,definitions.statuses);
+  const speedNow=(unit:BattleActorState)=>slowedMoveSpeed(Number(unit.moveSpeedBase??unit.moveSpeed??50),unit.statusEffects,definitions.statuses,slowShare(unit.essence));
+  /** Its ATK or MATK for a skill. Only a character's skills count the bonuses of this moment; a monster's own formulas already say when they do. */
+  const power=(unit:BattleActorState,stat:'atk'|'matk'):number=>unit[stat]+(unit.kind==='character'?sumStatus(unit,`${stat}Bonus`):0);
   const byRank=<T>(values:T[]|undefined,rank:number):T|undefined=>values?.[Math.min(rank,values.length)-1];
   const flagged=(unit:BattleActorState,flag:'revealable'|'retreat'|'nextBasicAttackCrit'):any[]=>(unit.statusEffects??[]).filter(s=>definitions.statuses?.[statusId(s)]?.[flag]===true);
   /** Every foe aiming at a unit that vanished loses it: the cast on its way fizzles (nothing spent), the target is forgotten. */
@@ -108,7 +119,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const def=definitions.statuses?.[id]??{};
     // A ward on the target (blocksStatuses) keeps the status from landing at all.
     if(target.statusEffects?.some(s=>definitions.statuses?.[statusId(s)]?.blocksStatuses?.includes(id)))return;
-    if(elementalRules&&id==='burn'){extra={...extra,...burnStatusPayload(source.matk+sumStatus(source,'matkBonus'),def,tick)};duration=Number(def.statusDurationTicks??50);}
+    if(elementalRules&&id==='burn'){const {burnPower,...rest}=extra;extra={...rest,...burnStatusPayload(Number(burnPower??source.matk+sumStatus(source,'matkBonus')),def,tick)};duration=Number(def.statusDurationTicks??50);}
     const existing=(target.statusEffects??[]).filter(s=>statusId(s)===id);
     // replacedByStronger (Poison): more damage per tick takes over, with its own duration and rhythm; never the reverse.
     const stronger=def.replacedByStronger===true&&Number(extra.damagePerTick??0)>Math.max(0,...existing.map(s=>Number(s.damagePerTick??0)));
@@ -120,7 +131,20 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(id==='stun')interruptCast(target,'stun');else if(id==='silence'||id==='silenced')interruptCast(target,'silence');
     record(source,[target],'status_apply',{type:'status',statusId:id,...(elementalRules?{sourceSkillId:String(extra.sourceSkillId??''),...(extra.sourceSkillId==='monster_skill_flaming_pound'?{passiveProc:true}:{})}:{})});
     if(def.untargetable===true)loseSight(target);
-    if(id==='disarm'&&actorById.get(target.id)?.definitionId==='mon_brokensentinel')applyStatus(target,target,'physical_reflection',30,{reflectPercent:30,sourceSkillId:'monster_skill_physical_reflection'});
+    selfReact(target,'afflicted',id);
+    // Battles frozen before that passive was data: only Disarm, as they were generated.
+    if(id==='disarm'&&actorById.get(target.id)?.definitionId==='mon_brokensentinel'&&!target.passiveSkills?.includes('monster_skill_physical_reflection'))applyStatus(target,target,'physical_reflection',30,{reflectPercent:30,sourceSkillId:'monster_skill_physical_reflection'});
+  };
+  /** Passives that give their own owner a status: Channel, Rage, Physical Reflection. */
+  const selfReact=(owner:BattleActorState,trigger:'skill_aimed'|'afflicted',statusLanded='')=>{
+    if(owner.hp<=0)return;
+    for(const passive of passivesOn(owner,trigger)) {
+      if(trigger==='afflicted'&&!passive.statuses?.includes(statusLanded))continue;
+      const cooldownKey=`skill:${passive.skillId}`;if(Number(owner.cooldowns![cooldownKey]??0)>0)continue;
+      if(passive.cooldownTicks)owner.cooldowns![cooldownKey]=passive.cooldownTicks;
+      if(passive.cure)for(const status of (owner.statusEffects??[]).filter(s=>statusId(s)===statusLanded)){owner.statusEffects=owner.statusEffects!.filter(s=>s!==status);statusEnded(owner,status);}
+      if(passive.applyStatus)applyStatus(owner,owner,passive.applyStatus,passive.durationTicks,{sourceSkillId:passive.skillId,...Object.fromEntries((['atkBonus','matkBonus','attackSpeedMultiplier','reflectPercent'] as const).flatMap(key=>passive[key]===undefined?[]:[[key,passive[key]!]]))});
+    }
   };
   const revive=(self:BattleActorState,target:BattleActorState,hpPercent:number,spPercent:number,cleanse:boolean)=>{
     const position=nearestFreeGridPosition(target.position,blocked(target));
@@ -143,12 +167,15 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     for(const status of [...target.statusEffects??[]]) if(statusId(status)==='magic_barrier') {const absorbed=Math.min(value,Math.max(0,Number(status.absorbRemaining??0)));value-=absorbed;status.absorbRemaining=Number(status.absorbRemaining??0)-absorbed;if(status.absorbRemaining<=0){target.statusEffects=(target.statusEffects??[]).filter(current=>current!==status);record(target,[target],'status_expire',{type:'status',statusId:'magic_barrier'});}}
     return value;
   };
-  const damage=(source:BattleActorState,target:BattleActorState,raw:number,damageType:string,domain:string,variance=true,element:unknown='neutral',elementScale?:number):number=>{
+  /** What an essence leaves of a blow that is Fire by this share. */
+  const fireTaken=(taken:{fire?:number},share:number)=>1-share*(1-Number(taken.fire??1));
+  const damage=(source:BattleActorState,target:BattleActorState,raw:number,damageType:string,domain:string,variance=true,element:unknown='neutral',elementScale?:number,fireShare=normalizeElement(element)==='fire'?1:0):number=>{
     if(isImmuneToDamage(target,definitions))return 0;
     let final=damageType==='pure'?raw:damageType==='magical'||damageType==='magic'?BattleEngine.calculateMagicDamage(raw,Math.min(100,target.mdefPercent+sumStatus(target,'mdefPercentBonus'))):BattleEngine.calculatePhysicalDamage(raw,target.def+sumStatus(target,'defBonus'));
     const actor=actorById.get(target.id)!;const archetype=damageType==='magical'||damageType==='magic'?'magic':source.basicAttackDamageType==='ranged'?'ranged':'melee';
     final*=Number(actor.damageTakenMultiplier?.[archetype]??1);
     const weapon=(source.equippedWeaponTypes??[]).find(type=>!['shield','rune'].includes(type));if(weapon)final*=Number(actor.weaponCategoryDamageTakenMultiplier?.[weapon]??1);
+    const taken=damageType==='pure'?undefined:target.essence?.damageTaken;if(taken)final*=Number(taken[archetype]??1)*fireTaken(taken,fireShare);
     if(elementalRules&&damageType!=='pure')final*=elementScale??elementalMultiplier(element,target.element);
     if(variance)final=BattleEngine.applyDirectDamageVariance(final,stream(source,domain));
     let value=Math.max(0,Math.floor(final));
@@ -251,25 +278,29 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   /** What a poison carries: its hits, their rhythm and, for a fixed damage, the hit still owed on the expiry tick. */
   const poisonPayload=(source:BattleActorState,e:{damagePerTick?:number;damageIntervalTicks?:number}):Record<string,number|string|boolean>=>{
     const interval=Number(e.damageIntervalTicks??10);
-    return {damagePerTick:Number(e.damagePerTick??Math.floor(source.matk*0.5)),damageIntervalTicks:interval,nextDamageAtTick:tick+interval,damageType:'magic',...(e.damagePerTick!==undefined?{hitsOnExpiry:true}:{})};
+    return {damagePerTick:Number(e.damagePerTick??Math.floor(power(source,'matk')*0.5)),damageIntervalTicks:interval,nextDamageAtTick:tick+interval,damageType:'magic',...(e.damagePerTick!==undefined?{hitsOnExpiry:true}:{})};
   };
   /**
-   * The owner's passive reactions to a blow (`MonsterReaction`). Only direct blows call this, so a reaction never
+   * The owner's passive answers to a blow (`MonsterReaction`), its own or one it took. Only direct blows call this, so a reaction never
    * triggers another. A random number is drawn only when a reaction could act.
    */
-  const react=(trigger:'basic_hit'|'damaged',owner:BattleActorState,other:BattleActorState,blow:{distance:number;damageType:string})=>{
+  const react=(trigger:'basic_hit'|'damaged',owner:BattleActorState,other:BattleActorState,blow:{distance:number;damageType:string;/** A basic attack, and of which kind. */basicStyle?:string})=>{
     if(owner.hp<=0||other.hp<=0||owner.team===other.team||isUntargetable(other,definitions))return;
-    for(const skillId of owner.passiveSkills??[]) {
-      const reaction=owner.skillDefs?.[skillId]?.reaction;if(!reaction||reaction.trigger!==trigger)continue;
+    for(const reaction of passivesOn(owner,trigger)) {
+      const skillId=reaction.skillId;if(other.hp<=0)return;
+      if(reaction.basicStyle&&reaction.basicStyle!==blow.basicStyle)continue;
       if(reaction.damageType&&reaction.damageType!==blow.damageType)continue;
       if(blow.distance<Number(reaction.minDistance??0)||blow.distance>Number(reaction.maxDistance??Infinity))continue;
       const cooldownKey=`skill:${skillId}`;if(Number(owner.cooldowns![cooldownKey]??0)>0)continue;
       // Already beside the owner, or nowhere to land: nothing happens and the cooldown is kept.
       const landing=reaction.pull&&!isUntouchableByPush(other,definitions)&&gridDistance(owner.position,other.position)>1?nearestFreeAdjacentPosition(owner.position,other.position,blocked(other)):null;
       if(reaction.pull&&!landing)continue;
-      if(!stream(owner,`reaction:${skillId}:${other.id}`).chance(reaction.chance))continue;
+      if(reaction.chance!==undefined&&!stream(owner,`reaction:${skillId}:${other.id}`).chance(reaction.chance))continue;
       if(reaction.cooldownTicks)owner.cooldowns![cooldownKey]=reaction.cooldownTicks;
-      if(reaction.applyStatus)applyStatus(owner,other,reaction.applyStatus,reaction.durationTicks,{sourceSkillId:skillId,...(reaction.applyStatus==='poison'?poisonPayload(owner,reaction):{})});
+      if(reaction.applyStatus)applyStatus(owner,other,reaction.applyStatus,reaction.durationTicks,{sourceSkillId:skillId,...(reaction.applyStatus==='poison'?poisonPayload(owner,reaction):{}),...(reaction.burnPower==='highest'?{burnPower:Math.max(owner.atk+sumStatus(owner,'atkBonus'),owner.matk+sumStatus(owner,'matkBonus'))}:{})});
+      if(reaction.alsoApplyStatus)applyStatus(owner,other,reaction.alsoApplyStatus,reaction.durationTicks,{sourceSkillId:skillId});
+      const returned=Math.floor((owner.def+sumStatus(owner,'defBonus'))*Number(reaction.returnDefPercent??0)/100);
+      if(returned>0&&!isImmuneToDamage(other,definitions)){other.hp=Math.max(0,other.hp-returned);record(owner,[other],'reflect',{type:'action',skillId,damage:returned,damageType:'pure',hit:true});if(other.hp<=0)death(other);}
       if(landing) {
         const from={...other.position};other.position=landing;
         record(owner,[other],'move',{type:'move',from,to:{...landing},reason:'pull',sourceSkillId:skillId});
@@ -308,7 +339,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId});
     else if(type==='blink_away'){const to=blinkAwayCell(self,units,definitions);if(to){const from={...self.position};self.position=to;record(self,[self],'move',{type:'move',from,to:{...to},reason:'blink'});}}
     else if(type==='ground_wall'){
-      const {cells,away}=wallCells(self.position,target.position);const raw=self.matk*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;const element=def.element;
+      const {cells,away}=wallCells(self.position,target.position);const raw=power(self,'matk')*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;const element=def.element;
       const id=groundCount;
       wall=openGround(self,skillId,rank,cells,Number(byRank(e.durationTicksByRank,rank)),(unit,stepped)=>{
         const hit=damage(self,unit,raw,'magical',`ground:${id}:${unit.id}`,true,element);
@@ -342,7 +373,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     else if(type==='magic_barrier')applyStatus(self,target,'magic_barrier',Number(e.durationTicks??600),{sourceSkillId:skillId,absorbRemaining:Number(e.absorbPerRank??100)*rank});
     else if(Number(e.healPercentMaxHp??0)>0||Number(e.healAmount??0)>0)target.hp=Math.min(target.maxHp,target.hp+Number(e.healAmount??Math.floor(target.maxHp*Number(e.healPercentMaxHp))));
     else if(type==='self_heal'||type==='heal'){
-      const amount=Number(e.healFlat??Number(e.flatPerRank??50)*rank)+Math.floor(target.maxHp*Math.floor(self.matk/Number(e.matkScaleDenominator??20))/100);
+      const amount=Number(e.healFlat??Number(e.flatPerRank??50)*rank)+Math.floor(target.maxHp*Math.floor(power(self,'matk')/Number(e.matkScaleDenominator??20))/100);
       // Holy light burns Shadow: the same amount as damage (no mitigation, variance or element scaling).
       holyBurn=normalizeElement(def.element)==='holy'&&normalizeElement(target.element)==='shadow';
       if(holyBurn)dealt=damage(self,target,amount,'pure',`skill:${skillId}:${target.id}`,false);
@@ -361,12 +392,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         if(gridKey(landing)!==gridKey(self.position)){const from={...self.position};self.position={...landing};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}
       }
       else if(type==='blinkstrike') {const path=findGridPathToRange(self.position,target.position,blocked(self),1);if(path?.length){const from={...self.position};self.position={...path[path.length-1]};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}}
-      let raw=self.atk;
-      if(type==='physical_damage')raw=e.multiplierPerRank===true?self.atk*rank:self.atk*Number(e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank;
+      const atk=power(self,'atk'),matk=power(self,'matk');
+      let raw=atk;
+      if(type==='physical_damage')raw=e.multiplierPerRank===true?atk*rank:atk*Number(e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank;
       if(type==='physical_push')raw=Number(e.damagePerRank??50)*rank;
-      if(type==='magic_damage')raw=self.matk*Number(e.matkMultiplier??1)+Number(e.flatPerRank??0)*rank;
-      if(type==='magic_damage_remaining_sp')raw=self.matk+self.sp;
-      if(type==='magic_damage_light_wisp')raw=self.matk*Number(e.matkMultiplier??1)+Number(e.flatPerRank??25)*rank+(Number(e.preCostSpDivisor??5)>0?Math.floor(spBefore/Number(e.preCostSpDivisor??5)):0);
+      if(type==='magic_damage')raw=matk*Number(e.matkMultiplier??1)+Number(e.flatPerRank??0)*rank;
+      if(type==='magic_damage_remaining_sp')raw=matk+self.sp;
+      if(type==='magic_damage_light_wisp')raw=matk*Number(e.matkMultiplier??1)+Number(e.flatPerRank??25)*rank+(Number(e.preCostSpDivisor??5)>0?Math.floor(spBefore/Number(e.preCostSpDivisor??5)):0);
       // Monster definitions may use damageMultiplier/flatDamage rather than player effect families.
       if(e.dmgMult!==undefined)raw=((def.damageType==='magical'?self.matk:self.atk)+sumStatus(self,def.damageType==='magical'?'matkBonus':'atkBonus'))*Number(e.dmgMult);
       if(e.damageMultiplier!==undefined)raw=(def.damageType==='magical'?self.matk:self.atk)*Number(e.damageMultiplier)+Number(e.flatDamage??0);
@@ -393,7 +425,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(splashRaw!==null?immune(target):{}),spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
     if(stolen)record(self,[target],'steal',{type:'action',skillId,itemId:stolen});
-    if(target.team!==self.team&&target.hp>0){const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
+    if(target.team!==self.team&&target.hp>0){selfReact(target,'skill_aimed');const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
     const lethal=target.hp<=0;
     if(target.hp<=0)death(target);if(target.team!==self.team&&!holyBurn)reflect(self,target,dealt,def.damageType??(type.startsWith('magic_')?'magical':'physical'));
@@ -412,7 +444,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const reachCells=Number(e.areaRadius??0);const side=Array.from({length:reachCells*2+1},(_,i)=>i-reachCells);
       const cells=side.flatMap(r=>side.map(c=>({row:areaCentre.row+r,column:areaCentre.column+c}))).filter(validGridPosition);
       const durationTicks=Number(e.durationTicks);const ground=openGround(self,skillId,rank,cells,durationTicks);
-      const raw=self.matk*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;
+      const raw=power(self,'matk')*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;
       ground.status=e.groundStatus;
       ground.blast={everyTicks:Number(e.intervalTicks),hit:foe=>{
         // Splashes of the one use_skill above, like Fire Wall's: no cooldown, SP or mastery count.
@@ -443,15 +475,23 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // An ambush waits for the first blow that lands and is spent by it.
     const ambush=hit?flagged(self,'nextBasicAttackCrit'):[];const crit=rolledCrit||ambush.length>0;
     const magic=self.basicAttackDamageType==='magic';const damageType=magic?'magical':'physical';
+    // Neither a miss nor a blow that can do nothing (Frost Heart) uses up the first one on this foe.
+    const opening=hit&&!isImmuneToDamage(target,definitions)&&!self.opened?.includes(target.id)?passivesOn(self,'opening')[0]:undefined;
+    if(opening)(self.opened??=[]).push(target.id);
     const tip=!magic&&hasStatus(self,'tip_of_pain');
     const daggerHands=(self.masteryEquipment??[]).filter(hand=>hand.category==='dagger').length;const doubleRank=Number(self.skillDefs?.double_strike?.masteryRank??0);
     const count=hit&&daggerHands>0&&rng.chance(Math.min(1,daggerHands*doubleRank*0.05))?2:1;const damageComponents:number[]=[];
     if(hit) {
       const effectiveAtk=(magic?self.matk:self.atk)+sumStatus(self,magic?'matkBonus':'atkBonus')+focusAtk;
-      for(let component=0;component<count;component++)damageComponents.push(damage(self,target,effectiveAtk*(crit?BattleEngine.CRIT_MULTIPLIER:1)*(tip?2:1),damageType,`attack-variance:${target.id}:${component}`,true,'neutral',basicAttackElementMultiplier({...self,atk:effectiveAtk},target)));
+      // Double Strike: only the first of the two blows is the opening one.
+      for(let component=0;component<count;component++)damageComponents.push(damage(self,target,effectiveAtk*(crit?BattleEngine.CRIT_MULTIPLIER:1)*(tip?2:1)*(component===0?Number(opening?.damageMultiplier??1):1),damageType,`attack-variance:${target.id}:${component}`,true,'neutral',basicAttackElementMultiplier({...self,atk:effectiveAtk},target),target.essence?basicAttackElementShare({...self,atk:effectiveAtk},'fire'):0));
       dealt=damageComponents.reduce((a,b)=>a+b,0);
       const swordRank=Number(self.skillDefs?.swordsmanship?.masteryRank??0);const bleed=definitions.statuses?.bleed;
       if(swordRank>0&&bleed&&stream(self,`swordsmanship:${target.id}`).chance(Number(bleed.procChancePerRank??0.01)*swordRank))applyStatus(self,target,'bleed',undefined,{sourceSkillId:'swordsmanship',damagePerTick:Number(bleed.damagePerStack??5)*swordRank,damageIntervalTicks:Number(bleed.damageIntervalTicks??10),nextDamageAtTick:tick+Number(bleed.damageIntervalTicks??10),damageType:'pure'});
+      if(opening?.applyStatus&&target.hp>0&&(opening.chance===undefined||stream(self,`reaction:${opening.skillId}:${target.id}`).chance(opening.chance))) {
+        const interval=Number(opening.damageIntervalTicks??10);
+        for(let stack=0;stack<Number(opening.stacks??1);stack++)applyStatus(self,target,opening.applyStatus,opening.durationTicks,{sourceSkillId:opening.skillId,damagePerTick:Number(opening.damagePerTick),damageIntervalTicks:interval,nextDamageAtTick:tick+interval,damageType:'pure',hitsOnExpiry:true});
+      }
       // Venom Blade: one roll per landed basic attack, with a dagger still in hand.
       const blade=(self.statusEffects??[]).find(s=>statusId(s)==='venom_blade');
       if(blade&&daggerHands>0&&target.hp>0&&stream(self,`venom-blade:${target.id}`).chance(Number(blade.procChance)))applyStatus(self,target,'poison',Number(blade.poisonDurationTicks),{sourceSkillId:'venom_blade',...poisonPayload(self,{damagePerTick:Number(blade.poisonDamagePerTick),damageIntervalTicks:Number(blade.poisonIntervalTicks)})});
@@ -470,19 +510,20 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     if(tip){self.statusEffects=(self.statusEffects??[]).filter(s=>statusId(s)!=='tip_of_pain');if(hit&&target.hp>0)applyStatus(self,target,'disarm',20,{sourceSkillId:'monster_skill_sting'});}
     if(ambush.length)self.statusEffects=self.statusEffects!.filter(s=>!ambush.includes(s));
-    record(self,[target],'attack',{type:'action',damage:dealt,damageType,hit,crit,...(hit?immune(target):{}),...(count>1?{damageComponents}:{})});
+    record(self,[target],'attack',{type:'action',damage:dealt,damageType,hit,crit,...(hit?immune(target):{}),...(opening?{procSkillId:opening.skillId}:{}),...(count>1?{damageComponents}:{})});
+    for(const drain of passivesOn(self,'drain')){const before=self.hp;self.hp=Math.min(self.maxHp,before+Math.floor(dealt*Number(drain.healPercent)/100));if(self.hp>before)record(self,[target],'lifesteal',{type:'action',skillId:drain.skillId,healAmount:self.hp-before});}
     for(const status of ambush)statusEnded(self,status);
     const lethal=target.hp<=0;const reach=gridDistance(self.position,target.position);
     if(target.hp<=0)death(target);reflect(self,target,dealt,damageType);
-    if(hit&&!lethal){react('basic_hit',self,target,{distance:reach,damageType});if(dealt>0)react('damaged',target,self,{distance:reach,damageType});}
+    if(hit&&!lethal){react('basic_hit',self,target,{distance:reach,damageType});if(dealt>0)react('damaged',target,self,{distance:reach,damageType,basicStyle:self.basicAttackDamageType??'melee'});}
     if(self.kind!=='monster'){self.attackLockTicks=BattleEngine.BASIC_ATTACK_LOCK_TICKS;self.attackPreparationStartsAtTick=tick+BattleEngine.BASIC_ATTACK_LOCK_TICKS+1;}
   };
   /** Its speed now, slows included; true when it has saved up for one step. */
   const readyToStep=(self:BattleActorState):boolean=>{
     if(self.canMove===false||hasStatus(self,'stun'))return false;
-    const penalty=combineMovePenalties(self.statusEffects,s=>{const def=definitions.statuses?.[statusId(s)]??{};return Number(def.moveSpeedPenaltyPerStack??def.moveSpeedPenalty??s.moveSpeedPenalty??0);});
+    const share=slowShare(self.essence);const penalty=share*combineMovePenalties(self.statusEffects,s=>{const def=definitions.statuses?.[statusId(s)]??{};return Number(def.moveSpeedPenaltyPerStack??def.moveSpeedPenalty??s.moveSpeedPenalty??0);});
     const multiplier=(self.statusEffects??[]).reduce((n,status)=>n*Math.max(0,Number(status.moveSpeedMultiplier??definitions.statuses?.[statusId(status)]?.moveSpeedMultiplier??1)),1);
-    self.moveSpeed=Math.max(0,(Number(self.moveSpeedBase??self.moveSpeed??50)-penalty)*multiplier);
+    self.moveSpeed=Math.max(0,(Number(self.moveSpeedBase??self.moveSpeed??50)-penalty)*easedMultiplier(multiplier,share));
     return self.movementGauge>=200;
   };
   /** A step into a barrier ends against it: the step is spent, and it does what it does. */
@@ -565,6 +606,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       unit.statusEffects = [];
       unit.pendingCast = null;
       unit.targetId = undefined;
+      if (unit.opened) unit.opened = [];
       unit.attackGauge = 0;
       unit.castGauge = 0;
       unit.movementGauge = 0;
@@ -656,8 +698,11 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
           if(isImmuneToDamage(self,definitions)){s.nextDamageAtTick=tick+Math.max(1,interval);continue;}
           const raw=Math.max(0,Number(s.damagePerTick??def.damagePerStack??0));
           const profile=periodicDamageProfile(s,def);
-          let dealt=elementalRules?periodicDamageAmount(raw,s,def,self,self.mdefPercent+sumStatus(self,'mdefPercentBonus')):s.damageType==='magic'?Math.floor(BattleEngine.calculateMagicDamage(raw,Math.min(100,self.mdefPercent+sumStatus(self,'mdefPercentBonus')))):raw;
-          if(elementalRules&&statusId(s)==='burn'&&['magic','magical'].includes(profile.damageType))dealt=absorbMagic(self,dealt);
+          // The essences' cuts follow what the tick is: magic, Fire, or both.
+          const taken=self.essence?.damageTaken;const magicTick=['magic','magical'].includes(profile.damageType);
+          const reaching=taken&&profile.damageType!=='pure'?raw*(magicTick?Number(taken.magic??1):1)*fireTaken(taken,normalizeElement(profile.element)==='fire'?1:0):raw;
+          let dealt=elementalRules?periodicDamageAmount(reaching,s,def,self,self.mdefPercent+sumStatus(self,'mdefPercentBonus')):s.damageType==='magic'?Math.floor(BattleEngine.calculateMagicDamage(raw,Math.min(100,self.mdefPercent+sumStatus(self,'mdefPercentBonus')))):raw;
+          if(elementalRules&&statusId(s)==='burn'&&magicTick)dealt=absorbMagic(self,dealt);
           self.hp=Math.max(0,self.hp-dealt);s.nextDamageAtTick=tick+Math.max(1,interval);
           const sourceId=String(s.sourceActorId??'');
           const sourceActor=s.sourceActor??(sourceId.startsWith('monster:')?'monster':sourceId? 'character':self.kind==='monster'?'character':'monster');
@@ -718,6 +763,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.hp>0&&Number(self.castLockTicks??0)<=0&&immediateItems&&actor.kind!=='monster'){const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);decided(self,choice.line.id,()=>resolveItem(self,choice.action,choice.target));}}
       else if(self.hp>0&&Number(self.castLockTicks??0)<=0){self.castGauge++;if(self.castGauge>=BattleEngine.castGaugeThreshold(self.dex)){self.castGauge=0;const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);decided(self,choice.line.id,()=>resolveItem(self,choice.action,choice.target));}}}
     }
+    // Aramaian Warden's essence: nobody stays invisible right beside its wearer.
+    for(const unit of units)if(unit.hp>0&&unit.essence?.flags.includes('revealAdjacent'))for(const foe of units)if(foe.team!==unit.team&&foe.hp>0&&gridDistance(unit.position,foe.position)<=1)reveal(foe);
     tendGrounds();
     // Whoever got away leaves at the end of the tick: no more target, splash or victory count. `states` keeps it.
     for(let i=units.length-1;i>=0;i--)if(units[i].escaped){const id=units[i].id;escapedActorIds.push(id);units.splice(i,1);actors.splice(actors.findIndex(a=>a.id===id),1);}

@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { ensureLineIds } from '../gambit/gambit-line-ids';
-import { BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, basicAttackForWeapons } from '@nanommo/shared';
+import { addEssenceStats, essenceSnapshot, BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, basicAttackForWeapons } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
+import { wornEssences } from '../equipment/worn-essences';
 import { reservedAttributePoints, tournamentAttributes, TournamentAttributes } from './tournament-attributes';
 
 export interface TournamentMastery { category: string; level: number; ranks: Record<string, number> }
@@ -209,15 +210,19 @@ export function tournamentActor(data: DataService, fighter: TournamentFighter, s
   }
   fighter.attributes = tournamentAttributes(gearInfluence(fighter.gear), seed);
   const attributes = applyAttributeBonuses(fighter.attributes, sumAttributeBonuses(masteryPassiveAttributeBonuses(skillDefs)));
-  const stats = BattleEngine.calculateDerivedStats(99, attributes, {});
+  // The pieces' own numbers and their refinement stay out of the tournament; what an essence gives counts, stats included.
+  const essence = wornEssences(data, fighter.gear), essenceStats = {};
+  addEssenceStats(essenceStats, essence.stats);
+  const stats = BattleEngine.calculateDerivedStats(99, attributes, essenceStats);
   const weapons = masteryEquipment.map(item => item.category);
   return {
     id: fighter.id, name: fighter.name, kind: 'character', team: 'a', position: { row: 0, column: 0 },
     snapshot: {
       ...attributes, ...stats, level: 99, hp: stats.maxHp, sp: stats.maxSp,
-      moveSpeed: calculateWorldMoveSpeed({ level: 99 }, [], [], [], 0), equippedWeaponTypes: weapons, masteryEquipment, skillDefs,
+      moveSpeed: calculateWorldMoveSpeed({ level: 99 }, [{ fixedStats: { moveSpd: essence.stats.moveSpeed } }], [], [], 0), equippedWeaponTypes: weapons, masteryEquipment, skillDefs,
       skills: Object.fromEntries(Object.entries(skillDefs).filter(([, skill]) => skill.kind === 'active')),
       ...basicAttackForWeapons(weapons),
+      ...essenceSnapshot(essence),
       ...courtesyDiet(data, fighter.diet ?? defaultCourtesyDiet(data)),
     },
     gambits: fighter.gambits, inventory: courtesyInventory(data, storedCourtesy(data, fighter.courtesy)),

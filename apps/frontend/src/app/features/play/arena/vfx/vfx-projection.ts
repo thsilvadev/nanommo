@@ -258,6 +258,9 @@ function build(battle: ArenaBattle): VfxIndex {
         const double = Array.isArray(p['damageComponents']) && p['damageComponents'].length > 1;
         if (!miss) pieces(double ? SKILL_VFX['double_strike'].impact : recipe.impact, crit ? 'crit' : recipe.color, `${key}i`, t, to, self);
         else if (!recipe.travel) pieces(recipe.impact?.filter((x) => x.kind === 'slash'), recipe.color, `${key}i`, t, to, self);
+        // A passive made this blow special (Opening Spear).
+        const opening = miss ? undefined : SKILL_VFX[String(p['procSkillId'] ?? '')];
+        if (opening) pieces(opening.impact, opening.color, `${key}o`, t, to, self);
         if (crit && !miss) pieces([{ kind: 'flash', size: 2.2, ms: 180 }, { kind: 'burst', tile: 'spark', n: 8, size: 0.4, spread: 1.4 }], 'crit', `${key}x`, t, to, self);
         lastAct.set(id, t);
         break;
@@ -295,7 +298,16 @@ function build(battle: ArenaBattle): VfxIndex {
         if (status) pieces(status.end, status.color, `${key}e`, t, to, to);
         break;
       }
+      case 'lifesteal': {
+        const recipe = skillVfx(skillId);
+        if (recipe.travel && targetId) goBack(recipe.travel, recipe.color, `${key}r`, t, targetId, id);
+        pieces(recipe.self, recipe.color, `${key}s`, t, self, self);
+        break;
+      }
       case 'reflect': {
+        // Spines: it has its own look, and no mirror.
+        const spines = SKILL_VFX[skillId];
+        if (spines?.proc) { pieces(spines.proc, spines.color, `${key}r`, t, to, self); break; }
         const color = ['magic', 'magical'].includes(String(p['damageType'])) ? REFLECT_VFX.magic : REFLECT_VFX.physical;
         pieces([{ kind: 'bolt' }, { kind: 'burst', tile: 'spark', n: 6, size: 0.3, spread: 0.9 }], color, `${key}r`, t, to, self);
         break;

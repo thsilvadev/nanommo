@@ -62,7 +62,7 @@ export class SharedBattleService {
       for(const actor of actors.filter(a=>a.team==='a'))for(const enemy of actors.filter(a=>a.team==='b')){
         const def=this.data.getMonsterById(enemy.definitionId);if(!def?.isAggressive)continue;
         // The snapshot's speed carries no statuses: a slow still running from the last fight counts here.
-        const chance=calculateFleeChancePercent(Number(actor.snapshot.moveSpeed??0)-statusMovePenalty(actor.snapshot.statusEffects,definitions.statuses),Number(def.moveSpd??0),Number(actor.snapshot.luk??5));
+        const chance=calculateFleeChancePercent(Number(actor.snapshot.moveSpeed??0)-statusMovePenalty(actor.snapshot.statusEffects,definitions.statuses,Shared.slowShare(actor.snapshot.essence)),Number(def.moveSpd??0),Number(actor.snapshot.luk??5));
         if(new Mulberry32(`${clock.seed}:${actor.id}:${enemy.id}:avoid`).nextPercent()>=chance)fight=true;
       }
       if(!fight){await this.advanceCounters(ctx,roster);await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);return false;}
@@ -280,7 +280,7 @@ export class SharedBattleService {
     for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&after[e.id].hp>0&&!after[e.id].escaped)){
       const a=contested(after[enemy.id]);if(!a)continue;
       // As solo: the slows each side carries at this moment of the fight count against its speed.
-      const speed=(actor:any)=>slowedMoveSpeed(Number(actor.snapshot.moveSpeed??0),after[actor.id].statusEffects,definitions.statuses);
+      const speed=(actor:any)=>slowedMoveSpeed(Number(actor.snapshot.moveSpeed??0),after[actor.id].statusEffects,definitions.statuses,Shared.slowShare(actor.snapshot.essence));
       const chance=calculateFleeChancePercent(speed(a),speed(enemy),Number(a.snapshot.luk??5));
       if(new Mulberry32(`${row.seed}:flee:${attempt}:${a.id}:${enemy.id}`).nextPercent()>=chance)success=false;
     }

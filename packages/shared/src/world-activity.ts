@@ -82,23 +82,26 @@ export function combineMovePenalties(statuses: readonly any[] | null | undefined
   return added + slow;
 }
 
-/** The penalty of the statuses somebody carries: what each one recorded, else what the catalogue says. */
-export function statusMovePenalty(statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): number {
-  return combineMovePenalties(statuses, (status) => {
+/** The penalty of the statuses somebody carries: what each one recorded, else what the catalogue says. `share`: the part that reaches them (`slowShare`). */
+export function statusMovePenalty(statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  return share * combineMovePenalties(statuses, (status) => {
     const definition = definitions[String(status?.type ?? status?.id ?? '')] ?? {};
     return status?.moveSpeedPenalty ?? (definition.stackable ? definition.moveSpeedPenaltyPerStack : definition.moveSpeedPenalty) ?? 0;
   });
 }
 
 /** What the ground somebody stands on leaves of its Move Speed (0.75 inside a Blizzard); 1 when it stands on nothing. */
-export function groundMoveMultiplier(statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): number {
-  return (statuses ?? []).reduce<number>((total, status) => status?.fromGround !== true ? total
-    : total * Math.min(1, Number(definitions[String(status?.type ?? status?.id ?? '')]?.moveSpeedMultiplier ?? 1)), 1);
+export function groundMoveMultiplier(statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  return easedMultiplier((statuses ?? []).reduce<number>((total, status) => status?.fromGround !== true ? total
+    : total * Math.min(1, Number(definitions[String(status?.type ?? status?.id ?? '')]?.moveSpeedMultiplier ?? 1)), 1), share);
 }
 
+/** A slow written as a multiplier, when only a share of what it takes counts (0.5 at half: 0.75). */
+export const easedMultiplier = (multiplier: number, share: number): number => share === 1 || multiplier >= 1 ? multiplier : 1 - (1 - multiplier) * share;
+
 /** Move Speed under every slow of this moment of a fight: what any flee compares, a monster's or a player's. */
-export function slowedMoveSpeed(base: number, statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): number {
-  return Math.max(0, base - statusMovePenalty(statuses, definitions)) * groundMoveMultiplier(statuses, definitions);
+export function slowedMoveSpeed(base: number, statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  return Math.max(0, base - statusMovePenalty(statuses, definitions, share)) * groundMoveMultiplier(statuses, definitions, share);
 }
 
 /** World speed is deliberately separate from combat-lane movement speed. */
@@ -106,12 +109,14 @@ export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], a
   const level = Math.max(1, Number(character?.level ?? 1));
   let flat = 0;
   let multiplier = 1;
+  let share = 1;
   for (const entry of equipment) {
     const def = entry?.definition ?? entry?.item ?? entry;
     const fixed = def?.fixedStats ?? {};
     const statBonus = fixed?.statBonus ?? def?.statBonus ?? {};
     flat += Number(fixed.moveSpd ?? fixed.moveSpeed ?? statBonus.moveSpd ?? statBonus.moveSpeed ?? def?.moveSpdFlat ?? 0) || 0;
     multiplier *= Math.max(0, Number(def?.moveSpdMultiplier ?? fixed?.moveSpdMultiplier ?? 1));
+    share = Math.min(share, Number(def?.slowShare ?? 1));
   }
   for (const buff of activeBuffs) {
     const expiryRaw = buff?.expiresAt ?? buff?.endsAt;
@@ -134,7 +139,7 @@ export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], a
     if (hasLegacyTickExpiry) continue;
     active.push(status);
   }
-  const penalties = combineMovePenalties(active, (status) => status?.moveSpeedPenalty ?? status?.moveSpdPenalty ?? 0);
+  const penalties = share * combineMovePenalties(active, (status) => status?.moveSpeedPenalty ?? status?.moveSpdPenalty ?? 0);
   return Math.max(0, Math.min(250, Math.floor(((50 + level + flat) * multiplier) - penalties)));
 }
 

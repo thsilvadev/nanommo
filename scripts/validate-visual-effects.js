@@ -20,7 +20,8 @@ function loadRecipes() {
 
 const vfx = loadRecipes();
 const trees = read('skill_trees.json');
-const skills = [...Object.values(trees.trees).flat(), ...trees.monsterSkills, ...trees.legacySkills];
+// An essence's skill needs its look from the moment its levels have numbers.
+const skills = [...Object.values(trees.trees).flat(), ...trees.monsterSkills, ...trees.legacySkills, ...trees.essenceSkills.filter((s) => s.byRank)];
 const statuses = read('status_effects.json').statusEffects;
 const items = read('items.json').consumables;
 const monsters = read('monsters.json').monsters;

@@ -1,6 +1,7 @@
 import { getAccountCapacities } from '../character/account-capacity';
 import { basicAttackForWeapons, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines, stolenDrops } from '@nanommo/shared';
-import { equipmentElementSnapshot } from '@nanommo/shared';
+import { equipmentElementSnapshot, essenceSnapshot, EssenceLoadout, movementEquipment, slowShare } from '@nanommo/shared';
+import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ModuleRef } from '@nestjs/core';
@@ -17,7 +18,6 @@ import {
   simulateBattleV2Solo,
   usableInventory,
   rollRaidMonsterId,
-  effectiveItemDefinition,
   GambitEvaluator,
   Mulberry32,
   mulberry32Seed,
@@ -316,7 +316,7 @@ export class BattleService {
       const unresolved = await manager.getRepository(BattleQueueEntry).find({ where: { characterId, resolved: false } });
       const now = Date.now();
       if (unresolved.some(entry => entry.startAt.getTime() <= now && entry.endAt.getTime() > now)) return;
-      const equipment = (await this.equipmentService.getEquipment(characterId)).map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+      const equipment = movementEquipment(await this.equipmentService.getEquipment(characterId), essenceDefinitions(this.dataService));
       const oldSpeed = calculateWorldMoveSpeed(character, equipment, character.activeTempBuffs ?? [], character.statusEffects ?? []);
       const oldDuration = calculateTravelDurationSeconds(oldSpeed, Number(source.mapLength ?? (source.type === 'town' ? 0 : 25)));
       const rawLastAt = Date.parse(String(intent.lastAccruedAt ?? now));
@@ -346,7 +346,7 @@ export class BattleService {
       const source = routeIds[segmentIndex] === character.currentMapId ? this.dataService.getMapById(character.currentMapId) : null;
       const destination = this.dataService.getMapById(String(routeIds[segmentIndex + 1] ?? ''));
       if (source && destination && !isInstantTownExitEdge(source, destination)) {
-        const equipment = (await this.equipmentService.getEquipment(characterId)).map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+        const equipment = movementEquipment(await this.equipmentService.getEquipment(characterId), essenceDefinitions(this.dataService));
         const newSpeed = calculateWorldMoveSpeed(character, equipment, character.activeTempBuffs ?? [], character.statusEffects ?? []);
         const newDuration = calculateTravelDurationSeconds(newSpeed, Number(source.mapLength ?? (source.type === 'town' ? 0 : 25)));
         intent.lastDurationSeconds = Number.isFinite(newDuration) ? newDuration : null;
@@ -542,20 +542,18 @@ export class BattleService {
     weaponTypes: string[];
     masteryEquipment: Array<{ slot: 'mainHand' | 'offHand'; category: string; twoHanded: boolean }>;
     movementEquipment: any[];
+    essence: EssenceLoadout;
   }> {
     const equipmentStats = await this.equipmentService.calculateEquipmentStats(characterId);
     const { skills, skillDefs, weaponTypes } = await this.buildSkillAvailability(characterId);
     const rows = await this.equipmentService.getEquipment(characterId);
-    const movementEquipment = rows.map((row: any) => {
-      const item = this.dataService.getItemById(row.itemId);
-      return item ? { ...row, definition: effectiveItemDefinition(item, row.instanceData) } : null;
-    }).filter(Boolean);
+    const worldEquipment = movementEquipment(rows, essenceDefinitions(this.dataService)).filter((row) => row.definition);
     const masteryEquipment = rows.flatMap((row) => {
       if (row.slot !== 'mainHand' && row.slot !== 'offHand') return [];
       const item = this.dataService.getItemById(row.itemId);
       return item?.weaponType ? [{ slot: row.slot as 'mainHand' | 'offHand', category: String(item.weaponType), twoHanded: item.twoHanded === true }] : [];
     });
-    return { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment };
+    return { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment: worldEquipment, essence: wornEssences(this.dataService, rows) };
   }
 
   /** Return every food whose own digestion/buff boundary is still in the future. */
@@ -609,7 +607,7 @@ export class BattleService {
     loadout?: Awaited<ReturnType<BattleService['loadCombatantLoadout']>>,
     foodDigestOverride?: Record<string, number>,
   ): Promise<CombatantSnapshot> {
-    const { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment } =
+    const { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment: worldEquipment, essence } =
       loadout ?? (await this.loadCombatantLoadout(character.id));
 
     // Canonical combat attributes (SPEC §5.2): base attributes plus
@@ -678,11 +676,12 @@ export class BattleService {
       skills,
       skillDefs,
       masteryEquipment,
-      ...equipmentElementSnapshot(movementEquipment),
+      ...equipmentElementSnapshot(worldEquipment),
+      ...essenceSnapshot(essence),
       // Combat-lane movement uses the same effective speed as world travel.
       // Status penalties remain battle-local and are applied by BattleEngine.
-      moveSpeedBase: calculateWorldMoveSpeed(character, movementEquipment, character.activeTempBuffs ?? [], [] , atTime),
-      moveSpeed: calculateWorldMoveSpeed(character, movementEquipment, character.activeTempBuffs ?? [], [], atTime),
+      moveSpeedBase: calculateWorldMoveSpeed(character, worldEquipment, character.activeTempBuffs ?? [], [] , atTime),
+      moveSpeed: calculateWorldMoveSpeed(character, worldEquipment, character.activeTempBuffs ?? [], [], atTime),
       statusEffects: statusEffectsForBattle(character.statusEffects ?? [], atTime, BATTLE_TICK_DURATION_MS),
       equippedWeaponTypes: weaponTypes,
       luk: Number((character as any).luk ?? 5) + Number(attributeBonuses.LUK ?? 0),
@@ -963,7 +962,7 @@ export class BattleService {
     // change between the chained battles, so re-reading them per battle would
     // multiply identical queries without changing any simulated result.
     const loadout = await this.loadCombatantLoadout(characterId);
-    const worldEquipmentRows = (await this.equipmentService.getEquipment(characterId)).map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+    const worldEquipmentRows = movementEquipment(await this.equipmentService.getEquipment(characterId), essenceDefinitions(this.dataService));
     const weaponBaseAttackTicks = this.getWeaponBaseAttackTicks(loadout.weaponTypes);
 
     let blockedByFoodExpiryBeforeNextStart = false;
@@ -1010,7 +1009,7 @@ export class BattleService {
         performedPreCombatCheck = true;
         const monsterDef = this.dataService.getMonsterById(monster.id);
         const equippedRows = await this.equipmentService.getEquipment(characterId);
-        const gear = equippedRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+        const gear = movementEquipment(equippedRows, essenceDefinitions(this.dataService));
         const worldSpeed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
         const attrBonuses = sumAttributeBonuses(loadout.equipmentStats.statBonus, masteryPassiveAttributeBonuses(loadout.skillDefs));
         const totalLuk = Number(character.luk ?? 5) + Number(attrBonuses.LUK ?? 0);
@@ -1792,7 +1791,7 @@ export class BattleService {
       });
       const checkpointStatuses = persistStatusEffectsAtCheckpoint(checkpoint.statusEffects, Number(checkpoint.tick), timestamp, battleTickDurationMs, battle.startAt.getTime());
       // A slow of the ground (inside a Blizzard) never leaves the fight, so it is not among the persisted ones.
-      const characterMoveSpd = groundMoveMultiplier(checkpoint.statusEffects, statusDefs) * (Array.isArray(start.worldEquipment)
+      const characterMoveSpd = groundMoveMultiplier(checkpoint.statusEffects, statusDefs, slowShare(start.snapshot.essence)) * (Array.isArray(start.worldEquipment)
         ? calculateWorldMoveSpeed(start.snapshot, start.worldEquipment, timestampBuffs, checkpointStatuses, timestamp)
         : Math.max(0, Number(start.worldMoveSpd) - statusMovePenalty(checkpointStatuses, statusDefs)));
       const totalLuk = Number(start.snapshot.luk ?? character.luk ?? 5);

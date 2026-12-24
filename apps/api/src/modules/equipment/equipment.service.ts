@@ -14,7 +14,8 @@ import { createHash } from 'crypto';
 import { socketEssence } from './essence-socket';
 import type { EssenceSocketDto } from './dto/essence-socket.dto';
 
-import { effectiveItemDefinition, refinementDirectStatGain, refinementLevel, resolveRefinementFailure, rolledStatValue } from '@nanommo/shared';
+import { addEssenceStats, effectiveItemDefinition, refinementDirectStatGain, refinementLevel, resolveRefinementFailure, rolledStatValue } from '@nanommo/shared';
+import { wornEssences } from './worn-essences';
 
 export interface EquipmentStats {
   def: number;
@@ -202,6 +203,8 @@ export class EquipmentService {
       }
       if (itemDef.weaponType === 'bow') stats.accuracyMultiplier *= 0.5;
     }
+
+    addEssenceStats(stats, wornEssences(this.dataService, equipped).stats);
 
     // Clamp MDEF% to 0-100 range
     stats.mdefPercent = Math.min(100, Math.max(0, stats.mdefPercent));

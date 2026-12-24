@@ -170,6 +170,25 @@ describe('vfxAt', () => {
     expect(count([status('burn')])).toBe(1);
   });
 
+  it('Lifesteal: the drops fly from the wound back to whoever struck', () => {
+    const b = battle([{ tick: 6, actorId: 'a', action: 'lifesteal', targetIds: ['b'], payload: { type: 'action', skillId: 'essence_lifesteal', healAmount: 5 } }]);
+    const [drops] = of(b, at(6) + 100, 'travel');
+    expect([drops.from.actorId, drops.to.actorId]).toEqual(['b', 'a']);
+    expect(of(b, at(6) + 450, 'piece').every((c) => c.to.actorId === 'a')).toBeTrue();
+  });
+
+  it('Opening Spear shows on the blow it made special, and on no other', () => {
+    const spears = (payload: object) => of(battle([{ tick: 6, actorId: 'a', action: 'attack', targetIds: ['b'], payload: { type: 'action', damage: 9, hit: true, ...payload } }]), at(6), 'piece').filter((c) => (c.piece as { tile?: string }).tile === 'shard').length;
+    expect(spears({ procSkillId: 'essence_opening_spear' })).toBe(1);
+    expect(spears({})).toBe(0);
+  });
+
+  it('Spines throws quills into the attacker; an ordinary reflection keeps its mirror flash', () => {
+    const kinds = (payload: object) => of(battle([{ tick: 6, actorId: 'b', action: 'reflect', targetIds: ['a'], payload: { type: 'action', damage: 9, hit: true, ...payload } }]), at(6), 'piece').map((c) => (c.piece as { tile?: string }).tile ?? c.piece.kind);
+    expect(kinds({ skillId: 'monster_skill_spines', damageType: 'pure' })).toContain('stinger');
+    expect(kinds({ damageType: 'physical' })).toEqual(['bolt', 'spark']);
+  });
+
   it('something unknown still shows: plain hit, nothing thrown, no error', () => {
     const b = battle([
       { tick: 4, actorId: 'a', action: 'use_skill', targetIds: ['b'], payload: { type: 'action', skillId: 'not_made_yet', damage: 10, hit: true } },

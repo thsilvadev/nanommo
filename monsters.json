@@ -1190,6 +1190,9 @@
       },
       "sustainPressure": false,
       "ability": null,
+      "passiveSkills": [
+        "monster_skill_spines"
+      ],
       "xpReward": 448,
       "designNote": "Needleback Stalker: evasive role with data-driven weapon/element counterplay.",
       "drops": [
@@ -1905,6 +1908,9 @@
       },
       "sustainPressure": false,
       "ability": null,
+      "passiveSkills": [
+        "monster_skill_lifesteal"
+      ],
       "xpReward": 598,
       "designNote": "Giant Carapanã: evasive role with data-driven weapon/element counterplay.",
       "drops": [
@@ -3887,6 +3893,9 @@
       },
       "sustainPressure": false,
       "ability": null,
+      "passiveSkills": [
+        "monster_skill_physical_reflection"
+      ],
       "xpReward": 1729,
       "designNote": "Ancient stone construct, armored against blades but its rune-core is exposed to magic.",
       "drops": [

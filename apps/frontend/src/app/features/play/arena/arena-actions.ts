@@ -263,7 +263,8 @@ function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): Are
   battle.events.forEach((e: ArenaEvent, index) => {
     const atMs = timeOf(e.tick);
     const p = e.payload ?? {};
-    const targetId = e.targetIds[0] ?? e.actorId;
+    // Lifesteal names the foe it came from; the life goes to who struck.
+    const targetId = e.action === 'lifesteal' ? e.actorId : e.targetIds[0] ?? e.actorId;
     const own = team.get(targetId) === 'a';
     const key = `${e.tick}:${index}:${targetId}`;
     if (DOT.has(e.action) && Number(p['damage'] ?? 0) > 0) {
