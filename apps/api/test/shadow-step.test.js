@@ -159,6 +159,18 @@ test('in a party: it turns to someone else; with everyone hidden, the main monst
   assert.equal(last.termination, 'limit');
 });
 
+test('the visible ally falls while the other is hidden: the fight goes on, the monster waits and then resumes', () => {
+  const result = fight([idle(4, { statusEffects: [hidden(30)] }, 'c'), idle(5, { hp: 60 }, 'd', 6), monster(5)], { maxTicks: 60 });
+  const [fall] = of(result, 'ko', 'd');
+  assert.ok(fall && fall.tick > 0 && fall.tick < 25, `the ally falls mid-fight (tick ${fall?.tick})`);
+  assert.deepEqual(result.events.filter((e) => e.actorId === 'm' && e.tick > fall.tick && e.tick < 30), [], 'nobody left to see: it waits');
+  const resumed = of(result, 'attack', 'm').filter((e) => e.tick > fall.tick);
+  assert.ok(resumed.length > 0 && resumed.every((e) => e.tick >= 30 && e.targetIds[0] === 'c'), 'it turns to the one who is back');
+  assert.equal(result.termination, 'limit', 'neither a defeat nor a stalemate');
+  const early = replayBattleV2(input([idle(4, { statusEffects: [hidden(30)] }, 'c'), idle(5, { hp: 60 }, 'd', 6), monster(5)], { maxTicks: 60 }), fall.tick + 2);
+  assert.notEqual(early.actorsAfter.m.targetId, 'c', 'what a party flee reads: the monster has no living target');
+});
+
 test('a cast already aimed at it fizzles, even one that would land after it is back, and nothing is spent', () => {
   const late = page([{ id: 'foe_casting' }, use(STEP)], ['always', ATTACK]);
   const caster = [{ condition: { type: 'always' }, action: { type: 'use_skill', skillId: 'bolt' } }];

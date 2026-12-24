@@ -6,7 +6,7 @@ import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@ne
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
-import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, statusMovePenalty, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
+import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, isUntargetable, statusMovePenalty, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
 import { GambitService } from '../gambit/gambit.service';
 import * as Shared from '@nanommo/shared';
 import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency, EquippedItem } from '../../database/entities';
@@ -263,13 +263,17 @@ export class SharedBattleService {
     const tick=Math.max(0,Math.min(row.log.durationTicks,Math.floor((ctx.now-new Date(row.startAt).getTime())/500)));
     return Shared.replayBattleV2(row.snapshot,tick);
   }
-  /** Every living member rolls against every living enemy targeting it: one lost roll and nobody gets away. */
+  /**
+   * Every living member rolls against every living enemy contesting it: one lost roll and nobody gets away.
+   * An enemy contests the member it targets; with no living target, it still contests the members hidden from it (as solo).
+   */
   private async attemptFlee(ctx:PartyContext,row:any,state:any,c:Character,remove:(id:string,reason:string)=>Promise<void>):Promise<boolean>{
     c.fleeNextAttemptAt=new Date(ctx.now+10000);
     const attempt=c.fleeAttemptIndex++;let success=true;
+    const contests=(enemy:any,member:any)=>state.actorsAfter[enemy.targetId]?.hp>0?enemy.targetId===member.id:isUntargetable(member.state,row.snapshot.definitions??{});
     for(const a of row.snapshot.actors.filter((a:any)=>a.team==='a')){
       const current=state.actorsAfter[a.id];if(current.hp<=0)continue;
-      for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&state.actorsAfter[e.id].hp>0&&!state.actorsAfter[e.id].escaped&&state.actorsAfter[e.id].targetId===a.id)){
+      for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&state.actorsAfter[e.id].hp>0&&!state.actorsAfter[e.id].escaped&&contests(state.actorsAfter[e.id],{id:a.id,state:current}))){
         // As solo: the slows each side carries at this moment of the fight count against its speed.
         const statuses=row.snapshot.definitions?.statuses;
         const chance=calculateFleeChancePercent(Number(a.snapshot.moveSpeed??0)-statusMovePenalty(current.statusEffects,statuses),Number(enemy.snapshot.moveSpeed??0)-statusMovePenalty(state.actorsAfter[enemy.id].statusEffects,statuses),Number(a.snapshot.luk??5));
