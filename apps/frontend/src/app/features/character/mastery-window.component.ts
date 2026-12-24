@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { masteryProgressForXp } from '@nanommo/shared';
+import { masteryProgressForXp, treeLayout } from '@nanommo/shared';
 import { ApiService } from '../../core/api.service';
 import { CatalogService } from '../../core/catalog.service';
 import { CharacterStore } from '../../core/game.store';
@@ -21,12 +21,16 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
         <h3>{{ weaponName() }}<small [title]="locale.t('Total XP: {n}').replace('{n}', '' + progress().totalXp)">{{ locale.t('Level') }} {{ progress().level }} · {{ maxed() ? locale.t('Max level') : progress().xpIntoLevel + '/' + progress().xpToNextLevel + ' XP' }}</small></h3>
         <div class="bar"><i [style.width.%]="maxed() ? 100 : progress().xpIntoLevel / progress().xpToNextLevel * 100"></i></div>
         <p class="points" [class.some]="points() > 0">{{ pointsText() }}</p>
-        <div class="tree">
+        <div class="tree" [style.--cols]="tree().cols" [style.--rows]="tree().rows">
+          <svg class="lines" [attr.viewBox]="'0 0 ' + tree().cols + ' ' + tree().rows" preserveAspectRatio="none" aria-hidden="true">
+            @for (line of tree().lines; track line.to) { <path [attr.data-to]="line.to" [attr.d]="line.d" [class.lit]="line.lit" /> }
+          </svg>
           @for (skill of skills(); track skill.id) {
-            <div class="skill" [attr.data-skill]="skill.id" [class.pending]="rank(skill) > savedRank(skill)" [class.locked]="!canAllocate(skill) && rank(skill) === 0">
-              <button type="button" [attr.aria-label]="skill.name + ', ' + locale.t('Rank') + ' ' + rank(skill) + ' / ' + skill.maxRank" [attr.aria-disabled]="saving() || !canAllocate(skill)" (click)="stage(skill)">
+            <div class="skill" [attr.data-skill]="skill.id" [style.--x]="tree().at[skill.id].x" [style.--row]="tree().at[skill.id].row"
+              [class.locked]="rank(skill) === 0 && !met(skill)" [class.unlearned]="rank(skill) === 0 && met(skill)" [class.maxed]="rank(skill) >= skill.maxRank" [class.pending]="rank(skill) > savedRank(skill)">
+              <button #node type="button" [attr.aria-label]="skill.name + ', ' + locale.t('Rank') + ' ' + rank(skill) + ' / ' + skill.maxRank" [attr.aria-disabled]="saving() || !canAllocate(skill)"
+                (pointerdown)="pointer = $event.pointerType" (blur)="armed = null" (click)="press(skill, node)">
                 <img [src]="'/assets/ui/skill-icons/' + skill.id + '.svg'" alt="">
-                <b>{{ skill.name }}</b><span>{{ locale.t('Rank') }} {{ rank(skill) }} / {{ skill.maxRank }}</span>
               </button>
               <div class="item-tooltip mastery-tooltip" role="tooltip"><app-skill-tooltip [skill]="skill" [rank]="rank(skill)" [pending]="rank(skill) > savedRank(skill)" [prerequisiteName]="prerequisite(skill)" /></div>
             </div>
@@ -58,17 +62,22 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
     .bar i { display: block; height: 100%; background: #c49a50; }
     .points { margin: 0 0 8px; color: #9c8b72; }
     .points.some { color: #f0cd7c; font-weight: 700; }
-    .tree { display: grid; gap: 12px; }
-    .skill { position: relative; }
-    .skill:not(:first-child)::before { content: ''; position: absolute; left: 30px; bottom: 100%; height: 12px; border-left: 2px solid #6b5535; }
-    .skill button { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 5px 12px 5px 6px; border: 1px solid #4a3622; background: #110c09; color: #c9b79a; text-align: left; }
-    .skill button:hover { border-color: #8b6a3b; }
-    .skill img { width: 48px; height: 48px; object-fit: contain; }
-    .skill b { color: #e6d3ac; font: 16px Georgia, serif; }
-    .skill.locked img { filter: grayscale(1); opacity: 0.55; }
-    .skill.locked b, .skill.locked span { color: #85765f; }
-    .skill.pending button { border-color: #4f9a5f; }
-    .skill.pending span { color: #8de0a4; font-weight: 700; }
+    /* Only icons: one column per icon around the first skill, one row per depth, the lines in one SVG behind them. */
+    .tree { --icon: 48px; --col: 64px; --step: 76px; position: relative; width: calc(var(--col) * var(--cols)); height: calc(var(--step) * var(--rows)); margin: 0 auto; }
+    .lines { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+    .lines path { stroke: #4d3d29; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+    .lines path.lit { stroke: #e0b45c; }
+    .skill { position: absolute; left: calc(var(--col) * (var(--x) + 0.5) - var(--icon) / 2); top: calc(var(--step) * (var(--row) + 0.5) - var(--icon) / 2); width: var(--icon); height: var(--icon); }
+    .skill button { display: block; width: var(--icon); height: var(--icon); padding: 0; border: 0; border-radius: 4px; background: #110c09; touch-action: manipulation; }
+    .skill img { display: block; width: var(--icon); height: var(--icon); }
+    .skill button:hover img { filter: brightness(1.2); }
+    .skill.unlearned img { filter: grayscale(0.7) brightness(0.9); }
+    .skill.locked img { filter: grayscale(1) brightness(0.55); }
+    .skill.maxed button { box-shadow: 0 0 0 3px #ffd766, 0 0 12px 3px #ffb52e99; }
+    .skill.pending button { box-shadow: 0 0 0 3px #6fe08a; animation: drafted 1.2s ease-in-out infinite; }
+    @keyframes drafted { 50% { box-shadow: 0 0 0 3px #6fe08a, 0 0 14px 6px #6fe08aaa; } }
+    @media (max-width: 599px) { .tree { --icon: 40px; --col: 52px; --step: 64px; } }
+    @media (prefers-reduced-motion: reduce) { .skill.pending button { animation: none; } }
     .weapon { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; width: 100%; margin: 0 0 5px; padding: 6px 8px; border: 1px solid #3e2d1e; background: #110c09; color: #b9a17e; font-size: 14px; text-align: left; }
     .weapon > img:first-child { width: 24px; height: 24px; filter: brightness(0) invert(1); }
     .weapon .dot { width: 26px; height: 26px; margin: -5px; }
@@ -93,6 +102,22 @@ export class MasteryWindowComponent {
 
   protected readonly weaponName = computed(() => this.locale.t(WEAPONS.find(([type]) => type === this.selectedWeapon())?.[1]));
   protected readonly skills = computed<any[]>(() => this.catalog.skills().filter((skill: any) => skill.category === this.selectedWeapon() && !skill.hidden && !skill.deprecated));
+  /** The catalogue's prerequisites drawn as a tree, the first skill in the middle of the top row. */
+  protected readonly tree = computed(() => {
+    const skills = this.skills(), { nodes, edges } = treeLayout(skills);
+    const half = Math.max(0, ...nodes.map((node) => Math.abs(node.x)));
+    const at = Object.fromEntries(nodes.map((node) => [node.id, node]));
+    const lines = edges.map(({ from, to, rank }) => {
+      const a = at[from], b = at[to];
+      return { to, lit: this.rank(skills.find((skill) => skill.id === from)) >= rank, d: `M ${a.x + half + 0.5} ${a.row + 0.5} V ${a.row + 1} H ${b.x + half + 0.5} V ${b.row + 0.5}` };
+    });
+    // Lit lines last: they share their first stretch with the unlit ones.
+    lines.sort((a, b) => Number(a.lit) - Number(b.lit));
+    return { at: Object.fromEntries(nodes.map((node) => [node.id, { x: node.x + half, row: node.row }])), lines, cols: 2 * half + 1, rows: Math.max(0, ...nodes.map((node) => node.row)) + 1 };
+  });
+  /** How the last press began, and the skill whose tooltip a first tap opened. */
+  protected pointer = '';
+  protected armed: string | null = null;
   readonly progress = computed(() => masteryProgressForXp(Number(this.progression.masteryRows()[this.selectedWeapon()]?.xp ?? 0)));
   protected readonly maxed = computed(() => this.progress().nextLevelAtXp === null);
   readonly points = computed(() => this.progression.masteryPoints(this.selectedWeapon()));
@@ -131,12 +156,25 @@ export class MasteryWindowComponent {
   protected rank(skill: any): number { return Number(this.ranks()[skill?.id] ?? 0); }
   protected savedRank(skill: any): number { return Number(this.progression.masteryRows()[this.selectedWeapon()]?.skillRanks?.[skill.id] ?? 0); }
   protected prerequisite(skill: any): string { return this.skills().find((other) => other.id === skill.prerequisite?.skillId)?.name ?? ''; }
+  protected met(skill: any): boolean {
+    return !skill.prerequisite || this.rank(this.skills().find((other) => other.id === skill.prerequisite.skillId)) >= skill.prerequisite.rank;
+  }
   protected canAllocate(skill: any): boolean {
-    const skills = this.skills(), first = skills.find((other) => other.node === 1) ?? skills[0];
     const used = Object.values(this.ranks()).reduce((sum, rank) => sum + Number(rank || 0), 0);
-    return used < this.progress().level && this.rank(skill) < Number(skill.maxRank ?? 5)
-      && (!skill.prerequisite || this.rank(skills.find((other) => other.id === skill.prerequisite.skillId)) >= skill.prerequisite.rank)
-      && (!skill.node || skill.node === 1 || !!skill.prerequisite || this.rank(first) >= 5);
+    return used < this.progress().level && this.rank(skill) < Number(skill.maxRank ?? 5) && this.met(skill);
+  }
+  /** A click adds a point. On touch the first tap only opens the tooltip; the next one on the same icon adds. */
+  protected press(skill: any, button: HTMLButtonElement): void {
+    const touch = this.pointer === 'touch';
+    this.pointer = '';
+    if (touch) {
+      const first = this.armed !== skill.id;
+      // Refocus: it (re)opens the tooltip, which the finger lifting off has just asked to close.
+      button.blur(); button.focus();
+      this.armed = skill.id;
+      if (first) return;
+    }
+    this.stage(skill);
   }
   protected stage(skill: any): void {
     if (this.saving() || !this.canAllocate(skill)) return;

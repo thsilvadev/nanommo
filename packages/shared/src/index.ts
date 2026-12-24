@@ -16,6 +16,7 @@ export * from './town';
 /** Maximum gross value for a Market order/purchase and a single Mail gold attachment. */
 export const MAX_MARKET_ORDER_GOLD = 999_999_999 as const;
 export * from './elements';
+export * from './tree-layout';
 
 export const WAREHOUSE_SLOTS = 15 as const;
 export const VENDOR_TRADE_SLOTS = 12 as const;

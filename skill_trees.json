@@ -193,6 +193,129 @@
           "guaranteedHit": true
         },
         "element": "neutral"
+      },
+      {
+        "id": "shadow_step",
+        "name": "Shadow Step",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "blinkstrike",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "Invisible for 3/6/9/12/15 seconds. You do not attack or use skills, but you can use potions, and you move away from your target. Area damage still hits and reveals you. Your first hit after leaving is a sure critical.",
+        "descriptionPt": "Invisível por 3/6/9/12/15 segundos. Você não ataca nem usa skills, mas pode usar poções, e se afasta do alvo. Dano em área ainda acerta e revela você. O primeiro golpe ao sair é crítico garantido.",
+        "effectDescription": "Invisible for 3/6/9/12/15 seconds. You do not attack or use skills, but you can use potions, and you move away from your target. Area damage still hits and reveals you. Your first hit after leaving is a sure critical.",
+        "requiresWeaponEquipped": "dagger",
+        "spCostByRank": [
+          20,
+          25,
+          30,
+          35,
+          40
+        ],
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "self",
+        "element": "neutral"
+      },
+      {
+        "id": "venom_blade",
+        "name": "Venom Blade",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "shadow_step",
+          "rank": 3
+        },
+        "spCost": 0,
+        "description": "Spends 1 Deadly Poison to poison your weapon for 60 seconds. Each hit has a 20% chance to deal 10/18/26/34/42 damage every 5 seconds for 30 seconds.",
+        "descriptionPt": "Gasta 1 Deadly Poison para envenenar sua arma por 60 segundos. Cada golpe tem 20% de chance de causar 10/18/26/34/42 de dano a cada 5 segundos por 30 segundos.",
+        "effectDescription": "Spends 1 Deadly Poison to poison your weapon for 60 seconds. Each hit has a 20% chance to deal 10/18/26/34/42 damage every 5 seconds for 30 seconds.",
+        "requiresWeaponEquipped": "dagger",
+        "baseCastTicks": 0,
+        "cooldownTicks": 0,
+        "target": "self",
+        "element": "neutral"
+      },
+      {
+        "id": "steal",
+        "name": "Steal",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "blinkstrike",
+          "rank": 3
+        },
+        "spCost": 0,
+        "description": "2/3/4/5% chance to steal an item from the target, plus 1% for every 20 Move Speed you have over it, up to 10%. Works once per monster and never takes equipment or essences.",
+        "descriptionPt": "2/3/4/5% de chance de roubar um item do alvo, mais 1% a cada 20 de Velocidade de Movimento que você tiver a mais que ele, até 10%. Funciona uma vez por monstro e nunca pega equipamento nem essência.",
+        "effectDescription": "2/3/4/5% chance to steal an item from the target, plus 1% for every 20 Move Speed you have over it, up to 10%. Works once per monster and never takes equipment or essences.",
+        "requiresWeaponEquipped": "dagger",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "cooldownTicksByRank": [
+          120,
+          100,
+          80,
+          60
+        ],
+        "target": "foe",
+        "element": "neutral"
+      },
+      {
+        "id": "throatchaser",
+        "name": "Throatchaser",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "steal",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "40/55/70% chance to Silence the target for 5 seconds.",
+        "descriptionPt": "40/55/70% de chance de causar Silence no alvo por 5 segundos.",
+        "effectDescription": "40/55/70% chance to Silence the target for 5 seconds.",
+        "requiresWeaponEquipped": "dagger",
+        "baseCastTicks": 0,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "element": "neutral"
+      },
+      {
+        "id": "sand_in_the_eyes",
+        "name": "Sand in the Eyes",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "steal",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "40/55/70% chance to Blind the target for 6 seconds, taking 40 Accuracy from it.",
+        "descriptionPt": "40/55/70% de chance de causar Blind no alvo por 6 segundos, tirando 40 de Precisão dele.",
+        "effectDescription": "40/55/70% chance to Blind the target for 6 seconds, taking 40 Accuracy from it.",
+        "requiresWeaponEquipped": "dagger",
+        "baseCastTicks": 0,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "element": "neutral"
       }
     ],
     "bow": [
@@ -326,6 +449,149 @@
           "areaStatus": "all"
         },
         "element": "fire"
+      },
+      {
+        "id": "blink",
+        "name": "Blink",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 2,
+        "prerequisite": {
+          "skillId": "fire_blast",
+          "rank": 5
+        },
+        "spCost": 30,
+        "description": "Instantly moves you to the free cell farthest from your foes.",
+        "descriptionPt": "Leva você na hora para a casa livre mais longe dos inimigos.",
+        "effectDescription": "Instantly moves you to the free cell farthest from your foes.",
+        "requiresWeaponEquipped": "staff",
+        "baseCastTicks": 0,
+        "cooldownTicks": 60,
+        "cooldownTicksByRank": [
+          60,
+          40
+        ],
+        "target": "self",
+        "element": "neutral"
+      },
+      {
+        "id": "fire_wall",
+        "name": "Fire Wall",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "fire_blast",
+          "rank": 5
+        },
+        "spCost": 40,
+        "description": "Raises a wall of fire 3 cells wide in front of you for 8/9/10/11 seconds. A foe that touches it takes 20% of your Magic Attack plus 10 per rank and is pushed back 2 cells.",
+        "descriptionPt": "Ergue na sua frente uma parede de fogo de 3 casas por 8/9/10/11 segundos. O inimigo que encostar toma 20% do seu Ataque Mágico mais 10 por rank e é empurrado 2 casas.",
+        "effectDescription": "Raises a wall of fire 3 cells wide in front of you for 8/9/10/11 seconds. A foe that touches it takes 20% of your Magic Attack plus 10 per rank and is pushed back 2 cells.",
+        "requiresWeaponEquipped": "staff",
+        "spCostByRank": [
+          40,
+          50,
+          60,
+          70
+        ],
+        "baseCastTicks": 6,
+        "cooldownTicks": 80,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "magical",
+        "element": "fire"
+      },
+      {
+        "id": "ice_bolt",
+        "name": "Ice Bolt",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "fire_blast",
+          "rank": 1
+        },
+        "spCost": 10,
+        "description": "Deals Water damage equal to 60% of your Magic Attack plus 15 per rank and applies 1 Freeze per hit. Freeze lowers speed and attack, up to 3 stacks.",
+        "descriptionPt": "Causa dano de Água igual a 60% do seu Ataque Mágico mais 15 por rank e aplica 1 Freeze por acerto. Freeze reduz a velocidade e o ataque, até 3 acúmulos.",
+        "effectDescription": "Deals Water damage equal to 60% of your Magic Attack plus 15 per rank and applies 1 Freeze per hit. Freeze lowers speed and attack, up to 3 stacks.",
+        "requiresWeaponEquipped": "staff",
+        "spCostPerRank": 10,
+        "baseCastTicks": 8,
+        "cooldownTicks": 2,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "magical",
+        "element": "water"
+      },
+      {
+        "id": "frost_heart",
+        "name": "Frost Heart",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "ice_bolt",
+          "rank": 5
+        },
+        "spCost": 20,
+        "description": "Wraps you in a block of ice for 4/6/8/10/12 seconds. You take no damage and cannot be pushed or pulled, but you cannot act, move or drink potions.",
+        "descriptionPt": "Envolve você num bloco de gelo por 4/6/8/10/12 segundos. Você não toma dano e não pode ser empurrado nem puxado, mas não consegue agir, andar nem beber poção.",
+        "effectDescription": "Wraps you in a block of ice for 4/6/8/10/12 seconds. You take no damage and cannot be pushed or pulled, but you cannot act, move or drink potions.",
+        "requiresWeaponEquipped": "staff",
+        "spCostByRank": [
+          20,
+          25,
+          30,
+          35,
+          40
+        ],
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "self",
+        "element": "water"
+      },
+      {
+        "id": "blizzard",
+        "name": "Blizzard",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "frost_heart",
+          "rank": 5
+        },
+        "spCost": 500,
+        "description": "Channels a 3×3 snowstorm around the target for 10 seconds, with one blast every second. Each blast deals 60% of your Magic Attack plus 72 per rank, and foes inside lose 25% of attack, cast time reduction and movement. Stun, Silence and being pushed interrupt it.",
+        "descriptionPt": "Canaliza uma nevasca 3×3 em volta do alvo por 10 segundos, com uma explosão por segundo. Cada explosão causa 60% do seu Ataque Mágico mais 72 por rank, e quem está dentro perde 25% de ataque, redução de conjuração e movimento. Stun, Silence e empurrão interrompem.",
+        "effectDescription": "Channels a 3×3 snowstorm around the target for 10 seconds, with one blast every second. Each blast deals 60% of your Magic Attack plus 72 per rank, and foes inside lose 25% of attack, cast time reduction and movement. Stun, Silence and being pushed interrupt it.",
+        "requiresWeaponEquipped": "staff",
+        "spCostByRank": [
+          500,
+          550,
+          600,
+          650
+        ],
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "magical",
+        "element": "water"
       }
     ],
     "rod": [

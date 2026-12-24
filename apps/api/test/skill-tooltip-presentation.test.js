@@ -10,7 +10,7 @@ assert(h.description.includes('maximum HP'));assert(h.description.includes('comp
 assert.deepEqual(h.effects[0].values,[50,100,150,200,250]);
 assert.deepEqual(h.metrics.find(m=>m.icon==='mana').values,[30,60,90,120,150]);
 assert.deepEqual(h.metrics.find(m=>m.icon==='cooldown').values,[0,0,0,0,0]);
-for(const skill of skills){const m=model(skill);assert(m.description.length>10);assert(!/floor\(|MATK|ATK\s*[+*/]|\bint\b/.test(m.description),skill.id);assert(m.effects.length>0,skill.id);}
+for(const skill of skills){const m=model(skill);assert(m.description.length>10);assert(!/floor\(|MATK|ATK\s*[+*/]|\bint\b/.test(m.description),skill.id);assert(m.effects.length>0||!skill.effect,skill.id);if(!skill.effect)assert.equal(model(skill,true).description,skill.descriptionPt,skill.id);}
 assert(model(skills.find(s=>s.id==='wisp_flow'),true).description.includes('metade'));
 console.log('skill-tooltip-presentation: passed');
 const overload=require('../../../skill_trees.json').monsterSkills.find(s=>s.id==='monster_skill_psychic_overload');

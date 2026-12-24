@@ -99,7 +99,7 @@ describe('Character windows', () => {
       await click(f, skill(f, 'heavy_swing')); await click(f, skill(f, 'brutality'));
       f.destroy();
       f = await open(MasteryWindowComponent);
-      expect(el(f, '[data-skill="brutality"]').textContent).toContain('1 / 5');
+      expect(skill(f, 'brutality').getAttribute('aria-label')).toContain('1 / 5');
       api.post.and.returnValue(of({ category: 'sword', level: 7, xp: 3_957, spentSkillPoints: 6, skillRanks: { heavy_swing: 5, brutality: 1 } }));
       await click(f, el(f, '.apply'));
       expect(api.post).toHaveBeenCalledWith('/characters/mastery/apply', { category: 'sword', targetRanks: { heavy_swing: 5, brutality: 1 } });

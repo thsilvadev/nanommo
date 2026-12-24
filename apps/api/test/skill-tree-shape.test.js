@@ -1,0 +1,142 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { treeLayout, BattleEngine, resolveRankScaledSkill } = require('../../../packages/shared/dist');
+const { CharacterService } = require('../dist/apps/api/src/modules/character/character.service.js');
+const { rollTournamentMastery } = require('../dist/apps/api/src/modules/tournament/tournament-loadout.js');
+
+const root = path.resolve(__dirname, '../../..');
+const trees = require(path.join(root, 'skill_trees.json')).trees;
+
+// The two diagrams of the spec: id -> [maxRank, parent, rank needed in the parent].
+const SPEC = {
+  dagger: {
+    double_strike: [5], blinkstrike: [5, 'double_strike', 5],
+    shadow_step: [5, 'blinkstrike', 3], venom_blade: [5, 'shadow_step', 3],
+    steal: [4, 'blinkstrike', 3], throatchaser: [3, 'steal', 3], sand_in_the_eyes: [3, 'steal', 3],
+  },
+  staff: {
+    fire_ball: [5], fire_blast: [5, 'fire_ball', 5],
+    blink: [2, 'fire_blast', 5], fire_wall: [4, 'fire_blast', 5],
+    ice_bolt: [5, 'fire_blast', 1], frost_heart: [5, 'ice_bolt', 5], blizzard: [4, 'frost_heart', 5],
+  },
+};
+// Each build, in an order that respects the gates.
+const BUILDS = {
+  thief: ['dagger', { double_strike: 5, blinkstrike: 3, steal: 4, throatchaser: 3, sand_in_the_eyes: 3 }],
+  assassin: ['dagger', { double_strike: 5, blinkstrike: 3, shadow_step: 5, venom_blade: 5 }],
+  ice: ['staff', { fire_ball: 5, fire_blast: 1, ice_bolt: 5, frost_heart: 5, blizzard: 4 }],
+  fire: ['staff', { fire_ball: 5, fire_blast: 5, blink: 2, fire_wall: 4 }],
+};
+const COST = { thief: 18, assassin: 18, ice: 20, fire: 16 };
+
+function service(category) {
+  const row = { characterId: 'c', weaponType: category, level: 20, xp: 0, spentSkillPoints: 0, skillRanks: {} };
+  const repo = { findOne: async () => row, save: async (entity) => entity };
+  const masteryRepo = { manager: { transaction: async (work) => work({ getRepository: () => repo }) } };
+  const characters = { findOne: async () => ({ id: 'c', userId: 'u', level: 1 }) };
+  const data = { getSkillsForWeapon: (c) => trees[c] ?? [] };
+  return new CharacterService(characters, masteryRepo, {}, {}, {}, data, { runFutureCombatMutation: async (_id, work) => work() });
+}
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+test('the Dagger and Staff trees are the diagrams of the spec, 30 points each', () => {
+  for (const [category, expected] of Object.entries(SPEC)) {
+    const actual = Object.fromEntries(trees[category].map((s) => [s.id, s.prerequisite ? [s.maxRank, s.prerequisite.skillId, s.prerequisite.rank] : [s.maxRank]]));
+    assert.deepEqual(actual, expected, category);
+    assert.equal(trees[category].reduce((sum, s) => sum + s.maxRank, 0), 30, category);
+    for (const s of trees[category]) {
+      assert.equal(s.category, category); assert.equal(s.weaponType, category); assert.equal(s.requiresWeaponEquipped, category);
+      assert(s.name && s.description, s.id);
+    }
+  }
+});
+
+test('the four builds allocate one point at a time', async () => {
+  for (const [name, [category, build]] of Object.entries(BUILDS)) {
+    const svc = service(category), ranks = {};
+    for (const [id, target] of Object.entries(build)) for (let rank = 1; rank <= target; rank++) {
+      ranks[id] = rank;
+      await svc.applyMasteryRanks('u', category, { ...ranks });
+    }
+    assert.equal(Object.values(ranks).reduce((a, b) => a + b, 0), COST[name], name);
+  }
+});
+
+test('20 points never buy a whole tree, nor both branches in full', async () => {
+  for (const [category, expected] of Object.entries(SPEC)) {
+    const all = Object.fromEntries(Object.entries(expected).map(([id, [max]]) => [id, max]));
+    await assert.rejects(service(category).applyMasteryRanks('u', category, all), /exceed available/);
+  }
+  await assert.rejects(service('dagger').applyMasteryRanks('u', 'dagger', { ...BUILDS.thief[1], ...BUILDS.assassin[1] }), /exceed available/);
+  await assert.rejects(service('staff').applyMasteryRanks('u', 'staff', { ...BUILDS.fire[1], ...BUILDS.ice[1], fire_blast: 5 }), /exceed available/);
+});
+
+test('a gate is refused one rank short', async () => {
+  for (const [category, expected] of Object.entries(SPEC)) for (const [id, [, parent, needed]] of Object.entries(expected)) {
+    if (!parent) continue;
+    const ranks = { [id]: 1 };
+    let child = id;
+    while (expected[child][1]) { const [, up, rank] = expected[child]; ranks[up] = up === parent && child === id ? needed - 1 : rank; child = up; }
+    await assert.rejects(service(category).applyMasteryRanks('u', category, ranks), /Prerequisite not met/, id);
+  }
+});
+
+test('tournament bots roll legal builds', async () => {
+  const data = { getSkillsForWeapon: (c) => trees[c] ?? [] };
+  for (const category of Object.keys(trees)) for (let seed = 0; seed < 100; seed++) {
+    const { ranks } = rollTournamentMastery(data, category, 10, `${category}-${seed}`);
+    assert.equal(Object.values(ranks).reduce((a, b) => a + b, 0), 10);
+    await service(category).applyMasteryRanks('u', category, ranks);
+  }
+});
+
+test('the layout: centred root, one row per depth, no overlap, mirrored', () => {
+  for (const [category, skills] of Object.entries(trees)) {
+    const { nodes, edges } = treeLayout(skills);
+    const at = Object.fromEntries(nodes.map((n) => [n.id, n]));
+    assert.equal(nodes.length, skills.length, category);
+    assert.equal(at[skills[0].id].x, 0); assert.equal(at[skills[0].id].row, 0);
+    assert.equal(new Set(nodes.map((n) => `${n.x},${n.row}`)).size, nodes.length, category + ' overlaps');
+    for (const n of nodes) for (const other of nodes) if (n !== other && n.row === other.row) assert(Math.abs(n.x - other.x) >= 1, `${category}: ${n.id} touches ${other.id}`);
+    assert.deepEqual(edges.map((e) => [e.from, e.to, e.rank]).sort(),
+      skills.filter((s) => s.prerequisite).map((s) => [s.prerequisite.skillId, s.id, s.prerequisite.rank]).sort(), category);
+    for (const edge of edges) assert.equal(at[edge.to].row, at[edge.from].row + 1);
+  }
+  for (const category of Object.keys(trees).filter((c) => !SPEC[c])) assert.deepEqual(treeLayout(trees[category]).nodes.map((n) => [n.x, n.row]), [[0, 0], [0, 1]], category);
+  const sum = (layout, row) => layout.nodes.filter((n) => n.row === row).reduce((total, n) => total + n.x, 0);
+  const staff = treeLayout(trees.staff);
+  for (let row = 0; row < 5; row++) assert.equal(sum(staff, row), 0, 'staff row ' + row);
+  assert.equal(staff.nodes.find((n) => n.id === 'blizzard').x, 0, 'the long branch hangs in the middle');
+  // Dagger's branches differ in width below row 2; the two branches themselves mirror each other.
+  const dagger = treeLayout(trees.dagger);
+  for (const row of [0, 1, 2]) assert.equal(sum(dagger, row), 0, 'dagger row ' + row);
+  // Equal branches of equal width sum to 0 on every row.
+  const skill = (id, parent) => ({ id, prerequisite: parent ? { skillId: parent, rank: 1 } : null });
+  const even = treeLayout([skill('a'), skill('b', 'a'), skill('c', 'a'), skill('d', 'b'), skill('e', 'b'), skill('f', 'c'), skill('g', 'c')]);
+  for (const row of [0, 1, 2]) assert.equal(sum(even, row), 0);
+});
+
+test('a learned new skill that has no effect yet does not crash a battle', () => {
+  const statuses = Object.fromEntries(require(path.join(root, 'status_effects.json')).statusEffects.map((x) => [x.id, x]));
+  for (const category of ['dagger', 'staff']) for (const def of trees[category]) {
+    const skill = { ...resolveRankScaledSkill(def, def.maxRank), masteryRank: def.maxRank };
+    const snapshot = { characterName: 'c', level: 10, hp: 500, maxHp: 500, sp: 5000, maxSp: 5000, atk: 50, matk: 50, def: 0, mdefPercent: 0, accuracy: 500, evasion: 0, critChance: 0,
+      agi: 5, dex: 5, attackSpeed: 0, castTimeReduction: 0, hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, combatStyle: 'melee', basicAttackDamageType: 'melee', basicAttackRange: 0,
+      statusEffects: [], skills: { [def.id]: skill }, skillDefs: { [def.id]: skill }, masteryEquipment: [{ slot: 'mainHand', category, twoHanded: category === 'staff' }] };
+    const foe = { id: 'm', name: 'm', level: 1, hp: 300, atk: 1, matk: 0, def: 0, mdefPercent: 0, accuracy: 100, evasion: 0, critChance: 0, atkSpeedTicks: 4, combatStyle: 'melee', basicAttackDamageType: 'melee', basicAttackRange: 0, moveSpeedBase: 50, gambit: [] };
+    const page = { lines: [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'use_skill', params: { skillId: def.id } } }, { priority: 2, conditions: [{ id: 'always' }], action: { id: 'attack' } }] };
+    assert.doesNotThrow(() => BattleEngine.simulateBattle(snapshot, foe, page, 'seed', { statusEffectDefs: statuses, itemDefinitions: {} }), def.id);
+  }
+});
+
+(async () => {
+  let failed = 0;
+  for (const [name, fn] of tests) {
+    try { await fn(); console.log(`ok - ${name}`); }
+    catch (error) { failed++; console.error(`not ok - ${name}\n  ${error.message}`); }
+  }
+  console.log(`${tests.length - failed}/${tests.length} passed`);
+  if (failed) process.exitCode = 1;
+})();

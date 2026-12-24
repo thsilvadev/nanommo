@@ -179,6 +179,16 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     self: [{ kind: 'burst', tile: 'puff', n: 6, size: 0.6, spread: 0.7, color: 'smoke' }],
     impact: [{ kind: 'slash', size: 2, angles: [-20, 25], ms: 260, color: 'steel' }, HIT], noTravel: 'the caster itself jumps to the target',
   },
+  // Placeholder until Task 4 gives it its effect.
+  shadow_step: { color: 'shadow', cast: [{ kind: 'gather', tile: 'puff', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  // Placeholder until Task 5 gives it its effect.
+  venom_blade: { color: 'poison', cast: [{ kind: 'gather', tile: 'drop', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  // Placeholder until Task 5 gives it its effect.
+  steal: { color: 'moon', cast: [{ kind: 'gather', tile: 'hand', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  // Placeholder until Task 5 gives it its effect.
+  throatchaser: { color: 'shadow', cast: [{ kind: 'gather', tile: 'silence', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  // Placeholder until Task 5 gives it its effect.
+  sand_in_the_eyes: { color: 'earth', cast: [{ kind: 'gather', tile: 'puff', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
   // Bow
   fearless_focus: { color: 'holy', none: 'shown as a small white point on the arrow tip (a little stronger with distance)' },
   violent_shot: {
@@ -199,6 +209,16 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     area: { center: 'target', radius: 1, pieces: [{ kind: 'burst', tile: 'flame', n: 5, size: 1.25, spread: 0.8, rise: 1.5, ms: VFX_AREA_MS, at: 'feet' }, { kind: 'burst', tile: 'ember', n: 3, size: 0.16, spread: 1, rise: 2.4, ms: VFX_AREA_MS, at: 'feet' }] },
     splash: [{ kind: 'flash', size: 2.2, ms: 220 }, { kind: 'burst', tile: 'flame', n: 8, size: 0.6, spread: 0.9, rise: 0.8 }],
   },
+  // Placeholder until Task 6 gives it its effect.
+  ice_bolt: { color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }], noTravel: 'placeholder' },
+  // Placeholder until Task 6 gives it its effect.
+  blink: { color: 'shadow', cast: [{ kind: 'gather', tile: 'spark', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  // Placeholder until Task 6 gives it its effect.
+  fire_wall: { color: 'fire', cast: [{ kind: 'gather', tile: 'flame', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }], noTravel: 'placeholder' },
+  // Placeholder until Task 6 gives it its effect.
+  frost_heart: { color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }] },
+  // Placeholder until Task 7 gives it its effect.
+  blizzard: { color: 'water', cast: [{ kind: 'gather', tile: 'shard', size: 0.8 }], impact: [{ kind: 'flash', size: 1.4, ms: 220 }], noTravel: 'placeholder' },
   // Rod
   light_of_heaven: {
     color: 'holy', cast: [{ kind: 'gather', tile: 'spark', size: 0.9 }, { kind: 'rise', tile: 'spark', n: 6, size: 0.22 }],

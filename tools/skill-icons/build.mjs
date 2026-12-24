@@ -203,6 +203,68 @@ const ICONS = {
     + `<circle cx="64" cy="64" r="20" fill="#fffbe0"/>`
     + glow('#ffffff', 64, 64, 30, 0.9)
     + rim,
+  /** Shadow Step: a hooded figure fading away, near black and slate blue. */
+  shadow_step: () => bg('#7f93c9', '#283456', '#060912', 0.6, 0.4)
+    + [[-30, 0.22], [-15, 0.45], [6, 1]].map(([dx, o]) => `<g transform="translate(${dx} 0)" opacity="${o}"><path d="M64 14C88 14 94 38 90 56L104 114H24L38 56C34 38 40 14 64 14Z" fill="${lg(['#3a466e', '#0c1020'])}" ${O}/><path d="M64 26C78 26 82 42 78 54Q64 66 50 54C46 42 50 26 64 26Z" fill="#05060c"/><path d="M54 42h8M68 42h8" stroke="#9fe8ff" stroke-width="5" stroke-linecap="round"/></g>`).join('')
+    + rim,
+  /** Venom Blade: a dagger running with venom, poison green. */
+  venom_blade: () => bg('#d9ff6a', '#3f8f12', '#0a2201', 0.45, 0.4)
+    + glow('#eaffb0', 64, 58, 46, 0.7)
+    + `<g transform="rotate(45 64 64) translate(0 -2) scale(1.12) translate(-7 -7)">${dagger({ blade: ['#f4ffd0', '#8dea2e', '#2f7a0c'], guard: ['#d7c2ff', '#5b2b8a'] })}</g>`
+    + `<path d="M78 66Q68 82 74 88Q84 90 82 78Z M54 88Q44 104 50 110Q60 112 58 100Z M98 40Q90 52 95 57Q103 58 102 49Z" fill="#8dff2a" ${O_THIN}/>`
+    + rim,
+  /** Steal: a hand snatching a gem, amber and teal. */
+  steal: () => bg('#ffe58a', '#c98a12', '#3a2000', 0.45, 0.45)
+    + `<g transform="rotate(180 64 64) translate(8 6) scale(.86)">${fist(['#ffd6a8', '#c07a44'], lg(['#1f6f6a', '#06302e']))}</g>`
+    + `<path d="M40 80L56 68H76L90 82L65 116Z" fill="${lg(['#d8fffb', '#2fd0c4', '#06605c'])}" ${O}/>`
+    + `<path d="M40 80H90M56 68L52 80L65 116L78 80L76 68" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.5"/>`
+    + spark(106, 98, 12) + spark(22, 104, 8)
+    + rim,
+  /** Throatchaser: a dagger across sealed lips, dark magenta. */
+  throatchaser: () => bg('#ff8fc0', '#8d1450', '#24000f')
+    + `<path d="M16 64Q40 34 64 50Q88 34 112 64Q90 100 64 100Q38 100 16 64Z" fill="${lg(['#ffc0d4', '#c2416e'])}" ${O}/>`
+    + `<path d="M20 65Q64 80 108 65" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`
+    + `<g transform="rotate(62 64 64) scale(1.05) translate(-3 -3)">${dagger()}</g>`
+    + rim,
+  /** Sand in the Eyes: an eye struck by a fan of sand, ochre. */
+  sand_in_the_eyes: () => bg('#fff0c0', '#b8873a', '#3b2406', 0.55, 0.45)
+    + `<path d="M24 66Q66 24 116 62Q70 106 24 66Z" fill="#fffbe8" ${O}/>`
+    + `<circle cx="72" cy="64" r="17" fill="${rg(['#9fd0ff', '#2a5fa8', '#0a1e40'])}" stroke="${INK}" stroke-width="3"/><circle cx="72" cy="64" r="7" fill="${INK}"/>`
+    + `<path d="M8 122C20 90 40 76 66 66C54 84 46 100 40 122Z" fill="${lg(['#ffe9a8', '#c8912e'], 0, 1, 1, 0)}" ${O_THIN}/>`
+    + [[56, 52, 6], [74, 78, 5], [90, 56, 6], [62, 92, 4], [98, 80, 4], [46, 68, 5], [84, 38, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#e8b85a" ${O_THIN}/>`).join('')
+    + rim,
+  /** Ice Bolt: a shard in flight with a frost trail, deep blue. */
+  ice_bolt: () => bg('#6fb8ff', '#1747b8', '#040c33', 0.68, 0.32)
+    + `<path d="M10 118C30 88 48 70 70 56L84 70C62 80 42 98 10 118Z" fill="${lg(['#ffffff', '#8fe4ff'], 1, 0, 0, 1)}" opacity=".8"/>`
+    + `<g transform="translate(18 -16) rotate(45 64 64) scale(.82) translate(14 14)">${shard(lg(['#ffffff', '#b8f0ff', '#3f9fe0']))}</g>`
+    + spark(30, 34, 9) + spark(104, 100, 8)
+    + rim,
+  /** Blink: a flash leaving an empty ring behind, violet and white. */
+  blink: () => bg('#f0d8ff', '#6c3ad6', '#130633', 0.68, 0.34)
+    + `<ellipse cx="38" cy="92" rx="24" ry="11" fill="none" stroke="#e9d4ff" stroke-width="5" stroke-dasharray="10 8"/>`
+    + `<path d="M40 78Q52 36 84 36" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 14"/>`
+    + glow('#ffffff', 88, 40, 36, 0.95)
+    + spark(88, 40, 34) + spark(88, 40, 16, '#c79bff') + spark(30, 30, 8)
+    + rim,
+  /** Fire Wall: three flames standing in a row on stone. */
+  fire_wall: () => bg('#8a3a2a', '#3a0e08', '#0c0201', 0.5, 0.7)
+    + glow('#ff9a2a', 64, 80, 62, 0.8)
+    + [[-34, 0], [34, 0], [0, -10]].map(([dx, dy]) => `<g transform="translate(${dx + 32} ${dy + 26}) scale(.5 .72)">${flame()}</g>`).join('')
+    + `<path d="M8 104H120V122H8Z M38 104V122M68 104V122M98 104V122" fill="#6d5a4a" ${O_THIN}/>`
+    + rim,
+  /** Frost Heart: a heart frozen inside a block of ice, pale cyan. */
+  frost_heart: () => bg('#f2feff', '#3fc4d8', '#05363f', 0.5, 0.4)
+    + `<path d="M24 34L64 14L104 34V92L64 116L24 92Z" fill="${lg(['#e8fdff', '#8fdcee', '#2f8fb0'])}" ${O}/>`
+    + `<g transform="translate(64 66) scale(.64) translate(-64 -68)">${heart(lg(['#c8e8ff', '#3f7fe0', '#152f8a']))}</g>`
+    + `<path d="M24 34L64 54L104 34M64 54V116" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>`
+    + spark(36, 44, 9) + spark(96, 86, 7)
+    + rim,
+  /** Blizzard: a snow cloud driving flakes sideways, grey blue. */
+  blizzard: () => bg('#dbe8f8', '#5f7aa8', '#111a30', 0.5, 0.35)
+    + `<path d="M26 58C8 58 8 34 28 34C28 14 58 8 68 24C82 10 110 20 104 38C124 38 122 60 104 60Z" fill="${lg(['#ffffff', '#aab8d4'])}" ${O}/>`
+    + `<path d="M22 76L8 92M52 74L34 96M84 74L66 96M114 72L98 92" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".75"/>`
+    + [[44, 104, 13], [80, 112, 10], [108, 98, 11], [18, 112, 8]].map(([x, y, r]) => `<path d="M${x - r} ${y}H${x + r}M${x - r / 2} ${y - r * 0.87}L${x + r / 2} ${y + r * 0.87}M${x + r / 2} ${y - r * 0.87}L${x - r / 2} ${y + r * 0.87}" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M${x - r} ${y}H${x + r}M${x - r / 2} ${y - r * 0.87}L${x + r / 2} ${y + r * 0.87}M${x + r / 2} ${y - r * 0.87}L${x - r / 2} ${y + r * 0.87}" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`).join('')
+    + rim,
   /** Rod: heal. A golden beam on a glowing heart, warm cream-gold. */
   light_of_heaven: () => bg('#fff7c2', '#f0b31a', '#5a3200', 0.5, 0.2)
     + `<path d="M40 0H88L78 128H50Z" fill="${lg(['#ffffff', '#fff3a8'], 0, 0, 0, 1)}" opacity=".65"/>`

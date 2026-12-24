@@ -18,11 +18,14 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
       row(t('Healing','Cura'), r => Number(e.flatPerRank ?? 50) * r, ' HP'); break;
     case 'magic_damage': {
       const percent = Math.round(Number(e.matkMultiplier ?? 1) * 100);
-      description = percent !== 100
-        ? t(`Deals magic damage equal to ${percent}% of your Magic Attack, plus the bonus below.`, `Causa dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo.`)
-        : e.areaCenter === 'target'
-        ? t('Deals magic damage equal to your Magic Attack, plus the bonus below, to the target and every foe around it (3×3).', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo, ao alvo e a todos os inimigos ao redor dele (3×3).')
-        : t('Deals magic damage equal to your Magic Attack, plus the bonus below.', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo.');
+      const area = e.areaCenter === 'target';
+      description = percent === 100
+        ? area
+          ? t('Deals magic damage equal to your Magic Attack, plus the bonus below, to the target and every foe around it (3×3).', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo, ao alvo e a todos os inimigos ao redor dele (3×3).')
+          : t('Deals magic damage equal to your Magic Attack, plus the bonus below.', 'Causa dano mágico igual ao seu Ataque Mágico, mais o bônus abaixo.')
+        : area
+          ? t(`Deals magic damage equal to ${percent}% of your Magic Attack, plus the bonus below, to the target and every foe around it (3×3).`, `Causa dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo, ao alvo e a todos os inimigos ao redor dele (3×3).`)
+          : t(`Deals magic damage equal to ${percent}% of your Magic Attack, plus the bonus below.`, `Causa dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo.`);
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
       if(e.burnChance) { row(t('Burn chance','Chance de Queimadura'), () => Number(e.burnChance) * 100, '%'); note = t('Burn follows the elemental status rules.', 'A Queimadura segue as regras de status elementais.'); } break;
     }
@@ -50,7 +53,7 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
     case 'defense_buff': description=t('Temporarily increases Defense.', 'Aumenta temporariamente a Defesa.'); row(t('Defense bonus','Bônus de Defesa'),r=>Number(e.defBonusPerRank)*r); note=t(`Lasts ${Number(e.durationTicks)/2} seconds.`, `Dura ${Number(e.durationTicks)/2} segundos.`); break;
     case 'arcane_dynamo_passive': description=t('Restores SP after each successful basic attack or active skill.', 'Restaura SP após cada ataque básico bem-sucedido ou skill ativa.'); row(t('SP restored','SP restaurado'),r=>Number(e.spRefundPerRank)*r); break;
     case 'magic_barrier': description=t('Creates a barrier that absorbs magic damage.', 'Cria uma barreira que absorve dano mágico.'); row(t('Damage absorbed','Dano absorvido'),r=>Number(e.absorbPerRank)*r); note=t(`Lasts up to ${Number(e.durationTicks)/2} seconds.`, `Dura até ${Number(e.durationTicks)/2} segundos.`); break;
-    default: description=String(skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
+    default: description=String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? skill.effectDescription ?? t('Uses a special ability.', 'Usa uma habilidade especial.'));
   }
   if (!skill.maxRank) {
     // Monster definitions have their own multipliers and descriptive contracts.

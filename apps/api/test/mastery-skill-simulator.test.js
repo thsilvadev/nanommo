@@ -93,8 +93,10 @@ function runActiveSkill(id, options = {}) {
 function run() {
   const categories = Object.keys(skillCatalog.trees).sort();
   assert.deepEqual(categories, ['bow','dagger','greatsword','rod','rune','shield','staff','sword']);
-  for (const [category, entries] of Object.entries(skillCatalog.trees)) {
-    assert.equal(entries.length, 2, category + ' has exactly two current nodes');
+  for (const [category, all] of Object.entries(skillCatalog.trees)) {
+    assert.equal(all.length, { dagger: 7, staff: 7 }[category] ?? 2, category + ' has its current nodes');
+    // The first two nodes; the rest of a branching tree is checked by skill-tree-shape.test.js.
+    const entries = all.slice(0, 2);
     assert(entries.every((s) => s.category === category && s.maxRank === 5), category + ' current nodes use the category and five ranks');
     assert(entries.every((s) => ['active', 'passive'].includes(s.kind) && s.effect && s.effect.type), category + ' has explicit kind and effect payload');
     assert(entries.every((s) => Number.isFinite(s.spCost) && Number.isFinite(s.baseCastTicks) && Number.isFinite(s.cooldownTicks)), category + ' has explicit cost/timing');
@@ -103,7 +105,7 @@ function run() {
     const requiredRank = category === 'rod' ? 1 : 5;
     assert(entries[1].prerequisite && entries[1].prerequisite.rank === requiredRank, category + ' node two requires node one rank ' + requiredRank);
   }
-  assert(skillCatalog.trees.staff.every((skill) => skill.kind === 'active'), 'Staff has two active skills');
+  assert(skillCatalog.trees.staff.every((skill) => skill.kind === 'active'), 'Staff has only active skills');
   assert(skillCatalog.trees.rod.every((skill) => skill.kind === 'active'), 'Rod has two active skills');
 
   const power = runActiveSkill('power_strike', { atk: 100000, monster: { hp: 75000 } });

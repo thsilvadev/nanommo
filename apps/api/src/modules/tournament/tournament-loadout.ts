@@ -102,11 +102,9 @@ export function rollTournamentMastery(data: DataService, category: string, level
   const ranks: Record<string, number> = {};
   const rng = new Mulberry32(seed);
   const nodes = data.getSkillsForWeapon(category).filter(node => !node.hidden && !node.deprecated);
-  const first = nodes.find(node => node.node === 1);
   for (let spent = 0; spent < level; spent++) {
     const eligible = nodes.filter(node =>
       (ranks[node.id] ?? 0) < Number(node.maxRank ?? 5) &&
-      (node.node === 1 || !!node.prerequisite || (ranks[first?.id] ?? 0) >= 5) &&
       (!node.prerequisite || (ranks[node.prerequisite.skillId] ?? 0) >= node.prerequisite.rank));
     if (!eligible.length) break;
     const picked = rng.pick(eligible);
