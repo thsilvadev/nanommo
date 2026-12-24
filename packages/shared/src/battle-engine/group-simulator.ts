@@ -328,16 +328,18 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // cooldownFromEnd: the time the status lasts comes first; statusEnded sets it again when it ends early.
     const buffTicks=type==='self_status_buff'?Number(e.statusDurationTicksByRank?.[Math.min(rank,e.statusDurationTicksByRank.length)-1]??e.durationTicks??19998):0;
     self.cooldowns![`skill:${skillId}`]=Math.max(0,Number(def.cooldownTicks??0))+(Number(def.cooldownTicks??0)>0?(e.cooldownFromEnd===true?buffTicks:1):0);
+    if(def.oncePerBattle)(self.spentSkills??=[]).push(skillId);
     const hpBefore=target.hp;let dealt=0;let holyBurn=false;
     // How far the caster stood when the blow landed (a push afterwards does not change it), for the target's reactions.
     let reach=gridDistance(self.position,target.position);
     // Area skills (effect.areaRadius): the same raw damage reaches every other living foe around the centre (effect.areaCenter).
     const areaCentre={...(e.areaCenter==='target'?target:self).position};
+    const healShare=Number(byRank(e.healPercentMaxHpByRank,rank)??e.healPercentMaxHp??0);
     let splashRaw:number|null=null;let splashType='physical';
     let wall:Ground|null=null;
     const stood=[self,target].map(unit=>({unit,cell:gridKey(unit.position)}));
     if(type==='rage'){target.statusEffects=(target.statusEffects??[]).filter(s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity!=='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
-    else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId});
+    else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId,...(e.disarmTicksByRank?{disarmTicks:byRank(e.disarmTicksByRank,rank)!}:{})});
     else if(type==='blink_away'){const to=blinkAwayCell(self,units,definitions);if(to){const from={...self.position};self.position=to;record(self,[self],'move',{type:'move',from,to:{...to},reason:'blink'});}}
     else if(type==='ground_wall'){
       const {cells,away}=wallCells(self.position,target.position);const raw=power(self,'matk')*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;const element=def.element;
@@ -367,12 +369,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     else if(type==='steal'){
       const key=`${self.id}:${target.id}`;const attempt=(stealAttempts.get(key)??0)+1;stealAttempts.set(key,attempt);
       const faster=Math.max(0,speedNow(self)-speedNow(target));
-      const chance=Math.min(Number(e.maxChance),Number(byRank(e.chanceByRank,rank))+Math.floor(faster/Number(e.moveSpeedPerBonus))*Number(e.bonusChance));
+      // Pickpocket has no Move Speed bonus.
+      const chance=Math.min(Number(e.maxChance??1),Number(byRank(e.chanceByRank,rank))+(e.moveSpeedPerBonus?Math.floor(faster/e.moveSpeedPerBonus)*Number(e.bonusChance):0));
       if(target.stealTable?.length&&!target.robbed&&new Mulberry32(`${input.seed}:${key}:steal:${attempt}`).chance(chance)){stolen=new Mulberry32(`${input.seed}:${key}:steal-item`).weightedPick(target.stealTable).itemId;target.robbed=true;(self.stolenItems??=[]).push(stolen);}
     }
     else if(type==='defense_buff')applyStatus(self,target,'war_cry_def',Number(e.durationTicks??20),{sourceSkillId:skillId,defBonus:Number(e.defBonusPerRank??10)*rank});
     else if(type==='magic_barrier')applyStatus(self,target,'magic_barrier',Number(e.durationTicks??600),{sourceSkillId:skillId,absorbRemaining:Number(e.absorbPerRank??100)*rank});
-    else if(Number(e.healPercentMaxHp??0)>0||Number(e.healAmount??0)>0)target.hp=Math.min(target.maxHp,target.hp+Number(e.healAmount??Math.floor(target.maxHp*Number(e.healPercentMaxHp))));
+    else if(healShare>0||Number(e.healAmount??0)>0)target.hp=Math.min(target.maxHp,target.hp+Number(e.healAmount??Math.floor(target.maxHp*healShare)));
     else if(type==='self_heal'||type==='heal'){
       const amount=Number(e.healFlat??Number(e.flatPerRank??50)*rank)+Math.floor(target.maxHp*Math.floor(power(self,'matk')/Number(e.matkScaleDenominator??20))/100);
       // Holy light burns Shadow: the same amount as damage (no mitigation, variance or element scaling).
@@ -383,7 +386,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     else if(type==='apply_status'&&e.status){
       // statusChance (absent: always lands, no random number drawn).
       const chance=byRank(e.statusChanceByRank,rank)??e.statusChance;
-      if(chance===undefined||stream(self,`status:${skillId}:${target.id}`).chance(Number(chance)))applyStatus(self,target,e.status,e.durationTicks,{sourceSkillId:skillId,...(e.reflectPercent!==undefined?{reflectPercent:Number(e.reflectPercent)}:{})});
+      if(chance===undefined||stream(self,`status:${skillId}:${target.id}`).chance(Number(chance))) {
+        const reflectPercent=byRank(e.reflectPercentByRank,rank)??e.reflectPercent;
+        applyStatus(self,target,e.status,byRank(e.statusDurationTicksByRank,rank)??e.durationTicks,{sourceSkillId:skillId,...(reflectPercent!==undefined?{reflectPercent:Number(reflectPercent)}:{})});
+      }
     }
     else if(type!=='arcane_dynamo_passive') {
       if(type==='blinkstrike'&&skillRules) {
@@ -395,7 +401,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       else if(type==='blinkstrike') {const path=findGridPathToRange(self.position,target.position,blocked(self),1);if(path?.length){const from={...self.position};self.position={...path[path.length-1]};record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'blinkstrike'});}}
       const atk=power(self,'atk'),matk=power(self,'matk');
       let raw=atk;
-      if(type==='physical_damage')raw=e.multiplierPerRank===true?atk*rank:atk*Number(e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank;
+      if(type==='physical_damage')raw=e.multiplierPerRank===true?atk*rank:atk*Number(byRank(e.atkMultiplierByRank,rank)??e.atkMultiplier??1)+Number(e.flatPerRank??0)*rank;
       if(type==='physical_push')raw=Number(e.damagePerRank??50)*rank;
       if(type==='magic_damage')raw=matk*Number(e.matkMultiplier??1)+Number(e.flatPerRank??0)*rank;
       if(type==='magic_damage_remaining_sp')raw=matk+self.sp;
@@ -479,7 +485,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // Neither a miss nor a blow that can do nothing (Frost Heart) uses up the first one on this foe.
     const opening=hit&&!isImmuneToDamage(target,definitions)&&!self.opened?.includes(target.id)?passivesOn(self,'opening')[0]:undefined;
     if(opening)(self.opened??=[]).push(target.id);
-    const tip=!magic&&hasStatus(self,'tip_of_pain');
+    const tip=magic?undefined:(self.statusEffects??[]).find(s=>statusId(s)==='tip_of_pain');
     const daggerHands=(self.masteryEquipment??[]).filter(hand=>hand.category==='dagger').length;const doubleRank=Number(self.skillDefs?.double_strike?.masteryRank??0);
     const count=hit&&daggerHands>0&&rng.chance(Math.min(1,daggerHands*doubleRank*0.05))?2:1;const damageComponents:number[]=[];
     if(hit) {
@@ -509,7 +515,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       // Battles frozen before Silk Snare: the Giant Spider's old web, kept as it was for replays.
       if(actorById.get(self.id)?.definitionId==='mon_giantspider'&&!self.passiveSkills?.includes('monster_skill_silk_snare')) {const prey=self.skillDefs?.monster_skill_silk_prey?.effects?.[0]??{};if(rng.chance(Number(prey.chance??0.1)))applyStatus(self,target,'web_pack',Number(prey.durationTicks??20),{sourceSkillId:'monster_skill_silk_prey'});}
     }
-    if(tip){self.statusEffects=(self.statusEffects??[]).filter(s=>statusId(s)!=='tip_of_pain');if(hit&&target.hp>0)applyStatus(self,target,'disarm',20,{sourceSkillId:'monster_skill_sting'});}
+    if(tip){self.statusEffects=(self.statusEffects??[]).filter(s=>statusId(s)!=='tip_of_pain');if(hit&&target.hp>0)applyStatus(self,target,'disarm',Number(tip.disarmTicks??20),{sourceSkillId:tip.disarmTicks?String(tip.sourceSkillId):'monster_skill_sting'});}
     if(ambush.length)self.statusEffects=self.statusEffects!.filter(s=>!ambush.includes(s));
     record(self,[target],'attack',{type:'action',damage:dealt,damageType,hit,crit,...(hit?immune(target):{}),...(opening?{procSkillId:opening.skillId}:{}),...(count>1?{damageComponents}:{})});
     for(const drain of passivesOn(self,'drain')){const before=self.hp;self.hp=Math.min(self.maxHp,before+Math.floor(dealt*Number(drain.healPercent)/100));if(self.hp>before)record(self,[target],'lifesteal',{type:'action',skillId:drain.skillId,healAmount:self.hp-before});}
@@ -608,6 +614,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       unit.pendingCast = null;
       unit.targetId = undefined;
       if (unit.opened) unit.opened = [];
+      if (unit.spentSkills) unit.spentSkills = [];
       unit.attackGauge = 0;
       unit.castGauge = 0;
       unit.movementGauge = 0;

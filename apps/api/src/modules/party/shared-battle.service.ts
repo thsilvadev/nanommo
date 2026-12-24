@@ -302,7 +302,7 @@ export class SharedBattleService {
       }
       await this.inventory.validateQueuedConsumable(id,String(payload.itemId??''),ctx.manager,ctx.now,payload.inventoryItemId);
     }
-    if(kind==='gambit_update' && payload.lines!==undefined)await this.gambits.assertValidGambitPage(payload.lines,id,ctx.manager);
+    if(kind==='gambit_update' && payload.lines!==undefined){const page=await ctx.manager.getRepository(GambitPage).findOneBy({id:String(payload.pageId??''),characterId:id});await this.gambits.assertValidGambitPage(payload.lines,id,ctx.manager,'character',page?.lines);}
     if(kind==='discard_stack')payload=await this.inventory.validateQueuedDiscard(id,String(payload.inventoryItemId??''),ctx.manager);
     if(kind==='essence_socket')payload=await validateQueuedEssenceSocket(ctx.manager,this.data,id,payload);
     if(kind==='split_stack')payload=await this.inventory.validateQueuedSplit(id,payload.inventoryItemId,payload.quantity,ctx.manager);
@@ -394,7 +394,7 @@ export class SharedBattleService {
         }
         if (p.lines !== undefined) {
           if (!Array.isArray(p.lines) || p.lines.length > 20) throw new BadRequestException('Invalid Gambit lines');
-          await this.gambits.assertValidGambitPage(p.lines, id, ctx.manager);
+          await this.gambits.assertValidGambitPage(p.lines, id, ctx.manager, 'character', page.lines);
           page.lines = this.gambits.canonicalizeLines(p.lines);
         }
         await ctx.manager.getRepository(GambitPage).save(page);

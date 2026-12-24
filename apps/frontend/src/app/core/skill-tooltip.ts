@@ -9,7 +9,10 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
   const effects: SkillTooltipRow[] = [], metrics: SkillTooltipRow[] = [];
   const row = (label: string, fn: (rank: number) => number, unit = '') => effects.push({label, values: ranks.map(fn), unit});
   let description = '', note = '';
-  switch (e.type) {
+  switch (skill.category === 'essence' ? 'essence' : e.type) {
+    case 'essence':
+      description = String((pt ? skill.descriptionPt : undefined) ?? skill.description ?? '');
+      effects.push(...essenceRows(skill, t)); break;
     case 'magic_damage_light_wisp':
       description = t('Deals Holy magic damage equal to half your Magic Attack, plus the bonus below.', 'Causa dano mágico Sagrado igual à metade do seu Ataque Mágico, mais o bônus abaixo.');
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 20) * r); break;
@@ -89,10 +92,35 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
   }
   if(skill.kind !== 'passive') {
     metrics.push({label:'SP', icon:'mana',values:ranks.map(r=>Number(skill.spCostByRank?.[r-1] ?? (skill.spCostPerRank !== undefined ? skill.spCostPerRank*r : skill.spCost ?? 0)))});
-    metrics.push({label:t('Cooldown','Recarga'),icon:'cooldown',unit:' s',values:ranks.map(r=>Number(skill.cooldownTicksByRank?.[r-1] ?? skill.cooldownTicks ?? 0)/2)});
+    if (skill.oncePerBattle) metrics.push({label:t('Cooldown','Recarga'),icon:'cooldown',values:[t('Once per fight','Uma vez por luta')]});
+    else metrics.push({label:t('Cooldown','Recarga'),icon:'cooldown',unit:' s',values:ranks.map(r=>Number(skill.cooldownTicksByRank?.[r-1] ?? skill.cooldownTicks ?? 0)/2)});
     metrics.push({label:t('Base cast time','Conjuração base'),icon:'cast',unit:' s',values:[Number(skill.baseCastTicks ?? 0)/2]});
     const range = e.type === 'blinkstrike' ? t('Any','Qualquer') : skill.target === 'self' && skill.maxRange === undefined ? t('Self','Você') : Number(skill.maxRange ?? (skill.ranged ? 7 : 1));
     metrics.push({label:t('Range','Alcance'),icon:'range',values:[range]});
   }
   return {description,note,effects,metrics};
+}
+
+/** Label, unit and factor of each number an essence's skill changes by level: `effect.<key>ByRank` of an active, `byRank[].<key>` of a passive. */
+const ESSENCE_NUMBERS: Array<[key: string, en: string, br: string, unit: string, factor: number]> = [
+  ['damageMultiplier', 'First hit damage', 'Dano do primeiro golpe', '×', 1], ['atkMultiplier', 'Attack damage', 'Dano do Ataque', '×', 1],
+  ['healPercentMaxHp', 'HP restored', 'HP recuperado', '%', 100], ['healPercent', 'Damage turned into HP', 'Dano que vira HP', '%', 1],
+  ['reflectPercent', 'Damage returned', 'Dano devolvido', '%', 1], ['returnDefPercent', 'DEF returned', 'DEF devolvida', '%', 1],
+  ['matkBonus', 'MATK for each skill', 'MATK por skill', '', 1], ['chance', 'Chance', 'Chance', '%', 100], ['statusChance', 'Chance', 'Chance', '%', 100],
+  ['stacks', 'Bleeds', 'Bleeds', '', 1], ['disarmTicks', 'Disarm duration', 'Duração do Disarm', ' s', 0.5],
+  ['statusDurationTicks', 'Duration', 'Duração', ' s', 0.5], ['durationTicks', 'Duration', 'Duração', ' s', 0.5],
+];
+function essenceRows(skill: any, t: (en: string, br: string) => string): SkillTooltipRow[] {
+  const e = skill.effect ?? {}, levels: any[] = skill.byRank ?? [];
+  const labels: Record<string, [string, string]> = { stun: ['Stun duration', 'Duração do Stun'], silence: ['Silence duration', 'Duração do Silence'] };
+  const rows = ESSENCE_NUMBERS.flatMap(([key, en, br, unit, factor]) => {
+    // A passive's level without the chance always works (Opening Spear).
+    const values = levels.some(level => key in level) ? levels.map(level => level[key] ?? 1) : e[key + 'ByRank'];
+    if (!values) return [];
+    const [label, rotulo] = key === 'statusDurationTicks' ? labels[e.applyStatus ?? e.status] ?? [en, br] : [en, br];
+    return [{ label: t(label, rotulo), values: values.map((value: number) => Math.round(value * factor * 100) / 100), unit }];
+  });
+  // The one number of an active that no level changes.
+  if (e.atkMultiplier) rows.unshift({ label: t('Attack damage', 'Dano do Ataque'), values: [e.atkMultiplier], unit: '×' });
+  return rows;
 }

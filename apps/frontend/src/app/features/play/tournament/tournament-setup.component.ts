@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
-import { unmetEquipmentRequirement, validateHandLoadout } from '@nanommo/shared';
+import { grantedSkills, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, type GrantedSkill } from '@nanommo/shared';
 import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { CatalogService } from '../../../core/catalog.service';
@@ -78,7 +78,7 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       await this.catalog.load();
       const categories = new Map<string, Record<string, number>>();
       for (const skill of this.catalog.skills() as Array<{ id: string; category?: string; maxRank?: number }>) {
-        if (!skill.category || skill.category === 'monster') continue;
+        if (!skill.category || ['monster', 'essence'].includes(skill.category)) continue;
         categories.set(skill.category, { ...(categories.get(skill.category) ?? {}), [skill.id]: Number(skill.maxRank ?? 5) });
       }
       this.fullMastery = [...categories].map(([category, ranks]) => ({ category, ranks }));
@@ -230,8 +230,14 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       return source ? this.catalog.item(source.itemId)?.weaponType : undefined;
     }).filter((type): type is NonNullable<typeof type> => !!type);
   }
+  /** Skills of the essences in the chosen gear. */
+  protected granted(): GrantedSkill[] {
+    const defs = { item: (id: string) => this.catalog.item(id), skill: (id: string) => this.catalog.skills().find(skill => skill.id === id) };
+    const pieces = this.gearSlots.flatMap(({ id }) => this.equippedOption(id) ?? []);
+    return grantedSkills(resolveEssences(pieces.map(piece => ({ item: this.catalog.item(piece.itemId), instanceData: piece.instanceData })), defs), defs.skill);
+  }
   protected unavailableGambitRows(): number[] {
-    const weapons = this.weaponTypes();
+    const weapons = this.weaponTypes(), granted = this.granted();
     const unavailable = (line: any) => {
       if (line.enabled === false) return false;
       const action = line.action;
@@ -240,7 +246,9 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       const id = action.params?.skillId ?? action.skillId;
       const skill = this.catalog.skills().find(row => row.id === id);
       const rank = this.mastery.find(row => row.category === skill?.category)?.ranks?.[id] ?? 0;
-      return !skill || !weapons.includes(skill.category) || rank < (action.params?.skillRank ?? action.skillRank ?? 1);
+      const asked = action.params?.skillRank ?? action.skillRank ?? 1;
+      if ((granted.find(row => row.id === id)?.level ?? 0) >= asked) return false;
+      return !skill || !weapons.includes(skill.category) || rank < asked;
     };
     return (this.state?.gambits ?? []).flatMap((line: any, index: number) => unavailable(line) ? [index + 1] : []);
   }

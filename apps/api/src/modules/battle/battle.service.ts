@@ -1,6 +1,6 @@
 import { getAccountCapacities } from '../character/account-capacity';
 import { basicAttackForWeapons, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines, stolenDrops } from '@nanommo/shared';
-import { equipmentElementSnapshot, essenceSnapshot, EssenceLoadout, movementEquipment, slowShare } from '@nanommo/shared';
+import { addGrantedSkills, equipmentElementSnapshot, essenceSnapshot, EssenceLoadout, movementEquipment, slowShare } from '@nanommo/shared';
 import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
@@ -480,8 +480,9 @@ export class BattleService {
   }
 
   /**
-   * A skill is usable only when it has an allocated rank and its category
-   * equipment is present in this immutable combat snapshot.
+   * A learned skill is usable only when it has an allocated rank and its category
+   * equipment is present in this immutable combat snapshot. A worn essence's skill
+   * needs neither.
    */
   private async buildSkillAvailability(characterId: string): Promise<{
     skills: Record<string, any>;
@@ -507,20 +508,19 @@ export class BattleService {
       for (const skill of this.dataService.getSkillsForWeapon(weaponType)) {
         const rank = Math.max(0, Math.floor(Number(ranks[skill.id] ?? 0)));
         if (rank < 1) continue;
-        const learnedDefinition = { ...skill, masteryRank: rank };
-        skillDefs[skill.id] = learnedDefinition;
-        // Passive nodes are snapshot data, never selectable Gambit actions.
-        if (skill.kind === 'active') skills[skill.id] = learnedDefinition;
+        skillDefs[skill.id] = { ...skill, masteryRank: rank };
       }
     }
 
+    addGrantedSkills(skillDefs, wornEssences(this.dataService, equipped), essenceDefinitions(this.dataService).skill);
     // Resolve rank-scaled costs/cooldowns once at snapshot construction. Stored
     // Essence only exists in this immutable skill set when a learned Rune passive
     // is actually equipped, and its discount is applied before Gambit legality.
     const storedEssenceRank = Math.max(0, Number(skillDefs.stored_essence?.masteryRank ?? 0));
     for (const definition of Object.values(skillDefs) as any[]) {
+      // Passive nodes are snapshot data, never selectable Gambit actions.
       if (definition.kind !== 'active') continue;
-      Object.assign(definition, resolveRankScaledSkill(definition, definition.masteryRank, storedEssenceRank));
+      skills[definition.id] = Object.assign(definition, resolveRankScaledSkill(definition, definition.masteryRank, storedEssenceRank));
     }
 
     return { skills, skillDefs, weaponTypes };

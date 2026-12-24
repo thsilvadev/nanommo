@@ -18,6 +18,10 @@ export interface CombatEffectDefinition {
   grantStatus?: string;
   statusChance?: number; statusDurationTicks?: number; statusDurationTicksByRank?: number[];
   statusChanceByRank?: number[];
+  /** `physical_damage`, a status that returns damage, and a heal of a share of the max HP: their number at each rank. */
+  atkMultiplierByRank?: number[]; reflectPercentByRank?: number[]; healPercentMaxHpByRank?: number[];
+  /** `tip_of_pain`: how long the blow it empowers disarms. */
+  disarmTicksByRank?: number[];
   /** Item that can only be thrown at a foe. */
   foeOnly?: boolean;
   /** The skill is skipped without this item in the bag, and spends one. */
@@ -26,6 +30,8 @@ export interface CombatEffectDefinition {
   procChance?: number; damagePerTickByRank?: number[]; damageIntervalTicks?: number; poisonDurationTicks?: number;
   /** `steal`: chance by rank, plus `bonusChance` per `moveSpeedPerBonus` Move Speed over the target, up to `maxChance`. */
   chanceByRank?: number[]; moveSpeedPerBonus?: number; bonusChance?: number; maxChance?: number;
+  /** `steal`: only from a target below this share of its HP; the line is skipped otherwise. */
+  targetHpBelowPercent?: number;
   /** Area skills: every other living foe within this Chebyshev distance of the centre takes the same damage. */
   areaRadius?: number;
   /** Centre of `areaRadius`: the caster (default) or the cell the target stood on when hit. */
@@ -90,6 +96,8 @@ export interface MonsterReaction {
 export interface CombatSkillDefinition {
   id?: string; /** 'any': the line's condition scope picks self, an ally or a foe. */ target?: 'self' | 'ally' | 'foe' | 'any'; damageType?: string; element?: string;
   ranged?: boolean; maxRange?: number; baseCastTicks?: number; spCost?: number; cooldownTicks?: number;
+  /** Once in each fight, whatever the cooldown; an interrupted cast does not count. */
+  oncePerBattle?: boolean;
   masteryRank?: number; effect?: CombatEffectDefinition; effects?: CombatEffectDefinition[]; reaction?: MonsterReaction;
 }
 export interface CombatItemDefinition { id?: string; type: string; alchemyCategory?: string; cooldownInSeconds?: number; cooldownSeconds?: number; maxStack?:number; effect?: CombatEffectDefinition }
@@ -124,6 +132,8 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   stolenItems?: string[];
   /** Foes whose first basic hit from this actor already landed ('opening' passives). */
   opened?: ActorId[];
+  /** Its `oncePerBattle` skills already used in this fight. */
+  spentSkills?: string[];
   /** Escape being prepared (monsters with a `flee` line). */
   fleeing?: { resolvesAtTick: number } | null; fleeAttempted?: boolean; escaped?: boolean;
 }

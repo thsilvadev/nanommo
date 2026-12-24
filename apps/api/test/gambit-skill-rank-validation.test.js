@@ -3,7 +3,7 @@ const {GambitService}=require('../dist/apps/api/src/modules/gambit/gambit.servic
 const catalog=require('../../../skill_trees.json'),gambits=require('../../../gambit_catalog.json');
 let reads=0;
 const manager={getRepository:()=>({findBy:async({characterId})=>{reads++;return characterId==='owner'?[{weaponType:'rod',skillRanks:{light_of_heaven:3}}]:[];}})};
-const service=new GambitService({}, {manager}, {getSkillTrees:()=>catalog,getGambitCatalog:()=>gambits}, {});
+const service=new GambitService({}, {manager}, {getSkillTrees:()=>catalog,getGambitCatalog:()=>gambits,getItems:()=>({})}, {});
 const line=rank=>[{conditions:[{id:'self_hp',params:{comparator:'gt',unit:'value',value:0}}],action:{id:'use_skill',params:{skillId:'light_of_heaven',...(rank===undefined?{}:{skillRank:rank})}}}];
 (async()=>{
  for(const rank of [0,4,6,-1,1.5,'1',null])await assert.rejects(service.assertValidGambitPage(line(rank),'owner',manager),undefined,'invalid rank '+rank);

@@ -162,7 +162,7 @@
       <p class="keyboard-hint">{{locale.t('Setup locked for this tournament')}}</p>
     } @else {
       <app-gambit-editor [tournament]="true" [tournamentMastery]="mastery"
-        [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" (tournamentSaved)="gambitSaved()" />
+        [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" [tournamentGranted]="granted()" (tournamentSaved)="gambitSaved()" />
     }
   }
 </section>

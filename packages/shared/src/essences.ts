@@ -37,7 +37,10 @@ export interface EssenceLoadout {
   skills: Array<{ id: string; level: number; sourceItemId: string }>;
 }
 
-/** Where the definitions come from: an item by id, and a skill of `essenceSkills` by id. */
+/** A skill the worn essences grant, as the sheet lists it. */
+export interface GrantedSkill { id: string; level: number; maxLevel: number; kind: 'active' | 'passive'; sourceItemId: string }
+
+/** Where the definitions come from: an item by id, and by id a skill an essence may grant (`essenceSkills` or a weapon tree). */
 export interface EssenceDefinitions { item: (id: string) => any; skill: (id: string) => any }
 
 /** A skill of `essenceSkills` at a level: `reaction` is what every level shares, `byRank` what each one sets. */
@@ -62,6 +65,28 @@ export function resolveEssences(equipped: ReadonlyArray<{ item: any; instanceDat
     if (reaction) out.reactions.push(reaction);
   }
   return out;
+}
+
+/** The definition of a skill an essence may grant. */
+export const essenceSkillDefinition = (skillTrees: any, id: string): any =>
+  [...(skillTrees?.essenceSkills ?? []), ...Object.values(skillTrees?.trees ?? {}).flat() as any[]].find((skill) => skill.id === id);
+
+/** Every skill the loadout grants, with what the sheet, the Mastery window and the Gambit need to know. */
+export const grantedSkills = (essence: Pick<EssenceLoadout, 'skills'>, skill: EssenceDefinitions['skill']): GrantedSkill[] =>
+  essence.skills.flatMap(({ id, level, sourceItemId }) => {
+    const definition = skill(id);
+    return definition ? [{ id, level, maxLevel: Number(definition.maxRank), kind: definition.kind, sourceItemId }] : [];
+  });
+
+/**
+ * Adds the granted actives to the learned skills of a snapshot. They ask for no weapon category, and beside a learned
+ * one the higher level is used, never the sum. Passives act by `reactions`.
+ */
+export function addGrantedSkills(skillDefs: Record<string, any>, essence: Pick<EssenceLoadout, 'skills'>, skill: EssenceDefinitions['skill']): void {
+  for (const { id, level } of essence.skills) {
+    const definition = skill(id);
+    if (definition?.kind === 'active' && level > Number(skillDefs[id]?.masteryRank ?? 0)) skillDefs[id] = { ...definition, masteryRank: level };
+  }
 }
 
 /** The snapshot's field; none without an essence, so nothing else changes. */
@@ -102,6 +127,7 @@ export function validateEssences(items: any, monsters: any[], skillTrees: any): 
   for (const skill of skillTrees.essenceSkills) {
     if (!skill?.id || !skill.name || maxLevel.has(skill.id) || !['active', 'passive'].includes(skill.kind) || !Number.isInteger(skill.maxRank) || skill.maxRank < 1) errors.push(`invalid or duplicate essence skill ${skill?.id}`);
     else if (skill.kind === 'passive' && (!skill.reaction?.trigger || !Array.isArray(skill.byRank) || skill.byRank.length !== skill.maxRank)) errors.push(`essence skill ${skill.id} needs a reaction and ${skill.maxRank} levels of numbers`);
+    else if (skill.kind === 'active' && (!skill.effect?.type || Object.entries(skill.effect).some(([key, value]) => key.endsWith('ByRank') && (!Array.isArray(value) || value.length !== skill.maxRank)))) errors.push(`essence skill ${skill.id} needs an effect with ${skill.maxRank} levels of numbers`);
     else maxLevel.set(skill.id, skill.maxRank);
   }
   const monsterIds = new Set((monsters ?? []).map((monster) => monster?.id));

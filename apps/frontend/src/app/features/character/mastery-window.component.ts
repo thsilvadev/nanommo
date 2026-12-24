@@ -9,15 +9,17 @@ import { skillTooltipModel } from '../../core/skill-tooltip';
 import { SkillTooltipComponent } from '../../shared/skill-tooltip.component';
 import { weaponTypeIcon } from '../../shared/weapon-type-icon';
 import { TooltipPositionDirective } from '../play/tooltip-position.directive';
+import { MasteryOthersComponent } from './mastery-others.component';
 
-const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'Dagger'], ['bow', 'Bow'], ['staff', 'Staff'], ['rod', 'Rod'], ['shield', 'Shield'], ['rune', 'Rune']] as const;
+const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'Dagger'], ['bow', 'Bow'], ['staff', 'Staff'], ['rod', 'Rod'], ['shield', 'Shield'], ['rune', 'Rune'], ['others', 'Others']] as const;
 
-/** Window S: the skill tree of each weapon. */
+/** Window S: the skill tree of each weapon, and "Others", what the worn essences give. */
 @Component({
   selector: 'app-mastery-window', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkillTooltipComponent, TooltipPositionDirective],
+  imports: [MasteryOthersComponent, SkillTooltipComponent, TooltipPositionDirective],
   template: `
     <div class="columns">
+      @if (selectedWeapon() === 'others') { <section><h3>{{ weaponName() }}</h3><app-mastery-others /></section> } @else {
       <section>
         <h3>{{ weaponName() }}<small [title]="locale.t('Total XP: {n}').replace('{n}', '' + progress().totalXp)">{{ locale.t('Level') }} {{ progress().level }} · {{ maxed() ? locale.t('Max level') : progress().xpIntoLevel + '/' + progress().xpToNextLevel + ' XP' }}</small></h3>
         <div class="bar"><i [style.width.%]="maxed() ? 100 : progress().xpIntoLevel / progress().xpToNextLevel * 100"></i></div>
@@ -45,13 +47,14 @@ const WEAPONS = [['sword', 'Sword'], ['greatsword', 'Greatsword'], ['dagger', 'D
           <button type="button" class="apply" [disabled]="saving() || !hasDraft()" (click)="apply()">{{ locale.t(saving() ? 'Applying…' : 'Apply') }}</button>
         </div>
       </section>
+      }
       <section class="weapons">
         <h3>{{ locale.t('Weapons') }}</h3>
         @for (weapon of weapons; track weapon[0]) {
           <button type="button" class="weapon" [class.selected]="selectedWeapon() === weapon[0]" [attr.aria-pressed]="selectedWeapon() === weapon[0]" (click)="selectWeapon(weapon[0])">
             <img [src]="icon(weapon[0])" alt=""><span>{{ locale.t(weapon[1]) }}</span>
             @if (progression.masteryPoints(weapon[0]) > 0) { <img class="dot" src="/assets/ui/notification_dot.png" [alt]="locale.t('New')"> }
-            <b>{{ progression.masteryRows()[weapon[0]]?.level ?? 0 }}</b>
+            @if (weapon[0] !== 'others') { <b>{{ progression.masteryRows()[weapon[0]]?.level ?? 0 }}</b> }
           </button>
         }
       </section>

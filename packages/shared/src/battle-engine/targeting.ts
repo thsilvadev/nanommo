@@ -63,8 +63,9 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>(revive?s.hp<=0:s.hp>0)&&seen(s));
     // A foe-only item never lands on its own side, a line saved without a target included.
     if(action.id==='use_item'&&item?.effect?.foeOnly&&actionScope!=='foe')continue;
-    // Steal: only a monster with something to take, once. With none the line is skipped.
-    if(action.id==='use_skill'&&skill?.effect?.type==='steal')candidates=candidates.filter(s=>!s.robbed&&!!s.stealTable?.length);
+    // Steal: only a monster with something to take, once, and weak enough when the skill asks. With none the line is skipped.
+    if(action.id==='use_skill'&&skill?.effect?.type==='steal')candidates=candidates.filter(s=>!s.robbed&&!!s.stealTable?.length&&s.hp<s.maxHp*Number(skill.effect!.targetHpBelowPercent??Infinity)/100);
+    if(action.id==='use_skill'&&skill?.oncePerBattle&&self.spentSkills?.includes(String(params.skillId)))continue;
     if(action.id==='use_item'&&revive&&self.hp<=0&&item?.effect?.type!=='revive_full_cleanse')continue;
     if(!GambitEvaluator.isActionLegal(action,snapshot(self),self.inventory,definitions.items??{}))continue;
     // Blink: already as far as it gets, the line is skipped.

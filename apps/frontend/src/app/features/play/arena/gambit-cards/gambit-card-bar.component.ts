@@ -72,6 +72,7 @@ export class GambitCardBarComponent {
     const warningCtx: GambitWarningContext = {
       skills, items, mastery: mastery ?? [], t: (en) => this.locale.t(en),
       equippedWeaponTypes: this.inventory.equipment().map((row) => (this.catalog.item(row.itemId) as { weaponType?: string } | undefined)?.weaponType).filter((w): w is string => !!w),
+      granted: this.character.character()?.grantedSkills,
       stock: {},
       level: (this.character.character() as { level?: number } | null)?.level,
     };

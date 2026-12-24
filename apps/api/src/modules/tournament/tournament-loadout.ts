@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { ensureLineIds } from '../gambit/gambit-line-ids';
-import { addEssenceStats, essenceSnapshot, BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, basicAttackForWeapons } from '@nanommo/shared';
+import { addEssenceStats, addGrantedSkills, essenceSnapshot, BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, basicAttackForWeapons } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
-import { wornEssences } from '../equipment/worn-essences';
+import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { reservedAttributePoints, tournamentAttributes, TournamentAttributes } from './tournament-attributes';
 
 export interface TournamentMastery { category: string; level: number; ranks: Record<string, number> }
@@ -216,13 +216,14 @@ export function tournamentActor(data: DataService, fighter: TournamentFighter, s
       if (rank) skillDefs[skill.id] = { ...skill, masteryRank: rank };
     }
   }
+  const essence = wornEssences(data, fighter.gear), essenceStats = {};
+  addGrantedSkills(skillDefs, essence, essenceDefinitions(data).skill);
   for (const skill of Object.values(skillDefs)) {
     if (skill.kind === 'active') Object.assign(skill, resolveRankScaledSkill(skill, skill.masteryRank, skillDefs.stored_essence?.masteryRank ?? 0));
   }
   fighter.attributes = tournamentAttributes(gearInfluence(fighter.gear), seed);
   const attributes = applyAttributeBonuses(fighter.attributes, sumAttributeBonuses(masteryPassiveAttributeBonuses(skillDefs)));
   // The pieces' own numbers and their refinement stay out of the tournament; what an essence gives counts, stats included.
-  const essence = wornEssences(data, fighter.gear), essenceStats = {};
   addEssenceStats(essenceStats, essence.stats);
   const stats = BattleEngine.calculateDerivedStats(99, attributes, essenceStats);
   const weapons = masteryEquipment.map(item => item.category);

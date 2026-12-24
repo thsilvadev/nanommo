@@ -365,8 +365,9 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
   monster_skill_magic_reflection: { color: 'shadow', impact: [{ kind: 'shell', grow: true, ms: 450 }, { kind: 'burst', tile: 'spark', n: 8, size: 0.26, spread: 0.9 }] },
 };
 
-// A passive essence looks like the monster's own skill.
-for (const id of ['lifesteal', 'channel', 'flaming_pound', 'opening_spear', 'greater_poison', 'physical_reflection', 'spines', 'silk_snare']) SKILL_VFX[`essence_${id}`] = SKILL_VFX[`monster_skill_${id}`];
+// An essence's skill looks like the monster's own.
+for (const id of ['sting', 'moonhush', 'magic_reflection', 'pickpocket', 'lifesteal', 'channel', 'flaming_pound', 'opening_spear', 'greater_poison', 'physical_reflection', 'spines', 'silk_snare']) SKILL_VFX[`essence_${id}`] = SKILL_VFX[`monster_skill_${id}`];
+for (const [id, monster] of [['enraged_strike', 'massive_damage'], ['ground_slam', 'stun'], ['regenerate', 'self_heal']]) SKILL_VFX[`essence_${id}`] = SKILL_VFX[`monster_skill_${monster}`];
 // Nobody casts this one: the Rage it leaves is its moment.
 SKILL_VFX['essence_rage'] = { color: 'rage', proc: SKILL_VFX['monster_skill_rage'].impact };
 

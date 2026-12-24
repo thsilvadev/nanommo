@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineTargetSide, type GambitItemTarget } from '@nanommo/shared';
+import { essenceSkillDefinition, normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineTargetSide, type GambitItemTarget } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -8,6 +8,8 @@ import { WeaponProficiency } from '../../database/entities/weapon-proficiency.en
 import { GambitPage } from '../../database/entities/gambit-page.entity';
 import { Character } from '../../database/entities/character.entity';
 import { DataService } from '../data/data.service';
+import { EquippedItem } from '../../database/entities/equipped-item.entity';
+import { wornEssences } from '../equipment/worn-essences';
 import { ensureLineIds } from './gambit-line-ids';
 
 /** SPEC §8.4: at most 20 gambit lines per page. */
@@ -66,13 +68,10 @@ export class GambitService {
   }
 
 
-  /** Only the 7 player weapon trees — `monsterSkills` are not character-usable. */
-  private characterSkillExists(skillId: string): boolean {
-    const trees = this.dataService.getSkillTrees()?.trees ?? {};
-    for (const weaponType of Object.keys(trees)) {
-      if ((trees[weaponType] ?? []).some((s: any) => s.id === skillId)) return true;
-    }
-    return false;
+  /** The player weapon trees and the actives an essence may grant — `monsterSkills` are not character-usable. */
+  private characterSkill(skillId: unknown): any {
+    const skill = essenceSkillDefinition(this.dataService.getSkillTrees(), String(skillId));
+    return skill?.category || skill?.kind === 'active' ? skill : undefined;
   }
 
   /**
@@ -148,7 +147,7 @@ export class GambitService {
       }
 
       if (spec.type === 'skillRef') {
-        if (!this.characterSkillExists(String(value))) {
+        if (!this.characterSkill(value)) {
           errors.push({
             path: `${path}.${spec.name}`,
             message: `${kind} "${id}" references unknown skillId "${value}" - not in skill_trees.json`,
@@ -251,7 +250,7 @@ export class GambitService {
     // One-condition lines saved before are left alone ("Foe: nearest" → drink a potion).
     if (conditions.length === 2) {
       const params = GambitService.readParams(line.action);
-      const skill: any = Object.values(this.dataService.getSkillTrees()?.trees ?? {}).flat().find((entry: any) => entry.id === params.skillId);
+      const skill = this.characterSkill(params.skillId);
       const itemTarget = params.target ?? legacyItemTarget(ids, this.dataService.getItemById(String(params.itemId))?.effect?.type);
       const side = lineTargetSide(line.action?.id, conditions, { itemTarget, skillTarget: skill?.target });
       if (side && ids.some((id) => isSelectorCondition(id) && conditionScopeOf(id) !== side)) {
@@ -261,8 +260,7 @@ export class GambitService {
 
     if (line.action?.id === 'use_skill') {
       const skillId = GambitService.readParams(line.action).skillId;
-      const trees = this.dataService.getSkillTrees()?.trees ?? {};
-      const skill: any = Object.values(trees).flat().find((entry: any) => entry.id === skillId);
+      const skill = this.characterSkill(skillId);
       const scopes = [...new Set(ids.map(conditionScopeOf))];
       const target = skill?.target;
       // 'any' (Light of Heaven): the condition scope picks self, an ally or a foe.
@@ -312,15 +310,32 @@ export class GambitService {
    * SPEC §8.4 — "Reject the whole write with a 400 + field-level errors if any
    * line fails validation - never silently drop invalid lines."
    * Throws before any repository write happens.
+   *
+   * A skill of an essence needs its piece worn, up to the level it gives. `savedLines`: the page as it is; the
+   * lines it already had keep such a skill after the piece came off (the fight skips them), so the page still saves.
    */
-  async assertValidGambitPage(lines: any, characterId?: string, manager?: EntityManager, rankSource: 'character' | 'catalog' = 'character'): Promise<void> {
+  async assertValidGambitPage(lines: any, characterId?: string, manager?: EntityManager, rankSource: 'character' | 'catalog' = 'character', savedLines: any[] = []): Promise<void> {
     const result = await this.validateGambitPage(lines);
 
-    const explicit = Array.isArray(lines) ? lines.map((line: any, index: number) => ({line,index,params:GambitService.readParams(line?.action)})).filter((entry: any) => entry.line?.action?.id === 'use_skill' && entry.params.skillRank !== undefined) : [];
-    const rows = explicit.length && characterId && rankSource === 'character' ? await (manager ?? this.characterRepo.manager).getRepository(WeaponProficiency).findBy({characterId}) : [];
-    for (const {params,index} of explicit) {
-      const skill = Object.values(this.dataService.getSkillTrees()?.trees ?? {}).flat().find((s: any) => s.id === params.skillId) as any;
-      const learned = rankSource === 'catalog' ? Number(skill?.maxRank ?? 0) : Number(rows.find(row => row.weaponType === skill?.category)?.skillRanks?.[params.skillId] ?? 0);
+    const explicit = Array.isArray(lines) ? lines.map((line: any, index: number) => ({line,index,params:GambitService.readParams(line?.action)})).filter((entry: any) => entry.line?.action?.id === 'use_skill').map((entry: any) => ({ ...entry, skill: this.characterSkill(entry.params.skillId) }))
+      .filter((entry: any) => entry.params.skillRank !== undefined || (entry.skill && !entry.skill.category)) : [];
+    const owned = explicit.length && characterId && rankSource === 'character' ? manager ?? this.characterRepo.manager : null;
+    const rows = owned ? await owned.getRepository(WeaponProficiency).findBy({characterId}) : [];
+    // Read only when a line asks for a skill some essence grants.
+    const essenceLevel = (id: string): number => Math.max(0, ...(this.dataService.getItems()?.essences ?? []).filter((item: any) => item.essence?.skill?.id === id).map((item: any) => Number(item.essence.skill.level)));
+    const worn = owned && explicit.some((entry: any) => essenceLevel(entry.params.skillId)) ? wornEssences(this.dataService, await owned.getRepository(EquippedItem).findBy({ characterId })).skills : [];
+    const choice = (params: any): string => `${params.skillId}:${params.skillRank ?? ''}`;
+    const saved = new Set(savedLines.filter((line: any) => line?.action?.id === 'use_skill').map((line: any) => choice(GambitService.readParams(line.action))));
+    for (const {params: asked,index,skill} of explicit) {
+      // A line without a rank uses whatever level the piece gives.
+      const params = { ...asked, skillRank: asked.skillRank ?? 1 };
+      const granted = worn.find((entry) => entry.id === params.skillId)?.level ?? 0;
+      const learned = rankSource === 'catalog' ? Number(skill?.maxRank ?? 0) : Math.max(granted, Number(rows.find(row => row.weaponType === skill?.category)?.skillRanks?.[params.skillId] ?? 0));
+      if (rankSource === 'character' && saved.has(choice(asked)) && Number.isInteger(params.skillRank) && params.skillRank >= 1 && params.skillRank <= essenceLevel(params.skillId)) continue;
+      if (rankSource === 'character' && skill && !skill.category && !granted) {
+        result.errors.push({ path: `lines[${index}].action`, message: 'This skill comes from an essence you are not wearing.' });
+        continue;
+      }
       if (typeof params.skillRank !== 'number' || !Number.isInteger(params.skillRank) || params.skillRank < 1 || params.skillRank > learned || skill?.kind !== 'active') {
         result.errors.push({path:`lines[${index}].action.skillRank`,message: rankSource === 'catalog' ? 'Skill rank must be a valid active rank in the catalogue' : 'Skill rank must be a learned active rank for this character'});
       }
@@ -445,18 +460,12 @@ export class GambitService {
     }
 
     const lines = pageData.lines ?? [];
-    await this.assertValidGambitPage(lines, characterId);
+    const existingPage = pageData.slotIndex === undefined ? null : await this.gambitPageRepo.findOne({ where: { characterId, slotIndex: pageData.slotIndex } });
+    await this.assertValidGambitPage(lines, characterId, undefined, 'character', existingPage?.lines);
     const canonicalLines = this.canonicalizeLines(lines);
 
     // If slotIndex is provided, upsert (update or create)
     if (pageData.slotIndex !== undefined) {
-      const existingPage = await this.gambitPageRepo.findOne({
-        where: {
-          characterId,
-          slotIndex: pageData.slotIndex,
-        },
-      });
-
       if (existingPage) {
         existingPage.title = pageData.title ?? existingPage.title;
         existingPage.lines = canonicalLines;
@@ -547,7 +556,7 @@ export class GambitService {
     }
 
     if (pageData.lines !== undefined) {
-      await this.assertValidGambitPage(pageData.lines, characterId);
+      await this.assertValidGambitPage(pageData.lines, characterId, undefined, 'character', page.lines);
       page.lines = this.canonicalizeLines(pageData.lines);
     }
 

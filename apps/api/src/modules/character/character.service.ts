@@ -17,7 +17,7 @@ import { Character, WeaponProficiency, GambitPage, EquippedItem, InventoryItem, 
 import { CharacterDto, Attribute, WeaponType, BattleEngine, effectiveWeaponAttack, sumAttributeBonuses, applyAttributeBonuses, masteryPassiveAttributeBonuses, type AttributeBonuses, effectiveFoodStatValue } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { addEssenceStats, effectiveItemDefinition, movementEquipment, rolledStatValue, calculateWorldMoveSpeed } from '@nanommo/shared';
-import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
+import { essenceDefinitions, grantedSkills, wornEssences } from '../equipment/worn-essences';
 import { heightBandFromCm, heightAttributeAdjustment, validateAppearanceInput, type AppearanceInput, type HeightBand } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { TournamentGambitPage } from '../../database/entities/tournament-gambit-page.entity';
@@ -745,6 +745,7 @@ export class CharacterService {
       mdefPercent: derived.mdefPercent,
       elementalAffinity: equipmentAffinity(equipped.map(row => ({ ...row, definition: this.dataService.getItemById(row.itemId) }))),
       elementalResistances: elementalResistances(equipmentAffinity(equipped.map(row => ({ ...row, definition: this.dataService.getItemById(row.itemId) })))),
+      grantedSkills: grantedSkills(this.dataService, wornEssences(this.dataService, equipped)),
       attackSpeed: derived.attackSpeed,
       castTimeReduction: derived.castTimeReduction,
       evasion: derived.evasion,

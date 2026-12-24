@@ -1364,43 +1364,177 @@
       "id": "essence_sting",
       "name": "Sting",
       "kind": "active",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "spCost": 30,
+      "baseCastTicks": 4,
+      "cooldownTicks": 60,
+      "description": "Your next basic attack does twice the damage and, if it lands, leaves the foe with Disarm.",
+      "descriptionPt": "Seu próximo ataque básico causa o dobro do dano e, se acertar, deixa o inimigo com Disarm.",
+      "effect": {
+        "type": "self_status_buff",
+        "applyStatus": "tip_of_pain",
+        "durationTicks": 19998,
+        "disarmTicksByRank": [
+          10,
+          14,
+          20
+        ]
+      }
     },
     {
       "id": "essence_enraged_strike",
       "name": "Enraged Strike",
       "kind": "active",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "damageType": "physical",
+      "spCost": 30,
+      "baseCastTicks": 8,
+      "cooldownTicks": 0,
+      "oncePerBattle": true,
+      "description": "One devastating blow. You can only use it once per fight.",
+      "descriptionPt": "Um golpe devastador. Só dá para usar uma vez por luta.",
+      "effect": {
+        "type": "physical_damage",
+        "atkMultiplierByRank": [
+          3,
+          3.5,
+          4
+        ]
+      }
     },
     {
       "id": "essence_ground_slam",
       "name": "Ground Slam",
       "kind": "active",
-      "maxRank": 3
+      "maxRank": 3,
+      "target": "foe",
+      "element": "earth",
+      "damageType": "physical",
+      "spCost": 50,
+      "baseCastTicks": 0,
+      "cooldownTicks": 80,
+      "description": "You slam the ground and hit every foe around you (3×3). The target also gets Stun.",
+      "descriptionPt": "Você golpeia o chão e acerta todos os inimigos ao seu redor (3×3). O alvo também leva Stun.",
+      "effect": {
+        "type": "physical_damage",
+        "atkMultiplier": 1.2,
+        "areaRadius": 1,
+        "applyStatus": "stun",
+        "statusDurationTicksByRank": [
+          6,
+          8,
+          10
+        ]
+      }
     },
     {
       "id": "essence_moonhush",
       "name": "Moonhush",
       "kind": "active",
-      "maxRank": 5
+      "maxRank": 5,
+      "target": "foe",
+      "element": "neutral",
+      "ranged": true,
+      "maxRange": 7,
+      "spCost": 40,
+      "baseCastTicks": 4,
+      "cooldownTicks": 60,
+      "description": "The moonlight closes on the target and may leave it with Silence, so it cannot use skills.",
+      "descriptionPt": "A luz da lua se fecha sobre o alvo e pode deixar ele com Silence, sem conseguir usar skills.",
+      "effect": {
+        "type": "apply_status",
+        "status": "silence",
+        "statusChanceByRank": [
+          0.5,
+          0.75,
+          1,
+          1,
+          1
+        ],
+        "statusDurationTicksByRank": [
+          10,
+          10,
+          10,
+          12,
+          14
+        ]
+      }
     },
     {
       "id": "essence_magic_reflection",
       "name": "Magic Reflection",
       "kind": "active",
-      "maxRank": 5
+      "maxRank": 5,
+      "target": "self",
+      "element": "neutral",
+      "spCost": 30,
+      "baseCastTicks": 0,
+      "cooldownTicks": 90,
+      "description": "For 15 seconds, you return part of the magic damage you take.",
+      "descriptionPt": "Por 15 segundos, você devolve parte do dano mágico que levar.",
+      "effect": {
+        "type": "apply_status",
+        "status": "magic_reflection",
+        "durationTicks": 30,
+        "reflectPercentByRank": [
+          10,
+          20,
+          30,
+          40,
+          50
+        ]
+      }
     },
     {
       "id": "essence_regenerate",
       "name": "Regenerate",
       "kind": "active",
-      "maxRank": 5
+      "maxRank": 5,
+      "target": "self",
+      "element": "neutral",
+      "spCost": 150,
+      "baseCastTicks": 0,
+      "cooldownTicks": 60,
+      "description": "You get back part of your maximum HP at once.",
+      "descriptionPt": "Você recupera na hora uma parte do seu HP máximo.",
+      "effect": {
+        "type": "heal_max_hp",
+        "healPercentMaxHpByRank": [
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25
+        ]
+      }
     },
     {
       "id": "essence_pickpocket",
       "name": "Pickpocket",
       "kind": "active",
-      "maxRank": 5
+      "maxRank": 5,
+      "target": "foe",
+      "element": "neutral",
+      "spCost": 60,
+      "baseCastTicks": 0,
+      "cooldownTicks": 40,
+      "description": "You try to steal a common item from a monster below 20% HP. Each monster can only be stolen from once, Steal included, and equipment and essences are never taken.",
+      "descriptionPt": "Você tenta roubar um item comum de um monstro com menos de 20% de HP. Cada monstro só pode ser roubado uma vez, contando com Steal, e nunca dá para pegar equipamento nem essência.",
+      "effect": {
+        "type": "steal",
+        "chanceByRank": [
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3
+        ],
+        "targetHpBelowPercent": 20
+      }
     },
     {
       "id": "essence_lifesteal",
