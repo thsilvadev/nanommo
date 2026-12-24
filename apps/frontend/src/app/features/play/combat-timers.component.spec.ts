@@ -42,6 +42,22 @@ describe('combat HUD rendering', () => {
     expect(icon.querySelector('[role=tooltip]').textContent).toContain('3');
     fixture.destroy();
   });
+  it('shows the aura of a foe as a debuff that names its caster, one whole sentence in each language', () => {
+    const fixture=TestBed.createComponent(CombatTimersComponent);
+    const locale=TestBed.inject(LocaleService), before=locale.locale();
+    const text=()=>{fixture.componentRef.setInput('timers',[{key:'aura:rage',kind:'status',id:'rage',remainingSeconds:8,fraction:0,stacks:1,caster:'A$&a'}, {key:'aura:madness',kind:'status',id:'Madness',remainingSeconds:8,fraction:0,stacks:1,caster:'Ana'}]);
+      fixture.detectChanges();return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.combat-timer'));};
+    locale.locale.set('en-US');
+    let icons=text();
+    expect(icons.map(icon=>icon.dataset['kind'])).toEqual(['debuff','debuff']);
+    expect(icons.map(icon=>icon.querySelector('strong')?.textContent)).toEqual(['Madness of Ana','rage of A$&a']);
+    expect(icons[0].getAttribute('aria-label')).toContain('Madness of Ana');
+    locale.locale.set('pt-BR');
+    icons=text();
+    expect(icons[0].querySelector('strong')?.textContent).toBe('Madness de Ana');
+    locale.locale.set(before);
+    fixture.destroy();
+  });
 });
 
 describe('combat HUD panel data', () => {

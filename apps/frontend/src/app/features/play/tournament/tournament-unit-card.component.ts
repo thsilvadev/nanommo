@@ -113,6 +113,8 @@ export class TournamentUnitCardComponent {
       const battle = this.battle(), now = this.now(), actorId = this.fighter().id;
       if (!this.focused() || !battle || !now) { this.timers.set([]); return; }
       const startAt = new Date(battle.startAtMs).toISOString();
+      const team = battle.actors.find(actor => actor.id === actorId)?.team;
+      const foes = battle.actors.filter(actor => team && actor.team !== team).map(actor => ({ id: actor.id, name: actor.name }));
       const update = () => {
         const time = now();
         const tick = Math.floor((time - battle.startAtMs) / battle.tickMs);
@@ -123,7 +125,7 @@ export class TournamentUnitCardComponent {
           restart--;
         }
         this.timers.set(projectCombatTimers({
-          startAt, tickDurationMs: battle.tickMs, actorId, snapshot: {},
+          startAt, tickDurationMs: battle.tickMs, actorId, snapshot: {}, foes,
           events: restart < 0 ? battle.events : battle.events.slice(restart + 1),
         }, time));
       };

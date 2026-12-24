@@ -80,6 +80,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
       if (Array.isArray(e.chanceByRank)) row(t('Steal chance','Chance de roubo'), r => Math.round(Number(e.chanceByRank[r-1]) * 100), '%');
       if (Array.isArray(e.statusChanceByRank)) { row(t('Chance','Chance'), r => Math.round(Number(e.statusChanceByRank[r-1]) * 100), '%'); row(t('Duration','Duração'), () => Number(e.durationTicks) / 2, ' s'); }
       if (Array.isArray(e.damagePerTickByRank)) row(t('Poison damage','Dano do veneno'), r => Number(e.damagePerTickByRank[r-1]));
+      if (Array.isArray(e.foesMdefPenaltyByRank)) row(t('Magic Defense taken from each foe','Defesa Mágica tirada de cada inimigo'), r => Number(e.foesMdefPenaltyByRank[r-1]));
       if (e.type === 'dispel') effects.push({label: t('Debuffs removed from an ally, buffs from a foe', 'Debuffs tirados de um aliado, buffs de um inimigo'), values: [t('All', 'Todos')]});
       if (e.type === 'party_heal') row(t('Maximum HP restored','HP máximo recuperado'), r => Math.round(Number(e.healPercentMaxHpByRank[r-1]) * 100), '%');
       if (e.type === 'revive_skill') row(t('HP on returning','HP ao voltar'), r => Number(e.hpPercentByRank[r-1]), '%');

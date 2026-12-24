@@ -285,8 +285,11 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     impact: [{ kind: 'beam', width: 1.8, ms: 900 }, { kind: 'ring', from: 0.2, to: 1.8, flat: true, at: 'feet', ms: 600 }, { kind: 'spiral', tile: 'leaf', n: 14, size: 0.24, ms: 1000, color2: 'nature' }, { kind: 'flash', size: 2.4, ms: 320, delay: 300 }],
     noTravel: 'the breath of life comes down on the fallen',
   },
-  // Placeholder until its task of the Rod plan gives it its effect.
-  madness: { color: 'shadow', cast: [{ kind: 'gather', tile: 'glow', size: 0.9 }], impact: [{ kind: 'ring', from: 0.4, to: 4, flat: true, at: 'feet', ms: 700 }, { kind: 'burst', tile: 'puff', n: 9, size: 0.6, spread: 1.3, rise: 0.5, ms: 700 }] },
+  // The dark goes out over the whole field, and what stays burns around the caster (the status).
+  madness: {
+    color: 'shadow', cast: [{ kind: 'gather', tile: 'glow', size: 0.9 }, { kind: 'ring', from: 1.6, to: 0.3, flat: true, at: 'feet', repeat: 2 }],
+    impact: [{ kind: 'flash', size: 1.8, ms: 260 }, { kind: 'ring', from: 0.4, to: 5, flat: true, at: 'feet', ms: 800 }, { kind: 'burst', tile: 'flame', n: 9, size: 0.45, spread: 1, rise: 0.9, ms: 600 }, { kind: 'burst', tile: 'puff', n: 9, size: 0.6, spread: 1.3, rise: 0.4, ms: 700 }],
+  },
   // Placeholder until its task of the Rod plan gives it its effect.
   necromastery: { color: 'shadow', impact: [{ kind: 'rise', tile: 'wisp', n: 5, size: 0.4, ms: 800 }, { kind: 'flash', size: 1.3, ms: 260 }], noTravel: 'the soul leaves the body where it fell' },
   // Placeholder until its task of the Rod plan gives it its effect.
@@ -459,6 +462,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   // The storm around it says the rest.
   blizzard: { color: 'water', group: 'free', aura: [{ kind: 'ground', tile: 'puff', n: 4, size: 0.45 }] },
   blind: { color: 'earth', group: 'control', aura: [{ kind: 'orbit', tile: 'puff', n: 3, size: 0.3, height: 'head' }] },
+  // Dark flames around whoever carries it: free, so that no other aura hides who is behind the foes' lost defense.
+  madness: { color: 'shadow', group: 'free', aura: [{ kind: 'ground', tile: 'puff', n: 5, size: 0.7 }, { kind: 'rise', tile: 'flame', n: 9, size: 0.46 }], end: [{ kind: 'ring', from: 1.8, to: 0.3, flat: true, at: 'feet', ms: 400 }, { kind: 'burst', tile: 'puff', n: 7, size: 0.5, spread: 0.9, rise: 0.6, ms: 500 }] },
   antidote_ward: { color: 'nature', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 2, size: 0.24 }] },
 };
 

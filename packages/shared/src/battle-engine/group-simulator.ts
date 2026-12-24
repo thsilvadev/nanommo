@@ -3,6 +3,7 @@ import { consumableCooldownKey } from './combat-timers';
 import { elementalMultiplier, basicAttackElementMultiplier, basicAttackElementShare, normalizeElement } from '../elements';
 import { slowShare, type EssenceReaction } from '../essences';
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
+import { strongestFoeAura } from './foe-aura';
 import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, GridPosition, BattleInputV2, BattleResultV2, CombatEffectDefinition, CombatSkillDefinition, ChannelEndCause, GroundArea, GroupGambitAction } from '../types/group-battle';
 import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
 import { Mulberry32 } from './prng';
@@ -160,6 +161,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     record(self,[self],'ko',{type:'lifecycle',reason:'damage'});endChannel(self,'death');
     // A fallen body is there for all to see.
     reveal(self,false);
+    for(const status of (self.statusEffects??[]).filter(s=>definitions.statuses?.[statusId(s)]?.endsOnKo===true)){self.statusEffects=self.statusEffects!.filter(s=>s!==status);statusEnded(self,status);}
     const choice=selectGroupGambit(actorById.get(self.id)!,self,units,'cast',definitions,()=>stream(self,'death-target').next(),elementalRules?1:0);
     const deathCondition=choice?.line.conditions?.some((condition:any)=>condition.id==='upon_death'||(condition.id==='self_has_status'&&String(condition.params?.status??condition.status??'').toLowerCase()==='ko'));
     if(deathCondition&&choice?.action.id==='use_item'&&definitions.items?.[String(actionParams(choice.action).itemId)]?.effect?.type==='revive_full_cleanse')decided(self,choice.line.id,()=>resolveItem(self,choice.action,self));
@@ -168,11 +170,15 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     for(const status of [...target.statusEffects??[]]) if(statusId(status)==='magic_barrier') {const absorbed=Math.min(value,Math.max(0,Number(status.absorbRemaining??0)));value-=absorbed;status.absorbRemaining=Number(status.absorbRemaining??0)-absorbed;if(status.absorbRemaining<=0){target.statusEffects=(target.statusEffects??[]).filter(current=>current!==status);record(target,[target],'status_expire',{type:'status',statusId:'magic_barrier'});}}
     return value;
   };
+  /** The points of MDEF the strongest aura of the other side takes from a unit now. */
+  const auraMdefPenalty=(target:BattleActorState):number=>Number(strongestFoeAura(units.filter(u=>u.team!==target.team),tick)?.status.foesMdefPenalty??0);
+  /** MDEF against a blow of this moment. An aura may take it below zero: the magic then hurts more than its raw damage. */
+  const magicDefense=(target:BattleActorState):number=>Math.min(100,target.mdefPercent+sumStatus(target,'mdefPercentBonus')-auraMdefPenalty(target));
   /** What an essence leaves of a blow that is Fire by this share. */
   const fireTaken=(taken:{fire?:number},share:number)=>1-share*(1-Number(taken.fire??1));
   const damage=(source:BattleActorState,target:BattleActorState,raw:number,damageType:string,domain:string,variance=true,element:unknown='neutral',elementScale?:number,fireShare=normalizeElement(element)==='fire'?1:0):number=>{
     if(isImmuneToDamage(target,definitions))return 0;
-    let final=damageType==='pure'?raw:damageType==='magical'||damageType==='magic'?BattleEngine.calculateMagicDamage(raw,Math.min(100,target.mdefPercent+sumStatus(target,'mdefPercentBonus'))):BattleEngine.calculatePhysicalDamage(raw,target.def+sumStatus(target,'defBonus'));
+    let final=damageType==='pure'?raw:damageType==='magical'||damageType==='magic'?BattleEngine.calculateMagicDamage(raw,magicDefense(target)):BattleEngine.calculatePhysicalDamage(raw,target.def+sumStatus(target,'defBonus'));
     const actor=actorById.get(target.id)!;const archetype=damageType==='magical'||damageType==='magic'?'magic':source.basicAttackDamageType==='ranged'?'ranged':'melee';
     final*=Number(actor.damageTakenMultiplier?.[archetype]??1);
     const weapon=(source.equippedWeaponTypes??[]).find(type=>!['shield','rune'].includes(type));if(weapon)final*=Number(actor.weaponCategoryDamageTakenMultiplier?.[weapon]??1);
@@ -339,7 +345,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     let wall:Ground|null=null;
     const stood=[self,target].map(unit=>({unit,cell:gridKey(unit.position)}));
     if(type==='rage'){target.statusEffects=(target.statusEffects??[]).filter(s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity!=='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
-    else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId,...(e.disarmTicksByRank?{disarmTicks:byRank(e.disarmTicksByRank,rank)!}:{})});
+    else if(type==='self_status_buff'&&e.applyStatus)applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId,...(e.disarmTicksByRank?{disarmTicks:byRank(e.disarmTicksByRank,rank)!}:{}),...(e.foesMdefPenaltyByRank?{foesMdefPenalty:byRank(e.foesMdefPenaltyByRank,rank)!}:{})});
     else if(type==='blink_away'){const to=blinkAwayCell(self,units,definitions);if(to){const from={...self.position};self.position=to;record(self,[self],'move',{type:'move',from,to:{...to},reason:'blink'});}}
     else if(type==='ground_wall'){
       const {cells,away}=wallCells(self.position,target.position);const raw=power(self,'matk')*Number(e.matkMultiplier??0)+Number(e.flatPerRank??0)*rank;const element=def.element;
@@ -478,7 +484,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const type=['magic','magical'].includes(damageType)?'magic_reflection':'physical_reflection';const status=(target.statusEffects??[]).find(s=>statusId(s)===type);
     if(!status||dealt<=0||source.hp<=0||isImmuneToDamage(source,definitions))return;
     const raw=dealt*Number(status.reflectPercent??30)/100;
-    const reflected=Math.floor(type==='magic_reflection'?BattleEngine.calculateMagicDamage(raw,Math.min(100,source.mdefPercent+sumStatus(source,'mdefPercentBonus'))):BattleEngine.calculatePhysicalDamage(raw,source.def+sumStatus(source,'defBonus')));
+    const reflected=Math.floor(type==='magic_reflection'?BattleEngine.calculateMagicDamage(raw,magicDefense(source)):BattleEngine.calculatePhysicalDamage(raw,source.def+sumStatus(source,'defBonus')));
     source.hp=Math.max(0,source.hp-reflected);record(target,[source],'reflect',{type:'action',damage:reflected,damageType,hit:true});if(source.hp<=0)death(source);
   };
   const resolveAttack=(self:BattleActorState,target:BattleActorState)=>{
@@ -716,7 +722,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
           // The essences' cuts follow what the tick is: magic, Fire, or both.
           const taken=self.essence?.damageTaken;const magicTick=['magic','magical'].includes(profile.damageType);
           const reaching=taken&&profile.damageType!=='pure'?raw*(magicTick?Number(taken.magic??1):1)*fireTaken(taken,normalizeElement(profile.element)==='fire'?1:0):raw;
-          let dealt=elementalRules?periodicDamageAmount(reaching,s,def,self,self.mdefPercent+sumStatus(self,'mdefPercentBonus')):s.damageType==='magic'?Math.floor(BattleEngine.calculateMagicDamage(raw,Math.min(100,self.mdefPercent+sumStatus(self,'mdefPercentBonus')))):raw;
+          let dealt=elementalRules?periodicDamageAmount(reaching,s,def,self,magicDefense(self)):s.damageType==='magic'?Math.floor(BattleEngine.calculateMagicDamage(raw,magicDefense(self))):raw;
           if(elementalRules&&statusId(s)==='burn'&&magicTick)dealt=absorbMagic(self,dealt);
           self.hp=Math.max(0,self.hp-dealt);s.nextDamageAtTick=tick+Math.max(1,interval);
           const sourceId=String(s.sourceActorId??'');

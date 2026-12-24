@@ -861,6 +861,18 @@
         "baseCastTicks": 4,
         "cooldownTicks": 120,
         "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "madness",
+          "durationTicks": 120,
+          "foesMdefPenaltyByRank": [
+            3,
+            6,
+            9,
+            12,
+            15
+          ]
+        },
         "element": "shadow"
       },
       {

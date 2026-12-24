@@ -24,13 +24,15 @@ export class CombatTimersComponent {
   readonly ceil=Math.ceil;
   readonly finite=Number.isFinite;
   track(_index:number,timer:CombatTimer) { return timer.key; }
-  kind(timer:CombatTimer): string { return timer.kind==='status' ? (this.catalog.statusEffect(timer.id)?.polarity==='buff'?'buff':'debuff') : timer.kind; }
+  kind(timer:CombatTimer): string { return timer.kind==='status' ? (timer.caster===undefined && this.catalog.statusEffect(timer.id)?.polarity==='buff'?'buff':'debuff') : timer.kind; }
   ordered(): CombatTimer[] {
     const order:Record<string,number>={buff:0,debuff:1,item:2,skill:3};
     return this.timers.slice().sort((a,b)=>(order[this.kind(a)]-order[this.kind(b)]) || a.key.localeCompare(b.key));
   }
   private definition(timer:CombatTimer): any { return timer.kind==='status'?this.catalog.statusEffect(timer.id):timer.kind==='skill'?this.catalog.skills().find(skill=>skill.id===timer.id):this.catalog.item(timer.id); }
   name(timer:CombatTimer): string {
+    // 'Madness of {caster}': each aura has its whole sentence in the translations.
+    if (timer.caster!==undefined) return this.locale.t(`${this.locale.localized(this.definition(timer),'name',timer.id)} of {caster}`).replace('{caster}',()=>timer.caster!);
     const category:Record<string,string>={potion:'Potions',tonic:'Tonics',super_tonic:'Super Tonics'};
     return timer.kind==='item' && category[timer.id] ? this.locale.t(category[timer.id]) : this.locale.localized(this.definition(timer),'name',timer.id.replace(/_/g,' '));
   }

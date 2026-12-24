@@ -24,6 +24,8 @@ export interface CombatEffectDefinition {
   hpPercentByRank?: number[];
   /** `tip_of_pain`: how long the blow it empowers disarms. */
   disarmTicksByRank?: number[];
+  /** `self_status_buff` with an aura: the points of MDEF every foe of its caster loses while it lasts. */
+  foesMdefPenaltyByRank?: number[];
   /** Item that can only be thrown at a foe. */
   foeOnly?: boolean;
   /** The skill is skipped without this item in the bag, and spends one. */

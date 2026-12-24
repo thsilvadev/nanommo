@@ -1,4 +1,4 @@
-import { combatCooldownDurations, consumableCooldownKey, essenceCooldown, projectStatusTimeline } from '@nanommo/shared';
+import { combatCooldownDurations, consumableCooldownKey, essenceCooldown, projectStatusTimeline, strongestFoeAura } from '@nanommo/shared';
 import type { SharedBattleView } from '../core/party-projection';
 
 export interface CombatTimer {
@@ -8,6 +8,8 @@ export interface CombatTimer {
   remainingSeconds: number;
   fraction: number;
   stacks?: number;
+  /** A foe's aura that reaches this unit (Madness): the name of who carries it. */
+  caster?: string;
 }
 export interface CombatTimerDefinitions { items?: Record<string, any>; skills?: Record<string, any> }
 export interface CombatTimerInput {
@@ -16,6 +18,8 @@ export interface CombatTimerInput {
   actorId: string;
   snapshot: any;
   events: any[];
+  /** The fighters on the other side: an aura of theirs is shown on this one, which does not carry it. */
+  foes?: Array<{ id: string; name?: string; snapshot?: any }>;
   definitions?: CombatTimerDefinitions;
 }
 const categorySeconds: Record<string, number> = { 'item:potion':10, 'item:tonic':30, 'item:super_tonic':60 };
@@ -40,6 +44,8 @@ function cooldownRows(deadlines: Map<string, {end: number; duration: number}>, n
   });
 }
 
+const foesOf = <T extends {team?: string}>(actors: readonly T[], actor: T): T[] => actors.filter(value => value.team !== actor.team);
+
 /** Replays only visible server actions; does not make combat decisions. */
 export function projectCombatTimers(input: CombatTimerInput, now: number): CombatTimer[] {
   const start = Date.parse(input.startAt), tickMs = input.tickDurationMs;
@@ -54,9 +60,16 @@ export function projectCombatTimers(input: CombatTimerInput, now: number): Comba
     deadlines.set(key,{end:start+Math.max(0,ticks-1)*tickMs,duration:Number(durations[key] ?? ticks)*tickMs});
   }
   let statuses = snapshot.statusEffects ?? [];
+  let standing = Number(snapshot.hp ?? 1) > 0;
+  const casters = (input.foes ?? []).map(foe => ({id:foe.id,name:foe.name ?? foe.id,hp:Number(foe.snapshot?.hp ?? 1),statusEffects:foe.snapshot?.statusEffects as any[]|undefined}));
   for (const event of input.events ?? []) {
     if (Number(event.tick) > tick || !Number.isFinite(Number(event.tick))) continue;
     if (Array.isArray(event.actorStates?.[input.actorId]?.statusEffects)) statuses = event.actorStates[input.actorId].statusEffects;
+    standing = Number(event.actorStates?.[input.actorId]?.hp ?? (standing ? 1 : 0)) > 0;
+    for (const caster of casters) {
+      const state = event.actorStates?.[caster.id];
+      if (state) { caster.hp = Number(state.hp ?? caster.hp); caster.statusEffects = state.statusEffects ?? caster.statusEffects; }
+    }
     if ((event.actorId ?? event.actor) !== input.actorId || !['use_skill','use_item','status_expire','status_apply','move'].includes(event.action)) continue;
     const payload = event.payload ?? event;
     let cooldown = payload.cooldown;
@@ -77,7 +90,10 @@ export function projectCombatTimers(input: CombatTimerInput, now: number): Comba
     const ticks = Number(cooldown?.durationTicks ?? 0);
     if (ticks > 0) deadlines.set(cooldown.key,{end:start+(Number(event.tick)+ticks)*tickMs,duration:ticks*tickMs});
   }
-  return [...statusTimers(statuses,(status:any) => status.expiresAt ? Math.max(0,(Date.parse(status.expiresAt)-now)/1000) : status.expiresAtTick == null ? Infinity : Math.max(0,(start+Number(status.expiresAtTick)*tickMs-now)/1000)),...cooldownRows(deadlines,now)];
+  const left = (status:any) => status.expiresAt ? Math.max(0,(Date.parse(status.expiresAt)-now)/1000) : status.expiresAtTick == null ? Infinity : Math.max(0,(start+Number(status.expiresAtTick)*tickMs-now)/1000);
+  const aura = standing ? strongestFoeAura(casters,tick) : null;
+  const under = aura ? statusTimers([aura.status],left).map(timer => ({...timer,key:`aura:${timer.id}`,caster:aura.caster.name})) : [];
+  return [...statusTimers(statuses,left),...under,...cooldownRows(deadlines,now)];
 }
 
 export function persistentCombatTimers(source: any, now: number, definitions: CombatTimerDefinitions = {}): CombatTimer[] {
@@ -98,7 +114,7 @@ export function soloCombatTimers(entry: any, target: 'character'|'monster'|'raid
   if (input && Array.isArray(entry.log?.v2Events)) {
     const actor = input.actors?.find((value:any) => target === 'character' ? value.kind === 'character' : value.kind === 'monster' && (value.encounterRole === 'raid') === (target === 'raid'));
     if (!actor) return [];
-    return projectCombatTimers({startAt:entry.startAt,tickDurationMs:tickMs,actorId:actor.id,snapshot:{...actor.snapshot,skillDefs:{...input.definitions?.skills,...actor.snapshot.skillDefs}},events:entry.log.v2Events,definitions:input.definitions ?? definitions},now);
+    return projectCombatTimers({startAt:entry.startAt,tickDurationMs:tickMs,actorId:actor.id,foes:foesOf(input.actors,actor),snapshot:{...actor.snapshot,skillDefs:{...input.definitions?.skills,...actor.snapshot.skillDefs}},events:entry.log.v2Events,definitions:input.definitions ?? definitions},now);
   }
   if (target === 'raid') return []; // battles without a V2 input have one monster
   const snapshot = entry.log?.header?.[target === 'character' ? 'characterSnapshot' : 'monsterSnapshot'] ?? {};
@@ -110,5 +126,5 @@ export function soloCombatTimers(entry: any, target: 'character'|'monster'|'raid
 export function sharedCombatTimers(battle: SharedBattleView, actorId: string, now: number): CombatTimer[] {
   const actor = battle.snapshot.actors.find(value=>value.id===actorId);
   if (!actor) return [];
-  return projectCombatTimers({startAt:battle.startAt,tickDurationMs:battle.snapshot.tickDurationMs??500,actorId,snapshot:actor.snapshot,events:battle.log.events},now);
+  return projectCombatTimers({startAt:battle.startAt,tickDurationMs:battle.snapshot.tickDurationMs??500,actorId,foes:foesOf(battle.snapshot.actors,actor),snapshot:actor.snapshot,events:battle.log.events},now);
 }

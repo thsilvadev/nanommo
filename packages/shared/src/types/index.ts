@@ -175,6 +175,8 @@ export interface StatusEffectDefinition {
   revealable?: boolean;
   /** The owner walks away from its foes instead of towards them. */
   retreat?: boolean;
+  /** Gone when its owner falls, so nobody who gets up again still has it. */
+  endsOnKo?: boolean;
   /** Status its owner is left with when this one ends. */
   statusOnEnd?: string;
   /** A new one with more damage per tick takes the place of the one there, with its own full duration. */

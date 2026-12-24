@@ -2014,6 +2014,7 @@ export type { ProjectedStatusStack } from './status-timeline';
 export * from './grid';
 export * from './actors';
 export * from './targeting';
+export * from './foe-aura';
 export * from './group-simulator';
 export * from './tournament-bombs';
 export * from './encounter-composition';

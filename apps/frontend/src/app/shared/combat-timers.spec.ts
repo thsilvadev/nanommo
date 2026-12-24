@@ -1,4 +1,4 @@
-import { projectCombatTimers, persistentCombatTimers, soloCombatTimers } from './combat-timers';
+import { projectCombatTimers, persistentCombatTimers, sharedCombatTimers, soloCombatTimers } from './combat-timers';
 
 describe('combat timer projection', () => {
   const start = Date.parse('2026-11-22T12:00:00Z');
@@ -92,5 +92,42 @@ describe('combat timer projection', () => {
   });
   it('does not render precomputed battle effects before battle starts', () => {
     expect(projectCombatTimers(base(),start-1)).toEqual([]);
+  });
+
+  describe('an aura of the other side', () => {
+    const at = (tick: number) => start+tick*500;
+    const lit = (points: number, expiresAtTick = 60) => ({hp:50,sp:10,statusEffects:[{type:'madness',foesMdefPenalty:points,expiresAtTick}]});
+    const plain = {hp:50,sp:10,statusEffects:[]};
+    const madness = (rows: Array<{id:string;kind:string}>) => rows.filter(row=>row.id==='madness');
+    const party = (events: any[]) => ({id:'b',revision:1,state:'started',startAt:new Date(start).toISOString(),endAt:new Date(start+60000).toISOString(),
+      snapshot:{tickDurationMs:500,actors:[
+        {id:'ana',name:'Ana',kind:'character',team:'a',snapshot:{...plain,maxHp:50,maxSp:10}},{id:'bia',name:'Bia',kind:'character',team:'a',snapshot:{...plain,maxHp:50,maxSp:10}},
+        {id:'wolf',name:'Wolf',kind:'monster',team:'b',snapshot:{...plain,maxHp:50,maxSp:10}},{id:'boar',name:'Boar',kind:'monster',team:'b',snapshot:{...plain,maxHp:50,maxSp:10}},
+      ]},log:{events}}) as any;
+    const state = (tick: number, actorStates: any) => ({tick,actorId:'ana',action:'status_apply',targetIds:['ana'],payload:{type:'status',statusId:'madness'},actorStates});
+
+    it('is on every foe with the name and the time of its caster, and only a plain status on the caster', () => {
+      const battle = party([state(4,{ana:lit(9),bia:plain,wolf:plain,boar:plain})]);
+      expect(madness(sharedCombatTimers(battle,'wolf',at(3)))).toEqual([]);
+      for (const foe of ['wolf','boar']) expect(madness(sharedCombatTimers(battle,foe,at(10)))).toEqual([jasmine.objectContaining({key:'aura:madness',kind:'status',caster:'Ana',remainingSeconds:25})]);
+      expect((madness(sharedCombatTimers(battle,'ana',at(10)))[0] as any).caster).toBeUndefined();
+      expect(madness(sharedCombatTimers(battle,'bia',at(10)))).toEqual([]);
+      expect(madness(sharedCombatTimers(battle,'wolf',at(60)))).toEqual([]);
+    });
+    it('names the stronger of two, then whoever is left; a fallen foe shows none', () => {
+      const battle = party([
+        state(1,{ana:lit(3),bia:lit(15),wolf:plain,boar:plain}), state(5,{ana:lit(3),bia:{...lit(15),hp:0},wolf:plain,boar:{...plain,hp:0}}), state(9,{ana:plain,bia:{...plain,hp:0},wolf:plain,boar:{...plain,hp:0}}),
+      ]);
+      const who = (id: string, tick: number) => madness(sharedCombatTimers(battle,id,at(tick))).map((row: any)=>row.caster);
+      expect([who('wolf',2),who('wolf',6),who('boar',2),who('boar',6),who('wolf',9)]).toEqual([['Bia'],['Ana'],['Bia'],[],[]]);
+    });
+    it('reaches both monsters of a solo raid, carried over from the fight before too', () => {
+      const actors = [
+        {id:'hero',name:'Ana',kind:'character',team:'a',snapshot:lit(15,20)},
+        {id:'m0',name:'Wolf',kind:'monster',team:'b',encounterRole:'principal',snapshot:plain},{id:'m1',name:'Boar',kind:'monster',team:'b',encounterRole:'raid',snapshot:plain},
+      ];
+      const entry = {startAt:new Date(start).toISOString(),endAt:new Date(start+60000).toISOString(),tickDurationMs:500,log:{header:{v2Input:{actors,definitions:{}}},v2Events:[]}};
+      for (const side of ['monster','raid'] as const) expect(madness(soloCombatTimers(entry,side,at(4))).map((row: any)=>[row.caster,row.remainingSeconds])).toEqual([['Ana',8]]);
+    });
   });
 });

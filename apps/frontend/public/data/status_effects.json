@@ -356,6 +356,22 @@
           "description": "No meio da nevasca: 25% a menos de velocidade de ataque, de redução de conjuração e de movimento. Passa meio segundo depois de sair."
         }
       }
+    },
+    {
+      "id": "madness",
+      "name": "Madness",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "endsOnKo": true,
+      "description": "A dark aura: while it lasts, every foe of its caster has less Magic Defense. It ends if the caster falls or is hit by Dispel.",
+      "locales": {
+        "pt-BR": {
+          "description": "Uma aura sombria: enquanto ela dura, todo inimigo de quem a conjurou fica com menos Defesa Mágica. Ela acaba se quem conjurou cair ou levar Dispel."
+        }
+      }
     }
   ]
 }
