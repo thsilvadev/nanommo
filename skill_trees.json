@@ -207,9 +207,9 @@
           "rank": 3
         },
         "spCost": 20,
-        "description": "Invisible for 3/6/9/12/15 seconds. You do not attack or use skills, but you can use potions, and you move away from your target. Area damage still hits and reveals you. Your first hit after leaving is a sure critical.",
-        "descriptionPt": "Invisível por 3/6/9/12/15 segundos. Você não ataca nem usa skills, mas pode usar poções, e se afasta do alvo. Dano em área ainda acerta e revela você. O primeiro golpe ao sair é crítico garantido.",
-        "effectDescription": "Invisible for 3/6/9/12/15 seconds. You do not attack or use skills, but you can use potions, and you move away from your target. Area damage still hits and reveals you. Your first hit after leaving is a sure critical.",
+        "description": "Invisible for 3/6/9/12/15 seconds. You do not attack or use skills, but you can use potions, and you move away from your foes. Area damage still hits and reveals you. When the invisibility ends, for any reason, your first basic attack that lands within 5 seconds is a sure critical.",
+        "descriptionPt": "Invisível por 3/6/9/12/15 segundos. Você não ataca nem usa skills, mas pode usar poções, e se afasta dos inimigos. Dano em área ainda acerta e revela você. Quando a invisibilidade acaba, por qualquer motivo, o primeiro ataque básico que você acertar em até 5 segundos é crítico garantido.",
+        "effectDescription": "Invisible for 3/6/9/12/15 seconds. You do not attack or use skills, but you can use potions, and you move away from your foes. Area damage still hits and reveals you. When the invisibility ends, for any reason, your first basic attack that lands within 5 seconds is a sure critical.",
         "requiresWeaponEquipped": "dagger",
         "spCostByRank": [
           20,
