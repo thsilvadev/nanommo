@@ -50,7 +50,7 @@ const slowRows=(pt,status)=>model(skills.find(s=>s.id==='blizzard'),pt,status).e
 assert.deepEqual(slowRows(false,stormSlow),[['Attack Speed of foes inside',-25,'%'],['Cast Time Reduction of foes inside',-25,'%'],['Move Speed of foes inside',-25,'%']]);
 assert.deepEqual(slowRows(true,{moveSpeedMultiplier:0.6}),[['Velocidade de Movimento de quem está dentro',-40,'%']],'from the status, and only what it slows');
 assert.deepEqual(slowRows(false,undefined),[]);assert(!/25/.test(JSON.stringify(model(skills.find(s=>s.id==='blizzard'),true))));
-assert(/3×3.*10 seconds.*60% of your Magic Attack.*every second/.test(blizzard.description)&&/Gambit line above it/.test(blizzard.note));
+assert(/3×3.*10 seconds.*60% of your Magic Attack.*every second/.test(blizzard.description)&&/Your Gambit waits until it ends, potions included/.test(blizzard.note)&&!/line/.test(blizzard.note));
 assert(/3×3.*10 segundos.*60%.*a cada segundo/.test(model(skills.find(s=>s.id==='blizzard'),true).description));
 assert.deepEqual(blizzard.effects[0].values,[72,144,216,288]);
 assert.deepEqual(model(skills.find(s=>s.id==='frost_heart')).effects.map(x=>x.values),[[4,6,8,10,12]]);

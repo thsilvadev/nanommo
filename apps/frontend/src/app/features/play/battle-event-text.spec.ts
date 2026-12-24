@@ -123,9 +123,7 @@ describe('Staff skills in the log', () => {
     const end = (cause: string) => ({ action: 'channel_end', payload: { type: 'channel', skillId: 'fire_wall', groundId: 0, cause } });
     expect(text(end('stun'))).toBe('Hero could not keep Fire Wall going.');
     expect(text(end('displaced'), 'pt-BR')).toBe('Hero não conseguiu manter Fire Wall.');
-    expect(text(end('gambit'))).toBe('Hero lets go of Fire Wall to do something else.');
-    expect(text(end('gambit'), 'pt-BR')).toBe('Hero largou Fire Wall para fazer outra coisa.');
-    expect(['done', 'death', 'stun', 'silence', 'displaced', 'gambit'].filter((cause) => visibleBattleEvent(end(cause)))).toEqual(['stun', 'silence', 'displaced', 'gambit']);
+    expect(['done', 'death', 'stun', 'silence', 'displaced'].filter((cause) => visibleBattleEvent(end(cause)))).toEqual(['stun', 'silence', 'displaced']);
     expect(visibleBattleEvent({ action: 'channel_end', cause: 'done' })).withContext('the flat solo log').toBeFalse();
     expect(visibleBattleEvent({ action: 'channel_start' })).toBeFalse();
   });

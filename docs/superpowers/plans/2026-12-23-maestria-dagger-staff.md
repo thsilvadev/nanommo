@@ -167,13 +167,13 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 **Files:** the same engine files; `combat-timers.ts`, the cast bar in the arena, `vfx-recipes.ts`; test: create `apps/api/test/blizzard.test.js`
 
 **Interfaces:**
-- Produces: `channel: { skillId, center, startedAtTick, endsAtTick, linePriority } | null` on `BattleActorState`; events `channel_start`, `channel_end` (cause `done` | `stun` | `silence` | `displaced` | `gambit` | `death`); status `blizzard`.
+- Produces: `channel: { skillId, center, startedAtTick, endsAtTick } | null` on `BattleActorState`; events `channel_start`, `channel_end` (cause `done` | `stun` | `silence` | `displaced` | `death`); status `blizzard`.
 
 - [ ] **Step 1: Write the failing test:**
   - 20 ticks, a blast every 2 ticks, 10 in total, first at tick 2; `0.6 × MATK + 72 × rank`, Water, 3×3 fixed on the cell where the target stood
   - SP 500/550/600/650 and the 120-tick cooldown are charged at the start and never returned
   - inside: −25% attack speed, cast time reduction and movement; gone 1 tick after leaving
-  - the caster does nothing else meanwhile; stun, silence, push, pull and death end it; so does a legal line placed above it in the Gambit; a line below never does
+  - the caster does nothing else meanwhile; stun, silence, push, pull and death end it. No Gambit line is read while it runs, items included (user, 2026-12-23: an action that started is waited for): a line above that becomes legal acts only after the last blast
   - it continues if the first target dies while another foe lives
   - value, rank 4 at MATK 360 against Fire Ball rank 5, damage per SP: 1 target 4 s = 0.40; 2 targets 5 s = 1.00; 2 targets 4 s < 1
   - mastery XP counts one action, not ten
@@ -197,6 +197,6 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 - [ ] **Step 2: Dagger.** Assassin and thief at 24, 37 and 45 against today's Dagger: XP/h between 85% and 125%. Shadow Step rank 5 plus potions must not win a fight at 10 levels above that rank 0 loses in every seed. Steal adds at most 10% gold/h. Adjust SP or cooldown only, and tell the user what changed.
 - [ ] **Step 3: Pace.** `node scripts/measure-progression.js` extended to mastery 20: mastery 10 between character levels 20 and 34 for every weapon; median time to level 50 within 5% of before this plan.
 - [ ] **Step 4: Run every test and validator named here again**, plus the frontend production build. No new failure against the setup list.
-- [ ] **Step 5: Play it** with `pnpm dev:local`: both trees, a two-condition line, each new skill once, a Blizzard dropped by a line above.
+- [ ] **Step 5: Play it** with `pnpm dev:local`: both trees, a two-condition line, each new skill once, a Blizzard held to its last blast with a potion line above waiting for it.
 - [ ] **Step 6: Docs.** `STATUS.md`, `SPEC.md` (mastery curve and cap, trees, conditions), `ARCHITECTURE.md` (ground cells, channel, status flags), `VISUAL_EFFECTS.md` (persistent ground pieces).
 - [ ] **Step 7: Commit** `docs: mastery 20, Dagger and Staff`

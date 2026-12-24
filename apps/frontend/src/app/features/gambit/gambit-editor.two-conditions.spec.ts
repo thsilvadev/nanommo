@@ -18,7 +18,7 @@ describe('GambitEditorComponent — two conditions per line', () => {
     { id: 'super_tonic_sapupema_tea', name: 'Tea', type: 'consumable', effect: { type: 'revive_ally' } },
   ];
   const skills = [
-    { id: 'blizzard', name: 'Blizzard', kind: 'active', category: 'staff', target: 'foe', effect: { type: 'channel' } },
+    { id: 'blizzard', name: 'Blizzard', kind: 'active', category: 'staff', target: 'foe' },
     { id: 'heal', name: 'Heal', kind: 'active', category: 'staff', target: 'ally' },
     { id: 'ward', name: 'Ward', kind: 'active', category: 'staff', target: 'self' },
     { id: 'light', name: 'Light', kind: 'active', category: 'staff', target: 'any' },
@@ -131,15 +131,6 @@ describe('GambitEditorComponent — two conditions per line', () => {
     expect(el.querySelector('.condition-column')!.textContent).toContain('Inimigo: com o status');
     expect(Array.from(el.querySelectorAll('.condition-column label > span')).map(s => s.textContent!.trim())).toEqual(['Status', 'Mín. de acúmulos', 'Operador', 'Unidade', 'Valor']);
     expect(el.querySelector('.condition-column')!.textContent).toContain('Valor fixo');
-  });
-
-  it('says that a line above can stop a held skill, only where there is one', async () => {
-    const { fixture, editor, el } = await mount(line([hp('foe')], { id: 'use_skill', params: { skillId: 'blizzard', skillRank: 1 } }), 'pt-BR');
-    const hint = () => el.querySelector('.channel-hint')?.textContent!.trim();
-    expect(hint()).withContext('nothing above the first line').toBeUndefined();
-    editor.pages.set([{ id: 'p', slotIndex: 0, title: 'Page', lines: [line([hp('self')]), line([hp('foe')], { id: 'use_skill', params: { skillId: 'blizzard', skillRank: 1 } })] } as any]);
-    fixture.detectChanges();
-    expect(hint()).toBe('Se uma linha acima puder agir, até a de poção, esta skill para e o SP não volta.');
   });
 
   it('says which condition picks the target, only for an either-side skill on an Ally + Foe line', async () => {

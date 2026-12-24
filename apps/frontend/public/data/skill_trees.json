@@ -654,9 +654,9 @@
           "rank": 5
         },
         "spCost": 500,
-        "description": "Channels a 3×3 snowstorm around the target for 10 seconds, with one blast every second. Each blast deals 60% of your Magic Attack plus 72 per rank, and foes inside lose 25% of attack, cast time reduction and movement. Stun, Silence and being pushed or pulled interrupt it, and so does any Gambit line above it that can act.",
-        "descriptionPt": "Canaliza uma nevasca 3×3 em volta do alvo por 10 segundos, com uma explosão por segundo. Cada explosão causa 60% do seu Ataque Mágico mais 72 por rank, e quem está dentro perde 25% de ataque, redução de conjuração e movimento. Se você tomar Stun ou Silence, for empurrado ou puxado, ela para. Também para se uma linha acima dela no Gambit puder agir.",
-        "effectDescription": "Channels a 3×3 snowstorm around the target for 10 seconds, with one blast every second. Each blast deals 60% of your Magic Attack plus 72 per rank, and foes inside lose 25% of attack, cast time reduction and movement. Stun, Silence and being pushed or pulled interrupt it, and so does any Gambit line above it that can act.",
+        "description": "Channels a 3×3 snowstorm around the target for 10 seconds, with one blast every second. Each blast deals 60% of your Magic Attack plus 72 per rank, and foes inside lose 25% of attack, cast time reduction and movement. Stun, Silence and being pushed or pulled interrupt it.",
+        "descriptionPt": "Canaliza uma nevasca 3×3 em volta do alvo por 10 segundos, com uma explosão por segundo. Cada explosão causa 60% do seu Ataque Mágico mais 72 por rank, e quem está dentro perde 25% de ataque, redução de conjuração e movimento. Se você tomar Stun ou Silence, for empurrado ou puxado, ela para.",
+        "effectDescription": "Channels a 3×3 snowstorm around the target for 10 seconds, with one blast every second. Each blast deals 60% of your Magic Attack plus 72 per rank, and foes inside lose 25% of attack, cast time reduction and movement. Stun, Silence and being pushed or pulled interrupt it.",
         "requiresWeaponEquipped": "staff",
         "spCostByRank": [
           500,

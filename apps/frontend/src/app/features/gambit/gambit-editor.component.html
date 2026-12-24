@@ -77,7 +77,6 @@
                                         [ngModel]="paramValue(line.action,spec.name)"
                                         (ngModelChange)="setParam(line.action,spec.name,valueForInput(spec,$event))"></ng-container></label></ng-container>
                     </div>
-                    <small class="channel-hint" *ngIf="i>0&&holdsSkill(line)">{{locale.t('If a line above can act, even one for a potion, this skill stops and the SP does not come back.')}}</small>
                 </div>
             </div>
             <div class="line-tools"><span *ngIf="lineWarning(line) as warning" class="gambit-warning" [attr.title]="warning" [attr.aria-label]="'Gambit ' + (i + 1) + ' · ' + warning">⚠️</span><button class="remove" (click)="remove(i)">×</button><label class="switch"

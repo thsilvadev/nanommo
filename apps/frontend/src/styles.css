@@ -829,7 +829,6 @@ app-character-summary .equip-slot > img.mirrored-hand {
 .gambit-editor .remove-condition { position:absolute;top:50%;right:2px;transform:translateY(-50%);width:26px;height:30px;padding:0;background:none;border:0;color:#98614d;font-size:22px;line-height:1;cursor:pointer; }
 .gambit-editor .add-condition { align-self:flex-start;background:#24170e;border:1px solid #5c4227;border-radius:6px;color:#c1a36c;padding:3px 10px;font:13px Arial;cursor:pointer; }
 .gambit-editor .target-hint { font:13px/1.3 Arial;color:#b39b74; }
-.gambit-editor .gambit-line .node-block > .channel-hint { grid-column:1/-1;white-space:normal;font:13px/1.3 Arial;color:#b39b74;text-align:left; }
 @media (max-width:899px) { .gambit-editor .node-block.condition-block { grid-template-columns:1fr; } .gambit-editor .node-block.condition-block > select,.gambit-editor .node-block.condition-block .param-row { grid-column:1; } }
 
 .gambit-editor .gambit-line.scope-self .node-block,.gambit-editor .gambit-line.scope-ally .node-block {background:#111b25;border-color:#294967}

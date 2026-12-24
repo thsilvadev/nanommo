@@ -96,8 +96,6 @@ export class GambitEditorComponent implements OnInit, DoCheck, OnDestroy {
  private skillAllowed(line:any,skill:any):boolean{const scopes=this.scopesOf(line).map(scope=>scope.toLowerCase());const side=this.selectorSide(line);const lands=skill.target==='any'?lineScopeOf(line.conditions??[]):skill.target;return (skill.target==='any'||scopes.includes(skill.target))&&(!side||lands===side)}
  /** An either-side skill on an Ally + Foe line: say that the first condition picks who it lands on. */
  firstConditionPicks(line:any):boolean{if(line?.action?.id!=='use_skill')return false;const scopes=this.scopesOf(line);const id=line.action.params?.skillId??line.action.skillId;return scopes.includes('Ally')&&scopes.includes('Foe')&&this.catalog.skills().find((s:any)=>s.id===id)?.target==='any'}
- /** Its skill is held for a while (channel): the lines above may end it. */
- holdsSkill(line:any):boolean{const id=line?.action?.params?.skillId??line?.action?.skillId;return line?.action?.id==='use_skill'&&this.catalog.skills().find((s:any)=>s.id===id)?.effect?.type==='channel'}
  private scopesOf(line:any):string[]{return (line?.conditions??[]).map((row:any)=>this.conditionOptions().find((condition:any)=>condition.id===row.id)?.scope??'Self')}
  /** Colours the line as its arena card. */
  conditionScope(line:any){return gambitLineScope(line,this.conditionOptions(),this.catalog.skills())??'Self'}

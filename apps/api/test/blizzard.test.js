@@ -241,46 +241,40 @@ test('the last foe down: the storm ends with the fight', () => {
 });
 
 // ---- Gambit --------------------------------------------------------------------------
-test('a line above it that can act ends it and acts on the same tick; one below never does', () => {
-  const beaten = (lines, o = {}, inventory = {}) => fight([mage(5, 4, { hp: 100, maxHp: 100, ...o }, lines, 'c', inventory), monster(5, 5, { atk: 40 }, attacks, 'm', { attackIntervalTicks: 3 })], { maxTicks: 18 });
-  const blink = at(staff.blink, 1); const kit = own(storm(), blink);
-  const escape = [hpBelow(30), use('blink')];
-  const above = beaten(page(escape, ['always', use('blizzard')]), kit);
-  const [[tick, cause]] = ends(above);
-  assert.equal(cause, 'gambit');
-  assert.equal(uses(above, 'blink')[0].tick, tick);
-  assert.ok(tick > 2, 'not before its condition holds');
-  const below = beaten(page(['always', use('blizzard')], escape), { ...kit, hp: 1000, maxHp: 10000 });
-  assert.ok(below.actorsAfter.c.hp < 3000, 'its condition does hold');
-  assert.deepEqual([uses(below, 'blink').length, ends(below)], [0, []]);
-  // A potion above: it is drunk, and the storm is over.
-  const potion = beaten(page([hpBelow(50), drink('potion')], ['always', use('blizzard')]), {}, { potion: 1 });
-  assert.equal(of(potion, 'use_item')[0].tick, ends(potion)[0][0]);
-  assert.equal(ends(potion)[0][1], 'gambit');
-  // Without the potion that line cannot act.
-  assert.ok(ends(beaten(page([hpBelow(50), drink('potion')], ['always', use('blizzard')]), { hp: 400, maxHp: 1000 })).length === 0);
-});
-test('the caster shuts itself in ice, or vanishes, by a line above', () => {
-  for (const [skill, status] of [[at(staff.frost_heart, 1), 'frost_heart'], [at(shadowStep, 1), 'invisible']]) {
-    const result = fight([mage(5, 4, { ...own(storm(), skill), hp: 1000, maxHp: 1000 }, page([hpBelow(95), use(skill.id)], ['always', use('blizzard')])), monster(5, 5, { atk: 60 }, attacks, 'm', { attackIntervalTicks: 3 })], { maxTicks: 14 });
-    const [cast] = uses(result, skill.id);
-    assert.deepEqual(ends(result), [[cast.tick, 'gambit']]);
-    assert.ok(of(result, 'status_apply').some((e) => e.tick === cast.tick && e.payload.statusId === status));
-    assert.ok(blasts(result).every((e) => e.tick < cast.tick));
+test('no Gambit line is read while the storm runs: a line above waits for its end, then the page is read from the top', () => {
+  const kit = own(storm(), at(staff.blink, 1), at(staff.fire_ball, 1, now), at(staff.frost_heart, 1), at(shadowStep, 1));
+  // Each line above is out of the question when the storm starts and within its rights from tick 6 on, half-way through.
+  const cases = {
+    blink: [[hpBelow(30), use('blink')], (r) => uses(r, 'blink')],
+    'Frost Heart': [[hpBelow(30), use('frost_heart')], (r) => uses(r, 'frost_heart')],
+    'Shadow Step': [[hpBelow(30), use('shadow_step')], (r) => uses(r, 'shadow_step')],
+    potion: [[hpBelow(50), drink('potion')], (r) => of(r, 'use_item', 'c')],
+    'Fire Ball': [['foe_nearest', use('fire_ball')], (r) => uses(r, 'fire_ball')],
+    attack: [['always', ATTACK], (r) => of(r, 'attack', 'c')],
+  };
+  const blow = once('blow', { type: 'physical_damage', atkMultiplier: 1 });
+  for (const [name, [above, acts]] of Object.entries(cases)) {
+    // The mage loses 80 of its 100 HP at tick 5; Fire Ball comes out of its cooldown there; the attack line is always willing.
+    const result = fight([mage(5, 4, { ...kit, hp: 100, maxHp: 100, cooldowns: { 'skill:fire_ball': 6 } }, page(above, ['always', use('blizzard')]), 'c', { potion: 1 }),
+      monster(5, 5, { ...readyAt(5, blow), atk: 80 }, [{ condition: { type: 'always' }, action: { type: 'use_skill', skillId: 'blow' } }]), monster(4, 9, {}, NONE, 'm2')], { maxTicks: 30 });
+    assert.deepEqual([ends(result), ticks(blasts(result, 'm'))], [[[20, 'done']], evens(20)], name);
+    const first = acts(result)[0];
+    assert.ok(first && first.tick > 20, `${name} waits: ${first?.tick}`);
+    if (name !== 'attack') assert.equal(first.tick, 21, `${name} is the first thing after it`);
+    assert.ok(result.events.filter((e) => e.actorId === 'c' && e.tick > 0 && e.tick <= 20).every((e) => !['attack', 'use_skill', 'use_item', 'move', 'cast_start'].includes(e.action)), name);
   }
 });
-test('an attack line above counts once the foe is within reach, and then the storm does not start', () => {
-  const lines = page(['always', ATTACK], ['always', use('blizzard')]);
-  // Out of reach that line would only walk: the storm holds until a foe comes close.
-  const reached = fight([mage(5, 2, walks(100), lines), monster(5, 7, walks(200), attacks)], { maxTicks: 30 });
-  const [[tick, cause]] = ends(reached);
-  const beside = of(reached, 'move', 'm').find((e) => e.payload.to.column === 3).tick;
-  assert.equal(cause, 'gambit');
-  assert.ok(tick >= beside && tick <= beside + 1);
-  // Already beside it: 500 SP are not thrown away on a storm that would stop at once.
-  const beside2 = fight([mage(5, 4, {}, lines), monster(5, 5)], { maxTicks: 10 });
-  assert.equal(uses(beside2, 'blizzard').length, 0);
-  assert.ok(of(beside2, 'attack', 'c').length > 0);
+test('an SP potion line above, made true by paying the storm, waits for its end', () => {
+  const tonic = { id: 'tonic', type: 'consumable', alchemyCategory: 'tonics', cooldownInSeconds: 1, effect: { type: 'heal_sp', amount: 100 } };
+  const thirsty = { id: 'self_sp', params: { comparator: 'lt', unit: 'percent', value: 60 } };
+  const whole = input([mage(5, 0, {}, page([thirsty, drink('tonic')], ['always', use('blizzard')]), 'c', { tonic: 5 }), monster(5, 7)], { maxTicks: 25 });
+  const result = simulateBattleV2({ ...whole, definitions: { ...whole.definitions, items: { ...items, tonic } } });
+  assert.deepEqual([ends(result), blasts(result).length, of(result, 'use_item')[0].tick], [[[20, 'done']], 10, 21]);
+});
+test('with the foe beside the caster and an attack line above, the storm still starts', () => {
+  const result = fight([mage(5, 4, {}, page(['always', ATTACK], ['always', use('blizzard')])), monster(5, 5)], { maxTicks: 40 });
+  assert.deepEqual([ends(result), blasts(result).length], [[[20, 'done']], 10]);
+  assert.ok(of(result, 'attack', 'c')[0].tick > 20);
 });
 test('the line id is on the skill and on the start of its storm', () => {
   const result = fight([mage(5, 0), monster(5, 7)]);

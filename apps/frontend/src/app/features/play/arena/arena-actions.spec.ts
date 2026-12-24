@@ -156,7 +156,7 @@ describe('projectArenaBattle', () => {
   it('a held skill says Interrupted! only when someone else ended it', () => {
     const said = (cause: string) => { const b = tiny(held(2, 9, cause)); expect(actor(b, 'a', at(b, 9) + 1).cast).toBeNull(); return projectArenaBattle(b, at(b, 9) + 10).feedback.map((f) => f.text); };
     for (const cause of ['stun', 'silence', 'displaced']) expect(said(cause)).withContext(cause).toEqual(['Interrupted!']);
-    for (const cause of ['gambit', 'death', 'done']) expect(said(cause)).withContext(cause).toEqual([]);
+    for (const cause of ['death', 'done']) expect(said(cause)).withContext(cause).toEqual([]);
   });
 
   it('inside Frost Heart the body stands still and every blow reads Immune', () => {

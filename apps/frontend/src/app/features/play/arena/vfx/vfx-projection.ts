@@ -27,7 +27,7 @@ export type VfxCue = CueBase & (
   | { type: 'warn'; cells: ArenaCell[] }
 );
 
-/** A held skill someone else ended. The caster's own Gambit, its death and its last second are not interruptions. */
+/** A held skill someone else ended. The caster's death and its last second are not interruptions. */
 export const channelInterrupted = (e: { action: string; payload?: ArenaEvent['payload'] }): boolean => e.action === 'channel_end' && ['stun', 'silence', 'displaced'].includes(String(e.payload?.['cause']));
 
 const GRID = 10;

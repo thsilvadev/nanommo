@@ -46,7 +46,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
       const slows: Array<[string, string, string]> = [['attackSpeedMultiplier', 'Attack Speed of foes inside', 'Velocidade de Ataque de quem está dentro'], ['castTimeReductionMultiplier', 'Cast Time Reduction of foes inside', 'Redução do Tempo de Conjuração de quem está dentro'], ['moveSpeedMultiplier', 'Move Speed of foes inside', 'Velocidade de Movimento de quem está dentro']];
       for (const [key, en, br] of slows) { const less = Math.round((Number(groundStatus?.[key] ?? 1) - 1) * 100); if (less < 0) row(t(en, br), () => less, '%'); }
-      note = t('You do nothing else while it lasts. Stun, Silence, a push or a pull ends it, and so does any Gambit line above it that can act, a potion included. The SP does not come back.', 'Enquanto ela durar, você não faz mais nada. Ela para se você tomar Stun ou Silence, se for empurrado ou puxado, ou se uma linha acima dela no Gambit puder agir, até a de poção. O SP não volta.'); break;
+      note = t('Your Gambit waits until it ends, potions included. Stun, Silence, a push or a pull ends it early, and the SP does not come back.', 'Seu Gambit espera ela terminar, até para tomar poção. Ela para antes se você tomar Stun ou Silence, ou se for empurrado ou puxado, e o SP não volta.'); break;
     }
     case 'physical_damage':
       description = Number(e.atkMultiplier ?? 1) === 1.1

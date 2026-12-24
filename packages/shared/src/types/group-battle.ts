@@ -84,10 +84,10 @@ export interface BattleActor {
 export interface BattleInputV2 { /** 1: sudden death at 300 s with lightning; 2: sudden death at 240 s with bombs from the stands. */ tournamentRulesVersion?: 1 | 2; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; /** 1: Blink Strike lands behind/sides/front/diagonals or misses; stun, silence and push interrupt a pending cast (absent: legacy inputs, replayed as generated). */ skillRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number }
 /** Cells of the grid under an effect of `ownerId`, until `expiresAtTick` (its fall does not end it). `ground_start` / `ground_end` tell the arena. */
 export interface GroundArea { id: number; skillId: string; cells: GridPosition[]; expiresAtTick: number; ownerId: ActorId; team: TeamId }
-export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number; /** Gambit line that started the cast (log-only). */ lineId?: string; /** Of that line, when the skill is a channel. */ linePriority?: number }
-export type ChannelEndCause = 'done'|'stun'|'silence'|'displaced'|'gambit'|'death';
-/** A skill being held: the caster does nothing else until `endsAtTick`, or until something ends it (a Gambit line above `linePriority` too). */
-export interface ChannelV2 { skillId: string; center: GridPosition; startedAtTick: number; endsAtTick: number; linePriority: number; /** Its area on the ground. */ groundId: number }
+export interface PendingCastV2 { action: GroupGambitAction; targetId: ActorId; resolvesAtTick: number; startedAtTick: number; /** Gambit line that started the cast (log-only). */ lineId?: string }
+export type ChannelEndCause = 'done'|'stun'|'silence'|'displaced'|'death';
+/** A skill being held: the caster does nothing else, and its Gambit is not read, until `endsAtTick` or until something ends it. */
+export interface ChannelV2 { skillId: string; center: GridPosition; startedAtTick: number; endsAtTick: number; /** Its area on the ground. */ groundId: number }
 export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   id: ActorId; name: string; kind: BattleActorKind; team: TeamId; position: GridPosition;
   inventory: Record<string, number>; targetId?: ActorId;

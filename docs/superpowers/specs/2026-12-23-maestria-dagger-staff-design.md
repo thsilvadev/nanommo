@@ -64,7 +64,7 @@ São 30 pontos. Gelo completo gasta 20; fogo completo, 16.
 - **Blizzard:** a primeira skill canalizada. Nevasca 3×3 em volta do alvo por **10s**, com uma explosão **a cada 2 ticks** (10 no total). Dentro dela, -25% de ataque, CTR e movimento.
   - Dano por explosão: **0,6 × MATK + 72 por nível**. SP **500/550/600/650**, cobrado no início e perdido se ela for interrompida; recarga 60s. É a skill mais cara, acima da Fire Blast (500), que não muda.
   - A área fica parada no chão: quem sai dela para de tomar dano.
-  - Stun, silence e empurrão interrompem. **[proposta]** Você também: se uma linha acima dela no Gambit puder agir (ex.: `HP < 30% → Blink`), ela larga a nevasca.
+  - Stun, silence, empurrão e puxão interrompem. **[decidido pelo usuário em 23/12/2026]** O Gambit não interrompe: a nevasca é uma ação como qualquer outra. Quando uma ação começa (ataque, cast, qualquer uma), o Gambit para de ler as linhas e espera ela terminar. Uma linha acima (ex.: `HP < 30% → Blink`, ou a de poção) só age depois da última explosão.
 - **Fogo derrete [proposta]:** Fire Ball em alvo com 3 Freeze causa +30% e tira o Freeze.
 
 **A Blizzard compensa?** Só em 2 alvos ou mais por pelo menos 5s. Dano por SP, personagem 45 (MATK 360), com a Fire Ball valendo 1:

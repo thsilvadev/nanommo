@@ -34,7 +34,6 @@ export function battleEventText(event: any, actor: string, target: string, name:
     case 'ground_start': return pt ? `${skill} de ${actor} tomou o chão.` : `${actor}'s ${skill} covers the ground.`;
     case 'ground_end': return pt ? `${skill} de ${actor} acabou.` : `${actor}'s ${skill} is over.`;
     case 'channel_end':
-      if (e.cause === 'gambit') return pt ? `${actor} largou ${skill} para fazer outra coisa.` : `${actor} lets go of ${skill} to do something else.`;
       return pt ? `${actor} não conseguiu manter ${skill}.` : `${actor} could not keep ${skill} going.`;
     case 'use_item': return `${actor} uses ${name(String(e.itemId ?? ''), 'item') || 'an item'}${target && target !== actor ? ` on ${target}` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}${Number(e.spGain) > 0 ? ` and ${e.spGain} SP` : ''}.`;
     case 'steal': {
