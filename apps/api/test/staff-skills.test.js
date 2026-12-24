@@ -116,6 +116,30 @@ test('Ice Bolt: 0.6 x MATK + 15 x rank of Water, one Freeze per hit, up to three
 });
 
 // ---- Fire Ball melts --------------------------------------------------------------
+test('a mage alone gathers 3 Freeze, which last 15 s each; a fast enough one (200 of Cast Time Reduction) melts them with its next Fire Ball', () => {
+  const bolt = at(staff.ice_bolt, 5), ball = at(staff.fire_ball, 5, { effect: { ...staff.fire_ball.effect, burnChance: 0 } });
+  const lines = page([{ id: 'foe_has_status', params: { status: 'freeze', stacks: 3 } }, use('fire_ball')], ['always', use('ice_bolt')]);
+  // 11 ticks from one Ice Bolt to the next with no CTR: the third lands with the other two still there.
+  const slowest = fight([mage(5, 2, own(bolt), always('ice_bolt')), monster(5, 8)], { maxTicks: 31 });
+  assert.deepEqual([uses(slowest, 'ice_bolt').map((e) => e.tick), slowest.actorsAfter.m.statusEffects.filter((s) => s.type === 'freeze').length], [[8, 19, 30], 3]);
+  const quick = { castTimeReduction: 200 };
+  for (const seed of ['a', 'b', 'c']) {
+    const result = fight([mage(5, 2, { ...own(bolt, ball), ...quick }, lines), monster(5, 8)], { seed, maxTicks: 60 });
+    const [melt] = uses(result, 'fire_ball');
+    const frozenAt = applied(result, 'freeze').filter((e) => e.tick < melt.tick).map((e) => e.tick);
+    assert.equal(frozenAt.length, 3); assert.ok(melt.tick - frozenAt[0] < 30, `${frozenAt} then ${melt.tick}`);
+    // The same roll of the same tick, by a Fire Ball that melts nothing.
+    const plain = fight([mage(5, 2, { ...own(bolt, { ...ball, effect: { ...ball.effect, consumeStatus: undefined } }), ...quick }, lines), monster(5, 8)], { seed, maxTicks: 60 });
+    assert.equal(uses(plain, 'fire_ball')[0].tick, melt.tick);
+    assert.ok(Math.abs(melt.payload.damage / uses(plain, 'fire_ball')[0].payload.damage - 1.3) < 0.01);
+    assert.equal(ended(result, 'freeze')[0].tick, melt.tick);
+    assert.ok(!melt.actorStates.m.statusEffects.some((s) => s.type === 'freeze'));
+  }
+  // Untouched, one stack stands for 30 ticks. The monsters' Ice Bolt keeps the 10 of the catalogue.
+  const single = fight([mage(5, 2, own(at(staff.ice_bolt, 1, { ...now, cooldownTicks: 1000 })), always('ice_bolt')), monster(5, 8)], { maxTicks: 40 });
+  assert.deepEqual([applied(single, 'freeze')[0].tick, ended(single, 'freeze')[0].tick], [0, 30]);
+  assert.deepEqual([catalogSkills.monster_skill_ice_bolt.effect.statusDurationTicks, statuses.freeze.statusDurationTicks], [undefined, 10]);
+});
 test('Fire Ball on 3 Freeze: +30% and the Freeze is gone; on 2, nothing special', () => {
   const ball = (o = {}) => own(at(staff.fire_ball, 5, { ...now, effect: { ...staff.fire_ball.effect, burnChance: 0, ...o } }));
   const shot = (stacks, seed = 's', o = {}, status = []) => fight([mage(5, 2, ball(o), always('fire_ball')), monster(5, 8, { statusEffects: [...freeze(stacks), ...status] })], { seed, maxTicks: 1 });

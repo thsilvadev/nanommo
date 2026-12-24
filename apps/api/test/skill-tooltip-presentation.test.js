@@ -40,7 +40,7 @@ assert(shadowStep.note.includes('cooldown'));
 assert(/3 stacks of Freeze.*30% more damage/.test(model(fireBall).note)&&model(fireBall).note.startsWith('Burn'),'Fire Ball says it melts the ice, beside Burn');
 assert(/3 acúmulos de Freeze.*30%/.test(model(fireBall,true).note));
 const iceBolt=model(skills.find(s=>s.id==='ice_bolt'));
-assert(iceBolt.description.includes('60% of your Magic Attack'));assert.deepEqual(iceBolt.effects[0].values,[15,30,45,60,75]);assert(iceBolt.note.includes('1 stack of Freeze'));
+assert(iceBolt.description.includes('60% of your Magic Attack'));assert.deepEqual(iceBolt.effects[0].values,[15,30,45,60,75]);assert(/1 stack of Freeze for 15 seconds/.test(iceBolt.note));assert(/1 acúmulo de Freeze por 15 segundos/.test(model(skills.find(s=>s.id==='ice_bolt'),true).note));
 const fireWall=model(skills.find(s=>s.id==='fire_wall'));
 assert(/20% of your Magic Attack/.test(fireWall.description)&&/up to 2 cells/.test(fireWall.description));
 assert.deepEqual(fireWall.effects.map(x=>x.values),[[10,20,30,40],[8,9,10,11]],'damage and duration at each rank');

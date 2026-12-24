@@ -52,7 +52,7 @@ Fire Ball 5 ─5→ Fire Blast 5 ─┬5→ Blink 2
 São 30 pontos. Gelo completo gasta 20; fogo completo, 16.
 
 - **Fire Ball e Fire Blast:** como estão, com o nerf da fundação na Fire Ball.
-- **Ice Bolt:** dano de Water e 1 Freeze por acerto (menos velocidade e ataque, até 3). Cast um pouco menor que o da Fire Ball; mesmo SP, dano menor (0,6 × MATK + 15 por nível).
+- **Ice Bolt:** dano de Water e 1 Freeze por acerto (menos velocidade e ataque, até 3), que dura **15s** cada um (decidido em 23/12/2026; o Ice Bolt dos monstros segue com 5s). Cast um pouco menor que o da Fire Ball; mesmo SP, dano menor (0,6 × MATK + 15 por nível).
 - **Blink:** vai para a célula livre mais longe dos inimigos. Cast 0, recarga **30/20s**, 30 SP.
 - **Fire Wall:** parede 1×3 na sua frente. Quem encosta toma dano e é empurrado 2 células; vale também para quem já está colado em você.
   - Dura **8/9/10/11s**, recarga **40s**. Dano 0,2 × MATK + 10 por nível. Cast de 3s, SP 40/50/60/70.

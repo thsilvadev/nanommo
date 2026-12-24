@@ -30,7 +30,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
       if(e.burnChance) { row(t('Burn chance','Chance de Queimadura'), () => Number(e.burnChance) * 100, '%'); note = t('Burn follows the elemental status rules.', 'A Queimadura segue as regras de status elementais.'); }
       if(e.consumeStatus === 'freeze') { const more = Math.round((Number(e.consumeMultiplier ?? 1) - 1) * 100), stacks = Number(e.consumeStacks ?? 1); note = [note, t(`On a target with ${stacks} stacks of Freeze, it melts the ice: ${more}% more damage, and the Freeze is gone.`, `Se o alvo estiver com ${stacks} acúmulos de Freeze, o gelo derrete: o dano sobe ${more}% e o Freeze some.`)].filter(Boolean).join(' '); }
-      if(e.applyStatus === 'freeze') note = t('Each hit applies 1 stack of Freeze, which lowers Move Speed and Attack Speed.', 'Cada acerto aplica 1 acúmulo de Freeze, que reduz a Velocidade de Movimento e a Velocidade de Ataque.'); break;
+      if(e.applyStatus === 'freeze') note = t(`Each hit applies 1 stack of Freeze for ${Number(e.statusDurationTicks) / 2} seconds, which lowers Move Speed and Attack Speed.`, `Cada acerto aplica 1 acúmulo de Freeze por ${Number(e.statusDurationTicks) / 2} segundos, que reduz a Velocidade de Movimento e a Velocidade de Ataque.`); break;
     }
     case 'ground_wall': {
       const percent = Math.round(Number(e.matkMultiplier ?? 1) * 100);

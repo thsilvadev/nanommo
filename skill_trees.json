@@ -580,9 +580,9 @@
           "rank": 1
         },
         "spCost": 10,
-        "description": "Deals Water damage equal to 60% of your Magic Attack plus 15 per rank and applies 1 Freeze per hit. Freeze lowers speed and attack, up to 3 stacks.",
-        "descriptionPt": "Causa dano de Água igual a 60% do seu Ataque Mágico mais 15 por rank e aplica 1 Freeze por acerto. Freeze reduz a velocidade e o ataque, até 3 acúmulos.",
-        "effectDescription": "Deals Water damage equal to 60% of your Magic Attack plus 15 per rank and applies 1 Freeze per hit. Freeze lowers speed and attack, up to 3 stacks.",
+        "description": "Deals Water damage equal to 60% of your Magic Attack plus 15 per rank and applies 1 Freeze per hit for 15 seconds. Freeze lowers speed and attack, up to 3 stacks.",
+        "descriptionPt": "Causa dano de Água igual a 60% do seu Ataque Mágico mais 15 por rank e aplica 1 Freeze por acerto, que dura 15 segundos. Freeze reduz a velocidade e o ataque, até 3 acúmulos.",
+        "effectDescription": "Deals Water damage equal to 60% of your Magic Attack plus 15 per rank and applies 1 Freeze per hit for 15 seconds. Freeze lowers speed and attack, up to 3 stacks.",
         "requiresWeaponEquipped": "staff",
         "spCostPerRank": 10,
         "baseCastTicks": 8,
@@ -597,7 +597,8 @@
           "matkMultiplier": 0.6,
           "flatPerRank": 15,
           "applyStatus": "freeze",
-          "statusChance": 1
+          "statusChance": 1,
+          "statusDurationTicks": 30
         },
         "element": "water"
       },
