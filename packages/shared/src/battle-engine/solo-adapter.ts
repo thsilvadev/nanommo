@@ -1,5 +1,6 @@
 import { BattleEngine, CombatantSnapshot } from './index';
 import { buildStealTable, placeBattleActors } from './actors';
+import { ENDLESS_FIGHT_TICKS } from './time';
 import { replayBattleV2, simulateBattleV2 } from './group-simulator';
 import type { ActorEvent, BattleActor, BattleInputV2, BattleResultV2 } from '../types/group-battle';
 
@@ -21,7 +22,7 @@ export function simulateBattleV2Solo(
   const monsterSnapshot=options.persistedInput?.actors.find(actor=>actor.id===monsterId)?.snapshot??snapshotOf(monsterDefinition);
   const foe=(definition:MonsterDefinition,id:string,snapshot:CombatantSnapshot,encounterRole:'principal'|'raid'):BattleActor=>({id,kind:'monster',team:'b',position:{row:5,column:9},snapshot,gambits:definition.gambit??[],inventory:{},name:definition.name??definition.id,stealTable:buildStealTable(definition,options.itemDefinitions??{}),definitionId:definition.id,principalActorId:characterId,encounterRole,attackIntervalTicks:definition.atkSpeedTicks,damageTakenMultiplier:definition.damageTakenMultiplier,weaponCategoryDamageTakenMultiplier:definition.weaponCategoryDamageTakenMultiplier});
   const raider=options.raidMonsterDefinition;
-  const input:BattleInputV2=options.persistedInput??{version:2,balanceRulesVersion:1,elementalRulesVersion:characterSnapshot.elementalRulesVersion??1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,seed,tickDurationMs:500,definitions:{items:options.itemDefinitions??{},skills:options.monsterSkillDefs??{},statuses:options.statusEffectDefs??{}},regenTickOffset:options.regenTickOffset??0,...(options.maxTicks!==undefined?{maxTicks:options.maxTicks}:{}),actors:placeBattleActors([
+  const input:BattleInputV2=options.persistedInput??{version:2,balanceRulesVersion:1,elementalRulesVersion:characterSnapshot.elementalRulesVersion??1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,foesFleeAtTick:ENDLESS_FIGHT_TICKS,seed,tickDurationMs:500,definitions:{items:options.itemDefinitions??{},skills:options.monsterSkillDefs??{},statuses:options.statusEffectDefs??{}},regenTickOffset:options.regenTickOffset??0,...(options.maxTicks!==undefined?{maxTicks:options.maxTicks}:{}),actors:placeBattleActors([
     {id:characterId,kind:'character',team:'a',position:{row:5,column:0},snapshot:{...characterSnapshot,isPlayerCharacter:true},gambits:gambitPage,inventory:{...options.inventory},name:characterSnapshot.characterName??characterId},
     foe(monsterDefinition,monsterId,monsterSnapshot,'principal'),
     ...(raider?[{...foe(raider,`monster:${String(raider.id??'monster')}:1`,snapshotOf(raider),'raid'),orderIndex:10}]:[]),

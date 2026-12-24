@@ -742,6 +742,7 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 
 - **Invisible:** no foe can target the character, who cannot attack or use skills but still uses items, and walks away from the foes. Area damage hits and reveals; Poison and Burn keep hurting without revealing. However it ends, the first basic attack that lands within 5 seconds is a sure critical (`ambush`). Invisibility left over goes into the next fight; if it runs out between two fights, there is no sure critical.
 - **Steal** works once per monster, for the whole party, and never takes equipment or essences. It does not change the normal drops. The thief keeps the item whenever it ends the fight alive: victory, flight, stalemate, or a monster that escaped. A full bag loses it, as with any drop.
+- **Endless fights (2026-12-24):** a grind fight, solo or party, still going after 15 minutes (1,800 ticks) ends there: every living monster flees, whatever holds it. What fled pays nothing, what died before pays as usual, a living thief keeps what it stole, and the character or party goes on in the stance it was in. The limit is `foesFleeAtTick` in the battle input, so fights frozen before replay as they were. Tournaments keep their sudden death.
 
 **Staff**
 

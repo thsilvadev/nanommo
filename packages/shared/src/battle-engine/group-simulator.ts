@@ -31,6 +31,7 @@ function assertInput(input:BattleInputV2):void {
   }
   for(const team of ['a','b']) {const count=input.actors.filter(a=>a.team===team).length;if(!count||count>10)throw new Error('Each team requires 1 to 10 actors');}
   if(input.maxTicks!==undefined&&(!Number.isInteger(input.maxTicks)||input.maxTicks<1||input.maxTicks>100000))throw new Error('Invalid battle tick limit');
+  if(input.foesFleeAtTick!==undefined&&(!Number.isInteger(input.foesFleeAtTick)||input.foesFleeAtTick<1))throw new Error('Invalid tick for the monsters to flee');
 }
 /** One timeline, one immutable input. Replay uses this exact executor and stops at a completed tick. */
 function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
@@ -766,6 +767,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // Aramaian Warden's essence: nobody stays invisible right beside its wearer.
     for(const unit of units)if(unit.hp>0&&unit.essence?.flags.includes('revealAdjacent'))for(const foe of units)if(foe.team!==unit.team&&foe.hp>0&&gridDistance(unit.position,foe.position)<=1)reveal(foe);
     tendGrounds();
+    // Nobody can finish this fight: the living monsters give up, whatever holds them.
+    if(input.foesFleeAtTick!==undefined&&tick+1>=input.foesFleeAtTick&&units.some(u=>u.kind==='character'&&u.hp>0))for(const foe of units)if(foe.kind==='monster'&&foe.hp>0&&!foe.escaped){
+      foe.fleeing=null;foe.pendingCast=null;foe.escaped=true;record(foe,[foe],'flee_success',{type:'flee',chancePercent:100});
+    }
     // Whoever got away leaves at the end of the tick: no more target, splash or victory count. `states` keeps it.
     for(let i=units.length-1;i>=0;i--)if(units[i].escaped){const id=units[i].id;escapedActorIds.push(id);units.splice(i,1);actors.splice(actors.findIndex(a=>a.id===id),1);}
     for(const self of units) {
