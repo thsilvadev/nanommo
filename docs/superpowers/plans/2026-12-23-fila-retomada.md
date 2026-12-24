@@ -13,11 +13,10 @@ Ledgers with every ruling: `.superpowers/sdd/<plan>/progress.md` (git-ignored, o
 ## Plan 3
 Closed on 2026-12-24 (see `STATUS.md`). Kept from it: `.superpowers/sdd/tools/play/` runs from a copy (set PLAY and WT in `env.sh`, WT in `lib.js`); a party invite only joins when neither player is fighting, and tokens last about 15 minutes.
 
-## Plan 4: what is left
-Done and reviewed: tasks 1, 2, 3 (`ca98d4d5`) and 5 (`31d01adf`, `0b9fd177`).
-- **Task 4** (active essences, "Others"): unfinished and unreviewed code in branch `wip/essences-task4-actives` (one commit on `f6711810`). Read it, bring it over and finish; never merge it blindly.
-- Task 6 also takes: `essence_socket` in `CombatActionsStore`, a 200 with `intent.status` pending/failed, all five request fields unmodified; essence cooldowns on screen (`combat-timers.ts` reads `essence.reactions[].cooldownTicks`; party filters `shared-battle.service.ts:210`, `party.service.ts:167`); walk pace with a halved slow in the party and tournament views; a test that an essence cooldown crosses two fights; the refusal text of `ESSENCE_GEAR_RESERVED` when an essence, not an equip, is queued.
-- Then tasks 7 and 8. Task 8 also measures Lifesteal overkill on weak monsters and the player's Greater Poison (95 per tick).
+## Plan 4: only the balance is left
+All 8 tasks are in, reviewed (nothing critical or important left) and played, at `c0a99ec4`. The measured hunting gain and the tournament duels are above the plan's limits; the table is in the top entry of `STATUS.md`. The catalogue still has the spec's numbers. When the user chooses: edit `skill_trees.json` / `items.json`, sync, run `node scripts/measure-essences.js`, tick steps 1-4 of Task 8 and the index.
+Deferred minors: in a party fight a second essence of the same stack waits for the first; `town-runtime.ts` sorts the glowing characters every frame; the merged-geometry cache (`gear-merge.ts`) never evicts.
+Branch `wip/essences-task4-actives` was brought over and can be deleted.
 
 ## For plan 6
 Its migration must run exactly once with `rebaseMasteryXp`, before the new API serves players.

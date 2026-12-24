@@ -33,7 +33,7 @@ Tick here when a plan's last commit is in, with its hash. A new session resumes 
 - [x] 1 Foundation: `57906c61` (2026-12-23)
 - [x] 2 Monsters, route, gear: `9f0e1860` (2026-12-23)
 - [x] 3 Mastery, Dagger, Staff: `c7c253e8` (2026-12-24)
-- [ ] 4 Essences
+- [ ] 4 Essences: code finished, reviewed and played at `c0a99ec4` (2026-12-24). Open only: the user's choice on balance (`STATUS.md`, top entry)
 - [ ] 5 Rod
 - [ ] 6 Bow, Sword, Greatsword, Shield, Rune
 - [ ] 7 Sounds and visual pass

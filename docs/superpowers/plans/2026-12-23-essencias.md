@@ -1,6 +1,6 @@
 # Essências Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 29 monsters drop their essence, which goes for good into one T2+ piece and gives it something that monster has.
 
@@ -96,7 +96,7 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 - Produces: `resolveEssences(equipped: Array<{ item: any; instanceData: any }>, defs): EssenceLoadout` where `EssenceLoadout = { stats, damageTaken, flags, reactions, skills: Array<{ id: string; level: number; sourceItemId: string }> }`; snapshot field `essence?: EssenceLoadout`. Equal essences count once.
 - `essenceSkills` entries hold `maxRank` and `byRank` values for the 16 skills that are not `ice_bolt`.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - each stat, `damageTaken` and flag of the 12 plain essences; Gravelhorn cuts melee and ranged 8% and raises magic 5%; Crab cuts Fire 20%, Burn included; damage taken multiplies with what already exists and never touches `pure`
   - Mudcrawler halves movement penalties only, not attack speed ones; Thornsprout blocks push, pull and knockback
   - Lifesteal 5%: on basic hits only, rounded down, never above max HP, nothing on a miss; the monster Carapanã heals 10%
@@ -109,10 +109,10 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
   - Physical Reflection 30% for 30 ticks on disarm, silence or blind, for the wearer **and** for the monster Broken Sentinel; reflected damage never reflects again
   - Warden: an invisible foe in an adjacent cell appears; Ranger: +1 cell on basic attacks and skills that are already ranged, melee unchanged
   - no essence worn: same events as before for 50 seeds, in solo, party and tournament
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.** The hard-coded `mon_brokensentinel` check becomes a reaction on the monster's passive; old frozen inputs keep the old path.
-- [ ] **Step 4:** Sync, BUILD; run it, `combat-snapshot-equipment-stats.test.js`, `monster-reactions.test.js`, both validators → PASS
-- [ ] **Step 5: Commit** `feat(battle): passive essences`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.** The hard-coded `mon_brokensentinel` check becomes a reaction on the monster's passive; old frozen inputs keep the old path.
+- [x] **Step 4:** Sync, BUILD; run it, `combat-snapshot-equipment-stats.test.js`, `monster-reactions.test.js`, both validators → PASS
+- [x] **Step 5: Commit** `feat(battle): passive essences`
 
 ### Task 4: Active effects and the "Others" mastery
 
@@ -124,7 +124,7 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 - Consumes: `EssenceLoadout.skills`.
 - Produces: `grantedSkills: Array<{ id; level; maxLevel; kind: 'active' | 'passive'; sourceItemId }>` on the character DTO. Ids: `essence_sting`, `essence_enraged_strike`, `essence_ground_slam`, `essence_moonhush`, `essence_magic_reflection`, `essence_regenerate`, `essence_pickpocket`, and the Staff's own `ice_bolt`.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - the eight skills with the exact numbers of the spec's section 5; Regenerate casts in 0 ticks, costs 150 SP, cooldown 60 ticks, heals 10%
   - Moonhush always silences for 10 ticks; Sting's Disarm lasts 10 ticks; Ground Slam stuns 6 ticks, main target only; Enraged Strike once per fight
   - Ice Bolt 1 works with a Rod; when mastery also has it, the higher level is used, never the sum
@@ -132,11 +132,11 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
   - they need no weapon category; silence blocks them as any skill
   - mastery XP: these skills count for the weapon in hand like any skill
   - saving a line with a granted skill needs the piece worn; after taking it off the page still loads, the line is skipped and the editor warns
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Others.** A ninth entry in the weapon list, "Others" / "Outras". Active and passive groups, "Level 2 / 5", the numbers of that level, and "From Bone Knight Essence, in Knight Armor" / "Vem da Bone Knight Essence, na Knight Armor". No points, no Apply button. Empty: "Put an essence in your gear to see its skills here." / "Encaixe uma essência no equipamento para ver as habilidades aqui."
-- [ ] **Step 5:** Sync, BUILD; run it, the `gambit-*.test.js`, both specs, both validators → PASS
-- [ ] **Step 6: Commit** `feat(battle): active essences and the Others mastery`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Others.** A ninth entry in the weapon list, "Others" / "Outras". Active and passive groups, "Level 2 / 5", the numbers of that level, and "From Bone Knight Essence, in Knight Armor" / "Vem da Bone Knight Essence, na Knight Armor". No points, no Apply button. Empty: "Put an essence in your gear to see its skills here." / "Encaixe uma essência no equipamento para ver as habilidades aqui."
+- [x] **Step 5:** Sync, BUILD; run it, the `gambit-*.test.js`, both specs, both validators → PASS
+- [x] **Step 6: Commit** `feat(battle): active essences and the Others mastery`
 
 ### Task 5: Dona Zefa
 
@@ -147,18 +147,18 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 **Interfaces:**
 - Produces: NPC `dona_zefa`, type `essence_split`; `POST /town/essence/split { inventoryItemId, keep: 'equipment' | 'essence', essenceId?: string }`. Prices T2 40.000, T3 100.000, T4 200.000 gold, in `npc_catalog.json`.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - only in Kwaiouá Taba; the piece must be unequipped, in the bag, with an essence
   - keep equipment: refinement, rolls and the other essence stay; the chosen one is destroyed; `essenceId` is required when there are two
   - keep essence: the piece is destroyed and every essence returns; it needs room for all of them, counting the slot the piece frees
   - not enough gold, wrong town, no room: nothing changes and nothing is charged
   - two parallel calls: charged once
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Screen.** Choose the piece, then two cards side by side: "Keep the equipment" and "Keep the essence", each naming what is lost and the price. The final button repeats the loss: "Destroy {item}" / "Destruir {item}".
-- [ ] **Step 5: Look.** An old woman with headscarf, long skirt and a sprig of herbs, from existing CC0 pieces. Greeting: "Come closer, child. What got stuck in there, I can pull out. But something always stays with me." / "Chega mais perto, meu filho. O que grudou aí eu tiro. Mas alguma coisa sempre fica comigo."
-- [ ] **Step 6:** Sync, BUILD; run it, `npc-framework.test.js`, `town-scenes-catalog.test.js`, `validate-town-scenes.js`, the NPC spec → PASS
-- [ ] **Step 7: Commit** `feat(town): Dona Zefa separates essences`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Screen.** Choose the piece, then two cards side by side: "Keep the equipment" and "Keep the essence", each naming what is lost and the price. The final button repeats the loss: "Destroy {item}" / "Destruir {item}".
+- [x] **Step 5: Look.** An old woman with headscarf, long skirt and a sprig of herbs, from existing CC0 pieces. Greeting: "Come closer, child. What got stuck in there, I can pull out. But something always stays with me." / "Chega mais perto, meu filho. O que grudou aí eu tiro. Mas alguma coisa sempre fica comigo."
+- [x] **Step 6:** Sync, BUILD; run it, `npc-framework.test.js`, `town-scenes-catalog.test.js`, `validate-town-scenes.js`, the NPC spec → PASS
+- [x] **Step 7: Commit** `feat(town): Dona Zefa separates essences`
 
 ### Task 6: Using an essence, tooltips and Market
 
@@ -166,12 +166,12 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 - Modify: the inventory in `components.ts` (double click and action menu), a new `essence-dialog.component.ts` in `features/play/`, the item tooltip and `craft-item-tooltip.ts`, Market rows, `locale.service.ts`
 - Test: create `essence-dialog.component.spec.ts`
 
-- [ ] **Step 1: Write the failing spec:** double click and "Use essence" / "Usar essência" open the same dialog; it lists only bag pieces of the right slot; T1 and full ones are greyed with the reason; confirming shows the final warning; one click sends one request; with no piece it says "No piece in your bag can take this essence. T1 gear can't, and worn gear has to come off first." / "Nenhuma peça na mochila aceita esta essência. Equipamento T1 não aceita, e o que você está vestindo precisa ser tirado antes."
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.** Final warning: "The essence will be bound to this piece. Later, you can only separate them by losing one of the two." / "A essência vai ficar presa neste equipamento. Depois, só dá para separar os dois perdendo um deles."
-- [ ] **Step 4: Tooltip.** The piece lists its sockets, "Essence: Slime" or "Empty socket" / "Encaixe vazio", with the effect; T1 says nothing. Same in Market offers, mail and storage. The essence's tooltip names its slot and "T2 or higher" / "T2 ou superior".
-- [ ] **Step 5:** Run the spec and `refinement-tooltip.spec.ts` → PASS; look at 360 px and desktop
-- [ ] **Step 6: Commit** `feat(inventory): use an essence on a piece`
+- [x] **Step 1: Write the failing spec:** double click and "Use essence" / "Usar essência" open the same dialog; it lists only bag pieces of the right slot; T1 and full ones are greyed with the reason; confirming shows the final warning; one click sends one request; with no piece it says "No piece in your bag can take this essence. T1 gear can't, and worn gear has to come off first." / "Nenhuma peça na mochila aceita esta essência. Equipamento T1 não aceita, e o que você está vestindo precisa ser tirado antes."
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.** Final warning: "The essence will be bound to this piece. Later, you can only separate them by losing one of the two." / "A essência vai ficar presa neste equipamento. Depois, só dá para separar os dois perdendo um deles."
+- [x] **Step 4: Tooltip.** The piece lists its sockets, "Essence: Slime" or "Empty socket" / "Encaixe vazio", with the effect; T1 says nothing. Same in Market offers, mail and storage. The essence's tooltip names its slot and "T2 or higher" / "T2 ou superior".
+- [x] **Step 5:** Run the spec and `refinement-tooltip.spec.ts` → PASS; look at 360 px and desktop
+- [x] **Step 6: Commit** `feat(inventory): use an essence on a piece`
 
 ### Task 7: The glow
 
@@ -182,19 +182,19 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 **Interfaces:**
 - Produces: `VisibleEssence = Partial<Record<VisibleEquipmentSlot, 2 | 3 | 4 | 5>>` (the tier, only when socketed). Colours `#5fc46b`, `#6ea9ff`, `#b978ff`, `#e0ad45`, the same as the item names.
 
-- [ ] **Step 1: Write the failing tests:** the projection reaches portrait, town, arena and tournament, carries only the tier and never the essence id; a piece without essence adds no mesh; a gold-refined T3 with essence has the gold glint material **and** a blue aura; the aura follows the skeleton.
-- [ ] **Step 2: Run them** → FAIL
-- [ ] **Step 3: Implement.** A second shell of the same piece, pushed out along its normals, drawn from behind, additive and fading at the edge, pulsing on the page's shared clock. One material per colour. **Animated icon:** wherever a socketed piece shows its icon (bag, worn slots, Market, mail, storage, tooltip), it gets a pulsing outline and small sparkles crossing it in the tier colour. One shared component and one shared sprite, animated with `transform` and `opacity` only; it stands still under `prefers-reduced-motion`. A bag with 50 animated icons must not drop a frame on a mid-range phone.
-- [ ] **Step 4: Look and measure.** +0, silver and gold, with and without essence, T2 to T4, light and dark regions, at arena distance. A town with 40 fully socketed players loses at most 10% of its frame rate; otherwise the aura is drawn only for the nearest 15.
-- [ ] **Step 5: Commit** `feat(character): essence aura`
+- [x] **Step 1: Write the failing tests:** the projection reaches portrait, town, arena and tournament, carries only the tier and never the essence id; a piece without essence adds no mesh; a gold-refined T3 with essence has the gold glint material **and** a blue aura; the aura follows the skeleton.
+- [x] **Step 2: Run them** → FAIL
+- [x] **Step 3: Implement.** A second shell of the same piece, pushed out along its normals, drawn from behind, additive and fading at the edge, pulsing on the page's shared clock. One material per colour. **Animated icon:** wherever a socketed piece shows its icon (bag, worn slots, Market, mail, storage, tooltip), it gets a pulsing outline and small sparkles crossing it in the tier colour. One shared component and one shared sprite, animated with `transform` and `opacity` only; it stands still under `prefers-reduced-motion`. A bag with 50 animated icons must not drop a frame on a mid-range phone.
+- [x] **Step 4: Look and measure.** +0, silver and gold, with and without essence, T2 to T4, light and dark regions, at arena distance. A town with 40 fully socketed players loses at most 10% of its frame rate; otherwise the aura is drawn only for the nearest 15.
+- [x] **Step 5: Commit** `feat(character): essence aura`
 
 ### Task 8: Measure, document, look
 
-- [ ] **Step 1: Full sets** at 45 in Kwaiouá 7, against the same character without essences: Dagger, Bow, Greatsword and Sword between +15% and +30% XP/h; Rod up to +45%. Above that, lower Opening Spear's Bleed first, then its 3×, and tell the user.
-- [ ] **Step 2: Staff** with Unicorn + Flaming Pound and Slime or Ranger: report the real number. Below +5%, bring the user options; do not invent an effect.
-- [ ] **Step 3: Passages.** With the best T2 set at level 18, Kwaiouá 0 and 2 still kill the classes the monsters plan says they kill at 17, or cost at least 20% more potions than Wastelands 0.
-- [ ] **Step 4: Tournament.** Mirror duels at 45, set against no set: the set wins less than 80%.
-- [ ] **Step 5: Run every test and validator named here again**, plus the frontend production build. No new failure against the setup list.
-- [ ] **Step 6: Play it** with `pnpm dev:local`: use an essence, wear the piece, see it in Others, use a granted skill in a Gambit, refine it, sell it, visit Dona Zefa for both choices.
-- [ ] **Step 7: Docs.** `STATUS.md`, `SPEC.md` (essences, Dona Zefa, Others), `ARCHITECTURE.md` (essence loadout in the snapshot, aura), `ENGINEERING_NOTES.md` (`instanceData.essences` must survive every item move).
-- [ ] **Step 8: Commit** `docs: essences`
+- [ ] **Step 1: Full sets** at 45 in Kwaiouá 7, against the same character without essences: Dagger, Bow, Greatsword and Sword between +15% and +30% XP/h; Rod up to +45%. Above that, lower Opening Spear's Bleed first, then its 3×, and tell the user. → **Measured, NOT met** (numbers in `STATUS.md`): the user decides.
+- [ ] **Step 2: Staff** with Unicorn + Flaming Pound and Slime or Ranger: report the real number. Below +5%, bring the user options; do not invent an effect. → Measured: +2%, below +5%: the user decides.
+- [ ] **Step 3: Passages.** With the best T2 set at level 18, Kwaiouá 0 and 2 still kill the classes the monsters plan says they kill at 17, or cost at least 20% more potions than Wastelands 0. → Measured: Dagger, Bow and Rod stay open at 18, as they were without essences: the user decides.
+- [ ] **Step 4: Tournament.** Mirror duels at 45, set against no set: the set wins less than 80%. → **Measured, NOT met**: 82 to 100%: the user decides.
+- [x] **Step 5: Run every test and validator named here again**, plus the frontend production build. No new failure against the setup list.
+- [x] **Step 6: Play it** with `pnpm dev:local`: use an essence, wear the piece, see it in Others, use a granted skill in a Gambit, refine it, sell it, visit Dona Zefa for both choices.
+- [x] **Step 7: Docs.** `STATUS.md`, `SPEC.md` (essences, Dona Zefa, Others), `ARCHITECTURE.md` (essence loadout in the snapshot, aura), `ENGINEERING_NOTES.md` (`instanceData.essences` must survive every item move).
+- [x] **Step 8: Commit** `docs: essences`

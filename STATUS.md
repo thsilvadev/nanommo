@@ -21,7 +21,7 @@ Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12
 - Passagens no nível 18, T2, conjunto completo: Sword, Greatsword e Staff continuam barrados; Dagger, Bow e Rod gastam menos de 20% a mais de poção em pelo menos uma das duas (sem essência nenhuma os três já ficavam abaixo de 20%).
 - Lifesteal poupa de 6 a 12 poções por hora e não muda a XP; de 4 a 19% da cura vem do dano que sobra no último golpe. O Greater Poison do jogador é de 5 a 13% do dano dele.
 
-**Validação:** 308 arquivos de teste e validadores, um a um: nenhuma falha fora da baseline da fila. Karma de play, shared e core comparado com a base da branch: nenhuma falha nova. Build de produção e carga dos catálogos passaram. Jogado numa cópia isolada, com banco descartável: usar (pedido duplicado gasta uma só), vestir, "Outras", skill concedida no Gambit e na luta, refino, correio, Market e as duas escolhas da Dona Zefa. Na jogada apareceu, e foi corrigido, o brilho deslocado nas peças vestidas.
+**Validação:** 308 arquivos de teste e validadores, um a um: nenhuma falha fora da baseline da fila. Karma de play, shared e core comparado com a base da branch: nenhuma falha nova. Build de produção e carga dos catálogos passaram. Jogado numa cópia isolada, com banco descartável: usar (pedido duplicado gasta uma só), vestir, "Outras", skill concedida no Gambit e na luta, refino, correio, Market e as duas escolhas da Dona Zefa. Na jogada apareceu, e foi corrigido, o brilho deslocado nas peças vestidas. A revisão final achou uma mensagem errada, também corrigida: quando o servidor demorava, a tela dizia que a essência tinha falhado, mas o pedido seguia e ela entrava.
 
 ### Maestria 20, Dagger e Staff: fechamento — 2026-12-24
 
