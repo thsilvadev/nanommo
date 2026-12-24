@@ -62,6 +62,10 @@ export function partyBattleDetail(row: PartyBattleRow, characterId: string, data
   const actors = row.snapshot?.actors ?? [];
   const names = actorNames(actors);
   const kinds = new Map(actors.map(a => [a.id, a.kind]));
+  // A servant is in the log only: it came in during the fight, or with its owner.
+  const servants = new Map((row.log?.events ?? []).filter(e => e.action === 'servant_join').map(e => [String(e.actorId), String(names.get(String(e.targetIds?.[0])) ?? '')]));
+  for (const e of row.log?.events ?? []) if (e.action === 'servant_join') names.set(String(e.actorId), String(e.payload?.['name'] ?? ''));
+  const servantOwner = (key: string, id: string | undefined) => (servants.has(String(id)) ? { [key]: servants.get(String(id)) } : {});
   const side = (id: string | undefined) => (id === characterId ? 'character' : kinds.get(String(id)) === 'monster' ? 'monster' : 'ally');
   const events = (row.log?.events ?? []).map(event => {
     // Line ids are the viewer's own only; the payload spread below would flatten anyone's into the entry.
@@ -72,6 +76,7 @@ export function partyBattleDetail(row: PartyBattleRow, characterId: string, data
       ...(payload['statusId'] !== undefined ? { status: payload['statusId'] } : {}),
       actor: side(event.actorId), target: side(targetId),
       actorName: names.get(String(event.actorId)) ?? 'Unknown', targetName: names.get(String(targetId)) ?? 'Unknown',
+      ...servantOwner('actorServantOf', event.actorId), ...servantOwner('targetServantOf', targetId),
     };
   });
   const self = actors.find(a => a.id === characterId);

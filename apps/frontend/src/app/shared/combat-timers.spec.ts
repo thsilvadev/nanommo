@@ -102,6 +102,11 @@ describe('combat timer projection', () => {
     expect(souls.every(row=>row.remainingSeconds===Infinity&&row.stacks===undefined)).toBeTrue();
   });
 
+  it('the servant is a row with its monster and the time it has left', () => {
+    const statusEffects = [{type:'servant',monsterId:'mon_slime',hp:9,expiresAt:new Date(start+300_000).toISOString()}];
+    expect(persistentCombatTimers({statusEffects},start+1000).filter(row=>row.id==='servant')).toEqual([jasmine.objectContaining({monsterId:'mon_slime',remainingSeconds:299})]);
+  });
+
   describe('an aura of the other side', () => {
     const at = (tick: number) => start+tick*500;
     const lit = (points: number, expiresAtTick = 60) => ({hp:50,sp:10,statusEffects:[{type:'madness',foesMdefPenalty:points,expiresAtTick}]});

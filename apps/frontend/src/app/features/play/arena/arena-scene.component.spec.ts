@@ -101,6 +101,25 @@ describe('ArenaSceneComponent', () => {
     fixture.destroy();
   });
 
+  it("a servant's bars are its owner's, with a whole sentence for its name", async () => {
+    const fixture = await mount();
+    const servant = 'servant:char-self:mon_slime:0', anchors = fake.screenAnchors;
+    const join = { tick: 0, actorId: servant, action: 'servant_join', targetIds: ['char-self'], payload: { type: 'servant', monsterId: 'mon_slime', name: 'Slime', maxHp: 40, maxSp: 60, moveSpeed: 50 }, actorStates: { [servant]: { hp: 10, sp: 60, position: { row: 4, column: 0 }, statusEffects: [] } } };
+    fake.screenAnchors = () => new Map([...anchors(), [servant, { x: 300, y: 200, visible: true }]]);
+    (TestBed.inject(BattleStore) as any).queue.set([{ ...SOLO_V2_ENTRY, log: { ...SOLO_V2_ENTRY.log, v2Events: [join, ...SOLO_V2_ENTRY.log.v2Events] } }]);
+    (TestBed.inject(CatalogService) as any).monster = (id: string) => ({ id, name: 'Pink Slime' });
+    (TestBed.inject(LocaleService) as any).localized = (value: any, key: string) => value[key];
+    characterState.set({ ...characterState(), name: 'Ana' });
+    source!(now);
+    fixture.componentInstance.refreshHud();
+    const huds: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.arena-hud'));
+    const mine = huds.find((hud) => hud.textContent!.includes('Ana') && !hud.textContent!.includes('Slime'))!, its = huds.find((hud) => hud.textContent!.includes('Slime'))!;
+    expect(its.querySelector('.arena-name-text')!.textContent).toBe('Pink Slime of Ana');
+    expect(its.className).withContext('the bar of the allied side').toBe(mine.className);
+    fake.screenAnchors = anchors;
+    fixture.destroy();
+  });
+
   it('the HUD paints the gambit cards with the battle on screen, at the frame\'s time', async () => {
     const fixture = await mount();
     const frame = source!(now)!;

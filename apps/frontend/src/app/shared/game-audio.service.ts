@@ -526,7 +526,7 @@ export class GameAudioService {
     }
     const kinds = new Map(battle.snapshot.actors.map((actor) => [actor.id, actor.kind]));
     // Every party member is heard as "the character": their blows on monsters and the blows they take.
-    const side = (id: string | undefined) => (kinds.get(String(id)) === 'monster' ? 'monster' : 'character');
+    const side = (id: string | undefined) => (kinds.get(String(id)) === 'monster' ? 'monster' : String(id).startsWith('servant:') ? 'servant' : 'character');
     const weaponsOf = (id: string) => (id === selfId ? this.shared!.selfWeaponTypes() : this.shared!.weaponTypesOf?.(id) ?? []);
     for (let i = this.lastSharedEventIndex + 1; i < events.length; i++) {
       const event = events[i];
@@ -583,7 +583,9 @@ export class GameAudioService {
     // Silk Snare: the line snapping taut as it drags someone in.
     if (action === 'move' && event?.reason === 'pull') { this.play('heavy_swing_whoosh'); return; }
     if ((skill.includes('bash') || skill.includes('ground_slam')) && Number(event?.damage ?? 0) > 0) { this.play('bash'); return; }
-    if ((actor === 'monster' || actor === 'raid') && event?.target === 'character' && action !== 'status_damage' && event?.hit !== false && Number(event?.damage ?? 0) > 0) {
+    // A servant strikes and is struck like the monster it is.
+    const foe = actor === 'monster' || actor === 'raid', onFoe = event?.target === 'monster' || event?.target === 'raid';
+    if ((foe ? event?.target === 'character' || event?.target === 'servant' : actor === 'servant' && onFoe) && action !== 'status_damage' && event?.hit !== false && Number(event?.damage ?? 0) > 0) {
       this.lastEnemyHit = this.lastEnemyHit === 'enemy_hit_1' ? 'enemy_hit_2' : 'enemy_hit_1';
       this.play(this.lastEnemyHit); return;
     }

@@ -332,6 +332,18 @@ describe('GameAudioService party battles', () => {
     expect(audio.play).toHaveBeenCalledTimes(3);
   });
 
+  it('a servant strikes and is struck with the sounds of the monster it is, never with a weapon', () => {
+    const servant = 'servant:me:mon_slime:0';
+    battle = view([
+      { tick: 1, actorId: servant, targetIds: ['wolf'], action: 'attack', payload: { type: 'action', damage: 30, hit: true } },
+      { tick: 2, actorId: 'wolf', targetIds: [servant], action: 'attack', payload: { type: 'action', damage: 9, hit: true } },
+      { tick: 3, actorId: servant, targetIds: ['wolf'], action: 'attack', payload: { type: 'action', damage: 0, hit: false } },
+    ]);
+    (audio as any).updateSharedBattleAudio(1_000_000);
+    (audio as any).updateSharedBattleAudio(1_000_000 + 2000);
+    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['enemy_hit_1'], ['enemy_hit_2']]);
+  });
+
   it("plays an ally's blows with the ally's own weapon and the hits allies take, like the tournament", () => {
     (audio as any).shared.weaponTypesOf = (id: string) => (id === 'ally' ? ['sword'] : id === 'me' ? ['bow'] : []);
     battle = view([

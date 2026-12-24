@@ -13,6 +13,7 @@ import { CatalogService } from '../../core/catalog.service';
 import { LocaleService } from '../../core/locale.service';
 import { SharedEvent, sharedActorResources, sharedCurrentTarget, sharedEscapedIds, visibleSharedEvents } from '../../core/party-projection';
 import { UiClockService } from '../../core/ui-clock.service';
+import { servantLabel } from '../../shared/servants';
 
 @Component({
   selector:'app-shared-battle-panel', standalone:true, imports:[CommonModule, CombatTimersComponent, FollowLogDirective, CombatantPortraitComponent, CombatantDetailsComponent],
@@ -52,7 +53,7 @@ export class SharedBattlePanelComponent {
   targetResources(){const b=this.party.battle(),id=this.target();return b&&id?sharedActorResources(b,id,this.now()):null;}
   actorName(id:string): string {
     const actors=this.party.battle()?.snapshot.actors??[],actor=actors.find(value=>value.id===id);
-    if(!actor)return id;
+    if(!actor)return servantLabel(this.party.battle()?.log.events,id,owner=>this.party.members().find(m=>m.characterId===owner)?.name??this.actorName(owner),this.catalog,this.locale)??id;
     const name=actor.name??actor.snapshot.name??((actor.monsterId??actor.definitionId)?this.catalog.monster(actor.monsterId??actor.definitionId??'')?.name:null)??id;
     const number=actors.filter(value=>value.team===actor.team).findIndex(value=>value.id===id)+1;
     return `${name} #${number}`;
@@ -65,7 +66,7 @@ export class SharedBattlePanelComponent {
     });
   }
   trackPortrait(_index: number, monster: {id: string}) { return monster.id; }
-  eventTone(event: SharedEvent) { const actor=this.party.battle()?.snapshot.actors.find(a=>a.id===event.actorId); return battleEventTone({...event, actor:actor?.team==='a'?'character':'monster'}); }
+  eventTone(event: SharedEvent) { const actor=this.party.battle()?.snapshot.actors.find(a=>a.id===event.actorId); return battleEventTone({...event, actor:actor?.team==='a'||event.actorId.startsWith('servant:')?'character':'monster'}); }
   eventText(event:SharedEvent):string {
     return battleEventText(event, this.actorName(event.actorId), (event.targetIds??[]).map(id=>this.actorName(id)).join(', ') || this.actorName(event.actorId),
       (id,kind)=>String(kind==='item'?this.catalog.itemName(id):kind==='status'?this.catalog.statusEffect(id)?.name??id.replace(/_/g,' '):this.catalog.skills().find((s:any)=>s.id===id)?.name??id.replace(/_/g,' ')), this.locale.locale(), event.actorId===this.character.character()?.id);

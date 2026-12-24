@@ -41,6 +41,12 @@ describe('Comparative skill tooltip',()=>{
     const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
     expect(rows).toEqual(['Souls held1 / 2','Magic Attack from each soul+5','Magic Defense from each soul+5']);
   });
+  it('Necromancer tells how long the servant lasts at each rank',()=>{
+    const f=render(1);
+    f.componentInstance.skill={id:'necromancer',name:'Necromancer',kind:'active',maxRank:3,target:'self',spCost:200,baseCastTicks:6,cooldownTicks:60,effect:{type:'summon_servant',applyStatus:'servant',statusDurationTicksByRank:[600,1200,1800]}};f.detectChanges();
+    const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
+    expect(rows).toEqual(['Duration300 s / 600 s / 900 s']);
+  });
   it('distinguishes pending allocation from committed rank',()=>{
     expect(render(2,true).nativeElement.querySelector('.skill-card-pending')).not.toBeNull();
   });

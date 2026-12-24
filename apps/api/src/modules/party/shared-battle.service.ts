@@ -68,7 +68,8 @@ export class SharedBattleService {
       }
       if(!fight){await this.advanceCounters(ctx,roster);await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);return false;}
     }
-    const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,foesFleeAtTick:Shared.ENDLESS_FIGHT_TICKS,seed:secretSeed('fight',clock.seed),rewardSeed:secretSeed('reward',clock.seed),tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions};
+    const servants=Shared.servantTemplates(actors,id=>this.data.getMonsterById(id));
+    const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,foesFleeAtTick:Shared.ENDLESS_FIGHT_TICKS,seed:secretSeed('fight',clock.seed),rewardSeed:secretSeed('reward',clock.seed),tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions:servants?{...definitions,servants}:definitions};
     // Formation is resolved by the pure engine, not by database order.
     const result=Shared.simulateBattleV2(input);
     if(!result.ended)throw new Error('Battle simulation exceeded execution limit; refusing terminal result');
@@ -283,7 +284,8 @@ export class SharedBattleService {
     const attempt=c.fleeAttemptIndex++;let success=true;
     const after=state.actorsAfter,definitions=row.snapshot.definitions??{};
     const members=row.snapshot.actors.filter((a:any)=>a.team==='a'&&after[a.id].hp>0);
-    const contested=(foe:any)=>after[foe.targetId]?.hp>0?members.find((a:any)=>a.id===foe.targetId)
+    // After a servant, a foe is up against its owner.
+    const contested=(foe:any)=>after[foe.targetId]?.hp>0?members.find((a:any)=>a.id===(after[foe.targetId].servantOf??foe.targetId))
       :members.filter((a:any)=>isUntargetable(after[a.id],definitions)).reduce((near:any,a:any)=>near&&gridDistance(after[near.id].position,foe.position)<=gridDistance(after[a.id].position,foe.position)?near:a,undefined);
     for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&after[e.id].hp>0&&!after[e.id].escaped)){
       const a=contested(after[enemy.id]);if(!a)continue;

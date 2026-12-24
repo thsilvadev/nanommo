@@ -12,6 +12,7 @@ import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance,
 import { actionParams, blinkAwayCell, cannotAct, dispellableStatuses, isImmuneToDamage, isUntargetable, isUntouchableByPush, selectGroupGambit, TargetedGambitChoice } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { CAPTURE_SOUL } from './item-target';
+import { SERVANT_STATUS, SUMMON_SERVANT, soulToRaise } from './servant';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
 import { BOMB_PUSH_DIRECTIONS, bombPushTarget, TOURNAMENT_BOMB, TOURNAMENT_SUDDEN_DEATH_SECONDS, tournamentBombGapTicks } from './tournament-bombs';
@@ -61,15 +62,20 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const actors=[...input.actors].sort((a,b)=>a.team===b.team?(a.id<b.id?-1:a.id>b.id?1:0):a.team==='a'?-1:1);
   const actorById=new Map(actors.map(a=>[a.id,a]));
   const states=createActorStates(input.actors);const units=actors.map(a=>states[a.id]);const events:ActorEvent[]=[];
-  const definitions=input.definitions??{};
-  // An essence's extra cell, only for what already reaches far.
-  for(const state of units)if(state.essence?.flags.includes('rangePlusOne')) {
-    if(state.basicAttackDamageType==='ranged')state.basicAttackRange=Number(state.basicAttackRange??6)+1;
-    state.skillDefs=Object.fromEntries(Object.entries(state.skillDefs??{}).map(([id,def])=>[id,def.ranged===true?{...def,maxRange:Number(def.maxRange??7)+1}:def]));
-  }
-  for(const state of units){state.skillDefs={...definitions.skills,...state.skillDefs};if(state.kind==='monster'&&!state.skills)state.skills={...definitions.skills};state.moveSpeedBase=Number(state.moveSpeedBase??state.moveSpeed??50);}
+  // No servant enters the Tournament, whatever its input says.
+  const definitions=tournament&&input.definitions?.servants?{...input.definitions,servants:undefined}:input.definitions??{};
   // The passives that act by themselves: a monster's skills, and what the worn essences brought.
-  const passives=new Map<string,EssenceReaction[]>(units.map(unit=>[unit.id,[...(unit.passiveSkills??[]).flatMap(skillId=>{const reaction=unit.skillDefs?.[skillId]?.reaction;return reaction?[{...reaction,skillId}]:[];}),...(unit.essence?.reactions??[])]]));
+  const passives=new Map<string,EssenceReaction[]>();
+  const enlist=(state:BattleActorState)=>{
+    // An essence's extra cell, only for what already reaches far.
+    if(state.essence?.flags.includes('rangePlusOne')) {
+      if(state.basicAttackDamageType==='ranged')state.basicAttackRange=Number(state.basicAttackRange??6)+1;
+      state.skillDefs=Object.fromEntries(Object.entries(state.skillDefs??{}).map(([id,def])=>[id,def.ranged===true?{...def,maxRange:Number(def.maxRange??7)+1}:def]));
+    }
+    state.skillDefs={...definitions.skills,...state.skillDefs};if(state.kind==='monster'&&!state.skills)state.skills={...definitions.skills};state.moveSpeedBase=Number(state.moveSpeedBase??state.moveSpeed??50);
+    passives.set(state.id,[...(state.passiveSkills??[]).flatMap(skillId=>{const reaction=state.skillDefs?.[skillId]?.reaction;return reaction?[{...reaction,skillId}]:[];}),...(state.essence?.reactions??[])]);
+  };
+  units.forEach(enlist);
   const passivesOn=(unit:BattleActorState,trigger:EssenceReaction['trigger'])=>passives.get(unit.id)!.filter(p=>p.trigger===trigger);
   const maxTicks=input.maxTicks??100000;
   let tick=0;let durationTicks=0;let termination:BattleResultV2['termination']='stalemate';let ended=false;
@@ -81,7 +87,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const stamp=(self:BattleActorState,action:string,payload:ActorEventPayload):ActorEventPayload=>decision&&self.id===decision.actorId&&STAMPED.has(action)&&(action!=='move'||(payload as {reason?:string}).reason==='approach')?{...payload,gambitLineId:decision.lineId} as ActorEventPayload:payload;
   const decided=<T>(self:BattleActorState,lineId:string|undefined,run:()=>T):T=>{const previous=decision;decision=typeof lineId==='string'?{actorId:self.id,lineId}:null;try{return run();}finally{decision=previous;}};
   const record=(self:BattleActorState,targets:BattleActorState[],action:string,payload:ActorEventPayload)=>events.push({...actorEvent(tick,self,targets,action,stamp(self,action,payload)),actorStates:Object.fromEntries(units.map(s=>[s.id,{hp:s.hp,sp:s.sp,position:{...s.position},statusEffects:JSON.parse(JSON.stringify(s.statusEffects??[])),...(s.targetId?{targetId:s.targetId}:{})}]))});
-  const living=(team:string)=>units.filter(s=>s.team===team&&s.hp>0);
+  /** Whoever keeps a team in the fight: servants do not. */
+  const living=(team:string)=>units.filter(s=>s.team===team&&s.hp>0&&!s.servantOf);
   const blocked=(self:BattleActorState)=>units.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position);
   const setTarget=(self:BattleActorState,target:BattleActorState)=>{if(self.targetId!==target.id){const previousTargetId=self.targetId;self.targetId=target.id;record(self,[target],'target',{type:'target',...(previousTargetId?{previousTargetId}:{})});}};
   // skillRules: a pending cast is cancelled (nothing spent — SP and cooldown are charged on resolution) when its caster is
@@ -115,6 +122,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const durationTicks=skill?.effect?.cooldownFromEnd===true&&skill.effect.applyStatus===id?Number(skill.cooldownTicks??0):0;const key=`skill:${skillId}`;
     if(durationTicks>0)unit.cooldowns![key]=durationTicks;
     record(unit,[unit],'status_expire',{type:'status',statusId:id,...(revealed?{revealed:true}:{}),...(durationTicks>0?{cooldown:{key,durationTicks}}:{})});
+    if(id===SERVANT_STATUS){const servant=servants.get(unit.id);if(servant){servant.hp=0;death(servant);}}
     const left=definitions.statuses?.[id]?.statusOnEnd;if(left&&unit.hp>0)applyStatus(unit,unit,left,undefined,{sourceSkillId:skillId});
   };
   const reveal=(unit:BattleActorState,byFoe=true)=>{for(const status of flagged(unit,'revealable')){unit.statusEffects=unit.statusEffects!.filter(s=>s!==status);statusEnded(unit,status,byFoe);}};
@@ -138,6 +146,16 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     // Battles frozen before that passive was data: only Disarm, as they were generated.
     if(id==='disarm'&&actorById.get(target.id)?.definitionId==='mon_brokensentinel'&&!target.passiveSkills?.includes('monster_skill_physical_reflection'))applyStatus(target,target,'physical_reflection',30,{reflectPercent:30,sourceSkillId:'monster_skill_physical_reflection'});
   };
+  // Servants: one per owner, standing for as long as the owner has the status, which leaves when the servant falls.
+  const servants=new Map<string,BattleActorState>();let servantCount=0;
+  /** It comes in on the nearest free cell to its owner, with the HP the status says. */
+  const bringServant=(owner:BattleActorState,status:any)=>{
+    const id=`servant:${owner.id}:${String(status.monsterId)}:${servantCount++}`;
+    const actor:BattleActor={...definitions.servants![String(status.monsterId)],id,kind:'monster',team:owner.team,servantOf:owner.id,inventory:{},position:nearestFreeGridPosition(owner.position,units.filter(u=>u.hp>0).map(u=>u.position))};
+    const state=createActorStates([actor])[id];state.servantOf=owner.id;state.hp=Math.min(state.maxHp,Number(status.hp));
+    states[id]=state;actorById.set(id,actor);enlist(state);units.push(state);actors.push(actor);servants.set(owner.id,state);
+    record(state,[owner],'servant_join',{type:'servant',monsterId:String(actor.definitionId),name:state.name,maxHp:state.maxHp,maxSp:state.maxSp,moveSpeed:Number(state.moveSpeedBase)});
+  };
   /** Passives that give their own owner a status: Channel, Rage, Physical Reflection. */
   const selfReact=(owner:BattleActorState,trigger:'skill_aimed'|'afflicted',statusLanded='')=>{
     if(owner.hp<=0)return;
@@ -160,6 +178,12 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(self.hp>0)return;
     self.pendingCast=null;self.movementIntent=false;self.fleeing=null;
     record(self,[self],'ko',{type:'lifecycle',reason:'damage'});endChannel(self,'death');
+    if(self.servantOf){
+      const owner=states[self.servantOf];servants.delete(owner.id);
+      const status=(owner.statusEffects??[]).find(s=>statusId(s)===SERVANT_STATUS);
+      if(status){owner.statusEffects=owner.statusEffects!.filter(s=>s!==status);statusEnded(owner,status);}
+      return;
+    }
     // A fallen body is there for all to see.
     reveal(self,false);
     for(const status of (self.statusEffects??[]).filter(s=>definitions.statuses?.[statusId(s)]?.endsOnKo===true)){self.statusEffects=self.statusEffects!.filter(s=>s!==status);statusEnded(self,status);}
@@ -380,6 +404,12 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       for(const oldest of souls.slice(0,Math.max(0,souls.length+1-rank))){self.statusEffects=self.statusEffects!.filter(s=>s!==oldest);statusEnded(self,oldest);}
       applyStatus(self,self,e.applyStatus,undefined,{sourceSkillId:skillId,monsterId:String(actorById.get(target.id)!.definitionId??''),monsterLevel:Number(target.level??1),matkBonus:Number(e.matkBonus??0),mdefPercentBonus:Number(e.mdefPercentBonus??0)});
     }
+    else if(type===SUMMON_SERVANT){
+      const soul=soulToRaise(self,definitions);self.statusEffects=self.statusEffects!.filter(s=>s!==soul);statusEnded(self,soul);
+      const monsterId=String(soul.monsterId);
+      applyStatus(self,self,SERVANT_STATUS,byRank(e.statusDurationTicksByRank,rank),{sourceSkillId:skillId,monsterId,hp:definitions.servants![monsterId].snapshot.maxHp});
+      bringServant(self,self.statusEffects!.find(s=>statusId(s)===SERVANT_STATUS));
+    }
     else if(type==='revive_skill')revive(self,target,Number(byRank(e.hpPercentByRank,rank)),null,true);
     // Its area opens after the use_skill below.
     else if(type==='channel'){}
@@ -460,7 +490,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     }
     record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(type===CAPTURE_SOUL?{reaction:true as const}:{}),...(splashRaw!==null?immune(target):{}),spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
     // The caster is the target; everyone else standing gets the same share of their own max HP. Splashes: one use of the skill.
-    if(type==='party_heal')for(const ally of units.filter(u=>u.team===self.team&&u.hp>0&&u.id!==target.id)){const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+Math.floor(ally.maxHp*healShare));if(ally.hp>before)record(self,[ally],'splash',{type:'action',skillId,hit:true,healAmount:ally.hp-before});}
+    if(type==='party_heal')for(const ally of units.filter(u=>u.team===self.team&&u.hp>0&&u.id!==target.id&&!u.servantOf)){const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+Math.floor(ally.maxHp*healShare));if(ally.hp>before)record(self,[ally],'splash',{type:'action',skillId,hit:true,healAmount:ally.hp-before});}
     if(stolen)record(self,[target],'steal',{type:'action',skillId,itemId:stolen});
     if(target.team!==self.team&&target.hp>0){selfReact(target,'skill_aimed');const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
     if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
@@ -615,6 +645,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   const escapedActorIds:string[]=[];
   const choose=(actor:BattleActor,self:BattleActorState,gauge:'attack'|'cast')=>selectGroupGambit(actor,self,units,gauge,definitions,()=>stream(self,`target:${gauge}`).next(),elementalRules?1:0);
+  // The servants that were standing when the fight began. One nobody can describe any more is gone.
+  for(const owner of [...units])for(const status of (owner.statusEffects??[]).filter(s=>statusId(s)===SERVANT_STATUS))
+    if(owner.hp>0&&Number(status.hp)>0&&!servants.has(owner.id)&&definitions.servants?.[String(status.monsterId)])bringServant(owner,status);
+    else owner.statusEffects=owner.statusEffects!.filter(s=>s!==status);
   const anyActions=actors.some(a=>activeGambitLines(a.gambits).length>0);
   // Prove this narrow stalemate without applying a general duration limit: no
   // actor can move, no active line can do anything except attack, no status
@@ -753,7 +787,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       for(const status of lastHits)if(self.statusEffects?.includes(status)){self.statusEffects=self.statusEffects.filter(s=>s!==status);statusEnded(self,status);}
       if(self.hp<=0)continue;
     }
-    for(const actor of actors) {
+    // Whoever is raised in this tick acts from the next one.
+    for(const actor of [...actors]) {
       const self=states[actor.id];if(self.hp<=0||hasStatus(self,'stun'))continue;
       self.movementIntent=false;
       if(!self.channel&&cannotAct(self,definitions))continue;
@@ -769,8 +804,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(self.pendingCast) {
         const pending=self.pendingCast;
         if(pending.resolvesAtTick<=tick){self.pendingCast=null;const original=states[pending.targetId];const skill=self.skillDefs?.[String(actionParams(pending.action).skillId)]??definitions.skills?.[String(actionParams(pending.action).skillId)];
-          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up).
-          if(original&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
+          // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up; for Necromancer: the soul gone).
+          if(original&&(skill?.effect?.type!==SUMMON_SERVANT||soulToRaise(self,definitions))&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
           else record(self,original?[original]:[],'cast_fizzle',{type:'action',skillId:String(actionParams(pending.action).skillId)});
           if(self.kind==='monster'&&self.hp>0&&!self.channel){const next=choose(actor,self,'cast');const nextSkillId=String(next? actionParams(next.action).skillId:'');const nextDef:CombatSkillDefinition=self.skillDefs?.[nextSkillId]??{};const duration=Math.max(0,Number(nextDef.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS));const range=Math.max(0,Number(nextDef.maxRange??(nextDef.ranged?7:1))-1);if(next?.action.id==='use_skill'&&nextSkillId===String(actionParams(pending.action).skillId)&&Number(nextDef.cooldownTicks??0)===0&&duration>0&&inRange(self,next.target,range)){self.pendingCast={action:JSON.parse(JSON.stringify(next.action)),targetId:next.target.id,resolvesAtTick:tick+duration,startedAtTick:tick,...(typeof next.line.id==='string'?{lineId:next.line.id}:{})};decided(self,next.line.id,()=>record(self,[next.target],'cast_start',{type:'cast',skillId:nextSkillId,resolvesAtTick:tick+duration}));}}
         }
@@ -806,11 +841,13 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     for(const unit of units)if(unit.hp>0&&unit.essence?.flags.includes('revealAdjacent'))for(const foe of units)if(foe.team!==unit.team&&foe.hp>0&&gridDistance(unit.position,foe.position)<=1)reveal(foe);
     tendGrounds();
     // Nobody can finish this fight: the living monsters give up, whatever holds them.
-    if(input.foesFleeAtTick!==undefined&&tick+1>=input.foesFleeAtTick&&units.some(u=>u.kind==='character'&&u.hp>0))for(const foe of units)if(foe.kind==='monster'&&foe.hp>0&&!foe.escaped){
+    if(input.foesFleeAtTick!==undefined&&tick+1>=input.foesFleeAtTick&&units.some(u=>u.kind==='character'&&u.hp>0))for(const foe of units)if(foe.kind==='monster'&&!foe.servantOf&&foe.hp>0&&!foe.escaped){
       foe.fleeing=null;foe.pendingCast=null;foe.escaped=true;record(foe,[foe],'flee_success',{type:'flee',chancePercent:100});
     }
     // Whoever got away leaves at the end of the tick: no more target, splash or victory count. `states` keeps it.
     for(let i=units.length-1;i>=0;i--)if(units[i].escaped){const id=units[i].id;escapedActorIds.push(id);units.splice(i,1);actors.splice(actors.findIndex(a=>a.id===id),1);}
+    // A fallen servant is gone: no cell, no body to raise.
+    for(let i=units.length-1;i>=0;i--)if(units[i].servantOf&&units[i].hp<=0){const id=units[i].id;units.splice(i,1);actors.splice(actors.findIndex(a=>a.id===id),1);}
     for(const self of units) {
       if(self.hp>0&&(tick+Number(input.regenTickOffset??0))%20===19){const hp=self.hp,sp=self.sp;const food=(self.foodBuffs??[]).filter(buff=>buff.remainingTicks>1);self.hp=Math.min(self.maxHp,self.hp+self.hpRegenPerTenTicks+food.reduce((n,b)=>n+b.hpRegenPerTenTicks,0));self.sp=Math.min(self.maxSp,self.sp+self.spRegenPerTenTicks+food.reduce((n,b)=>n+b.spRegenPerTenTicks,0));if(self.hp!==hp||self.sp!==sp)record(self,[self],'regen',{type:'regen',hpGain:self.hp-hp,spGain:self.sp-sp});}
 for(const key of Object.keys(self.foodDigestRemainingTicksByItem!))self.foodDigestRemainingTicksByItem![key]=Math.max(0,self.foodDigestRemainingTicksByItem![key]-1);self.foodBuffs=(self.foodBuffs??[]).map(b=>({...b,remainingTicks:b.remainingTicks-1})).filter(b=>b.remainingTicks>0);self.foodBuffTicksRemaining=Math.max(0,Number(self.foodBuffTicksRemaining??0)-1);}
@@ -821,6 +858,8 @@ for(const key of Object.keys(self.foodDigestRemainingTicksByItem!))self.foodDige
   }
   // Nobody left to hold it against.
   if(ended)for(const unit of units)endChannel(unit,'done');
+  // What the next fight starts from.
+  for(const [ownerId,servant] of servants)for(const status of states[ownerId].statusEffects??[])if(statusId(status)===SERVANT_STATUS)status.hp=servant.hp;
   if(!ended) {if(durationTicks>=maxTicks){ended=false;termination='limit';}else termination='checkpoint';}
   return {version:2,outcome:ended&&termination==='victory'?'win':'loss',events,actorsAfter:states,durationTicks,ended,termination,...(escapedActorIds.length?{escapedActorIds}:{})};
 }

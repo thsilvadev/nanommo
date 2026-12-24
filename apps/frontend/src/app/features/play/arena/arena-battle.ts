@@ -30,6 +30,7 @@ export function fromSoloEntry(
   const events = logSelfId && logSelfId !== self.id ? rawEvents.map((e) => renameEvent(e, rename)) : rawEvents;
   const startAtMs = ms(entry.startAt), endAtMs = ms(entry.endAt);
   if (!Number.isFinite(startAtMs) || !Number.isFinite(endAtMs)) return null;
+  const tickMs = Number(entry.tickDurationMs) || Number(input.tickDurationMs) || 500;
   const actors: ArenaActorDef[] = input.actors.map((actor: any) => {
     const character = actor.kind === 'character';
     const monsterId = character ? null : String(actor.definitionId ?? '');
@@ -45,8 +46,8 @@ export function fromSoloEntry(
   const selfActor = actors.find((a) => a.kind === 'character');
   const fled = (entry as { cancellationReason?: string | null }).cancellationReason === 'flee' && Number.isFinite(ms(entry.cancelledAt));
   return {
-    id: entry.id, startAtMs, endAtMs, tickMs: Number(entry.tickDurationMs) || Number(input.tickDurationMs) || 500,
-    actors, events, flee: fled ? { atMs: ms(entry.cancelledAt) } : null,
+    id: entry.id, startAtMs, endAtMs, tickMs,
+    actors: withServants(actors, events, startAtMs, tickMs, options), events, flee: fled ? { atMs: ms(entry.cancelledAt) } : null,
     outcome: outcomeOf((entry as { outcome?: unknown }).outcome ?? log?.outcome),
     selfId: selfActor?.id ?? self.id, mapId: String((entry as { mapId?: string }).mapId ?? ''),
   };
@@ -64,13 +65,29 @@ export function fromSharedBattle(view: SharedBattleView, selfId: string, options
       attackStyle: character ? styleOfLook(look) : options.monsterStyle?.(monsterId!) ?? 'melee',
     };
   });
+  const events = (view.log.events ?? []) as ArenaEvent[], startAtMs = ms(view.startAt), tickMs = view.snapshot.tickDurationMs ?? 500;
   return {
-    id: view.id, startAtMs: ms(view.startAt), endAtMs: ms(view.endAt), tickMs: view.snapshot.tickDurationMs ?? 500,
-    actors, events: (view.log.events ?? []) as ArenaEvent[],
+    id: view.id, startAtMs, endAtMs: ms(view.endAt), tickMs,
+    actors: withServants(actors, events, startAtMs, tickMs, options), events,
     flee: view.state === 'fled' ? { atMs: ms(view.endAt) } : null,
     outcome: outcomeOf((view.log as { outcome?: unknown }).outcome),
     selfId, mapId: String(view.mapId ?? ''),
   };
+}
+
+/** The servants come after everyone else: no list of fighters has them, each one enters with its `servant_join`. */
+function withServants(actors: ArenaActorDef[], events: ArenaEvent[], startAtMs: number, tickMs: number, options: ArenaBattleOptions): ArenaActorDef[] {
+  const servants = events.filter((e) => e.action === 'servant_join').map((e): ArenaActorDef => {
+    const p = e.payload, state = e.actorStates?.[e.actorId], servantOf = e.targetIds[0], owner = actors.find((a) => a.id === servantOf);
+    const monsterId = String(p['monsterId']), maxHp = Number(p['maxHp']), maxSp = Number(p['maxSp']);
+    return {
+      id: e.actorId, team: owner?.team ?? 'a', kind: 'monster', name: String(p['name']), servantOf, monsterId, look: null,
+      start: state?.position ?? owner?.start ?? { row: 5, column: 0 }, maxHp, maxSp, hp: state?.hp ?? maxHp, sp: state?.sp ?? maxSp,
+      attackStyle: options.monsterStyle?.(monsterId) ?? 'melee', moveSpeed: Number(p['moveSpeed']) || null,
+      ...(e.tick > 0 ? { joinsAtMs: startAtMs + e.tick * tickMs } : {}),
+    };
+  });
+  return servants.length ? [...actors, ...servants] : actors;
 }
 
 function renameEvent(e: ArenaEvent, rename: (id: string) => string): ArenaEvent {

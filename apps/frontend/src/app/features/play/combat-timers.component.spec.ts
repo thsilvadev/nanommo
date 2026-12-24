@@ -55,6 +55,21 @@ describe('combat HUD rendering', () => {
     locale.locale.set(before);
     fixture.destroy();
   });
+  it('shows the servant of its owner with the monster it is and the time it has left', () => {
+    const fixture=TestBed.createComponent(CombatTimersComponent);
+    const locale=TestBed.inject(LocaleService), before=locale.locale();
+    (fixture.componentInstance.catalog as any).monster=(id:string)=>({id,name:'Slime'});
+    const icon=()=>{fixture.componentRef.setInput('timers',[{key:'status:servant',kind:'status',id:'servant',remainingSeconds:890.2,fraction:0,stacks:1,monsterId:'mon_a'}]);
+      fixture.detectChanges();return fixture.nativeElement.querySelector('.combat-timer') as HTMLElement;};
+    locale.locale.set('en-US');
+    expect(icon().querySelector('strong')?.textContent).toBe('Servant: Slime');
+    expect(icon().dataset['kind']).toBe('buff');
+    expect(icon().querySelector('.duration')?.textContent).toBe('891');
+    locale.locale.set('pt-BR');
+    expect(icon().querySelector('strong')?.textContent).toBe('Servo: Slime');
+    locale.locale.set(before);
+    fixture.destroy();
+  });
   it('shows the aura of a foe as a debuff that names its caster, one whole sentence in each language', () => {
     const fixture=TestBed.createComponent(CombatTimersComponent);
     const locale=TestBed.inject(LocaleService), before=locale.locale();

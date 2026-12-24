@@ -14,6 +14,7 @@ import { TownCharacter, type TownCharacterFactory } from '../town-scene/town-cha
 import type { ArenaFlash } from '../../../shared/battle-feedback-style';
 import type { ArenaActorFrame, ArenaFeedback } from './arena-actions';
 import { arenaHoverM, monsterScale } from './arena-camera';
+import { SERVANT_SCALE, servantLook, type ServantLook } from './servant-look';
 import { VFX_PALETTE, statusVfx } from './vfx/vfx-recipes';
 import type { ArenaCharacterLook, ArenaTeam } from './arena.types';
 
@@ -22,6 +23,8 @@ export interface ArenaActorVisual {
   id: string; team: ArenaTeam; kind: 'character' | 'monster' | 'pet'; name: string;
   selectedEmblem?: string | null;
   look: ArenaCharacterLook | null; monsterId: string | null;
+  /** A necromancer's servant: the id of its owner. */
+  servantOf?: string;
   /** For the HUD bars (absent for walkers). */
   maxHp?: number; maxSp?: number;
 }
@@ -98,9 +101,10 @@ function rosterEntry(id: string, name: string, look: { sex: 'male' | 'female'; h
 class CharacterModel implements Posable {
   readonly character: TownCharacter;
   ready = false;
-  constructor(factory: TownCharacterFactory, entry: TownRosterEntry) {
+  /** `dressed`: ready only once its equipment is on, not as soon as the body is. */
+  constructor(factory: TownCharacterFactory, entry: TownRosterEntry, dressed = false) {
     this.character = new TownCharacter(factory, entry, { arena: true });
-    void this.character.ready.then(() => { this.ready = true; }, () => undefined);
+    void this.character.ready.then(() => (dressed ? this.character.gearReady() : undefined)).then(() => { this.ready = true; }, () => undefined);
   }
   get object3d() { return this.character.object3d; }
   drive(state: AnimationState, nowMs: number, yaw: number) { this.character.drive(state, nowMs, 0, 0, yaw); }
@@ -176,6 +180,9 @@ export class ArenaActorView {
   private souls: THREE.Mesh | null = null;
   /** As the battle last told; between battles, as the look does once it changes. */
   private soulCount = 0;
+  /** A servant's green eyes and rim, on the body now shown. */
+  private servant: ServantLook | null = null;
+  private readonly scale: number;
   private lookSouls = 0;
   private readonly owned: Array<{ dispose(): void }> = [];
   /** Materials this view cloned for itself (flash and fade never touch shared materials). */
@@ -188,6 +195,8 @@ export class ArenaActorView {
 
   constructor(readonly visual: ArenaActorVisual, private readonly factory: TownCharacterFactory, manifest: Promise<Record<string, MonsterManifestEntry>> = loadMonsterManifest()) {
     this.object3d.name = `arena:${visual.id}`;
+    this.scale = visual.servantOf ? SERVANT_SCALE : 1;
+    this.object3d.scale.setScalar(this.scale);
     this.lookKey = JSON.stringify(visual.look);
     this.soulCount = this.lookSouls = visual.look?.souls ?? 0;
     const loads = visual.kind === 'character' ? !!visual.look : !!visual.monsterId;
@@ -225,11 +234,11 @@ export class ArenaActorView {
   hidden = false;
 
   /** Head height above the ground, metres (status effects and the HUD anchor sit there); flyers included. */
-  headHeight(): number { return this.hover + this.posable.height(); }
+  headHeight(): number { return this.scale * (this.hover + this.posable.height()); }
   /** The feet (flyers: up in the air). */
-  feetHeight(): number { return this.hover; }
+  feetHeight(): number { return this.scale * this.hover; }
   /** Where projectiles and hits land: the body, flyers included. */
-  aimHeight(): number { return this.hover + this.posable.height() * 0.6; }
+  aimHeight(): number { return this.scale * (this.hover + this.posable.height() * 0.6); }
 
   update(frame: ArenaActorFrame, nowMs: number, feedback: ArenaFeedback[]): void {
     if (this.pending?.ready) this.commit();
@@ -243,7 +252,8 @@ export class ArenaActorView {
     this.hover = arenaHoverM(this.visual.kind === 'character' ? null : this.visual.monsterId, frame.deadAtMs, nowMs);
     const bob = this.posable instanceof PlaceholderPosable ? this.posable.object3d.position.y : 0;
     this.posable.object3d.position.y = bob + this.hover - exit * 0.6;
-    const head = this.headHeight();
+    const head = this.hover + this.posable.height();
+    this.servant?.eyes(frame.deadAtMs === null);
 
     // Cast ring: pulses while casting.
     const ringMaterial = this.ring.material as THREE.MeshBasicMaterial;
@@ -272,6 +282,7 @@ export class ArenaActorView {
 
   dispose(): void {
     this.disposed = true;
+    this.servant?.dispose();
     this.posable.dispose();
     this.pending?.dispose();
     this.beam?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); });
@@ -288,11 +299,12 @@ export class ArenaActorView {
     if (this.disposed) return;
     if (entry?.rig === 'char' && entry.character) {
       const c = entry.character;
-      this.swap(new CharacterModel(this.factory, rosterEntry(this.visual.id, this.visual.name, { sex: c.sex, heightCm: c.heightCm, appearance: c.appearance, equipment: c.equipment })));
+      this.swap(new CharacterModel(this.factory, rosterEntry(this.visual.id, this.visual.name, { sex: c.sex, heightCm: c.heightCm, appearance: c.appearance, equipment: c.equipment }), !!this.visual.servantOf));
       return;
     }
     const model = await MonsterModel.loadOrPlaceholder(monsterId);
     if (this.disposed) { model.dispose(); return; }
+    if (this.visual.servantOf) this.servant = servantLook(model.object3d, monsterId);
     // Shaders linked before it is first drawn (no stall on the frame it appears).
     await this.factory?.prepare?.(model.object3d)?.catch(() => undefined);
     if (this.disposed) { model.dispose(); return; }
@@ -313,6 +325,8 @@ export class ArenaActorView {
     this.posable.dispose();
     this.posable = next;
     this.object3d.add(next.object3d);
+    // One drawn as a character: its body and equipment are on by now.
+    if (this.visual.servantOf && next instanceof CharacterModel) { this.servant?.dispose(); this.servant = servantLook(next.object3d, this.visual.monsterId!); }
   }
 
   /** Emissive tint (hit flash) and opacity (exit) on this view's own material copies. */

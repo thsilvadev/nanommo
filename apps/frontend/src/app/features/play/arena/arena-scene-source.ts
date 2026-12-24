@@ -8,7 +8,7 @@ import type { BattleQueueEntry } from '../../../core/game.models';
 import type { SharedBattleView } from '../../../core/party-projection';
 import type { AttackStyle } from '../../../shared/character-animation/animation-state';
 import { fromSharedBattle, fromSoloEntry } from './arena-battle';
-import { arenaBattleOffset, arenaScene, arenaSceneEnd, arenaWalkColumn } from './arena-phase';
+import { arenaBattleOffset, arenaScene, arenaSceneEnd, arenaWalkColumn, walkingServants } from './arena-phase';
 import { arenaRegionOf } from './arena-region';
 import type { ArenaActorVisual, ArenaFrameInput } from './arena-runtime';
 import type { ArenaBattle, ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
@@ -71,14 +71,15 @@ export class ArenaSceneSource {
 
     const ids = input.partyIds.length ? input.partyIds : [input.selfId];
     const lookOf = (id: string) => (id === input.selfId ? input.selfLook : input.memberLooks?.[id] ?? this.memberLooks.get(id) ?? null);
-    const party = ids.map((id) => ({ id, look: lookOf(id) }));
+    const servants = walkingServants(previous && (!input.mapId || !previous.mapId || previous.mapId === input.mapId) ? previous : null, current ?? next, now);
+    const party = [...ids.map((id) => ({ id, look: lookOf(id) })), ...servants.filter((a) => ids.includes(a.servantOf!)).map((a) => ({ id: a.id, look: null, servantOf: a.servantOf }))];
     const offsets = this.layOut(previous, current, next);
     const scene = arenaScene({ nowMs: now, current, previous, next, nextStartAtMs, party, selfId: input.selfId, gatherAtMs: input.gatherAtMs, teleportAtMs: input.teleportAtMs ?? null, offsets });
 
     const visuals = new Map<string, ArenaActorVisual>();
     for (const b of [previous, current, next]) {
       if (!b) continue;
-      for (const a of b.actors) visuals.set(a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.kind === 'character' ? lookOf(a.id) ?? a.look : null, monsterId: a.monsterId, maxHp: a.maxHp, maxSp: a.maxSp });
+      for (const a of b.actors) visuals.set(a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.kind === 'character' ? lookOf(a.id) ?? a.look : null, monsterId: a.monsterId, maxHp: a.maxHp, maxSp: a.maxSp, ...(a.servantOf ? { servantOf: a.servantOf } : {}) });
     }
     for (const member of party) if (!visuals.has(member.id)) visuals.set(member.id, { id: member.id, team: 'a', kind: 'character', name: member.id, look: member.look, monsterId: null });
     return { scene, visuals, region: arenaRegionOf(input.mapId), battle: current };

@@ -8,7 +8,7 @@ import type { ArenaBattle, ArenaCell, ArenaEvent } from '../arena.types';
 import { ARENA_CELL_M } from '../arena-camera';
 import { STAND_X } from '../stadium/stadium-layout';
 import {
-  ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, REFLECT_VFX, SKILL_VFX, STOLEN_TRAVEL,
+  ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, REFLECT_VFX, SKILL_VFX, STATUS_VFX, STOLEN_TRAVEL,
   TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_FUSE, TOURNAMENT_BOMB_LAND, TOURNAMENT_BOMB_THROW,
   VFX_DRINK_MS, VFX_IMPACT_MS, VFX_TRAVEL_MS, VFX_WARN_MS, basicAttackVfx, itemVfx, skillVfx, statusVfx,
   type VfxColor, type VfxPiece, type VfxRecipe, type VfxSocket, type VfxTravel,
@@ -201,8 +201,11 @@ function build(battle: ArenaBattle): VfxIndex {
         lastAct.set(id, t);
         break;
       }
+      // Raised during the battle: it comes up out of the ground where it stands.
+      case 'servant_join': if (e.tick > 0) pieces(SKILL_VFX['necromancer'].splash, SKILL_VFX['necromancer'].color, `${key}j`, t, self, to); break;
       case 'ko': {
         const cast = open.get(id); open.delete(id);
+        if (actors.get(id)?.servantOf) pieces(STATUS_VFX['servant'].end, STATUS_VFX['servant'].color, `${key}e`, t, self, self);
         if (cast) pieces(skillVfx(cast.skillId).cast, skillVfx(cast.skillId).color, `${key}c`, cast.startMs, self, self, { endMs: t });
         break;
       }
@@ -296,7 +299,7 @@ function build(battle: ArenaBattle): VfxIndex {
         break;
       }
       case 'status_expire': {
-        const status = statusVfx(String(p['statusId'] ?? ''));
+        const status = p['statusId'] === 'servant' ? null : statusVfx(String(p['statusId'] ?? '')); // the servant's own fall shows it
         if (status) pieces(status.end, status.color, `${key}e`, t, to, to);
         break;
       }

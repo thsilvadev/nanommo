@@ -11,7 +11,7 @@ import { BattleQueueGateService } from './battle-queue-gate.service';
 import { MapPresenceService } from '../presence/map-presence.service';
 import { DataService } from '../data/data.service';
 import { In } from 'typeorm';
-import { TOWN_MAP_ID } from '@nanommo/shared';
+import { TOWN_MAP_ID, dismissServant } from '@nanommo/shared';
 import { assertSafeMigrationHistory, inspectMigrationHistory } from '../../database/migration-safety';
 import { assertCharacter3dCutoverComplete } from '../../config/character-3d-cutover.config';
 
@@ -188,6 +188,7 @@ export class BattleRecoveryService implements OnApplicationBootstrap {
         if (changed) {
           character.currentMapId = TOWN_MAP_ID;
           character.status = 'town';
+          dismissServant(character);
           character.pendingMapTransition = targetTransition;
           character.lastSeenAt = new Date();
           await this.characterRepo.save(character);
@@ -201,6 +202,7 @@ export class BattleRecoveryService implements OnApplicationBootstrap {
         if (character.currentMapId !== TOWN_MAP_ID || character.status !== 'town' || character.pendingMapTransition != null) {
           character.currentMapId = TOWN_MAP_ID;
           character.status = 'town';
+          dismissServant(character);
           character.pendingMapTransition = null;
           character.lastSeenAt = new Date();
           await this.characterRepo.save(character);

@@ -18,6 +18,14 @@ describe('soul text', () => {
   });
 });
 
+describe('servant text', () => {
+  it('tells that a servant joined, in both languages', () => {
+    const join = { action: 'servant_join', payload: { type: 'servant', monsterId: 'mon_slime', name: 'Slime' } };
+    expect(battleEventText(join, 'Slime of Ana', 'Ana', id => id)).toBe('Slime of Ana joins the fight!');
+    expect(battleEventText(join, 'Slime de Ana', 'Ana', id => id, 'pt-BR')).toBe('Slime de Ana entrou na luta!');
+  });
+});
+
 describe('battle movement text', () => {
   const text = (event: any) => battleEventText(event, 'thiagoarcher', 'Bandit', id => id);
 

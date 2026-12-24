@@ -25,6 +25,7 @@ import { placeNumber, stackHud, NUMBER_HOLD_MS, type PlacedHud, type PlacedNumbe
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
 import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
+import { servantName } from '../../../shared/servants';
 
 export interface ArenaSpectatorSource {
   now(): number;
@@ -426,16 +427,22 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     const seen = new Set<string>();
     if (scene.hud) {
       const huds: PlacedHud[] = [];
+      const isOwn = (id: string) => id === self?.id || (!spectator && !party?.party() && id === 'character');
+      const nameOf = (id: string): string => {
+        const visual = frame.visuals.get(id);
+        if (visual?.servantOf) return servantName(this.locale.localized(this.catalog.monster(visual.monsterId!), 'name', visual.name), nameOf(visual.servantOf), this.locale);
+        return (visual?.kind === 'character' ? (isOwn(id) ? self?.name : party?.members().find(m => m.characterId === id)?.name) : null) ?? visual?.name ?? id;
+      };
       for (const a of scene.frame.actors) {
         const anchor = anchors.get(a.id);
         const visual = frame.visuals.get(a.id);
         if (!anchor?.visible || !visual || a.deadAtMs !== null || (a.exit ?? 0) > 0) continue;
         seen.add(a.id);
         const maxHp = visual.maxHp ?? 0, maxSp = visual.maxSp ?? 0;
-        const own = a.id === self?.id || (!spectator && !party?.party() && a.id === 'character');
+        const own = isOwn(a.id);
         const member = party?.members().find(m => m.characterId === a.id);
         const emblem = visual.kind === 'character' ? ((own ? self?.selectedEmblem : member?.selectedEmblem) ?? visual.selectedEmblem) : null;
-        const displayName = visual.kind === 'character' ? (own ? self?.name : member?.name) ?? visual.name : visual.name;
+        const displayName = nameOf(a.id);
         const hud = this.hudView(a.id, displayName, visual.team);
         hud.setIdentity(displayName, emblem ?? null);
         // Name and two bars; a cast adds its bar and label below.

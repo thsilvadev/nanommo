@@ -387,6 +387,20 @@
           "description": "A alma de um monstro que caiu: 5 a mais de Ataque Mágico e 5 a mais de Defesa Mágica. Ela fica até quem a guarda cair ou levar Dispel, ou até uma alma mais nova tomar o lugar dela."
         }
       }
+    },
+    {
+      "id": "servant",
+      "name": "Servant",
+      "stackable": false,
+      "statusDurationTicks": 1800,
+      "maxStacks": 1,
+      "endsOnKo": true,
+      "description": "A monster raised from its soul fights for its owner. It is gone if it falls, if its owner falls, when its time is up or when its owner reaches a town.",
+      "locales": {
+        "pt-BR": {
+          "description": "Um monstro erguido da própria alma luta por quem o chamou. Ele some se cair, se o dono cair, quando o tempo acaba ou quando o dono chega numa cidade."
+        }
+      }
     }
   ]
 }

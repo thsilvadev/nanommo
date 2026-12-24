@@ -24,7 +24,7 @@ const OWNERS: Record<string, string> = { monster_skill_prowess: 'mon_ruinsguardi
 const ownerOf = (skill: string): string => OWNERS[skill] ?? monsters.find((m) => JSON.stringify(m).includes(`"${skill}"`))?.id ?? 'mon_direwolf';
 const START = 1_800_000_000_000, TICK = 500;
 
-interface Bench { battle: ArenaBattle; from: number; to: number }
+interface Bench { battle: ArenaBattle; from: number; to: number; /** Who the camera looks at (default: the hero), and from where. */ focusId?: string; yawDeg?: number }
 type Ev = Partial<ArenaEvent> & { tick: number; actorId: string; action: string };
 /** Hero (team a) against foes; every event gets the state of everyone, with the statuses switched on by then. */
 function make(id: string, actors: ArenaActorDef[], events: Ev[], states: Array<{ tick: number; actor: string; effects: any[] }> = []): ArenaBattle {
@@ -167,6 +167,22 @@ function necromasteryBench(): Bench {
     [...kept(HIT, 'ally', 'one'), ...kept(HIT + 6, 'hero', 'two'), { tick: HIT + 14, actorId: 'hero', action: 'status_expire', targetIds: ['hero'], payload: { type: 'status', statusId: 'necromastering' } }],
     [{ tick: HIT, actor: 'hero', effects: souls(1) }, { tick: HIT + 6, actor: 'hero', effects: souls(2) }, { tick: HIT + 14, actor: 'hero', effects: [] }]), from: HIT * TICK - 300, to: (HIT + 14) * TICK + 700 };
 }
+/** The rod raises a servant from a soul; it fights, then falls. */
+function servantBench(monsterId: string): Bench {
+  const servant = actor('servant', 'a', 4, 3, { kind: 'monster', monsterId, look: null, servantOf: 'hero', joinsAtMs: START + HIT * TICK });
+  const swing = (tick: number, who: string, at: string): Ev => ({ tick, actorId: who, action: 'attack', targetIds: [at], payload: { type: 'action', damage: 9, hit: true } });
+  return { battle: make(`servant-${monsterId}`, [hero('rod', 3), actor('foe', 'b', 4, 4, { monsterId }), servant], [
+    { tick: 0, actorId: 'hero', action: 'cast_start', targetIds: ['hero'], payload: { type: 'cast', skillId: 'necromancer', resolvesAtTick: HIT } },
+    { tick: HIT, actorId: 'hero', action: 'use_skill', targetIds: ['hero'], payload: { type: 'action', skillId: 'necromancer', damage: 0, hit: true } },
+    { tick: HIT, actorId: 'servant', action: 'servant_join', targetIds: ['hero'], payload: { type: 'servant', monsterId, name: monsterId, maxHp: 100, maxSp: 100, moveSpeed: 100 } },
+    swing(HIT + 6, 'servant', 'foe'), swing(HIT + 9, 'foe', 'servant'), { tick: HIT + 10, actorId: 'servant', action: 'ko' },
+  ], [{ tick: 0, actor: 'hero', effects: [{ type: 'necromastering' }, { type: 'necromastering' }] }, { tick: HIT, actor: 'hero', effects: [{ type: 'necromastering' }, { type: 'servant', monsterId }] }]), from: 1000, to: (HIT + 14) * TICK };
+}
+/** Each species twice: the servant in front, the wild one behind it (the eyes are placed by hand, servant-look.ts). */
+function servantsBench(ids: string[]): Bench {
+  const pair = (id: string, i: number) => [actor(`servant-${id}`, 'a', 6, i * 2 + 3, { kind: 'monster', monsterId: id, look: null, servantOf: 'hero' }), actor(id, 'b', 3, i * 2 + 3, { monsterId: id })];
+  return { battle: make(`servants-${ids[0]}`, ids.flatMap(pair), []), from: 600, to: 2600, focusId: `servant-${ids[1] ?? ids[0]}`, yawDeg: 35 };
+}
 /** Five against ten, everyone busy: the crowd the limits were made for. */
 function crowdBench(): Bench {
   const weapons = ['sword', 'greatsword', 'bow', 'staff', 'rod'];
@@ -197,10 +213,13 @@ function bombBench(): Bench {
 const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
-Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:blink': blinkBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
+Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true) });
 benches['skill:monster_skill_moonhush:resisted'] = () => skillBench('monster_skill_moonhush', false);
 for (const [id, r] of Object.entries(ITEM_VFX)) if (!r.none) { benches[`item:${id}`] = () => itemBench(id, false); benches[`throw:${id}`] = () => itemBench(id, true); }
 for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => statusBench(id);
+
+benches['status:servant'] = () => ({ ...servantBench('mon_slime'), from: (HIT + 9) * TICK, to: (HIT + 16) * TICK });
+for (let i = 0; i < monsters.length; i += 3) benches[`servants:${monsters.slice(i, i + 3).map((m) => m.id.replace('mon_', '')).join('+')}`] = () => servantsBench(monsters.slice(i, i + 3).map((m) => m.id));
 
 let runtime: ArenaRuntimeHandle | null = null;
 let clock = START, current: Bench | null = null, loaded = '', zoom = 0;
@@ -210,9 +229,9 @@ async function show(name: string, region = 'green_grounds'): Promise<Bench> {
   // Same actor ids, other looks: drop the old views first.
   runtime.setSource((now) => ({ scene: { ...arenaScene({ nowMs: now, current: bench.battle, previous: null, next: null, nextStartAtMs: null, party: [], selfId: 'hero', gatherAtMs: null }), frame: { actors: [], feedback: [], vfx: [], wiped: false, ended: false } }, visuals: new Map(), region: region as any }));
   runtime.renderOnce(START);
-  const visuals = new Map<string, ArenaActorVisual>(bench.battle.actors.map((a) => [a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.look, monsterId: a.monsterId }]));
+  const visuals = new Map<string, ArenaActorVisual>(bench.battle.actors.map((a) => [a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.look, monsterId: a.monsterId, servantOf: a.servantOf }]));
   runtime.setSource((now) => ({ scene: arenaScene({ nowMs: now, current: bench.battle, previous: null, next: null, nextStartAtMs: null, party: [], selfId: 'hero', gatherAtMs: null }), visuals, region: region as any }));
-  runtime.setView({ focusId: bench.battle.actors[0].id, selfId: 'hero', zoom, yawDeg: 0, pitchDeg: 12 });
+  runtime.setView({ focusId: bench.focusId ?? bench.battle.actors[0].id, selfId: 'hero', zoom, yawDeg: bench.yawDeg ?? 0, pitchDeg: 12 });
   current = bench; loaded = name;
   return bench;
 }

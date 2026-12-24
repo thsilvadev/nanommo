@@ -138,7 +138,7 @@ export interface StatusVfx {
   /** When it ends on its own or is used up. */
   end?: readonly VfxPiece[];
   /** Drawn by the actor view instead of as particles. */
-  body?: 'stun' | 'ice' | 'block' | 'pulse' | 'veil' | 'souls';
+  body?: 'stun' | 'ice' | 'block' | 'pulse' | 'veil' | 'souls' | 'servant';
 }
 
 export const VFX_TRAVEL_MS = 450;
@@ -295,8 +295,12 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     color: 'soul', impact: [{ kind: 'flash', size: 1.3, ms: 260 }, { kind: 'rise', tile: 'wisp', n: 6, size: 0.4, ms: 800 }, { kind: 'burst', tile: 'flame', n: 6, size: 0.4, spread: 0.6, rise: 0.8, ms: 600 }],
     travel: { tile: 'wisp', size: 0.8, path: 'arc', ms: 500, returns: true },
   },
-  // Placeholder until its task of the Rod plan gives it its effect.
-  necromancer: { color: 'shadow', cast: [{ kind: 'gather', tile: 'rune', size: 0.9 }, { kind: 'orbit', tile: 'wisp', n: 2, size: 0.4 }], impact: [{ kind: 'ring', from: 0.3, to: 2, flat: true, at: 'feet', ms: 700 }, { kind: 'spiral', tile: 'wisp', n: 8, size: 0.35, ms: 900 }] },
+  // The souls gather in the hands and go into the ground; `splash` is where the servant comes up out of it.
+  necromancer: {
+    color: 'soul', cast: [{ kind: 'gather', tile: 'wisp', size: 0.9 }, { kind: 'orbit', tile: 'wisp', n: 2, size: 0.4 }, { kind: 'ring', from: 1.5, to: 0.3, flat: true, at: 'feet', repeat: 2 }],
+    impact: [{ kind: 'flash', size: 1.4, ms: 260 }, { kind: 'ring', from: 0.3, to: 2.2, flat: true, at: 'feet', ms: 700 }],
+    splash: [{ kind: 'ring', from: 1.6, to: 0.4, flat: true, at: 'feet', ms: 700 }, { kind: 'spiral', tile: 'wisp', n: 10, size: 0.4, ms: 1000 }, { kind: 'burst', tile: 'flame', n: 9, size: 0.5, spread: 0.9, rise: 1, ms: 800, at: 'feet' }, { kind: 'burst', tile: 'puff', n: 8, size: 0.6, spread: 1, rise: 0.4, ms: 700, at: 'feet', color: 'smoke' }],
+  },
   // Shield
   shield_bash: { color: 'crit', proc: [{ kind: 'bolt' }, { kind: 'burst', tile: 'star', n: 5, size: 0.4, spread: 0.9, rise: 0.5, at: 'head' }, { kind: 'flash', size: 1.6, ms: 200 }] },
   war_cry: {
@@ -469,6 +473,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   madness: { color: 'shadow', group: 'free', aura: [{ kind: 'ground', tile: 'puff', n: 5, size: 0.7 }, { kind: 'rise', tile: 'flame', n: 9, size: 0.46 }], end: [{ kind: 'ring', from: 1.8, to: 0.3, flat: true, at: 'feet', ms: 400 }, { kind: 'burst', tile: 'puff', n: 7, size: 0.5, spread: 0.9, rise: 0.6, ms: 500 }] },
   // One skull per soul, drawn around the body by the actor view; free, so that no aura hides how many there are.
   necromastering: { color: 'soul', group: 'free', body: 'souls', end: [{ kind: 'burst', tile: 'wisp', n: 5, size: 0.4, spread: 0.7, rise: 1, ms: 600 }, { kind: 'burst', tile: 'puff', n: 5, size: 0.4, spread: 0.6, rise: 0.4, ms: 500, color: 'smoke' }] },
+  // What shows is the servant itself (servant-look.ts), not its owner; `end` is drawn on it as it falls.
+  servant: { color: 'soul', group: 'free', body: 'servant', end: [{ kind: 'burst', tile: 'wisp', n: 7, size: 0.45, spread: 0.7, rise: 1.2, ms: 800 }, { kind: 'burst', tile: 'puff', n: 7, size: 0.55, spread: 0.8, rise: 0.4, ms: 700, color: 'smoke' }] },
   antidote_ward: { color: 'nature', group: 'buff', aura: [{ kind: 'orbit', tile: 'glow', n: 2, size: 0.24 }] },
 };
 

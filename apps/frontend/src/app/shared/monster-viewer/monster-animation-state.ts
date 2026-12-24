@@ -52,7 +52,7 @@ export function monsterAnimationState(activeBattle: AnimationBattleEntry | null,
   const now = monsterActions(events, timeOf, battle.startMs, attackStyle).filter((a) => a.startedAtMs <= nowMs && nowMs < a.endsAtMs).pop();
   if (now) state.action = now;
   const hit = events
-    .filter((e) => e.actor === 'character' && e.target === 'monster' && Number(e.damage ?? 0) > 0 && timeOf(Number(e.tick)) <= nowMs)
+    .filter((e) => (e.actor === 'character' || e.actor === 'servant') && e.target === 'monster' && Number(e.damage ?? 0) > 0 && timeOf(Number(e.tick)) <= nowMs)
     .pop();
   if (hit) state.hit = { startedAtMs: timeOf(Number(hit.tick)) };
   const tickMs = timeOf(1) - timeOf(0);

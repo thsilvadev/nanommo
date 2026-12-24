@@ -1,5 +1,5 @@
 import { publicCombatAction } from './combat-action-view';
-import { combatCooldownDurations, replayBattleV2 } from '@nanommo/shared';
+import { combatCooldownDurations, dismissServant, replayBattleV2 } from '@nanommo/shared';
 import { guardEncounterDeadline, PARTY_DEADLINE_REACHED } from './party-deadline';
 import { loadArenaLooks, nextPartyEncounterAt } from './party-arena';
 import { Inject, forwardRef, BadRequestException, Injectable, NotFoundException, ConflictException } from '@nestjs/common';
@@ -484,7 +484,7 @@ export class PartyService {
     });
   }
   private async moveCharacter(ctx:PartyContext,c:Character,destination:string){
-    const old=c.currentMapId;c.currentMapId=destination;c.status=this.data.getMapById(destination)?.type==='town'?'town':'grinding';c.travelIntent=null;c.encounterCycle={cycleIndex:0,nextAt:null};c.pendingMapTransition=null;c.discoveredMapIds=[...new Set([...(c.discoveredMapIds??[]),destination])];c.gatheringCycle={...(c.gatheringCycle??{}),lastUpdatedAt:new Date(ctx.now).toISOString()};
+    const old=c.currentMapId;c.currentMapId=destination;c.status=this.data.getMapById(destination)?.type==='town'?'town':'grinding';if(c.status==='town')dismissServant(c);c.travelIntent=null;c.encounterCycle={cycleIndex:0,nextAt:null};c.pendingMapTransition=null;c.discoveredMapIds=[...new Set([...(c.discoveredMapIds??[]),destination])];c.gatheringCycle={...(c.gatheringCycle??{}),lastUpdatedAt:new Date(ctx.now).toISOString()};
     await ctx.manager.getRepository(Character).save(c);
     await this.event(ctx.manager,c.id,'map:changed',{previousMapId:old,currentMapId:destination,refresh:true});
   }

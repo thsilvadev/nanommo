@@ -33,6 +33,10 @@ export interface ArenaActorDef {
   moveSpeed: number | null;
   /** The part of a slow that reaches it (an essence halves them). Absent: all of it. */
   slowShare?: number;
+  /** A necromancer's servant: the id of its owner. */
+  servantOf?: string;
+  /** Raised during the battle: not there before this. */
+  joinsAtMs?: number;
   /** Skills in the actor's snapshot (absent when the API does not send them: party battles). */
   passives?: string[];
 }

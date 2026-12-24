@@ -1,3 +1,4 @@
+import { servantLabel } from '../../shared/servants';
 import { EssenceGlowDirective } from '../../shared/essence-glow.directive';
 import { MonsterPictureService } from './monster-picture.service';
 import { FirstTripHintComponent } from './first-trip-hint.component';
@@ -1525,7 +1526,8 @@ export class GrindInfo {
     const player = this.character.character()?.name ?? 'Character';
     const entry: any = this.battle.active();
     const names = { character: player, monster: this.monster(entry?.monsterId ?? '')?.name ?? 'Monster', raid: entry && this.raider(entry)?.name };
-    return battleEventText(e, battleSideName(e.actor, names), battleSideName(e.target, names),
+    const nameOf = (side: string, id?: string) => battleSideName(side, { ...names, servant: servantLabel(entry && this.events(entry), id, () => player, this.catalog, this.locale) });
+    return battleEventText(e, nameOf(e.actor, e.actorId), nameOf(e.target, e.targetIds?.[0]),
       (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')), this.locale.locale(), e.actor === 'character');
   }
   /** Whether that monster has already got away at this point of the replay. */

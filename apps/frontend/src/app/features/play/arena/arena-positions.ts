@@ -63,7 +63,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
   if (index) return index;
   const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
   index = { actors: new Map() };
-  for (const def of battle.actors) index.actors.set(def.id, { escapedAtMs: null, firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf, def.slowShare), states: [], targets: [], acts: [] });
+  for (const def of battle.actors) index.actors.set(def.id, { escapedAtMs: null, firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf, def.slowShare, def.joinsAtMs), states: [], targets: [], acts: [] });
   const running = new Map(battle.actors.map((def) => [def.id, { effects: [] as ArenaEffect[], dead: null as number | null }]));
   for (const e of battle.events) {
     const t = timeOf(e.tick);
@@ -225,9 +225,9 @@ function movedActorId(e: ArenaEvent): string {
 }
 
 /** The engine's recorded moves for one actor as on-screen windows. */
-function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null, timeOf: (tick: number) => number, slowShare?: number): Step[] {
+function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null, timeOf: (tick: number) => number, slowShare?: number, joinsAtMs?: number): Step[] {
   const steps: Step[] = [];
-  let previousEnd = battle.startAtMs;
+  let previousEnd = joinsAtMs ?? battle.startAtMs;
   for (const e of battle.events) {
     if (e.action === 'tournament_restart') {
       const position = e.actorStates?.[id]?.position;

@@ -36,6 +36,7 @@ import {
   statusEffectsForBattle,
   persistStatusEffectsAtCheckpoint,
   statusEffectsAfterKo,
+  dismissServant,
 } from '@nanommo/shared';
 import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, slowedMoveSpeed, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
@@ -901,6 +902,7 @@ export class BattleService {
         const fallbackTownId = savedTown?.type === 'town' ? savedTown.id : TOWN_MAP_ID;
         character.currentMapId = fallbackTownId;
         character.status = 'town';
+        dismissServant(character);
         character.travelIntent = null;
         character.gatheringCycle = { ...(character.gatheringCycle ?? {}), progress: 0, cycleIndex: Number(character.gatheringCycle?.cycleIndex ?? 0) + 1, varianceSeconds: null, lastUpdatedAt: new Date().toISOString() };
         character.pendingMapTransition = null;
@@ -1129,6 +1131,7 @@ export class BattleService {
         regenTickOffset,
         weaponBaseAttackTicks,
         raidMonsterDefinition: raidMonster,
+        monsterById: (id: string) => this.dataService.getMonsterById(id),
       });
 
       chainHp = simulation.hpAfter;
@@ -1427,6 +1430,7 @@ export class BattleService {
         this.advanceResourceRegenCheckpoint(character, battle.endAt);
         character.status = 'town';
         character.currentMapId = character.savedTownMapId ?? TOWN_MAP_ID;
+        dismissServant(character);
         character.travelIntent = null;
         character.pendingMapTransition = null;
         const pending = await battleRepo.find({ where: { characterId: character.id, resolved: false } });
@@ -1541,6 +1545,7 @@ export class BattleService {
         }
         character.currentMapId = pendingDestination.id;
         character.status = pendingDestination.type === 'town' ? 'town' : 'grinding';
+        if (pendingDestination.type === 'town') dismissServant(character);
         character.pendingMapTransition = null;
         character.discoveredMapIds = Array.from(new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), pendingDestination.id]));
         character.lastSeenAt = new Date();
@@ -1558,6 +1563,7 @@ export class BattleService {
         const fallbackTownId = savedTown?.type === 'town' ? savedTown.id : TOWN_MAP_ID;
         character.currentMapId = fallbackTownId;
         character.status = 'town';
+        dismissServant(character);
         character.discoveredMapIds = Array.from(new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), fallbackTownId]));
         character.lastSeenAt = new Date();
         await characterRepo.save(character);

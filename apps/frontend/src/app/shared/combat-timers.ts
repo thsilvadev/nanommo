@@ -1,4 +1,4 @@
-import { combatCooldownDurations, consumableCooldownKey, essenceCooldown, projectStatusTimeline, SOUL_STATUS, strongestFoeAura } from '@nanommo/shared';
+import { combatCooldownDurations, consumableCooldownKey, essenceCooldown, projectStatusTimeline, SERVANT_STATUS, SOUL_STATUS, strongestFoeAura } from '@nanommo/shared';
 import type { SharedBattleView } from '../core/party-projection';
 
 export interface CombatTimer {
@@ -10,7 +10,7 @@ export interface CombatTimer {
   stacks?: number;
   /** A foe's aura that reaches this unit (Madness): the name of who carries it. */
   caster?: string;
-  /** Necromastering: the monster this soul was of. */
+  /** Necromastering: the monster this soul was of. Servant: the monster it is. */
   monsterId?: string;
 }
 export interface CombatTimerDefinitions { items?: Record<string, any>; skills?: Record<string, any> }
@@ -35,7 +35,7 @@ function statusTimers(statuses: any[], remaining: (status: any) => number): Comb
     // Each soul is its own row: it says whose it was, and only one of them may go.
     if (id === SOUL_STATUS) { const key = `status:${id}:${rows.size}`; rows.set(key, {key,kind:'status',id,remainingSeconds:seconds,fraction:0,monsterId:String(status.monsterId ?? '')}); continue; }
     const old = rows.get(id);
-    rows.set(id, {key:`status:${id}`,kind:'status',id,remainingSeconds:Math.max(old?.remainingSeconds ?? 0, seconds),fraction:0,stacks:(old?.stacks ?? 0)+Math.max(1,Number(status.stacks ?? 1))});
+    rows.set(id, {key:`status:${id}`,kind:'status',id,remainingSeconds:Math.max(old?.remainingSeconds ?? 0, seconds),fraction:0,stacks:(old?.stacks ?? 0)+Math.max(1,Number(status.stacks ?? 1)),...(id === SERVANT_STATUS ? {monsterId:String(status.monsterId ?? '')} : {})});
   }
   return [...rows.values()];
 }

@@ -58,6 +58,19 @@ describe('party components in constrained viewports',()=>{
     invites.set([]);
     fixture.destroy();
   });
+  it('the feed names a servant after its owner, on the side of the party',()=>{
+    (TestBed.inject(LocaleService) as any).localized=(value:any,key:string,fallback:string)=>value?.[key]??fallback;
+    const id='servant:ally1:mon_slime:0';
+    battle.update(value=>({...value!,log:{...value!.log,events:[{tick:0,actorId:id,targetIds:['ally1'],action:'servant_join',payload:{type:'servant',monsterId:'mon_slime',name:'Slime'}},{tick:1,actorId:id,targetIds:['wolf'],action:'attack',payload:{type:'action',damage:7,hit:true}}]}}));
+    clock.set(start+50000);
+    const fixture=TestBed.createComponent(RenderingHost);fixture.detectChanges();
+    const rows=[...fixture.nativeElement.querySelectorAll('.shared-event')].map((e:any)=>e.textContent);
+    expect(rows.some(text=>text.includes('Slime of Character 2 joins the fight!'))).toBeTrue();
+    expect(rows.some(text=>/Slime of Character 2 hits Wolf #1 for 7/.test(text))).toBeTrue();
+    expect((fixture.debugElement.query(el=>el.name==='app-shared-battle-panel').componentInstance as SharedBattlePanelComponent).eventTone(battle()!.log.events[1])).toBe('outgoing');
+    expect(fixture.nativeElement.querySelectorAll('.party-member').length).toBe(5);
+    fixture.destroy();
+  });
   it('keeps non-leader removal and ordering controls unavailable',()=>{
     party.update(value=>({...value!,leaderCharacterId:'ally1'}));
     const fixture=TestBed.createComponent(RenderingHost);fixture.detectChanges();

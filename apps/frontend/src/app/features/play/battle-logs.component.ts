@@ -6,6 +6,7 @@ import { ApiService } from '../../core/api.service';
 import { BattleHistoryEntry, BattleLogDetail } from '../../core/game.models';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
+import { servantLabel, servantName } from '../../shared/servants';
 
 @Component({selector:'app-battle-logs',standalone:true,imports:[CommonModule],templateUrl:'./battle-logs.component.html',styleUrl:'./battle-logs.component.css'})
 export class BattleLogsComponent {
@@ -34,7 +35,9 @@ export class BattleLogsComponent {
     const player=String(log?.header?.characterSnapshot?.characterName??this.character.character()?.name??'Character');
     const names={character:player,monster:String(this.selected()?.monsterName??'Enemy'),raid:this.selected()?.raidMonsterName};
     // Party battles name every actor themselves (allies, numbered foes).
-    const actor=event.actorName??battleSideName(event.actor,names), target=event.targetName??battleSideName(event.target,names);
+    const nameOf=(name:string|undefined,servantOf:string|undefined,side:string,id:string|undefined)=>name!==undefined?(servantOf!==undefined?servantName(name,servantOf,this.locale):name)
+      :battleSideName(side,{...names,servant:servantLabel(log?.events,id,()=>player,this.catalog,this.locale)});
+    const actor=nameOf(event.actorName,event.actorServantOf,event.actor,event.actorId), target=nameOf(event.targetName,event.targetServantOf,event.target,event.targetIds?.[0]);
     return battleEventText(event,actor,target,
       (id,kind)=>String(kind==='item'?this.catalog.itemName(id):kind==='status'?this.catalog.statusEffect(id)?.name??id.replace(/_/g,' '):this.catalog.skills().find((s:any)=>s.id===id)?.name??id.replace(/_/g,' ')),this.locale.locale(),event.actor==='character');
   }

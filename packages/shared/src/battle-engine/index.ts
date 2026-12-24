@@ -2016,6 +2016,7 @@ export * from './actors';
 export * from './targeting';
 export * from './foe-aura';
 export * from './souls';
+export * from './servant';
 export * from './group-simulator';
 export * from './tournament-bombs';
 export * from './encounter-composition';

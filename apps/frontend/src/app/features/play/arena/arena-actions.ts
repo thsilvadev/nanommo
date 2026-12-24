@@ -25,7 +25,7 @@ export interface ArenaActorFrame extends ArenaActorPose {
   cast: ArenaCastBar | null;
   /** Invisible since this instant: a see-through body for its own side, nothing at all (`hidden`) for the player fighting against it. */
   veil?: { sinceMs: number; hidden: boolean };
-  /** 0..1 while leaving the scene after a battle (set by arena-phase), absent otherwise. */
+  /** 0..1 while leaving the scene after a battle (set by arena-phase); a servant rising from the ground or sinking into it. Absent otherwise. */
   exit?: number;
   /** Teleporting since this instant: kneeling inside a column of blue light (set by arena-phase). */
   teleport?: { startedAtMs: number };
@@ -82,11 +82,11 @@ export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFra
   const index = indexOf(battle);
   const poses = arenaPositions(battle, nowMs);
   const viewerTeam = battle.actors.find((a) => a.id === battle.selfId)?.team;
-  const actors = battle.actors.map((def, i) => veiled(frameOf(def, poses[i], nowMs, index), viewerTeam !== undefined && viewerTeam !== def.team));
+  const actors = battle.actors.flatMap((def, i) => (def.servantOf && servantGone(def, poses[i], nowMs) ? [] : [veiled(frameOf(def, poses[i], nowMs, index), viewerTeam !== undefined && viewerTeam !== def.team)]));
   // What happens to someone the viewer cannot see stays unseen: only the puff it vanished in is drawn.
   const gone = new Map(actors.flatMap((a) => (a.veil?.hidden ? [[a.id, a.veil.sinceMs] as const] : [])));
   const unseen = (id: string | null, sinceMs: number) => id !== null && sinceMs > (gone.get(id) ?? Infinity);
-  const teamA = actors.filter((a) => battle.actors.find((d) => d.id === a.id)!.team === 'a');
+  const teamA = actors.filter((a) => { const def = battle.actors.find((d) => d.id === a.id)!; return def.team === 'a' && !def.servantOf; });
   return {
     actors,
     feedback: feedbackAt(index.feedback, nowMs).filter((f) => !unseen(f.targetId, f.atMs)),
@@ -95,6 +95,17 @@ export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFra
     ended: nowMs >= battle.endAtMs || (battle.flee !== null && nowMs >= battle.flee.atMs),
   };
 }
+
+/** A servant raised during the battle comes up out of the ground in this long; a fallen one lies there, then goes back into it. */
+export const SERVANT_RISE_MS = 700;
+const SERVANT_LIES_MS = CLIP_SECONDS.Dead * 1000 + 600, SERVANT_SINK_MS = 900;
+/** How much of a servant is still in the ground, 0..1 (1: nothing of it is there). */
+function servantSunk(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number): number {
+  const rising = def.joinsAtMs === undefined ? 0 : 1 - (nowMs - def.joinsAtMs) / SERVANT_RISE_MS;
+  const sinking = pose.deadAtMs === null ? 0 : (nowMs - pose.deadAtMs - SERVANT_LIES_MS) / SERVANT_SINK_MS;
+  return Math.max(0, Math.min(1, Math.max(rising, sinking)));
+}
+const servantGone = (def: ArenaActorDef, pose: ArenaActorPose, nowMs: number) => servantSunk(def, pose, nowMs) >= 1;
 
 /** Marks a body whose status veils it (vfx-recipes `body: 'veil'`); for a foe's eyes it also loses its auras and cast bar. */
 function veiled(frame: ArenaActorFrame, foeSide: boolean): ArenaActorFrame {
@@ -149,6 +160,11 @@ function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => nu
 }
 
 function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index: ActionIndex): ArenaActorFrame {
+  const sunk = def.servantOf ? servantSunk(def, pose, nowMs) : 0;
+  return sunk > 0 ? { ...actingFrame(def, pose, nowMs, index), exit: sunk } : actingFrame(def, pose, nowMs, index);
+}
+
+function actingFrame(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index: ActionIndex): ArenaActorFrame {
   const { actions, swings } = index.actions.get(def.id)!;
   const casting = actions.find((a) => a.casts && a.startsAtMs <= nowMs && nowMs < a.strikesAtMs) ?? null;
   const cast: ArenaCastBar | null = casting && pose.deadAtMs === null ? { startedAtMs: casting.startsAtMs, endsAtMs: casting.strikesAtMs, skillId: casting.skillId, ...(casting.channel ? { empties: true } : {}) } : null;

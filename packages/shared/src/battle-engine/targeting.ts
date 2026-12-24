@@ -3,6 +3,7 @@ import type { CombatantSnapshot, GambitGaugeType } from './index';
 import { activeGambitLines } from './active-gambits';
 import { GambitEvaluator } from './index';
 import { CAPTURE_SOUL, conditionScopeOf, isKoCondition, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, lineScopeOf, GAMBIT_ITEM_TARGETS, type GambitItemTarget } from './item-target';
+import { SUMMON_SERVANT, soulToRaise } from './servant';
 import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
@@ -69,7 +70,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     if((skillType===CAPTURE_SOUL)!==(gauge==='soul')||(gauge==='soul'&&!conditions.some((c:any)=>isKoCondition(c,'foe'))))continue;
     // The fallen cast nothing: these must not hide the Fairy line below them.
     if(self.hp<=0&&(skillType==='revive_skill'||skillType==='dispel'))continue;
-    let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team:s.team!==self.team).filter(s=>gauge==='soul'?s===fallen:(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
+    let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team&&!s.servantOf:s.team!==self.team).filter(s=>gauge==='soul'?s===fallen:(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
     // Dispel: only someone with something to take off. With none the line is skipped.
     if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
     // A foe-only item never lands on its own side, a line saved without a target included.
@@ -79,6 +80,8 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     if(action.id==='use_skill'&&skill?.oncePerBattle&&self.spentSkills?.includes(String(params.skillId)))continue;
     if(action.id==='use_item'&&revive&&self.hp<=0&&item?.effect?.type!=='revive_full_cleanse')continue;
     if(!GambitEvaluator.isActionLegal(action,snapshot(self),self.inventory,definitions.items??{}))continue;
+    // Necromancer: with no soul it may use, or a servant standing, the line is skipped.
+    if(skillType===SUMMON_SERVANT&&!soulToRaise(self,definitions))continue;
     // Blink: already as far as it gets, the line is skipped.
     if(action.id==='use_skill'&&skill?.effect?.type==='blink_away'&&!blinkAwayCell(self,states,definitions))continue;
     const grouped={self:[] as any[],ally:[] as any[],foe:[] as any[]};
@@ -95,15 +98,15 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
       if(stacks>1){const wanted=String(condition.params?.status??condition.status??'').toLowerCase();return (subject.statusEffects??[]).reduce((n:number,s:any)=>n+(String(s.type??s.id??'').toLowerCase()===wanted?Number(s.stacks??1):0),0)>=stacks;}
       if(id==='foe_in_range')return Math.max(0,gridDistance(self.position,subject.position)-1)===Number(condition.params?.value??condition.value);
       if(id==='ally_targeted_by_foe')return states.some(s=>s.team!==self.team&&s.hp>0&&seen(s)&&s.targetId===subject.id);
-      if(id==='ally_targeted_by_ally')return states.some(s=>s.team===self.team&&s.id!==subject.id&&s.hp>0&&s.targetId===subject.id);
+      if(id==='ally_targeted_by_ally')return states.some(s=>s.team===self.team&&!s.servantOf&&s.id!==subject.id&&s.hp>0&&s.targetId===subject.id);
       if(id==='foe_targeting_self')return subject.targetId===self.id;
       if(id==='foe_targeting_leader')return subject.targetId===(self.partyLeaderId??self.id);
       if(id==='foe_party_leader_target'){const leader=states.find(s=>s.id===(self.partyLeaderId??self.id));return subject.id===leader?.targetId;}
-      if(id==='foe_not_targeted_by_ally')return !states.some(s=>s.team===self.team&&s.id!==self.id&&s.targetId===subject.id);
+      if(id==='foe_not_targeted_by_ally')return !states.some(s=>s.team===self.team&&!s.servantOf&&s.id!==self.id&&s.targetId===subject.id);
       return GambitEvaluator.evaluateCondition(condition,id.startsWith('ally_')?snapshot(subject):snapshot(self),{...snapshot(subject),elementalRulesVersion},self.inventory);
     };
     // A party skill does nothing for the fallen: one counts only for a line that asks for KO.
-    const allyPool=states.filter(s=>s.team===self.team&&(skill?.target!=='party'||s.hp>0||conditions.some((c:any)=>isKoCondition(c,'ally'))));
+    const allyPool=states.filter(s=>s.team===self.team&&!s.servantOf&&(skill?.target!=='party'||s.hp>0||conditions.some((c:any)=>isKoCondition(c,'ally'))));
     const foePool=states.filter(s=>s.team!==self.team&&s.hp>0&&seen(s));
     const groupMatches=(group:any[],subject:BattleActorState)=>group.every(condition=>matches(condition,subject));
     candidates=candidates.filter(candidate=>

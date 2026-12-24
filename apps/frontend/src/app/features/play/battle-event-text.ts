@@ -83,14 +83,15 @@ export function battleEventText(event: any, actor: string, target: string, name:
       }
       return `${actor} moves ( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}${arrow}.`;
     }
+    case 'servant_join': return pt ? `${actor} entrou na luta!` : `${actor} joins the fight!`;
     case 'ko': return `${actor} is knocked out!`;
     case 'revive': return `${target} returns to battle!`;
     default: return `${actor}: ${String(e.action ?? 'battle event').replace(/_/g, ' ')}.`;
   }
 }
-/** Name of one side of a solo battle event; 'raid' is the helper that joined the main monster. */
-export function battleSideName(side: string | undefined, names: { character: string; monster: string; raid?: string | null }): string {
-  return side === 'character' ? names.character : side === 'raid' ? names.raid ?? names.monster : names.monster;
+/** Name of one side of a solo battle event; 'raid' is the helper that joined the main monster, 'servant' the character's own. */
+export function battleSideName(side: string | undefined, names: { character: string; monster: string; raid?: string | null; servant?: string | null }): string {
+  return side === 'character' ? names.character : side === 'servant' && names.servant ? names.servant : side === 'raid' ? names.raid ?? names.monster : names.monster;
 }
 export function battleEventTone(event: any): string {
   const e = { ...event, ...(event.payload ?? {}) };

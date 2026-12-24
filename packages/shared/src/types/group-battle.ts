@@ -107,7 +107,7 @@ export interface CombatSkillDefinition {
   masteryRank?: number; effect?: CombatEffectDefinition; effects?: CombatEffectDefinition[]; reaction?: MonsterReaction;
 }
 export interface CombatItemDefinition { id?: string; type: string; alchemyCategory?: string; cooldownInSeconds?: number; cooldownSeconds?: number; maxStack?:number; effect?: CombatEffectDefinition }
-export interface BattleDefinitionsV2 { items?: Record<string, CombatItemDefinition>; skills?: Record<string, CombatSkillDefinition>; statuses?: Record<string, Partial<StatusEffectDefinition>> }
+export interface BattleDefinitionsV2 { items?: Record<string, CombatItemDefinition>; skills?: Record<string, CombatSkillDefinition>; statuses?: Record<string, Partial<StatusEffectDefinition>>; /** What each monster is like as a servant, by its catalogue id (`servantTemplates`). */ servants?: Record<string, ServantTemplate> }
 export interface StealEntry { itemId: string; weight: number }
 export interface BattleActor {
   /** What Steal can take from this monster, frozen with the encounter. */
@@ -118,10 +118,12 @@ export interface BattleActor {
   attackIntervalTicks?: number; damageTakenMultiplier?: Record<string, number>;
   /** A monster above the ordinary ones, from the catalogue: nobody can keep its soul. */
   rank?: 'miniboss' | 'boss';
-  /** Who raised it from a soul: it leaves none. */
+  /** Who raised it from a soul: it leaves none. No input lists its servants: the engine brings each one in from its owner's `servant` status. */
   servantOf?: ActorId;
   weaponCategoryDamageTakenMultiplier?: Record<string, number>;
 }
+/** A servant before it has an owner and a place. */
+export type ServantTemplate = Pick<BattleActor, 'name' | 'definitionId' | 'snapshot' | 'gambits' | 'attackIntervalTicks' | 'damageTakenMultiplier' | 'weaponCategoryDamageTakenMultiplier'>;
 export interface BattleInputV2 { /** 1: sudden death at 300 s with lightning; 2: sudden death at 240 s with bombs from the stands. */ tournamentRulesVersion?: 1 | 2; balanceRulesVersion?: 1; elementalRulesVersion?: 0 | 1; /** 1: the movement gauge does not bank past one step while an actor stands still (absent: legacy inputs, replayed as generated). */ movementRulesVersion?: 0 | 1; /** 1: a character's legal use_item resolves on its next free tick instead of waiting for the Cast gauge (absent: legacy inputs, replayed as generated). */ itemRulesVersion?: 0 | 1; /** 1: Blink Strike lands behind/sides/front/diagonals or misses; stun, silence and push interrupt a pending cast (absent: legacy inputs, replayed as generated). */ skillRulesVersion?: 0 | 1; version: 2; seed: string; tickDurationMs: 500; actors: BattleActor[]; definitions: BattleDefinitionsV2; maxTicks?: number; regenTickOffset?: number; /** Grind: when this many ticks have passed, the living monsters flee, for sure (absent: never; tournaments and older fights). */ foesFleeAtTick?: number }
 /** Cells of the grid under an effect of `ownerId`, until `expiresAtTick` (its fall does not end it). `ground_start` / `ground_end` tell the arena. */
 export interface GroundArea { id: number; skillId: string; cells: GridPosition[]; expiresAtTick: number; ownerId: ActorId; team: TeamId }
@@ -146,6 +148,8 @@ export interface BattleActorState extends Omit<CombatantSnapshot, 'position'> {
   spentSkills?: string[];
   /** Escape being prepared (monsters with a `flee` line). */
   fleeing?: { resolvesAtTick: number } | null; fleeAttempted?: boolean; escaped?: boolean;
+  /** A servant, and whose. It is nobody's friend: only its foes can choose it, and it keeps no team standing. */
+  servantOf?: ActorId;
 }
 export type ActorEventPayload =
   /** `target_lost` (targetIds: who vanished) uses it too. */
@@ -161,6 +165,8 @@ export type ActorEventPayload =
   /** flee_start (resolvesAtTick), flee_cancel (cause), flee_fail / flee_success (chancePercent). */
   | { type:'flee'; resolvesAtTick?:number; cause?:'stun'|'silence'|'displaced'; chancePercent?:number }
   | { type:'regen'; hpGain:number; spGain:number }
+  /** `servant_join`: a servant (the actor) comes in beside its owner (the target), at the start or as it is raised. Its fall is a `ko`. */
+  | { type:'servant'; monsterId:string; name:string; maxHp:number; maxSp:number; moveSpeed:number }
   | { type:'lifecycle'; reason:'damage'|'status'|'revive'|'stalemate' };
 export interface BattleActorProjection { hp:number; sp:number; position:GridPosition; statusEffects:NonNullable<CombatantSnapshot['statusEffects']>; targetId?:ActorId }
 export interface ActorEvent { actorStates?:Record<ActorId,BattleActorProjection>; tick: number; actorId: ActorId; targetIds: ActorId[]; action: string; payload: ActorEventPayload }

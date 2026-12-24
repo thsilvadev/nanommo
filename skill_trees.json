@@ -925,6 +925,15 @@
         "baseCastTicks": 6,
         "cooldownTicks": 60,
         "target": "self",
+        "effect": {
+          "type": "summon_servant",
+          "applyStatus": "servant",
+          "statusDurationTicksByRank": [
+            600,
+            1200,
+            1800
+          ]
+        },
         "element": "shadow"
       }
     ],
