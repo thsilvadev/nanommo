@@ -24,7 +24,8 @@ export async function splitEssence(manager: EntityManager, data: DataService, in
   const price = Number(priceByTier[String(data.getItemById(gear.itemId)?.tier)]);
   if (!held.length || !(price > 0)) refuse('ESSENCE_SPLIT_EMPTY');
   if (Object.values(character.pendingEquipmentChanges ?? {}).some(change => change?.inventoryItemId === gear.id)) refuse('ESSENCE_GEAR_RESERVED');
-  await actionsOnHold(manager, character.id, gear);
+  const sockets = await actionsOnHold(manager, character.id, gear);
+  if (sockets.some(socket => socket.equipmentInventoryItemId === gear.id)) refuse('ESSENCE_GEAR_RESERVED');
   const lost = seen.essenceId ?? (held.length === 1 ? held[0] : '');
   if (seen.keep === 'equipment' && !held.includes(lost)) refuse('ESSENCE_SPLIT_CHOICE');
   if (Number(character.gold) < price) refuse('ESSENCE_SPLIT_GOLD');

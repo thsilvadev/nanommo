@@ -18,7 +18,7 @@ import { MIRRORED_CLIPS, type BodyAsset } from '../../../shared/character-viewer
 import type { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { hexToRgb, tintSkinPixels } from '../../../shared/character-viewer/skin-compositor';
 import { dressCostume, npcOutfitAsset, type NpcAnimator, type NpcFigure, type NpcFigureBody } from './npc-visuals';
-import { visibleBodyGeometry } from '../../../shared/character-viewer/gear-regions';
+import { boneRegion, visibleBodyGeometry } from '../../../shared/character-viewer/gear-regions';
 import { gearMaterial, gearMesh, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
 import { BowShotState, poseBowShot, type HeldBow } from '../../../shared/character-viewer/bow-shot';
 import { GreatswordState, greatswordHoldWeight, itemLength, poseGreatsword, type HeldGreatsword } from '../../../shared/character-viewer/greatsword-pose';
@@ -274,6 +274,45 @@ export class TownCharacterFactory {
     });
   }
 
+  /** `painted` with the hands of the sleeves' mesh in `color`, their shading taken from the untouched `source`. */
+  paintHands(painted: THREE.Texture, source: THREE.Texture, color: string, geometry: THREE.BufferGeometry, bones: readonly THREE.Bone[]): THREE.Texture {
+    return this.recoloured(`${painted.uuid}|hands|${color}`, painted, (d, size) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(source.image as CanvasImageSource, 0, 0, size, size);
+      const plain = ctx.getImageData(0, 0, size, size).data;
+      // The triangles all of whose corners follow a hand or finger bone, drawn where they sit in the texture.
+      ctx.clearRect(0, 0, size, size);
+      const joints = geometry.getAttribute('skinIndex'), weights = geometry.getAttribute('skinWeight'), uv = geometry.getAttribute('uv'), index = geometry.getIndex()!;
+      const ofHand = (v: number) => {
+        let best = 0;
+        for (let k = 1; k < 4; k++) if (weights.getComponent(v, k) > weights.getComponent(v, best)) best = k;
+        return boneRegion(bones[joints.getComponent(v, best)].name) === 'hands';
+      };
+      ctx.lineWidth = 2;
+      for (let i = 0; i < index.count; i += 3) {
+        const corners = [0, 1, 2].map((k) => index.getX(i + k));
+        if (!corners.every(ofHand)) continue;
+        ctx.beginPath();
+        for (const v of corners) ctx.lineTo(frac(uv.getX(v)) * size, frac(uv.getY(v)) * size);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      const mask = ctx.getImageData(0, 0, size, size).data;
+      const lum = (i: number) => (0.2126 * plain[i] + 0.7152 * plain[i + 1] + 0.0722 * plain[i + 2]) / 255;
+      let sum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (mask[i + 3] > 127) { sum += lum(i); n++; }
+      const mean = n ? sum / n : 0.5;
+      const [h, sat, base] = rgbToHsl(...hexToRgb(color));
+      const out: [number, number, number] = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) {
+        if (mask[i + 3] <= 127) continue;
+        hslToRgb(h, sat, Math.max(0.02, Math.min(0.98, base + (lum(i) - mean) * 0.6)), out);
+        d[i] = out[0]; d[i + 1] = out[1]; d[i + 2] = out[2];
+      }
+    });
+  }
+
   /**
    * The outfit texture with its green cloth re-hued to `color` (lightness and
    * saturation kept), leather, metal and skin untouched. Once per (texture, colour).
@@ -316,12 +355,13 @@ export class TownCharacterFactory {
    * `recolor`, then shirt/pants painted. Null when the material keeps its own map.
    * `painted` tells the caller to drop the material tint (the paint carries the colour).
    */
-  outfitMap(figure: NpcFigureBody, meshName: string, geometry: THREE.BufferGeometry, materialName: string, map: THREE.Texture | null): { map: THREE.Texture | null; painted: boolean } {
+  outfitMap(figure: NpcFigureBody, meshName: string, geometry: THREE.BufferGeometry, materialName: string, map: THREE.Texture | null, bones: readonly THREE.Bone[]): { map: THREE.Texture | null; painted: boolean } {
     if (!map || materialName === 'Skin') return { map, painted: false };
     let out = figure.recolor ? this.rehueGreen(map, figure.recolor) : map;
     const part = /_(Body|Arms)/.test(meshName) ? 'shirt' : /_Legs/.test(meshName) ? 'pants' : null;
     const paint = part ? figure.paint?.[part] : undefined;
     if (paint) out = this.paintPart(out, paint, geometry, `${figure.outfit}:${meshName}`);
+    if (paint && figure.paint?.hands && /_Arms/.test(meshName)) out = this.paintHands(out, map, figure.paint.hands, geometry, bones);
     return { map: out, painted: !!paint };
   }
 
@@ -339,7 +379,7 @@ export class TownCharacterFactory {
     const outfit = await this.cache.glb(npcOutfitAsset(figure.outfit));
     for (const mesh of TownCharacterFactory.wornMeshes(figure, outfit)) {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const material of materials as THREE.MeshStandardMaterial[]) this.outfitMap(figure, mesh.name, mesh.geometry, material.name, material.map);
+      for (const material of materials as THREE.MeshStandardMaterial[]) this.outfitMap(figure, mesh.name, mesh.geometry, material.name, material.map, mesh.skeleton.bones);
     }
   }
 
@@ -382,6 +422,23 @@ export class TownCharacterFactory {
     this.heads.clear();
     // Recoloured textures are page-wide (RECOLOURED): not disposed with the scene.
   }
+}
+
+/** `clip` for a bent back: the spine leans forward by `degrees` in all, the neck and head turn back up to look ahead. */
+function stooped(clip: THREE.AnimationClip, root: THREE.Object3D, degrees: number): THREE.AnimationClip {
+  const bent = clip.clone(), { skeleton } = root.getObjectByName('Body') as THREE.SkinnedMesh;
+  for (const [name, share] of [['spine_01', 0.3], ['spine_02', 0.35], ['spine_03', 0.35], ['neck_01', -0.3], ['Head', -0.9]] as const) {
+    const track = bent.tracks.find((t) => t.name === `${name}.quaternion`);
+    const parent = skeleton.bones.findIndex((b) => b.name === skeleton.bones.find((o) => o.name === name)?.parent?.name);
+    if (!track || parent < 0) continue;
+    // The lean is around the model's side axis, written in the parent bone's own axes.
+    const rest = new THREE.Quaternion();
+    skeleton.boneInverses[parent].decompose(new THREE.Vector3(), rest, new THREE.Vector3());
+    const lean = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0).applyQuaternion(rest), THREE.MathUtils.degToRad(degrees * share));
+    const key = new THREE.Quaternion();
+    for (let i = 0; i < track.values.length; i += 4) key.fromArray(track.values, i).premultiply(lean).toArray(track.values, i);
+  }
+  return bent;
 }
 
 export class TownCharacter {
@@ -888,7 +945,7 @@ export class TownCharacter {
     for (const name of CLIPS) {
       const clip = template.clips.find(c => c.name === name);
       if (!clip) continue;
-      const action = this.mixer.clipAction(clip);
+      const action = this.mixer.clipAction(figure?.stoop ? stooped(clip, root, figure.stoop) : clip);
       if (name === 'Dead' || name === 'SitDown') { action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; }
       action.setEffectiveWeight(0);
       this.actions.set(name, action);
@@ -970,7 +1027,7 @@ export class TownCharacter {
       const recolor = (m: THREE.Material) => {
         const material = (m as THREE.MeshStandardMaterial).clone();
         material.color.set(material.name === 'Skin' ? skinColor : tint);
-        const dressed = this.factory.outfitMap(figure, mesh.name, mesh.geometry, material.name, material.map);
+        const dressed = this.factory.outfitMap(figure, mesh.name, mesh.geometry, material.name, material.map, mesh.skeleton.bones);
         material.map = dressed.map;
         if (dressed.painted) material.color.set('#ffffff');
         this.owned.push(material);

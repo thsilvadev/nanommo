@@ -100,7 +100,7 @@ function game() {
   /** The request of a browser that sees the bag as it is now, or as `then` says. */
   const seen = (id, then = {}) => ({ inventoryItemId: id, itemId: row(id)?.itemId, instanceData: copy(row(id)?.instanceData), ...then });
   const split = (id, then) => town.splitEssence('c1', seen(id, then));
-  return { tables, intents, rebuilt, town, give, row, bag, fill, seen, split, hero: tables.Character[0], heroNow: () => tables.Character[0] };
+  return { tables, repos, intents, rebuilt, town, give, row, bag, fill, seen, split, hero: tables.Character[0], heroNow: () => tables.Character[0] };
 }
 /** The call is refused, and nothing in the bag, the gold or the queue moved. */
 async function refused(g, call, status, code) {
@@ -246,6 +246,30 @@ test('a piece that cannot be traded can be split: it keeps its mark, and the ess
   assert.deepEqual(g.row(kept).instanceData, mark);
   await g.split(spent, { keep: 'essence' });
   assert.equal(g.tables.InventoryItem.find((row) => row.itemId === WOLF).instanceData, null);
+});
+
+test('a piece with an essence queued to go in waits for it', async () => {
+  const g = game(), sword = g.give('equip_greatsword_t2', { instanceData: { essences: [BEE] } }), other = g.give('equip_greatsword_t2', { instanceData: { essences: [BEE] } });
+  const wolf = g.give(WOLF);
+  g.intents.push({ id: 'i', characterId: 'c1', kind: 'essence_socket', status: 'pending', payload: { itemId: WOLF, inventoryItemId: wolf, equipmentInventoryItemId: sword, equipmentItemId: 'equip_greatsword_t2', equipmentInstanceData: { essences: [BEE] }, earlier: [] } });
+  for (const keep of ['equipment', 'essence']) await refused(g, () => g.split(sword, { keep }), 400, 'ESSENCE_GEAR_RESERVED');
+  await g.split(other, { keep: 'equipment' });
+  assert.equal(g.row(other).instanceData, null, 'only the piece named in the queue waits');
+});
+
+test('the gold cannot be written: the piece and the essences go back to how they were', async () => {
+  for (const keep of ['equipment', 'essence']) {
+    const g = game(), sword = g.give('equip_greatsword_t2', { instanceData: { ...rolls, essences: [BEE, WOLF] } }), before = copy(g.tables);
+    const save = g.repos.Character.save;
+    let bagAtFailure;
+    g.repos.Character.save = async () => { bagAtFailure = copy(g.tables.InventoryItem); g.repos.Character.save = save; throw new Error('connection lost'); };
+    await assert.rejects(g.split(sword, { keep, essenceId: BEE }), /connection lost/);
+    assert.notDeepEqual(bagAtFailure, before.InventoryItem, 'the bag had been changed by then');
+    assert.deepEqual(g.tables, before);
+    assert.equal(g.rebuilt.length, 0);
+    await g.split(sword, { keep, essenceId: BEE });
+    assert.equal(g.heroNow().gold, 460_000, 'the next try works and charges once');
+  }
 });
 
 test('a stale screen: the row holds something else by now', async () => {

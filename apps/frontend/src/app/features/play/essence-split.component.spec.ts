@@ -49,7 +49,7 @@ describe('Dona Zefa, separating essences', () => {
     fixture = TestBed.createComponent(EssenceSplitComponent);
     fixture.componentRef.setInput('npc', zefa);
     document.body.appendChild(fixture.nativeElement);
-    fixture.detectChanges();
+    fixture.autoDetectChanges(); // rendered by the app, as in the game: focus moves after its render
   }
   async function open() { fixture.nativeElement.querySelector('button').click(); await settle(); }
   afterEach(() => { fixture.destroy(); fixture.nativeElement.remove(); });
@@ -62,7 +62,7 @@ describe('Dona Zefa, separating essences', () => {
 
   it('shows only the pieces with an essence, the two choices, each loss and the price', async () => {
     create([sword, plain, greatsword]); await open();
-    expect(text('.piece > span:not(.item-tooltip)')).toEqual(['Long Sword +9', 'Big Sword']);
+    expect(text('.piece > span:first-of-type')).toEqual(['Long Sword +9', 'Big Sword']);
     expect(text('.gold')).toEqual(['You have 500,000 gold.']);
     expect(overlay.querySelector('.final')).toBeNull();
     await click('.piece');
@@ -115,6 +115,40 @@ describe('Dona Zefa, separating essences', () => {
     create([sword]); await open(); await click('.piece'); await click('.card-title', 1);
     items.set([{ ...sword, instanceData: { essences: ['bee'] } }]); await settle();
     expect(overlay.querySelector('.final')).toBeNull();
+  });
+
+  it('shows which essences are in each piece, to tell two of the same apart', async () => {
+    create([{ ...greatsword, id: 'a' }, { ...greatsword, id: 'b', instanceData: { essences: ['wolf'] } }]); await open();
+    const held = Array.from(overlay.querySelectorAll('.piece')).map(piece => Array.from(piece.querySelectorAll<HTMLImageElement>('.held img')).map(img => img.alt));
+    expect(held).toEqual([['Mutant Bee Essence', 'Dire Wolf Essence'], ['Dire Wolf Essence']]);
+  });
+
+  it('keeps the keyboard in the window after the answer, and gives it back on closing', async () => {
+    create([sword, greatsword]); await open(); await click('.piece'); await click('.card-title', 1);
+    final().focus(); final().click(); items.set([greatsword]); await settle();
+    expect(document.activeElement).withContext('her line').toBe(overlay.querySelector('.spoken'));
+    await click('.close');
+    expect(document.activeElement).withContext('the button that opened it').toBe(fixture.nativeElement.querySelector('button'));
+
+    await open(); await click('.piece'); await click('.card-title', 1);
+    final().focus(); final().click(); items.set([]); await settle();
+    await click('.close');
+    expect(document.activeElement).withContext('nothing left to separate: her line in the panel').toBe(fixture.nativeElement.querySelector('.spoken'));
+  });
+
+  it('a refusal leaves the keyboard on the button to try again', async () => {
+    create([greatsword]); await open(); await click('.piece'); await click('.card-title', 1);
+    post.and.returnValue(throwError(() => ({ status: 400, error: { message: 'You do not have enough gold.' } })) as Observable<any>);
+    final().focus(); final().click(); await settle();
+    expect(document.activeElement).toBe(final());
+  });
+
+  it('Escape with the window closed leaves the keyboard where it is', async () => {
+    create([sword]);
+    const field = document.body.appendChild(document.createElement('input')); field.focus();
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle();
+    expect(document.activeElement).toBe(field);
+    field.remove();
   });
 
   it('closes with Escape, also after the piece it had focus on is gone', async () => {

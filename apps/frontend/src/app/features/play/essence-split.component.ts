@@ -1,6 +1,6 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { essenceIds, refinementLevel, type TownNpc } from '@nanommo/shared';
 import type { InventoryItem } from '../../core/game.models';
 import { CatalogService } from '../../core/catalog.service';
@@ -26,6 +26,13 @@ export class EssenceSplitComponent {
   private readonly vendor = inject(VendorStore);
   private readonly inventory = inject(InventoryStore);
   private readonly character = inject(CharacterStore);
+
+  private readonly injector = inject(Injector);
+  private readonly opener = viewChild<ElementRef<HTMLElement>>('opener');
+  private readonly nothing = viewChild<ElementRef<HTMLElement>>('nothing');
+  private readonly answer = viewChild<ElementRef<HTMLElement>>('answer');
+  private readonly final = viewChild<ElementRef<HTMLElement>>('final');
+  private readonly closing = viewChild<ElementRef<HTMLElement>>('closing');
 
   readonly open = signal<true | null>(null);
   readonly busy = signal(false);
@@ -56,6 +63,7 @@ export class EssenceSplitComponent {
   }
   gp(amount: number): string { return this.locale.formatNumber(amount); }
   name(row: InventoryItem): string { return this.catalog.itemName(row.itemId, row.instanceData); }
+  held(row: InventoryItem): string[] { return essenceIds(row.instanceData); }
   essence(id: string): string { return this.catalog.itemName(id); }
 
   gearStays(row: InventoryItem): string {
@@ -86,7 +94,16 @@ export class EssenceSplitComponent {
   show(): void { this.pick(null); this.done.set(''); this.open.set(true); }
   /** On the document: once the work is done the focused button is gone, and the key would not reach the window. */
   @HostListener('document:keydown.escape')
-  close(): void { if (!this.busy()) this.open.set(null); }
+  close(): void {
+    if (!this.open() || this.busy()) return;
+    this.open.set(null);
+    // The button that opened the window is gone when no piece is left.
+    this.focus(() => this.opener() ?? this.nothing());
+  }
+  /** The pressed button may be off or gone by now, and the keyboard would fall back to the page behind the window. */
+  private focus(target: () => ElementRef<HTMLElement> | undefined): void {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
+  }
   pick(row: InventoryItem | null): void {
     if (this.busy()) return;
     this.picked.set(row); this.keep.set(null); this.essenceId.set(''); this.error.set('');
@@ -103,8 +120,9 @@ export class EssenceSplitComponent {
     this.busy.set(true); this.error.set('');
     const refusal = await this.vendor.splitEssence(row, keep, keep === 'equipment' ? this.lost() : undefined);
     this.busy.set(false);
-    if (refusal) { this.error.set(refusal); return; }
+    if (refusal) { this.error.set(refusal); this.focus(() => this.final() ?? this.closing()); return; }
     this.pick(null);
     this.done.set(this.say(keep === 'equipment' ? 'There, clean as new. The essence stays with me.' : 'There. The gear did not make it, but what was stuck in it is yours again.'));
+    this.focus(() => this.answer());
   }
 }

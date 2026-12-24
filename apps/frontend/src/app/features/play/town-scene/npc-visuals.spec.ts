@@ -137,6 +137,29 @@ describe('NPC visuals (real WebGL)', () => {
     }
   }, 60_000);
 
+  it('Dona Zefa is bent, and her hands have the skin of her face', async () => {
+    const figure = NPC_VISUALS['dona_zefa'].figure as Extract<NpcVisualDef['figure'], { kind: 'body' }>;
+    const catalog = await loadAppearanceCatalog('/data/appearance_catalog.json');
+    const loader = new GLTFLoader();
+    const factory = new TownCharacterFactory(CharacterAssetCache.shared('/assets/character/', url => loader.loadAsync(url)), catalog);
+    const entry = factory.npcEntry('dona_zefa', '');
+    entry.sex = figure.sex; entry.heightCm = figure.heightCm; entry.appearance = { ...entry.appearance!, ...figure.appearance };
+    expect(figure.paint?.hands).toBe(factory.option('female', entry.appearance, 'skin').color!);
+    // How far the head stands in front of the hips, in the same pose.
+    const reach = async (visual: typeof figure) => {
+      const npc = new TownCharacter(factory, entry, { npc: true, visual });
+      await npc.ready;
+      npc.update({ x: 0, z: 0, facing: 0, state: 'idle' }, 0, 'full', 0);
+      npc.object3d.updateMatrixWorld(true);
+      const z = (name: string) => npc.object3d.getObjectByName(name)!.getWorldPosition(new THREE.Vector3()).z;
+      const ahead = z('Head') - z('pelvis');
+      npc.dispose();
+      return ahead;
+    };
+    expect(await reach(figure)).toBeGreaterThan(await reach({ ...figure, stoop: 0 }) + 0.1);
+    factory.dispose();
+  });
+
   it('the shaman\'s pipe smokes with the clock, deterministically', async () => {
     if (!isWebglAvailable()) pending('WebGL is not available in this browser');
     const loader = new GLTFLoader();
