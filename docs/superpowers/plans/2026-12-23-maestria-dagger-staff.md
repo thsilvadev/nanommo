@@ -67,7 +67,7 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 - Produces: 1 or 2 `conditions` per line, joined by AND; condition ids `foe_casting`, `self_cannot_attack`, `self_surrounded` (`params.value`, foes in adjacent cells, minimum 2).
 - Consumes: the `cannot_attack` check from the monsters plan, now shared.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - 0 or 3 conditions are refused, 1 and 2 accepted; solo, party and tournament pages
   - `foe_has_status freeze` AND `foe_hp < 30%`: with one frozen healthy foe and one weak unfrozen foe, nobody is chosen; a foe with both is
   - self + foe, and ally + foe, combine
@@ -75,11 +75,11 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
   - the KO rule still allows only Fairy in a Bottle and refuses a second condition
   - `foe_casting` follows `pendingCast` and a channel; `self_cannot_attack` is false when only out of range; `self_surrounded` counts living foes
   - a line with one condition gives the same events as before for 50 seeds
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.** `foe_has_status` accepts optional `stacks` (default 1) so "3 Freeze" can be asked. Error text: "A line takes at most 2 conditions." / "Cada linha aceita até 2 condições."
-- [ ] **Step 4: Editor.** Button "+ And" / "+ E" under the first condition, with a remove button; both fit at 360 px wide. The Gambit card shows both joined by "and" / "e".
-- [ ] **Step 5:** Sync, BUILD; run it, every `gambit-*.test.js`, the editor specs → PASS
-- [ ] **Step 6: Commit** `feat(gambit): two conditions per line`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.** `foe_has_status` accepts optional `stacks` (default 1) so "3 Freeze" can be asked. Error text: "A line takes at most 2 conditions." / "Cada linha aceita até 2 condições."
+- [x] **Step 4: Editor.** Button "+ And" / "+ E" under the first condition, with a remove button; both fit at 360 px wide. The Gambit card shows both joined by "and" / "e".
+- [x] **Step 5:** Sync, BUILD; run it, every `gambit-*.test.js`, the editor specs → PASS
+- [x] **Step 6: Commit** `feat(gambit): two conditions per line`
 
 ### Task 3: Trees with branches
 
@@ -90,18 +90,18 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 **Interfaces:**
 - Produces: `treeLayout(skills): { nodes: Array<{ id: string; x: number; row: number }>; edges: Array<{ from: string; to: string; rank: number }> }` in shared, derived from the prerequisites and used by all eight trees: the root at `x = 0`, one row per depth, siblings and their subtrees mirrored around their parent; ids `shadow_step`, `venom_blade`, `steal`, `throatchaser`, `sand_in_the_eyes`, `ice_bolt`, `blink`, `fire_wall`, `frost_heart`, `blizzard`.
 
-- [ ] **Step 1: Write the failing test:** each tree sums 30 points; prerequisites and max ranks equal the two diagrams of the spec; thief (18), assassin (18), full ice (20) and full fire (16) allocate one point at a time without an error; with 20 points nobody can hold all ten of a tree's branches; `treeLayout` puts the root at 0, never overlaps two nodes, and its x values sum to 0 on every row whose branches have equal width; today's two-node trees are one centred column.
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement** the entries without their effects (Tasks 4–7 fill them) and the tree.
-- [ ] **Step 4: Icon-only tree (user's request).** The spec file asserts first:
+- [x] **Step 1: Write the failing test:** each tree sums 30 points; prerequisites and max ranks equal the two diagrams of the spec; thief (18), assassin (18), full ice (20) and full fire (16) allocate one point at a time without an error; with 20 points nobody can hold all ten of a tree's branches; `treeLayout` puts the root at 0, never overlaps two nodes, and its x values sum to 0 on every row whose branches have equal width; today's two-node trees are one centred column.
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement** the entries without their effects (Tasks 4–7 fill them) and the tree.
+- [x] **Step 4: Icon-only tree (user's request).** The spec file asserts first:
   - a node shows **only its icon**: no name, no rank, no box around a row. Name, rank, needed rank and description live in the existing tooltip (hover or keyboard focus), and `aria-label` keeps "name, Rank n / max"
   - the first skill is centred at the top; the rest hang below it, symmetric, joined by lines drawn in one SVG behind the icons; a line lights up when its requirement is met
   - state is read from the icon: locked is greyed, learned is in colour, maxed has a gold rim, a drafted point pulses
   - click adds a point as today; on touch the first tap opens the tooltip and the second adds the point
   - the header keeps level, XP and points to spend; Undo and Apply stay under the tree; the list of weapons does not change
   - icons are 48 px, 40 px below 600 px; the widest tree fits 360 px without sideways scrolling
-- [ ] **Step 5:** Sync, BUILD; run it, `mastery-allocation-service.test.js`, the component specs; look at all eight trees on desktop and phone → PASS
-- [ ] **Step 6: Commit** `feat(mastery): icon-only branching trees for Dagger and Staff`
+- [x] **Step 5:** Sync, BUILD; run it, `mastery-allocation-service.test.js`, the component specs; look at all eight trees on desktop and phone → PASS
+- [x] **Step 6: Commit** `feat(mastery): icon-only branching trees for Dagger and Staff`
 
 ### Task 4: Shadow Step and Reveal
 
