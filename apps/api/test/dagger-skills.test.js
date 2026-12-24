@@ -197,6 +197,24 @@ test('once per monster, for the whole party; the line is then skipped', () => {
   assert.equal(uses(fight([thief(), monster()]), 'steal').length, 0, 'nothing to take: the line is skipped');
 });
 
+test('saving the Gambit cannot re-roll a steal: attempt N on a target gives the same result and item whenever it is cast', () => {
+  // The same fight, with the steal held back by a threshold until some blows have landed.
+  const later = page([{ id: 'foe_hp', params: { comparator: 'lt', unit: 'value', value: 99950 } }, use('steal')], ['always', ATTACK]);
+  const outcome = (seed, gambits) => {
+    const result = fight([thief(4, { moveSpeed: 400, moveSpeedBase: 400 }, gambits), victim()], { seed, maxTicks: 3000 });
+    const [stolen] = of(result, 'steal');
+    assert.ok(stolen, `${seed}: nothing stolen`);
+    return { attempt: uses(result, 'steal').filter((e) => e.tick <= stolen.tick).length, itemId: stolen.itemId, tick: stolen.tick };
+  };
+  let moved = 0;
+  for (let i = 0; i < 20; i++) {
+    const now = outcome(`n${i}`, stealing), delayed = outcome(`n${i}`, later);
+    assert.deepEqual([delayed.attempt, delayed.itemId], [now.attempt, now.itemId], `n${i}`);
+    if (now.tick !== delayed.tick) moved++;
+  }
+  assert.ok(moved > 0, 'the delay really moved the casts');
+});
+
 test('the table: drop chances as weights, no equipment, essence or quest item', () => {
   const items = { ...itemDefinitions, essence_slime: { id: 'essence_slime', type: 'essence' } };
   for (const definition of monsters) {

@@ -62,6 +62,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const maxTicks=input.maxTicks??100000;
   let tick=0;let durationTicks=0;let termination:BattleResultV2['termination']='stalemate';let ended=false;
   const stream=(self:BattleActorState,domain:string)=>new Mulberry32(`${input.seed}:${self.id}:${tick}:${domain}`);
+  // Steal draws carry no tick, or saving the Gambit until a queued fight shows a steal would re-roll it: attempt N of a thief on a target always lands the same, on the same item.
+  const stealAttempts=new Map<string,number>();
   // Gambit Cards (log-only): the line that chose the running action is stamped on the events it produces; no rule reads it.
   let decision:{actorId:string;lineId:string}|null=null;const STAMPED=new Set(['attack','use_item','use_skill','cast_start','move']);
   const stamp=(self:BattleActorState,action:string,payload:ActorEventPayload):ActorEventPayload=>decision&&self.id===decision.actorId&&STAMPED.has(action)&&(action!=='move'||(payload as {reason?:string}).reason==='approach')?{...payload,gambitLineId:decision.lineId} as ActorEventPayload:payload;
@@ -243,9 +245,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       applyStatus(self,target,e.applyStatus,e.durationTicks,{sourceSkillId:skillId,procChance:Number(e.procChance),poisonDamagePerTick:Number(byRank(e.damagePerTickByRank,rank)),poisonIntervalTicks:Number(e.damageIntervalTicks),poisonDurationTicks:Number(e.poisonDurationTicks)});
     }
     else if(type==='steal'){
-      const rng=stream(self,`steal:${target.id}`);const faster=Math.max(0,speedNow(self)-speedNow(target));
+      const key=`${self.id}:${target.id}`;const attempt=(stealAttempts.get(key)??0)+1;stealAttempts.set(key,attempt);
+      const faster=Math.max(0,speedNow(self)-speedNow(target));
       const chance=Math.min(Number(e.maxChance),Number(byRank(e.chanceByRank,rank))+Math.floor(faster/Number(e.moveSpeedPerBonus))*Number(e.bonusChance));
-      if(target.stealTable?.length&&!target.robbed&&rng.chance(chance)){stolen=rng.weightedPick(target.stealTable).itemId;target.robbed=true;(self.stolenItems??=[]).push(stolen);}
+      if(target.stealTable?.length&&!target.robbed&&new Mulberry32(`${input.seed}:${key}:steal:${attempt}`).chance(chance)){stolen=new Mulberry32(`${input.seed}:${key}:steal-item`).weightedPick(target.stealTable).itemId;target.robbed=true;(self.stolenItems??=[]).push(stolen);}
     }
     else if(type==='defense_buff')applyStatus(self,target,'war_cry_def',Number(e.durationTicks??20),{sourceSkillId:skillId,defBonus:Number(e.defBonusPerRank??10)*rank});
     else if(type==='magic_barrier')applyStatus(self,target,'magic_barrier',Number(e.durationTicks??600),{sourceSkillId:skillId,absorbRemaining:Number(e.absorbPerRank??100)*rank});
