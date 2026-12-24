@@ -12,7 +12,7 @@ import { activeGambitLines } from './active-gambits';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
 import { BOMB_PUSH_DIRECTIONS, bombPushTarget, TOURNAMENT_BOMB, TOURNAMENT_SUDDEN_DEATH_SECONDS, tournamentBombGapTicks } from './tournament-bombs';
-import { calculateFleeChancePercent, combineMovePenalties, statusMovePenalty } from '../world-activity';
+import { calculateFleeChancePercent, combineMovePenalties, slowedMoveSpeed } from '../world-activity';
 
 const statusId=(s:any):string=>String(s.type??s.id??'');
 const hasStatus=(s:BattleActorState,id:string):boolean=>(s.statusEffects??[]).some(x=>statusId(x)===id);
@@ -83,9 +83,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     record(unit,[unit],'cast_interrupted',{type:'cast_interrupted',skillId,cause});
   };
   /** Slows written on the status itself, as a share of the whole (0.75: 25% less); 1 when there is none. */
-  const slowedTo=(unit:BattleActorState,key:'attackSpeedMultiplier'|'castTimeReductionMultiplier'|'moveSpeedMultiplier',statuses=unit.statusEffects??[]):number=>statuses.reduce((n,s)=>n*Math.min(1,Number(definitions.statuses?.[statusId(s)]?.[key]??1)),1);
+  const slowedTo=(unit:BattleActorState,key:'attackSpeedMultiplier'|'castTimeReductionMultiplier'):number=>(unit.statusEffects??[]).reduce((n,s)=>n*Math.min(1,Number(definitions.statuses?.[statusId(s)]?.[key]??1)),1);
   /** Move Speed as it is now, slows included. */
-  const speedNow=(unit:BattleActorState)=>Math.max(0,Number(unit.moveSpeedBase??unit.moveSpeed??50)-statusMovePenalty(unit.statusEffects,definitions.statuses))*slowedTo(unit,'moveSpeedMultiplier',(unit.statusEffects??[]).filter(s=>s.fromGround===true));
+  const speedNow=(unit:BattleActorState)=>slowedMoveSpeed(Number(unit.moveSpeedBase??unit.moveSpeed??50),unit.statusEffects,definitions.statuses);
   const byRank=<T>(values:T[]|undefined,rank:number):T|undefined=>values?.[Math.min(rank,values.length)-1];
   const flagged=(unit:BattleActorState,flag:'revealable'|'retreat'|'nextBasicAttackCrit'):any[]=>(unit.statusEffects??[]).filter(s=>definitions.statuses?.[statusId(s)]?.[flag]===true);
   /** Every foe aiming at a unit that vanished loses it: the cast on its way fizzles (nothing spent), the target is forgotten. */
@@ -199,11 +199,15 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   /** After someone was put on another cell by anything but its own steps, or stood up again on one. */
   const landed=(unit:BattleActorState)=>{for(const ground of barriersAt(unit,unit.position))meetGround(ground,unit);};
+  /** What a thrown unit finds on the next cell. From one wall to another and back: the one it already met this tick is as good as an edge. */
+  const barrierFor=(unit:BattleActorState,next:GridPosition):'met'|'meets'|null=>{
+    const barriers=barriersAt(unit,next);
+    return !barriers.length?null:barriers.some(g=>g.metAtTick.get(unit.id)===tick)?'met':'meets';
+  };
   /** One cell on, for a unit being thrown; false when it goes no further. */
   const thrownTo=(unit:BattleActorState,next:GridPosition):boolean=>{
-    // Thrown from one wall to another and back: the one it already met this tick is as good as an edge.
-    const barriers=barriersAt(unit,next);if(barriers.some(g=>g.metAtTick.get(unit.id)===tick))return false;
-    unit.position=next;return !barriers.length;
+    const barrier=barrierFor(unit,next);if(barrier!=='met')unit.position=next;
+    return !barrier;
   };
   /** Back up to `cells`, stopping at units, edges and the next barrier (which it then meets). */
   const knockBack=(source:BattleActorState,unit:BattleActorState,way:GridPosition,cells:number,skillId:string)=>{
@@ -594,7 +598,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         const occupied = new Set(units.filter(other => other.hp > 0 && other.id !== unit.id).map(other => gridKey(other.position)));
         const from = { ...unit.position };
         const to = bombPushTarget(bomb.cell, from, occupied,
-          () => [...new Mulberry32(`${input.seed}:bomb:${bomb.id}:push:${unit.id}`).pick([...BOMB_PUSH_DIRECTIONS])] as [number, number]);
+          () => [...new Mulberry32(`${input.seed}:bomb:${bomb.id}:push:${unit.id}`).pick([...BOMB_PUSH_DIRECTIONS])] as [number, number],
+          next => barrierFor(unit, next));
         if (gridKey(from) === gridKey(to)) continue;
         unit.position = to;
         record(unit, [unit], 'move', { type: 'move', from, to: { ...to }, reason: 'push' });

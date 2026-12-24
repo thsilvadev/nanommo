@@ -1,7 +1,8 @@
 /** Presentation only: describes base effects without predicting combat outcomes. */
 export interface SkillTooltipRow { label: string; values: (number | string)[]; unit?: string; icon?: string }
 export interface SkillTooltipModel { description: string; note: string; effects: SkillTooltipRow[]; metrics: SkillTooltipRow[] }
-export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
+/** `groundStatus`: the definition of the status a skill keeps on whoever stands in its area (`effect.groundStatus`). */
+export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): SkillTooltipModel {
   const t = (en: string, br: string) => pt ? br : en;
   const e = skill.effect ?? {}, count = Number(skill.maxRank ?? 1);
   const ranks = Array.from({length: count}, (_, i) => i + 1);
@@ -43,7 +44,9 @@ export function skillTooltipModel(skill: any, pt = false): SkillTooltipModel {
       const beat = every === 1 ? t('every second', 'a cada segundo') : t(`every ${every} seconds`, `a cada ${every} segundos`);
       description = t(`You hold a storm over a ${side}×${side} area around the target for ${seconds} seconds. Foes inside take magic damage equal to ${percent}% of your Magic Attack, plus the bonus below, ${beat}.`, `Você mantém uma tempestade numa área de ${side}×${side} em volta do alvo por ${seconds} segundos. Quem estiver dentro sofre dano mágico igual a ${percent}% do seu Ataque Mágico, mais o bônus abaixo, ${beat}.`);
       row(t('Bonus damage','Dano adicional'), r => Number(e.flatPerRank ?? 0) * r);
-      note = t('Inside it, foes lose 25% of Attack Speed, Cast Time Reduction and Move Speed. You do nothing else meanwhile. Stun, Silence, a push or a pull ends it, and so does any Gambit line above it that can act, a potion included. The SP does not come back.', 'Dentro dela, os inimigos perdem 25% de Velocidade de Ataque, de Redução do Tempo de Conjuração e de Velocidade de Movimento. Enquanto isso, você não faz mais nada. Ela para se você tomar Stun ou Silence, se for empurrado ou puxado, ou se uma linha acima dela no Gambit puder agir, até a de poção. O SP não volta.'); break;
+      const slows: Array<[string, string, string]> = [['attackSpeedMultiplier', 'Attack Speed of foes inside', 'Velocidade de Ataque de quem está dentro'], ['castTimeReductionMultiplier', 'Cast Time Reduction of foes inside', 'Redução do Tempo de Conjuração de quem está dentro'], ['moveSpeedMultiplier', 'Move Speed of foes inside', 'Velocidade de Movimento de quem está dentro']];
+      for (const [key, en, br] of slows) { const less = Math.round((Number(groundStatus?.[key] ?? 1) - 1) * 100); if (less < 0) row(t(en, br), () => less, '%'); }
+      note = t('You do nothing else while it lasts. Stun, Silence, a push or a pull ends it, and so does any Gambit line above it that can act, a potion included. The SP does not come back.', 'Enquanto ela durar, você não faz mais nada. Ela para se você tomar Stun ou Silence, se for empurrado ou puxado, ou se uma linha acima dela no Gambit puder agir, até a de poção. O SP não volta.'); break;
     }
     case 'physical_damage':
       description = Number(e.atkMultiplier ?? 1) === 1.1

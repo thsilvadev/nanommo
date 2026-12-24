@@ -6,7 +6,7 @@ import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@ne
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
-import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, isUntargetable, statusMovePenalty, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
+import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, isUntargetable, statusMovePenalty, slowedMoveSpeed, gridDistance, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
 import { GambitService } from '../gambit/gambit.service';
 import * as Shared from '@nanommo/shared';
 import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency, EquippedItem } from '../../database/entities';
@@ -265,21 +265,22 @@ export class SharedBattleService {
     return Shared.replayBattleV2(row.snapshot,tick);
   }
   /**
-   * Every living member rolls against every living enemy contesting it: one lost roll and nobody gets away.
-   * An enemy contests the member it targets; with no living target, it still contests the members hidden from it (as solo).
+   * Every living enemy contests one member, which rolls against it: one lost roll and nobody gets away.
+   * It is the member the enemy targets; with no living target, the nearest of those hidden from it (ties: the first of the party).
    */
   private async attemptFlee(ctx:PartyContext,row:any,state:any,c:Character,remove:(id:string,reason:string)=>Promise<void>):Promise<boolean>{
     c.fleeNextAttemptAt=new Date(ctx.now+10000);
     const attempt=c.fleeAttemptIndex++;let success=true;
-    const contests=(enemy:any,member:any)=>state.actorsAfter[enemy.targetId]?.hp>0?enemy.targetId===member.id:isUntargetable(member.state,row.snapshot.definitions??{});
-    for(const a of row.snapshot.actors.filter((a:any)=>a.team==='a')){
-      const current=state.actorsAfter[a.id];if(current.hp<=0)continue;
-      for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&state.actorsAfter[e.id].hp>0&&!state.actorsAfter[e.id].escaped&&contests(state.actorsAfter[e.id],{id:a.id,state:current}))){
-        // As solo: the slows each side carries at this moment of the fight count against its speed.
-        const statuses=row.snapshot.definitions?.statuses;
-        const chance=calculateFleeChancePercent(Number(a.snapshot.moveSpeed??0)-statusMovePenalty(current.statusEffects,statuses),Number(enemy.snapshot.moveSpeed??0)-statusMovePenalty(state.actorsAfter[enemy.id].statusEffects,statuses),Number(a.snapshot.luk??5));
-        if(new Mulberry32(`${row.seed}:flee:${attempt}:${a.id}:${enemy.id}`).nextPercent()>=chance)success=false;
-      }
+    const after=state.actorsAfter,definitions=row.snapshot.definitions??{};
+    const members=row.snapshot.actors.filter((a:any)=>a.team==='a'&&after[a.id].hp>0);
+    const contested=(foe:any)=>after[foe.targetId]?.hp>0?members.find((a:any)=>a.id===foe.targetId)
+      :members.filter((a:any)=>isUntargetable(after[a.id],definitions)).reduce((near:any,a:any)=>near&&gridDistance(after[near.id].position,foe.position)<=gridDistance(after[a.id].position,foe.position)?near:a,undefined);
+    for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&after[e.id].hp>0&&!after[e.id].escaped)){
+      const a=contested(after[enemy.id]);if(!a)continue;
+      // As solo: the slows each side carries at this moment of the fight count against its speed.
+      const speed=(actor:any)=>slowedMoveSpeed(Number(actor.snapshot.moveSpeed??0),after[actor.id].statusEffects,definitions.statuses);
+      const chance=calculateFleeChancePercent(speed(a),speed(enemy),Number(a.snapshot.luk??5));
+      if(new Mulberry32(`${row.seed}:flee:${attempt}:${a.id}:${enemy.id}`).nextPercent()>=chance)success=false;
     }
     await ctx.manager.getRepository(Character).save(c);
     if(success)await this.resolve(ctx,row,remove,true,state);

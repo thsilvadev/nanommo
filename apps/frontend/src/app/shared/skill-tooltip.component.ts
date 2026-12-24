@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, inject, signal } from '@angular/core';
+import { CatalogService } from '../core/catalog.service';
 import { LocaleService } from '../core/locale.service';
 import { skillTooltipModel } from '../core/skill-tooltip';
 
@@ -15,6 +16,7 @@ import { skillTooltipModel } from '../core/skill-tooltip';
   </article>`})
 export class SkillTooltipComponent {
   readonly locale=inject(LocaleService);
+  private readonly catalog=inject(CatalogService);
   /** Reset the failed-icon flag whenever the tooltip is reused for another skill. */
   @Input() set skill(value:any){this._skill=value??{};this.iconFailed.set(false);}
   get skill():any{return this._skill;}
@@ -22,7 +24,7 @@ export class SkillTooltipComponent {
   readonly iconFailed=signal(false);
   @Input() rank=0; @Input() pending=false; @Input() prerequisiteName='';
   iconUrl(){return '/assets/ui/skill-icons/'+this.skill.id+'.svg';}
-  get model(){return skillTooltipModel(this.skill,this.locale.locale()==='pt-BR');}
+  get model(){const ground=this.skill.effect?.groundStatus;return skillTooltipModel(this.skill,this.locale.locale()==='pt-BR',ground?this.catalog.statusEffect(ground):undefined);}
   displayValues(values:(number|string)[]){return values.every(v=>v===values[0])?values.slice(0,1):values;}
   format(value:number|string){return typeof value==='number'?Number(value.toFixed(2)):value;}
   targetLabel(){return ({self:'Self',ally:'Ally',foe:'Foe',any:'Self, ally or foe'} as any)[this.skill.target]??this.skill.target;}

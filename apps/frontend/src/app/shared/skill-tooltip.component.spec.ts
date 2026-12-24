@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { SkillTooltipComponent } from './skill-tooltip.component';
+import { CatalogService } from '../core/catalog.service';
 import { LocaleService } from '../core/locale.service';
 
 describe('Comparative skill tooltip',()=>{
@@ -18,6 +19,13 @@ describe('Comparative skill tooltip',()=>{
   });
   it('shows rank-zero comparisons without marking a learned rank',()=>{
     const el:HTMLElement=render(0).nativeElement;expect(el.querySelector('.skill-value-selected')).toBeNull();
+  });
+  it('takes what a held storm slows from the status catalogue',()=>{
+    const f=render(1);
+    TestBed.inject(CatalogService).statusEffects.set([{id:'gale',moveSpeedMultiplier:0.6}]);
+    f.componentInstance.skill={name:'Gale',maxRank:4,effect:{type:'channel',matkMultiplier:0.6,flatPerRank:72,durationTicks:20,intervalTicks:2,areaRadius:1,groundStatus:'gale'}};f.detectChanges();
+    const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
+    expect(rows.length).toBe(2);expect(rows[1]).toBe('Move Speed of foes inside-40%');
   });
   it('distinguishes pending allocation from committed rank',()=>{
     expect(render(2,true).nativeElement.querySelector('.skill-card-pending')).not.toBeNull();

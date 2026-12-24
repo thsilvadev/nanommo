@@ -453,6 +453,31 @@ test('Frost Heart in a tournament: lightning and bombs do not hurt it, a bomb do
   }
 });
 
+test('a tournament bomb throws a fighter up to the first hostile wall, which it then meets', () => {
+  // Each side has a mage that raises its wall whenever it can and a fighter that stands around; bombs do the rest.
+  const lasting = { ...wall(4, { cooldownTicks: 1 }), effect: { ...wall(4).effect, matkMultiplier: 0, flatPerRank: 0 } };
+  const caster = { ...own(lasting), sp: 1e6, maxSp: 1e6 };
+  let stopped = 0, own_ = 0;
+  for (let seed = 0; seed < 24; seed++) {
+    const fighters = [mage(4, 2, caster, always('fire_wall')), mage(6, 4, {}, NONE, 'c2'), rival(5, 7, caster, always('fire_wall')), rival(3, 5, {}, NONE, 'r2')];
+    const result = simulateBattleV2(input(fighters, { seed: `bomb-wall:${seed}`, tournamentRulesVersion: 2, maxTicks: 640 }));
+    const team = { c: 'a', c2: 'a', r: 'b', r2: 'b' }, walls = new Map();
+    result.events.forEach((e, i) => {
+      if (e.action === 'ground_start') walls.set(e.payload.groundId, { team: team[e.actorId], keys: new Set(e.payload.cells.map((c) => `${c.row}:${c.column}`)) });
+      if (e.action === 'ground_end') walls.delete(e.payload.groundId);
+      if (e.action !== 'move' || e.payload.reason !== 'push') return;
+      const { from, to } = e.payload, hits = (c, side) => [...walls].filter(([, w]) => (w.team !== team[e.actorId]) === side && w.keys.has(`${c.row}:${c.column}`)).map(([id]) => id);
+      const between = { row: (from.row + to.row) / 2, column: (from.column + to.column) / 2 };
+      if (distance(from, to) === 2) { assert.deepEqual(hits(between, true), [], `seed ${seed} tick ${e.tick}: thrown over a wall`); own_ += hits(between, false).length; }
+      const met = hits(to, true); if (!met.length) return;
+      stopped++;
+      const burned = result.events.slice(i + 1).filter((b) => b.tick === e.tick && b.action === 'splash' && b.targetIds[0] === e.actorId).map((b) => b.payload.groundId);
+      for (const id of met) assert.equal(burned.filter((b) => b === id).length, 1, `seed ${seed} tick ${e.tick}: meets it once`);
+    });
+  }
+  assert.ok(stopped > 5 && own_ > 0, `walls that stopped a throw: ${stopped}; own walls crossed: ${own_}`);
+});
+
 // ---- solo log, frozen battles -----------------------------------------------------
 test('the solo log carries the wall, and mastery counts one action', () => {
   const definition = { ...monsters.mon_direwolf, hp: 1e6, gambit: attacks };

@@ -26,6 +26,10 @@ assert.deepEqual(bombPushTarget({ row: 5, column: 5 }, { row: 6, column: 4 }, ne
 let picked = 0;
 assert.deepEqual(bombPushTarget({ row: 5, column: 5 }, { row: 5, column: 5 }, new Set(), () => { picked++; return [-1, 1]; }), { row: 3, column: 7 });
 assert.equal(picked, 1);
+// A hostile wall: the fighter stops on it; one it already met this tick is as good as the edge.
+const at5 = (kind) => (cell) => (cell.column === 7 ? kind : null);
+assert.deepEqual(bombPushTarget({ row: 5, column: 5 }, { row: 5, column: 6 }, new Set(), never, at5('meets')), { row: 5, column: 7 });
+assert.deepEqual(bombPushTarget({ row: 5, column: 5 }, { row: 5, column: 6 }, new Set(), never, at5('met')), { row: 5, column: 6 });
 
 const actors = ['a', 'b'].flatMap((team, side) => Array.from({ length: 5 }, (_, row) => ({
   id: team + row, kind: 'character', team, position: { row: row * 2, column: side * 9 },

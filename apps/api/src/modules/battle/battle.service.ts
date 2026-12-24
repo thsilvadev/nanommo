@@ -36,7 +36,7 @@ import {
   statusEffectsForBattle,
   persistStatusEffectsAtCheckpoint,
 } from '@nanommo/shared';
-import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
+import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, slowedMoveSpeed, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { rollBattleFlee, rollPreCombatDodge } from './raid';
 import { EncounterClockService } from './encounter-clock.service';
@@ -1774,14 +1774,15 @@ export class BattleService {
         return !Number.isFinite(expiry) || expiry > timestamp;
       });
       const checkpointStatuses = persistStatusEffectsAtCheckpoint(checkpoint.statusEffects, Number(checkpoint.tick), timestamp, battleTickDurationMs, battle.startAt.getTime());
-      const characterMoveSpd = Array.isArray(start.worldEquipment)
+      // A slow of the ground (inside a Blizzard) never leaves the fight, so it is not among the persisted ones.
+      const characterMoveSpd = groundMoveMultiplier(checkpoint.statusEffects, statusDefs) * (Array.isArray(start.worldEquipment)
         ? calculateWorldMoveSpeed(start.snapshot, start.worldEquipment, timestampBuffs, checkpointStatuses, timestamp)
-        : Math.max(0, Number(start.worldMoveSpd) - statusMovePenalty(checkpointStatuses, statusDefs));
+        : Math.max(0, Number(start.worldMoveSpd) - statusMovePenalty(checkpointStatuses, statusDefs)));
       const totalLuk = Number(start.snapshot.luk ?? character.luk ?? 5);
       const attemptIndex = Math.max(0, Number(intent.fleeAttemptIndex ?? 0));
       // Every living monster is after a solo character: each one must be outrun.
       const { escaped, chance, rolls } = rollBattleFlee(livingFoes.map((foe) => ({
-        moveSpeed: Math.max(0, Number(this.dataService.getMonsterById(String(foe.monsterId ?? battle.monsterId))?.moveSpd ?? 0) - statusMovePenalty(foe.statusEffects, statusDefs)),
+        moveSpeed: slowedMoveSpeed(Number(this.dataService.getMonsterById(String(foe.monsterId ?? battle.monsterId))?.moveSpd ?? 0), foe.statusEffects, statusDefs),
       })), characterMoveSpd, totalLuk, `${battle.id}:flee:${attemptIndex}`);
       const roll = rolls.join('/');
       if (!escaped) {

@@ -205,10 +205,16 @@ test('stun, silence, a push, a pull and death end it', () => {
   const [pull] = of(pulled, 'move');
   assert.deepEqual([pull.payload.reason, ends(pulled)], ['pull', [[pull.tick, 'displaced']]]);
 });
-test('its own fire wall is no storm: a caster thrown back by one lets go', () => {
+test('a rival\'s fire wall throws the caster back and ends the storm; its own side\'s wall does nothing to it', () => {
+  // The same wall goes up over the caster at tick 5, from the side of a foe or of a friend.
   const wall = at(staff.fire_wall, 1, now);
-  const result = fight([mage(5, 4), rival(5, 5, readyAt(5, wall), page(['always', use('fire_wall')]))]);
-  assert.deepEqual(ends(result), [[5, 'displaced']]);
+  const under = (team) => fight([mage(5, 4), { ...rival(5, team === 'b' ? 5 : 3, readyAt(5, wall), page(['always', use('fire_wall')])), team }, monster(5, 7)]);
+  const theirs = under('b');
+  assert.ok(of(theirs, 'ground_start').find((e) => e.payload.skillId === 'fire_wall').payload.cells.some((c) => c.row === 5 && c.column === 4));
+  assert.deepEqual(ends(theirs), [[5, 'displaced']]);
+  const ours = under('a');
+  assert.ok(of(ours, 'ground_start').find((e) => e.payload.skillId === 'fire_wall').payload.cells.some((c) => c.row === 5 && c.column === 4));
+  assert.deepEqual(ends(ours), [[20, 'done']]);
 });
 test('a push that moves nobody, a slow and a plain blow do not end it', () => {
   const hold = (skill, o = {}, column = 2) => fight([mage(5, column, o), monster(5, 7, readyAt(5, skill), [{ condition: { type: 'always' }, action: { type: 'use_skill', skillId: skill.id } }])]);

@@ -90,6 +90,17 @@ export function statusMovePenalty(statuses: readonly any[] | null | undefined, d
   });
 }
 
+/** What the ground somebody stands on leaves of its Move Speed (0.75 inside a Blizzard); 1 when it stands on nothing. */
+export function groundMoveMultiplier(statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): number {
+  return (statuses ?? []).reduce<number>((total, status) => status?.fromGround !== true ? total
+    : total * Math.min(1, Number(definitions[String(status?.type ?? status?.id ?? '')]?.moveSpeedMultiplier ?? 1)), 1);
+}
+
+/** Move Speed under every slow of this moment of a fight: what any flee compares, a monster's or a player's. */
+export function slowedMoveSpeed(base: number, statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): number {
+  return Math.max(0, base - statusMovePenalty(statuses, definitions)) * groundMoveMultiplier(statuses, definitions);
+}
+
 /** World speed is deliberately separate from combat-lane movement speed. */
 export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], activeBuffs: any[] = [], statuses: any[] = [], atMs = Date.now()): number {
   const level = Math.max(1, Number(character?.level ?? 1));

@@ -109,12 +109,12 @@ const timed = (type, extra = {}) => ({ type, appliedAtTick: 0, expiresAtTick: 10
   }
 
   // ---- solo flee, mid battle: 116 against 81 -----------------------------------------
-  async function soloChance(statusEffects) {
+  async function soloChance(statusEffects, foeEffects = []) {
     const input = {
       version: 2, balanceRulesVersion: 1, tickDurationMs: 500, seed: 'solo-pound', definitions: { items: {}, skills: {}, statuses },
       actors: [
         { id: 'character', kind: 'character', team: 'a', position: { row: 5, column: 4 }, snapshot: stats({ statusEffects }), gambits: { lines: [] }, inventory: {} },
-        { id: 'monster', kind: 'monster', team: 'b', position: { row: 5, column: 5 }, snapshot: stats(), gambits: attackLines.lines, inventory: {} },
+        { id: 'monster', kind: 'monster', team: 'b', position: { row: 5, column: 5 }, snapshot: stats({ statusEffects: foeEffects }), gambits: attackLines.lines, inventory: {} },
       ],
     };
     const now = Date.now(), lines = [];
@@ -140,6 +140,13 @@ const timed = (type, extra = {}) => ({ type, appliedAtTick: 0, expiresAtTick: 10
   assert.ok(clean > 89 && clean < 93, `about 91%, got ${clean}`);
   assert.ok(slowed > 7 && slowed < 11, `about 9%, got ${slowed}`);
   assert.equal(await soloChance(both), slowed, 'slow on top changes nothing');
+
+  // Inside a storm: 25% slower, each side.
+  const storm = [timed('blizzard', { fromGround: true })];
+  const about = (got, wanted, why) => assert.ok(Math.abs(got - wanted) < 0.02, `${why}: ${wanted}, got ${got}`);
+  about(await soloChance(storm), shared.calculateFleeChancePercent(116 * 0.75, 81, 5), 'the character inside a storm');
+  about(await soloChance([timed('slow', { moveSpeedPenalty: 50 }), ...storm]), shared.calculateFleeChancePercent(66 * 0.75, 81, 5), 'after the other slows, as in the fight');
+  about(await soloChance([timed('heavy_slow', { moveSpeedPenalty: 70 })], storm), shared.calculateFleeChancePercent(46, 81 * 0.75, 5), 'the monster inside a storm');
 
   // ---- party flee gives the same drop ------------------------------------------------
   async function partyRate(memberStatuses, foeStatuses = []) {
