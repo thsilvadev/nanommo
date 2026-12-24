@@ -428,6 +428,7 @@ export class SharedBattleService {
         const incomingInstance=source.instanceData??null;
         if(current){source.itemId=current.itemId;source.instanceData=current.instanceData??null;source.quantity=1;await inv.save(source);current.itemId=p.itemId;current.instanceData=incomingInstance;await repo.save(current);}else{await inv.delete(source.id);await repo.save(repo.create({characterId:id,slot:p.slot,itemId:p.itemId,instanceData:incomingInstance}));}
       }
+      const held=await repo.findOneBy({characterId:id,slot:'mainHand'});Shared.dropSoulsWithoutRod(c,held?this.data.getItemById(held.itemId)?.weaponType:null);
       // Gear lives in other tables: without a change here the save is a no-op, stateVersion stays and the browser drops the answer.
       c.lastSeenAt=new Date(ctx.now);
     }

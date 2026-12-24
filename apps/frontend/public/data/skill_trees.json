@@ -888,9 +888,9 @@
           "rank": 3
         },
         "spCost": 0,
-        "description": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
-        "descriptionPt": "Quando um monstro cai, você guarda a alma dele. Cabem até 1/2 almas, e cada uma dá 5 de Ataque Mágico e 5 de Defesa Mágica. Quando não cabe mais, a alma nova toma o lugar da mais antiga. Você perde todas se cair ou se um inimigo usar Dispel em você. Funciona com a condição Inimigo: com o status Nocaute.",
-        "effectDescription": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
+        "description": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you take off the Rod, if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
+        "descriptionPt": "Quando um monstro cai, você guarda a alma dele. Cabem até 1/2 almas, e cada uma dá 5 de Ataque Mágico e 5 de Defesa Mágica. Quando não cabe mais, a alma nova toma o lugar da mais antiga. Você perde todas se tirar a Varinha, se cair ou se um inimigo usar Dispel em você. Funciona com a condição Inimigo: com o status Nocaute.",
+        "effectDescription": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you take off the Rod, if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
         "requiresWeaponEquipped": "rod",
         "baseCastTicks": 0,
         "cooldownTicks": 0,

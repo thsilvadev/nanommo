@@ -8,7 +8,7 @@ import { Character } from '../../database/entities/character.entity';
 import { WeaponProficiency } from '../../database/entities/weapon-proficiency.entity';
 import { BattleQueueEntry } from '../../database/entities/battle-queue-entry.entity';
 import { DataService } from '../data/data.service';
-import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeBonuses, applyAttributeBonuses, unmetEquipmentRequirement } from '@nanommo/shared';
+import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeBonuses, applyAttributeBonuses, unmetEquipmentRequirement, dropSoulsWithoutRod } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { createHash } from 'crypto';
 import { socketEssence } from './essence-socket';
@@ -451,6 +451,7 @@ export class EquipmentService {
       }));
     }
     character.lastSeenAt = new Date();
+    await this.dropSoulsWithoutRod(character);
     await this.characterRepo.save(character);
     return this.getEquippedInSlot(characterId, slot).then((equipped) => equipped as EquippedItem);
   }
@@ -492,9 +493,16 @@ export class EquipmentService {
       await this.addEquipmentToInventory(characterId, equipped.itemId, equipped.instanceData);
       await this.equippedItemRepo.delete(equipped.id);
       character.lastSeenAt = new Date();
+      await this.dropSoulsWithoutRod(character);
       await this.characterRepo.save(character);
       this.logger.debug(`Character ${characterId} unequipped from slot ${slot}`);
     }
+  }
+
+  /** After a change of gear: the Necromancer's souls stay only while a Rod is in hand. */
+  private async dropSoulsWithoutRod(character: Character, manager?: EntityManager): Promise<void> {
+    const main = await this.getEquippedInSlot(character.id, 'mainHand', manager);
+    dropSoulsWithoutRod(character, main ? this.dataService.getItemById(main.itemId)?.weaponType : null);
   }
 
   private getConflictingHandSlot(
@@ -637,6 +645,7 @@ export class EquipmentService {
     }
 
     character.pendingEquipmentChanges = (Object.keys(kept).length ? kept : null) as any;
+    if (changed) await this.dropSoulsWithoutRod(character, manager);
     await characterRepo.save(character);
     this.logger.log(`Applied pending equipment changes for ${characterId} changed=${changed} deferred=${Object.keys(kept).length}`);
     return changed;
