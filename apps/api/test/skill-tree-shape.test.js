@@ -85,7 +85,8 @@ test('a gate is refused one rank short', async () => {
 
 test('tournament bots roll legal builds', async () => {
   const data = { getSkillsForWeapon: (c) => trees[c] ?? [] };
-  for (const category of Object.keys(trees)) for (let seed = 0; seed < 100; seed++) {
+  // A bot never carries a Shield or a Rune.
+  for (const category of Object.keys(trees).filter((c) => !['shield', 'rune'].includes(c))) for (let seed = 0; seed < 100; seed++) {
     const { ranks } = rollTournamentMastery(data, category, 10, `${category}-${seed}`);
     assert.equal(Object.values(ranks).reduce((a, b) => a + b, 0), 10);
     await service(category).applyMasteryRanks('u', category, ranks);
