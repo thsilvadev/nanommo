@@ -678,7 +678,7 @@ Gambit actions are target-aware: the action's catalog params define the valid ta
 - Two conditions about the foe must hold for the **same** foe, and two about an ally for the same ally.
 - With conditions about different sides, the one on the action's side picks the target. For a skill that takes any target, the first condition picks it, and the editor says so.
 - Example: `Foe: Status = Freeze, 3 stacks` and `Foe: HP > 30%` → Blizzard.
-- New conditions: `foe_casting` (preparing or channeling a skill), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
+- New conditions: `foe_casting` (preparing or channeling a skill, or a monster preparing to flee), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
 
 ### 8.4 Validation (server-side, mandatory — client is not trusted)
 

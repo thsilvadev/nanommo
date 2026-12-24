@@ -25,8 +25,8 @@ export const isImmuneToDamage=(unit:BattleActorState,definitions:BattleDefinitio
 export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2):boolean=>unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
 export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
-/** `foe_casting`: preparing a skill, or holding one, right now. */
-export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast||!!unit.channel;
+/** `foe_casting`: preparing a skill or an escape, or holding a skill, right now. */
+export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast||!!unit.channel||!!unit.fleeing;
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
 /** All conditions constrain one candidate; selector conditions order the surviving set. */

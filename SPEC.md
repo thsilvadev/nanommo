@@ -689,7 +689,7 @@ Gambit actions are target-aware: the action's catalog params define the valid ta
 - Two conditions about the foe must hold for the **same** foe, and two about an ally for the same ally.
 - With conditions about different sides, the one on the action's side picks the target. For a skill that takes any target, the first condition picks it, and the editor says so.
 - Example: `Foe: Status = Freeze, 3 stacks` and `Foe: HP > 30%` → Blizzard.
-- New conditions: `foe_casting` (preparing or channeling a skill), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
+- New conditions: `foe_casting` (preparing or channeling a skill, or a monster preparing to flee), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
 
 ### 8.4 Validation (server-side, mandatory — client is not trusted)
 
@@ -1909,7 +1909,7 @@ Burn is defined in `status_effects.json`: `element: fire`, `damageType: magical`
   - **Lifesteal** (Giant Carapanã): its basic attacks heal it for 10% of the damage they do.
   - **Spines** (Needleback Stalker): whoever lands a melee basic attack on it takes 20% of its current DEF as pure damage, once per attack.
   - **Physical Reflection** (Broken Sentinel): disarmed, silenced or blinded, it returns 30% of the physical damage it takes for 15 seconds. Returned damage is never returned again. Battles frozen before 2026-12-23 react only to Disarm.
-- **Monsters that flee:** Bandit below 10% HP and Kwaiouá Ranger below 15%, once per fight. They prepare for 8 seconds (16 ticks) and do nothing else meanwhile; stun, silence or being moved cancels it. The roll at the end is the player's own flee formula, with the current slows of both sides. An escaped monster gives nothing: no XP, drop, quest, mastery or kill count. The other enemies keep fighting, and the battle still counts as a win.
+- **Monsters that flee:** Bandit below 10% HP and Kwaiouá Ranger below 15%, once per fight. They prepare for 8 seconds (16 ticks) and do nothing else meanwhile; stun, silence or being moved cancels it. The Gambit condition `foe_casting` sees the preparation, so a line like "Foe is casting -> Throatchaser" can stop it. The roll at the end is the player's own flee formula, with the current slows of both sides. An escaped monster gives nothing: no XP, drop, quest, mastery or kill count. The other enemies keep fighting, and the battle still counts as a win.
 - **Rootbound Brute** uses Rage when no attack line can act (`cannot_attack`), for example under Disarm; Rage removes debuffs.
 - **Moonleaf Arcanist** casts Moonhush (2 seconds, range 7) on a target without Silence: 50% to silence for 5 seconds, 20 second cooldown.
 

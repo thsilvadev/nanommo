@@ -325,6 +325,49 @@ async function partyRaiderEscapes() {
   assert.deepEqual(counter.perMonsterKillCount, { mon_wolf: 1 });
 }
 
+{ // "Foe is casting -> Throatchaser" sees the preparation and stops it, solo and party; without that line nothing changes
+  const { createHash } = require('node:crypto');
+  const throatchaser = { ...read('skill_trees.json').trees.dagger.find((skill) => skill.id === 'throatchaser') };
+  // Certain Silence: the chance by rank is Throatchaser's own test, not this one's.
+  throatchaser.effect = { ...throatchaser.effect, statusChanceByRank: [1, 1, 1] };
+  const own = { skills: { throatchaser: 3 }, skillDefs: { throatchaser }, equippedWeaponTypes: ['dagger'] };
+  const counter = { priority: 1, conditions: [{ id: 'foe_casting' }], action: { id: 'use_skill', params: { skillId: 'throatchaser' } } };
+  const page = (...lines) => ({ lines: lines.map((line, index) => ({ ...line, priority: index + 1 })) });
+  const attack = attackLines.lines[0];
+  // Just above the threshold, so the hero's own blows bring it down to the escape.
+  const weak = (id) => { const maxHp = 1000; return { hp: 10 * fleeLine(id).condition.params.value + 30, maxHp }; };
+  const options = { statusEffectDefs: statuses };
+  const solo = (id, gambits, seed) => {
+    const fresh = simulateBattleV2Solo(stats({ ...own, canMove: true, characterId: 'hero' }), monsters[id], gambits, seed, { ...options, stopAfterTick: 0 }).v2Input;
+    const persistedInput = { ...fresh, actors: fresh.actors.map((actor) => (actor.kind === 'monster' ? { ...actor, snapshot: { ...actor.snapshot, ...weak(id) } } : actor)) };
+    return simulateBattleV2Solo(persistedInput.actors[0].snapshot, monsters[id], gambits, seed, { ...options, persistedInput }).v2Result;
+  };
+  const party = (id, gambits, seed) => simulateBattleV2(input([hero(4, own, gambits), hero(4, {}, idle, 'c2', 4), foe(weak(id), monsters[id].gambit)], seed));
+  // Recorded before the condition saw an escape.
+  const golden = {
+    'mon_bandit solo': '76d3a18bec8b6648060457115352305338cb93d9be0321d9a471946a84eaead6',
+    'mon_bandit party': '720633f45f6fd44528ef0adc4f986179ead5ff343c41424bcbba7b00c0d217bb',
+    'mon_kwaiouaranger solo': '84dcf903d2c761a7f4997f72a4ac8be4ff27984315021ccb0e0c9e1993f085bb',
+    'mon_kwaiouaranger party': '228fac72e0a58cc8b5f9b1241b13e69aa2f12b9953cdef5f84614f10618c8d06',
+  };
+  for (const id of ['mon_bandit', 'mon_kwaiouaranger']) {
+    for (const [mode, run] of [['solo', solo], ['party', party]]) {
+      const label = `${id} ${mode}`;
+      const kinds = (result) => result.events.filter((e) => e.action.startsWith('flee_')).map((e) => e.action);
+      for (let i = 0; i < 20; i++) {
+        const result = run(id, page(counter, attack), `counter${i}`);
+        assert.deepEqual(kinds(result), ['flee_start', 'flee_cancel'], `${label}: Throatchaser stops the escape`);
+        assert.equal(result.events.find((e) => e.action === 'flee_cancel').payload.cause, 'silence', label);
+        assert.equal(result.escapedActorIds, undefined, label);
+        assert.equal(result.outcome, 'win', label);
+      }
+      const plain = Array.from({ length: 5 }, (_, i) => run(id, page(attack), `golden${i}`));
+      assert.ok(plain.every((result) => kinds(result)[0] === 'flee_start' && !kinds(result).includes('flee_cancel')), `${label}: nothing stops it without the line`);
+      assert.equal(createHash('sha256').update(JSON.stringify(plain.map((result) => [result.outcome, result.durationTicks, result.events]))).digest('hex'), golden[label], `${label}: golden`);
+    }
+  }
+}
+
 (async () => {
   await soloCases();
   await partyRaiderEscapes();
