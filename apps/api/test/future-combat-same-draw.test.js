@@ -208,4 +208,5 @@ async function main() {
   }
   console.log('future-combat-same-draw passed');
 }
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+module.exports = { start, monsters };
+if (require.main === module) main().catch((error) => { console.error(error); process.exitCode = 1; });

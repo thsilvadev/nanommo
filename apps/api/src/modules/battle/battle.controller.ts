@@ -2,6 +2,7 @@ import { Controller, Get, Post, Param, UseGuards, Request, BadRequestException, 
 import { BattleService } from './battle.service';
 import { CharacterService } from '../character/character.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { publicQueueEntry } from './queue-entry-privacy';
 
 @Controller('battles')
 @UseGuards(JwtAuthGuard)
@@ -32,7 +33,7 @@ export class BattleController {
       queue = await this.battleService.getBattleQueue(character.id);
     }
 
-    return queue;
+    return queue.map(publicQueueEntry);
   }
 
   @Get('history')
@@ -59,7 +60,7 @@ export class BattleController {
     const character = await this.characterService.getCharacterByUserId(req.user.userId);
     if (!character) throw new BadRequestException('Character not found');
 
-    return this.battleService.queueBattles(character.id, 5);
+    return (await this.battleService.queueBattles(character.id, 5)).map(publicQueueEntry);
   }
 
   // SPEC §7.4.3: resolving an entry is a BullMQ delayed job's job, not an API

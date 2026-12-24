@@ -28,10 +28,13 @@ const solo = shared.simulateBattleV2Solo(
   stats({ atk: 18, characterId: 'char-self', characterName: 'Archer', basicAttackDamageType: 'ranged', basicAttackRange: 8, combatStyle: 'ranged' }),
   bee, attack, 'arena-fixture-solo', { statusEffectDefs: statuses },
 );
+// The server cuts the seed and the bags off a queued row (apps/api queue-entry-privacy.ts).
+const { seedUsed: _seedUsed, v2Input: { seed: _seed, ...v2Input }, ...soloHeader } = solo.log.header;
+const header = { ...soloHeader, v2Input: { ...v2Input, actors: v2Input.actors.map(({ inventory: _inventory, ...actor }) => actor) } };
 const soloEntry = {
   id: 'entry-1', characterId: 'char-self', sequenceIndex: 1, tickDurationMs: 500, mapId: 'map_green_grounds_2',
   monsterId: bee.id, startAt: iso(START), endAt: iso(START + solo.durationTicks * 500), cancelledAt: null, cancellationReason: null,
-  outcome: solo.outcome, log: { header: solo.log.header, v2Events: solo.log.v2Events, events: solo.log.events, outcome: solo.outcome, durationTicks: solo.durationTicks },
+  outcome: solo.outcome, log: { header, v2Events: solo.log.v2Events, events: solo.log.events, outcome: solo.outcome, durationTicks: solo.durationTicks },
 };
 
 // Party: two melee characters against three monsters (one principal pair, two raid extras).
