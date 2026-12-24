@@ -169,7 +169,7 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
 **Interfaces:**
 - Produces: `channel: { skillId, center, startedAtTick, endsAtTick } | null` on `BattleActorState`; events `channel_start`, `channel_end` (cause `done` | `stun` | `silence` | `displaced` | `death`); status `blizzard`.
 
-- [ ] **Step 1: Write the failing test:**
+- [x] **Step 1: Write the failing test:**
   - 20 ticks, a blast every 2 ticks, 10 in total, first at tick 2; `0.6 × MATK + 72 × rank`, Water, 3×3 fixed on the cell where the target stood
   - SP 500/550/600/650 and the 120-tick cooldown are charged at the start and never returned
   - inside: −25% attack speed, cast time reduction and movement; gone 1 tick after leaving
@@ -177,11 +177,11 @@ assert.equal(rebaseMasteryXp(40164), 8037);             // XP piled up above the
   - it continues if the first target dies while another foe lives
   - value, rank 4 at MATK 360 against Fire Ball rank 5, damage per SP: 1 target 4 s = 0.40; 2 targets 5 s = 1.00; 2 targets 4 s < 1
   - mastery XP counts one action, not ten
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.** Blasts are `splash` events after one `use_skill`, as `ENGINEERING_NOTES.md:328` asks.
-- [ ] **Step 4: Client.** The cast bar empties during the channel. Opening the arena mid-storm shows the storm.
-- [ ] **Step 5:** Sync, BUILD; run it, `cast-interruption.test.js`, `area-skills.test.js`, `gambit-line-id-events.test.js`, both validators → PASS
-- [ ] **Step 6: Commit** `feat(battle): Blizzard and channeled skills`
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.** Blasts are `splash` events after one `use_skill`, as `ENGINEERING_NOTES.md:328` asks.
+- [x] **Step 4: Client.** The cast bar empties during the channel. Opening the arena mid-storm shows the storm.
+- [x] **Step 5:** Sync, BUILD; run it, `cast-interruption.test.js`, `area-skills.test.js`, `gambit-line-id-events.test.js`, both validators → PASS
+- [x] **Step 6: Commit** `feat(battle): Blizzard and channeled skills`
 
 ### Task 8: Flaming Treant is Fire
 

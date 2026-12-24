@@ -95,7 +95,7 @@
 - Consumes: `channel` of the Blizzard task. Produces: ids `whirlwind`, `earthbreaker`, `blood_rage`, `last_stand`, `reaper`; status flag `skillImmune: true`.
 
 - [ ] **Step 1: Write the failing test:**
-  - Whirlwind: 12 ticks, blows at ticks 4, 8 and 12, 0.8/0.95/1.1/1.25/1.4 × ATK in 3×3 around the wielder; meanwhile **no skill has any effect on them**: no damage, status, push or pull, from foe or ally (Violent Shot lands and does nothing); basic attacks and running damage over time still hurt; no basic attack, step or potion; ends early by death or by a legal line above it; 25 SP, cooldown 120
+  - Whirlwind: 12 ticks, blows at ticks 4, 8 and 12, 0.8/0.95/1.1/1.25/1.4 × ATK in 3×3 around the wielder; meanwhile **no skill has any effect on them**: no damage, status, push or pull, from foe or ally (Violent Shot lands and does nothing); basic attacks and running damage over time still hurt; no basic attack, step or potion; ends early by death (a channel is one action: no Gambit line runs meanwhile, decided by the user on 23/12/2026); 25 SP, cooldown 120
   - Earthbreaker: 0.5/0.6/0.7/0.8 × ATK and Stun 3/4/5/6 ticks on every foe in 3×3; interrupts casts; 30 SP, cast 2, cooldown 60
   - Blood Rage: 120 ticks; damage dealt × (1 + 0.2/0.3/0.4/0.5/0.6 × share of HP missing); damage taken × 1.15; 20 SP, cooldown 120
   - Last Stand: the first lethal blow of a fight leaves 1 HP and nothing kills for 6/10 ticks; healing works; resolved before Fairy
