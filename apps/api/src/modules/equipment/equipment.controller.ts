@@ -4,6 +4,7 @@ import { CharacterService } from '../character/character.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { InventoryService } from '../inventory/inventory.service';
 import { TownRosterService } from '../presence/town-roster.service';
+import { EssenceSocketDto } from './dto/essence-socket.dto';
 
 @Controller('equipment')
 @UseGuards(JwtAuthGuard)
@@ -108,6 +109,13 @@ export class EquipmentController {
     const result = await this.equipmentService.refineItem(characterId, body.inventoryItemId, body.useDivineShard === true);
     const snapshot = await this.getMutationSnapshot(characterId);
     return { ...snapshot, refinement: result };
+  }
+
+  @Post('essence/socket')
+  async socketEssence(@Request() req: any, @Body() body: EssenceSocketDto) {
+    const characterId = await this.getCharacterId(req.user.userId);
+    const essence = await this.equipmentService.socketEssence(characterId, body.essenceInventoryItemId, body.equipmentInventoryItemId);
+    return { ...await this.getMutationSnapshot(characterId), essence };
   }
 
   /**

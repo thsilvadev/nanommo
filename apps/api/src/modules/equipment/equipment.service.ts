@@ -11,6 +11,7 @@ import { DataService } from '../data/data.service';
 import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeBonuses, applyAttributeBonuses, unmetEquipmentRequirement } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { createHash } from 'crypto';
+import { socketEssence } from './essence-socket';
 
 import { effectiveItemDefinition, refinementDirectStatGain, refinementLevel, resolveRefinementFailure, rolledStatValue } from '@nanommo/shared';
 
@@ -320,6 +321,13 @@ export class EquipmentService {
         return { outcome: 'failure', chancePercent: chance, roll, previousLevel: level, refinementLevel: nextLevel, itemId: row.itemId, destroyed: false, useDivineShard };
       })
     );
+  }
+
+  /** Puts an essence from the bag into a bagged piece, for good. Anywhere, not only in town; a party member's is queued (PartyActionInterceptor). */
+  async socketEssence(characterId: string, essenceInventoryItemId: string, equipmentInventoryItemId: string) {
+    return this.battleService.runFutureCombatMutation(characterId, () =>
+      this.inventoryItemRepo.manager.transaction(manager =>
+        socketEssence(manager, this.dataService, characterId, essenceInventoryItemId, equipmentInventoryItemId)));
   }
 
   /**

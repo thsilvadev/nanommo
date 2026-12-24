@@ -13,6 +13,7 @@ export function publicCombatAction(action: any, item?: {twoHanded?: boolean}): a
       target = {itemId:payload.itemId,...(typeof payload.inventoryItemId==='string'?{inventoryItemId:payload.inventoryItemId}:{})}; break;
     case 'split_stack':
     case 'discard_stack': target = {itemId:payload.itemId,inventoryItemId:payload.inventoryItemId}; break;
+    case 'essence_socket': target = {itemId:payload.itemId,inventoryItemId:payload.inventoryItemId,equipmentInventoryItemId:payload.equipmentInventoryItemId}; break;
     case 'gambit_update':
       target = {pageId:payload.pageId, draft:{...(typeof payload.title==='string'?{title:payload.title}:{}),...(Array.isArray(payload.lines)?{lines:payload.lines}:{})}};
       break;

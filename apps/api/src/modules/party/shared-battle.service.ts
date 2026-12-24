@@ -2,7 +2,7 @@ import { getAccountCapacities } from '../character/account-capacity';
 import { stripGambitLineIds } from '../battle/gambit-line-privacy';
 import legacyRewards from './legacy-rewards.json';
 import { guardEncounterDeadline } from './party-deadline';
-import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Inject, forwardRef, BadRequestException, HttpException, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
@@ -13,6 +13,7 @@ import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency
 import { BattleService, applyLevelXpResolution } from '../battle/battle.service';
 import { DataService } from '../data/data.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { applyQueuedEssenceSocket, validateQueuedEssenceSocket } from '../equipment/essence-socket';
 import { QuestService } from '../quests/quest.service';
 import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 import type { PartyContext } from './party.service';
@@ -289,7 +290,7 @@ export class SharedBattleService {
     return success;
   }
   async enqueue(ctx:PartyContext,id:string,requestId:string,kind:string,payload:any){
-    if(!['equip','unequip','use_item','split_stack','discard_stack','gambit_update','gambit_activate','attributes'].includes(kind))throw new BadRequestException('Unsupported action');
+    if(!['equip','unequip','use_item','split_stack','discard_stack','essence_socket','gambit_update','gambit_activate','attributes'].includes(kind))throw new BadRequestException('Unsupported action');
     if(!requestId||requestId.length>100||!payload||typeof payload!=='object'||Array.isArray(payload))throw new BadRequestException('Invalid action');
     const exists=await ctx.manager.query('SELECT id FROM character_action_intents WHERE "characterId"=$1 AND "clientRequestId"=$2',[id,requestId]);if(exists.length)return;
     if(kind==='use_item'){
@@ -300,6 +301,7 @@ export class SharedBattleService {
     }
     if(kind==='gambit_update' && payload.lines!==undefined)await this.gambits.assertValidGambitPage(payload.lines,id,ctx.manager);
     if(kind==='discard_stack')payload=await this.inventory.validateQueuedDiscard(id,String(payload.inventoryItemId??''),ctx.manager);
+    if(kind==='essence_socket')payload=await validateQueuedEssenceSocket(ctx.manager,this.data,id,payload.essenceInventoryItemId,payload.equipmentInventoryItemId);
     if(kind==='split_stack')payload=await this.inventory.validateQueuedSplit(id,payload.inventoryItemId,payload.quantity,ctx.manager);
     const count=Number((await ctx.manager.query(`SELECT count(*) AS n FROM character_action_intents WHERE "characterId"=$1 AND status='pending'`,[id]))[0].n);if(count>=32)throw new BadRequestException({code:'ACTION_QUEUE_FULL',message:'Too many pending actions'});
     const sequence=Number((await ctx.manager.query('SELECT coalesce(max(sequence),0)+1 AS n FROM character_action_intents WHERE "characterId"=$1',[id]))[0].n);
@@ -358,9 +360,10 @@ export class SharedBattleService {
       else await manager.query('ROLLBACK TO SAVEPOINT action_execution');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Action failed';
+      const code = error instanceof HttpException ? (error.getResponse() as any)?.code : undefined;
       this.logger.warn(`[action-intent] failed characterId=${intent.characterId} kind=${intent.kind} payload=${JSON.stringify(intent.payload)} reason=${message}`);
       await manager.query('ROLLBACK TO SAVEPOINT action_execution');
-      await manager.query(`UPDATE character_action_intents SET status='failed',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`, [intent.id, JSON.stringify({message})]);
+      await manager.query(`UPDATE character_action_intents SET status='failed',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`, [intent.id, JSON.stringify({message,code})]);
       if (intent.kind === 'split_stack') splitFailure = message;
     }
     await manager.query('RELEASE SAVEPOINT action_execution');
@@ -370,6 +373,7 @@ export class SharedBattleService {
   private async apply(ctx:PartyContext,intent:any){
     const id=intent.characterId,p=intent.payload,c=await ctx.manager.getRepository(Character).findOneBy({id});if(!c)throw new BadRequestException('Character missing');
     if(intent.kind==='discard_stack'){await this.inventory.discardStack(id,String(p.inventoryItemId??''),ctx.manager);return;}
+    if(intent.kind==='essence_socket'){await applyQueuedEssenceSocket(ctx.manager,this.data,id,p);return;}
     if(intent.kind==='use_item'){await this.inventory.useConsumable(id,String(p.itemId??''),ctx.manager,ctx.now,p.inventoryItemId);return;}
     if(intent.kind==='gambit_activate'||intent.kind==='gambit_update'){
       const page=await ctx.manager.getRepository(GambitPage).findOneBy({id:String(p.pageId??''),characterId:id});if(!page)throw new BadRequestException('Gambit page not found');
