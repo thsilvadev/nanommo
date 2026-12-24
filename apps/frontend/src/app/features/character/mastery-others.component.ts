@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { CatalogService } from '../../core/catalog.service';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
-import { skillTooltipModel } from '../../core/skill-tooltip';
+import { skillAtLevel } from '../../core/essence-text';
 
 /** Mastery "Others": the skills of the worn essences, at the level each one gives. Nothing to spend here. */
 @Component({
@@ -49,13 +49,10 @@ export class MasteryOthersComponent {
     const skills = granted.flatMap(({ id, level, maxLevel, kind, sourceItemId }) => {
       const definition: any = this.catalog.skills().find((skill: any) => skill.id === id);
       if (!definition) return [];
-      const model = skillTooltipModel(definition, pt);
       const essence = this.catalog.items().find((item: any) => item.essence?.skill?.id === id);
       return [{
-        id, kind, name: definition.name, description: [model.description, model.note].filter(Boolean).join(' '),
+        id, kind, name: definition.name, ...skillAtLevel(definition, level, pt),
         level: this.locale.t('Level {level} / {max}').replace('{level}', String(level)).replace('{max}', String(maxLevel)),
-        // Only this level's numbers; a row with a single value is the same at every level.
-        numbers: [...model.effects, ...model.metrics].map((row) => ({ label: row.label, value: `${row.values[level - 1] ?? row.values[0]}${row.unit ?? ''}` })),
         from: this.locale.t('From {essence}, in {item}').replace('{essence}', this.catalog.itemName(essence?.id ?? '')).replace('{item}', this.catalog.itemName(sourceItemId)),
       }];
     });

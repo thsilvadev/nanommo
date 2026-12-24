@@ -86,7 +86,7 @@ function actorName(actor: any, actors: any[]): string {
 }
 
 function common(actor: any): Omit<ArenaActorDef, 'look' | 'monsterId' | 'attackStyle'> {
-  const snapshot = actor.snapshot ?? {};
+  const snapshot = actor.snapshot ?? {}, slows = Number(snapshot.slowShare ?? slowShare(snapshot.essence));
   const position: ArenaCell = { row: Number(actor.position?.row ?? 5), column: Number(actor.position?.column ?? 0) };
   return {
     id: String(actor.id), team: actor.team === 'b' ? 'b' : 'a',
@@ -95,7 +95,7 @@ function common(actor: any): Omit<ArenaActorDef, 'look' | 'monsterId' | 'attackS
     maxHp: Number(snapshot.maxHp ?? snapshot.hp ?? 0), maxSp: Number(snapshot.maxSp ?? snapshot.sp ?? 0),
     hp: Number(snapshot.hp ?? 0), sp: Number(snapshot.sp ?? 0),
     moveSpeed: Number.isFinite(Number(snapshot.moveSpeed)) ? Number(snapshot.moveSpeed) : null,
-    ...(slowShare(snapshot.essence) < 1 ? { slowShare: slowShare(snapshot.essence) } : {}),
+    ...(slows < 1 ? { slowShare: slows } : {}),
     ...(snapshot.skillDefs ? { passives: Object.keys(snapshot.skillDefs) } : {}),
   };
 }

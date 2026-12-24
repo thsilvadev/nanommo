@@ -58,6 +58,7 @@ import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { GameWindowsStore } from '../../core/game-windows.store';
 import { ScreenDialogDirective } from '../../shared/screen-dialog.directive';
+import { EssenceDialogComponent } from './essence-dialog.component';
 import { EssenceSplitComponent } from './essence-split.component';
 import { WindowButtonComponent } from './windows/window-button.component';
 import { ChatNoticeService } from '../../core/chat-notice.service';
@@ -927,7 +928,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   ngOnDestroy(){this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
 }
 
-@Component({ selector: 'app-inventory-grid', standalone: true, imports: [ItemIllustrationComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
+@Component({ selector: 'app-inventory-grid', standalone: true, imports: [EssenceDialogComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
 export class InventoryGrid implements OnDestroy {
   private readonly dragZone = inject(NgZone);
   readonly actions=inject(CombatActionsStore);
@@ -981,6 +982,10 @@ export class InventoryGrid implements OnDestroy {
     const definition = this.itemDefinition(item);
     return definition?.questOnly !== true && definition?.stackable === true && Number(item.quantity) > 1;
   }
+  isEssence(item: any) { return this.itemDefinition(item)?.type === 'essence'; }
+  readonly usedEssenceId = signal<string | null>(null);
+  readonly usedEssence = computed(() => this.inventory.items().find(row => row.id === this.usedEssenceId() && this.isEssence(row)) ?? null);
+  useEssence(item: any) { this.menuItemId.set(null); this.usedEssenceId.set(item.id); }
   canEquip(item: any) {
     const definition = this.itemDefinition(item);
     return definition?.type === 'equipment' && !!definition.slot;
@@ -989,7 +994,7 @@ export class InventoryGrid implements OnDestroy {
     return this.itemDefinition(item)?.questOnly !== true && this.vendor.settledTown();
   }
   canOpenMenu(item: any) {
-    return !this.itemUnavailable(item) && (this.canUse(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
+    return !this.itemUnavailable(item) && (this.canUse(item) || this.isEssence(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
   }
   itemUnavailable(item: any) {
     return this.actions.isItemBusy(item.itemId, item.id) || this.vendor.isStaged(item.id);
@@ -1213,6 +1218,7 @@ export class InventoryGrid implements OnDestroy {
       return;
     }
     if (this.canUse(it)) await this.useFromMenu(it);
+    else if (this.isEssence(it)) this.useEssence(it);
     else if (this.canEquip(it)) await this.equipFromMenu(it);
   }
   dragData(it: any) { return { source: 'inventory', ...it } }

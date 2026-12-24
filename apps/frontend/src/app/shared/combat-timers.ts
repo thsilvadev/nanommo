@@ -1,4 +1,4 @@
-import { combatCooldownDurations, consumableCooldownKey, projectStatusTimeline } from '@nanommo/shared';
+import { combatCooldownDurations, consumableCooldownKey, essenceCooldown, projectStatusTimeline } from '@nanommo/shared';
 import type { SharedBattleView } from '../core/party-projection';
 
 export interface CombatTimer {
@@ -57,7 +57,7 @@ export function projectCombatTimers(input: CombatTimerInput, now: number): Comba
   for (const event of input.events ?? []) {
     if (Number(event.tick) > tick || !Number.isFinite(Number(event.tick))) continue;
     if (Array.isArray(event.actorStates?.[input.actorId]?.statusEffects)) statuses = event.actorStates[input.actorId].statusEffects;
-    if ((event.actorId ?? event.actor) !== input.actorId || !['use_skill','use_item','status_expire'].includes(event.action)) continue;
+    if ((event.actorId ?? event.actor) !== input.actorId || !['use_skill','use_item','status_expire','status_apply','move'].includes(event.action)) continue;
     const payload = event.payload ?? event;
     let cooldown = payload.cooldown;
     if (!cooldown) {
@@ -72,7 +72,7 @@ export function projectCombatTimers(input: CombatTimerInput, now: number): Comba
           const key = consumableCooldownKey(item,payload.itemId);
           cooldown = {key,durationTicks:durations[key] ?? 0};
         }
-      }
+      } else cooldown = essenceCooldown(snapshot,{action:event.action,payload});
     }
     const ticks = Number(cooldown?.durationTicks ?? 0);
     if (ticks > 0) deadlines.set(cooldown.key,{end:start+(Number(event.tick)+ticks)*tickMs,duration:ticks*tickMs});

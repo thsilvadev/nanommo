@@ -23,6 +23,16 @@ describe('combat timer projection', () => {
     expect(projectCombatTimers(input,start+5000)[0].remainingSeconds).toBe(60);
     expect(projectCombatTimers(input,start+65000)).toEqual([]);
   });
+  it('shows the recharge of a passive essence, from its status or its pull', () => {
+    const reactions=[{skillId:'essence_rage',cooldownTicks:120},{skillId:'essence_silk_snare',cooldownTicks:20},{skillId:'essence_spines'}];
+    const input={...base(),snapshot:{essence:{reactions}},events:[
+      {tick:0,actorId:'hero',action:'status_apply',payload:{statusId:'rage',sourceSkillId:'essence_rage'}},
+      {tick:2,actorId:'hero',action:'move',payload:{reason:'pull',sourceSkillId:'essence_silk_snare'}},
+      {tick:2,actorId:'foe',action:'status_apply',payload:{statusId:'stun',sourceSkillId:'essence_rage'}},
+    ]};
+    const rows=projectCombatTimers(input,start+1000);
+    expect(rows.map(row=>[row.id,row.remainingSeconds])).toEqual([['essence_rage',59],['essence_silk_snare',10]]);
+  });
   it('ignores future events, cast starts, fizzles and other actors', () => {
     const input={...base(),snapshot:{},events:[
       {tick:1,actorId:'hero',action:'cast_start',payload:{skillId:'bolt'}},

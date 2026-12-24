@@ -14,6 +14,7 @@ export const ESSENCE_REFUSALS = {
   ESSENCE_GEAR_NOT_FOUND: 'That gear must be in your bag, unequipped.',
   ESSENCE_GEAR_CHANGED: 'That gear changed. Pick it again.',
   ESSENCE_GEAR_RESERVED: 'That gear will be equipped when the battle ends.',
+  ESSENCE_GEAR_HELD: 'That gear is waiting to take an essence when the battle ends.',
   ESSENCE_TIER: 'Tier 1 gear cannot hold an essence.',
   ESSENCE_SLOT: 'This essence does not fit that gear.',
   ESSENCE_FULL: 'That gear cannot hold any more essences.',

@@ -488,6 +488,7 @@ export class BattleService {
     skills: Record<string, any>;
     skillDefs: Record<string, any>;
     weaponTypes: string[];
+    essence: EssenceLoadout;
   }> {
     const equipped = await this.equipmentService.getEquipment(characterId);
     const weaponTypes: string[] = [];
@@ -512,7 +513,8 @@ export class BattleService {
       }
     }
 
-    addGrantedSkills(skillDefs, wornEssences(this.dataService, equipped), essenceDefinitions(this.dataService).skill);
+    const essence = wornEssences(this.dataService, equipped);
+    addGrantedSkills(skillDefs, essence, essenceDefinitions(this.dataService).skill);
     // Resolve rank-scaled costs/cooldowns once at snapshot construction. Stored
     // Essence only exists in this immutable skill set when a learned Rune passive
     // is actually equipped, and its discount is applied before Gambit legality.
@@ -523,7 +525,7 @@ export class BattleService {
       skills[definition.id] = Object.assign(definition, resolveRankScaledSkill(definition, definition.masteryRank, storedEssenceRank));
     }
 
-    return { skills, skillDefs, weaponTypes };
+    return { skills, skillDefs, weaponTypes, essence };
   }
 
   /**
@@ -546,7 +548,7 @@ export class BattleService {
     essence: EssenceLoadout;
   }> {
     const equipmentStats = await this.equipmentService.calculateEquipmentStats(characterId);
-    const { skills, skillDefs, weaponTypes } = await this.buildSkillAvailability(characterId);
+    const { skills, skillDefs, weaponTypes, essence } = await this.buildSkillAvailability(characterId);
     const rows = await this.equipmentService.getEquipment(characterId);
     const worldEquipment = movementEquipment(rows, essenceDefinitions(this.dataService)).filter((row) => row.definition);
     const masteryEquipment = rows.flatMap((row) => {
@@ -554,7 +556,7 @@ export class BattleService {
       const item = this.dataService.getItemById(row.itemId);
       return item?.weaponType ? [{ slot: row.slot as 'mainHand' | 'offHand', category: String(item.weaponType), twoHanded: item.twoHanded === true }] : [];
     });
-    return { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment: worldEquipment, essence: wornEssences(this.dataService, rows) };
+    return { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment: worldEquipment, essence };
   }
 
   /** Return every food whose own digestion/buff boundary is still in the future. */

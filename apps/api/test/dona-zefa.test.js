@@ -252,7 +252,7 @@ test('a piece with an essence queued to go in waits for it', async () => {
   const g = game(), sword = g.give('equip_greatsword_t2', { instanceData: { essences: [BEE] } }), other = g.give('equip_greatsword_t2', { instanceData: { essences: [BEE] } });
   const wolf = g.give(WOLF);
   g.intents.push({ id: 'i', characterId: 'c1', kind: 'essence_socket', status: 'pending', payload: { itemId: WOLF, inventoryItemId: wolf, equipmentInventoryItemId: sword, equipmentItemId: 'equip_greatsword_t2', equipmentInstanceData: { essences: [BEE] }, earlier: [] } });
-  for (const keep of ['equipment', 'essence']) await refused(g, () => g.split(sword, { keep }), 400, 'ESSENCE_GEAR_RESERVED');
+  for (const keep of ['equipment', 'essence']) await refused(g, () => g.split(sword, { keep }), 400, 'ESSENCE_GEAR_HELD');
   await g.split(other, { keep: 'equipment' });
   assert.equal(g.row(other).instanceData, null, 'only the piece named in the queue waits');
 });

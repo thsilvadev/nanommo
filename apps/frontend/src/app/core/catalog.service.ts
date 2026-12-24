@@ -1,7 +1,8 @@
-import { unmetEquipmentRequirement, ELEMENTS, elementalResistances, isNpcInSeason, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
+import { unmetEquipmentRequirement, ELEMENTS, essenceCapacity, essenceIds, elementalResistances, isNpcInSeason, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
 
 export const ELEMENT_NAMES:Record<string,string>={neutral:'Neutral',earth:'Earth',water:'Water',fire:'Fire',wind:'Wind',holy:'Holy',shadow:'Shadow'};
 import { craftItemTooltipLines, requirementLines } from './craft-item-tooltip';
+import { essenceEffect, essenceLines } from './essence-text';
 /** Essences and the refinement gems have a looping picture (`<id>_alpha.png`) in the frameless set. */
 const isAnimatedItem=(item:any):boolean=>item?.type==='essence'||(item?.usableFor??[]).includes('equipment_refinement');
 
@@ -81,7 +82,7 @@ export class CatalogService {
  craftItemTooltipLines(id:string,instanceData?:any,wearer?:{level:number;str:number}|null):any[]{return this.memoTooltip('craft',id,instanceData,wearer?wearer.level+':'+wearer.str:undefined,()=>this.computeCraftItemTooltipLines(id,instanceData,wearer??undefined));}
  private computeCraftItemTooltipLines(id:string,instanceData?:any,wearer?:{level:number;str:number}){
   const item:any=this.item(id);
-  return craftItemTooltipLines(item,{wearer,portuguese:this.locale.locale()==='pt-BR',description:this.locale.localized(item,'description',item?.description),stats:this.equipmentStatLines(id,instanceData),statusName:status=>this.locale.localized(this.statusEffect(status),'name')});
+  return craftItemTooltipLines(item,{wearer,essence:this.essenceLines(item),portuguese:this.locale.locale()==='pt-BR',description:this.locale.localized(item,'description',item?.description),stats:this.equipmentStatLines(id,instanceData),statusName:status=>this.locale.localized(this.statusEffect(status),'name')});
  }
  private computeItemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string,ownWorn=false){
   const d:any=this.item(itemId);if(!d)return [];
@@ -103,7 +104,16 @@ export class CatalogService {
   const hidden=d.type==='consumable'||d.type==='food'?new Set(['vendorSells','stackable','maxStack','sellPriceToVendor','alchemyCategory','levelReq']):d.type==='monster_part'||d.type==='material'?new Set(['usableFor','sellPriceToVendor','stackable','maxStack','droppedBy']):d.type==='essence'?new Set(['essence','rarity','sellPriceToVendor','marketBasePrice','stackable','maxStack']):new Set<string>();
   const keys=Object.keys(d);const stop=Math.max(0,keys.indexOf('tier'));const visible=stop>0?keys.slice(0,stop):keys;
   const details=visible.filter(k=>!['id','name','type','description','locales'].includes(k)&&!hidden.has(k)&&d[k]!==undefined&&d[k]!==null&&d[k]!=='').map(k=>({label:k==='effect'?this.locale.t('Effect'):k.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase()),value:k==='effect'?this.formatItemEffect(d[k]):typeof d[k]==='object'?JSON.stringify(d[k]):String(d[k])}));
-  return [category,...(descriptionLine?[descriptionLine]:[]),...requirements,...details];
+  return [category,...(descriptionLine?[descriptionLine]:[]),...this.essenceLines(d),...requirements,...details];
+ }
+ private skillById=(id:string):any=>this.skills().find((skill:any)=>skill.id===id);
+ private essenceLines(item:any){return essenceLines(item,this.skillById,this.locale.locale()==='pt-BR');}
+ essenceEffect(id:string):string{return essenceEffect((this.item(id) as any)?.essence,this.skillById,this.locale.locale()==='pt-BR');}
+ /** One line for each essence of a piece, and one for each socket still free. A piece that takes none says nothing. */
+ private socketLines(item:any,instanceData:any){
+  const held=essenceIds(instanceData);
+  return [...held.map(id=>({label:this.locale.t('Essence'),value:this.itemName(id).replace(/ Essence$/,'')+' · '+this.essenceEffect(id)})),
+   ...Array.from({length:Math.max(0,essenceCapacity(item)-held.length)},()=>({label:'',value:this.locale.t('Empty socket')}))];
  }
  formatItemEffect(effect:any){if(!effect)return '';if(effect.type==='apply_status'&&effect.status){const status=String(effect.status).replace(/_/g,' ');return `Applies ${status} for ${Number(effect.durationSeconds??0)} seconds.`;}if(effect.type==='revive_full_cleanse')return 'Revives you upon death with full HP/SP and removes all active status effects.';if(effect.type==='cure_status'&&effect.status){const status=String(effect.status).replace(/_/g,' ');return `Cures ${status}.`;}if(effect.type==='heal_hp')return `Restores ${Number(effect.amount)||0} HP.`;if(effect.type==='heal_sp')return `Restores ${Number(effect.amount)||0} SP.`;if(effect.type==='heal_hp_sp')return `Restores ${Number(effect.hpAmount)||0} HP and ${Number(effect.spAmount)||0} SP.`;if(effect.type==='food_buff'){
  const lines:string[]=[];
@@ -169,6 +179,7 @@ export class CatalogService {
     if(key==='atk'&&slot==='offHand'&&definition.weaponType&&!['shield','rune'].includes(String(definition.weaponType)))value=Math.floor(value/2);
     if(key!=='matk'||slot==='mainHand')add(key,value);
    }
+   for(const id of new Set(essenceIds(data)))for(const [key,value] of Object.entries((this.item(id) as any)?.essence?.stats??{}))add(key,Number(value));
    return result;
   };
   const candidate=values(item,instanceData,comparisonSlot);const previous=values(current,equipped.instanceData,comparisonSlot);
@@ -213,6 +224,7 @@ export class CatalogService {
    for(const element of ELEMENTS){const value=resistances[element];if(value)lines.push({label:this.elementResistanceLabel(element),value:`${value>0?'+':''}${value}%`});}
   }
   if(item.weaponType&&weaponElement(item,instanceData)!=='neutral')lines.push({label:this.locale.t('Attack Element'),value:this.elementName(weaponElement(item,instanceData))});
+  lines.push(...this.socketLines(item,instanceData));
   return lines;
  }
  townNpcsForMap(mapId:string){

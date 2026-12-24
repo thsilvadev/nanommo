@@ -217,6 +217,7 @@ export class SharedBattleService {
         snapshot:{hp:actor.snapshot.hp,sp:actor.snapshot.sp,maxHp:actor.snapshot.maxHp,maxSp:actor.snapshot.maxSp,
           atk:actor.snapshot.atk,matk:actor.snapshot.matk,def:actor.snapshot.def,mdefPercent:actor.snapshot.mdefPercent,
           accuracy:actor.snapshot.accuracy,evasion:actor.snapshot.evasion,critChance:actor.snapshot.critChance,
+          moveSpeed:actor.snapshot.moveSpeed,...(Shared.slowShare(actor.snapshot.essence)<1?{slowShare:Shared.slowShare(actor.snapshot.essence)}:{}),
           statusEffects:actor.snapshot.statusEffects,cooldowns,
           cooldownDurations:Object.fromEntries(Object.entries(durations).filter(([key])=>key in cooldowns))},
       };
@@ -227,9 +228,13 @@ export class SharedBattleService {
     // Older immutable logs predate action timer metadata. Derive it from that
     // encounter's effective definitions, never from today's rank-one catalogue.
     const events = stripGambitLineIds(row.log.events, characterId).map((event: any) => {
-      if (!['use_skill', 'use_item'].includes(event.action) || event.payload?.cooldown) return event;
+      if (!['use_skill', 'use_item', 'status_apply', 'move'].includes(event.action) || event.payload?.cooldown) return event;
       const actor = row.snapshot.actors.find((value: any) => value.id === event.actorId);
       if (!actor) return event;
+      if (event.action === 'status_apply' || event.action === 'move') {
+        const cooldown = Shared.essenceCooldown(actor.snapshot, event);
+        return cooldown ? {...event, payload:{...event.payload, cooldown}} : event;
+      }
       const payload = event.payload ?? {};
       const key = event.action === 'use_skill' ? `skill:${payload.skillId}`
         : Shared.consumableCooldownKey(row.snapshot.definitions?.items?.[payload.itemId], payload.itemId);

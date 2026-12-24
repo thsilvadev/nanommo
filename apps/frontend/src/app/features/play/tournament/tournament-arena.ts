@@ -9,7 +9,7 @@ import type { ArenaActorDef, ArenaBattle, ArenaCell, ArenaEvent, ArenaTeam } fro
 interface TournamentArenaActor {
   id: string; team: ArenaTeam; name: string; position: ArenaCell; selectedEmblem?: string | null;
   hp: number; maxHp: number; sp: number; maxSp: number;
-  moveSpeed?: number; basicAttackDamageType?: string; equippedWeaponTypes?: string[];
+  moveSpeed?: number; slowShare?: number; basicAttackDamageType?: string; equippedWeaponTypes?: string[];
   passives?: string[];
 }
 
@@ -60,7 +60,7 @@ export function tournamentArena(
     return {
       id: actor.id, team: actor.team, name: actor.name, kind: 'character', monsterId: null, look, selectedEmblem: actor.selectedEmblem,
       start: actor.position, hp: actor.hp, maxHp: actor.maxHp, sp: actor.sp, maxSp: actor.maxSp,
-      moveSpeed: actor.moveSpeed ?? null,
+      moveSpeed: actor.moveSpeed ?? null, ...(actor.slowShare ? { slowShare: actor.slowShare } : {}),
       passives: actor.passives,
       attackStyle: actor.basicAttackDamageType === 'ranged' || handTypes.main === 'bow' || handTypes.off === 'bow' ? 'bow' : 'melee',
     };

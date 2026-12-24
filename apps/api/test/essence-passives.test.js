@@ -378,6 +378,33 @@ test('Channel 1: +10 MATK for each enemy skill aimed at you, up to 5, for 40 tic
   assert.ok(Math.abs(mine([buff]) / mine([]) - 2) < 0.02, 'MATK 100 + 100');
 });
 
+test('the recharge of a passive essence goes on into the next fight, and the screens can show it', async () => {
+  const brute = worn('rootboundbrute');
+  const run = (o = {}, maxTicks = 40) => fight([hero(4, { atk: 1, essence: brute, ...o }, idle), foe(5, know(disarm()), cast('curse'))], { maxTicks });
+  const first = run(), rage = applied(first, 'rage', 'c')[0], left = first.actorsAfter.c.cooldowns['skill:essence_rage'];
+  assert.ok(left > 0 && left <= 120 - 30);
+  // Between two fights the character keeps a date, and the next snapshot turns it back into ticks.
+  const { BattleService } = require('../dist/apps/api/src/modules/battle/battle.service');
+  const at = Date.now(), character = { id: 'hero', name: 'Hero', level: 31, str: 5, agi: 5, dex: 5, vit: 8, int: 5, luk: 5, diet: [], dietLevels: {}, statusEffects: [], activeTempBuffs: [], consumableCooldowns: { 'skill:essence_rage': new Date(at + left * 500).toISOString() } };
+  const loadout = { equipmentStats: {}, skills: {}, skillDefs: {}, weaponTypes: [], masteryEquipment: [], movementEquipment: [], essence: brute };
+  const snapshot = await Object.create(BattleService.prototype).buildCharacterSnapshot(character, 100, 100, at, [], loadout, {});
+  assert.equal(snapshot.cooldowns['skill:essence_rage'], left + 1);
+  const second = applied(run({ cooldowns: snapshot.cooldowns }, 200), 'rage', 'c');
+  assert.ok(second.length >= 1 && second[0].tick >= left, 'not before the 60 seconds are over');
+  // On screen: the total, and what started it.
+  assert.equal(S.combatCooldownDurations(snapshot)['skill:essence_rage'], 120);
+  assert.deepEqual(S.essenceCooldown(snapshot, rage), { key: 'skill:essence_rage', durationTicks: 120 });
+  assert.equal(S.essenceCooldown(snapshot, applied(first, 'disarm', 'c')[0]), undefined);
+  // The party's view says it without sending the essences.
+  const { SharedBattleService } = require('../dist/apps/api/src/modules/party/shared-battle.service');
+  const slow = { ...brute, flags: ['halfSlow'] };
+  const row = { id: 'b', revision: 1, snapshot: { actors: [{ id: 'c', kind: 'character', team: 'a', name: 'c', snapshot: stats({ essence: slow, moveSpeed: 77, cooldowns: { 'skill:essence_rage': 9 } }) }] }, log: { actorsAfter: {}, events: first.events, durationTicks: 40 } };
+  const view = await Object.assign(Object.create(SharedBattleService.prototype), { db: { query: async (sql) => sql.includes('FROM shared_battles') ? [row] : [] } }).publicBattle('c');
+  const seen = view.snapshot.actors[0].snapshot;
+  assert.deepEqual([seen.moveSpeed, seen.slowShare, seen.cooldowns, seen.cooldownDurations, seen.essence], [77, 0.5, { 'skill:essence_rage': 9 }, { 'skill:essence_rage': 120 }, undefined]);
+  assert.deepEqual(view.log.events.find((e) => e.action === 'status_apply' && e.payload.statusId === 'rage').payload.cooldown, { key: 'skill:essence_rage', durationTicks: 120 });
+});
+
 // ---- Greater Poison, Silk Snare --------------------------------------------------------------------
 test('Greater Poison 1: 5% of the physical hits from the next cell, of a wearer already poisoning or not', () => {
   const viper = worn('venomviper'); let landed = 0, poisoned = 0;

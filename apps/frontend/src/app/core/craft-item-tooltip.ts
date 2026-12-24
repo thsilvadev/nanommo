@@ -1,7 +1,7 @@
 import { unmetEquipmentRequirement } from '@nanommo/shared';
 
 export interface CraftTooltipLine { label: string; value: string; warning?: boolean; requirement?: boolean }
-export interface CraftTooltipContext { portuguese?: boolean; description?: string; stats?: CraftTooltipLine[]; statusName?: (id: string) => string; wearer?: { level: number; str: number } }
+export interface CraftTooltipContext { portuguese?: boolean; description?: string; stats?: CraftTooltipLine[]; essence?: CraftTooltipLine[]; statusName?: (id: string) => string; wearer?: { level: number; str: number } }
 
 /**
  * Level and STR asked by gear (to wear it) or level asked by a potion (to drink it). Marked when the wearer is short;
@@ -52,6 +52,7 @@ export function craftItemTooltipLines(item: any, context: CraftTooltipContext = 
     }
     if(item.weaponType==='bow')rows.push({label:'',value:t('Bows reduce accuracy by 50%.','Arcos reduzem a precisão em 50%.'),warning:true});
   } else {
+    rows.push(...context.essence??[]);
     const effects:string[]=[];
     if(e.type==='heal_hp')effects.push(t(`Restores ${e.amount} HP.`,`Restaura ${e.amount} HP.`));
     if(e.type==='heal_sp')effects.push(t(`Restores ${e.amount} SP.`,`Restaura ${e.amount} SP.`));

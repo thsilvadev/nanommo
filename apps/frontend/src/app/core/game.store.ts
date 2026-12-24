@@ -142,6 +142,16 @@ export class InventoryStore {
   if(Array.isArray(snapshot.inventory))this.applyMutationSnapshot(snapshot);
   else this.applyInventoryLayoutSnapshot(snapshot);
  }
+ /** Puts an essence into a bagged piece, for good. Sends both as the bag shows them: the server refuses if either changed. */
+ async socketEssence(essence:InventoryItem,piece:InventoryItem):Promise<'pending'|'applied'>{
+  const target={itemId:essence.itemId,inventoryItemId:essence.id,equipmentInventoryItemId:piece.id};
+  const snapshot=await this.actions.run('essence_socket',target,clientRequestId=>
+    firstValueFrom(this.api.post<EquipmentMutationResponse>('/equipment/essence/socket',{essenceInventoryItemId:essence.id,essenceItemId:essence.itemId,
+      equipmentInventoryItemId:piece.id,equipmentItemId:piece.itemId,equipmentInstanceData:piece.instanceData??null,clientRequestId}).pipe(timeout(8000))));
+  const status=combatIntentStatus(snapshot as any);
+  if(typeof snapshot?.stateVersion==='number')this.applyMutationSnapshot(snapshot);
+  return status;
+ }
  beginDrag(itemId:string){this._draggedItemId.set(itemId)}
  endDrag(){this._draggedItemId.set(null)}
  async useConsumable(itemId: string, inventoryItemId?: string) {

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { BattleInputV2, defaultAppearance, normalizeLegacyGambitLines, placeBattleActors, validateHandLoadout, unmetEquipmentRequirement } from '@nanommo/shared';
+import { BattleInputV2, defaultAppearance, normalizeLegacyGambitLines, placeBattleActors, slowShare, validateHandLoadout, unmetEquipmentRequirement } from '@nanommo/shared';
 import { randomUUID } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { DataSource, EntityManager } from 'typeorm';
@@ -586,7 +586,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           actors: replay ? match.input.actors.map(({ id, team, position, name, snapshot }) =>
             ({
               id, team, position, name, selectedEmblem: emblems.get(id), hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp,
-              moveSpeed: snapshot.moveSpeed, equippedWeaponTypes: snapshot.equippedWeaponTypes,
+              moveSpeed: snapshot.moveSpeed, ...(slowShare(snapshot.essence) < 1 ? { slowShare: slowShare(snapshot.essence) } : {}), equippedWeaponTypes: snapshot.equippedWeaponTypes,
               basicAttackDamageType: snapshot.basicAttackDamageType,
               passives: Object.keys(snapshot.skillDefs ?? {}),
             })) : undefined,

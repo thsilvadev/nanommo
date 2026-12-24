@@ -33,6 +33,7 @@
                     (overlayOutsideClick)="closeMenuFromOutside($event, itemOrigin.elementRef.nativeElement)">
                     <div class="item-action-menu" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="group" [attr.aria-label]="locale.t('Item actions')">
                         <button type="button" *ngIf="canUse(it)" (click)="useFromMenu(it)">{{locale.t('Use item')}}</button>
+                        <button type="button" *ngIf="isEssence(it)" (click)="useEssence(it)">{{locale.t('Use essence')}}</button>
                         <button type="button" *ngIf="canEquip(it)" (click)="equipFromMenu(it)">{{locale.t('Equip')}}</button>
                         <button type="button" *ngIf="canSplit(it)" (click)="openSplitModal(it)">{{locale.t('Split stack')}}</button>
                         <button type="button" *ngIf="townItemActions(it) && vendor.firstVendor()" (click)="sellFromMenu(it)">{{locale.t('Sell')}}</button>
@@ -43,6 +44,8 @@
         </div>
     </div>
 </section>
+
+<app-essence-dialog [essence]="usedEssence()" (closed)="usedEssenceId.set(null)" />
 
 <!-- Over the whole screen, not only the window the grid sits in. -->
 <ng-template [appScreenDialog]="splitItem()" let-split>
