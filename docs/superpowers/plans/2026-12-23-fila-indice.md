@@ -10,6 +10,8 @@ Seven plans, all approved by the user on 2026-12-23. Run them **in this order**,
 6. `2026-12-23-bow-sword-greatsword-shield-rune.md` (9): five trees, curve 30 to 50, the only migration
 7. `2026-12-23-sons-e-visual.md` (5): sounds and the visual pass
 
+**Resuming?** Read `2026-12-23-fila-retomada.md` too: where plans 3 and 4 stand, open answers, unfinished branches.
+
 ## Rules for the whole queue
 
 - Work only on branch `feat/progression-skills-essences`, in its worktree. Stage only the files of the task. The stash is shared: never a bare `git stash`.
