@@ -100,7 +100,7 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
   - each stat, `damageTaken` and flag of the 12 plain essences; Gravelhorn cuts melee and ranged 8% and raises magic 5%; Crab cuts Fire 20%, Burn included; damage taken multiplies with what already exists and never touches `pure`
   - Mudcrawler halves movement penalties only, not attack speed ones; Thornsprout blocks push, pull and knockback
   - Lifesteal 5%: on basic hits only, rounded down, never above max HP, nothing on a miss; the monster Carapanã heals 10%
-  - Opening Spear 2/3: first basic hit on **each** foe does 3× and applies 3 Bleed of 10 every 10 ticks for 60; a miss does not spend it; a raid monster gets its own
+  - Opening Spear 2/3: first basic hit on **each** foe applies (no extra damage since 2026-12-24) 3 Bleed of 10 every 10 ticks for 60; a miss does not spend it; a raid monster gets its own
   - Flaming Pound 1/3: 10%, Burn from the higher of ATK and MATK, plus the monsters plan's Heavy Slow
   - Channel 1/3: +10 MATK per enemy skill aimed at you, up to 5, 40 ticks
   - Greater Poison 5% from adjacent physical hits; Silk Snare 20% from 2+ cells, once per 20 ticks; both reuse `react()`
@@ -190,10 +190,10 @@ function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' 
 
 ### Task 8: Measure, document, look
 
-- [ ] **Step 1: Full sets** at 45 in Kwaiouá 7, against the same character without essences: Dagger, Bow, Greatsword and Sword between +15% and +30% XP/h; Rod up to +45%. Above that, lower Opening Spear's Bleed first, then its 3×, and tell the user. → **Measured, NOT met** (numbers in `STATUS.md`): the user decides.
-- [ ] **Step 2: Staff** with Unicorn + Flaming Pound and Slime or Ranger: report the real number. Below +5%, bring the user options; do not invent an effect. → Measured: +2%, below +5%: the user decides.
-- [ ] **Step 3: Passages.** With the best T2 set at level 18, Kwaiouá 0 and 2 still kill the classes the monsters plan says they kill at 17, or cost at least 20% more potions than Wastelands 0. → Measured: Dagger, Bow and Rod stay open at 18, as they were without essences: the user decides.
-- [ ] **Step 4: Tournament.** Mirror duels at 45, set against no set: the set wins less than 80%. → **Measured, NOT met**: 82 to 100%: the user decides.
+- [x] **Step 1: Full sets** at 45 in Kwaiouá 7, against the same character without essences: Dagger, Bow, Greatsword and Sword between +15% and +30% XP/h; Rod up to +45%. Above that, lower Opening Spear's Bleed first, then its 3×, and tell the user. → Opening Spear reduced to its Bleeds: +14, +35, +23, +22%; Rod +74% kept by the user (2026-12-24).
+- [x] **Step 2: Staff** with Unicorn + Flaming Pound and Slime or Ranger: report the real number. Below +5%, bring the user options; do not invent an effect. → Measured: +2%, kept by the user.
+- [x] **Step 3: Passages.** With the best T2 set at level 18, Kwaiouá 0 and 2 still kill the classes the monsters plan says they kill at 17, or cost at least 20% more potions than Wastelands 0. → Measured: Dagger, Bow and Rod stay open at 18, as they were without essences.
+- [x] **Step 4: Tournament.** Mirror duels at 45, set against no set: the set wins less than 80%. → 82 to 98%: essences count in the tournament, the user's decision.
 - [x] **Step 5: Run every test and validator named here again**, plus the frontend production build. No new failure against the setup list.
 - [x] **Step 6: Play it** with `pnpm dev:local`: use an essence, wear the piece, see it in Others, use a granted skill in a Gambit, refine it, sell it, visit Dona Zefa for both choices.
 - [x] **Step 7: Docs.** `STATUS.md`, `SPEC.md` (essences, Dona Zefa, Others), `ARCHITECTURE.md` (essence loadout in the snapshot, aura), `ENGINEERING_NOTES.md` (`instanceData.essences` must survive every item move).

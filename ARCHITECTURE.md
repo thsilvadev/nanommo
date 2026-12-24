@@ -4,7 +4,7 @@
 - **Decisão 1, a peça guarda só os ids:** `instanceData.essences` é uma lista de ids de item. Nível, números e reações vêm do catálogo quando a luta é montada, e aí são copiados para `snapshot.essence` (atributos, skills com nível, `reactions`, flags). O motor lê só essa cópia. Campo ausente = resultado de antes.
 - **Decisão 2, passivas são reações:** usam o mesmo formato das reações de monstro (`reaction` em `skill_trees.json`), com `byRank`. Nenhum id de essência aparece no motor.
 - **Decisão 3, a aura recebe só o tier:** `essenceGlow` e `visibleEssence` (shared) reduzem a peça a um número de 2 a 5 antes de sair do servidor para cidade, grupo e arena. Quem olha vê que há essência, não qual. A exceção é o card público do torneio, que já publica a build inteira.
-- **Decisão 4, aura é uma casca:** a malha da peça repetida, empurrada pelas normais e desenhada por trás, com um material por tier e mistura pré-multiplicada (a aditiva sumia em chão claro). Na cidade, só as 15 mais próximas em vista: com 40 pessoas de conjunto completo, todas custavam de 5 a 13% do quadro; 15 custam no máximo 3%.
+- **Decisão 4, aura é uma casca:** a malha da peça repetida, empurrada pelas normais e desenhada por trás, com mistura pré-multiplicada (a aditiva sumia em chão claro). A cor do tier vai pintada nos vértices: um material só e um desenho por pessoa. Na cidade, todo mundo na tela brilha; quem está fora dela, não. Uma casca simplificada foi testada e descartada: quase o mesmo custo e contorno com farpas.
 - **Custo:** mudar um número no catálogo vale só para lutas geradas depois. E todo caminho que move um item precisa levar o `instanceData` inteiro.
 
 ## Maestria 20, Dagger e Staff: efeitos no chão, canalização e flags de status — 2026-12-23

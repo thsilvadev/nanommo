@@ -831,7 +831,7 @@ Each of the 29 monsters found on maps can drop its essence (0.05% per kill, anno
 - **Using it:** double click or "Use essence", then a piece that is in the bag and not worn. A piece taken by a listing, a mail or a queued action is refused. During a fight the request waits for the fight to end. The essence is bound: only Dona Zefa separates them (§12.1.5).
 - **What it gives:** stats, a passive skill or an active skill, always something that monster has. Skill levels are in `skill_trees.json` (`essence_*`), the item's own level in `items.json` (`essence.skill`). The same skill learned through Mastery and given by an essence uses the higher level; two equal essences do not add up.
 - **Following the piece:** `instanceData.essences` survives refining, the warehouse, mail, the Market and the tournament. A piece that breaks in refining takes its essence with it.
-- **Glow:** a pulsing outline in the tier colour around the piece (portrait, town, arena, tournament) and around its icon. Refining still glows inside the piece. In town, at most the 15 nearest characters show it.
+- **Glow:** a pulsing outline in the tier colour around the piece (portrait, town, arena, tournament) and around its icon. Refining still glows inside the piece. Everyone on screen shows it, however many they are.
 
 ### 10.4 Item categories
 

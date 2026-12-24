@@ -6,18 +6,18 @@ Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12
 - **Usar:** clique duplo ou "Usar essência" abre a lista de peças da mochila; no meio de uma luta, o pedido espera a luta acabar.
 - **Dona Zefa** (Kwaiouá Taba) separa: 40 mil (T2), 100 mil (T3), 200 mil (T4). Você perde a essência ou a peça.
 - **Passivas** entram na luta como dados congelados (`snapshot.essence`); **ativas** viram linha de Gambit; as duas aparecem em "Others" / "Outras".
-- **Brilho:** aura da cor do tier em volta da peça (retrato, cidade, arena, torneio) e ícone com brilho e faíscas. Na cidade, só as 15 pessoas mais próximas, você sempre incluído.
+- **Brilho:** aura da cor do tier em volta da peça (retrato, cidade, arena, torneio) e ícone com brilho e faíscas. Vale para todo mundo na tela, sem limite de pessoas (decisão do usuário: a foto do clã de 60 tem que ser possível). Na GPU integrada, 60 de conjunto completo lado a lado: 36 → 33 fps na câmera normal, 31 → 26 na mais próxima do chão.
 
-**Limites de balanceamento que NÃO fecharam (esperam decisão do usuário; o catálogo está com os números da spec).** `node scripts/measure-essences.js`:
+**Balanceamento, com as decisões do usuário:** a Opening Spear perdeu o dano extra e só deixa Bleeds no primeiro golpe em cada inimigo (1/3/5; a essência dá 3); as essências contam no torneio; Rod e Staff ficam como estão (o Ice Bolt da Wraith é a saída cara de quem quer caçar sozinho com Rod). `node scripts/measure-essences.js`:
 
 | Nível 45, Kwaiouá 7, melhor conjunto | Dagger | Bow | Greatsword | Sword | Rod | Staff |
 |---|---|---|---|---|---|---|
-| XP/h com as 5 | +40% | +68% | +67% | +51% | +74% | +2% |
+| XP/h com as 5 | +14% | +35% | +23% | +22% | +74% | +2% |
+| Antes, com a Opening Spear em 3× | +40% | +68% | +67% | +51% | | |
 | Limite do plano | 15 a 30 | 15 a 30 | 15 a 30 | 15 a 30 | até 45 | 5 ou mais |
 | Sem a Opening Spear | +7% | +24% | +15% | +14% | | |
-| Duelo contra a mesma build sem essências (limite 80%) | 94% | 99% | 100% | 97% | 82% | 94% |
+| Duelo contra a mesma build sem essências (limite 80%) | 82% | 97% | 98% | 89% | 82% | 94% |
 
-- Baixar só a Opening Spear não resolve: sem ela, o duelo ainda dá de 80 a 97% nas armas físicas. No Rod, quase tudo vem do Ice Bolt da Wraith.
 - Passagens no nível 18, T2, conjunto completo: Sword, Greatsword e Staff continuam barrados; Dagger, Bow e Rod gastam menos de 20% a mais de poção em pelo menos uma das duas (sem essência nenhuma os três já ficavam abaixo de 20%).
 - Lifesteal poupa de 6 a 12 poções por hora e não muda a XP; de 4 a 19% da cura vem do dano que sobra no último golpe. O Greater Poison do jogador é de 5 a 13% do dano dele.
 
