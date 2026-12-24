@@ -427,6 +427,8 @@ export class LocaleService {
   journalText(message: string): string {
     const gotAway = /^(.+) got away\.$/.exec(message);
     if (gotAway && this.locale() === 'pt-BR') return `${gotAway[1]} escapou.`;
+    const joined = /^(.+) joins the fight!$/.exec(message);
+    if (joined && this.locale() === 'pt-BR') return `${joined[1]} entrou na luta!`;
     const splitPrefix = 'Inventory split failed: ';
     if (this.locale() === 'en-US' || !message.startsWith(splitPrefix)) return message;
     const reason = message.slice(splitPrefix.length);

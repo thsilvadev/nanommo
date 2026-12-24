@@ -104,7 +104,11 @@ export class SharedBattleService {
     // Monsters that got away pay nothing to anyone and count as no kill.
     const escaped=new Set<string>(result.escapedActorIds??[]);
     const killed=input.actors.filter((a:any)=>a.kind==='monster'&&!escaped.has(a.id));
-    const gotAway=input.actors.filter((a:any)=>escaped.has(a.id)).map((a:any)=>a.definitionId);
+    // A raider with the name of the monster it joined is announced by its number.
+    const gotAway=input.actors.filter((a:any)=>escaped.has(a.id)).map((a:any)=>{
+      const main=a.encounterRole==='raid'?input.actors.find((m:any)=>m.kind==='monster'&&m.encounterRole!=='raid'&&m.principalActorId===a.principalActorId):null;
+      return main&&main.name===a.name?{name:Shared.raiderName(a.name,main.name)}:a.definitionId;
+    });
     const awards:Record<string,{xp:number;drops:any[]}> = Object.fromEntries(participants.map(a=>[a.id,{xp:0,drops:[]}]));
     if(win){
       let totalXp=0;

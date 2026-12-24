@@ -1,3 +1,4 @@
+import { GrindInfo } from './components';
 import { battleEventText, battleEventTone } from './battle-event-text';
 
 describe('battle movement text', () => {
@@ -55,5 +56,15 @@ describe('monster escape lines', () => {
     expect(text('flee_success')).toBe('Bandit got away.');
     expect(text('flee_success', 'pt-BR')).toBe('Bandit escapou.');
     expect(text('flee_cancel', 'pt-BR')).toBe('A fuga de Bandit foi interrompida.');
+  });
+});
+
+describe('the raider in the Grind panel', () => {
+  it('is numbered when it has the name of the monster it joins', () => {
+    const names: Record<string, string> = { mon_direwolf: 'Dire Wolf', mon_bandit: 'Bandit' };
+    const panel = Object.assign(Object.create(GrindInfo.prototype), { monster: (id: string) => ({ name: names[id] }), lastEvent: () => null, pictures: { url: () => '' }, monsterDrops: () => [] });
+    const raider = (monsterId: string) => panel.raider({ monsterId, log: { header: { raidMonsterId: 'mon_direwolf', raidSnapshot: { hp: 10, level: 9 } } } }).name;
+    expect(raider('mon_direwolf')).toBe('Dire Wolf 2');
+    expect(raider('mon_bandit')).toBe('Dire Wolf');
   });
 });

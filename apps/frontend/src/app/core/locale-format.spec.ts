@@ -5,6 +5,14 @@ describe('LocaleService number formatting', () => {
   let locale: LocaleService;
   beforeEach(() => { locale = TestBed.inject(LocaleService); });
 
+  it('says in Portuguese that a numbered raider joined', () => {
+    locale.locale.set('pt-BR');
+    expect(locale.journalText('Dire Wolf 2 joins the fight!')).toBe('Dire Wolf 2 entrou na luta!');
+    expect(locale.journalText('A Bandit joins the Bandit!')).toBe('A Bandit joins the Bandit!');
+    locale.locale.set('en-US');
+    expect(locale.journalText('Dire Wolf 2 joins the fight!')).toBe('Dire Wolf 2 joins the fight!');
+  });
+
   it('formats numbers for pt-BR and en-US', () => {
     locale.locale.set('pt-BR');
     expect(locale.formatNumber(61500)).toBe('61.500');

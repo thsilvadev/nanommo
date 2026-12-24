@@ -1,4 +1,4 @@
-import { NUMBER_HOLD_MS, placeNumber, type PlacedNumber } from './arena-number-layout';
+import { NUMBER_HOLD_MS, placeNumber, stackHud, type PlacedNumber } from './arena-number-layout';
 
 describe('arena floating number layout', () => {
   const overlap = (a: PlacedNumber, b: PlacedNumber) => Math.abs(a.x - b.x) < 46 && Math.abs(a.y - b.y) < 30;
@@ -27,5 +27,22 @@ describe('arena floating number layout', () => {
 
   it('frees a spot once the earlier number has flown away', () => {
     expect(placeNumber([{ x: 100, y: 100, atMs: 0 }], 100, 100, NUMBER_HOLD_MS + 1)).toEqual({ dx: 0, dy: 0, mirror: false });
+  });
+});
+
+describe('stackHud', () => {
+  const overlaps = (a: { x: number; y: number; height: number }, b: { x: number; y: number; height: number }) =>
+    Math.abs(a.x - b.x) < 76 && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  it('lifts a name and bars that would cover the ones of a neighbour', () => {
+    const placed: Array<{ x: number; y: number; height: number }> = [];
+    for (const [x, y] of [[600, 353], [593, 371], [598, 360]]) placed.push({ x, y: stackHud(placed, x, y, 32), height: 32 });
+    expect(placed[0].y).toBe(353);
+    for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) expect(overlaps(placed[i], placed[j])).withContext(`${i} and ${j}`).toBeFalse();
+  });
+
+  it('leaves fighters that are apart where they are', () => {
+    expect(stackHud([{ x: 100, y: 100, height: 32 }], 200, 100, 32)).toBe(100);
+    expect(stackHud([{ x: 100, y: 100, height: 32 }], 100, 140, 32)).toBe(140);
   });
 });

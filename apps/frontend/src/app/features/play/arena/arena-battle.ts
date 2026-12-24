@@ -2,6 +2,7 @@
  * Solo queue entries and shared (party) battles → one ArenaBattle, so the
  * projection and the renderer never know which source a battle came from.
  */
+import { raiderName } from '@nanommo/shared';
 import type { CharacterAppearance, Sex, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
 import type { AttackStyle } from '../../../shared/character-animation/animation-state';
 import type { BattleQueueEntry } from '../../../core/game.models';
@@ -34,6 +35,7 @@ export function fromSoloEntry(
     const monsterId = character ? null : String(actor.definitionId ?? '');
     return {
       ...common(actor),
+      name: actorName(actor, input.actors),
       id: rename(String(actor.id)),
       look: character ? self.look : null,
       monsterId,
@@ -57,6 +59,7 @@ export function fromSharedBattle(view: SharedBattleView, selfId: string, options
     const monsterId = character ? null : String(actor.definitionId ?? actor.monsterId ?? '');
     return {
       ...common(actor),
+      name: actorName(actor, view.snapshot.actors),
       look, monsterId,
       attackStyle: character ? styleOfLook(look) : options.monsterStyle?.(monsterId!) ?? 'melee',
     };
@@ -73,6 +76,13 @@ export function fromSharedBattle(view: SharedBattleView, selfId: string, options
 function renameEvent(e: ArenaEvent, rename: (id: string) => string): ArenaEvent {
   const states = e.actorStates ? Object.fromEntries(Object.entries(e.actorStates).map(([id, s]) => [rename(id), s.targetId ? { ...s, targetId: rename(s.targetId) } : s])) : undefined;
   return { ...e, actorId: rename(e.actorId), targetIds: e.targetIds.map(rename), ...(states ? { actorStates: states } : {}) };
+}
+
+/** A raider with the name of the monster it joined is numbered. */
+function actorName(actor: any, actors: any[]): string {
+  if (actor.encounterRole !== 'raid') return common(actor).name;
+  const main = actors.find((a) => a.kind === 'monster' && a.encounterRole !== 'raid' && a.principalActorId === actor.principalActorId);
+  return raiderName(common(actor).name, main ? common(main).name : null);
 }
 
 function common(actor: any): Omit<ArenaActorDef, 'look' | 'monsterId' | 'attackStyle'> {

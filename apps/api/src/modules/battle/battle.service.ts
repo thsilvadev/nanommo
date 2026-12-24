@@ -35,7 +35,7 @@ import {
   statusEffectsForBattle,
   persistStatusEffectsAtCheckpoint,
 } from '@nanommo/shared';
-import { effectiveFoodStatValue, secondsToBattleTicks, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
+import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { rollBattleFlee, rollPreCombatDodge } from './raid';
 import { EncounterClockService } from './encounter-clock.service';
@@ -1965,8 +1965,9 @@ export class BattleService {
 
   /** Main monster's name, then the raider's when the battle has one. */
   private foeNames(battle: Pick<BattleQueueEntry, 'monsterId' | 'log'>): string[] {
-    return [battle.monsterId, battle.log?.header?.raidMonsterId].filter(Boolean)
+    const [main, raider] = [battle.monsterId, battle.log?.header?.raidMonsterId].filter(Boolean)
       .map((id) => String(this.dataService.getMonsterById(String(id))?.name ?? id));
+    return raider === undefined ? [main] : [main, raiderName(raider, main)];
   }
 
   /** Raider that joins this monster on this map for this seed, or null. */
@@ -1975,9 +1976,10 @@ export class BattleService {
     return rollRaidMonsterId(entry?.raid?.candidates, seed);
   }
 
-  /** System feed line of a monster that got away from a party battle, once per key. */
-  async announceEscape(characterId: string, monsterId: string, key: string): Promise<void> {
-    await this.idleJournal.gotAway(characterId, String(this.dataService.getMonsterById(monsterId)?.name ?? monsterId), key);
+  /** System feed line of a monster that got away from a party battle, once per key. A numbered raider comes with its name. */
+  async announceEscape(characterId: string, monster: string | { name: string }, key: string): Promise<void> {
+    const name = typeof monster === 'string' ? String(this.dataService.getMonsterById(monster)?.name ?? monster) : monster.name;
+    await this.idleJournal.gotAway(characterId, name, key);
   }
 
   /** System feed line of a raid, once per key. */

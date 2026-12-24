@@ -55,6 +55,20 @@ describe('fromSoloEntry', () => {
   });
 });
 
+describe('a raider with the name of the monster it joins', () => {
+  it('is numbered on the arena', () => {
+    const entry = clone(SOLO_V2_ENTRY);
+    const actors = entry.log.header.v2Input.actors as any[];
+    const main = actors.find((a) => a.kind === 'monster');
+    main.name = 'Dire Wolf';
+    actors.push({ ...clone(main), id: 'monster:raid', encounterRole: 'raid', principalActorId: main.principalActorId });
+    const names = (input: any) => fromSoloEntry(input, { id: 'char-self', look, attackStyle: 'melee' })!.actors.filter((a) => a.kind === 'monster').map((a) => a.name);
+    expect(names(entry)).toEqual(['Dire Wolf', 'Dire Wolf 2']);
+    actors[actors.length - 1].name = 'Bandit';
+    expect(names(entry)).toEqual(['Dire Wolf', 'Bandit']);
+  });
+});
+
 describe('fromSharedBattle', () => {
   it('splits five actors into teams 2 / 3 with their placed cells', () => {
     const battle = fromSharedBattle(PARTY_V2_VIEW, 'char-self');

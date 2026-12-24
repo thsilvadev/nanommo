@@ -20,7 +20,7 @@ import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './ar
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
 import { arenaLook } from './arena-battle';
 import { FLEE_CAST_ID } from './arena-actions';
-import { placeNumber, NUMBER_HOLD_MS, type PlacedNumber } from './arena-number-layout';
+import { placeNumber, stackHud, NUMBER_HOLD_MS, type PlacedHud, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
 import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
@@ -424,6 +424,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     const scene = frame.scene;
     const seen = new Set<string>();
     if (scene.hud) {
+      const huds: PlacedHud[] = [];
       for (const a of scene.frame.actors) {
         const anchor = anchors.get(a.id);
         const visual = frame.visuals.get(a.id);
@@ -436,7 +437,11 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
         const displayName = visual.kind === 'character' ? (own ? self?.name : member?.name) ?? visual.name : visual.name;
         const hud = this.hudView(a.id, displayName, visual.team);
         hud.setIdentity(displayName, emblem ?? null);
-        hud.update(anchor.x, anchor.y,
+        // Name and two bars; a cast adds its bar and label below.
+        const height = a.cast ? 47 : 32;
+        const y = stackHud(huds, anchor.x, anchor.y, height);
+        huds.push({ x: anchor.x, y, height });
+        hud.update(anchor.x, y,
           maxHp > 0 ? a.hp / maxHp : 0, maxSp > 0 ? a.sp / maxSp : null,
           a.cast ? (now - a.cast.startedAtMs) / Math.max(1, a.cast.endsAtMs - a.cast.startedAtMs) : null,
           a.cast?.skillId === FLEE_CAST_ID ? this.locale.t('Fleeing') : '');

@@ -53,7 +53,9 @@ async function generation(){
   assert.equal(both.monsterId,'mon_wolf');assert.equal(both.log.header.raidMonsterId,'mon_wolf');assert.equal(both.outcome,'win');
   assert.equal(both.xpGain,2*xpOf(wolf),'XP of both wolves');assert.equal(both.drops.length,2,'each wolf rolls its own drop');
   assert.equal(await pack.service.announceSoloRaid(both.id),true);
-  assert.deepEqual(pack.journal.map(r=>r.message),['A Dire Wolf joins the Dire Wolf!']);
+  // Two of the same name: the raider is numbered wherever the two are told apart.
+  assert.deepEqual(pack.journal.map(r=>r.message),['Dire Wolf 2 joins the fight!']);
+  assert.deepEqual(pack.service.foeNames(both),['Dire Wolf','Dire Wolf 2']);
 
   const plain=setup({chance:0});await plain.service.queueBattlesLocked('c',2);
   assert.equal(plain.queue.length,2);

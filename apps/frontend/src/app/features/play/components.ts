@@ -33,7 +33,7 @@ import { MAP_ART_URL } from './map-art';
 import { installFogStyles } from './fog-sprites';
 import { VendorStore } from '../../core/vendor.store';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
-import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline } from '@nanommo/shared';
+import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline, raiderName } from '@nanommo/shared';
 import { GameSocketService } from '../../core/game.socket.service';
 import { ApiService } from '../../core/api.service';
 import { TooltipPositionDirective } from './tooltip-position.directive';
@@ -1514,7 +1514,7 @@ export class GrindInfo {
     const header = entry.log?.header, id = header?.raidMonsterId, snapshot = header?.raidSnapshot;
     if (!id || !snapshot) return null;
     const hp = Number(this.lastEvent(entry)?.hpRemaining?.raid ?? snapshot.hp ?? 0), maxHp = Number(snapshot.maxHp ?? snapshot.hp ?? 0);
-    return { id: String(id), name: this.monster(id)?.name ?? String(id), level: Number(snapshot.level ?? 0), hp, maxHp, src: this.pictures.url(String(id)), stats: combatantStatRows(snapshot), drops: this.monsterDrops({ monsterId: id }) };
+    return { id: String(id), name: raiderName(this.monster(id)?.name ?? String(id), this.monster(entry.monsterId)?.name), level: Number(snapshot.level ?? 0), hp, maxHp, src: this.pictures.url(String(id)), stats: combatantStatRows(snapshot), drops: this.monsterDrops({ monsterId: id }) };
   }
   monsterDrops(entry: any) { return (this.monster(entry.monsterId)?.drops ?? []).map((drop: any) => ({ ...drop, name: this.catalog.itemName(drop.itemId), percent: Number(drop.chance) * 100 })); }
   sessionDrops() { return this.battle.sessionDrops() }

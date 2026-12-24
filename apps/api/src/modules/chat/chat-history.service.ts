@@ -1,3 +1,4 @@
+import { raiderName } from '@nanommo/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -111,7 +112,9 @@ export class IdleJournalService {
     return this.record(characterId, `${monsterName} got away.`, key);
   }
   raidJoined(characterId: string, monsterName: string, raidMonsterName: string, key: string) {
-    return this.record(characterId, `${/^[aeiou]/i.test(raidMonsterName) ? 'An' : 'A'} ${raidMonsterName} joins the ${monsterName}!`, key, 'error');
+    const raider = raiderName(raidMonsterName, monsterName);
+    const line = raider === raidMonsterName ? `${/^[aeiou]/i.test(raider) ? 'An' : 'A'} ${raider} joins the ${monsterName}!` : `${raider} joins the fight!`;
+    return this.record(characterId, line, key, 'error');
   }
   stolen(characterId: string, monsterName: string, quantity: number, itemName: string, key: string) {
     return this.record(characterId, `${monsterName} has stolen ${quantity}x ${itemName} from you! Such a shame...`, key);
