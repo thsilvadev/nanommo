@@ -160,6 +160,8 @@
 
 **Files:** create `apps/api/src/database/migrations/<next timestamp>-MasteryTwentyReset.ts`; test: create `apps/api/test/mastery-twenty-migration.test.js`
 
+**Also in this migration (from plan 3, 2026-12-23):** an index on `battle_queue_entries ("characterId", "mapId", "startAt")`, with the matching `@Index` on the entity. It serves the "last fight of this map" lookup of commit `1b8984d6`; without it a character with 100,000 fights costs 270-460 ms.
+
 **Interfaces:**
 - Consumes: `rebaseMasteryXp` of the mastery plan, with its result written as literal numbers in the SQL.
 
