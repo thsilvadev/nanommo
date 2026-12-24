@@ -44,7 +44,7 @@ Tick here when a plan's last commit is in, with its hash. A new session resumes 
 - [x] 2 Monsters, route, gear: `9f0e1860` (2026-12-23)
 - [x] 3 Mastery, Dagger, Staff: `c7c253e8` (2026-12-24)
 - [x] 4 Essences: `24cb2a60` (2026-12-24)
-- [x] 5 Rod: `2afcacb1` (2026-12-24)
+- [x] 5 Rod: `14aa06b0` (2026-12-24)
 - [ ] 6 Bow, Sword, Greatsword, Shield, Rune
 - [ ] 7 Sounds and visual pass
 - [ ] Merge into local `develop`
