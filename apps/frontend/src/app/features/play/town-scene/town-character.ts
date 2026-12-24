@@ -12,14 +12,14 @@ import { SpeechBubble } from './town-speech-bubble';
 import { ShopBubble } from './town-shop-bubble';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Mulberry32, mulberry32Seed } from '@nanommo/shared';
-import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, RefineGlint, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
+import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, EssenceGlow, RefineGlint, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
 import { APPEARANCE_TRAITS } from '@nanommo/shared';
 import { MIRRORED_CLIPS, type BodyAsset } from '../../../shared/character-viewer/body-asset';
 import type { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { hexToRgb, tintSkinPixels } from '../../../shared/character-viewer/skin-compositor';
 import { dressCostume, npcOutfitAsset, type NpcAnimator, type NpcFigure, type NpcFigureBody } from './npc-visuals';
 import { boneRegion, visibleBodyGeometry } from '../../../shared/character-viewer/gear-regions';
-import { gearMaterial, gearMesh, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
+import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
 import { BowShotState, poseBowShot, type HeldBow } from '../../../shared/character-viewer/bow-shot';
 import { GreatswordState, greatswordHoldWeight, itemLength, poseGreatsword, type HeldGreatsword } from '../../../shared/character-viewer/greatsword-pose';
 import { gripMatrix } from '../../../shared/character-viewer/grip';
@@ -480,6 +480,7 @@ export class TownCharacter {
   /** Player gear: the body root it is worn on, the key of what is worn, the latest dressing. */
   private gearBody: { root: THREE.Object3D; template: BodyAsset; sex: Sex } | null = null;
   private dressedKey: string | null = null;
+  private essenceAura: THREE.SkinnedMesh | null = null;
   private dressSeq = 0;
   private gearPending: Promise<void> = Promise.resolve();
 
@@ -580,8 +581,8 @@ export class TownCharacter {
     if (!target || this.opts.npc) return;
     const equipment = this.entry.equipment ?? {};
     const hand = this.entry.dominantHand === 'left' ? 'left' : 'right';
-    const refinement = this.entry.refinement ?? {};
-    const key = `${hand}|${JSON.stringify(Object.entries(equipment).sort())}|${JSON.stringify(Object.entries(refinement).sort())}`;
+    const refinement = this.entry.refinement ?? {}, essence = this.entry.essence ?? {};
+    const key = `${hand}|${JSON.stringify(Object.entries(equipment).sort())}|${JSON.stringify(Object.entries(refinement).sort())}|${JSON.stringify(Object.entries(essence).sort())}`;
     const seq = ++this.dressSeq;
     if (key === this.dressedKey) return;
     const gear = Object.keys(equipment).length ? await this.factory.cache.gear().catch(() => null) : null;
@@ -590,16 +591,19 @@ export class TownCharacter {
     if (Object.keys(equipment).length && !gear) return;
     const { root, template, sex } = target;
     const body = root.getObjectByName('Body') as THREE.SkinnedMesh;
-    const plan = gear ? planGear(gear, equipment, () => undefined, hand, refinement) : null;
+    const plan = gear ? planGear(gear, equipment, () => undefined, hand, refinement, essence) : null;
     body.geometry = plan && gear
       ? visibleBodyGeometry(sex, body, plan.covered, planBands(gear, plan, sex))
       : visibleBodyGeometry(sex, body, new Set(), []);
-    const old = root.getObjectByName('Gear');
-    if (old) old.removeFromParent();
+    // The skeleton's own pair, not the glow a held item carries inside it.
+    for (const name of ['Gear', 'GearAura']) body.parent!.children.find((child) => child.name === name)?.removeFromParent();
     // Arena: a bow stays out of the fused mesh and is held as its own object (the shot bends its string).
     const bow = this.opts.arena && plan && gear ? plan.weapons.find((w) => w.type === 'bow' && gear.rigid.has(w.visual)) ?? null : null;
     const fused = bow && plan ? { ...plan, weapons: plan.weapons.filter((w) => w !== bow) } : plan;
     const geometry = fused && gear ? mergedGearGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
+    const aura = fused && gear ? mergedAuraGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
+    this.essenceAura = aura ? auraMesh(aura, body.skeleton, body.bindMatrix) : null;
+    if (this.essenceAura) body.parent!.add(this.essenceAura);
     this.holdBow(root, template, bow && gear ? { gear, ...bow } : null);
     this.greatswordState.restore();
     const greatsword = plan && gear ? plan.weapons.find((w) => w.type === 'greatsword' && gear.rigid.has(w.visual)) ?? null : null;
@@ -663,7 +667,7 @@ export class TownCharacter {
     this.lastDrivenMs = nowMs;
   }
 
-  private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: RefineGlint } | null): void {
+  private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: RefineGlint; aura: EssenceGlow | 0 } | null): void {
     this.bowShot.restore();
     this.bow?.item.removeFromParent();
     this.bow = null;
@@ -676,6 +680,7 @@ export class TownCharacter {
     item.name = `weapon:${bow.visual}`;
     item.position.set(0, 0, 0); item.quaternion.identity(); item.scale.set(1, 1, 1);
     item.traverse((child) => { child.frustumCulled = false; if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).material = gearMaterial(bow.gear, bow.glint); });
+    addAura(item, bow.aura);
     gripMatrix(template.fists[bow.side], 'bow').decompose(item.position, item.quaternion, item.scale);
     hand.add(item);
     this.bow = { side: bow.side, item };
@@ -776,6 +781,10 @@ export class TownCharacter {
   }
 
   /** Turns the model's shadow on or off (a no-op when unchanged and no mesh was added since). */
+  /** Whether any worn piece glows with an essence. */
+  hasEssenceAura(): boolean { return !!this.essenceAura; }
+  showEssenceAura(on: boolean): void { if (this.essenceAura) this.essenceAura.visible = on; }
+
   setShadowCast(on: boolean): void {
     const cast = on && TOWN_CHARACTER_SHADOWS;
     if (cast === this.castsShadow && !this.shadowDirty) return;

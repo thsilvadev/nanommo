@@ -1,3 +1,4 @@
+import { EssenceGlowDirective } from '../../../shared/essence-glow.directive';
 import { weaponTypeIcon } from '../../../shared/weapon-type-icon';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
@@ -27,7 +28,7 @@ const slots = [
 ] as const;
 
 @Component({
-  standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective, TournamentPadlockComponent],
+  standalone: true, selector: 'app-tournament-unit-card', imports: [EssenceGlowDirective, CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective, TournamentPadlockComponent],
   templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The followed fighter's card in the side panel: icons twice the size, larger text.

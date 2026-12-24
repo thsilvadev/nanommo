@@ -1,3 +1,4 @@
+import { EssenceGlowDirective } from '../../shared/essence-glow.directive';
 import { MonsterPictureService } from './monster-picture.service';
 import { FirstTripHintComponent } from './first-trip-hint.component';
 import { HungerHelpComponent } from './hunger-help.component';
@@ -33,7 +34,7 @@ import { MAP_ART_URL } from './map-art';
 import { installFogStyles } from './fog-sprites';
 import { VendorStore } from '../../core/vendor.store';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
-import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline, raiderName } from '@nanommo/shared';
+import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline, raiderName, visibleEssence } from '@nanommo/shared';
 import { GameSocketService } from '../../core/game.socket.service';
 import { ApiService } from '../../core/api.service';
 import { TooltipPositionDirective } from './tooltip-position.directive';
@@ -74,7 +75,7 @@ function itemActionMessage(error: any, fallback: string): string {
     : error?.error?.message ?? error?.message ?? fallback;
 }
 
-@Component({ selector: 'app-character-summary', standalone: true, imports: [EmblemIconComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
+@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
 export class CharacterSummary implements OnDestroy {
   private readonly windows = inject(GameWindowsStore);
   private readonly notices = inject(ChatNoticeService); readonly locale = inject(LocaleService);
@@ -131,6 +132,7 @@ export class CharacterSummary implements OnDestroy {
   readonly portrait = computed(() => portraitModel(this.character.character()));
   readonly portraitEquipment = computed(() => portraitEquipment(this.inventory.equipment()));
   readonly portraitRefinement = computed(() => portraitRefinement(this.inventory.equipment()));
+  readonly portraitEssence = computed(() => visibleEssence(this.inventory.equipment(), (id) => this.catalog.item(id) as { tier?: number } | undefined));
   readonly portraitHands = computed(() => portraitHandTypes(this.inventory.equipment(), (id) => this.catalog.item(id) as { weaponType?: string } | undefined));
   /** Pose of the portrait: a pure function of the stores and the clock, evaluated by the rig every frame. */
   readonly portraitAnimation = portraitAnimationSource(() => this.character.character(), () => this.battle.active(), () => this.portraitHands(), () => teleportStartedAtMs(teleportActivityOf(this.party.party(), this.character.character())));
@@ -928,7 +930,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   ngOnDestroy(){this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
 }
 
-@Component({ selector: 'app-inventory-grid', standalone: true, imports: [EssenceDialogComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
+@Component({ selector: 'app-inventory-grid', standalone: true, imports: [EssenceGlowDirective, EssenceDialogComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
 export class InventoryGrid implements OnDestroy {
   private readonly dragZone = inject(NgZone);
   readonly actions=inject(CombatActionsStore);
@@ -1224,7 +1226,7 @@ export class InventoryGrid implements OnDestroy {
   dragData(it: any) { return { source: 'inventory', ...it } }
 }
 
-@Component({ selector: 'app-vendor-panel', standalone: true, imports: [EssenceSplitComponent, ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
+@Component({ selector: 'app-vendor-panel', standalone: true, imports: [EssenceGlowDirective, EssenceSplitComponent, ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
 `/* Refinement workbench: a proper RPG inventory + selected-item forge. */
 .refinement-modal { width:min(900px,94vw); min-width:0; padding:22px; background:radial-gradient(ellipse at top,#292016 0,#17100b 52%,#100b08 100%); border-color:#a47a3d; }
 .refinement-workbench { display:grid; grid-template-columns:minmax(230px, .85fr) minmax(300px, 1.25fr); gap:18px; align-items:start; }

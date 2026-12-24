@@ -3,7 +3,7 @@
  * projection and the renderer never know which source a battle came from.
  */
 import { raiderName, slowShare } from '@nanommo/shared';
-import type { CharacterAppearance, Sex, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
+import type { CharacterAppearance, Sex, VisibleEquipment, VisibleEssence, VisibleRefinement } from '@nanommo/shared';
 import type { AttackStyle } from '../../../shared/character-animation/animation-state';
 import type { BattleQueueEntry } from '../../../core/game.models';
 import type { SharedBattleView } from '../../../core/party-projection';
@@ -102,7 +102,7 @@ function common(actor: any): Omit<ArenaActorDef, 'look' | 'monsterId' | 'attackS
 
 export interface SharedActorLook {
   sex: Sex; heightCm: number; appearance: CharacterAppearance | null; dominantHand?: 'right' | 'left' | null;
-  equipment?: VisibleEquipment | null; refinement?: VisibleRefinement | null;
+  equipment?: VisibleEquipment | null; refinement?: VisibleRefinement | null; essence?: VisibleEssence | null;
 }
 
 /** A character's look as the API sends it (party state, shared battle) → what the arena draws. */
@@ -112,6 +112,6 @@ export function arenaLook(look: SharedActorLook | null, options: ArenaBattleOpti
   const hands = options.handTypes?.(equipment) ?? { main: null, off: null };
   return {
     sex: look.sex, heightCm: look.heightCm, appearance: look.appearance, dominantHand: look.dominantHand === 'left' ? 'left' : 'right',
-    equipment, refinement: look.refinement ?? null, mainHandType: hands.main, offHandType: hands.off,
+    equipment, refinement: look.refinement ?? null, essence: look.essence ?? null, mainHandType: hands.main, offHandType: hands.off,
   };
 }

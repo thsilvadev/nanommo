@@ -378,7 +378,7 @@ export class TownStore {
       const profileNewer = profileComparable && entry.profileVersion! > current.profileVersion!;
       const profileOlder = profileComparable && entry.profileVersion! < current.profileVersion!;
       if (!movementNewer && !profileNewer) return list;
-      const profile = (source: TownRosterEntry) => ({ name: source.name, level: source.level, selectedEmblem: source.selectedEmblem, profileVersion: source.profileVersion, appearance: source.appearance, sex: source.sex, heightCm: source.heightCm, dominantHand: source.dominantHand, equipment: source.equipment, refinement: source.refinement, mainHandItemId: source.mainHandItemId, offHandItemId: source.offHandItemId });
+      const profile = (source: TownRosterEntry) => ({ name: source.name, level: source.level, selectedEmblem: source.selectedEmblem, profileVersion: source.profileVersion, appearance: source.appearance, sex: source.sex, heightCm: source.heightCm, dominantHand: source.dominantHand, equipment: source.equipment, refinement: source.refinement, essence: source.essence, mainHandItemId: source.mainHandItemId, offHandItemId: source.offHandItemId });
       const merged = movementNewer ? (profileOlder ? { ...entry, ...profile(current) } : entry) : { ...current, ...profile(entry) };
       const next = list.slice(); next[i] = merged; return next;
     });

@@ -5,7 +5,7 @@
  * Team-agnostic on purpose (team a vs team b, not "party vs monsters") so
  * PvP can reuse the arena.
  */
-import type { CharacterAppearance, HandWeaponType, Sex, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
+import type { CharacterAppearance, HandWeaponType, Sex, VisibleEquipment, VisibleEssence, VisibleRefinement } from '@nanommo/shared';
 import type { AttackStyle } from '../../../shared/character-animation/animation-state';
 
 export type ArenaTeam = 'a' | 'b';
@@ -14,7 +14,7 @@ export interface ArenaCell { row: number; column: number }
 /** What a character looks like in the arena (the Character Summary portrait inputs). */
 export interface ArenaCharacterLook {
   sex: Sex; heightCm: number; appearance: CharacterAppearance; dominantHand: 'right' | 'left';
-  equipment: VisibleEquipment; refinement: VisibleRefinement | null;
+  equipment: VisibleEquipment; refinement: VisibleRefinement | null; essence?: VisibleEssence | null;
   mainHandType: HandWeaponType | null; offHandType: HandWeaponType | null;
 }
 

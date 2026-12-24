@@ -38,7 +38,7 @@
       <div class="icons" [attr.aria-label]="locale.t('Equipment')">
         @for (slot of equipment(); track slot.id) {
           <span class="icon" [attr.data-slot]="slot.id" [attr.tabindex]="slot.row ? 0 : null" [class.empty]="slot.empty">
-            <img [src]="slot.icon" [alt]="slot.label + ' · ' + slot.name">
+            <img [src]="slot.icon" [appEssenceGlow]="slot.row?.instanceData" [glowItem]="slot.row?.itemId ?? ''" [alt]="slot.label + ' · ' + slot.name">
             @if (slot.row; as gear) {
               <ng-container *ngTemplateOutlet="itemTooltip; context: {$implicit: gear, slot: slot.id}" />
             }
@@ -97,7 +97,7 @@
 
 <ng-template #itemTooltip let-item let-slot="slot">
   <span class="item-tooltip has-illustration" role="tooltip">
-    <app-item-illustration [itemId]="item.itemId" />
+    <app-item-illustration [itemId]="item.itemId" [instanceData]="item.instanceData" />
     <strong [class]="catalog.itemTitleClass(item.itemId, item.instanceData)">{{catalog.itemName(item.itemId, item.instanceData)}}</strong>
     @for (line of catalog.itemTooltipLines(item.itemId, item.instanceData, slot); track $index) {
       <span [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute"

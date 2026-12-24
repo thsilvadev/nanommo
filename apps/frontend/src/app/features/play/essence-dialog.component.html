@@ -7,7 +7,7 @@
         <button type="button" class="close" [attr.aria-label]="say('Close')" [disabled]="busy()" (click)="close()">×</button>
       </header>
       @if (piece(); as row) {
-        <div class="chosen"><img [src]="catalog.itemIcon(row.itemId)" alt=""><strong [class]="catalog.itemTitleClass(row.itemId, row.instanceData)">{{name(row)}}</strong></div>
+        <div class="chosen"><img [src]="catalog.itemIcon(row.itemId)" [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId" alt=""><strong [class]="catalog.itemTitleClass(row.itemId, row.instanceData)">{{name(row)}}</strong></div>
         <p class="warning" role="alert">{{say('The essence will be bound to this piece. Later, you can only separate them by losing one of the two.')}}</p>
         @if (error()) { <p class="refusal" role="alert">{{error()}}</p> }
         <div class="actions">
@@ -21,7 +21,7 @@
         <div class="pieces">
           @for (entry of rows(); track entry.row.id) {
             <button type="button" class="piece" [disabled]="!!entry.reason" (click)="pick(entry.row)">
-              <img [src]="catalog.itemIcon(entry.row.itemId)" alt="">
+              <img [src]="catalog.itemIcon(entry.row.itemId)" [appEssenceGlow]="entry.row.instanceData" [glowItem]="entry.row.itemId" alt="">
               <span class="what"><span [class]="catalog.itemTitleClass(entry.row.itemId, entry.row.instanceData)">{{name(entry.row)}}</span>
                 @if (entry.reason) { <small>{{say(entry.reason)}}</small> }
               </span>

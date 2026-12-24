@@ -5,6 +5,7 @@
 // default 1, 0 = closest), fauna:<animalId>[:<gait>] (that town animal in that gait under the closest close-up; the
 // other shots show every animal idle at home)
 // (default: default + max_* + close).
+// --essence: the --stress crowd in whole sets, an essence in every piece; --perf then alternates windows with and without the auras.
 // --perf: after each shot, ~2 s warm-up then ~5 s of the real render loop on a live clock: average fps.
 // Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium) and a built @nanommo/shared.
 // The catalogues come from the repo root (town_scenes.json, maps.json), not the frontend mirror.
@@ -22,7 +23,7 @@ const { chromium } = createRequire(path.join(repo, 'package.json'))('playwright'
 
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, v] = a.slice(2).split('='); return [k, v ?? 'true']; }));
 const [outDir, mapId, ...only] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu] [--perf] [--cap=N] [--no-fauna]'); process.exit(2); }
+if (!outDir || !mapId) { console.error('usage: shoot-town.mjs <out-dir> <mapId> [shot…] [--stress=N] [--aspect=16:9|21:9] [--now=ms] [--gpu] [--perf] [--cap=N] [--no-fauna] [--essence]'); process.exit(2); }
 const shots = only.length ? only : ['default', 'max_n', 'max_s', 'max_e', 'max_w', 'close'];
 const stress = Number(flags.stress ?? 0);
 const cap = flags.cap ? Number(flags.cap) : undefined;
@@ -65,7 +66,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => typeof window.setup === 'function', null, { timeout: 60000 }).catch((e) => { console.error(errors.join('\n')); throw e; });
-const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap, noFauna: !!flags['no-fauna'] }).catch((e) => { console.error(errors.join('\n')); throw e; });
+const setup = await page.evaluate((o) => window.setup(o), { mapId, now, stress, cap, noFauna: !!flags['no-fauna'], essence: !!flags.essence }).catch((e) => { console.error(errors.join('\n')); throw e; });
 console.log('setup', JSON.stringify(setup));
 if (flags.perf) console.log('gpu', await page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2');
@@ -78,7 +79,16 @@ for (const name of shots) {
   const file = `${name.replace(/[^\w.-]+/g, '_')}${stress ? `-stress${stress}` : ''}${suffix}.png`;
   await page.screenshot({ path: path.join(outDir, file), clip: { x: 0, y: 0, width, height }, timeout: 120000 });
   console.log(file, JSON.stringify(info));
-  if (flags.perf) console.log(`perf ${mapId} ${name} stress=${stress}${cap ? ` cap=${cap}` : ''}`, JSON.stringify(await page.evaluate(() => window.perf())));
+  if (flags.perf && flags.essence) {
+    const fps = await page.evaluate(async () => {
+      const out = { with: [], without: [] };
+      for (let i = 0; i < 8; i++) { const on = i % 4 === 1 || i % 4 === 2; window.auras(on); out[on ? 'with' : 'without'].push((await window.perf(300, 1300)).fps); }
+      window.auras(true);
+      return out;
+    });
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    console.log(`auras ${mapId} ${name} stress=${stress}: ${mean(fps.without).toFixed(1)} fps without, ${mean(fps.with).toFixed(1)} with (${((mean(fps.with) / mean(fps.without) - 1) * 100).toFixed(1)}%)`, JSON.stringify(fps));
+  } else if (flags.perf) console.log(`perf ${mapId} ${name} stress=${stress}${cap ? ` cap=${cap}` : ''}`, JSON.stringify(await page.evaluate(() => window.perf())));
 }
 await browser.close();
 server.close();

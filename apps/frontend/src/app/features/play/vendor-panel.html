@@ -1,6 +1,6 @@
 <ng-template #craftItemDetails let-itemId="itemId" let-instanceData="instanceData">
   <span class="item-tooltip craft-item-tooltip has-illustration" role="tooltip">
-    <app-item-illustration [itemId]="itemId" /><strong [class]="vendor.catalog.itemTitleClass(itemId,instanceData)">{{vendor.catalog.craftItemName(itemId,instanceData)}}</strong>
+    <app-item-illustration [itemId]="itemId" [instanceData]="instanceData" /><strong [class]="vendor.catalog.itemTitleClass(itemId,instanceData)">{{vendor.catalog.craftItemName(itemId,instanceData)}}</strong>
     <span *ngFor="let line of vendor.catalog.craftItemTooltipLines(itemId,instanceData,vendor.character.character())" [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
   </span>
 </ng-template>
@@ -43,9 +43,9 @@
           <div *ngIf="warehouseAt(slot) as item" cdkDrag [cdkDragData]="warehouseDragData(item)"
             (cdkDragStarted)="onVendorDragStart(item)" (cdkDragEnded)="onVendorDragEnd()"
             (dblclick)="doubleClickWarehouse(item)" class="vendor-item">
-            <img [src]="vendor.catalog.itemIcon(item.itemId)" [alt]="vendor.itemName(item.itemId,item.instanceData)"
+            <img [src]="vendor.catalog.itemIcon(item.itemId)" [appEssenceGlow]="item.instanceData" [glowItem]="item.itemId" [alt]="vendor.itemName(item.itemId,item.instanceData)"
               class="vendor-icon"><b *ngIf="item.quantity>1">{{item.quantity}}</b>
-            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="item.itemId" /><strong [class]="vendor.catalog.itemTitleClass(item.itemId,item.instanceData)">{{vendor.itemName(item.itemId,item.instanceData)}}</strong><span
+            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="item.itemId" [instanceData]="item.instanceData" /><strong [class]="vendor.catalog.itemTitleClass(item.itemId,item.instanceData)">{{vendor.itemName(item.itemId,item.instanceData)}}</strong><span
                 *ngFor="let line of catalog.itemTooltipLines(item.itemId,item.instanceData)"
                 [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
             </div>
@@ -134,9 +134,9 @@
             [class.drop-hover]="mailDropHovered()" aria-label="Drop item to attach to mail">
             <ng-container *ngIf="mailAttachment() as attached">
               <div class="mailbox-item-icon">
-                <img [src]="vendor.catalog.itemIcon(attached.itemId)" [alt]="vendor.itemName(attached.itemId,attached.instanceData)">
+                <img [src]="vendor.catalog.itemIcon(attached.itemId)" [appEssenceGlow]="attached.instanceData" [glowItem]="attached.itemId" [alt]="vendor.itemName(attached.itemId,attached.instanceData)">
                 <b *ngIf="attached.quantity>1">{{attached.quantity}}</b>
-                <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="attached.itemId" /><strong [class]="vendor.catalog.itemTitleClass(attached.itemId,attached.instanceData)">{{vendor.itemName(attached.itemId,attached.instanceData)}}</strong><span
+                <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="attached.itemId" [instanceData]="attached.instanceData" /><strong [class]="vendor.catalog.itemTitleClass(attached.itemId,attached.instanceData)">{{vendor.itemName(attached.itemId,attached.instanceData)}}</strong><span
                     *ngFor="let line of catalog.itemTooltipLines(attached.itemId,attached.instanceData)"
                     [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
                 </div>
@@ -159,9 +159,9 @@
             '+mail.recipientName}}</span>
           <strong class="mailbox-message-subject">{{mail.subject}} <img *ngIf="vendor.mailboxMode()==='inbox'&&vendor.mailNeedsAttention(mail)" class="notification-dot" src="/assets/ui/notification_dot.png" alt="Unread or unclaimed"></strong>
           <span class="mailbox-message-item" *ngIf="mail.itemId"><span class="mailbox-item-icon">
-              <img [src]="vendor.catalog.itemIcon(mail.itemId)" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)">
+              <img [src]="vendor.catalog.itemIcon(mail.itemId)" [appEssenceGlow]="mail.itemInstanceData" [glowItem]="mail.itemId" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)">
               <b *ngIf="mail.quantity>1">{{mail.quantity}}</b>
-              <span class="item-tooltip has-illustration"><app-item-illustration [itemId]="mail.itemId" /><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><span
+              <span class="item-tooltip has-illustration"><app-item-illustration [itemId]="mail.itemId" [instanceData]="mail.itemInstanceData" /><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><span
                   *ngFor="let line of catalog.itemTooltipLines(mail.itemId,mail.itemInstanceData)"
                   [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' :
                   ''}}{{line.value}}</span></span>
@@ -185,9 +185,9 @@
           <div class="mailbox-modal-body">{{mail.body}}</div>
           <div class="mailbox-modal-attachments" *ngIf="mail.itemId||mail.attachedGold">
             <div class="mailbox-modal-attachment" *ngIf="mail.itemId"><span class="mailbox-item-icon"><img
-                  [src]="vendor.catalog.itemIcon(mail.itemId)" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)"><b
+                  [src]="vendor.catalog.itemIcon(mail.itemId)" [appEssenceGlow]="mail.itemInstanceData" [glowItem]="mail.itemId" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)"><b
                   *ngIf="mail.quantity>1">{{mail.quantity}}</b><span
-                  class="item-tooltip has-illustration"><app-item-illustration [itemId]="mail.itemId" /><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><span
+                  class="item-tooltip has-illustration"><app-item-illustration [itemId]="mail.itemId" [instanceData]="mail.itemInstanceData" /><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><span
                     *ngFor="let line of catalog.itemTooltipLines(mail.itemId,mail.itemInstanceData)"
                     [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' :
                     ''}}{{line.value}}</span></span></span><span><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><small>Quantity:
@@ -364,7 +364,7 @@
                 (cdkDragStarted)="onRefinementDragStart(item)" (cdkDragEnded)="onRefinementDragEnd()"
                 class="refinement-inventory-item" [class.selected]="vendor.refinementSelectedId()===item.id"
                 (click)="vendor.selectRefinement(item.id)">
-                <img [src]="vendor.catalog.itemIcon(item.itemId)" [alt]="vendor.itemName(item.itemId,item.instanceData)">
+                <img [src]="vendor.catalog.itemIcon(item.itemId)" [appEssenceGlow]="item.instanceData" [glowItem]="item.itemId" [alt]="vendor.itemName(item.itemId,item.instanceData)">
                 <span>{{vendor.itemName(item.itemId,item.instanceData)}}</span>
                 <small>+{{item.instanceData?.refinementLevel ?? 0}}</small>
                 <ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:item.itemId,instanceData:item.instanceData}" />

@@ -1004,3 +1004,16 @@ app-map-board .world.fog-baked .fog-cell::after {
 [data-team="blue"] { --team: #79a8ca; }
 [data-team="red"] { --team: #c16859; }
 [data-team="idle-lords"] { --team: #e3a85a; }
+
+/* A piece with an essence (EssenceGlowDirective, tooltips): outline and sparkles in the tier's colour. Only opacity and transform move. */
+.glow-2 { --glow: #5fc46b; } .glow-3 { --glow: #6ea9ff; } .glow-4 { --glow: #b978ff; } .glow-5 { --glow: #e0ad45; }
+.essence-glow { position: absolute; pointer-events: none; }
+.essence-glow > i { position: absolute; inset: 0; background: center / contain no-repeat; }
+.essence-glow > i:first-child { filter: drop-shadow(0 0 1px var(--glow)) drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 4px var(--glow)); animation: essence-pulse 2.6s ease-in-out infinite alternate; }
+.essence-glow > i:last-child, .item-illustration.glows::before { background: color-mix(in srgb, var(--glow) 55%, #fff); -webkit-mask: url('/assets/ui/essence-sparkles.svg') center / contain no-repeat; mask: url('/assets/ui/essence-sparkles.svg') center / contain no-repeat; opacity: 0; animation: essence-sparkle 3.2s linear infinite; }
+.item-illustration.glows { position: relative; overflow: hidden; }
+.item-illustration.glows::before { content: ''; position: absolute; inset: 0; z-index: 1; }
+.item-illustration.glows::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--glow), inset 0 0 14px var(--glow); animation: essence-pulse 2.6s ease-in-out infinite alternate; }
+@keyframes essence-pulse { from { opacity: .35; } to { opacity: 1; } }
+@keyframes essence-sparkle { 0% { opacity: 0; transform: translate(-16%, 14%); } 30%, 60% { opacity: .95; } 90%, 100% { opacity: 0; transform: translate(16%, -14%); } }
+@media (prefers-reduced-motion: reduce) { .essence-glow > i, .item-illustration.glows::before, .item-illustration.glows::after { animation: none; } .essence-glow > i:first-child { opacity: .85; } }

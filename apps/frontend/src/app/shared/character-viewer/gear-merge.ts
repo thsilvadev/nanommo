@@ -6,20 +6,23 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { refineGlint, resolveHandAttachments, type HandWeaponType, type RefineGlint, type Sex, type VisibleEquipment, type VisibleRefinement } from '@nanommo/shared';
+import { refineGlint, resolveHandAttachments, type HandWeaponType, type RefineGlint, type Sex, type EssenceGlow, type VisibleEquipment, type VisibleEssence, type VisibleRefinement } from '@nanommo/shared';
 import type { BodyAsset } from './body-asset';
 import type { GearVisual, HideBand, LoadedGear, Region } from './gear-manifest';
 import { gripMatrix } from './grip';
+import { auraGeometry, auraMaterials } from './gear-aura';
 
 export interface GearPlan {
   /** Head/body/cape/shoes visuals, in slot order. */
   visuals: string[];
   /** Refinement shimmer of each visual (same order as `visuals`). */
   glints: RefineGlint[];
+  /** Tier each visual glows in because of its essence, 0 for none (same order as `visuals`). */
+  auras: (EssenceGlow | 0)[];
   covered: Set<Region>;
   hidesHair: boolean;
   hidesBeard: boolean;
-  weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: RefineGlint }[];
+  weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: RefineGlint; aura: EssenceGlow | 0 }[];
 }
 
 const WORN_SLOTS = ['body', 'shoes', 'head', 'cape'] as const;
@@ -31,19 +34,21 @@ export function planGear(
   item: (id: string) => { weaponType?: string } | undefined,
   dominantHand: 'right' | 'left',
   refinement: VisibleRefinement | null = null,
+  essence: VisibleEssence | null = null,
 ): GearPlan {
   const visualOf = (id: string | undefined): [string, GearVisual] | null => {
     const visual = id ? gear.manifest.items[id] : undefined;
     const def = visual ? gear.manifest.visuals[visual] : undefined;
     return visual && def ? [visual, def] : null;
   };
-  const plan: GearPlan = { visuals: [], glints: [], covered: new Set(), hidesHair: false, hidesBeard: false, weapons: [] };
+  const plan: GearPlan = { visuals: [], glints: [], auras: [], covered: new Set(), hidesHair: false, hidesBeard: false, weapons: [] };
   for (const slot of WORN_SLOTS) {
     const hit = visualOf(equipment[slot]);
     if (!hit) continue;
     const [visual, def] = hit;
     plan.visuals.push(visual);
     plan.glints.push(refineGlint(refinement?.[slot]));
+    plan.auras.push(essence?.[slot] ?? 0);
     for (const r of def.covers ?? []) plan.covered.add(r);
     plan.hidesHair ||= !!def.hidesHair;
     plan.hidesBeard ||= !!def.hidesBeard;
@@ -52,14 +57,14 @@ export function planGear(
     const hit = visualOf(equipment[slot]);
     if (!hit) return null;
     const type = (item(equipment[slot]!)?.weaponType ?? hit[1].weaponType) as HandWeaponType | undefined;
-    return type ? { visual: hit[0], type, glint: refineGlint(refinement?.[slot]) } : null;
+    return type ? { visual: hit[0], type, glint: refineGlint(refinement?.[slot]), aura: essence?.[slot] ?? 0 } as const : null;
   };
   const main = hand('mainHand'), off = hand('offHand');
   const sides = resolveHandAttachments(dominantHand, main?.type ?? null, off?.type ?? null);
   const mainSide = dominantHand;
   for (const side of ['right', 'left'] as const) {
     const w = side === mainSide ? main : off;
-    if (w && sides[side]) plan.weapons.push({ side, visual: w.visual, type: w.type, glint: w.glint });
+    if (w && sides[side]) plan.weapons.push({ side, visual: w.visual, type: w.type, glint: w.glint, aura: w.aura });
   }
   return plan;
 }
@@ -72,9 +77,25 @@ export function planBands(gear: LoadedGear, plan: GearPlan, sex: Sex): HideBand[
 const merged = new WeakMap<LoadedGear, Map<string, THREE.BufferGeometry | null>>();
 const ATTRIBUTES = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'] as const;
 
+/** The worn pieces that hold an essence, as one shell to draw around them (see gear-aura.ts); null when none does. */
+export function mergedAuraGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, opts: { includeWeapons: boolean }): THREE.BufferGeometry | null {
+  const lit = plan.auras.flatMap((aura, i) => (aura ? [i] : [])), weapons = opts.includeWeapons ? plan.weapons.filter((w) => w.aura) : [];
+  if (!lit.length && !weapons.length) return null;
+  // Its groups pick a colour instead of a shimmer: tier 2 is slot 0.
+  const only = { ...plan, visuals: lit.map((i) => plan.visuals[i]), glints: lit.map((i) => (plan.auras[i] as number) - 2), weapons: weapons.map((w) => ({ ...w, glint: w.aura - 2 })) };
+  return mergeGear(gear, sex, body, only, opts.includeWeapons, true);
+}
+
 export function mergedGearGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, opts: { includeWeapons: boolean }): THREE.BufferGeometry | null {
-  const weapons = opts.includeWeapons ? plan.weapons : [];
-  const key = `${sex}|${plan.visuals.map((v, i) => `${v}:${plan.glints[i] ?? 0}`).join(',')}|${weapons.map((w) => `${w.side}:${w.visual}:${w.type}:${w.glint}`).join(',')}`;
+  return mergeGear(gear, sex, body, plan, opts.includeWeapons, false);
+}
+
+/** What the merge reads of a plan; each part's `glint` is its material slot. */
+interface MergePlan { visuals: string[]; glints: number[]; weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: number }[] }
+
+function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan, includeWeapons: boolean, aura: boolean): THREE.BufferGeometry | null {
+  const weapons = includeWeapons ? plan.weapons : [];
+  const key = `${aura ? 'aura|' : ''}${sex}|${plan.visuals.map((v, i) => `${v}:${plan.glints[i] ?? 0}`).join(',')}|${weapons.map((w) => `${w.side}:${w.visual}:${w.type}:${w.glint}`).join(',')}`;
   let byKey = merged.get(gear);
   if (!byKey) merged.set(gear, (byKey = new Map()));
   if (byKey.has(key)) return byKey.get(key)!;
@@ -83,15 +104,15 @@ export function mergedGearGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, 
   const boneIndex = (name: string) => skeleton.bones.findIndex((b) => b.name === name);
   const parts: THREE.BufferGeometry[] = [];
   /** Refinement shimmer of each part (its material slot in gearMaterials()). */
-  const partGlints: RefineGlint[] = [];
-  const rigid = (source: THREE.Object3D, bone: number, local: THREE.Matrix4, glint: RefineGlint) => {
+  const partGlints: number[] = [];
+  const rigid = (source: THREE.Object3D, bone: number, local: THREE.Matrix4, glint: number) => {
     // bind space = the bone's bind frame (inverse of its bone inverse) x its placement on the bone
     const toBind = skeleton.boneInverses[bone].clone().invert().multiply(local);
     source.updateWorldMatrix(true, true);
     const rootInverse = source.matrixWorld.clone().invert();
     source.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
+      if (!mesh.isMesh || (aura && isBowString(mesh))) return;
       const g = mesh.geometry.clone().applyMatrix4(rootInverse.clone().multiply(mesh.matrixWorld)).applyMatrix4(toBind);
       const n = g.getAttribute('position').count;
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(n * 4).fill(0).map((_, i) => (i % 4 === 0 ? bone : 0)), 4));
@@ -146,6 +167,7 @@ export function mergedGearGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, 
       result.clearGroups();
       for (const g of groups) result.addGroup(g.start, g.count, g.materialIndex);
     }
+    if (aura) result = auraGeometry(result);
     result.computeBoundingSphere();
   }
   byKey.set(key, result);
@@ -230,9 +252,32 @@ export function gearMesh(geometry: THREE.BufferGeometry, gear: LoadedGear, skele
   return mesh;
 }
 
+/** The glow around the pieces with an essence, on the same skeleton as the gear. */
+export function auraMesh(geometry: THREE.BufferGeometry, skeleton: THREE.Skeleton, bindMatrix: THREE.Matrix4): THREE.SkinnedMesh {
+  const mesh = new THREE.SkinnedMesh(geometry, geometry.groups.length ? auraMaterials() : auraMaterials()[0]);
+  mesh.name = 'GearAura';
+  mesh.frustumCulled = false;
+  mesh.bind(skeleton, bindMatrix);
+  return mesh;
+}
+
+/** The same glow around an item held as its own object (portrait weapons, the arena's bow). */
+export function addAura(item: THREE.Object3D, tier: EssenceGlow | 0): void {
+  if (!tier) return;
+  const meshes: THREE.Mesh[] = [];
+  item.traverse((o) => { if ((o as THREE.Mesh).isMesh && !isBowString(o)) meshes.push(o as THREE.Mesh); });
+  for (const mesh of meshes) {
+    const aura = new THREE.Mesh(auraGeometry(mesh.geometry), auraMaterials()[tier - 2]);
+    aura.name = 'GearAura';
+    aura.frustumCulled = false;
+    mesh.add(aura);
+  }
+}
+
+const isBowString = (o: THREE.Object3D) => /^BowString(_\d+)?$/.test(o.name);
 /** A bow's string mesh (GLTFLoader suffixes duplicate names: BowString, BowString_1, …). */
 export function bowString(item: THREE.Object3D): THREE.Mesh | null {
   let found: THREE.Mesh | null = null;
-  item.traverse((o) => { if (!found && (o as THREE.Mesh).isMesh && /^BowString(_\d+)?$/.test(o.name)) found = o as THREE.Mesh; });
+  item.traverse((o) => { if (!found && (o as THREE.Mesh).isMesh && isBowString(o)) found = o as THREE.Mesh; });
   return found;
 }

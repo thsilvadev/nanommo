@@ -85,11 +85,11 @@ function glyph(text: string, color: string, stroke: string): THREE.CanvasTexture
 
 interface Posable { object3d: THREE.Object3D; drive(state: AnimationState, nowMs: number, yaw: number): void; height(): number; dispose(): void; ready: boolean }
 
-function rosterEntry(id: string, name: string, look: { sex: 'male' | 'female'; heightCm: number; appearance: any; dominantHand?: 'right' | 'left'; equipment?: any; refinement?: any }): TownRosterEntry {
+function rosterEntry(id: string, name: string, look: { sex: 'male' | 'female'; heightCm: number; appearance: any; dominantHand?: 'right' | 'left'; equipment?: any; refinement?: any; essence?: any }): TownRosterEntry {
   return {
     characterId: id, name, level: 1, appearance: look.appearance ?? defaultAppearance(), sex: look.sex, heightCm: look.heightCm, seed: 0, online: true,
     sleeping: null, wakeFrom: null, lastSeenAt: new Date(0).toISOString(), dominantHand: look.dominantHand ?? 'right',
-    equipment: look.equipment ?? {}, refinement: look.refinement ?? undefined,
+    equipment: look.equipment ?? {}, refinement: look.refinement ?? undefined, essence: look.essence ?? undefined,
   };
 }
 

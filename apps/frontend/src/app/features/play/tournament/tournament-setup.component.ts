@@ -1,3 +1,4 @@
+import { EssenceGlowDirective } from '../../../shared/essence-glow.directive';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
 import { grantedSkills, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, type GrantedSkill } from '@nanommo/shared';
@@ -39,7 +40,7 @@ const POLL_MS = 3000;
  */
 @Component({
   standalone: true, selector: 'app-tournament-setup',
-  imports: [CommonModule, GambitEditorComponent, TournamentPadlockComponent],
+  imports: [EssenceGlowDirective, CommonModule, GambitEditorComponent, TournamentPadlockComponent],
   templateUrl: './tournament-setup.component.html', styleUrl: './tournament-setup.component.css',
 })
 export class TournamentSetupComponent implements OnInit, OnDestroy {

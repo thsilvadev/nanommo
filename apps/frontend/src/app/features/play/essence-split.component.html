@@ -19,11 +19,11 @@
         <div class="pieces">
           @for (row of rows(); track row.id) {
             <button type="button" class="piece" [class.selected]="piece()?.id === row.id" [attr.aria-pressed]="piece()?.id === row.id" [disabled]="busy()" (click)="pick(row)">
-              <img [src]="catalog.itemIcon(row.itemId)" alt="">
+              <img [src]="catalog.itemIcon(row.itemId)" [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId" alt="">
               <span [class]="catalog.itemTitleClass(row.itemId, row.instanceData)">{{name(row)}}</span>
               <span class="held">@for (id of held(row); track id) { <img [src]="catalog.itemIcon(id)" [alt]="essence(id)"> }</span>
               <span class="item-tooltip craft-item-tooltip has-illustration" role="tooltip">
-                <app-item-illustration [itemId]="row.itemId" /><strong [class]="catalog.itemTitleClass(row.itemId, row.instanceData)">{{name(row)}}</strong>
+                <app-item-illustration [itemId]="row.itemId" [instanceData]="row.instanceData" /><strong [class]="catalog.itemTitleClass(row.itemId, row.instanceData)">{{name(row)}}</strong>
                 @for (line of catalog.craftItemTooltipLines(row.itemId, row.instanceData); track $index) {
                   <span [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
                 }
@@ -39,7 +39,7 @@
         <div class="cards">
           <article class="card" [class.selected]="keep() === 'equipment'" (click)="choose('equipment')">
             <button type="button" class="card-title" [attr.aria-pressed]="keep() === 'equipment'" [disabled]="busy()">
-              <img [src]="catalog.itemIcon(row.itemId)" alt="">{{say('Keep the equipment')}}
+              <img [src]="catalog.itemIcon(row.itemId)" [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId" alt="">{{say('Keep the equipment')}}
             </button>
             <p>{{gearStays(row)}}</p>
             <p class="loss">{{essenceGoes()}}</p>

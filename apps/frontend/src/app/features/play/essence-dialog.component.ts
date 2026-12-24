@@ -1,3 +1,4 @@
+import { EssenceGlowDirective } from '../../shared/essence-glow.directive';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { essenceIds, essenceSocketError } from '@nanommo/shared';
@@ -14,7 +15,7 @@ const sameItem = (a: InventoryItem, b: InventoryItem) => a.id === b.id && a.item
 /** "Use essence": pick a piece from the bag, read the warning, and the essence goes in for good. */
 @Component({
   selector: 'app-essence-dialog', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkTrapFocus, ScreenDialogDirective],
+  imports: [EssenceGlowDirective, CdkTrapFocus, ScreenDialogDirective],
   templateUrl: './essence-dialog.component.html', styleUrl: './essence-dialog.component.css',
 })
 export class EssenceDialogComponent {

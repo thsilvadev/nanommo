@@ -13,7 +13,7 @@ const { TownNav, positionAt, mulberry32Seed, townMoveArrival } = require(path.jo
 const TOWN = 'map_town';
 const towns = JSON.parse(fs.readFileSync(path.join(repo, 'town_scenes.json'), 'utf8')).towns;
 const sierra = towns.find(t => t.mapId === TOWN);
-const dataService = { getTownScene: id => towns.find(t => t.mapId === id) ?? null };
+const dataService = { getTownScene: id => towns.find(t => t.mapId === id) ?? null, getItemById: () => null };
 
 function world(data = dataService) {
   const hashes = new Map();
@@ -556,7 +556,7 @@ const DECK = {
   stair: { door: { x: sierra.spawn.x, z: sierra.spawn.z }, landing: { x: 3, z: 10 }, ms: 4000 },
 };
 const decked = { ...sierra, decks: [DECK] };
-const deckedData = { getTownScene: id => (id === TOWN ? decked : dataService.getTownScene(id)) };
+const deckedData = { getItemById: () => null, getTownScene: id => (id === TOWN ? decked : dataService.getTownScene(id)) };
 
 test('town:move with a level stores toLevel and a deck-snapped destination', async () => {
   const w = world(deckedData);

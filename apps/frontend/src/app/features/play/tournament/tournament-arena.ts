@@ -1,4 +1,5 @@
 import { crowdSwells, swellLevel } from '../arena/stadium/stadium-crowd-cues';
+import { visibleEssence } from '@nanommo/shared';
 import { portraitEquipment, portraitHandTypes, portraitRefinement } from '../character-portrait';
 import { projectArenaBattle } from '../arena/arena-actions';
 import { tournamentBombs } from '../arena/vfx/vfx-projection';
@@ -45,7 +46,7 @@ export const TEAM_HEX: Record<string, string> = {
 export function tournamentArena(
   match: TournamentArenaMatch,
   fighters: FighterLook[],
-  item: (id: string) => { weaponType?: string } | undefined,
+  item: (id: string) => { weaponType?: string; tier?: number } | undefined,
 ): TournamentArena {
   const fighterById = new Map(fighters.map(fighter => [fighter.id, fighter]));
   const weapons = new Map<string, string[]>();
@@ -54,7 +55,7 @@ export function tournamentArena(
     const gear = fighter?.gear ?? [];
     const handTypes = portraitHandTypes(gear, item);
     const look = fighter?.look ? arenaLook({
-      ...fighter.look, equipment: portraitEquipment(gear), refinement: portraitRefinement(gear),
+      ...fighter.look, equipment: portraitEquipment(gear), refinement: portraitRefinement(gear), essence: visibleEssence(gear, item),
     }, { handTypes: () => handTypes }) : null;
     weapons.set(actor.id, actor.equippedWeaponTypes ?? [handTypes.main, handTypes.off].filter(type => type !== null));
     return {

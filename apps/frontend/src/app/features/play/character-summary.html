@@ -10,8 +10,8 @@
         <ng-container *ngIf="equipped(slot.key) as eq">
           <div cdkDrag [cdkDragDisabled]="actions.isSlotBusy(slot.key)" [cdkDragData]="equipDragData(slot.key,eq)" (cdkDragStarted)="onEquipmentDragStart(eq.itemId)"
             (cdkDragEnded)="onEquipmentDragEnd()" (dblclick)="unequip(slot.key)" class="equip-drag"><img
-              [src]="catalog.itemIcon(eq.itemId)" [alt]="catalog.item(eq.itemId)?.name||eq.itemId">
-            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="eq.itemId" /><strong [class]="catalog.itemTitleClass(eq.itemId,eq.instanceData)">{{itemName(slot.key)}}</strong><span
+              [src]="catalog.itemIcon(eq.itemId)" [appEssenceGlow]="eq.instanceData" [glowItem]="eq.itemId" [alt]="catalog.item(eq.itemId)?.name||eq.itemId">
+            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="eq.itemId" [instanceData]="eq.instanceData" /><strong [class]="catalog.itemTitleClass(eq.itemId,eq.instanceData)">{{itemName(slot.key)}}</strong><span
                 *ngFor="let line of itemTooltipLines(slot.key)" [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative"><ng-container *ngIf="line.originalValue !== undefined; else normalEquipLine">{{line.label}}: <del>{{line.originalValue}}</del> {{line.value}}</ng-container><ng-template #normalEquipLine>{{line.label ? line.label + ': ' : ''}}{{line.value}}</ng-template></span></div><ng-template
               cdkDragPreview><img class="drag-preview-icon" [src]="catalog.itemIcon(eq.itemId)"
                 [alt]="catalog.item(eq.itemId)?.name||eq.itemId"></ng-template><ng-template cdkDragPlaceholder><span
@@ -29,7 +29,7 @@
             <!-- Inline position: character-summary.css is at its size budget. -->
             <app-character-viewer style="position:absolute;inset:6px;z-index:1"
               [sex]="model.sex" [heightCm]="model.heightCm" [appearance]="model.appearance" [dominantHand]="model.dominantHand"
-              [mainHandType]="portraitHands().main" [offHandType]="portraitHands().off" [equipment]="portraitEquipment()" [refinement]="portraitRefinement()" framing="portrait" [animation]="portraitAnimation"
+              [mainHandType]="portraitHands().main" [offHandType]="portraitHands().off" [equipment]="portraitEquipment()" [refinement]="portraitRefinement()" [essence]="portraitEssence()" framing="portrait" [animation]="portraitAnimation"
               [attr.aria-label]="(character.character()?.name || '') + ' portrait'"
               (loaded)="onPortraitLoaded()" (failed)="onPortraitFailed()" />
           }
@@ -45,8 +45,8 @@
         <ng-container *ngIf="equipped(slot.key) as eq">
           <div cdkDrag [cdkDragDisabled]="actions.isSlotBusy(slot.key)" [cdkDragData]="equipDragData(slot.key,eq)" (cdkDragStarted)="onEquipmentDragStart(eq.itemId)"
             (cdkDragEnded)="onEquipmentDragEnd()" (dblclick)="unequip(slot.key)" class="equip-drag"><img
-              [src]="catalog.itemIcon(eq.itemId)" [alt]="catalog.item(eq.itemId)?.name||eq.itemId">
-            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="eq.itemId" /><strong [class]="catalog.itemTitleClass(eq.itemId,eq.instanceData)">{{itemName(slot.key)}}</strong><span
+              [src]="catalog.itemIcon(eq.itemId)" [appEssenceGlow]="eq.instanceData" [glowItem]="eq.itemId" [alt]="catalog.item(eq.itemId)?.name||eq.itemId">
+            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="eq.itemId" [instanceData]="eq.instanceData" /><strong [class]="catalog.itemTitleClass(eq.itemId,eq.instanceData)">{{itemName(slot.key)}}</strong><span
                 *ngFor="let line of itemTooltipLines(slot.key)" [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative"><ng-container *ngIf="line.originalValue !== undefined; else normalEquipLine">{{line.label}}: <del>{{line.originalValue}}</del> {{line.value}}</ng-container><ng-template #normalEquipLine>{{line.label ? line.label + ': ' : ''}}{{line.value}}</ng-template></span></div><ng-template
               cdkDragPreview><img class="drag-preview-icon" [src]="catalog.itemIcon(eq.itemId)"
                 [alt]="catalog.item(eq.itemId)?.name||eq.itemId"></ng-template><ng-template cdkDragPlaceholder><span

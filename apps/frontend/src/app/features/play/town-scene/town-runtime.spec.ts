@@ -2,7 +2,8 @@ import type { TownRosterEntry, TownSceneDef } from '@nanommo/shared';
 import { TOWN_LEG_MS, TownNav, mulberry32Seed, positionAt } from '@nanommo/shared';
 import { isWebglAvailable } from '../../../shared/character-viewer/character-viewer.component';
 import * as THREE from 'three';
-import { createTownRuntime, type TownRuntime } from './town-runtime';
+import { TOWN_ESSENCE_AURAS, createTownRuntime, type TownRuntime } from './town-runtime';
+import type { TownCharacter } from './town-character';
 import { WELL_PINWHEEL_HEIGHT_M, buildTownWorld } from './town-world';
 import { CHURCH_BELL_PIVOT } from './town-buildings';
 import type { TownSceneRuntimeInit } from './town-scene.types';
@@ -382,6 +383,22 @@ describe('TownRuntime (real WebGL)', () => {
     const before = rt.effectCount();
     rt.setCharacters([entry('hero'), entry('a'), entry('b')], 'hero');
     expect(rt.effectCount()).toBe(before + 1); // only the delayed removal, no aura (with it: +2)
+  });
+
+  it('draws the essence aura of the nearest fifteen in view, yours always', async () => {
+    const gear = { equipment: { body: 'equip_body_phys_t3' }, essence: { body: 3 as const } };
+    const rt = await start([entry('hero', gear), ...Array.from({ length: 17 }, (_, i) => entry(`p${i}`, gear)), entry('plain')], 'hero');
+    const all = [...(rt as any).characters.values()] as TownCharacter[];
+    await Promise.all(all.map((c) => c.gearReady()));
+    const lit = () => all.filter((c) => (c as any).essenceAura?.visible).length;
+    const lod = spyOn<any>((rt as any).frustum, 'containsPoint').and.returnValue(true);
+    (rt as any).tick(16);
+    expect(all.filter((c) => c.hasEssenceAura()).length).toBe(18);
+    expect(lit()).toBe(TOWN_ESSENCE_AURAS);
+    expect((rt as any).characters.get('hero').essenceAura.visible).toBeTrue();
+    lod.and.returnValue(false);
+    (rt as any).tick(16);
+    expect(lit()).toBe(0); // out of view
   });
 
   it('awake character has no dead progress', async () => {

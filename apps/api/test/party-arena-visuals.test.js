@@ -17,13 +17,13 @@ const appearance = { v: 1, hair: 2, hairColor: 1, skin: 1, face: 0, nose: 0, mou
       { id: 'c1', appearance, sex: 'female', heightCm: 168, dominantHand: 'left', equipment: { mainHand: 'equip_bow_t1', body: 'equip_body_phys_t2', ring: 'x' }, refinement: { mainHand: 11 } },
       { id: 'c2', appearance: null, sex: null, heightCm: null, dominantHand: null, equipment: null, refinement: null },
     ];
-  }, ['c1', 'c2']);
+  }, ['c1', 'c2'], () => undefined);
   assert.equal(calls.length, 1, 'one query for all characters');
   assert.deepEqual(calls[0].params, [['c1', 'c2']]);
   assert.match(calls[0].sql, /equipped_items/);
-  assert.deepEqual(looks.get('c1'), { sex: 'female', heightCm: 168, appearance, dominantHand: 'left', equipment: { mainHand: 'equip_bow_t1', body: 'equip_body_phys_t2' }, refinement: { mainHand: 11 } });
+  assert.deepEqual(looks.get('c1'), { sex: 'female', heightCm: 168, appearance, dominantHand: 'left', equipment: { mainHand: 'equip_bow_t1', body: 'equip_body_phys_t2' }, refinement: { mainHand: 11 }, essence: null });
   assert.equal(looks.get('c2'), null, 'no appearance → no look');
-  assert.equal((await loadArenaLooks(async () => { throw new Error('must not query'); }, [])).size, 0);
+  assert.equal((await loadArenaLooks(async () => { throw new Error('must not query'); }, [], () => undefined)).size, 0);
 
   // --- publicBattle: character actors get `look`, monsters do not -------------------
   const service = Object.create(SharedBattleService.prototype);
@@ -77,6 +77,7 @@ const appearance = { v: 1, hair: 2, hairColor: 1, skin: 1, face: 0, nose: 0, mou
   const memberRows = [{ characterId: 'c1', name: 'One', orderIndex: 0, pendingLeave: false, hpCurrent: 10, spCurrent: 5, statusEffects: [] }, { characterId: 'c2', name: 'Two', orderIndex: 1, pendingLeave: false, hpCurrent: 10, spCurrent: 5, statusEffects: [] }];
   party.member = async () => ({ partyId: 'p1', characterId: 'c1' });
   party.actions = async () => [];
+  party.data = { getItemById: () => null };
   party.shared = { publicBattle: async () => null };
   party.battle = { buildCharacterSnapshot: async () => ({ maxHp: 10, maxSp: 5 }) };
   party.db = {

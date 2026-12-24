@@ -1,5 +1,6 @@
 import type { TownFaunaDef } from './town-fauna';
 import type { CharacterAppearance, Sex } from '../appearance';
+import { essenceIds } from '../item-instance';
 
 export const TOWN_OBSTACLE_KINDS = [
   'tree', 'tall_tree', 'fountain', 'house', 'hut', 'tent', 'pillar', 'pyramid_wall', 'lamp', 'rock', 'fence',
@@ -238,6 +239,22 @@ export type VisibleEquipmentSlot = typeof VISIBLE_EQUIPMENT_SLOTS[number];
 export type VisibleEquipment = Partial<Record<VisibleEquipmentSlot, string>>;
 /** Refinement level per visible slot (absent = +0). */
 export type VisibleRefinement = Partial<Record<VisibleEquipmentSlot, number>>;
+export type EssenceGlow = 2 | 3 | 4 | 5;
+/** The tier of each visible piece that holds an essence (absent = none). Which essence it is stays private. */
+export type VisibleEssence = Partial<Record<VisibleEquipmentSlot, EssenceGlow>>;
+/** The tier a piece glows in, or null without an essence. */
+export function essenceGlow(item: { tier?: number } | null | undefined, instanceData: unknown): EssenceGlow | null {
+  const tier = Number(item?.tier);
+  return tier >= 2 && tier <= 5 && essenceIds(instanceData).length > 0 ? tier as EssenceGlow : null;
+}
+export function visibleEssence(worn: ReadonlyArray<{ slot: string; itemId: string; instanceData?: unknown }>, item: (id: string) => { tier?: number } | null | undefined): VisibleEssence {
+  const out: VisibleEssence = {};
+  for (const slot of VISIBLE_EQUIPMENT_SLOTS) {
+    const row = worn.find((piece) => piece.slot === slot), glow = row && essenceGlow(item(row.itemId), row.instanceData);
+    if (glow) out[slot] = glow;
+  }
+  return out;
+}
 /** Shimmer drawn over a refined 3D piece: 0 none, 1 silver (+10, +11), 2 gold (+12). */
 export type RefineGlint = 0 | 1 | 2;
 export function refineGlint(level: number | null | undefined): RefineGlint {
@@ -275,6 +292,8 @@ export interface TownRosterEntry {
   equipment?: VisibleEquipment;
   /** Refinement of the visible slots (only refined ones); absent on older servers. */
   refinement?: VisibleRefinement;
+  /** Tier of the visible pieces with an essence; absent on older servers. */
+  essence?: VisibleEssence;
   /** Player shop bubble: set only with a shop title and an active Market listing; absent on older servers. */
   shop?: TownShop | null;
 }

@@ -54,7 +54,7 @@ describe('gear merge', () => {
 
   it('puts the main-hand weapon in the dominant (left) hand', () => {
     const plan = planGear(fakeGear(), { mainHand: 'sword_item' }, item, 'left');
-    expect(plan.weapons).toEqual([{ side: 'left', visual: 'fake-sword', type: 'sword', glint: 0 }]);
+    expect(plan.weapons).toEqual([{ side: 'left', visual: 'fake-sword', type: 'sword', glint: 0, aura: 0 }]);
   });
 
   it('fuses skinned + rigid pieces into one geometry on the body skeleton; rigid vertices follow their bone', () => {

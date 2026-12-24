@@ -7,7 +7,7 @@
  * initial bundle.
  */
 import * as THREE from 'three';
-import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, HandWeaponType, RefineGlint, Sex } from '@nanommo/shared';
+import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, EssenceGlow, HandWeaponType, RefineGlint, Sex } from '@nanommo/shared';
 import type { AnimationSource, CharacterRigHandle, CharacterRigOptions, ViewerConfig, ViewerFraming } from './character-viewer.types';
 import { CLIP_SECONDS, type AnimationState } from '../character-animation/animation-state';
 import { applyAnimationState } from '../character-animation/apply-animation-state';
@@ -18,7 +18,7 @@ import { gripMatrix } from './grip';
 import { BowShotState, poseBowShot } from './bow-shot';
 import { GreatswordState, greatswordBackOfHand, greatswordHilt, greatswordHoldWeight, greatswordTip, itemLength, poseGreatsword, type HeldGreatsword } from './greatsword-pose';
 import { visibleBodyGeometry } from './gear-regions';
-import { gearMaterial, gearMesh, mergedGearGeometry, planBands, planGear, type GearPlan } from './gear-merge';
+import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear, type GearPlan } from './gear-merge';
 import type { LoadedGear } from './gear-manifest';
 
 /** Height of each body as modelled, in cm (assets report, Task 0). */
@@ -220,14 +220,15 @@ export class CharacterRig implements CharacterRigHandle {
     const facial = pick('facialHair');
     // Gear failing to load leaves the character bare (with type models in hand), never broken.
     const gear: LoadedGear | null = config.equipment ? await this.assets.gear().catch(() => null) : null;
-    const plan = gear && config.equipment ? planGear(gear, config.equipment, () => undefined, config.dominantHand, config.refinement) : null;
+    const plan = gear && config.equipment ? planGear(gear, config.equipment, () => undefined, config.dominantHand, config.refinement, config.essence) : null;
     const visualIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.visual ?? null;
     const glintIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.glint ?? 0;
+    const auraIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.aura ?? 0;
     const [hairObject, beardObject, skinImages, weaponObjects] = await Promise.all([
       hair.asset ? this.loadGlb(hair.asset) : Promise.resolve(null),
       facial.asset?.endsWith('.glb') ? this.loadGlb(facial.asset) : Promise.resolve(null),
       this.loadSkinImages([pick('mouthDetails'), facial, pick('tattoo')]),
-      Promise.all((['right', 'left'] as const).map((side) => (config.hands[side] ? this.loadWeapon(config.hands[side]!, gear, visualIn(side), glintIn(side)) : null))),
+      Promise.all((['right', 'left'] as const).map((side) => (config.hands[side] ? this.loadWeapon(config.hands[side]!, gear, visualIn(side), glintIn(side), auraIn(side)) : null))),
     ]);
     if (this.disposed) return;
 
@@ -583,9 +584,9 @@ export class CharacterRig implements CharacterRigHandle {
 
   // ---- Hand items ------------------------------------------------------------
 
-  private async loadWeapon(type: HandWeaponType, gear: LoadedGear | null = null, visual: string | null = null, glint: RefineGlint = 0): Promise<THREE.Object3D> {
+  private async loadWeapon(type: HandWeaponType, gear: LoadedGear | null = null, visual: string | null = null, glint: RefineGlint = 0, aura: EssenceGlow | 0 = 0): Promise<THREE.Object3D> {
     const source = visual ? gear?.rigid.get(visual) : undefined;
-    const key = source ? (glint ? `${visual}+${glint}` : visual!) : type;
+    const key = source ? `${visual}${glint ? `+${glint}` : ''}${aura ? `*${aura}` : ''}` : type;
     let weapon = this.weapons.get(key);
     if (weapon) return weapon;
     if (source && gear) {
@@ -593,6 +594,7 @@ export class CharacterRig implements CharacterRigHandle {
       weapon = source.clone(true);
       weapon.position.set(0, 0, 0); weapon.quaternion.identity(); weapon.scale.set(1, 1, 1);
       weapon.traverse((child) => { if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).material = gearMaterial(gear, glint); });
+      addAura(weapon, aura);
     } else if (type === 'staff' || type === 'rod' || type === 'rune') {
       weapon = buildProceduralWeapon(type);
     } else {
@@ -611,14 +613,15 @@ export class CharacterRig implements CharacterRigHandle {
    */
   private wearGear(body: BodyAsset, sex: Sex, gear: LoadedGear | null, plan: GearPlan | null): void {
     for (const holder of new Set([this.gearHolder, body])) {
-      const old = holder?.body.parent?.getObjectByName('Gear');
-      if (old) old.parent!.remove(old);
+      for (const name of ['Gear', 'GearAura']) holder?.body.parent?.getObjectByName(name)?.removeFromParent();
     }
     this.gearHolder = body;
     body.body.geometry = plan && gear
       ? visibleBodyGeometry(sex, body.body, plan.covered, planBands(gear, plan, sex))
       : visibleBodyGeometry(sex, body.body, new Set(), []);
     const geometry = plan && gear ? mergedGearGeometry(gear, sex, body, plan, { includeWeapons: false }) : null;
+    const aura = plan && gear ? mergedAuraGeometry(gear, sex, body, plan, { includeWeapons: false }) : null;
+    if (aura) body.body.parent!.add(auraMesh(aura, body.body.skeleton, body.body.bindMatrix));
     if (geometry && gear) body.body.parent!.add(gearMesh(geometry, gear, body.body.skeleton, body.body.bindMatrix));
     const head = body.bones.get('Head')!;
     for (const child of head.children) {

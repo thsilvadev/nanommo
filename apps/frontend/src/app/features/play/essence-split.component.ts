@@ -1,3 +1,4 @@
+import { EssenceGlowDirective } from '../../shared/essence-glow.directive';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
@@ -16,7 +17,7 @@ const sameItem = (a: InventoryItem, b: InventoryItem) => a.id === b.id && a.item
 /** Dona Zefa: pick a piece from the bag, then what to keep. Whatever is not kept is destroyed. */
 @Component({
   selector: 'app-essence-split', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, CdkTrapFocus, ItemIllustrationComponent, ScreenDialogDirective, TooltipPositionDirective],
+  imports: [EssenceGlowDirective, NgTemplateOutlet, CdkTrapFocus, ItemIllustrationComponent, ScreenDialogDirective, TooltipPositionDirective],
   templateUrl: './essence-split.component.html', styleUrl: './essence-split.component.css',
 })
 export class EssenceSplitComponent {

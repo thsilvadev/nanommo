@@ -172,7 +172,7 @@ export class PartyService {
             cooldownDurations:Object.fromEntries(Object.entries(durations).filter(([key])=>key in cooldowns))});
         }
         // Battle arena: how each member looks, so a partner is drawn before the party's first battle.
-        const looks=await loadArenaLooks((sql,params)=>this.db.query(sql,params),members.map(m=>m.characterId));
+        const looks=await loadArenaLooks((sql,params)=>this.db.query(sql,params),members.map(m=>m.characterId),id=>this.data.getItemById(id));
         for(const m of members as any[])m.look=looks.get(m.characterId)??null;
         party={id:p.id,kind:p.kind,leaderCharacterId:p.leaderCharacterId,mapId:p.mapId,revision:Number(p.revision),members,routeActivity:p.activity?.kind==='route'?p.activity:null,teleport:p.activity?.kind==='route'?null:p.activity};
       }
