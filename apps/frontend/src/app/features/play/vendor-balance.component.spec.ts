@@ -105,3 +105,21 @@ describe('Vendor trade layout', () => {
     expect(panel.getBoundingClientRect().bottom - footer.bottom).toBeCloseTo(9, 0);
   });
 });
+
+describe('Oracle respec refusal', () => {
+  it('shows next to the Confirm button, not at the bottom of the panel', () => {
+    const oracle = { id: 'oracle', name: 'Oracle', types: ['respec'] };
+    const values: any = { selectedNpc: signal(oracle), selectedNpcId: signal('oracle'), npcs: signal([oracle]), respecConfirm: signal(true), respecError: signal('Libere mais 2 espaços na mochila.'),
+      questSpeechOverride: signal(null), questInteraction: signal(null), localized: (_row: unknown, _field: string, fallback: unknown) => fallback ?? '', respecUnequips: () => [], locale: { t: (text: string) => text } };
+    const vendor: any = new Proxy(values, { get: (target, key: string) => target[key] ?? (target[key] = signal(key === 'busy' ? false : null)) });
+    TestBed.configureTestingModule({ imports: [VendorPanel], providers: [
+      { provide: TownStore, useValue: { isNpcNearby: () => true, selectedNpcId: signal('oracle') } }, { provide: VendorStore, useValue: vendor },
+      { provide: InventoryStore, useValue: { items: signal([]), draggedItemId: signal(null), equipment: signal([]) } },
+      { provide: CharacterStore, useValue: { character: signal({ gold: 0, soulTokens: 900 }) } }, { provide: CatalogService, useValue: {} },
+    ] });
+    const fixture = TestBed.createComponent(VendorPanel); fixture.detectChanges();
+    const errors = Array.from(fixture.nativeElement.querySelectorAll('.vendor-error')) as HTMLElement[];
+    expect(errors.map((el) => el.textContent?.trim())).toEqual(['Libere mais 2 espaços na mochila.']);
+    expect(errors[0].closest('.oracle-confirm')).not.toBeNull();
+  });
+});

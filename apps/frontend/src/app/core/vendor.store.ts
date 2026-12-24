@@ -110,6 +110,8 @@ export class VendorStore {
   readonly error=signal<string|null>(null);
   readonly busy=signal(false);
   readonly respecConfirm=signal(false);
+  /** Why the respec was refused, shown beside its Confirm button. */
+  readonly respecError=signal<string|null>(null);
   readonly selectedNpc=computed(()=>this.npcs().find(n=>n.id===this.selectedNpcId())??null);
   private npcLoadSequence=0;
   private warehouseLoadSequence=0;
@@ -475,13 +477,13 @@ export class VendorStore {
   respecUnequips():string[]{return this.inventory.equipment().filter(row=>Number((this.catalog.item(row.itemId) as {strReq?:number}|undefined)?.strReq??0)>5).map(row=>this.catalog.itemName(row.itemId,row.instanceData));}
   async performOracleRespec(){
     if(this.busy() || this.selectedNpcId()!=='oracle') return;
-    this.busy.set(true); this.error.set(null);
+    this.busy.set(true); this.error.set(null); this.respecError.set(null);
     try {
       await this.api.post('/town/npcs/oracle/respec',{}).toPromise();
       await Promise.all([this.character.load(),this.inventory.load()]);
       this.audio.play('respec');
       this.respecConfirm.set(false);
-    } catch(e:any) { this.error.set(this.locale.t(e?.error?.message ?? 'Respec rejected')); }
+    } catch(e:any) { this.respecError.set(this.locale.t(e?.error?.message ?? 'Respec rejected')); }
     finally { this.busy.set(false); }
   }
   selectNpc(id:string){

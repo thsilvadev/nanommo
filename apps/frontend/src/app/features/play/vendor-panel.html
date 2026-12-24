@@ -29,9 +29,9 @@
       <div class="oracle-respec">
         <p>{{vendor.localized(npc, 'monologue', npc.monologue)}}</p>
         <strong class="oracle-cost"><img src="/assets/ui/soul-token.svg" alt=""> 600 Soul Tokens</strong>
-        <button type="button" class="oracle-respec-button" *ngIf="!vendor.respecConfirm()" [disabled]="vendor.busy() || (character.character()?.soulTokens ?? 0) < 600" (click)="vendor.respecConfirm.set(true)">{{vendor.locale.t('Request respec')}}</button>
+        <button type="button" class="oracle-respec-button" *ngIf="!vendor.respecConfirm()" [disabled]="vendor.busy() || (character.character()?.soulTokens ?? 0) < 600" (click)="vendor.respecError.set(null); vendor.respecConfirm.set(true)">{{vendor.locale.t('Request respec')}}</button>
         <small *ngIf="(character.character()?.soulTokens ?? 0) < 600">{{vendor.locale.t('Not enough Soul Tokens.')}}</small>
-        <div class="oracle-confirm" *ngIf="vendor.respecConfirm()"><span>{{vendor.locale.t('Reset all six attributes to 5 and refund spent points for 600 Soul Tokens?')}}</span><span *ngIf="vendor.respecUnequips().length">{{vendor.locale.t('These pieces come off and go to your bag:')}} {{vendor.respecUnequips().join(', ')}}</span><button type="button" [disabled]="vendor.busy()" (click)="vendor.performOracleRespec()">{{vendor.busy() ? vendor.locale.t('Working...') : vendor.locale.t('Confirm respec')}}</button><button type="button" [disabled]="vendor.busy()" (click)="vendor.respecConfirm.set(false)">{{vendor.locale.t('Cancel')}}</button></div>
+        <div class="oracle-confirm" *ngIf="vendor.respecConfirm()"><span>{{vendor.locale.t('Reset all six attributes to 5 and refund spent points for 600 Soul Tokens?')}}</span><span *ngIf="vendor.respecUnequips().length">{{vendor.locale.t('These pieces come off and go to your bag:')}} {{vendor.respecUnequips().join(', ')}}</span><span class="vendor-error" role="alert" *ngIf="vendor.respecError()">{{vendor.respecError()}}</span><button type="button" [disabled]="vendor.busy()" (click)="vendor.performOracleRespec()">{{vendor.busy() ? vendor.locale.t('Working...') : vendor.locale.t('Confirm respec')}}</button><button type="button" [disabled]="vendor.busy()" (click)="vendor.respecConfirm.set(false)">{{vendor.locale.t('Cancel')}}</button></div>
       </div>
     </ng-container>
 
