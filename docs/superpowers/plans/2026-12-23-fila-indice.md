@@ -45,6 +45,6 @@ Tick here when a plan's last commit is in, with its hash. A new session resumes 
 - [x] 3 Mastery, Dagger, Staff: `c7c253e8` (2026-12-24)
 - [x] 4 Essences: `24cb2a60` (2026-12-24)
 - [x] 5 Rod: `14aa06b0` (2026-12-24)
-- [ ] 6 Bow, Sword, Greatsword, Shield, Rune
-- [ ] 7 Sounds and visual pass
-- [ ] Merge into local `develop`
+- [x] 6 Bow, Sword, Greatsword, Shield, Rune: `10f9a080` (2026-12-24). Three numbers outside the limits wait for the user: see `STATUS.md`
+- [x] 7 Sounds and visual pass: `940ec604` (2026-12-25). The user still has to hear the sounds and see the sheets
+- [x] Merge into local `develop` (2026-12-25, asked by the user on 2026-12-24; not pushed)

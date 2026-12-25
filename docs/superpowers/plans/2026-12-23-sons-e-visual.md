@@ -35,26 +35,26 @@
 **Interfaces:**
 - Produces: `SKILL_SOUNDS`, `STATUS_SOUNDS`, `MOMENT_SOUNDS: Record<string, SoundLayer[]>` with `interface SoundLayer { sound: string; delayMs: number; on: 'cast' | 'release' | 'impact' | 'loop' | 'end' }`.
 
-- [ ] **Step 1: Write the failing spec and validator:** every active skill in `skill_trees.json`, player, monster and essence, has a sound; every status a player can see start has one or is in an explicit `SILENT` list with its reason; every named file exists and is credited; no file is unused; today's sounds stay the same.
-- [ ] **Step 2: Run them** → FAIL, and the output is the list of sounds to make
-- [ ] **Step 3: Implement** with today's sounds as temporary entries marked `placeholder: true`. The validator fails on placeholders from Task 3 on.
-- [ ] **Step 4: Commit** `refactor(audio): skill sounds are data, checked at build`
+- [x] **Step 1: Write the failing spec and validator:** every active skill in `skill_trees.json`, player, monster and essence, has a sound; every status a player can see start has one or is in an explicit `SILENT` list with its reason; every named file exists and is credited; no file is unused; today's sounds stay the same.
+- [x] **Step 2: Run them** → FAIL, and the output is the list of sounds to make
+- [x] **Step 3: Implement** with today's sounds as temporary entries marked `placeholder: true`. The validator fails on placeholders from Task 3 on.
+- [x] **Step 4: Commit** `refactor(audio): skill sounds are data, checked at build`
 
 ### Task 2: Playing them well
 
 **Files:** `game-audio.service.ts`, arena event binding; test: create `game-audio.skills.spec.ts`
 
-- [ ] **Step 1: Write the failing spec:** loops start on `channel_start` and stop on `channel_end`, on death, on leaving the arena and on mute; the Piercing Shot's flight sound ends with its projectile; priority is own character, target, party, others, with 8 voices; replaying or joining a fight plays nothing from before the current instant; a blocked audio context raises no error.
-- [ ] **Step 2: Run it** → FAIL
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4:** Run it and the existing audio specs → PASS
-- [ ] **Step 5: Commit** `feat(audio): loops, voices and priorities`
+- [x] **Step 1: Write the failing spec:** loops start on `channel_start` and stop on `channel_end`, on death, on leaving the arena and on mute; the Piercing Shot's flight sound ends with its projectile; priority is own character, target, party, others, with 8 voices; replaying or joining a fight plays nothing from before the current instant; a blocked audio context raises no error.
+- [x] **Step 2: Run it** → FAIL
+- [x] **Step 3: Implement.**
+- [x] **Step 4:** Run it and the existing audio specs → PASS
+- [x] **Step 5: Commit** `feat(audio): loops, voices and priorities`
 
 ### Task 3: The sounds
 
 **Files:** `prepare-sounds.mjs`, `apps/frontend/public/assets/sounds/skills/**`, `CREDITS.md`, `skill-sounds.ts`
 
-- [ ] **Step 1: Choose and prepare**, in families, so each weapon is known by ear:
+- [x] **Step 1: Choose and prepare**, in families, so each weapon is known by ear:
   - Dagger: thin, fast, whispered (vanish, poison drip, a coin for Steal)
   - Staff: fire roars; ice cracks; Frost Heart closes like a door of ice; Blizzard is a wind loop with a hit per blast
   - Rod: chimes for the healer; low breath and bones for souls, servant and Madness
@@ -65,25 +65,25 @@
   - Rune: glass and electricity; a clock for Time Rune; one crackle per element of the Infusion
   - Monsters: silk pull, mud, a hiss for Greater Poison, running steps for the fleeing Bandit
   - Moments: essence found, essence socketed, essence split by Dona Zefa, her greeting murmur, mastery point spent, soul captured, servant falls
-- [ ] **Step 2: Bench page.** Extend `tools/arena-assets/preview/vfx-bench.mjs --serve` so each effect plays with its sound, with filters by weapon and a "next" key.
-- [ ] **Step 3:** Run the validator without placeholders, both specs → PASS. Total size of new files at most 2.5 MB, loaded when first needed.
+- [x] **Step 2: Bench page.** Extend `tools/arena-assets/preview/vfx-bench.mjs --serve` so each effect plays with its sound, with filters by weapon and a "next" key.
+- [x] **Step 3:** Run the validator without placeholders, both specs → PASS. Total size of new files at most 2.5 MB, loaded when first needed.
 - [ ] **Step 4: Ask the user to listen** on the bench page; change what they reject.
-- [ ] **Step 5: Commit** `feat(audio): sounds for the new skills, statuses and essences`
+- [x] **Step 5: Commit** `feat(audio): sounds for the new skills, statuses and essences`
 
 ### Task 4: The visual pass
 
 **Files:** `vfx-recipes.ts`, whatever a finding touches; `VISUAL_EFFECTS.md`
 
-- [ ] **Step 1: Contact sheet.** One image per weapon and one for statuses, monsters and essences, made by the bench, all at arena distance over a light and a dark region.
-- [ ] **Step 2: Judge** against `VISUAL_EFFECTS.md`: colour says element, size says strength, pixels stay hard, nothing covers HP bars or numbers. Blizzard, Execute and Life Blow must look the most expensive. Root, Freeze, Stun and Frost Heart must be told apart at a glance.
+- [x] **Step 1: Contact sheet.** One image per weapon and one for statuses, monsters and essences, made by the bench, all at arena distance over a light and a dark region.
+- [x] **Step 2: Judge** against `VISUAL_EFFECTS.md`: colour says element, size says strength, pixels stay hard, nothing covers HP bars or numbers. Blizzard, Execute and Life Blow must look the most expensive. Root, Freeze, Stun and Frost Heart must be told apart at a glance.
   - Already found (2026-12-24): in the fog of Kwaiouá Forest, at casting distance, the ice block of Frost Heart almost vanishes with the mage inside.
-- [ ] **Step 3: Fix** each finding and rerun the sheet. Five players and five foes with effects running keep 95% of the frame rate they have without them.
+- [x] **Step 3: Fix** each finding and rerun the sheet. Five players and five foes with effects running keep 95% of the frame rate they have without them.
 - [ ] **Step 4: Show the user** the sheets before and after, and the running bench.
-- [ ] **Step 5: Commit** `feat(vfx): one look for the new skills`
+- [x] **Step 5: Commit** `feat(vfx): one look for the new skills`
 
 ### Task 5: Closing the queue
 
-- [ ] **Step 1: Run everything once:** the tests and validators named in the seven plans, plus the API and frontend production builds. Compare with the setup list of the first plan.
-- [ ] **Step 2: Docs.** `STATUS.md` with what ran, `VISUAL_EFFECTS.md` (a sound ships with its skill), `CLAUDE.md` (same rule, one line).
-- [ ] **Step 3: Player notes** in both languages: what changed, that mastery points came back, and that old Gambits still work.
-- [ ] **Step 4: Commit** `docs: progression, skills and essences complete`
+- [x] **Step 1: Run everything once:** the tests and validators named in the seven plans, plus the API and frontend production builds. Compare with the setup list of the first plan.
+- [x] **Step 2: Docs.** `STATUS.md` with what ran, `VISUAL_EFFECTS.md` (a sound ships with its skill), `CLAUDE.md` (same rule, one line).
+- [x] **Step 3: Player notes** in both languages: what changed, that mastery points came back, and that old Gambits still work.
+- [x] **Step 4: Commit** `docs: progression, skills and essences complete`

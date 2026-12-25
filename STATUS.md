@@ -1,3 +1,38 @@
+### Sons, visual e fechamento da fila — 2026-12-25
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-rod-armas-e-sons-design.md` (Entrega 7); plano `docs/superpowers/plans/2026-12-23-sons-e-visual.md`. **Sem push nem deploy; nenhuma migration rodou fora de bancos descartáveis.** O merge na `develop` local foi pedido pelo usuário para o fim da fila.
+
+- **78 sons novos, todos CC0** (806 KB), misturados por `tools/arena-assets/sounds/build-skill-sounds.mjs`: uma receita por som, com os créditos em `public/assets/sounds/skills/CREDITS.md`. Skills com tempo de conjuração soam quando acontecem, não quando começam. 44 status são silenciosos de propósito, com o motivo em `SILENT`.
+- **O que cada skill toca é dado** (`shared/skill-sounds.ts`), conferido por `scripts/validate-skill-sounds.js` antes da build. Até 8 vozes ao mesmo tempo; as suas têm prioridade sobre as do alvo, da party e dos outros.
+- **A névoa é medida a partir dos lutadores, não da câmera** (`fogShift`). Em Kwaiouá, com os dois longe um do outro, ela apagava os personagens e o gelo do Frost Heart.
+- **Página para ver e ouvir tudo:** `node tools/arena-assets/preview/vfx-bench.mjs --serve` abre em http://127.0.0.1:4310, com filtro por arma, próximo e anterior, e marcação do que trocar.
+
+- **Da revisão final:** Antídoto e Rage agora registram o status que tiram (sem isso, o próximo veneno não tinha som), e um inimigo provocado que não anda volta ao próprio Gambit. Ficaram de fora dois detalhes: o som contínuo não volta se você tirar o som e devolver no meio da Whirlwind ou da Blizzard, e uma nova começa a soar mesmo com a arena fechada.
+
+**Falta o usuário ouvir os sons e olhar as folhas de imagens.** Os sons foram conferidos por espectrograma, volume e emenda dos sons contínuos, nunca de ouvido.
+
+**Validação:** 321 arquivos de teste e validadores, um a um: nenhuma falha fora das 54 antigas. Karma: nenhuma falha fora da base; a do rascunho do Gambit já era conhecida (o teste espera de menos). Tipos, carga dos catálogos e build de produção passaram. 894 lutas aleatórias no motor final, sem nenhuma regra quebrada. Na página de teste, o serviço de áudio do jogo tocou cada som declarado. Folhas de imagens de todas as skills, status, essências, monstros e itens, em região clara e escura, olhadas uma a uma. 5 jogadores e 10 monstros com as skills mais pesadas: 75,4 quadros por segundo sem limite, igual a parados. Jogado numa cópia isolada, com banco descartável: as cinco armas em Kwaiouá 7, com os sons registrados um a um, e a primeira luta de um torneio, até o resultado.
+
+### Bow, Sword, Greatsword, Shield, Rune e a migration da maestria — 2026-12-24
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-rod-armas-e-sons-design.md` (Entrega 6); plano `docs/superpowers/plans/2026-12-23-bow-sword-greatsword-shield-rune.md`. **Sem push nem deploy. A migration `1801800000000-MasteryTwentyReset` foi escrita e testada em bancos descartáveis, não executada em nenhum outro.**
+
+- **Cinco árvores novas de 30 pontos.** A Elemental Infusion é a única fonte de Fire, Water, Earth e Wind em arma.
+- **A migration** leva a XP para a curva nova (mesmo nível, mesma parte do caminho), devolve os pontos gastos e manda uma carta, em inglês e português, a quem tinha pontos gastos. Roda uma vez só. **A API nova não sobe com ela pendente:** um push na `main` tira o jogo do ar até ela rodar à mão. Passo a passo em `docs/deployment/mastery-twenty-cutover.md`.
+- **Revisão final corrigida:** inimigo provocado e preso por Root volta ao próprio Gambit quando não alcança quem provocou; Shield Charge e skills de aliado não fazem mais a luta começar à distância; linha de Infusion sem elemento é recusada.
+
+**Medido** com `scripts/measure-mastery.js`, `measure-progression.js` e `measure-rod.js`; nível 45, Kwaiouá 7, XP/h: Sword com Shield 46,3 mil, Greatsword 39,2 mil, Staff 34,3 mil, Dagger 31,8 mil, Bow 26,8 mil, Rod 20,2 mil. Do 1 ao 50: 64,1 h contra 67,7 h antes. A Null Rune não rende mais XP contra o Moonleaf Arcanist.
+
+**Três números passaram do limite do plano e ficaram como estão, para o usuário decidir:**
+
+| | Medido | Limite | Opções |
+|---|---|---|---|
+| Sword nos duelos | 67,2% ±1,8 | 65% | recarga do Power Strike de 10 para 12 s: 63,9%; para 11 s: 66,0% |
+| Gold no nível 30, arma física com poção de SP | Dagger e Greatsword -3,7 mil/h, Bow -5,6 mil, Sword -0,5 mil | não perder | poção grande de HP de 90 para 50 de gold: só o Bow segue negativo (estimativa) |
+| Tempo dos níveis 33 e 34 sem poção de SP | +27% e +37% | +15% | recomendar Caetê 4 até o 35, ou subir a XP de Kwaiouá 6 |
+
+**Validação:** a mesma rodada da entrada acima. Jogado numa cópia isolada: as cinco armas sozinhas e um grupo de quatro, todas as skills novas usadas.
+
 ### Rod: ramo de cura e ramo do necromante — 2026-12-24
 
 Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-rod-armas-e-sons-design.md` (Entrega 5); plano `docs/superpowers/plans/2026-12-23-rod.md`. **Nada foi enviado (sem push, merge nem deploy); não existe migration nova e nenhuma rodou.**
