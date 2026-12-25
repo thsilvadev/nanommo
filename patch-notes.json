@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.19",
+    "date": "2026-12-25T07:05:37.668Z",
+    "pr": 37,
+    "notes": {
+      "title": {
+        "pt": "Novidades: essências, habilidades e equilíbrio",
+        "en": "New essences, new skills and balance changes"
+      },
+      "body": {
+        "pt": "Agora você pode encontrar **essências de monstros**: 29 no total, uma por monstro, com 0,05% de chance por abate. Elas entram em equipamentos T2 ou superiores.\n\nNovas habilidades: Ice Bolt, Blink, Fire Wall, Frost Heart, Shadow Step e Reveal, além de Blizzard e a árvore de Adaga.\n\n- Gambits aceitam duas condições por linha.\n- Auto Feed é desbloqueado ao cozinhar sua primeira comida.\n- Antídoto protege contra veneno por 3 minutos; cada craft rende 10 unidades. A loja compra por 20 ouro.\n- Poções médias liberam no nível 13 e grandes no 30. Abaixo do nível, o uso manual é recusado.\n- Equipamentos têm faixas nos níveis 18, 35 e 50, e os pesados pedem força.\n- Início mais rápido nos níveis 1 a 14.\n- Passagens perigosas param no nível 17; Brutos e Treants dão mais XP.\n- Maestria vai até o nível 20.\n- Giant Mosquito agora se chama Giant Carapanã.\n\n**Corrigido:** as condições antigas de HP/SP voltaram a funcionar para iniciantes.",
+        "en": "You can now find **monster essences**: 29 in total, one per monster, with a 0.05% chance per kill. They go into T2 or higher gear.\n\nNew skills: Ice Bolt, Blink, Fire Wall, Frost Heart, Shadow Step and Reveal, plus Blizzard and the Dagger tree.\n\n- Gambits accept two conditions per line.\n- Auto Feed unlocks when you cook your first food.\n- Antidote protects against poison for 3 minutes; each craft yields 10. The shop buys it for 20 gold.\n- Medium potions unlock at level 13 and large at 30. Below that level, manual use is refused.\n- Equipment has tiers at levels 18, 35 and 50, and heavy gear requires strength.\n- Faster progress through levels 1 to 14.\n- Dangerous passages stop at level 17; Brutes and Treants give more XP.\n- Mastery goes up to level 20.\n- Giant Mosquito is now called Giant Carapanã.\n\n**Fixed:** the old HP/SP conditions work again for new characters."
+      }
+    }
+  },
+  {
     "version": "0.3.18",
     "date": "2026-12-23T02:05:29.198Z",
     "pr": 36,
