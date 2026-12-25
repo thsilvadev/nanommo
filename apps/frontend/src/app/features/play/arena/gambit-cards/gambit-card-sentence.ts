@@ -1,7 +1,7 @@
 import type { GambitLine } from '../../../../core/game.models';
 import { gambitToneOfScope } from './gambit-card-model';
 import { isSelectorCondition, skillTargetOf } from '@nanommo/shared';
-import { ELEMENT_NAMES } from '../../../../core/catalog.service';
+import { ELEMENT_NAMES } from '../../../../core/element-names';
 
 export interface SentencePart { text: string; tone: 'plain' | 'ally' | 'foe' | 'value' }
 

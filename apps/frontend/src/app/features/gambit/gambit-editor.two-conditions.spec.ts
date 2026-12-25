@@ -215,7 +215,7 @@ describe('GambitEditorComponent — two conditions per line', () => {
   it('translates the server refusals', async () => {
     await mount(line([hp('foe')]), 'pt-BR');
     const locale = TestBed.inject(LocaleService);
-    for (const message of ['A lowest, highest, nearest or furthest condition must be about who the action targets.', 'This status does not stack that high.', 'Adjacent foes go from 2 to 8.',
+    for (const message of ['A lowest, highest, nearest or furthest condition must be about who the action targets.', 'This status does not stack that high.', 'Adjacent foes go from 2 to 8.', 'Choose which element this skill puts on your weapon.',
       'action "use_skill" requires param "skillId"', 'action "use_item" requires param "itemId"']) expect(locale.t(message)).not.toBe(message);
   });
 

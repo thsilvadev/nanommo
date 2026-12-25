@@ -9,7 +9,7 @@ import { ARENA_CELL_M } from '../arena-camera';
 import { chargeRunAt } from '../arena-positions';
 import { STAND_X } from '../stadium/stadium-layout';
 import {
-  ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, PARRY_VFX, REFLECT_VFX, SKILL_VFX, STATUS_VFX, STOLEN_TRAVEL,
+  ABSORB_VFX, BOTTLE_BREAK, BOTTLE_DRINK, BOTTLE_TRAVEL, FIZZLE_VFX, LIGHTNING_VFX, PARRY_VFX, REFLECT_VFX, RIPOSTE_VFX, SKILL_VFX, STATUS_VFX, STOLEN_TRAVEL,
   TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_FUSE, TOURNAMENT_BOMB_LAND, TOURNAMENT_BOMB_THROW,
   VFX_DRINK_MS, VFX_IMPACT_MS, VFX_TRAVEL_MS, VFX_WARN_MS, basicAttackVfx, itemVfx, skillVfx, statusVfx,
   type VfxColor, type VfxPiece, type VfxRecipe, type VfxSocket, type VfxTravel,
@@ -347,6 +347,7 @@ function build(battle: ArenaBattle): VfxIndex {
         break;
       }
       case 'reflect': {
+        if (skillId === 'riposte') { pieces(RIPOSTE_VFX, SKILL_VFX[skillId].color, `${key}r`, t, to, self); break; }
         // Spines: it has its own look, and no mirror.
         const spines = SKILL_VFX[skillId];
         if (spines?.proc) { pieces(spines.proc, spines.color, `${key}r`, t, to, self); break; }

@@ -1,3 +1,5 @@
+import { elementName } from './element-names';
+
 /** Presentation only: describes base effects without predicting combat outcomes. */
 export interface SkillTooltipRow { label: string; values: (number | string)[]; unit?: string; icon?: string }
 export interface SkillTooltipModel { description: string; note: string; effects: SkillTooltipRow[]; metrics: SkillTooltipRow[] }
@@ -88,8 +90,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
       if (Array.isArray(e.cutTicksByRank)) row(t('Time cut from each cooldown','Tempo cortado de cada recarga'), r => Number(e.cutTicksByRank[r-1]) / 2, ' s');
       if (Array.isArray(e.bonusByRank)) row(t('Extra damage of the next skill','Dano a mais da próxima skill'), r => Math.round(Number(e.bonusByRank[r-1]) * 100), '%');
       if (Array.isArray(e.elementByRank)) {
-        const names: Record<string, string> = { fire: t('Fire','Fogo'), water: t('Water','Água'), earth: t('Earth','Terra'), wind: t('Wind','Vento') };
-        effects.push({label: t('Element','Elemento'), values: e.elementByRank.map((element: string) => names[element] ?? element)}, {label: t('Duration','Duração'), values: [Number(e.durationTicks) / 2], unit: ' s'});
+        effects.push({label: t('Element','Elemento'), values: e.elementByRank.map((element: string) => elementName(element, pt) ?? element)}, {label: t('Duration','Duração'), values: [Number(e.durationTicks) / 2], unit: ' s'});
       }
       if (Array.isArray(e.defBonusByRank)) row(t('Defense bonus','Bônus de Defesa'), r => Number(e.defBonusByRank[r-1]));
       if (Array.isArray(e.shareByRank)) row(t('Damage you take in their place','Dano que você toma no lugar do aliado'), r => Math.round(Number(e.shareByRank[r-1]) * 100), '%');

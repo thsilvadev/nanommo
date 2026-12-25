@@ -67,6 +67,16 @@ describe('SpeechDirector', () => {
     expect(lineOf('blink_blocked')(bubbles.find((b) => b.actorId === 'b1')!)).toBeTrue();
   });
 
+  it('credits a guard that falls with the damage of a friend to the foe who struck, not to the friend', () => {
+    // Whatever the odds of a quip: none of these fights may have the friend cheer.
+    const cheers = Array.from({ length: 40 }, (_, i) => {
+      const d = new SpeechDirector(`m${i}`, fighters);
+      d.onEvents([ev(2, 'b1', 'attack', { hit: true, damage: 90 }, ['a1']), ev(2, 'a2', 'damage_shared', { skillId: 'guardian_link', damage: 40 }, ['a1']), ev(2, 'a1', 'ko')], 1000);
+      return d.bubbles(1000).filter(lineOf('kill')).map((b) => b.actorId);
+    }).flat();
+    expect(new Set(cheers)).toEqual(new Set(['b1']));
+  });
+
   it('cries out once per life when HP falls under a quarter', () => {
     const d = new SpeechDirector('m1', fighters);
     d.onEvents([ev(2, 'b1', 'attack', { hit: true, damage: 800 }, ['a1'], { a1: { hp: 200, sp: 0 } })], 1000);

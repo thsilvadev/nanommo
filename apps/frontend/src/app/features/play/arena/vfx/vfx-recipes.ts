@@ -185,11 +185,10 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     impact: [{ kind: 'slash', size: 3, angles: [-90], ms: 320 }, { kind: 'flash', size: 2, ms: 180 }, { kind: 'burst', tile: 'spark', n: 12, size: 0.35, spread: 1.3 }],
     proc: [{ kind: 'burst', tile: 'drop', n: 7, size: 0.22, spread: 0.9, rise: 0.4, color: 'blood' }],
   },
-  // Riposte: the blade goes up; `proc` is the striker's own blow coming back at it (the parry itself: PARRY_VFX).
+  // Riposte: the blade goes up. The parry and the blow given back: PARRY_VFX, RIPOSTE_VFX.
   riposte: {
     color: 'steel',
     impact: [{ kind: 'slash', size: 1.8, angles: [90], ms: 320 }, { kind: 'ring', from: 1.6, to: 0.4, ms: 380 }, { kind: 'flash', size: 1.4, ms: 220, at: 'hand' }],
-    proc: [{ kind: 'slash', size: 2.2, angles: [-30, 30], ms: 280 }, { kind: 'flash', size: 1.8, ms: 200 }, { kind: 'burst', tile: 'spark', n: 10, size: 0.32, spread: 1.2 }],
   },
   // Rupture: every wound opens at once.
   rupture: {
@@ -411,6 +410,8 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
   provoke: {
     color: 'fire',
     impact: [{ kind: 'flash', size: 2.2, ms: 240 }, { kind: 'ring', from: 0.4, to: 3.4, flat: true, at: 'feet', ms: 460 }, { kind: 'ring', from: 0.4, to: 1.7, at: 'head', ms: 380 }, { kind: 'rise', tile: 'shield', n: 3, size: 0.5, ms: 600, color: 'crit' }],
+    // Whoever it does nothing to (Whirlwind).
+    splash: [{ kind: 'flash', size: 1.2, ms: 180 }, { kind: 'burst', tile: 'puff', n: 4, size: 0.4, spread: 0.6, at: 'head', ms: 400, color: 'smoke' }],
     area: { center: 'caster', radius: 1, pieces: [{ kind: 'burst', tile: 'anger', n: 2, size: 0.5, spread: 0.4, rise: 1.6, at: 'feet', ms: 700 }, { kind: 'burst', tile: 'puff', n: 2, size: 0.45, spread: 0.6, at: 'feet', ms: 500, color: 'smoke' }] },
   },
   // Guardian Link: a line of light from the guard to the ally; the same line, the other way, each time the guard takes its part (`proc`).
@@ -595,11 +596,11 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   freeze: { color: 'water', group: 'free', body: 'ice', end: [{ kind: 'burst', tile: 'shard', n: 6, size: 0.26, spread: 0.8, at: 'feet' }] },
   slow: { color: 'earth', group: 'control', aura: [{ kind: 'ground', tile: 'mud', n: 3, size: 0.8 }] },
   heavy_slow: { color: 'earth', group: 'control', aura: [{ kind: 'ground', tile: 'mud', n: 4, size: 1 }, { kind: 'ground', tile: 'rock', n: 5, size: 0.45 }] },
-  // Free: held is held, whatever else is on the body.
   // Everyone hits it harder: to be seen from afar, whatever else it has.
   hunters_mark: { color: 'blood', group: 'free', aura: [{ kind: 'icon', tile: 'mark' }] },
   // Half of the reason to strike it now: beside the head, as Disarm.
   sunder: { color: 'earth', group: 'free', aura: [{ kind: 'icon', tile: 'crack' }] },
+  // Free: held is held, whatever else is on the body.
   root: { color: 'nature', group: 'free', aura: [{ kind: 'ground', tile: 'vine', n: 5, size: 0.7 }], end: [{ kind: 'burst', tile: 'leaf', n: 7, size: 0.26, spread: 0.8, at: 'feet', ms: 450 }] },
   violent_shot_slow: { color: 'smoke', group: 'control', aura: [{ kind: 'ground', tile: 'puff', n: 4, size: 0.5 }] },
   web_pack: { color: 'web', group: 'control', aura: [{ kind: 'threads' }] },
@@ -665,6 +666,8 @@ export const REFLECT_VFX = { physical: 'steel', magic: 'shadow' } as const satis
 export const FIZZLE_VFX: readonly VfxPiece[] = [{ kind: 'burst', tile: 'puff', n: 5, size: 0.4, spread: 0.4, rise: 0.6, at: 'hand', color: 'smoke' }];
 /** Two blades meeting, in front of whoever parried. */
 export const PARRY_VFX: readonly VfxPiece[] = [{ kind: 'flash', size: 1.8, ms: 180, color: 'crit' }, { kind: 'burst', tile: 'spark', n: 12, size: 0.34, spread: 1.2, ms: 380, color: 'crit' }, { kind: 'slash', size: 1.8, angles: [45], ms: 240, color: 'steel' }];
+/** The parried blow, back on whoever struck it. Not the `proc` of the recipe: the stance applies a status of its own, which would play it. */
+export const RIPOSTE_VFX: readonly VfxPiece[] = [{ kind: 'slash', size: 2.2, angles: [-30, 30], ms: 280 }, { kind: 'flash', size: 1.8, ms: 200 }, { kind: 'burst', tile: 'spark', n: 10, size: 0.32, spread: 1.2 }];
 /** The barrier taking a hit. */
 export const ABSORB_VFX: readonly VfxPiece[] = [{ kind: 'shell', alpha: 0.75, ms: 300, color: 'sp' }, { kind: 'burst', tile: 'spark', n: 5, size: 0.24, spread: 1, ms: 300, color: 'sp' }];
 export const LIGHTNING_VFX: readonly VfxPiece[] = [{ kind: 'beam', width: 0.7, ms: 220, color: 'moon' }, { kind: 'flash', size: 2.6, ms: 180, color: 'moon' }, { kind: 'burst', tile: 'spark', n: 9, size: 0.3, spread: 1.3, color: 'moon' }];

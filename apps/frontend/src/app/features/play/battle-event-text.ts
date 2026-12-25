@@ -1,9 +1,10 @@
-const INFUSION_NAMES: Record<string, readonly [en: string, pt: string]> = { fire: ['Fire', 'Fogo'], water: ['Water', 'Água'], earth: ['Earth', 'Terra'], wind: ['Wind', 'Vento'] };
+import { elementName } from '../../core/element-names';
+
 /** One readable vocabulary for live solo, shared and historical battle logs. */
 export function battleEventText(event: any, actor: string, target: string, name: (id: string, kind: string) => string, locale?: string, own = false): string {
   const e = { ...event, ...(event.payload ?? {}) };
   // The rank of Elemental Infusion is the element it puts on the weapon.
-  const infusion = INFUSION_NAMES[String(e.infusedElement)]?.[locale === 'pt-BR' ? 1 : 0];
+  const infusion = elementName(e.infusedElement, locale === 'pt-BR');
   const skill = (e.skillId ? name(String(e.skillId), 'skill') : 'a skill') + (infusion ? `: ${infusion}` : e.skillRank !== undefined ? ` lv ${e.skillRank}` : '');
   const statusId = e.statusId ?? e.status ?? e.statusApplied;
   const status = statusId ? name(String(statusId), 'status') : 'an effect';

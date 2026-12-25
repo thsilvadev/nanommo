@@ -1,5 +1,5 @@
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from '../arena.types';
-import { PARRY_VFX, SKILL_VFX, TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_THROW, VFX_METEOR_MS, VFX_TRAVEL_MS, VFX_WARN_MS } from './vfx-recipes';
+import { PARRY_VFX, RIPOSTE_VFX, SKILL_VFX, TOURNAMENT_BOMB_BLAST, TOURNAMENT_BOMB_THROW, VFX_METEOR_MS, VFX_TRAVEL_MS, VFX_WARN_MS } from './vfx-recipes';
 import { areaCells, bombBlink, tournamentBombs, vfxAt, vfxSeed, type VfxCue } from './vfx-projection';
 
 type Ev = Partial<ArenaEvent> & { tick: number; actorId: string; action: string };
@@ -49,6 +49,12 @@ describe('vfxAt', () => {
     expect(of(b, at(6), 'piece').filter((c) => c.to.actorId === 'b').length).toBe(SKILL_VFX['shield_charge'].impact!.length);
   });
 
+  it('Provoke on someone no skill touches is a small puff on them, not the whole shout again', () => {
+    const b = battle([{ tick: 6, actorId: 'a', action: 'splash', targetIds: ['b'], payload: { type: 'action', skillId: 'provoke', damage: 0, hit: true, immune: true, reason: 'no_effect' } }]);
+    expect(of(b, at(6), 'piece').filter((c) => c.to.actorId === 'b').map((c) => c.piece)).toEqual([...(SKILL_VFX['provoke'].splash ?? [])]);
+    expect((SKILL_VFX['provoke'].splash ?? []).some((piece) => piece.kind === 'ring')).toBeFalse();
+  });
+
   it('Guardian Link: a line from whoever was hit to the guard', () => {
     const b = battle([{ tick: 6, actorId: 'c', action: 'damage_shared', targetIds: ['a'], payload: { type: 'action', skillId: 'guardian_link', damage: 9, damageType: 'pure', hit: true } }]);
     const line = of(b, at(6), 'piece').find((c) => c.piece.kind === 'bolt')!;
@@ -73,7 +79,11 @@ describe('vfxAt', () => {
     const blow = (payload: object): Ev => ({ tick: 6, actorId: 'b', action: 'attack', targetIds: ['a'], payload: { type: 'action', damage: 0, hit: false, ...payload } });
     const back: Ev = { tick: 6, actorId: 'a', action: 'reflect', targetIds: ['b'], payload: { type: 'action', skillId: 'riposte', damage: 9, damageType: 'physical', hit: true } };
     expect(kinds([blow({ parried: true }), back], 'a')).toEqual([...PARRY_VFX]);
-    expect(kinds([blow({ parried: true }), back], 'b')).toEqual([...SKILL_VFX['riposte'].proc!]);
+    expect(kinds([blow({ parried: true }), back], 'b')).toEqual([...RIPOSTE_VFX]);
+    // Taking the stance is the stance alone: nothing is given back yet.
+    const taken: Ev[] = [{ tick: 6, actorId: 'a', action: 'use_skill', targetIds: ['a'], payload: { type: 'action', skillId: 'riposte', hit: true, damage: 0 } },
+      { tick: 6, actorId: 'a', action: 'status_apply', targetIds: ['a'], payload: { type: 'status', statusId: 'riposte', sourceSkillId: 'riposte' } }];
+    expect(kinds(taken, 'a')).toEqual([...SKILL_VFX['riposte'].impact!]);
     expect(kinds([blow({})], 'a').map((piece) => piece.kind)).withContext('a miss is the swing alone').toEqual(['slash']);
   });
 

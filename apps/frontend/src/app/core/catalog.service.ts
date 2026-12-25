@@ -1,6 +1,6 @@
 import { unmetEquipmentRequirement, ELEMENTS, essenceCapacity, essenceIds, elementalResistances, isNpcInSeason, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
 
-export const ELEMENT_NAMES:Record<string,string>={neutral:'Neutral',earth:'Earth',water:'Water',fire:'Fire',wind:'Wind',holy:'Holy',shadow:'Shadow'};
+import { ELEMENT_NAMES } from './element-names';
 import { craftItemTooltipLines, requirementLines } from './craft-item-tooltip';
 import { essenceEffect, essenceLines } from './essence-text';
 /** Essences and the refinement gems have a looping picture (`<id>_alpha.png`) in the frameless set. */

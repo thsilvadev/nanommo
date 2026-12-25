@@ -120,7 +120,9 @@ export class SpeechDirector {
         }
       }
       const target = e.targetIds?.[0];
-      if (target && target !== e.actorId && (Number(p['damage']) > 0)) this.lastHitBy.set(target, e.actorId);
+      // Guardian Link: the guard's part comes from the friend in the log, but whoever struck the friend dealt it.
+      if (e.action === 'damage_shared') { const striker = this.lastHitBy.get(e.actorId); if (target && striker) this.lastHitBy.set(target, striker); }
+      else if (target && target !== e.actorId && (Number(p['damage']) > 0)) this.lastHitBy.set(target, e.actorId);
       switch (e.action) {
         case 'cast_start': {
           const skill = String(p['skillId'] ?? '');

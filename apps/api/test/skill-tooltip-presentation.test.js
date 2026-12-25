@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
-const path=require('node:path').resolve(__dirname,'../../frontend/src/app/core/skill-tooltip.ts');
-const mod={exports:{}};
-if(fs.existsSync(path))new Function('module','exports',ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod,mod.exports);
-assert.equal(typeof mod.exports.skillTooltipModel,'function','structured tooltip model exists');
-const model=mod.exports.skillTooltipModel;
+const path=require('node:path');
+/** A frontend file and the ones it imports by a relative path. */
+const load=file=>{const mod={exports:{}};new Function('exports','require',ts.transpileModule(fs.readFileSync(file+'.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod.exports,id=>load(path.resolve(path.dirname(file),id)));return mod.exports;};
+const model=load(path.resolve(__dirname,'../../frontend/src/app/core/skill-tooltip')).skillTooltipModel;
+assert.equal(typeof model,'function','structured tooltip model exists');
 const skills=Object.values(require('../../../skill_trees.json').trees).flat();
 const h=model(skills.find(s=>s.id==='light_of_heaven'));
 assert(h.description.includes('maximum HP'));assert(h.description.includes('complete 20'));
