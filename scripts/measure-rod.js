@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // What the Rod's two branches are worth, on the real battle engine and current catalogues.
-//   node scripts/measure-rod.js [solo] [essences] [party]      (needs `pnpm --filter @nanommo/shared build`; about a minute and a half)
+//   node scripts/measure-rod.js [solo] [essences] [party] [guard]      (needs `pnpm --filter @nanommo/shared build`; about a minute and a half)
 // solo: the full tree against the one before the branches, at 37 and 45. essences: the full set of measure-essences.js.
-// party: three in Forest Ruins 0 at 56, with a healer against a third damage dealer. SEEDS=8 HOURS=8 narrows the error (± is two standard errors).
+// party: three in Forest Ruins 0 at 56, with a healer against a third damage dealer. guard: a Staff behind a Shield that provokes, at 45.
+// SEEDS=8 HOURS=8 narrows the error (± is two standard errors).
 const path = require('node:path');
 const { fork } = require('node:child_process');
 const m = require('./measure-progression');
@@ -12,26 +13,35 @@ const mastery = (level) => Object.fromEntries(Object.keys(m.BUILDS).concat('shie
 
 const allyBelow = (value) => [{ id: 'ally_hp', params: { comparator: 'lt', unit: 'percent', value } }];
 const skill = (skillId, conditions, target) => ({ conditions, action: { id: 'use_skill', target, params: { skillId, target } }, enabled: true });
-function partyPage(snapshot) {
-  const page = m.gambitFor(snapshot, 56, true, true);
-  if (!snapshot.skills.life_blow) return page;
+function partyPage(snapshot, level, drop = []) {
+  const page = m.gambitFor(snapshot, level, true, true);
+  if (snapshot.skills.provoke) { // the guard goes for whoever is on the leader, here the Staff
+    page.splice(-1, 0, { conditions: [{ id: 'foe_targeting_leader' }], action: { id: 'attack' } });
+    if (!drop.includes('provoke')) page.splice(2, 0, skill('provoke', [{ id: 'foe_targeting_leader' }], 'self'));
+  }
+  if (snapshot.skills.guardian_link && !drop.includes('guardian_link')) page.splice(2, 0, skill('guardian_link', [{ id: 'ally_missing_status', params: { status: 'guarded' } }], 'ally'));
+  if (!snapshot.skills.life_blow) return page.map((line, index) => ({ ...line, priority: index + 1 }));
   return [skill('life_blow', [{ id: 'ally_has_status', params: { status: 'ko' } }], 'ally'), ...page.slice(0, 2), skill('saviors_martyr', allyBelow(50), 'ally'), skill('light_of_heaven', allyBelow(70), 'ally'), ...page.slice(2).filter((line) => line.action.params?.skillId !== 'light_of_heaven')]
     .map((line, index) => ({ ...line, priority: index + 1 }));
 }
 
-/** Three members hunting in a row. A member who falls costs the party a minute, the walk back. XP is per member. */
-function runParty({ builds, level, map, seed, masteryLevel }) {
-  const rng = new s.Mulberry32(seed), pool = maps[`map_${map}`].monsters, total = pool.reduce((sum, row) => sum + row.presenceRate, 0);
-  const members = builds.map((name, index) => { const base = m.snapshotFor(name, level, mastery(masteryLevel)); return { id: `c${index}`, base, gambits: { lines: partyPage(base) }, hp: base.maxHp, sp: base.maxSp, cooldowns: {}, statuses: [] }; });
+/** Two foes already beside the Staff, and the guard within reach of both. */
+const CAUGHT = { c0: { row: 5, column: 1 }, c1: { row: 5, column: 3 }, foes: [{ row: 4, column: 2 }, { row: 6, column: 2 }] };
+/** A party hunting in a row, one foe for each member. `drop`: skills left out of the pages. `watch`: whose share of the foes' blows is counted.
+ *  A member who falls costs the party a minute, the walk back. XP is per member. */
+function runParty({ builds, level, map, seed, masteryLevel, own, drop, watch, foes, caught, hours = HOURS }) {
+  const rng = new s.Mulberry32(seed), pool = foes ? foes.map((monsterId) => ({ monsterId: `mon_${monsterId}`, presenceRate: 1 })) : maps[`map_${map}`].monsters, total = pool.reduce((sum, row) => sum + row.presenceRate, 0);
+  const members = builds.map((name, index) => { const base = m.snapshotFor(name, level, own ? m.masteryAt(level, name) : mastery(masteryLevel)); return { id: `c${index}`, base, gambits: { lines: partyPage(base, level, drop) }, hp: base.maxHp, sp: base.maxSp, cooldowns: {}, statuses: [] }; });
   const definitions = { items, skills: monsterSkillDefs, statuses: statusEffectDefs };
-  let time = 0, xp = 0, deaths = 0, wipes = 0, fights = 0, used = 0, revived = 0;
-  for (; time < HOURS * 3600 && fights < 3000; fights++) {
+  let time = 0, xp = 0, deaths = 0, wipes = 0, fights = 0, used = 0, revived = 0, aimed = 0, blows = 0, hurt = 0, watched = 0;
+  for (; time < hours * 3600 && fights < 3000; fights++) {
     const search = 3 + rng.next() * 4, regens = Math.floor(search / 5 + rng.next());
     time += search;
-    const startMs = Math.round(time * 1000), actors = [], potions = { [`pot_hp_${m.potions(level)}`]: 99, [`pot_sp_${m.potions(level)}`]: 99, antidote: 99 };
+    const startMs = Math.round(time * 1000), actors = [], bags = {};
     members.forEach((member, index) => {
       const { base } = member;
-      const snapshot = { ...base, characterId: member.id, characterName: member.id, hp: Math.min(base.maxHp, member.hp + regens * base.hpRegenPerTenTicks), sp: Math.min(base.maxSp, member.sp + regens * base.spRegenPerTenTicks),
+      const potions = bags[member.id] = Object.fromEntries(member.gambits.lines.filter((line) => line.action.id === 'use_item').map((line) => [line.action.params.itemId, 99])); // whatever the page drinks
+      const snapshot = { ...base, partyLeaderId: 'c0', characterId: member.id, characterName: member.id, hp: Math.min(base.maxHp, member.hp + regens * base.hpRegenPerTenTicks), sp: Math.min(base.maxSp, member.sp + regens * base.spRegenPerTenTicks),
         statusEffects: s.statusEffectsForBattle(member.statuses, startMs, 500), cooldowns: Object.fromEntries(Object.entries(member.cooldowns).map(([key, ticks]) => [key, ticks - Math.round(search * 2)]).filter(([, ticks]) => ticks > 0)) };
       actors.push({ id: member.id, name: member.id, orderIndex: index, kind: 'character', team: 'a', position: { row: 0, column: 0 }, snapshot, gambits: member.gambits, inventory: { ...potions } });
       let roll = rng.next() * total;
@@ -41,22 +51,24 @@ function runParty({ builds, level, map, seed, masteryLevel }) {
     });
     const servants = s.servantTemplates(actors, (id) => monsters[id]);
     const result = s.simulateBattleV2({ version: 2, balanceRulesVersion: 1, elementalRulesVersion: 1, movementRulesVersion: 1, itemRulesVersion: 1, skillRulesVersion: 1, foesFleeAtTick: s.ENDLESS_FIGHT_TICKS, seed: `${seed}:${fights}`, tickDurationMs: 500,
-      definitions: { ...definitions, ...(servants ? { servants } : {}) }, actors: s.placeBattleActors(actors) });
+      definitions: { ...definitions, ...(servants ? { servants } : {}) }, actors: caught ? actors.map((actor) => ({ ...actor, position: CAUGHT[actor.id] ?? CAUGHT.foes[actor.orderIndex] })) : s.placeBattleActors(actors) });
     time += result.durationTicks / 2;
     const alive = members.filter((member) => result.actorsAfter[member.id].hp > 0), escaped = new Set(result.escapedActorIds ?? []);
     revived += result.events.filter((event) => event.type === 'revive' || event.payload?.reason === 'revive').length;
+    if (watch !== undefined) for (const event of result.events) if (event.actorId.startsWith('monster:') && ['attack', 'use_skill'].includes(event.action)) { const mine = event.targetIds[0] === `c${watch}`; if (event.targetIds[0]?.startsWith('c')) blows++; if (mine) { aimed++; hurt += Number(event.payload.damage ?? 0); } }
+    if (watch !== undefined && result.actorsAfter[`c${watch}`].hp <= 0) watched++;
     if (result.outcome === 'win' && alive.length) xp += actors.filter((actor) => actor.kind === 'monster' && !escaped.has(actor.id)).reduce((sum, actor) => sum + monsters[actor.definitionId].xpReward, 0) / members.length; // the share of the fallen goes to the others
     if (!alive.length) wipes++;
     if (alive.length < members.length) time += 60;
     for (const member of members) {
       const after = result.actorsAfter[member.id];
-      for (const [id, count] of Object.entries(potions)) used += count - Number(after.inventory?.[id] ?? 0);
+      for (const [id, count] of Object.entries(bags[member.id])) used += count - Number(after.inventory?.[id] ?? 0);
       if (after.hp <= 0) { deaths++; Object.assign(member, { hp: member.base.maxHp, sp: member.base.maxSp, cooldowns: {}, statuses: [] }); continue; }
       Object.assign(member, { hp: after.hp, sp: after.sp, cooldowns: after.cooldowns ?? {}, statuses: s.persistStatusEffectsAtCheckpoint(after.statusEffects ?? [], Math.max(0, result.durationTicks - 1), startMs + Math.max(1, result.durationTicks) * 500, 500) });
     }
   }
   const h = time / 3600;
-  return { xp: xp / h, deaths: deaths / h, wipes: wipes / h, potions: used / h, fights: fights / h, revived: revived / h };
+  return { xp: xp / h, deaths: deaths / h, wipes: wipes / h, potions: used / h, fights: fights / h, revived: revived / h, aimed: aimed / Math.max(1, blows), hurt: hurt / fights, watched: watched / h };
 }
 
 const PARTIES = { 'sword, bow, healer': ['sword', 'bow', 'rod:healer'], 'sword, bow, greatsword': ['sword', 'bow', 'greatsword'], 'sword, bow, dagger': ['sword', 'bow', 'dagger'], 'sword, bow, necromancer': ['sword', 'bow', 'rod:necromancer'] };
@@ -82,13 +94,21 @@ const SECTIONS = {
     await Promise.all(Object.entries(PARTIES).map(async ([name, builds]) => { const got = await run({ kind: 'party', builds, level: 56, map: 'forest_ruins_0', masteryLevel: 20 }); rows[name] = Object.fromEntries(['xp', 'deaths', 'wipes', 'revived', 'potions', 'fights'].map((key) => [`${key}/h`, cell(summary(got, key))])); }));
     console.log('\nParty of three, level 56, Forest Ruins 0, T3 gear (XP per member; each death also costs up to 2% of a level)'); console.table(Object.fromEntries(Object.keys(PARTIES).map((name) => [name, rows[name]])));
   },
+  guard: async (run) => {
+    const rows = {}, pair = ['staff:ice', 'sword:before+shield:guard'], cases = { 'two foes start beside the Staff': [pair, ['flamingtreant', 'rootboundbrute'], true], 'three against three': [[...pair, 'bow:rain']] };
+    await Promise.all(Object.entries(cases).flatMap(([size, [builds, foes, caught]]) => [[true, "level's Mastery"], [false, 'Mastery 20']].flatMap(([own, points]) => [[['provoke', 'guardian_link'], 'neither'], [['guardian_link'], 'Provoke'], [[], 'Provoke and Guardian Link']].map(async ([drop, page]) => {
+      const got = await run({ kind: 'party', builds, level: 45, map: 'kwaioua_forest_7', masteryLevel: 20, own, drop, watch: 0, foes, caught, hours: Number(process.env.HOURS || 2) });
+      rows[`${size}, ${points}, ${page}`] = { 'blows aimed at the Staff': cell({ mean: 100 * summary(got, 'aimed').mean, error: 100 * summary(got, 'aimed').error }) + '%', 'damage to it per fight': cell(summary(got, 'hurt')), 'its deaths/h': cell(summary(got, 'watched')), 'XP/h each': cell(summary(got, 'xp')), 'potions/h': cell(summary(got, 'potions')) };
+    }))));
+    console.log('\nA Staff behind a Sword and Shield (Guard branch), level 45, Kwaiouá 7. Lines of the guard: attack whoever aims at the Staff; Provoke on the same condition; Guardian Link on an ally without it'); console.table(Object.fromEntries(Object.entries(rows).sort()));
+  },
 };
 
 if (process.argv[2] === '--child') process.on('message', (job) => process.send(job.kind === 'party' ? runParty(job) : hunt(job)));
 else main().catch((error) => { console.error(error); process.exit(1); });
 
 async function main() {
-  const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SECTIONS);
+  const names = process.argv.length > 2 ? process.argv.slice(2) : ['solo', 'essences', 'party'];
   for (const name of names) if (!SECTIONS[name]) throw new Error(`Unknown section "${name}". Use: ${Object.keys(SECTIONS).join(', ')}`);
   const queue = [], idle = [];
   const children = Array.from({ length: 10 }, () => { const child = fork(path.resolve(__filename), ['--child']); child.on('exit', (code) => { if (code) { console.error('A measuring process failed'); process.exit(1); } }); idle.push(child); return child; });

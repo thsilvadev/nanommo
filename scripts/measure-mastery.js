@@ -4,7 +4,7 @@
 // Same player, maps and Gambit page as measure-progression.js; statuses last between fights. No section named: all of them.
 // Ten seconds to two minutes a section, 6 processes. SEEDS=16 HOURS=8 narrows the error (± is two standard errors between seeds).
 const { fork } = require('node:child_process');
-const { items, maps, monsters, statusEffectDefs, monsterSkillDefs, shared: s, snapshotFor, gambitFor, hunt, potions } = require('./measure-progression');
+const { items, maps, monsters, statusEffectDefs, monsterSkillDefs, shared: s, snapshotFor, gambitFor, hunt, potions, itemPrice, dropGold } = require('./measure-progression');
 const SEEDS = Number(process.env.SEEDS || 8), HOURS = Number(process.env.HOURS || 4);
 
 // Mastery level when that character level is reached, from measure-progression.js.
@@ -12,16 +12,7 @@ const MASTERY = { dagger: { 24: 10, 37: 14, 45: 16, 50: 20 }, staff: { 28: 10, 3
 const masteryFor = (weapon, level) => ({ [weapon]: s.MASTERY_LEVEL_XP_THRESHOLDS[MASTERY[weapon][level]] });
 
 // ---- What one fight tells ----
-const itemPrice = (() => { // the vendor's 40% of the base price, never above 40% of what he sells it for
-  const stock = Object.fromEntries(require('../npc_vendor.json').sellStock.map((row) => [row.itemId, row.price]));
-  return (id) => { const item = items[id]; const pay = Math.floor(Number(item?.marketBasePrice ?? item?.sellPriceToVendor ?? 0) * 0.4); return stock[id] ? Math.min(pay, Math.floor(stock[id] * 0.4)) : pay; };
-})();
 const stealTable = (monster) => s.buildStealTable(monster, items);
-const poolPrice = (() => { const pool = Object.values(items).filter((item) => ['consumable', 'food'].includes(item.type)); return pool.reduce((sum, item) => sum + itemPrice(item.id), 0) / pool.length; })();
-const globalDrops = require('../global_item_drops.json').drops;
-/** NPC gold one kill is worth on average: averages, not rolls, so a rare drop does not blur the comparison. */
-const dropGold = (monster) => (monster.drops ?? []).reduce((sum, row) => sum + row.chance * (row.itemId === s.CONSUMABLE_POOL_SENTINEL ? poolPrice : itemPrice(row.itemId)), 0)
-  + globalDrops.reduce((sum, row) => sum + Math.min(row.maxChancePercent, row.baseChancePercent + (monster.level - row.baseMonsterLevel) * row.perLevelIncreasePercent) / 100 * itemPrice(row.itemId), 0);
 /** NPC gold one theft is worth on average. */
 const theftGold = (monster) => { const table = stealTable(monster); const total = table.reduce((sum, row) => sum + row.weight, 0); return table.reduce((sum, row) => sum + row.weight / total * itemPrice(row.itemId), 0); };
 
@@ -95,7 +86,7 @@ function runFight({ name, level, ranks, foes, sp = true, page, tweak, fights = 4
   if (page) lines = PAGES[page](lines).map((line, index) => ({ ...line, priority: index + 1 }));
   const { n, see } = watcher(); let wins = 0, ticks = 0;
   for (let index = 0; index < fights; index++) {
-    const inventory = { [`pot_hp_${potions(level)}`]: 99, [`pot_sp_${potions(level)}`]: 99, antidote: 99, deadly_poison: 99 };
+    const inventory = { ...Object.fromEntries(lines.filter((line) => line.action.id === 'use_item').map((line) => [line.action.params.itemId, 99])), antidote: 99, deadly_poison: 99 };
     const result = s.simulateBattleV2Solo(snapshot, monsters[foes[0]], lines, `fight:${index}`, { statusEffectDefs, monsterSkillDefs, itemDefinitions: items, inventory, ...(foes[1] ? { raidMonsterDefinition: monsters[foes[1]] } : {}) });
     wins += result.outcome === 'win'; ticks += result.durationTicks; see(result, monsters[foes[0]]);
   }
