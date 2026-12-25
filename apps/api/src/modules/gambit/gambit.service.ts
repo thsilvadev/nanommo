@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { normalizeElement, GAMBIT_ITEM_TARGETS, itemTargetError, legacyItemTarget, type GambitItemTarget } from '@nanommo/shared';
+import { essenceSkillDefinition, normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, koSkillError, lineTargetSide, skillFitsScopes, skillTargetOf, type GambitItemTarget } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -8,12 +8,14 @@ import { WeaponProficiency } from '../../database/entities/weapon-proficiency.en
 import { GambitPage } from '../../database/entities/gambit-page.entity';
 import { Character } from '../../database/entities/character.entity';
 import { DataService } from '../data/data.service';
+import { EquippedItem } from '../../database/entities/equipped-item.entity';
+import { wornEssences } from '../equipment/worn-essences';
 import { ensureLineIds } from './gambit-line-ids';
 
 /** SPEC §8.4: at most 20 gambit lines per page. */
 const MAX_LINES_PER_PAGE = 20;
-/** SPEC §8.4: exactly 1 condition per line. */
-const MIN_CONDITIONS_PER_LINE = 1;
+/** A line takes 1 or 2 conditions, joined by AND. */
+const MAX_CONDITIONS_PER_LINE = 2;
 
 export interface GambitValidationError {
   /** Dotted path into the request body, e.g. `lines[2].conditions[0].id`. */
@@ -66,13 +68,10 @@ export class GambitService {
   }
 
 
-  /** Only the 7 player weapon trees — `monsterSkills` are not character-usable. */
-  private characterSkillExists(skillId: string): boolean {
-    const trees = this.dataService.getSkillTrees()?.trees ?? {};
-    for (const weaponType of Object.keys(trees)) {
-      if ((trees[weaponType] ?? []).some((s: any) => s.id === skillId)) return true;
-    }
-    return false;
+  /** The player weapon trees and the actives an essence may grant — `monsterSkills` are not character-usable. */
+  private characterSkill(skillId: unknown): any {
+    const skill = essenceSkillDefinition(this.dataService.getSkillTrees(), String(skillId));
+    return skill?.category || skill?.kind === 'active' ? skill : undefined;
   }
 
   /**
@@ -125,8 +124,9 @@ export class GambitService {
 
       if (spec.type === 'number') {
         const numericValue = Number(value);
-        if (!Number.isFinite(numericValue) || (spec.min !== undefined && numericValue < Number(spec.min)) || (spec.max !== undefined && numericValue > Number(spec.max))) {
-          errors.push({ path: `${path}.${spec.name}`, message: `${kind} "${id}" param "${spec.name}" must be a valid number${spec.min !== undefined ? ` >= ${spec.min}` : ''}${spec.max !== undefined ? ` and <= ${spec.max}` : ''}` });
+        if (!Number.isFinite(numericValue) || (spec.integer && !Number.isInteger(numericValue)) || (spec.min !== undefined && numericValue < Number(spec.min)) || (spec.max !== undefined && numericValue > Number(spec.max))) {
+          const plain = id === 'self_surrounded' ? 'Adjacent foes go from 2 to 8.' : undefined;
+          errors.push({ path: `${path}.${spec.name}`, message: plain ?? `${kind} "${id}" param "${spec.name}" must be a valid ${spec.integer ? 'whole number' : 'number'}${spec.min !== undefined ? ` >= ${spec.min}` : ''}${spec.max !== undefined ? ` and <= ${spec.max}` : ''}` });
         }
         if (spec.name === 'value' && params.unit === 'percent' && numericValue > 100) {
           errors.push({ path: `${path}.${spec.name}`, message: 'percentage values must not exceed 100' });
@@ -147,7 +147,7 @@ export class GambitService {
       }
 
       if (spec.type === 'skillRef') {
-        if (!this.characterSkillExists(String(value))) {
+        if (!this.characterSkill(value)) {
           errors.push({
             path: `${path}.${spec.name}`,
             message: `${kind} "${id}" references unknown skillId "${value}" - not in skill_trees.json`,
@@ -191,35 +191,48 @@ export class GambitService {
       }
     }
 
-    // --- exactly one condition per line; combinators are no longer part of the contract
-    const conditions = line.conditions;
-    if (!Array.isArray(conditions) || conditions.length !== 1) {
-      errors.push({
-        path: `${path}.conditions`,
-        message: `a gambit line must have exactly 1 condition (got ${Array.isArray(conditions) ? conditions.length : 'non-array'})`,
-      });
+    // --- one or two conditions joined by AND; there are no other combinators
+    const conditions: any[] = Array.isArray(line.conditions) ? line.conditions : [];
+    if (conditions.length < 1) {
+      errors.push({ path: `${path}.conditions`, message: 'a gambit line must have at least 1 condition' });
+    } else if (conditions.length > MAX_CONDITIONS_PER_LINE) {
+      errors.push({ path: `${path}.conditions`, message: 'A line takes at most 2 conditions.' });
     } else {
-      this.validateNode(conditions[0], 'condition', `${path}.conditions[0]`, errors);
+      conditions.forEach((condition, i) => this.validateNode(condition, 'condition', `${path}.conditions[${i}]`, errors));
     }
 
     if (line.combinator !== undefined && line.combinator !== null) {
       errors.push({
         path: `${path}.combinator`,
-        message: 'combinator is no longer supported; each gambit line has exactly 1 condition',
+        message: 'combinator is no longer supported; conditions are always joined by AND',
       });
     }
 
-    const condition = Array.isArray(conditions) ? conditions[0] : null;
-    const conditionParams = GambitService.readParams(condition);
-    const isSelfKo = condition?.id === 'self_has_status' && String(conditionParams.status ?? '').toLowerCase() === 'ko';
+    for (const [i, condition] of conditions.entries()) {
+      const { status, stacks } = GambitService.readParams(condition);
+      if (condition?.id !== 'foe_has_status' || !(Number(stacks) > 1)) continue;
+      const def: any = this.dataService.getStatusEffects().find((entry: any) => entry.id === status);
+      if (Number(stacks) > (def?.stackable ? Number(def.maxStacks ?? 1) : 1)) errors.push({ path: `${path}.conditions[${i}].stacks`, message: 'This status does not stack that high.' });
+    }
+
+    const ids = conditions.map((condition) => String(condition?.id ?? ''));
+    if (ids.filter(isSelectorCondition).length > 1) {
+      errors.push({ path: `${path}.conditions`, message: 'A line takes only one lowest, highest, nearest or furthest condition.' });
+    }
+    if (ids.includes('self_cannot_attack') && line.action?.id === 'attack') {
+      errors.push({ path: `${path}.action`, message: 'An attack line cannot use Self: cannot attack.' });
+    }
+
+    const isSelfKo = conditions.some((condition) => condition?.id === 'self_has_status' && String(GambitService.readParams(condition).status ?? '').toLowerCase() === 'ko');
     if (isSelfKo) {
+      if (conditions.length > 1) errors.push({ path: `${path}.conditions`, message: 'Self: Status = KO takes no second condition.' });
       const actionParams = GambitService.readParams(line.action);
       if (line.action?.id !== 'use_item' || actionParams.itemId !== 'fairy_in_a_bottle') {
         errors.push({ path: `${path}.action`, message: 'Self: Status = KO can only use Fairy in a Bottle' });
       }
     }
 
-    // use_item: Use item (Self/Ally/Foe) must fit the condition scope, and revive items their KO line.
+    // use_item: Use item (Self/Ally/Foe) must fit a condition scope, and revive items their KO line.
     if (line.action?.id === 'use_item') {
       const actionParams = GambitService.readParams(line.action);
       const rawTarget = actionParams.target;
@@ -227,20 +240,37 @@ export class GambitService {
         errors.push({ path: `${path}.action.target`, message: `use_item target must be one of ${GAMBIT_ITEM_TARGETS.join(', ')}` });
       } else {
         const item = actionParams.itemId ? this.dataService.getItemById(String(actionParams.itemId)) : null;
-        const target = (rawTarget as GambitItemTarget | undefined) ?? legacyItemTarget([String(condition?.id ?? '')], item?.effect?.type);
-        const problem = itemTargetError(target, condition, item);
+        const target = (rawTarget as GambitItemTarget | undefined) ?? legacyItemTarget(ids, item?.effect?.type);
+        const problem = itemTargetErrorFor(target, conditions, item);
         if (problem && !(isSelfKo && problem.startsWith('Self: Status = KO'))) errors.push({ path: `${path}.action`, message: problem });
       }
     }
 
+    // With two conditions a selector orders only the action's own side; elsewhere it would do nothing.
+    // One-condition lines saved before are left alone ("Foe: nearest" → drink a potion).
+    if (conditions.length === 2) {
+      const params = GambitService.readParams(line.action);
+      const skill = this.characterSkill(params.skillId);
+      const itemTarget = params.target ?? legacyItemTarget(ids, this.dataService.getItemById(String(params.itemId))?.effect?.type);
+      const side = lineTargetSide(line.action?.id, conditions, { itemTarget, skillTarget: skillTargetOf(skill, params.target, conditions) });
+      if (side && ids.some((id) => isSelectorCondition(id) && conditionScopeOf(id) !== side)) {
+        errors.push({ path: `${path}.conditions`, message: 'A lowest, highest, nearest or furthest condition must be about who the action targets.' });
+      }
+    }
+
     if (line.action?.id === 'use_skill') {
-      const skillId = GambitService.readParams(line.action).skillId;
-      const trees = this.dataService.getSkillTrees()?.trees ?? {};
-      const skill: any = Object.values(trees).flat().find((entry: any) => entry.id === skillId);
-      const scope = String(condition?.id ?? '').startsWith('foe_') ? 'foe' : String(condition?.id ?? '').startsWith('ally_') ? 'ally' : 'self';
+      const { skillId, target: asked, skillRank } = GambitService.readParams(line.action);
+      const skill = this.characterSkill(skillId);
+      // Elemental Infusion: its rank is the element.
+      if (skill?.effect?.elementByRank && skillRank === undefined) errors.push({ path: `${path}.action.skillRank`, message: 'Choose which element this skill puts on your weapon.' });
+      // Null Rune, Time Rune: the line says on whom, among those the skill takes.
+      if (skill?.targets && asked !== undefined && !skill.targets.includes(asked)) errors.push({ path: `${path}.action.target`, message: `use_skill target must be one of ${skill.targets.join(', ')}` });
+      const scopes = [...new Set(ids.map(conditionScopeOf))];
       const target = skill?.target;
       // 'any' (Light of Heaven): the condition scope picks self, an ally or a foe.
-      if (target && target !== 'any' && target !== scope) errors.push({ path: `${path}.action`, message: `Skill target ${target} is incompatible with condition target ${scope}` });
+      if (!skillFitsScopes(target, scopes)) errors.push({ path: `${path}.action`, message: `Skill target ${target} is incompatible with condition target ${scopes.join('/')}` });
+      const koProblem = koSkillError(conditions, skill);
+      if (koProblem) errors.push({ path: `${path}.action`, message: koProblem });
     }
 
     // --- action: must exist, and its skill/item refs must be real
@@ -286,15 +316,32 @@ export class GambitService {
    * SPEC §8.4 — "Reject the whole write with a 400 + field-level errors if any
    * line fails validation - never silently drop invalid lines."
    * Throws before any repository write happens.
+   *
+   * A skill of an essence needs its piece worn, up to the level it gives. `savedLines`: the page as it is; the
+   * lines it already had keep such a skill after the piece came off (the fight skips them), so the page still saves.
    */
-  async assertValidGambitPage(lines: any, characterId?: string, manager?: EntityManager, rankSource: 'character' | 'catalog' = 'character'): Promise<void> {
+  async assertValidGambitPage(lines: any, characterId?: string, manager?: EntityManager, rankSource: 'character' | 'catalog' = 'character', savedLines: any[] = []): Promise<void> {
     const result = await this.validateGambitPage(lines);
 
-    const explicit = Array.isArray(lines) ? lines.map((line: any, index: number) => ({line,index,params:GambitService.readParams(line?.action)})).filter((entry: any) => entry.line?.action?.id === 'use_skill' && entry.params.skillRank !== undefined) : [];
-    const rows = explicit.length && characterId && rankSource === 'character' ? await (manager ?? this.characterRepo.manager).getRepository(WeaponProficiency).findBy({characterId}) : [];
-    for (const {params,index} of explicit) {
-      const skill = Object.values(this.dataService.getSkillTrees()?.trees ?? {}).flat().find((s: any) => s.id === params.skillId) as any;
-      const learned = rankSource === 'catalog' ? Number(skill?.maxRank ?? 0) : Number(rows.find(row => row.weaponType === skill?.category)?.skillRanks?.[params.skillId] ?? 0);
+    const explicit = Array.isArray(lines) ? lines.map((line: any, index: number) => ({line,index,params:GambitService.readParams(line?.action)})).filter((entry: any) => entry.line?.action?.id === 'use_skill').map((entry: any) => ({ ...entry, skill: this.characterSkill(entry.params.skillId) }))
+      .filter((entry: any) => entry.params.skillRank !== undefined || (entry.skill && !entry.skill.category)) : [];
+    const owned = explicit.length && characterId && rankSource === 'character' ? manager ?? this.characterRepo.manager : null;
+    const rows = owned ? await owned.getRepository(WeaponProficiency).findBy({characterId}) : [];
+    // Read only when a line asks for a skill some essence grants.
+    const essenceLevel = (id: string): number => Math.max(0, ...(this.dataService.getItems()?.essences ?? []).filter((item: any) => item.essence?.skill?.id === id).map((item: any) => Number(item.essence.skill.level)));
+    const worn = owned && explicit.some((entry: any) => essenceLevel(entry.params.skillId)) ? wornEssences(this.dataService, await owned.getRepository(EquippedItem).findBy({ characterId })).skills : [];
+    const choice = (params: any): string => `${params.skillId}:${params.skillRank ?? ''}`;
+    const saved = new Set(savedLines.filter((line: any) => line?.action?.id === 'use_skill').map((line: any) => choice(GambitService.readParams(line.action))));
+    for (const {params: asked,index,skill} of explicit) {
+      // A line without a rank uses whatever level the piece gives.
+      const params = { ...asked, skillRank: asked.skillRank ?? 1 };
+      const granted = worn.find((entry) => entry.id === params.skillId)?.level ?? 0;
+      const learned = rankSource === 'catalog' ? Number(skill?.maxRank ?? 0) : Math.max(granted, Number(rows.find(row => row.weaponType === skill?.category)?.skillRanks?.[params.skillId] ?? 0));
+      if (rankSource === 'character' && saved.has(choice(asked)) && Number.isInteger(params.skillRank) && params.skillRank >= 1 && params.skillRank <= essenceLevel(params.skillId)) continue;
+      if (rankSource === 'character' && skill && !skill.category && !granted) {
+        result.errors.push({ path: `lines[${index}].action`, message: 'This skill comes from an essence you are not wearing.' });
+        continue;
+      }
       if (typeof params.skillRank !== 'number' || !Number.isInteger(params.skillRank) || params.skillRank < 1 || params.skillRank > learned || skill?.kind !== 'active') {
         result.errors.push({path:`lines[${index}].action.skillRank`,message: rankSource === 'catalog' ? 'Skill rank must be a valid active rank in the catalogue' : 'Skill rank must be a learned active rank for this character'});
       }
@@ -334,7 +381,8 @@ export class GambitService {
       page.lines = lines;
     }
 
-    return pages;
+    // After the backfill, which compares against the stored lines: the translation is never saved here.
+    return pages.map(GambitService.translated);
   }
 
   /**
@@ -350,14 +398,20 @@ export class GambitService {
     }
   }
 
+  /** Pages saved with retired conditions are translated for the reader, in place. */
+  static translated<T extends { lines: any[] } | null>(page: T): T {
+    if (page) page.lines = normalizeLegacyGambitLines(page.lines);
+    return page;
+  }
+
   /**
    * Get a specific gambit page
    */
   async getGambitPage(pageId: string): Promise<GambitPage | null> {
-    return this.gambitPageRepo.findOneBy({ id: pageId });
+    return GambitService.translated(await this.gambitPageRepo.findOneBy({ id: pageId }));
   }
 
-  /** Persist the canonical one-condition line shape and discard legacy null combinators. */
+  /** Persist the canonical line shape and discard legacy null combinators. */
   canonicalizeLines(lines: any[]): any[] {
     const canonical = lines.map((line: any) => {
       const { combinator: _legacyCombinator, ...rest } = line;
@@ -368,7 +422,7 @@ export class GambitService {
         if (copy.params && ['light', 'ice', 'lightning'].includes(copy.params.element)) copy.params.element = normalizeElement(copy.params.element);
         return copy;
       };
-      return { ...rest, conditions: [normalizeNode(line.conditions[0])], action: normalizeNode(line.action) };
+      return { ...rest, conditions: line.conditions.map(normalizeNode), action: normalizeNode(line.action) };
     });
     return ensureLineIds(canonical).lines;
   }
@@ -412,18 +466,12 @@ export class GambitService {
     }
 
     const lines = pageData.lines ?? [];
-    await this.assertValidGambitPage(lines, characterId);
+    const existingPage = pageData.slotIndex === undefined ? null : await this.gambitPageRepo.findOne({ where: { characterId, slotIndex: pageData.slotIndex } });
+    await this.assertValidGambitPage(lines, characterId, undefined, 'character', existingPage?.lines);
     const canonicalLines = this.canonicalizeLines(lines);
 
     // If slotIndex is provided, upsert (update or create)
     if (pageData.slotIndex !== undefined) {
-      const existingPage = await this.gambitPageRepo.findOne({
-        where: {
-          characterId,
-          slotIndex: pageData.slotIndex,
-        },
-      });
-
       if (existingPage) {
         existingPage.title = pageData.title ?? existingPage.title;
         existingPage.lines = canonicalLines;
@@ -514,7 +562,7 @@ export class GambitService {
     }
 
     if (pageData.lines !== undefined) {
-      await this.assertValidGambitPage(pageData.lines, characterId);
+      await this.assertValidGambitPage(pageData.lines, characterId, undefined, 'character', page.lines);
       page.lines = this.canonicalizeLines(pageData.lines);
     }
 
@@ -556,7 +604,7 @@ export class GambitService {
     if (!character || !character.activeGambitPageId) {
       return null;
     }
-    return this.gambitPageRepo.findOneBy({ id: character.activeGambitPageId });
+    return GambitService.translated(await this.gambitPageRepo.findOneBy({ id: character.activeGambitPageId }));
   }
 
   /**

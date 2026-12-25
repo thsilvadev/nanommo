@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { elementalResistances } from '@nanommo/shared';
-import { ELEMENT_NAMES } from '../../core/catalog.service';
+import { ELEMENT_NAMES } from '../../core/element-names';
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';

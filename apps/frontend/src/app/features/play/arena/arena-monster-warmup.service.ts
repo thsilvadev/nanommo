@@ -35,8 +35,11 @@ export class ArenaMonsterWarmup {
     const ids = new Set<string>();
     for (const entry of this.battles.queue()) {
       if (entry.monsterId) ids.add(entry.monsterId);
-      const actors = (entry.log as { header?: { v2Input?: { actors?: Array<{ kind?: string; definitionId?: unknown }> } } } | undefined)?.header?.v2Input?.actors;
+      const input = (entry.log as { header?: { v2Input?: { actors?: Array<{ kind?: string; definitionId?: unknown }>; definitions?: { servants?: Record<string, unknown> } } } } | undefined)?.header?.v2Input;
+      const actors = input?.actors;
       for (const actor of actors ?? []) if (actor?.kind === 'monster' && typeof actor.definitionId === 'string') ids.add(actor.definitionId);
+      // What a necromancer has raised, or may raise in it.
+      for (const id of Object.keys(input?.definitions?.servants ?? {})) ids.add(id);
     }
     return [...ids].sort();
   }, { equal: sameIds });

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { BattleEngine } = require('../../../packages/shared/dist/battle-engine');
+const { BattleEngine, simulateBattleV2Solo } = require('../../../packages/shared/dist/battle-engine');
 
 const root = path.resolve(__dirname, '../../..');
 const monsters = JSON.parse(fs.readFileSync(path.join(root, 'monsters.json'), 'utf8')).monsters;
@@ -36,12 +36,13 @@ function simulate(character, monster, page, seed) {
 // becomes true; neither a new basic attack nor an instant skill resolution may
 // occur during those eight ticks.
 const wolf = { ...monsters.find(m => m.id === 'mon_direwolf'), hp: 300, atk: 0, maxSp: 60, gambit: [
-  { priority: 1, condition: { type: 'self_hp_below_percent', value: 30 }, action: { type: 'use_skill', skillId: 'monster_skill_massive_damage' } },
+  { priority: 1, condition: { type: 'self_hp', params: { comparator: 'lt', unit: 'percent', value: 30 } }, action: { type: 'use_skill', skillId: 'monster_skill_massive_damage' } },
   { priority: 2, condition: { type: 'always' }, action: { type: 'attack' } },
 ] };
-const castResult = simulate(char(), wolf, { lines: [
+// The live engine: the v1 executor never casts a foe skill behind a self_ condition.
+const castResult = simulateBattleV2Solo(char(), wolf, { lines: [
   { priority: 1, conditions: [{ id: 'always' }], action: { id: 'attack' } },
-] }, 'dire-wolf-eight-tick-cast');
+] }, 'dire-wolf-eight-tick-cast', { monsterSkillDefs, statusEffectDefs, itemDefinitions: {} });
 const attacksThatTrigger = castResult.log.events.filter(e => e.actor === 'character' && e.action === 'attack' && e.hpRemaining.monster < 90);
 const castEvent = castResult.log.events.find(e => e.actor === 'monster' && e.action === 'use_skill' && e.skillId === 'monster_skill_massive_damage');
 assert(attacksThatTrigger.length, 'a character attack should bring the test wolf below 30% HP');

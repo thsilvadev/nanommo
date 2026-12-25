@@ -1,4 +1,4 @@
-import { calculateFleeChancePercent, Mulberry32 } from '@nanommo/shared';
+import { calculateFleeChancePercent, fleeChance, Mulberry32 } from '@nanommo/shared';
 
 export interface DodgeRoll { monsterId: string; chance: number; roll: number }
 
@@ -23,11 +23,11 @@ export function rollPreCombatDodge(foes: any[], moveSpeed: number, luk: number, 
   return { avoided, aggressive: rolls.length > 0, rolls, noticed: foes.find((foe) => foe?.isAggressive === true) ?? foes[0] };
 }
 
-/** One roll per living monster aiming at the character; a single lost roll fails the escape. */
-export function rollBattleFlee(foes: Array<{ moveSpeed: number }>, moveSpeed: number, luk: number, seed: string): {
+/** One roll per living monster aiming at the character; a single lost roll fails the escape. Held by roots (`rooted`), every chance is 0. */
+export function rollBattleFlee(foes: Array<{ moveSpeed: number }>, moveSpeed: number, luk: number, seed: string, rooted = false): {
   escaped: boolean; /** Combined chance of beating every roll. */ chance: number; rolls: number[];
 } {
-  const chances = foes.map((foe) => calculateFleeChancePercent(moveSpeed, foe.moveSpeed, luk));
+  const chances = foes.map((foe) => fleeChance({ moveSpeed, luk, rooted }, foe.moveSpeed));
   const rolls = foes.map((_foe, index) => new Mulberry32(index === 0 ? seed : `${seed}:foe-${index}`).nextPercent());
   return {
     escaped: chances.every((chance, index) => rolls[index] < chance),

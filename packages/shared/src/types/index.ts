@@ -75,7 +75,8 @@ export interface GambitLine {
   /** Stable line id; the V2 engine logs it as `gambitLineId` on the events this line chose. */
   id?: string;
   priority: number;
-  conditions: [GambitCondition];
+  /** Joined by AND. */
+  conditions: [GambitCondition] | [GambitCondition, GambitCondition];
   action: GambitAction;
 }
 
@@ -139,12 +140,17 @@ export interface FoodBuff {
 export interface StatusEffectDefinition {
   id: string;
   name: string;
+  /** Dispel takes the buffs of a foe and the debuffs of an ally; without it the status stays. */
+  polarity?: 'buff' | 'debuff';
   stackable: boolean;
   statusDurationTicks: number;
   maxStacks?: number;
   moveSpeedPenalty?: number;
   moveSpeedPenaltyPerStack?: number;
   moveSpeedMultiplier?: number;
+  /** Below 1 only: a slow. What a buff multiplies is on the status its item gives. */
+  attackSpeedMultiplier?: number;
+  castTimeReductionMultiplier?: number;
   attackSpeedPenalty?: number;
   attackSpeedPenaltyPerStack?: number;
   matkBonusPerStack?: number;
@@ -155,6 +161,54 @@ export interface StatusEffectDefinition {
   element?: string;
   burnDamage?: 'source_matk_div_5';
   reapplication?: 'refresh';
+  /** While this status is active, these statuses cannot be applied to its owner. */
+  blocksStatuses?: string[];
+  /** No foe can choose its owner as a target; whoever was aiming at the owner loses it. */
+  untargetable?: boolean;
+  /** Gambit actions its owner cannot take ('attack', 'use_skill', 'use_item', 'flee'), or 'all': then it does not walk either. */
+  blocksActions?: string[] | 'all';
+  /** Its owner loses no HP, whatever the source. It can still be aimed at, and the blow is spent. */
+  immuneToDamage?: boolean;
+  /** No skill has any effect on its owner, from foe or friend. Basic attacks, and what already ran on it, still do. */
+  skillImmune?: boolean;
+  /** Magic damage does nothing to its owner, basic attacks and what is given back included. */
+  immuneToMagic?: boolean;
+  /** No status with the polarity `debuff` lands on its owner. */
+  blocksDebuffs?: boolean;
+  /** The `element` this status carries is that of its owner's weapon: basic attacks strike with it, in place of any other. */
+  infusesWeapon?: boolean;
+  /** Its owner's HP does not go below 1. */
+  undying?: boolean;
+  /** Nobody else can move its owner. */
+  untouchableByPush?: boolean;
+  /** Move Speed 0 in the fight: its owner takes no step and never gets away. It is no slow: the map does not read it. */
+  rooted?: boolean;
+  /** An area blow that hits the owner, or a `reveal` effect near it, ends the status. */
+  revealable?: boolean;
+  /** The owner walks away from its foes instead of towards them. */
+  retreat?: boolean;
+  /** Gone when its owner falls, so nobody who gets up again still has it. */
+  endsOnKo?: boolean;
+  /** Status its owner is left with when this one ends. */
+  statusOnEnd?: string;
+  /** A new one with more damage per tick takes the place of the one there, with its own full duration. */
+  replacedByStronger?: boolean;
+  /** Never two at once, and never a weaker one over a stronger: the number of the status instance that says which is which. An equal one starts it again only with `reapplication: 'refresh'`. */
+  strongestBy?: string;
+  /** What cannot happen to its owner: status ids, and the two ways of being moved ('push', 'pull'). */
+  immuneTo?: string[];
+  /** While it lasts, its owner may only aim attacks and skills for foes at whoever gave it (`byActorId`). */
+  forcesTarget?: boolean;
+  /** It carries who gave it (`byActorId`) and leaves the moment that one falls. */
+  tiedToSource?: boolean;
+  /** With `tiedToSource`: also the moment that one can no longer be chosen by its foes. */
+  endsUnseen?: boolean;
+  /** A share more of any damage its owner takes that is not pure (0.15: 15% more). A skill may give its own number by rank instead. */
+  damageTakenBonus?: number;
+  /** Added to the owner's Accuracy while the status lasts. */
+  accuracyBonus?: number;
+  /** The next basic attack that lands is a critical hit, and spends the status. */
+  nextBasicAttackCrit?: boolean;
 }
 
 // Runtime status instance stored in a combat snapshot.
@@ -163,6 +217,8 @@ export interface StatusEffect {
   appliedAtTick: number;
   expiresAtTick: number;
   sourceSkillId?: string;
+  /** The periodic hit due on the expiry tick still lands (skills with a fixed damagePerTick); absent: expiry wins. */
+  hitsOnExpiry?: boolean;
   /** Resolved per-instance modifiers copied from the canonical status definition. */
   moveSpeedPenalty?: number;
   attackSpeedPenalty?: number;
@@ -186,8 +242,8 @@ export interface XpCurveEntry {
   estDaysAtThisLevel: number;
 }
 
-export type NpcCapabilityType = 'vendor' | 'dialogue' | 'storage' | 'cooking' | 'mailbox' | 'alchemy' | 'blacksmith' | 'refinement' | 'respec';
-export interface TownNpc { id: string; name: string; location: 'town'; types: NpcCapabilityType[]; greeting?: string; monologue?: string; locales?: Record<string, Record<string, string>>; }
+export type NpcCapabilityType = 'vendor' | 'dialogue' | 'storage' | 'cooking' | 'mailbox' | 'alchemy' | 'blacksmith' | 'refinement' | 'respec' | 'essence_split';
+export interface TownNpc { id: string; name: string; location: 'town'; types: NpcCapabilityType[]; greeting?: string; monologue?: string; locales?: Record<string, Record<string, string>>; essenceSplit?: { priceByTier: Record<string, number> }; }
 export interface VendorNpc extends TownNpc { types: ['vendor']; }
 export interface DialogueNpc extends TownNpc { types: ['dialogue']; }
 

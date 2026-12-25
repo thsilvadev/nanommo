@@ -56,6 +56,30 @@ const DRAW: Record<VfxTile, (g: Ctx) => void> = {
   root: (g) => { for (const p of [[3, 31, 8, 20, 5, 12], [12, 31, 13, 18, 19, 8, 16, 2], [22, 31, 21, 20, 27, 12], [29, 31, 26, 24]]) line(g, '#8a5a2b', 4, ...p); for (const [x, y] of [[5, 11], [16, 4], [27, 11], [12, 18], [24, 20]]) disc(g, W, x, y, 3.5); },
   wisp: (g) => { radial(g, [[0, 1], [0.45, 0.9], [0.7, 0.45], [1, 0]]); disc(g, W, 16, 16, 7.5); },
   bomb: (g) => { line(g, G, 2, 16, 8, 18, 3, 23, 2); disc(g, K, 16, 19, 12); disc(g, G, 16, 19, 10.5); disc(g, W, 12, 15, 3.2); poly(g, D, 12, 5, 20, 5, 20, 9, 12, 9); },
+  // Two roots out of the ground that cross and curl, thinner towards the tip.
+  vine: (g) => {
+    const climb = (dark: string, lit: string, at: (t: number) => [number, number]) => {
+      for (const [color, grow, shift] of [[dark, 0.9, 0], [lit, -0.3, -0.5]] as const)
+        for (let t = 0; t <= 1; t += 0.02) { const [x, y] = at(t); disc(g, color, x + shift, y, Math.max(0.5, 1.9 * (1 - t) + 0.8 + grow)); }
+    };
+    climb('#3d2412', '#8a5a2b', (t) => [5 + 19 * t + 3 * Math.sin(t * 7), 32 - 25 * t + (t > 0.8 ? 14 * (t - 0.8) : 0)]);
+    climb('#4a2c16', '#a87438', (t) => [27 - 19 * t - 3 * Math.sin(t * 7), 32 - 20 * t + (t > 0.8 ? 14 * (t - 0.8) : 0)]);
+    poly(g, '#6fbf3f', 24, 8, 27, 3, 31, 3, 29, 8); poly(g, '#4f9a30', 7, 12, 2, 10, 1, 6, 6, 7);
+  },
+  // A hunter's sight, red on a dark rim so it reads over any map.
+  mark: (g) => {
+    for (const [color, wide] of [[K, 5.6], ['#ff3040', 2.8]] as const) {
+      g.strokeStyle = color; g.lineWidth = wide; g.beginPath(); g.arc(16, 16, 10.5, 0, 7); g.stroke();
+      for (const p of [[16, 3, 16, 9], [16, 23, 16, 29], [3, 16, 9, 16], [23, 16, 29, 16]]) line(g, color, wide, ...p);
+    }
+    disc(g, K, 16, 16, 3.6); disc(g, '#ffd9d9', 16, 16, 2.2);
+  },
+  // The four swollen veins of a comic's anger.
+  anger: (g) => {
+    for (const [color, wide] of [[K, 7.5], ['#ff4a1f', 4.2]] as const) for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      g.strokeStyle = color; g.lineWidth = wide; g.lineCap = 'round'; g.beginPath(); g.moveTo(16 + x * 4, 16 + y * 12); g.quadraticCurveTo(16 + x * 4, 16 + y * 4, 16 + x * 12, 16 + y * 4); g.stroke();
+    }
+  },
 };
 
 /** Alpha in a handful of steps: soft gradients become bands, edges become pixels. */

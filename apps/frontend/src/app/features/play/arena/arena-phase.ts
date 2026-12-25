@@ -14,10 +14,11 @@
  * ranged stand while the melee run ahead to their cells. The camera and the
  * scenery follow the columns (moving the camera is walking).
  */
-import { CENTRAL_DEPLOYMENT_ROWS } from '@nanommo/shared';
+import { BATTLE_GRID_SIZE, CENTRAL_DEPLOYMENT_ROWS } from '@nanommo/shared';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
 import { projectArenaBattle, type ArenaActorFrame, type ArenaFrame } from './arena-actions';
-import type { ArenaBattle, ArenaCell, ArenaCharacterLook } from './arena.types';
+import { arenaPositions } from './arena-positions';
+import type { ArenaActorDef, ArenaBattle, ArenaCell, ArenaCharacterLook } from './arena.types';
 
 export const ARENA_OUTRO_MS = 900;
 export const ARENA_INTRO_MS = 1200;
@@ -46,8 +47,8 @@ export interface ArenaTimelineInput {
   next: ArenaBattle | null;
   /** When the next battle starts (solo: next.startAtMs; party: the encounter clock), if known. */
   nextStartAtMs: number | null;
-  /** Team a walking between battles, in formation order (self first). */
-  party: Array<{ id: string; look: ArenaCharacterLook | null }>;
+  /** Team a walking between battles, in formation order (self first), then their servants. */
+  party: Array<{ id: string; look: ArenaCharacterLook | null; servantOf?: string }>;
   selfId: string;
   /** When the viewing character last completed a gather. */
   gatherAtMs: number | null;
@@ -78,7 +79,19 @@ export function walkFormation(count: number, column = 0): ArenaCell[] {
   return Array.from({ length: Math.max(0, count) }, (_, i) => ({ row: rows[i] ?? rows[rows.length - 1], column }));
 }
 
-const teamA = (b: ArenaBattle) => b.actors.filter((a) => a.team === 'a');
+/** The party's cells on the walk: each servant takes the free row nearest to its owner's. */
+function formation(party: ArenaTimelineInput['party'], column: number): ArenaCell[] {
+  const cells = walkFormation(party.filter((m) => !m.servantOf).length, column);
+  for (const servant of party.slice(cells.length)) {
+    const beside = cells[party.findIndex((m) => m.id === servant.servantOf)]?.row ?? 5;
+    const free = Array.from({ length: BATTLE_GRID_SIZE }, (_, row) => row).filter((row) => !cells.some((c) => c.row === row));
+    cells.push({ row: free.sort((a, b) => Math.abs(a - beside) - Math.abs(b - beside))[0] ?? beside, column });
+  }
+  return cells;
+}
+
+/** Who stands on team a when the battle starts. */
+const teamA = (b: ArenaBattle) => b.actors.filter((a) => a.team === 'a' && a.joinsAtMs === undefined);
 const rearmost = (b: ArenaBattle) => Math.min(...teamA(b).map((a) => a.start.column));
 
 /** Where each team-a fighter stood when the battle let go of the scene (engine columns; dead ones left out). */
@@ -89,12 +102,33 @@ function standingAtEnd(b: ArenaBattle): Map<string, number> {
     cached = new Map();
     if (!b.flee) {
       const frame = projectArenaBattle(b, Math.max(b.startAtMs, sceneEnd(b) - 1));
-      const ids = new Set(teamA(b).map((a) => a.id));
+      const ids = new Set(b.actors.filter((a) => a.team === 'a').map((a) => a.id));
       for (const a of frame.actors) if (ids.has(a.id) && a.deadAtMs === null) cached.set(a.id, a.column);
     }
     endColumns.set(b, cached);
   }
   return cached;
+}
+
+const survivors = new WeakMap<ArenaBattle, Array<{ servant: ArenaActorDef; expiresAtMs: number }>>();
+/**
+ * The servants on the walk: those the next battle starts with or, while it is not known, those that came out of the
+ * last one and still have time.
+ */
+export function walkingServants(previous: ArenaBattle | null, next: ArenaBattle | null, nowMs: number): ArenaActorDef[] {
+  if (next) return teamA(next).filter((a) => a.servantOf);
+  if (!previous?.actors.some((a) => a.servantOf)) return [];
+  let left = survivors.get(previous);
+  if (!left) {
+    const last = new Map(arenaPositions(previous, Math.max(previous.startAtMs, sceneEnd(previous) - 1)).map((pose) => [pose.id, pose]));
+    left = previous.actors.flatMap((servant) => {
+      // Its owner has the status for as long as it stands.
+      const status = servant.servantOf && last.get(servant.id)?.deadAtMs === null ? last.get(servant.servantOf)?.effects?.find((e) => e.id === 'servant') : undefined;
+      return status ? [{ servant, expiresAtMs: status.expiresAtMs ?? Infinity }] : [];
+    });
+    survivors.set(previous, left);
+  }
+  return left.filter((x) => x.expiresAtMs > nowMs).map((x) => x.servant);
 }
 
 /**
@@ -178,7 +212,7 @@ function sceneEnd(b: ArenaBattle): number {
 }
 
 function walkers(input: ArenaTimelineInput, walk: Walk, scroll: number): ArenaActorFrame[] {
-  const cells = walkFormation(input.party.length, walk.column);
+  const cells = formation(input.party, walk.column);
   return input.party.map((member, i): ArenaActorFrame => {
     const gathering = member.id === input.selfId && input.gatherAtMs !== null && input.nowMs >= input.gatherAtMs && input.nowMs < input.gatherAtMs + ARENA_GATHER_MS;
     const running = catchingUp(walk, member.id, input.nowMs);
@@ -210,10 +244,10 @@ function battleScene(input: ArenaTimelineInput, battle: ArenaBattle, offset: num
   const received = battle.receivedAtMs;
   if (received !== undefined && received > battle.startAtMs && input.nowMs < received + ARENA_PARTY_RUN_IN_MS) {
     const f = ease(clamp01((input.nowMs - received) / ARENA_PARTY_RUN_IN_MS));
-    const formation = new Map(input.party.map((m, i) => [m.id, walkFormation(input.party.length, offset + rearmost(battle))[i]]));
+    const cells = formation(input.party, offset + rearmost(battle)), walked = new Map(input.party.map((m, i) => [m.id, cells[i]]));
     frame.actors = frame.actors.map((a) => {
       const def = battle.actors.find((d) => d.id === a.id)!;
-      const from = def.team === 'a' ? formation.get(a.id) ?? { row: def.start.row, column: def.start.column + offset } : { row: def.start.row, column: ARENA_RUN_IN_FROM_COLUMN + offset };
+      const from = def.team === 'a' ? walked.get(a.id) ?? { row: def.start.row, column: def.start.column + offset } : { row: def.start.row, column: ARENA_RUN_IN_FROM_COLUMN + offset };
       return f < 1 ? { ...a, column: lerp(from.column, a.column, f), row: lerp(from.row, a.row, f), facing: facingTo(from.column, a.column, a.facing), headingRad: undefined, anim: { ...a.anim, base: 'Sprint' } } : a;
     });
   }
@@ -229,7 +263,7 @@ function wipeScene(battle: ArenaBattle, nowMs: number, frame: ArenaFrame, offset
 /** After a battle: foes sink out, the ground starts scrolling, fighters behind sprint up to the walk column. */
 function outroScene(input: ArenaTimelineInput, walk: Walk, battle: ArenaBattle, frame: ArenaFrame, progress: number, offset: number): ArenaSceneFrame {
   const f = clamp01(progress);
-  const cells = walkFormation(input.party.length, walk.column);
+  const cells = formation(input.party, walk.column);
   frame.actors = frame.actors.map((a) => {
     const def = battle.actors.find((d) => d.id === a.id)!;
     const slot = input.party.findIndex((m) => m.id === a.id);
@@ -237,7 +271,8 @@ function outroScene(input: ArenaTimelineInput, walk: Walk, battle: ArenaBattle, 
       const running = catchingUp(walk, a.id, input.nowMs);
       return { ...a, column: walkColumnOf(walk, a.id, input.nowMs), row: lerp(a.row, cells[slot].row, ease(f)), facing: 1, headingRad: undefined, moving: 'walk', cast: null, anim: { base: running ? 'Sprint' : 'Walk' } };
     }
-    return { ...a, exit: f, cast: null };
+    // A monster running off keeps running instead of sinking with the fallen.
+    return def.team === 'b' && a.fleeing ? { ...a, cast: null } : { ...a, exit: f, cast: null };
   });
   frame.feedback = [];
   return { phase: 'outro', scroll: f, frame, fade: 0, hud: false, battleId: battle.id, origin: offset };
@@ -258,8 +293,8 @@ function introScene(input: ArenaTimelineInput, walk: Walk, next: ArenaBattle | n
   const g = ease(f);
   // Speed of the eased move at this point (columns per second, per column of distance).
   const pace = introMs > 0 ? (6 * f * (1 - f)) / (introMs / 1000) : 0;
-  const rows = walkFormation(input.party.length, walk.column);
-  const actors: ArenaActorFrame[] = next.actors.map((def) => {
+  const rows = formation(input.party, walk.column);
+  const actors: ArenaActorFrame[] = next.actors.filter((def) => def.joinsAtMs === undefined).map((def) => {
     const slot = input.party.findIndex((m) => m.id === def.id);
     const to = { row: def.start.row, column: def.start.column + offset };
     let column: number, row: number, base: 'Idle' | 'Walk' | 'Sprint', facing: 1 | -1;

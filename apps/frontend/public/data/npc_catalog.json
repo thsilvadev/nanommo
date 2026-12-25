@@ -287,7 +287,7 @@
           },
           {
             "itemId": "antidote",
-            "price": 350,
+            "price": 60,
             "infiniteStock": true
           },
           {
@@ -460,6 +460,32 @@
         "en-US": {
           "name": "Santa Claus",
           "greeting": "Ho, ho, ho! Merry Christmas, adventurer! Come in, come in… well, we are already outside. Warm your hands by the lights of the tree and tell me: have you been good this year? The slimes said no, but I don’t believe everything I hear."
+        }
+      }
+    },
+    {
+      "id": "dona_zefa",
+      "name": "Dona Zefa",
+      "location": "town",
+      "types": [
+        "essence_split"
+      ],
+      "essenceSplit": {
+        "priceByTier": {
+          "2": 40000,
+          "3": 100000,
+          "4": 200000
+        }
+      },
+      "greeting": "Come closer, child. What got stuck in there, I can pull out. But something always stays with me.",
+      "locales": {
+        "pt-BR": {
+          "name": "Dona Zefa",
+          "greeting": "Chega mais perto, meu filho. O que grudou aí eu tiro. Mas alguma coisa sempre fica comigo."
+        },
+        "en-US": {
+          "name": "Dona Zefa",
+          "greeting": "Come closer, child. What got stuck in there, I can pull out. But something always stays with me."
         }
       }
     }

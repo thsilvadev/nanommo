@@ -33,3 +33,10 @@ export function effectiveWeaponAttack(item: any, slot: string): number {
   const atk = Number(item?.fixedStats?.atk ?? 0);
   return slot === 'offHand' ? Math.floor(atk / 2) : atk;
 }
+
+/** Basic attack of a loadout: only a Bow shoots from afar; everything else, Staff and Rod included, hits in melee. */
+export function basicAttackForWeapons(weaponTypes: string[]): { basicAttackDamageType: 'ranged' | 'melee'; basicAttackRange: number } {
+  return weaponTypes.includes('bow')
+    ? { basicAttackDamageType: 'ranged', basicAttackRange: 8 }
+    : { basicAttackDamageType: 'melee', basicAttackRange: 0 };
+}

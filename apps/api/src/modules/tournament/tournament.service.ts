@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { BattleInputV2, defaultAppearance, placeBattleActors, validateHandLoadout } from '@nanommo/shared';
+import { BattleInputV2, defaultAppearance, normalizeLegacyGambitLines, placeBattleActors, slowShare, validateHandLoadout, unmetEquipmentRequirement } from '@nanommo/shared';
 import { randomUUID } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { DataSource, EntityManager } from 'typeorm';
@@ -12,7 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { DataService } from '../data/data.service';
 import { nextTournamentMatch, TOURNAMENT_COLORS, TournamentTeam } from './tournament-bracket';
 import { drawTournament } from './tournament-draw';
-import { botGear, courtesyDiet, courtesyInventory, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, lockGambitLines, withoutLineIds, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
+import { botGear, courtesyDiet, courtesyInventory, storedCourtesy, defaultCourtesyDiet, gearInfluence, grindTournamentMastery, tournamentFoods, DEFAULT_COURTESY, fighterDefaultGambits, lockGambitLines, withoutLineIds, rollTournamentMastery, tournamentActor, TournamentFighter, TournamentGear } from './tournament-loadout';
 import { runTournamentBattle } from './tournament-runner';
 import { TournamentDiagnostics } from './tournament-diagnostics';
 import { stripGambitLineIds, tournamentOwn } from '../battle/gambit-line-privacy';
@@ -139,14 +139,14 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const setup = character ? setups.get(character.id) : undefined;
       const gear = setup ? this.resolveGear(await this.gearOptions(manager, character!.id), setup.gear) :
         character ? await this.equipped(manager, character.id) : botGear(botIndex);
-      const page = character && await manager.getRepository(TournamentGambitPage).findOneBy({ characterId: character.id });
+      const page = character && await this.gambitPage(manager, character.id);
       // Players fight with their Grind Mastery; bots have no grind and keep the seeded roll (level 10 in their weapon).
       const botCategory = this.data.getItemById(gear[0]?.itemId)?.weaponType ?? 'dagger';
       const mastery = character ? grindTournamentMastery(this.data, await this.proficiencies(manager, character.id)) :
         [rollTournamentMastery(this.data, botCategory, 10, `${seed}:${drawEntry.id}:${botCategory}`)];
       roster.push({ ...drawEntry, team: TOURNAMENT_COLORS[Math.floor(index / 5)], level: character?.level ?? 99,
         name: character?.name ?? `BOT ${BOT_NAMES[botIndex % BOT_NAMES.length]} ${botIndex + 1}`,
-        gear, showcaseGear: gear.map(({ slot, itemId }) => ({ slot, itemId })), courtesy: setup?.courtesy ?? DEFAULT_COURTESY, diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: lockGambitLines(page?.lines, () => fighterDefaultGambits(this.data, gear, mastery)),
+        gear, showcaseGear: gear.map(({ slot, itemId }) => ({ slot, itemId })), courtesy: storedCourtesy(this.data, setup?.courtesy ?? DEFAULT_COURTESY), diet: setup?.diet ?? defaultCourtesyDiet(this.data), configured: setup ? true : undefined, gambits: lockGambitLines(page?.lines, () => fighterDefaultGambits(this.data, gear, mastery)),
         onlineAtDraw: character ? online.has(character.id) : false, locked: false, mastery,
         selectedEmblem: character?.selectedEmblem ?? null,
         look: character?.appearance ? { appearance: character.appearance, sex: character.sex, heightCm: character.heightCm, dominantHand: character.dominantHand } :
@@ -163,6 +163,13 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       [seed, preparationEnd, JSON.stringify(roster), prior?.champion ? JSON.stringify(prior.champion) : null, prior?.prize ?? '0']);
   }
 
+  /** The saved tournament page, with retired conditions translated. Read only: never saved from here. */
+  private async gambitPage(manager: EntityManager, characterId: string) {
+    const page = await manager.getRepository(TournamentGambitPage).findOneBy({ characterId });
+    if (page) page.lines = normalizeLegacyGambitLines(page.lines);
+    return page;
+  }
+
   private async proficiencies(manager: EntityManager, characterId: string) {
     return manager.getRepository(WeaponProficiency).find({ select: ['weaponType', 'level', 'skillRanks'], where: { characterId } });
   }
@@ -175,7 +182,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
   private async openMatch(manager: EntityManager, cup: Cup, ordinal: number, teams: [TournamentTeam, TournamentTeam], now: Date) {
     const actors = teams.flatMap((team, index) => {
       const fighters = team === 'idle-lords' ? cup.defending!.fighters : cup.roster.filter(fighter => fighter.team === team);
-      return fighters.map((fighter, orderIndex) => ({ ...fighter.actor!, team: index === 0 ? 'a' as const : 'b' as const, orderIndex }));
+      // Stored actors can predate the comparator format (a champion carries its own from cup to cup).
+      return fighters.map((fighter, orderIndex) => ({ ...fighter.actor!, gambits: normalizeLegacyGambitLines(fighter.actor!.gambits as any[]), team: index === 0 ? 'a' as const : 'b' as const, orderIndex }));
     });
     const itemIds = new Set(actors.flatMap(actor => Object.keys(actor.inventory)));
     const input: BattleInputV2 = {
@@ -225,12 +233,12 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       }
       for (const fighter of cup.roster) {
         if (!fighter.locked && fighter.kind === 'player') {
-          const page = await manager.getRepository(TournamentGambitPage).findOneBy({ characterId: fighter.id });
+          const page = await this.gambitPage(manager, fighter.id);
           // The build freezes now: the Grind Mastery of this moment, like the gear.
           fighter.mastery = grindTournamentMastery(this.data, await this.proficiencies(manager, fighter.id));
           if (!fighter.configured) {
             fighter.gear = await this.equipped(manager, fighter.id);
-            const updatedDuringPreparation = page && JSON.stringify(withoutLineIds(page.lines)) !== JSON.stringify(withoutLineIds(fighter.gambits));
+            const updatedDuringPreparation = page && JSON.stringify(withoutLineIds(page.lines)) !== JSON.stringify(withoutLineIds(normalizeLegacyGambitLines(fighter.gambits)));
             if ((fighter.onlineAtDraw || updatedDuringPreparation) && page) {
               fighter.gambits = lockGambitLines(page.lines, () => []);
             } else {
@@ -361,8 +369,12 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  /** Strict check of a gear selection the player is saving now. */
-  private validateGear(options: Array<TournamentGear>, selections: SetupGear[], level: number): TournamentGear[] {
+  /**
+   * Strict check of a gear selection the player is saving now. Level and STR apply to a piece being chosen: one that is
+   * worn, or already part of the build (`chosen`), stays even if the requirement rose since.
+   */
+  private validateGear(options: Array<TournamentGear & { location?: string }>, selections: SetupGear[], who: { level: number; str: number },
+    chosen: Set<string> = new Set()): TournamentGear[] {
     if (!Array.isArray(selections) || selections.length > 12) throw new BadRequestException('Invalid equipment selection');
     const slots = new Set<string>(), ids = new Set<string>();
     const gear = selections.map(selection => {
@@ -371,7 +383,8 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const slot = selection?.slot;
       const compatible = item && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) ||
         (item.slot === 'accessory' && ['accessoryLeft', 'accessoryRight'].includes(slot)));
-      if (!source || !compatible || ids.has(source.id) || slots.has(slot) || level < (item.levelReq ?? 1)) throw new BadRequestException('Invalid equipment selection');
+      if (!source || !compatible || ids.has(source.id) || slots.has(slot) ||
+        (source.location !== 'equipped' && !chosen.has(source.id) && unmetEquipmentRequirement(item, who))) throw new BadRequestException('Invalid equipment selection');
       ids.add(source.id); slots.add(slot);
       return { id: source.id, slot, itemId: source.itemId, instanceData: source.instanceData };
     });
@@ -412,9 +425,9 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const cup: Cup | undefined = (await manager.query(ACTIVE))[0];
       const now: Date = (await manager.query('SELECT clock_timestamp() AS now'))[0].now;
       const fighter = cup?.phase === 'preparation' && now < cup.deadline ? cup.roster.find(entry => entry.id === characterId) : undefined;
-      const page = await manager.getRepository(TournamentGambitPage).findOneBy({ characterId });
+      const page = await this.gambitPage(manager, characterId);
       const gear = fighter ? fighter.gear : saved ? this.resolveGear(options, saved.gear) : await this.equipped(manager, characterId);
-      const courtesy = fighter ? fighter.courtesy : saved?.courtesy ?? DEFAULT_COURTESY;
+      const courtesy = storedCourtesy(this.data, fighter ? fighter.courtesy : saved?.courtesy ?? DEFAULT_COURTESY);
       const diet = fighter?.diet ?? saved?.diet ?? defaultCourtesyDiet(this.data);
       return {
         now, saved: !!saved, gear, courtesy, diet, options,
@@ -436,12 +449,15 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
       const now = (await manager.query('SELECT clock_timestamp() AS now'))[0].now;
       const fighter = cup?.phase === 'preparation' && now < cup.deadline ? cup.roster.find(entry => entry.id === characterId) : undefined;
       if (body?.lock === true && !fighter) throw new ConflictException('Only during tournament preparation');
-      const character = (await manager.query('SELECT level FROM characters WHERE id=$1', [characterId]))[0];
+      const character = (await manager.query('SELECT level, str FROM characters WHERE id=$1', [characterId]))[0];
       const saved = await this.savedSetup(manager, characterId);
       const options = await this.gearOptions(manager, characterId);
-      const gear = body?.gear ? this.validateGear(options, body.gear, fighter?.level ?? Number(character?.level ?? 1)) :
+      const who = { level: fighter?.level ?? Number(character?.level ?? 1), str: Number(character?.str ?? 5) };
+      // The screen sends the whole build back on every change, so what was already in it is not a new choice.
+      const chosen = new Set([...(fighter?.gear ?? []), ...this.resolveGear(options, saved?.gear ?? [])].map(item => item.id));
+      const gear = body?.gear ? this.validateGear(options, body.gear, who, chosen) :
         saved ? this.resolveGear(options, saved.gear) : await this.equipped(manager, characterId);
-      const courtesy = body?.courtesy ?? saved?.courtesy ?? DEFAULT_COURTESY;
+      const courtesy = body?.courtesy ?? storedCourtesy(this.data, saved?.courtesy ?? DEFAULT_COURTESY);
       if (!Array.isArray(courtesy) || courtesy.length > 4 || courtesy.some(id => typeof id !== 'string')) throw new BadRequestException('Invalid preparation');
       courtesyInventory(this.data, courtesy);
       const diet = body?.diet ?? saved?.diet ?? defaultCourtesyDiet(this.data);
@@ -450,7 +466,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         ON CONFLICT (character_id) DO UPDATE SET gear=EXCLUDED.gear, courtesy=EXCLUDED.courtesy, diet=EXCLUDED.diet, updated_at=EXCLUDED.updated_at`,
         [characterId, JSON.stringify(gear.map(({ id, slot, itemId, instanceData }) => ({ id, slot, itemId, instanceData }))), JSON.stringify(courtesy), JSON.stringify(diet)]);
       if (!fighter || fighter.locked) return { saved: true, locked: fighter?.locked ?? false, alert: false };
-      const page = await manager.getRepository(TournamentGambitPage).findOneBy({ characterId });
+      const page = await this.gambitPage(manager, characterId);
       fighter.gear = gear;
       fighter.courtesy = courtesy;
       fighter.diet = diet;
@@ -511,7 +527,9 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           main: fighter.mastery.filter(row => row.level === highest && highest > 0).map(row => row.category),
           ...(prep ? { locked: fighter.locked } : {}),
           ...(prep && !visibleBuild && fighter.showcaseGear ? { showcaseGear: fighter.showcaseGear } : {}),
-          ...(visibleBuild ? { gear: fighter.gear, gearInfluence: gearInfluence(fighter.gear), attributes: fighter.attributes, mastery: fighter.mastery, courtesy: fighter.courtesy,
+          ...(visibleBuild ? { gear: fighter.gear, gearInfluence: gearInfluence(fighter.gear), attributes: fighter.attributes, mastery: fighter.mastery,
+            // A champion's carried-over actor may still hold the Antidote: show what it really brings.
+            courtesy: fighter.actor?.inventory.antidote ? fighter.courtesy : storedCourtesy(this.data, fighter.courtesy),
             diet: fighter.diet ?? defaultCourtesyDiet(this.data) } : {}),
         };
       };
@@ -568,7 +586,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
           actors: replay ? match.input.actors.map(({ id, team, position, name, snapshot }) =>
             ({
               id, team, position, name, selectedEmblem: emblems.get(id), hp: snapshot.hp, sp: snapshot.sp, maxHp: snapshot.maxHp, maxSp: snapshot.maxSp,
-              moveSpeed: snapshot.moveSpeed, equippedWeaponTypes: snapshot.equippedWeaponTypes,
+              moveSpeed: snapshot.moveSpeed, ...(slowShare(snapshot.essence) < 1 ? { slowShare: slowShare(snapshot.essence) } : {}), equippedWeaponTypes: snapshot.equippedWeaponTypes,
               basicAttackDamageType: snapshot.basicAttackDamageType,
               passives: Object.keys(snapshot.skillDefs ?? {}),
             })) : undefined,
@@ -584,7 +602,7 @@ export class TournamentService implements OnModuleInit, OnModuleDestroy {
         champion: cup.champion && { streak: cup.champion.streak, fighters: cup.champion.fighters.map(fighter => publicFighter(fighter, false)) },
         match: publicMatch, bracket, preparation: duringPrep && viewer ? {
           ...viewer, options: await this.gearOptions(manager, characterId),
-          gambits: viewer.locked ? viewer.gambits : (await manager.getRepository(TournamentGambitPage).findOneBy({ characterId }))?.lines ?? viewer.gambits,
+          gambits: viewer.locked ? viewer.gambits : (await this.gambitPage(manager, characterId))?.lines ?? viewer.gambits,
         } : undefined,
       };
     });

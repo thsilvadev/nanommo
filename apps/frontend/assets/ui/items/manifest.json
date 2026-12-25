@@ -220,7 +220,7 @@
     "png256": "png/256/part_brokensentinel_rare.png"
   },
   "part_wraith_common": {
-    "name": "Wraith Essence",
+    "name": "Wraith Shroud",
     "category": "monster_parts",
     "rarity": "common",
     "svg": "svg/monster_parts/part_wraith_common.svg",
@@ -368,6 +368,16 @@
     "png64": "png/64/antidote.png",
     "png128": "png/128/antidote.png",
     "png256": "png/256/antidote.png"
+  },
+  "deadly_poison": {
+    "name": "Deadly Poison",
+    "category": "consumables",
+    "rarity": "uncommon",
+    "svg": "svg/consumables/deadly_poison.svg",
+    "svg_noframe": "svg-noframe/consumables/deadly_poison.svg",
+    "png64": "png/64/deadly_poison.png",
+    "png128": "png/128/deadly_poison.png",
+    "png256": "png/256/deadly_poison.png"
   },
   "food_bread": {
     "name": "Bread",
@@ -1103,14 +1113,14 @@
     "svg_noframe": "svg-noframe/monster_parts/part_needlebackstalker_rare.svg"
   },
   "part_giantmosquito_common": {
-    "name": "Giant Mosquito Common Part",
+    "name": "Giant Carapanã Common Part",
     "category": "monster_parts",
     "rarity": "common",
     "svg": "svg/monster_parts/part_giantmosquito_common.svg",
     "svg_noframe": "svg-noframe/monster_parts/part_giantmosquito_common.svg"
   },
   "part_giantmosquito_rare": {
-    "name": "Giant Mosquito Rare Part",
+    "name": "Giant Carapanã Rare Part",
     "category": "monster_parts",
     "rarity": "rare",
     "svg": "svg/monster_parts/part_giantmosquito_rare.svg",

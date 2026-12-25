@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { SmashingSpreeConfig, validateSmashingSpreeConfig } from '../town-event/smashing-spree.types';
 import * as fs from 'fs';
 import * as path from 'path';
-import { validateAppearanceCatalog, validateTownScenes } from '@nanommo/shared';
+import { validateAppearanceCatalog, validateEssences, validateTownScenes, weaponElementErrors } from '@nanommo/shared';
 import type { AppearanceCatalog, StatusEffectDefinition, TownSceneDef } from '@nanommo/shared';
 
 const hasLocalizedText = (value: any): boolean =>
@@ -96,7 +96,8 @@ export class DataService implements OnModuleInit {
       if (!monster?.id || monsterIds.has(monster.id)) throw new Error(`Duplicate or missing monster ID: ${monster?.id}`);
       monsterIds.add(monster.id);
       if (typeof monster.isAggressive !== 'boolean' || !Number.isFinite(Number(monster.moveSpd)) || Number(monster.moveSpd) < 0) throw new Error(`Monster ${monster.id} must define boolean isAggressive and non-negative moveSpd`);
-      const passiveMonsterIds = new Set(['mon_slime', 'mon_thornsprout', 'mon_saltfangcrab', 'mon_moonleafarcanist', 'mon_giantmantis', 'mon_unicorn']);
+      if (monster.rank !== undefined && !['miniboss', 'boss'].includes(monster.rank)) throw new Error(`Invalid rank for monster ${monster.id}: ${monster.rank}`);
+      const passiveMonsterIds = new Set(['mon_slime', 'mon_thornsprout', 'mon_saltfangcrab', 'mon_moonleafarcanist', 'mon_giantmantis', 'mon_unicorn', 'mon_fieldbat', 'mon_mutantbee']);
       if (monster.isAggressive === passiveMonsterIds.has(monster.id)) throw new Error(`Unexpected isAggressive value for ${monster.id}`);
       for (const field of ['level', 'hp', 'atk', 'matk', 'def', 'accuracy', 'evasion', 'xpReward']) {
         if (!Number.isFinite(Number(monster[field])) || Number(monster[field]) < (field === 'level' || field === 'hp' || field === 'xpReward' ? 1 : 0)) {
@@ -104,6 +105,10 @@ export class DataService implements OnModuleInit {
         }
       }
     }
+    const essenceErrors = validateEssences(this.items, monsters, this.skillTrees);
+    if (essenceErrors.length) throw new Error('Invalid essences: ' + essenceErrors.join('; '));
+    const elementErrors = weaponElementErrors(this.items, this.skillTrees, this.statusEffects);
+    if (elementErrors.length) throw new Error('Invalid weapon element: ' + elementErrors.join('; '));
     const materials = this.items?.materials;
     if (!Array.isArray(materials)) throw new Error('items.json must define a materials array');
     const materialIds = new Set<string>();
@@ -125,6 +130,7 @@ export class DataService implements OnModuleInit {
     for (const npc of npcRows) {
       if (!npc?.id || npcIds.has(npc.id)) throw new Error(`Duplicate or missing NPC ID: ${npc?.id}`);
       if (npc.availableUntil !== undefined && !isIsoInstant(npc.availableUntil)) throw new Error(`NPC ${npc.id} has an invalid availableUntil`);
+      if (npc.types?.includes('essence_split') && ![2, 3, 4].every(tier => Number.isSafeInteger(npc.essenceSplit?.priceByTier?.[tier]) && npc.essenceSplit.priceByTier[tier] > 0)) throw new Error(`NPC ${npc.id} needs a price for each gear tier that holds essences`);
       npcIds.add(npc.id);
     }
     const vendorId = String(this.npcVendor?.id ?? '');
@@ -159,12 +165,13 @@ export class DataService implements OnModuleInit {
     const recipeRows = Array.isArray(this.cookingRecipes?.recipes) ? this.cookingRecipes.recipes : null;
     if (!recipeRows || recipeRows.length !== 7) throw new Error('cooking_recipes.json must define exactly seven recipes');
     const recipeIds = new Set<string>();
-    const itemIds = new Set([...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || [])].map((item: any) => item.id));
+    const itemIds = new Set([...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || []), ...(this.items.essences || [])].map((item: any) => item.id));
     const orderedRecipes = [...recipeRows].sort((a: any, b: any) => Number(a.order) - Number(b.order));
     for (const recipe of recipeRows) {
       if (!recipe?.id || recipeIds.has(recipe.id) || !Number.isInteger(Number(recipe.requiredLevel)) || Number(recipe.requiredLevel) < 1 || !Number.isInteger(Number(recipe.xpReward)) || Number(recipe.xpReward) < 1 || !Number.isInteger(Number(recipe.order))) throw new Error(`Invalid or duplicate Cooking recipe ${recipe?.id}`);
       recipeIds.add(recipe.id);
       const output = this.getItemById(recipe.outputItemId);
+      this.assertOutputQuantity(recipe, output);
       if (!output || output.type !== 'food' || output.effect?.type !== 'food_buff') throw new Error(`Cooking recipe ${recipe.id} references invalid food output ${recipe.outputItemId}`);
       if (!Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0) throw new Error(`Cooking recipe ${recipe.id} requires ingredients`);
       for (const ingredient of recipe.ingredients) if (!itemIds.has(ingredient.itemId) || !this.items.materials.some((x: any) => x.id === ingredient.itemId) || !Number.isInteger(Number(ingredient.quantity)) || Number(ingredient.quantity) < 1) throw new Error(`Cooking recipe ${recipe.id} references invalid ingredient ${ingredient.itemId}`);
@@ -176,7 +183,7 @@ export class DataService implements OnModuleInit {
     const uncle = npcRows.filter((npc: any) => npc.id === 'uncle_phillip');
     if (uncle.length !== 1 || uncle[0].name !== 'Uncle Phillip' || uncle[0].location !== 'town' || JSON.stringify(uncle[0].types) !== '["cooking"]' || uncle[0].greeting !== 'Hmmm… delicious… this might go well with tha - Oy! Young traveler! I know you have a great taste for food. You wanna use my kitchen? Fell free to, oy!') throw new Error('npc_catalog.json must define Uncle Phillip with the canonical greeting and cooking-only capability');
     const questIds = new Set<string>();
-    const validItemRows = [...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || [])];
+    const validItemRows = [...(this.items.consumables || []), ...(this.items.equipment || []), ...(this.items.monsterParts || []), ...(this.items.materials || []), ...(this.items.essences || [])];
     const validItemIds = new Set(validItemRows.map((x: any) => String(x.id)));
     for (const item of validItemRows) {
       if (item.dropChanceBonus !== undefined && (item.type !== 'equipment' || !(Number(item.dropChanceBonus?.multiplier) > 1) || !isIsoInstant(item.dropChanceBonus?.until))) throw new Error(`Item ${item.id} has an invalid dropChanceBonus`);
@@ -348,6 +355,7 @@ export class DataService implements OnModuleInit {
         recipeIds.add(String(recipe.id));
         if (!Number.isInteger(Number(recipe.requiredLevel)) || Number(recipe.requiredLevel) < 1 || !Number.isFinite(Number(recipe.xpReward)) || Number(recipe.xpReward) < 0) throw new Error(label + ' recipe has invalid level/XP: ' + recipe.id);
         if (!validOutputIds.has(String(recipe.outputItemId)) || !Array.isArray(recipe.ingredients) || !recipe.ingredients.length) throw new Error(label + ' recipe has invalid output/ingredients: ' + recipe.id);
+        this.assertOutputQuantity(recipe, this.getItemById(recipe.outputItemId));
         if (label === 'Alchemy' && this.getItemById(recipe.outputItemId)?.type !== 'consumable') throw new Error('Alchemy outputs must be consumables: ' + recipe.id);
         if (label === 'Alchemy' && !['potions', 'tonics', 'super_tonics'].includes(String(recipe.category))) throw new Error('Alchemy recipe has invalid category: ' + recipe.id);
         if (label === 'Alchemy' && this.getItemById(recipe.outputItemId)?.alchemyCategory !== recipe.category) throw new Error('Alchemy recipe category differs from output: ' + recipe.id);
@@ -363,6 +371,13 @@ export class DataService implements OnModuleInit {
     for (const drop of this.globalItemDrops.drops) {
       if (!validItemIds.has(String(drop.itemId)) || !Number.isFinite(Number(drop.baseChancePercent)) || !Number.isFinite(Number(drop.perLevelIncreasePercent)) || !Number.isFinite(Number(drop.maxChancePercent)) || Number(drop.baseChancePercent) < 0 || Number(drop.perLevelIncreasePercent) < 0 || Number(drop.maxChancePercent) < Number(drop.baseChancePercent)) throw new Error('Invalid global item drop definition: ' + drop.itemId);
     }
+  }
+
+  private assertOutputQuantity(recipe: any, output: any): void {
+    const quantity = recipe.outputQuantity;
+    if (quantity === undefined) return;
+    const limit = output?.type !== 'equipment' && output?.stackable ? Number(output.maxStack ?? 1) : 1;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > limit) throw new Error(`Recipe ${recipe.id} has invalid outputQuantity ${quantity} (allowed 1 to ${limit})`);
   }
 
   private loadJsonFile(filePath: string): any {
@@ -457,6 +472,7 @@ export class DataService implements OnModuleInit {
       ...(this.items.equipment || []),
       ...(this.items.monsterParts || []),
       ...(this.items.materials || []),
+      ...(this.items.essences || []),
     ];
     return allItems.find((item: any) => item.id === itemId);
   }

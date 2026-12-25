@@ -4,6 +4,7 @@
  * global-chat messages. Every viewer sees the same line: the pick is a hash of the battle and the event.
  */
 import type { ArenaCell, ArenaEvent } from '../arena/arena.types';
+import { channelInterrupted } from '../arena/vfx/vfx-projection';
 
 export interface SpeechLine { en: string; pt: string }
 
@@ -119,7 +120,9 @@ export class SpeechDirector {
         }
       }
       const target = e.targetIds?.[0];
-      if (target && target !== e.actorId && (Number(p['damage']) > 0)) this.lastHitBy.set(target, e.actorId);
+      // Guardian Link: the guard's part comes from the friend in the log, but whoever struck the friend dealt it.
+      if (e.action === 'damage_shared') { const striker = this.lastHitBy.get(e.actorId); if (target && striker) this.lastHitBy.set(target, striker); }
+      else if (target && target !== e.actorId && (Number(p['damage']) > 0)) this.lastHitBy.set(target, e.actorId);
       switch (e.action) {
         case 'cast_start': {
           const skill = String(p['skillId'] ?? '');
@@ -135,6 +138,9 @@ export class SpeechDirector {
           if (p['crit'] === true && p['hit'] !== false) this.chance(e.actorId, 'crit', seed, nowMs, 0.35);
           break;
         }
+        case 'channel_end':
+          if (channelInterrupted(e)) this.line(e.actorId, 'interrupted', seed, nowMs, false);
+          break;
         case 'cast_interrupted':
           this.casting.delete(e.actorId);
           this.line(e.actorId, 'interrupted', seed, nowMs, false);
@@ -145,7 +151,8 @@ export class SpeechDirector {
           break;
         }
         case 'ko': this.onKo(e.actorId, seed, nowMs); break;
-        case 'revive': this.dead.delete(e.actorId); this.lowHpSaid.delete(e.actorId); break;
+        // Whoever comes back: the actor is the one who revived them.
+        case 'revive': { const back = e.targetIds?.[0] ?? e.actorId; this.dead.delete(back); this.lowHpSaid.delete(back); break; }
         default:
           if (p['crit'] === true && p['hit'] !== false) this.chance(e.actorId, 'crit', seed, nowMs, 0.35);
       }

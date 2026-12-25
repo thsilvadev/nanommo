@@ -26,7 +26,7 @@ export const GAME_WINDOW_DEFS: readonly GameWindowDef[] = [
     load: () => import('../../character/attributes-window.component').then((m) => m.AttributesWindowComponent),
   },
   {
-    id: 'mastery', title: 'Mastery', key: 's', icon: '/assets/ui/window-mastery.svg', width: 540, openByDefault: false, keepMounted: false,
+    id: 'mastery', title: 'Mastery', key: 's', icon: '/assets/ui/window-mastery.svg', width: 540, fillsPhone: true, openByDefault: false, keepMounted: false,
     availableOn: always, defaultPosition: cascade(2),
     load: () => import('../../character/mastery-window.component').then((m) => m.MasteryWindowComponent),
   },

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../..');
 const shared = require(path.join(root, 'packages/shared/dist'));
-const { defaultTournamentGambits, fighterDefaultGambits, tournamentActor, DEFAULT_TOURNAMENT_GAMBITS } = require('../dist/apps/api/src/modules/tournament/tournament-loadout');
+const { BOT_WEAPONS, rollTournamentMastery, defaultTournamentGambits, fighterDefaultGambits, tournamentActor, DEFAULT_TOURNAMENT_GAMBITS } = require('../dist/apps/api/src/modules/tournament/tournament-loadout');
 const trees = require(path.join(root, 'skill_trees.json'));
 const itemsJson = require(path.join(root, 'items.json'));
 const items = (Array.isArray(itemsJson) ? itemsJson : Object.values(itemsJson)).flat();
@@ -45,6 +45,26 @@ const staffMastery = [{ category: 'staff', level: 10, ranks: { fire_ball: 5, fir
 assert.deepEqual(fighterDefaultGambits(data, staffGear, staffMastery).map(line => line.action.params?.skillId ?? line.action.params?.itemId ?? line.action.id),
   ['pot_hp_large', 'pot_sp_large', 'fire_blast', 'fire_ball', 'attack']);
 assert.equal(fighterDefaultGambits(data, [], []).length, 3);
+
+// Bots buy only passives and skills their page uses; anything else is a gate, bought just enough to pass it.
+for (const category of BOT_WEAPONS.map(id => data.getItemById(id).weaponType)) {
+  const nodes = Object.fromEntries(trees.trees[category].map(node => [node.id, node]));
+  for (let level = 1; level <= 20; level++) for (let seed = 0; seed < 100; seed++) {
+    const { ranks } = rollTournamentMastery(data, category, level, `${category}:${level}:${seed}`);
+    const used = new Set(defaultTournamentGambits(category, ranks).map(line => line.action.params?.skillId));
+    const spent = Object.values(ranks).reduce((sum, rank) => sum + rank, 0);
+    assert.ok(spent <= level && (level > 10 || spent === level), `${category} spends its ${level} points`);
+    for (const [id, rank] of Object.entries(ranks)) {
+      const gate = nodes[id].prerequisite;
+      assert.ok(rank <= nodes[id].maxRank && (!gate || (ranks[gate.skillId] ?? 0) >= gate.rank), `${category} ${id} is legal`);
+      assert.ok(nodes[id].kind === 'passive' || used.has(id), `${category} wastes ${rank} on ${id}`);
+    }
+  }
+}
+// The page uses only the end of this chain: the middle takes its 2 ranks, the dead end nothing.
+const node = (id, kind, prerequisite = null) => ({ id, kind, maxRank: 5, prerequisite });
+const chain = { getSkillsForWeapon: () => [node('gate', 'active'), node('blinkstrike', 'active', { skillId: 'gate', rank: 2 }), node('dead_end', 'active', { skillId: 'gate', rank: 1 }), node('talent', 'passive', { skillId: 'blinkstrike', rank: 1 })] };
+for (let seed = 0; seed < 100; seed++) assert.deepEqual(rollTournamentMastery(chain, 'dagger', 20, 'chain' + seed).ranks, { gate: 2, blinkstrike: 5, talent: 5 });
 
 // A staff bot with its default page actually casts in a tournament battle.
 const fighter = (id, gear, mastery) => ({ id, name: id, kind: 'bot', team: 'x', level: 99, locked: true, courtesy: [], gear, mastery,

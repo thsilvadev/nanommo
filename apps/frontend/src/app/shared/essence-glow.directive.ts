@@ -1,0 +1,47 @@
+import { Directive, ElementRef, OnDestroy, effect, inject, input } from '@angular/core';
+import { essenceGlow } from '@nanommo/shared';
+import { CatalogService } from '../core/catalog.service';
+
+/**
+ * `<img [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId">`: the icon of a piece that holds an essence gets a
+ * pulsing outline and sparkles in its tier's colour. They are one more layer over the image, laid on its box; only
+ * `transform` and `opacity` move (styles.css, `.essence-glow`). Without an essence nothing is added.
+ */
+@Directive({ selector: 'img[appEssenceGlow]', standalone: true })
+export class EssenceGlowDirective implements OnDestroy {
+  readonly appEssenceGlow = input.required<unknown>();
+  readonly glowItem = input.required<string>();
+  private readonly image = inject<ElementRef<HTMLImageElement>>(ElementRef).nativeElement;
+  private readonly catalog = inject(CatalogService);
+  private layer: HTMLElement | null = null;
+  private observer: ResizeObserver | null = null;
+
+  constructor() {
+    effect(() => {
+      const tier = essenceGlow(this.catalog.item(this.glowItem()) as { tier?: number } | undefined, this.appEssenceGlow());
+      if (tier) this.show(tier, this.catalog.itemIcon(this.glowItem(), false)); else this.clear();
+    });
+  }
+  ngOnDestroy(): void { this.clear(); }
+
+  private show(tier: number, icon: string): void {
+    if (!this.layer) {
+      this.layer = document.createElement('essence-glow');
+      this.layer.setAttribute('aria-hidden', 'true');
+      this.layer.append(document.createElement('i'), document.createElement('i'));
+      this.image.after(this.layer);
+      // Also tells when an image that was hidden (a tooltip) gets its size.
+      this.observer = new ResizeObserver(() => this.place());
+      this.observer.observe(this.image);
+    }
+    this.layer.className = `essence-glow glow-${tier}`;
+    (this.layer.firstElementChild as HTMLElement).style.backgroundImage = `url("${icon}")`;
+    this.place();
+  }
+  private place(): void {
+    if (!this.layer) return;
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = this.image;
+    Object.assign(this.layer.style, { left: `${offsetLeft}px`, top: `${offsetTop}px`, width: `${offsetWidth}px`, height: `${offsetHeight}px`, transform: getComputedStyle(this.image).transform });
+  }
+  private clear(): void { this.observer?.disconnect(); this.observer = null; this.layer?.remove(); this.layer = null; }
+}

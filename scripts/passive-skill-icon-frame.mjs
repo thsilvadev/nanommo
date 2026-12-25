@@ -4,7 +4,7 @@
 //   node scripts/passive-skill-icon-frame.mjs          rewrite the passive icons (idempotent)
 //   node scripts/passive-skill-icon-frame.mjs --check  exit 1 if any passive icon still has the old frame
 //
-// Passive ids come from skill_trees.json (`trees` and `monsterSkills`, kind === 'passive').
+// Passive ids come from skill_trees.json (`trees`, `monsterSkills` and `essenceSkills`, kind === 'passive').
 // Active icons are never touched. Two frame formats exist:
 //   128 px player icons: outer rect x=3 (gold #d7c49a, 3 px), inner rect x=10, corner ticks "M17 19h18…"
 //   36 px monster icons: outer rect x=1 (coloured, 1.4 px), inner rect x=4 (fill none, faint white)
@@ -26,6 +26,7 @@ const walk = node => {
 };
 walk(catalog.trees);
 walk(catalog.monsterSkills);
+walk(catalog.essenceSkills);
 
 const OUTLINE = 'stroke="#000" stroke-width="2" vector-effect="non-scaling-stroke"';
 const INNER_FRAME = [

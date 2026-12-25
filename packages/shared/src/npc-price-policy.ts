@@ -12,6 +12,12 @@ export function craftedNpcSellPrice(inputValue: number, droppedEquivalentValue: 
   return droppedEquivalentValue === null ? margin : Math.max(0, Math.min(margin, Math.floor(droppedEquivalentValue / 4)));
 }
 
+/** Items granted by one craft of a recipe. */
+export function recipeOutputQuantity(recipe: any): number {
+  const quantity = Number(recipe?.outputQuantity ?? 1);
+  return Number.isInteger(quantity) && quantity >= 1 ? quantity : 1;
+}
+
 /** Structural catalog access keeps pricing and reservation simulation identical across services. */
 export function recipeForOutput(data: any, itemId: string): any {
   return [data.getCookingRecipes?.(), data.getAlchemyRecipes?.(), data.getBlacksmithRecipes?.()]
@@ -47,7 +53,7 @@ export function instanceNpcPayment(data: any, itemId: string, metadata: any, rat
   if (!recipe) return 0;
   const next = new Set(seen).add(itemId);
   const inputs = recipe.ingredients.reduce((sum: number, req: any) => sum + Number(req.quantity) *
-    instanceNpcPayment(data, req.itemId, recipeForOutput(data, req.itemId) ? { origin: 'crafted' } : null, rate, next), 0);
+    instanceNpcPayment(data, req.itemId, recipeForOutput(data, req.itemId) ? { origin: 'crafted' } : null, rate, next), 0) / recipeOutputQuantity(recipe);
   const current = craftedNpcSellPrice(inputs, droppedEquivalentPayment(data, itemId, rate));
   const snapshot = Number(metadata.npcSellValueAtCraft);
   return Math.max(0, Math.min(base, current, Number.isSafeInteger(snapshot) && snapshot >= 0 ? snapshot : current));
@@ -66,6 +72,6 @@ export function craftOriginFor(data: any, recipe: any, rows: any[]): any {
   }
   const npcSellValueAtCraft = data.getItemById(recipe.outputItemId)?.type === 'food'
     ? catalogNpcPayment(data, recipe.outputItemId)
-    : craftedNpcSellPrice(inputValue, droppedEquivalentPayment(data, recipe.outputItemId));
+    : craftedNpcSellPrice(inputValue / recipeOutputQuantity(recipe), droppedEquivalentPayment(data, recipe.outputItemId));
   return { origin: 'crafted', craftedRecipeId: recipe.id, npcSellValueAtCraft };
 }

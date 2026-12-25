@@ -85,7 +85,7 @@ test('art direction per town', () => {
   assert.ok(oca && oca.kind === 'building' && oca.style === 'oca' && oca.door.angleDeg === 45, 'the Pajé oca');
   assert.ok(taba.obstacles.filter(o => o.kind === 'hut').every(h => h.r < oca.r), 'the oca is the biggest');
   assert.equal(taba.npcSpots.paje_piata.interior, 'oca_paje', 'Pajé inside his oca');
-  for (const npc of ['storage', 'mailbox', 'father_marcelus', 'oracle']) assert.equal(taba.npcSpots[npc].interior, undefined, `${npc} outside`);
+  for (const npc of ['storage', 'mailbox', 'father_marcelus', 'oracle', 'dona_zefa']) assert.equal(taba.npcSpots[npc].interior, undefined, `${npc} outside`);
   assert.equal(taba.obstacles.find(o => o.kind === 'campfire').r, 4.8, 'bonfire 4x');
   const forest = new Set(taba.decor.zones.flatMap(z => z.scatter.map(s => s.kind)));
   assert.ok(forest.size >= 6, `>= 6 vegetation kinds round Taba (got ${forest.size})`);
@@ -98,6 +98,15 @@ test('art direction per town', () => {
   assert.ok(aramaia.lighting.ambientIntensity <= 0.15);
   assert.equal(aramaia.lighting.spot.color, '#ffd36a');
   assert.ok(aramaia.obstacles.some(o => o.kind === 'pyramid_wall') && aramaia.obstacles.some(o => o.kind === 'pillar'));
+});
+
+test('Dona Zefa stands in Taba only, off the fire and facing it, with room for the players round her', () => {
+  for (const def of root.towns) assert.equal(!!def.npcSpots.dona_zefa, def.mapId === 'map_kwaioua_taba', def.mapId);
+  const taba = root.towns.find(t => t.mapId === 'map_kwaioua_taba'), spot = taba.npcSpots.dona_zefa;
+  const toFire = Math.atan2(36 - spot.x, 36 - spot.z) * 180 / Math.PI;
+  assert.ok(Math.abs(spot.facing - toFire) <= 5, `faces ${spot.facing}, the fire is at ${toFire}`);
+  for (const [id, other] of Object.entries(taba.npcSpots)) if (id !== 'dona_zefa') assert.ok(Math.hypot(other.x - spot.x, other.z - spot.z) > 5, id);
+  for (const o of taba.obstacles) assert.ok(Math.hypot(o.x - spot.x, o.z - spot.z) - obstacleRadius(o) > 1.5, `${o.kind}@${o.x},${o.z}`);
 });
 
 test('William walks in every town: no npcSpot and no npc_william POI anywhere', () => {

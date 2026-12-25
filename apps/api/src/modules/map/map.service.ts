@@ -10,7 +10,9 @@ import { DataService } from '../data/data.service';
 import { BattleService } from '../battle/battle.service';
 import { MapPresenceService } from '../presence/map-presence.service';
 import { TownRosterService } from '../presence/town-roster.service';
-import { TOWN_MAP_ID, findCardinalRoute, findSavedTownWaypointIndex, isInstantTownExitEdge, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, deterministicIntInclusive, calculateGatheringDurationSeconds, gatheringLevelForXp, rollRaidMonsterId, Mulberry32 } from '@nanommo/shared';
+import { secretSeed } from '../../config/reward-draw';
+import { TOWN_MAP_ID, dismissServant, movementEquipment, findCardinalRoute, findSavedTownWaypointIndex, isInstantTownExitEdge, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, deterministicIntInclusive, calculateGatheringDurationSeconds, gatheringLevelForXp, rollRaidMonsterId, Mulberry32 } from '@nanommo/shared';
+import { essenceDefinitions } from '../equipment/worn-essences';
 import { rollPreCombatDodge } from '../battle/raid';
 import { EquipmentService } from '../equipment/equipment.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -95,6 +97,7 @@ export class MapService {
       await this.battleService.cancelPendingEncounterSearch(characterId, ctx.manager);
       character.currentMapId = map.id;
       character.status = map.type === 'town' ? 'town' : 'grinding';
+      if (map.type === 'town') dismissServant(character);
       character.travelIntent = null;
       character.pendingMapTransition = null;
       character.fleeNextAttemptAt = null;
@@ -451,6 +454,7 @@ export class MapService {
         // This special intent has exactly one waypoint. Commit the teleport atomically,
         // then replace it with a normal route from the saved Town to the original target.
         character.currentMapId = waypoint.id;
+        dismissServant(character);
         character.discoveredMapIds = Array.from(new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), waypoint.id]));
         character.pendingMapTransition = null;
         character.gatheringCycle = {
@@ -547,7 +551,7 @@ export class MapService {
             let avoid = !foes.some((foe: any) => foe?.isAggressive);
             if (!avoid) {
               const equipmentRows = await this.equipmentService.getEquipment(characterId);
-              const gear = equipmentRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+              const gear = movementEquipment(equipmentRows, essenceDefinitions(this.dataService));
               // calculateWorldMoveSpeed already includes active status penalties; do not subtract them again.
               const worldSpeed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
               const dodge = rollPreCombatDodge(foes, worldSpeed, Number(character.luk ?? 5), `${character.id}:${character.currentMapId}:${cycle.cycleIndex - 1}:pre-combat-flee`);
@@ -611,6 +615,7 @@ export class MapService {
         character.currentMapId = destination.id;
         character.discoveredMapIds = Array.from(new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), destination.id]));
         character.status = 'town'; character.travelIntent = null; character.pendingMapTransition = null;
+        dismissServant(character);
         character.encounterCycle = { ...(character.encounterCycle ?? {}), cycleIndex: Math.max(0, Number(character.encounterCycle?.cycleIndex ?? 0)) + 1, nextAt: null };
         character.gatheringCycle = { ...(character.gatheringCycle ?? {}), progress: 0, cycleIndex: Number(character.gatheringCycle?.cycleIndex ?? 0) + 1, varianceSeconds: null, lastUpdatedAt: new Date(now).toISOString() };
         character.lastSeenAt = new Date(now);
@@ -645,6 +650,7 @@ export class MapService {
 
       if (isInstantTownExitEdge(source, destination)) {
         character.currentMapId = destination.id;
+        if (destination.type === 'town') dismissServant(character);
         character.discoveredMapIds = Array.from(new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), destination.id]));
         const finished = destination.id === intent.destinationMapId;
         character.status = destination.type === 'town' && finished ? 'town' : 'grinding';
@@ -655,7 +661,7 @@ export class MapService {
         const followingNode = this.dataService.getMapById(String(routeIds[segmentIndex + 2] ?? ''));
         if (followingNode && !isInstantTownExitEdge(destination, followingNode)) {
           const equipmentRows = await this.equipmentService.getEquipment(characterId);
-          const gear = equipmentRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+          const gear = movementEquipment(equipmentRows, essenceDefinitions(this.dataService));
           const nextSpeed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
           intent.lastDurationSeconds = nextSpeed > 0
             ? calculateTravelDurationSeconds(nextSpeed, Number(destination.mapLength ?? (destination.type === 'town' ? 0 : 25))) : null;
@@ -671,7 +677,7 @@ export class MapService {
       }
 
       const equipmentRows = await this.equipmentService.getEquipment(characterId);
-      const gear = equipmentRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+      const gear = movementEquipment(equipmentRows, essenceDefinitions(this.dataService));
       const speed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
       const durationSeconds = calculateTravelDurationSeconds(speed, Number(source.mapLength ?? (source.type === 'town' ? 0 : 25)));
       const lastAtRaw = Date.parse(String(intent.lastAccruedAt ?? now));
@@ -684,6 +690,8 @@ export class MapService {
       intent.routeMapIds = routeIds; intent.segmentIndex = segmentIndex; intent.nextMapId = nextMapId;
       if (accrual.completed) {
         character.currentMapId = destination.id;
+        // Passing through is arriving too.
+        if (destination.type === 'town') dismissServant(character);
         character.discoveredMapIds = Array.from(new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), destination.id]));
         intent.segmentIndex = segmentIndex + 1; intent.nextMapId = routeIds[segmentIndex + 2] ?? null;
         intent.segmentProgress = 0;
@@ -692,7 +700,7 @@ export class MapService {
         const followingNode = this.dataService.getMapById(String(routeIds[segmentIndex + 2] ?? ''));
         if (followingNode && !isInstantTownExitEdge(destination, followingNode)) {
           const followingEquipment = await this.equipmentService.getEquipment(characterId);
-          const followingGear = followingEquipment.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+          const followingGear = movementEquipment(followingEquipment, essenceDefinitions(this.dataService));
           const followingSpeed = calculateWorldMoveSpeed(character, followingGear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
           intent.lastDurationSeconds = followingSpeed > 0
             ? calculateTravelDurationSeconds(followingSpeed, Number(destination.mapLength ?? (destination.type === 'town' ? 0 : 25))) : null;
@@ -973,7 +981,7 @@ export class MapService {
         // the same transaction without changing the ordinary Gathering selection/output.
         await this.questService.applyGatheringBonuses(manager, character, String(character.currentMapId), cycleIndex);
         if (Array.isArray(map.gatheringPool) && map.gatheringPool.length) {
-          const roll = deterministicIntInclusive(`${character.id}:${character.currentMapId}:${cycleIndex}:material`, 1, 100);
+          const roll = deterministicIntInclusive(secretSeed('gathering', `${character.id}:${character.currentMapId}:${cycleIndex}:material`), 1, 100);
           let total = 0; let selected: any = null;
           for (const entry of map.gatheringPool) { total += Number(entry.weight); if (roll <= total) { selected = entry; break; } }
           if (selected && await this.inventoryService.canFitInventoryDrop(characterId, String(selected.itemId), 1, manager)) {

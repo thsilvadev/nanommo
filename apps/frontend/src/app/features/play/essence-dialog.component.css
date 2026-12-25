@@ -1,0 +1,26 @@
+.backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 12px; background: #000b; }
+.use { box-sizing: border-box; width: min(460px, 100%); max-height: 92dvh; overflow: hidden auto; padding: 16px; color: #d8c4a1; background: radial-gradient(ellipse at top, #292016 0, #17100b 52%, #100b08 100%); border: 1px solid #a47a3d; box-shadow: 0 12px 60px #000; font: 14px/1.45 Arial, sans-serif; overflow-wrap: anywhere; }
+header { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+h2 { margin: 0; color: #e4c37c; font: 22px/1.2 Georgia, serif; }
+h3 { margin: 14px 0 8px; color: #e1c58e; font: 16px Georgia, serif; }
+p { margin: 4px 0 0; }
+img { width: 40px; height: 40px; object-fit: contain; }
+header img { width: 52px; height: 52px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+.close { width: 40px; height: 40px; margin: -8px -8px 0 0; border: 0; background: transparent; color: #cdb88f; font: 28px Arial, sans-serif; }
+.pieces { display: grid; gap: 6px; }
+.piece { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 52px; padding: 5px 8px; border: 1px solid #473522; border-radius: 3px; background: linear-gradient(145deg, #241a11, #100c08); text-align: left; }
+.piece:hover:not(:disabled) { border-color: #c49a50; }
+.piece:disabled img, .piece:disabled .equipment-title { opacity: .45; }
+.piece small { display: block; color: #b9a17e; font-size: 13px; }
+.held { display: flex; gap: 2px; }
+.held img { width: 22px; height: 22px; }
+.none { margin: 14px 0; }
+.chosen { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px; border: 1px solid #4c3824; background: #0e0b08; font-size: 16px; }
+.warning { margin: 12px 0; color: #ffb38f; font-weight: 700; }
+.refusal { margin: 12px 0; color: #ff9d83; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button { flex: 1 1 150px; min-height: 46px; padding: 8px 12px; border: 1px solid #473522; border-radius: 3px; background: #1b130c; }
+.actions .final { border-color: #c49a50; background: #4a3216; color: #ffe6b4; font-weight: 700; }
+.actions button:hover:not(:disabled) { filter: brightness(1.2); }

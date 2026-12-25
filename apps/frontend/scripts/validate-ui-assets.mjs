@@ -14,19 +14,22 @@ const missing = [];
 const builtMissing = [];
 const builtAssets = path.join(root, 'apps/frontend/dist/frontend/browser/assets/ui');
 const checkBuilt = (relative, label) => { if (fs.existsSync(builtAssets) && !fs.existsSync(path.join(builtAssets, relative))) builtMissing.push(`${label}: /assets/ui/${relative.replaceAll(path.sep, '/')}`); };
-const itemRows = [...(itemCatalog.equipment ?? []), ...(itemCatalog.consumables ?? []), ...(itemCatalog.monsterParts ?? []), ...(itemCatalog.materials ?? [])];
+const itemRows = [...(itemCatalog.equipment ?? []), ...(itemCatalog.consumables ?? []), ...(itemCatalog.monsterParts ?? []), ...(itemCatalog.materials ?? []), ...(itemCatalog.essences ?? [])];
 for (const item of itemRows) {
-  const folder = item.type === 'equipment' ? 'equipment' : item.type === 'monster_part' ? 'monster_parts' : item.type === 'material' ? 'materials' : 'consumables';
+  const folder = item.type === 'equipment' ? 'equipment' : item.type === 'monster_part' ? 'monster_parts' : item.type === 'material' ? 'materials' : item.type === 'essence' ? 'essences' : 'consumables';
   for (const variant of ['svg', 'svg-noframe']) {
-    const animatedMaterial = variant === 'svg-noframe' && (item.id === 'mat_bliss_stone' || item.id === 'mat_divine_shard');
-    const filename = animatedMaterial ? `${item.id}_alpha.png` : `${item.id}.svg`;
+    // Same rule as CatalogService.itemIcon().
+    const animated = variant === 'svg-noframe' && (item.type === 'essence' || (item.usableFor ?? []).includes('equipment_refinement'));
+    const filename = animated ? `${item.id}_alpha.png` : `${item.id}.svg`;
+    // The still picture of an essence, shown until its loop has downloaded.
+    if (animated && item.type === 'essence' && !fs.existsSync(path.join(assets, 'items', variant, folder, `${item.id}.svg`))) missing.push(`${item.id}: /assets/ui/items/${variant}/${folder}/${item.id}.svg`);
     const file = path.join(assets, 'items', variant, folder, filename);
     const relative = path.join('items', variant, folder, filename);
     if (!fs.existsSync(file)) missing.push(`${item.id}: /assets/ui/${relative.replaceAll(path.sep, '/')}`);
     checkBuilt(relative, item.id);
   }
 }
-const skills = [...Object.values(skillCatalog.trees ?? {}).flat(), ...(skillCatalog.monsterSkills ?? [])];
+const skills = [...Object.values(skillCatalog.trees ?? {}).flat(), ...(skillCatalog.monsterSkills ?? []), ...(skillCatalog.essenceSkills ?? [])];
 for (const skill of skills) {
   const file = path.join(assets, 'skill-icons', `${skill.id}.svg`);
   if (!fs.existsSync(file)) missing.push(`${skill.id}: /assets/ui/skill-icons/${skill.id}.svg`);

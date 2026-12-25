@@ -1,6 +1,8 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { REDIS_CLIENT } from '../../config/redis.provider';
 import { Redis } from 'ioredis';
+import type { BattleQueueEntry } from '../../database/entities';
+import { publicQueueEntry, type PublicQueueEntry } from '../battle/queue-entry-privacy';
 
 export interface BattleResolvedPayload {
   entryId: string;
@@ -29,7 +31,7 @@ export interface CharacterDiedPayload {
 }
 
 export interface BattleQueueUpdatedPayload {
-  entries: any[];
+  entries: PublicQueueEntry[];
   stateRevision?: number;
   characterAfter?: any;
   inventoryAfter?: any[];
@@ -110,15 +112,15 @@ export class GatewayService {
   }
 
   /**
-   * Emit battle:queueUpdated event
+   * Emit battle:queueUpdated event. The rows are cut here, so no caller can send what a fight to come will pay.
    */
   async publishBattleQueueUpdated(
     characterId: string,
-    entries: any[],
+    entries: BattleQueueEntry[],
     state?: Pick<BattleQueueUpdatedPayload, 'stateRevision' | 'characterAfter' | 'inventoryAfter' | 'audioCue'>,
   ): Promise<void> {
     const channel = `gateway:battle:queueUpdated:${characterId}`;
-    const payload: BattleQueueUpdatedPayload = { entries, ...state };
+    const payload: BattleQueueUpdatedPayload = { entries: entries.map(publicQueueEntry), ...state };
     await this.redis.publish(channel, JSON.stringify(payload));
     this.logger.debug(
       `Published battle:queueUpdated for ${characterId}: ${entries.length} entries`,

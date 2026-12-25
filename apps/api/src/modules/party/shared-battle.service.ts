@@ -2,19 +2,21 @@ import { getAccountCapacities } from '../character/account-capacity';
 import { stripGambitLineIds } from '../battle/gambit-line-privacy';
 import legacyRewards from './legacy-rewards.json';
 import { guardEncounterDeadline } from './party-deadline';
-import { Inject, forwardRef, BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Inject, forwardRef, BadRequestException, HttpException, Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
-import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, calculateMasteryXpAwards, calculateFleeChancePercent, TOWN_MAP_ID } from '@nanommo/shared';
+import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, fleeChance, isRooted, isUntargetable, statusMovePenalty, slowedMoveSpeed, gridDistance, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
 import { GambitService } from '../gambit/gambit.service';
 import * as Shared from '@nanommo/shared';
 import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency, EquippedItem } from '../../database/entities';
 import { BattleService, applyLevelXpResolution } from '../battle/battle.service';
 import { DataService } from '../data/data.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { applyQueuedEssenceSocket, validateQueuedEssenceSocket } from '../equipment/essence-socket';
 import { QuestService } from '../quests/quest.service';
 import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
+import { secretSeed } from '../../config/reward-draw';
 import type { PartyContext } from './party.service';
 import { loadArenaLooks } from './party-arena';
 import { dietAfterSharedBattle } from './party-diet';
@@ -32,22 +34,23 @@ export class SharedBattleService {
     const roster:any[]=[];
     const raids:Array<{monsterId:string;raidMonsterId:string}>=[];
     const startAt=new Date(clock.dueAt).getTime();
+    const definitions={items:Object.fromEntries(Object.values(this.data.getItems()??{}).flat().filter((x:any)=>x&&typeof x==='object'&&x.id).map((x:any)=>[x.id,x])),skills:Object.fromEntries(this.data.getMonsterSkills().map((x:any)=>[x.id,x])),statuses:Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]))};
     for(const member of ctx.members){
       const c=ctx.characters.find(c=>c.id===member.characterId)!;
       if(c.hpCurrent<=0)throw new BadRequestException('KO member cannot start encounter');
       const snapshot=await this.battle.buildCharacterSnapshot(c,c.hpCurrent,c.spCurrent,startAt);
       snapshot.partyLeaderId=p.leaderCharacterId;
       const weapons=snapshot.equippedWeaponTypes??[];
-      snapshot.basicAttackDamageType=weapons.includes('bow')?'ranged':weapons.some(w=>['staff','rod'].includes(w))?'magic':'melee';
-      snapshot.basicAttackRange=weapons.includes('bow')?8:0;
+      Object.assign(snapshot,basicAttackForWeapons(weapons));
       const gambits=c.activeGambitPageId?await ctx.manager.getRepository(GambitPage).findOneBy({id:c.activeGambitPageId,characterId:c.id}):null;
-      actors.push({id:c.id,name:c.name,orderIndex:member.orderIndex,kind:'character',team:'a',position:{row:0,column:0},snapshot,gambits,inventory:await this.inventoryMap(ctx.manager,c.id)});
+      if(gambits)gambits.lines=normalizeLegacyGambitLines(gambits.lines);
+      actors.push({id:c.id,name:c.name,orderIndex:member.orderIndex,kind:'character',team:'a',position:{row:0,column:0},snapshot,gambits,inventory:Shared.usableInventory(await this.inventoryMap(ctx.manager,c.id),definitions.items,snapshot.level)});
       let counter=await ctx.manager.getRepository(MapKillCounter).findOneBy({characterId:c.id,mapId:p.mapId});
       if(!counter)counter=await ctx.manager.getRepository(MapKillCounter).save(ctx.manager.getRepository(MapKillCounter).create({characterId:c.id,mapId:p.mapId,epoch:0,mapKillCount:0,perMonsterKillCount:{}}));
       const pool=this.data.getMonstersInMap(p.mapId);if(!pool.length)throw new BadRequestException('Empty encounter roster');
       const mon=rngForIndex(mulberry32Seed(`${c.id}:${p.mapId}:${counter.epoch}`),Number(counter.mapKillCount)).weightedPick(pool);
       roster.push({characterId:c.id,monsterId:mon.id,epoch:counter.epoch,killIndex:counter.mapKillCount});
-      const add=(def:any,index:number)=>actors.push({id:`monster:${c.id}:${index}`,name:def.name,definitionId:def.id,orderIndex:member.orderIndex+(index?10:0),principalActorId:c.id,encounterRole:index?'raid':'principal',kind:'monster',team:'b',position:{row:0,column:9},snapshot:BattleEngine.buildMonsterSnapshot(def),gambits:def.gambit??def.gambits??[],inventory:{},attackIntervalTicks:Number(def.atkSpeedTicks??6),damageTakenMultiplier:def.damageTakenMultiplier,weaponCategoryDamageTakenMultiplier:def.weaponCategoryDamageTakenMultiplier});
+      const add=(def:any,index:number)=>actors.push({id:`monster:${c.id}:${index}`,stealTable:Shared.buildStealTable(def,definitions.items),name:def.name,definitionId:def.id,...(def.rank?{rank:def.rank}:{}),orderIndex:member.orderIndex+(index?10:0),principalActorId:c.id,encounterRole:index?'raid':'principal',kind:'monster',team:'b',position:{row:0,column:9},snapshot:BattleEngine.buildMonsterSnapshot(def),gambits:def.gambit??def.gambits??[],inventory:{},attackIntervalTicks:Number(def.atkSpeedTicks??6),damageTakenMultiplier:def.damageTakenMultiplier,weaponCategoryDamageTakenMultiplier:def.weaponCategoryDamageTakenMultiplier});
       add(mon,0);
       const candidates=this.data.getMapById(p.mapId)?.monsters.find((m:any)=>m.monsterId===mon.id)?.raid?.candidates??[];
       const raidMonsterId=Shared.rollRaidMonsterId(candidates,`${clock.seed}:${c.id}:raid`);
@@ -59,13 +62,14 @@ export class SharedBattleService {
       let fight=false;
       for(const actor of actors.filter(a=>a.team==='a'))for(const enemy of actors.filter(a=>a.team==='b')){
         const def=this.data.getMonsterById(enemy.definitionId);if(!def?.isAggressive)continue;
-        const chance=calculateFleeChancePercent(Number(actor.snapshot.moveSpeed??0),Number(def.moveSpd??0),Number(actor.snapshot.luk??5));
+        // The snapshot's speed carries no statuses: a slow still running from the last fight counts here.
+        const chance=calculateFleeChancePercent(Number(actor.snapshot.moveSpeed??0)-statusMovePenalty(actor.snapshot.statusEffects,definitions.statuses,Shared.slowShare(actor.snapshot.essence)),Number(def.moveSpd??0),Number(actor.snapshot.luk??5));
         if(new Mulberry32(`${clock.seed}:${actor.id}:${enemy.id}:avoid`).nextPercent()>=chance)fight=true;
       }
       if(!fight){await this.advanceCounters(ctx,roster);await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);return false;}
     }
-    const definitions={items:Object.fromEntries(Object.values(this.data.getItems()??{}).flat().filter((x:any)=>x&&typeof x==='object'&&x.id).map((x:any)=>[x.id,x])),skills:Object.fromEntries(this.data.getMonsterSkills().map((x:any)=>[x.id,x])),statuses:Object.fromEntries(this.data.getStatusEffects().map((x:any)=>[x.id,x]))};
-    const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,seed:clock.seed,tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions};
+    const servants=Shared.servantTemplates(actors,id=>this.data.getMonsterById(id));
+    const input:any={version:2,balanceRulesVersion:1,rewardSnapshot:{items:this.data.getItems(),globalItemDrops:this.data.getGlobalItemDrops()?.drops??[],monsters:Object.fromEntries(actors.filter(a=>a.kind==='monster').map(a=>[a.definitionId,this.data.getMonsterById(a.definitionId)]))},elementalRulesVersion:1,movementRulesVersion:1,itemRulesVersion:1,skillRulesVersion:1,foesFleeAtTick:Shared.ENDLESS_FIGHT_TICKS,seed:secretSeed('fight',clock.seed),rewardSeed:secretSeed('reward',clock.seed),tickDurationMs:500,actors:Shared.placeBattleActors(actors),definitions:servants?{...definitions,servants}:definitions};
     // Formation is resolved by the pure engine, not by database order.
     const result=Shared.simulateBattleV2(input);
     if(!result.ended)throw new Error('Battle simulation exceeded execution limit; refusing terminal result');
@@ -88,8 +92,8 @@ export class SharedBattleService {
     await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);
     return true;
   }
-  private async advanceCounters(ctx:PartyContext,roster:any[],mapId:string=ctx.party!.mapId){
-    for(const entry of roster){const repo=ctx.manager.getRepository(MapKillCounter);const counter=await repo.findOneBy({characterId:entry.characterId,mapId});if(!counter)continue;counter.mapKillCount=Number(counter.mapKillCount)+1;counter.perMonsterKillCount={...(counter.perMonsterKillCount??{}),[entry.monsterId]:Number(counter.perMonsterKillCount?.[entry.monsterId]??0)+1};if(counter.mapKillCount>=10000){counter.mapKillCount=0;counter.epoch++;}await repo.save(counter);}
+  private async advanceCounters(ctx:PartyContext,roster:any[],mapId:string=ctx.party!.mapId,escaped=new Set<string>()){
+    for(const entry of roster){const repo=ctx.manager.getRepository(MapKillCounter);const counter=await repo.findOneBy({characterId:entry.characterId,mapId});if(!counter)continue;counter.mapKillCount=Number(counter.mapKillCount)+1;if(!escaped.has(`monster:${entry.characterId}:0`))counter.perMonsterKillCount={...(counter.perMonsterKillCount??{}),[entry.monsterId]:Number(counter.perMonsterKillCount?.[entry.monsterId]??0)+1};if(counter.mapKillCount>=10000){counter.mapKillCount=0;counter.epoch++;}await repo.save(counter);}
   }
   async resolve(ctx:PartyContext,row:any,remove:(id:string,reason:string)=>Promise<void>,fled=false,checkpoint?:any){
     // Caller already locked every participant before claiming this shared result.
@@ -100,24 +104,34 @@ export class SharedBattleService {
     if(participants.some(a=>!ctx.characters.some(c=>c.id===a.id)))throw new Error('Incomplete participant lock set');
     const alive:string[]=participants.filter(a=>Number(result.actorsAfter[a.id]?.hp)>0).map(a=>a.id).sort();
     const win=!fled&&result.outcome==='win'&&alive.length>0;
+    // Monsters that got away pay nothing to anyone and count as no kill.
+    const escaped=new Set<string>(result.escapedActorIds??[]);
+    const killed=input.actors.filter((a:any)=>a.kind==='monster'&&!escaped.has(a.id));
+    // A raider with the name of the monster it joined is announced by its number.
+    const gotAway=input.actors.filter((a:any)=>escaped.has(a.id)).map((a:any)=>{
+      const main=a.encounterRole==='raid'?input.actors.find((m:any)=>m.kind==='monster'&&m.encounterRole!=='raid'&&m.principalActorId===a.principalActorId):null;
+      return main&&main.name===a.name?{name:Shared.raiderName(a.name,main.name)}:a.definitionId;
+    });
+    // Battles stored before the secret pay from the seed they were given.
+    const rewardSeed:string=input.rewardSeed??locked.seed;
     const awards:Record<string,{xp:number;drops:any[]}> = Object.fromEntries(participants.map(a=>[a.id,{xp:0,drops:[]}]));
     if(win){
       let totalXp=0;
-      for(const monster of input.actors.filter((a:any)=>a.kind==='monster')){
+      for(const monster of killed){
         const frozen=input.rewardSnapshot ?? (!input.balanceRulesVersion ? legacyRewards : null);
         const definition=frozen?.monsters?.[monster.definitionId] ?? this.data.getMonsterById(monster.definitionId);totalXp+=Number(definition.xpReward??0);
-        const rewardInput={monster:definition,mapId:locked.mapId,outcome:'win' as const,items:frozen?.items??this.data.getItems(),killIndex:Number(locked.result?.roster?.find(r=>monster.id.includes(r.characterId))?.killIndex??0),seed:`${locked.seed}:${monster.id}:drops`,characterLevel:Math.max(...participants.map(a=>a.snapshot.level)),globalItemDrops:frozen?.globalItemDrops??this.data.getGlobalItemDrops()?.drops??[]};
-        const rewards=resolveRewards(rewardInput);
+        const rewardInput={monster:definition,mapId:locked.mapId,outcome:'win' as const,items:frozen?.items??this.data.getItems(),killIndex:Number(locked.result?.roster?.find(r=>monster.id.includes(r.characterId))?.killIndex??0),seed:`${rewardSeed}:${monster.id}:drops`,characterLevel:Math.max(...participants.map(a=>a.snapshot.level)),globalItemDrops:frozen?.globalItemDrops??this.data.getGlobalItemDrops()?.drops??[]};
+        const rewards=resolveRewards(rewardInput),essences=Shared.essenceItemIds(rewardInput.items);
         let dropIndex=0;for(const drop of rewards.drops??[])for(let unit=0;unit<drop.quantity;unit++){
-          const extra = ['mat_leather','mat_wood','mat_silkthread','mat_glue'].includes(drop.itemId) || (drop.itemId==='mat_meat' && ['mon_mudflatcrocodile','mon_unicorn'].includes(definition.id));
-          const domain=extra?`${locked.seed}:${monster.id}:balance-loot:${drop.itemId}:${unit}`:`${locked.seed}:${monster.id}:loot:${dropIndex++}`;
+          const extra = ['mat_leather','mat_wood','mat_silkthread','mat_glue'].includes(drop.itemId) || (drop.itemId==='mat_meat' && ['mon_mudflatcrocodile','mon_unicorn'].includes(definition.id)) || essences.has(drop.itemId);
+          const domain=extra?`${rewardSeed}:${monster.id}:balance-loot:${drop.itemId}:${unit}`:`${rewardSeed}:${monster.id}:loot:${dropIndex++}`;
           const recipient=new Mulberry32(domain).pick(alive);awards[recipient].drops.push({...drop,quantity:1});}
         // The bonus belongs to its wearer, not to the group: what only the bonus dropped is raffled among everyone
         // as usual and lands only when a wearer wins it. A wearer gets twice their own share; nobody gets less.
         const best=Math.max(1,...alive.map(id=>Number(input.dropMultipliers?.[id]??1)));
         if(best>1)resolveRewards({...rewardInput,dropWindow:{from:1,to:best}}).drops.forEach((drop,index)=>{
           for(let unit=0;unit<drop.quantity;unit++){
-            const recipient=new Mulberry32(`${locked.seed}:${monster.id}:bonus-loot:${drop.itemId}:${index}:${unit}`).pick(alive);
+            const recipient=new Mulberry32(`${rewardSeed}:${monster.id}:bonus-loot:${drop.itemId}:${index}:${unit}`).pick(alive);
             if(Number(input.dropMultipliers?.[recipient]??1)>=best)awards[recipient].drops.push({...drop,quantity:1});
           }
         });
@@ -139,10 +153,12 @@ export class SharedBattleService {
       if(awards[c.id].xp){const xp=applyLevelXpResolution(Number(c.xp),c.level,awards[c.id].xp,level=>this.data.getXpToNextLevel(level));c.xp=xp.xp;c.level=xp.level;c.unspentAttributePoints+=xp.levelsGained*5;c.hpCurrent=Math.min(actor.snapshot.maxHp+xp.levelsGained*5,c.hpCurrent+xp.levelsGained*5);c.spCurrent=Math.min(actor.snapshot.maxSp+xp.levelsGained*2,c.spCurrent+xp.levelsGained*2);}
       if(!fled){
         const mastery=Shared.calculateGroupMasteryXpAwards(input,result,getMasteryXpPolicy())[c.id]??{};
-        for(const [category,xp]of Object.entries(mastery)){const repo=ctx.manager.getRepository(WeaponProficiency);let prof=await repo.findOneBy({characterId:c.id,weaponType:category});if(!prof)prof=repo.create({characterId:c.id,weaponType:category,xp:0,level:0,spentSkillPoints:0,skillRanks:{}});prof.xp=Number(prof.xp)+xp;prof.level=masteryLevelForXp(prof.xp);await repo.save(prof);}
+        for(const [category,xp]of Object.entries(mastery)){const repo=ctx.manager.getRepository(WeaponProficiency);let prof=await repo.findOneBy({characterId:c.id,weaponType:category});if(!prof)prof=repo.create({characterId:c.id,weaponType:category,xp:0,level:0,spentSkillPoints:0,skillRanks:{}});prof.xp=addMasteryXp(prof.xp,xp);prof.level=masteryLevelForXp(prof.xp);await repo.save(prof);}
       }
+      // A stolen item is the thief's alone, and follows the same capacity rule as any drop.
+      const stolen=Shared.stolenDrops(after);
       const grantedDrops:any[]=[];
-      for(const drop of awards[c.id].drops){
+      for(const drop of [...awards[c.id].drops,...stolen]){
         if(await this.inventory.canFitInventoryDrop(c.id,drop.itemId,1,ctx.manager)){
           await this.inventory.addItem(c.id,drop.itemId,1,'inventory',drop.instanceData,ctx.manager);
           c.knownItemIds=[...new Set([...(c.knownItemIds??[]),drop.itemId])];
@@ -151,8 +167,11 @@ export class SharedBattleService {
       }
       // Results and outbox reflect grants, not rolls discarded for capacity.
       awards[c.id].drops=grantedDrops;
+      // Said by the outbox worker, once this settlement has committed.
+      const kept=grantedDrops.filter((d:any)=>d.stolen).map((d:any)=>d.itemId);
+      const essences=grantedDrops.map((d:any)=>d.itemId).filter((id:string)=>this.data.getItemById?.(id)?.type==='essence');
       if(grantedDrops.length)await this.event(ctx.manager,c.id,'inventory:obtained',{items:grantedDrops.map((d:any)=>({itemId:d.itemId,quantity:Number(d.quantity??1)})),source:'party_battle'});
-      if(win&&alive.includes(c.id))for(const monster of input.actors.filter(a=>a.kind==='monster'))await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1));
+      if(win&&alive.includes(c.id))for(const monster of killed)await this.quests.recordBattleVictory(ctx.manager,c,{id:`${locked.id}:${monster.id}`,monsterId:monster.definitionId,mapId:locked.mapId,endAt:new Date(at)},true,Number(input.dropMultipliers?.[c.id]??1),input.rewardSeed?`${input.rewardSeed}:${monster.id}`:undefined);
       if (c.hpCurrent <= 0) {
         const xpLoss = Shared.deathXpLoss(this.data.getXpToNextLevel(c.level), Number(c.xp));
         const respawnTownId = c.savedTownMapId ?? TOWN_MAP_ID;
@@ -169,11 +188,11 @@ export class SharedBattleService {
       }
       await ctx.manager.getRepository(Character).save(c);
       await ctx.manager.query('UPDATE shared_battle_participants SET result=$3 WHERE "battleId"=$1 AND "characterId"=$2',[locked.id,c.id,JSON.stringify({...awards[c.id],hp:c.hpCurrent,sp:c.spCurrent})]);
-      await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved'});
+      await this.event(ctx.manager,c.id,'battle:sharedUpdated',{refresh:true,battleId:locked.id,revision:Number(locked.revision)+1,state:fled?'fled':'resolved',...(gotAway.length?{gotAway}:{}),...(kept.length?{stolen:kept}:{}),...(essences.length?{essences:{name:c.name,itemIds:essences}}:{})});
       await this.event(ctx.manager,c.id,'party:updated',{refresh:true});
       await this.event(ctx.manager,c.id,'battle:resolved',{hydrate:true,entryId:locked.id,startAt:locked.startAt,endAt:fled?new Date(ctx.now):locked.endAt,tickDurationMs:500,outcome:win?'win':'loss',xpGain:awards[c.id].xp,goldGain:0,drops:awards[c.id].drops,cancelled:fled,cancellationReason:fled?'flee':undefined});
     }
-    await this.advanceCounters(ctx,locked.result?.roster??[],locked.mapId);
+    await this.advanceCounters(ctx,locked.result?.roster??[],locked.mapId,escaped);
     await ctx.manager.query('DELETE FROM active_battle_participants WHERE "battleId"=$1',[locked.id]);
     await ctx.manager.query('UPDATE shared_battles SET state=$2,revision=revision+1,result=$3 WHERE id=$1',[locked.id,fled?'fled':'resolved',JSON.stringify({awards,checkpoint:fled?checkpoint:null,fledAt:fled?new Date(ctx.now).toISOString():null,roster:locked.result?.roster??[]})]);
     const at = fled ? ctx.now : new Date(locked.endAt).getTime();
@@ -199,19 +218,24 @@ export class SharedBattleService {
         snapshot:{hp:actor.snapshot.hp,sp:actor.snapshot.sp,maxHp:actor.snapshot.maxHp,maxSp:actor.snapshot.maxSp,
           atk:actor.snapshot.atk,matk:actor.snapshot.matk,def:actor.snapshot.def,mdefPercent:actor.snapshot.mdefPercent,
           accuracy:actor.snapshot.accuracy,evasion:actor.snapshot.evasion,critChance:actor.snapshot.critChance,
+          moveSpeed:actor.snapshot.moveSpeed,...(Shared.slowShare(actor.snapshot.essence)<1?{slowShare:Shared.slowShare(actor.snapshot.essence)}:{}),
           statusEffects:actor.snapshot.statusEffects,cooldowns,
           cooldownDurations:Object.fromEntries(Object.entries(durations).filter(([key])=>key in cooldowns))},
       };
     });
     // Battle arena: how each character looks (live gear: it only changes between battles).
-    const looks = await loadArenaLooks((sql, params) => this.db.query(sql, params), actors.filter((actor: any) => actor.kind === 'character').map((actor: any) => actor.id));
+    const looks = await loadArenaLooks((sql, params) => this.db.query(sql, params), actors.filter((actor: any) => actor.kind === 'character').map((actor: any) => actor.id), (id) => this.data?.getItemById?.(id));
     for (const actor of actors) if (actor.kind === 'character') actor.look = looks.get(actor.id) ?? null;
     // Older immutable logs predate action timer metadata. Derive it from that
     // encounter's effective definitions, never from today's rank-one catalogue.
     const events = stripGambitLineIds(row.log.events, characterId).map((event: any) => {
-      if (!['use_skill', 'use_item'].includes(event.action) || event.payload?.cooldown) return event;
+      if (!['use_skill', 'use_item', 'status_apply', 'move'].includes(event.action) || event.payload?.cooldown) return event;
       const actor = row.snapshot.actors.find((value: any) => value.id === event.actorId);
       if (!actor) return event;
+      if (event.action === 'status_apply' || event.action === 'move') {
+        const cooldown = Shared.essenceCooldown(actor.snapshot, event);
+        return cooldown ? {...event, payload:{...event.payload, cooldown}} : event;
+      }
       const payload = event.payload ?? {};
       const key = event.action === 'use_skill' ? `skill:${payload.skillId}`
         : Shared.consumableCooldownKey(row.snapshot.definitions?.items?.[payload.itemId], payload.itemId);
@@ -251,24 +275,36 @@ export class SharedBattleService {
     const tick=Math.max(0,Math.min(row.log.durationTicks,Math.floor((ctx.now-new Date(row.startAt).getTime())/500)));
     return Shared.replayBattleV2(row.snapshot,tick);
   }
-  /** Every living member rolls against every living enemy targeting it: one lost roll and nobody gets away. */
+  /**
+   * Every living enemy contests one member, which rolls against it: one lost roll and nobody gets away.
+   * A member held by roots cannot leave, so nobody does.
+   * It is the member the enemy targets; with no living target, the nearest of those hidden from it (ties: the first of the party).
+   */
   private async attemptFlee(ctx:PartyContext,row:any,state:any,c:Character,remove:(id:string,reason:string)=>Promise<void>):Promise<boolean>{
     c.fleeNextAttemptAt=new Date(ctx.now+10000);
-    const attempt=c.fleeAttemptIndex++;let success=true;
-    for(const a of row.snapshot.actors.filter((a:any)=>a.team==='a')){
-      const current=state.actorsAfter[a.id];if(current.hp<=0)continue;
-      for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&state.actorsAfter[e.id].hp>0&&state.actorsAfter[e.id].targetId===a.id)){
-        const chance=calculateFleeChancePercent(Number(a.snapshot.moveSpeed??0),Number(enemy.snapshot.moveSpeed??0),Number(a.snapshot.luk??5));
-        if(new Mulberry32(`${row.seed}:flee:${attempt}:${a.id}:${enemy.id}`).nextPercent()>=chance)success=false;
-      }
+    const attempt=c.fleeAttemptIndex++;
+    const after=state.actorsAfter,definitions=row.snapshot.definitions??{};
+    const members=row.snapshot.actors.filter((a:any)=>a.team==='a'&&after[a.id].hp>0);
+    const rooted=(actor:any)=>isRooted(after[actor.id].statusEffects,definitions.statuses);
+    // Its own roots first: that is the line the leader reads.
+    const held=[...members.filter((a:any)=>a.id===c.id),...members].find(rooted);let success=!held;
+    // After a servant, a foe is up against its owner.
+    const contested=(foe:any)=>after[foe.targetId]?.hp>0?members.find((a:any)=>a.id===(after[foe.targetId].servantOf??foe.targetId))
+      :members.filter((a:any)=>isUntargetable(after[a.id],definitions)).reduce((near:any,a:any)=>near&&gridDistance(after[near.id].position,foe.position)<=gridDistance(after[a.id].position,foe.position)?near:a,undefined);
+    for(const enemy of row.snapshot.actors.filter((e:any)=>e.team==='b'&&after[e.id].hp>0&&!after[e.id].escaped)){
+      const a=contested(after[enemy.id]);if(!a)continue;
+      // As solo: the slows each side carries at this moment of the fight count against its speed.
+      const speed=(actor:any)=>slowedMoveSpeed(Number(actor.snapshot.moveSpeed??0),after[actor.id].statusEffects,definitions.statuses,Shared.slowShare(actor.snapshot.essence));
+      const chance=fleeChance({moveSpeed:speed(a),luk:Number(a.snapshot.luk??5),rooted:rooted(a)},speed(enemy));
+      if(new Mulberry32(`${row.seed}:flee:${attempt}:${a.id}:${enemy.id}`).nextPercent()>=chance)success=false;
     }
     await ctx.manager.getRepository(Character).save(c);
     if(success)await this.resolve(ctx,row,remove,true,state);
-    else await this.event(ctx.manager,c.id,'party:actionUpdated',{status:'failed',message:'Flee failed'});
+    else await this.event(ctx.manager,c.id,'party:actionUpdated',{status:'failed',message:'Flee failed',...(held?{rootedFlee:{holding:held.id===c.id?null:String(held.name??''),key:`battle-rooted:${row.id}:${attempt}`}}:{})});
     return success;
   }
   async enqueue(ctx:PartyContext,id:string,requestId:string,kind:string,payload:any){
-    if(!['equip','unequip','use_item','split_stack','discard_stack','gambit_update','gambit_activate','attributes'].includes(kind))throw new BadRequestException('Unsupported action');
+    if(!['equip','unequip','use_item','split_stack','discard_stack','essence_socket','gambit_update','gambit_activate','attributes'].includes(kind))throw new BadRequestException('Unsupported action');
     if(!requestId||requestId.length>100||!payload||typeof payload!=='object'||Array.isArray(payload))throw new BadRequestException('Invalid action');
     const exists=await ctx.manager.query('SELECT id FROM character_action_intents WHERE "characterId"=$1 AND "clientRequestId"=$2',[id,requestId]);if(exists.length)return;
     if(kind==='use_item'){
@@ -277,8 +313,9 @@ export class SharedBattleService {
       }
       await this.inventory.validateQueuedConsumable(id,String(payload.itemId??''),ctx.manager,ctx.now,payload.inventoryItemId);
     }
-    if(kind==='gambit_update' && payload.lines!==undefined)await this.gambits.assertValidGambitPage(payload.lines,id,ctx.manager);
+    if(kind==='gambit_update' && payload.lines!==undefined){const page=await ctx.manager.getRepository(GambitPage).findOneBy({id:String(payload.pageId??''),characterId:id});await this.gambits.assertValidGambitPage(payload.lines,id,ctx.manager,'character',page?.lines);}
     if(kind==='discard_stack')payload=await this.inventory.validateQueuedDiscard(id,String(payload.inventoryItemId??''),ctx.manager);
+    if(kind==='essence_socket')payload=await validateQueuedEssenceSocket(ctx.manager,this.data,id,payload);
     if(kind==='split_stack')payload=await this.inventory.validateQueuedSplit(id,payload.inventoryItemId,payload.quantity,ctx.manager);
     const count=Number((await ctx.manager.query(`SELECT count(*) AS n FROM character_action_intents WHERE "characterId"=$1 AND status='pending'`,[id]))[0].n);if(count>=32)throw new BadRequestException({code:'ACTION_QUEUE_FULL',message:'Too many pending actions'});
     const sequence=Number((await ctx.manager.query('SELECT coalesce(max(sequence),0)+1 AS n FROM character_action_intents WHERE "characterId"=$1',[id]))[0].n);
@@ -337,9 +374,10 @@ export class SharedBattleService {
       else await manager.query('ROLLBACK TO SAVEPOINT action_execution');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Action failed';
+      const code = error instanceof HttpException ? (error.getResponse() as any)?.code : undefined;
       this.logger.warn(`[action-intent] failed characterId=${intent.characterId} kind=${intent.kind} payload=${JSON.stringify(intent.payload)} reason=${message}`);
       await manager.query('ROLLBACK TO SAVEPOINT action_execution');
-      await manager.query(`UPDATE character_action_intents SET status='failed',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`, [intent.id, JSON.stringify({message})]);
+      await manager.query(`UPDATE character_action_intents SET status='failed',result=$2,"completedAt"=clock_timestamp() WHERE id=$1`, [intent.id, JSON.stringify({message,code})]);
       if (intent.kind === 'split_stack') splitFailure = message;
     }
     await manager.query('RELEASE SAVEPOINT action_execution');
@@ -349,6 +387,7 @@ export class SharedBattleService {
   private async apply(ctx:PartyContext,intent:any){
     const id=intent.characterId,p=intent.payload,c=await ctx.manager.getRepository(Character).findOneBy({id});if(!c)throw new BadRequestException('Character missing');
     if(intent.kind==='discard_stack'){await this.inventory.discardStack(id,String(p.inventoryItemId??''),ctx.manager);return;}
+    if(intent.kind==='essence_socket'){await applyQueuedEssenceSocket(ctx.manager,this.data,id,p);return;}
     if(intent.kind==='use_item'){await this.inventory.useConsumable(id,String(p.itemId??''),ctx.manager,ctx.now,p.inventoryItemId);return;}
     if(intent.kind==='gambit_activate'||intent.kind==='gambit_update'){
       const page=await ctx.manager.getRepository(GambitPage).findOneBy({id:String(p.pageId??''),characterId:id});if(!page)throw new BadRequestException('Gambit page not found');
@@ -366,7 +405,7 @@ export class SharedBattleService {
         }
         if (p.lines !== undefined) {
           if (!Array.isArray(p.lines) || p.lines.length > 20) throw new BadRequestException('Invalid Gambit lines');
-          await this.gambits.assertValidGambitPage(p.lines, id, ctx.manager);
+          await this.gambits.assertValidGambitPage(p.lines, id, ctx.manager, 'character', page.lines);
           page.lines = this.gambits.canonicalizeLines(p.lines);
         }
         await ctx.manager.getRepository(GambitPage).save(page);
@@ -382,7 +421,9 @@ export class SharedBattleService {
         if(current){await this.inventory.addItem(id,current.itemId,1,'inventory',current.instanceData,ctx.manager);await repo.delete(current.id);}
       }else{
         const source=await inv.findOne({where:p.inventoryItemId?{id:p.inventoryItemId,characterId:id,location:'inventory',itemId:p.itemId}:{characterId:id,location:'inventory',itemId:p.itemId},order:{slotIndex:'ASC'}});
-        const def=this.data.getItemById(p.itemId);if(!source||def?.type!=='equipment'||c.level<Number(def.levelReq??1))throw new BadRequestException('Unavailable equipment');
+        const def=this.data.getItemById(p.itemId);const unmet=def?.type==='equipment'?Shared.unmetEquipmentRequirement(def,c):null;if(!source||def?.type!=='equipment')throw new BadRequestException('Unavailable equipment');
+        if(unmet==='level')throw new BadRequestException(`Character level ${c.level} is below requirement ${def.levelReq}`);
+        if(unmet==='str')throw new BadRequestException(`You need ${def.strReq} STR to wear this.`);
         if(!(def.slot===p.slot||(p.slot==='offHand'&&def.secondaryHand)||(def.slot==='accessory'&&p.slot.startsWith('accessory'))))throw new BadRequestException('Incompatible slot');
         const main=await repo.findOneBy({characterId:id,slot:'mainHand'});
         if(p.slot==='offHand'&&main&&this.data.getItemById(main.itemId)?.twoHanded)throw new BadRequestException('Incompatible weapon combination');
@@ -391,6 +432,7 @@ export class SharedBattleService {
         const incomingInstance=source.instanceData??null;
         if(current){source.itemId=current.itemId;source.instanceData=current.instanceData??null;source.quantity=1;await inv.save(source);current.itemId=p.itemId;current.instanceData=incomingInstance;await repo.save(current);}else{await inv.delete(source.id);await repo.save(repo.create({characterId:id,slot:p.slot,itemId:p.itemId,instanceData:incomingInstance}));}
       }
+      const held=await repo.findOneBy({characterId:id,slot:'mainHand'});Shared.dropSoulsWithoutRod(c,held?this.data.getItemById(held.itemId)?.weaponType:null);
       // Gear lives in other tables: without a change here the save is a no-op, stateVersion stays and the browser drops the answer.
       c.lastSeenAt=new Date(ctx.now);
     }

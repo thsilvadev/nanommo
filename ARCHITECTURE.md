@@ -1,3 +1,58 @@
+## As cinco últimas árvores: projéteis, imunidades num lugar só e dano repartido — 2026-12-24
+
+- **O que um chefe não sofre está em `battle-engine/ranks.ts`.** Quem empurra, puxa, rouba, guarda alma ou aplica status pergunta a `isImmune`, `durationFactor` e `damageFactor`. O monstro só declara `rank`. Hoje nenhum monstro tem um: é a base para os chefes.
+- **Projétil é estado da luta, não um dano agendado.** A flecha da Piercing Shot anda uma casa por tick numa linha fixada no disparo (`gridLine`), acerta quem está na casa quando ela chega e cada inimigo só uma vez. Não depende de o arqueiro ou o alvo continuarem de pé.
+- **"Nenhuma skill tem efeito" é um flag de status (`skillImmune`)**, lido num portão só (`reaches`), por onde passam skill mirada, área, chão, flecha, passiva de resposta e buff de grupo. Não há comparação com o id da Whirlwind.
+- **Toda perda de HP passa por `loseHp`.** É ali que o Guardian Link reparte (depois das defesas, sem reduzir a parte do guardião) e que Last Stand segura em 1 de HP. Um dano novo que mexer em `hp` direto fura as duas.
+- **O mais forte conta (`strongestBy` em `status_effects.json`):** Concentration, Hunter's Mark e o elo não somam. O Gambit pula a linha que não mudaria nada.
+- **Um elemento por arma:** a Infusion é a única fonte de Fire, Water, Earth e Wind em arma. A carga dos catálogos recusa outra.
+- **Zerar a maestria é dado que roda uma vez:** a migration grava `mastery_twenty_reset` em `one_time_changes`, então rodar de novo não muda nada. A API nova não sobe com ela pendente. Ordem do deploy e volta atrás em `docs/deployment/mastery-twenty-cutover.md`.
+
+## Rod: aura lida na hora e servo como ator da luta — 2026-12-24
+
+- **Aura lida, nunca gravada nos inimigos.** Madness é um status só do conjurador; `strongestFoeAura` (`battle-engine/foe-aura.ts`) é consultada a cada leitura de MDEF. Quem entra depois já é afetado, e a aura acaba num lugar só. As telas usam a mesma função para o ícone.
+- **Entre lutas, o servo é só um status do dono** (`{ type: 'servant', monsterId, hp, expiresAt }`), que usa o caminho de persistência que já existia, sem tabela nem coluna nova. Na luta ele vira mais um ator (`servantOf`), criado por `bringServant` e fora de `input.actors`: por isso nenhum código de recompensa, quest, maestria ou penalidade o enxerga.
+- **Os monstros que podem virar servo são congelados com a luta** (`definitions.servants`), então um replay não depende do catálogo de hoje.
+- **`servantOf` é a regra única de alvo:** condições e curas de aliado o ignoram, e a pergunta "alguém está de pé?" também. `SERVANT_STAT_SHARE` (`battle-engine/servant.ts`) é o único botão de força.
+- **`endsOnKo`** marca o status que acaba na queda do dono (Madness, almas, servo), para nenhum reviver trazê-lo de volta.
+- **Duas exigências numa skill:** `prerequisite` continua sendo o pai na árvore; `alsoRequires` soma outras. Quem lê os dois é `skillGates`.
+
+## Essências: carga congelada na luta e aura que só conhece o tier — 2026-12-24
+
+- **Contexto:** 29 essências dão atributos, passivas e ativas a uma peça de equipamento. A luta é simulada antes de acontecer e pode ser revista meses depois, quando os números do catálogo já mudaram.
+- **Decisão 1, a peça guarda só os ids:** `instanceData.essences` é uma lista de ids de item. Nível, números e reações vêm do catálogo quando a luta é montada, e aí são copiados para `snapshot.essence` (atributos, skills com nível, `reactions`, flags). O motor lê só essa cópia. Campo ausente = resultado de antes.
+- **Decisão 2, passivas são reações:** usam o mesmo formato das reações de monstro (`reaction` em `skill_trees.json`), com `byRank`. Nenhum id de essência aparece no motor.
+- **Decisão 3, a aura recebe só o tier:** `essenceGlow` e `visibleEssence` (shared) reduzem a peça a um número de 2 a 5 antes de sair do servidor para cidade, grupo e arena. Quem olha vê que há essência, não qual. A exceção é o card público do torneio, que já publica a build inteira.
+- **Decisão 4, aura é uma casca:** a malha da peça repetida, empurrada pelas normais e desenhada por trás, com mistura pré-multiplicada (a aditiva sumia em chão claro). A cor do tier vai pintada nos vértices: um material só e um desenho por pessoa. Na cidade, todo mundo na tela brilha; quem está fora dela, não. Uma casca simplificada foi testada e descartada: quase o mesmo custo e contorno com farpas.
+- **Custo:** mudar um número no catálogo vale só para lutas geradas depois. E todo caminho que move um item precisa levar o `instanceData` inteiro.
+
+## Maestria 20, Dagger e Staff: efeitos no chão, canalização e flags de status — 2026-12-23
+
+- **Contexto:** a Fire Wall e a Blizzard deixam algo no chão, a Blizzard dura 10 s, e Shadow Step e Frost Heart mudam quem pode ser alvo, agir, tomar dano ou ser empurrado. O motor só conhecia efeitos presos a uma unidade e ações que acabam no próprio tick. E salvar o Gambit durante a luta sorteava de novo as próximas.
+- **Decisão 1, o chão é uma lista de células do motor:** cada efeito (`Ground` em `group-simulator.ts`) guarda dono, time, células e fim, e avisa a arena com `ground_start` e `ground_end`. Quem entra nele por qualquer motivo (andar, ser empurrado ou puxado, reviver) passa pelo mesmo lugar, no máximo uma vez por tick. A Fire Wall usa o encontro; a Blizzard usa o dano repetido e o status de quem está em cima. O chão sobrevive à queda do dono, menos o da skill canalizada, que acaba com ela.
+- **Decisão 2, canalizar é uma ação só:** `unit.channel` ocupa o personagem do começo ao fim, como um ataque ou um cast. Enquanto dura, nenhuma linha do Gambit é lida, nem a de poção acima dela. Só acaba no tempo, ou com Stun, Silence, empurrão, puxão ou morte; o SP não volta. O medidor de movimento enche como num cast. As explosões entram no log como `splash` com o `groundId`, então não contam como novo uso de skill (recarga, SP, maestria).
+- **Decisão 3, o que um status faz está no dado:** `untargetable`, `blocksActions`, `immuneToDamage`, `untouchableByPush`, `revealable`, `retreat`, `statusOnEnd` e `nextBasicAttackCrit` são campos de `status_effects.json`. O motor lê as definições congeladas na entrada da batalha (`definitions.statuses`), nunca o id do status nem o catálogo atual. Um replay vê as regras do dia em que a luta foi gerada, e um status sem o campo se comporta como antes.
+- **Decisão 4, o sorteio sobrevive à mudança de build:** a próxima luta solo segue a última luta do mapa (esperando, em andamento ou encerrada), lida do fim do `seedUsed`. Salvar o Gambit, trocar equipamento ou subir atributo simula de novo as próximas lutas com o mesmo monstro, raid, busca, esquiva e drops. O roubo segue a regra: a semente leva o número da tentativa, não o tick.
+- **Por quê:** a fila mostra cinco lutas à frente. Qualquer sorteio que o jogador consiga mover vira um jeito de escolher o resultado. Alternativas rejeitadas: uma coluna nova para o índice (exigiria migration) e uma linha do Gambit interromper a nevasca (pagaria o SP sem nenhuma explosão).
+- **Custo:** sair do mapa andando não sorteia lutas novas, só a morte (SPEC §11.2). Com a fila vazia há mais uma leitura, a da última luta do personagem no mapa, que precisa de índice em `battle_queue_entries`. Todo código que pergunta se alguém está conjurando precisa contar `channel` além de `pendingCast` (`isCasting`).
+
+## Comportamento de monstro em dados: reações e unidades que escapam — 2026-12-23
+
+- **Contexto:** a Silk Prey era uma checagem do id da aranha dentro do motor. Sticky Mud, Silk Snare, Greater Poison e as essências (entrega futura) pedem o mesmo formato: "quando acontece X, com tal chance, faça Y". E Bandit e Ranger passaram a fugir da luta, coisa que nenhum leitor do log conhecia.
+- **Decisão 1, reação é dado:** o campo `reaction` numa skill passiva de monstro (`MonsterReaction`) diz gatilho, chance, recarga, distância e efeito; uma função só (`react()` em `group-simulator.ts`) executa todas, sem olhar o id do monstro. O sorteio usa semente própria (`reaction:<skill>:<alvo>`) e só acontece quando a reação poderia agir, então nenhum sorteio que já existia muda de lugar. Reação não dispara reação.
+- **Decisão 2, quem escapa sai da luta:** a unidade deixa o simulador no fim do tick e entra em `escapedActorIds` (no log solo, `header.escaped` com `monster` ou `raid`). O resultado continua `win` quando não sobra inimigo; quem paga XP, item, quest, maestria ou contagem confere essa lista.
+- **Por quê:** um terceiro resultado além de `win` e `loss` obrigaria todo leitor de `outcome` a mudar, e os que esquecessem tratariam a fuga como derrota (com perda de XP). Em troca, um leitor de `outcome` que esqueça a lista de fugas pagaria a recompensa do monstro que escapou: todo ponto que paga precisa conferi-la.
+- **Compatibilidade:** campo ausente = resultado de antes; as batalhas já geradas guardam a própria cópia das skills e não mudam. A checagem antiga da Silk Prey ficou só para elas.
+- **Custo:** `win` já não garante que o monstro morreu, e toda projeção SQL do log precisa pedir `escapedActorIds`.
+
+## Fundação da progressão: condições antigas traduzidas na leitura, campos de motor opcionais — 2026-12-23
+
+- **Contexto:** três condições de gambit aposentadas continuavam salvas em páginas de jogadores, no gambit inicial e em cinco monstros, e nunca disparavam. O começo do jogo também precisava de veneno com dano fixo, proteção temporária, craft com rendimento e Fire Ball mais fraco, sem mudar batalhas já geradas.
+- **Decisão 1, tradução na leitura:** `normalizeLegacyGambitLines` (`packages/shared/src/battle-engine/legacy-gambit.ts`) converte as linhas antigas em todo caminho que lê uma página (solo, party, torneio, editor). Nada reescreve a página salva; os dados de origem (gambit inicial e `monsters.json`) foram corrigidos. A mesma regra vale para a escolha salva de torneio com Antidote mais outro tônico (`storedCourtesy`).
+- **Por quê:** sem migration nem corte em produção. Alternativas rejeitadas: o avaliador aceitar os ids antigos (ressuscita o formato) e uma migration que reescreve as páginas (mesmo resultado, mais risco).
+- **Decisão 2, campos opcionais no motor:** `damagePerTick` no efeito da skill (com `hitsOnExpiry` na instância do status), `blocksStatuses` no status, `grantStatus` no item, `matkMultiplier` no efeito, `outputQuantity` na receita. **Campo ausente = resultado de antes**, então batalhas e replays guardados não mudam.
+- **Custo:** todo novo caminho que leia uma página de gambit precisa chamar a tradução; o executor v1 ignora `grantStatus`, `blocksStatuses` e `hitsOnExpiry` (só repete logs antigos).
+
 ## Raids solo: segundo monstro no caminho solo, rotulado `raid` no log — 2026-12-22
 
 - **Contexto:** raids só existiam em party; a batalha solo nascia com um monstro e todo leitor do log (painel, status, animação, recompensa) assume um só.

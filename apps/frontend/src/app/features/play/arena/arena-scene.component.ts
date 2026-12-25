@@ -1,6 +1,7 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, InjectionToken, Injector, NgZone, OnDestroy, ViewChild, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { teleportActivityOf, teleportStartedAtMs } from '../../../core/party-projection';
 import type { VisibleEquipment } from '@nanommo/shared';
+import { soulCount, visibleEssence } from '@nanommo/shared';
 import { BattleStore, CharacterStore, InventoryStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
 import { LocaleService } from '../../../core/locale.service';
@@ -15,14 +16,17 @@ import { arenaMapFade, nextMapChange, settleMapChange, type ArenaMapChange } fro
 import { arenaRegionOf } from './arena-region';
 import { ARENA_CAMERA_PITCH_DEG, arenaFocusOrder, arenaFocusSlot, clampOrbit } from './arena-camera';
 import { STADIUM_PITCH_DEG } from './stadium/stadium-camera';
+import { GameAudioService } from '../../../shared/game-audio.service';
 import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } from './arena-scene-source';
 import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './arena-runtime';
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
 import { arenaLook } from './arena-battle';
-import { placeNumber, NUMBER_HOLD_MS, type PlacedNumber } from './arena-number-layout';
+import { FLEE_CAST_ID, castBarFill } from './arena-actions';
+import { placeNumber, stackHud, NUMBER_HOLD_MS, type PlacedHud, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
 import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
+import { servantName } from '../../../shared/servants';
 
 export interface ArenaSpectatorSource {
   now(): number;
@@ -119,6 +123,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   private get warmup() { return this.injector.get(ArenaMonsterWarmup); }
   private readonly zone = inject(NgZone);
   private runtime: ArenaRuntimeHandle | null = null;
+  private wasActive = false;
   private manifest: Record<string, MonsterManifestEntry> = {};
   private readonly battleOptions: ArenaBattleOptions = {
     monsterStyle: (id) => monsterAttackStyle(this.manifest[monsterManifestKey(id)]),
@@ -352,6 +357,9 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   }
 
   private setActive(active: boolean): void {
+    // The arena closed (another view, or gone): what it was holding stops at once.
+    if (this.wasActive && !active) this.injector.get(GameAudioService).stopLoops();
+    this.wasActive = active;
     const usable = active && !!this.runtime && !this.failed();
     this.runtime?.setActive(usable);
     if (!this.spectator()) this.owner.arenaVisible.set(usable);
@@ -423,21 +431,33 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     const scene = frame.scene;
     const seen = new Set<string>();
     if (scene.hud) {
+      const huds: PlacedHud[] = [];
+      const isOwn = (id: string) => id === self?.id || (!spectator && !party?.party() && id === 'character');
+      const nameOf = (id: string): string => {
+        const visual = frame.visuals.get(id);
+        if (visual?.servantOf) return servantName(this.locale.localized(this.catalog.monster(visual.monsterId!), 'name', visual.name), nameOf(visual.servantOf), this.locale);
+        return (visual?.kind === 'character' ? (isOwn(id) ? self?.name : party?.members().find(m => m.characterId === id)?.name) : null) ?? visual?.name ?? id;
+      };
       for (const a of scene.frame.actors) {
         const anchor = anchors.get(a.id);
         const visual = frame.visuals.get(a.id);
         if (!anchor?.visible || !visual || a.deadAtMs !== null || (a.exit ?? 0) > 0) continue;
         seen.add(a.id);
         const maxHp = visual.maxHp ?? 0, maxSp = visual.maxSp ?? 0;
-        const own = a.id === self?.id || (!spectator && !party?.party() && a.id === 'character');
+        const own = isOwn(a.id);
         const member = party?.members().find(m => m.characterId === a.id);
         const emblem = visual.kind === 'character' ? ((own ? self?.selectedEmblem : member?.selectedEmblem) ?? visual.selectedEmblem) : null;
-        const displayName = visual.kind === 'character' ? (own ? self?.name : member?.name) ?? visual.name : visual.name;
+        const displayName = nameOf(a.id);
         const hud = this.hudView(a.id, displayName, visual.team);
         hud.setIdentity(displayName, emblem ?? null);
-        hud.update(anchor.x, anchor.y,
+        // Name and two bars; a cast adds its bar and label below.
+        const height = a.cast ? 47 : 32;
+        const y = stackHud(huds, anchor.x, anchor.y, height);
+        huds.push({ x: anchor.x, y, height });
+        hud.update(anchor.x, y,
           maxHp > 0 ? a.hp / maxHp : 0, maxSp > 0 ? a.sp / maxSp : null,
-          a.cast ? (now - a.cast.startedAtMs) / Math.max(1, a.cast.endsAtMs - a.cast.startedAtMs) : null);
+          a.cast ? castBarFill(a.cast, now) : null,
+          a.cast?.skillId === FLEE_CAST_ID ? this.locale.t('Fleeing') : '');
       }
     }
     for (const [id, view] of this.hudViews) if (!seen.has(id)) { view.root.remove(); this.hudViews.delete(id); }
@@ -453,7 +473,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       const x = anchor.x, y = anchor.y + 24;
       const spot = placeNumber(this.placedNumbers, x, y, nowMs);
       this.placedNumbers.push({ x: x + spot.dx, y: y + spot.dy, atMs: nowMs });
-      this.showNumber(key, x, y, f.text === 'Miss' || f.text === 'Interrupted!' ? this.locale.t(f.text) : f.text, f.style, spot.dx, spot.dy, spot.mirror);
+      this.showNumber(key, x, y, ['Miss', 'Interrupted!', 'Immune', 'Parry!', 'Too healthy!'].includes(f.text) ? this.locale.t(f.text) : f.text, f.style, spot.dx, spot.dy, spot.mirror);
     }
     for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
     this.drawSpeech(spectator?.speech?.(now) ?? [], anchors);
@@ -525,7 +545,8 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     const hands = portraitHandTypes(equipment, (id) => this.catalog.item(id) as { weaponType?: string } | undefined);
     return {
       sex: c.sex, heightCm: c.heightCm ?? (c.sex === 'female' ? 168 : 178), appearance: c.appearance, dominantHand: c.dominantHand === 'left' ? 'left' : 'right',
-      equipment: portraitEquipment(equipment), refinement: portraitRefinement(equipment), mainHandType: hands.main, offHandType: hands.off,
+      equipment: portraitEquipment(equipment), refinement: portraitRefinement(equipment),
+      essence: visibleEssence(equipment, (id) => this.catalog.item(id) as { tier?: number } | undefined), souls: soulCount(c.statusEffects), mainHandType: hands.main, offHandType: hands.off,
     };
   }
 
@@ -547,6 +568,7 @@ class HudView {
   private readonly hp: HTMLElement;
   private readonly sp: HTMLElement;
   private readonly cast: HTMLElement;
+  private readonly castLabel = document.createElement('span');
   private last = '';
   constructor(name: string, team: 'a' | 'b') {
     this.root.className = `arena-hud${team === 'b' ? ' arena-hud--foe' : ''}`;
@@ -555,6 +577,7 @@ class HudView {
     const bar = (kind: string) => { const outer = document.createElement('span'); outer.className = `arena-bar arena-bar--${kind}`; const inner = document.createElement('i'); outer.appendChild(inner); this.root.appendChild(outer); return inner; };
     this.root.appendChild(label);
     this.hp = bar('hp'); this.sp = bar('sp'); this.cast = bar('cast');
+    this.castLabel.className = 'arena-cast-label'; this.root.appendChild(this.castLabel);
   }
   setIdentity(name: string, emblem: string | null): void {
     const identity = `${name}|${emblem ?? ''}`; if (identity === this.identity) return; this.identity = identity;
@@ -565,9 +588,10 @@ class HudView {
     text.textContent = name;
     this.label.appendChild(text);
   }
-  update(x: number, y: number, hp: number, sp: number | null, cast: number | null): void {
+  /** `castName`: what the cast bar is for, when it needs saying ('' hides it). */
+  update(x: number, y: number, hp: number, sp: number | null, cast: number | null, castName = ''): void {
     const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, v)) * 1000) / 10}%`;
-    const key = `${Math.round(x)}|${Math.round(y)}|${pct(hp)}|${sp === null ? '-' : pct(sp)}|${cast === null ? '-' : pct(cast)}`;
+    const key = `${Math.round(x)}|${Math.round(y)}|${pct(hp)}|${sp === null ? '-' : pct(sp)}|${cast === null ? '-' : pct(cast)}|${castName}`;
     if (key === this.last) return;
     this.last = key;
     this.root.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
@@ -576,5 +600,7 @@ class HudView {
     if (sp !== null) this.sp.style.width = pct(sp);
     (this.cast.parentElement as HTMLElement).style.display = cast === null ? 'none' : '';
     if (cast !== null) this.cast.style.width = pct(cast);
+    this.castLabel.textContent = castName;
+    this.castLabel.style.display = castName ? '' : 'none';
   }
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ArenaActorView, ArenaTint, arenaPulse } from './arena-actor-views';
+import { ARENA_VEIL_OPACITY, ArenaActorView, ArenaTint, arenaPulse } from './arena-actor-views';
 import type { ArenaActorFrame } from './arena-actions';
 import type { TownCharacterFactory } from '../town-scene/town-character';
 import { gearMaterial } from '../../../shared/character-viewer/gear-merge';
@@ -114,6 +114,37 @@ describe('ArenaActorView flyers', () => {
     v.dispose();
   });
 
+  it('Frost Heart shuts the whole body in ice, over the head, instead of the ice of Freeze', () => {
+    const v = view('mon_gravelhorn');
+    const iced = frame({ effects: [{ id: 'freeze', stacks: 3, sinceMs: 0, expiresAtMs: null }, { id: 'frost_heart', stacks: 1, sinceMs: 1000, expiresAtMs: null }] });
+    v.update(iced, 1050, []);
+    expect(v.blockHeight()).withContext('closing').toBeLessThan(v.headHeight());
+    v.update(iced, 2000, []);
+    expect(v.blockHeight()).toBeGreaterThan(v.headHeight());
+    expect(v.iceHeight()).toBe(0);
+    v.update(frame(), 3000, []);
+    expect(v.blockHeight()).toBe(0);
+    v.dispose();
+  });
+
+  it('souls: as the battle tells, kept on the walk until the look says otherwise', () => {
+    const look = (souls: number) => ({ sex: 'male', heightCm: 180, appearance: {}, dominantHand: 'right', equipment: {}, refinement: null, mainHandType: null, offHandType: null, souls }) as any;
+    const factory = { create: () => new Promise(() => undefined), createBody: () => new Promise(() => undefined) } as any;
+    const v = new ArenaActorView({ id: 'bee', team: 'a', kind: 'character', name: 'Ana', look: look(1), monsterId: null }, factory);
+    const held = (stacks: number) => frame({ effects: stacks ? [{ id: 'necromastering', stacks, sinceMs: 0, expiresAtMs: null }] : [] });
+    v.update(frame(), 1000, []);
+    expect(v.soulsShown()).withContext('a battle that has told nothing yet').toBe(1);
+    v.update(held(2), 2000, []);
+    expect(v.soulsShown()).toBe(2);
+    v.setLook(look(1)); v.update(frame(), 3000, []);
+    expect(v.soulsShown()).withContext('the look of before the battle').toBe(2);
+    v.setLook(look(2)); v.update(frame(), 4000, []);
+    expect(v.soulsShown()).toBe(2);
+    v.update(held(0), 5000, []);
+    expect(v.soulsShown()).withContext('Dispel, or the fall').toBe(0);
+    v.dispose();
+  });
+
   it('teleport: a blue light column rises from the feet to the top of the view, and goes away after', () => {
     const v = view('mon_gravelhorn');
     v.update(frame({ teleport: { startedAtMs: 1000 } }), 1350, []);
@@ -190,6 +221,26 @@ describe('ArenaActorView loading', () => {
     const view = new ArenaActorView({ id: 'm', team: 'b', kind: 'monster', name: 'Nobody', look: null, monsterId: 'mon_does_not_exist' }, factory, Promise.resolve({}));
     await until(() => { view.update(frame, 1000, []); return bodyMeshes(view).some((m) => m.geometry.type === 'CapsuleGeometry'); });
     expect(bodyMeshes(view).some((m) => m.geometry.type === 'CapsuleGeometry')).toBeTrue();
+    view.dispose();
+  });
+
+  it('an invisible body fades to see-through for its side, and is not drawn at all for its foes', async () => {
+    const factory = { prepare: () => Promise.resolve() } as unknown as TownCharacterFactory;
+    const view = new ArenaActorView({ id: 'm', team: 'b', kind: 'monster', name: 'Nobody', look: null, monsterId: 'mon_does_not_exist' }, factory, Promise.resolve({}));
+    await until(() => { view.update(frame, 1000, []); return bodyMeshes(view).length > 0; });
+    const opacity = () => Math.max(...bodyMeshes(view).map((m) => (m.material as THREE.Material).opacity));
+    view.update({ ...frame, veil: { sinceMs: 1000, hidden: false } }, 5000, []);
+    expect(opacity()).toBeCloseTo(ARENA_VEIL_OPACITY, 5);
+    expect(view.hidden).toBeFalse();
+    view.update({ ...frame, veil: { sinceMs: 6000, hidden: true } }, 6100, []);
+    expect(opacity()).withContext('still fading').toBeLessThan(1);
+    expect(view.hidden).toBeTrue();
+    view.update({ ...frame, veil: { sinceMs: 6000, hidden: true } }, 7000, []);
+    expect(view.object3d.visible).toBeFalse();
+    view.update(frame, 7100, []);
+    expect(view.object3d.visible).toBeTrue();
+    expect(opacity()).toBe(1);
+    expect(view.hidden).toBeFalse();
     view.dispose();
   });
 });

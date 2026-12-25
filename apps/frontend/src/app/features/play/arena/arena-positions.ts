@@ -8,10 +8,11 @@
  * records it (the actor arrives on that tick).
  */
 import type { ArenaBattle, ArenaCell, ArenaEvent } from './arena.types';
+import { combineMovePenalties, easedMultiplier } from '@nanommo/shared';
 
 export type ArenaStatusVisual = 'stun' | 'freeze' | 'sleep';
 /** A status on an actor right now. */
-export interface ArenaEffect { id: string; stacks: number; sinceMs: number; expiresAtMs: number | null }
+export interface ArenaEffect { id: string; stacks: number; sinceMs: number; expiresAtMs: number | null; /** Elemental Infusion: what is on the weapon. */ element?: string }
 export interface ArenaActorPose {
   id: string;
   /** Fractional grid coordinates (between cells while moving; column < 0 when fleeing off-screen). */
@@ -23,7 +24,7 @@ export interface ArenaActorPose {
   hp: number; sp: number;
   statuses: ArenaStatusVisual[];
   statusSinceMs: Partial<Record<ArenaStatusVisual, number>>;
-  /** Every status on the body (what it looks like: vfx/vfx-recipes.ts). Absent: none. */
+  /** Every status on the body (what it looks like: vfx/vfx-recipes.ts). Absent: nothing told yet. */
   effects?: ArenaEffect[];
   deadAtMs: number | null;
   fleeing: { sinceMs: number } | null;
@@ -31,6 +32,8 @@ export interface ArenaActorPose {
 
 export const ARENA_DASH_MS = 150;
 export const ARENA_SLIDE_MS = 250;
+/** Shield Charge: how long each cell of the run takes. */
+export const ARENA_CHARGE_CELL_MS = 75;
 export const ARENA_FLEE_SPEED_CELLS_PER_S = 6;
 /** The engine fills a movement gauge by `moveSpeed` per tick and steps at 200. */
 const MOVE_GAUGE = 200;
@@ -48,11 +51,11 @@ export function moveDurationMs(moveSpeed: number | null, tickMs: number): number
 }
 
 /** `paceMs`: how long one step takes at the actor's speed then (walks only; the walk on after a death uses it). */
-interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number; kind: 'walk' | 'dash' | 'slide' | 'snap'; paceMs?: number }
+interface Step { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number; kind: 'walk' | 'dash' | 'slide' | 'snap'; paceMs?: number; /** A charge: when its blow lands. */ strikesAtMs?: number }
 
 /** One actor's recorded state after an event: everything a pose needs, computed once per battle. */
 interface StatePoint { t: number; hp: number; sp: number; effects: ArenaEffect[]; deadAtMs: number | null }
-interface ActorIndex { firstDeath: number | null; steps: Step[]; states: StatePoint[]; targets: Array<{ t: number; id: string }>; acts: number[] }
+interface ActorIndex { /** A monster that got away: from when. */ escapedAtMs: number | null; firstDeath: number | null; steps: Step[]; states: StatePoint[]; /** Who it aims at from `t` on; `untilMs`: it lost sight of them then and keeps looking at that spot. */ targets: Array<{ t: number; id: string; untilMs?: number }>; acts: number[] }
 interface BattleIndex { actors: Map<string, ActorIndex> }
 const indices = new WeakMap<ArenaBattle, BattleIndex>();
 
@@ -62,12 +65,14 @@ function indexOf(battle: ArenaBattle): BattleIndex {
   if (index) return index;
   const timeOf = (tick: number) => battle.startAtMs + tick * battle.tickMs;
   index = { actors: new Map() };
-  for (const def of battle.actors) index.actors.set(def.id, { firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf), states: [], targets: [], acts: [] });
+  for (const def of battle.actors) index.actors.set(def.id, { escapedAtMs: null, firstDeath: null, steps: movementSteps(battle, def.id, def.moveSpeed, timeOf, def.slowShare, def.joinsAtMs), states: [], targets: [], acts: [] });
   const running = new Map(battle.actors.map((def) => [def.id, { effects: [] as ArenaEffect[], dead: null as number | null }]));
   for (const e of battle.events) {
     const t = timeOf(e.tick);
     if (e.action === 'target' && e.targetIds[0] && e.targetIds[0] !== e.actorId) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0] });
-    if (ACTS.has(e.action)) index.actors.get(e.actorId)?.acts.push(t);
+    if (e.action === 'target_lost' && e.targetIds[0]) index.actors.get(e.actorId)?.targets.push({ t, id: e.targetIds[0], untilMs: t });
+    if (ACTS.has(e.action) && !e.payload?.['reaction']) index.actors.get(e.actorId)?.acts.push(t);
+    if (e.action === 'flee_success') { const runner = index.actors.get(e.actorId); if (runner) runner.escapedAtMs = t; }
     if (!e.actorStates) continue;
     for (const [id, state] of Object.entries(e.actorStates)) {
       const actor = index.actors.get(id), run = running.get(id);
@@ -83,7 +88,7 @@ function indexOf(battle: ArenaBattle): BattleIndex {
 }
 
 /** The statuses on a body after an event: stacks counted, `sinceMs` kept while a status stays on, the last stack's end. */
-function effectsOf(raw: Array<{ id?: string; type?: string; expiresAtTick?: number }>, before: ArenaEffect[], t: number, timeOf: (tick: number) => number): ArenaEffect[] {
+function effectsOf(raw: Array<{ id?: string; type?: string; expiresAtTick?: number; element?: string }>, before: ArenaEffect[], t: number, timeOf: (tick: number) => number): ArenaEffect[] {
   if (!raw.length) return before.length ? [] : before;
   const out = new Map<string, ArenaEffect>();
   for (const s of raw) {
@@ -92,7 +97,7 @@ function effectsOf(raw: Array<{ id?: string; type?: string; expiresAtTick?: numb
     const same = out.get(id);
     if (same) { same.stacks++; same.expiresAtMs = same.expiresAtMs === null || ends === null ? null : Math.max(same.expiresAtMs, ends); continue; }
     const old = before.find((x) => x.id === id && (x.expiresAtMs === null || t <= x.expiresAtMs));
-    out.set(id, { id, stacks: 1, sinceMs: old?.sinceMs ?? t, expiresAtMs: ends });
+    out.set(id, { id, stacks: 1, sinceMs: old?.sinceMs ?? t, expiresAtMs: ends, ...(s.element !== undefined ? { element: s.element } : {}) });
   }
   return [...out.values()];
 }
@@ -144,19 +149,19 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
     const tail = firstDeath !== null && nowMs >= firstDeath && deadAtMs === null ? null : walkOnBeforeDeath(actor, firstDeath, nowMs);
     if (tail) { column += tail.column; row += tail.row; moving = tail.moving; }
     // A status ends on its own tick, with or without an event to say so; a fallen body carries none.
-    const effects = point && deadAtMs === null ? point.effects.filter((x) => x.expiresAtMs === null || nowMs < x.expiresAtMs) : [];
+    const effects = !point ? undefined : deadAtMs === null ? point.effects.filter((x) => x.expiresAtMs === null || nowMs < x.expiresAtMs) : [];
     const statusSinceMs: ArenaActorPose['statusSinceMs'] = {};
-    for (const x of effects) if (STATUS_VISUALS[x.id]) statusSinceMs[STATUS_VISUALS[x.id]] = x.sinceMs;
+    for (const x of effects ?? []) if (STATUS_VISUALS[x.id]) statusSinceMs[STATUS_VISUALS[x.id]] = x.sinceMs;
     const statuses = (Object.keys(statusSinceMs) as ArenaStatusVisual[]).sort();
 
     let facing: 1 | -1 = def.team === 'a' ? 1 : -1;
     const aimedAt = deadAtMs ?? nowMs;
-    const targetId = actor.targets[lastAtOrBefore(actor.targets, aimedAt)]?.id;
-    const target = targetId ? battle.actors.find((a) => a.id === targetId) : null;
+    const aim = actor.targets[lastAtOrBefore(actor.targets, aimedAt)];
+    const target = aim ? battle.actors.find((a) => a.id === aim.id) : null;
     let aimHeading = null;
     if (target) {
       // Aim at the target's last authoritative cell. Its next step might not have arrived yet.
-      const settled = placeAt(index.actors.get(target.id)!.steps, target.start, aimedAt, true);
+      const settled = placeAt(index.actors.get(target.id)!.steps, target.start, Math.min(aimedAt, aim.untilMs ?? Infinity), true);
       aimHeading = cellHeading({ row, column }, settled);
     }
     const followingStep = moving === 'walk' || moving === 'dash';
@@ -172,7 +177,16 @@ export function arenaPositions(battle: ArenaBattle, nowMs: number): ArenaActorPo
       facing = -1; headingRad = -Math.PI / 2; moving = null;
       fleeing = { sinceMs: battle.flee.atMs };
     }
-    return { id: def.id, column, row, facing, headingRad, moving, hp, sp, statuses, statusSinceMs, effects, deadAtMs, fleeing };
+    // A monster that got away runs off the far side, the way a fleeing party leaves by the near one.
+    if (actor.escapedAtMs !== null && nowMs >= actor.escapedAtMs) {
+      const away = def.team === 'b' ? 1 : -1;
+      const from = placeAt(actor.steps, def.start, actor.escapedAtMs, true);
+      column = from.column + away * ((nowMs - actor.escapedAtMs) / 1000) * ARENA_FLEE_SPEED_CELLS_PER_S;
+      row = from.row;
+      facing = away; headingRad = away * Math.PI / 2; moving = null;
+      fleeing = { sinceMs: actor.escapedAtMs };
+    }
+    return { id: def.id, column, row, facing, headingRad, moving, hp, sp, statuses, statusSinceMs, ...(effects ? { effects } : {}), deadAtMs, fleeing };
   });
 }
 
@@ -195,27 +209,27 @@ function walkOnBeforeDeath(actor: ActorIndex, deadAtMs: number | null, nowMs: nu
 }
 
 /** Move speed with the slows the actor carries then (status fields the engine copies onto each effect). */
-function effectiveMoveSpeed(base: number | null, statuses: Array<Record<string, unknown>> | undefined): number | null {
+function effectiveMoveSpeed(base: number | null, statuses: Array<Record<string, unknown>> | undefined, slowShare = 1): number | null {
   if (!statuses?.length) return base;
   const speed = base && base > 0 ? base : DEFAULT_MOVE_SPEED;
-  let penalty = 0, multiplier = 1;
+  const penalty = combineMovePenalties(statuses, (s) => Number(s['moveSpeedPenalty']));
+  let multiplier = 1;
   for (const s of statuses) {
-    if (Number.isFinite(Number(s['moveSpeedPenalty']))) penalty += Number(s['moveSpeedPenalty']);
     if (Number.isFinite(Number(s['moveSpeedMultiplier']))) multiplier *= Math.max(0, Number(s['moveSpeedMultiplier']));
   }
-  return Math.max(1, (speed - penalty) * multiplier);
+  return Math.max(1, (speed - penalty * slowShare) * easedMultiplier(multiplier, slowShare));
 }
 
-/** Who a move event moves: a push or a revive is the caster's event, the cells are its target's. */
+/** Who a move event moves: a push, a pull, a throw back or a revive is the caster's event, the cells are its target's. */
 function movedActorId(e: ArenaEvent): string {
   const reason = (e.payload as { reason?: string }).reason;
-  return (reason === 'push' || reason === 'revive') && e.targetIds[0] ? e.targetIds[0] : e.actorId;
+  return (reason === 'push' || reason === 'pull' || reason === 'knockback' || reason === 'revive') && e.targetIds[0] ? e.targetIds[0] : e.actorId;
 }
 
 /** The engine's recorded moves for one actor as on-screen windows. */
-function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null, timeOf: (tick: number) => number): Step[] {
+function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null, timeOf: (tick: number) => number, slowShare?: number, joinsAtMs?: number): Step[] {
   const steps: Step[] = [];
-  let previousEnd = battle.startAtMs;
+  let previousEnd = joinsAtMs ?? battle.startAtMs;
   for (const e of battle.events) {
     if (e.action === 'tournament_restart') {
       const position = e.actorStates?.[id]?.position;
@@ -231,12 +245,18 @@ function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null
     if (!payload.from || !payload.to) continue;
     const t = timeOf(e.tick);
     if (payload.reason === 'blinkstrike') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_DASH_MS, kind: 'dash' });
-    else if (payload.reason === 'push') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_SLIDE_MS, kind: 'slide' });
-    else if (payload.reason === 'revive') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t, kind: 'snap' });
+    // It gets there as its blow lands, like an approach; with no room before it (it acted a moment ago), a dash.
+    else if (payload.reason === 'charge') {
+      const cells = Math.max(Math.abs(payload.to.row - payload.from.row), Math.abs(payload.to.column - payload.from.column));
+      const startMs = Math.min(t, Math.max(t - Math.max(ARENA_DASH_MS, cells * ARENA_CHARGE_CELL_MS), previousEnd));
+      steps.push({ from: payload.from, to: payload.to, startMs, endMs: Math.max(t, startMs + ARENA_DASH_MS), kind: 'dash', strikesAtMs: t });
+    }
+    else if (payload.reason === 'push' || payload.reason === 'pull' || payload.reason === 'knockback') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_SLIDE_MS, kind: 'slide' });
+    else if (payload.reason === 'revive' || payload.reason === 'blink') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t, kind: 'snap' });
     else {
       // Approach: arrive on the tick, starting no earlier than the previous step ended. A step that
       // could not start before (taken on the tick a push slid the actor) walks on after it, briefly.
-      const pace = moveDurationMs(effectiveMoveSpeed(moveSpeed, e.actorStates?.[id]?.statusEffects as Array<Record<string, unknown>> | undefined), battle.tickMs);
+      const pace = moveDurationMs(effectiveMoveSpeed(moveSpeed, e.actorStates?.[id]?.statusEffects as Array<Record<string, unknown>> | undefined, slowShare), battle.tickMs);
       const startMs = Math.max(t - pace, previousEnd);
       const endMs = Math.max(t, startMs + Math.min(pace, battle.tickMs));
       steps.push({ from: payload.from, to: payload.to, startMs, endMs, kind: endMs > startMs ? 'walk' : 'snap', paceMs: pace });
@@ -244,6 +264,11 @@ function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null
     previousEnd = steps[steps.length - 1].endMs;
   }
   return steps;
+}
+
+/** When the charge whose blow lands at `atMs` runs, and from where to where. */
+export function chargeRunAt(battle: ArenaBattle, actorId: string, atMs: number): { from: ArenaCell; to: ArenaCell; startMs: number; endMs: number } | null {
+  return indexOf(battle).actors.get(actorId)?.steps.find((s) => s.strikesAtMs === atMs) ?? null;
 }
 
 export type { ArenaEvent };

@@ -41,6 +41,15 @@ const now = Date.parse('2026-10-20T22:00:00.000Z');
 }
 
 {
+  // Greater Poison carried out of a fight keeps its fixed damage, the hit owed on expiry and its source.
+  const [saved] = persistStatusEffectsAtCheckpoint([
+    { type: 'poison', appliedAtTick: 0, expiresAtTick: 60, nextDamageAtTick: 20, damageIntervalTicks: 10, damagePerTick: 55, damageType: 'magic', hitsOnExpiry: true, sourceSkillId: 'monster_skill_greater_poison' },
+  ], 14, now);
+  const [carried] = statusEffectsForBattle([saved], now);
+  assert.deepEqual([carried.expiresAtTick, carried.nextDamageAtTick, carried.damagePerTick, carried.hitsOnExpiry, carried.sourceSkillId], [45, 5, 55, true, 'monster_skill_greater_poison']);
+}
+
+{
   const gambit = { lines: [{
     priority: 1,
     conditions: [{ id: 'self_has_status', status: 'poison' }],

@@ -1,4 +1,6 @@
-/** Shared interpretation of persisted item-instance rolls and refinement. */
+/** Shared interpretation of persisted item-instance rolls, refinement and essences. */
+import type { EssenceSlot } from './essences';
+
 const REFINABLE_DIRECT_STATS = new Set(['atk', 'matk', 'def', 'mdefPercent']);
 
 export function refinementDirectStatGain(item: any, stat: string): number {
@@ -37,4 +39,32 @@ export function resolveRefinementFailure(currentLevelValue: number, useDivineSha
   if (level >= 9 && useDivineShard) return { destroyed: false, nextLevel: level - 1 };
   if (level >= 6 && level <= 8 && !useDivineShard) return { destroyed: false, nextLevel: level - 1 };
   return { destroyed: false, nextLevel: level };
+}
+
+/** Ids of the essences in a piece, in the order they went in. */
+export function essenceIds(instanceData: any): string[] {
+  return Array.isArray(instanceData?.essences) ? instanceData.essences.filter((id: any) => typeof id === 'string') : [];
+}
+
+/** The kind of essence a piece takes, whatever its tier; null for capes, accessories and anything that is not equipment. */
+function essenceSlotOf(item: any): EssenceSlot | null {
+  if (item?.type !== 'equipment') return null;
+  if (item.slot === 'mainHand') return 'weapon';
+  const kind = item.slot === 'offHand' ? item.weaponType : item.slot;
+  return ['shield', 'rune', 'head', 'body', 'shoes'].includes(kind) ? kind : null;
+}
+
+/** How many essences a piece can hold: none on tier 1, two on a two-handed weapon. */
+export function essenceCapacity(item: any): 0 | 1 | 2 {
+  if (!essenceSlotOf(item) || !(Number(item.tier) >= 2)) return 0;
+  return item.twoHanded === true ? 2 : 1;
+}
+
+/** Why this essence cannot go into this piece, or null when it can. Both are item definitions. */
+export function essenceSocketError(essence: any, item: any, instanceData: any): 'tier' | 'slot' | 'full' | 'duplicate' | null {
+  if (!essence?.essence || essence.essence.slot !== essenceSlotOf(item)) return 'slot';
+  const capacity = essenceCapacity(item), held = essenceIds(instanceData);
+  if (!capacity) return 'tier';
+  if (held.length >= capacity) return 'full';
+  return held.includes(essence.id) ? 'duplicate' : null;
 }

@@ -1,7 +1,7 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
-const moduleOut={exports:{}};
-new Function('exports',ts.transpileModule(fs.readFileSync('apps/frontend/src/app/features/play/battle-event-text.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(moduleOut.exports);
-const {battleEventText:text,battleEventTone:tone,visibleBattleEvent}=moduleOut.exports;
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+/** A frontend file and the ones it imports by a relative path. */
+const load=file=>{const exports={};new Function('exports','require',ts.transpileModule(fs.readFileSync(file+'.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,id=>load(path.resolve(path.dirname(file),id)));return exports;};
+const {battleEventText:text,battleEventTone:tone,visibleBattleEvent}=load(path.resolve(__dirname,'../../frontend/src/app/features/play/battle-event-text'));
 const name=id=>({stun:'Stun',violent_shot:'Violent Shot',pot_hp_large:'Large HP Potion'}[id]??id);
 assert.equal(text({action:'status_expire',status:'stun'},'Hero','Treant',name),"Treant's Stun expires.");
 assert.equal(text({action:'target'},'Hero','Treant',name),'Hero targets Treant.');

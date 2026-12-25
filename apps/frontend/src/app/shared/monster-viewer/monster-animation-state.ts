@@ -52,11 +52,11 @@ export function monsterAnimationState(activeBattle: AnimationBattleEntry | null,
   const now = monsterActions(events, timeOf, battle.startMs, attackStyle).filter((a) => a.startedAtMs <= nowMs && nowMs < a.endsAtMs).pop();
   if (now) state.action = now;
   const hit = events
-    .filter((e) => e.actor === 'character' && e.target === 'monster' && Number(e.damage ?? 0) > 0 && timeOf(Number(e.tick)) <= nowMs)
+    .filter((e) => (e.actor === 'character' || e.actor === 'servant') && e.target === 'monster' && Number(e.damage ?? 0) > 0 && timeOf(Number(e.tick)) <= nowMs)
     .pop();
   if (hit) state.hit = { startedAtMs: timeOf(Number(hit.tick)) };
   const tickMs = timeOf(1) - timeOf(0);
-  const moves = events.filter((e) => e.actor === 'monster' && e.action === 'move').map((e) => Number(e.tick));
+  const moves = events.filter((e) => e.actor === 'monster' && e.action === 'move' && e.reason !== 'pull' && e.reason !== 'knockback').map((e) => Number(e.tick));
   state.walking = moves.some((tick, i) => {
     const next = moves[i + 1];
     const endTick = next !== undefined && next - tick <= MAX_STEP_GAP_TICKS ? next : tick + LAST_STEP_TICKS;
@@ -75,8 +75,8 @@ function monsterActions(events: Array<{ tick?: number; actor?: string; action?: 
   for (const e of events) {
     if (e.actor !== 'monster') continue;
     const tick = Number(e.tick);
-    if (e.action === 'cast_start') { openCast = tick; continue; }
-    const ends = e.action === 'cast_fizzle' || e.action === 'cast_interrupted';
+    if (e.action === 'cast_start' || e.action === 'channel_start') { openCast = tick; continue; }
+    const ends = e.action === 'cast_fizzle' || e.action === 'cast_interrupted' || e.action === 'channel_end';
     const resolves = STRIKES.has(String(e.action)) || ends;
     if (!resolves) continue;
     const impact = timeOf(tick);

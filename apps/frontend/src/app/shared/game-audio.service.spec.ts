@@ -49,7 +49,7 @@ describe('GameAudioService battle event routing', () => {
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'fire_ball', target: 'monster', damage: 20 }, entry);
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'fire_blast', target: 'monster', damage: 20 }, entry);
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'light_wisp', target: 'monster', damage: 20 }, entry);
-    expect(audio.play).toHaveBeenCalledWith('fire_hit_1');
+    expect(audio.play).toHaveBeenCalledWith('fire_ball');
     expect(audio.play).toHaveBeenCalledWith('fire_blast_impact');
     expect(audio.play).toHaveBeenCalledWith('light_hit_1');
   });
@@ -190,6 +190,12 @@ describe('GameAudioService battle event routing', () => {
     } finally { jasmine.clock().uninstall(); }
   });
 
+  it('plays the sting for Scorpion Sting, and its poison with the status', () => {
+    const entry = { log: { header: {} } };
+    (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'monster_skill_scorpion_sting', target: 'monster', damage: 60 }, entry);
+    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['sting']]);
+  });
+
   it('plays poison sounds for poison application and damage events', () => {
     const entry = { log: { header: {} } };
     (audio as any).playBattleEvent({ actor: 'monster', action: 'status_applied', status: 'poison', target: 'character' }, entry);
@@ -324,6 +330,18 @@ describe('GameAudioService party battles', () => {
     expect(audio.play).toHaveBeenCalledTimes(3);
     (audio as any).updateSharedBattleAudio(start + 3500);
     expect(audio.play).toHaveBeenCalledTimes(3);
+  });
+
+  it('a servant strikes and is struck with the sounds of the monster it is, never with a weapon', () => {
+    const servant = 'servant:me:mon_slime:0';
+    battle = view([
+      { tick: 1, actorId: servant, targetIds: ['wolf'], action: 'attack', payload: { type: 'action', damage: 30, hit: true } },
+      { tick: 2, actorId: 'wolf', targetIds: [servant], action: 'attack', payload: { type: 'action', damage: 9, hit: true } },
+      { tick: 3, actorId: servant, targetIds: ['wolf'], action: 'attack', payload: { type: 'action', damage: 0, hit: false } },
+    ]);
+    (audio as any).updateSharedBattleAudio(1_000_000);
+    (audio as any).updateSharedBattleAudio(1_000_000 + 2000);
+    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['enemy_hit_1'], ['enemy_hit_2']]);
   });
 
   it("plays an ally's blows with the ally's own weapon and the hits allies take, like the tournament", () => {

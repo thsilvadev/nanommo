@@ -20,7 +20,9 @@ export class PartyActionInterceptor implements NestInterceptor {
    case 'EquipmentController.equipItem':kind='equip';payload=body;break;
    case 'EquipmentController.unequipItem':kind='unequip';payload={slot:req.params.slot};break;
    case 'InventoryController.useConsumable':kind='use_item';payload=body;break;
-   // Party members only: their party fights back to back, so an immediate discard would almost always
+   // Party members only, both: a change to the bag waits for the shared battle to end. Alone, it is immediate.
+   case 'EquipmentController.socketEssence':kind='essence_socket';payload={essenceInventoryItemId:body.essenceInventoryItemId,essenceItemId:body.essenceItemId,equipmentInventoryItemId:body.equipmentInventoryItemId,equipmentItemId:body.equipmentItemId,equipmentInstanceData:body.equipmentInstanceData};break;
+   // Discard: their party fights back to back, so an immediate discard would almost always
    // hit a shared battle. Solo discards stay immediate (InventoryController.discardStack).
    case 'InventoryController.discardStack':kind='discard_stack';payload={inventoryItemId:String(body.itemId??'')};break;
    case 'InventoryController.splitStack':kind='split_stack';payload={inventoryItemId:body.itemId,quantity:body.quantity};break;
@@ -31,7 +33,7 @@ export class PartyActionInterceptor implements NestInterceptor {
   }
   return from((async()=>{
    const c=await this.characters.getCharacterByUserId(req.user.userId);if(!c)throw new NotFoundException('Character not found');
-   if(kind==='discard_stack'&&!await this.party.member(c.id))return lastValueFrom(next.handle());
+   if((kind==='discard_stack'||kind==='essence_socket')&&!await this.party.member(c.id))return lastValueFrom(next.handle());
    const requestId=String(body.clientRequestId??req.headers['idempotency-key']??randomUUID());
    if(kind==='gambit_update')delete payload.clientRequestId;
    const state=await this.party.enqueue(c.id,requestId,kind,payload).catch(async (error: unknown)=>{

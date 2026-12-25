@@ -93,6 +93,17 @@ describe('WindowLayerComponent', () => {
     }
   });
 
+  it('gives a window that fills phones the whole width below 600 px, and its own width above', () => {
+    const def = TestBed.inject(GAME_WINDOWS)[0];
+    def.fillsPhone = true;
+    const width = spyOnProperty(window, 'innerWidth').and.returnValue(390);
+    window.dispatchEvent(new Event('resize')); fixture.detectChanges();
+    expect([win(BAG)!.style.width, win(BAG)!.style.left]).toEqual(['390px', '0px']);
+    width.and.returnValue(1200);
+    window.dispatchEvent(new Event('resize')); fixture.detectChanges();
+    expect(win(BAG)!.style.width).toBe('260px');
+  });
+
   it('closes on × without moving', () => {
     const close = win(BAG)!.querySelector('.game-window__close') as HTMLButtonElement, from = place(BAG);
     pointer(close, 'pointerdown', 500, 100); pointer(close, 'pointermove', 550, 150); pointer(close, 'pointerup', 550, 150);

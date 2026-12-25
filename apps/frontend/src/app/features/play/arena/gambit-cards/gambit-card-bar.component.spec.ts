@@ -4,7 +4,7 @@ import { Observable, Subject, of } from 'rxjs';
 import { TOWN_MAP_ID } from '@nanommo/shared';
 import { ApiService } from '../../../../core/api.service';
 import { CatalogService } from '../../../../core/catalog.service';
-import { InventoryStore } from '../../../../core/game.store';
+import { CharacterStore, InventoryStore } from '../../../../core/game.store';
 import { LocaleService } from '../../../../core/locale.service';
 import type { GambitLine } from '../../../../core/game.models';
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from '../arena.types';
@@ -47,10 +47,11 @@ describe('GambitCardBarComponent', () => {
         { provide: GambitCardsStore, useValue: store },
         { provide: CatalogService, useValue: {
           gambits: signal({ meta: {}, conditions: [{ id: 'foe_hp', scope: 'Foe', label: 'Foe: HP' }, { id: 'self_hp', scope: 'Self', label: 'Self: HP' }], actions: [] }),
-          skills: signal([{ id: 'fire_bolt', name: 'Fire Bolt', kind: 'active', category: 'staff', target: 'foe' }]), items: signal([]), statusEffect: () => undefined, item: (id: string) => (id === 'potion' ? { id: 'potion', name: 'Potion' } : undefined), itemIcon: (id: string) => `/icons/${id}.png`,
+          skills: signal([{ id: 'fire_bolt', name: 'Fire Bolt', kind: 'active', category: 'staff', target: 'foe' }]), items: signal([{ id: 'big', name: 'Big', levelReq: 30 }]), statusEffect: () => undefined, item: (id: string) => (id === 'potion' ? { id: 'potion', name: 'Potion' } : undefined), itemIcon: (id: string) => `/icons/${id}.png`,
         } },
-        { provide: InventoryStore, useValue: { equipment: signal([]), items: signal([]) } },
+        { provide: InventoryStore, useValue: { equipment: signal([]), items: signal([{ itemId: 'big', quantity: 3 }]) } },
         { provide: ApiService, useValue: { get: () => masteryGet() } },
+        { provide: CharacterStore, useValue: { character: signal({ level: 12 }) } },
         { provide: LocaleService, useValue: { t: (s: string) => s, localized: opts.localized ?? ((_r: unknown, _f: string, fallback?: string) => fallback ?? ''), locale: signal('en-US') } },
       ],
     });
@@ -66,6 +67,13 @@ describe('GambitCardBarComponent', () => {
   const pointer = (target: HTMLElement, type: string, x: number, y: number) =>
     target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, button: 0, clientX: x, clientY: y }));
   const centre = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+
+  it('⚠️ on a card with a potion above the character level', () => {
+    const fixture = mount({ lines: [line('L1', 1, { action: { id: 'use_item', params: { itemId: 'big' } } } as any)] });
+    fixture.componentInstance.paint(battle([]), 11_000);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.gambit-card__warning')).not.toBeNull();
+  });
 
   it('renders one card per line, in page order, and marks a disabled one', () => {
     const fixture = mount();

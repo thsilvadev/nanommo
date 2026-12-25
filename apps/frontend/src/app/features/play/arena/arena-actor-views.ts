@@ -1,7 +1,7 @@
 /**
  * One combatant in the arena scene: its model (a dressed character, a monster, or a
  * placeholder until/unless one loads), posed from its ArenaActorFrame, plus what the
- * frame says around it — blob shadow, cast ring, stun stars, sleep z's, ice block,
+ * frame says around it — blob shadow, cast ring, stun stars, sleep z's, the ice of Freeze and Frost Heart,
  * hit flash, exit (sink and fade).
  */
 import * as THREE from 'three';
@@ -9,10 +9,12 @@ import { defaultAppearance, type TownRosterEntry } from '@nanommo/shared';
 import type { AnimationState } from '../../../shared/character-animation/animation-state';
 import { animationStateToMonster } from '../../../shared/monster-viewer/monster-animation-state';
 import { MonsterModel, loadMonsterManifest, monsterManifestKey, type MonsterManifestEntry } from '../../../shared/monster-viewer/monster-model';
+import { showSouls } from '../../../shared/character-viewer/soul-skulls';
 import { TownCharacter, type TownCharacterFactory } from '../town-scene/town-character';
 import type { ArenaFlash } from '../../../shared/battle-feedback-style';
 import type { ArenaActorFrame, ArenaFeedback } from './arena-actions';
 import { arenaHoverM, monsterScale } from './arena-camera';
+import { SERVANT_SCALE, servantLook, type ServantLook } from './servant-look';
 import { VFX_PALETTE, statusVfx } from './vfx/vfx-recipes';
 import type { ArenaCharacterLook, ArenaTeam } from './arena.types';
 
@@ -21,6 +23,8 @@ export interface ArenaActorVisual {
   id: string; team: ArenaTeam; kind: 'character' | 'monster' | 'pet'; name: string;
   selectedEmblem?: string | null;
   look: ArenaCharacterLook | null; monsterId: string | null;
+  /** A necromancer's servant: the id of its owner. */
+  servantOf?: string;
   /** For the HUD bars (absent for walkers). */
   maxHp?: number; maxSp?: number;
 }
@@ -32,11 +36,19 @@ export const ARENA_PULSE_MS = 1000;
 const PULSE_STRENGTH = 0.75;
 /** How much of the body the ice covers at 1, 2 and 3 stacks of Freeze: feet, waist, chest. */
 export const ARENA_ICE_COVER = [0.22, 0.48, 0.74] as const;
+/** Frost Heart: the block closes over the head (of the body's height), in this long. */
+export const ARENA_BLOCK_COVER = 1.16;
+const BLOCK_CLOSE_MS = 220;
+/** A frozen body shows blue through the ice. */
+const BLOCK_TINT = 0.55;
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Glow of a pulsing body at `now`, 0..1 (a steady half glow when the system asks for less motion). */
 export function arenaPulse(nowMs: number, still = false): number {
   return still ? PULSE_STRENGTH / 2 : PULSE_STRENGTH * Math.pow(0.5 + 0.5 * Math.cos((nowMs / ARENA_PULSE_MS) * Math.PI * 2), 2);
 }
+/** An invisible body, for those who still see it: this see-through, after a short fade. */
+export const ARENA_VEIL_OPACITY = 0.45;
+const VEIL_FADE_MS = 300;
 const TEAM_RING: Record<ArenaTeam, string> = { a: '#ffcf5a', b: '#c070ff' };
 /** Teleport light column: rises from the feet past the top of the view in BEAM_RISE_MS. */
 export const ARENA_BEAM_HEIGHT_M = 16;
@@ -77,11 +89,11 @@ function glyph(text: string, color: string, stroke: string): THREE.CanvasTexture
 
 interface Posable { object3d: THREE.Object3D; drive(state: AnimationState, nowMs: number, yaw: number): void; height(): number; dispose(): void; ready: boolean }
 
-function rosterEntry(id: string, name: string, look: { sex: 'male' | 'female'; heightCm: number; appearance: any; dominantHand?: 'right' | 'left'; equipment?: any; refinement?: any }): TownRosterEntry {
+function rosterEntry(id: string, name: string, look: { sex: 'male' | 'female'; heightCm: number; appearance: any; dominantHand?: 'right' | 'left'; equipment?: any; refinement?: any; essence?: any }): TownRosterEntry {
   return {
     characterId: id, name, level: 1, appearance: look.appearance ?? defaultAppearance(), sex: look.sex, heightCm: look.heightCm, seed: 0, online: true,
     sleeping: null, wakeFrom: null, lastSeenAt: new Date(0).toISOString(), dominantHand: look.dominantHand ?? 'right',
-    equipment: look.equipment ?? {}, refinement: look.refinement ?? undefined,
+    equipment: look.equipment ?? {}, refinement: look.refinement ?? undefined, essence: look.essence ?? undefined,
   };
 }
 
@@ -89,12 +101,14 @@ function rosterEntry(id: string, name: string, look: { sex: 'male' | 'female'; h
 class CharacterModel implements Posable {
   readonly character: TownCharacter;
   ready = false;
-  constructor(factory: TownCharacterFactory, entry: TownRosterEntry) {
+  /** `dressed`: ready only once its equipment is on, not as soon as the body is. */
+  constructor(factory: TownCharacterFactory, entry: TownRosterEntry, dressed = false) {
     this.character = new TownCharacter(factory, entry, { arena: true });
-    void this.character.ready.then(() => { this.ready = true; }, () => undefined);
+    void this.character.ready.then(() => (dressed ? this.character.gearReady() : undefined)).then(() => { this.ready = true; }, () => undefined);
   }
   get object3d() { return this.character.object3d; }
   drive(state: AnimationState, nowMs: number, yaw: number) { this.character.drive(state, nowMs, 0, 0, yaw); }
+  holdShield(held: boolean) { this.character.holdShield(held); }
   height() { return ((this.character.entry.heightCm ?? 175) / 100) * 1.02; }
   setEntry(entry: TownRosterEntry) { this.character.setEntry(entry); }
   dispose() { this.character.dispose(); }
@@ -162,7 +176,15 @@ export class ArenaActorView {
   private stars: THREE.Sprite[] = [];
   private zs: THREE.Sprite[] = [];
   private ice: THREE.Group | null = null;
+  private block: THREE.Group | null = null;
   private beam: THREE.Group | null = null;
+  private souls: THREE.Mesh | null = null;
+  /** As the battle last told; between battles, as the look does once it changes. */
+  private soulCount = 0;
+  /** A servant's green eyes and rim, on the body now shown. */
+  private servant: ServantLook | null = null;
+  private readonly scale: number;
+  private lookSouls = 0;
   private readonly owned: Array<{ dispose(): void }> = [];
   /** Materials this view cloned for itself (flash and fade never touch shared materials). */
   private readonly tinter = new ArenaTint();
@@ -174,7 +196,10 @@ export class ArenaActorView {
 
   constructor(readonly visual: ArenaActorVisual, private readonly factory: TownCharacterFactory, manifest: Promise<Record<string, MonsterManifestEntry>> = loadMonsterManifest()) {
     this.object3d.name = `arena:${visual.id}`;
+    this.scale = visual.servantOf ? SERVANT_SCALE : 1;
+    this.object3d.scale.setScalar(this.scale);
     this.lookKey = JSON.stringify(visual.look);
+    this.soulCount = this.lookSouls = visual.look?.souls ?? 0;
     const loads = visual.kind === 'character' ? !!visual.look : !!visual.monsterId;
     this.posable = loads ? new EmptyPosable() : new PlaceholderPosable(visual.team === 'a' ? '#8fa6c8' : '#9a8f86');
     this.object3d.add(this.posable.object3d);
@@ -200,52 +225,70 @@ export class ArenaActorView {
     if (key === this.lookKey) return;
     this.lookKey = key;
     if (!look) return;
+    if ((look.souls ?? 0) !== this.lookSouls) this.soulCount = this.lookSouls = look.souls ?? 0;
     const entry = rosterEntry(this.visual.id, this.visual.name, look);
     if (this.posable instanceof CharacterModel) this.posable.setEntry(entry);
     else this.swap(new CharacterModel(this.factory, entry));
   }
 
+  /** Invisible to the viewer: not drawn, and nothing hangs over its head. */
+  hidden = false;
+
   /** Head height above the ground, metres (status effects and the HUD anchor sit there); flyers included. */
-  headHeight(): number { return this.hover + this.posable.height(); }
+  headHeight(): number { return this.scale * (this.hover + this.posable.height()); }
   /** The feet (flyers: up in the air). */
-  feetHeight(): number { return this.hover; }
+  feetHeight(): number { return this.scale * this.hover; }
   /** Where projectiles and hits land: the body, flyers included. */
-  aimHeight(): number { return this.hover + this.posable.height() * 0.6; }
+  aimHeight(): number { return this.scale * (this.hover + this.posable.height() * 0.6); }
 
   update(frame: ArenaActorFrame, nowMs: number, feedback: ArenaFeedback[]): void {
     if (this.pending?.ready) this.commit();
     const yaw = frame.headingRad ?? frame.facing * Math.PI / 2;
     this.posable.drive(frame.anim, nowMs, yaw);
+    if (this.posable instanceof CharacterModel) this.posable.holdShield(!frame.shieldAway);
     const exit = frame.exit ?? 0;
+    const fading = frame.veil ? Math.min(1, Math.max(0, (nowMs - frame.veil.sinceMs) / VEIL_FADE_MS)) : 0;
+    this.hidden = !!frame.veil?.hidden;
+    this.object3d.visible = !this.hidden || fading < 1;
+    const opacity = (1 - exit) * (1 - fading * (1 - (this.hidden ? 0 : ARENA_VEIL_OPACITY)));
     this.hover = arenaHoverM(this.visual.kind === 'character' ? null : this.visual.monsterId, frame.deadAtMs, nowMs);
     const bob = this.posable instanceof PlaceholderPosable ? this.posable.object3d.position.y : 0;
     this.posable.object3d.position.y = bob + this.hover - exit * 0.6;
-    const head = this.headHeight();
+    const head = this.hover + this.posable.height();
+    this.servant?.eyes(frame.deadAtMs === null);
 
     // Cast ring: pulses while casting.
     const ringMaterial = this.ring.material as THREE.MeshBasicMaterial;
     ringMaterial.opacity = frame.cast ? 0.55 + 0.25 * Math.sin(nowMs / 120) : 0;
     this.ring.scale.setScalar(frame.cast ? 1 + 0.08 * Math.sin(nowMs / 200) : 1);
-    (this.shadow.material as THREE.MeshBasicMaterial).opacity = 1 - exit;
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = opacity;
 
     this.updateStars(frame.statuses.includes('stun'), head, nowMs);
     this.updateZs(frame.statuses.includes('sleep'), head, nowMs);
-    this.updateIce(frame.effects?.find((e) => statusVfx(e.id)?.body === 'ice')?.stacks ?? 0, this.posable.height());
+    const block = frame.effects?.find((e) => statusVfx(e.id)?.body === 'block');
+    this.updateIce(block ? 0 : frame.effects?.find((e) => statusVfx(e.id)?.body === 'ice')?.stacks ?? 0, this.posable.height());
+    this.updateBlock(block ? nowMs - block.sinceMs : null, this.posable.height());
     this.updateBeam(frame.teleport ?? null, nowMs);
+    // Walkers, and a battle that has told nothing yet, carry no statuses: the souls stay as they were.
+    if (frame.effects) this.soulCount = frame.effects.find((e) => statusVfx(e.id)?.body === 'souls')?.stacks ?? 0;
+    this.souls = showSouls(this.fx, this.souls, this.soulCount);
 
     // Hit flash: the newest flash on this actor, fading over FLASH_MS.
     const hit = feedback.filter((f) => f.targetId === this.visual.id && f.flash && nowMs - f.atMs < FLASH_MS).pop();
     const strength = hit ? 1 - (nowMs - hit.atMs) / FLASH_MS : 0;
     const pulsing = hit ? undefined : frame.effects?.find((e) => statusVfx(e.id)?.body === 'pulse');
-    if (pulsing) this.tint(VFX_PALETTE[statusVfx(pulsing.id)!.color][0], arenaPulse(nowMs, this.still), 1 - exit);
-    else this.tint(hit?.flash ? FLASH_COLORS[hit.flash] : '#000000', strength, 1 - exit);
+    if (pulsing) this.tint(VFX_PALETTE[statusVfx(pulsing.id)!.color][0], arenaPulse(nowMs, this.still), opacity);
+    else if (block && !hit) this.tint(VFX_PALETTE[statusVfx(block.id)!.color][1], BLOCK_TINT, opacity);
+    else this.tint(hit?.flash ? FLASH_COLORS[hit.flash] : '#000000', strength, opacity);
   }
 
   dispose(): void {
     this.disposed = true;
+    this.servant?.dispose();
     this.posable.dispose();
     this.pending?.dispose();
     this.beam?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); });
+    this.block?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); });
     this.ice?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.(); });
     for (const s of [...this.stars, ...this.zs]) s.material.dispose();
     for (const o of this.owned) o.dispose();
@@ -258,11 +301,12 @@ export class ArenaActorView {
     if (this.disposed) return;
     if (entry?.rig === 'char' && entry.character) {
       const c = entry.character;
-      this.swap(new CharacterModel(this.factory, rosterEntry(this.visual.id, this.visual.name, { sex: c.sex, heightCm: c.heightCm, appearance: c.appearance, equipment: c.equipment })));
+      this.swap(new CharacterModel(this.factory, rosterEntry(this.visual.id, this.visual.name, { sex: c.sex, heightCm: c.heightCm, appearance: c.appearance, equipment: c.equipment }), !!this.visual.servantOf));
       return;
     }
     const model = await MonsterModel.loadOrPlaceholder(monsterId);
     if (this.disposed) { model.dispose(); return; }
+    if (this.visual.servantOf) this.servant = servantLook(model.object3d, monsterId);
     // Shaders linked before it is first drawn (no stall on the frame it appears).
     await this.factory?.prepare?.(model.object3d)?.catch(() => undefined);
     if (this.disposed) { model.dispose(); return; }
@@ -283,6 +327,8 @@ export class ArenaActorView {
     this.posable.dispose();
     this.posable = next;
     this.object3d.add(next.object3d);
+    // One drawn as a character: its body and equipment are on by now.
+    if (this.visual.servantOf && next instanceof CharacterModel) { this.servant?.dispose(); this.servant = servantLook(next.object3d, this.visual.monsterId!); }
   }
 
   /** Emissive tint (hit flash) and opacity (exit) on this view's own material copies. */
@@ -343,6 +389,9 @@ export class ArenaActorView {
     });
   }
 
+  /** Skulls circling it (tests). */
+  soulsShown(): number { return this.souls?.userData['souls'] ?? 0; }
+
   /** Teleport light column shown (tests). */
   beamVisible(): boolean { return !!this.beam?.visible; }
 
@@ -375,6 +424,40 @@ export class ArenaActorView {
 
   /** How high the ice reaches, metres above the feet (tests). */
   iceHeight(): number { return this.ice?.visible ? this.ice.children[0].scale.y : 0; }
+
+  /** Frost Heart: the whole body inside one thick, faceted block of ice, two lumps grown against its foot. */
+  private updateBlock(sinceMs: number | null, body: number): void {
+    if (sinceMs !== null && !this.block) {
+      const ice = new THREE.MeshPhysicalMaterial({ color: '#5fbdf5', emissive: '#1d6fae', emissiveIntensity: 0.55, transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0, clearcoat: 1, flatShading: true, depthWrite: false });
+      const edge = new THREE.LineBasicMaterial({ color: '#e8faff', transparent: true, opacity: 0.8 });
+      this.block = new THREE.Group();
+      this.block.name = 'ice-block';
+      // [across, front, how tall, how wide, turn, lean]: the block, then the lumps at its foot.
+      for (const [x, z, tall, wide, turn, lean] of [[0, 0, 1, 1, 0.55, 0], [-0.62, 0.42, 0.34, 0.5, 0.2, 0.22], [0.66, 0.36, 0.46, 0.46, 0.9, -0.2]]) {
+        // Four broad faces narrowing a little, and a chipped top.
+        const shaft = new THREE.CylinderGeometry(0.72 * wide, 0.86 * wide, 0.88 * tall, 4, 1); shaft.translate(0, 0.44 * tall, 0);
+        const top = new THREE.CylinderGeometry(0.44 * wide, 0.72 * wide, 0.12 * tall, 4, 1); top.translate(0, 0.94 * tall, 0);
+        for (const geometry of [shaft, top]) {
+          const part = new THREE.Group();
+          part.add(new THREE.Mesh(geometry, ice), new THREE.LineSegments(new THREE.EdgesGeometry(geometry), edge));
+          part.position.set(x, 0, z); part.rotation.set(0, turn, lean);
+          this.block.add(part);
+        }
+      }
+      this.block.traverse((o) => { o.renderOrder = 15; });
+      this.fx.add(this.block);
+    }
+    if (!this.block) return;
+    this.block.visible = sinceMs !== null;
+    if (sinceMs === null) return;
+    const width = Math.max(1, Math.min(2, body * 0.55));
+    const closed = Math.min(1, Math.max(0, sinceMs / BLOCK_CLOSE_MS));
+    this.block.position.y = this.hover;
+    this.block.scale.set(width, Math.max(0.05, closed) * body * ARENA_BLOCK_COVER, width);
+  }
+
+  /** How high the block of ice reaches, metres above the feet; 0 without one (tests). */
+  blockHeight(): number { return this.block?.visible ? this.block.scale.y : 0; }
 }
 
 interface Authored { emissive: THREE.Color | null; transparent: boolean; opacity: number }

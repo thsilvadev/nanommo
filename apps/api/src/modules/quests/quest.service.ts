@@ -7,6 +7,7 @@ import { publishItemsObtainedVia } from '../gateway/gateway.service';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
+import { secretSeed } from '../../config/reward-draw';
 import { EntityManager, Repository } from 'typeorm';
 import { Character } from '../../database/entities/character.entity';
 import { InventoryItem } from '../../database/entities/inventory-item.entity';
@@ -476,7 +477,7 @@ export class QuestService {
     await this.grantItem(manager, character, reward);
     return collected + quantity;
   }
-  async recordBattleVictory(manager: EntityManager, character: Character, battle: { id: string; monsterId: string; mapId: string; endAt: Date }, sharedDropRoll = false, dropMultiplier = 1): Promise<void> {
+  async recordBattleVictory(manager: EntityManager, character: Character, battle: { id: string; monsterId: string; mapId: string; endAt: Date }, sharedDropRoll = false, dropMultiplier = 1, /** Secret seed frozen with the fight. */ dropSeed: string = battle.id): Promise<void> {
     // The enclosing battle-resolution transaction is the event idempotency boundary;
     // use its authoritative end timestamp for expiry, so stale quests receive no progress.
     await this.expire(manager, character.id, battle.endAt.getTime());
@@ -491,7 +492,7 @@ export class QuestService {
           progress[objective.id] = Math.min(Number(objective.quantity ?? 1), Number(progress[objective.id] ?? 0) + 1); changed = true;
         }
         if (objective.type === 'monster_drop' && (!objective.monsterIds?.length || objective.monsterIds.includes(battle.monsterId))) {
-          const rollBytes = createHash('sha256').update(`${battle.id}:${sharedDropRoll ? row.questId : row.id}:${objective.id}`).digest();
+          const rollBytes = createHash('sha256').update(`${dropSeed}:${sharedDropRoll ? row.questId : row.id}:${objective.id}`).digest();
           const roll = rollBytes.readUInt32BE(0) % 10000; const chance = Math.floor(Number(objective.chancePercent ?? 0) * 100 * dropMultiplier);
           if (roll < chance) {
             const batchSize = Number(objective.itemQuantity ?? 1);
@@ -517,7 +518,7 @@ export class QuestService {
       if (row.acceptedAt.getTime() > now || (row.expiresAt && row.expiresAt.getTime() <= now)) continue;
       const quest = this.definition(row.questId); const progress = { ...(row.progress ?? {}) }; let changed = false;
       for (const objective of quest.objectives) if (objective.type === 'gathering_bonus' && objective.mapIds?.includes(mapId) && Number(progress[objective.id] ?? 0) < Number(objective.quantity ?? 1)) {
-        const rollBytes = createHash('sha256').update(`${character.id}:${mapId}:${cycleIndex}:${row.id}:${objective.id}:gather`).digest();
+        const rollBytes = Buffer.from(secretSeed('gathering', `${character.id}:${mapId}:${cycleIndex}:${row.id}:${objective.id}:gather`), 'hex');
         if ((rollBytes.readUInt32BE(0) % 10000) >= Math.floor(Number(objective.chancePercent ?? 0) * 100)) continue;
         const collected = await this.grantQuestDrop(manager, character, row.id, objective.containerItem,
           Number(objective.quantity ?? 1), Number(objective.itemQuantity ?? 1), Number(progress[objective.id] ?? 0));

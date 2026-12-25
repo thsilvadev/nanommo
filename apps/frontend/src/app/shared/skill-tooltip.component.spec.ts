@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { SkillTooltipComponent } from './skill-tooltip.component';
+import { CatalogService } from '../core/catalog.service';
 import { LocaleService } from '../core/locale.service';
 
 describe('Comparative skill tooltip',()=>{
@@ -18,6 +19,33 @@ describe('Comparative skill tooltip',()=>{
   });
   it('shows rank-zero comparisons without marking a learned rank',()=>{
     const el:HTMLElement=render(0).nativeElement;expect(el.querySelector('.skill-value-selected')).toBeNull();
+  });
+  it('takes what a held storm slows from the status catalogue',()=>{
+    const f=render(1);
+    TestBed.inject(CatalogService).statusEffects.set([{id:'gale',moveSpeedMultiplier:0.6}]);
+    f.componentInstance.skill={name:'Gale',maxRank:4,effect:{type:'channel',matkMultiplier:0.6,flatPerRank:72,durationTicks:20,intervalTicks:2,areaRadius:1,groundStatus:'gale'}};f.detectChanges();
+    const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
+    expect(rows.length).toBe(2);expect(rows[1]).toBe('Move Speed of foes inside-40%');
+  });
+  it('shows a cast time that changes by rank, and one line for each skill it asks for',()=>{
+    const f=render(1);
+    f.componentInstance.gateNames={wisp_flow:'Light Wisp',light_of_heaven:'Light of Heaven'};
+    f.componentInstance.skill={id:'dispel',name:'Dispel',kind:'active',maxRank:2,target:'any',spCost:40,baseCastTicks:6,baseCastTicksByRank:[6,2],cooldownTicks:20,ranged:true,maxRange:8,effect:{type:'dispel'},prerequisite:{skillId:'wisp_flow',rank:3},alsoRequires:[{skillId:'light_of_heaven',rank:5}]};f.detectChanges();
+    const el:HTMLElement=f.nativeElement;
+    expect(el.querySelector('.metric-cast')!.parentElement!.textContent).toContain('3 s / 1 s');
+    expect(Array.from(el.querySelectorAll('footer div')).map(d=>d.textContent)).toEqual(['Requires Light Wisp · Rank 3','Requires Light of Heaven · Rank 5']);
+  });
+  it('Necromastery tells how many souls each rank holds and what each one gives',()=>{
+    const f=render(1);
+    f.componentInstance.skill={id:'necromastery',name:'Necromastery',kind:'active',maxRank:2,target:'foe',spCost:0,effect:{type:'capture_soul',matkBonus:5,mdefPercentBonus:5}};f.detectChanges();
+    const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
+    expect(rows).toEqual(['Souls held1 / 2','Magic Attack from each soul+5','Magic Defense from each soul+5']);
+  });
+  it('Necromancer tells how long the servant lasts at each rank',()=>{
+    const f=render(1);
+    f.componentInstance.skill={id:'necromancer',name:'Necromancer',kind:'active',maxRank:3,target:'self',spCost:200,baseCastTicks:6,cooldownTicks:60,effect:{type:'summon_servant',applyStatus:'servant',statusDurationTicksByRank:[600,1200,1800]}};f.detectChanges();
+    const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
+    expect(rows).toEqual(['Duration300 s / 600 s / 900 s']);
   });
   it('distinguishes pending allocation from committed rank',()=>{
     expect(render(2,true).nativeElement.querySelector('.skill-card-pending')).not.toBeNull();

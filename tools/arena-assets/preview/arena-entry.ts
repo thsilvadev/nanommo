@@ -38,13 +38,17 @@ function statuses(): ArenaBattle {
   b.events = b.events.map((e) => ({ ...e, actorStates: e.actorStates && Object.fromEntries(Object.entries(e.actorStates).map(([id, s]) => [id, pin[id] && s.hp > 0 ? { ...s, statusEffects: [{ type: pin[id] }] } : s])) }));
   return b;
 }
-const visualsOf = (b: ArenaBattle) => new Map<string, ArenaActorVisual>(b.actors.map((a) => [a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.look, monsterId: a.monsterId }]));
+const visualsOf = (b: ArenaBattle) => new Map<string, ArenaActorVisual>(b.actors.map((a) => [a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.look, monsterId: a.monsterId, servantOf: a.servantOf }]));
 
 interface Shot { battle: () => ArenaBattle; region: ArenaRegionId; at: (b: ArenaBattle) => number; mode: 'battle' | 'walk' | 'intro' | 'outro' | 'chain'; party?: string[]; view?: Omit<ArenaView, 'selfId' | 'focusId'>;
   /** Walk the scenery so the region's first prop of `kind` stands `x` metres right of the camera at the shot. */
   propAt?: { kind: string; x: number } }
 const SHOTS: Record<string, Shot> = {
   walk: { battle: solo, region: 'green_grounds', mode: 'walk', at: (b) => b.startAtMs - 6000 },
+  // Between battles, two souls held (Necromastery).
+  walk_souls: { battle: () => { const b = solo(); for (const x of b.actors) if (x.look) x.look = { ...x.look, souls: 2 }; return b; }, region: 'green_grounds', mode: 'walk', at: (b) => b.startAtMs - 6000 },
+  // Between battles, with a servant (Necromancer).
+  walk_servant: { battle: () => { const b = solo(); b.actors.push({ ...b.actors.find((a) => a.monsterId)!, id: 'servant', team: 'a', monsterId: 'mon_direwolf', servantOf: 'char-self' }); return b; }, region: 'green_grounds', mode: 'walk', at: (b) => b.startAtMs - 6000 },
   walk_green_grounds: { battle: solo, region: 'green_grounds', mode: 'walk', at: (b) => b.startAtMs - 6000 },
   walk_menace_hills: { battle: solo, region: 'menace_hills', mode: 'walk', at: (b) => b.startAtMs - 6000 },
   walk_kwaioua_forest: { battle: solo, region: 'kwaioua_forest', mode: 'walk', at: (b) => b.startAtMs - 6000 },
@@ -194,7 +198,7 @@ function greatswordProbe(): object {
   const battle = shot.battle();
   const visuals = visualsOf(battle);
   const partyIds = shot.party ?? ['char-self'];
-  const party = partyIds.map((id) => ({ id, look: battle.actors.find((a) => a.id === id)!.look }));
+  const party: ArenaTimelineInput['party'] = [...partyIds.map((id) => ({ id, look: battle.actors.find((a) => a.id === id)!.look })), ...battle.actors.filter((a) => a.servantOf).map((a) => ({ id: a.id, look: null, servantOf: a.servantOf }))];
   const input = (now: number): ArenaTimelineInput => shot.mode === 'chain' ? chainInput(now, battle, party) : ({
     nowMs: now, current: shot.mode === 'battle' || shot.mode === 'outro' ? battle : null, previous: shot.mode === 'outro' ? battle : null,
     next: shot.mode === 'intro' ? battle : null, nextStartAtMs: shot.mode === 'intro' ? battle.startAtMs : null,

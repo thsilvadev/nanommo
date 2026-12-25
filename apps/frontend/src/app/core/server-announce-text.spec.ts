@@ -33,6 +33,12 @@ describe('formatServerAnnounce', () => {
     expect(formatServerAnnounce(row, 'pt-BR', item, map)).toBe('Hero encontrou Divine Shard em Sierra Village!');
   });
 
+  it('essence find line of the world chat', () => {
+    const row = { key: 'essence.found', params: { name: 'Hero', itemId: 'mat_divine_shard' }, message: 'fallback' };
+    expect(formatServerAnnounce(row, 'en-US', item, map)).toBe('Hero found Divine Shard!');
+    expect(formatServerAnnounce(row, 'pt-BR', item, map)).toBe('Hero encontrou Divine Shard!');
+  });
+
   it('unknown or missing key falls back to the server message', () => {
     expect(formatServerAnnounce({ key: 'nope', message: 'Server restart at 10:00' }, 'pt-BR', item, map)).toBe('Server restart at 10:00');
     expect(formatServerAnnounce({ message: 'Plain' }, 'en-US', item, map)).toBe('Plain');

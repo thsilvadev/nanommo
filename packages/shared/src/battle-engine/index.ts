@@ -4,6 +4,7 @@ import { elementalMultiplier, normalizeElement, basicAttackElementMultiplier, ty
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
 import { Mulberry32 } from './prng';
 import type { StatusEffectDefinition } from '../types';
+import type { EssenceLoadout } from '../essences';
 import { secondsToBattleTicks } from './time';
 
 export {
@@ -15,6 +16,8 @@ export * from './rewards';
 export * from './mastery-rewards';
 export * from './persistent-status';
 export * from './time';
+export * from './raid-name';
+export * from './legacy-gambit';
 
 /** Effective food regeneration value: Diet level adds +1 per level. */
 export function effectiveFoodStatValue(catalogValue: number, dietLevel: number): number {
@@ -46,6 +49,9 @@ export interface CombatantSnapshot {
   def: number;
   mdefPercent: number;
   accuracy: number;
+  /** Only with a weapon that multiplies the Accuracy (a Bow): what it multiplied, and by how much. */
+  accuracyBeforeWeaponPenalty?: number;
+  accuracyMultiplier?: number;
   evasion: number;
   critChance: number;
   hpRegenPerTenTicks: number;
@@ -91,6 +97,8 @@ export interface CombatantSnapshot {
   basicAttackElement?: string;
   basicAttackElements?: BasicAttackElement[];
   passiveSkills?: string[];
+  /** What the worn essences do in a fight, already resolved. Absent: none worn. */
+  essence?: EssenceLoadout;
   characterName?: string;
   /** Distinguishes player-only rules such as Disarm from monster behavior. */
   isPlayerCharacter?: boolean;
@@ -232,6 +240,10 @@ export class GambitEvaluator {
         if (!definition && params.skillRank !== undefined) return false;
         const spCost = Number(definition?.spCost ?? 0);
         if (self.sp < spCost) return false;
+        const need = definition?.effect?.requiresItemId;
+        if (need && !((inventory[need] ?? 0) > 0)) return false;
+        // A weapon still poisoned is not poisoned again: the item would be spent for nothing.
+        if (definition?.effect?.type === 'weapon_poison' && (self.statusEffects ?? []).some((status: any) => (status.type ?? status.id) === definition.effect.applyStatus)) return false;
         return true;
       }
 
@@ -254,6 +266,8 @@ export class GambitEvaluator {
         return true;
       }
 
+      case 'flee':
+        return self.hp > 0;
 
       default:
         return false;
@@ -372,6 +386,14 @@ export class BattleEngine {
   static readonly DEF_RELATIVE_SCALE = 250;
   static readonly MIN_PHYSICAL_DAMAGE_MULTIPLIER = 0.01;
 
+  /** What points of AGI (Attack Speed, Evasion) and DEX (cast time, Accuracy) are worth: here, and for a status that gives some in a fight. */
+  static readonly FROM_POINTS = {
+    attackSpeed: (agi: number): number => Math.floor(agi * 2),
+    castTimeReduction: (dex: number): number => Math.floor(dex * 2),
+    evasion: (agi: number): number => Math.floor(agi / 3),
+    accuracy: (dex: number): number => Math.floor(dex / 3),
+  };
+
   /**
    * Calculate derived stats from base attributes and equipment (SPEC §5)
    */
@@ -390,18 +412,20 @@ export class BattleEngine {
     const matk = Math.floor(int * 2 + Number(equipment?.weaponFixedMatk ?? 0));
     const def = Math.floor(Number(equipment?.def ?? 0));
     const mdefPercent = Math.min(100, Math.max(0, Number(equipment?.mdefPercent ?? 0)));
-    const attackSpeed = 100 + Math.floor(agi * 2) + Number(equipment?.attackSpeedModifier ?? 0);
-    const castTimeReduction = Math.floor(dex * 2) + Number(equipment?.castTimeReductionModifier ?? 0);
+    const attackSpeed = 100 + BattleEngine.FROM_POINTS.attackSpeed(agi) + Number(equipment?.attackSpeedModifier ?? 0);
+    const castTimeReduction = BattleEngine.FROM_POINTS.castTimeReduction(dex) + Number(equipment?.castTimeReductionModifier ?? 0);
     // Canonical Precision/Evasion scale (SPEC §5.2): starting DEX/AGI 5 => 80/100.
-    const evasion = 99 + Math.floor(agi / 3) + Number(equipment?.evasionModifier ?? 0);
-    const accuracyBeforeWeaponPenalty = 79 + Math.floor(dex / 3) + Number(equipment?.accuracyModifier ?? 0);
+    const evasion = 99 + BattleEngine.FROM_POINTS.evasion(agi) + Number(equipment?.evasionModifier ?? 0);
+    const accuracyBeforeWeaponPenalty = 79 + BattleEngine.FROM_POINTS.accuracy(dex) + Number(equipment?.accuracyModifier ?? 0);
     const accuracyMultiplier = Math.max(0, Number(equipment?.accuracyMultiplier ?? 1));
     const accuracy = Math.floor(accuracyBeforeWeaponPenalty * accuracyMultiplier);
     const hpRegenPerTenTicks = 1 + Math.floor(vit / 20);
     const spRegenPerTenTicks = 1 + Math.floor(int / 20);
     const critChance = 1 + Math.floor(luk * 0.3 * 10) / 10 + Number(equipment?.criticalChanceModifier ?? 0);
     return { maxHp, maxSp, atk, matk, def, mdefPercent, accuracy, evasion, critChance,
-      attackSpeed, castTimeReduction, hpRegenPerTenTicks, spRegenPerTenTicks, agi, dex, luk, level: characterLevel };
+      attackSpeed, castTimeReduction, hpRegenPerTenTicks, spRegenPerTenTicks, agi, dex, luk, level: characterLevel,
+      // What it takes to work the Accuracy out again when a status gives DEX in the fight.
+      ...(accuracyMultiplier !== 1 ? { accuracyBeforeWeaponPenalty, accuracyMultiplier } : {}) };
   }
 
   /**
@@ -1042,7 +1066,7 @@ export class BattleEngine {
                 } else if (effectType === 'physical_push') {
                   raw = Number(effect.damagePerRank ?? 50) * rank;
                 } else if (effectType === 'magic_damage') {
-                  raw = Number(self.matk ?? 0) + Number(effect.flatPerRank ?? 0) * rank;
+                  raw = Number(self.matk ?? 0) * Number(effect.matkMultiplier ?? 1) + Number(effect.flatPerRank ?? 0) * rank;
                 } else if (effectType === 'magic_damage_remaining_sp') {
                   raw = Number(self.matk ?? 0) + Number(self.sp ?? 0);
                 } else if (effectType === 'magic_damage_light_wisp') {
@@ -2003,6 +2027,10 @@ export type { ProjectedStatusStack } from './status-timeline';
 export * from './grid';
 export * from './actors';
 export * from './targeting';
+export * from './ranks';
+export * from './foe-aura';
+export * from './souls';
+export * from './servant';
 export * from './group-simulator';
 export * from './tournament-bombs';
 export * from './encounter-composition';

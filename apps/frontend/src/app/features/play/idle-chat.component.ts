@@ -275,7 +275,7 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
 
   rowLabel(row: ChatRow): string { return row.username || 'Unknown'; }
 
-  isAnnounce(row: ChatRow): boolean { return row.type === 'server_announce' || row.type === 'event_find'; }
+  isAnnounce(row: ChatRow): boolean { return row.type === 'server_announce' || row.type === 'event_find' || row.type === 'essence_find'; }
 
   /** Server announcements are localized from their key; everything else shows as sent. */
   rowText(row: ChatRow): string {

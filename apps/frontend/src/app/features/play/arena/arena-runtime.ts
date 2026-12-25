@@ -16,7 +16,7 @@ import { ARENA_AUTO_ZOOM, ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, ArenaDam
 import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
 import type { ArenaBattle } from './arena.types';
-import { ArenaScenery, arenaLight } from './arena-scenery';
+import { ArenaScenery, arenaLight, fogShift } from './arena-scenery';
 import { insideStadium, stadiumFrame } from './stadium/stadium-camera';
 import { StadiumDirector } from './stadium/stadium-director';
 import { STADIUM_BACKGROUND, TournamentStadium, type StadiumCrowdFrame } from './stadium/tournament-stadium';
@@ -86,7 +86,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private readonly stadium?: TournamentStadium;
   private readonly hemi = new THREE.HemisphereLight('#fff6e6', '#5a6a3a', 1.6);
   private readonly sun = new THREE.DirectionalLight('#ffffff', 2.2);
-  private litRegion: string | null = null;
+  private litRegion: ArenaRegionId | null = null;
   private readonly views = new Map<string, ArenaActorView>();
   private readonly vfx = new VfxLayer();
   private readonly anchors = new Map<string, ArenaAnchor>();
@@ -320,7 +320,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   }
 
   private updateCamera(scene: ArenaSceneFrame, dtMs: number, nowMs: number): void {
-    const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing);
+    const living = scene.frame.actors.filter((a) => a.deadAtMs === null && !a.fleeing && !a.veil?.hidden);
     const cells = (living.length ? living : scene.frame.actors).map((a) => ({ row: a.row, column: a.column }));
     const shot = this.stadium ? stadiumFrame(cells, { width: Math.max(1, this.host.clientWidth), height: Math.max(1, this.host.clientHeight) }) : null;
     const framed = shot ?? frameCells(cells, this.camera.aspect, scene.origin, Math.max(0.25, 1 - this.bottomInset / Math.max(1, this.host.clientHeight)));
@@ -376,6 +376,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     } else {
       this.angle = { yaw: this.view.yawDeg, pitch: this.view.pitchDeg };
     }
+    if (this.scenery && this.litRegion && this.scene.fog instanceof THREE.Fog) {
+      const haze = arenaLight(this.litRegion).fog!, back = fogShift(at.d);
+      this.scene.fog.near = haze.near + back; this.scene.fog.far = haze.far + back;
+      this.scenery.fogBack.value = back;
+    }
     const { position: orbit, lookAt } = orbitCamera(at, this.angle.yaw, this.angle.pitch);
     const position = this.stadium ? insideStadium(orbit, lookAt) : orbit;
     this.camera.position.set(position.x, position.y, position.z);
@@ -395,7 +400,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     this.anchors.clear();
     for (const [id, view] of this.views) {
       v.copy(view.object3d.position).setY(view.headHeight() + 0.35).project(this.camera);
-      const visible = v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
+      const visible = !view.hidden && v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
       this.anchors.set(id, { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible });
     }
   }

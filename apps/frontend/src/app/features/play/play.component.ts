@@ -35,6 +35,7 @@ import { ArenaMonsterWarmup } from './arena/arena-monster-warmup.service';
 import { GameLoadingScreenComponent } from './game-loading-screen.component';
 import { NotificationMessagesComponent } from './notification-messages.component';
 import { ItemObtainedToastComponent } from './item-obtained-toast.component';
+import { LessonTipComponent } from './lesson-tip.component';
 /**
  * What a party socket event still requires over HTTP. Hydrated events (outbox attaches the
  * recipient's Character/Inventory) need only the battle queue; teammate regeneration notices
@@ -48,7 +49,7 @@ export function partyEventReads(payload: any): { snapshot: boolean; state: boole
 }
 
 @Component({
-    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, SoulTokenPillComponent, WindowLayerComponent],
+    selector: 'app-play', standalone: true, imports: [EmblemIconComponent, CommonModule, RouterOutlet, PartyPanelComponent, PartyInvitePopupComponent, GrindInfo, GameSettingsComponent, MailArrivalNoticeComponent, GameLoadingScreenComponent, NotificationMessagesComponent, ItemObtainedToastComponent, SoulTokenPillComponent, WindowLayerComponent, LessonTipComponent],
     providers: [ArenaMonsterWarmup, CharacterFaceService],
     templateUrl: './play.component.html', styleUrl: './play.component.css'
 })

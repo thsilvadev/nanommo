@@ -121,6 +121,15 @@ describe('characterAnimationState', () => {
         .toEqual({ clip: 'Attack', startedAtMs: at(10), speed: 1 });
     });
 
+    it('holds the casting pose from channel_start to channel_end', () => {
+      const entry = battle([
+        { tick: 6, actor: 'character', action: 'use_skill', skillId: 'blizzard', target: 'monster', damage: 0, hit: true },
+        { tick: 6, actor: 'character', action: 'channel_start' }, { tick: 26, actor: 'character', action: 'channel_end' },
+      ]);
+      expect(characterAnimationState({ character: grinding, activeBattle: entry, nowMs: at(20) }).cast).toEqual({ startedAtMs: at(6), endsAtMs: at(26) });
+      expect(characterAnimationState({ character: grinding, activeBattle: entry, nowMs: at(26, 50) }).cast).toBeUndefined();
+    });
+
     it('ends a V2 cast that fizzles without striking', () => {
       const entry = battle([
         { tick: 6, actor: 'character', action: 'cast_start' },

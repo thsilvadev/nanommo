@@ -86,6 +86,10 @@ interface LogEvent {
   target?: string;
   damage?: number;
   castStartedAtTick?: number;
+  /** Move events only. */
+  reason?: string;
+  /** A skill outside every gauge (a soul kept): no blow, no cast ended. */
+  reaction?: true;
   hpRemaining?: { character?: number };
 }
 
@@ -156,7 +160,7 @@ interface CharacterAction {
  * The character's attacks and skills, in time order. Two log shapes carry casts:
  * the V1 engine puts `castStartedAtTick` on the resolving use_skill; the V2 solo
  * projection logs a bare `cast_start`, resolved by the character's next use_skill
- * (or `cast_fizzle`).
+ * (or `cast_fizzle`). A held skill goes from its `channel_start` to its `channel_end`.
  */
 function characterActions(events: LogEvent[], timeOf: (tick: number) => number): CharacterAction[] {
   const actions: CharacterAction[] = [];
@@ -164,13 +168,13 @@ function characterActions(events: LogEvent[], timeOf: (tick: number) => number):
   for (const e of events) {
     if (e.actor !== 'character') continue;
     const tick = Number(e.tick);
-    if (e.action === 'cast_start') { openCast = tick; continue; }
-    if (e.action === 'cast_fizzle' || e.action === 'cast_interrupted') {
+    if (e.action === 'cast_start' || e.action === 'channel_start') { openCast = tick; continue; }
+    if (e.action === 'cast_fizzle' || e.action === 'cast_interrupted' || e.action === 'channel_end') {
       if (openCast !== null && openCast < tick) actions.push({ startsAtMs: timeOf(openCast), strikesAtMs: timeOf(tick), casts: true, strikes: false });
       openCast = null;
       continue;
     }
-    if (e.action !== 'attack' && e.action !== 'use_skill') continue;
+    if (e.action !== 'attack' && e.action !== 'use_skill' || e.reaction) continue;
     let castStart: number | null = null;
     if (e.action === 'use_skill') {
       if (Number.isFinite(e.castStartedAtTick) && Number(e.castStartedAtTick) < tick) castStart = Number(e.castStartedAtTick);

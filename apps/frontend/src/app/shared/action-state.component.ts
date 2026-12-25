@@ -20,7 +20,7 @@ export class ActionStateComponent {
   readonly locale=inject(LocaleService);
   caption():string {return this.locale.t(this.state?.phase==='sending'?'Sending':this.state?.phase==='queued'?'Queued':this.state?.phase==='failed'?'Not applied':'Confirming');}
   label():string {
-    if(this.state?.phase==='failed')return this.state.message??this.locale.t('Change rejected');
+    if(this.state?.phase==='failed')return this.locale.t(this.state.message??'Change rejected');
     return (this.detail?this.detail+' · ':'')+this.locale.t(this.state?.phase==='sending'?'Sending change':this.state?.phase==='queued'?'Waiting for a window outside combat. The current battle is unchanged.':'Confirming the change with the server.');
   }
 }

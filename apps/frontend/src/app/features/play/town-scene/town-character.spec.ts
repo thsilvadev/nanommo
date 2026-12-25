@@ -127,6 +127,22 @@ describe('TownCharacter gear', () => {
     expect(c.clipWeight('Attack')).toBeCloseTo(1, 5);
   });
 
+  it('Shield Throw: the arena takes the shield out of the hand and puts it back', async () => {
+    const c = character(entry('arena-guard', { body: 'equip_body_phys_t3', mainHand: 'equip_sword_t2', offHand: 'equip_shield_t2' }), { arena: true });
+    await settle(c);
+    const size = () => (gears(c)[0] as THREE.Mesh).geometry.getAttribute('position').count, whole = size();
+    c.holdShield(false);
+    const bare = size();
+    expect(bare).toBeLessThan(whole);
+    c.holdShield(true);
+    expect(size()).toBe(whole);
+    const swordsman = character(entry('arena-swordsman', { body: 'equip_body_phys_t3', mainHand: 'equip_sword_t2' }), { arena: true });
+    await settle(swordsman);
+    expect((gears(swordsman)[0] as THREE.Mesh).geometry.getAttribute('position').count).withContext('only the shield is gone').toBe(bare);
+    swordsman.holdShield(false);
+    expect((gears(swordsman)[0] as THREE.Mesh).geometry.getAttribute('position').count).toBe(bare);
+  });
+
   it('arena left-handers cast and swing mirrored, like the portrait (the hand that holds the staff casts)', async () => {
     const MAGE: VisibleEquipment = { body: 'equip_body_magic_t2', mainHand: 'equip_staff_t2' };
     const right = character({ ...entry('arena-right', MAGE), dominantHand: 'right' }, { arena: true });

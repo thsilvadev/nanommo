@@ -8,11 +8,14 @@ import { Character } from '../../database/entities/character.entity';
 import { WeaponProficiency } from '../../database/entities/weapon-proficiency.entity';
 import { BattleQueueEntry } from '../../database/entities/battle-queue-entry.entity';
 import { DataService } from '../data/data.service';
-import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeBonuses, applyAttributeBonuses } from '@nanommo/shared';
+import { BattleEngine, effectiveWeaponAttack, validateHandLoadout, sumAttributeBonuses, applyAttributeBonuses, unmetEquipmentRequirement, dropSoulsWithoutRod } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { createHash } from 'crypto';
+import { socketEssence } from './essence-socket';
+import type { EssenceSocketDto } from './dto/essence-socket.dto';
 
-import { effectiveItemDefinition, refinementDirectStatGain, refinementLevel, resolveRefinementFailure, rolledStatValue } from '@nanommo/shared';
+import { addEssenceStats, effectiveItemDefinition, refinementDirectStatGain, refinementLevel, resolveRefinementFailure, rolledStatValue } from '@nanommo/shared';
+import { wornEssences } from './worn-essences';
 
 export interface EquipmentStats {
   def: number;
@@ -201,6 +204,8 @@ export class EquipmentService {
       if (itemDef.weaponType === 'bow') stats.accuracyMultiplier *= 0.5;
     }
 
+    addEssenceStats(stats, wornEssences(this.dataService, equipped).stats);
+
     // Clamp MDEF% to 0-100 range
     stats.mdefPercent = Math.min(100, Math.max(0, stats.mdefPercent));
 
@@ -322,6 +327,13 @@ export class EquipmentService {
     );
   }
 
+  /** Puts an essence from the bag into a bagged piece, for good. Anywhere, not only in town; a party member's is queued (PartyActionInterceptor). */
+  async socketEssence(characterId: string, seen: EssenceSocketDto) {
+    return this.battleService.runFutureCombatMutation(characterId, () =>
+      this.inventoryItemRepo.manager.transaction(manager =>
+        socketEssence(manager, this.dataService, characterId, seen)));
+  }
+
   /**
    * Equip an item in a slot
    * Validates compatibility and triggers battle queue invalidation
@@ -338,9 +350,9 @@ export class EquipmentService {
     if (!itemDef || itemDef.type !== 'equipment') throw new BadRequestException('Item is not equipment');
     const slotCompatible = itemDef.slot === slot || (slot === 'offHand' && itemDef.secondaryHand === true) || (itemDef.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'));
     if (!slotCompatible) throw new BadRequestException(`Item ${itemId} cannot be equipped in slot ${slot}`);
-    if (character.level < (itemDef.levelReq || 1)) {
-      throw new BadRequestException(`Character level ${character.level} is below requirement ${itemDef.levelReq}`);
-    }
+    const unmet = unmetEquipmentRequirement(itemDef, character);
+    if (unmet === 'level') throw new BadRequestException(`Character level ${character.level} is below requirement ${itemDef.levelReq}`);
+    if (unmet === 'str') throw new BadRequestException(`You need ${itemDef.strReq} STR to wear this.`);
 
     const current = await this.getEquippedInSlot(characterId, slot);
     // Rows reserved by a swap staged for another slot are not available again.
@@ -439,6 +451,7 @@ export class EquipmentService {
       }));
     }
     character.lastSeenAt = new Date();
+    await this.dropSoulsWithoutRod(character);
     await this.characterRepo.save(character);
     return this.getEquippedInSlot(characterId, slot).then((equipped) => equipped as EquippedItem);
   }
@@ -480,9 +493,16 @@ export class EquipmentService {
       await this.addEquipmentToInventory(characterId, equipped.itemId, equipped.instanceData);
       await this.equippedItemRepo.delete(equipped.id);
       character.lastSeenAt = new Date();
+      await this.dropSoulsWithoutRod(character);
       await this.characterRepo.save(character);
       this.logger.debug(`Character ${characterId} unequipped from slot ${slot}`);
     }
+  }
+
+  /** After a change of gear: the Necromancer's souls stay only while a Rod is in hand. */
+  private async dropSoulsWithoutRod(character: Character, manager?: EntityManager): Promise<void> {
+    const main = await this.getEquippedInSlot(character.id, 'mainHand', manager);
+    dropSoulsWithoutRod(character, main ? this.dataService.getItemById(main.itemId)?.weaponType : null);
   }
 
   private getConflictingHandSlot(
@@ -625,6 +645,7 @@ export class EquipmentService {
     }
 
     character.pendingEquipmentChanges = (Object.keys(kept).length ? kept : null) as any;
+    if (changed) await this.dropSoulsWithoutRod(character, manager);
     await characterRepo.save(character);
     this.logger.log(`Applied pending equipment changes for ${characterId} changed=${changed} deferred=${Object.keys(kept).length}`);
     return changed;

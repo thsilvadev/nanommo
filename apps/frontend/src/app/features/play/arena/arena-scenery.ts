@@ -90,6 +90,11 @@ const LIGHTS: Partial<Record<ArenaRegionId, ArenaLight>> = {
   forest_ruins: { sky: '#9fb4ff', ground: '#1c2236', hemi: 1.3, sun: '#c8d6ff', sunIntensity: 1.6, background: '#03040a', fog: { near: 14, far: 80 }, stars: true, groundRecolor: '#2c3a66' },
   caete: { sky: '#eef8e6', ground: '#3f4a30', hemi: 1.7, sun: '#fff4dc', sunIntensity: 1.2, background: '#a7bca9', fog: { near: 7, far: 56 } },
 };
+/** How far back the camera stands in a close fight: the haze of every region was tuned there. */
+export const ARENA_FOG_CAMERA_M = 12;
+/** How far the haze moves back with the camera, so it is measured from the fighters: a wide view never drowns them. */
+export const fogShift = (cameraDistance: number): number => Math.max(0, cameraDistance - ARENA_FOG_CAMERA_M);
+
 export function arenaLight(region: ArenaRegionId): ArenaLight { return LIGHTS[region] ?? DEFAULT_LIGHT; }
 
 interface LayerSet {
@@ -107,6 +112,8 @@ interface LayerSet {
 
 export class ArenaScenery {
   readonly group = new THREE.Group();
+  /** The runtime's haze shift (fogShift), for the sea, which fogs itself. */
+  readonly fogBack = { value: 0 };
   private readonly loader = new THREE.TextureLoader();
   private readonly geometries: THREE.BufferGeometry[] = [];
   private current: LayerSet | null = null;
@@ -234,14 +241,14 @@ export class ArenaScenery {
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uTravel: set.travel, uTime: set.time, opacity: { value: fading ? 0 : 1 },
-        uFog: { value: new THREE.Color(light.background ?? ARENA_SKY_FALLBACK) }, uFogNear: { value: fog.near }, uFogFar: { value: fog.far * 1.6 },
+        uFog: { value: new THREE.Color(light.background ?? ARENA_SKY_FALLBACK) }, uFogNear: { value: fog.near }, uFogFar: { value: fog.far * 1.6 }, uFogShift: this.fogBack,
       },
       transparent: fading, fog: false,
       vertexShader: /* glsl */ `
         varying vec3 vWorld; varying float vLocalX;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; vLocalX = position.x; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `
-        uniform float uTravel; uniform float uTime; uniform float opacity; uniform vec3 uFog; uniform float uFogNear; uniform float uFogFar;
+        uniform float uTravel; uniform float uTime; uniform float opacity; uniform vec3 uFog; uniform float uFogNear; uniform float uFogFar; uniform float uFogShift;
         varying vec3 vWorld; varying float vLocalX;
         void main() {
           // World-fixed coordinates: x along the shore (scrolls with the walk), d = metres out from the shore line.
@@ -257,7 +264,7 @@ export class ArenaScenery {
           float edge = d - 0.6 * sin(uTime * 0.7 + x * 0.21) - 0.3 * sin(x * 0.53 + 1.0);
           float foam = (1.0 - smoothstep(0.0, 1.6, edge)) * (0.6 + 0.4 * sin(x * 1.7 + uTime * 2.0));
           col = mix(col, vec3(0.96, 0.98, 1.0), clamp(crest * 0.55 + foam, 0.0, 1.0));
-          float dist = length(vWorld - cameraPosition);
+          float dist = length(vWorld - cameraPosition) - uFogShift;
           col = mix(col, uFog, smoothstep(uFogNear, uFogFar, dist));
           gl_FragColor = vec4(col, opacity);
         }`,

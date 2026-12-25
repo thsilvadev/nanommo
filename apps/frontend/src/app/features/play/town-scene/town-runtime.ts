@@ -944,13 +944,19 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const lodOf = (pose: TownPose) => townLod(Math.hypot(pose.x - target.x, pose.z - target.z), this.frustum.containsPoint(point.set(pose.x, (pose.y ?? 0) + 1, pose.z)));
     const now = this.init.now();
     const drawn = this.drawnSet(now);
+    const around = new THREE.Sphere(new THREE.Vector3(), 1.6); // a character with its weapon
     for (const [id, character] of this.characters) {
       // Over the cap: hidden (no pose, no mixer), kept loaded so it comes back at once.
       const show = drawn.has(id);
       character.object3d.visible = show;
       if (!show) continue;
       const pose = positionAt(this.init.def, this.nav, character.entry, now);
-      character.update(pose, dtMs, lodOf(pose), now, this.walkingByHand(character.entry.move, now));
+      const lod = lodOf(pose);
+      character.update(pose, dtMs, lod, now, this.walkingByHand(character.entry.move, now));
+      if (!character.hasEssenceAura()) continue;
+      // Everyone on screen glows, however many they are.
+      around.center.set(pose.x, (pose.y ?? 0) + 1, pose.z);
+      character.showEssenceAura(this.frustum.intersectsSphere(around));
     }
     for (const [id, npc] of this.npcs) {
       const standing = this.npcPoses.get(id);

@@ -35,8 +35,9 @@ export class ProgressionStore {
   }));
   readonly hasGambitDiscoveries = computed(() => {
     const known = new Set((this.character.character() as { knownItemIds?: string[] } | null)?.knownItemIds ?? []);
+    const granted = new Set((this.character.character()?.grantedSkills ?? []).map((skill) => skill.id));
     return this.catalog.items().some((item: any) => known.has(item.id) && item.type === 'consumable' && !String(item.id).startsWith('food_') && !this.notifications.hasAcknowledged('gambit:item:' + item.id))
-      || this.catalog.skills().some((skill: any) => skill.kind === 'active' && Number(this.rows()[skill.category]?.skillRanks?.[skill.id] ?? 0) > 0 && !this.notifications.hasAcknowledged('gambit:skill:' + skill.id));
+      || this.catalog.skills().some((skill: any) => skill.kind === 'active' && (granted.has(skill.id) || Number(this.rows()[skill.category]?.skillRanks?.[skill.id] ?? 0) > 0) && !this.notifications.hasAcknowledged('gambit:skill:' + skill.id));
   });
 
   private owner: string | null = null;

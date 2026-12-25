@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { Redis } from 'ioredis';
 import { mulberry32Seed, positionAt, townMoveStart, TownNav, townStandingPose } from '@nanommo/shared';
-import { refinementLevel, TOWN_EMOTES, VISIBLE_EQUIPMENT_SLOTS } from '@nanommo/shared';
+import { refinementLevel, soulCount, visibleEssence, TOWN_EMOTES, VISIBLE_EQUIPMENT_SLOTS } from '@nanommo/shared';
 import type { CharacterAppearance, Sex, TownEmote, TownEmoteKind, TownMove, TownRosterEntry, TownSceneDef, TownSleep, TownWakeFrom, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
 import { Character } from '../../database/entities/character.entity';
 import { REDIS_CLIENT } from '../../config/redis.provider';
@@ -72,6 +72,10 @@ interface RosterRow {
   equipment?: Record<string, string> | null;
   /** Visible slot -> stored refinementLevel (raw; normalised by refinementLevel()). */
   refinement?: Record<string, unknown> | null;
+  /** Visible slot -> the essences in the piece. They never leave the server: only the tier the piece glows in does. */
+  essences?: Record<string, unknown> | null;
+  /** Only how many souls it holds (Necromastery) leaves the server. */
+  statusEffects?: unknown;
   /** Player shop title; only shown with an active listing (`shopUntil`). */
   shopTitle?: string | null;
   /** Latest expiry among the character's active sell listings (null: none). */
@@ -158,10 +162,11 @@ export class TownRosterService {
     const onlineIds = new Set(await this.redis.smembers(ONLINE_SET));
     // One narrow query; SQL pre-orders and limits, the same order is re-applied below.
     const rows: RosterRow[] = await this.characterRepo.query(
-      `SELECT c.id, c.name, c.selected_emblem AS "selectedEmblem", c."stateVersion" AS "profileVersion", c.level, c.appearance, c.sex, c."heightCm", c."lastSeenAt", c."dominantHand", c."shopTitle",
+      `SELECT c.id, c.name, c.selected_emblem AS "selectedEmblem", c."stateVersion" AS "profileVersion", c.level, c.appearance, c.sex, c."heightCm", c."lastSeenAt", c."dominantHand", c."shopTitle", c."statusEffects",
               (${shopUntilSql('c.id')}) AS "shopUntil",
               (SELECT json_object_agg(e.slot, e."itemId") FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL})) AS "equipment",
               (SELECT json_object_agg(e.slot, e."instanceData"->'refinementLevel') FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL}) AND e."instanceData"->'refinementLevel' IS NOT NULL) AS "refinement",
+              (SELECT json_object_agg(e.slot, e."instanceData"->'essences') FROM equipped_items e WHERE e."characterId" = c.id AND e.slot IN (${VISIBLE_SLOTS_SQL}) AND e."instanceData"->'essences' IS NOT NULL) AS "essences",
               (vp."characterId" IS NOT NULL) AS "inViewerParty"
          FROM characters c
          LEFT JOIN party_members pm ON pm."characterId" = c.id
@@ -482,25 +487,28 @@ export class TownRosterService {
       offHandItemId: equipment.offHand ?? null,
       equipment,
       refinement,
+      essence: visibleEssence(Object.entries(equipment).map(([slot, itemId]) => ({ slot, itemId: itemId!, instanceData: { essences: row.essences?.[slot] } })), (id) => this.dataService?.getItemById(id)),
+      souls: soulCount(row.statusEffects),
       shop: row.shopTitle && row.shopUntil && this.ms(row.shopUntil) > 0 ? { title: row.shopTitle, until: this.ms(row.shopUntil) } : null,
     };
   }
 
   private async rowOf(c: Character): Promise<RosterRow> {
-    const rows: Array<{ slot: string; itemId: string; refinementLevel?: unknown }> = await this.characterRepo.query(
-      `SELECT slot, "itemId", "instanceData"->'refinementLevel' AS "refinementLevel" FROM equipped_items WHERE "characterId" = $1::uuid AND slot IN (${VISIBLE_SLOTS_SQL})`,
+    const rows: Array<{ slot: string; itemId: string; refinementLevel?: unknown; essences?: unknown }> = await this.characterRepo.query(
+      `SELECT slot, "itemId", "instanceData"->'refinementLevel' AS "refinementLevel", "instanceData"->'essences' AS "essences" FROM equipped_items WHERE "characterId" = $1::uuid AND slot IN (${VISIBLE_SLOTS_SQL})`,
       [c.id],
     ).catch(() => []);
     const worn = (Array.isArray(rows) ? rows : []).filter((r) => r?.slot && r.itemId);
     const equipment = Object.fromEntries(worn.map((r) => [r.slot, r.itemId]));
     const refinement = Object.fromEntries(worn.map((r) => [r.slot, r.refinementLevel ?? null]));
+    const essences = Object.fromEntries(worn.map((r) => [r.slot, r.essences ?? null]));
     // Without a title there is no bubble, so the listing lookup is skipped.
     const shop: Array<{ shopUntil?: Date | string | null }> = c.shopTitle
       ? await this.characterRepo.query(`SELECT (${shopUntilSql('$1::uuid')}) AS "shopUntil"`, [c.id]).catch(() => [])
       : [];
     return {
       id: c.id, name: c.name, selectedEmblem: c.selectedEmblem ?? null, profileVersion: c.stateVersion ?? 0, level: c.level, appearance: c.appearance ?? null, sex: c.sex ?? null, heightCm: c.heightCm ?? null,
-      lastSeenAt: c.lastSeenAt, dominantHand: c.dominantHand ?? null, equipment, refinement,
+      lastSeenAt: c.lastSeenAt, dominantHand: c.dominantHand ?? null, equipment, refinement, essences, statusEffects: c.statusEffects,
       shopTitle: c.shopTitle ?? null, shopUntil: (Array.isArray(shop) ? shop[0]?.shopUntil : null) ?? null,
     };
   }

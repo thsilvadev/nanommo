@@ -295,6 +295,10 @@
   transform: translateX(15px);
   background: #d0a552;
 }
+.auto-feed input:disabled + i {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .food-state {
   margin-top: 8px;
   padding-top: 7px;

@@ -27,7 +27,8 @@ const PROGRESS_STEPS = 12;
 /**
  * Loading-screen task: every item icon and illustration, skill and status icon and interface image,
  * so no panel or tooltip shows alt text while a picture downloads. The elements are kept for the
- * page's lifetime, which keeps the images in the browser's memory. A missing image never blocks the game.
+ * page's lifetime, which keeps the images in the browser's memory. Essences load only their still picture
+ * here (their loops are 2 MB); CatalogService.itemIcon() fetches a loop when it is first shown. A missing image never blocks the game.
  */
 @Injectable({ providedIn: 'root' })
 export class UiImagePreload {
@@ -55,7 +56,7 @@ export class UiImagePreload {
     const items = this.catalog.items();
     return [...new Set([
       ...STATIC_UI_IMAGES,
-      ...items.map((item) => this.catalog.itemIcon(item.id)),
+      ...items.map((item) => this.catalog.itemPreloadIcon(item.id)),
       ...this.catalog.skills().map((skill) => `/assets/ui/skill-icons/${skill.id}.svg`),
       ...this.catalog.statusEffects().map((effect) => `/assets/ui/status/${effect.id}.svg`),
       MAP_ART_URL,

@@ -44,6 +44,14 @@ describe('buildGambitCards', () => {
 });
 
 describe('gambitLineWarning', () => {
+  it('says from which level a potion can be drunk', () => {
+    const line: any = { conditions: [{ id: 'always' }], action: { id: 'use_item', params: { itemId: 'big' } } };
+    const ctx = { skills: [], items: [{ id: 'big', name: 'Big', levelReq: 30 }], mastery: [], equippedWeaponTypes: [], stock: { big: 3 } };
+    expect(gambitLineWarning(line, { ...ctx, level: 29 })).toBe('You can drink this from level 30.');
+    expect(gambitLineWarning(line, { ...ctx, level: 30 })).toBe('');
+    expect(gambitLineWarning(line, ctx)).withContext('unknown level').toBe('');
+    expect(gambitLineWarning(line, { ...ctx, level: 1, tournament: { items: ['big'] } })).withContext('the tournament ignores levels').toBe('');
+  });
   /** The real pt dictionary (the signal is set directly: nothing is written to localStorage). */
   const ptT = () => { const locale = TestBed.inject(LocaleService); locale.locale.set('pt-BR'); return (en: string) => locale.t(en); };
   const base = {

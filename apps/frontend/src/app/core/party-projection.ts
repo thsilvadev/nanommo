@@ -35,13 +35,17 @@ export function sharedActorResources(battle: SharedBattleView, actorId: string, 
   }
   return { hp, sp };
 }
+/** Monsters that have already got away at this point of the replay: no longer there to be targeted. */
+export function sharedEscapedIds(battle: SharedBattleView, now: number): Set<string> {
+  return new Set(visibleSharedEvents(battle, now).filter(event => event.action === 'flee_success').map(event => event.actorId));
+}
 export function sharedCurrentTarget(battle: SharedBattleView, actorId: string, now: number): string | null {
   let target: string|null = null;
   for (const event of visibleSharedEvents(battle, now)) {
     if (event.actorStates?.[actorId]) target = event.actorStates[actorId].targetId ?? null;
     else if (event.actorId === actorId && event.targetIds?.length && ['attack','use_skill','cast_start','target_changed'].includes(event.action)) target = event.targetIds[0];
   }
-  return target;
+  return target && sharedEscapedIds(battle, now).has(target) ? null : target;
 }
 
 export interface TeleportActivity { elapsedMs: number; lastAccruedAt: string | number; paused: boolean }

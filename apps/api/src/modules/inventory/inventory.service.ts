@@ -1,7 +1,7 @@
 import { getAccountCapacities } from '../character/account-capacity';
 import { pendingCraftsFit, projectedGrant } from './crafting-reservation';
 import { isDeepStrictEqual } from 'node:util';
-import { instanceNpcPayment } from '@nanommo/shared';
+import { instanceNpcPayment, consumableCooldownKey } from '@nanommo/shared';
 import { Injectable, BadRequestException, NotFoundException, Logger, Optional } from '@nestjs/common';
 import { IdleJournalService } from '../chat/chat-history.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -84,6 +84,12 @@ export function buildDietStateAfterFoodConsumption(
   const selected = next.diet.find((entry) => entry.itemId === itemId);
   if (selected) selected.digestUntil = digestUntil;
   return { ...next, nextLevel };
+}
+
+function assertDrinkingLevel(item: { type?: string; levelReq?: number }, level: number): void {
+  if (item.type === 'consumable' && level < Number(item.levelReq ?? 1)) {
+    throw new BadRequestException(`You can drink this from level ${item.levelReq}.`);
+  }
 }
 
 @Injectable()
@@ -837,6 +843,7 @@ export class InventoryService {
     } else if (await this.getItemCount(characterId, itemId, manager) <= 0) {
       throw new BadRequestException('Insufficient item quantity');
     }
+    assertDrinkingLevel(item, character.level);
     const effect = item.effect ?? {};
     if (item.type==='food' && effect.type==='food_buff') {
       const levels = normalizeDietState(character.diet,character.dietLevels).dietLevels;
@@ -845,10 +852,10 @@ export class InventoryService {
       if (pending.length) throw new BadRequestException('This food is already queued');
       return;
     }
+    if (effect.foeOnly) throw new BadRequestException('This item can only be used on a foe, through a Gambit');
     if (effect.type==='revive_ally') throw new BadRequestException('This item requires a KO ally selected by a Gambit');
     if (effect.type==='revive_full_cleanse') throw new BadRequestException('This item can only be triggered by the Upon Death Gambit condition');
-    const type=String(effect.type ?? '');
-    const key=item.alchemyCategory==='super_tonics'?'item:super_tonic':item.alchemyCategory==='potions'||['heal_hp','heal_sp','heal_hp_sp'].includes(type)?'item:potion':item.alchemyCategory==='tonics'||type==='apply_status'?'item:tonic':`item:${itemId}`;
+    const key=consumableCooldownKey(item,itemId);
     if (Date.parse(String(character.consumableCooldowns?.[key]??''))>now) throw new BadRequestException('Item is on cooldown');
   }
 
@@ -875,6 +882,7 @@ export class InventoryService {
 
       const count = await this.getItemCount(characterId, itemId, tx);
       if (count <= 0) throw new BadRequestException('Insufficient item quantity');
+      assertDrinkingLevel(item, character.level);
 
       const effect = item.effect ?? {};
       if (item.type === 'food' && effect.type === 'food_buff') {
@@ -885,13 +893,14 @@ export class InventoryService {
       }
 
       const effectType = String(effect.type ?? '');
-      const isSuperTonic = item.type === 'consumable' && item.alchemyCategory === 'super_tonics';
-      const isPotion = item.type === 'consumable' && (item.alchemyCategory === 'potions' || ['heal_hp', 'heal_sp', 'heal_hp_sp'].includes(effectType));
-      const isTonic = item.type === 'consumable' && (item.alchemyCategory === 'tonics' || effectType === 'apply_status');
+      if (effect.foeOnly) throw new BadRequestException('This item can only be used on a foe, through a Gambit');
       if (effectType === 'revive_ally') throw new BadRequestException('This item requires a KO ally selected by a Gambit');
       if (effectType === 'revive_full_cleanse') throw new BadRequestException('This item can only be triggered by the Upon Death Gambit condition');
-      const configuredCooldown = Number(item.cooldownInSeconds ?? item.cooldownSeconds ?? (isSuperTonic ? 60 : isPotion ? 10 : isTonic ? 30 : 0));
-      const cooldownKey = isSuperTonic ? 'item:super_tonic' : isPotion ? 'item:potion' : isTonic ? 'item:tonic' : configuredCooldown > 0 ? `item:${itemId}` : null;
+      const sharedKey = consumableCooldownKey(item, itemId);
+      const categoryCooldown = ({ 'item:super_tonic': 60, 'item:potion': 10, 'item:tonic': 30 } as Record<string, number>)[sharedKey];
+      const configuredCooldown = Number(item.cooldownInSeconds ?? item.cooldownSeconds ?? categoryCooldown ?? 0);
+      // Outside a category, an item with no cooldown configured has no key.
+      const cooldownKey = categoryCooldown !== undefined || configuredCooldown > 0 ? sharedKey : null;
       const cooldowns = { ...(character.consumableCooldowns ?? {}) };
       if (cooldownKey) {
         const expiresAt = Date.parse(String(cooldowns[cooldownKey] ?? ''));
@@ -920,6 +929,11 @@ export class InventoryService {
         character.statusEffects = [...(character.statusEffects ?? []).filter((status: any) => (status.type ?? status.id) !== statusId), statusInstance];
       } else if (effectType === 'cure_status' && effect.status) {
         character.statusEffects = (character.statusEffects ?? []).filter((status: any) => (status.type ?? status.id) !== effect.status);
+        if (effect.grantStatus) {
+          const statusId = String(effect.grantStatus);
+          const expiresAt = new Date(now + Number(effect.durationSeconds) * 1000).toISOString();
+          character.statusEffects = [...character.statusEffects.filter((status: any) => (status.type ?? status.id) !== statusId), { type: statusId, sourceSkillId: itemId, sourceActor: 'character', expiresAt }];
+        }
       }
 
       // Persist absolute deadlines so the cooldown keeps elapsing outside battle

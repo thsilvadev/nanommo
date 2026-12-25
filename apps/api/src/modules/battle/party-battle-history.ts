@@ -9,7 +9,7 @@ const PARTY_TICK_MS = 500;
 export interface PartyBattleRow {
   id: string; mapId: string; state: string; startAt: Date | string; endAt: Date | string;
   snapshot: { actors?: Array<{ id: string; name?: string; kind: string; definitionId?: string; snapshot?: { hp?: number } }> };
-  log: { outcome?: string; durationTicks?: number; events?: Array<{ tick: number; actorId?: string; targetIds?: string[]; action: string; payload?: Record<string, unknown> }> };
+  log: { outcome?: string; escapedActorIds?: string[]; durationTicks?: number; events?: Array<{ tick: number; actorId?: string; targetIds?: string[]; action: string; payload?: Record<string, unknown> }> };
   result?: { fledAt?: string } | null;
   participantResult?: { xp?: number; drops?: unknown[]; hp?: number; sp?: number } | null;
 }
@@ -45,6 +45,7 @@ export function partyHistoryEntry(row: PartyBattleRow, characterId: string, data
     id: row.id, party: true as const,
     outcome: !fled && row.log?.outcome === 'win' ? 'win' as const : 'loss' as const,
     cancellationReason: fled ? 'flee' : null,
+    escaped: !fled && row.log?.outcome === 'win' && monsters.length > 0 && monsters.every(m => row.log?.escapedActorIds?.includes(m.id)),
     monsterId: String(monsters[0]?.definitionId ?? ''),
     monsterName: [...groups.values()].map(g => (g.count > 1 ? `${g.name} ×${g.count}` : g.name)).join(', '),
     monsterLevel: Math.max(0, ...[...groups.values()].map(g => g.level)),
@@ -61,6 +62,10 @@ export function partyBattleDetail(row: PartyBattleRow, characterId: string, data
   const actors = row.snapshot?.actors ?? [];
   const names = actorNames(actors);
   const kinds = new Map(actors.map(a => [a.id, a.kind]));
+  // A servant is in the log only: it came in during the fight, or with its owner.
+  const servants = new Map((row.log?.events ?? []).filter(e => e.action === 'servant_join').map(e => [String(e.actorId), String(names.get(String(e.targetIds?.[0])) ?? '')]));
+  for (const e of row.log?.events ?? []) if (e.action === 'servant_join') names.set(String(e.actorId), String(e.payload?.['name'] ?? ''));
+  const servantOwner = (key: string, id: string | undefined) => (servants.has(String(id)) ? { [key]: servants.get(String(id)) } : {});
   const side = (id: string | undefined) => (id === characterId ? 'character' : kinds.get(String(id)) === 'monster' ? 'monster' : 'ally');
   const events = (row.log?.events ?? []).map(event => {
     // Line ids are the viewer's own only; the payload spread below would flatten anyone's into the entry.
@@ -71,6 +76,7 @@ export function partyBattleDetail(row: PartyBattleRow, characterId: string, data
       ...(payload['statusId'] !== undefined ? { status: payload['statusId'] } : {}),
       actor: side(event.actorId), target: side(targetId),
       actorName: names.get(String(event.actorId)) ?? 'Unknown', targetName: names.get(String(targetId)) ?? 'Unknown',
+      ...servantOwner('actorServantOf', event.actorId), ...servantOwner('targetServantOf', targetId),
     };
   });
   const self = actors.find(a => a.id === characterId);

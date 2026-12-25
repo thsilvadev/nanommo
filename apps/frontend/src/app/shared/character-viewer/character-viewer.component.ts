@@ -1,7 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, ElementRef, InjectionToken, NgZone, OnDestroy, computed, effect, inject, input, output, signal, untracked,
 } from '@angular/core';
-import { resolveHandAttachments, type AppearanceCatalog, type CharacterAppearance, type HandWeaponType, type Sex, type VisibleEquipment, type VisibleRefinement } from '@nanommo/shared';
+import { resolveHandAttachments, type AppearanceCatalog, type CharacterAppearance, type HandWeaponType, type Sex, type VisibleEquipment, type VisibleEssence, type VisibleRefinement } from '@nanommo/shared';
 import type { AnimationSource, CharacterRigHandle, ViewerConfig, ViewerFraming } from './character-viewer.types';
 import { DEFAULT_CATALOG_URL, isWebglAvailable, loadAppearanceCatalog } from './appearance-catalog';
 // Angular-free module (the battle arena's lazy chunk loads it without Angular); re-exported for existing callers.
@@ -74,6 +74,8 @@ export class CharacterViewerComponent implements OnDestroy {
   readonly equipment = input<VisibleEquipment | null>(null);
   /** Refinement per visible slot (+10/+11 silver shimmer, +12 gold). */
   readonly refinement = input<VisibleRefinement | null>(null);
+  /** Tier of the visible pieces that hold an essence: they glow in its colour. */
+  readonly essence = input<VisibleEssence | null>(null);
   /** Drag to rotate (creator). */
   readonly interactive = input(false);
   readonly framing = input<ViewerFraming>('full');
@@ -103,6 +105,7 @@ export class CharacterViewerComponent implements OnDestroy {
     framing: this.framing(),
     equipment: this.equipment(),
     refinement: this.refinement(),
+    essence: this.essence(),
   }), { equal: sameConfig });
 
   private instance: Rig | null = null;

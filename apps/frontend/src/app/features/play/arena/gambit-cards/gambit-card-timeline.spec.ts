@@ -24,6 +24,16 @@ const battle = (events: ArenaEvent[], me: Partial<ArenaActorDef> = {}): ArenaBat
 const frame = (frames: GambitCardFrame[], id: string) => frames.find(f => f.id === id)!;
 
 describe('gambitDecisions', () => {
+  it('a soul kept in the middle of a cast flashes its own card and ends no cast', () => {
+    const cards = indexed([card('spell', 'use_skill', { skillId: 'ball' }), card('soul', 'use_skill', { skillId: 'necromastery' })]);
+    const ds = gambitDecisions(battle([
+      ev(4, 'cast_start', { skillId: 'ball', resolvesAtTick: 10, gambitLineId: 'spell' }),
+      ev(6, 'use_skill', { skillId: 'necromastery', gambitLineId: 'soul', reaction: true }),
+      ev(10, 'use_skill', { skillId: 'ball', gambitLineId: 'spell' }),
+    ]), ME, cards);
+    expect(ds.map((d) => [d.lineId, d.actionStartMs, d.endMs])).toEqual([['spell', 2000, 5000 + ACTION_TAIL_MS], ['soul', 3000, 3000 + MIN_FLASH_MS]]);
+  });
+
   it('attack with id after reorder', () => {
     const cards = indexed([card('a1', 'attack'), card('b2', 'attack')]);
     const ds = gambitDecisions(battle([ev(10, 'attack', { gambitLineId: 'b2' })]), ME, cards);
@@ -151,6 +161,15 @@ describe('gambitDecisions', () => {
     expect(ds.length).toBe(2);
     expect(ds[0]).toEqual(jasmine.objectContaining({ lineId: 's1', group: 'cast', actionStartMs: 2000, endMs: 4000 + ACTION_TAIL_MS }));
     expect(ds[1]).toEqual(jasmine.objectContaining({ lineId: 's2', actionStartMs: 6000, endMs: 6000 + MIN_FLASH_MS }));
+  });
+
+  it('a held skill keeps its card up until it ends', () => {
+    const cards = indexed([card('s1', 'use_skill', { skillId: 'storm' }), card('i1', 'use_item', { itemId: 'potion' })]);
+    const start = [ev(4, 'use_skill', { skillId: 'storm', gambitLineId: 's1' }), ev(4, 'channel_start', { skillId: 'storm', endsAtTick: 24, gambitLineId: 's1' })];
+    const cut = gambitDecisions(battle([...start, ev(10, 'channel_end', { cause: 'silence' }), ev(10, 'use_item', { itemId: 'potion', gambitLineId: 'i1' })]), ME, cards);
+    expect(cut.map(d => [d.lineId, d.actionStartMs])).toEqual([['s1', 2000], ['i1', 5000]]);
+    expect(cut[0].endMs).toBe(5000 + ACTION_TAIL_MS);
+    expect(gambitDecisions(battle(start), ME, cards)[0].endMs).withContext('an end the log does not know yet').toBe(12000);
   });
 
   it('a fizzled or interrupted cast ends at that event, still flashing at least 600 ms', () => {
