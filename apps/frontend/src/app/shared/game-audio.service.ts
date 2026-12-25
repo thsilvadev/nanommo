@@ -1,5 +1,6 @@
 import { battleTickAt } from './battle-timing';
 import { MusicController, MusicRegion } from './music-controller';
+import { LayerSound, MOMENT_SOUNDS, SKILL_SOUNDS, SOUND_FILES, STATUS_SOUNDS, SoundLayer } from './skill-sounds';
 import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 
 /** Between the hit sounds of a Double Strike's two blows. */
@@ -16,7 +17,7 @@ type SoundName =
   | 'use_fairy_in_a_bottle' | 'use_tonic' | 'mailInbox' | 'saveTown' | 'pot_shatter'
   | 'fauna_cluck' | 'fauna_squawk' | 'fauna_bark' | 'fauna_meow' | 'fauna_macaw_scream'
   | 'fauna_monkey_scream' | 'fauna_monkey_hoot' | 'fauna_monkey_chatter'
-  | SkillSoundName | CrowdSoundName | BombSoundName;
+  | LayerSound | CrowdSoundName | BombSoundName;
 
 /** The tournament crowd (assets/sounds/tournament/crowd): two takes of each reaction, one picked at random. */
 const CROWD_SOUND_NAMES = ['crowd_bed_a', 'crowd_bed_b', 'crowd_crit_a', 'crowd_crit_b', 'crowd_ko_a', 'crowd_ko_b', 'crowd_swell_a', 'crowd_swell_b', 'crowd_aoe'] as const;
@@ -24,23 +25,6 @@ type CrowdSoundName = typeof CROWD_SOUND_NAMES[number];
 /** Loudness of the murmur under a match, against the effects volume. */
 const CROWD_BED_VOLUME = 0.35;
 
-/** The approved skill sounds (tools/arena-assets/sounds/prepare-sounds.mjs → assets/sounds/tournament/skills). */
-const SKILL_SOUND_NAMES = ['power_strike', 'heavy_swing_whoosh', 'heavy_swing_impact', 'blinkstrike', 'violent_shot_release', 'violent_shot_hit',
-  'fire_blast_impact', 'fire_blast_explosion', 'light_of_heaven', 'wisp_flow', 'war_cry', 'magic_barrier', 'burn'] as const;
-type SkillSoundName = typeof SKILL_SOUND_NAMES[number];
-
-/** What a skill sounds like when it resolves: one or two layers (e.g. a whoosh, then the impact). */
-const SKILL_SOUNDS: Record<string, ReadonlyArray<{ sound: SkillSoundName; delayMs: number }>> = {
-  power_strike: [{ sound: 'power_strike', delayMs: 0 }],
-  heavy_swing: [{ sound: 'heavy_swing_whoosh', delayMs: 0 }, { sound: 'heavy_swing_impact', delayMs: 120 }],
-  blinkstrike: [{ sound: 'blinkstrike', delayMs: 0 }],
-  violent_shot: [{ sound: 'violent_shot_release', delayMs: 0 }, { sound: 'violent_shot_hit', delayMs: 250 }],
-  fire_blast: [{ sound: 'fire_blast_impact', delayMs: 0 }, { sound: 'fire_blast_explosion', delayMs: 90 }],
-  light_of_heaven: [{ sound: 'light_of_heaven', delayMs: 0 }],
-  wisp_flow: [{ sound: 'wisp_flow', delayMs: 0 }],
-  war_cry: [{ sound: 'war_cry', delayMs: 0 }],
-  magic_barrier: [{ sound: 'magic_barrier', delayMs: 0 }],
-};
 /**
  * A bomb from the stands (tournament sudden death, approved 2026-12-15 — assets/sounds/tournament/bomb): a dry thud as it
  * lands, a steam-hiss fuse looped until it blows, the blast. No alert tick.
@@ -232,19 +216,14 @@ export class GameAudioService {
 
   private fileName(name: SoundName): string {
     const files: Record<SoundName, string> = {
-      arrow_hit_1: 'arrow_hit_1.wav', bash: 'bash.wav', dagger_hit_1: 'dagger_hit_1.wav',
-      enemy_hit_1: 'enemy_hit_1.wav', enemy_hit_2: 'enemy_hit_2.wav', eGem: 'eGem.mp3',
-      eat: 'eat.mp3', fatherMarcelus: 'fatherMarcelus.mp3', fire_hit_1: 'fire_hit_1.wav',
-      fire_hit_2: 'fire_hit_2.wav', greatsword_hit_1: 'greatsword_hit_1.wav',
-      hand_hit_1: 'hand_hit_1.wav', levelUp: 'levelUp.mp3', light_hit_1: 'light_hit_1.wav',
-      npcDialogue: 'npcDialogue.mp3', poisonApply: 'poisonApply.mp3',
+      ...SOUND_FILES,
+      eat: 'eat.mp3', fatherMarcelus: 'fatherMarcelus.mp3',
+      levelUp: 'levelUp.mp3',
       poisonDamage: 'poisonDamage.mp3', questAccepted: 'questAccepted.mp3',
-      questCompleted: 'questCompleted.mp3', respec: 'respec.mp3', refineFail: 'refineFail.mp3',
-      refineSuccess: 'refineSuccess.mp3', rod_hit_1: 'rod_hit_1.wav',
-      staff_hit_1: 'staff_hit_1.wav', sword_hit_1: 'sword_hit_1.wav',
-      potion_drink: 'potion_drink.mp3', flee: 'flee.mp3',
+      questCompleted: 'questCompleted.mp3', refineFail: 'refineFail.mp3',
+      rod_hit_1: 'rod_hit_1.wav',
+      staff_hit_1: 'staff_hit_1.wav',
       foodCooked: 'new_packs/2/foodCooked.mp3', gather: 'new_packs/2/gather.mp3',
-      boughtItemFromNpc: 'new_packs/2/boughtItemFromNpc.mp3',
       soldItemToNpc: 'new_packs/2/soldItemToNpc.ogg',
       putInStorage: 'new_packs/2/putInStorage.ogg',
       takeFromStorage: 'new_packs/2/takeFromStorage.ogg',
@@ -252,12 +231,10 @@ export class GameAudioService {
       use_fairy_in_a_bottle: 'new_packs/3/useFarieInABottle.mp3',
       use_tonic: 'new_packs/3/useTonic.mp3',
       mailInbox: 'new_packs/4/mailInbox.mp3',
-      saveTown: 'new_packs/5/save.mp3', pot_shatter: 'new_packs/7/potShatter.wav',
+      saveTown: 'new_packs/5/save.mp3',
       fauna_cluck: 'fauna_cluck.mp3', fauna_squawk: 'fauna_squawk.mp3', fauna_bark: 'fauna_bark.mp3',
       fauna_meow: 'fauna_meow.mp3', fauna_macaw_scream: 'fauna_macaw_scream.mp3', fauna_monkey_scream: 'fauna_monkey_scream.mp3',
       fauna_monkey_hoot: 'fauna_monkey_hoot.mp3', fauna_monkey_chatter: 'fauna_monkey_chatter.mp3',
-      heal: 'new_packs/7/heal.mp3',
-      ...Object.fromEntries(SKILL_SOUND_NAMES.map((n) => [n, `tournament/skills/${n}.webm`])) as Record<SkillSoundName, string>,
       ...Object.fromEntries(BOMB_SOUND_NAMES.map((n) => [n, `tournament/bomb/${n.slice('bomb_'.length)}.webm`])) as Record<BombSoundName, string>,
       ...Object.fromEntries(CROWD_SOUND_NAMES.map((n) => [n, `tournament/crowd/${n.slice('crowd_'.length)}.webm`])) as Record<CrowdSoundName, string>,
     };
@@ -559,12 +536,12 @@ export class GameAudioService {
     const status = String(event?.status ?? event?.statusApplied ?? '').toLowerCase();
     const itemId = String(event?.itemId ?? '').toLowerCase();
     if ((action === 'status_applied' || action === 'status_stack_applied' || action === 'freeze_applied') && status === 'poison') {
-      this.play('poisonApply'); return;
+      this.playLayers(STATUS_SOUNDS['poison']); return;
     }
     if (action === 'status_damage' && (status === 'poison' || skill.includes('poison'))) { this.play('poisonDamage'); return; }
     if ((action === 'status_applied' || action === 'status_stack_applied') && status === 'burn') {
       const now = Date.now();
-      if (now - this.lastBurnAt >= BURN_REPEAT_MS) { this.lastBurnAt = now; this.play('burn'); }
+      if (now - this.lastBurnAt >= BURN_REPEAT_MS) { this.lastBurnAt = now; this.playLayers(STATUS_SOUNDS['burn']); }
       return;
     }
     // A bomb event without its id (playTournamentEvent dedupes the others per bomb): the 200 ms rule. The fuse is setBombFuses.
@@ -581,7 +558,8 @@ export class GameAudioService {
       return;
     }
     // Silk Snare: the line snapping taut as it drags someone in.
-    if (action === 'move' && event?.reason === 'pull') { this.play('heavy_swing_whoosh'); return; }
+    // Its own is not made yet: the borrowed whoosh is what it has always sounded like.
+    if (action === 'move' && event?.reason === 'pull') { this.playLayers(MOMENT_SOUNDS['silk_pull']); return; }
     if ((skill.includes('bash') || skill.includes('ground_slam')) && Number(event?.damage ?? 0) > 0) { this.play('bash'); return; }
     // A servant strikes and is struck like the monster it is.
     const foe = actor === 'monster' || actor === 'raid', onFoe = event?.target === 'monster' || event?.target === 'raid';
@@ -590,11 +568,13 @@ export class GameAudioService {
       this.play(this.lastEnemyHit); return;
     }
     // Skills with their own sound play it on whoever they land (self, an ally, a foe); a blocked Blink Strike is silent.
-    if (actor === 'character' && action === 'use_skill' && SKILL_SOUNDS[skill]) {
+    // A placeholder is not played: until its own sound exists, the skill sounds as the rules below say.
+    const layers = SKILL_SOUNDS[skill]?.filter((layer) => !layer.placeholder && layer.on !== 'loop' && layer.on !== 'end');
+    if (actor === 'character' && action === 'use_skill' && layers?.length) {
       const now = Date.now();
       if (event?.reason !== 'blink_blocked' && now - (this.lastSkillAt.get(skill) ?? -Infinity) >= BURN_REPEAT_MS) {
         this.lastSkillAt.set(skill, now);
-        this.playLayers(SKILL_SOUNDS[skill]);
+        this.playLayers(layers);
       }
       return;
     }
@@ -628,9 +608,9 @@ export class GameAudioService {
     }
   }
 
-
-  private playLayers(layers: ReadonlyArray<{ sound: SoundName; delayMs: number }>): void {
-    for (const { sound, delayMs } of layers) {
+  private playLayers(layers: ReadonlyArray<SoundLayer>): void {
+    for (const { sound: name, delayMs } of layers) {
+      const sound = name as LayerSound; // the validator refuses a name that is not in SOUND_FILES
       if (delayMs <= 0) { this.play(sound); continue; }
       const timer = setTimeout(() => { this.pendingEffects.delete(timer); this.play(sound); }, delayMs);
       this.pendingEffects.add(timer);
