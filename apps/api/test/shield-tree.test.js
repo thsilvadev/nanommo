@@ -175,6 +175,18 @@ test('a provoked foe walks to the caster; one held by Root out of its reach goes
   const freed = rooted({}, [attack], 10);
   assert.deepEqual([only(aimed(freed, 'm', 0, 10)), only(aimed(freed, 'm', 10, 30))], [['w'], ['c']]);
   assert.ok(moves(freed, 'approach').every((e) => e.tick >= 10));
+  // The same for one that never walks (Thornsprout).
+  const planted = fight([hero('c', 5, 2), bait(5, 9), monster('m', 5, 8, { atk: 1, statusEffects: [taunted(30)], moveSpeed: 0 }, page(attack), { attackIntervalTicks: 2 })], { maxTicks: 30 });
+  assert.deepEqual(only(aimed(planted, 'm', 0, 30)), ['w']);
+});
+test('an Antidote and Rage say which statuses they take off', () => {
+  const gone = (result, id, actor) => of(result, 'status_expire', actor).filter((e) => e.payload.statusId === id).length;
+  const drink = [always, { id: 'use_item', params: { itemId: 'antidote' } }];
+  const cured = fight([hero('c', 5, 2, { statusEffects: [on('poison')] }, page(drink), { inventory: { antidote: 1 } }), monster('m', 5, 8)], { maxTicks: 4 });
+  assert.deepEqual([gone(cured, 'poison', 'c'), held(cured, 'c')], [1, ['antidote_ward']]);
+  const rage = { ...catalog.monsterSkills.find((skill) => skill.id === 'monster_skill_rage'), baseCastTicks: 0 };
+  const mad = fight([hero('c', 5, 2), monster('m', 5, 8, { ...own(rage), statusEffects: [on('burn')] }, page([always, use(rage.id)]))], { maxTicks: 4 });
+  assert.deepEqual([gone(mad, 'burn', 'm'), held(mad, 'm')], [1, ['rage']]);
 });
 test('held by Root, line by line: what reaches the caster still goes to the caster, the rest does not', () => {
   const held = [on('provoked', { byActorId: 'c', expiresAtTick: 30 }), on('root')];

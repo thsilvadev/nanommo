@@ -154,6 +154,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(id===SERVANT_STATUS){const servant=servants.get(unit.id);if(servant){servant.hp=0;death(servant);}}
     const left=definitions.statuses?.[id]?.statusOnEnd;if(left&&unit.hp>0)applyStatus(unit,unit,left,undefined,{sourceSkillId:skillId});
   };
+  /** Takes statuses off someone before their time, and says so. */
+  const takeOff=(unit:BattleActorState,which:(status:any)=>boolean)=>{for(const status of (unit.statusEffects??[]).filter(which)){unit.statusEffects=unit.statusEffects!.filter(s=>s!==status);statusEnded(unit,status);}};
   const reveal=(unit:BattleActorState,byFoe=true)=>{for(const status of flagged(unit,'revealable')){unit.statusEffects=unit.statusEffects!.filter(s=>s!==status);statusEnded(unit,status,{revealed:byFoe});}};
   /**
    * Does a skill of `source` have any effect on `target` now? The one question whatever a skill does asks before it touches someone: its
@@ -435,7 +437,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(type==='heal_hp_sp'){target.hp=Math.min(target.maxHp,target.hp+Number(e.hpAmount??0));target.sp=Math.min(target.maxSp,target.sp+Number(e.spAmount??0));}
     if(type==='revive_full_cleanse')revive(self,target,100,input.balanceRulesVersion === 1 ? 0 : 100,true);
     if(type==='revive_ally'||type==='revive_half')revive(self,target,Number(e.hpPercent??50),Number(e.spPercent??50),false);
-    if(type==='cure_status'||type==='heal_status')target.statusEffects=(target.statusEffects??[]).filter(s=>statusId(s)!==e.status);
+    if(type==='cure_status'||type==='heal_status')takeOff(target,s=>statusId(s)===e.status);
     if(type==='cure_status'&&e.grantStatus)applyStatus(self,target,e.grantStatus,secondsToBattleTicks(Number(e.durationSeconds??0)));
     // A thrown poison carries its own hits; other items only their bonuses.
     if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationSeconds!==undefined?secondsToBattleTicks(e.durationSeconds):undefined,{...(e.status==='poison'&&e.damagePerTick!==undefined?{sourceSkillId:itemId,...poisonPayload(self,e)}:{}),...Object.fromEntries(['defBonus','mdefPercentBonus','attackSpeedMultiplier','castTimeReductionMultiplier'].filter(k=>e[k]!==undefined).map(k=>[k,Number(e[k])]))});
@@ -536,9 +538,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const onTargetAlone=healShare>0||Number(e.healAmount??0)>0||ON_TARGET_ALONE.has(type);
     const stood=[self,target].map(unit=>({unit,cell:gridKey(unit.position)}));
     if(!through&&onTargetAlone){}
-    else if(type==='rage'){target.statusEffects=(target.statusEffects??[]).filter(s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity!=='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
+    else if(type==='rage'){takeOff(target,s=>(definitions.statuses?.[statusId(s)] as {polarity?:string}|undefined)?.polarity==='debuff');applyStatus(self,target,'rage',Number(e.durationTicks??30),{sourceSkillId:skillId,atkBonus:Number(e.atk??20)});}
     else if(type==='self_status_buff'&&e.applyStatus){
-      if(e.cureStatuses)for(const status of (target.statusEffects??[]).filter(s=>e.cureStatuses!.includes(statusId(s)))){target.statusEffects=target.statusEffects!.filter(s=>s!==status);statusEnded(target,status);}
+      if(e.cureStatuses)takeOff(target,s=>e.cureStatuses!.includes(statusId(s)));
       applyStatus(self,target,e.applyStatus,buffTicks,{sourceSkillId:skillId,...(e.disarmTicksByRank?{disarmTicks:byRank(e.disarmTicksByRank,rank)!}:{}),...(e.foesMdefPenaltyByRank?{foesMdefPenalty:byRank(e.foesMdefPenaltyByRank,rank)!}:{}),...(e.elementByRank?{element:byRank(e.elementByRank,rank)!}:{}),...statusNumbers(e,rank)});
       if(e.elementByRank)extra={infusedElement:byRank(e.elementByRank,rank)};
     }

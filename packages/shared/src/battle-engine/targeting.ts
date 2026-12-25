@@ -104,7 +104,7 @@ function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
 /**
  * All conditions constrain one candidate; selector conditions order the surviving set.
- * Provoked (`forcedTarget`): of the foes, only one is a candidate, and the conditions are asked of it. Held by Root, a line that cannot
+ * Provoked (`forcedTarget`): of the foes, only one is a candidate, and the conditions are asked of it. Held by Root, or one that never walks, a line that cannot
  * reach that one from here is free again: it would only stand and wait.
  * Gauge 'soul': no gauge at all, the moment `fallen` falls. Only a skill that captures souls answers, only then, and only about `fallen`.
  */
@@ -123,7 +123,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     distanceCache.set(target.id,distance);return distance;
   };
   const forced=gauge==='soul'?undefined:forcedTarget(self,states,definitions);
-  const held=!!forced&&isRooted(self.statusEffects,definitions.statuses);
+  const held=!!forced&&(isRooted(self.statusEffects,definitions.statuses)||self.canMove===false||Number(self.moveSpeedBase??self.moveSpeed??50)<=0);
   const seen=(s:BattleActorState):boolean=>s.team===self.team||!isUntargetable(s,definitions);
   for(const line of [...lines].sort((a,b)=>(a.priority??999)-(b.priority??999))) {
     const action:GroupGambitAction=line.action;if(gauge==='flee'?action.id!=='flee':gauge==='attack'?action.id!=='attack':gauge==='soul'?action.id!=='use_skill':!['use_skill','use_item'].includes(action.id??''))continue;
