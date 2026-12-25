@@ -81,6 +81,24 @@ describe('TournamentUnitCardComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-skill="violent_shot"] .remaining')).toBeNull();
   });
+  it('names whose Madness is on the followed fighter, and drops it on a restart', () => {
+    const fixture = create(true);
+    const lit = { hp: 9, sp: 9, statusEffects: [{ type: 'madness', foesMdefPenalty: 15, expiresAtTick: 100 }] }, plain = { hp: 9, sp: 9, statusEffects: [] };
+    const actor = (id: string, team: 'a' | 'b', name: string) => ({ id, team, name }) as ArenaBattle['actors'][number];
+    const battle: ArenaBattle = {
+      id: 'match', endAtMs: 60000, actors: [actor('a', 'a', 'Aria'), actor('c', 'a', 'Caio'), actor('b', 'b', 'Bruna')], flee: null, outcome: null, selfId: '', mapId: '', startAtMs: 10000, tickMs: 500,
+      events: [{ tick: 1, actorId: 'b', targetIds: ['b'], action: 'status_apply', payload: {}, actorStates: { a: plain, b: lit, c: { ...lit } } }],
+    };
+    const names = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('app-combat-timers strong')).map(x => x.textContent);
+    fixture.componentRef.setInput('battle', battle);
+    fixture.componentRef.setInput('now', () => 11500);
+    fixture.detectChanges();
+    expect(names()).toEqual([jasmine.stringMatching(/^madness (of|de) Bruna$/i)]);
+    battle.events.push({ tick: 4, actorId: 'b', action: 'tournament_restart', targetIds: ['a', 'b', 'c'], payload: {} });
+    fixture.componentRef.setInput('now', () => 12000);
+    fixture.detectChanges();
+    expect(names()).toEqual([]);
+  });
   describe('gear influence and unarmed', () => {
     function card(f: object) {
       TestBed.resetTestingModule();

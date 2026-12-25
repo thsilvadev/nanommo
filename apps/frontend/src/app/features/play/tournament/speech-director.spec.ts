@@ -67,6 +67,16 @@ describe('SpeechDirector', () => {
     expect(lineOf('blink_blocked')(bubbles.find((b) => b.actorId === 'b1')!)).toBeTrue();
   });
 
+  it('credits a guard that falls with the damage of a friend to the foe who struck, not to the friend', () => {
+    // Whatever the odds of a quip: none of these fights may have the friend cheer.
+    const cheers = Array.from({ length: 40 }, (_, i) => {
+      const d = new SpeechDirector(`m${i}`, fighters);
+      d.onEvents([ev(2, 'b1', 'attack', { hit: true, damage: 90 }, ['a1']), ev(2, 'a2', 'damage_shared', { skillId: 'guardian_link', damage: 40 }, ['a1']), ev(2, 'a1', 'ko')], 1000);
+      return d.bubbles(1000).filter(lineOf('kill')).map((b) => b.actorId);
+    }).flat();
+    expect(new Set(cheers)).toEqual(new Set(['b1']));
+  });
+
   it('cries out once per life when HP falls under a quarter', () => {
     const d = new SpeechDirector('m1', fighters);
     d.onEvents([ev(2, 'b1', 'attack', { hit: true, damage: 800 }, ['a1'], { a1: { hp: 200, sp: 0 } })], 1000);
@@ -89,6 +99,14 @@ describe('SpeechDirector', () => {
     d.onEvents([ev(30, 'b2', 'ko', {}, ['b2'])], 20_000);
     expect(d.bubbles(20_000).some(lineOf('win'))).toBeTrue();
     expect(d.bubbles(20_000).every((b) => b.actorId.startsWith('a'))).toBeTrue();
+  });
+
+  it('lets whoever was revived speak again, not only the healer', () => {
+    const d = new SpeechDirector('m1', fighters);
+    d.onEvents([ev(2, 'a1', 'ko', {}, ['a1'])], 1000);
+    expect(d.say('a1', 'hey', 1100)).toBeFalse();
+    d.onEvents([ev(8, 'a2', 'revive', {}, ['a1'])], 4000);
+    expect(d.say('a1', 'back', 4100)).toBeTrue();
   });
 
   describe('chat', () => {

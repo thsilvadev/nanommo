@@ -823,6 +823,12 @@ app-character-summary .equip-slot > img.mirrored-hand {
 .gambit-editor .gambit-line select,.gambit-editor .gambit-line button,.gambit-editor .gambit-line .switch { cursor:pointer; }
 .gambit-editor .gambit-line input { cursor:text; }
 .gambit-editor .sr-only { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
+/* Gambit editor, two conditions per line. Here because the component stylesheet is at its build budget. */
+.gambit-editor .condition-column { display:flex;flex-direction:column;gap:4px;min-width:0; }
+.gambit-editor .condition-block + .condition-block { padding-right:30px; }
+.gambit-editor .remove-condition { position:absolute;top:50%;right:2px;transform:translateY(-50%);width:26px;height:30px;padding:0;background:none;border:0;color:#98614d;font-size:22px;line-height:1;cursor:pointer; }
+.gambit-editor .add-condition { align-self:flex-start;background:#24170e;border:1px solid #5c4227;border-radius:6px;color:#c1a36c;padding:3px 10px;font:13px Arial;cursor:pointer; }
+.gambit-editor .target-hint { font:13px/1.3 Arial;color:#b39b74; }
 @media (max-width:899px) { .gambit-editor .node-block.condition-block { grid-template-columns:1fr; } .gambit-editor .node-block.condition-block > select,.gambit-editor .node-block.condition-block .param-row { grid-column:1; } }
 
 .gambit-editor .gambit-line.scope-self .node-block,.gambit-editor .gambit-line.scope-ally .node-block {background:#111b25;border-color:#294967}
@@ -998,3 +1004,16 @@ app-map-board .world.fog-baked .fog-cell::after {
 [data-team="blue"] { --team: #79a8ca; }
 [data-team="red"] { --team: #c16859; }
 [data-team="idle-lords"] { --team: #e3a85a; }
+
+/* A piece with an essence (EssenceGlowDirective, tooltips): outline and sparkles in the tier's colour. Only opacity and transform move. */
+.glow-2 { --glow: #5fc46b; } .glow-3 { --glow: #6ea9ff; } .glow-4 { --glow: #b978ff; } .glow-5 { --glow: #e0ad45; }
+.essence-glow { position: absolute; pointer-events: none; }
+.essence-glow > i { position: absolute; inset: 0; background: center / contain no-repeat; }
+.essence-glow > i:first-child { filter: drop-shadow(0 0 1px var(--glow)) drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 4px var(--glow)); animation: essence-pulse 2.6s ease-in-out infinite alternate; }
+.essence-glow > i:last-child, .item-illustration.glows::before { background: color-mix(in srgb, var(--glow) 55%, #fff); -webkit-mask: url('/assets/ui/essence-sparkles.svg') center / contain no-repeat; mask: url('/assets/ui/essence-sparkles.svg') center / contain no-repeat; opacity: 0; animation: essence-sparkle 3.2s linear infinite; }
+.item-illustration.glows { position: relative; overflow: hidden; }
+.item-illustration.glows::before { content: ''; position: absolute; inset: 0; z-index: 1; }
+.item-illustration.glows::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--glow), inset 0 0 14px var(--glow); animation: essence-pulse 2.6s ease-in-out infinite alternate; }
+@keyframes essence-pulse { from { opacity: .35; } to { opacity: 1; } }
+@keyframes essence-sparkle { 0% { opacity: 0; transform: translate(-16%, 14%); } 30%, 60% { opacity: .95; } 90%, 100% { opacity: 0; transform: translate(16%, -14%); } }
+@media (prefers-reduced-motion: reduce) { .essence-glow > i, .item-illustration.glows::before, .item-illustration.glows::after { animation: none; } .essence-glow > i:first-child { opacity: .85; } }

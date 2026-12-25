@@ -1,6 +1,7 @@
+import { EssenceGlowDirective } from '../../../shared/essence-glow.directive';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
-import { validateHandLoadout } from '@nanommo/shared';
+import { grantedSkills, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, type GrantedSkill } from '@nanommo/shared';
 import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { CatalogService } from '../../../core/catalog.service';
@@ -39,7 +40,7 @@ const POLL_MS = 3000;
  */
 @Component({
   standalone: true, selector: 'app-tournament-setup',
-  imports: [CommonModule, GambitEditorComponent, TournamentPadlockComponent],
+  imports: [EssenceGlowDirective, CommonModule, GambitEditorComponent, TournamentPadlockComponent],
   templateUrl: './tournament-setup.component.html', styleUrl: './tournament-setup.component.css',
 })
 export class TournamentSetupComponent implements OnInit, OnDestroy {
@@ -78,7 +79,7 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       await this.catalog.load();
       const categories = new Map<string, Record<string, number>>();
       for (const skill of this.catalog.skills() as Array<{ id: string; category?: string; maxRank?: number }>) {
-        if (!skill.category || skill.category === 'monster') continue;
+        if (!skill.category || ['monster', 'essence'].includes(skill.category)) continue;
         categories.set(skill.category, { ...(categories.get(skill.category) ?? {}), [skill.id]: Number(skill.maxRank ?? 5) });
       }
       this.fullMastery = [...categories].map(([category, ranks]) => ({ category, ranks }));
@@ -141,10 +142,13 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
   }
 
   private eligibility() {
-    const level = Number(this.character.character()?.level ?? 1);
+    const character = this.character.character();
+    const who = { level: Number(character?.level ?? 1), str: Number(character?.str ?? 5) };
+    // Worn, or already in the build: the requirement applied when it was chosen (the server agrees).
+    const chosen = new Set((this.state?.gear ?? []).map(row => row.id));
     return (this.state?.options ?? []).flatMap(option => {
-      const item = this.catalog.item(option.itemId) as ({ levelReq?: number; slot?: string; secondaryHand?: boolean } | undefined);
-      if (!item || (item.levelReq ?? 1) > level) return [];
+      const item = this.catalog.item(option.itemId) as ({ levelReq?: number; strReq?: number; slot?: string; secondaryHand?: boolean } | undefined);
+      if (!item || (option.location !== 'equipped' && !chosen.has(option.id) && unmetEquipmentRequirement(item, who))) return [];
       const slots = this.gearSlots.map(({ id }) => id as string).filter(slot =>
         item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && slot.startsWith('accessory')));
       return slots.length ? [{ option, slots }] : [];
@@ -227,8 +231,14 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       return source ? this.catalog.item(source.itemId)?.weaponType : undefined;
     }).filter((type): type is NonNullable<typeof type> => !!type);
   }
+  /** Skills of the essences in the chosen gear. */
+  protected granted(): GrantedSkill[] {
+    const defs = { item: (id: string) => this.catalog.item(id), skill: (id: string) => this.catalog.skills().find(skill => skill.id === id) };
+    const pieces = this.gearSlots.flatMap(({ id }) => this.equippedOption(id) ?? []);
+    return grantedSkills(resolveEssences(pieces.map(piece => ({ item: this.catalog.item(piece.itemId), instanceData: piece.instanceData })), defs), defs.skill);
+  }
   protected unavailableGambitRows(): number[] {
-    const weapons = this.weaponTypes();
+    const weapons = this.weaponTypes(), granted = this.granted();
     const unavailable = (line: any) => {
       if (line.enabled === false) return false;
       const action = line.action;
@@ -237,7 +247,9 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       const id = action.params?.skillId ?? action.skillId;
       const skill = this.catalog.skills().find(row => row.id === id);
       const rank = this.mastery.find(row => row.category === skill?.category)?.ranks?.[id] ?? 0;
-      return !skill || !weapons.includes(skill.category) || rank < (action.params?.skillRank ?? action.skillRank ?? 1);
+      const asked = action.params?.skillRank ?? action.skillRank ?? 1;
+      if ((granted.find(row => row.id === id)?.level ?? 0) >= asked) return false;
+      return !skill || !weapons.includes(skill.category) || rank < asked;
     };
     return (this.state?.gambits ?? []).flatMap((line: any, index: number) => unavailable(line) ? [index + 1] : []);
   }
@@ -260,10 +272,22 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
   /** One autosave batch: the current Gear sub-tab state. Not cancelled on destroy, so leaving the tab still saves. */
   private async send() {
     this.error = '';
+    const sent = this.payload(false);
     try {
-      await firstValueFrom(this.api.put('/tournament/setup', this.payload(false)).pipe(timeout(8000)));
+      await firstValueFrom(this.api.put('/tournament/setup', sent).pipe(timeout(8000)));
+      this.keepSavedGear(sent.gear);
     } catch (error) { this.showError(error); throw error; }
     this.changed.emit();
+  }
+
+  /** What the server now counts as already chosen, so a piece just swapped out is judged like any new one. */
+  private keepSavedGear(sent: Array<{ slot: string; id: string }>) {
+    if (!this.state) return;
+    const { options } = this.state;
+    this.state = { ...this.state, gear: sent.flatMap(({ slot, id }) => {
+      const option = options.find(row => row.id === id);
+      return option ? [{ id, slot, itemId: option.itemId, instanceData: option.instanceData }] : [];
+    }) };
   }
 
   /** The padlock: pending edits (Gear and Gambit) go out first, then the lock. */

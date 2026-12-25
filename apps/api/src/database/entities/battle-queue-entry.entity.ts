@@ -3,6 +3,7 @@ import { Character } from './character.entity';
 
 @Entity('battle_queue_entries')
 @Index(['characterId', 'sequenceIndex'])
+@Index('IDX_battle_queue_entries_character_map_start', ['characterId', 'mapId', 'startAt'])
 export class BattleQueueEntry {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

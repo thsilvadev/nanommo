@@ -1,7 +1,7 @@
 <ng-template #craftItemDetails let-itemId="itemId" let-instanceData="instanceData">
   <span class="item-tooltip craft-item-tooltip has-illustration" role="tooltip">
-    <app-item-illustration [itemId]="itemId" /><strong [class]="vendor.catalog.itemTitleClass(itemId,instanceData)">{{vendor.catalog.craftItemName(itemId,instanceData)}}</strong>
-    <span *ngFor="let line of vendor.catalog.craftItemTooltipLines(itemId,instanceData)" [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
+    <app-item-illustration [itemId]="itemId" [instanceData]="instanceData" /><strong [class]="vendor.catalog.itemTitleClass(itemId,instanceData)">{{vendor.catalog.craftItemName(itemId,instanceData)}}</strong>
+    <span *ngFor="let line of vendor.catalog.craftItemTooltipLines(itemId,instanceData,vendor.character.character())" [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
   </span>
 </ng-template>
 <section class="vendor-panel" aria-label="Town NPC" (click)="revealInteractionText()">
@@ -17,7 +17,7 @@
       <app-npc-portrait #npc3d class="npc-3d" [npcId]="npc.id" [style.visibility]="npc3d.ready() ? 'visible' : 'hidden'"
         role="img" [attr.aria-label]="vendor.localized(npc, 'name', npc.name)" />
     </div>
-    <div class="vendor-title"><strong>{{vendor.localized(npc, 'name', npc.name)}}</strong><span>{{npc.types.join(' / ') | uppercase}}</span></div>
+    <div class="vendor-title"><strong>{{vendor.localized(npc, 'name', npc.name)}}</strong><span>{{(npc.types.includes('essence_split') ? vendor.t('Essences') : npc.types.join(' / ')) | uppercase}}</span></div>
 
     <section class="quest-dialogue npc-conversation" *ngIf="npcConversationText(npc)" [class.quest-interaction]="showingQuestResponse()">
       <p class="quest-text" [class.is-typing]="interactionTyping()" [class.is-complete]="!interactionTyping()"
@@ -29,9 +29,9 @@
       <div class="oracle-respec">
         <p>{{vendor.localized(npc, 'monologue', npc.monologue)}}</p>
         <strong class="oracle-cost"><img src="/assets/ui/soul-token.svg" alt=""> 600 Soul Tokens</strong>
-        <button type="button" class="oracle-respec-button" *ngIf="!vendor.respecConfirm()" [disabled]="vendor.busy() || (character.character()?.soulTokens ?? 0) < 600" (click)="vendor.respecConfirm.set(true)">{{vendor.locale.t('Request respec')}}</button>
+        <button type="button" class="oracle-respec-button" *ngIf="!vendor.respecConfirm()" [disabled]="vendor.busy() || (character.character()?.soulTokens ?? 0) < 600" (click)="vendor.respecError.set(null); vendor.respecConfirm.set(true)">{{vendor.locale.t('Request respec')}}</button>
         <small *ngIf="(character.character()?.soulTokens ?? 0) < 600">{{vendor.locale.t('Not enough Soul Tokens.')}}</small>
-        <div class="oracle-confirm" *ngIf="vendor.respecConfirm()"><span>{{vendor.locale.t('Reset all six attributes to 5 and refund spent points for 600 Soul Tokens?')}}</span><button type="button" [disabled]="vendor.busy()" (click)="vendor.performOracleRespec()">{{vendor.busy() ? vendor.locale.t('Working...') : vendor.locale.t('Confirm respec')}}</button><button type="button" [disabled]="vendor.busy()" (click)="vendor.respecConfirm.set(false)">{{vendor.locale.t('Cancel')}}</button></div>
+        <div class="oracle-confirm" *ngIf="vendor.respecConfirm()"><span>{{vendor.locale.t('Reset all six attributes to 5 and refund spent points for 600 Soul Tokens?')}}</span><span *ngIf="vendor.respecUnequips().length">{{vendor.locale.t('These pieces come off and go to your bag:')}} {{vendor.respecUnequips().join(', ')}}</span><span #respecRefusal class="vendor-error" role="alert" *ngIf="vendor.respecError()">{{vendor.respecError()}}</span><button type="button" [disabled]="vendor.busy()" (click)="vendor.performOracleRespec()">{{vendor.busy() ? vendor.locale.t('Working...') : vendor.locale.t('Confirm respec')}}</button><button type="button" [disabled]="vendor.busy()" (click)="vendor.respecConfirm.set(false)">{{vendor.locale.t('Cancel')}}</button></div>
       </div>
     </ng-container>
 
@@ -43,9 +43,9 @@
           <div *ngIf="warehouseAt(slot) as item" cdkDrag [cdkDragData]="warehouseDragData(item)"
             (cdkDragStarted)="onVendorDragStart(item)" (cdkDragEnded)="onVendorDragEnd()"
             (dblclick)="doubleClickWarehouse(item)" class="vendor-item">
-            <img [src]="vendor.catalog.itemIcon(item.itemId)" [alt]="vendor.itemName(item.itemId,item.instanceData)"
+            <img [src]="vendor.catalog.itemIcon(item.itemId)" [appEssenceGlow]="item.instanceData" [glowItem]="item.itemId" [alt]="vendor.itemName(item.itemId,item.instanceData)"
               class="vendor-icon"><b *ngIf="item.quantity>1">{{item.quantity}}</b>
-            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="item.itemId" /><strong [class]="vendor.catalog.itemTitleClass(item.itemId,item.instanceData)">{{vendor.itemName(item.itemId,item.instanceData)}}</strong><span
+            <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="item.itemId" [instanceData]="item.instanceData" /><strong [class]="vendor.catalog.itemTitleClass(item.itemId,item.instanceData)">{{vendor.itemName(item.itemId,item.instanceData)}}</strong><span
                 *ngFor="let line of catalog.itemTooltipLines(item.itemId,item.instanceData)"
                 [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
             </div>
@@ -134,9 +134,9 @@
             [class.drop-hover]="mailDropHovered()" aria-label="Drop item to attach to mail">
             <ng-container *ngIf="mailAttachment() as attached">
               <div class="mailbox-item-icon">
-                <img [src]="vendor.catalog.itemIcon(attached.itemId)" [alt]="vendor.itemName(attached.itemId,attached.instanceData)">
+                <img [src]="vendor.catalog.itemIcon(attached.itemId)" [appEssenceGlow]="attached.instanceData" [glowItem]="attached.itemId" [alt]="vendor.itemName(attached.itemId,attached.instanceData)">
                 <b *ngIf="attached.quantity>1">{{attached.quantity}}</b>
-                <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="attached.itemId" /><strong [class]="vendor.catalog.itemTitleClass(attached.itemId,attached.instanceData)">{{vendor.itemName(attached.itemId,attached.instanceData)}}</strong><span
+                <div class="item-tooltip has-illustration"><app-item-illustration [itemId]="attached.itemId" [instanceData]="attached.instanceData" /><strong [class]="vendor.catalog.itemTitleClass(attached.itemId,attached.instanceData)">{{vendor.itemName(attached.itemId,attached.instanceData)}}</strong><span
                     *ngFor="let line of catalog.itemTooltipLines(attached.itemId,attached.instanceData)"
                     [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' : ''}}{{line.value}}</span>
                 </div>
@@ -159,9 +159,9 @@
             '+mail.recipientName}}</span>
           <strong class="mailbox-message-subject">{{mail.subject}} <img *ngIf="vendor.mailboxMode()==='inbox'&&vendor.mailNeedsAttention(mail)" class="notification-dot" src="/assets/ui/notification_dot.png" alt="Unread or unclaimed"></strong>
           <span class="mailbox-message-item" *ngIf="mail.itemId"><span class="mailbox-item-icon">
-              <img [src]="vendor.catalog.itemIcon(mail.itemId)" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)">
+              <img [src]="vendor.catalog.itemIcon(mail.itemId)" [appEssenceGlow]="mail.itemInstanceData" [glowItem]="mail.itemId" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)">
               <b *ngIf="mail.quantity>1">{{mail.quantity}}</b>
-              <span class="item-tooltip has-illustration"><app-item-illustration [itemId]="mail.itemId" /><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><span
+              <span class="item-tooltip has-illustration"><app-item-illustration [itemId]="mail.itemId" [instanceData]="mail.itemInstanceData" /><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><span
                   *ngFor="let line of catalog.itemTooltipLines(mail.itemId,mail.itemInstanceData)"
                   [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' :
                   ''}}{{line.value}}</span></span>
@@ -185,9 +185,9 @@
           <div class="mailbox-modal-body">{{mail.body}}</div>
           <div class="mailbox-modal-attachments" *ngIf="mail.itemId||mail.attachedGold">
             <div class="mailbox-modal-attachment" *ngIf="mail.itemId"><span class="mailbox-item-icon"><img
-                  [src]="vendor.catalog.itemIcon(mail.itemId)" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)"><b
+                  [src]="vendor.catalog.itemIcon(mail.itemId)" [appEssenceGlow]="mail.itemInstanceData" [glowItem]="mail.itemId" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)"><b
                   *ngIf="mail.quantity>1">{{mail.quantity}}</b><span
-                  class="item-tooltip has-illustration"><app-item-illustration [itemId]="mail.itemId" /><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><span
+                  class="item-tooltip has-illustration"><app-item-illustration [itemId]="mail.itemId" [instanceData]="mail.itemInstanceData" /><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><span
                     *ngFor="let line of catalog.itemTooltipLines(mail.itemId,mail.itemInstanceData)"
                     [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute" [class.tooltip-rolled-stat]="line.rolledStat" [class.comparison-header]="line.comparisonHeader" [class.comparison-positive]="line.comparisonPositive" [class.comparison-negative]="line.comparisonNegative">{{line.label ? line.label + ': ' :
                     ''}}{{line.value}}</span></span></span><span><strong [class]="vendor.catalog.itemTitleClass(mail.itemId,mail.itemInstanceData)">{{vendor.itemName(mail.itemId,mail.itemInstanceData)}}</strong><small>Quantity:
@@ -251,6 +251,7 @@
     <ng-container *ngIf="npc.types.includes('refinement')">
       <button type="button" class="cooking-open-button refinement-open-button" *ngIf="!interactionTyping()" (click)="vendor.openRefinement()">{{vendor.t('Refine equipment')}}</button>
     </ng-container>
+    <app-essence-split *ngIf="npc.types.includes('essence_split') && !interactionTyping()" [npc]="npc" />
     <ng-container *ngIf="npc.types.includes('cooking')">
       <button type="button" class="cooking-open-button crafting-open-button" *ngIf="!interactionTyping()" (click)="vendor.openCooking()">{{vendor.t("I'd like to cook")}}</button>
     </ng-container>
@@ -323,7 +324,7 @@
         <div class="cooking-recipes">
           <article *ngFor="let recipe of vendor.professionRecipes()" class="cooking-recipe"
             [class.locked]="!recipe.unlocked" [class.unavailable]="!recipe.available">
-            <div class="cooking-item-icon" tabindex="0"><img [src]="vendor.catalog.itemIcon(recipe.outputItemId)" [alt]="vendor.catalog.craftItemName(recipe.outputItemId)" class="cooking-food-icon">
+            <div class="cooking-item-icon" tabindex="0"><img [src]="vendor.catalog.itemIcon(recipe.outputItemId)" [alt]="vendor.catalog.craftItemName(recipe.outputItemId)" class="cooking-food-icon"><b class="craft-output-quantity" *ngIf="recipe.outputQuantity>1">×{{recipe.outputQuantity}}</b>
               <ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:recipe.outputItemId}" />
             </div>
             <div class="cooking-recipe-info"><strong class="craft-item-name" tabindex="0">{{vendor.catalog.craftItemName(recipe.outputItemId)}}<ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:recipe.outputItemId}" /></strong>
@@ -333,6 +334,7 @@
                   <ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:ingredient.itemId}" />
                 </span>{{last?'':' · '}}
               </ng-container></span>
+              <span class="craft-output-total" *ngIf="recipe.outputQuantity>1 && vendor.professionQuantity(recipe)>1">{{vendor.t('Total')}}: ×{{recipe.outputQuantity * vendor.professionQuantity(recipe)}}</span>
               <span *ngIf="recipe.availability === 'future'" class="cooking-warning">{{vendor.t('Future content — unavailable')}}</span><span *ngIf="recipe.unlocked && !recipe.hasIngredients" class="cooking-warning">{{vendor.t('Missing ingredients')}}</span>
               <span *ngIf="!recipe.canReserveOutput" class="cooking-warning">{{vendor.t('Not enough inventory space')}}</span>
             </div>
@@ -362,7 +364,7 @@
                 (cdkDragStarted)="onRefinementDragStart(item)" (cdkDragEnded)="onRefinementDragEnd()"
                 class="refinement-inventory-item" [class.selected]="vendor.refinementSelectedId()===item.id"
                 (click)="vendor.selectRefinement(item.id)">
-                <img [src]="vendor.catalog.itemIcon(item.itemId)" [alt]="vendor.itemName(item.itemId,item.instanceData)">
+                <img [src]="vendor.catalog.itemIcon(item.itemId)" [appEssenceGlow]="item.instanceData" [glowItem]="item.itemId" [alt]="vendor.itemName(item.itemId,item.instanceData)">
                 <span>{{vendor.itemName(item.itemId,item.instanceData)}}</span>
                 <small>+{{item.instanceData?.refinementLevel ?? 0}}</small>
                 <ng-container *ngTemplateOutlet="craftItemDetails;context:{itemId:item.itemId,instanceData:item.instanceData}" />

@@ -15,6 +15,7 @@ export function periodicDamageProfile(status: any, definition: any): { damageTyp
 export function periodicDamageAmount(raw: number, status: any, definition: any, target: { element?: unknown }, mdefPercent: number): number {
   const profile = periodicDamageProfile(status, definition);
   const magic = ['magic', 'magical'].includes(profile.damageType);
-  const mitigation = magic ? 1 - Math.min(100, Math.max(0, mdefPercent)) / 100 : 1;
+  // Below zero (Madness) it hurts more, as any other magic damage.
+  const mitigation = magic ? 1 - Math.min(100, mdefPercent) / 100 : 1;
   return Math.max(0, Math.floor(raw * mitigation * (profile.damageType === 'pure' ? 1 : elementalMultiplier(profile.element, target.element))));
 }

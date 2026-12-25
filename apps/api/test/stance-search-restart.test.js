@@ -40,7 +40,7 @@ async function scenario(previousStance, active=false, nextStance='hunting') {
   integrated.encounterClocks = new EncounterClockService(integrationDb.db);
 
   integrated.characterRepo = { findOne: async () => character, save: async value => value };
-  integrated.battleQueueRepo = { create: value => value, save: async value => { const saved = { id: `battle-${++serial}`, ...value }; queue.push(saved); return saved; } };
+  integrated.battleQueueRepo = { create: value => value, save: async value => { const saved = { id: `battle-${++serial}`, ...value }; queue.push(saved); return saved; }, findOne: async () => null };
   integrated.gambitPageRepo = { findOne: async () => ({ lines: [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'attack' } }] }) };
   integrated.getBattleQueue = async () => [...queue];
   integrated.discardUnresolvedBattles = async (_id, keepId) => { const keep = queue.filter(row => row.id === keepId); queue.splice(0, queue.length, ...keep); };

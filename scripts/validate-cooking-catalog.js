@@ -5,7 +5,7 @@ const recipes = read('cooking_recipes.json').recipes;
 assert.deepStrictEqual(recipes, read('apps/frontend/public/data/cooking_recipes.json').recipes, 'Cooking recipe mirror mismatch');
 assert.strictEqual(recipes.length, 7, 'Expected seven Cooking recipes');
 const items = read('items.json');
-const allItems = [...items.consumables, ...items.equipment, ...items.monsterParts, ...items.materials];
+const allItems = [...items.consumables, ...items.equipment, ...items.monsterParts, ...items.materials, ...items.essences];
 recipes.forEach((recipe, index) => {
   assert.strictEqual(recipe.order, index + 1, 'Recipe order must be deterministic and contiguous');
   assert(Number.isInteger(recipe.requiredLevel) && recipe.requiredLevel > 0);

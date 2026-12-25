@@ -42,6 +42,50 @@ describe('combat HUD rendering', () => {
     expect(icon.querySelector('[role=tooltip]').textContent).toContain('3');
     fixture.destroy();
   });
+  it('names the monster of each soul, one whole sentence in each language', () => {
+    const fixture=TestBed.createComponent(CombatTimersComponent);
+    const locale=TestBed.inject(LocaleService), before=locale.locale();
+    const names=()=>{fixture.componentRef.setInput('timers',['mon_a','mon_b'].map((monsterId,i)=>({key:`status:necromastering:${i}`,kind:'status',id:'necromastering',remainingSeconds:Infinity,fraction:0,monsterId})));
+      fixture.detectChanges();return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.combat-timer strong')).map(row=>row.textContent);};
+    (fixture.componentInstance.catalog as any).monster=(id:string)=>id==='mon_a'?{id,name:'Slime'}:undefined;
+    locale.locale.set('en-US');
+    expect(names()).toEqual(['Soul of Slime','Soul of mon_b']);
+    locale.locale.set('pt-BR');
+    expect(names()[0]).toBe('Alma de Slime');
+    locale.locale.set(before);
+    fixture.destroy();
+  });
+  it('shows the servant of its owner with the monster it is and the time it has left', () => {
+    const fixture=TestBed.createComponent(CombatTimersComponent);
+    const locale=TestBed.inject(LocaleService), before=locale.locale();
+    (fixture.componentInstance.catalog as any).monster=(id:string)=>({id,name:'Slime'});
+    const icon=()=>{fixture.componentRef.setInput('timers',[{key:'status:servant',kind:'status',id:'servant',remainingSeconds:890.2,fraction:0,stacks:1,monsterId:'mon_a'}]);
+      fixture.detectChanges();return fixture.nativeElement.querySelector('.combat-timer') as HTMLElement;};
+    locale.locale.set('en-US');
+    expect(icon().querySelector('strong')?.textContent).toBe('Servant: Slime');
+    expect(icon().dataset['kind']).toBe('buff');
+    expect(icon().querySelector('.duration')?.textContent).toBe('891');
+    locale.locale.set('pt-BR');
+    expect(icon().querySelector('strong')?.textContent).toBe('Servo: Slime');
+    locale.locale.set(before);
+    fixture.destroy();
+  });
+  it('shows the aura of a foe as a debuff that names its caster, one whole sentence in each language', () => {
+    const fixture=TestBed.createComponent(CombatTimersComponent);
+    const locale=TestBed.inject(LocaleService), before=locale.locale();
+    const text=()=>{fixture.componentRef.setInput('timers',[{key:'aura:rage',kind:'status',id:'rage',remainingSeconds:8,fraction:0,stacks:1,caster:'A$&a'}, {key:'aura:madness',kind:'status',id:'Madness',remainingSeconds:8,fraction:0,stacks:1,caster:'Ana'}]);
+      fixture.detectChanges();return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.combat-timer'));};
+    locale.locale.set('en-US');
+    let icons=text();
+    expect(icons.map(icon=>icon.dataset['kind'])).toEqual(['debuff','debuff']);
+    expect(icons.map(icon=>icon.querySelector('strong')?.textContent)).toEqual(['Madness of Ana','rage of A$&a']);
+    expect(icons[0].getAttribute('aria-label')).toContain('Madness of Ana');
+    locale.locale.set('pt-BR');
+    icons=text();
+    expect(icons[0].querySelector('strong')?.textContent).toBe('Madness de Ana');
+    locale.locale.set(before);
+    fixture.destroy();
+  });
 });
 
 describe('combat HUD panel data', () => {

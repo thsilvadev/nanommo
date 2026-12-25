@@ -1,3 +1,5 @@
+import { servantLabel } from '../../shared/servants';
+import { EssenceGlowDirective } from '../../shared/essence-glow.directive';
 import { MonsterPictureService } from './monster-picture.service';
 import { FirstTripHintComponent } from './first-trip-hint.component';
 import { HungerHelpComponent } from './hunger-help.component';
@@ -33,7 +35,7 @@ import { MAP_ART_URL } from './map-art';
 import { installFogStyles } from './fog-sprites';
 import { VendorStore } from '../../core/vendor.store';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
-import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline } from '@nanommo/shared';
+import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline, raiderName, visibleEssence } from '@nanommo/shared';
 import { GameSocketService } from '../../core/game.socket.service';
 import { ApiService } from '../../core/api.service';
 import { TooltipPositionDirective } from './tooltip-position.directive';
@@ -58,6 +60,8 @@ import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { GameWindowsStore } from '../../core/game-windows.store';
 import { ScreenDialogDirective } from '../../shared/screen-dialog.directive';
+import { EssenceDialogComponent } from './essence-dialog.component';
+import { EssenceSplitComponent } from './essence-split.component';
 import { WindowButtonComponent } from './windows/window-button.component';
 import { ChatNoticeService } from '../../core/chat-notice.service';
 import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkDragPreview, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
@@ -65,10 +69,17 @@ import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkD
 /** Dragging something that goes to the bag shows the bag (closed, it cannot take the drop). Pages with their own grid keep it shut. */
 function openBagForDrop(windows: GameWindowsStore): void { if (windows.isAvailable('inventory')) windows.open('inventory'); }
 
-@Component({ selector: 'app-character-summary', standalone: true, imports: [EmblemIconComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
+/** What to say when equipping or using an item fails. */
+function itemActionMessage(error: any, fallback: string): string {
+  return error?.combatActionUncertain || error?.name === 'TimeoutError' || error?.status === 0
+    ? 'Could not complete the operation due to a connection error.'
+    : error?.error?.message ?? error?.message ?? fallback;
+}
+
+@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
 export class CharacterSummary implements OnDestroy {
   private readonly windows = inject(GameWindowsStore);
-  readonly locale = inject(LocaleService);
+  private readonly notices = inject(ChatNoticeService); readonly locale = inject(LocaleService);
   readonly actions=inject(CombatActionsStore);
   readonly timers = inject(CombatTimersService);
   readonly party = inject(PartyStore);
@@ -122,6 +133,7 @@ export class CharacterSummary implements OnDestroy {
   readonly portrait = computed(() => portraitModel(this.character.character()));
   readonly portraitEquipment = computed(() => portraitEquipment(this.inventory.equipment()));
   readonly portraitRefinement = computed(() => portraitRefinement(this.inventory.equipment()));
+  readonly portraitEssence = computed(() => visibleEssence(this.inventory.equipment(), (id) => this.catalog.item(id) as { tier?: number } | undefined));
   readonly portraitHands = computed(() => portraitHandTypes(this.inventory.equipment(), (id) => this.catalog.item(id) as { weaponType?: string } | undefined));
   /** Pose of the portrait: a pure function of the stores and the clock, evaluated by the rig every frame. */
   readonly portraitAnimation = portraitAnimationSource(() => this.character.character(), () => this.battle.active(), () => this.portraitHands(), () => teleportStartedAtMs(teleportActivityOf(this.party.party(), this.character.character())));
@@ -166,7 +178,7 @@ export class CharacterSummary implements OnDestroy {
   queuedEquipmentName(slot:string) { const target=this.actions.slot(slot)?.target;if(!target?.itemId)return '';const row=this.inventory.items().find(row=>row.id===target.inventoryItemId);return this.catalog.itemName(target.itemId,row?.instanceData); }
   itemName(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemName(e.itemId, e.instanceData) : '' }
   itemDefinition(slot: string) { const e = this.equipped(slot); return e ? this.catalog.item(e.itemId) : null }
-  itemTooltipLines(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemTooltipLines(e.itemId, e.instanceData, slot) : [] }
+  itemTooltipLines(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemTooltipLines(e.itemId, e.instanceData, slot, true) : [] }
   formatItemEffect(effect: any) { if (!effect) return ''; if (effect.status) { const status = String(effect.status).replace(/_/g, ' '); return `Cures ${status}.` } if (effect.type === 'heal_hp') return `Restores ${Number(effect.amount) || 0} HP.`; if (effect.type === 'heal_sp') return `Restores ${Number(effect.amount) || 0} SP.`; if (effect.type === 'food_buff') return `Regenerates HP/SP for ${Math.round((Number(effect.durationSeconds) || 0) / 60)} minutes.`; return String(effect.type ?? '').replace(/_/g, ' ').replace(/^./, x => x.toUpperCase()) + '.' }
   itemTierClass(slot: string) { const tier = Number((this.itemDefinition(slot) as any)?.tier ?? 0); return tier >= 2 && tier <= 5 ? 'tier-' + tier : '' }
   dietEntry(index: number) { return this.character.character()?.diet?.[index] ?? null }
@@ -180,9 +192,10 @@ export class CharacterSummary implements OnDestroy {
   formatDuration(seconds: number) { if (!Number.isFinite(seconds)) return 'Until removed'; const s = Math.max(0, seconds); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s` }
   trackIndex(index: number) { return index }
   dietTooltipLines(index: number) { const e = this.dietEntry(index); if (!e) return []; const d: any = this.catalog.item(e.itemId); const effect = d?.effect; if (!effect) return []; const lines: any[] = []; if (effect.type === 'food_buff') { const level = this.dietLevel(index); lines.push({ label: 'HP Regen', value: `+${effectiveFoodStatValue(effect.hpRegenPerTenTicks, level)} / 10 seconds` }); lines.push({ label: 'SP Regen', value: `+${effectiveFoodStatValue(effect.spRegenPerTenTicks, level)} / 10 seconds` }); } lines.push({ label: 'Diet', value: e.dietLevel > 0 ? '★'.repeat(Math.min(3, e.dietLevel)) : '—' }); lines.push({ label: 'Remaining', value: this.formatDuration(this.dietRemainingSeconds(index)) }); return lines }
-  async toggleAutoFeed() { const c = this.character.character(); if (!c) return; try { await this.character.setAutoFeed(!c.autoFeed) } catch { } }
+  autoFeedLocked() { const c = this.character.character(); return !c?.autoFeed && !((c?.cookingXp ?? 0) > 0) }
+  async toggleAutoFeed(event: Event) { const c = this.character.character(); if (!c) return; try { await this.character.setAutoFeed(!c.autoFeed) } catch { (event.target as HTMLInputElement).checked = !!this.character.character()?.autoFeed } }
   foodLabel() { const now = this.battleDisplayNow(); const count = (this.character.character()?.diet ?? []).filter(e => { const digestUntil = Date.parse(e.digestUntil); return Number.isFinite(digestUntil) && digestUntil > now }).length; return count <= 0 ? 'HUNGRY' : count === 1 ? 'FED' : count === 2 ? 'SATISFIED' : 'FULL' }
-  go(p: string) { void this.router.navigateByUrl(p) } equipped(slot: string) { return this.inventory.equipment().find(x => x.slot === slot) } canEnterEquipmentSlot(slot: string, drag: CdkDrag) { if(this.actions.isSlotBusy(slot))return false; const data: any = drag?.data; if (data?.source !== 'inventory') return false; const item: any = this.catalog.item(data.itemId); return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } itemIcon(slot: string, fallback: string) { const e = this.equipped(slot); return e ? this.catalog.itemIcon(e.itemId) : fallback } slotDropId(slot: string) { return `character-slot-${slot}` } isSlotFocused(slot: string) { const id = this.inventory.draggedItemId(); const item: any = id ? this.catalog.item(id) : null; return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } onEquipmentDragStart(itemId: string) { openBagForDrop(this.windows); this.inventory.beginDrag(itemId); document.dispatchEvent(new Event('nm:drag-start')) } onEquipmentDragEnd() { this.inventory.endDrag(); document.dispatchEvent(new Event('nm:drag-end')) } equipDragData(slot: string, it: any) { return { source: 'equipment', slot, ...it } } async dropEquipment(slot: string, ev: CdkDragDrop<any>) { const data = ev.item.data; try { if (data?.source === 'inventory') { await this.inventory.equip(slot, data.itemId, data.id) } } catch { } finally { this.inventory.endDrag() } } async unequip(slot: string) { if(this.actions.isSlotBusy(slot))return; try { await this.inventory.unequip(slot) } catch { } } ngOnDestroy() { clearInterval(this.townTimer) }
+  go(p: string) { void this.router.navigateByUrl(p) } equipped(slot: string) { return this.inventory.equipment().find(x => x.slot === slot) } canEnterEquipmentSlot(slot: string, drag: CdkDrag) { if(this.actions.isSlotBusy(slot))return false; const data: any = drag?.data; if (data?.source !== 'inventory') return false; const item: any = this.catalog.item(data.itemId); return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } itemIcon(slot: string, fallback: string) { const e = this.equipped(slot); return e ? this.catalog.itemIcon(e.itemId) : fallback } slotDropId(slot: string) { return `character-slot-${slot}` } isSlotFocused(slot: string) { const id = this.inventory.draggedItemId(); const item: any = id ? this.catalog.item(id) : null; return item?.type === 'equipment' && (item.slot === slot || (slot === 'offHand' && item.secondaryHand === true) || (item.slot === 'accessory' && (slot === 'accessoryLeft' || slot === 'accessoryRight'))) } onEquipmentDragStart(itemId: string) { openBagForDrop(this.windows); this.inventory.beginDrag(itemId); document.dispatchEvent(new Event('nm:drag-start')) } onEquipmentDragEnd() { this.inventory.endDrag(); document.dispatchEvent(new Event('nm:drag-end')) } equipDragData(slot: string, it: any) { return { source: 'equipment', slot, ...it } } async dropEquipment(slot: string, ev: CdkDragDrop<any>) { const data = ev.item.data; try { if (data?.source === 'inventory') { await this.inventory.equip(slot, data.itemId, data.id) } } catch (error: any) { this.notices.error(this.locale.t(itemActionMessage(error, 'Unable to equip item'))) } finally { this.inventory.endDrag() } } async unequip(slot: string) { if(this.actions.isSlotBusy(slot))return; try { await this.inventory.unequip(slot) } catch { } } ngOnDestroy() { clearInterval(this.townTimer) }
 }
 
 /** Screen pixels the world map can be dragged past each edge of its art. */
@@ -918,7 +931,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   ngOnDestroy(){this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
 }
 
-@Component({ selector: 'app-inventory-grid', standalone: true, imports: [ItemIllustrationComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
+@Component({ selector: 'app-inventory-grid', standalone: true, imports: [EssenceGlowDirective, EssenceDialogComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
 export class InventoryGrid implements OnDestroy {
   private readonly dragZone = inject(NgZone);
   readonly actions=inject(CombatActionsStore);
@@ -964,12 +977,18 @@ export class InventoryGrid implements OnDestroy {
   elapsedTick() { const b = this.battle.active(); return b ? (battleTickAt(b, this.now()) ?? -1) : -1 }
   displayQuantity(it: any) { return Number(it.quantity ?? 0) }
   canUse(item: any) {
-    return ['consumable', 'food'].includes(this.itemDefinition(item)?.type ?? '');
+    const definition: any = this.itemDefinition(item);
+    // A foe-only item is thrown by the Gambit; the server refuses it from the bag.
+    return ['consumable', 'food'].includes(definition?.type ?? '') && !definition.effect?.foeOnly;
   }
   canSplit(item: any) {
     const definition = this.itemDefinition(item);
     return definition?.questOnly !== true && definition?.stackable === true && Number(item.quantity) > 1;
   }
+  isEssence(item: any) { return this.itemDefinition(item)?.type === 'essence'; }
+  readonly usedEssenceId = signal<string | null>(null);
+  readonly usedEssence = computed(() => this.inventory.items().find(row => row.id === this.usedEssenceId() && this.isEssence(row)) ?? null);
+  useEssence(item: any) { this.menuItemId.set(null); this.usedEssenceId.set(item.id); }
   canEquip(item: any) {
     const definition = this.itemDefinition(item);
     return definition?.type === 'equipment' && !!definition.slot;
@@ -978,7 +997,7 @@ export class InventoryGrid implements OnDestroy {
     return this.itemDefinition(item)?.questOnly !== true && this.vendor.settledTown();
   }
   canOpenMenu(item: any) {
-    return !this.itemUnavailable(item) && (this.canUse(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
+    return !this.itemUnavailable(item) && (this.canUse(item) || this.isEssence(item) || this.canSplit(item) || this.canEquip(item) || this.townItemActions(item));
   }
   itemUnavailable(item: any) {
     return this.actions.isItemBusy(item.itemId, item.id) || this.vendor.isStaged(item.id);
@@ -1048,10 +1067,7 @@ export class InventoryGrid implements OnDestroy {
     catch (error: any) { this.itemActionError(error, 'Unable to equip item'); }
   }
   private itemActionError(error: any, fallback: string) {
-    const message = error?.combatActionUncertain || error?.name === 'TimeoutError' || error?.status === 0
-      ? 'Could not complete the operation due to a connection error.'
-      : error?.error?.message ?? error?.message ?? fallback;
-    this.notices.error(this.locale.t(message));
+    this.notices.error(this.locale.t(itemActionMessage(error, fallback)));
   }
   onDragStart(ev: CdkDragStart<any>) {
     this.menuItemId.set(null);
@@ -1205,12 +1221,13 @@ export class InventoryGrid implements OnDestroy {
       return;
     }
     if (this.canUse(it)) await this.useFromMenu(it);
+    else if (this.isEssence(it)) this.useEssence(it);
     else if (this.canEquip(it)) await this.equipFromMenu(it);
   }
   dragData(it: any) { return { source: 'inventory', ...it } }
 }
 
-@Component({ selector: 'app-vendor-panel', standalone: true, imports: [ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
+@Component({ selector: 'app-vendor-panel', standalone: true, imports: [EssenceGlowDirective, EssenceSplitComponent, ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
 `/* Refinement workbench: a proper RPG inventory + selected-item forge. */
 .refinement-modal { width:min(900px,94vw); min-width:0; padding:22px; background:radial-gradient(ellipse at top,#292016 0,#17100b 52%,#100b08 100%); border-color:#a47a3d; }
 .refinement-workbench { display:grid; grid-template-columns:minmax(230px, .85fr) minmax(300px, 1.25fr); gap:18px; align-items:start; }
@@ -1237,6 +1254,16 @@ export class InventoryGrid implements OnDestroy {
 @media(max-width:650px) { .refinement-workbench { grid-template-columns:1fr; } .refinement-inventory-grid { grid-template-columns:repeat(5,minmax(0,1fr)); } .refinement-modal { max-height:92vh; padding:12px; } }
 `, ".mailbox-attachment{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:#d9c39e;font-size:11px}.mailbox-attachment img{width:24px;height:24px;object-fit:contain}.mailbox-tabs{display:flex;gap:5px;margin:10px 0}.mailbox-tabs button,.mailbox-actions button,.mailbox-compose button{background:#28221b;color:#d9c39e;border:1px solid #715532;padding:6px 8px;cursor:pointer}.mailbox-tabs button.active{background:#594225;border-color:#c49a53}.mailbox-compose{display:grid;gap:8px}.mailbox-compose label{display:grid;gap:3px;color:#bfa982;font-size:12px}.mailbox-compose input,.mailbox-compose textarea{width:100%;box-sizing:border-box;background:#100e0c;color:#e5d6b8;border:1px solid #57442d;padding:7px}.mailbox-list{display:grid;gap:7px;max-height:480px;overflow:auto}.mailbox-message{border:1px solid #57442d;background:#17130f;padding:7px}.mailbox-message.unread{border-color:#c49a53}.mailbox-open{display:grid;gap:4px;width:100%;text-align:left;color:#d9c39e;background:transparent;border:0;cursor:pointer}.mailbox-open small{color:#9b8a70}.mailbox-open span{white-space:pre-wrap;overflow-wrap:anywhere}.mailbox-actions{display:flex;gap:5px;margin-top:6px}.mail-attachment-drop{display:flex;align-items:center;justify-content:center;gap:9px;min-height:72px;padding:10px;margin:4px 0 10px;border:1px dashed #8c704a;background:linear-gradient(145deg,#211a13,#100e0c);color:#bca57e;text-align:center;transition:border-color .15s,background .15s}.mail-attachment-drop p{margin:0;font-size:11px;line-height:1.45}.mail-attachment-drop img{width:36px;height:36px;object-fit:contain}.mail-attachment-drop div{display:grid;gap:4px;text-align:left;min-width:0}.mail-attachment-drop small{color:#a9987c;font-size:11px}.mail-attachment-drop button{margin-left:auto;background:transparent;border:1px solid #715532;color:#d9c39e;padding:4px 7px;cursor:pointer}.mail-attachment-drop.cdk-drop-list-receiving{border-color:#d8b66c;background:#302315;box-shadow:0 0 0 2px #c49a5344}.mail-attachment-drop.has-item{border-style:solid;border-color:#78603c}", ".mail-attachment-row{display:flex;flex-direction:column;align-items:center;gap:6px;margin:8px 0}.mail-attachment-drop{position:relative;display:grid;place-items:center;box-sizing:border-box;width:48px;height:48px;min-height:48px;padding:2px;margin:0;border:1px dashed #8c704a;background:linear-gradient(145deg,#211a13,#100e0c);transition:border-color .15s,background .15s,box-shadow .15s;overflow:visible}.mail-attachment-drop.has-item{border-style:solid;border-color:#78603c}.mail-attachment-drop.drop-hover{border-color:#e2c17b;background:#332719;box-shadow:0 0 0 2px #c49a5344,inset 0 0 20px #c49a531f}.mail-attachment-drop .mailbox-item-icon{width:100%;height:100%}.mail-attachment-drop .mailbox-item-icon img{width:38px;height:38px;object-fit:contain}.mail-attachment-drop .mailbox-item-icon b{position:absolute;right:1px;bottom:0;font:700 11px Arial;color:#fff;text-shadow:0 1px 2px #000}.mail-attachment-drop .mail-attachment-remove{position:absolute;right:-7px;top:-7px;width:18px;height:18px;padding:0;margin:0;border-radius:50%;border:1px solid #9b7a46;background:#21170e;color:#f0d7a6;font-size:14px;line-height:16px}.mail-attachment-hint{margin:0 0 4px;text-align:center;font-size:10px;color:#8f7b5e}.mailbox-message{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'counterpart item' 'subject item';align-items:center;gap:4px 12px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;color:#d9c39e;background:#17130f;border:1px solid #57442d;padding:10px 11px;transition:border-color .14s,background .14s,box-shadow .14s}.mailbox-message:hover,.mailbox-message:focus-visible{border-color:#c49a53;background:#251b12;box-shadow:0 0 0 1px #c49a5333;outline:none}.mailbox-message.unread{border-color:#c49a53}.mailbox-message-counterpart{grid-area:counterpart;min-width:0;color:#bda780;font-size:10px;letter-spacing:.3px;overflow-wrap:anywhere}.mailbox-message-subject{grid-area:subject;min-width:0;font:15px Georgia,serif;color:#f0dfbf;overflow-wrap:anywhere}.mailbox-message-item{grid-area:item;display:flex;align-items:center;justify-content:center;min-width:36px}.mailbox-item-icon{position:relative;width:36px;height:36px;display:grid;place-items:center;flex:0 0 auto}.mailbox-item-icon img{display:block;width:32px;height:32px;object-fit:contain}.mailbox-item-icon b{position:absolute;right:-2px;bottom:-2px;min-width:12px;text-align:center;font:700 10px Arial;color:#fff;text-shadow:0 1px 2px #000}.mailbox-item-icon .item-tooltip{position:absolute}.mailbox-message-no-item{grid-area:item;color:#b99759;font-size:11px}.mailbox-modal-backdrop,.mailbox-confirm-backdrop{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#000b;backdrop-filter:blur(2px)}.mailbox-modal,.mailbox-confirm-modal{width:min(520px,100%);max-height:min(82vh,740px);overflow:auto;box-sizing:border-box;padding:20px;border:1px solid #9b7849;background:linear-gradient(180deg,#211710,#120e0b);color:#e5d5b9;box-shadow:0 18px 52px #000d,inset 0 0 0 1px #382719;font:13px Arial,sans-serif}.mailbox-modal-header,.mailbox-confirm-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #4d3823}.mailbox-modal-header small,.mailbox-confirm-header small{display:block;color:#b99759;letter-spacing:1.8px;text-transform:uppercase}.mailbox-modal h2,.mailbox-confirm-modal h2{margin:4px 0 0;color:#f0d9a7;font:22px Georgia,serif;overflow-wrap:anywhere}.mailbox-modal-close{width:28px;height:28px;border:1px solid #5e472e;background:#17110d;color:#d9bf8e;font-size:20px;cursor:pointer}.mailbox-modal-meta{margin:0 0 10px;color:#bda780;line-height:1.45}.mailbox-modal-body{padding:12px;background:#19130e;border:1px solid #43311f;color:#e5d5b9;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.mailbox-modal-attachments{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.mailbox-modal-attachment{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;background:#19130e;border:1px solid #43311f;color:#e0c998}.mailbox-modal-attachment small{display:block;color:#ad997a;margin-top:3px}.mailbox-modal-actions,.mailbox-confirm-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:18px}.mailbox-modal-actions button,.mailbox-confirm-actions button{border:1px solid #765632;background:#261c12;color:#d9c39e;padding:9px 13px;font:12px Arial;cursor:pointer}.mailbox-modal-actions .primary,.mailbox-confirm-actions .primary{background:linear-gradient(#76542b,#4d351c);border-color:#c49a53;color:#fff0c9;font-weight:bold}.mailbox-modal-actions button:disabled,.mailbox-confirm-actions button:disabled{opacity:.45;cursor:not-allowed}.mailbox-delete-confirm{margin-top:12px;padding:10px;border:1px solid #8e493b;background:#24130f;color:#e5b4a2}.mailbox-delete-confirm p{margin:0 0 8px}.mailbox-error{margin-top:10px;color:#e49a88;line-height:1.4}.mailbox-confirm-summary{display:grid;gap:6px;padding:10px;background:#19130e;border:1px solid #43311f;color:#d7c29f;overflow-wrap:anywhere}.mailbox-confirm-summary strong{color:#f0d9a7}"] })
 export class VendorPanel implements OnDestroy {
+  /** The respec refusal can land below the fold of the panel: its box is scrolled into sight (the panel only, not the page). */
+  @ViewChild('respecRefusal') set respecRefusal(message: ElementRef<HTMLElement> | undefined) {
+    const box = message?.nativeElement.parentElement;
+    if (!box) return;
+    let panel = box.parentElement;
+    while (panel && !(panel.scrollHeight > panel.clientHeight && /auto|scroll/.test(getComputedStyle(panel).overflowY))) panel = panel.parentElement;
+    if (!panel) return;
+    const hidden = box.getBoundingClientRect().bottom - Math.min(panel.getBoundingClientRect().bottom, window.innerHeight);
+    if (hidden > 0) panel.scrollTop += hidden;
+  }
   private readonly windows = inject(GameWindowsStore);
   readonly town = inject(TownStore);
   readonly openedMail = signal<any|null>(null);
@@ -1499,15 +1526,18 @@ export class GrindInfo {
     const player = this.character.character()?.name ?? 'Character';
     const entry: any = this.battle.active();
     const names = { character: player, monster: this.monster(entry?.monsterId ?? '')?.name ?? 'Monster', raid: entry && this.raider(entry)?.name };
-    return battleEventText(e, battleSideName(e.actor, names), battleSideName(e.target, names),
-      (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')));
+    const nameOf = (side: string, id?: string) => battleSideName(side, { ...names, servant: servantLabel(entry && this.events(entry), id, () => player, this.catalog, this.locale) });
+    return battleEventText(e, nameOf(e.actor, e.actorId), nameOf(e.target, e.targetIds?.[0]),
+      (id, kind) => String(kind === 'item' ? this.catalog.itemName(id) : kind === 'status' ? this.catalog.statusEffect(id)?.name ?? id.replace(/_/g, ' ') : this.catalog.skills().find((s: any) => s.id === id)?.name ?? id.replace(/_/g, ' ')), this.locale.locale(), e.actor === 'character');
   }
+  /** Whether that monster has already got away at this point of the replay. */
+  escaped(entry: any, side: 'monster' | 'raid') { const tick = this.elapsedTicks(entry); return this.events(entry).some((e: any) => e.action === 'flee_success' && e.actor === side && Number(e.tick ?? 0) <= tick); }
   /** Second monster of a raid with its HP at this tick, or null when the main one fights alone. */
   raider(entry: any) {
     const header = entry.log?.header, id = header?.raidMonsterId, snapshot = header?.raidSnapshot;
     if (!id || !snapshot) return null;
     const hp = Number(this.lastEvent(entry)?.hpRemaining?.raid ?? snapshot.hp ?? 0), maxHp = Number(snapshot.maxHp ?? snapshot.hp ?? 0);
-    return { id: String(id), name: this.monster(id)?.name ?? String(id), level: Number(snapshot.level ?? 0), hp, maxHp, src: this.pictures.url(String(id)), stats: combatantStatRows(snapshot), drops: this.monsterDrops({ monsterId: id }) };
+    return { id: String(id), name: raiderName(this.monster(id)?.name ?? String(id), this.monster(entry.monsterId)?.name), level: Number(snapshot.level ?? 0), hp, maxHp, src: this.pictures.url(String(id)), stats: combatantStatRows(snapshot), drops: this.monsterDrops({ monsterId: id }) };
   }
   monsterDrops(entry: any) { return (this.monster(entry.monsterId)?.drops ?? []).map((drop: any) => ({ ...drop, name: this.catalog.itemName(drop.itemId), percent: Number(drop.chance) * 100 })); }
   sessionDrops() { return this.battle.sessionDrops() }

@@ -85,3 +85,16 @@ and writes `contact-soul-shop.png` for review:
 ```bash
 npm run import:soul-shop -- source/soul-shop-sheet.png
 ```
+
+## Essence icons
+
+`build-essences.mjs` draws the icons of the monster essences (`essences` in `items.json`): the monster's
+face, rendered from its own 3D model, inside a coloured drop. It writes the looping
+`svg-noframe/essences/<id>_alpha.png` (APNG, at most 80 KB each), the still `svg-noframe/essences/<id>.svg`
+(preloaded, stands in until the loop has downloaded) and the framed `svg/essences/<id>.svg`, plus `contact-essences.png` for review (gitignored). Colours and framing of each
+one are in `essences/config.mjs`. It needs Chromium (`CHROMIUM=<path>`, default `/snap/bin/chromium`):
+
+```bash
+npm run essences                 # all of them
+npm run essences -- slime bandit # only these
+```

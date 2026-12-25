@@ -1,6 +1,7 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { deathXpLoss, equippedDropMultiplier } from '@nanommo/shared';
-import { equipmentElementSnapshot } from '@nanommo/shared';
+import { basicAttackForWeapons, CAPTURE_SOUL, deathXpLoss, equippedDropMultiplier, lineTargetSide, normalizeLegacyGambitLines, skillTargetOf, stolenDrops } from '@nanommo/shared';
+import { addGrantedSkills, equipmentElementSnapshot, essenceSnapshot, EssenceLoadout, movementEquipment, slowShare } from '@nanommo/shared';
+import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'async_hooks';
 import { ModuleRef } from '@nestjs/core';
@@ -15,8 +16,8 @@ import {
   BattleEngine,
   combatCooldownDurations,
   simulateBattleV2Solo,
+  usableInventory,
   rollRaidMonsterId,
-  effectiveItemDefinition,
   GambitEvaluator,
   Mulberry32,
   mulberry32Seed,
@@ -24,6 +25,7 @@ import {
   resolveRewards,
   calculateMasteryXpAwards,
   masteryLevelForXp,
+  addMasteryXp,
   resolveRankScaledSkill,
   sumAttributeBonuses,
   applyAttributeBonuses,
@@ -33,9 +35,12 @@ import {
   normalizePersistentStatusEffects,
   statusEffectsForBattle,
   persistStatusEffectsAtCheckpoint,
+  statusEffectsAfterKo,
+  dismissServant,
 } from '@nanommo/shared';
-import { effectiveFoodStatValue, secondsToBattleTicks, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
+import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, isRooted, slowedMoveSpeed, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
+import { ChatService } from '../chat/chat.service';
 import { rollBattleFlee, rollPreCombatDodge } from './raid';
 import { EncounterClockService } from './encounter-clock.service';
 import { partyBattleDetail, partyHistoryEntry, type PartyBattleRow } from './party-battle-history';
@@ -48,6 +53,7 @@ import { IdleJournalService } from '../chat/chat-history.service';
 import { GatewayService, BattleResolvedPayload, CharacterLeveledUpPayload, CharacterDiedPayload, ObtainedSource } from '../gateway/gateway.service';
 import { MapPresenceService } from '../presence/map-presence.service';
 import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
+import { secretSeed } from '../../config/reward-draw';
 import { getBattleRuntimeConfig } from '../../config/battle-runtime.config';
 import { QuestService } from '../quests/quest.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -55,6 +61,12 @@ export { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 
 /** SPEC §11.2: epoch rollover once the counter reaches this many kills. */
 const EPOCH_ROLLOVER_AT = 10_000;
+
+/** Place of a fight in its map's encounter stream, the last part of its seed; -1 when it belongs to another epoch. */
+function encounterIndexOf(seed: string | undefined, epoch: number): number {
+  const [, seedEpoch, index] = /:(\d+):(\d+)$/.exec(seed ?? '') ?? [];
+  return index !== undefined && Number(seedEpoch) === Number(epoch) ? Number(index) : -1;
+}
 
 /** Combat tick timestamps are converted through this validated 500 ms runtime contract. */
 const BATTLE_TICK_DURATION_MS = getBattleRuntimeConfig().tickDurationMs;
@@ -101,6 +113,12 @@ export function applyLevelXpResolution(
   return { xp, level, levelsGained };
 }
 
+/** A solo fight won with nothing killed: the history must not call it a kill. A defeat stays a defeat. */
+function everyFoeEscaped({ outcome, log }: { outcome?: string; log?: any }): boolean {
+  const escaped: string[] = log?.header?.escaped ?? [];
+  return outcome === 'win' && escaped.includes('monster') && (!log.header.raidMonsterId || escaped.includes('raid'));
+}
+
 @Injectable()
 export class BattleService {
   private readonly logger = new Logger(BattleService.name);
@@ -135,6 +153,7 @@ export class BattleService {
     private readonly notifications: NotificationsService,
     private readonly moduleRef: ModuleRef,
     @Optional() private readonly encounterClocks?: EncounterClockService,
+    @Optional() private readonly chat?: ChatService,
   ) {}
 
   partyCoordinator(): PartyService | null {
@@ -300,7 +319,7 @@ export class BattleService {
       const unresolved = await manager.getRepository(BattleQueueEntry).find({ where: { characterId, resolved: false } });
       const now = Date.now();
       if (unresolved.some(entry => entry.startAt.getTime() <= now && entry.endAt.getTime() > now)) return;
-      const equipment = (await this.equipmentService.getEquipment(characterId)).map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+      const equipment = movementEquipment(await this.equipmentService.getEquipment(characterId), essenceDefinitions(this.dataService));
       const oldSpeed = calculateWorldMoveSpeed(character, equipment, character.activeTempBuffs ?? [], character.statusEffects ?? []);
       const oldDuration = calculateTravelDurationSeconds(oldSpeed, Number(source.mapLength ?? (source.type === 'town' ? 0 : 25)));
       const rawLastAt = Date.parse(String(intent.lastAccruedAt ?? now));
@@ -330,7 +349,7 @@ export class BattleService {
       const source = routeIds[segmentIndex] === character.currentMapId ? this.dataService.getMapById(character.currentMapId) : null;
       const destination = this.dataService.getMapById(String(routeIds[segmentIndex + 1] ?? ''));
       if (source && destination && !isInstantTownExitEdge(source, destination)) {
-        const equipment = (await this.equipmentService.getEquipment(characterId)).map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+        const equipment = movementEquipment(await this.equipmentService.getEquipment(characterId), essenceDefinitions(this.dataService));
         const newSpeed = calculateWorldMoveSpeed(character, equipment, character.activeTempBuffs ?? [], character.statusEffects ?? []);
         const newDuration = calculateTravelDurationSeconds(newSpeed, Number(source.mapLength ?? (source.type === 'town' ? 0 : 25)));
         intent.lastDurationSeconds = Number.isFinite(newDuration) ? newDuration : null;
@@ -389,7 +408,7 @@ export class BattleService {
     const solo = rows.filter((battle) => !battle.cancelledAt && !battle.cancellationReason).map((battle) => {
       const monster = this.dataService.getMonsterById(battle.monsterId);
       const map = this.dataService.getMapById(battle.mapId);
-      return { id:battle.id, outcome:battle.outcome, monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
+      return { id:battle.id, outcome:battle.outcome, escaped:everyFoeEscaped(battle), monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
         monsterLevel:Number(monster?.level ?? 0), mapId:battle.mapId, mapName:map?.name ?? battle.mapId,
         startAt:battle.startAt, endAt:battle.endAt, tickDurationMs:Number(battle.tickDurationMs ?? BATTLE_TICK_DURATION_MS), xpGain:Number(battle.xpGain ?? 0), goldGain:Number(battle.goldGain ?? 0) };
     });
@@ -409,7 +428,7 @@ export class BattleService {
     if (battle.cancelledAt || battle.cancellationReason) return null;
     const monster = this.dataService.getMonsterById(battle.monsterId);
     const map = this.dataService.getMapById(battle.mapId);
-    return { id:battle.id, outcome:battle.outcome, monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
+    return { id:battle.id, outcome:battle.outcome, escaped:everyFoeEscaped(battle), monsterId:battle.monsterId, monsterName:monster?.name ?? battle.monsterId, raidMonsterName:this.foeNames(battle)[1] ?? null,
       monsterLevel:Number(monster?.level ?? 0), mapId:battle.mapId, mapName:map?.name ?? battle.mapId, startAt:battle.startAt,
       endAt:battle.endAt, tickDurationMs:Number(battle.tickDurationMs ?? BATTLE_TICK_DURATION_MS), xpGain:Number(battle.xpGain ?? 0), goldGain:Number(battle.goldGain ?? 0), drops:battle.drops ?? [],
       itemsConsumed:battle.itemsConsumed ?? [], hpAfter:battle.hpAfter, spAfter:battle.spAfter, seedUsed:battle.seedUsed, log:battle.log };
@@ -420,7 +439,7 @@ export class BattleService {
     const list = battleId === null;
     const rows = await this.battleQueueRepo.manager.query(
       `SELECT b.id, b."mapId", b.state, b."startAt", b."endAt", b.result, b.snapshot->'actors' AS actors,
-              ${list ? `jsonb_build_object('outcome', b.log->'outcome')` : 'b.log'} AS log, p.result AS "participantResult"
+              ${list ? `jsonb_build_object('outcome', b.log->'outcome', 'escapedActorIds', b.log->'escapedActorIds')` : 'b.log'} AS log, p.result AS "participantResult"
          FROM shared_battle_participants p JOIN shared_battles b ON b.id = p."battleId"
         WHERE p."characterId"=$1 ${list ? '' : 'AND p."battleId"=$2'} AND b.state IN ('resolved','fled')
         ORDER BY b."startAt" DESC LIMIT ${Math.max(1, Math.min(100, Math.floor(limit)))}`,
@@ -463,13 +482,15 @@ export class BattleService {
   }
 
   /**
-   * A skill is usable only when it has an allocated rank and its category
-   * equipment is present in this immutable combat snapshot.
+   * A learned skill is usable only when it has an allocated rank and its category
+   * equipment is present in this immutable combat snapshot. A worn essence's skill
+   * needs neither.
    */
   private async buildSkillAvailability(characterId: string): Promise<{
     skills: Record<string, any>;
     skillDefs: Record<string, any>;
     weaponTypes: string[];
+    essence: EssenceLoadout;
   }> {
     const equipped = await this.equipmentService.getEquipment(characterId);
     const weaponTypes: string[] = [];
@@ -490,23 +511,23 @@ export class BattleService {
       for (const skill of this.dataService.getSkillsForWeapon(weaponType)) {
         const rank = Math.max(0, Math.floor(Number(ranks[skill.id] ?? 0)));
         if (rank < 1) continue;
-        const learnedDefinition = { ...skill, masteryRank: rank };
-        skillDefs[skill.id] = learnedDefinition;
-        // Passive nodes are snapshot data, never selectable Gambit actions.
-        if (skill.kind === 'active') skills[skill.id] = learnedDefinition;
+        skillDefs[skill.id] = { ...skill, masteryRank: rank };
       }
     }
 
+    const essence = wornEssences(this.dataService, equipped);
+    addGrantedSkills(skillDefs, essence, essenceDefinitions(this.dataService).skill);
     // Resolve rank-scaled costs/cooldowns once at snapshot construction. Stored
     // Essence only exists in this immutable skill set when a learned Rune passive
     // is actually equipped, and its discount is applied before Gambit legality.
     const storedEssenceRank = Math.max(0, Number(skillDefs.stored_essence?.masteryRank ?? 0));
     for (const definition of Object.values(skillDefs) as any[]) {
+      // Passive nodes are snapshot data, never selectable Gambit actions.
       if (definition.kind !== 'active') continue;
-      Object.assign(definition, resolveRankScaledSkill(definition, definition.masteryRank, storedEssenceRank));
+      skills[definition.id] = Object.assign(definition, resolveRankScaledSkill(definition, definition.masteryRank, storedEssenceRank));
     }
 
-    return { skills, skillDefs, weaponTypes };
+    return { skills, skillDefs, weaponTypes, essence };
   }
 
   /**
@@ -526,20 +547,18 @@ export class BattleService {
     weaponTypes: string[];
     masteryEquipment: Array<{ slot: 'mainHand' | 'offHand'; category: string; twoHanded: boolean }>;
     movementEquipment: any[];
+    essence: EssenceLoadout;
   }> {
     const equipmentStats = await this.equipmentService.calculateEquipmentStats(characterId);
-    const { skills, skillDefs, weaponTypes } = await this.buildSkillAvailability(characterId);
+    const { skills, skillDefs, weaponTypes, essence } = await this.buildSkillAvailability(characterId);
     const rows = await this.equipmentService.getEquipment(characterId);
-    const movementEquipment = rows.map((row: any) => {
-      const item = this.dataService.getItemById(row.itemId);
-      return item ? { ...row, definition: effectiveItemDefinition(item, row.instanceData) } : null;
-    }).filter(Boolean);
+    const worldEquipment = movementEquipment(rows, essenceDefinitions(this.dataService)).filter((row) => row.definition);
     const masteryEquipment = rows.flatMap((row) => {
       if (row.slot !== 'mainHand' && row.slot !== 'offHand') return [];
       const item = this.dataService.getItemById(row.itemId);
       return item?.weaponType ? [{ slot: row.slot as 'mainHand' | 'offHand', category: String(item.weaponType), twoHanded: item.twoHanded === true }] : [];
     });
-    return { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment };
+    return { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment: worldEquipment, essence };
   }
 
   /** Return every food whose own digestion/buff boundary is still in the future. */
@@ -593,7 +612,7 @@ export class BattleService {
     loadout?: Awaited<ReturnType<BattleService['loadCombatantLoadout']>>,
     foodDigestOverride?: Record<string, number>,
   ): Promise<CombatantSnapshot> {
-    const { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment } =
+    const { equipmentStats, skills, skillDefs, weaponTypes, masteryEquipment, movementEquipment: worldEquipment, essence } =
       loadout ?? (await this.loadCombatantLoadout(character.id));
 
     // Canonical combat attributes (SPEC §5.2): base attributes plus
@@ -662,11 +681,12 @@ export class BattleService {
       skills,
       skillDefs,
       masteryEquipment,
-      ...equipmentElementSnapshot(movementEquipment),
+      ...equipmentElementSnapshot(worldEquipment),
+      ...essenceSnapshot(essence),
       // Combat-lane movement uses the same effective speed as world travel.
       // Status penalties remain battle-local and are applied by BattleEngine.
-      moveSpeedBase: calculateWorldMoveSpeed(character, movementEquipment, character.activeTempBuffs ?? [], [] , atTime),
-      moveSpeed: calculateWorldMoveSpeed(character, movementEquipment, character.activeTempBuffs ?? [], [], atTime),
+      moveSpeedBase: calculateWorldMoveSpeed(character, worldEquipment, character.activeTempBuffs ?? [], [] , atTime),
+      moveSpeed: calculateWorldMoveSpeed(character, worldEquipment, character.activeTempBuffs ?? [], [], atTime),
       statusEffects: statusEffectsForBattle(character.statusEffects ?? [], atTime, BATTLE_TICK_DURATION_MS),
       equippedWeaponTypes: weaponTypes,
       luk: Number((character as any).luk ?? 5) + Number(attributeBonuses.LUK ?? 0),
@@ -799,9 +819,6 @@ export class BattleService {
     const battlesToAdd = targetDepth - currentQueue.length;
     const newBattles: BattleQueueEntry[] = [];
 
-    const maxSequenceIndex =
-      currentQueue.length > 0 ? Math.max(...currentQueue.map((b) => b.sequenceIndex)) : Number(reservedEncounter?.roster?.[0]?.sequenceIndex ?? 0) - 1;
-
     // SPEC §7.4: battle N+1 starts from battle N's end state.
     let chainHp = character.hpCurrent;
     let chainSp = character.spCurrent;
@@ -885,6 +902,7 @@ export class BattleService {
         const fallbackTownId = savedTown?.type === 'town' ? savedTown.id : TOWN_MAP_ID;
         character.currentMapId = fallbackTownId;
         character.status = 'town';
+        dismissServant(character);
         character.travelIntent = null;
         character.gatheringCycle = { ...(character.gatheringCycle ?? {}), progress: 0, cycleIndex: Number(character.gatheringCycle?.cycleIndex ?? 0) + 1, varianceSeconds: null, lastUpdatedAt: new Date().toISOString() };
         character.pendingMapTransition = null;
@@ -903,6 +921,7 @@ export class BattleService {
     const gambitPage = character.activeGambitPageId
       ? await this.gambitPageRepo.findOne({ where: { id: character.activeGambitPageId } })
       : null;
+    if (gambitPage) gambitPage.lines = normalizeLegacyGambitLines(gambitPage.lines);
 
     const counter = await this.getOrCreateKillCounter(characterId, mapId);
     const monsters = this.dataService.getMonstersInMap(mapId);
@@ -917,15 +936,25 @@ export class BattleService {
       this.dataService.getStatusEffects().map((status: any) => [status.id, status]),
     );
     const itemCatalog = this.dataService.getItems() ?? {};
-    const itemDefinitions = Object.fromEntries([...(itemCatalog.consumables ?? []), ...(itemCatalog.equipment ?? []), ...(itemCatalog.monsterParts ?? []), ...(itemCatalog.materials ?? [])].map((item: any) => [item.id, item]));
+    const itemDefinitions = Object.fromEntries([...(itemCatalog.consumables ?? []), ...(itemCatalog.equipment ?? []), ...(itemCatalog.monsterParts ?? []), ...(itemCatalog.materials ?? []), ...(itemCatalog.essences ?? [])].map((item: any) => [item.id, item]));
 
     // SPEC §11.2: seed = mulberry32Seed(`${characterId}:${mapId}:${epoch}`)
     const encounterSeed = mulberry32Seed(`${characterId}:${mapId}:${counter.epoch}`);
 
-    // PROJECTED per-monster kill counts: the DB counter is only bumped on
-    // resolve, but we need a distinct drop index for each battle in this batch.
-    let projectedMapKillCount = counter.mapKillCount;
-    const projectedPerMonster = { ...(counter.perMonsterKillCount ?? {}) };
+    // The next fights carry on from the last one of this map, waiting, running or over. Both indexes feed every
+    // seed, so a queue rebuilt after a loadout change finds the same encounters, raids, dodges and drops again.
+    // A reservation already carries its own place; the history is read only when this map has nothing queued either.
+    const previousBattle = reservedEncounter ? null : currentQueue.filter((entry) => entry.mapId === mapId).pop() ?? await this.battleQueueRepo.findOne({
+      where: { characterId, mapId }, order: { startAt: 'DESC' }, select: { id: true, sequenceIndex: true, seedUsed: true },
+    });
+    // The queue is read in sequence order, so new rows also stay behind a leftover row of another map.
+    const lastSequenceIndex = Math.max(-1, previousBattle?.sequenceIndex ?? -1, ...currentQueue.map((entry) => entry.sequenceIndex));
+    const firstSequenceIndex = Number(reservedEncounter?.roster?.[0]?.sequenceIndex ?? lastSequenceIndex + 1);
+    // The kill counter leads only when the chain has nothing to follow: a new epoch, or fights won in a party.
+    let projectedMapKillCount = Math.max(
+      Number(counter.mapKillCount),
+      reservedEncounter ? encounterIndexOf(reservedEncounter.seed, counter.epoch) : encounterIndexOf(previousBattle?.seedUsed, counter.epoch) + 1,
+    );
 
     let nextStartTime =
       currentQueue.length > 0
@@ -939,7 +968,7 @@ export class BattleService {
     // change between the chained battles, so re-reading them per battle would
     // multiply identical queries without changing any simulated result.
     const loadout = await this.loadCombatantLoadout(characterId);
-    const worldEquipmentRows = (await this.equipmentService.getEquipment(characterId)).map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+    const worldEquipmentRows = movementEquipment(await this.equipmentService.getEquipment(characterId), essenceDefinitions(this.dataService));
     const weaponBaseAttackTicks = this.getWeaponBaseAttackTicks(loadout.weaponTypes);
 
     let blockedByFoodExpiryBeforeNextStart = false;
@@ -951,7 +980,7 @@ export class BattleService {
     for (let i = 0; i < battlesToAdd + 100; i++) {
       if (newBattles.length >= battlesToAdd) break;
       const reservation = i === 0 && currentQueue.length === 0 ? reservedEncounter : null;
-      const sequenceIndex = reservation?.roster?.[0]?.sequenceIndex ?? maxSequenceIndex + 1 + newBattles.length;
+      const sequenceIndex = firstSequenceIndex + newBattles.length;
       const killIndex = projectedMapKillCount;
 
       // Every encounter has its own independently seeded 2–6 second + population search interval.
@@ -986,7 +1015,7 @@ export class BattleService {
         performedPreCombatCheck = true;
         const monsterDef = this.dataService.getMonsterById(monster.id);
         const equippedRows = await this.equipmentService.getEquipment(characterId);
-        const gear = equippedRows.map((row: any) => ({ ...row, definition: this.dataService.getItemById(row.itemId) }));
+        const gear = movementEquipment(equippedRows, essenceDefinitions(this.dataService));
         const worldSpeed = calculateWorldMoveSpeed(character, gear, character.activeTempBuffs ?? [], character.statusEffects ?? []);
         const attrBonuses = sumAttributeBonuses(loadout.equipmentStats.statBonus, masteryPassiveAttributeBonuses(loadout.skillDefs));
         const totalLuk = Number(character.luk ?? 5) + Number(attrBonuses.LUK ?? 0);
@@ -1059,6 +1088,8 @@ export class BattleService {
         snapshot.sp = chainSp;
       }
       const seed = reservation?.seed ?? `${characterId}:${mapId}:${monsterId}:${sequenceIndex}:${counter.epoch}:${killIndex}`;
+      // `seed` names the fight and can be guessed; what is drawn comes from these.
+      const rewardSeed = secretSeed('reward', seed);
 
       // Freeze the entry combat style into this immutable battle snapshot. Bow basic
       // attacks and any enabled, available ranged Foe skill/item make the player ranged.
@@ -1069,14 +1100,17 @@ export class BattleService {
         if (line?.enabled === false || line?.disabled === true) return false;
         const action = line?.action ?? {};
         const id = action.id ?? action.type;
-        const target = action.target ?? action.targetType ?? action.params?.target;
-        if (target && !['foe', 'enemy', 'monster'].includes(String(target).toLowerCase())) return false;
         if (id === 'attack') return hasBow;
         if (id === 'use_skill') {
           const skillId = action.skillId ?? action.params?.skillId;
           const def = loadout.skillDefs[skillId];
-          return !!loadout.skills[skillId] && !!def && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
+          // Aimed at a foe, and from afar: a charge runs up to it.
+          const conditions = line.conditions ?? [];
+          const aimed = lineTargetSide('use_skill', conditions, { skillTarget: skillTargetOf(def, action.params?.target ?? action.target, conditions) ?? 'foe' }) === 'foe';
+          return !!loadout.skills[skillId] && !!def && aimed && ![CAPTURE_SOUL, 'charge'].includes(def.effect?.type) && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
         }
+        const target = action.target ?? action.targetType ?? action.params?.target;
+        if (target && !['foe', 'enemy', 'monster'].includes(String(target).toLowerCase())) return false;
         if (id === 'use_item') {
           const itemId = action.itemId ?? action.params?.itemId;
           const def = itemDefinitions[itemId];
@@ -1085,20 +1119,22 @@ export class BattleService {
         return false;
       });
       snapshot.combatStyle = hasRangedGambitAction ? 'ranged' : 'melee';
-      snapshot.basicAttackDamageType = hasBow ? 'ranged' : normalizedWeaponTypes.some((type) => ['staff', 'rod', 'rod'].includes(type)) ? 'magic' : 'melee';
-      snapshot.basicAttackRange = hasBow ? 8 : 0;
+      Object.assign(snapshot, basicAttackForWeapons(normalizedWeaponTypes));
 
       // ---- Gambit is evaluated INSIDE the engine, per gauge fire (SPEC §7.3)
       const regenTickOffset = Math.max(0, Math.floor((nextStartTime.getTime() - regenAnchor) / MS_PER_TICK));
-      const startingInventory = { ...workingInventory };
-      const simulation = simulateBattleV2Solo(snapshot, monster, gambitPage, seed, {
-        inventory: workingInventory,
+      // Potions above the character's level stay out of the battle. The queued row keeps this map, so a later
+      // level-up changes only battles generated after it.
+      const startingInventory = usableInventory(workingInventory, itemDefinitions, Number(snapshot.level));
+      const simulation = simulateBattleV2Solo(snapshot, monster, gambitPage, secretSeed('fight', seed), {
+        inventory: { ...startingInventory },
         itemDefinitions,
         monsterSkillDefs,
         statusEffectDefs,
         regenTickOffset,
         weaponBaseAttackTicks,
         raidMonsterDefinition: raidMonster,
+        monsterById: (id: string) => this.dataService.getMonsterById(id),
       });
 
       chainHp = simulation.hpAfter;
@@ -1125,28 +1161,32 @@ export class BattleService {
 
       // ---- Rewards: xp from xpReward, gold rolled from goldReward.min/max,
       //      drops from monsters.json chances (SPEC §11.5) - only on a win.
-      const rewardFor = (defeated: any, rewardSeed: string) => resolveRewards({
+      // A monster that got away pays nothing and counts as no kill; the encounter itself still happened.
+      const escaped: string[] = simulation.log?.header?.escaped ?? [];
+      const rewardFor = (defeated: any, drawSeed: string, side: 'monster' | 'raid') => resolveRewards({
         monster: defeated,
         mapId,
-        outcome: simulation.outcome,
+        outcome: escaped.includes(side) ? 'loss' : simulation.outcome,
         items: this.dataService.getItems(),
-        killIndex: projectedPerMonster[String(defeated.id)] ?? 0,
-        seed: rewardSeed,
+        killIndex,
+        seed: drawSeed,
         characterLevel: Number(snapshot?.level ?? 1),
         globalItemDrops: this.dataService.getGlobalItemDrops()?.drops ?? [],
         dropWindow: { from: 0, to: equippedDropMultiplier(worldEquipmentRows.map((row: any) => row.definition), battleEndTime) },
       });
-      const rewards = rewardFor(monster, seed);
+      const rewards = rewardFor(monster, rewardSeed, 'monster');
       if (raidMonster) {
         // Both monsters of a raid pay; the encounter sequence below still advances once, for the main one.
-        const raidRewards = rewardFor(raidMonster, `${seed}:raid`);
+        const raidRewards = rewardFor(raidMonster, `${rewardSeed}:raid`, 'raid');
         rewards.xpGain += raidRewards.xpGain;
         rewards.goldGain += raidRewards.goldGain;
         rewards.drops = [...rewards.drops, ...raidRewards.drops];
       }
 
+      // Stolen items follow the drops' capacity rule and are the thief's whenever it lives, an escaped monster's too.
+      rewards.drops = [...rewards.drops, ...stolenDrops({ hp: simulation.hpAfter, stolenItems: simulation.stolenItems })];
+
       projectedMapKillCount += 1;
-      projectedPerMonster[monsterId] = (projectedPerMonster[monsterId] ?? 0) + 1;
 
       const battleDurationMs = Math.max(BATTLE_TICK_DURATION_MS, simulation.durationTicks * MS_PER_TICK);
       const battleEndAtMs = nextStartTime.getTime() + battleDurationMs;
@@ -1165,9 +1205,10 @@ export class BattleService {
         startAt: new Date(nextStartTime),
         endAt: new Date(nextStartTime.getTime() + battleDurationMs),
         outcome: simulation.outcome,
-        log: { ...simulation.log, header: { ...(simulation.log?.header ?? {}), tickDurationMs: BATTLE_TICK_DURATION_MS }, mapId, searchStartAt: searchStartTime.toISOString(), searchEndAt: nextStartTime.toISOString(), finalCharacterStatusEffects: JSON.parse(JSON.stringify(chainStatusEffects)), finalCharacterCooldowns: JSON.parse(JSON.stringify(chainCooldownExpiries)) },
+        log: { ...simulation.log, header: { ...(simulation.log?.header ?? {}), seedUsed: seed, tickDurationMs: BATTLE_TICK_DURATION_MS }, mapId, searchStartAt: searchStartTime.toISOString(), searchEndAt: nextStartTime.toISOString(), finalCharacterStatusEffects: JSON.parse(JSON.stringify(chainStatusEffects)), finalCharacterCooldowns: JSON.parse(JSON.stringify(chainCooldownExpiries)) },
         itemsConsumed: simulation.itemsConsumed,
         startingSnapshot: {
+          rewardSeed,
           snapshot: JSON.parse(JSON.stringify(snapshot)),
           gambitPage: JSON.parse(JSON.stringify(gambitPage ?? null)),
           inventory: startingInventory,
@@ -1392,18 +1433,23 @@ export class BattleService {
         this.advanceResourceRegenCheckpoint(character, battle.endAt);
         character.status = 'town';
         character.currentMapId = character.savedTownMapId ?? TOWN_MAP_ID;
+        if (Array.isArray(battle.log?.finalCharacterStatusEffects)) character.statusEffects = battle.log.finalCharacterStatusEffects;
+        if (battle.log?.finalCharacterCooldowns && typeof battle.log.finalCharacterCooldowns === 'object') character.consumableCooldowns = battle.log.finalCharacterCooldowns;
+        dismissServant(character);
         character.travelIntent = null;
         character.pendingMapTransition = null;
         const pending = await battleRepo.find({ where: { characterId: character.id, resolved: false } });
         const discardedBattleIds = pending.filter(entry => entry.id !== battle.id).map(entry => entry.id);
         if (discardedBattleIds.length) await battleRepo.delete({ id: In(discardedBattleIds) });
+        // Nothing drops from a fight not won; what was stolen is still the living thief's.
+        const dropNotificationState = await this.grantBattleDropsBestEffort(character, { ...battle, drops: (battle.drops ?? []).filter((drop: any) => drop.stolen) } as BattleQueueEntry, manager);
         await characterRepo.save(character);
         battle.resolved = true;
         await battleRepo.save(battle);
         await this.encounterClocks?.consumeProjection(battle, manager);
         await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, character.id, battle.endAt);
         return { alreadyResolved: false as const, kind: 'survived-loss' as const, battle, character,
-          previousMapId: battle.mapId, discardedBattleIds, committedConsumptions };
+          previousMapId: battle.mapId, discardedBattleIds, committedConsumptions, dropNotificationState };
       }
 
       // --- XP and combat result
@@ -1477,12 +1523,15 @@ export class BattleService {
       // Same gear and instant the battle's own drops were rolled with (it is frozen in the snapshot).
       const worn = (battle.startingSnapshot as any)?.worldEquipment ?? [];
       const dropMultiplier = equippedDropMultiplier(worn.map((row: any) => row.definition), battle.endAt.getTime());
-      await this.questService.recordBattleVictory(manager, character, battle, false, dropMultiplier);
+      const escaped: string[] = battle.log?.header?.escaped ?? [];
+      // Frozen with the fight; rows queued before it existed go on with the battle's id.
+      const questSeed: string = (battle.startingSnapshot as any)?.rewardSeed ?? battle.id;
+      if (!escaped.includes('monster')) await this.questService.recordBattleVictory(manager, character, battle, false, dropMultiplier, questSeed);
       const raidMonsterId = battle.log?.header?.raidMonsterId;
-      if (raidMonsterId) {
-        await this.questService.recordBattleVictory(manager, character, { id: `${battle.id}:raid`, monsterId: String(raidMonsterId), mapId: battle.mapId, endAt: battle.endAt }, false, dropMultiplier);
+      if (raidMonsterId && !escaped.includes('raid')) {
+        await this.questService.recordBattleVictory(manager, character, { id: `${battle.id}:raid`, monsterId: String(raidMonsterId), mapId: battle.mapId, endAt: battle.endAt }, false, dropMultiplier, `${questSeed}:raid`);
       }
-      const killCounter = await this.incrementKillCounter(character.id, battle.mapId, battle.monsterId, manager);
+      const killCounter = await this.incrementKillCounter(character.id, battle.mapId, battle.monsterId, manager, !escaped.includes('monster'));
       const previousMapId = character.currentMapId;
       const requestedDestinationId = character.pendingMapTransition?.destinationMapId;
       const requestedDestination = requestedDestinationId ? this.dataService.getMapById(requestedDestinationId) : null;
@@ -1501,6 +1550,7 @@ export class BattleService {
         }
         character.currentMapId = pendingDestination.id;
         character.status = pendingDestination.type === 'town' ? 'town' : 'grinding';
+        if (pendingDestination.type === 'town') dismissServant(character);
         character.pendingMapTransition = null;
         character.discoveredMapIds = Array.from(new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), pendingDestination.id]));
         character.lastSeenAt = new Date();
@@ -1518,6 +1568,7 @@ export class BattleService {
         const fallbackTownId = savedTown?.type === 'town' ? savedTown.id : TOWN_MAP_ID;
         character.currentMapId = fallbackTownId;
         character.status = 'town';
+        dismissServant(character);
         character.discoveredMapIds = Array.from(new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), fallbackTownId]));
         character.lastSeenAt = new Date();
         await characterRepo.save(character);
@@ -1578,25 +1629,9 @@ export class BattleService {
       return false;
     }
 
-    if (result.kind === 'win' && result.dropNotificationState) {
-      // Only reached on the first successful resolution (duplicates returned above): one toast per real grant.
-      await this.gatewayService.publishItemsObtained(result.character.id, result.dropNotificationState.granted, 'battle');
-      try {
-        if (result.dropNotificationState.inventoryBecameFull) await this.notifications.publish(result.character.id, {
-          kind: 'inventory_full', target: 'inventory',
-          title: { 'pt-BR': 'Inventário cheio!', 'en-US': 'Inventory full!' },
-          body: { 'pt-BR': 'Seu inventário acabou de ficar cheio.', 'en-US': 'Your inventory just became full.' },
-        });
-        for (const itemId of result.dropNotificationState.discardedRareDrops) {
-          const name = itemId === 'mat_bliss_stone' ? 'Bliss Stone' : 'Divine Shard';
-          await this.notifications.publish(result.character.id, {
-            kind: 'rare_drop_discarded', target: 'inventory',
-            title: { 'pt-BR': 'Item descartado!', 'en-US': 'Item discarded!' },
-            body: { 'pt-BR': `Você dropou ${name}, mas o inventário estava cheio!`, 'en-US': `You dropped ${name}, but your inventory was full!` },
-            data: { itemId },
-          });
-        }
-      } catch (error) { this.logger.warn(`Battle drop notification failed: ${error instanceof Error ? error.message : String(error)}`); }
+    if ('dropNotificationState' in result && result.dropNotificationState) {
+      await this.publishDropNotices(result.character.id, result.dropNotificationState);
+      await this.announceSoloEssences(result.character, battleId, result.dropNotificationState.granted);
     }
 
     await this.publishCommittedBattleJournal(
@@ -1604,6 +1639,7 @@ export class BattleService {
       result.battle,
       result.committedConsumptions ?? [],
       result.autoFedItems ?? [],
+      'dropNotificationState' in result ? result.dropNotificationState?.stolen : [],
     );
 
     // BullMQ, Redis presence and Socket.IO are deliberately outside the database
@@ -1749,7 +1785,7 @@ export class BattleService {
         battle.seedUsed,
         {
           inventory: { ...start.inventory },
-          itemDefinitions: Object.fromEntries([...(this.dataService.getItems()?.consumables ?? []), ...(this.dataService.getItems()?.equipment ?? []), ...(this.dataService.getItems()?.monsterParts ?? []), ...(this.dataService.getItems()?.materials ?? [])].map((item: any) => [item.id, item])),
+          itemDefinitions: Object.fromEntries([...(this.dataService.getItems()?.consumables ?? []), ...(this.dataService.getItems()?.equipment ?? []), ...(this.dataService.getItems()?.monsterParts ?? []), ...(this.dataService.getItems()?.materials ?? []), ...(this.dataService.getItems()?.essences ?? [])].map((item: any) => [item.id, item])),
           monsterSkillDefs: Object.fromEntries(this.dataService.getMonsterSkills().map((skill: any) => [skill.id, skill])),
           statusEffectDefs: Object.fromEntries(this.dataService.getStatusEffects().map((status: any) => [status.id, status])),
           regenTickOffset: Number(start.regenTickOffset ?? 0),
@@ -1767,29 +1803,27 @@ export class BattleService {
         return { kind: 'not-active' as const };
       }
 
-      const movePenalty = (statuses: any[]) => (statuses ?? []).reduce((sum: number, status: any) => {
-        const id = String(status?.type ?? status?.id ?? '');
-        const definition: any = this.dataService.getStatusEffects().find((row: any) => row.id === id) ?? {};
-        return sum + Math.max(0, Number(status?.moveSpeedPenalty ?? (definition.stackable ? definition.moveSpeedPenaltyPerStack : definition.moveSpeedPenalty) ?? 0));
-      }, 0);
+      const statusDefs = Object.fromEntries(this.dataService.getStatusEffects().map((status: any) => [status.id, status]));
       const timestampBuffs = (Array.isArray(start.worldSpeedBuffs) ? start.worldSpeedBuffs : character.activeTempBuffs ?? []).filter((buff: any) => {
         const expiryRaw = buff?.expiresAt ?? buff?.endsAt;
         const expiry = typeof expiryRaw === 'number' ? expiryRaw : Date.parse(String(expiryRaw ?? ''));
         return !Number.isFinite(expiry) || expiry > timestamp;
       });
       const checkpointStatuses = persistStatusEffectsAtCheckpoint(checkpoint.statusEffects, Number(checkpoint.tick), timestamp, battleTickDurationMs, battle.startAt.getTime());
-      const characterMoveSpd = Array.isArray(start.worldEquipment)
+      // A slow of the ground (inside a Blizzard) never leaves the fight, so it is not among the persisted ones.
+      const characterMoveSpd = groundMoveMultiplier(checkpoint.statusEffects, statusDefs, slowShare(start.snapshot.essence)) * (Array.isArray(start.worldEquipment)
         ? calculateWorldMoveSpeed(start.snapshot, start.worldEquipment, timestampBuffs, checkpointStatuses, timestamp)
-        : Math.max(0, Number(start.worldMoveSpd) - movePenalty(checkpointStatuses));
+        : Math.max(0, Number(start.worldMoveSpd) - statusMovePenalty(checkpointStatuses, statusDefs)));
       const totalLuk = Number(start.snapshot.luk ?? character.luk ?? 5);
       const attemptIndex = Math.max(0, Number(intent.fleeAttemptIndex ?? 0));
+      const rooted = isRooted(checkpoint.statusEffects, statusDefs);
       // Every living monster is after a solo character: each one must be outrun.
       const { escaped, chance, rolls } = rollBattleFlee(livingFoes.map((foe) => ({
-        moveSpeed: Math.max(0, Number(this.dataService.getMonsterById(String(foe.monsterId ?? battle.monsterId))?.moveSpd ?? 0) - movePenalty(foe.statusEffects)),
-      })), characterMoveSpd, totalLuk, `${battle.id}:flee:${attemptIndex}`);
+        moveSpeed: slowedMoveSpeed(Number(this.dataService.getMonsterById(String(foe.monsterId ?? battle.monsterId))?.moveSpd ?? 0), foe.statusEffects, statusDefs),
+      })), characterMoveSpd, totalLuk, `${battle.id}:flee:${attemptIndex}`, rooted);
       const roll = rolls.join('/');
       if (!escaped) {
-        this.logger.warn(`FLEE failed character=${characterId} battle=${battle.id} attempt=${attemptIndex + 1} chance=${chance}% roll=${roll}`);
+        this.logger.warn(`FLEE failed character=${characterId} battle=${battle.id} attempt=${attemptIndex + 1} chance=${chance}% roll=${roll}${rooted ? ' rooted' : ''}`);
         character.fleeAttemptIndex = attemptIndex + 1;
         character.fleeNextAttemptAt = new Date(timestamp + 10_000);
         intent.fleeAttemptIndex = character.fleeAttemptIndex;
@@ -1797,7 +1831,7 @@ export class BattleService {
         intent.fleeNextAttemptAt = character.fleeNextAttemptAt.toISOString();
         character.travelIntent = intent;
         await characterRepo.save(character);
-        return { kind: 'failed' as const, retryAt: timestamp + 10_000, intent: { ...intent }, battleId: battle.id };
+        return { kind: 'failed' as const, retryAt: timestamp + 10_000, intent: { ...intent }, battleId: battle.id, rooted };
       }
 
       this.logger.log(`FLEE succeeded character=${characterId} battle=${battle.id} attempt=${attemptIndex + 1} chance=${chance}% roll=${roll}`);
@@ -1884,19 +1918,24 @@ export class BattleService {
       intent.scheduledJobId = `travel-${characterId}-${Number(intent.generation ?? 0)}-${intent.scheduleVersion}`;
       character.travelIntent = intent;
       const equipmentChanged = await this.equipmentService.applyPendingEquipmentChanges(character.id, manager, character);
+      const journalEvents = (Array.isArray(battle.log?.events) ? battle.log.events : []).filter((event: any) => Number(event?.tick ?? 0) <= Number(checkpoint.tick));
+      // Only what was stolen before the escape; the row's own drops (a win that never happened) are not granted.
+      const stolen = stolenDrops({ hp: Number(checkpoint.hp), stolenItems: journalEvents.filter((event: any) => event.action === 'steal').map((event: any) => String(event.itemId)) });
+      const dropNotificationState = await this.grantBattleDropsBestEffort(character, { ...battle, drops: stolen } as BattleQueueEntry, manager);
       await characterRepo.save(character);
       await this.partyCoordinator()?.applySoloBattleEndSplits?.(manager, characterId, new Date(timestamp));
-      const journalEvents = (Array.isArray(battle.log?.events) ? battle.log.events : []).filter((event: any) => Number(event?.tick ?? 0) <= Number(checkpoint.tick));
-      return { kind: 'cancelled' as const, battleId: battle.id, character, previousMapId: character.currentMapId, obsolete, intent, equipmentChanged, previousTravelJobId, committedConsumptions, journalEvents, battleForJournal: { ...battle, log: { header: battle.log?.header, events: journalEvents } } };
+      return { kind: 'cancelled' as const, battleId: battle.id, character, dropNotificationState, previousMapId: character.currentMapId, obsolete, intent, equipmentChanged, previousTravelJobId, committedConsumptions, journalEvents, battleForJournal: { ...battle, log: { header: battle.log?.header, events: journalEvents } } };
     }));
 
     if (result.kind === 'stale' || result.kind === 'not-active') return result.kind;
     if (result.kind === 'failed') {
+      if (result.rooted) await this.announceRootedFlee(characterId, null, `battle-rooted:${result.battleId}:${Number(result.intent.fleeAttemptIndex)}`);
       await this.scheduleFleeAttempt(characterId, result.intent, result.battleId, Math.max(250, result.retryAt - Date.now()));
       return 'failed';
     }
 
-    await this.publishCommittedBattleJournal(characterId, result.battleForJournal, result.committedConsumptions, []);
+    await this.publishDropNotices(characterId, result.dropNotificationState);
+    await this.publishCommittedBattleJournal(characterId, result.battleForJournal, result.committedConsumptions, [], result.dropNotificationState.stolen);
     await this.idleJournal.fled(characterId, this.foeNames(result.battleForJournal).join(' and '), `battle-flee:${result.battleId}`);
     try { await this.bullQueue.getJob(result.battleId).then(job => job?.remove()).catch(() => undefined); } catch { /* committed cancellation wins */ }
     if (result.previousTravelJobId) {
@@ -1927,8 +1966,30 @@ export class BattleService {
     await this.gatewayService.publishItemsObtained(characterId, items, source);
   }
 
-  private async grantBattleDropsBestEffort(character: Character, battle: BattleQueueEntry, manager: EntityManager): Promise<{ inventoryBecameFull: boolean; discardedRareDrops: string[]; granted: Array<{ itemId: string; quantity: number }> }> {
-    const result = { inventoryBecameFull: false, discardedRareDrops: [] as string[], granted: [] as Array<{ itemId: string; quantity: number }> };
+  /** Post-commit toast and alerts of what a settlement granted or had to discard. */
+  private async publishDropNotices(characterId: string, state: { inventoryBecameFull: boolean; discardedRareDrops: string[]; granted: Array<{ itemId: string; quantity: number }> }): Promise<void> {
+    // Only reached on the first successful resolution (duplicates returned above): one toast per real grant.
+    if (state.granted.length) await this.gatewayService.publishItemsObtained(characterId, state.granted, 'battle');
+    try {
+      if (state.inventoryBecameFull) await this.notifications.publish(characterId, {
+        kind: 'inventory_full', target: 'inventory',
+        title: { 'pt-BR': 'Inventário cheio!', 'en-US': 'Inventory full!' },
+        body: { 'pt-BR': 'Seu inventário acabou de ficar cheio.', 'en-US': 'Your inventory just became full.' },
+      });
+      for (const itemId of state.discardedRareDrops) {
+        const name = String(this.dataService.getItemById(itemId)?.name ?? itemId);
+        await this.notifications.publish(characterId, {
+          kind: 'rare_drop_discarded', target: 'inventory',
+          title: { 'pt-BR': 'Item descartado!', 'en-US': 'Item discarded!' },
+          body: { 'pt-BR': `Você dropou ${name}, mas o inventário estava cheio!`, 'en-US': `You dropped ${name}, but your inventory was full!` },
+          data: { itemId },
+        });
+      }
+    } catch (error) { this.logger.warn(`Battle drop notification failed: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+
+  private async grantBattleDropsBestEffort(character: Character, battle: BattleQueueEntry, manager: EntityManager): Promise<{ inventoryBecameFull: boolean; discardedRareDrops: string[]; granted: Array<{ itemId: string; quantity: number }>; stolen: string[] }> {
+    const result = { inventoryBecameFull: false, discardedRareDrops: [] as string[], granted: [] as Array<{ itemId: string; quantity: number }>, stolen: [] as string[] };
     if (!Array.isArray(battle.drops) || battle.drops.length === 0) return result;
     const inventoryRepo = manager.getRepository(InventoryItem);
     let inventoryRows = await inventoryRepo.count({ where: { characterId: character.id, location: 'inventory' } });
@@ -1938,11 +1999,12 @@ export class BattleService {
         const quantity = Number(drop.quantity ?? 1);
         if (!(await this.inventoryService.canFitInventoryDrop(character.id, drop.itemId, quantity, manager))) {
           this.logger.warn(`Discarded battle drop character=${character.id} battle=${battle.id} item=${drop.itemId} quantity=${quantity}: Inventory capacity insufficient`);
-          if (drop.itemId === 'mat_bliss_stone' || drop.itemId === 'mat_divine_shard') result.discardedRareDrops.push(drop.itemId);
+          if (drop.itemId === 'mat_bliss_stone' || drop.itemId === 'mat_divine_shard' || this.isEssence(drop.itemId)) result.discardedRareDrops.push(drop.itemId);
           continue;
         }
         await this.inventoryService.addItem(character.id, drop.itemId, quantity, 'inventory', drop.instanceData, manager);
         result.granted.push({ itemId: drop.itemId, quantity });
+        if ((drop as any).stolen) result.stolen.push(drop.itemId);
         const nextCount = await inventoryRepo.count({ where: { characterId: character.id, location: 'inventory' } });
         if (inventoryRows < capacity && nextCount >= capacity) result.inventoryBecameFull = true;
         inventoryRows = nextCount;
@@ -1957,14 +2019,46 @@ export class BattleService {
 
   /** Main monster's name, then the raider's when the battle has one. */
   private foeNames(battle: Pick<BattleQueueEntry, 'monsterId' | 'log'>): string[] {
-    return [battle.monsterId, battle.log?.header?.raidMonsterId].filter(Boolean)
+    const [main, raider] = [battle.monsterId, battle.log?.header?.raidMonsterId].filter(Boolean)
       .map((id) => String(this.dataService.getMonsterById(String(id))?.name ?? id));
+    return raider === undefined ? [main] : [main, raiderName(raider, main)];
   }
 
   /** Raider that joins this monster on this map for this seed, or null. */
   private rollRaid(mapId: string, monsterId: string, seed: string): string | null {
     const entry = this.dataService.getMapById(mapId)?.monsters?.find((row: any) => row.monsterId === monsterId);
     return rollRaidMonsterId(entry?.raid?.candidates, seed);
+  }
+
+  /** System feed line of a monster that got away from a party battle, once per key. A numbered raider comes with its name. */
+  async announceEscape(characterId: string, monster: string | { name: string }, key: string): Promise<void> {
+    const name = typeof monster === 'string' ? String(this.dataService.getMonsterById(monster)?.name ?? monster) : monster.name;
+    await this.idleJournal.gotAway(characterId, name, key);
+  }
+
+  /** System feed line of a flee that roots made impossible, once per key. `holding`: the member they hold, or null when it is the reader. */
+  async announceRootedFlee(characterId: string, holding: string | null, key: string): Promise<void> {
+    await this.idleJournal.heldByRoots(characterId, holding, key);
+  }
+
+  /** System feed line of an item the Character stole and kept, once per key. */
+  async announceSteal(characterId: string, itemId: string, key: string): Promise<void> {
+    await this.idleJournal.youStole(characterId, String(this.dataService.getItemById(itemId)?.name ?? itemId), key);
+  }
+
+  private isEssence(itemId: string): boolean {
+    return this.dataService.getItemById?.(itemId)?.type === 'essence';
+  }
+
+  /** World chat line of an essence that reached the bag of a Character, once per key. */
+  async announceEssenceFind(name: string, itemId: string, key: string): Promise<void> {
+    await this.chat?.announceEssenceFind(name, itemId, key);
+  }
+
+  /** After the settlement has committed; a failed line never holds back the battle. */
+  private async announceSoloEssences(character: Pick<Character, 'id' | 'name'>, battleId: string, granted: Array<{ itemId: string }>): Promise<void> {
+    for (const [index, { itemId }] of granted.filter((drop) => this.isEssence(drop.itemId)).entries()) await this.announceEssenceFind(character.name, itemId, `${battleId}:${character.id}:${index}`)
+      .catch((error) => this.logger.warn(`Essence announcement failed for ${character.id}: ${error instanceof Error ? error.message : String(error)}`));
   }
 
   /** System feed line of a raid, once per key. */
@@ -1987,12 +2081,17 @@ export class BattleService {
     battle: BattleQueueEntry,
     committedConsumptions: Array<{ itemId: string; quantity: number }>,
     autoFedItems: string[],
+    stolenItems: string[] = [],
   ): Promise<void> {
     const remaining = new Map<string, number>();
     for (const row of committedConsumptions) remaining.set(row.itemId, (remaining.get(row.itemId) ?? 0) + Math.max(0, Number(row.quantity ?? 0)));
     const [monsterName, raidMonsterName] = this.foeNames(battle);
     const events = (Array.isArray(battle.log?.events) ? battle.log.events : []).slice().sort((a: any, b: any) => Number(a.tick ?? 0) - Number(b.tick ?? 0));
     for (const event of events) {
+      if (event?.action === 'flee_success') {
+        const raid = event.actor === 'raid';
+        await this.idleJournal.gotAway(characterId, (raid && raidMonsterName) || monsterName, `battle-escape:${battle.id}:${raid ? 'raid' : 'monster'}`);
+      }
       const itemId = String(event?.itemId ?? '');
       if (!itemId) continue;
       if (event.action === 'use_item') {
@@ -2010,6 +2109,8 @@ export class BattleService {
         await this.idleJournal.stolen(characterId, event.actor === 'raid' ? raidMonsterName ?? monsterName : monsterName, quantity, String(this.dataService.getItemById(itemId)?.name ?? itemId), `battle-theft:${battle.id}:${Number(event.tick ?? 0)}:${itemId}`);
       }
     }
+    // Only what really reached the bag: one line per theft.
+    for (const [index, itemId] of stolenItems.entries()) await this.announceSteal(characterId, itemId, `battle-steal:${battle.id}:${index}`);
     for (let index = 0; index < autoFedItems.length; index++) {
       const itemId = autoFedItems[index];
       await this.idleJournal.ate(characterId, String(this.dataService.getItemById(itemId)?.name ?? itemId), `auto-feed-battle:${battle.id}:${index}:${itemId}`);
@@ -2039,9 +2140,9 @@ export class BattleService {
       if (amount <= 0) continue;
       const row = await repo.findOne({ where: { characterId: battle.characterId, weaponType: category }, lock: { mode: 'pessimistic_write' } });
       if (!row) continue;
-      // Preserve cumulative XP. Level and available skill points are derived
+      // Cumulative XP, up to the cap. Level and available skill points are derived
       // from the single shared threshold table in the same battle transaction.
-      row.xp = Number(row.xp) + amount;
+      row.xp = addMasteryXp(row.xp, amount);
       row.level = masteryLevelForXp(Number(row.xp));
       await repo.save(row);
     }
@@ -2213,6 +2314,8 @@ export class BattleService {
     character.lastSeenAt = new Date();
     character.hpCurrent = 1;
     character.spCurrent = 0;
+    // The row still holds the statuses it entered this fight with: souls and auras end at the fall.
+    if (character.statusEffects?.length) character.statusEffects = statusEffectsAfterKo(character.statusEffects, this.dataService.getStatusEffects());
     character.pendingMapTransition = null;
 
     const xpLoss = deathXpLoss(this.dataService.getXpToNextLevel(character.level), Number(character.xp));
@@ -2387,6 +2490,8 @@ export class BattleService {
     mapId: string,
     monsterId: string,
     manager?: EntityManager,
+    /** False when the monster got away: the encounter sequence advances, its kill count does not. */
+    killed = true,
   ): Promise<{ mapKillCount: number; perMonsterCount: number; epoch: number }> {
     const repo = manager?.getRepository(MapKillCounter) ?? this.mapKillCounterRepo;
     const counter = await this.getOrCreateKillCounter(characterId, mapId, manager);
@@ -2394,7 +2499,7 @@ export class BattleService {
     counter.mapKillCount = Number(counter.mapKillCount ?? 0) + 1;
 
     const perMonster = { ...(counter.perMonsterKillCount ?? {}) };
-    perMonster[monsterId] = Number(perMonster[monsterId] ?? 0) + 1;
+    if (killed) perMonster[monsterId] = Number(perMonster[monsterId] ?? 0) + 1;
     counter.perMonsterKillCount = perMonster;
 
     if (counter.mapKillCount >= EPOCH_ROLLOVER_AT) {

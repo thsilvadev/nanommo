@@ -9,6 +9,9 @@ export function secondsToBattleTicks(seconds: number, tickDurationMs: number = D
   return Math.ceil((value * MILLISECONDS_PER_SECOND) / tickDurationMs);
 }
 
+/** A grind fight nobody finished in 15 minutes: its living monsters flee. */
+export const ENDLESS_FIGHT_TICKS = secondsToBattleTicks(15 * 60);
+
 /** Remaining wall-clock deadlines also round up to preserve their inclusive boundary. */
 export function millisecondsToBattleTicks(milliseconds: number, tickDurationMs: number = DEFAULT_BATTLE_TICK_DURATION_MS): number {
   const value = Number(milliseconds);

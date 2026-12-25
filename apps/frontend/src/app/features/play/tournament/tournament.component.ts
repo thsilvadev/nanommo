@@ -146,6 +146,8 @@ export class TournamentComponent implements OnInit, OnDestroy {
     // The bombs' fuses: a state (how many burn now), so a late join hears the ones already on the ground, and a hidden tab
     // (this timer at ~1/s) stops them within a second of their blast or the end of the match.
     this.audio.setBombFuses(burningBombs(battle, now));
+    // Channels and projectiles held, the same way: after the events, so what ended is let go.
+    this.audio.syncTournamentLoops?.(battle, now);
     this.crowdAudio(arena, due, now);
   }
 

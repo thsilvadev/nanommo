@@ -66,6 +66,7 @@ describe('Town NPC selection state', () => {
     store.cookingModal = signal(false);
     store.mailboxSendConfirm = signal(false);
     store.respecConfirm = signal(false);
+    store.respecError = signal<string | null>(null);
     store.availableQuestNotifications = signal<any[]>([]);
     store.notifications = { acknowledge: jasmine.createSpy('acknowledge').and.returnValue(Promise.resolve()) };
     store.refreshMailboxInbox = jasmine.createSpy('refreshMailboxInbox').and.returnValue(Promise.resolve());

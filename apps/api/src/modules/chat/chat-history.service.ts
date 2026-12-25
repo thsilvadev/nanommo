@@ -1,3 +1,4 @@
+import { raiderName } from '@nanommo/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -107,11 +108,23 @@ export class IdleJournalService {
   fled(characterId: string, monsterName: string, key: string) {
     return this.record(characterId, `You managed to flee the battle against ${monsterName}`, key);
   }
+  /** `memberName`: who the roots hold, when it is not the reader. */
+  heldByRoots(characterId: string, memberName: string | null, key: string) {
+    return this.record(characterId, memberName ? `${memberName} is held by roots: the party cannot flee until they let go.` : 'You are held by roots: there is no way to flee until they let go.', key, 'error');
+  }
+  gotAway(characterId: string, monsterName: string, key: string) {
+    return this.record(characterId, `${monsterName} got away.`, key);
+  }
   raidJoined(characterId: string, monsterName: string, raidMonsterName: string, key: string) {
-    return this.record(characterId, `${/^[aeiou]/i.test(raidMonsterName) ? 'An' : 'A'} ${raidMonsterName} joins the ${monsterName}!`, key, 'error');
+    const raider = raiderName(raidMonsterName, monsterName);
+    const line = raider === raidMonsterName ? `${/^[aeiou]/i.test(raider) ? 'An' : 'A'} ${raider} joins the ${monsterName}!` : `${raider} joins the fight!`;
+    return this.record(characterId, line, key, 'error');
   }
   stolen(characterId: string, monsterName: string, quantity: number, itemName: string, key: string) {
     return this.record(characterId, `${monsterName} has stolen ${quantity}x ${itemName} from you! Such a shame...`, key);
+  }
+  youStole(characterId: string, itemName: string, key: string) {
+    return this.record(characterId, `You stole ${itemName}.`, key);
   }
   ate(characterId: string, itemName: string, key: string) {
     return this.record(characterId, `You just ate ${itemName}`, key);

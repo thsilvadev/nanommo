@@ -21,6 +21,22 @@
       "polarity": "debuff"
     },
     {
+      "id": "heavy_slow",
+      "name": "Heavy Slow",
+      "stackable": false,
+      "statusDurationTicks": 50,
+      "moveSpeedPenalty": 70,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "debuff",
+      "description": "Takes 70 Move Speed. It does not add up with Slow: only the stronger one counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Tira 70 de velocidade. Não soma com o Slow: só o mais forte conta."
+        }
+      }
+    },
+    {
       "id": "bleed",
       "name": "Bleed",
       "stackable": true,
@@ -87,7 +103,18 @@
       "stackable": false,
       "statusDurationTicks": 30,
       "maxStacks": 1,
-      "polarity": "debuff"
+      "polarity": "debuff",
+      "replacedByStronger": true
+    },
+    {
+      "id": "antidote_ward",
+      "name": "Antidote Ward",
+      "stackable": false,
+      "statusDurationTicks": 360,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "blocksStatuses": ["poison"]
     },
     {
       "id": "prowess",
@@ -193,6 +220,21 @@
       "description": "A sticky web clings to the target, reducing Attack Speed by 10 per stack. Maximum 5 stacks; each stack lasts 10 seconds."
     },
     {
+      "id": "sticky_mud",
+      "name": "Sticky Mud",
+      "stackable": true,
+      "statusDurationTicks": 20,
+      "attackSpeedPenaltyPerStack": 10,
+      "maxStacks": 5,
+      "polarity": "debuff",
+      "description": "Thick mud weighs the arms down: 10 less Attack Speed per stack. Up to 5 stacks, each lasting 10 seconds.",
+      "locales": {
+        "pt-BR": {
+          "description": "A lama pesa nos braços: menos 10 de Velocidade de Ataque por acúmulo. Até 5 acúmulos, cada um dura 10 segundos."
+        }
+      }
+    },
+    {
       "id": "magic_prowess",
       "name": "Magic Prowess",
       "stackable": true,
@@ -212,6 +254,433 @@
       "polarity": "debuff",
       "moveSpeedMultiplier": 0.2,
       "description": "A successful Violent Shot push reduces the target's Move Speed by 80% for 6 seconds."
+    },
+    {
+      "id": "invisible",
+      "name": "Invisible",
+      "stackable": false,
+      "statusDurationTicks": 6,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "untargetable": true,
+      "blocksActions": ["attack", "use_skill"],
+      "revealable": true,
+      "retreat": true,
+      "statusOnEnd": "ambush",
+      "description": "No foe can target someone invisible. They cannot attack or use skills, and they walk away from their foes. Area damage and Reveal end the effect.",
+      "locales": {
+        "pt-BR": {
+          "description": "Nenhum inimigo consegue mirar em quem está invisível. Não dá para atacar nem usar skills, e o personagem se afasta dos inimigos. Dano em área e Reveal acabam com o efeito."
+        }
+      }
+    },
+    {
+      "id": "ambush",
+      "name": "Ambush",
+      "stackable": false,
+      "statusDurationTicks": 10,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "nextBasicAttackCrit": true,
+      "description": "For 5 seconds, the first basic attack that lands is a sure critical.",
+      "locales": {
+        "pt-BR": {
+          "description": "Por 5 segundos, o primeiro ataque básico que acertar é crítico garantido."
+        }
+      }
+    },
+    {
+      "id": "venom_blade",
+      "name": "Venom Blade",
+      "stackable": false,
+      "statusDurationTicks": 600,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "description": "The weapon is poisoned: each basic attack that lands may poison the target.",
+      "locales": {
+        "pt-BR": {
+          "description": "A arma está envenenada: cada ataque básico que acertar pode envenenar o alvo."
+        }
+      }
+    },
+    {
+      "id": "root",
+      "name": "Root",
+      "stackable": false,
+      "statusDurationTicks": 10,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "debuff",
+      "rooted": true,
+      "description": "Roots hold the feet: no walking, no Blink Strike and no way to flee. Attacks in reach, skills and items still work.",
+      "locales": {
+        "pt-BR": {
+          "description": "Raízes prendem os pés: não dá para andar, usar Blink Strike nem fugir. Atacar quem está ao alcance, usar skills e usar itens continua valendo."
+        }
+      }
+    },
+    {
+      "id": "concentrated",
+      "name": "Concentrated",
+      "stackable": false,
+      "statusDurationTicks": 600,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "strongestBy": "dexBonus",
+      "polarity": "buff",
+      "description": "More DEX and AGI: better Accuracy, Evasion and Attack Speed, and shorter casts. Only the strongest Concentration counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Mais DEX e AGI: melhora a Precisão, a Evasão e a Velocidade de Ataque, e encurta as conjurações. Só a Concentration mais forte conta."
+        }
+      }
+    },
+    {
+      "id": "hunters_mark",
+      "name": "Hunter's Mark",
+      "stackable": false,
+      "statusDurationTicks": 60,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "strongestBy": "damageTakenBonus",
+      "polarity": "debuff",
+      "description": "Marked as prey: takes more damage from everyone, pure damage aside. Only the strongest mark counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Marcado como presa: toma mais dano de todo mundo, menos o dano puro. Só a marca mais forte conta."
+        }
+      }
+    },
+    {
+      "id": "riposte",
+      "name": "Riposte",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "polarity": "buff",
+      "description": "Ready to parry: the next melee basic attack aimed at its owner does nothing, and whoever struck takes the damage of their own Attack.",
+      "locales": {
+        "pt-BR": {
+          "description": "Pronto para aparar: o próximo ataque básico corpo a corpo contra ele não faz nada, e quem bateu toma o dano do próprio Ataque."
+        }
+      }
+    },
+    {
+      "id": "sunder",
+      "name": "Sunder",
+      "stackable": false,
+      "statusDurationTicks": 30,
+      "maxStacks": 1,
+      "strongestBy": "defPenalty",
+      "polarity": "debuff",
+      "description": "Broken guard: less Defense, never below zero. Only the strongest Sunder counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Guarda quebrada: menos Defesa, sem passar de zero. Só o Sunder mais forte conta."
+        }
+      }
+    },
+    {
+      "id": "rally",
+      "name": "Rally",
+      "stackable": false,
+      "statusDurationTicks": 30,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "strongestBy": "attackSpeedMultiplier",
+      "polarity": "buff",
+      "description": "A foe has fallen: more Attack Speed.",
+      "locales": {
+        "pt-BR": {
+          "description": "Um inimigo caiu: mais Velocidade de Ataque."
+        }
+      }
+    },
+    {
+      "id": "whirlwind",
+      "name": "Whirlwind",
+      "stackable": false,
+      "statusDurationTicks": 13,
+      "maxStacks": 1,
+      "endsOnKo": true,
+      "polarity": "buff",
+      "skillImmune": true,
+      "description": "Spinning: no skill has any effect on its owner, from foe or friend. Basic attacks and damage over time already there still hurt.",
+      "locales": {
+        "pt-BR": {
+          "description": "Girando: nenhuma skill tem efeito nele, nem de inimigo, nem de aliado. Ataques básicos e o dano contínuo que ele já tinha ainda machucam."
+        }
+      }
+    },
+    {
+      "id": "blood_rage",
+      "name": "Blood Rage",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "polarity": "buff",
+      "damageTakenBonus": 0.15,
+      "description": "Hits harder the more HP is missing, and takes 15% more damage.",
+      "locales": {
+        "pt-BR": {
+          "description": "Bate mais forte quanto mais HP perdeu, e toma 15% a mais de dano."
+        }
+      }
+    },
+    {
+      "id": "last_stand",
+      "name": "Last Stand",
+      "stackable": false,
+      "statusDurationTicks": 6,
+      "maxStacks": 1,
+      "endsOnKo": true,
+      "undying": true,
+      "description": "Refuses to fall: HP does not go below 1 until this ends.",
+      "locales": {
+        "pt-BR": {
+          "description": "Não cai de jeito nenhum: o HP não desce de 1 enquanto isso durar."
+        }
+      }
+    },
+    {
+      "id": "provoke",
+      "name": "Provoke",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "tiedToSource": true,
+      "endsUnseen": true,
+      "polarity": "buff",
+      "description": "Drawing the blows of every foe around: more Defense while it lasts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Chamando a briga para si: tem mais Defesa enquanto isso durar."
+        }
+      }
+    },
+    {
+      "id": "provoked",
+      "name": "Provoked",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "tiedToSource": true,
+      "endsUnseen": true,
+      "forcesTarget": true,
+      "polarity": "debuff",
+      "description": "Can only aim at whoever provoked it, with attacks and with skills.",
+      "locales": {
+        "pt-BR": {
+          "description": "Só consegue mirar em quem provocou, com ataques e com skills."
+        }
+      }
+    },
+    {
+      "id": "guarded",
+      "name": "Guarded",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "endsOnKo": true,
+      "strongestBy": "share",
+      "tiedToSource": true,
+      "polarity": "buff",
+      "description": "An ally takes part of the damage in its place. Only the strongest link counts.",
+      "locales": {
+        "pt-BR": {
+          "description": "Um aliado toma parte do dano no lugar dele. Só o elo mais forte conta."
+        }
+      }
+    },
+    {
+      "id": "bulwark",
+      "name": "Bulwark",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "immuneTo": ["stun", "root", "push", "pull"],
+      "polarity": "buff",
+      "description": "Feet planted: no Stun, no Root, and nobody pushes or pulls it.",
+      "locales": {
+        "pt-BR": {
+          "description": "Pés fincados no chão: não toma Stun nem Root, e ninguém empurra nem puxa."
+        }
+      }
+    },
+    {
+      "id": "null_rune",
+      "name": "Null Rune",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "immuneToMagic": true,
+      "blocksDebuffs": true,
+      "polarity": "buff",
+      "description": "Takes no magic damage, and no Silence or debuff lands. Physical damage, pushes, heals and buffs still do.",
+      "locales": {
+        "pt-BR": {
+          "description": "Não toma dano mágico, Silence nem debuff. Dano físico, empurrões, curas e buffs continuam valendo."
+        }
+      }
+    },
+    {
+      "id": "infused",
+      "name": "Infused",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "infusesWeapon": true,
+      "polarity": "buff",
+      "description": "The weapon has an element, and basic attacks strike with it. Physical skills stay neutral.",
+      "locales": {
+        "pt-BR": {
+          "description": "A arma está com um elemento, e os ataques básicos batem com ele. Skills físicas continuam neutras."
+        }
+      }
+    },
+    {
+      "id": "overload",
+      "name": "Overload",
+      "stackable": false,
+      "statusDurationTicks": 20,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "polarity": "buff",
+      "description": "The next damaging skill hits harder. After it, no skills for 4 seconds.",
+      "locales": {
+        "pt-BR": {
+          "description": "A próxima skill de dano bate mais forte. Depois dela, são 4 segundos sem usar skills."
+        }
+      }
+    },
+    {
+      "id": "overheated",
+      "name": "Overheated",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "endsOnKo": true,
+      "blocksActions": ["use_skill"],
+      "description": "Cannot use skills. Attacks and items still work, and Dispel does not take it off.",
+      "locales": {
+        "pt-BR": {
+          "description": "Não consegue usar skills. Ainda dá para atacar e usar itens, e o Dispel não tira isso."
+        }
+      }
+    },
+    {
+      "id": "blind",
+      "name": "Blind",
+      "stackable": false,
+      "statusDurationTicks": 12,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "debuff",
+      "accuracyBonus": -40,
+      "description": "Takes 40 Accuracy away.",
+      "locales": {
+        "pt-BR": {
+          "description": "Tira 40 de Precisão."
+        }
+      }
+    },
+    {
+      "id": "frost_heart",
+      "name": "Frost Heart",
+      "stackable": false,
+      "statusDurationTicks": 8,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "immuneToDamage": true,
+      "untouchableByPush": true,
+      "blocksActions": "all",
+      "description": "Inside a block of ice: takes no damage and cannot be pushed or pulled, but cannot act, move or drink potions either.",
+      "locales": {
+        "pt-BR": {
+          "description": "Dentro de um bloco de gelo: não toma dano e ninguém empurra nem puxa, mas também não dá para agir, andar nem beber poção."
+        }
+      }
+    },
+    {
+      "id": "blizzard",
+      "name": "Blizzard",
+      "stackable": false,
+      "statusDurationTicks": 20,
+      "maxStacks": 1,
+      "polarity": "debuff",
+      "attackSpeedMultiplier": 0.75,
+      "castTimeReductionMultiplier": 0.75,
+      "moveSpeedMultiplier": 0.75,
+      "description": "Inside the storm: 25% less Attack Speed, Cast Time Reduction and Move Speed. It ends half a second after stepping out.",
+      "locales": {
+        "pt-BR": {
+          "description": "No meio da nevasca: 25% a menos de velocidade de ataque, de redução de conjuração e de movimento. Passa meio segundo depois de sair."
+        }
+      }
+    },
+    {
+      "id": "madness",
+      "name": "Madness",
+      "stackable": false,
+      "statusDurationTicks": 120,
+      "maxStacks": 1,
+      "reapplication": "refresh",
+      "polarity": "buff",
+      "endsOnKo": true,
+      "description": "A dark aura: while it lasts, every foe of its caster has less Magic Defense. It ends if the caster falls or is hit by Dispel.",
+      "locales": {
+        "pt-BR": {
+          "description": "Uma aura sombria: enquanto ela dura, todo inimigo de quem a conjurou fica com menos Defesa Mágica. Ela acaba se quem conjurou cair ou levar Dispel."
+        }
+      }
+    },
+    {
+      "id": "necromastering",
+      "name": "Necromastering",
+      "stackable": true,
+      "statusDurationTicks": 0,
+      "maxStacks": 2,
+      "polarity": "buff",
+      "endsOnKo": true,
+      "description": "The soul of a monster that fell: 5 more Magic Attack and 5 more Magic Defense. It stays until its owner takes off the Rod, falls or is hit by Dispel, or until a newer soul takes its place.",
+      "locales": {
+        "pt-BR": {
+          "description": "A alma de um monstro que caiu: 5 a mais de Ataque Mágico e 5 a mais de Defesa Mágica. Ela fica até quem a guarda tirar a Varinha, cair ou levar Dispel, ou até uma alma mais nova tomar o lugar dela."
+        }
+      }
+    },
+    {
+      "id": "servant",
+      "name": "Servant",
+      "stackable": false,
+      "statusDurationTicks": 1800,
+      "maxStacks": 1,
+      "endsOnKo": true,
+      "description": "A monster raised from its soul fights for its owner. It is gone if it falls, if its owner falls, when its time is up or when its owner reaches a town.",
+      "locales": {
+        "pt-BR": {
+          "description": "Um monstro erguido da própria alma luta por quem o chamou. Ele some se cair, se o dono cair, quando o tempo acaba ou quando o dono chega numa cidade."
+        }
+      }
     }
   ]
 }

@@ -10,6 +10,7 @@ function fixture(overrides = {}) {
   svc.characterRepo = { manager: { transaction: async callback => callback(manager) } };
   svc.dataService = { getItemById: id => items.find(row => row.id === id) };
   svc.getItemCount = async () => 1;
+  svc.getDerivedStatsForCharacter = async () => ({ maxHp: 1000, maxSp: 1000 });
   svc.removeItem = async (_characterId, itemId, quantity) => state.consumed.push({ itemId, quantity });
   return { svc, state, manager };
 }
@@ -17,7 +18,7 @@ function fixture(overrides = {}) {
   const external = fixture();
   external.svc.characterRepo.manager.transaction = async () => { throw new Error('nested transaction'); };
   await external.svc.useConsumable('consumer', 'antidote', external.manager, 1_800_000_000_000);
-  assert.equal(external.state.character.consumableCooldowns['item:potion'], new Date(1_800_000_010_000).toISOString());
+  assert.equal(external.state.character.consumableCooldowns['item:tonic'], new Date(1_800_000_010_000).toISOString());
   assert.equal(external.state.character.lastSeenAt.getTime(), 1_800_000_000_000);
   const tea = fixture();
   await assert.rejects(() => tea.svc.useConsumable('consumer', 'super_tonic_sapupema_tea'), /KO ally|Gambit/i, 'tea requires a target and cannot be silently consumed by self-use');
@@ -29,13 +30,15 @@ function fixture(overrides = {}) {
   const antidote = fixture();
   const before = Date.now();
   await antidote.svc.useConsumable('consumer', 'antidote');
-  assert.deepEqual(antidote.state.character.statusEffects, [{ type: 'fontoura' }], 'Antidote only cures poison');
+  assert.deepEqual(antidote.state.character.statusEffects.map(status => status.type), ['fontoura', 'antidote_ward'], 'Antidote cures only poison and leaves its ward');
   assert.deepEqual(antidote.state.consumed, [{ itemId: 'antidote', quantity: 1 }]);
-  assert.ok(Date.parse(antidote.state.character.consumableCooldowns['item:potion']) >= before + 10_000);
-  await assert.rejects(() => antidote.svc.useConsumable('consumer', 'elixir_greater'), /on cooldown/);
-  assert.equal(antidote.state.consumed.length, 1, 'shared potion cooldown rejects without consumption');
-  const locked = fixture({ consumableCooldowns: { 'item:potion': new Date(Date.now() + 60_000).toISOString() } });
+  assert.ok(Date.parse(antidote.state.character.consumableCooldowns['item:tonic']) >= before + 10_000);
+  await assert.rejects(() => antidote.svc.useConsumable('consumer', 'tonic_fontoura'), /on cooldown/);
+  assert.equal(antidote.state.consumed.length, 1, 'shared tonic cooldown rejects without consumption');
+  await antidote.svc.useConsumable('consumer', 'elixir_greater');
+  assert.equal(antidote.state.consumed.length, 2, 'the potion cooldown stays free');
+  const locked = fixture({ consumableCooldowns: { 'item:tonic': new Date(Date.now() + 60_000).toISOString() } });
   await assert.rejects(() => locked.svc.useConsumable('consumer', 'antidote'), /on cooldown/);
   assert.deepEqual(locked.state.consumed, []);
-  console.log('party-alchemy-manual-consumables: passed tea/Fairy target guards and Antidote shared potion cooldown, poison-only cure and no duplicate consumption');
+  console.log('party-alchemy-manual-consumables: passed tea/Fairy target guards and Antidote shared tonic cooldown, poison-only cure and no duplicate consumption');
 })().catch(error => { console.error(error); process.exitCode = 1; });

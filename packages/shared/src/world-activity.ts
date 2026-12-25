@@ -67,17 +67,61 @@ export function isInstantTownExitEdge(from: WorldMapNode | undefined, to: WorldM
   return adjacent && from.type === 'town' && to.type === 'grind';
 }
 
+/** Slows that do not add up with each other: only the strongest of them counts. Every other penalty adds. */
+const STRONGEST_ONLY_SLOWS = new Set(['slow', 'heavy_slow']);
+
+/** Total movement penalty of a set of statuses; `penaltyOf` says what each one takes. */
+export function combineMovePenalties(statuses: readonly any[] | null | undefined, penaltyOf: (status: any) => number): number {
+  let added = 0;
+  let slow = 0;
+  for (const status of statuses ?? []) {
+    const penalty = Math.max(0, Number(penaltyOf(status)) || 0);
+    if (STRONGEST_ONLY_SLOWS.has(String(status?.type ?? status?.id ?? ''))) slow = Math.max(slow, penalty);
+    else added += penalty;
+  }
+  return added + slow;
+}
+
+/** The penalty of the statuses somebody carries: what each one recorded, else what the catalogue says. `share`: the part that reaches them (`slowShare`). */
+export function statusMovePenalty(statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  return share * combineMovePenalties(statuses, (status) => {
+    const definition = definitions[String(status?.type ?? status?.id ?? '')] ?? {};
+    return status?.moveSpeedPenalty ?? (definition.stackable ? definition.moveSpeedPenaltyPerStack : definition.moveSpeedPenalty) ?? 0;
+  });
+}
+
+/** What the ground somebody stands on leaves of its Move Speed (0.75 inside a Blizzard); 1 when it stands on nothing. */
+export function groundMoveMultiplier(statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  return easedMultiplier((statuses ?? []).reduce<number>((total, status) => status?.fromGround !== true ? total
+    : total * Math.min(1, Number(definitions[String(status?.type ?? status?.id ?? '')]?.moveSpeedMultiplier ?? 1)), 1), share);
+}
+
+/** A slow written as a multiplier, when only a share of what it takes counts (0.5 at half: 0.75). */
+export const easedMultiplier = (multiplier: number, share: number): number => share === 1 || multiplier >= 1 ? multiplier : 1 - (1 - multiplier) * share;
+
+/** Held by a status that lets its owner take no step (`rooted` in the catalogue: Root). */
+export const isRooted = (statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): boolean =>
+  (statuses ?? []).some((status) => definitions[String(status?.type ?? status?.id ?? '')]?.rooted === true);
+
+/** Move Speed under every slow of this moment of a fight: what any flee compares, a monster's or a player's. */
+export function slowedMoveSpeed(base: number, statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  if (isRooted(statuses, definitions)) return 0;
+  return Math.max(0, base - statusMovePenalty(statuses, definitions, share)) * groundMoveMultiplier(statuses, definitions, share);
+}
+
 /** World speed is deliberately separate from combat-lane movement speed. */
 export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], activeBuffs: any[] = [], statuses: any[] = [], atMs = Date.now()): number {
   const level = Math.max(1, Number(character?.level ?? 1));
   let flat = 0;
   let multiplier = 1;
+  let share = 1;
   for (const entry of equipment) {
     const def = entry?.definition ?? entry?.item ?? entry;
     const fixed = def?.fixedStats ?? {};
     const statBonus = fixed?.statBonus ?? def?.statBonus ?? {};
     flat += Number(fixed.moveSpd ?? fixed.moveSpeed ?? statBonus.moveSpd ?? statBonus.moveSpeed ?? def?.moveSpdFlat ?? 0) || 0;
     multiplier *= Math.max(0, Number(def?.moveSpdMultiplier ?? fixed?.moveSpdMultiplier ?? 1));
+    share = Math.min(share, Number(def?.slowShare ?? 1));
   }
   for (const buff of activeBuffs) {
     const expiryRaw = buff?.expiresAt ?? buff?.endsAt;
@@ -86,7 +130,7 @@ export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], a
     flat += Number(buff?.moveSpdFlat ?? buff?.moveSpeedFlat ?? buff?.effects?.moveSpdFlat ?? 0) || 0;
     multiplier *= Math.max(0, Number(buff?.moveSpdMultiplier ?? buff?.moveSpeedMultiplier ?? buff?.effects?.moveSpdMultiplier ?? 1));
   }
-  let penalties = 0;
+  const active: any[] = [];
   for (const status of statuses) {
     // Persistent Character effects use wall-clock expiresAt. A finite expiresAtTick
     // without one is legacy battle-local data and cannot safely penalize world travel.
@@ -98,8 +142,9 @@ export function calculateWorldMoveSpeed(character: any, equipment: any[] = [], a
       && Number.isFinite(Number(status.expiresAtTick))
       && expiryRaw == null;
     if (hasLegacyTickExpiry) continue;
-    penalties += Math.max(0, Number(status?.moveSpeedPenalty ?? status?.moveSpdPenalty ?? 0) || 0);
+    active.push(status);
   }
+  const penalties = share * combineMovePenalties(active, (status) => status?.moveSpeedPenalty ?? status?.moveSpdPenalty ?? 0);
   return Math.max(0, Math.min(250, Math.floor(((50 + level + flat) * multiplier) - penalties)));
 }
 
@@ -171,6 +216,11 @@ export function calculateFleeChancePercent(characterMoveSpd: number, monsterMove
   const t = (speedChance - 1) / 98;
   const edgeWeight = 4 * t * (1 - t);
   return Math.max(1, Math.min(99, speedChance + 0.10 * (luckScore - speedChance) * edgeWeight));
+}
+
+/** The chance of someone who tries to leave a fight: the speed contest, or 0 while roots hold them. */
+export function fleeChance(runner: { moveSpeed: number; luk?: number; rooted?: boolean }, chaserSpeed: number): number {
+  return runner.rooted ? 0 : calculateFleeChancePercent(runner.moveSpeed, chaserSpeed, runner.luk ?? 5);
 }
 
 export function deterministicIntInclusive(seed: string, min: number, max: number): number {

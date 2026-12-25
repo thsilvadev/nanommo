@@ -24,3 +24,17 @@ export function placeNumber(recent: ReadonlyArray<PlacedNumber>, x: number, y: n
   const top = Math.min(...live.map((n) => n.y));
   return { dx: 0, dy: top - y - MIN_DY, mirror: live.length % 2 === 1 };
 }
+
+/** A fighter's name and bars on screen: `y` is the anchor over its head; the box keeps a fixed offset to it. */
+export interface PlacedHud { x: number; y: number; height: number }
+const HUD_WIDTH = 76;
+
+/** Where the next name and bars go: lifted over the ones already there that they would cover. */
+export function stackHud(placed: ReadonlyArray<PlacedHud>, x: number, y: number, height: number): number {
+  let at = y;
+  for (;;) {
+    const hit = placed.find((p) => Math.abs(p.x - x) < HUD_WIDTH && at < p.y + p.height && p.y < at + height);
+    if (!hit) return at;
+    at = hit.y - height;
+  }
+}

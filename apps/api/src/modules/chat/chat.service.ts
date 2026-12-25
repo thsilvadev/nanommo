@@ -47,7 +47,9 @@ export class ChatService {
 
   async getChatHistory(channel: string, limit = 20, characterId?: string): Promise<any[]> {
     if (channel === 'global') {
-      return (await this.globalHistory.list(limit)).map(row => ({ id: row.id, channel: 'global', senderCharacterId: row.senderCharacterId, username: row.senderNameSnapshot, message: row.message, sentAt: new Date(row.sentAt).toISOString() }));
+      const [messages, finds] = await Promise.all([this.globalHistory.list(limit), this.redis.lrange('chat:essences', 0, 39).catch(() => [] as string[])]);
+      const rows = messages.map(row => ({ id: row.id, channel: 'global', senderCharacterId: row.senderCharacterId, username: row.senderNameSnapshot, message: row.message, sentAt: new Date(row.sentAt).toISOString() }));
+      return [...rows, ...finds.map(row => JSON.parse(row))].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt)).slice(-Math.max(1, Math.floor(Number(limit)) || 40));
     }
     if (channel === 'crafts') {
       const safe = Math.max(1, Math.min(40, Math.floor(Number(limit) || 40)));
@@ -89,6 +91,21 @@ export class ChatService {
       await this.redis.publish('gateway:chat:global', serialized);
     } catch (error) {
       this.logger.error(`Craft announcement failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /** World chat line of an essence find, once per `findId`. The line belongs to the server: it carries no sender. */
+  async announceEssenceFind(characterName: string, itemId: string, findId: string): Promise<void> {
+    const row = { id: `essence:${findId}`, channel: 'global', type: 'essence_find', key: 'essence.found', params: { name: characterName, itemId },
+      message: `${characterName} found ${this.dataService.getItemById(itemId)?.name ?? itemId}!`, sentAt: new Date().toISOString() };
+    try {
+      const accepted = await this.redis.set(`chat:essences:dedupe:${findId}`, '1', 'EX', 604800, 'NX');
+      if (accepted !== 'OK') return;
+      const serialized = JSON.stringify(row);
+      await this.redis.multi().lpush('chat:essences', serialized).ltrim('chat:essences', 0, 39).exec();
+      await this.redis.publish('gateway:chat:global', serialized);
+    } catch (error) {
+      this.logger.error(`Essence announcement failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

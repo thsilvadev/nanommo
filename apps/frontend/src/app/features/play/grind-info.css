@@ -124,7 +124,7 @@
   border-top: 1px solid #38281a;
   padding: 6px 0 2px;
 }
-.raider-dead { opacity: .5; }
+.raider-dead, .foe-gone { opacity: .5; }
 .raider-name {
   display: flex;
   justify-content: space-between;

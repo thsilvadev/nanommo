@@ -231,7 +231,7 @@ Character creation bootstrap (one time only): seed the starter pack with 50 `pot
 | id | uuid, PK | |
 | characterId | uuid, FK | |
 | weaponType | varchar(16) | one of `sword`, `greatsword`, `dagger`, `bow`, `staff`, `rod`, `shield`, `rune` |
-| level | int, default 0 | 0–10; derived from cumulative Mastery XP by the shared threshold table (§6.5) |
+| level | int, default 0 | 0–20; derived from cumulative Mastery XP by the shared threshold table (§6.5) |
 | xp | bigint, default 0 | cumulative Mastery XP for this category |
 | spentSkillPoints | int, default 0 | ranks purchased in this category; must not exceed Mastery level |
 | skillRanks | jsonb, default `{}` | map from skill ID to allocated rank; ranks survive death |
@@ -466,7 +466,9 @@ xpToNextLevel(L) =
 C1 = 2.4433638740432053e-10   // derived constant, TUNABLE only via full curve regeneration
 ```
 
-Do not hand-edit individual level values — if rebalancing is needed, adjust `C1` and/or the two exponents (`2.0` early ratio, `1.35` late ratio) and regenerate the full table. The current Grind reward resolver applies a **0.25 global XP pacing multiplier** and a level-gap multiplier: 100% when the character is at most 3 levels above the monster, 70% at +4, 50% at +5, 30% at +6, and 5% at +7 or more. The character level is taken from the immutable battle snapshot; canonical monster `xpReward` values remain the base source data. The complete precomputed table (all 98 rows: `level, xpToNext, cumulativeXp, estHoursAtThisLevel, estDaysAtThisLevel`) ships as `char_xp_curve.json` (§21) — **load this at boot and use it directly**; do not recompute the formula at runtime, just index into the table by level for O(1) lookups.
+**Levels 1–14 are hand-tuned (2026-12-23)** and do not follow the formula: `45, 95, 145, 195, 470, 725, 915, 1075, 1445, 1700, 1950, 2350, 3100, 3900`. Stored XP is the XP of the current level, so a Character already above the new cost levels up on the next win. Targets for hunting time (median of the six weapons, `node scripts/measure-progression.js`): level 5 in about 10 minutes, 10 in about 1 hour, 15 in about 4 hours.
+
+Do not hand-edit individual level values from 15 on — if rebalancing is needed, adjust `C1` and/or the two exponents (`2.0` early ratio, `1.35` late ratio) and regenerate the full table. The current Grind reward resolver applies a **0.25 global XP pacing multiplier** and a level-gap multiplier: 100% when the character is at most 3 levels above the monster, 70% at +4, 50% at +5, 30% at +6, and 5% at +7 or more. The character level is taken from the immutable battle snapshot; canonical monster `xpReward` values remain the base source data. The complete precomputed table (all 98 rows: `level, xpToNext, cumulativeXp, estHoursAtThisLevel, estDaysAtThisLevel`) ships as `char_xp_curve.json` (§21) — **load this at boot and use it directly**; do not recompute the formula at runtime, just index into the table by level for O(1) lookups.
 
 Sanity checkpoints from the generated table (assumptions above): level 60 reached at ~600 idle-hours (~30 days); level 59→60 alone takes ~294 idle-hours (~14.7 days, essentially half the total climb to 60); level 90 is ~205 years; level 99 is deliberately beyond any realistic playtime. This matches the intent: fast early game, brutal late game, 99 as a horizon.
 
@@ -501,9 +503,19 @@ Implemented as written in `battle.service.ts:545-546`; verified by `apps/api/tes
 
 Mastery XP is awarded transactionally when the authoritative BattleService resolves a battle, using only the immutable equipment snapshot and actions recorded by that battle. Defaults are 2 XP for a successful offensive action with a two-handed weapon; 1 XP for each occupied one-handed weapon hand per successful offensive action; and 1 defensive XP for each equipped Shield or Rune when an incoming enemy attack/ability is confirmed as landed. Two Daggers therefore credit 2 XP to Dagger per eligible offensive action. Basic-attack misses award no offensive XP. An action skipped because it is unlearned, unequipped, on cooldown, or lacks SP awards no XP. An incoming miss awards no defensive XP. A battle retry or duplicate delivery MUST NOT award the same Mastery XP twice.
 
-All eight categories (sword, greatsword, dagger, bow, staff, rod, shield, rune) begin at level 0, 0 XP, and no learned ranks. Mastery level is capped at 10 and earned XP/levels/ranks survive death. The canonical shared data source must define the threshold table; frontend/backend must not independently derive it. Mastery thresholds are shared and continuous; validate their pacing against the active character XP curve and level-gap-adjusted rewards rather than treating older action-count checkpoints as current guarantees. The DEX/Bow milestone discrepancy described near the end of this document remains unresolved; do not add a special-case discontinuity without a design decision.
+All eight categories (sword, greatsword, dagger, bow, staff, rod, shield, rune) begin at level 0, 0 XP, and no learned ranks. Mastery level is capped at 20 and earned XP/levels/ranks survive death. The canonical shared data source must define the threshold table; frontend/backend must not independently derive it. Mastery thresholds are shared and continuous; validate their pacing against the active character XP curve and level-gap-adjusted rewards rather than treating older action-count checkpoints as current guarantees.
 
-The shared cumulative thresholds for Mastery levels 1–10 are 5, 15, 40, 100, 300, 600, 1,800, 4,500, 10,000, and 20,000 XP (level 0 starts at 0 XP). The increase from levels 3→4 and 4→5 is intentional; the 5→6 gap is 300 XP, followed by a continuous increase rather than a sudden jump to 20,000 XP. The deterministic calibration harness is an action-count proxy: it reads cumulative character XP, cycles eligible monsters, applies the 0.25 global rate per kill and estimates actions as `ceil(monster HP / (5 × character level))`. It does not model the full level-gap penalty or real battle timing, so its Mastery level outputs are regression indicators only, not approved pacing targets. The threshold table removes the former 500→20,000 XP cliff and keeps increasing requirements gradual. Validate final pacing against actual combat stats and measured kill cadence. The DEX/Bow milestone remains open. Threshold changes belong only in the shared Mastery progression function/table.
+The cumulative XP at which each level starts is `MASTERY_LEVEL_XP_THRESHOLDS` (`packages/shared/src/battle-engine/mastery-rewards.ts`, 2026-12-23):
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| XP | 50 | 200 | 500 | 1,025 | 1,887 | 2,787 | 3,837 | 5,037 | 6,437 | 8,037 |
+
+| Level | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| XP | 9,887 | 11,937 | 14,237 | 16,787 | 19,587 | 22,637 | 25,987 | 29,637 | 33,637 | 37,987 |
+
+At level 20 a category stops gaining XP, in solo and in party alike (`addMasteryXp`), and the screen says "Max level", so everyone starts from the same point if the cap ever rises. XP stored on the old curve (cap 10 at 21,152) is converted once, by the migration that ships with this curve and must run before the new API serves players, to the same level and the same share of that level (`rebaseMasteryXp`); XP above the old cap becomes exactly 8,037. Measured pace: Mastery 10 falls between Character levels 23 and 34, depending on the weapon. Change the curve only in the shared table.
 
 Four API environment settings control reward amounts and must be validated as non-negative integers at boot: MASTERY_XP_TWO_HANDED_ACTION=2, MASTERY_XP_ONE_HANDED_ACTION=1, MASTERY_XP_SHIELD_ON_HIT=1, and MASTERY_XP_RUNE_ON_HIT=1. Environment parsing belongs to the API, never the shared simulator.
 
@@ -537,7 +549,7 @@ Monsters retain their catalogued `atkSpeedTicks` baseline from `monsters.json`; 
 
 Monster mana is a real battle resource. Every monster begins a battle at its catalogue `maxSp`; all current monsters use 60 max SP except `mon_venomviper` and `mon_wraith`, which use 80. Every monster regenerates 2 SP per 20 battle ticks (10 seconds), capped at max SP. Monster-skill costs are declared by `skill_trees.json`: `monster_skill_massive_damage` (Enraged Strike) costs 30 SP, `monster_skill_self_heal` (Regenerate) costs 15 SP, `monster_skill_ice_bolt` (Ice Bolt) costs 10 SP, and `monster_skill_stun` (Ground Slam) costs 30 SP. Costs are paid when the skill resolves; a skill without sufficient SP is illegal, so the monster Gambit evaluator may select its next legal line rather than spending mana it does not have. Battle event resource snapshots include both `spRemaining.character` and `spRemaining.monster`; monster `sp`/`maxSp` and their event values drive the realtime blue mana bar. Mana and skill costs must remain deterministic and snapshot-contained.
 
-Character basic-Attack reach counts empty slots between the attacker and target. Only Bow has ranged basic-Attack reach: 8 empty slots, covering opposite ends of the ten-slot lane. Every other weapon, including Staff and Rod, requires adjacency (reach 0). Ranged skills retain their own catalogue reach and may select a ranged entry style without extending the weapon's basic Attack. Damage type is independent from reach.
+Character basic-Attack reach counts empty slots between the attacker and target. Only Bow has ranged basic-Attack reach: 8 empty slots, covering opposite ends of the ten-slot lane. Every other weapon, including Staff and Rod, requires adjacency (reach 0). Ranged skills retain their own catalogue reach and may select a ranged entry style without extending the weapon's basic Attack. Damage type is independent from reach. The Staff and Rod basic attack is **physical** (ATK against DEF), reach 0, with no bonus, in solo, party and tournament (`basicAttackForWeapons`).
 
 A legal character `use_skill` Cast Gambit is evaluated at T0 and every tick. Once a selected skill is legal and in range, effective cast duration is `max(0, ceil(baseCastTicks - CTR / 100))`, defaulting base duration to 4 and allowing zero. Tick-native base casts are doubled so their unmodified elapsed seconds stay constant; the CTR coefficient is deliberately not doubled, so the same CTR rating removes half as many real seconds as before. A positive-duration cast resolves at `startTick + effectiveCastTicks`; a zero-duration cast resolves in the intention tick. SP is paid and cooldown starts at resolution. During casting, no other character skill, non-skill Cast action, or basic Attack resolves; the Attack gauge is held at zero through the resolution tick and resumes next tick. An out-of-range targeted skill sets movement intent only (no pending cast, SP cost, or cooldown); range is checked again at the next action phase after movement commits. Self/no-target skills skip range checks. The basic Attack action retains its existing two-tick resolution behavior. Monsters keep their existing cast gauge and `baseCastTicks` path unchanged.
 
@@ -553,7 +565,7 @@ For the specified Wailing Wraith Ice Bolt (`baseCastTicks = 4`, `cooldownTicks =
 
 On every tick where a combatant's `attackGauge` or `castGauge` fires:
 1. Walk the active gambit page's lines top to bottom, filtered to only lines whose action type matches the gauge that fired (an Attack-gauge fire can only trigger `attack`; a Cast-gauge fire can trigger `use_skill`, `use_item`, `defend`, or `wait`).
-2. For each line, evaluate its condition(s) (1 or 2, combined with AND/OR per §8).
+2. For each line, evaluate its condition(s) (1 or 2, both must be true, §8).
 3. If the condition is true, check whether the **action is currently legal**: skill unlocked for the equipped weapon AND off cooldown AND enough SP; item present in inventory (`quantity > 0`) AND its cooldown category is free; etc.
 4. First line that is both **condition-true** and **legal** executes and ends evaluation for that gauge-fire. A line that is condition-true but illegal is skipped entirely (does not block evaluation, per the confirmed rule) — the next line is checked as if the illegal one didn't exist.
 5. If no line qualifies, the combatant does nothing this gauge-fire (gauge still resets and starts refilling toward the next fire). No implicit attack, auto-approach or fallback is added outside the configured legal lines. Movement intent is created only by a legal selected out-of-range action. The separate movement gauge starts at 0 at battle start/T0 and accumulates effective Move Speed on every 500 ms tick whether or not intent exists. This gauge is only a charging meter: movement requires an active legal out-of-range approach intent. With intent, movement is evaluated every combat tick; if the gauge is >= 200, move at most one adjacent space, subtract exactly 200 and retain all overflow for subsequent ticks. Ordinary movement never skips lane slots, even when the gauge contains multiple movement units; explicit movement skills/effects (for example Blinkstrike teleports and Violent Shot push) may move multiple spaces as their own resolved effects. Without a legal intent, no movement occurs but accrued gauge remains banked; lack of intent must not stop accumulation or erase progress.
@@ -593,7 +605,7 @@ On the `BattleQueueEntry` whose `outcome = 'loss'`:
 - XP loss per §6.4 applied
 - `Character.lastDeathLog` is **overwritten** with this battle's full log (§7.7) — only the single most recent death is ever kept, per spec
 - Any remaining not-yet-resolved queue entries after this one are deleted (they were never valid — they assumed the character survived)
-- Leaving the map — by death or by walking back to Town — rolls that map's `MapKillCounter` `epoch` forward and resets `mapKillCount`/`perMonsterKillCount` (§11.2), so every re-entry draws a **fresh** encounter sequence instead of replaying the run that just ended. A loss never advances `mapKillCount`, so without this a character that keeps dying on the same map would be handed the same stream from the same index — the killer included — on every single re-entry.
+- Death rolls that map's `MapKillCounter` `epoch` forward and resets `mapKillCount`/`perMonsterKillCount` (§11.2), so the next visit draws a **fresh** encounter sequence. A loss never advances `mapKillCount`, so without this a character that keeps dying on the same map would meet the same killer again on every re-entry. Walking out of a map does not do this (§11.2).
 - Frontend is notified via `characterDied` socket event so it can route the player to the Town view and surface the "last death" button/modal
 
 ### 7.7 Battle log format
@@ -624,7 +636,7 @@ The frontend's "last death" modal renders: how the battle started (map, monster,
 
 Battle-log event ownership is explicit: `actor`/`sourceActor` identify who caused an action or status, while `target` identifies the combatant whose state changed. Presentation must name the target for status application, stack changes, expiration, and damage-over-time; it must not use the source actor as the affected unit. For example, Swordsmanship Bleed procced by the character applies to the monster and should read as the monster gaining Bleed; each DoT entry must name the monster as the damage recipient and state the actual damage amount and status. The live Grind feed and Battle History use the same semantics. Do not change the actual target to compensate for a presentation bug.
 
-Bleed contract: Swordsmanship has a 1% proc chance per learned rank, applies at most five independent stacks to the foe, and each stack deals `damagePerStack × Swordsmanship rank` every five ticks (base catalogued damagePerStack = 5, so rank 5 deals 25 pure damage per stack per tick). Bleed damage type is `pure`: it bypasses physical DEF and MDEF and is not run through physical/magic mitigation. Status damage targets the unit losing HP, while actor/sourceActor identify the status source. A successful action can award Mastery XP once regardless of the number of damage components/status procs it generates; DoT ticks never award Mastery action XP.
+Bleed contract: Swordsmanship has a 1% proc chance per learned rank, applies at most five independent stacks to the foe, and each stack deals `damagePerStack × Swordsmanship rank` every ten ticks (5 s; base catalogued damagePerStack = 5, so rank 5 deals 25 pure damage per stack per tick). Bleed damage type is `pure`: it bypasses physical DEF and MDEF and is not run through physical/magic mitigation. Status damage targets the unit losing HP, while actor/sourceActor identify the status source. A successful action can award Mastery XP once regardless of the number of damage components/status procs it generates; DoT ticks never award Mastery action XP. Power Strike leaves the same Bleed, and Rupture spends them all (§9.0).
 
 ### Status-effect icon projection and target-aware presentation
 
@@ -646,7 +658,7 @@ Modeled directly on Final Fantasy XII's Gambit system, adapted for a single cont
 
 - Each character has exactly **3 `GambitPage` rows**, seeded at character creation.
 - Exactly **one page is active** at a time (`Character.activeGambitPageId`); the first page is active by default.
-- The starter page contains the confirmed default behavior: `self_hp_below_percent` at `< 30%` → use `pot_hp_small`, followed by `always` → attack nearest foe.
+- The starter page contains the confirmed default behavior: `self_hp` `lt` 30 percent → use `pot_hp_small`, followed by `always` → attack nearest foe.
 - Each page has an optional `title` (≤30 chars) and up to **20 lines**.
 - Switching the active page is allowed during an active battle. Persist the new active page immediately, preserve the immutable active battle and its BullMQ job, invalidate only stale future entries, and rebuild the future queue after the active battle resolves. When no battle is active, rebuild immediately through the BattleService-owned mutation boundary.
 
@@ -655,8 +667,7 @@ Modeled directly on Final Fantasy XII's Gambit system, adapted for a single cont
 ```ts
 type GambitLine = {
   priority: number;                 // 1-20, execution order
-  conditions: GambitCondition[];    // length 1 or 2
-  combinator: 'AND' | 'OR' | null;  // null if only 1 condition
+  conditions: GambitCondition[];    // length 1 or 2; both must be true
   action: GambitAction;
 }
 type GambitCondition = { id: string; params?: Record<string, string|number> } // id from gambit_catalog.json "conditions"
@@ -665,19 +676,28 @@ type GambitAction    = { id: string; params?: Record<string, string|number> } //
 
 ### 8.3 Conditions & actions catalog (summary — full list with params in `gambit_catalog.json`)
 
-**Conditions** (full catalog is authoritative): `always`, `self_hp_below_percent`, `self_sp_below_percent`, `foe_hp_band`, `self_has_status`, `self_missing_status`, `foe_has_status`, `foe_element_is`, `skill_ready`, `item_in_stock`, and other entries present in `gambit_catalog.json`.
+**Conditions** (full catalog is authoritative): `always`, `self_hp`, `self_sp`, `foe_hp`, `self_has_status`, `self_missing_status`, `foe_has_status`, `foe_element_is`, `skill_ready`, `item_in_stock`, and other entries present in `gambit_catalog.json`.
 
-Percentage conditions expose their threshold through `params` (for example `self_hp_below_percent` with `params.value = 30`). Self HP and SP use the same explicit below-percentage threshold conditions; the coarse band selectors are not exposed for self resources. `foe_hp_band` remains available for target HP.
+HP and SP conditions take `params` `{comparator, unit, value}` (for example `self_hp` with `{comparator: 'lt', unit: 'percent', value: 30}`). The retired ids `self_hp_below_percent`, `self_sp_below_percent` and `foe_hp_below_percent` still exist in saved pages; `normalizeLegacyGambitLines` (`packages/shared`) translates them on every read and nothing rewrites the stored page.
 
 **Actions:** `attack` (basic attack with equipped weapon), `use_skill` (references a `skillId` — see §9), `use_item` (references an `itemId`), `defend` (reduces next incoming hit by a flat %, `TUNABLE` 30%), `wait` (explicit no-op, useful as a page's last fallback line instead of leaving a gap).
 
 Gambit actions are target-aware: the action's catalog params define the valid target selector where applicable (`self`, `foe`, or another legal target). The frontend must expose those params rather than hiding them, and the engine must execute the selected target deterministically. Things like "ticks elapsed", "cooldown ready", "mana sufficient", "potions in stock" are not player-facing conditions — they are legality checks the engine performs automatically.
 
+**Two conditions (2026-12-23).** The editor's "+ And" adds a second condition; no line takes more than two.
+
+- Two conditions about the foe must hold for the **same** foe, and two about an ally for the same ally.
+- With conditions about different sides, the one on the action's side picks the target. For a skill that takes any target, the first condition picks it, and the editor says so.
+- Example: `Foe: Status = Freeze, 3 stacks` and `Foe: HP > 30%` → Blizzard.
+- New conditions: `foe_casting` (preparing or channeling a skill, or a monster preparing to flee), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
+
 ### 8.4 Validation (server-side, mandatory — client is not trusted)
 
 On every `GambitPage` write:
 - `lines.length <= 20`
-- each line's `conditions.length` is 1 or 2; `combinator` is `null` iff length is 1
+- each line's `conditions.length` is 1 or 2; a `combinator` is refused (conditions are always joined by AND)
+- a line takes at most one lowest / highest / nearest / furthest condition; with two conditions it must be about the side the action targets
+- `self_cannot_attack` cannot be on an `attack` line, and Self: KO takes no second condition
 - every `condition.id` and `action.id` exist in `gambit_catalog.json`
 - every `condition.params`/`action.params` match the expected shape/enum from the catalog entry (e.g. `band` must be one of the 5 valid values)
 - `use_skill` actions reference a real `skillId` from `skill_trees.json` (existence only — legality re: weapon-equipped is a runtime concern, not a save-time rejection, since the player might configure a page for a weapon they plan to equip later)
@@ -693,11 +713,11 @@ Gambit item choices show only item IDs known to the character; item quantity rem
 
 ## 9. Mastery Skill Trees
 
-skill_trees.json is the canonical definition source for eight Mastery categories with exactly two current skills each (16 player skills total), plus the existing monster-only skills. Skill progression is purchased with Mastery points; the retired automatic unlock schedule at proficiency levels 1/5/10/20/30/40/50 does not apply.
+skill_trees.json is the canonical definition source for eight Mastery categories with branching trees in Dagger (7 skills) and Staff (7), and two skills in each of the others, plus the existing monster-only skills. Skill progression is purchased with Mastery points; the retired automatic unlock schedule at proficiency levels 1/5/10/20/30/40/50 does not apply.
 
-Each category has node 1 and node 2. Node 1 accepts ranks 1–5. Node 2 is unavailable until node 1 is rank 5, then accepts ranks 1–5. Each category grants one point per Mastery level gained, for a maximum of ten points at Mastery 10. The data/validation contract must support per-skill maxRank from 1 through 10 even though current nodes use five ranks. A passive only operates while the source equipment is present in the immutable battle snapshot. An active skill is usable only when it is learned at rank 1 or greater, its required equipment is present, enough SP is available, and its cooldown is ready. Its Gambit line remains saveable but is unavailable when a requirement is not met. The one-time rollout reset clears every existing row's allocated skill ranks and spent-skill-point count while preserving each category's XP and level; every point earned at the preserved level becomes available again. The cheat endpoint `POST /reset-skilltree/:characterName` performs this same reset transactionally for one exact, unambiguous character name and is development/administrative-only.
+A skill opens when its prerequisite reaches the rank the tree asks for (§9.0). Each category grants one point per Mastery level gained, for a maximum of twenty points at Mastery 20. Per-skill `maxRank` may be from 1 through 10. A passive only operates while the source equipment is present in the immutable battle snapshot. An active skill is usable only when it is learned at rank 1 or greater, its required equipment is present, enough SP is available, and its cooldown is ready. Its Gambit line remains saveable but is unavailable when a requirement is not met. The one-time rollout reset clears every existing row's allocated skill ranks and spent-skill-point count while preserving each category's XP and level; every point earned at the preserved level becomes available again. The cheat endpoint `POST /reset-skilltree/:characterName` performs this same reset transactionally for one exact, unambiguous character name and is development/administrative-only.
 
-The exact current effects, costs, cooldowns, status behavior, and position interactions for Swordsmanship/Power Strike, Brutality/Heavy Swing, Double Strike/Blinkstrike, Shield Bash/War Cry, Fire Ball/Fire Blast, Light Wisp/Light of Heaven, Fearless Focus/Violent Shot, and Arcane Dynamo/Magic Barrier are governed by the hand-equipment-mastery-skills OpenSpec change and the skill catalogue. Violent Shot deals 25 ranged physical damage per rank (50% below its former 50-per-rank value). Only when it actually displaces the monster, it applies `violent_shot_slow` to the monster for 12 combat ticks (6 seconds at 500 ms/tick), multiplying its effective combat-lane Move Speed by 0.2 (80% reduction). A blocked/no-displacement push grants no debuff; reapplication refreshes the same non-stackable status. Fire Ball and Fire Blast declare `burnDamage: source_matk_div_5` and apply Burn using the source Character's MATK divided by five (floor to an integer) as damage per tick, every five ticks; this is separate from each skill's direct hit damage. Current combat remains one character versus one monster; do not implement party support, multi-target AoE, PvP, or 5v5 combat as part of this contract. Positional skills must reuse the shared battle-distance-movement API.
+The exact current effects, costs, cooldowns, status behavior, and position interactions for Swordsmanship/Power Strike, Brutality/Heavy Swing, Double Strike/Blinkstrike, Shield Bash/War Cry, Fire Ball/Fire Blast, Light Wisp/Light of Heaven, Fearless Focus/Violent Shot, and Arcane Dynamo/Magic Barrier are governed by the hand-equipment-mastery-skills OpenSpec change and the skill catalogue. Violent Shot deals 25 ranged physical damage per rank (50% below its former 50-per-rank value). Only when it actually displaces the monster, it applies `violent_shot_slow` to the monster for 12 combat ticks (6 seconds at 500 ms/tick), multiplying its effective combat-lane Move Speed by 0.2 (80% reduction). A blocked/no-displacement push grants no debuff; reapplication refreshes the same non-stackable status. Fire Ball deals 80% of MATK plus 20 per rank (optional `matkMultiplier`, default 1); Fire Blast is unchanged. Fire Ball and Fire Blast declare `burnDamage: source_matk_div_5` and apply Burn using the source Character's MATK divided by five (floor to an integer) as damage per tick, every five ticks; this is separate from each skill's direct hit damage. Current combat remains one character versus one monster; do not implement party support, multi-target AoE, PvP, or 5v5 combat as part of this contract. Positional skills must reuse the shared battle-distance-movement API.
 
 Rank-scaled ability contracts: War Cry grants `10 × War Cry rank` DEF for 15 ticks/seconds. Light Wisp (display name renamed from Wisp Flow; stable skill ID remains `wisp_flow`) uses base raw damage `MATK + 25 × Light Wisp rank + floor(current SP before paying Light Wisp's own SP cost / 5)`; sample SP before charging Light Wisp and before any Arcane Dynamo refund from the same action. It must not estimate target-specific final damage in its tooltip.
 
@@ -705,16 +725,189 @@ Arcane Dynamo replaces Stored Essence as Rune node 1; Magic Barrier requires Arc
 
 Each category's pending Mastery rank draft is local and independent. Switching categories preserves each draft. Apply and Reset operate only on the currently selected category; Reset discards that category's pending additions only, never committed ranks. Apply submits the selected category's draft as one validated/idempotent transaction under `BattleService.runFutureCombatMutation()`; the active battle remains unchanged and only eligible future queue entries are invalidated/rebuilt. Pending `N/max` ranks and next-rank numeric increments are green; after commit they are shown in the normal color. The skill icon itself has no text/card and no tooltip controls. Tooltips show deterministic skill formulas/current rank values and bold every number, but never predict final damage after target DEF/MDEF and random variance.
 
-The category Mastery tree renders each skill as a 64×64 icon only, with node 1 above node 2 and visible connector lines. The visuals must remain extensible to later branches/nodes. Create 16 custom, high-quality PNG skill icons inspired by `project/skill_icons.png` (do not merely reuse unrelated sheet sprites), with the visual subject matching each skill's effect. On `/play/grind`, monsters expose icons for the monster skill IDs referenced by their own Gambit, using the same icon/tooltip pattern. Tooltips open on hover/focus, never contain controls, and show all applicable mechanics; numeric values are bold. When ranks are staged but not applied, rank-aware preview values show the next/current pending values with each increment rendered green, for example `64 (+15)`. After Apply commits those ranks, the ordinary value is shown in the normal color.
+The category Mastery tree renders each skill as a 64×64 icon only, with the first skill centred at the top, the branches laid out symmetrically below it and connector lines between them; name and rank show on hover or focus. Create 16 custom, high-quality PNG skill icons inspired by `project/skill_icons.png` (do not merely reuse unrelated sheet sprites), with the visual subject matching each skill's effect. On `/play/grind`, monsters expose icons for the monster skill IDs referenced by their own Gambit, using the same icon/tooltip pattern. Tooltips open on hover/focus, never contain controls, and show all applicable mechanics; numeric values are bold. When ranks are staged but not applied, rank-aware preview values show the next/current pending values with each increment rendered green, for example `64 (+15)`. After Apply commits those ranks, the ordinary value is shown in the normal color.
 
 Mastery rank allocation is staged, not saved per icon click. Clicking a skill icon stages one rank if the selected category has points and the rank/prerequisites permit it. The visible `N/5` rank increases in green while pending. Apply submits and atomically commits the staged plan; after success the rank is shown in its normal color and tooltips reflect the committed definition. UI Reset discards pending allocations in the selected category only and can never refund an already committed rank. As a one-time data reset during rollout, all existing characters' ranks across all categories are cleared: preserve each proficiency row's character/category identity, `level` and `xp`, set `skillRanks = {}` and `spentSkillPoints = 0`, and do not rerun the reset on application startup. This restores every point earned at the preserved level for redistribution without erasing progress. The development/administrative cheat `POST /reset-skilltree/:characterName` applies the same reset to one exact, unambiguous character name; it is transactional, idempotent, guarded against unauthorized/production access, preserves all category XP and levels, and rejects missing/ambiguous targets without mutation. Mastery XP, levels and available points are per category and never transfer between weapon categories. Successful Apply must use the existing `BattleService.runFutureCombatMutation()` boundary so current battle snapshots/jobs remain untouched and only future queue entries are invalidated/rebuilt.
 
 ---
 
 
+### 9.0 Branching trees and point rules (2026-12-23)
+
+- Mastery level is capped at **20** in every category (§6.5) and each level gives one point, so a category has at most 20 points. Every tree costs 30: nobody buys a whole one, and a build picks a branch.
+- A skill has at most one `prerequisite` (`{ skillId, rank }`), its parent in the tree, and one skill may open several, so a tree can branch. `alsoRequires` adds more gates of the same shape (Dispel and Madness). A skill's own cap is `maxRank`. Both come only from `skill_trees.json`; the server refuses a plan that skips a prerequisite, passes a cap or spends more points than the level gives.
+- Tournament players fight with their own Mastery, up to 20. Bots have 10 points and spend them only on passives and on the skills their default page uses. A passive behind a skill the page never uses (Rally) is left alone.
+
+**Dagger**
+
+| Skill | Ranks | Needs | SP by rank | Recharge | Effect |
+|---|---|---|---|---|---|
+| Double Strike | 5 | | passive | | 5% per rank, for each Dagger, of one extra hit |
+| Blinkstrike | 5 | Double Strike 5 | 10/20/30/40/50 | 30/25/20/15/10 s | Moves next to the target and deals ATK damage; never misses |
+| Shadow Step | 5 | Blinkstrike 3 | 20/25/30/35/40 | 60 s, from the end of the effect | Invisible for 3/6/9/12/15 s |
+| Venom Blade | 5 | Shadow Step 3 | 0, and 1 Deadly Poison | none | For 5 min, each hit has a 30% chance of 10/18/26/34/42 damage every 5 s for 30 s |
+| Steal | 4 | Blinkstrike 3 | 0 | 90/80/70/60 s | 2/3/4/5% to steal an item, plus 1% for every 20 Move Speed over the target, up to 10% |
+| Throatchaser | 3 | Steal 3 | 40 | 20 s | 40/55/70% to Silence for 5 s |
+| Sand in the Eyes | 3 | Steal 3 | 40 | 20 s | 40/55/70% to Blind (-40 Accuracy) for 6 s |
+
+- **Invisible:** no foe can target the character, who cannot attack or use skills but still uses items, and walks away from the foes. Area damage hits and reveals; Poison and Burn keep hurting without revealing. However it ends, the first basic attack that lands within 5 seconds is a sure critical (`ambush`). Invisibility left over goes into the next fight; if it runs out between two fights, there is no sure critical.
+- **Steal** works once per monster, for the whole party, and never takes equipment or essences. It does not change the normal drops. The thief keeps the item whenever it ends the fight alive: victory, flight, stalemate, or a monster that escaped. A full bag loses it, as with any drop.
+
+**Staff**
+
+| Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Fire Ball | 5 | | 10 per rank | 5 s | 1 s | 0.8 × MATK + 20 per rank, 5% Burn; +10% for each Freeze on the target, and all of them are gone |
+| Fire Blast | 5 | Fire Ball 5 | 100 per rank | 8 s | 25 s | MATK + 50 per rank in 3×3, 50% Burn |
+| Blink | 2 | Fire Blast 5 | 30 | none | 30/20 s | Moves to the free cell farthest from the foes |
+| Fire Wall | 4 | Fire Blast 5 | 40/50/60/70 | 3 s | 40 s | A 1×3 wall for 8/9/10/11 s: 0.2 × MATK + 10 per rank to whoever touches it, pushed back 2 cells |
+| Ice Bolt | 5 | Fire Blast 1 | 10 per rank | 4 s | 1 s | Water: 0.6 × MATK + 15 per rank, and 1 Freeze for 15 s (up to 3) |
+| Frost Heart | 5 | Ice Bolt 5 | 20/25/30/35/40 | none | 60 s | 4/6/8/10/12 s without taking damage or being pushed or pulled; no action, movement or item |
+| Blizzard | 4 | Frost Heart 5 | 500/550/600/650 | none | 60 s | Channeled for 10 s: 3×3 on the ground around the target, one blast per second of 0.6 × MATK + 72 per rank; foes inside lose 25% of Attack Speed, CTR and Move Speed |
+
+- Each Freeze takes 25 Attack Speed and 25 Move Speed. The monsters' own Ice Bolt keeps its 5-second Freeze.
+- Fire Wall and Blizzard stay on their cells. A foe that leaves the Blizzard stops taking damage.
+- **A channel is one action, like an attack or a cast:** while it lasts no Gambit line is read, not even a potion line above it. Stun, Silence, a push or a pull, and death end it; the SP is not returned.
+- Cast times are before CTR. The numbers live in `skill_trees.json`; this table follows it.
+
+**Rod (2026-12-24)**
+
+| Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Light of Heaven | 5 | | 30 per rank | 4 s | none | Heals 50 per rank, plus 1% of the target's max HP for every 20 MATK |
+| Light Wisp | 5 | Light of Heaven 1 | 5 per rank | 6 s | 1 s | Holy: 0.5 × MATK + 20 per rank |
+| Dispel | 2 | Light Wisp 3 and Light of Heaven 5 | 40 | 3/1 s | 10 s | Removes every debuff from an ally (or the caster), or every buff from a foe |
+| Savior's Martyr | 3 | Dispel 2 | 120/160/200 | 10/8/6 s | 20 s | Heals every living member of the party for 12/16/20% of their own max HP |
+| Life Blow | 5 | Savior's Martyr 2 | 150/175/200/225/250 | 8/7/6/5/4 s | 60 s | A KO ally returns with 20/30/40/50/60% HP |
+| Madness | 5 | Light Wisp 5 and Light of Heaven 5 | 80 | 2 s | 60 s | Aura for 60 s: every living foe has 3/6/9/12/15 less MDEF |
+| Necromastery | 2 | Madness 3 | 0 | none | none | Keeps the soul of a monster that falls, up to 1/2 souls; +5 MATK and +5 MDEF for each |
+| Necromancer | 3 | Necromastery 2 | 200 | 3 s | 30 s | Spends a soul to raise that monster as a servant for 300/600/900 s, with 40% of its HP, ATK, MATK, DEF and MDEF |
+
+- **Dispel** follows `polarity` in `status_effects.json`; a status without it stays, and so do food and essences. With nothing to remove the Gambit line is skipped. If the last one ends during the cast, the cast fizzles: no SP, no recharge.
+- **Savior's Martyr** has target `party`: Self and Ally conditions can set it off, and a fallen ally only counts for a line that asks for KO.
+- **Life Blow** only takes the condition Ally: Status = KO. The ally returns with the SP it fell with and no status. If the ally is already up when the cast ends, the cast fizzles: no SP, no recharge. Death costs XP only to whoever ends the fight fallen, so an ally revived in time loses nothing.
+- **Madness** is a buff on the caster (`madness`) and nothing is written on the foes: the engine reads it from whoever carries it each time magic hurts someone (skills, magic basic attacks, areas, Burn, magic Poison, Magic Reflection). MDEF can go below zero, and then magic does more than its raw damage. DEF never changes. With two casters only the stronger counts. It ends at once if the caster falls or loses it to Dispel; what is left of it goes into the next fight, like the other timed buffs. Each foe shows its icon with "Madness of (caster)".
+- **Necromastery** only takes the condition Foe: Status = KO (a second condition also counts, read on the foe that fell). It answers inside the fall itself, before the victory is decided, so the last monster gives its soul too. It uses no gauge, SP or cast, interrupts nothing the caster is doing, and counts as one skill use for Mastery. Stun and Silence block it. Each necromancer on the other side keeps one soul per fall. No soul comes from a player, a servant, a monster that got away, or one of rank `miniboss` or `boss`. A soul is one `necromastering` status with its `monsterId` and `monsterLevel`, without an end: it goes from fight to fight, through relogin and town, but only with the Rod in hand: taking it off, or changing it for another kind of weapon, clears them all (another Rod keeps them). During a fight this happens when the change of gear is applied, at its end. With no room, the oldest leaves. Dispel and the owner's fall clear them all, and a revive does not bring them back. One skull per soul circles the owner in the arena, on the hunting screen and in town, for everyone to see; the tooltip says "Soul of (monster)".
+- **Necromancer** spends the newest soul whose monster is at most 5 levels above the caster; stronger ones are passed over and stay. With no such soul, with a servant already standing, or in the Tournament, the Gambit line is skipped. If the soul is gone when the cast ends, the cast fizzles: no SP, no recharge.
+  - The servant is the monster as any fight starts it (no event or raid bonus) with 40% of its HP, ATK, MATK, DEF and MDEF, rounded down; the share is only in `SERVANT_STAT_SHARE` (`battle-engine/servant.ts`). Speed, accuracy, evasion, critical and attack interval are the monster's own. It fights with the attack and skill lines of the monster's Gambit: it never flees, uses items, keeps souls or raises anything.
+  - It joins the running fight on the nearest free cell to its owner and acts from the next tick. It is a third body on the field: it fills a cell and foes may choose it, but it is never an "ally": no attack, heal, item, revive or ally condition of its own team reaches it, and area damage of its own team skips it.
+  - It does not keep a team in the fight. When its owner falls it falls in the same tick, and a revive does not bring it back. If its owner flees, it goes along.
+  - It gives and gets no XP, drops, quest progress or Mastery. What it kills counts as killed by its team.
+  - Between fights it is only the owner's `servant` status, with the monster, the HP it has left and `expiresAt` in real time. It does not recover HP; each fight starts it with full SP, no status and its skills ready. It is gone at zero HP, when its time is up (in the middle of a fight too) and when its owner reaches or passes through a town, by any road. The souls stay. The status is neither buff nor debuff, so Dispel leaves it.
+  - In the arena it is the monster's own model, a little smaller, with green eyes and a green outline, its own number key for the camera and the name "(monster) of (owner)". It walks beside its owner between fights. The owner's status icon shows the time it has left.
+
+**Bow (2026-12-24)**
+
+| Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Fearless Focus | 5 | | passive | | | Basic attacks with the Bow: 5 per rank to Accuracy and ATK, and 5 more for each empty space to the target |
+| Violent Shot | 5 | Fearless Focus 5 | 20 per rank | 2 s | 18 s | 25 damage per rank, pushes the target to the end of its row and slows it |
+| Concentration | 3 | Violent Shot 3 | 50/100/150 | 2 s | 60 s | +3/4/5 DEX and AGI for the whole party for 5 min; reveals the invisible foes within 1 cell |
+| Arrow Rain | 5 | Concentration 2 | 33 | 2 s | 15 s | 0.8/0.9/1/1.1/1.2 × ATK on the target and every foe around it (3×3) |
+| Pinning Shot | 4 | Violent Shot 3 | 20 | 1 s | 15 s | 0.6/0.7/0.8/0.9 × ATK and Root for 2/3/4/5 s; never interrupts a cast |
+| Hunter's Mark | 3 | Pinning Shot 3 | 26 | none | 30 s | The target takes 8/12/16% more damage from everyone for 30 s |
+| Piercing Shot | 5 | Hunter's Mark 2 | 33 | 3 s | 12 s | A slow arrow: 1.4/1.6/1.8/2/2.2 × MATK, magic, +10% for each cell it crossed before the hit |
+
+- The five new skills reach 9 cells, like Violent Shot.
+- **Concentration** has target `party` (`party_buff`): everyone still standing gets the `concentrated` status, servants aside. The status only carries the points; the engine adds what they are worth to Accuracy (the Bow's 0.5 included), Evasion, Attack Speed and Cast Time Reduction each time it reads them, by the formulas of the character sheet. Nothing is written on the character, so it all ends with the status. It is a buff, and what is left of it goes into the next fight.
+- **Hunter's Mark** (`hunters_mark`) is one multiplier on the damage the target takes, whoever deals it: basic attacks, skills, areas, servants, Burn, magic Poison and what Magic or Physical Reflection sends back. `pure` damage does not count: Bleed, Holy on Shadow, Spines, the Tournament's bombs and lightning. It is a debuff, so Dispel takes it off a friend, and what is left of it goes into the next fight.
+- **The stronger one counts** (`strongestBy` in `status_effects.json`) for both statuses: a weaker one changes nothing while a stronger one is there, and an equal or stronger one takes its place with its own full time. The Gambit skips a line that would change nothing, and a cast overtaken by a stronger one fizzles: no SP, no recharge. For Concentration, an invisible foe within reach is also a reason to cast.
+- **Piercing Shot** lets go a projectile at the end of the cast, and its line is fixed there: from the archer through the cell the target is on, and on to the edge of the grid (`gridLine`; a step that falls exactly between two cells takes the lower row, or the lower column when the line runs along the rows). It is on the first cell one tick later and moves one cell per tick.
+  - It hits each foe once: whoever is on its cell when it arrives, and whoever steps or is thrown onto that cell in the same tick. A foe that leaves the cell in time is missed. Allies and their servants are never hit; invisible foes are hit and revealed.
+  - The damage uses the archer's MATK at the release. Fearless Focus does not add to it. A foe right beside the archer takes no bonus; one 5 cells away takes +40%.
+  - Each hit is magic skill damage like any other: MDEF, barriers, reflection, Frost Heart and the passives that answer to damage. One shot is one skill use for Mastery, whoever it hits.
+  - It goes on when the target or the archer falls, and ends at the edge or with the fight. Several may be in the air at once.
+
+**Sword (2026-12-24)**
+
+| Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Swordsmanship | 5 | | passive | | | 1% per rank for a basic attack to leave 1 Bleed: 5 damage per rank every 5 s |
+| Power Strike | 5 | Swordsmanship 5 | 40 | 2 s | 10 s | ATK + 50 per rank, and always 1 Bleed on hit |
+| Riposte | 4 | Power Strike 3 | 20 | none | 20 s | For 4/5/6/7 s, parries the next melee basic attack aimed at its owner |
+| Rupture | 5 | Riposte 3 | 26 | 1 s | 15 s | 0.35/0.4/0.45/0.5/0.6 × ATK for each Bleed on the target, and takes them all |
+| Sunder | 4 | Power Strike 3 | 20 | 1 s | 20 s | No damage: -8/12/16/20 DEF for 15 s |
+| Execute | 4 | Sunder 3 | 40 | 3 s | 10 s | 4/6/8/10 × ATK on a target below 20% HP; nothing on any other |
+| Rally | 3 | Execute 2 | passive | | | A kill by its owner gives the whole party +10/15/20% Attack Speed for 15 s |
+
+- All the active skills reach 1 cell.
+- **Bleed** is one pile of at most 5 on each target, whoever left them. Each one keeps the damage and the name of who left it. With 5 there, a new one does nothing. Power Strike's carries the damage of its owner's Swordsmanship, and does not end by time.
+- **Riposte** (`riposte`, a buff): the parried blow does 0 damage and none of what comes with a hit (Lifesteal, Bleed, stuns). Whoever struck takes their own ATK as physical damage against their own DEF. It is spent on the first blow, also one that would have missed. Ranged attacks and skills go through and do not spend it. The returned damage cannot be parried or reflected, may kill, and the kill is the riposter's: experience, drops, soul and Rally. The blow's event is `attack` with `parried: true`, which is not a miss. It ends when its owner falls.
+- **Rupture** is one blow, so DEF counts once, with the ATK of who uses it. It takes every Bleed on the target, those of others included. The Gambit skips its line on a target with no Bleed; if they are gone by the end of the cast it fizzles: no SP, no recharge.
+- **Sunder** (`sunder`, a debuff) never takes DEF below 0. Only the stronger one counts. The Gambit skips its line on a target with an equal or stronger one. Dispel takes it off a friend.
+- **Execute** looks at the HP when the blow lands, not when the cast starts. Too much HP: no damage, 40 SP and the recharge spent all the same, and "Too healthy!" on screen (`reason: 'too_healthy'`). The Gambit casts it whenever its line says so, so the line should carry the HP condition. Half damage on Bosses.
+- **Rally** (`rally`, a buff) needs its owner standing. Any damage of the owner counts, Bleed included. Everyone of the party still standing gets it, servants aside. It does not stack: a new kill renews the time, and a weaker one changes nothing while a stronger one is there. The fall of a servant, or a kill by the owner's servant, gives nothing.
+- What is left of Riposte, Sunder and Rally goes into the next fight.
+
+**Greatsword (2026-12-24)**
+
+| Skill | Ranks | Needs | SP | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Brutality | 5 | | passive | | | +5 STR per rank |
+| Heavy Swing | 5 | Brutality 5 | (unchanged) | | | Area blow around its owner that disarms the target |
+| Whirlwind | 5 | Heavy Swing 5 | 25 | none | 60 s | Channeled for 6 s: a blow at 2, 4 and 6 s, 0.8/0.95/1.1/1.25/1.4 × ATK each on every foe in the 3×3 around its owner. Meanwhile no skill has any effect on its owner |
+| Earthbreaker | 4 | Whirlwind 3 | 30 | 1 s | 30 s | 0.5/0.6/0.7/0.8 × ATK and Stun for 1.5/2/2.5/3 s on every foe in the 3×3 |
+| Blood Rage | 5 | Heavy Swing 3 | 20 | none | 60 s | For 60 s, damage dealt × (1 + 0.2/0.3/0.4/0.5/0.6 × share of HP missing); damage taken × 1.15 |
+| Last Stand | 2 | Blood Rage 3 | passive | | | Once per fight, the first blow that would kill leaves 1 HP, and nothing kills for 3/5 s |
+| Reaper | 4 | Last Stand 2 | 25 | 1.5 s | 20 s | 1.2/1.4/1.6/1.8 × ATK; a kill heals 15% of max HP |
+
+- All the active skills reach 1 cell.
+- **Whirlwind** (`whirlwind`, a buff) is a channel by the rules of Blizzard: one action, no Gambit line, step, basic attack or potion until it ends, and the SP is not returned. Its area stays where it started, as its owner does not move.
+- **No skill has any effect** (status flag `skillImmune`): no damage, status, heal, push, pull or theft, from foe or friend, whether it comes from an aimed skill, an area, the ground, an arrow, a passive that answers a blow (Spines, Silk Snare), Rally or a party buff. A foe's Madness does not reach it, and an item thrown by a foe is spent for nothing. The skill lands all the same: SP and recharge are spent and the others in its area are hit (`reason: 'no_effect'`, "Immune" on screen). The Gambit of a friend skips it as a target; a foe's does not, except for Dispel, which finds nothing to take.
+- Basic attacks still hurt it, with whatever comes with them (Bleed, poison, a monster's stun or pull), and so do the statuses it already had and the damage that Riposte or a reflection gives back. So only a stun, a Silence, a push or a pull that is not a skill ends the spin early, besides death.
+- **Earthbreaker** cuts the casts of whoever it stuns. Bosses are hurt and not stunned.
+- **Blood Rage** (`blood_rage`, a buff) reads the HP at each blow, basic attacks included. Pure damage, damage over time and damage given back do not grow. The 15% counts for any damage taken that is not pure, and adds to Hunter's Mark. What is left of it goes into the next fight; a fall ends it, and Dispel takes it.
+- **Last Stand** (`last_stand`) answers any loss of HP: blows, skills, damage over time, damage given back, the tournament's bombs. It comes before the Fairy, which is not spent. While it lasts, HP does not go below 1 and healing works. Afterwards the next killing blow kills, or the Fairy saves. Not again in the same fight, not even after a Fairy; ready again in the next one. Its window does not go into the next fight. Neither a buff nor a debuff for Dispel.
+- **Reaper** heals only if its own blow is what brings the target down. One who is raised at once by a Fairy, or saved by Last Stand, was not. The last kill of a fight counts.
+
+**Shield (2026-12-24)**
+
+| Skill | Ranks | Needs | SP | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Shield Bash | 5 | | passive | | | (unchanged) A basic attack taken from beside may stun whoever struck |
+| War Cry | 5 | Shield Bash 5 | (unchanged) | | | +10 DEF per rank for 15 s |
+| Provoke | 3 | War Cry 3 | 40/50/60 | none | 25 s | For 4/6/8 s every foe in the 3×3 can only aim at the caster, who gets +5/10/15 DEF |
+| Guardian Link | 4 | Provoke 3 | 30 | 1 s | 60 s | For 60 s, 10/20/30/40% of the damage an ally would take goes to the caster as pure damage. 8 cells |
+| Bulwark | 3 | Guardian Link 3 | 30/40/50 | none | 60 s | For 4/6/8 s no Stun, Root, push or pull; frees from Root |
+| Shield Charge | 5 | War Cry 3 | 26 | none | 20 s | Runs up to 6 cells in a straight line and hits on arrival: 0.4 × ATK + 0.4/0.55/0.7/0.85/1 × DEF |
+| Shield Throw | 5 | Shield Charge 3 | 20 | 1 s | 15 s | 0.5 × ATK + 0.6/0.8/1/1.2/1.4 × DEF and Stun for 0.5 s. 7 cells |
+
+- The Shield is worn in the off hand: these skills go with any main weapon that leaves room for it. "DEF" counts gear, refinement and buffs, War Cry and Provoke included.
+- **Provoke** (`provoked`, a debuff on the foe; `provoke`, a buff on the caster). A provoked foe, player or monster, has only the caster as a target for attacks, foe skills and thrown items; what is for itself, its allies or the area around itself works as always. A cast already under way keeps its target. Out of reach, it walks to the caster. Held by Root, each Gambit line that cannot reach the caster from where the foe stands goes back to its own choice of target at once, and each one that does reach still has only the caster. Its Gambit lines still count, read on the caster alone. With two provokers, the last one is obeyed. It ends at once if the caster falls or can no longer be seen. Bosses do not suffer it. The Gambit skips the line when there is nobody around to provoke.
+- **Guardian Link** (`guarded`, a buff on the ally). The share is taken from the final loss of HP, after DEF, barriers and every other modifier, whatever the source: blows, damage over time, damage given back, the tournament's bombs. The caster's part is never reduced, given back, or shared again, and can kill, with Last Stand and the Fairy working as usual. The attacker's Lifesteal and the kill count on the whole blow. The strongest link on an ally counts. It needs an ally that is neither the caster nor a servant, so alone the line is skipped. It ends when either of the two falls. If the caster can take no damage (Frost Heart), the ally takes it all. In the log it is the event `damage_shared`, and the blow says how much of it was `shared`.
+- **Bulwark** (`bulwark`, a buff). Other debuffs still land, slows included. Being stunned, one cannot cast it, so what it frees from in practice is Root.
+- **Shield Charge** arrives in the tick it is used, in the free cell beside the target. Anyone in the way, a foe's Fire Wall or Root: the line is skipped and nothing is spent. Beside the target already, it is just the blow. It is not a teleport. A target in the middle of a Whirlwind is reached, and not hurt.
+- **Shield Throw** interrupts casts. Bosses are hurt and not stunned.
+- What is left of the four statuses goes into the next fight; the link and Provoke only if whoever gave them is there, standing. A fall ends them.
+
+**Rune (2026-12-24)**
+
+| Skill | Ranks | Needs | SP | Cast | Recharge | Effect |
+|---|---|---|---|---|---|---|
+| Arcane Dynamo | 5 | | passive | | | (unchanged) SP back after each successful basic attack or skill |
+| Magic Barrier | 5 | Arcane Dynamo 5 | (unchanged) | | | Absorbs 100 magic damage per rank |
+| Null Rune | 3 | Magic Barrier 3 | 130 | none | 60 s | On oneself or an ally: takes every debuff off, and for 4/6/8 s no magic damage, Silence or other debuff gets in. 8 cells |
+| Mana Burn | 4 | Null Rune 2 | 52 | 1 s | 20 s | Takes up to 30/60/90/120 SP from a foe and does as much magic damage. 8 cells |
+| Elemental Infusion | 4 | Magic Barrier 3 | 26 | none | 5 s | The caster's weapon is Fire (rank 1), Water (2), Earth (3) or Wind (4) for 60 s |
+| Overload | 4 | Elemental Infusion 3 | 40 | none | 30 s | The next skill that does damage, within 10 s, does 30/45/60/75% more; then no skills for 4 s |
+| Time Rune | 5 | Magic Barrier 5 | 40 | none | 60 s | Takes 2/4/6/8/10 s off every skill recharge running on oneself, an ally or a foe. 8 cells |
+
+- **The element of a weapon.** Elemental Infusion is the **only** source of Fire, Water, Earth and Wind on a weapon. Holy and Shadow may come from others. A weapon has one element at most, and the last one applied takes the place of the one before. The API does not start with a catalogue that breaks this (`weaponElementErrors`): no weapon, item, essence or other skill may give one of those four. The element of the body (shoes) is another thing and has no such rule.
+- **Null Rune** (`null_rune`, a buff) lasts its whole time, however much is thrown at it. Magic damage of any source does nothing: skills, magic basic attacks, what lies on the ground, what is given back. Physical and pure damage, pushes, pulls, heals and buffs get through; a physical blow keeps its element. A physical skill that carries a debuff hurts and leaves none. Provoke, Hunter's Mark and Bleed are debuffs and do not land. Damage over time that was running goes away with the other debuffs. A foe's Dispel takes the rune off. The line says on whom, oneself or an ally, and is skipped while that one still has it.
+- **Mana Burn** does as much damage as the SP it really took, by the ordinary magic rules: Magic Defense, Magic Barrier and the usual variance count. Monsters have SP and are burned too. The Gambit does not aim it at whoever has none left, and if the target runs out during the cast it fizzles and costs nothing. A foe left without the SP of the skill it is casting does not get to cast it.
+- **Elemental Infusion** (`infused`, a buff). The line picks the element by its rank, and only learned ranks count. It is the element of the basic attacks, magic ones included and in both hands, in place of what the weapon had; skills keep their own, and so does the body. A line whose element is already on the weapon is skipped. What is left of it goes into the next fight.
+- **Overload** (`overload`, a buff). Only a skill that does damage spends it, and does so even if it misses or fails (Execute on a healthy target). Everything that skill hits carries the bonus: areas, arrows, a Fire Wall, every blow of a held skill. The bonus comes after every defense. The damage over time it leaves does not grow. Then comes `overheated`, which stops skills and nothing else, so the Gambit goes on to attacks and items; for a held skill it starts when the skill ends. It cannot be dispelled. Overload before Execute is the trick of the tree. A soul the killing blow leaves (Necromastery) is still kept: it is a passive answer to that same blow, not another skill, so `overheated` does not stop it.
+- **Time Rune** never touches its own recharge, those of items, skills used once per fight, or a recharge that only starts when an effect ends and that effect is still on. Recharges of passives count. On a foe it brings skills back early, as bait. Bosses do not suffer it. The line says on whom: oneself, an ally or a foe; with nothing to cut, it is skipped.
+- In the lines of Null Rune and Time Rune, "an ally" is somebody else. A line saved without a target follows the side of its conditions.
+- What is left of the four statuses goes into the next fight. A fall ends them, the element of the weapon excepted.
+
+### 9.0.1 Others (2026-12-24)
+
+A ninth entry in the weapon list, "Others", shows the active and passive skills given by worn essences: level, the numbers of that level, and the essence and piece they come from. It has no points. A granted active is an ordinary `use_skill` line in the Gambit; a line whose essence is no longer worn stays in the page and is skipped. Essences that only give stats are read in the piece's tooltip.
+
 ### 9.1 Mastery tree interaction and live progress
 
-The Mastery workspace shows one selected category at a time, with its skill tree on the left and all eight Mastery categories on the right. Each skill node is a 64×64 icon only (no label text inside a rectangular card). The current tree renders node 1 above node 2, connected vertically; node 2 stays below its prerequisite. The layout must accommodate future branching and additional nodes without changing the two-node layout contract. Locked, available-to-learn, learned, and max-rank states must be distinguishable without making the node into a text card.
+The Mastery workspace shows one selected category at a time, with its skill tree on the left and all eight Mastery categories on the right. Each skill node is a 64×64 icon only (no label text inside a rectangular card). Each skill stays one row below its prerequisite (`treeLayout`). Locked, available-to-learn, learned, and max-rank states must be distinguishable without making the node into a text card.
 
 Hover/focus on a skill icon opens a readable tooltip with the skill name, kind, rank/cap, prerequisite/unlock requirement, description and authoritative mechanical details: SP cost, cast time, cooldown, damage/healing/defense/stat changes, proc chance, stack count/duration, range/position effects, as applicable. Show rank-aware values from the canonical skill definition/resolver rather than duplicating balance numbers in Angular. Every numerical value in skill tooltips is bold. Tooltips must remain keyboard-focusable and avoid clipping beyond the viewport.
 
@@ -756,14 +949,33 @@ Every equipment item **template** in `items.json` defines:
 - `randomRollOnDrop` — for all slots **except shoes**: at the moment of drop, roll **one** random attribute from `[STR, AGI, DEX, VIT, INT, LUK]` and a random integer **1–6** bonus to it. This roll is generated once, server-side, using the deterministic per-character PRNG stream (§11.2, same mechanism as monster/drop selection — not a separate `Math.random()`), and stored permanently in `InventoryItem.instanceData` / `EquippedItem.instanceData` as `{ rolledAttribute, rolledValue }`. It never changes again — "eternal" as specified.
 - Elemental shoes grant the corresponding defensive affinity via `fixedStats.elementalAffinity`; see the Elemental affinity contract below. Preserve their current catalogue DEF, Move Speed and roll rules.
 
+**Requirements (2026-12-23).** `levelReq` by tier: T1 1, T2 18, T3 35, T4 50. Heavy gear also asks for STR (`strReq`): armor and shield 9 / 30 / 60 / 90, physical helmet and cape 7 / 14 / 26 / 38. Only the character's base STR counts, never the bonus of gear or buffs. `unmetEquipmentRequirement` (`packages/shared/src/equipment/requirements.ts`) is the one rule for equipping alone, in a party and in the tournament; gear already worn stays on. The Oracle respec moves the heavy pieces it would leave without STR to the bag; without room for all of them nothing happens and no Soul Tokens are charged.
+
 Equipment tooltips show the actual stats granted by the item instance (fixed stats plus its rolled Attribute, when present). Roll-generation metadata, vendor/economic fields and stack metadata are not presented as granted stats.
+
+### 10.3.1 Essences (2026-12-24)
+
+Each of the 29 monsters found on maps can drop its essence (0.05% per kill, announced in the world chat). Steal never takes one.
+
+- **Fits:** the slot the essence names (weapon, shield, rune, helmet, armor or shoes), on T2 gear or better. Capes and accessories never take one. One per piece; a two-handed weapon holds two different ones.
+- **Using it:** double click or "Use essence", then a piece that is in the bag and not worn. A piece taken by a listing, a mail or a queued action is refused. During a fight the request waits for the fight to end. The essence is bound: only Dona Zefa separates them (§12.1.5).
+- **What it gives:** stats, a passive skill or an active skill, always something that monster has. Skill levels are in `skill_trees.json` (`essence_*`), the item's own level in `items.json` (`essence.skill`). The same skill learned through Mastery and given by an essence uses the higher level; two equal essences do not add up.
+- **Following the piece:** `instanceData.essences` survives refining, the warehouse, mail, the Market and the tournament. A piece that breaks in refining takes its essence with it.
+- **Glow:** a pulsing outline in the tier colour around the piece (portrait, town, arena, tournament) and around its icon. Refining still glows inside the piece. Everyone on screen shows it, however many they are.
 
 ### 10.4 Item categories
 
 - **Monster parts** (30): 2 per monster (`common`, `rare`). Sellable to the vendor (never usable as a potion), reserved for future crafting/quest hooks (fields present in schema, unused by any system in MVP — do not build crafting/quests, just don't break the schema by omitting the fields).
 - **Consumables:** the six basic HP/SP potions, Antidote, the Elixir family, status tonics and Fairy in a Bottle. HP/SP restoratives use the shared potion cooldown; tonics use the shared tonic cooldown. Alchemy outputs and their stable item IDs are defined by `alchemy_recipes.json` and `items.json`; existing persisted item IDs must not be changed by a display-name edit.
+- **Potion levels (2026-12-23):** small 1, medium 13, large 30, for HP and SP. Anyone may buy or hold them; drinking one below its level is refused, and a Gambit line that asks for it is skipped (`usableInventory`).
 - **Foods** (7): food items whose `effect.type` is `food_buff`. Foods are stackable inventory items and are consumed manually outside battle or automatically by Auto Feed; they are not consumables and cannot be used by Gambits.
 - **Equipment**: the static catalogue is authoritative for the complete set of weapon, armor, accesluky, shoe, and Rune templates. The former fixed equipment count predates the Rod/Rune changes and must not be used as a schema constraint.
+
+**Antidote and poison (2026-12-23).**
+
+- Sand Scorpion uses Scorpion Sting on a target that is not poisoned (20 SP, 10 s cooldown, direct magic hit, 50% poison chance). Its poison deals 55 magic damage (MDEF reduces it) every 5 seconds for 30 seconds: 6 hits, 330 in total, the last on the expiry tick. Venom Viper poisons through Greater Poison (see Monster behaviour), which replaced Poison Sting.
+- Antidote is a tonic: it shares the tonic cooldown, not the potion one (its own cooldown stays 10 s). It cures poison and grants `antidote_ward` for 3 minutes, which blocks new poison and carries between fights. It counts in the tournament tonic limit.
+- One Alchemy craft (2 Herbs + 1 Venom Sac) yields 10 (`outputQuantity` in the recipe, default 1). The NPC sells one for 60g and buys it for 20g.
 
 ### 10.5 Foods (buffs) — detail
 
@@ -774,6 +986,8 @@ The Diet is an ordered window of up to three **unique** food item IDs, oldest on
 When the Diet already has three entries, every successful food consumption advances the window by evicting the oldest/leftmost entry, removing any retained occurrence of the selected food, and appending the selected food at the right. Compute the selected food's next level before eviction: if it was retained at the start, increment its level by one capped at 3; if it was absent, start at level 0. Each retained Diet level adds a flat +1 to every regeneration statistic the food grants: level 0 uses catalog values, levels 1/2/3 use catalog+1/+2/+3 independently for HP and SP regeneration. A food's stars are a streak, not permanent per-food mastery: when it is evicted, its level resets; if later reintroduced after digestion has finished, it starts at level 0. If a retained food is consumed again at ★★★, it remains at ★★★.
 
 Digestion lockout is independent of Diet retention. A food cannot be consumed before its latest `lastDigestUntil` has elapsed, even if its Diet slot was evicted. `dietLevels` therefore records both the level for retained foods and the latest digestion boundary; for an item absent from Diet, its level is 0 and only a still-future digestion boundary may be retained. Legacy Diet JSON containing duplicate food IDs must be normalized to one entry per item without consuming Inventory or losing the highest observed retained star level; newest occurrence determines recency, and a safe latest digestion boundary prevents premature reuse.
+
+**Auto Feed is earned (2026-12-23):** turning it on requires having cooked any food (`cookingXp > 0`); otherwise the server refuses with `403 AUTO_FEED_LOCKED` and the switch shows locked. A Character that already had it on keeps it, and turning it off is always allowed.
 
 Food has exactly two gameplay consumption paths: manual use outside battle and Auto Feed at authoritative Grind progression boundaries; NPC-granted food and simulated food events must follow the same transition contract. Auto Feed normally runs during battle resolution and is also checked by the server-side expiry re-evaluation when no queued battle can legally start before food expires. Food is never a Gambit `use_item` action. Auto Feed consumes only eligible food present in Inventory and is evaluated server-side before Hungry/Town fallback. Inventory lookups used for eligibility must filter `location = inventory` and sum all matching inventory stacks; a food that exists only in Warehouse is unavailable. If inventory/digestion changes between eligibility check and consumption, an `Insufficient item quantity` or `Food is still digesting` conflict is a normal skipped candidate and must not roll back battle resolution. For combat snapshots, `hpRegenPerTenTicks` and `spRegenPerTenTicks` contain only the character's derived base regeneration; active food bonuses stay separate in `foodBuffHpRegenPerTenTicks` and `foodBuffSpRegenPerTenTicks`. BattleEngine adds each food bonus to the base rate once while that food remains active and stops adding it after expiry. Do not fold food values into the base regen fields, because the simulator independently applies the food-buff fields.
 
@@ -812,14 +1026,16 @@ rngForIndex(index) = mulberry32(seed, index)   // pure function: same (seed, ind
 nextMonsterId(mapId, mapKillCount) =
   weightedPick(mapMonsterList, rngForIndex(mapKillCount))   // uniform pick across the map's 5 monsters, TUNABLE weights (default: equal weight)
 
-nextDrops(monsterId, perMonsterKillCount[monsterId]) =
+nextDrops(monsterId, battleSeed) =
   for each drop entry in monster.drops (independent rolls, a kill CAN yield multiple items):
-    if rngForIndex(`${monsterId}:${perMonsterKillCount[monsterId]}`) < drop.chance: award it
+    if rngForIndex(`${battleSeed}:${monsterId}:${encounterIndex}`) < drop.chance: award it
 ```
+
+- **One stream per map, followed fight by fight.** `encounterIndex` is the index of the last fight of this map (waiting, running or over: won, lost or fled) plus one, and never less than `mapKillCount`. A Gambit, equipment or attribute change simulates the next fights again, but each keeps its monster, raid, search time, dodge roll and drop rolls.
 
 This is **mathematically identical** in outcome and reproducibility to a pre-generated 10,000-length array (same determinism, same "pre-calculated luck" feel, fully replayable for debugging), but costs two integers per `(character, map)` row in Postgres instead of megabytes of JSON per character. `mulberry32` (or `xoshiro128**`) must be implemented once in `packages/shared/battle-engine/prng.ts` and used **everywhere** randomness is needed in this game (drops, monster selection, hit/crit rolls, equipment attribute rolls) — never `Math.random()` anywhere in deterministic code paths.
 
-- **Epoch rollover:** when `mapKillCount` (or a given monster's `perMonsterKillCount`) reaches **10,000**, increment `epoch` and reset the relevant counter(s) to 0. Because the seed incorporates `epoch`, this "feels" like a fresh 10,000-length sequence without ever materializing one, and — as originally intended — it happens for free, with zero precomputation lag, since nothing was ever stored to begin with. Leaving a Grind map is the second trigger — death and every confirmed departure to Town or another map roll `epoch` forward and reset both counters (§7.6) — so re-entering a map never replays the encounter stream that just ended.
+- **Epoch rollover:** when `mapKillCount` (or a given monster's `perMonsterKillCount`) reaches **10,000**, increment `epoch` and reset the relevant counter(s) to 0. Because the seed incorporates `epoch`, this "feels" like a fresh 10,000-length sequence without ever materializing one, and — as originally intended — it happens for free, with zero precomputation lag, since nothing was ever stored to begin with. Two other things roll it: **death** on that map (§7.6), and the end of a won fight that sends the character out of it by itself, either to Town with no food active or through a stored deferred transition of older data. **Ordinary travel does not:** a character that walks out and comes back finds the fights that were left there. This is deliberate, because the next fights can be known ahead and a fresh draw for leaving would let a player redraw them at will.
 
 ### 11.3 Monster archetype matchups
 
@@ -839,11 +1055,11 @@ The authoritative encounter-search count is grinder-specific: `status = grinding
 
 ### 11.4.1 Raids (2026-12-22)
 
-A second, weaker monster (the raider) sometimes joins the main monster, in solo and party battles. `maps.json` owns the odds: `raid.candidates[].chance` of the main monster's entry on that map, exclusive and cumulative, at most 5 each, and the raider's level must be below the main monster's (`scripts/validate-party-catalog.js`). A raider does not have to spawn on the map by itself. In a party every member's main monster rolls separately.
+A second monster (the raider), never stronger than the main one, sometimes joins the main monster, in solo and party battles. `maps.json` owns the odds: `raid.candidates[].chance` of the main monster's entry on that map, exclusive and cumulative, at most 5 each, and the raider's level must not be above the main monster's (`scripts/validate-party-catalog.js`). A raider does not have to spawn on the map by itself. In a party every member's main monster rolls separately.
 
 | Map | Raid (5% when the main monster appears) |
 |---|---|
-| Menace Hills 3 | Dire Wolf + Field Bat |
+| Menace Hills 3 | Dire Wolf + another Dire Wolf |
 | Wastelands 2 | Bandit + Dire Wolf; Ridgebreaker + Sand Scorpion |
 | Kwaiouá Forest 7 | Kwaiouá Ranger + Venom Viper |
 | Caetê 0 | Moonleaf Arcanist + Giant Spider |
@@ -854,6 +1070,29 @@ A second, weaker monster (the raider) sometimes joins the main monster, in solo 
 - **Fleeing** is possible at any time, also with one monster already dead: one roll against every living monster aiming at the character, and all must succeed. A successful flee gives nothing, even for a monster already killed.
 - **Gathering and traveling:** the raider is known before the dodge. Every aggressive monster of the pair must be dodged, or the character fights both.
 - The System feed announces it when the battle starts: "A Dire Wolf joins the Bandit!".
+
+### 11.4.2 Route and passages (2026-12-23)
+
+`maps.json` owns levels and rosters; `route-gates.test.js` and `validate-world-map.js` pin this table. A **passage** is a map whose strong monster is common enough to stop a character of the level before.
+
+| Map | Level | Monsters (%) | |
+|---|---|---|---|
+| God's Bridge | 13 | Mudflat Crocodile 65, Bandit 35 | passage |
+| Iporá Beach 0 | 14 | Sand Scorpion 45, Bandit 35, Mudflat Crocodile 20 | |
+| Iporá Beach 1 | 16 | Bandit 45, Saltfang Crab 35, Sand Scorpion 20 | |
+| Wastelands 0 | 20 | Giant Carapanã 35, Ridgebreaker 35, Needleback Stalker 30 | passage |
+| Wastelands 1 | 23 | Bandit 50, Giant Carapanã 40, Needleback Stalker 10 | |
+| Wastelands 2 | 26 | Rootbound Brute 35, Giant Carapanã 35, Bandit 20, Ridgebreaker 10 | |
+| Kwaiouá Forest 0 | 24 | Rootbound Brute 45, Venom Viper 20, Kwaiouá Ranger 20, Giant Spider 15 | passage |
+| Kwaiouá Forest 2 | 24 | Rootbound Brute 55, Giant Spider 25, Venom Viper 20 | passage |
+| Kwaiouá Forest 1 | 27 | Rootbound Brute 45, Kwaiouá Ranger 25, Venom Viper 20, Giant Spider 10 | |
+| Kwaiouá Forest 6 | 33 | Rootbound Brute 35, Kwaiouá Ranger 35, Giant Mantis 30 | |
+| Caetê 5 | 36 | Flaming Treant 35, Kwaiouá Ranger 35, Rootbound Brute 30 | passage (cost) |
+| Caetê 3 | 39 | Moonleaf Arcanist 40, Flaming Treant 35, Kwaiouá Ranger 25 | |
+| Kwaiouá Forest 7 | 42 | Flaming Treant 35, Arcane Wisp 22.1, Kwaiouá Ranger 16.9, Venom Viper 13, Rootbound Brute 13 | |
+| Kwaiouá Forest 4 | 45 | Flaming Treant 30, Arcane Wisp 22.4, Kwaiouá Ranger 22.4, Rootbound Brute 14, Venom Viper 11.2 | |
+
+Any change to these maps, to the monsters on them, to gear or to potions reruns `node scripts/measure-gates.js` (does each passage still stop the lower level and let the right one through?) and `node scripts/measure-progression.js` (pace).
 
 ### 11.5 Drop rates (confirmed, apply per kill — multiple can trigger)
 
@@ -872,7 +1111,7 @@ Consumable drops remain pool-resolved at roll time (any of the 15 consumables, i
 
 ### 12.1 Vendor NPC
 
-Full data in `npc_vendor.json` (§21). One vendor, infinite fixed stock, sells: 3 HP potions, 3 SP potions, Antidote (fixed prices in the JSON). **Buys any item** at a flat **40%** of that item's `marketBasePrice`/`sellPriceToVendor` field (already precomputed per item in `items.json`). Selling to the vendor **destroys the item immediately** — the vendor's own sell stock is completely independent and infinite; nothing a player sells is ever resold (confirmed).
+Full data in `npc_vendor.json` (§21). One vendor, infinite fixed stock, sells: 3 HP potions, 3 SP potions, Antidote (fixed prices in the JSON; Antidote 60g since 2026-12-23). **Buys any item** at a flat **40%** of that item's `marketBasePrice`/`sellPriceToVendor` field (already precomputed per item in `items.json`). Selling to the vendor **destroys the item immediately** — the vendor's own sell stock is completely independent and infinite; nothing a player sells is ever resold (confirmed).
 
 ### 12.1.1 NPC framework
 
@@ -899,6 +1138,10 @@ Not-hungry branch: "I'm fine, prayer. Came to get blessed for battle." → "The 
 ### 12.1.4 Cecilia
 
 `cecilia` offers the independent non-repeatable `cecilia_lucky_ring` quest from `quests.json`. The NPC action is `What can you do?`; selecting it opens the requirements dialogue directly, with `I’ll take the job.` as the acceptance button. The redundant opening offer step and quest-title action label are not used. The quest requires 20 `part_slime_common` and 20 `part_fieldbat_common`, then explicitly turns in to Cecilia for one `equip_accessory_sor_t1` (Worn Lucky Ring). The quest title is visible only in the Character → Quests menu. The ring has no normal `dropPool`; its new quest reward instance is blocked from Market listings through per-instance `instanceData.questReward` provenance, while legacy copies without that metadata remain tradable.
+
+### 12.1.5 Dona Zefa (2026-12-24)
+
+`dona_zefa`, the healer of Kwaiouá Taba, separates an essence from its piece. The player picks what survives: the gear (refinement intact, socket free, the essence destroyed; with two, the player names the one that goes) or the essence (back to the bag, both of them if there were two, and the gear destroyed). Price by tier: T2 40,000g, T3 100,000g, T4 200,000g. The piece must be in the bag, and the request carries it as shown: if it changed since, nothing is spent.
 
 ### 12.2 Warehouse
 
@@ -1351,7 +1594,7 @@ For a fixed matrix of `(characterSnapshot, monsterId, seed)` inputs covering: ea
 
 - Stat formulas (§5.2): pure input→output tests for `maxHp`, `atk`, the hybrid `def` mitigation curve (flat plus relative components and the 1% floor), and hit chance clamping at its 5%/95% bounds.
 - PRNG (§11.2): same `(seed, index)` always yields the same value; distribution sanity check (chi-square-ish spot check, not required to be rigorous) over a large sample.
-- Gambit evaluation (§7.3/§8): a line that's condition-true-but-illegal is correctly skipped in favor of the next; AND/OR combinators evaluate correctly; disabled lines are skipped.
+- Gambit evaluation (§7.3/§8): a line that's condition-true-but-illegal is correctly skipped in favor of the next; a line with two conditions needs both; disabled lines are skipped.
 - XP curve tables (§6): loaded table values match the documented formula for a sample of levels (guards against the JSON and the formula silently drifting apart after a manual edit).
 
 ### 19.3 Balance/simulation tests
@@ -1413,7 +1656,7 @@ Load all seven at boot, validate their shape, and fail fast on mismatch (§18.2 
 
 ### Grind synchronization follow-up
 - Any request to move to a different map while a started battle remains unresolved is deferred in `Character.pendingMapTransition = { destinationMapId, reason, requestedAt }`; `reason` is `town_request` for Town and `map_request` for Grind. `currentMapId` and Grind status stay at the origin until that battle's authoritative resolution transaction commits. Detection uses unresolved rows with `startAt <= now`, even when `endAt` has passed but the resolver has not committed. Clicking another map replaces the pending destination; an older delayed request may not overwrite a newer `requestedAt`. All future precomputed encounters for the origin are deleted in the same database transaction as the pending intent. The resolver commits the latest destination before building any replacement queue; food exhaustion/death retain their existing Town fallback. Map presence is removed from the origin when the request is accepted and resynchronized at commit.
-- Every departure from a Grind map, whether immediate or deferred and whether to Town or another Grind map, increments that origin map's kill-counter `epoch` and resets its map/per-monster counts in the authoritative transaction. Returning later therefore starts a fresh encounter sequence. `map_kill_counters(characterId, mapId)` creation is idempotent under concurrent access (`INSERT ... ON CONFLICT DO NOTHING` followed by re-read). Queue generation, battle resolution's authoritative transaction and map-transition intent use a shared Redis per-character encounter-chain lock, so concurrent writers cannot precompute/commit overlapping encounter sequences.
+- Ordinary travel out of a Grind map keeps that map's kill-counter `epoch` and counts, so a character that comes back finds the fights left there. §11.2 lists the only cases that roll the epoch. `map_kill_counters(characterId, mapId)` creation is idempotent under concurrent access (`INSERT ... ON CONFLICT DO NOTHING` followed by re-read). Queue generation, battle resolution's authoritative transaction and map-transition intent use a shared Redis per-character encounter-chain lock, so concurrent writers cannot precompute/commit overlapping encounter sequences.
 - The frontend displays `waiting for battle to end to move...` while the server-confirmed transition is pending. After a successful map request it overlays `/project/destination_pinpoint.png` on the selected destination and renders an animated dashed shortest route across cardinally adjacent canonical map nodes from the current location to that destination. The destination pin and route are cleared as soon as the authoritative Character state shows `currentMapId` equals the requested destination, regardless of ongoing combat or stale pending-transition metadata; a fallback to Town also clears the preview. A later Character snapshot must not recreate that cleared preview from the same stale legacy `pendingMapTransition`: reconcile `currentMapId` against both the locally requested destination and the server-pending destination, and suppress the settled stale intent by destination plus request timestamp until a newer successful map intent is accepted. This stale-preview suppression MUST NOT override an active server `travelIntent`; while that intent remains active and its destination has not been reached, the destination pin and remaining route are reconstructed from the authoritative `destinationMapId`, `routeMapIds`, and `segmentIndex` even if local preview state was cleared during battle-resolution updates. When a map-intent HTTP response arrives after a newer realtime location/pending intent, it must not patch the Character back to the old origin; reconcile against the freshest known Character state before applying any response patch. Arrival is always determined by `currentMapId`, not `status` or map `type`, and this preview contract applies to every supported map type. This is a visual preview only; server map transition behavior remains immediate when no started unresolved battle exists.
 - Each Character may persist one explicitly saved Town waypoint in nullable `savedTownMapId`. The `Save here` action is available only while settled in a canonical Town (`status = town`, Town map type, no pending transition); it stores the current Town. The UI then shows non-clickable `Saved ✔` and the saved Town tile displays `/project/T_waypoint.png`, centered within the tile. Every character defaults to Sierra Village (`map_town`) as the saved Town, including existing characters backfilled by migration and newly created characters. The current map click behavior remains unchanged for now; the marker prepares the future saved-Town-only teleport contract.
 - Frontend Character, Inventory, and Battle state loads must not allow an older HTTP response to overwrite newer authoritative state received through the realtime game channel.
@@ -1441,7 +1684,7 @@ Each successful Ice Bolt cast has a seeded 25% chance to apply the `freeze` stat
 
 The semantic equipment slots are `mainHand` (primary) and `offHand` (secondary), regardless of the character's persisted `dominantHand` (`right` or `left`). The client mirrors the visual slots for left-handed characters; combat and API slot names do not change. Primary one-handed weapons are Sword, Dagger, and Rod. Greatsword, Bow, and Staff occupy both hands. Dagger is the only secondary weapon; Shield and Rune are secondary equipment. A secondary item no longer requires a primary: the primary hand may be empty while the secondary is occupied, and removing the primary keeps the secondary equipped. Double-clicking a Dagger fills an empty primary first, then an empty secondary beside a compatible one-handed primary. Sword + Sword is forbidden; two Daggers are allowed. Catalogue slot and `twoHanded` metadata are authoritative. A two-handed equip returns a conflicting off-hand item to inventory. Secondary weapon ATK contributes at half value; its other attributes and effects remain full strength.
 
-Mastery has eight fully independent categories: Sword, Greatsword, Dagger, Bow, Staff, Rod, Shield, and Rune. Each category separately owns its Mastery XP, derived level, available skill points, spent points, and learned ranks. XP/actions earned with Bow do not increase Rod Mastery; only eligible actions/defensive rewards for the corresponding equipped category increase that category. New and migrated categories begin at level 0 and 0 XP with no allocated skill ranks. Each category caps at level 10 and earned progression survives death. The canonical cumulative XP thresholds for levels 1–10 are `[5, 10, 25, 50, 100, 500, 20000, 35000, 45000, 60000]`; Level 7 starts at 20,000 cumulative XP. `weapon_xp_curve.json` is legacy/reference data, not the Mastery threshold source. The Character UI shows level-relative progress (`total XP - current level threshold` over the next threshold gap), cumulative XP in accessible detail, and available points as `max(0, level - spentSkillPoints)`. At 1,920 Greatsword XP the display is Level 7, 120 / 2,700 XP, and one point if six are spent. Each level gained in that category grants one skill point for that category only. Each category has two skill nodes: node one accepts five ranks, then node two opens for up to five ranks. The system supports per-skill maximum ranks from one through ten. Mastery rewards are calculated from executed actions and landed defensive actions recorded in the immutable battle snapshot, then applied once in the BattleService battle-resolution transaction. Defaults are 2 XP per two-handed offensive action, 1 XP per occupied one-handed hand per offensive action, and 1 XP for an equipped Shield or Rune per landed incoming action. A basic-attack miss earns no offensive XP.
+Mastery has eight fully independent categories: Sword, Greatsword, Dagger, Bow, Staff, Rod, Shield, and Rune. Each category separately owns its Mastery XP, derived level, available skill points, spent points, and learned ranks. XP/actions earned with Bow do not increase Rod Mastery; only eligible actions/defensive rewards for the corresponding equipped category increase that category. New and migrated categories begin at level 0 and 0 XP with no allocated skill ranks. Each category caps at level 20 and earned progression survives death; the thresholds are in §6.5. `weapon_xp_curve.json` is legacy/reference data, not the Mastery threshold source. The Character UI shows level-relative progress (`total XP - current level threshold` over the next threshold gap), cumulative XP in accessible detail, and available points as `max(0, level - spentSkillPoints)`. At 3,957 Greatsword XP the display is Level 7, 120 / 1,200 XP, and one point if six are spent. Each level gained in that category grants one skill point for that category only. Trees may branch, and each skill opens at the rank its prerequisite asks for (§9.0). The system supports per-skill maximum ranks from one through ten. Mastery rewards are calculated from executed actions and landed defensive actions recorded in the immutable battle snapshot, then applied once in the BattleService battle-resolution transaction. Defaults are 2 XP per two-handed offensive action, 1 XP per occupied one-handed hand per offensive action, and 1 XP for an equipped Shield or Rune per landed incoming action. A basic-attack miss earns no offensive XP.
 
 Current solo combat is a single character versus one monster, or two in a raid (§11.4.1). Positional Mastery abilities use the shared eight-position battle lane and its canonical distance and movement APIs. The battle engine must not introduce a second range or movement model. Current single-target effects remain single-target; party support, AoE, and executable group combat require a separate approved change. Future PvE and PvP may support up to five combatants versus five combatants, with lane, targeting, movement, and area rules specified separately.
 
@@ -1498,7 +1741,7 @@ The Character summary and Grind monster-status lists are recomputed from a displ
 
 `maps.json` is the canonical source of map topology and encounter presence. Map IDs, Town/Grind type, board coordinates, clickability, border metadata, descriptions, encounter quantities and weighted monster rosters are data-driven; map catalogue validation must not assume a fixed count or a fixed seven-map horizontal layout. Board coordinates must be finite and unique, and the frontend map mirror must match the root catalogue. `monsters.json` defines species only and SHALL NOT own a map reference. Monster-to-map progression is determined by the roster/pool data in the canonical map catalogue rather than a hard-coded fixed map count.
 
-Standard monster `xpReward` is `round(round(18 * level^1.15) * 0.75)`; Thornsprout is the exception at `round(round(18 * 5^1.15) * 0.30)`. Current balance override: all monster HP values are halved (rounded to the nearest integer, minimum 1), and monsters of levels 1–6 receive +30% `xpReward` (rounded to the nearest integer). This does not change the character XP curve or global `GRIND_XP_RATE`. The shared attribute is LUK/luk. Element and weapon-category damage-taken multipliers, special skill chance properties, and monster materials are catalogue data; the server validates map rosters and weights at boot.
+Standard monster `xpReward` is `round(round(18 * level^1.15) * 0.75)`; the exceptions of 2026-12-23 are Thornsprout (110), Rootbound Brute (750) and Flaming Treant (975), the last two to keep the pace of levels 30 to 45 on the new route. The Slime's rare core drops at 0.2%. Field Bat and Mutant Bee are not aggressive; the first aggressive monsters are in Green Grounds 2 (Dire Wolf) and Menace Hills. Current balance override: all monster HP values are halved (rounded to the nearest integer, minimum 1), and monsters of levels 1–6 receive +30% `xpReward` (rounded to the nearest integer). This does not change the character XP curve or global `GRIND_XP_RATE`. The shared attribute is LUK/luk. Element and weapon-category damage-taken multipliers, special skill chance properties, and monster materials are catalogue data; the server validates map rosters and weights at boot.
 
 
 ## Storage, map board, drop-capacity and high-level monster HP corrections — 2026-10-16
@@ -1590,7 +1833,7 @@ During Gathering, each aggressive candidate uses the deterministic pre-combat FL
 
 ## Grind monster expansion and regional Gathering — 2026-10-21
 
-`maps.json` owns all encounter rosters and weighted material pools; its public frontend copy mirrors the root file. `mon_mutantbee` (level 5, aggressive melee), `mon_giantmantis` (level 36, non-aggressive melee, Evasion 150), and `mon_flamingtreant` (level 38, aggressive melee, Earth affinity with the Flaming Pound passive) are explicit catalogue records. Their combat attributes, final world Move Speed, XP rewards and drops remain data-driven. The Giant Mantis is now an additional non-aggressive species; the current passive set is Slime, Thornsprout, Saltfang Crab, Moonleaf Arcanist and Giant Mantis.
+`maps.json` owns all encounter rosters and weighted material pools; its public frontend copy mirrors the root file. `mon_mutantbee` (level 5, aggressive melee), `mon_giantmantis` (level 36, non-aggressive melee, Evasion 150), and `mon_flamingtreant` (level 38, aggressive melee, Fire affinity since 2026-12-23, with the Flaming Pound passive) are explicit catalogue records. Their combat attributes, final world Move Speed, XP rewards and drops remain data-driven. The Giant Mantis is now an additional non-aggressive species; the current passive set is Slime, Thornsprout, Saltfang Crab, Moonleaf Arcanist and Giant Mantis.
 
 Mutant Bee's `monster_skill_sting` costs 30 SP, has a 4-tick (two-second) cast and 30-tick (15-second) cooldown, and applies Tip of Pain to itself. The next physical basic-attack attempt doubles raw ATK before normal hit resolution and mitigation, consumes the buff even on a miss, and applies 20-tick (10-second) Disarm only on a successful hit. The shared simulator records the status application, empowerment and consumption in the event timeline.
 
@@ -1796,16 +2039,35 @@ Display resistance per incoming element as `(1 - affinityMultiplier) * 100`. Ear
 Weapon enchantment affects only basic attacks, not defense or skill elements. Resolve instance `enchantedElement` (or legacy instance `element`) before catalogue `element`, defaulting to neutral. Preserve the existing combined dual-hand strike and its one hit/crit roll: the effective secondary-hand ATK fraction uses that hand's element; base ATK and the remaining fraction use the primary element. DEF/MDEF is evaluated once for the combined strike, then the weighted affinity multiplier, then existing direct-damage variance/rounding. Skills use their own element regardless of the caster's or weapon's element. `foe_element_weak` consults the same matrix.
 
 Approved monster affinities:
-- Neutral: Slime, Field Bat, Mutant Bee, Dire Wolf, Mudflat Crocodile, Needleback Stalker, Giant Spider, Dune Raider, Venom Viper, Bandit, Giant Mosquito, Kwaiouá Ranger, Giant Mantis, Moonleaf Arcanist, Broken Sentinel.
-- Earth: Thornsprout, Mudcrawler, Gravelhorn, Sand Scorpion, Ridgebreaker, Rootbound Brute, Flaming Treant, Sacred Forest Guardian, Aramaian Warden.
-- Water: Saltfang Crab. Fire: Cinder Golem. Wind: Mirage Stalker.
+- Neutral: Slime, Field Bat, Mutant Bee, Dire Wolf, Mudflat Crocodile, Needleback Stalker, Giant Spider, Dune Raider, Venom Viper, Bandit, Giant Carapanã (`mon_giantmosquito`), Kwaiouá Ranger, Giant Mantis, Moonleaf Arcanist, Broken Sentinel.
+- Earth: Thornsprout, Mudcrawler, Gravelhorn, Sand Scorpion, Ridgebreaker, Rootbound Brute, Sacred Forest Guardian, Aramaian Warden.
+- Water: Saltfang Crab. Fire: Cinder Golem, Flaming Treant (Earth until 2026-12-23). Wind: Mirage Stalker.
 - Holy: Unicorn, Arcane Wisp. Shadow: Ruins Guardian, Bone Knight, Wailing Wraith.
 
 This replaces the old per-species elemental resistance/multiplier lists, including Thornsprout's former 2x fire weakness, Giant Spider's former fire weakness and Flaming Treant's fire immunity. Weapon-category and melee/ranged/magic damage-taken modifiers remain separate.
 
 Burn is defined in `status_effects.json`: `element: fire`, `damageType: magical`, `burnDamage: source_matk_div_5`, `statusDurationTicks: 50`, `damageIntervalTicks: 10`, one stack and refresh on reapplication. At 500 ms per tick this means 25-second duration and five-second tick intervals. Expiration retains the existing before-actions ordering. Capture effective source MATK / 5 when applying Burn; each damage tick uses current target MDEF, affinity and any applicable magic barrier. Fire Ball/Fire Blast retain their own 5%/50% proc chances but no longer own Burn duration, cadence or formula. Legacy carried Burn instances with missing damage type/element resolve as magical/fire. Persist periodic damage deadlines as absolute `nextDamageAt`, converting them into battle-relative ticks on the next encounter, while retaining source and captured potency.
 
-Flaming Treant is Earth. Its `monster_skill_flaming_pound` passive, Flaming Pound, has a 20% seeded chance after each landed basic attack against a surviving target to apply canonical Burn. It cannot proc on a miss, active skill or periodic tick; it does not consume an action, cast or Gambit. The physical/Earth basic strike and magical/Fire Burn remain distinct. Register the passive through `passiveSkills`, with its established skill icon/tooltip presentation and source attribution in status events.
+#### Monster behaviour (2026-12-23)
+
+- **Reactions** are data on a passive monster skill (`reaction` in `skill_trees.json`): trigger `basic_hit` (the owner's basic attack landed), `damaged` (the owner took direct damage), `drain` (its basic attack did damage), `opening` (its first basic hit on each foe), `skill_aimed` (a foe's skill was aimed at it) or `afflicted` (a listed status landed on it), chance, cooldown, distance and damage type limits, and what happens (a status, a pull, a heal, damage returned). A worn essence brings the same kind of data in the snapshot (`essence.reactions`), so monsters and players share one path. They work while the owner is stunned. Damage ticks, reflected damage, area splash, a killing blow and another reaction never trigger one; only a `drain` also heals on the killing blow.
+  - **Sticky Mud** (Mudcrawler): each basic hit, 50% for -10 Attack Speed for 10 seconds, up to 5 stacks.
+  - **Silk Snare** (Giant Spider): hit from 2 or more cells away, 20% to pull the attacker beside it, at most once every 10 seconds. A pull interrupts a cast, but today that has no effect in practice: the pull answers the attacker's own blow, so their cast has already resolved when it happens. With no free cell beside the spider nothing happens and no cooldown is spent.
+  - **Greater Poison** (Venom Viper): on a physical blow from the next cell, 15% to poison the attacker: 95 magic damage every 5 seconds for 30 seconds (6 hits). Bows are not safe, because the Viper walks up to them.
+  - **Lifesteal** (Giant Carapanã): its basic attacks heal it for 10% of the damage they do.
+  - **Spines** (Needleback Stalker): whoever lands a melee basic attack on it takes 20% of its current DEF as pure damage, once per attack.
+  - **Physical Reflection** (Broken Sentinel): disarmed, silenced or blinded, it returns 30% of the physical damage it takes for 15 seconds. Returned damage is never returned again. Battles frozen before 2026-12-23 react only to Disarm.
+- **Monsters that flee:** Bandit below 10% HP and Kwaiouá Ranger below 15%, once per fight. They prepare for 8 seconds (16 ticks) and do nothing else meanwhile; stun, silence or being moved cancels it. The Gambit condition `foe_casting` sees the preparation, so a line like "Foe is casting -> Throatchaser" can stop it. The roll at the end is the player's own flee formula, with the current slows of both sides. An escaped monster gives nothing: no XP, drop, quest, mastery or kill count. The other enemies keep fighting, and the battle still counts as a win.
+- **Root (2026-12-24):** a debuff that holds the feet: Move Speed 0 in the fight. Its owner takes no step (approach, retreat, charge) and cannot use Blink Strike, which the Gambit skips and which fizzles with no SP if the roots come during its cast. It still attacks whoever is in reach, casts and uses items, and Root interrupts nothing. Blink, a teleport, works and the roots go with it; Shadow Step hides without the steps back. Others still push and pull it. Whoever is rooted fails to flee: a monster's escape and a player's flee have 0%, and in a party one living member held holds everyone. The System feed says why. It crosses to the next fight with the time it has left, like other timed statuses, and does not change travel time or the dodge between fights.
+- **Ranks and immunities (2026-12-24):** a monster may have `rank` in `monsters.json`: `miniboss` or `boss`. None has one yet, and a raid companion is an ordinary monster. `battle-engine/ranks.ts` is the only table.
+  - Mini-boss: immune to Time Rune, Necromastery, Steal, Pickpocket, push and pull.
+  - Boss: all of that, plus Stun, Root, Silence, Disarm and Provoke. Slow, Heavy Slow, Freeze and Blind last half, rounded up to a tick. Execute does half damage.
+  - A blow still does its damage and "Immune" shows over the target. The Gambit skips a skill or item that would do nothing else (Steal, a soul, a pure status).
+- **Endless fights (2026-12-24):** a grind fight, solo or party, still going after 15 minutes (1,800 ticks) ends there: every living monster flees, whatever holds it. It follows the rule above for escaped monsters: what fled pays nothing, what died before pays as usual, a living thief keeps what it stole, and the character or party goes on in the stance it was in. The limit is `foesFleeAtTick` in the battle input, so fights frozen before replay as they were. Tournaments keep their sudden death.
+- **Rootbound Brute** uses Rage when no attack line can act (`cannot_attack`), for example under Disarm; Rage removes debuffs.
+- **Moonleaf Arcanist** casts Moonhush (2 seconds, range 7) on a target without Silence: 50% to silence for 5 seconds, 20 second cooldown.
+
+Flaming Treant is Fire: Fire deals half damage to it and Water 50% more. Its `monster_skill_flaming_pound` passive, Flaming Pound, has a 30% seeded chance after each landed basic attack against a surviving target to apply canonical Burn and Heavy Slow (-70 Move Speed) together, both for 25 seconds. Heavy Slow does not add up with Slow: only the stronger one counts. It cannot proc on a miss, active skill or periodic tick; it does not consume an action, cast or Gambit. The physical/Fire basic strike and magical/Fire Burn remain distinct. Register the passive through `passiveSkills`, with its established skill icon/tooltip presentation and source attribution in status events.
 
 New immutable encounter inputs carry `elementalRulesVersion: 1`. Replays of stored V2 inputs without this marker retain pre-change elemental rules. Solo FLEE uses the stored `v2Input` where available instead of rebuilding an encounter from current catalogues.
 
@@ -1824,7 +2086,7 @@ When Violent Shot caster and target occupy the same column on different rows, ne
 
 ### Staff/Rod rebalance — 2026-12-09
 
-Current skill catalogue supersedes earlier Light Wisp formulas: Fire Ball/Fire Blast base casts are 5/8 seconds. Rod starts with Light of Heaven (rank 5 prerequisite for Light Wisp). Light Wisp deals half Magic Attack plus 20 per rank with a 6-second base cast and no SP-derived damage bonus. Light of Heaven has a 4-second base cast, zero cooldown at every rank, and costs 30 SP per rank. Its healing remains 50 per rank plus 1% of the target maximum HP per complete 20 caster MATK. CTR reduces effective cast duration. The one-time Rod-only allocation reset preserves all mastery levels and XP, refunds spent Rod points, and keeps saved Gambits with a missing-skill warning. Historical snapshots retain their original Light Wisp coefficients. See docs/deployment/2026-12-09-rod-balance.md for the stopped-consumer rollout.
+Current skill catalogue supersedes earlier Light Wisp formulas: Fire Ball/Fire Blast base casts are 5/8 seconds. Rod starts with Light of Heaven (rank 1 is the prerequisite for Light Wisp since 2026-12-23). Light Wisp deals half Magic Attack plus 20 per rank with a 6-second base cast and no SP-derived damage bonus. Light of Heaven has a 4-second base cast, zero cooldown at every rank, and costs 30 SP per rank. Its healing remains 50 per rank plus 1% of the target maximum HP per complete 20 caster MATK. CTR reduces effective cast duration. The one-time Rod-only allocation reset preserves all mastery levels and XP, refunds spent Rod points, and keeps saved Gambits with a missing-skill warning. Historical snapshots retain their original Light Wisp coefficients. See docs/deployment/2026-12-09-rod-balance.md for the stopped-consumer rollout.
 
 ### Comparative tooltips and Gambit skill levels — 2026-12-09
 

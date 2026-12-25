@@ -1,5 +1,5 @@
 import { fromSharedBattle, fromSoloEntry } from './arena-battle';
-import { ARENA_DASH_MS, ARENA_FLEE_SPEED_CELLS_PER_S, arenaPositions, moveDurationMs } from './arena-positions';
+import { ARENA_CHARGE_CELL_MS, ARENA_DASH_MS, ARENA_FLEE_SPEED_CELLS_PER_S, arenaPositions, chargeRunAt, moveDurationMs } from './arena-positions';
 import type { ArenaBattle, ArenaEvent } from './arena.types';
 import { SOLO_V2_ENTRY } from './fixtures/solo-v2.fixture';
 import { PARTY_V2_VIEW } from './fixtures/party-v2.fixture';
@@ -125,6 +125,44 @@ describe('arenaPositions', () => {
     expect(pose(b, 'b', at(b, 4) + 1000).column).toBe(9);
   });
 
+  it('a pull drags the pulled actor, not the one who pulled', () => {
+    const b = tiny([{ tick: 4, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 9 }, to: { row: 5, column: 1 }, reason: 'pull' } }]);
+    b.actors[1].start = { row: 5, column: 9 };
+    expect(pose(b, 'a', at(b, 4) + 1000).column).toBe(0);
+    expect(pose(b, 'b', at(b, 4) + 100).moving).toBe('slide');
+    expect(pose(b, 'b', at(b, 4) + 1000).column).toBe(1);
+  });
+
+  it('a wall throws back whoever met it, not the one who raised it', () => {
+    const b = tiny([{ tick: 4, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 2 }, to: { row: 5, column: 4 }, reason: 'knockback', sourceSkillId: 'fire_wall' } }]);
+    b.actors[1].start = { row: 5, column: 2 };
+    expect(pose(b, 'a', at(b, 4) + 1000).column).toBe(0);
+    expect(pose(b, 'b', at(b, 4) + 100).moving).toBe('slide');
+    expect(pose(b, 'b', at(b, 4) + 1000).column).toBe(4);
+  });
+
+  it('a charge is a run that arrives as its blow lands, however far, and waits for the end of the step before it', () => {
+    const move = (tick: number, from: number, to: number, reason: string) => ({ tick, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: from }, to: { row: 5, column: to }, reason } });
+    const b = tiny([move(4, 0, 6, 'charge')]);
+    expect(pose(b, 'a', at(b, 4) - 6 * ARENA_CHARGE_CELL_MS - 1).moving).toBeNull();
+    expect(pose(b, 'a', at(b, 4) - 3 * ARENA_CHARGE_CELL_MS).moving).toBe('dash');
+    expect(pose(b, 'a', at(b, 4) - 3 * ARENA_CHARGE_CELL_MS).column).toBeGreaterThan(0);
+    expect([pose(b, 'a', at(b, 4)).column, pose(b, 'a', at(b, 4)).moving]).toEqual([6, null]);
+    expect(chargeRunAt(b, 'a', at(b, 4))).toEqual(jasmine.objectContaining({ startMs: at(b, 4) - 6 * ARENA_CHARGE_CELL_MS, endMs: at(b, 4) }));
+    expect(chargeRunAt(b, 'a', at(b, 5))).toBeNull();
+    // Pushed a moment before: it starts from where the push left it.
+    const pushed = tiny([{ ...move(4, 0, 2, 'push'), actorId: 'b', targetIds: ['a'] }, move(4, 2, 6, 'charge')]);
+    expect(pose(pushed, 'a', at(b, 4) + 2000).column).toBe(6);
+    expect(chargeRunAt(pushed, 'a', at(b, 4))!.endMs).toBeGreaterThan(at(b, 4));
+  });
+
+  it('Blink is there at once: nothing is seen crossing the field', () => {
+    const b = tiny([{ tick: 4, actorId: 'a', targetIds: ['a'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 0, column: 9 }, reason: 'blink' } }]);
+    expect(pose(b, 'a', at(b, 4) - 1).column).toBe(0);
+    const there = pose(b, 'a', at(b, 4));
+    expect([there.row, there.column, there.moving]).toEqual([0, 9, null]);
+  });
+
   it('a revive puts the revived actor on its new cell', () => {
     const b = tiny([{ tick: 4, actorId: 'b', targetIds: ['a'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 4, column: 0 }, reason: 'revive' } }]);
     expect(pose(b, 'a', at(b, 4)).row).toBe(4);
@@ -154,6 +192,23 @@ describe('arenaPositions', () => {
     expect(mid.moving).toBe('walk');
     expect(mid.column).toBeLessThan(8);
     expect(mid.column).toBeGreaterThan(7);
+  });
+
+  it('Slow and Heavy Slow do not add up: the walk is paced by the stronger one', () => {
+    const walk = (statusEffects: Array<Record<string, unknown>>, slowShare?: number) => {
+      const state = { hp: 100, sp: 10, statusEffects };
+      const b = tiny([
+        { tick: 10, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 5, column: 1 }, reason: 'approach' }, actorStates: { a: state } },
+        { tick: 36, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 1 }, to: { row: 5, column: 2 }, reason: 'approach' }, actorStates: { a: state } },
+      ]);
+      if (slowShare) b.actors.find((actor) => actor.id === 'a')!.slowShare = slowShare;
+      return pose(b, 'a', at(b, 30)).column;
+    };
+    const heavy = { type: 'heavy_slow', moveSpeedPenalty: 70 };
+    expect(walk([{ type: 'slow', moveSpeedPenalty: 50 }, heavy])).toBe(walk([heavy]));
+    // An essence that halves slows: the walk is paced as if by half of it.
+    expect(walk([heavy], 0.5)).toBe(walk([{ type: 'slow', moveSpeedPenalty: 35 }]));
+    expect(walk([heavy], 0.5)).not.toBe(walk([heavy]));
   });
 
   it('an actor killed on its way keeps walking until the blow lands', () => {
@@ -218,3 +273,15 @@ describe('moveDurationMs', () => {
   });
 });
 
+describe('a target that vanishes', () => {
+  it('its foe keeps looking at the spot where it disappeared, until it aims again', () => {
+    const aim = (tick: number) => ({ tick, actorId: 'b', action: 'target', targetIds: ['a'] });
+    const step = (tick: number, from: { row: number; column: number }, to: { row: number; column: number }) => ({ tick, actorId: 'a', action: 'move', payload: { reason: 'retreat', from, to } });
+    const walk = [step(4, { row: 5, column: 0 }, { row: 4, column: 0 }), step(8, { row: 4, column: 0 }, { row: 3, column: 0 }), step(12, { row: 3, column: 0 }, { row: 2, column: 0 })];
+    const heading = (events: any[], tick: number) => { const b = tiny(events); return pose(b, 'b', at(b, tick)).headingRad!; };
+    const blind = [aim(1), { tick: 2, actorId: 'b', action: 'target_lost', targetIds: ['a'], payload: { type: 'target' } }, ...walk];
+    expect(heading([aim(1), ...walk], 14)).withContext('a visible target is followed').not.toBeCloseTo(-Math.PI / 2, 2);
+    expect(Math.abs(heading(blind, 14))).toBeCloseTo(Math.PI / 2, 5);
+    expect(Math.abs(heading([...blind, aim(16)], 17))).not.toBeCloseTo(Math.PI / 2, 2);
+  });
+});

@@ -52,14 +52,26 @@ const adaptedCheckpoint=s.simulateBattleV2Solo(adapterStats,{...monster,hp:10000
 
 const lethal=input({hp:10,maxHp:100,atk:0,hpRegenPerTenTicks:100},{atk:20});lethal.actors[1].attackIntervalTicks=20;assert.equal(s.replayBattleV2(lethal,19).actorsAfter.a.hp,0,'regen cannot rescue a combatant killed on the boundary tick');
 // Exercise every active catalog entry with its actual effect and rank-scaled cost.
+// Life Blow needs a fallen ally and Guardian Link a standing one, which a duel does not have, Necromastery a foe that falls and Necromancer a soul: rod-healer.test.js, necromastery.test.js, necromancer.test.js, shield-tree.test.js.
 const catalog=require('../../../skill_trees.json');
-for(const definition of Object.values(catalog.trees).flat().filter(d=>d.kind==='active')) {
+for(const definition of Object.values(catalog.trees).flat().filter(d=>d.kind==='active'&&d.effect&&!['revive_skill','capture_soul','summon_servant'].includes(d.effect.type)&&!d.effect.othersOnly)) {
  const resolved={...s.resolveRankScaledSkill(definition,3),masteryRank:3,baseCastTicks:0};
  const battle=input({hp:50,maxHp:10000,sp:10000,maxSp:10000,skills:{[definition.id]:true},skillDefs:{[definition.id]:resolved}},{hp:10000,maxHp:10000});
  battle.actors[0].gambits={lines:[{conditions:[{id:'always'}],action:{id:'use_skill',skillId:definition.id}}]};battle.actors[1].gambits={lines:[]};
+ // Venom Blade spends a Deadly Poison; Steal needs something to take.
+ if(definition.effect.requiresItemId)battle.actors[0].inventory={[definition.effect.requiresItemId]:1};
+ if(definition.effect.type==='steal')battle.actors[1].stealTable=[{itemId:'loot',weight:1}];
+ // Dispel needs something to take off.
+ if(definition.effect.type==='dispel'){battle.actors[0].snapshot.statusEffects=[{type:'mark',appliedAtTick:0,expiresAtTick:100}];battle.definitions.statuses={...battle.definitions.statuses,mark:{id:'mark',polarity:'debuff'}};}
+ // Time Rune needs something recharging.
+ if(definition.effect.type==='time_rune')battle.actors[0].snapshot.cooldowns={'skill:other':50};
+ // Rupture needs a Bleed.
+ if(definition.effect.atkMultiplierPerStackByRank)battle.actors[1].snapshot.statusEffects=[{type:'bleed',appliedAtTick:0,damagePerTick:5,nextDamageAtTick:10}];
+ // Execute only strikes someone nearly dead.
+ if(definition.effect.targetHpBelowPercent)battle.actors[1].snapshot.hp=1000;
  const res=s.replayBattleV2(battle,0);const event=res.events.find(e=>e.action==='use_skill'&&e.actorId==='a');assert(event,definition.id+' executes');
  assert.equal(res.actorsAfter.a.sp,10000-resolved.spCost,definition.id+' pays rank-scaled SP exactly once');
- if(definition.target==='foe')assert(event.payload.damage>0,definition.id+' applies damage');
+ if(definition.target==='foe'&&!['steal','apply_status','ground_wall','channel','projectile'].includes(definition.effect.type))assert(event.payload.damage>0,definition.id+' applies damage');
  if(definition.effect.type==='magic_barrier')assert(res.actorsAfter.a.statusEffects.some(x=>x.absorbRemaining===300));
  if(definition.effect.type==='defense_buff')assert(res.actorsAfter.a.statusEffects.some(x=>x.defBonus===30));
  if(definition.effect.type==='self_heal')assert(res.actorsAfter.a.hp>50);

@@ -20,6 +20,7 @@ describe('GambitEditorComponent — Use item (Self / Ally / Foe)', () => {
     editor.character = { character: () => ({ knownItemIds: items.map((i) => i.id) }) };
     editor.pages = Object.assign(() => [], { set: () => undefined });
     editor.lines = () => [];
+    editor.locale = { t: (text: string) => text };
   });
   const line = (condition: any, action: any = { id: 'attack' }) => ({ priority: 1, conditions: [condition], action, enabled: true });
   const keys = (l: any) => editor.actionChoicesForLine(l).map((c: any) => c.key);

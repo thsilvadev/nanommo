@@ -70,7 +70,10 @@ export class InventoryStore {
  private readonly api=inject(ApiService); private readonly character=inject(CharacterStore); private readonly catalog=inject(CatalogService); private readonly audio=inject(GameAudioService);private readonly _items=signal<InventoryItem[]>([]);private readonly _equipment=signal<EquippedItem[]>([]);private readonly _state=signal<LoadState>('idle');private readonly _draggedItemId=signal<string|null>(null);
  readonly items=this._items.asReadonly();readonly equipment=this._equipment.asReadonly();readonly state=this._state.asReadonly();readonly draggedItemId=this._draggedItemId.asReadonly();private loadSeq=0;private realtimeGeneration=0;private realtimeRevision=0;
  private readonly party=inject(PartyStore);private readonly pendingConsumables=new Map<string,string>();private readonly pendingConsumableGeneration=signal(0);
- constructor(){effect(()=>{this.pendingConsumableGeneration();for(const action of this.party.actions()){const itemId=this.pendingConsumables.get(action.id);if(!itemId||action.status==='pending')continue;this.pendingConsumables.delete(action.id);if(action.status==='applied')this.playConsumableSound(itemId);}});}
+ constructor(){
+  // Requirement rows in the tooltips compare against whoever is being played.
+  this.catalog.bindWearer?.(()=>this.character.character?.());
+  effect(()=>{this.pendingConsumableGeneration();for(const action of this.party.actions()){const itemId=this.pendingConsumables.get(action.id);if(!itemId||action.status==='pending')continue;this.pendingConsumables.delete(action.id);if(action.status==='applied')this.playConsumableSound(itemId);}});}
  private playConsumableSound(itemId:string){const itemType=this.catalog.item(itemId)?.type;
   if(itemType==='food'||itemId.startsWith('food_'))this.audio.play('eat');
   else if(itemType==='consumable'&&itemId.startsWith('tonic_'))this.audio.play('use_tonic');
@@ -138,6 +141,22 @@ export class InventoryStore {
   if(!snapshot||typeof snapshot.stateVersion!=='number')return;
   if(Array.isArray(snapshot.inventory))this.applyMutationSnapshot(snapshot);
   else this.applyInventoryLayoutSnapshot(snapshot);
+ }
+ holdsEssence(inventoryItemId:string,essenceId:string):boolean{return this.items().some(row=>row.id===inventoryItemId&&(row.instanceData?.['essences']??[]).includes(essenceId));}
+ /** Puts an essence into a bagged piece, for good. Sends both as the bag shows them: the server refuses if either changed. */
+ async socketEssence(essence:InventoryItem,piece:InventoryItem):Promise<'pending'|'applied'>{
+  let sent=false;
+  const target={itemId:essence.itemId,inventoryItemId:essence.id,equipmentInventoryItemId:piece.id};
+  const snapshot=await this.actions.run('essence_socket',target,async clientRequestId=>{
+    // Sent again after a lost answer: if it went in the first time, the server would refuse the repeat.
+    if(sent){await this.load();if(this.holdsEssence(piece.id,essence.itemId))return {} as EquipmentMutationResponse;}
+    sent=true;
+    return firstValueFrom(this.api.post<EquipmentMutationResponse>('/equipment/essence/socket',{essenceInventoryItemId:essence.id,essenceItemId:essence.itemId,
+      equipmentInventoryItemId:piece.id,equipmentItemId:piece.itemId,equipmentInstanceData:piece.instanceData??null,clientRequestId}).pipe(timeout(8000)));});
+  const status=combatIntentStatus(snapshot as any);
+  if(typeof snapshot?.stateVersion==='number')this.applyMutationSnapshot(snapshot);
+  this.audio.playMoment?.('essence_socketed');
+  return status;
  }
  beginDrag(itemId:string){this._draggedItemId.set(itemId)}
  endDrag(){this._draggedItemId.set(null)}

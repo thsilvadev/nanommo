@@ -9,7 +9,8 @@ export type CrowdCue = 'crit' | 'ko' | 'aoe';
 type CueEvent = { action: string; actorId: string; payload?: Record<string, unknown> | object };
 
 const REACTION_GAP_MS = 1200;
-const AREA_SKILLS = new Set(['fire_blast', 'heavy_swing']);
+/** The area skills the crowd gasps at, and when: as the cast starts, as the skill lands, or both. */
+const AREA_SKILLS: Readonly<Record<string, readonly string[]>> = { fire_blast: ['cast_start'], heavy_swing: ['cast_start', 'use_skill'], blizzard: ['use_skill'], arrow_rain: ['cast_start'], whirlwind: ['use_skill'], earthbreaker: ['cast_start', 'use_skill'] };
 const RANK: Record<CrowdCue, number> = { ko: 3, aoe: 2, crit: 1 };
 
 export class StadiumCrowdCues {
@@ -21,7 +22,7 @@ export class StadiumCrowdCues {
     for (const event of events) {
       const p = (event.payload ?? {}) as Record<string, unknown>;
       const found: CrowdCue | null = event.action === 'ko' ? 'ko'
-        : (event.action === 'cast_start' && AREA_SKILLS.has(String(p['skillId']))) || (event.action === 'use_skill' && p['skillId'] === 'heavy_swing')
+        : AREA_SKILLS[String(p['skillId'])]?.includes(event.action)
           || event.action === 'tournament_bomb_blast' ? 'aoe'
         : p['crit'] === true && p['hit'] !== false ? 'crit' : null;
       if (found && (!cue || RANK[found] > RANK[cue])) cue = found;

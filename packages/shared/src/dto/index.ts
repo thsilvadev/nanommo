@@ -1,4 +1,5 @@
 import { Attribute } from '../types';
+import type { GrantedSkill } from '../essences';
 import type { AppearanceInput, CharacterAppearance, HeightBand, Sex } from '../appearance';
 
 // Auth DTOs
@@ -89,6 +90,8 @@ export class CharacterDto {
   defense!: number;
   elementalAffinity!: string;
   elementalResistances!: Record<string, number>;
+  /** Skills from the worn essences (Mastery "Others"); the actives go on Gambit lines. */
+  grantedSkills!: GrantedSkill[];
   attackSpeed!: number;
   castTimeReduction!: number;
   /** Magic damage reduction in percent (equipment, 0–100). */

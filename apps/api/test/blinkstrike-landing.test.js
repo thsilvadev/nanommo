@@ -47,9 +47,9 @@ assert.equal(instant.events.some(e => e.action === 'cast_start' && e.payload.ski
 assert.equal(strike(instant).tick, 0, 'strikes on the tick it is chosen');
 
 // No flag → byte-identical legacy timelines.
-// Same wall lists (and order) as the captured fixture, and the 4-tick cast Blink Strike had when it was captured.
+// Same wall lists (and order) as the captured fixture, and the cast (4 ticks) and cooldown (200) Blink Strike had then.
 const blinkCases = { open: [], behind: [[5, 6]], sides: [[5, 6], [6, 5], [4, 5]], all: [[5, 6], [6, 5], [4, 5], [5, 4], [6, 6], [4, 6], [6, 4], [4, 4]] };
 for (const [name, blocked] of Object.entries(blinkCases)) {
-  assert.deepEqual(strip(shared.simulateBattleV2(blinkScenario(blocked, { blinkOverrides: { baseCastTicks: 4 } }))), legacy.blink[name], `legacy ${name}`);
+  assert.deepEqual(strip(shared.simulateBattleV2(blinkScenario(blocked, { blinkOverrides: { baseCastTicks: 4, cooldownTicks: 200 } }))), legacy.blink[name], `legacy ${name}`);
 }
 console.log('blinkstrike landing passed');

@@ -7,7 +7,7 @@
 
 ## Resumo
 
-Todos falham também em `main` antes do criador 3D (verificado num worktree limpo). Em cada caso o **código ou os dados mudaram de propósito** e o teste ficou para trás. Nenhum indica bug de produto, exceto os três ligados às condições de gambit aposentadas, registrados à parte em `../retired-gambit-conditions-in-data/`.
+Todos falham também em `main` antes do criador 3D (verificado num worktree limpo). Em cada caso o **código ou os dados mudaram de propósito** e o teste ficou para trás. Nenhum indica bug de produto.
 
 Rodar cada um a partir da raiz do repositório, depois de `pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build`:
 
@@ -45,10 +45,6 @@ node apps/api/test/<arquivo>
 | `town-vendor-progression.js` | `equip_sword_t1` 2000 → 1000 | rebalanceamento de preços |
 | `diet-autofeed-streak-fixes.spec.js` | `tryAutoFeed()` devolvia `true` → devolve a lista consumida (`['meat','carrot','fish']`, correta) | mudança de assinatura |
 | `map-transition-frontend-contract.test.js` | procura `const routeOriginId=this.routeOriginMapId()` no fonte do frontend | refatoração do `MapBoard` |
-
-### Ligados ao bug das condições de gambit (corrigir depois daquele)
-
-`alchemy-tonics-battle.test.js`, `defense-monster-casting-passive-logs.test.js`, `gambit-sp-below.test.js` — usam `self_hp_below_percent` / `self_sp_below_percent` / `foe_hp_below_percent`. Ver `../retired-gambit-conditions-in-data/`.
 
 ## Como corrigir
 

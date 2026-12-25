@@ -37,8 +37,18 @@ the same instant always draws the same picture. Variety comes from `vfxSeed`, ne
    under the catalogue id.
 2. Pick the colour by element, then compose existing pieces. Look at a neighbour of similar strength.
 3. See it: `node tools/arena-assets/preview/vfx-bench.mjs --serve` opens every effect in a loop, with speed and
-   zoom (build `@nanommo/shared` first). `… <out-dir> skill:my_skill` writes a strip of frames instead.
-4. `node scripts/validate-visual-effects.js`.
+   zoom (build `@nanommo/shared` first). `… <out-dir> skill:my_skill` writes a strip of frames instead
+   (`GPU=1` draws on the graphics card, ten times faster; `REGION=caete` chooses the scenery).
+4. Give it its sound in the same change (below). Then `node scripts/validate-visual-effects.js` and `node scripts/validate-skill-sounds.js`:
+   both run before the frontend build.
+
+### Its sound
+
+`apps/frontend/src/app/shared/skill-sounds.ts` says what every skill, status and moment sounds like, in layers: `cast` (it begins), `release`
+(it is let go), `impact` (it lands), `loop` (while a channel or an area lasts), `end`. What is meant to be silent is listed in `SILENT`, with the reason
+beside it. The files come out of `node tools/arena-assets/sounds/build-skill-sounds.mjs`: a recipe over CC0 sources, never a file edited by hand
+(who made each source: `public/assets/sounds/skills/CREDITS.md`). The bench page plays them through the game's own audio service, so what is
+heard there is what is heard in the game: filter by weapon, N and P for the next and the previous, T marks one to be changed.
 
 ```ts
 // A ranged frost skill: gathers in the hand, flies straight with a trail, shatters on the target.
@@ -54,24 +64,36 @@ frost_lance: {
 
 | Field | Plays | At |
 | --- | --- | --- |
-| `cast` | from `cast_start` until the skill resolves (or leaves the hand) | caster |
+| `cast` | from `cast_start` until the skill resolves (or leaves the hand); a held skill: from `channel_start` to `channel_end` | caster |
 | `travel` | 450 ms before the hit, landing on it (`ms` to change; a meteor takes 600) | caster → target |
+| `flight` | what the server moves cell by cell (`projectile_start` … `projectile_end`, effect type `projectile`): over each cell on its own tick, at the engine's pace. It takes the place of `travel`, and its hits show `splash` | along its line |
 | `impact` | on the hit | target |
 | `self` | on the hit | caster |
-| `area` | the cells light up during the last second of the cast, then `pieces` on every cell | 3×3 (or `radius`) |
-| `splash` | on each extra foe of an area skill (default: `impact`) | that foe |
-| `proc` | passives: when the status they cause is applied | whoever got it |
+| `area` | the cells light up during the last second of the cast, then `pieces` on every cell; `fall` is what comes down on each of them, landing on the hit | 3×3 (or `radius`) |
+| `ground` | on every cell of what the skill leaves lying there, looping from `ground_start` until `ground_end` (or its `expiresAtTick`) | those cells |
+| `splash` | on each extra foe of an area skill, and on whoever meets what it left on the ground or let fly (default: `impact`) | that foe |
+| `run` | a charge (effect type `charge`): on each cell its caster runs over, as it passes. The run arrives as the blow lands | those cells |
+| `proc` | passives: when the status they cause is applied, or when they return damage (Spines); a skill that heals on a kill (Reaper): as it heals; Guardian Link: each time the guard takes its part, drawn from the ally | whoever got it |
+| `spinMs` | a held skill whose caster turns on its feet, weapon held out: one turn in this long, at full speed as each ends (the catalogue's `intervalTicks`) | caster |
 | `none` / `noTravel` | the reason why nothing shows / nothing flies; required in those cases | — |
 
 Statuses have `aura` (loops while it lasts), `tick` (periodic damage), `end` (expired or used up), and `body`
-for the three drawn on the model itself: `stun` (stars and held pose), `ice` (climbs with the stacks, the body
-keeps moving) and `pulse` (Rage: white glow once a second).
+for those drawn on the model itself: `stun` (stars and held pose), `ice` (Freeze: climbs with the stacks, the body
+keeps moving), `block` (Frost Heart: the whole body shut in ice, standing still), `pulse` (Rage: white glow once a
+second), `veil` (Invisible: see-through, or gone for its foes), `souls` (Necromastering: one skull per stack
+circling the body, `shared/character-viewer/soul-skulls.ts`, also on the walk between battles and in town) and
+`servant` (nothing on the owner: what shows is the servant itself; its `end` is drawn on the servant as it falls). `inElement`: the aura takes
+the colour of the element the status carries (Elemental Infusion, on the weapon).
+
+A necromancer's servant is the monster's own model with green eyes and a green rim (`arena/servant-look.ts`). **A new
+monster ships with its two eyes in `SERVANT_EYES`**: the bone and the spot in the bone's own space. Look at them with
+the bench, `servants:` (each species, the servant in front of the wild one).
 
 ### Pieces
 
-`burst`, `flash`, `ring`, `slash`, `sweep`, `beam`, `rise`, `drip`, `spiral`, `orbit`, `shell`, `gather`, `sprite`,
-`icon`, `ground`, `threads`, `bolt`, `streaks`, `bomb`: each one is documented at its type in `vfx-recipes.ts`. Paths:
-`straight`, `arc`, `zigzag`, `meteor`, `lob` (from the stands). Sizes are metres; a cell is 2.4 m and a character 1.8 m. `perStack`
+`burst`, `flash`, `ring`, `slash`, `sweep`, `whirl` (what a turning blade leaves behind it), `beam`, `rise`, `drip`, `spiral`, `orbit`, `shell`, `gather`, `sprite`,
+`icon`, `ground`, `threads`, `bolt`, `streaks`, `blaze` (a standing fire), `flurry` (a cell under a snowstorm), `bomb`: each one is documented at its type in `vfx-recipes.ts`. Paths:
+`straight`, `arc`, `zigzag`, `meteor`, `lob` (from the stands), `glide` (a flight's step, level and even). Sizes are metres; a cell is 2.4 m and a character 1.8 m. `perStack`
 multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas.ts`) before adding a kind.
 
 ## Rules of target
@@ -79,9 +101,11 @@ multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas
 - The target is the one in the event, never the actor's current target. Area effects follow the engine's
   `areaRadius` / `areaCenter`; the validator compares them, so what is lit is what is hit.
 - A pushed target is hit where it stood. A target that is gone is skipped.
-- A miss shows no impact: arrows and other shots fly past.
+- A miss shows no impact: arrows and other shots fly past. A blow parried by Riposte is no miss: `PARRY_VFX` on whoever parried, and
+  the skill's `proc` on whoever struck. An Execute on someone too healthy shows only its cut (`slash`), in grey.
 - An interrupted cast ends in a puff of smoke; nothing flies and nothing lights up.
 - Items used on oneself are drunk. Items used on someone else are thrown as a bottle of that item's colour.
+- The haze of a region is measured from the fighters, not from the lens (`fogShift`): a wide view or a narrow screen never washes them out.
 
 ## Limits
 

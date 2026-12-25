@@ -12,6 +12,8 @@ for(const [,material,names,chance] of spec.matchAll(/\| (Leather|Wood|Silkthread
  assert.ok(monster.drops.some(d=>d.itemId==='mat_'+material.toLowerCase()&&d.chance===Number(chance)/100),name+' material');
 }
 for(const m of monsters)assert.ok(m.drops.some(d=>/^mat_(leather|wood|silkthread|glue)$/.test(d.itemId)&&d.chance<=.2),m.id+' covered');
+// The Slime core was made as rare as the other rare parts (2% -> 0.2%, 2026-12-23).
+baseline.original_monster_drop_tables.find(m=>m.id==='mon_slime').drops.find(d=>d.itemId==='part_slime_rare').chance=0.002;
 for(const old of baseline.original_monster_drop_tables){
  const current=monsters.find(m=>m.id===old.id);
  assert.deepEqual(current.drops.slice(0,old.drops.length),old.drops,old.id+' old indexes stable');

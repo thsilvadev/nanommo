@@ -1,9 +1,48 @@
 import { battleTickAt } from './battle-timing';
+import { BattleVoices, LoopSource, VOICE_RANK } from './battle-voices';
 import { MusicController, MusicRegion } from './music-controller';
+import { LayerSound, MOMENT_SOUNDS, SKILL_SOUNDS, SOUND_FILES, STATUS_SOUNDS, SoundLayer } from './skill-sounds';
 import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 
 /** Between the hit sounds of a Double Strike's two blows. */
 export const DOUBLE_HIT_GAP_MS = 150;
+
+/** How long `preview` holds a loop. */
+export const PREVIEW_LOOP_MS = 1500;
+
+/** The match as the tournament screen knows it (ArenaBattle). */
+export interface TournamentAudioBattle { id: string; startAtMs: number; endAtMs: number; tickMs: number; events: ReadonlyArray<HeldLogEvent>; selfId: string }
+
+interface HeldLogEvent { tick: number; actorId: string; targetIds?: string[]; action: string; payload?: Record<string, any> }
+
+/** What one battle has already sounded, so nothing is heard twice. */
+interface BattleSoundState {
+  /** `target:status` now on a fighter: only its first application sounds. */
+  statuses: Set<string>;
+  /** Skill each caster is casting, whose `cast` layers were already heard. */
+  casts: Map<string, string>;
+  fled: Set<string>;
+  /** The foe the player's character is on. */
+  targetId?: string;
+}
+
+/** The channels and projectiles still going at `tick`, by instance (`c:actor`, `p:projectile`). */
+function heldAt(events: ReadonlyArray<HeldLogEvent>, tick: number): Map<string, { actorId: string; skillId: string }> {
+  const open = new Map<string, { actorId: string; skillId: string }>();
+  for (const event of events) {
+    if (event.tick > tick) break;
+    const p = event.payload ?? {}, actorId = String(event.actorId), skillId = String(p['skillId'] ?? '');
+    if (event.action === 'channel_start') open.set(`c:${actorId}`, { actorId, skillId });
+    else if (event.action === 'channel_end') open.delete(`c:${actorId}`);
+    else if (event.action === 'projectile_start') open.set(`p:${p['projectileId']}`, { actorId, skillId });
+    else if (event.action === 'projectile_end') open.delete(`p:${p['projectileId']}`);
+    else if (event.action === 'ko' || event.action === 'flee_success') { for (const [key, held] of open) if (held.actorId === actorId) open.delete(key); }
+    else if (event.action === 'tournament_restart') open.clear();
+  }
+  return open;
+}
+
+const APPLY_ACTIONS = ['status_applied', 'status_stack_applied', 'freeze_applied'];
 
 type SoundName =
   | 'arrow_hit_1' | 'bash' | 'dagger_hit_1' | 'enemy_hit_1' | 'enemy_hit_2'
@@ -16,7 +55,7 @@ type SoundName =
   | 'use_fairy_in_a_bottle' | 'use_tonic' | 'mailInbox' | 'saveTown' | 'pot_shatter'
   | 'fauna_cluck' | 'fauna_squawk' | 'fauna_bark' | 'fauna_meow' | 'fauna_macaw_scream'
   | 'fauna_monkey_scream' | 'fauna_monkey_hoot' | 'fauna_monkey_chatter'
-  | SkillSoundName | CrowdSoundName | BombSoundName;
+  | LayerSound | CrowdSoundName | BombSoundName;
 
 /** The tournament crowd (assets/sounds/tournament/crowd): two takes of each reaction, one picked at random. */
 const CROWD_SOUND_NAMES = ['crowd_bed_a', 'crowd_bed_b', 'crowd_crit_a', 'crowd_crit_b', 'crowd_ko_a', 'crowd_ko_b', 'crowd_swell_a', 'crowd_swell_b', 'crowd_aoe'] as const;
@@ -24,23 +63,6 @@ type CrowdSoundName = typeof CROWD_SOUND_NAMES[number];
 /** Loudness of the murmur under a match, against the effects volume. */
 const CROWD_BED_VOLUME = 0.35;
 
-/** The approved skill sounds (tools/arena-assets/sounds/prepare-sounds.mjs → assets/sounds/tournament/skills). */
-const SKILL_SOUND_NAMES = ['power_strike', 'heavy_swing_whoosh', 'heavy_swing_impact', 'blinkstrike', 'violent_shot_release', 'violent_shot_hit',
-  'fire_blast_impact', 'fire_blast_explosion', 'light_of_heaven', 'wisp_flow', 'war_cry', 'magic_barrier', 'burn'] as const;
-type SkillSoundName = typeof SKILL_SOUND_NAMES[number];
-
-/** What a skill sounds like when it resolves: one or two layers (e.g. a whoosh, then the impact). */
-const SKILL_SOUNDS: Record<string, ReadonlyArray<{ sound: SkillSoundName; delayMs: number }>> = {
-  power_strike: [{ sound: 'power_strike', delayMs: 0 }],
-  heavy_swing: [{ sound: 'heavy_swing_whoosh', delayMs: 0 }, { sound: 'heavy_swing_impact', delayMs: 120 }],
-  blinkstrike: [{ sound: 'blinkstrike', delayMs: 0 }],
-  violent_shot: [{ sound: 'violent_shot_release', delayMs: 0 }, { sound: 'violent_shot_hit', delayMs: 250 }],
-  fire_blast: [{ sound: 'fire_blast_impact', delayMs: 0 }, { sound: 'fire_blast_explosion', delayMs: 90 }],
-  light_of_heaven: [{ sound: 'light_of_heaven', delayMs: 0 }],
-  wisp_flow: [{ sound: 'wisp_flow', delayMs: 0 }],
-  war_cry: [{ sound: 'war_cry', delayMs: 0 }],
-  magic_barrier: [{ sound: 'magic_barrier', delayMs: 0 }],
-};
 /**
  * A bomb from the stands (tournament sudden death, approved 2026-12-15 — assets/sounds/tournament/bomb): a dry thud as it
  * lands, a steam-hiss fuse looped until it blows, the blast. No alert tick.
@@ -58,7 +80,7 @@ const BURN_REPEAT_MS = 200;
 
 /** The party's shared battle as the viewer hears it (null battle or self: not in a party battle). */
 export interface SharedBattleAudioSource {
-  battle(): { id: string; startAt: string; endAt: string; snapshot: { actors: Array<{ id: string; kind: string }>; tickDurationMs?: number }; log: { events?: Array<{ tick: number; actorId: string; targetIds: string[]; action: string; payload?: Record<string, any> }> } } | null;
+  battle(): { id: string; startAt: string; endAt: string; snapshot: { actors: Array<{ id: string; kind: string }>; tickDurationMs?: number }; log: { events?: Array<HeldLogEvent & { targetIds: string[] }> } } | null;
   selfId(): string | null;
   /** The viewer's equipped weapon types (bow, sword…): which hit sound their blows make. */
   selfWeaponTypes(): string[];
@@ -120,9 +142,19 @@ export class GameAudioService {
   private seenResolvedId = '';
   private previousLevel: number | null = null;
   private readonly battleItemSoundCounts = new Map<string, Map<string, number>>();
-  private lastBurnAt = -Infinity;
-  /** An area skill reports one event per foe hit: one sound per cast. */
-  private readonly lastSkillAt = new Map<string, number>();
+  /** The last time each repeatable sound was heard: an area skill or a status on several fighters at once is one sound. */
+  private readonly lastHeardAt = new Map<string, number>();
+  private readonly voices = new BattleVoices((audio) => this.playingEffects.delete(audio));
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  /** While a battle's sound is being played: how much it matters. Null: an interface sound, outside the limit. */
+  private rank: number | null = null;
+  private readonly battleStates = new Map<string, BattleSoundState>();
+  private tournamentBattleId = '';
+  private tournamentSelfId = '';
+  private lastMapId: string | null = null;
+  /** The skill, status and moment sounds. Specs put their own table here. */
+  sounds: { skills: Record<string, SoundLayer[]>; statuses: Record<string, SoundLayer[]>; moments: Record<string, SoundLayer[]> } =
+    { skills: SKILL_SOUNDS, statuses: STATUS_SOUNDS, moments: MOMENT_SOUNDS };
 
   private readStoredVolume(): number {
     try {
@@ -158,17 +190,26 @@ export class GameAudioService {
 
   play(name: SoundName): void {
     if (this.muted() || this.effectsMuted()) return;
-    const audio = new Audio(this.base + this.fileName(name));
-    audio.preload = 'auto';
+    const audio = this.element(name);
+    if (!audio) return;
     audio.volume = this.volume() * this.effectsVolume();
     this.playEffect(audio);
+  }
+
+  /** A browser with no audio gives null: the game goes on in silence. */
+  private element(name: SoundName): HTMLAudioElement | null {
+    try {
+      const audio = new Audio(this.base + this.fileName(name));
+      audio.preload = 'auto';
+      return audio;
+    } catch { return null; }
   }
 
   /** An effect at a relative loudness (0–1, e.g. distance falloff) and playback rate (pitch variation). */
   playAt(name: SoundName, opts: { volume: number; rate: number }): void {
     if (this.muted() || this.effectsMuted()) return;
-    const audio = new Audio(this.base + this.fileName(name));
-    audio.preload = 'auto';
+    const audio = this.element(name);
+    if (!audio) return;
     audio.volume = Math.max(0, Math.min(1, this.volume() * this.effectsVolume() * opts.volume));
     audio.playbackRate = opts.rate;
     (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
@@ -212,9 +253,11 @@ export class GameAudioService {
   }
 
   private playEffect(audio: HTMLAudioElement): void {
+    if (this.rank !== null && !this.voices.claim(audio, this.rank)) return;
     this.playingEffects.add(audio);
     const release = () => {
       this.playingEffects.delete(audio);
+      this.voices.release(audio);
       audio.removeEventListener('ended', release);
       audio.removeEventListener('error', release);
     };
@@ -228,23 +271,151 @@ export class GameAudioService {
     this.playingEffects.clear();
     for (const timer of this.pendingEffects) clearTimeout(timer);
     this.pendingEffects.clear();
+    if (this.previewTimer !== null) clearTimeout(this.previewTimer);
+    this.previewTimer = null;
+    this.voices.drop(() => true);
+  }
+
+  /** Runs `sound` as a battle sound of this rank: it takes one of the battle's voices. */
+  private voiced(rank: number | null, sound: () => void): void {
+    const before = this.rank;
+    this.rank = rank;
+    try { sound(); } finally { this.rank = before; }
+  }
+
+  /** A sound some moments later, keeping the rank of what asked for it. */
+  private later(ms: number, sound: () => void): void {
+    const rank = this.rank;
+    const timer = setTimeout(() => { this.pendingEffects.delete(timer); this.voiced(rank, sound); }, ms);
+    this.pendingEffects.add(timer);
+  }
+
+  /** Stops every held sound: leaving the arena or the map. */
+  stopLoops(): void {
+    this.voices.dropLoops();
+  }
+
+  /** How many held sounds are playing. */
+  liveLoops(): number {
+    return this.voices.loops().length;
+  }
+
+  private startLoop(source: LoopSource, battleId: string, instance: string, name: SoundName, rank: number): void {
+    if (this.muted() || this.effectsMuted()) return;
+    if (this.voices.loops().some((loop) => loop.battleId === battleId && loop.instance === instance && loop.sound === name)) return;
+    const audio = this.element(name);
+    if (!audio) return;
+    audio.loop = true;
+    audio.volume = this.volume() * this.effectsVolume();
+    if (!this.voices.claim(audio, rank, { source, battleId, instance, sound: name })) return;
+    void audio.play().catch(() => this.voices.release(audio));
+  }
+
+  private holdSkill(source: LoopSource, battleId: string, instance: string, skillId: string, rank: number): void {
+    for (const layer of this.sounds.skills[skillId] ?? []) {
+      if (layer.on === 'loop' && !layer.placeholder) this.startLoop(source, battleId, instance, layer.sound as LayerSound, rank);
+    }
+  }
+
+  /** Lets go of every loop whose channel or projectile the log no longer holds at `tick`, or whose battle is another. */
+  private reconcileLoops(source: LoopSource, battleId: string, events: ReadonlyArray<HeldLogEvent>, tick: number): void {
+    if (!this.voices.loops().some((loop) => loop.source === source)) return;
+    const open = heldAt(events, tick);
+    this.voices.dropLoops((loop) => loop.source === source && (loop.battleId !== battleId || !open.has(loop.instance)));
+  }
+
+  private dropSource(source: LoopSource): void {
+    this.voices.dropLoops((loop) => loop.source === source);
+  }
+
+  private applyEffectsState(): void {
+    if (this.muted() || this.effectsMuted()) { this.voices.drop(() => true); return; }
+    for (const loop of this.voices.loops()) loop.audio.volume = Math.max(0, Math.min(1, this.volume() * this.effectsVolume()));
+  }
+
+  private stateOf(battleId: string): BattleSoundState {
+    let state = this.battleStates.get(battleId);
+    if (!state) {
+      state = { statuses: new Set(), casts: new Map(), fled: new Set() };
+      this.battleStates.set(battleId, state);
+      // The solo, the party and the tournament fight, and the ones before them.
+      if (this.battleStates.size > 6) this.battleStates.delete(this.battleStates.keys().next().value as string);
+    }
+    return state;
+  }
+
+  /** Own character, then its target (and what aims at it), then its party, then anyone else. */
+  private rankOf(event: HeldLogEvent, selfId: string, allied: (id: string) => boolean, battleId: string): number {
+    const state = this.stateOf(battleId), targets = event.targetIds ?? [], actorId = String(event.actorId);
+    if (actorId === selfId) {
+      if (['attack', 'use_skill', 'cast_start'].includes(event.action) && targets[0] && !allied(targets[0])) state.targetId = targets[0];
+      return VOICE_RANK.own;
+    }
+    if (event.action.startsWith('status_') && targets[0] === selfId) return VOICE_RANK.own;
+    if (actorId === state.targetId || targets.includes(selfId)) return VOICE_RANK.target;
+    return allied(actorId) ? VOICE_RANK.party : VOICE_RANK.others;
+  }
+
+  /**
+   * A battle first seen in the middle: nothing before `tick` is heard. It is only remembered (statuses already on, casts
+   * under way) and a channel still running starts its loop.
+   */
+  private joinBattle(source: LoopSource, battleId: string, events: ReadonlyArray<HeldLogEvent>, tick: number, selfId: string, allied: (id: string) => boolean): void {
+    const state = this.stateOf(battleId);
+    for (const event of events) {
+      if (event.tick >= tick) break;
+      const p = event.payload ?? {}, actorId = String(event.actorId), target = String(event.targetIds?.[0] ?? actorId);
+      this.rankOf(event, selfId, allied, battleId);
+      if (event.action === 'status_apply') state.statuses.add(`${target}:${p['statusId']}`);
+      else if (event.action === 'status_expire') state.statuses.delete(`${target}:${p['statusId']}`);
+      else if (event.action === 'ko') { for (const key of state.statuses) if (key.startsWith(`${actorId}:`)) state.statuses.delete(key); }
+      else if (event.action === 'cast_start') state.casts.set(actorId, String(p['skillId']));
+      else if (event.action === 'use_skill' && !p['reaction']) state.casts.delete(actorId);
+      else if (event.action === 'cast_fizzle' || event.action === 'cast_interrupted') state.casts.delete(actorId);
+      else if (event.action === 'flee_start') state.fled.add(actorId);
+    }
+    for (const [instance, held] of heldAt(events, tick - 1)) {
+      if (instance.startsWith('c:')) this.holdSkill(source, battleId, instance, held.skillId, this.rankOf({ tick, actorId: held.actorId, action: 'channel_start' }, selfId, allied, battleId));
+    }
+  }
+
+  /** Plays a moment's own sound. False while it has none (a placeholder is not played): the caller keeps its own. */
+  playMoment(id: string): boolean {
+    const layers = this.sounds.moments[id]?.filter((layer) => !layer.placeholder);
+    if (!layers?.length) return false;
+    this.playLayers(layers);
+    return true;
+  }
+
+  /** For listening (the bench page): a whole skill, status or moment, placeholders included, its loop held for `loopMs`. */
+  preview(layers: ReadonlyArray<SoundLayer>, loopMs = PREVIEW_LOOP_MS): void {
+    this.dropSource('preview');
+    if (this.previewTimer !== null) clearTimeout(this.previewTimer);
+    this.previewTimer = null;
+    const loops = layers.filter((layer) => layer.on === 'loop');
+    this.playLayers(layers.filter((layer) => layer.on === 'cast' || layer.on === 'release'));
+    for (const layer of loops) this.startLoop('preview', 'preview', 'preview', layer.sound as LayerSound, VOICE_RANK.own);
+    const after = layers.filter((layer) => layer.on === 'impact' || layer.on === 'end');
+    if (!loops.length) { this.playLayers(after); return; }
+    this.previewTimer = setTimeout(() => { this.previewTimer = null; this.dropSource('preview'); this.playLayers(after); }, loopMs);
   }
 
   private fileName(name: SoundName): string {
     const files: Record<SoundName, string> = {
-      arrow_hit_1: 'arrow_hit_1.wav', bash: 'bash.wav', dagger_hit_1: 'dagger_hit_1.wav',
-      enemy_hit_1: 'enemy_hit_1.wav', enemy_hit_2: 'enemy_hit_2.wav', eGem: 'eGem.mp3',
-      eat: 'eat.mp3', fatherMarcelus: 'fatherMarcelus.mp3', fire_hit_1: 'fire_hit_1.wav',
-      fire_hit_2: 'fire_hit_2.wav', greatsword_hit_1: 'greatsword_hit_1.wav',
-      hand_hit_1: 'hand_hit_1.wav', levelUp: 'levelUp.mp3', light_hit_1: 'light_hit_1.wav',
-      npcDialogue: 'npcDialogue.mp3', poisonApply: 'poisonApply.mp3',
+      ...SOUND_FILES,
+      arrow_hit_1: 'arrow_hit_1.wav', bash: 'bash.wav', dagger_hit_1: 'dagger_hit_1.wav', enemy_hit_1: 'enemy_hit_1.wav',
+      enemy_hit_2: 'enemy_hit_2.wav', fire_hit_1: 'fire_hit_1.wav', fire_hit_2: 'fire_hit_2.wav',
+      greatsword_hit_1: 'greatsword_hit_1.wav', hand_hit_1: 'hand_hit_1.wav', light_hit_1: 'light_hit_1.wav',
+      sword_hit_1: 'sword_hit_1.wav', eGem: 'eGem.mp3', npcDialogue: 'npcDialogue.mp3', respec: 'respec.mp3',
+      refineSuccess: 'refineSuccess.mp3', potion_drink: 'potion_drink.mp3', flee: 'flee.mp3', heal: 'new_packs/7/heal.mp3',
+      pot_shatter: 'new_packs/7/potShatter.wav', boughtItemFromNpc: 'new_packs/2/boughtItemFromNpc.mp3',
+      eat: 'eat.mp3', fatherMarcelus: 'fatherMarcelus.mp3',
+      levelUp: 'levelUp.mp3',
       poisonDamage: 'poisonDamage.mp3', questAccepted: 'questAccepted.mp3',
-      questCompleted: 'questCompleted.mp3', respec: 'respec.mp3', refineFail: 'refineFail.mp3',
-      refineSuccess: 'refineSuccess.mp3', rod_hit_1: 'rod_hit_1.wav',
-      staff_hit_1: 'staff_hit_1.wav', sword_hit_1: 'sword_hit_1.wav',
-      potion_drink: 'potion_drink.mp3', flee: 'flee.mp3',
+      questCompleted: 'questCompleted.mp3', refineFail: 'refineFail.mp3',
+      rod_hit_1: 'rod_hit_1.wav',
+      staff_hit_1: 'staff_hit_1.wav',
       foodCooked: 'new_packs/2/foodCooked.mp3', gather: 'new_packs/2/gather.mp3',
-      boughtItemFromNpc: 'new_packs/2/boughtItemFromNpc.mp3',
       soldItemToNpc: 'new_packs/2/soldItemToNpc.ogg',
       putInStorage: 'new_packs/2/putInStorage.ogg',
       takeFromStorage: 'new_packs/2/takeFromStorage.ogg',
@@ -252,12 +423,10 @@ export class GameAudioService {
       use_fairy_in_a_bottle: 'new_packs/3/useFarieInABottle.mp3',
       use_tonic: 'new_packs/3/useTonic.mp3',
       mailInbox: 'new_packs/4/mailInbox.mp3',
-      saveTown: 'new_packs/5/save.mp3', pot_shatter: 'new_packs/7/potShatter.wav',
+      saveTown: 'new_packs/5/save.mp3',
       fauna_cluck: 'fauna_cluck.mp3', fauna_squawk: 'fauna_squawk.mp3', fauna_bark: 'fauna_bark.mp3',
       fauna_meow: 'fauna_meow.mp3', fauna_macaw_scream: 'fauna_macaw_scream.mp3', fauna_monkey_scream: 'fauna_monkey_scream.mp3',
       fauna_monkey_hoot: 'fauna_monkey_hoot.mp3', fauna_monkey_chatter: 'fauna_monkey_chatter.mp3',
-      heal: 'new_packs/7/heal.mp3',
-      ...Object.fromEntries(SKILL_SOUND_NAMES.map((n) => [n, `tournament/skills/${n}.webm`])) as Record<SkillSoundName, string>,
       ...Object.fromEntries(BOMB_SOUND_NAMES.map((n) => [n, `tournament/bomb/${n.slice('bomb_'.length)}.webm`])) as Record<BombSoundName, string>,
       ...Object.fromEntries(CROWD_SOUND_NAMES.map((n) => [n, `tournament/crowd/${n.slice('crowd_'.length)}.webm`])) as Record<CrowdSoundName, string>,
     };
@@ -271,6 +440,7 @@ export class GameAudioService {
       try { localStorage.setItem(this.effectsVolumeStorageKey, String(next)); localStorage.setItem(this.effectsMutedStorageKey, String(this.effectsMuted())); } catch { }
       this.applyCrowdVolume();
       this.applyBombFuseVolume();
+      this.applyEffectsState();
       return;
     }
     if (channel === 'music') {
@@ -283,6 +453,7 @@ export class GameAudioService {
     this.applyMusicVolume();
     this.applyCrowdVolume();
     this.applyBombFuseVolume();
+    this.applyEffectsState();
   }
 
   toggleMute(channel: 'general' | 'effects' | 'music' = 'general'): void {
@@ -298,6 +469,7 @@ export class GameAudioService {
       }
       this.applyCrowdVolume();
       this.applyBombFuseVolume();
+      this.applyEffectsState();
       return;
     }
     if (this.muted()) { this.volume.set(this.volume() > 0 ? this.volume() : 0.38); this.muted.set(false); }
@@ -305,6 +477,7 @@ export class GameAudioService {
     this.persistAudioSettings(); this.applyMusicVolume();
     this.applyCrowdVolume();
     this.applyBombFuseVolume();
+    this.applyEffectsState();
   }
 
   private applyMusicVolume(): void {
@@ -326,7 +499,10 @@ export class GameAudioService {
     this.timer = outside(() => setInterval(() => {
       const character = characterStore.character();
       if (!character) return;
-      this.updateMusic(String(character.currentMapId ?? ''));
+      const mapId = String(character.currentMapId ?? '');
+      if (this.lastMapId !== null && mapId !== this.lastMapId) this.stopLoops();
+      this.lastMapId = mapId;
+      this.updateMusic(mapId);
       const level = Number(character.level ?? 0);
       if (this.previousLevel !== null && level > this.previousLevel) this.play('levelUp');
       this.previousLevel = level;
@@ -339,7 +515,25 @@ export class GameAudioService {
   setTournamentEffectsActive(active: boolean): void {
     if (this.tournamentActive === active) return;
     this.tournamentActive = active;
-    if (!active) { this.stopEffects(); this.stopCrowd(); this.setBombFuses(0); this.bombSoundsPlayed.clear(); }
+    if (!active) { this.stopEffects(); this.stopCrowd(); this.setBombFuses(0); this.bombSoundsPlayed.clear(); this.tournamentBattleId = ''; this.tournamentSelfId = ''; }
+  }
+
+  /**
+   * The match's held sounds at `now`, from its log: a channel already running when the spectator arrives is heard, and one
+   * that ended (or a match that did) is let go even if its closing event was too old to be handed over.
+   */
+  syncTournamentLoops(battle: TournamentAudioBattle, now: number): void {
+    if (!this.tournamentActive) return;
+    this.tournamentSelfId = battle.selfId;
+    if (now < battle.startAtMs || now >= battle.endAtMs) { this.dropSource('tournament'); return; }
+    const tick = Math.floor((now - battle.startAtMs) / battle.tickMs);
+    if (battle.id !== this.tournamentBattleId) {
+      this.tournamentBattleId = battle.id;
+      for (const [instance, held] of heldAt(battle.events, tick)) {
+        if (instance.startsWith('c:')) this.holdSkill('tournament', battle.id, instance, held.skillId, held.actorId === battle.selfId ? VOICE_RANK.own : VOICE_RANK.others);
+      }
+    }
+    this.reconcileLoops('tournament', battle.id, battle.events, tick);
   }
 
   /**
@@ -405,7 +599,7 @@ export class GameAudioService {
     this.crowdBed.volume = this.muted() || this.effectsMuted() ? 0 : Math.max(0, Math.min(1, this.volume() * this.effectsVolume() * CROWD_BED_VOLUME));
   }
 
-  playTournamentEvent(event: { action: string; payload?: Record<string, any> }, weaponTypes: string[], battleId = ''): void {
+  playTournamentEvent(event: { action: string; payload?: Record<string, any>; actorId?: string; targetIds?: string[] }, weaponTypes: string[], battleId = ''): void {
     if (!this.tournamentActive) return;
     // A bomb's thud as it lands and its blast: once per bomb of the match, however many one audio tick hands over at once
     // (a hidden tab's ~1/s timer, a stall): not the 200 ms rule, which would drop a bomb landing 1 s after another.
@@ -419,7 +613,8 @@ export class GameAudioService {
       else this.playAt('bomb_land', { volume: BOMB_LAND_VOLUME, rate: 1 });
       return;
     }
-    this.playActorEvent(event, 'character', 'opponent', weaponTypes);
+    const rank = this.rankOf({ ...event, tick: 0, actorId: String(event.actorId ?? '') }, this.tournamentSelfId, () => false, battleId);
+    this.voiced(rank, () => this.playActorEvent(event, 'character', 'opponent', weaponTypes, battleId, 'tournament'));
   }
 
   destroy(): void {
@@ -436,6 +631,10 @@ export class GameAudioService {
     this.lastBattleEventIndex = -1;
     this.lastSharedBattleId = '';
     this.lastSharedEventIndex = -1;
+    this.lastMapId = null;
+    this.battleStates.clear();
+    this.tournamentBattleId = '';
+    this.tournamentSelfId = '';
     this.stopEffects();
     this.musicController.destroy();
   }
@@ -484,27 +683,48 @@ export class GameAudioService {
 
   private updateBattleAudio(battleStore: any): void {
     const entry = battleStore.active?.();
-    if (!entry?.id || !entry.startAt || !entry.log) { this.lastBattleId = ''; this.lastBattleTick = -1; this.lastBattleEventIndex = -1; return; }
+    const forget = () => { this.lastBattleId = ''; this.lastBattleTick = -1; this.lastBattleEventIndex = -1; this.dropSource('solo'); };
+    if (!entry?.id || !entry.startAt || !entry.log) { forget(); return; }
     const now = Date.now();
     const startAt = Date.parse(entry.startAt);
-    if (!Number.isFinite(startAt) || now < startAt) return;
+    // The next fight, not begun: nothing of the one before goes on.
+    if (!Number.isFinite(startAt) || now < startAt) { this.dropSource('solo'); return; }
     const elapsedTick = battleTickAt(entry, now);
-    if (elapsedTick === null) { this.lastBattleId = ''; this.lastBattleTick = -1; this.lastBattleEventIndex = -1; return; }
-    const events: any[] = Array.isArray(entry.log?.events) ? entry.log.events : [];
+    if (elapsedTick === null) { forget(); return; }
+    // The V2 log when the entry has it: it alone says who cast what and how long it lasts.
+    const actors: Array<{ id: string; kind: string }> | undefined = entry.log?.header?.v2Input?.actors;
+    const v2 = Array.isArray(entry.log?.v2Events) && Array.isArray(actors);
+    const events: any[] = v2 ? entry.log.v2Events : Array.isArray(entry.log?.events) ? entry.log.events : [];
+    const selfId = v2 ? String(actors!.find((actor) => actor.kind === 'character')?.id ?? 'character') : 'character';
+    const kinds = new Map((actors ?? []).map((actor) => [actor.id, actor.kind]));
+    const side = (id: string | undefined) => (kinds.get(String(id)) === 'monster' ? 'monster' : String(id).startsWith('servant:') ? 'servant' : 'character');
+    const allied = (id: string) => side(id) !== 'monster';
     if (entry.id !== this.lastBattleId) {
+      this.dropSource('solo');
       this.lastBattleId = entry.id;
       this.lastBattleTick = elapsedTick;
       this.lastBattleEventIndex = events.reduce((last, event, index) => Number(event?.tick ?? 0) < elapsedTick ? index : last, -1);
+      if (v2) this.joinBattle('solo', entry.id, events, elapsedTick, selfId, allied);
     }
     for (let i = this.lastBattleEventIndex + 1; i < events.length; i++) {
       const event = events[i];
       const tick = Number(event?.tick ?? 0);
       if (tick > elapsedTick) break;
       if (tick < this.lastBattleTick) { this.lastBattleEventIndex = i; continue; }
-      this.playBattleEvent(event, entry);
+      if (v2) {
+        const weapons: string[] = entry.log?.header?.characterSnapshot?.equippedWeaponTypes ?? [];
+        this.voiced(this.rankOf(event, selfId, allied, entry.id), () =>
+          this.playActorEvent(event, side(event.actorId), side(event.targetIds?.[0] ?? event.actorId), weapons, entry.id, 'solo'));
+      } else {
+        const rank = event?.actor === 'character' ? VOICE_RANK.own : event?.target === 'character' ? VOICE_RANK.target : event?.actor === 'servant' ? VOICE_RANK.party : VOICE_RANK.others;
+        this.voiced(rank, () => this.playBattleEvent(event, entry));
+      }
       this.lastBattleEventIndex = i;
     }
     this.lastBattleTick = elapsedTick;
+    const endAt = Date.parse(entry.endAt), cancelledAt = Date.parse(entry.cancelledAt);
+    if (now >= endAt || now >= cancelledAt) this.dropSource('solo');
+    else if (v2) this.reconcileLoops('solo', entry.id, events, elapsedTick);
   }
 
   /**
@@ -514,42 +734,59 @@ export class GameAudioService {
   private updateSharedBattleAudio(now = Date.now()): void {
     const battle = this.shared?.battle() ?? null;
     const selfId = this.shared?.selfId() ?? null;
-    if (!battle || !selfId) { this.lastSharedBattleId = ''; this.lastSharedEventIndex = -1; return; }
+    if (!battle || !selfId) { this.lastSharedBattleId = ''; this.lastSharedEventIndex = -1; this.dropSource('shared'); return; }
     const startAt = Date.parse(battle.startAt), endAt = Date.parse(battle.endAt);
-    if (!Number.isFinite(startAt) || now < startAt) return;
+    if (!Number.isFinite(startAt) || now < startAt) { this.dropSource('shared'); return; }
     const events = battle.log?.events ?? [];
     const elapsedTick = Math.floor((Math.min(now, Number.isFinite(endAt) ? endAt : now) - startAt) / (battle.snapshot.tickDurationMs ?? 500));
-    if (battle.id !== this.lastSharedBattleId) {
-      this.lastSharedBattleId = battle.id;
-      // First seen over (a reload, a late snapshot): nothing to replay.
-      this.lastSharedEventIndex = Number.isFinite(endAt) && now >= endAt ? events.length - 1 : events.reduce((last, event, index) => event.tick < elapsedTick ? index : last, -1);
-    }
+    const ended = Number.isFinite(endAt) && now >= endAt;
     const kinds = new Map(battle.snapshot.actors.map((actor) => [actor.id, actor.kind]));
     // Every party member is heard as "the character": their blows on monsters and the blows they take.
-    const side = (id: string | undefined) => (kinds.get(String(id)) === 'monster' ? 'monster' : 'character');
+    const side = (id: string | undefined) => (kinds.get(String(id)) === 'monster' ? 'monster' : String(id).startsWith('servant:') ? 'servant' : 'character');
+    const allied = (id: string) => side(id) !== 'monster';
+    if (battle.id !== this.lastSharedBattleId) {
+      this.dropSource('shared');
+      this.lastSharedBattleId = battle.id;
+      // First seen over (a reload, a late snapshot): nothing to replay.
+      this.lastSharedEventIndex = ended ? events.length - 1 : events.reduce((last, event, index) => event.tick < elapsedTick ? index : last, -1);
+      if (!ended) this.joinBattle('shared', battle.id, events, elapsedTick, selfId, allied);
+    }
     const weaponsOf = (id: string) => (id === selfId ? this.shared!.selfWeaponTypes() : this.shared!.weaponTypesOf?.(id) ?? []);
     for (let i = this.lastSharedEventIndex + 1; i < events.length; i++) {
       const event = events[i];
       if (event.tick > elapsedTick) break;
       this.lastSharedEventIndex = i;
-      this.playActorEvent(event, side(event.actorId), side(event.targetIds?.[0] ?? event.actorId), weaponsOf(String(event.actorId)), battle.id);
+      this.voiced(this.rankOf(event, selfId, allied, battle.id), () =>
+        this.playActorEvent(event, side(event.actorId), side(event.targetIds?.[0] ?? event.actorId), weaponsOf(String(event.actorId)), battle.id, 'shared'));
     }
+    if (ended) this.dropSource('shared');
+    else this.reconcileLoops('shared', battle.id, events, elapsedTick);
   }
 
   private playActorEvent(
-    event: { action: string; payload?: Record<string, any> },
+    event: { action: string; payload?: Record<string, any>; actorId?: string; targetIds?: string[] },
     actor: string,
     target: string,
     weaponTypes: string[],
-    battleId = '',
+    battleId: string,
+    source: LoopSource,
   ): void {
     const p = event.payload ?? {};
     this.playBattleEvent({
-      actor, target,
+      actor, target, actorId: event.actorId, targetId: event.targetIds?.[0],
       action: event.action === 'status_apply' ? 'status_applied' : event.action === 'status_tick' ? 'status_damage' : event.action,
       damage: p['damage'], hit: p['hit'], damageType: p['damageType'], skillId: p['skillId'] ?? p['sourceSkillId'],
-      status: p['statusId'], itemId: p['itemId'], damageComponents: p['damageComponents'], reason: p['reason'],
-    }, { id: battleId, log: { header: { characterSnapshot: { equippedWeaponTypes: weaponTypes } } } });
+      status: p['statusId'], itemId: p['itemId'], damageComponents: p['damageComponents'], reason: p['reason'], cause: p['cause'],
+      projectileId: p['projectileId'], groundId: p['groundId'], parried: p['parried'], infusedElement: p['infusedElement'], reaction: p['reaction'],
+    }, { id: battleId, source, log: { header: { characterSnapshot: { equippedWeaponTypes: weaponTypes } } } });
+  }
+
+  /** True when `key` was not heard in the last BURN_REPEAT_MS, and marks it heard. */
+  private freshly(key: string): boolean {
+    const now = Date.now();
+    if (now - (this.lastHeardAt.get(key) ?? -Infinity) < BURN_REPEAT_MS) return false;
+    this.lastHeardAt.set(key, now);
+    return true;
   }
 
   private playBattleEvent(event: any, entry: any): void {
@@ -558,41 +795,106 @@ export class GameAudioService {
     const skill = String(event?.skillId ?? event?.sourceSkillId ?? '').toLowerCase();
     const status = String(event?.status ?? event?.statusApplied ?? '').toLowerCase();
     const itemId = String(event?.itemId ?? '').toLowerCase();
-    if ((action === 'status_applied' || action === 'status_stack_applied' || action === 'freeze_applied') && status === 'poison') {
-      this.play('poisonApply'); return;
-    }
-    if (action === 'status_damage' && (status === 'poison' || skill.includes('poison'))) { this.play('poisonDamage'); return; }
-    if ((action === 'status_applied' || action === 'status_stack_applied') && status === 'burn') {
-      const now = Date.now();
-      if (now - this.lastBurnAt >= BURN_REPEAT_MS) { this.lastBurnAt = now; this.play('burn'); }
+    const battleId = String(entry?.id ?? '');
+    const state = this.stateOf(battleId);
+    const actorKey = String(event?.actorId ?? actor);
+    const targetId = event?.targetId === undefined ? null : String(event.targetId);
+    // A servant strikes and is struck like the monster it is.
+    const foe = actor === 'monster' || actor === 'raid', onFoe = event?.target === 'monster' || event?.target === 'raid';
+
+    if (action === 'status_expire') { if (targetId) state.statuses.delete(`${targetId}:${status}`); return; }
+    if (action === 'ko') {
+      for (const key of state.statuses) if (key.startsWith(`${actorKey}:`)) state.statuses.delete(key);
+      this.voices.dropLoops((loop) => loop.battleId === battleId && loop.instance === `c:${actorKey}`);
+      if (actor === 'servant') this.playMoment('servant_fell');
       return;
     }
+    // A new round of the match: nobody carries anything over.
+    if (action === 'tournament_restart') { state.statuses.clear(); state.casts.clear(); return; }
+    if (action === 'channel_start' || action === 'projectile_start') {
+      const instance = action === 'channel_start' ? `c:${actorKey}` : `p:${event?.projectileId}`;
+      this.holdSkill(entry?.source ?? 'solo', battleId, instance, skill, this.rank ?? VOICE_RANK.others);
+      return;
+    }
+    if (action === 'channel_end' || action === 'projectile_end') {
+      const instance = action === 'channel_end' ? `c:${actorKey}` : `p:${event?.projectileId}`;
+      this.voices.dropLoops((loop) => loop.battleId === battleId && loop.instance === instance);
+      if (event?.cause !== 'death') this.playLayers(this.sounds.skills[skill]?.filter((layer) => layer.on === 'end' && !layer.placeholder) ?? []);
+      return;
+    }
+    if (action === 'cast_start') {
+      state.casts.set(actorKey, skill);
+      const cast = this.sounds.skills[skill]?.filter((layer) => layer.on === 'cast' && !layer.placeholder) ?? [];
+      if (cast.length && this.freshly(`cast:${skill}`)) this.playLayers(cast);
+      return;
+    }
+    if (action === 'cast_fizzle' || action === 'cast_interrupted') {
+      state.casts.delete(actorKey);
+      if (action === 'cast_fizzle' && skill === 'execute') this.playMoment('execute_fail');
+      return;
+    }
+    if (action === 'flee_start' || action === 'flee_success') {
+      if (foe && !state.fled.has(actorKey)) { state.fled.add(actorKey); this.playMoment('bandit_flee'); }
+      return;
+    }
+    if (APPLY_ACTIONS.includes(action) && status) {
+      // Only as it starts: a refresh or a new stack of what is already on says nothing.
+      if (targetId) {
+        const key = `${targetId}:${status}`;
+        if (state.statuses.has(key)) return;
+        state.statuses.add(key);
+      }
+      if (status === 'poison' && skill.includes('greater_poison') && this.playMoment('monster_greater_poison')) return;
+      const layers = this.sounds.statuses[status]?.filter((layer) => !layer.placeholder) ?? [];
+      if (layers.length && this.freshly(`status:${status}`)) this.playLayers(layers);
+      return;
+    }
+    if (action === 'status_damage' && (status === 'poison' || skill.includes('poison'))) { this.play('poisonDamage'); return; }
     // A bomb event without its id (playTournamentEvent dedupes the others per bomb): the 200 ms rule. The fuse is setBombFuses.
     if (action === 'tournament_bomb_land' || action === 'tournament_bomb_blast') {
-      const now = Date.now();
-      if (now - (this.lastSkillAt.get(action) ?? -Infinity) < BURN_REPEAT_MS) return;
-      this.lastSkillAt.set(action, now);
+      if (!this.freshly(action)) return;
       if (action === 'tournament_bomb_blast') this.play('bomb_blast');
       else this.playAt('bomb_land', { volume: BOMB_LAND_VOLUME, rate: 1 });
       return;
     }
     if (actor === 'character' && action === 'use_item') {
-      this.playConsumedItemSound(itemId, String(entry?.id ?? ''));
+      this.playConsumedItemSound(itemId, battleId);
       return;
     }
-    if ((skill.includes('bash') || skill.includes('ground_slam')) && Number(event?.damage ?? 0) > 0) { this.play('bash'); return; }
-    if ((actor === 'monster' || actor === 'raid') && event?.target === 'character' && action !== 'status_damage' && event?.hit !== false && Number(event?.damage ?? 0) > 0) {
-      this.lastEnemyHit = this.lastEnemyHit === 'enemy_hit_1' ? 'enemy_hit_2' : 'enemy_hit_1';
-      this.play(this.lastEnemyHit); return;
+    // Silk Snare: the line snapping taut as it drags someone in.
+    // Until its own is made, the borrowed whoosh it has always sounded like.
+    if (action === 'move' && event?.reason === 'pull') { if (!this.playMoment('silk_pull')) this.play('heavy_swing_whoosh'); return; }
+    if (action === 'attack' && event?.parried && this.playMoment('riposte_parry')) return;
+
+    const all = this.sounds.skills[skill] ?? [];
+    // A placeholder is not played: until its own sound exists, the skill sounds as the rules below say.
+    const real = all.filter((layer) => !layer.placeholder);
+    // A skill with a loop is held or flies: what it hits sounds as each blast or arrow lands, not as it is used.
+    const held = all.some((layer) => layer.on === 'loop');
+    if (action === 'use_skill') {
+      const castHeard = !event?.reaction && state.casts.get(actorKey) === skill;
+      if (!event?.reaction) state.casts.delete(actorKey);
+      if (event?.reaction && skill === 'necromastery' && this.playMoment('soul_captured')) return;
+      if (event?.reason === 'too_healthy' && this.playMoment('execute_fail')) return;
+      if (event?.infusedElement && this.playMoment(`infusion_${event.infusedElement}`)) return;
+      // Skills with their own sound play it whoever casts them (self, an ally, a foe); a blocked Blink Strike is silent.
+      if (real.length) {
+        const layers = real.filter((layer) => layer.on === 'release' || (layer.on === 'cast' && !castHeard) || (layer.on === 'impact' && !held));
+        if (event?.reason !== 'blink_blocked' && layers.length && this.freshly(`use:${skill}`)) this.playLayers(layers);
+        return;
+      }
     }
-    // Skills with their own sound play it on whoever they land (self, an ally, a foe); a blocked Blink Strike is silent.
-    if (actor === 'character' && action === 'use_skill' && SKILL_SOUNDS[skill]) {
-      const now = Date.now();
-      if (event?.reason !== 'blink_blocked' && now - (this.lastSkillAt.get(skill) ?? -Infinity) >= BURN_REPEAT_MS) {
-        this.lastSkillAt.set(skill, now);
-        this.playLayers(SKILL_SOUNDS[skill]);
+    if (action === 'splash' && real.length) {
+      // One sound a cast for an area; a blast of a held skill, or an arrow's hit, has its own.
+      if (held && (event?.projectileId !== undefined || event?.groundId !== undefined) && this.freshly(`hit:${actorKey}:${skill}`)) {
+        this.playLayers(real.filter((layer) => layer.on === 'impact'));
       }
       return;
+    }
+    if (!real.length && (skill.includes('bash') || skill.includes('ground_slam')) && Number(event?.damage ?? 0) > 0) { this.play('bash'); return; }
+    if ((foe ? event?.target === 'character' || event?.target === 'servant' : actor === 'servant' && onFoe) && action !== 'status_damage' && event?.hit !== false && Number(event?.damage ?? 0) > 0) {
+      this.lastEnemyHit = this.lastEnemyHit === 'enemy_hit_1' ? 'enemy_hit_2' : 'enemy_hit_1';
+      this.play(this.lastEnemyHit); return;
     }
     if (actor !== 'character' || (event?.target !== 'monster' && event?.target !== 'raid' && !(this.tournamentActive && event?.target === 'opponent'))) return;
     if (action === 'tournament_lightning' && Number(event?.damage ?? 0) > 0) { this.play('light_hit_1'); return; }
@@ -601,7 +903,7 @@ export class GameAudioService {
       if (skill.includes('fire_blast') || skill === 'fireblast') { this.play('fire_hit_2'); return; }
       if (skill.includes('light_wisp') || skill === 'wisp_flow') { this.play('light_hit_1'); return; }
       if (skill.includes('bash') || skill.includes('ground_slam')) { this.play('bash'); return; }
-      if (skill.includes('poison')) { this.play('poisonApply'); return; }
+      if (skill.includes('poison') || skill === 'monster_skill_scorpion_sting') { this.play('poisonApply'); return; }
     }
     if (action !== 'attack' && action !== 'use_skill') return;
     if (event?.hit === false || Number(event?.damage ?? 0) <= 0) return;
@@ -619,17 +921,15 @@ export class GameAudioService {
     // Double Strike lands two blows in one attack event (damageComponents): one hit sound per blow.
     const blows = Array.isArray(event?.damageComponents) ? event.damageComponents.length : 1;
     for (let blow = 1; blow < blows; blow++) {
-      const timer = setTimeout(() => { this.pendingEffects.delete(timer); this.play(sound); }, blow * DOUBLE_HIT_GAP_MS);
-      this.pendingEffects.add(timer);
+      this.later(blow * DOUBLE_HIT_GAP_MS, () => this.play(sound));
     }
   }
 
-
-  private playLayers(layers: ReadonlyArray<{ sound: SoundName; delayMs: number }>): void {
-    for (const { sound, delayMs } of layers) {
-      if (delayMs <= 0) { this.play(sound); continue; }
-      const timer = setTimeout(() => { this.pendingEffects.delete(timer); this.play(sound); }, delayMs);
-      this.pendingEffects.add(timer);
+  private playLayers(layers: ReadonlyArray<SoundLayer>): void {
+    for (const { sound: name, delayMs } of layers) {
+      const sound = name as LayerSound; // the validator refuses a name that is not in SOUND_FILES
+      if (delayMs <= 0) this.play(sound);
+      else this.later(delayMs, () => this.play(sound));
     }
   }
 
@@ -652,7 +952,8 @@ export class GameAudioService {
     const resolved = battleStore.lastResolved?.();
     if (!resolved?.entryId || resolved.entryId === this.seenResolvedId) return;
     this.seenResolvedId = resolved.entryId;
-    if (resolved.cancellationReason === 'flee') this.play('flee');
+    if (resolved.cancellationReason === 'flee') this.voiced(VOICE_RANK.own, () => this.play('flee'));
+    if ((resolved.drops ?? []).some((drop: any) => String(drop?.itemId ?? '').startsWith('essence_'))) this.playMoment('essence_found');
     for (const drop of resolved.drops ?? []) {
       const itemId = String((drop as any)?.itemId ?? '');
       if (itemId === 'bliss_stone' || itemId === 'divine_shard' || itemId === 'mat_bliss_stone' || itemId === 'mat_divine_shard') this.play('eGem');
@@ -662,7 +963,7 @@ export class GameAudioService {
       const itemId = String((consumed as any)?.itemId ?? '');
       const quantity = Math.max(0, Number((consumed as any)?.quantity ?? 1));
       const alreadyPlayed = Number(playedCounts.get(itemId) ?? 0);
-      for (let i = alreadyPlayed; i < quantity; i++) this.playConsumedItemSound(itemId);
+      for (let i = alreadyPlayed; i < quantity; i++) this.voiced(VOICE_RANK.own, () => this.playConsumedItemSound(itemId));
     }
     this.battleItemSoundCounts.delete(String(resolved.entryId));
   }

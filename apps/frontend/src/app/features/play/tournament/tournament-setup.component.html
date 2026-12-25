@@ -53,7 +53,7 @@
             [disabled]="locked" [attr.aria-pressed]="pickedSlot === slot.id" (click)="pickedSlot = pickedSlot === slot.id ? null : slot.id"
             (dragover)="allowGearDrop($event)" (drop)="dropGear($event, slot.id)">
             @if (equippedOption(slot.id); as option) {
-              <img [src]="catalog.itemIcon(option.itemId)" [alt]="catalog.itemName(option.itemId, option.instanceData)"
+              <img [src]="catalog.itemIcon(option.itemId)" [appEssenceGlow]="option.instanceData" [glowItem]="option.itemId" [alt]="catalog.itemName(option.itemId, option.instanceData)"
                 [title]="gearLabel(option)" draggable="true" (dragstart)="dragGear($event, option)">
             } @else {
               <span class="empty-slot" aria-hidden="true">+</span>
@@ -78,7 +78,7 @@
             [attr.data-gear]="option.id" [title]="gearLabel(option) + ' · ' + option.location"
             [attr.aria-label]="gearLabel(option) + ' · ' + option.location"
             draggable="true" (dragstart)="dragGear($event, option)" (click)="equip(option)">
-            <img [src]="catalog.itemIcon(option.itemId)" alt="" loading="lazy" draggable="false">
+            <img [src]="catalog.itemIcon(option.itemId)" [appEssenceGlow]="option.instanceData" [glowItem]="option.itemId" alt="" loading="lazy" draggable="false">
             @if (gearGuarantee(option); as guarantee) { <small class="gear-tile-attribute" aria-hidden="true">{{guarantee}}</small> }
           </button>
         }
@@ -162,7 +162,7 @@
       <p class="keyboard-hint">{{locale.t('Setup locked for this tournament')}}</p>
     } @else {
       <app-gambit-editor [tournament]="true" [tournamentMastery]="mastery"
-        [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" (tournamentSaved)="gambitSaved()" />
+        [tournamentItems]="selectedItems()" [tournamentWeapons]="weaponTypes()" [tournamentGranted]="granted()" (tournamentSaved)="gambitSaved()" />
     }
   }
 </section>

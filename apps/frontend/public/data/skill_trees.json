@@ -46,18 +46,159 @@
           "skillId": "swordsmanship",
           "rank": 5
         },
-        "spCost": 30,
-        "description": "30 SP; ATK + 50 per rank; 10 second cooldown.",
-        "effectDescription": "30 SP; ATK + 50 per rank; 10 second cooldown.",
+        "spCost": 40,
+        "description": "40 SP; ATK + 50 per rank; leaves 1 Bleed on the target, with the damage of your Swordsmanship; 10 second cooldown.",
+        "effectDescription": "40 SP; ATK + 50 per rank; leaves 1 Bleed on the target, with the damage of your Swordsmanship; 10 second cooldown.",
         "requiresWeaponEquipped": "sword",
         "baseCastTicks": 4,
         "cooldownTicks": 20,
         "effect": {
           "type": "physical_damage",
           "base": "atk",
-          "flatPerRank": 50
+          "flatPerRank": 50,
+          "applyStatus": "bleed"
         },
         "target": "foe",
+        "element": "neutral"
+      },
+      {
+        "id": "riposte",
+        "name": "Riposte",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "power_strike",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "For 4/5/6/7 seconds you wait with the blade ready. The next melee basic attack aimed at you is parried: it does nothing to you, and whoever struck takes physical damage equal to their own Attack. It parries one attack only; ranged attacks and skills go through.",
+        "descriptionPt": "Por 4/5/6/7 segundos você espera com a lâmina pronta. O próximo ataque básico corpo a corpo contra você é aparado: ele não faz nada com você, e quem bateu toma dano físico igual ao próprio Ataque. Só apara um ataque; ataques à distância e skills passam direto.",
+        "effectDescription": "For 4/5/6/7 seconds you wait with the blade ready. The next melee basic attack aimed at you is parried: it does nothing to you, and whoever struck takes physical damage equal to their own Attack. It parries one attack only; ranged attacks and skills go through.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 40,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "riposte",
+          "statusDurationTicksByRank": [8, 10, 12, 14]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "rupture",
+        "name": "Rupture",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "riposte",
+          "rank": 3
+        },
+        "spCost": 26,
+        "description": "Tears every Bleed on the target open at once, whoever left them: physical damage equal to 35/40/45/50/60% of your Attack for each one, and they are all gone. With no Bleed on the target it is not used.",
+        "descriptionPt": "Rasga de uma vez todos os Bleeds do alvo, não importa quem os deixou: causa dano físico igual a 35/40/45/50/60% do seu Ataque por Bleed, e todos eles somem. Sem Bleed no alvo, ela não é usada.",
+        "effectDescription": "Tears every Bleed on the target open at once, whoever left them: physical damage equal to 35/40/45/50/60% of your Attack for each one, and they are all gone. With no Bleed on the target it is not used.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 2,
+        "cooldownTicks": 30,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "consumeStatus": "bleed",
+          "atkMultiplierPerStackByRank": [0.35, 0.4, 0.45, 0.5, 0.6]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "sunder",
+        "name": "Sunder",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "power_strike",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "Breaks the target's guard: 8/12/16/20 less Defense for 15 seconds, never below zero. It deals no damage. Sunders do not add up: only the strongest one counts.",
+        "descriptionPt": "Quebra a guarda do alvo: 8/12/16/20 a menos de Defesa por 15 segundos, sem passar de zero. Não causa dano. Os Sunders não somam: só o mais forte conta.",
+        "effectDescription": "Breaks the target's guard: 8/12/16/20 less Defense for 15 seconds, never below zero. It deals no damage. Sunders do not add up: only the strongest one counts.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 2,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "effect": {
+          "type": "apply_status",
+          "status": "sunder",
+          "durationTicks": 30,
+          "defPenaltyByRank": [8, 12, 16, 20]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "execute",
+        "name": "Execute",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "sunder",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "A heavy blow for the end of the fight: physical damage equal to 400/600/800/1000% of your Attack if the target has less than 20% of its HP when the blow lands. If it has more, the blow does nothing, and the SP is spent all the same.",
+        "descriptionPt": "Um golpe pesado para o fim da luta: causa dano físico igual a 400/600/800/1000% do seu Ataque se o alvo estiver com menos de 20% de HP na hora do golpe. Se ele tiver mais que isso, o golpe não faz nada, e o SP é gasto do mesmo jeito.",
+        "effectDescription": "A heavy blow for the end of the fight: physical damage equal to 400/600/800/1000% of your Attack if the target has less than 20% of its HP when the blow lands. If it has more, the blow does nothing, and the SP is spent all the same.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 6,
+        "cooldownTicks": 20,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [4, 6, 8, 10],
+          "targetHpBelowPercent": 20
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "rally",
+        "name": "Rally",
+        "weaponType": "sword",
+        "category": "sword",
+        "kind": "passive",
+        "node": 5,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "execute",
+          "rank": 2
+        },
+        "spCost": 0,
+        "description": "When you bring a foe down, everyone in your party who is still standing, you included, gains 10/15/20% Attack Speed for 15 seconds. It goes on into the next fight. It does not add up: each new kill starts the time again.",
+        "descriptionPt": "Quando você derruba um inimigo, todo mundo do seu grupo que ainda estiver de pé, você também, ganha 10/15/20% de Velocidade de Ataque por 15 segundos. O efeito continua na próxima luta. Não acumula: cada novo abate recomeça o tempo.",
+        "effectDescription": "When you bring a foe down, everyone in your party who is still standing, you included, gains 10/15/20% Attack Speed for 15 seconds. It goes on into the next fight. It does not add up: each new kill starts the time again.",
+        "requiresWeaponEquipped": "sword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 0,
+        "effect": {
+          "type": "rally_passive",
+          "applyStatus": "rally",
+          "statusDurationTicks": 30,
+          "attackSpeedMultiplierByRank": [1.1, 1.15, 1.2]
+        },
         "element": "neutral"
       }
     ],
@@ -126,6 +267,153 @@
         },
         "target": "foe",
         "element": "neutral"
+      },
+      {
+        "id": "whirlwind",
+        "name": "Whirlwind",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "heavy_swing",
+          "rank": 5
+        },
+        "spCost": 25,
+        "description": "For 6 seconds you spin with your greatsword: three slow turns, one every 2 seconds, each dealing physical damage equal to 80/95/110/125/140% of your Attack to every foe around you. Meanwhile no skill has any effect on you, whether it comes from a foe or a friend. Basic attacks still hurt, and so does damage over time you already had. You do nothing else until it ends.",
+        "descriptionPt": "Por 6 segundos você gira com a espada: são três giros lentos, um a cada 2 segundos, e cada um causa dano físico igual a 80/95/110/125/140% do seu Ataque em todos os inimigos à sua volta. Enquanto você gira, nenhuma skill tem efeito em você, nem de inimigo, nem de aliado. Ataques básicos ainda machucam, e o dano contínuo que você já tinha também. Você não faz mais nada até terminar.",
+        "effectDescription": "For 6 seconds you spin with your greatsword: three slow turns, one every 2 seconds, each dealing physical damage equal to 80/95/110/125/140% of your Attack to every foe around you. Meanwhile no skill has any effect on you, whether it comes from a foe or a friend. Basic attacks still hurt, and so does damage over time you already had. You do nothing else until it ends.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "channel",
+          "base": "atk",
+          "atkMultiplierByRank": [0.8, 0.95, 1.1, 1.25, 1.4],
+          "durationTicks": 12,
+          "intervalTicks": 4,
+          "areaRadius": 1,
+          "applyStatus": "whirlwind"
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "earthbreaker",
+        "name": "Earthbreaker",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "whirlwind",
+          "rank": 3
+        },
+        "spCost": 30,
+        "description": "You smash the ground with your greatsword: physical damage equal to 50/60/70/80% of your Attack to every foe around you, and all of them are stunned for 1.5/2/2.5/3 seconds. The Stun interrupts whatever they were casting.",
+        "descriptionPt": "Você quebra o chão com a espada: causa dano físico igual a 50/60/70/80% do seu Ataque em todos os inimigos à sua volta e deixa todos com Stun por 1,5/2/2,5/3 segundos. O Stun interrompe o que eles estiverem conjurando.",
+        "effectDescription": "You smash the ground with your greatsword: physical damage equal to 50/60/70/80% of your Attack to every foe around you, and all of them are stunned for 1.5/2/2.5/3 seconds. The Stun interrupts whatever they were casting.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 2,
+        "cooldownTicks": 60,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [0.5, 0.6, 0.7, 0.8],
+          "areaRadius": 1,
+          "applyStatus": "stun",
+          "areaStatus": "all",
+          "statusDurationTicksByRank": [3, 4, 5, 6]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "blood_rage",
+        "name": "Blood Rage",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "heavy_swing",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "For 60 seconds, the more HP you have lost, the harder you hit: up to 20/30/40/50/60% more damage when your HP is almost gone. In return, you take 15% more damage.",
+        "descriptionPt": "Por 60 segundos, quanto mais HP você perdeu, mais forte você bate: até 20/30/40/50/60% de dano a mais quando seu HP está quase no fim. Em troca, você toma 15% a mais de dano.",
+        "effectDescription": "For 60 seconds, the more HP you have lost, the harder you hit: up to 20/30/40/50/60% more damage when your HP is almost gone. In return, you take 15% more damage.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "blood_rage",
+          "durationTicks": 120,
+          "lowHpDamageBonusByRank": [0.2, 0.3, 0.4, 0.5, 0.6]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "last_stand",
+        "name": "Last Stand",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "passive",
+        "node": 4,
+        "maxRank": 2,
+        "prerequisite": {
+          "skillId": "blood_rage",
+          "rank": 3
+        },
+        "spCost": 0,
+        "description": "Once per fight, the first blow that would bring you down leaves you with 1 HP instead, and nothing brings you down for 3/5 seconds. Healing works as usual meanwhile. After that, the next blow that takes all your HP does bring you down.",
+        "descriptionPt": "Uma vez por luta, o primeiro golpe que ia te derrubar deixa você com 1 de HP, e nada te derruba por 3/5 segundos. Nesse tempo as curas funcionam normalmente. Depois disso, o próximo golpe que zerar seu HP derruba você.",
+        "effectDescription": "Once per fight, the first blow that would bring you down leaves you with 1 HP instead, and nothing brings you down for 3/5 seconds. Healing works as usual meanwhile. After that, the next blow that takes all your HP does bring you down.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 0,
+        "cooldownTicks": 0,
+        "effect": {
+          "type": "last_stand_passive",
+          "applyStatus": "last_stand",
+          "statusDurationTicksByRank": [6, 10]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "reaper",
+        "name": "Reaper",
+        "weaponType": "greatsword",
+        "category": "greatsword",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "last_stand",
+          "rank": 2
+        },
+        "spCost": 25,
+        "description": "Physical damage equal to 120/140/160/180% of your Attack. If this blow brings the target down, you recover 15% of your maximum HP.",
+        "descriptionPt": "Causa dano físico igual a 120/140/160/180% do seu Ataque. Se esse golpe derrubar o alvo, você recupera 15% do seu HP máximo.",
+        "effectDescription": "Physical damage equal to 120/140/160/180% of your Attack. If this blow brings the target down, you recover 15% of your maximum HP.",
+        "requiresWeaponEquipped": "greatsword",
+        "baseCastTicks": 3,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [1.2, 1.4, 1.6, 1.8],
+          "killHealPercent": 15
+        },
+        "element": "neutral"
       }
     ],
     "dagger": [
@@ -164,24 +452,24 @@
           "rank": 5
         },
         "spCost": 0,
-        "description": "Guaranteed ATK damage; reposition in front of target; rank cooldown 100/85/70/55/40 ticks.",
-        "effectDescription": "Guaranteed ATK damage; reposition in front of target; rank cooldown 100/85/70/55/40 ticks.",
+        "description": "Guaranteed ATK damage; reposition in front of target; rank cooldown 60/50/40/30/20 ticks.",
+        "effectDescription": "Guaranteed ATK damage; reposition in front of target; rank cooldown 60/50/40/30/20 ticks.",
         "requiresWeaponEquipped": "dagger",
         "spCostByRank": [
-          0,
-          0,
-          0,
-          0,
-          0
+          10,
+          20,
+          30,
+          40,
+          50
         ],
         "baseCastTicks": 0,
-        "cooldownTicks": 200,
+        "cooldownTicks": 60,
         "cooldownTicksByRank": [
-          100,
-          85,
-          70,
-          55,
-          40
+          60,
+          50,
+          40,
+          30,
+          20
         ],
         "target": "foe",
         "maxRange": 8,
@@ -191,6 +479,170 @@
           "base": "atk",
           "teleportInFront": true,
           "guaranteedHit": true
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "shadow_step",
+        "name": "Shadow Step",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "blinkstrike",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "Invisible for 3/6/9/12/15 seconds. You do not attack or use skills, but you can use potions, and you move away from your foes. Area damage still hits and reveals you. When the invisibility ends, for any reason, your first basic attack that lands within 5 seconds is a sure critical.",
+        "descriptionPt": "Invisível por 3/6/9/12/15 segundos. Você não ataca nem usa skills, mas pode usar poções, e se afasta dos inimigos. Dano em área ainda acerta e revela você. Quando a invisibilidade acaba, por qualquer motivo, o primeiro ataque básico que você acertar em até 5 segundos é crítico garantido.",
+        "effectDescription": "Invisible for 3/6/9/12/15 seconds. You do not attack or use skills, but you can use potions, and you move away from your foes. Area damage still hits and reveals you. When the invisibility ends, for any reason, your first basic attack that lands within 5 seconds is a sure critical.",
+        "requiresWeaponEquipped": "dagger",
+        "spCostByRank": [
+          20,
+          25,
+          30,
+          35,
+          40
+        ],
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "invisible",
+          "statusDurationTicksByRank": [
+            6,
+            12,
+            18,
+            24,
+            30
+          ],
+          "cooldownFromEnd": true
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "venom_blade",
+        "name": "Venom Blade",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "shadow_step",
+          "rank": 3
+        },
+        "spCost": 0,
+        "description": "Spends 1 Deadly Poison to poison your weapon for 5 minutes. Each hit has a 30% chance to deal 10/18/26/34/42 damage every 5 seconds for 30 seconds.",
+        "descriptionPt": "Gasta 1 Deadly Poison para envenenar sua arma por 5 minutos. Cada golpe tem 30% de chance de causar 10/18/26/34/42 de dano a cada 5 segundos por 30 segundos.",
+        "effectDescription": "Spends 1 Deadly Poison to poison your weapon for 5 minutes. Each hit has a 30% chance to deal 10/18/26/34/42 damage every 5 seconds for 30 seconds.",
+        "requiresWeaponEquipped": "dagger",
+        "baseCastTicks": 0,
+        "cooldownTicks": 0,
+        "target": "self",
+        "effect": {
+          "type": "weapon_poison",
+          "requiresItemId": "deadly_poison",
+          "applyStatus": "venom_blade",
+          "durationTicks": 600,
+          "procChance": 0.3,
+          "damagePerTickByRank": [10, 18, 26, 34, 42],
+          "damageIntervalTicks": 10,
+          "poisonDurationTicks": 60
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "steal",
+        "name": "Steal",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "blinkstrike",
+          "rank": 3
+        },
+        "spCost": 0,
+        "description": "2/3/4/5% chance to steal an item from the target, plus 1% for every 20 Move Speed you have over it, up to 10%. Works once per monster and never takes equipment or essences.",
+        "descriptionPt": "2/3/4/5% de chance de roubar um item do alvo, mais 1% a cada 20 de Velocidade de Movimento que você tiver a mais que ele, até 10%. Funciona uma vez por monstro e nunca pega equipamento nem essência.",
+        "effectDescription": "2/3/4/5% chance to steal an item from the target, plus 1% for every 20 Move Speed you have over it, up to 10%. Works once per monster and never takes equipment or essences.",
+        "requiresWeaponEquipped": "dagger",
+        "baseCastTicks": 0,
+        "cooldownTicks": 180,
+        "cooldownTicksByRank": [
+          180,
+          160,
+          140,
+          120
+        ],
+        "target": "foe",
+        "effect": {
+          "type": "steal",
+          "chanceByRank": [0.02, 0.03, 0.04, 0.05],
+          "moveSpeedPerBonus": 20,
+          "bonusChance": 0.01,
+          "maxChance": 0.1
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "throatchaser",
+        "name": "Throatchaser",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "steal",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "40/55/70% chance to Silence the target for 5 seconds.",
+        "descriptionPt": "40/55/70% de chance de causar Silence no alvo por 5 segundos.",
+        "effectDescription": "40/55/70% chance to Silence the target for 5 seconds.",
+        "requiresWeaponEquipped": "dagger",
+        "baseCastTicks": 0,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "effect": {
+          "type": "apply_status",
+          "status": "silence",
+          "statusChanceByRank": [0.4, 0.55, 0.7],
+          "durationTicks": 10
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "sand_in_the_eyes",
+        "name": "Sand in the Eyes",
+        "weaponType": "dagger",
+        "category": "dagger",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "steal",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "40/55/70% chance to Blind the target for 6 seconds, taking 40 Accuracy from it.",
+        "descriptionPt": "40/55/70% de chance de causar Blind no alvo por 6 segundos, tirando 40 de Precisão dele.",
+        "effectDescription": "40/55/70% chance to Blind the target for 6 seconds, taking 40 Accuracy from it.",
+        "requiresWeaponEquipped": "dagger",
+        "baseCastTicks": 0,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "effect": {
+          "type": "apply_status",
+          "status": "blind",
+          "statusChanceByRank": [0.4, 0.55, 0.7],
+          "durationTicks": 12
         },
         "element": "neutral"
       }
@@ -261,6 +713,162 @@
         },
         "damageType": "physical",
         "element": "neutral"
+      },
+      {
+        "id": "concentration",
+        "name": "Concentration",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "violent_shot",
+          "rank": 3
+        },
+        "spCost": 50,
+        "description": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Concentrations do not add up: only the strongest one counts. Invisible foes right beside you are revealed.",
+        "descriptionPt": "Dá 3/4/5 a mais de DEX e AGI a todo mundo do seu grupo que ainda estiver de pé, você também, por 5 minutos. As Concentrations não somam: só a mais forte conta. Inimigos invisíveis logo ao seu lado são descobertos.",
+        "effectDescription": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Concentrations do not add up: only the strongest one counts. Invisible foes right beside you are revealed.",
+        "requiresWeaponEquipped": "bow",
+        "spCostByRank": [50, 100, 150],
+        "baseCastTicks": 4,
+        "cooldownTicks": 120,
+        "target": "party",
+        "effect": {
+          "type": "party_buff",
+          "applyStatus": "concentrated",
+          "statusDurationTicks": 600,
+          "dexBonusByRank": [3, 4, 5],
+          "agiBonusByRank": [3, 4, 5],
+          "radius": 1
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "arrow_rain",
+        "name": "Arrow Rain",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "concentration",
+          "rank": 2
+        },
+        "spCost": 33,
+        "description": "A rain of arrows deals physical damage equal to 80/90/100/110/120% of your Attack to the target and every foe around it (3×3).",
+        "descriptionPt": "Uma chuva de flechas causa dano físico igual a 80/90/100/110/120% do seu Ataque ao alvo e a todos os inimigos ao redor dele (3×3).",
+        "effectDescription": "A rain of arrows deals physical damage equal to 80/90/100/110/120% of your Attack to the target and every foe around it (3×3).",
+        "requiresWeaponEquipped": "bow",
+        "baseCastTicks": 4,
+        "cooldownTicks": 30,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [0.8, 0.9, 1, 1.1, 1.2],
+          "areaRadius": 1,
+          "areaCenter": "target"
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "pinning_shot",
+        "name": "Pinning Shot",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "violent_shot",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "Deals physical damage equal to 60/70/80/90% of your Attack and holds the target with Root for 2/3/4/5 seconds. It does not interrupt a cast.",
+        "descriptionPt": "Causa dano físico igual a 60/70/80/90% do seu Ataque e prende o alvo com Root por 2/3/4/5 segundos. Não interrompe conjuração.",
+        "effectDescription": "Deals physical damage equal to 60/70/80/90% of your Attack and holds the target with Root for 2/3/4/5 seconds. It does not interrupt a cast.",
+        "requiresWeaponEquipped": "bow",
+        "baseCastTicks": 2,
+        "cooldownTicks": 30,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "physical",
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplierByRank": [0.6, 0.7, 0.8, 0.9],
+          "applyStatus": "root",
+          "statusDurationTicksByRank": [4, 6, 8, 10]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "hunters_mark",
+        "name": "Hunter's Mark",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "pinning_shot",
+          "rank": 3
+        },
+        "spCost": 26,
+        "description": "Marks the target for 30 seconds. While the mark lasts, it takes 8/12/16% more damage from everyone, pure damage aside. Marks do not add up: only the strongest one counts.",
+        "descriptionPt": "Marca o alvo por 30 segundos. Enquanto a marca dura, ele toma 8/12/16% a mais de dano de todo mundo, menos o dano puro. As marcas não somam: só a mais forte conta.",
+        "effectDescription": "Marks the target for 30 seconds. While the mark lasts, it takes 8/12/16% more damage from everyone, pure damage aside. Marks do not add up: only the strongest one counts.",
+        "requiresWeaponEquipped": "bow",
+        "baseCastTicks": 0,
+        "cooldownTicks": 60,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "effect": {
+          "type": "apply_status",
+          "status": "hunters_mark",
+          "durationTicks": 60,
+          "damageTakenBonusByRank": [0.08, 0.12, 0.16]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "piercing_shot",
+        "name": "Piercing Shot",
+        "weaponType": "bow",
+        "category": "bow",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "hunters_mark",
+          "rank": 2
+        },
+        "spCost": 33,
+        "description": "Shoots a slow arrow of magic that flies in a straight line to the edge of the field, one cell every half second, and goes through every foe it meets. It deals magic damage equal to 140/160/180/200/220% of your Magic Attack, plus 10% for each cell it crossed before the hit. Whoever leaves its path in time is not hit.",
+        "descriptionPt": "Dispara uma flecha mágica lenta que voa em linha reta até a borda do campo, uma casa a cada meio segundo, e atravessa todos os inimigos no caminho. Causa dano mágico igual a 140/160/180/200/220% do seu Ataque Mágico, mais 10% por casa que ela percorreu antes de acertar. Quem sair do caminho a tempo escapa.",
+        "effectDescription": "Shoots a slow arrow of magic that flies in a straight line to the edge of the field, one cell every half second, and goes through every foe it meets. It deals magic damage equal to 140/160/180/200/220% of your Magic Attack, plus 10% for each cell it crossed before the hit. Whoever leaves its path in time is not hit.",
+        "requiresWeaponEquipped": "bow",
+        "baseCastTicks": 6,
+        "cooldownTicks": 24,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "magical",
+        "effect": {
+          "type": "projectile",
+          "base": "matk",
+          "matkMultiplierByRank": [1.4, 1.6, 1.8, 2, 2.2],
+          "bonusPerCell": 0.1
+        },
+        "element": "neutral"
       }
     ],
     "staff": [
@@ -274,8 +882,8 @@
         "maxRank": 5,
         "prerequisite": null,
         "spCost": 10,
-        "description": "10 SP per rank; MATK + 30 per rank; 5 second cast; 5% Burn chance (source MATK / 5 damage every 5 seconds).",
-        "effectDescription": "10 SP per rank; MATK + 30 per rank; 5 second cast; 5% Burn chance (source MATK / 5 damage every 5 seconds).",
+        "description": "10 SP per rank; 80% of MATK + 20 per rank; 5 second cast; 5% Burn chance (source MATK / 5 damage every 5 seconds). It melts the ice: each stack of Freeze on the target adds 10% damage, and all of them are gone.",
+        "effectDescription": "10 SP per rank; 80% of MATK + 20 per rank; 5 second cast; 5% Burn chance (source MATK / 5 damage every 5 seconds). It melts the ice: each stack of Freeze on the target adds 10% damage, and all of them are gone.",
         "requiresWeaponEquipped": "staff",
         "spCostPerRank": 10,
         "baseCastTicks": 10,
@@ -287,8 +895,11 @@
         "effect": {
           "type": "magic_damage",
           "base": "matk",
-          "flatPerRank": 30,
-          "burnChance": 0.05
+          "matkMultiplier": 0.8,
+          "flatPerRank": 20,
+          "burnChance": 0.05,
+          "consumeStatus": "freeze",
+          "consumeBonusPerStack": 0.1
         },
         "element": "fire"
       },
@@ -325,6 +936,196 @@
           "areaStatus": "all"
         },
         "element": "fire"
+      },
+      {
+        "id": "blink",
+        "name": "Blink",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 2,
+        "prerequisite": {
+          "skillId": "fire_blast",
+          "rank": 5
+        },
+        "spCost": 30,
+        "description": "Instantly moves you to the free cell farthest from your foes.",
+        "descriptionPt": "Leva você na hora para a casa livre mais longe dos inimigos.",
+        "effectDescription": "Instantly moves you to the free cell farthest from your foes.",
+        "requiresWeaponEquipped": "staff",
+        "baseCastTicks": 0,
+        "cooldownTicks": 60,
+        "cooldownTicksByRank": [
+          60,
+          40
+        ],
+        "target": "self",
+        "effect": {
+          "type": "blink_away"
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "fire_wall",
+        "name": "Fire Wall",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "fire_blast",
+          "rank": 5
+        },
+        "spCost": 40,
+        "description": "Raises a wall of fire 3 cells wide in front of you for 8/9/10/11 seconds. A foe that touches it takes 20% of your Magic Attack plus 10 per rank and is pushed back 2 cells.",
+        "descriptionPt": "Ergue na sua frente uma parede de fogo de 3 casas por 8/9/10/11 segundos. O inimigo que encostar toma 20% do seu Ataque Mágico mais 10 por rank e é empurrado 2 casas.",
+        "effectDescription": "Raises a wall of fire 3 cells wide in front of you for 8/9/10/11 seconds. A foe that touches it takes 20% of your Magic Attack plus 10 per rank and is pushed back 2 cells.",
+        "requiresWeaponEquipped": "staff",
+        "spCostByRank": [
+          40,
+          50,
+          60,
+          70
+        ],
+        "baseCastTicks": 6,
+        "cooldownTicks": 80,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "magical",
+        "effect": {
+          "type": "ground_wall",
+          "base": "matk",
+          "matkMultiplier": 0.2,
+          "flatPerRank": 10,
+          "durationTicksByRank": [
+            16,
+            18,
+            20,
+            22
+          ],
+          "pushCells": 2
+        },
+        "element": "fire"
+      },
+      {
+        "id": "ice_bolt",
+        "name": "Ice Bolt",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "fire_blast",
+          "rank": 1
+        },
+        "spCost": 10,
+        "description": "Deals Water damage equal to 60% of your Magic Attack plus 15 per rank and applies 1 Freeze per hit for 15 seconds. Freeze lowers speed and attack, up to 3 stacks, and each stack makes your next Fire Ball hit 10% harder.",
+        "descriptionPt": "Causa dano de Água igual a 60% do seu Ataque Mágico mais 15 por rank e aplica 1 Freeze por acerto, que dura 15 segundos. Freeze reduz a velocidade e o ataque, até 3 acúmulos, e cada um deixa sua próxima Fire Ball 10% mais forte.",
+        "effectDescription": "Deals Water damage equal to 60% of your Magic Attack plus 15 per rank and applies 1 Freeze per hit for 15 seconds. Freeze lowers speed and attack, up to 3 stacks, and each stack makes your next Fire Ball hit 10% harder.",
+        "requiresWeaponEquipped": "staff",
+        "spCostPerRank": 10,
+        "baseCastTicks": 8,
+        "cooldownTicks": 2,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "magical",
+        "effect": {
+          "type": "magic_damage",
+          "base": "matk",
+          "matkMultiplier": 0.6,
+          "flatPerRank": 15,
+          "applyStatus": "freeze",
+          "statusChance": 1,
+          "statusDurationTicks": 30
+        },
+        "element": "water"
+      },
+      {
+        "id": "frost_heart",
+        "name": "Frost Heart",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "ice_bolt",
+          "rank": 5
+        },
+        "spCost": 20,
+        "description": "Wraps you in a block of ice for 4/6/8/10/12 seconds. You take no damage and cannot be pushed or pulled, but you cannot act, move or drink potions.",
+        "descriptionPt": "Envolve você num bloco de gelo por 4/6/8/10/12 segundos. Você não toma dano e não pode ser empurrado nem puxado, mas não consegue agir, andar nem beber poção.",
+        "effectDescription": "Wraps you in a block of ice for 4/6/8/10/12 seconds. You take no damage and cannot be pushed or pulled, but you cannot act, move or drink potions.",
+        "requiresWeaponEquipped": "staff",
+        "spCostByRank": [
+          20,
+          25,
+          30,
+          35,
+          40
+        ],
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "frost_heart",
+          "statusDurationTicksByRank": [
+            8,
+            12,
+            16,
+            20,
+            24
+          ]
+        },
+        "element": "water"
+      },
+      {
+        "id": "blizzard",
+        "name": "Blizzard",
+        "weaponType": "staff",
+        "category": "staff",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "frost_heart",
+          "rank": 5
+        },
+        "spCost": 500,
+        "description": "Channels a 3×3 snowstorm around the target for 10 seconds, with one blast every second. Each blast deals 60% of your Magic Attack plus 72 per rank, and foes inside lose 25% of attack, cast time reduction and movement. Stun, Silence and being pushed or pulled interrupt it.",
+        "descriptionPt": "Canaliza uma nevasca 3×3 em volta do alvo por 10 segundos, com uma explosão por segundo. Cada explosão causa 60% do seu Ataque Mágico mais 72 por rank, e quem está dentro perde 25% de ataque, redução de conjuração e movimento. Se você tomar Stun ou Silence, for empurrado ou puxado, ela para.",
+        "effectDescription": "Channels a 3×3 snowstorm around the target for 10 seconds, with one blast every second. Each blast deals 60% of your Magic Attack plus 72 per rank, and foes inside lose 25% of attack, cast time reduction and movement. Stun, Silence and being pushed or pulled interrupt it.",
+        "requiresWeaponEquipped": "staff",
+        "spCostByRank": [
+          500,
+          550,
+          600,
+          650
+        ],
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "damageType": "magical",
+        "effect": {
+          "type": "channel",
+          "base": "matk",
+          "matkMultiplier": 0.6,
+          "flatPerRank": 72,
+          "durationTicks": 20,
+          "intervalTicks": 2,
+          "areaRadius": 1,
+          "areaCenter": "target",
+          "groundStatus": "blizzard"
+        },
+        "element": "water"
       }
     ],
     "rod": [
@@ -364,7 +1165,7 @@
         "maxRank": 5,
         "prerequisite": {
           "skillId": "light_of_heaven",
-          "rank": 5
+          "rank": 1
         },
         "spCost": 5,
         "description": "Deals Holy magic damage equal to half your Magic Attack plus 20 per rank. Costs 5 SP per rank; 6 second base cast.",
@@ -385,6 +1186,199 @@
           "preCostSpDivisor": 0
         },
         "element": "holy"
+      },
+      {
+        "id": "dispel",
+        "name": "Dispel",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 2,
+        "prerequisite": {
+          "skillId": "wisp_flow",
+          "rank": 3
+        },
+        "alsoRequires": [
+          {
+            "skillId": "light_of_heaven",
+            "rank": 5
+          }
+        ],
+        "spCost": 40,
+        "description": "Removes every debuff from you or an ally, or every buff from a foe. Your Gambit condition picks the side, and the line is skipped when there is nothing to remove. Food and essences are never removed.",
+        "descriptionPt": "Tira todos os debuffs de você ou de um aliado, ou todos os buffs de um inimigo. A condição do seu Gambit escolhe o lado, e a linha é pulada quando não há nada para tirar. Comida e essências nunca saem.",
+        "effectDescription": "Removes every debuff from you or an ally, or every buff from a foe. Your Gambit condition picks the side, and the line is skipped when there is nothing to remove. Food and essences are never removed.",
+        "requiresWeaponEquipped": "rod",
+        "baseCastTicks": 6,
+        "baseCastTicksByRank": [6, 2],
+        "cooldownTicks": 20,
+        "target": "any",
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "dispel"
+        },
+        "element": "holy"
+      },
+      {
+        "id": "saviors_martyr",
+        "name": "Savior's Martyr",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "dispel",
+          "rank": 2
+        },
+        "spCost": 120,
+        "description": "Heals everyone in your party who is still standing, you included, for 12/16/20% of their own maximum HP. It costs you no HP.",
+        "descriptionPt": "Cura todo mundo do seu grupo que ainda estiver de pé, você também, em 12/16/20% do HP máximo de cada um. Não custa HP.",
+        "effectDescription": "Heals everyone in your party who is still standing, you included, for 12/16/20% of their own maximum HP. It costs you no HP.",
+        "requiresWeaponEquipped": "rod",
+        "spCostByRank": [120, 160, 200],
+        "baseCastTicks": 20,
+        "baseCastTicksByRank": [20, 16, 12],
+        "cooldownTicks": 40,
+        "target": "party",
+        "effect": {
+          "type": "party_heal",
+          "healPercentMaxHpByRank": [0.12, 0.16, 0.2]
+        },
+        "element": "holy"
+      },
+      {
+        "id": "life_blow",
+        "name": "Life Blow",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "saviors_martyr",
+          "rank": 2
+        },
+        "spCost": 150,
+        "description": "Brings a knocked out ally back with 20/30/40/50/60% of their maximum HP and the SP they had left. Every buff and debuff on them is gone. If they are already up when the cast ends, nothing happens and no SP is spent. Works only with the condition Ally: Status = KO.",
+        "descriptionPt": "Traz de volta um aliado nocauteado com 20/30/40/50/60% do HP máximo e o SP que ele ainda tinha. Todos os buffs e debuffs dele somem. Se ele já estiver de pé no fim da conjuração, nada acontece e o SP não é gasto. Só funciona com a condição Aliado: com o status Nocaute.",
+        "effectDescription": "Brings a knocked out ally back with 20/30/40/50/60% of their maximum HP and the SP they had left. Every buff and debuff on them is gone. If they are already up when the cast ends, nothing happens and no SP is spent. Works only with the condition Ally: Status = KO.",
+        "requiresWeaponEquipped": "rod",
+        "spCostByRank": [150, 175, 200, 225, 250],
+        "baseCastTicks": 16,
+        "baseCastTicksByRank": [16, 14, 12, 10, 8],
+        "cooldownTicks": 120,
+        "target": "ally",
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "revive_skill",
+          "hpPercentByRank": [20, 30, 40, 50, 60]
+        },
+        "element": "holy"
+      },
+      {
+        "id": "madness",
+        "name": "Madness",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "wisp_flow",
+          "rank": 5
+        },
+        "alsoRequires": [
+          {
+            "skillId": "light_of_heaven",
+            "rank": 5
+          }
+        ],
+        "spCost": 80,
+        "description": "Surrounds you with a dark aura for 1 minute. While it lasts, every foe has 3/6/9/12/15 less Magic Defense. It ends if you fall or if a foe uses Dispel on you.",
+        "descriptionPt": "Envolve você numa aura sombria por 1 minuto. Enquanto ela dura, todo inimigo fica com 3/6/9/12/15 a menos de Defesa Mágica. Ela acaba se você cair ou se um inimigo usar Dispel em você.",
+        "effectDescription": "Surrounds you with a dark aura for 1 minute. While it lasts, every foe has 3/6/9/12/15 less Magic Defense. It ends if you fall or if a foe uses Dispel on you.",
+        "requiresWeaponEquipped": "rod",
+        "baseCastTicks": 4,
+        "cooldownTicks": 120,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "madness",
+          "durationTicks": 120,
+          "foesMdefPenaltyByRank": [
+            3,
+            6,
+            9,
+            12,
+            15
+          ]
+        },
+        "element": "shadow"
+      },
+      {
+        "id": "necromastery",
+        "name": "Necromastery",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 2,
+        "prerequisite": {
+          "skillId": "madness",
+          "rank": 3
+        },
+        "spCost": 0,
+        "description": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you take off the Rod, if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
+        "descriptionPt": "Quando um monstro cai, você guarda a alma dele. Cabem até 1/2 almas, e cada uma dá 5 de Ataque Mágico e 5 de Defesa Mágica. Quando não cabe mais, a alma nova toma o lugar da mais antiga. Você perde todas se tirar a Varinha, se cair ou se um inimigo usar Dispel em você. Funciona com a condição Inimigo: com o status Nocaute.",
+        "effectDescription": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you take off the Rod, if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
+        "requiresWeaponEquipped": "rod",
+        "baseCastTicks": 0,
+        "cooldownTicks": 0,
+        "target": "foe",
+        "ranged": true,
+        "maxRange": 9,
+        "effect": {
+          "type": "capture_soul",
+          "applyStatus": "necromastering",
+          "matkBonus": 5,
+          "mdefPercentBonus": 5
+        },
+        "element": "shadow"
+      },
+      {
+        "id": "necromancer",
+        "name": "Necromancer",
+        "weaponType": "rod",
+        "category": "rod",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "necromastery",
+          "rank": 2
+        },
+        "spCost": 200,
+        "description": "Spends a soul to raise that monster as your servant for 5/10/15 minutes. It has 40% of the monster's HP, Attack, Magic Attack, Defense and Magic Defense, keeps its speed and accuracy, and fights with its own skills. You can have one servant at a time, and the monster can be at most 5 levels above you. It does not recover HP between fights, and it is gone if you fall or reach a town. It cannot be used in the Tournament.",
+        "descriptionPt": "Gasta uma alma para erguer aquele monstro como seu servo por 5/10/15 minutos. Ele tem 40% do HP, do Ataque, do Ataque Mágico, da Defesa e da Defesa Mágica do monstro, mantém a velocidade e a precisão e luta com as próprias skills. Você só pode ter um servo por vez, e o monstro pode estar no máximo 5 níveis acima de você. Ele não recupera HP entre as lutas e some se você cair ou chegar numa cidade. Não pode ser usada no Torneio.",
+        "effectDescription": "Spends a soul to raise that monster as your servant for 5/10/15 minutes. It has 40% of the monster's HP, Attack, Magic Attack, Defense and Magic Defense, keeps its speed and accuracy, and fights with its own skills. You can have one servant at a time, and the monster can be at most 5 levels above you. It does not recover HP between fights, and it is gone if you fall or reach a town. It cannot be used in the Tournament.",
+        "requiresWeaponEquipped": "rod",
+        "baseCastTicks": 6,
+        "cooldownTicks": 60,
+        "target": "self",
+        "effect": {
+          "type": "summon_servant",
+          "applyStatus": "servant",
+          "statusDurationTicksByRank": [
+            600,
+            1200,
+            1800
+          ]
+        },
+        "element": "shadow"
       }
     ],
     "shield": [
@@ -434,6 +1428,159 @@
           "type": "defense_buff",
           "defBonusPerRank": 10,
           "durationTicks": 30
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "provoke",
+        "name": "Provoke",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "war_cry",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "For 4/6/8 seconds every foe around you (3×3) can only aim at you, with attacks and with skills. Whatever they were already casting keeps its target. Meanwhile you gain 5/10/15 Defense. It ends early if you fall or turn invisible.",
+        "descriptionPt": "Por 4/6/8 segundos, todos os inimigos à sua volta (3×3) só conseguem mirar em você, com ataques e com skills. O que eles já estavam conjurando mantém o alvo. Enquanto isso, você ganha 5/10/15 de Defesa. Acaba antes se você cair ou ficar invisível.",
+        "effectDescription": "For 4/6/8 seconds every foe around you (3×3) can only aim at you, with attacks and with skills. Whatever they were already casting keeps its target. Meanwhile you gain 5/10/15 Defense. It ends early if you fall or turn invisible.",
+        "requiresWeaponEquipped": "shield",
+        "spCostByRank": [40, 50, 60],
+        "baseCastTicks": 0,
+        "cooldownTicks": 50,
+        "target": "self",
+        "effect": {
+          "type": "provoke",
+          "areaRadius": 1,
+          "status": "provoked",
+          "applyStatus": "provoke",
+          "statusDurationTicksByRank": [8, 12, 16],
+          "defBonusByRank": [5, 10, 15]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "guardian_link",
+        "name": "Guardian Link",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "provoke",
+          "rank": 3
+        },
+        "spCost": 30,
+        "description": "Links you to an ally for 60 seconds: 10/20/30/40% of the damage they would take comes to you instead. Nothing reduces your part, and it can bring you down. Links do not add up: only the strongest one on an ally counts. It ends if either of you falls.",
+        "descriptionPt": "Liga você a um aliado por 60 segundos: 10/20/30/40% do dano que ele ia tomar vem para você. Nada diminui a sua parte, e ela pode derrubar você. Os elos não somam: só o mais forte em cada aliado conta. Acaba se um dos dois cair.",
+        "effectDescription": "Links you to an ally for 60 seconds: 10/20/30/40% of the damage they would take comes to you instead. Nothing reduces your part, and it can bring you down. Links do not add up: only the strongest one on an ally counts. It ends if either of you falls.",
+        "requiresWeaponEquipped": "shield",
+        "baseCastTicks": 2,
+        "cooldownTicks": 120,
+        "target": "ally",
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "apply_status",
+          "status": "guarded",
+          "durationTicks": 120,
+          "shareByRank": [0.1, 0.2, 0.3, 0.4],
+          "othersOnly": true
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "bulwark",
+        "name": "Bulwark",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 5,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "guardian_link",
+          "rank": 3
+        },
+        "spCost": 30,
+        "description": "You plant your feet for 4/6/8 seconds: nothing stuns or roots you, and nobody pushes or pulls you. Using it also frees you from Root.",
+        "descriptionPt": "Você finca os pés no chão por 4/6/8 segundos: não toma Stun nem Root, e ninguém empurra nem puxa você. Usar a skill também solta você do Root.",
+        "effectDescription": "You plant your feet for 4/6/8 seconds: nothing stuns or roots you, and nobody pushes or pulls you. Using it also frees you from Root.",
+        "requiresWeaponEquipped": "shield",
+        "spCostByRank": [30, 40, 50],
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "bulwark",
+          "statusDurationTicksByRank": [8, 12, 16],
+          "cureStatuses": ["stun", "root"]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "shield_charge",
+        "name": "Shield Charge",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "war_cry",
+          "rank": 3
+        },
+        "spCost": 26,
+        "description": "You run up to 6 cells in a straight line behind your shield and hit the target as you reach it: physical damage equal to 40% of your Attack plus 40/55/70/85/100% of your Defense. You stop right beside it. You cannot run through anyone in the way or through a foe's Fire Wall, and Root holds you back.",
+        "descriptionPt": "Você corre até 6 casas em linha reta atrás do escudo e bate no alvo assim que chega: causa dano físico igual a 40% do seu Ataque mais 40/55/70/85/100% da sua Defesa. Você para colado nele. Não dá para passar por quem estiver no caminho nem pela Fire Wall de um inimigo, e com Root você não sai do lugar.",
+        "effectDescription": "You run up to 6 cells in a straight line behind your shield and hit the target as you reach it: physical damage equal to 40% of your Attack plus 40/55/70/85/100% of your Defense. You stop right beside it. You cannot run through anyone in the way or through a foe's Fire Wall, and Root holds you back.",
+        "requiresWeaponEquipped": "shield",
+        "baseCastTicks": 0,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "damageType": "physical",
+        "maxRange": 7,
+        "effect": {
+          "type": "charge",
+          "atkMultiplier": 0.4,
+          "defMultiplierByRank": [0.4, 0.55, 0.7, 0.85, 1]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "shield_throw",
+        "name": "Shield Throw",
+        "weaponType": "shield",
+        "category": "shield",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "shield_charge",
+          "rank": 3
+        },
+        "spCost": 20,
+        "description": "You throw your shield at a foe up to 7 cells away and it flies back to your arm: physical damage equal to 50% of your Attack plus 60/80/100/120/140% of your Defense. The target is stunned for 0.5 seconds, enough to interrupt a cast.",
+        "descriptionPt": "Você arremessa o escudo num inimigo a até 7 casas e ele volta voando para o seu braço: causa dano físico igual a 50% do seu Ataque mais 60/80/100/120/140% da sua Defesa. O alvo toma Stun por 0,5 segundo, o bastante para interromper uma conjuração.",
+        "effectDescription": "You throw your shield at a foe up to 7 cells away and it flies back to your arm: physical damage equal to 50% of your Attack plus 60/80/100/120/140% of your Defense. The target is stunned for 0.5 seconds, enough to interrupt a cast.",
+        "requiresWeaponEquipped": "shield",
+        "baseCastTicks": 2,
+        "cooldownTicks": 30,
+        "target": "foe",
+        "damageType": "physical",
+        "ranged": true,
+        "maxRange": 7,
+        "effect": {
+          "type": "physical_damage",
+          "base": "atk",
+          "atkMultiplier": 0.5,
+          "defMultiplierByRank": [0.6, 0.8, 1, 1.2, 1.4],
+          "applyStatus": "stun",
+          "statusDurationTicks": 1
         },
         "element": "neutral"
       }
@@ -486,6 +1633,152 @@
           "durationTicks": 600
         },
         "element": "neutral"
+      },
+      {
+        "id": "null_rune",
+        "name": "Null Rune",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 3,
+        "prerequisite": {
+          "skillId": "magic_barrier",
+          "rank": 3
+        },
+        "spCost": 130,
+        "description": "A rune shields you or an ally for 4/6/8 seconds. It takes every debuff off first, and while it lasts no magic damage, Silence or debuff gets through. Physical damage, pushes, heals and buffs still do. A foe's Dispel takes the shield away.",
+        "descriptionPt": "Uma runa protege você ou um aliado por 4/6/8 segundos. Primeiro ela tira todos os debuffs e, enquanto dura, nenhum dano mágico, Silence ou debuff passa. Dano físico, empurrões, curas e buffs continuam valendo. O Dispel de um inimigo acaba com a proteção.",
+        "effectDescription": "A rune shields you or an ally for 4/6/8 seconds. It takes every debuff off first, and while it lasts no magic damage, Silence or debuff gets through. Physical damage, pushes, heals and buffs still do. A foe's Dispel takes the shield away.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "any",
+        "targets": ["self", "ally"],
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "null_rune",
+          "applyStatus": "null_rune",
+          "statusDurationTicksByRank": [8, 12, 16],
+          "skipWhileOn": true
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "mana_burn",
+        "name": "Mana Burn",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "null_rune",
+          "rank": 2
+        },
+        "spCost": 52,
+        "description": "Burns up to 30/60/90/120 SP of a foe and deals that same amount as magic damage, which Magic Defense reduces as usual. A foe with no SP takes nothing, and your Gambit skips it.",
+        "descriptionPt": "Queima até 30/60/90/120 de SP de um inimigo e causa essa mesma quantia em dano mágico, que a Defesa Mágica reduz como sempre. Quem está sem SP não toma nada, e o seu Gambit pula esse alvo.",
+        "effectDescription": "Burns up to 30/60/90/120 SP of a foe and deals that same amount as magic damage, which Magic Defense reduces as usual. A foe with no SP takes nothing, and your Gambit skips it.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 2,
+        "cooldownTicks": 40,
+        "target": "foe",
+        "damageType": "magical",
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "mana_burn",
+          "burnSpByRank": [30, 60, 90, 120]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "elemental_infusion",
+        "name": "Elemental Infusion",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "magic_barrier",
+          "rank": 3
+        },
+        "spCost": 26,
+        "description": "Your weapon takes on an element for 60 seconds, and your basic attacks with it: Fire, Water, Earth or Wind, one for each rank. You pick the element in the Gambit line, among the ranks you have learned. It takes the place of any other element on the weapon. Physical skills stay neutral.",
+        "descriptionPt": "Sua arma ganha um elemento por 60 segundos, e seus ataques básicos também: Fogo, Água, Terra ou Vento, um para cada nível. Você escolhe o elemento na linha do Gambit, entre os níveis que já aprendeu. Ele entra no lugar de qualquer outro elemento da arma. Skills físicas continuam neutras.",
+        "effectDescription": "Your weapon takes on an element for 60 seconds, and your basic attacks with it: Fire, Water, Earth or Wind, one for each rank. You pick the element in the Gambit line, among the ranks you have learned. It takes the place of any other element on the weapon. Physical skills stay neutral.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 0,
+        "cooldownTicks": 10,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "infused",
+          "durationTicks": 120,
+          "elementByRank": ["fire", "water", "earth", "wind"]
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "overload",
+        "name": "Overload",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 4,
+        "maxRank": 4,
+        "prerequisite": {
+          "skillId": "elemental_infusion",
+          "rank": 3
+        },
+        "spCost": 40,
+        "description": "Your next damaging skill within 10 seconds deals 30/45/60/75% more damage, with every hit it makes. After it you cannot use skills for 4 seconds, but attacks and items still work. A skill that fails spends the bonus too.",
+        "descriptionPt": "Sua próxima skill de dano em até 10 segundos causa 30/45/60/75% a mais de dano, em todos os golpes que ela der. Depois dela você fica 4 segundos sem usar skills, mas ainda ataca e usa itens. Se a skill falhar, o bônus se perde do mesmo jeito.",
+        "effectDescription": "Your next damaging skill within 10 seconds deals 30/45/60/75% more damage, with every hit it makes. After it you cannot use skills for 4 seconds, but attacks and items still work. A skill that fails spends the bonus too.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 0,
+        "cooldownTicks": 60,
+        "target": "self",
+        "effect": {
+          "type": "self_status_buff",
+          "applyStatus": "overload",
+          "durationTicks": 20,
+          "bonusByRank": [0.3, 0.45, 0.6, 0.75],
+          "skipWhileOn": true
+        },
+        "element": "neutral"
+      },
+      {
+        "id": "time_rune",
+        "name": "Time Rune",
+        "weaponType": "rune",
+        "category": "rune",
+        "kind": "active",
+        "node": 3,
+        "maxRank": 5,
+        "prerequisite": {
+          "skillId": "magic_barrier",
+          "rank": 5
+        },
+        "spCost": 40,
+        "description": "Takes 2/4/6/8/10 seconds off every skill recharging on you, on an ally or on a foe. You pick who in the Gambit line. On a foe, it can bait a skill out before its time. It does not work on Time Rune itself, on skills used once per fight or on items.",
+        "descriptionPt": "Tira 2/4/6/8/10 segundos de todas as skills que estão recarregando em você, num aliado ou num inimigo. Você escolhe em quem na linha do Gambit. No inimigo, serve para fazer ele gastar uma skill antes da hora. Não vale para a própria Time Rune, para skills de uma vez por luta nem para itens.",
+        "effectDescription": "Takes 2/4/6/8/10 seconds off every skill recharging on you, on an ally or on a foe. You pick who in the Gambit line. On a foe, it can bait a skill out before its time. It does not work on Time Rune itself, on skills used once per fight or on items.",
+        "requiresWeaponEquipped": "rune",
+        "baseCastTicks": 0,
+        "cooldownTicks": 120,
+        "target": "any",
+        "targets": ["self", "ally", "foe"],
+        "ranged": true,
+        "maxRange": 8,
+        "effect": {
+          "type": "time_rune",
+          "cutTicksByRank": [4, 8, 12, 16, 20]
+        },
+        "element": "neutral"
       }
     ]
   },
@@ -499,6 +1792,7 @@
       },
       "baseCastTicks": 8,
       "cooldownTicks": 1998,
+      "oncePerBattle": true,
       "spCost": 30,
       "target": "foe",
       "element": "neutral"
@@ -528,6 +1822,7 @@
       },
       "baseCastTicks": 8,
       "cooldownTicks": 1998,
+      "oncePerBattle": true,
       "spCost": 30,
       "target": "foe",
       "element": "earth"
@@ -606,6 +1901,39 @@
       "element": "neutral"
     },
     {
+      "id": "monster_skill_scorpion_sting",
+      "name": "Scorpion Sting",
+      "kind": "active",
+      "target": "foe",
+      "spCost": 20,
+      "cooldownTicks": 20,
+      "effects": [
+        {
+          "type": "apply_status",
+          "status": "poison",
+          "chance": 0.5,
+          "saveButtLuck": true,
+          "durationTicks": 60,
+          "tickInterval": 10,
+          "damagePerTick": 55,
+          "damageType": "magic"
+        }
+      ],
+      "effect": {
+        "type": "apply_status",
+        "applyStatus": "poison",
+        "statusChance": 0.5,
+        "saveButtLuck": true,
+        "durationTicks": 60,
+        "damageIntervalTicks": 10,
+        "damagePerTick": 55
+      },
+      "damageType": "magical",
+      "element": "neutral",
+      "description": "Stings for magic damage with a 50% chance to poison: 55 magic damage every 5 seconds for 30 seconds.",
+      "descriptionPt": "Dá uma ferroada de dano mágico, com 50% de chance de envenenar: 55 de dano mágico a cada 5 segundos, por 30 segundos."
+    },
+    {
       "id": "monster_skill_prowess",
       "name": "Prowess",
       "kind": "passive",
@@ -636,7 +1964,47 @@
           "damageType": "physical"
         }
       ],
-      "element": "neutral"
+      "element": "neutral",
+      "description": "When it is disarmed, silenced or blinded, it returns 30% of the physical damage it takes for 15 seconds.",
+      "descriptionPt": "Quando é desarmado, silenciado ou cegado, devolve 30% do dano físico que levar por 15 segundos.",
+      "reaction": {
+        "trigger": "afflicted",
+        "statuses": [
+          "disarm",
+          "silence",
+          "blind"
+        ],
+        "applyStatus": "physical_reflection",
+        "durationTicks": 30,
+        "reflectPercent": 30
+      }
+    },
+    {
+      "id": "monster_skill_lifesteal",
+      "name": "Lifesteal",
+      "kind": "passive",
+      "target": "self",
+      "element": "neutral",
+      "description": "Each basic attack that hits heals it for 10% of the damage it does.",
+      "descriptionPt": "Cada ataque básico que acerta cura o monstro em 10% do dano que causou.",
+      "reaction": {
+        "trigger": "drain",
+        "healPercent": 10
+      }
+    },
+    {
+      "id": "monster_skill_spines",
+      "name": "Spines",
+      "kind": "passive",
+      "target": "foe",
+      "element": "neutral",
+      "description": "Whoever lands a melee basic attack on it takes 20% of its DEF as pure damage.",
+      "descriptionPt": "Quem acerta o monstro com um ataque básico corpo a corpo leva 20% da DEF dele como dano puro.",
+      "reaction": {
+        "trigger": "damaged",
+        "basicStyle": "melee",
+        "returnDefPercent": 20
+      }
     },
     {
       "id": "monster_skill_magic_reflection",
@@ -697,6 +2065,7 @@
       "target": "foe",
       "spCost": 0,
       "cooldownTicks": 19998,
+      "oncePerBattle": true,
       "effects": [
         {
           "type": "damage",
@@ -779,6 +2148,56 @@
       "element": "neutral"
     },
     {
+      "id": "monster_skill_sticky_mud",
+      "name": "Sticky Mud",
+      "kind": "passive",
+      "target": "foe",
+      "element": "earth",
+      "description": "Each basic attack that hits has a 50% chance to apply Sticky Mud: 10 less Attack Speed for 10 seconds, stacking up to 5 times.",
+      "descriptionPt": "Cada golpe que acerta tem 50% de chance de aplicar Sticky Mud: menos 10 de Velocidade de Ataque por 10 segundos, acumulando até 5 vezes.",
+      "reaction": {
+        "trigger": "basic_hit",
+        "chance": 0.5,
+        "applyStatus": "sticky_mud",
+        "durationTicks": 20
+      }
+    },
+    {
+      "id": "monster_skill_silk_snare",
+      "name": "Silk Snare",
+      "kind": "passive",
+      "target": "foe",
+      "element": "neutral",
+      "description": "When hit from 2 or more spaces away, it has a 20% chance to pull the attacker to its side, at most once every 10 seconds.",
+      "descriptionPt": "Quando é acertada de 2 espaços ou mais, tem 20% de chance de puxar quem atacou para o lado dela, no máximo uma vez a cada 10 segundos.",
+      "reaction": {
+        "trigger": "damaged",
+        "chance": 0.2,
+        "cooldownTicks": 20,
+        "minDistance": 2,
+        "pull": true
+      }
+    },
+    {
+      "id": "monster_skill_greater_poison",
+      "name": "Greater Poison",
+      "kind": "passive",
+      "target": "foe",
+      "element": "neutral",
+      "description": "When hit by a physical blow from the next space, it has a 15% chance to poison the attacker: 95 magic damage every 5 seconds for 30 seconds.",
+      "descriptionPt": "Quando leva um golpe físico de perto, tem 15% de chance de envenenar quem atacou: 95 de dano mágico a cada 5 segundos, por 30 segundos.",
+      "reaction": {
+        "trigger": "damaged",
+        "chance": 0.15,
+        "maxDistance": 1,
+        "damageType": "physical",
+        "applyStatus": "poison",
+        "damagePerTick": 95,
+        "durationTicks": 60,
+        "damageIntervalTicks": 10
+      }
+    },
+    {
       "id": "monster_skill_psychic_overload",
       "name": "Psychic Overload",
       "kind": "active",
@@ -819,19 +2238,493 @@
       "kind": "passive",
       "target": "foe",
       "element": "neutral",
-      "description": "Basic attacks that hit have a 20% chance to inflict Burn: magical Fire damage equal to source MATK / 5 every 5 seconds for 25 seconds.",
+      "description": "Basic attacks that hit have a 30% chance to inflict Burn and Heavy Slow for 25 seconds. Heavy Slow takes 70 Move Speed.",
       "effects": [
         {
           "type": "status_on_basic_hit",
           "applyStatus": "burn",
-          "statusChance": 0.2
+          "alsoApplyStatus": "heavy_slow",
+          "statusChance": 0.3
         }
       ],
       "locales": {
         "pt-BR": {
-          "description": "Ataques básicos que acertam têm 20% de chance de causar Queimadura: dano mágico de Fogo igual ao MATK da fonte / 5 a cada 5 segundos por 25 segundos."
+          "description": "Ataques básicos que acertam têm 30% de chance de causar Burn e Heavy Slow por 25 segundos. O Heavy Slow tira 70 de velocidade."
         }
       }
+    },
+    {
+      "id": "monster_skill_moonhush",
+      "name": "Moonhush",
+      "kind": "active",
+      "target": "foe",
+      "spCost": 30,
+      "cooldownTicks": 40,
+      "baseCastTicks": 4,
+      "ranged": true,
+      "maxRange": 7,
+      "effects": [
+        {
+          "type": "apply_status",
+          "status": "silence",
+          "chance": 0.5,
+          "durationTicks": 10
+        }
+      ],
+      "effect": {
+        "type": "apply_status",
+        "status": "silence",
+        "statusChance": 0.5,
+        "durationTicks": 10
+      },
+      "description": "Casts for 2 seconds and has a 50% chance to Silence the target for 5 seconds. It fails if the caster is interrupted. Recharges in 20 seconds.",
+      "descriptionPt": "Conjura por 2 segundos e tem 50% de chance de aplicar Silence no alvo por 5 segundos. Se quem conjura for interrompido, a habilidade falha. Recarrega em 20 segundos.",
+      "element": "neutral"
+    },
+    {
+      "id": "monster_skill_reveal",
+      "name": "Reveal",
+      "kind": "active",
+      "target": "self",
+      "spCost": 20,
+      "cooldownTicks": 20,
+      "baseCastTicks": 2,
+      "effect": {
+        "type": "reveal",
+        "radius": 1
+      },
+      "description": "When it cannot attack, it casts for 1 second and reveals every invisible foe right around it (3×3). Farther away, nobody is found. Recharges in 10 seconds.",
+      "descriptionPt": "Quando não consegue atacar, conjura por 1 segundo e revela todos os inimigos invisíveis ao redor (3×3). Quem estiver mais longe não é encontrado. Recarrega em 10 segundos.",
+      "element": "neutral"
+    }
+  ],
+  "essenceSkills": [
+    {
+      "id": "essence_sting",
+      "name": "Sting",
+      "kind": "active",
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "spCost": 30,
+      "baseCastTicks": 4,
+      "cooldownTicks": 60,
+      "description": "Your next basic attack does twice the damage and, if it lands, leaves the foe with Disarm.",
+      "descriptionPt": "Seu próximo ataque básico causa o dobro do dano e, se acertar, deixa o inimigo com Disarm.",
+      "effect": {
+        "type": "self_status_buff",
+        "applyStatus": "tip_of_pain",
+        "durationTicks": 19998,
+        "disarmTicksByRank": [
+          10,
+          14,
+          20
+        ]
+      }
+    },
+    {
+      "id": "essence_enraged_strike",
+      "name": "Enraged Strike",
+      "kind": "active",
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "damageType": "physical",
+      "spCost": 30,
+      "baseCastTicks": 8,
+      "cooldownTicks": 0,
+      "oncePerBattle": true,
+      "description": "One devastating blow. You can only use it once per fight.",
+      "descriptionPt": "Um golpe devastador. Só dá para usar uma vez por luta.",
+      "effect": {
+        "type": "physical_damage",
+        "atkMultiplierByRank": [
+          3,
+          3.5,
+          4
+        ]
+      }
+    },
+    {
+      "id": "essence_ground_slam",
+      "name": "Ground Slam",
+      "kind": "active",
+      "maxRank": 3,
+      "target": "foe",
+      "element": "earth",
+      "damageType": "physical",
+      "spCost": 50,
+      "baseCastTicks": 0,
+      "cooldownTicks": 80,
+      "description": "You slam the ground and hit every foe around you (3×3). The target also gets Stun.",
+      "descriptionPt": "Você golpeia o chão e acerta todos os inimigos ao seu redor (3×3). O alvo também leva Stun.",
+      "effect": {
+        "type": "physical_damage",
+        "atkMultiplier": 1.2,
+        "areaRadius": 1,
+        "applyStatus": "stun",
+        "statusDurationTicksByRank": [
+          6,
+          8,
+          10
+        ]
+      }
+    },
+    {
+      "id": "essence_moonhush",
+      "name": "Moonhush",
+      "kind": "active",
+      "maxRank": 5,
+      "target": "foe",
+      "element": "neutral",
+      "ranged": true,
+      "maxRange": 7,
+      "spCost": 40,
+      "baseCastTicks": 4,
+      "cooldownTicks": 60,
+      "description": "The moonlight closes on the target and may leave it with Silence, so it cannot use skills.",
+      "descriptionPt": "A luz da lua se fecha sobre o alvo e pode deixar ele com Silence, sem conseguir usar skills.",
+      "effect": {
+        "type": "apply_status",
+        "status": "silence",
+        "statusChanceByRank": [
+          0.5,
+          0.75,
+          1,
+          1,
+          1
+        ],
+        "statusDurationTicksByRank": [
+          10,
+          10,
+          10,
+          12,
+          14
+        ]
+      }
+    },
+    {
+      "id": "essence_magic_reflection",
+      "name": "Magic Reflection",
+      "kind": "active",
+      "maxRank": 5,
+      "target": "self",
+      "element": "neutral",
+      "spCost": 30,
+      "baseCastTicks": 0,
+      "cooldownTicks": 90,
+      "description": "For 15 seconds, you return part of the magic damage you take.",
+      "descriptionPt": "Por 15 segundos, você devolve parte do dano mágico que levar.",
+      "effect": {
+        "type": "apply_status",
+        "status": "magic_reflection",
+        "durationTicks": 30,
+        "reflectPercentByRank": [
+          10,
+          20,
+          30,
+          40,
+          50
+        ]
+      }
+    },
+    {
+      "id": "essence_regenerate",
+      "name": "Regenerate",
+      "kind": "active",
+      "maxRank": 5,
+      "target": "self",
+      "element": "neutral",
+      "spCost": 150,
+      "baseCastTicks": 0,
+      "cooldownTicks": 60,
+      "description": "You get back part of your maximum HP at once.",
+      "descriptionPt": "Você recupera na hora uma parte do seu HP máximo.",
+      "effect": {
+        "type": "heal_max_hp",
+        "healPercentMaxHpByRank": [
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25
+        ]
+      }
+    },
+    {
+      "id": "essence_pickpocket",
+      "name": "Pickpocket",
+      "kind": "active",
+      "maxRank": 5,
+      "target": "foe",
+      "element": "neutral",
+      "spCost": 60,
+      "baseCastTicks": 0,
+      "cooldownTicks": 40,
+      "description": "You try to steal a common item from a monster below 20% HP. Each monster can only be stolen from once, Steal included, and equipment and essences are never taken.",
+      "descriptionPt": "Você tenta roubar um item comum de um monstro com menos de 20% de HP. Cada monstro só pode ser roubado uma vez, contando com Steal, e nunca dá para pegar equipamento nem essência.",
+      "effect": {
+        "type": "steal",
+        "chanceByRank": [
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3
+        ],
+        "targetHpBelowPercent": 20
+      }
+    },
+    {
+      "id": "essence_lifesteal",
+      "name": "Lifesteal",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "description": "Each basic attack that hits heals you for 5% of the damage it does at level 1, 10% at level 2 and 15% at level 3.",
+      "descriptionPt": "Cada ataque básico que acerta cura você em 5% do dano que causou no nível 1, 10% no nível 2 e 15% no nível 3.",
+      "reaction": {
+        "trigger": "drain"
+      },
+      "byRank": [
+        {
+          "healPercent": 5
+        },
+        {
+          "healPercent": 10
+        },
+        {
+          "healPercent": 15
+        }
+      ]
+    },
+    {
+      "id": "essence_channel",
+      "name": "Channel",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "description": "Whenever an enemy aims a skill at you, you gain MATK for 20 seconds, up to 5 times: +10 each at level 1, +15 at level 2 and +20 at level 3.",
+      "descriptionPt": "Sempre que um inimigo mira uma skill em você, seu MATK sobe por 20 segundos, acumulando até 5 vezes: +10 cada no nível 1, +15 no nível 2 e +20 no nível 3.",
+      "reaction": {
+        "trigger": "skill_aimed",
+        "applyStatus": "magic_prowess",
+        "durationTicks": 40
+      },
+      "byRank": [
+        {
+          "matkBonus": 10
+        },
+        {
+          "matkBonus": 15
+        },
+        {
+          "matkBonus": 20
+        }
+      ]
+    },
+    {
+      "id": "essence_flaming_pound",
+      "name": "Flaming Pound",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "foe",
+      "element": "fire",
+      "description": "Each basic attack that hits has a chance to cause Burn and Heavy Slow for 25 seconds: 10% at level 1, 20% at level 2 and 30% at level 3. The Burn uses your ATK or your MATK, whichever is higher.",
+      "descriptionPt": "Cada ataque básico que acerta tem chance de causar Burn e Heavy Slow por 25 segundos: 10% no nível 1, 20% no nível 2 e 30% no nível 3. O Burn usa o maior entre o seu ATK e o seu MATK.",
+      "reaction": {
+        "trigger": "basic_hit",
+        "applyStatus": "burn",
+        "alsoApplyStatus": "heavy_slow",
+        "durationTicks": 50,
+        "burnPower": "highest"
+      },
+      "byRank": [
+        {
+          "chance": 0.1
+        },
+        {
+          "chance": 0.2
+        },
+        {
+          "chance": 0.3
+        }
+      ]
+    },
+    {
+      "id": "essence_opening_spear",
+      "name": "Opening Spear",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "description": "Your first basic attack that hits each enemy leaves it bleeding: 1 Bleed at level 1, 3 at level 2 and 5 at level 3. Each Bleed takes 10 HP every 5 seconds for 30 seconds.",
+      "descriptionPt": "Seu primeiro ataque básico que acerta cada inimigo faz ele sangrar: 1 Bleed no nível 1, 3 no nível 2 e 5 no nível 3. Cada Bleed tira 10 de HP a cada 5 segundos, por 30 segundos.",
+      "reaction": {
+        "trigger": "opening",
+        "applyStatus": "bleed",
+        "damagePerTick": 10,
+        "damageIntervalTicks": 10,
+        "durationTicks": 60
+      },
+      "byRank": [
+        {
+          "stacks": 1
+        },
+        {
+          "stacks": 3
+        },
+        {
+          "stacks": 5
+        }
+      ]
+    },
+    {
+      "id": "essence_greater_poison",
+      "name": "Greater Poison",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "description": "When a physical blow hits you from the next space, you have a chance to poison the attacker: 5% at level 1, 10% at level 2 and 15% at level 3. The poison does 95 magic damage every 5 seconds for 30 seconds.",
+      "descriptionPt": "Quando você leva um golpe físico de perto, tem chance de envenenar quem atacou: 5% no nível 1, 10% no nível 2 e 15% no nível 3. O veneno causa 95 de dano mágico a cada 5 segundos, por 30 segundos.",
+      "reaction": {
+        "trigger": "damaged",
+        "maxDistance": 1,
+        "damageType": "physical",
+        "applyStatus": "poison",
+        "damagePerTick": 95,
+        "durationTicks": 60,
+        "damageIntervalTicks": 10
+      },
+      "byRank": [
+        {
+          "chance": 0.05
+        },
+        {
+          "chance": 0.1
+        },
+        {
+          "chance": 0.15
+        }
+      ]
+    },
+    {
+      "id": "essence_physical_reflection",
+      "name": "Physical Reflection",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "description": "When you are disarmed, silenced or blinded, you return part of the physical damage you take for 15 seconds: 30% at level 1, 40% at level 2 and 50% at level 3.",
+      "descriptionPt": "Quando você é desarmado, silenciado ou cegado, devolve parte do dano físico que levar por 15 segundos: 30% no nível 1, 40% no nível 2 e 50% no nível 3.",
+      "reaction": {
+        "trigger": "afflicted",
+        "statuses": [
+          "disarm",
+          "silence",
+          "blind"
+        ],
+        "applyStatus": "physical_reflection",
+        "durationTicks": 30
+      },
+      "byRank": [
+        {
+          "reflectPercent": 30
+        },
+        {
+          "reflectPercent": 40
+        },
+        {
+          "reflectPercent": 50
+        }
+      ]
+    },
+    {
+      "id": "essence_spines",
+      "name": "Spines",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "description": "Whoever lands a melee basic attack on you takes part of your DEF as pure damage: 20% at level 1, 30% at level 2 and 40% at level 3.",
+      "descriptionPt": "Quem acerta você com um ataque básico corpo a corpo leva parte da sua DEF como dano puro: 20% no nível 1, 30% no nível 2 e 40% no nível 3.",
+      "reaction": {
+        "trigger": "damaged",
+        "basicStyle": "melee"
+      },
+      "byRank": [
+        {
+          "returnDefPercent": 20
+        },
+        {
+          "returnDefPercent": 30
+        },
+        {
+          "returnDefPercent": 40
+        }
+      ]
+    },
+    {
+      "id": "essence_rage",
+      "name": "Rage",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "self",
+      "element": "neutral",
+      "description": "When you are disarmed, you break free at once and go into Rage, with +20 ATK and twice the attack speed, at most once a minute. The Rage lasts 5 seconds at level 1, 10 at level 2 and 15 at level 3.",
+      "descriptionPt": "Quando você é desarmado, se livra na hora e entra em Rage, com +20 de ATK e o dobro da velocidade de ataque, no máximo uma vez por minuto. A Rage dura 5 segundos no nível 1, 10 no nível 2 e 15 no nível 3.",
+      "reaction": {
+        "trigger": "afflicted",
+        "statuses": [
+          "disarm"
+        ],
+        "cure": true,
+        "cooldownTicks": 120,
+        "applyStatus": "rage",
+        "atkBonus": 20,
+        "attackSpeedMultiplier": 2
+      },
+      "byRank": [
+        {
+          "durationTicks": 10
+        },
+        {
+          "durationTicks": 20
+        },
+        {
+          "durationTicks": 30
+        }
+      ]
+    },
+    {
+      "id": "essence_silk_snare",
+      "name": "Silk Snare",
+      "kind": "passive",
+      "maxRank": 3,
+      "target": "foe",
+      "element": "neutral",
+      "description": "When you are hit from 2 or more spaces away, you have a chance to pull the attacker to your side, at most once every 10 seconds: 20% at level 1, 30% at level 2 and 40% at level 3.",
+      "descriptionPt": "Quando você é acertado de 2 espaços ou mais, tem chance de puxar quem atacou para o seu lado, no máximo uma vez a cada 10 segundos: 20% no nível 1, 30% no nível 2 e 40% no nível 3.",
+      "reaction": {
+        "trigger": "damaged",
+        "cooldownTicks": 20,
+        "minDistance": 2,
+        "pull": true
+      },
+      "byRank": [
+        {
+          "chance": 0.2
+        },
+        {
+          "chance": 0.3
+        },
+        {
+          "chance": 0.4
+        }
+      ]
     }
   ],
   "legacySkills": [

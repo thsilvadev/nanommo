@@ -41,6 +41,48 @@ export function gridDistanceField(from:GridPosition,blocked:GridPosition[]):Map<
 
 /** The 8 neighbours, clockwise from up (row −1 is up). */
 const RING: Array<[number, number]> = [[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1]];
+/** The free cell beside `center` (diagonals count) closest to `from`; ties go by straight line, then clockwise from up. */
+export function nearestFreeAdjacentPosition(center: GridPosition, from: GridPosition, blocked: GridPosition[]): GridPosition | null {
+  const occupied = new Set(blocked.map(gridKey));
+  const squared = (p: GridPosition) => (p.row - from.row) ** 2 + (p.column - from.column) ** 2;
+  return RING.map(([r, c]) => ({ row: center.row + r, column: center.column + c }))
+    .filter(p => validGridPosition(p) && !occupied.has(gridKey(p)))
+    .sort((a, b) => gridDistance(a, from) - gridDistance(b, from) || squared(a) - squared(b))[0] ?? null;
+}
+/** Blink: the free cell whose nearest foe is farthest, ties by row then column; null when no cell is farther than `from`. */
+export function farthestFreeCell(from: GridPosition, foes: GridPosition[], blocked: GridPosition[]): GridPosition | null {
+  const occupied = new Set(blocked.map(gridKey));
+  const room = (p: GridPosition) => Math.min(...foes.map(foe => gridDistance(p, foe)));
+  let best: GridPosition | null = null; let most = foes.length ? room(from) : Infinity;
+  for (let row = 0; row < BATTLE_GRID_SIZE; row++) for (let column = 0; column < BATTLE_GRID_SIZE; column++) {
+    const cell = { row, column };
+    if (!occupied.has(gridKey(cell)) && room(cell) > most) { best = cell; most = room(cell); }
+  }
+  return best;
+}
+/** Three cells side by side next to `caster`, on the side `target` is (on an exact diagonal: along the row), and the way out of them. */
+export function wallCells(caster: GridPosition, target: GridPosition): { cells: GridPosition[]; away: GridPosition } {
+  const rows = target.row - caster.row; const columns = target.column - caster.column;
+  const away = Math.abs(rows) > Math.abs(columns) ? { row: Math.sign(rows), column: 0 } : { row: 0, column: Math.sign(columns) || 1 };
+  const cells = [-1, 0, 1].map(side => ({ row: caster.row + away.row + (away.row ? 0 : side), column: caster.column + away.column + (away.column ? 0 : side) }));
+  return { cells: cells.filter(validGridPosition), away };
+}
+/**
+ * The straight line from `from` through `through` and on to the edge of the grid: one cell a step (diagonals count), without `from`.
+ * A step that falls exactly between two cells takes the lower row (or column, when the line runs along the rows). Empty from a cell to itself.
+ */
+export function gridLine(from: GridPosition, through: GridPosition): GridPosition[] {
+  const rows = through.row - from.row; const columns = through.column - from.column;
+  const steps = Math.max(Math.abs(rows), Math.abs(columns)); const cells: GridPosition[] = [];
+  // Rounds halves down; `+ 0` keeps -0 out.
+  const at = (start: number, delta: number, step: number) => Math.ceil(start + (delta * step) / steps - 0.5) + 0;
+  for (let step = 1; steps > 0; step++) {
+    const cell = { row: at(from.row, rows, step), column: at(from.column, columns, step) };
+    if (!validGridPosition(cell)) break;
+    cells.push(cell);
+  }
+  return cells;
+}
 /**
  * Blink Strike landing cells around `target`, in preference order, off-grid cells removed:
  * behind, left, right, front, then back-left, back-right, front-left, front-right.

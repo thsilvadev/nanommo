@@ -45,9 +45,9 @@ function testCatalogue() {
   assert.equal(mantis.xpReward, 832, 'Giant Mantis follows the standard monster XP curve');
   assert.equal(mantis.evasion, 150);
   assert.equal(mantis.isAggressive, false);
-  assert.equal(bee.isAggressive, true);
+  assert.equal(bee.isAggressive, false);
   assert.equal(treant.level, 38);
-  assert.equal(treant.xpReward, 885, 'Flaming Treant follows the standard monster XP curve');
+  assert.equal(treant.xpReward, 975, 'Flaming Treant pays above the standard curve since the 2026-12-23 route');
   assert.equal(treant.isAggressive, true);
   assert.equal(treant.basicAttackDamageType, 'melee');
   assert.equal(treant.combatStyle, 'melee');
@@ -67,7 +67,8 @@ function testCatalogue() {
     map_green_grounds_4: { mon_mutantbee: 35, mon_fieldbat: 13, mon_mudcrawler: 52 },
     map_caete_0: { mon_giantmantis: 15, mon_rootboundbrute: 8.5, mon_moonleafarcanist: 55.25, mon_kwaiouaranger: 21.25 },
     map_kwaioua_forest_5: { mon_giantmantis: 50, mon_rootboundbrute: 22.5, mon_venomviper: 17.5, mon_mudflatcrocodile: 10 },
-    map_kwaioua_forest_6: { mon_flamingtreant: 30, mon_arcanewisp: 22.4, mon_kwaiouaranger: 22.4, mon_venomviper: 11.2, mon_rootboundbrute: 14 },
+    map_kwaioua_forest_4: { mon_flamingtreant: 30, mon_arcanewisp: 22.4, mon_kwaiouaranger: 22.4, mon_venomviper: 11.2, mon_rootboundbrute: 14 },
+    map_kwaioua_forest_6: { mon_rootboundbrute: 35, mon_kwaiouaranger: 35, mon_giantmantis: 30 },
     map_kwaioua_forest_7: { mon_flamingtreant: 35, mon_arcanewisp: 22.1, mon_kwaiouaranger: 16.9, mon_venomviper: 13, mon_rootboundbrute: 13 },
   };
   assert.deepEqual(Object.fromEntries(byId(mapsData.maps,'map_green_grounds_5').monsters.map(entry => [entry.monsterId, entry.presenceRate])),

@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { ensureLineIds } from '../gambit/gambit-line-ids';
-import { BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill } from '@nanommo/shared';
+import { addEssenceStats, addGrantedSkills, essenceSnapshot, BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, skillGates, basicAttackForWeapons } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
+import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { reservedAttributePoints, tournamentAttributes, TournamentAttributes } from './tournament-attributes';
 
 export interface TournamentMastery { category: string; level: number; ranks: Record<string, number> }
@@ -97,17 +98,31 @@ export function grindTournamentMastery(data: DataService, rows: Array<{ weaponTy
   });
 }
 
-/** Seeded Mastery for bots, which have no grind. */
+/**
+ * Seeded Mastery for bots, which have no grind. Points go only to passives and to the skills of the weapon's
+ * default page; another skill on the way to one of the page's takes just the ranks its gate asks for. A passive
+ * behind a skill the page never uses (Rally) is left alone: bots could spend all they have and not reach it.
+ */
 export function rollTournamentMastery(data: DataService, category: string, level: number, seed: string): TournamentMastery {
   const ranks: Record<string, number> = {};
   const rng = new Mulberry32(seed);
   const nodes = data.getSkillsForWeapon(category).filter(node => !node.hidden && !node.deprecated);
-  const first = nodes.find(node => node.node === 1);
+  const page = new Set((WEAPON_SKILL_LINES[category] ?? []).map(line => line.skillId));
+  const isUseful = (node: any): boolean => page.has(node.id) || (node.kind === 'passive' &&
+    skillGates(node).every(gate => nodes.some(parent => parent.id === gate.skillId && isUseful(parent))));
+  const useful = nodes.filter(isUseful);
+  const limits = new Map<string, number>(useful.map(node => [node.id, Number(node.maxRank ?? 5)]));
+  const open = (node: any): void => {
+    for (const gate of skillGates(node)) {
+      limits.set(gate.skillId, Math.max(limits.get(gate.skillId) ?? 0, gate.rank));
+      open(nodes.find(parent => parent.id === gate.skillId) ?? {});
+    }
+  };
+  useful.forEach(open);
   for (let spent = 0; spent < level; spent++) {
     const eligible = nodes.filter(node =>
-      (ranks[node.id] ?? 0) < Number(node.maxRank ?? 5) &&
-      (node.node === 1 || (ranks[first?.id] ?? 0) >= 5) &&
-      (!node.prerequisite || (ranks[node.prerequisite.skillId] ?? 0) >= node.prerequisite.rank));
+      (ranks[node.id] ?? 0) < (limits.get(node.id) ?? 0) &&
+      skillGates(node).every(gate => (ranks[gate.skillId] ?? 0) >= gate.rank));
     if (!eligible.length) break;
     const picked = rng.pick(eligible);
     ranks[picked.id] = (ranks[picked.id] ?? 0) + 1;
@@ -128,6 +143,18 @@ export function courtesyInventory(data: DataService, selections: string[]): Reco
     inventory[id] = (inventory[id] ?? 0) + (category === 'potions' ? 4 : 1);
   }
   return inventory;
+}
+
+/**
+ * A STORED pick, saved while the Antidote still counted as a potion, may hold two tonics: the Antidote gives way.
+ * A choice the player is saving now is never filtered; courtesyInventory refuses it.
+ */
+export function storedCourtesy(data: DataService, selections: string[]): string[] {
+  const tonics = (selections ?? []).filter(id => data.getItemById(id)?.alchemyCategory === 'tonics');
+  if (tonics.length <= 1 || !tonics.includes('antidote')) return selections;
+  // With another tonic picked the Antidote goes; two Antidotes keep one.
+  const keep = tonics.every(id => id === 'antidote') ? selections.indexOf('antidote') : -1;
+  return selections.filter((id, index) => id !== 'antidote' || index === keep);
 }
 
 /** Foods a fighter may pick for the courtesy Diet: every catalogue food. */
@@ -194,23 +221,27 @@ export function tournamentActor(data: DataService, fighter: TournamentFighter, s
       if (rank) skillDefs[skill.id] = { ...skill, masteryRank: rank };
     }
   }
+  const essence = wornEssences(data, fighter.gear), essenceStats = {};
+  addGrantedSkills(skillDefs, essence, essenceDefinitions(data).skill);
   for (const skill of Object.values(skillDefs)) {
     if (skill.kind === 'active') Object.assign(skill, resolveRankScaledSkill(skill, skill.masteryRank, skillDefs.stored_essence?.masteryRank ?? 0));
   }
   fighter.attributes = tournamentAttributes(gearInfluence(fighter.gear), seed);
   const attributes = applyAttributeBonuses(fighter.attributes, sumAttributeBonuses(masteryPassiveAttributeBonuses(skillDefs)));
-  const stats = BattleEngine.calculateDerivedStats(99, attributes, {});
+  // The pieces' own numbers and their refinement stay out of the tournament; what an essence gives counts, stats included.
+  addEssenceStats(essenceStats, essence.stats);
+  const stats = BattleEngine.calculateDerivedStats(99, attributes, essenceStats);
   const weapons = masteryEquipment.map(item => item.category);
   return {
     id: fighter.id, name: fighter.name, kind: 'character', team: 'a', position: { row: 0, column: 0 },
     snapshot: {
       ...attributes, ...stats, level: 99, hp: stats.maxHp, sp: stats.maxSp,
-      moveSpeed: calculateWorldMoveSpeed({ level: 99 }, [], [], [], 0), equippedWeaponTypes: weapons, masteryEquipment, skillDefs,
+      moveSpeed: calculateWorldMoveSpeed({ level: 99 }, [{ fixedStats: { moveSpd: essence.stats.moveSpeed } }], [], [], 0), equippedWeaponTypes: weapons, masteryEquipment, skillDefs,
       skills: Object.fromEntries(Object.entries(skillDefs).filter(([, skill]) => skill.kind === 'active')),
-      basicAttackDamageType: weapons.includes('bow') ? 'ranged' : weapons.some(weapon => weapon === 'rod' || weapon === 'staff') ? 'magic' : 'melee',
-      basicAttackRange: weapons.includes('bow') ? 8 : 0,
+      ...basicAttackForWeapons(weapons),
+      ...essenceSnapshot(essence),
       ...courtesyDiet(data, fighter.diet ?? defaultCourtesyDiet(data)),
     },
-    gambits: fighter.gambits, inventory: courtesyInventory(data, fighter.courtesy),
+    gambits: fighter.gambits, inventory: courtesyInventory(data, storedCourtesy(data, fighter.courtesy)),
   };
 }

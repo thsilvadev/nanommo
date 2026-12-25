@@ -47,7 +47,7 @@ function makeHarness({ remainingMs, queuedEndOffsetMs, queuedStartOffsetMs }) {
     findOne: async () => character,
     save: async row => { saved.push({ status: row.status, mapId: row.currentMapId }); return row; },
   };
-  service.battleQueueRepo = { find: async () => queued, save: async row => row };
+  service.battleQueueRepo = { find: async () => queued, save: async row => row, findOne: async () => null };
   service.mapPresenceService = { syncCharacter: async (...args) => { presenceCalls.push(args); } };
   service.equipmentService = { getEquipment: async () => [] };
   service.getBattleQueue = async () => queued;

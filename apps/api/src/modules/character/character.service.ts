@@ -10,13 +10,14 @@ import { User } from '@/database/entities/user.entity';
 import { professionLevelForXp } from '@nanommo/shared';
 import { containsProhibitedLanguage } from '../moderation/language-filter';
 import { equipmentAffinity, elementalResistances, combatCooldownDurations } from '@nanommo/shared';
-import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, forwardRef, Inject, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, ForbiddenException, forwardRef, Inject, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Character, WeaponProficiency, GambitPage, EquippedItem, InventoryItem, BattleQueueEntry } from '@/database/entities';
-import { CharacterDto, Attribute, WeaponType, BattleEngine, effectiveWeaponAttack, sumAttributeBonuses, applyAttributeBonuses, masteryPassiveAttributeBonuses, type AttributeBonuses, effectiveFoodStatValue } from '@nanommo/shared';
+import { CharacterDto, Attribute, WeaponType, BattleEngine, effectiveWeaponAttack, sumAttributeBonuses, applyAttributeBonuses, masteryPassiveAttributeBonuses, skillGates, type AttributeBonuses, effectiveFoodStatValue } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
-import { effectiveItemDefinition, rolledStatValue, calculateWorldMoveSpeed } from '@nanommo/shared';
+import { addEssenceStats, effectiveItemDefinition, movementEquipment, rolledStatValue, calculateWorldMoveSpeed } from '@nanommo/shared';
+import { essenceDefinitions, grantedSkills, wornEssences } from '../equipment/worn-essences';
 import { heightBandFromCm, heightAttributeAdjustment, validateAppearanceInput, type AppearanceInput, type HeightBand } from '@nanommo/shared';
 import { BattleService } from '../battle/battle.service';
 import { TournamentGambitPage } from '../../database/entities/tournament-gambit-page.entity';
@@ -130,6 +131,7 @@ export class CharacterService {
       equipment.attackSpeedModifier += rolledStatValue(row.instanceData, 'atkSpeed');
       equipment.castTimeReductionModifier += rolledStatValue(row.instanceData, 'castTimeReduction');
     }
+    addEssenceStats(equipment, wornEssences(this.dataService, equipped).stats);
     equipment.mdefPercent = Math.min(100, Math.max(0, equipment.mdefPercent));
     return equipment;
   }
@@ -312,7 +314,7 @@ export class CharacterService {
         slotIndex,
         title: slotIndex === 0 ? 'Default Gambit' : `Page ${slotIndex + 1}`,
         lines: slotIndex === 0 ? [
-          { priority: 1, conditions: [{ id: 'self_hp_below_percent', params: { value: 30 } }], action: { id: 'use_item', params: { itemId: 'pot_hp_small' } }, enabled: true },
+          { priority: 1, conditions: [{ id: 'self_hp', params: { comparator: 'lt', unit: 'percent', value: 30 } }], action: { id: 'use_item', params: { itemId: 'pot_hp_small' } }, enabled: true },
           { priority: 2, conditions: [{ id: 'always' }], action: { id: 'attack' }, enabled: true },
         ] : [],
       });
@@ -410,11 +412,9 @@ export class CharacterService {
       const row = await repo.findOne({ where: { characterId: character.id, weaponType: category }, lock: { mode: 'pessimistic_write' } });
       if (!row) throw new NotFoundException('Mastery category not found');
       if (spent > Number(row.level)) throw new BadRequestException('Target ranks exceed available Mastery points');
-      const first = skills.find((skill: any) => skill.node === 1);
       for (const [id, rank] of Object.entries(ranks)) {
         const skill: any = allowed.get(id);
-        if (skill.prerequisite && Number(ranks[skill.prerequisite.skillId] ?? 0) < Number(skill.prerequisite.rank)) throw new BadRequestException(`Prerequisite not met for ${id}`);
-        if (skill.node !== 1 && Number(ranks[first?.id ?? ''] ?? 0) < 5) throw new BadRequestException(`First node must reach rank 5 before ${id}`);
+        if (skillGates(skill).some((gate) => Number(ranks[gate.skillId] ?? 0) < Number(gate.rank))) throw new BadRequestException(`Prerequisite not met for ${id}`);
       }
       row.skillRanks = ranks; row.spentSkillPoints = spent;
       const saved = await repo.save(row);
@@ -467,6 +467,10 @@ export class CharacterService {
   async setAutoFeed(characterId: string, enabled: boolean): Promise<CharacterDto> {
     const character = await this.getCharacterById(characterId);
     if (!character) throw new NotFoundException('Character not found');
+    // Switching it on is earned by cooking; a character that already has it on keeps it.
+    if (enabled === true && !character.autoFeed && !(Number(character.cookingXp ?? 0) > 0)) {
+      throw new ForbiddenException({ code: 'AUTO_FEED_LOCKED', message: 'Cook something first to unlock Auto Feed.' });
+    }
     character.autoFeed = enabled === true;
     await this.characterRepository.save(character);
     return this.toDto(character);
@@ -528,8 +532,8 @@ export class CharacterService {
     return this.toDto(character);
   }
 
-  async getDerivedStatsForCharacter(character: Character): Promise<{ maxHp: number; maxSp: number }> {
-    const equipped = await this.equippedItemRepository.find({ where: { characterId: character.id } });
+  async getDerivedStatsForCharacter(character: Character, manager?: EntityManager): Promise<{ maxHp: number; maxSp: number }> {
+    const equipped = await (manager?.getRepository(EquippedItem) ?? this.equippedItemRepository).find({ where: { characterId: character.id } });
     const equipment = this.buildEquipmentStats(equipped);
     const attributeBonuses = await this.buildTotalAttributeBonuses(character.id, equipped, equipment.statBonus);
     const attrs = applyAttributeBonuses(character, attributeBonuses);
@@ -741,6 +745,7 @@ export class CharacterService {
       mdefPercent: derived.mdefPercent,
       elementalAffinity: equipmentAffinity(equipped.map(row => ({ ...row, definition: this.dataService.getItemById(row.itemId) }))),
       elementalResistances: elementalResistances(equipmentAffinity(equipped.map(row => ({ ...row, definition: this.dataService.getItemById(row.itemId) })))),
+      grantedSkills: grantedSkills(this.dataService, wornEssences(this.dataService, equipped)),
       attackSpeed: derived.attackSpeed,
       castTimeReduction: derived.castTimeReduction,
       evasion: derived.evasion,
@@ -771,7 +776,7 @@ export class CharacterService {
       blacksmithLevel: Math.max(1, Number(character.blacksmithLevel ?? 1)),
       blacksmithXp: Math.max(0, Number(character.blacksmithXp ?? 0)),
       craftingSession: character.craftingSession ?? null,
-      moveSpeed: calculateWorldMoveSpeed(character, equipped.map(row => ({ definition: effectiveItemDefinition(this.dataService.getItemById(row.itemId), row.instanceData) })), character.activeTempBuffs ?? [], character.statusEffects ?? []),
+      moveSpeed: calculateWorldMoveSpeed(character, movementEquipment(equipped, essenceDefinitions(this.dataService)), character.activeTempBuffs ?? [], character.statusEffects ?? []),
       gatheringCycle: character.gatheringCycle ?? { progress: 0, cycleIndex: 0, varianceSeconds: null, lastUpdatedAt: null },
       encounterCycle: character.encounterCycle ?? { cycleIndex: 0, nextAt: null },
       fleeAttemptIndex: Math.max(0, Number(character.fleeAttemptIndex ?? 0)),

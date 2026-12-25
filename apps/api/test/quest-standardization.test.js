@@ -154,10 +154,10 @@ async function run() {
   assert.strictEqual(forestInstance.status, 'completed');
   assert.strictEqual(Number(forestCharacter.xp), 31630, 'Quest reward must grant the exact fixed Character XP');
   assert.strictEqual(forest.invRows.some(row => row.itemId === 'part_flamingtreant_common'), false);
-  const groundedReward = forest.invRows.find(row => row.itemId === 'equip_shoes_earth_t2');
-  assert(groundedReward);
-  assert.deepStrictEqual(groundedReward.instanceData, { questReward: { questId: forestQuestId, marketTradable: false } });
-  assert.strictEqual(groundedReward.instanceData.rolledAttribute, undefined, 'Grounded Boots reward must not receive a random roll');
+  const shoeReward = forest.invRows.find(row => row.itemId === 'equip_shoes_fire_t3');
+  assert(shoeReward);
+  assert.deepStrictEqual(shoeReward.instanceData, { questReward: { questId: forestQuestId, marketTradable: false } });
+  assert.strictEqual(shoeReward.instanceData.rolledAttribute, undefined, 'Ember Greaves reward must not receive a random roll');
 
   // Cecilia's approved delivery contract and instance-specific item metadata.
   assert.strictEqual(baseQuest.repeatable, false);

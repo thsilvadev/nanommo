@@ -1,3 +1,195 @@
+### Sons, visual e fechamento da fila — 2026-12-25
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-rod-armas-e-sons-design.md` (Entrega 7); plano `docs/superpowers/plans/2026-12-23-sons-e-visual.md`. **Sem push nem deploy; nenhuma migration rodou fora de bancos descartáveis.** O merge na `develop` local foi pedido pelo usuário para o fim da fila.
+
+- **78 sons novos, todos CC0** (806 KB), misturados por `tools/arena-assets/sounds/build-skill-sounds.mjs`: uma receita por som, com os créditos em `public/assets/sounds/skills/CREDITS.md`. Skills com tempo de conjuração soam quando acontecem, não quando começam. 44 status são silenciosos de propósito, com o motivo em `SILENT`.
+- **O que cada skill toca é dado** (`shared/skill-sounds.ts`), conferido por `scripts/validate-skill-sounds.js` antes da build. Até 8 vozes ao mesmo tempo; as suas têm prioridade sobre as do alvo, da party e dos outros.
+- **A névoa é medida a partir dos lutadores, não da câmera** (`fogShift`). Em Kwaiouá, com os dois longe um do outro, ela apagava os personagens e o gelo do Frost Heart.
+- **Página para ver e ouvir tudo:** `node tools/arena-assets/preview/vfx-bench.mjs --serve` abre em http://127.0.0.1:4310, com filtro por arma, próximo e anterior, e marcação do que trocar.
+
+- **Da revisão final:** Antídoto e Rage agora registram o status que tiram (sem isso, o próximo veneno não tinha som), e um inimigo provocado que não anda volta ao próprio Gambit. Ficaram de fora dois detalhes: o som contínuo não volta se você tirar o som e devolver no meio da Whirlwind ou da Blizzard, e uma nova começa a soar mesmo com a arena fechada.
+
+**Falta o usuário ouvir os sons e olhar as folhas de imagens.** Os sons foram conferidos por espectrograma, volume e emenda dos sons contínuos, nunca de ouvido.
+
+**Validação:** 321 arquivos de teste e validadores, um a um: nenhuma falha fora das 54 antigas. Karma: nenhuma falha fora da base; a do rascunho do Gambit já era conhecida (o teste espera de menos). Tipos, carga dos catálogos e build de produção passaram. 894 lutas aleatórias no motor final, sem nenhuma regra quebrada. Na página de teste, o serviço de áudio do jogo tocou cada som declarado. Folhas de imagens de todas as skills, status, essências, monstros e itens, em região clara e escura, olhadas uma a uma. 5 jogadores e 10 monstros com as skills mais pesadas: 75,4 quadros por segundo sem limite, igual a parados. Jogado numa cópia isolada, com banco descartável: as cinco armas em Kwaiouá 7, com os sons registrados um a um, e a primeira luta de um torneio, até o resultado.
+
+### Bow, Sword, Greatsword, Shield, Rune e a migration da maestria — 2026-12-24
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-rod-armas-e-sons-design.md` (Entrega 6); plano `docs/superpowers/plans/2026-12-23-bow-sword-greatsword-shield-rune.md`. **Sem push nem deploy. A migration `1801800000000-MasteryTwentyReset` foi escrita e testada em bancos descartáveis, não executada em nenhum outro.**
+
+- **Cinco árvores novas de 30 pontos.** A Elemental Infusion é a única fonte de Fire, Water, Earth e Wind em arma.
+- **A migration** leva a XP para a curva nova (mesmo nível, mesma parte do caminho), devolve os pontos gastos e manda uma carta, em inglês e português, a quem tinha pontos gastos. Roda uma vez só. **A API nova não sobe com ela pendente:** um push na `main` tira o jogo do ar até ela rodar à mão. Passo a passo em `docs/deployment/mastery-twenty-cutover.md`.
+- **Revisão final corrigida:** inimigo provocado e preso por Root volta ao próprio Gambit quando não alcança quem provocou; Shield Charge e skills de aliado não fazem mais a luta começar à distância; linha de Infusion sem elemento é recusada.
+
+**Medido** com `scripts/measure-mastery.js`, `measure-progression.js` e `measure-rod.js`; nível 45, Kwaiouá 7, XP/h: Sword com Shield 46,3 mil, Greatsword 39,2 mil, Staff 34,3 mil, Dagger 31,8 mil, Bow 26,8 mil, Rod 20,2 mil. Do 1 ao 50: 64,1 h contra 67,7 h antes. A Null Rune não rende mais XP contra o Moonleaf Arcanist.
+
+**Três números passaram do limite do plano e ficaram como estão, para o usuário decidir:**
+
+| | Medido | Limite | Opções |
+|---|---|---|---|
+| Sword nos duelos | 67,2% ±1,8 | 65% | recarga do Power Strike de 10 para 12 s: 63,9%; para 11 s: 66,0% |
+| Gold no nível 30, arma física com poção de SP | Dagger e Greatsword -3,7 mil/h, Bow -5,6 mil, Sword -0,5 mil | não perder | poção grande de HP de 90 para 50 de gold: só o Bow segue negativo (estimativa) |
+| Tempo dos níveis 33 e 34 sem poção de SP | +27% e +37% | +15% | recomendar Caetê 4 até o 35, ou subir a XP de Kwaiouá 6 |
+
+**Validação:** a mesma rodada da entrada acima. Jogado numa cópia isolada: as cinco armas sozinhas e um grupo de quatro, todas as skills novas usadas.
+
+### Rod: ramo de cura e ramo do necromante — 2026-12-24
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-rod-armas-e-sons-design.md` (Entrega 5); plano `docs/superpowers/plans/2026-12-23-rod.md`. **Nada foi enviado (sem push, merge nem deploy); não existe migration nova e nenhuma rodou.**
+
+- **Árvore de 30 pontos, dois ramos.** Cura: Dispel, Savior's Martyr, Life Blow. Necromante: Madness, Necromastery, Necromancer. Com 20 pontos não dá para ter Life Blow e Necromancer juntos.
+- **Almas e servo** são status do personagem (`necromastering`, `servant`): atravessam lutas, fila pronta, relogin e reinício da API. O servo some ao cair, ao acabar o tempo, com a morte do dono e ao chegar numa cidade; as almas só somem com morte, Dispel ou ao tirar o Rod.
+- **Gambit:** `madness`, `necromastering` e `servant` entraram nas condições de status ("Self: missing status Madness").
+- **Derrota sem morte** agora também salva os status e as recargas do fim da luta (antes ficavam os de antes dela).
+
+**Medido** com `node scripts/measure-rod.js`, árvore cheia, poção de SP:
+
+| | Antes | Agora | Esperado no plano |
+|---|---|---|---|
+| Sozinho, nível 37, Caetê 3 | 11,1 mil XP/h | 23,6 mil | 22 mil ±25% |
+| Sozinho, nível 45, Kwaiouá 7 | 10,4 mil XP/h | 19,9 mil ±0,6 | 14 a 16 mil ±25% (até 20,0) |
+| Conjunto completo de essências no 45 | +77% | +45% | até 45% (só medido, sem mexer) |
+| Grupo de três no 56, Ruins 0, com healer no lugar da Greatsword | 18,5 mil por pessoa, 47 mortes/h | 24,1 mil, 11 mortes/h | 80% ou mais, com menos mortes |
+
+- O 45 está no teto do limite. Motivo: o Arcane Wisp resiste a Holy e tem 60 de MDEF; o Rod sozinho leva 394 s nele e, com os golpes físicos do servo, 233 s. `SERVANT_STAT_SHARE` continua em 0,4; com 0,35 daria 18,7 mil e com 0,3, 17,7 mil. **O usuário manteve 0,4** e decidiu que as almas só valem com o Rod na mão.
+
+**Validação:** 312 arquivos de teste e validadores, um a um: as mesmas 54 falhas de antes do plano. Karma em lotes (play, arena, gambit, core): nenhuma falha fora da base. Tipos, carga dos catálogos e build de produção passaram. 800 lutas antigas aleatórias: eventos idênticos no motor antigo e no novo (antes da rodada final de correções). Jogado numa cópia isolada, com banco descartável: capturar, invocar, reiniciar a API com o servo vivo, trocar de mapa, entrar na cidade e entrar de novo na conta. **Não foi jogado à mão:** o ramo de cura em grupo (coberto por testes que passam pelo acerto real da party).
+
+### Essências: 29 itens raros, Dona Zefa, "Others" e o brilho — 2026-12-24
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-essencias-design.md`; plano `docs/superpowers/plans/2026-12-23-essencias.md`. **Nada foi enviado (sem push, merge nem deploy); não existe migration nova e nenhuma rodou.**
+
+- **Item:** 0,05% por monstro morto, com aviso no chat do mundo. T2 a T4; um encaixe, dois na arma de duas mãos. Mora em `instanceData.essences` da peça e vai com ela para refino, armazém, correio, Market e torneio.
+- **Usar:** clique duplo ou "Usar essência" abre a lista de peças da mochila; no meio de uma luta, o pedido espera a luta acabar.
+- **Dona Zefa** (Kwaiouá Taba) separa: 40 mil (T2), 100 mil (T3), 200 mil (T4). Você perde a essência ou a peça.
+- **Passivas** entram na luta como dados congelados (`snapshot.essence`); **ativas** viram linha de Gambit; as duas aparecem em "Others" / "Outras".
+- **Brilho:** aura da cor do tier em volta da peça (retrato, cidade, arena, torneio) e ícone com brilho e faíscas. Vale para todo mundo na tela, sem limite de pessoas (decisão do usuário: a foto do clã de 60 tem que ser possível). Na GPU integrada, 60 de conjunto completo lado a lado: 36 → 33 fps na câmera normal, 31 → 26 na mais próxima do chão.
+
+**Balanceamento, com as decisões do usuário:** a Opening Spear perdeu o dano extra e só deixa Bleeds no primeiro golpe em cada inimigo (1/3/5; a essência dá 3); as essências contam no torneio; Rod e Staff ficam como estão (o Ice Bolt da Wraith é a saída cara de quem quer caçar sozinho com Rod). `node scripts/measure-essences.js`:
+
+| Nível 45, Kwaiouá 7, melhor conjunto | Dagger | Bow | Greatsword | Sword | Rod | Staff |
+|---|---|---|---|---|---|---|
+| XP/h com as 5 | +14% | +35% | +23% | +22% | +74% | +2% |
+| Antes, com a Opening Spear em 3× | +40% | +68% | +67% | +51% | | |
+| Limite do plano | 15 a 30 | 15 a 30 | 15 a 30 | 15 a 30 | até 45 | 5 ou mais |
+| Sem a Opening Spear | +7% | +24% | +15% | +14% | | |
+| Duelo contra a mesma build sem essências (limite 80%) | 82% | 97% | 98% | 89% | 82% | 94% |
+
+- Passagens no nível 18, T2, conjunto completo: Sword, Greatsword e Staff continuam barrados; Dagger, Bow e Rod gastam menos de 20% a mais de poção em pelo menos uma das duas (sem essência nenhuma os três já ficavam abaixo de 20%).
+- Lifesteal poupa de 6 a 12 poções por hora e não muda a XP; de 4 a 19% da cura vem do dano que sobra no último golpe. O Greater Poison do jogador é de 5 a 13% do dano dele.
+
+**Validação:** 308 arquivos de teste e validadores, um a um: nenhuma falha fora da baseline da fila. Karma de play, shared e core comparado com a base da branch: nenhuma falha nova. Build de produção e carga dos catálogos passaram. Jogado numa cópia isolada, com banco descartável: usar (pedido duplicado gasta uma só), vestir, "Outras", skill concedida no Gambit e na luta, refino, correio, Market e as duas escolhas da Dona Zefa. Na jogada apareceu, e foi corrigido, o brilho deslocado nas peças vestidas. A revisão final achou uma mensagem errada, também corrigida: quando o servidor demorava, a tela dizia que a essência tinha falhado, mas o pedido seguia e ela entrava.
+
+### Maestria 20, Dagger e Staff: fechamento — 2026-12-24
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-maestria-dagger-staff-design.md`; plano `docs/superpowers/plans/2026-12-23-maestria-dagger-staff.md`. **Nada foi enviado (sem push, merge nem deploy) e nenhuma migration rodou.** A curva nova de maestria não pode ir ao ar antes da migration do plano 6.
+
+- **Maestria até 20**, árvores novas de Dagger e Staff, duas condições por linha de Gambit, `foe_casting` (vê também o monstro que prepara a fuga).
+- **Venom Blade:** 1 Deadly Poison dura 5 minutos e atravessa lutas; 30% por golpe (decisão do usuário). Medido: +3% de XP/h no 45 e +4% no 50; duelo contra a mesma build sem os pontos, 56% (45) e 65% (torneio); contra adversário com Antídoto, 49% e 45%.
+- **Luta sem fim:** no grind, solo ou grupo, aos 15 minutos os monstros vivos fogem. Ninguém vai para a cidade, quem fugiu não paga nada e o ladrão vivo fica com o que roubou. Antes, a luta rodava 100.000 ticks e dava erro. Lutas já gravadas não mudam.
+- **Sorteio com segredo do servidor:** drops, roubo, itens de quest e materiais da coleta saem de uma semente que só o servidor calcula (chave derivada do `JWT_SECRET`, sem variável nova). Salvar o Gambit mantém o mesmo sorteio. Em produção a API não sobe sem `JWT_SECRET`. O log de lutas futuras agora só leva campos listados.
+
+**Validação:** todos os testes de `apps/api/test` e os `scripts/validate-*`, um a um: nenhuma falha fora da baseline da fila e 4 da lista curadas. `tsc` dos specs, build de produção e carga dos catálogos passaram. Jogado numa cópia isolada, com banco descartável: cada skill nova numa luta real, ícones e contadores, Venom Blade em 300 s entre lutas, luta de 15 minutos até o fim e luta em grupo.
+
+**Visto e deixado para o plano 7:** o bloco de gelo do Frost Heart quase some na névoa da Kwaiouá Forest.
+
+### Monstros com comportamento, equipamento com requisito e rota nova — 2026-12-23
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-monstros-rota-equipamento-design.md`; plano `docs/superpowers/plans/2026-12-23-monstros-rota-equipamento.md`. **Nada foi enviado (sem push, merge nem deploy), não existe migration nova e nenhuma rodou.**
+
+- **Equipamento:** T2 no nível 18, T3 no 35, T4 no 50. Roupa pesada e escudo pedem FOR (9/30/60/90; capacete e capa 7/14/26/38). O respec do Oracle manda para a mochila o que ficar sem FOR; sem espaço para tudo, não acontece e não cobra.
+- **Poções:** média no 13, grande no 30. Uma linha de Gambit com poção acima do nível é pulada.
+- **Receitas e quest:** T2 e T3 só pedem peças de monstros que existem no mapa; a quest do 35 dá a bota T3.
+- **Monstros:** Sticky Mud (Mudcrawler), Silk Snare (Giant Spider), Greater Poison (Venom Viper, 95 por golpe, 6 golpes), Heavy Slow no Flaming Pound (30%), Rage do Brute quando não consegue atacar, Moonhush do Arcanist. Bandit (10% de HP) e Kwaiouá Ranger (15%) tentam fugir com 8 s de preparação; quem escapa não paga nada.
+- **Rota:** passagens em God's Bridge, Wastelands 0, Kwaiouá 0 e 2 e Caetê 5 (`SPEC.md` 11.4.2).
+- **Fuga em grupo** agora conta o Slow.
+
+**Ajustado depois de medir:**
+- **Pesos:** Kwaiouá 0 passou a Brute 45, Viper 20, Ranger 20, Spider 15 (era 40/25/20/15); Kwaiouá 2 a Brute 55, Spider 25, Viper 20 (era 40/35/25). Com Antídoto, o nível 17 passava pelos pesos antigos.
+- **XP:** Rootbound Brute 649 → 750, Flaming Treant 885 → 975. Sem isso, os níveis 35 a 45 ficavam de 10 a 14% mais lentos; o limite era 10%. A curva de XP não mudou.
+
+**Passagens (`SEEDS=16 HOURS=4 node scripts/measure-gates.js`, mortes por hora com / sem Antídoto):**
+
+| Mapa e nível | Meta | Dagger | Espada | Greatsword | Bow | Com | Sem |
+|---|---|---|---|---|---|---|---|
+| God's Bridge, 11 | ≥ 8 | 11,3 / 11,3 | 9,5 / 9,5 | 12,9 / 12,9 | 9,2 / 9,2 | ok | ok |
+| God's Bridge, 14 | ≤ 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | ok | ok |
+| Wastelands 0, 17 | ≥ 4 em três | 7,9 / 7,9 | 0 / 0 | 6,7 / 6,7 | 5,8 / 5,8 | ok | ok |
+| Wastelands 0, 20 | ≤ 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | ok | ok |
+| Kwaiouá 0, 17 | ≥ 4 em três | 5,8 / 9,2 | 0 / 2,1 | 4,3 / 6,7 | 6,4 / 9,5 | ok, justo | ok |
+| Kwaiouá 0, 20 | ≤ 2 | 0 / 2,3 | 0 / 0,2 | 0,3 / 1,2 | 0 / 2,3 | ok | **falha** |
+| Kwaiouá 2, 17 | ≥ 4 em duas | 4,1 / 7,7 | 0 / 2,9 | 3,3 / 6,4 | 6,3 / 9,7 | ok, justo | ok |
+| Kwaiouá 2, 20 | ≤ 2 | 0 / 2,4 | 0 / 0,3 | 0,3 / 1,1 | 0 / 2,3 | ok | **falha** |
+
+- "Justo": a margem de erro da medição encosta no limite (Greatsword no Kwaiouá 0, Dagger no Kwaiouá 2). As falhas sem Antídoto são o efeito procurado: no 20, Dagger e Bow precisam dele na floresta.
+- **Espada e Escudo não é barrada** por nenhuma passagem do 17 com Antídoto: só gasta muita poção.
+- **Caetê 5 gasta de 36 a 59% mais poção que Caetê 4 no 30** (meta 30%).
+
+**Ritmo (`node scripts/measure-progression.js`, mediana das seis armas, em minutos):**
+
+| Nível | 5 | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 45 | 50 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Antes | 11 | 71 | 253 | 564 | 789 | 1005 | 1277 | 1558 | 2033 | 3736 |
+| Agora | 11 | 71 | 265 | 573 | 826 | 1075 | 1360 | 1670 | 2196 | 3801 |
+| Diferença | 0% | 0% | +5% | +2% | +5% | +7% | +6% | +7% | +8% | +2% |
+
+Nível 15 em 4h25 (meta de 3h30 a 4h45). A simulação caça sem viagem, coleta nem grupo e não conta as raids.
+
+**Validação (2026-12-23):** builds de shared e API; suíte `*.test.js`/`*.spec.js`/`validate-*.js` com 235 passando e 54 falhando, todas na lista de `2026-12-23-fila-baseline.md`; `DataService` carrega os catálogos; `tsc` do frontend; build de produção do Angular (só os avisos conhecidos).
+
+**Não verificado:** a suíte Karma completa (o navegador cai no meio); nada contra banco de dados real; nada em produção.
+
+**Jogado no jogo rodando** (Postgres e Redis descartáveis; chances de raid, fuga e puxão aumentadas só na cópia de teste): equipar sem FOR recusado pelo menu e arrastando; respec com mochila cheia e com espaço, cobrando uma vez no clique duplo; poção média pulada abaixo do 13; Bandit escapando (solo, raid e party); puxão da Giant Spider, Greater Poison, Sticky Mud e a proteção do Antidote; Burn com Heavy Slow e fuga; Rage desarmado; Moonhush; preparação do torneio com peça pesada antiga. Achou quatro erros de tela e texto, corrigidos (b1132445, c480b82b, 95c373ed, 9f0e1860).
+**Não visto no jogo:** barra e painéis da fuga do Kwaiouá Ranger, ferreiro em 390 px, e o que mudou depois da revisão final (viagem em grupo com Slow, avisos de peça e de poção). **Verificação final em cópia limpa do commit 9f0e1860:** 236 passam, 54 falham, todas da lista de base; builds, `tsc` e catálogos OK.
+
+**Corrigido depois da revisão final (2026-12-23):**
+
+- A viagem em grupo conta o Slow do líder e leva o mesmo tempo que a viagem sozinho, inclusive quando o efeito acaba no meio do trecho. Um Slow pego (ou que acabou) numa luta no meio do trecho vale já na retomada, como sozinho.
+- Peça vestida pelo próprio jogador sem o requisito avisa na dica que, se sair, não volta ainda.
+- O motivo de uma ação recusada aparece traduzido no ícone de estado. Linha de Gambit com poção acima do nível mostra o aviso na linha.
+- Recusa de equipar por nível em português, também no grupo; puxão da teia no log em português; o ícone de silêncio do Moonhush só aparece quando o silêncio acerta; o Gambit de exemplo usa poção pequena.
+
+**Para o texto da versão:**
+
+- Quem já veste um equipamento sem cumprir o requisito continua com ele, mas não consegue vesti-lo de novo se tirar, e o refino pede que ele esteja fora do corpo.
+- Poções médias e grandes em um Gambit são puladas abaixo dos níveis 13 e 30.
+- Personagens deixados offline em um mapa alterado vão encontrar os monstros novos.
+- Batalhas que já estavam na fila mantêm o resultado antigo.
+
+### Fundação da progressão (níveis 1 a 15) — 2026-12-23
+
+Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-fundacao-progressao-design.md`; plano `docs/superpowers/plans/2026-12-23-fundacao-progressao.md`. **Nada foi enviado (sem push, merge nem deploy), não existe migration nova e nenhuma rodou.**
+
+- **Gambits antigos:** `self_hp_below_percent`, `self_sp_below_percent` e `foe_hp_below_percent` voltam a funcionar, convertidos ao serem lidos (`normalizeLegacyGambitLines`): poção automática do gambit inicial, Dire Wolf, Venom Viper, Bandit e Bone Knight.
+- **Ritmo:** curva nova só nos níveis 1 a 14; Thornsprout dá 110 XP; núcleo raro do Slime 0,2%; Field Bat e Mutant Bee deixam de ser agressivos.
+- **AutoFeed** só liga depois de cozinhar algo (quem já estava com ele ligado continua).
+- **Veneno:** o Sand Scorpion envenena (55 a cada 5 s por 30 s, 330 no total).
+- **Antidote:** virou tônico, protege contra veneno por 3 min (`antidote_ward`), craft rende 10, loja 350g → 60g.
+- **Staff e Rod:** golpe normal físico; Fire Ball 80% do MATK + 20 por nível; Light Wisp pede Light of Heaven 1.
+- **Nome:** Giant Mosquito agora é Giant Carapanã (ids iguais).
+- **Dicas:** quatro avisos, uma vez cada (fome, poções abaixo de 10, primeiro agressivo na coleta, primeiro envenenamento).
+
+**Para o texto da versão:**
+- Personagem com XP guardado acima do novo custo sobe de nível na próxima vitória (até lá a barra mostra, por exemplo, 5000/3900).
+- Escolha salva de torneio com Antidote mais outro tônico mantém o tônico; o Antidote sai.
+- O Antidote agora divide o tempo de espera com os tônicos (não mais com as poções).
+- Um craft de Antidote em andamento no momento do deploy é cancelado; os ingredientes continuam na mochila.
+
+**Medições (simulação, motor real):**
+- `node scripts/measure-progression.js`: medianas nível 5 em 11 min, 10 em 71, 15 em 253 (dentro das faixas); 30 em 1005, 45 em 2033, 50 em 3736. Cajado 11/37/115, Rod 31/108/280. A curva não precisou de ajuste.
+- **Antídoto se paga (decisão do Thiago em 23/12/2026):** antídoto continua 60g e 3 min, e o veneno passou de 13 para 55 por golpe, forte o bastante para o antídoto ser praticamente obrigatório perto do nível do monstro. Medido: sem tratar, o veneno tira mais que os 313 de HP de um nível 14 com pouca VIT; o da loja poupa de ~710 a ~1.070 g/h líquidos na rota nova (com dano 13, perdia de 111 a 212).
+
+**Validação (2026-12-23):** builds de shared e API; suíte `*.test.js`/`*.spec.js`/`validate-*.js` com 226 passando e 55 falhando, todas na lista de `2026-12-23-fila-baseline.md` e com a mesma mensagem (três daquela lista agora passam); `DataService` carrega os catálogos; `tsc` do frontend (app e testes); build de produção do Angular (só os avisos conhecidos). Durante as tarefas rodaram specs Karma pontuais; nas pastas `play`, `core` e `guide`, 23 falhas, as mesmas sem a mudança.
+
+**Não verificado:**
+- A suíte Karma completa (a tentativa parou em 1315 de 1561, por desconexão do navegador nos specs de 3D).
+- Nada contra banco de dados real; os testes de integração que precisam de banco não rodaram.
+- O veneno de 55 foi medido na simulação, não jogado.
+
+**Jogado no jogo rodando** (Postgres e Redis descartáveis, frontend de produção): poção automática abaixo de 30% de HP; Auto Feed travado, 403 pela API e destravado depois do pão sem recarregar; craft de Antidote com "×10", total, entrega de 10 e recusa com mochila cheia; Staff batendo de perto; as quatro dicas uma vez só, no desktop e em 390 px; ícone da proteção fora da luta.
+
+**Achado e não corrigido (anterior a esta entrega):** ao reiniciar, a API manda para Sierra Village quem descansa em outra cidade (`battle-recovery.service.ts:198`).
+
 ### Ferreiro/Alquimia/Cozinha: textos das receitas não se sobrepõem mais — 2026-12-22
 
 Branch `worktree-fix-craft-modal-overlap`. Só CSS do frontend (`vendor-panel.css`); sem push nem deploy.

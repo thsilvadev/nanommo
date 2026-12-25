@@ -84,7 +84,7 @@ for (const map of maps) {
 }
 const peaceful = monsters.filter(monster=>!monster.isAggressive).map(monster=>monster.id).sort();
 // Same passive set DataService enforces at boot (mon_unicorn added in 7b6c22c).
-assert.deepEqual(peaceful,['mon_giantmantis','mon_moonleafarcanist','mon_saltfangcrab','mon_slime','mon_thornsprout','mon_unicorn']);
+assert.deepEqual(peaceful,['mon_fieldbat','mon_giantmantis','mon_moonleafarcanist','mon_mutantbee','mon_saltfangcrab','mon_slime','mon_thornsprout','mon_unicorn']);
 assert.ok(monsters.every(monster=>Number.isFinite(monster.moveSpd)&&monster.moveSpd>=0));
 const items = require('../../../items.json');
 // The original ten gathering materials still exist; later content adds more (21 at 2026-11-17).

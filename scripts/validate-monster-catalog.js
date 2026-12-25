@@ -61,7 +61,7 @@ for (const destination of maps) {
 }
 const byId = new Map(monsters.map(monster => [monster.id, monster]));
 assert.equal(byId.size, monsters.length, 'Monster IDs unique');
-const peaceful = new Set(['mon_slime','mon_thornsprout','mon_saltfangcrab','mon_moonleafarcanist','mon_giantmantis']);
+const peaceful = new Set(['mon_slime','mon_thornsprout','mon_saltfangcrab','mon_moonleafarcanist','mon_giantmantis','mon_fieldbat','mon_mutantbee']);
 for (const monster of monsters) {
   assert.equal(typeof monster.isAggressive, 'boolean', `${monster.id} explicit aggression`);
   assert.equal(monster.isAggressive, !peaceful.has(monster.id), `${monster.id} aggression matches approved initial set`);
@@ -69,7 +69,7 @@ for (const monster of monsters) {
   assert.equal(monster.moveSpd, Math.max(0, Math.floor(Number(monster.moveSpeedBase ?? 0))) + Number(monster.level ?? 1) - 1, `${monster.id} shared Move Speed equals species base + level - 1`);
   assert.ok(Number.isFinite(monster.xpReward) && monster.xpReward > 0, `${monster.name} xpReward`);
   for (const drop of monster.drops || []) {
-    assert.ok([...items.monsterParts,...items.consumables,...items.equipment,...items.materials].some(item=>item.id===drop.itemId) || ['item_consumable_random_map_tier','equip_green_grounds_roll','equip_menace_roll','equip_ruins_roll'].includes(drop.itemId), `${monster.name} missing drop ${drop.itemId}`);
+    assert.ok([...items.monsterParts,...items.consumables,...items.equipment,...items.materials,...items.essences].some(item=>item.id===drop.itemId) || ['item_consumable_random_map_tier','equip_green_grounds_roll','equip_menace_roll','equip_ruins_roll'].includes(drop.itemId), `${monster.name} missing drop ${drop.itemId}`);
   }
 }
 assert.deepEqual(monsters.filter(monster => (monster.drops || []).some(drop => drop.itemId === 'mat_meat' && Number(drop.chance) === 0.2)).map(monster => monster.id).sort(), ['mon_direwolf','mon_needlebackstalker']);

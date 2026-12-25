@@ -5,6 +5,7 @@
 > Notes:
 > - `item_consumable_random_map_tier` resolves to a tier-appropriate consumable at roll time.
 > - Equipment rolls resolve to a specific equipment piece at roll time based on the map's equipment pool.
+> - Every monster found in the world also drops its own essence at 0.05% (not listed below; see `essences` in `items.json`).
 
 | # | Item | Type | Drop Rate | Sell Price | Monster |
 | --- | --- | --- | --- | --- | --- |
@@ -67,4 +68,4 @@
 | 31 | Viper Fang | Monsterpart | 10.00% | 3,040 | Venom Viper |
 | 32 | Wisp Spark | Monsterpart | 10.00% | 4,265 | Arcane Wisp |
 | 33 | Wolf Fang | Monsterpart | 10.00% | 1,570 | Dire Wolf Alpha |
-| 34 | Wraith Essence | Monsterpart | 10.00% | 4,020 | Wailing Wraith |
+| 34 | Wraith Shroud | Monsterpart | 10.00% | 4,020 | Wailing Wraith |

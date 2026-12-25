@@ -79,11 +79,31 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
           await this.inventory.recordSplitFailure(event.characterId,event.payload.splitFailure,`split:${event.payload.id}`);
           delete event.payload.splitFailure;
         }
+        if(event.event==='party:actionUpdated' && event.payload?.rootedFlee){
+          await this.battle.announceRootedFlee(event.characterId,event.payload.rootedFlee.holding,event.payload.rootedFlee.key)
+            .catch(error=>this.logger.warn(`Rooted flee announcement failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`));
+          delete event.payload.rootedFlee;
+        }
         if(event.event==='battle:sharedUpdated' && Array.isArray(event.payload?.raids)){
           // System feed only; a failed line must not hold back the battle itself.
           for(const [index,raid] of event.payload.raids.entries())await this.battle.announceRaid(event.characterId,raid.monsterId,raid.raidMonsterId,`raid:${event.payload.battleId}:${index}`)
             .catch(error=>this.logger.warn(`Raid announcement failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`));
           delete event.payload.raids;
+        }
+        if(event.event==='battle:sharedUpdated' && Array.isArray(event.payload?.gotAway)){
+          for(const [index,monsterId] of event.payload.gotAway.entries())await this.battle.announceEscape(event.characterId,monsterId,`escape:${event.payload.battleId}:${index}`)
+            .catch(error=>this.logger.warn(`Escape announcement failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`));
+          delete event.payload.gotAway;
+        }
+        if(event.event==='battle:sharedUpdated' && Array.isArray(event.payload?.stolen)){
+          for(const [index,itemId] of event.payload.stolen.entries())await this.battle.announceSteal(event.characterId,itemId,`steal:${event.payload.battleId}:${index}`)
+            .catch(error=>this.logger.warn(`Steal announcement failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`));
+          delete event.payload.stolen;
+        }
+        if(event.event==='battle:sharedUpdated' && Array.isArray(event.payload?.essences?.itemIds)){
+          for(const [index,itemId] of event.payload.essences.itemIds.entries())await this.battle.announceEssenceFind(event.payload.essences.name,itemId,`${event.payload.battleId}:${event.characterId}:${index}`)
+            .catch(error=>this.logger.warn(`Essence announcement failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`));
+          delete event.payload.essences;
         }
         if(shouldHydratePartyEvent(event)){const c=await this.characters.getCharacterDtoById(event.characterId);event.payload={...event.payload,hydrate:undefined,stateRevision:c?.stateVersion,characterAfter:c,inventoryAfter:await this.inventory.getInventory(event.characterId)};}await this.redis.publish(`gateway:${event.event}:${event.characterId}`,JSON.stringify(event.payload));await this.db.query('UPDATE party_outbox SET "publishedAt"=clock_timestamp() WHERE id=$1 AND "publishedAt" IS NULL',[event.id]);
         // Town scene: party trips/moves/arrivals change who stands in a town; published events are post-commit.

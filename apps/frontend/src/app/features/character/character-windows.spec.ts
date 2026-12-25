@@ -35,7 +35,7 @@ describe('Character windows', () => {
     localStorage.removeItem('nanommo.mastery.weapon.hero');
     character = { character: signal<any>(HERO), spend: jasmine.createSpy('spend').and.resolveTo(HERO), load: jasmine.createSpy('load').and.resolveTo(), applyRealtimeSnapshot: jasmine.createSpy('snapshot') };
     const answers: Record<string, unknown> = {
-      '/characters/weapon-proficiency': [{ weaponType: 'sword', level: 7, xp: 5_502, spentSkillPoints: 4, skillRanks: { heavy_swing: 4 } }],
+      '/characters/weapon-proficiency': [{ weaponType: 'sword', level: 7, xp: 3_957, spentSkillPoints: 4, skillRanks: { heavy_swing: 4 } }],
       '/quests': { active: [QUEST], completed: [] }, '/town/npcs/uncle_phillip/cooking': { progress: { level: 2, xp: 30 } },
     };
     api = { get: jasmine.createSpy('get').and.callFake((path: string) => of(answers[path])), post: jasmine.createSpy('post').and.callFake(() => of({})) };
@@ -99,8 +99,8 @@ describe('Character windows', () => {
       await click(f, skill(f, 'heavy_swing')); await click(f, skill(f, 'brutality'));
       f.destroy();
       f = await open(MasteryWindowComponent);
-      expect(el(f, '[data-skill="brutality"]').textContent).toContain('1 / 5');
-      api.post.and.returnValue(of({ category: 'sword', level: 7, xp: 5_502, spentSkillPoints: 6, skillRanks: { heavy_swing: 5, brutality: 1 } }));
+      expect(skill(f, 'brutality').getAttribute('aria-label')).toContain('1 / 5');
+      api.post.and.returnValue(of({ category: 'sword', level: 7, xp: 3_957, spentSkillPoints: 6, skillRanks: { heavy_swing: 5, brutality: 1 } }));
       await click(f, el(f, '.apply'));
       expect(api.post).toHaveBeenCalledWith('/characters/mastery/apply', { category: 'sword', targetRanks: { heavy_swing: 5, brutality: 1 } });
       expect(progression.masteryDraft()).toEqual({ sword: {} });

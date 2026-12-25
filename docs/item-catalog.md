@@ -49,7 +49,7 @@ Complete catalogue: 148 items. Names, IDs, and descriptions are sourced from ite
 | Mirage Pelt | part_mirageStalker_rare | A mirage stalker pelt that seems to distort the air around its fibers. |
 | Sentinel Rune | part_brokensentinel_common | A rune fragment recovered from an ancient sentinel. |
 | Intact Rune Core | part_brokensentinel_rare | An intact rune core that still holds a sentinel’s old enchantment. |
-| Wraith Essence | part_wraith_common | A wisp of condensed spectral essence, cold to the touch. |
+| Wraith Shroud | part_wraith_common | A torn strip of a wraith's shroud, cold to the touch. |
 | Soulbound Chain | part_wraith_rare | A soulbound chain link that hums with trapped spiritual energy. |
 | Wisp Spark | part_arcanewisp_common | A small spark of arcane light left behind by a wandering wisp. |
 | Condensed Mana Shard | part_arcanewisp_rare | A condensed mana shard with unusually stable magical energy. |
@@ -73,8 +73,8 @@ Complete catalogue: 148 items. Names, IDs, and descriptions are sourced from ite
 | Saltfang Pearl | part_saltfangcrab_rare | A lustrous pearl formed within a Saltfang Crab’s shell. |
 | Needleback Quill | part_needlebackstalker_common | A rigid quill from a Needleback Stalker, sharp enough to pierce leather. |
 | Stalker's Barbed Spine | part_needlebackstalker_rare | A rare barbed spine from a Needleback Stalker, lined with backward-facing hooks. |
-| Giant Mosquito Wing | part_giantmosquito_common | A pair of delicate giant mosquito wings with visible veins and a translucent sheen. |
-| Iridescent Mosquito Wing | part_giantmosquito_rare | A rare pair of iridescent giant mosquito wings, their fine veins flashing with color. |
+| Giant Carapanã Wing | part_giantmosquito_common | A pair of delicate giant carapanã wings with visible veins and a translucent sheen. |
+| Iridescent Carapanã Wing | part_giantmosquito_rare | A rare pair of iridescent giant carapanã wings, their fine veins flashing with color. |
 | Rootbound Tendril | part_rootboundbrute_common | A tough root tendril pulled from a Rootbound Brute, threaded with woody fibers. |
 | Rootbound Heartwood | part_rootboundbrute_rare | A dense knot of rare Rootbound heartwood, reinforced by pale, living root fibers. |
 | Moonleaf Pollen | part_moonleafarcanist_common | A pinch of moonleaf pollen gathered from a Moonleaf Arcanist. |

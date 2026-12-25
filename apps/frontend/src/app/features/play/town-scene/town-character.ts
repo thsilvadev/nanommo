@@ -12,16 +12,17 @@ import { SpeechBubble } from './town-speech-bubble';
 import { ShopBubble } from './town-shop-bubble';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Mulberry32, mulberry32Seed } from '@nanommo/shared';
-import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, RefineGlint, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
+import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, EssenceGlow, RefineGlint, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
 import { APPEARANCE_TRAITS } from '@nanommo/shared';
 import { MIRRORED_CLIPS, type BodyAsset } from '../../../shared/character-viewer/body-asset';
 import type { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { hexToRgb, tintSkinPixels } from '../../../shared/character-viewer/skin-compositor';
 import { dressCostume, npcOutfitAsset, type NpcAnimator, type NpcFigure, type NpcFigureBody } from './npc-visuals';
-import { visibleBodyGeometry } from '../../../shared/character-viewer/gear-regions';
-import { gearMaterial, gearMesh, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
+import { boneRegion, visibleBodyGeometry } from '../../../shared/character-viewer/gear-regions';
+import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
 import { BowShotState, poseBowShot, type HeldBow } from '../../../shared/character-viewer/bow-shot';
 import { GreatswordState, greatswordHoldWeight, itemLength, poseGreatsword, type HeldGreatsword } from '../../../shared/character-viewer/greatsword-pose';
+import { showSouls } from '../../../shared/character-viewer/soul-skulls';
 import { gripMatrix } from '../../../shared/character-viewer/grip';
 import type { LoadedGear } from '../../../shared/character-viewer/gear-manifest';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
@@ -274,6 +275,45 @@ export class TownCharacterFactory {
     });
   }
 
+  /** `painted` with the hands of the sleeves' mesh in `color`, their shading taken from the untouched `source`. */
+  paintHands(painted: THREE.Texture, source: THREE.Texture, color: string, geometry: THREE.BufferGeometry, bones: readonly THREE.Bone[]): THREE.Texture {
+    return this.recoloured(`${painted.uuid}|hands|${color}`, painted, (d, size) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(source.image as CanvasImageSource, 0, 0, size, size);
+      const plain = ctx.getImageData(0, 0, size, size).data;
+      // The triangles all of whose corners follow a hand or finger bone, drawn where they sit in the texture.
+      ctx.clearRect(0, 0, size, size);
+      const joints = geometry.getAttribute('skinIndex'), weights = geometry.getAttribute('skinWeight'), uv = geometry.getAttribute('uv'), index = geometry.getIndex()!;
+      const ofHand = (v: number) => {
+        let best = 0;
+        for (let k = 1; k < 4; k++) if (weights.getComponent(v, k) > weights.getComponent(v, best)) best = k;
+        return boneRegion(bones[joints.getComponent(v, best)].name) === 'hands';
+      };
+      ctx.lineWidth = 2;
+      for (let i = 0; i < index.count; i += 3) {
+        const corners = [0, 1, 2].map((k) => index.getX(i + k));
+        if (!corners.every(ofHand)) continue;
+        ctx.beginPath();
+        for (const v of corners) ctx.lineTo(frac(uv.getX(v)) * size, frac(uv.getY(v)) * size);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      const mask = ctx.getImageData(0, 0, size, size).data;
+      const lum = (i: number) => (0.2126 * plain[i] + 0.7152 * plain[i + 1] + 0.0722 * plain[i + 2]) / 255;
+      let sum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (mask[i + 3] > 127) { sum += lum(i); n++; }
+      const mean = n ? sum / n : 0.5;
+      const [h, sat, base] = rgbToHsl(...hexToRgb(color));
+      const out: [number, number, number] = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) {
+        if (mask[i + 3] <= 127) continue;
+        hslToRgb(h, sat, Math.max(0.02, Math.min(0.98, base + (lum(i) - mean) * 0.6)), out);
+        d[i] = out[0]; d[i + 1] = out[1]; d[i + 2] = out[2];
+      }
+    });
+  }
+
   /**
    * The outfit texture with its green cloth re-hued to `color` (lightness and
    * saturation kept), leather, metal and skin untouched. Once per (texture, colour).
@@ -316,12 +356,13 @@ export class TownCharacterFactory {
    * `recolor`, then shirt/pants painted. Null when the material keeps its own map.
    * `painted` tells the caller to drop the material tint (the paint carries the colour).
    */
-  outfitMap(figure: NpcFigureBody, meshName: string, geometry: THREE.BufferGeometry, materialName: string, map: THREE.Texture | null): { map: THREE.Texture | null; painted: boolean } {
+  outfitMap(figure: NpcFigureBody, meshName: string, geometry: THREE.BufferGeometry, materialName: string, map: THREE.Texture | null, bones: readonly THREE.Bone[]): { map: THREE.Texture | null; painted: boolean } {
     if (!map || materialName === 'Skin') return { map, painted: false };
     let out = figure.recolor ? this.rehueGreen(map, figure.recolor) : map;
     const part = /_(Body|Arms)/.test(meshName) ? 'shirt' : /_Legs/.test(meshName) ? 'pants' : null;
     const paint = part ? figure.paint?.[part] : undefined;
     if (paint) out = this.paintPart(out, paint, geometry, `${figure.outfit}:${meshName}`);
+    if (paint && figure.paint?.hands && /_Arms/.test(meshName)) out = this.paintHands(out, map, figure.paint.hands, geometry, bones);
     return { map: out, painted: !!paint };
   }
 
@@ -339,7 +380,7 @@ export class TownCharacterFactory {
     const outfit = await this.cache.glb(npcOutfitAsset(figure.outfit));
     for (const mesh of TownCharacterFactory.wornMeshes(figure, outfit)) {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const material of materials as THREE.MeshStandardMaterial[]) this.outfitMap(figure, mesh.name, mesh.geometry, material.name, material.map);
+      for (const material of materials as THREE.MeshStandardMaterial[]) this.outfitMap(figure, mesh.name, mesh.geometry, material.name, material.map, mesh.skeleton.bones);
     }
   }
 
@@ -384,6 +425,23 @@ export class TownCharacterFactory {
   }
 }
 
+/** `clip` for a bent back: the spine leans forward by `degrees` in all, the neck and head turn back up to look ahead. */
+function stooped(clip: THREE.AnimationClip, root: THREE.Object3D, degrees: number): THREE.AnimationClip {
+  const bent = clip.clone(), { skeleton } = root.getObjectByName('Body') as THREE.SkinnedMesh;
+  for (const [name, share] of [['spine_01', 0.3], ['spine_02', 0.35], ['spine_03', 0.35], ['neck_01', -0.3], ['Head', -0.9]] as const) {
+    const track = bent.tracks.find((t) => t.name === `${name}.quaternion`);
+    const parent = skeleton.bones.findIndex((b) => b.name === skeleton.bones.find((o) => o.name === name)?.parent?.name);
+    if (!track || parent < 0) continue;
+    // The lean is around the model's side axis, written in the parent bone's own axes.
+    const rest = new THREE.Quaternion();
+    skeleton.boneInverses[parent].decompose(new THREE.Vector3(), rest, new THREE.Vector3());
+    const lean = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0).applyQuaternion(rest), THREE.MathUtils.degToRad(degrees * share));
+    const key = new THREE.Quaternion();
+    for (let i = 0; i < track.values.length; i += 4) key.fromArray(track.values, i).premultiply(lean).toArray(track.values, i);
+  }
+  return bent;
+}
+
 export class TownCharacter {
   readonly object3d = new THREE.Group();
   readonly ready: Promise<void>;
@@ -398,6 +456,8 @@ export class TownCharacter {
   private bubble: SpeechBubble | null = null;
   /** Player shop sign over the head, while the entry carries `shop` (see town-shop-bubble.ts). */
   private shopBubble: ShopBubble | null = null;
+  /** The souls it holds, circling it (soul-skulls.ts); nothing without any. */
+  private souls: THREE.Mesh | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   /** A one-off clip (Smashing Spree swing) that takes over until it ends, facing `face`. */
   private oneShot: { clip: TownClip; face: [number, number] } | null = null;
@@ -423,6 +483,9 @@ export class TownCharacter {
   /** Player gear: the body root it is worn on, the key of what is worn, the latest dressing. */
   private gearBody: { root: THREE.Object3D; template: BodyAsset; sex: Sex } | null = null;
   private dressedKey: string | null = null;
+  private essenceAura: THREE.SkinnedMesh | null = null;
+  /** The gear without its shield (Shield Throw), fused the first time it leaves the hand; null: no shield. */
+  private shieldless: { mesh: THREE.SkinnedMesh; whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null; aura: { whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null } | null } | null = null;
   private dressSeq = 0;
   private gearPending: Promise<void> = Promise.resolve();
 
@@ -458,6 +521,7 @@ export class TownCharacter {
     }
     this.updatePlate();
     this.updateShop();
+    this.updateSouls();
     // Meshes built while the LOD had already switched shadows off pick that up on the next update.
     this.ready = this.build().then(() => { this.shadowDirty = true; });
   }
@@ -503,6 +567,7 @@ export class TownCharacter {
     this.entry = entry;
     this.updatePlate();
     this.updateShop();
+    this.updateSouls();
     if (this.gearBody) this.gearPending = this.dress();
   }
 
@@ -523,8 +588,8 @@ export class TownCharacter {
     if (!target || this.opts.npc) return;
     const equipment = this.entry.equipment ?? {};
     const hand = this.entry.dominantHand === 'left' ? 'left' : 'right';
-    const refinement = this.entry.refinement ?? {};
-    const key = `${hand}|${JSON.stringify(Object.entries(equipment).sort())}|${JSON.stringify(Object.entries(refinement).sort())}`;
+    const refinement = this.entry.refinement ?? {}, essence = this.entry.essence ?? {};
+    const key = `${hand}|${JSON.stringify(Object.entries(equipment).sort())}|${JSON.stringify(Object.entries(refinement).sort())}|${JSON.stringify(Object.entries(essence).sort())}`;
     const seq = ++this.dressSeq;
     if (key === this.dressedKey) return;
     const gear = Object.keys(equipment).length ? await this.factory.cache.gear().catch(() => null) : null;
@@ -533,16 +598,20 @@ export class TownCharacter {
     if (Object.keys(equipment).length && !gear) return;
     const { root, template, sex } = target;
     const body = root.getObjectByName('Body') as THREE.SkinnedMesh;
-    const plan = gear ? planGear(gear, equipment, () => undefined, hand, refinement) : null;
+    const plan = gear ? planGear(gear, equipment, () => undefined, hand, refinement, essence) : null;
     body.geometry = plan && gear
       ? visibleBodyGeometry(sex, body, plan.covered, planBands(gear, plan, sex))
       : visibleBodyGeometry(sex, body, new Set(), []);
-    const old = root.getObjectByName('Gear');
-    if (old) old.removeFromParent();
+    // The skeleton's own pair, not the glow a held item carries inside it.
+    for (const name of ['Gear', 'GearAura']) body.parent!.children.find((child) => child.name === name)?.removeFromParent();
     // Arena: a bow stays out of the fused mesh and is held as its own object (the shot bends its string).
     const bow = this.opts.arena && plan && gear ? plan.weapons.find((w) => w.type === 'bow' && gear.rigid.has(w.visual)) ?? null : null;
     const fused = bow && plan ? { ...plan, weapons: plan.weapons.filter((w) => w !== bow) } : plan;
     const geometry = fused && gear ? mergedGearGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
+    const aura = fused && gear ? mergedAuraGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
+    this.shieldless = null;
+    this.essenceAura = aura ? auraMesh(aura, body.skeleton, body.bindMatrix) : null;
+    if (this.essenceAura) body.parent!.add(this.essenceAura);
     this.holdBow(root, template, bow && gear ? { gear, ...bow } : null);
     this.greatswordState.restore();
     const greatsword = plan && gear ? plan.weapons.find((w) => w.type === 'greatsword' && gear.rigid.has(w.visual)) ?? null : null;
@@ -557,6 +626,11 @@ export class TownCharacter {
       const mesh = gearMesh(geometry, gear, body.skeleton, body.bindMatrix);
       mesh.castShadow = TOWN_CHARACTER_SHADOWS;
       body.parent!.add(mesh);
+      const bare = this.opts.arena && fused!.weapons.some((w) => w.type === 'shield') ? { ...fused!, weapons: fused!.weapons.filter((w) => w.type !== 'shield') } : null;
+      if (bare) this.shieldless = {
+        mesh, whole: geometry, bare: () => mergedGearGeometry(gear, sex, template, bare, { includeWeapons: true }),
+        aura: aura && { whole: aura, bare: () => mergedAuraGeometry(gear, sex, template, bare, { includeWeapons: true }) },
+      };
     }
     root.traverse((o) => {
       if (o.name === 'town:hair') o.visible = !plan?.hidesHair;
@@ -584,6 +658,16 @@ export class TownCharacter {
   /** Skeleton bones by name (arena: bow pose, HUD anchors); null until built. */
   bones(): Map<string, THREE.Bone> | null { return this.skeletonBones; }
 
+  /** Arena: the shield in the hand, or out of it while it flies. */
+  holdShield(held: boolean): void {
+    const swap = this.shieldless;
+    if (!swap || held === (swap.mesh.geometry === swap.whole)) return;
+    const bare = held ? null : swap.bare();
+    if (!held && !bare) return;
+    swap.mesh.geometry = bare ?? swap.whole;
+    if (swap.aura && this.essenceAura) { const lit = held ? swap.aura.whole : swap.aura.bare(); this.essenceAura.visible = !!lit; if (lit) this.essenceAura.geometry = lit; }
+  }
+
   /** Arena: stand at (x, z) turned `yaw`, posed by `state` at `nowMs`. */
   drive(state: AnimationState, nowMs: number, x: number, z: number, yaw: number): void {
     this.object3d.position.set(x, this.elevation, z);
@@ -606,7 +690,7 @@ export class TownCharacter {
     this.lastDrivenMs = nowMs;
   }
 
-  private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: RefineGlint } | null): void {
+  private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: RefineGlint; aura: EssenceGlow | 0 } | null): void {
     this.bowShot.restore();
     this.bow?.item.removeFromParent();
     this.bow = null;
@@ -619,6 +703,7 @@ export class TownCharacter {
     item.name = `weapon:${bow.visual}`;
     item.position.set(0, 0, 0); item.quaternion.identity(); item.scale.set(1, 1, 1);
     item.traverse((child) => { child.frustumCulled = false; if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).material = gearMaterial(bow.gear, bow.glint); });
+    addAura(item, bow.aura);
     gripMatrix(template.fists[bow.side], 'bow').decompose(item.position, item.quaternion, item.scale);
     hand.add(item);
     this.bow = { side: bow.side, item };
@@ -719,6 +804,10 @@ export class TownCharacter {
   }
 
   /** Turns the model's shadow on or off (a no-op when unchanged and no mesh was added since). */
+  /** Whether any worn piece glows with an essence. */
+  hasEssenceAura(): boolean { return !!this.essenceAura; }
+  showEssenceAura(on: boolean): void { if (this.essenceAura) this.essenceAura.visible = on; }
+
   setShadowCast(on: boolean): void {
     const cast = on && TOWN_CHARACTER_SHADOWS;
     if (cast === this.castsShadow && !this.shadowDirty) return;
@@ -888,7 +977,7 @@ export class TownCharacter {
     for (const name of CLIPS) {
       const clip = template.clips.find(c => c.name === name);
       if (!clip) continue;
-      const action = this.mixer.clipAction(clip);
+      const action = this.mixer.clipAction(figure?.stoop ? stooped(clip, root, figure.stoop) : clip);
       if (name === 'Dead' || name === 'SitDown') { action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; }
       action.setEffectiveWeight(0);
       this.actions.set(name, action);
@@ -970,7 +1059,7 @@ export class TownCharacter {
       const recolor = (m: THREE.Material) => {
         const material = (m as THREE.MeshStandardMaterial).clone();
         material.color.set(material.name === 'Skin' ? skinColor : tint);
-        const dressed = this.factory.outfitMap(figure, mesh.name, mesh.geometry, material.name, material.map);
+        const dressed = this.factory.outfitMap(figure, mesh.name, mesh.geometry, material.name, material.map, mesh.skeleton.bones);
         material.map = dressed.map;
         if (dressed.painted) material.color.set('#ffffff');
         this.owned.push(material);
@@ -1023,6 +1112,12 @@ export class TownCharacter {
     this.shopBubble = new ShopBubble(title, this.entry.characterId);
     this.shopBubble.sprite.visible = false; // the next update decides
     this.object3d.add(this.shopBubble.sprite);
+  }
+
+  /** Players in town; the arena draws them itself, from the battle (ArenaActorView). */
+  private updateSouls(): void {
+    if (this.opts.npc || this.opts.arena || this.opts.portrait) return;
+    this.souls = showSouls(this.object3d, this.souls, this.entry.souls ?? 0);
   }
 
   private updatePlate(): void {

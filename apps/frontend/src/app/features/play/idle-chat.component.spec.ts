@@ -56,6 +56,19 @@ describe('IdleChatComponent slash commands', () => {
 
   const errorRows = (chat: IdleChatComponent) => chat.messages().filter(r => r.channel === 'journal' && r.severity === 'error');
 
+  it('shows an essence find in the world chat as a line of the server, in the player\'s language', () => {
+    const fixture = TestBed.createComponent(IdleChatComponent);
+    fixture.detectChanges();
+    const find = { id: 'essence:1', channel: 'global', type: 'essence_find', key: 'essence.found', params: { name: 'Ana', itemId: 'essence_slime' }, message: 'Ana found Slime Essence!', sentAt: new Date().toISOString() };
+    events.get('chat:message')!.next(find);
+    TestBed.inject(LocaleService).setLocale('pt-BR');
+    fixture.detectChanges();
+    const row: HTMLElement = fixture.nativeElement.querySelector('.chat-row.announce-row');
+    expect(row.querySelector('span')?.textContent).toBe('Ana encontrou essence_slime!');
+    expect(row.querySelector('b')).withContext('nobody wrote it').toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.chat-row').length).toBe(1);
+  });
+
   it('shares an in-flight history read when initialization and reconnect overlap', async () => {
     const response = new Subject<any[]>();
     const get = jasmine.createSpy('get').and.returnValue(response);

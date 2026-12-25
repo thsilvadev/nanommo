@@ -38,7 +38,7 @@
         },
         {
           "itemId": "part_slime_rare",
-          "chance": 0.02
+          "chance": 0.002
         },
         {
           "itemId": "equip_head_phys_t1",
@@ -67,6 +67,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_slime",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -162,6 +166,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_fieldbat",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -181,7 +189,7 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": false
     },
     {
       "id": "mon_mutantbee",
@@ -250,6 +258,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_mutantbee",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -280,7 +292,7 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": false
     },
     {
       "id": "mon_thornsprout",
@@ -306,7 +318,7 @@
       },
       "sustainPressure": false,
       "ability": null,
-      "xpReward": 15,
+      "xpReward": 110,
       "designNote": "Bark-like hide shrugs off arrows but burns easily under spellfire.",
       "drops": [
         {
@@ -349,6 +361,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_thornsprout",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -395,6 +411,9 @@
       },
       "sustainPressure": true,
       "ability": null,
+      "passiveSkills": [
+        "monster_skill_sticky_mud"
+      ],
       "xpReward": 127,
       "designNote": "Regenerates slowly from the wet soil every few ticks; short bursts don't finish it off, but sustained pressure does.",
       "drops": [
@@ -438,6 +457,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_mudcrawler",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -530,14 +553,22 @@
         {
           "itemId": "mat_leather",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_direwolf",
+          "chance": 0.0005
         }
       ],
       "gambit": [
         {
           "priority": 1,
           "condition": {
-            "type": "self_hp_below_percent",
-            "value": 30
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 30
+            }
           },
           "action": {
             "type": "use_skill",
@@ -629,6 +660,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_gravelhorn",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -721,6 +756,10 @@
         {
           "itemId": "mat_meat",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_mudflatcrocodile",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -809,11 +848,28 @@
         {
           "itemId": "mat_glue",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_sandscorpion",
+          "chance": 0.0005
         }
       ],
       "gambit": [
         {
           "priority": 1,
+          "condition": {
+            "type": "foe_missing_status",
+            "params": {
+              "status": "poison"
+            }
+          },
+          "action": {
+            "type": "use_skill",
+            "skillId": "monster_skill_scorpion_sting"
+          }
+        },
+        {
+          "priority": 2,
           "condition": {
             "type": "always"
           },
@@ -949,6 +1005,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_ridgebreaker",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1081,6 +1141,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_saltfangcrab",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1126,6 +1190,9 @@
       },
       "sustainPressure": false,
       "ability": null,
+      "passiveSkills": [
+        "monster_skill_spines"
+      ],
       "xpReward": 448,
       "designNote": "Needleback Stalker: evasive role with data-driven weapon/element counterplay.",
       "drops": [
@@ -1217,6 +1284,10 @@
         {
           "itemId": "mat_leather",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_needlebackstalker",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1263,10 +1334,10 @@
       "sustainPressure": false,
       "ability": null,
       "passiveSkills": [
-        "monster_skill_silk_prey"
+        "monster_skill_silk_snare"
       ],
       "xpReward": 475,
-      "designNote": "A swift, black forest hunter whose silk slows prey with every successful bite.",
+      "designNote": "A swift, black forest hunter whose silk drags anyone striking from afar to its side.",
       "drops": [
         {
           "itemId": "part_giantspider_common",
@@ -1352,6 +1423,10 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_giantspider",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1528,8 +1603,11 @@
         "magic": 0.9
       },
       "sustainPressure": true,
+      "passiveSkills": [
+        "monster_skill_greater_poison"
+      ],
       "xpReward": 587,
-      "designNote": "Coils and regenerates its poison glands mid-fight; only sustained healing keeps pace with its bite.",
+      "designNote": "Its skin is as venomous as its bite; whoever strikes it up close risks a deadly poison.",
       "drops": [
         {
           "itemId": "part_venomviper_common",
@@ -1615,22 +1693,15 @@
         {
           "itemId": "mat_leather",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_venomviper",
+          "chance": 0.0005
         }
       ],
       "gambit": [
         {
           "priority": 1,
-          "condition": {
-            "type": "self_hp_below_percent",
-            "value": 80
-          },
-          "action": {
-            "type": "use_skill",
-            "skillId": "monster_skill_poison_sting"
-          }
-        },
-        {
-          "priority": 2,
           "condition": {
             "type": "always"
           },
@@ -1758,14 +1829,37 @@
         {
           "itemId": "mat_leather",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_bandit",
+          "chance": 0.0005
         }
       ],
       "gambit": [
         {
           "priority": 1,
           "condition": {
-            "type": "foe_hp_below_percent",
-            "value": 20
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 10
+            }
+          },
+          "action": {
+            "type": "flee",
+            "prepareTicks": 16
+          }
+        },
+        {
+          "priority": 2,
+          "condition": {
+            "type": "foe_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 20
+            }
           },
           "action": {
             "type": "use_skill",
@@ -1773,7 +1867,7 @@
           }
         },
         {
-          "priority": 2,
+          "priority": 3,
           "condition": {
             "type": "always"
           },
@@ -1792,7 +1886,7 @@
     },
     {
       "id": "mon_giantmosquito",
-      "name": "Giant Mosquito",
+      "name": "Giant Carapanã",
       "level": 27,
       "moveSpd": 81,
       "hp": 1512,
@@ -1814,8 +1908,11 @@
       },
       "sustainPressure": false,
       "ability": null,
+      "passiveSkills": [
+        "monster_skill_lifesteal"
+      ],
       "xpReward": 598,
-      "designNote": "Giant Mosquito: evasive role with data-driven weapon/element counterplay.",
+      "designNote": "Giant Carapanã: evasive role with data-driven weapon/element counterplay.",
       "drops": [
         {
           "itemId": "part_giantmosquito_common",
@@ -1901,6 +1998,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_giantmosquito",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -1946,7 +2047,7 @@
       },
       "sustainPressure": true,
       "ability": null,
-      "xpReward": 649,
+      "xpReward": 750,
       "designNote": "Rootbound Brute: heavy role with data-driven weapon/element counterplay.",
       "drops": [
         {
@@ -2033,6 +2134,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_rootboundbrute",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2048,8 +2153,7 @@
         {
           "priority": 2,
           "condition": {
-            "type": "self_has_status",
-            "status": "disarm"
+            "type": "cannot_attack"
           },
           "action": {
             "type": "use_skill",
@@ -2191,6 +2295,10 @@
         {
           "itemId": "mat_meat",
           "chance": 0.05
+        },
+        {
+          "itemId": "essence_unicorn",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2342,19 +2450,26 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_kwaiouaranger",
+          "chance": 0.0005
         }
       ],
       "gambit": [
         {
           "priority": 1,
           "condition": {
-            "type": "self_hp_below_percent",
-            "value": 10
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 15
+            }
           },
           "action": {
             "type": "flee",
-            "disabled": true,
-            "note": "Future FLEE mechanic; currently not executable"
+            "prepareTicks": 16
           }
         },
         {
@@ -2494,6 +2609,10 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_giantmantis",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2529,7 +2648,7 @@
       "evasion": 108,
       "critChance": 4.8,
       "atkSpeedTicks": 16,
-      "element": "earth",
+      "element": "fire",
       "favoredAgainstArchetype": "balanced",
       "favoredAgainstArchetypeLabel": "All-rounder",
       "damageTakenMultiplier": {
@@ -2539,7 +2658,7 @@
       },
       "sustainPressure": true,
       "ability": null,
-      "xpReward": 885,
+      "xpReward": 975,
       "designNote": "An enraged ancient tree consumed by flames; its burning bark is impervious to fire.",
       "drops": [
         {
@@ -2634,6 +2753,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_flamingtreant",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -2777,11 +2900,26 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_moonleafarcanist",
+          "chance": 0.0005
         }
       ],
       "gambit": [
         {
           "priority": 1,
+          "condition": {
+            "type": "foe_missing_status",
+            "status": "silence"
+          },
+          "action": {
+            "type": "use_skill",
+            "skillId": "monster_skill_moonhush"
+          }
+        },
+        {
+          "priority": 2,
           "condition": {
             "type": "always"
           },
@@ -3057,6 +3195,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_arcanewisp",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3225,6 +3367,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_sacredforestguardian",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3375,6 +3521,10 @@
         {
           "itemId": "mat_wood",
           "chance": 0.2
+        },
+        {
+          "itemId": "essence_aramaianwarden",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3385,6 +3535,16 @@
           },
           "action": {
             "type": "attack"
+          }
+        },
+        {
+          "priority": 2,
+          "condition": {
+            "type": "cannot_attack"
+          },
+          "action": {
+            "type": "use_skill",
+            "skillId": "monster_skill_reveal"
           }
         }
       ],
@@ -3515,6 +3675,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.1
+        },
+        {
+          "itemId": "essence_ruinsguardian",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -3665,14 +3829,22 @@
         {
           "itemId": "mat_glue",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_boneknight",
+          "chance": 0.0005
         }
       ],
       "gambit": [
         {
           "priority": 1,
           "condition": {
-            "type": "self_hp_below_percent",
-            "value": 50
+            "type": "self_hp",
+            "params": {
+              "comparator": "lt",
+              "unit": "percent",
+              "value": 50
+            }
           },
           "action": {
             "type": "use_skill",
@@ -3721,6 +3893,9 @@
       },
       "sustainPressure": false,
       "ability": null,
+      "passiveSkills": [
+        "monster_skill_physical_reflection"
+      ],
       "xpReward": 1729,
       "designNote": "Ancient stone construct, armored against blades but its rune-core is exposed to magic.",
       "drops": [
@@ -3816,6 +3991,10 @@
         {
           "itemId": "mat_glue",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_brokensentinel",
+          "chance": 0.0005
         }
       ],
       "gambit": [
@@ -4104,6 +4283,10 @@
         {
           "itemId": "mat_silkthread",
           "chance": 0.15
+        },
+        {
+          "itemId": "essence_wraith",
+          "chance": 0.0005
         }
       ],
       "gambit": [

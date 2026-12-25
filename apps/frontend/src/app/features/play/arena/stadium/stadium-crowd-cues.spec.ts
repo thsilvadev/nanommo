@@ -10,6 +10,8 @@ describe('StadiumCrowdCues', () => {
     expect(new StadiumCrowdCues().onEvents([ko], 1000)).toBe('ko');
     expect(new StadiumCrowdCues().onEvents([blastCast], 1000)).toBe('aoe');
     expect(new StadiumCrowdCues().onEvents([{ action: 'use_skill', actorId: 'a', payload: { type: 'action', skillId: 'heavy_swing', hit: true } }], 1000)).toBe('aoe');
+    const storm = (action: string) => new StadiumCrowdCues().onEvents([{ action, actorId: 'a', payload: { type: 'action', skillId: 'blizzard', hit: true } }], 1000);
+    expect([storm('cast_start'), storm('use_skill'), storm('splash')]).withContext('once, as the storm breaks').toEqual([null, 'aoe', null]);
     expect(new StadiumCrowdCues().onEvents([{ action: 'attack', actorId: 'a', payload: { type: 'action', hit: true, damage: 10 } }], 1000)).toBeNull();
   });
 

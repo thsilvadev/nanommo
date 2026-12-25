@@ -26,15 +26,20 @@ export const BOMB_PUSH_DIRECTIONS: ReadonlyArray<readonly [number, number]> = [[
 /**
  * Where a fighter hit by a bomb ends up: `pushCells` cells straight away from the bomb (diagonals included), stopping
  * early at the edge or at an occupied cell. A fighter on the bomb's own cell goes the way `pickDirection` says.
+ * `barrier`: a hostile wall on a cell. The fighter stops on it, or before it when it already met it this tick.
  */
-export function bombPushTarget(bomb: GridPosition, unit: GridPosition, occupied: ReadonlySet<string>, pickDirection: () => [number, number]): GridPosition {
+export function bombPushTarget(bomb: GridPosition, unit: GridPosition, occupied: ReadonlySet<string>, pickDirection: () => [number, number],
+  barrier: (cell: GridPosition) => 'met' | 'meets' | null = () => null): GridPosition {
   let dr = Math.sign(unit.row - bomb.row), dc = Math.sign(unit.column - bomb.column);
   if (dr === 0 && dc === 0) [dr, dc] = pickDirection();
   let at = { row: unit.row, column: unit.column };
   for (let step = 0; step < TOURNAMENT_BOMB.pushCells; step++) {
     const next = { row: at.row + dr, column: at.column + dc };
     if (!validGridPosition(next) || occupied.has(gridKey(next))) break;
+    const wall = barrier(next);
+    if (wall === 'met') break;
     at = next;
+    if (wall) break;
   }
   return at;
 }

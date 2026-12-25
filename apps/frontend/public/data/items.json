@@ -419,7 +419,7 @@
     },
     {
       "id": "part_wraith_common",
-      "name": "Wraith Essence",
+      "name": "Wraith Shroud",
       "type": "monster_part",
       "rarity": "common",
       "droppedBy": [
@@ -433,8 +433,18 @@
         "future_crafting",
         "future_quests"
       ],
-      "description": "A wisp of condensed spectral essence, cold to the touch.",
-      "marketBasePrice": 4055
+      "description": "A torn strip of a wraith's shroud, cold to the touch.",
+      "marketBasePrice": 4055,
+      "locales": {
+        "pt-BR": {
+          "name": "Wraith Shroud",
+          "description": "Um trapo rasgado da mortalha de um espectro, gelado ao toque."
+        },
+        "en-US": {
+          "name": "Wraith Shroud",
+          "description": "A torn strip of a wraith's shroud, cold to the touch."
+        }
+      }
     },
     {
       "id": "part_wraith_rare",
@@ -857,10 +867,10 @@
     },
     {
       "id": "part_giantmosquito_common",
-      "name": "Giant Mosquito Wing",
+      "name": "Giant Carapanã Wing",
       "type": "monster_part",
       "tier": 3,
-      "description": "A pair of delicate giant mosquito wings with visible veins and a translucent sheen.",
+      "description": "A pair of delicate giant carapanã wings with visible veins and a translucent sheen.",
       "rarity": "common",
       "droppedBy": [
         "mon_giantmosquito"
@@ -875,10 +885,10 @@
     },
     {
       "id": "part_giantmosquito_rare",
-      "name": "Iridescent Mosquito Wing",
+      "name": "Iridescent Carapanã Wing",
       "type": "monster_part",
       "tier": 3,
-      "description": "A rare pair of iridescent giant mosquito wings, their fine veins flashing with color.",
+      "description": "A rare pair of iridescent giant carapanã wings, their fine veins flashing with color.",
       "rarity": "rare",
       "droppedBy": [
         "mon_giantmosquito"
@@ -1223,6 +1233,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 10,
+      "levelReq": 1,
       "description": "Restores 70 HP when used."
     },
     {
@@ -1238,6 +1249,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 20,
       "cooldownInSeconds": 10,
+      "levelReq": 13,
       "description": "Restores 180 HP when used."
     },
     {
@@ -1253,6 +1265,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 45,
       "cooldownInSeconds": 10,
+      "levelReq": 30,
       "description": "Restores 450 HP when used."
     },
     {
@@ -1268,6 +1281,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 7,
       "cooldownInSeconds": 10,
+      "levelReq": 1,
       "description": "Restores 50 SP when used."
     },
     {
@@ -1283,6 +1297,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 20,
       "cooldownInSeconds": 10,
+      "levelReq": 13,
       "description": "Restores 150 SP when used."
     },
     {
@@ -1298,6 +1313,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 45,
       "cooldownInSeconds": 10,
+      "levelReq": 30,
       "description": "Restores 380 SP when used."
     },
     {
@@ -1305,7 +1321,9 @@
       "name": "Antidote",
       "effect": {
         "type": "cure_status",
-        "status": "poison"
+        "status": "poison",
+        "grantStatus": "antidote_ward",
+        "durationSeconds": 180
       },
       "vendorSells": true,
       "type": "consumable",
@@ -1313,16 +1331,46 @@
       "maxStack": 20,
       "sellPriceToVendor": 50,
       "cooldownInSeconds": 10,
-      "description": "Removes the poison status effect.",
-      "alchemyCategory": "potions",
+      "description": "Cures poison and protects against it for 3 minutes. Shares the Tonic cooldown.",
+      "alchemyCategory": "tonics",
       "locales": {
         "en-US": {
           "name": "Antidote",
-          "description": "Removes poison. Shares the Potion cooldown."
+          "description": "Cures poison and protects against it for 3 minutes. Shares the Tonic cooldown."
         },
         "pt-BR": {
           "name": "Antídoto",
-          "description": "Remove veneno. Compartilha o cooldown de Poções."
+          "description": "Cura veneno e protege contra ele por 3 minutos. Divide o tempo de espera com os outros tônicos."
+        }
+      }
+    },
+    {
+      "id": "deadly_poison",
+      "name": "Deadly Poison",
+      "effect": {
+        "type": "apply_status",
+        "status": "poison",
+        "damagePerTick": 10,
+        "damageIntervalTicks": 10,
+        "durationSeconds": 30,
+        "foeOnly": true
+      },
+      "vendorSells": false,
+      "type": "consumable",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 50,
+      "cooldownInSeconds": 30,
+      "description": "Throw it at a foe through a Gambit: 10 magic damage every 5 seconds for 30 seconds. Shares the Tonic cooldown.",
+      "alchemyCategory": "tonics",
+      "locales": {
+        "en-US": {
+          "name": "Deadly Poison",
+          "description": "Throw it at a foe through a Gambit: 10 magic damage every 5 seconds for 30 seconds. Shares the Tonic cooldown."
+        },
+        "pt-BR": {
+          "name": "Deadly Poison",
+          "description": "Jogue em um inimigo pelo Gambit: 10 de dano mágico a cada 5 segundos, por 30 segundos. Divide o tempo de espera com os outros tônicos."
         }
       }
     },
@@ -1800,7 +1848,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level sword for adventurers requiring level 1. Base attributes: +11 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level sword for adventurers. Base attributes: +11 Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_sword_t2",
@@ -1809,7 +1857,7 @@
       "slot": "mainHand",
       "weaponType": "sword",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "atk": 28
@@ -1875,7 +1923,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced sword for adventurers requiring level 8. Base attributes: +28 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced sword for adventurers. Base attributes: +28 Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_sword_t3",
@@ -1884,7 +1932,7 @@
       "slot": "mainHand",
       "weaponType": "sword",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "atk": 52
@@ -1950,7 +1998,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient sword for adventurers requiring level 15. Base attributes: +52 Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient sword for adventurers. Base attributes: +52 Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_greatsword_t1",
@@ -2020,7 +2068,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level greatsword for adventurers requiring level 1. Base attributes: +17 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level greatsword for adventurers. Base attributes: +17 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_greatsword_t2",
@@ -2029,7 +2077,7 @@
       "slot": "mainHand",
       "weaponType": "greatsword",
       "twoHanded": true,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "atk": 41
@@ -2090,7 +2138,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced greatsword for adventurers requiring level 8. Base attributes: +41 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced greatsword for adventurers. Base attributes: +41 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_greatsword_t3",
@@ -2099,7 +2147,7 @@
       "slot": "mainHand",
       "weaponType": "greatsword",
       "twoHanded": true,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "atk": 76
@@ -2160,7 +2208,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient greatsword for adventurers requiring level 15. Base attributes: +76 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient greatsword for adventurers. Base attributes: +76 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_knife",
@@ -2196,7 +2244,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level dagger for adventurers requiring level 1. Base attributes: +11 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level dagger for adventurers. Base attributes: +11 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_dagger_t1",
@@ -2273,7 +2321,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level dagger for adventurers requiring level 1. Base attributes: +9 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level dagger for adventurers. Base attributes: +9 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_dagger_t2",
@@ -2282,7 +2330,7 @@
       "slot": "mainHand",
       "weaponType": "dagger",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "atk": 23
@@ -2350,7 +2398,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced dagger for adventurers requiring level 8. Base attributes: +23 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced dagger for adventurers. Base attributes: +23 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_dagger_t3",
@@ -2359,7 +2407,7 @@
       "slot": "mainHand",
       "weaponType": "dagger",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "atk": 44
@@ -2427,7 +2475,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient dagger for adventurers requiring level 15. Base attributes: +44 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient dagger for adventurers. Base attributes: +44 Attack. Can be used in the secondary hand. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_bow_t1",
@@ -2497,7 +2545,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level bow for adventurers requiring level 1. Base attributes: +21 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level bow for adventurers. Base attributes: +21 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_bow_t2",
@@ -2506,7 +2554,7 @@
       "slot": "mainHand",
       "weaponType": "bow",
       "twoHanded": true,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "atk": 45
@@ -2567,7 +2615,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced bow for adventurers requiring level 8. Base attributes: +45 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced bow for adventurers. Base attributes: +45 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_bow_t3",
@@ -2576,7 +2624,7 @@
       "slot": "mainHand",
       "weaponType": "bow",
       "twoHanded": true,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "atk": 79
@@ -2637,7 +2685,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient bow for adventurers requiring level 15. Base attributes: +79 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient bow for adventurers. Base attributes: +79 Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_staff_t1",
@@ -2707,7 +2755,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level staff for adventurers requiring level 1. Base attributes: +12 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level staff for adventurers. Base attributes: +12 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_staff_t2",
@@ -2716,7 +2764,7 @@
       "slot": "mainHand",
       "weaponType": "staff",
       "twoHanded": true,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "matk": 36
@@ -2777,7 +2825,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced staff for adventurers requiring level 8. Base attributes: +26 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced staff for adventurers. Base attributes: +26 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_staff_t3",
@@ -2786,7 +2834,7 @@
       "slot": "mainHand",
       "weaponType": "staff",
       "twoHanded": true,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "matk": 68
@@ -2847,7 +2895,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient staff for adventurers requiring level 15. Base attributes: +48 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient staff for adventurers. Base attributes: +48 Magic Attack. Requires both hands. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rod_t1",
@@ -2922,7 +2970,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level rod for adventurers requiring level 1. Base attributes: +8 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level rod for adventurers. Base attributes: +8 Magic Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rod_t2",
@@ -2931,7 +2979,7 @@
       "slot": "mainHand",
       "weaponType": "rod",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "matk": 28
@@ -2997,7 +3045,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced rod for adventurers requiring level 8. Base attributes: +18 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced rod for adventurers. Base attributes: +18 Magic Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rod_t3",
@@ -3006,7 +3054,7 @@
       "slot": "mainHand",
       "weaponType": "rod",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "matk": 52
@@ -3072,7 +3120,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient rod for adventurers requiring level 15. Base attributes: +32 Magic Attack. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient rod for adventurers. Base attributes: +32 Magic Attack. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_shield_t1",
@@ -3082,6 +3130,7 @@
       "weaponType": "shield",
       "twoHanded": false,
       "levelReq": 1,
+      "strReq": 9,
       "tier": 1,
       "fixedStats": {
         "def": 10
@@ -3132,7 +3181,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level shield for adventurers requiring level 1. Base attributes: +10 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level shield for adventurers. Base attributes: +10 Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_shield_t2",
@@ -3141,7 +3190,8 @@
       "slot": "offHand",
       "weaponType": "shield",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
+      "strReq": 30,
       "tier": 2,
       "fixedStats": {
         "def": 22
@@ -3192,7 +3242,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced shield for adventurers requiring level 8. Base attributes: +22 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced shield for adventurers. Base attributes: +22 Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_shield_t3",
@@ -3201,7 +3251,8 @@
       "slot": "offHand",
       "weaponType": "shield",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
+      "strReq": 60,
       "tier": 3,
       "fixedStats": {
         "def": 40
@@ -3252,7 +3303,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient shield for adventurers requiring level 15. Base attributes: +40 Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient shield for adventurers. Base attributes: +40 Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rune_t1",
@@ -3313,7 +3364,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level rune for adventurers requiring level 1. Base attributes: +2 Defense, +10 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level rune for adventurers. Base attributes: +2 Defense, +10 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rune_t2",
@@ -3322,7 +3373,7 @@
       "slot": "offHand",
       "weaponType": "rune",
       "twoHanded": false,
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "def": 5,
@@ -3374,7 +3425,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced rune for adventurers requiring level 8. Base attributes: +5 Defense, +20 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced rune for adventurers. Base attributes: +5 Defense, +20 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rune_t3",
@@ -3383,7 +3434,7 @@
       "slot": "offHand",
       "weaponType": "rune",
       "twoHanded": false,
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "def": 10,
@@ -3435,7 +3486,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient rune for adventurers requiring level 15. Base attributes: +10 Defense, +35 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient rune for adventurers. Base attributes: +10 Defense, +35 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t1",
@@ -3443,6 +3494,7 @@
       "type": "equipment",
       "slot": "head",
       "levelReq": 1,
+      "strReq": 7,
       "tier": 1,
       "fixedStats": {
         "def": 4,
@@ -3497,7 +3549,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level head armor for adventurers requiring level 1. Base attributes: +4 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level head armor for adventurers. Base attributes: +4 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_magic_t1",
@@ -3559,14 +3611,15 @@
           "LUK"
         ]
       },
-      "description": "An entry-level head armor for adventurers requiring level 1. Base attributes: +3 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level head armor for adventurers. Base attributes: +3 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t2",
       "name": "Bronze Helm",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 8,
+      "levelReq": 18,
+      "strReq": 14,
       "tier": 2,
       "fixedStats": {
         "def": 9,
@@ -3621,14 +3674,14 @@
           "LUK"
         ]
       },
-      "description": "A reinforced head armor for adventurers requiring level 8. Base attributes: +9 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced head armor for adventurers. Base attributes: +9 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_magic_t2",
       "name": "Crimson Wizard Hat",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "mdefPercent": 6,
@@ -3683,14 +3736,15 @@
           "LUK"
         ]
       },
-      "description": "A reinforced head armor for adventurers requiring level 8. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced head armor for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t3",
       "name": "Dreaded Warrior's Helm",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 15,
+      "levelReq": 35,
+      "strReq": 26,
       "tier": 3,
       "fixedStats": {
         "def": 16,
@@ -3745,14 +3799,14 @@
           "LUK"
         ]
       },
-      "description": "An ancient head armor for adventurers requiring level 15. Base attributes: +16 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient head armor for adventurers. Base attributes: +16 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_magic_t3",
       "name": "Archmage's Hat",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "mdefPercent": 9,
@@ -3807,7 +3861,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient head armor for adventurers requiring level 15. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient head armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t1",
@@ -3815,6 +3869,7 @@
       "type": "equipment",
       "slot": "body",
       "levelReq": 1,
+      "strReq": 9,
       "tier": 1,
       "fixedStats": {
         "def": 8,
@@ -3869,7 +3924,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level chest armor for adventurers requiring level 1. Base attributes: +8 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level chest armor for adventurers. Base attributes: +8 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_magic_t1",
@@ -3931,14 +3986,15 @@
           "LUK"
         ]
       },
-      "description": "An entry-level chest armor for adventurers requiring level 1. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level chest armor for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t2",
       "name": "Plate Armor",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 8,
+      "levelReq": 18,
+      "strReq": 30,
       "tier": 2,
       "fixedStats": {
         "def": 18,
@@ -3993,14 +4049,14 @@
           "LUK"
         ]
       },
-      "description": "A reinforced chest armor for adventurers requiring level 8. Base attributes: +18 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced chest armor for adventurers. Base attributes: +18 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_magic_t2",
       "name": "Crimson Mage's Robe",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "mdefPercent": 12,
@@ -4055,14 +4111,15 @@
           "LUK"
         ]
       },
-      "description": "A reinforced chest armor for adventurers requiring level 8. Base attributes: +12 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced chest armor for adventurers. Base attributes: +12 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t3",
       "name": "Dark Knight's Armor",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 15,
+      "levelReq": 35,
+      "strReq": 60,
       "tier": 3,
       "fixedStats": {
         "def": 32,
@@ -4117,14 +4174,14 @@
           "LUK"
         ]
       },
-      "description": "An ancient chest armor for adventurers requiring level 15. Base attributes: +32 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient chest armor for adventurers. Base attributes: +32 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_magic_t3",
       "name": "Archmage's Robe",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "mdefPercent": 18,
@@ -4179,7 +4236,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient chest armor for adventurers requiring level 15. Base attributes: +18 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient chest armor for adventurers. Base attributes: +18 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t1",
@@ -4187,6 +4244,7 @@
       "type": "equipment",
       "slot": "cape",
       "levelReq": 1,
+      "strReq": 7,
       "tier": 1,
       "fixedStats": {
         "def": 3,
@@ -4241,7 +4299,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level cape for adventurers requiring level 1. Base attributes: +3 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level cape for adventurers. Base attributes: +3 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_magic_t1",
@@ -4303,14 +4361,15 @@
           "LUK"
         ]
       },
-      "description": "An entry-level cape for adventurers requiring level 1. Base attributes: +2 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level cape for adventurers. Base attributes: +2 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t2",
       "name": "Barbarian's War Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 8,
+      "levelReq": 18,
+      "strReq": 14,
       "tier": 2,
       "fixedStats": {
         "def": 7,
@@ -4365,14 +4424,14 @@
           "LUK"
         ]
       },
-      "description": "A reinforced cape for adventurers requiring level 8. Base attributes: +7 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced cape for adventurers. Base attributes: +7 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_magic_t2",
       "name": "Mage's Mantle",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "mdefPercent": 4,
@@ -4427,14 +4486,15 @@
           "LUK"
         ]
       },
-      "description": "A reinforced cape for adventurers requiring level 8. Base attributes: +4 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced cape for adventurers. Base attributes: +4 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t3",
       "name": "Knight's Royal Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 15,
+      "levelReq": 35,
+      "strReq": 26,
       "tier": 3,
       "fixedStats": {
         "def": 12,
@@ -4489,14 +4549,14 @@
           "LUK"
         ]
       },
-      "description": "An ancient cape for adventurers requiring level 15. Base attributes: +12 Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient cape for adventurers. Base attributes: +12 Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_magic_t3",
       "name": "Archmage's Sigil Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "mdefPercent": 6,
@@ -4551,7 +4611,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient cape for adventurers requiring level 15. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient cape for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_sor_t1",
@@ -4608,7 +4668,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level accessory for adventurers requiring level 1. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_dex_t1",
@@ -4669,14 +4729,14 @@
           "LUK"
         ]
       },
-      "description": "An entry-level accessory for adventurers requiring level 1. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_sor_t2",
       "name": "Reinforced Lucky Ring",
       "type": "equipment",
       "slot": "accessory",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "statBonus": {
@@ -4730,14 +4790,14 @@
           "LUK"
         ]
       },
-      "description": "A reinforced accessory for adventurers requiring level 8. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_dex_t2",
       "name": "Reinforced Precise Ring",
       "type": "equipment",
       "slot": "accessory",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "statBonus": {
@@ -4791,14 +4851,14 @@
           "LUK"
         ]
       },
-      "description": "A reinforced accessory for adventurers requiring level 8. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_sor_t3",
       "name": "Ancient Lucky Ring",
       "type": "equipment",
       "slot": "accessory",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "statBonus": {
@@ -4852,14 +4912,14 @@
           "LUK"
         ]
       },
-      "description": "An ancient accessory for adventurers requiring level 15. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_dex_t3",
       "name": "Ancient Precise Ring",
       "type": "equipment",
       "slot": "accessory",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "statBonus": {
@@ -4913,14 +4973,14 @@
           "LUK"
         ]
       },
-      "description": "An ancient accessory for adventurers requiring level 15. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient accessory for adventurers. Base attributes: balanced basic attributes. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_shoes_earth_t2",
       "name": "Earthly Boots",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "def": 3,
@@ -4965,7 +5025,7 @@
       "name": "Tide Boots",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 8,
+      "levelReq": 18,
       "tier": 2,
       "fixedStats": {
         "def": 3,
@@ -5010,7 +5070,7 @@
       "name": "Ember Greaves",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "def": 5,
@@ -5055,7 +5115,7 @@
       "name": "Umbral Boots",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 15,
+      "levelReq": 35,
       "tier": 3,
       "fixedStats": {
         "def": 5,
@@ -5100,7 +5160,7 @@
       "name": "Storm Shoes",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "def": 7,
@@ -5145,7 +5205,7 @@
       "name": "Sacred Boots",
       "type": "equipment",
       "slot": "shoes",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "def": 7,
@@ -5220,7 +5280,7 @@
           "name": "Traveler’s Boots"
         }
       },
-      "description": "An entry-level pair of boots for adventurers requiring level 1. Base attributes: +1 Defense, +10 Move Speed. It may gain bonus attributes when dropped or crafted.",
+      "description": "An entry-level pair of boots for adventurers. Base attributes: +1 Defense, +10 Move Speed. It may gain bonus attributes when dropped or crafted.",
       "randomRollOnDrop": {
         "enabled": true,
         "statsPool": [
@@ -5254,7 +5314,8 @@
       "name": "Ironbound Dreaded Warrior's Helm",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 22,
+      "levelReq": 50,
+      "strReq": 38,
       "tier": 4,
       "fixedStats": {
         "def": 20,
@@ -5297,7 +5358,7 @@
       "name": "Ironbound Archmage's Hat",
       "type": "equipment",
       "slot": "head",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "mdefPercent": 11,
@@ -5366,7 +5427,8 @@
       "name": "Ironbound Dark Knight's Armor",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 22,
+      "levelReq": 50,
+      "strReq": 90,
       "tier": 4,
       "fixedStats": {
         "def": 39,
@@ -5409,7 +5471,7 @@
       "name": "Ironbound Archmage's Robe",
       "type": "equipment",
       "slot": "body",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "mdefPercent": 22,
@@ -5452,7 +5514,8 @@
       "name": "Ironbound Knight's Royal Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 22,
+      "levelReq": 50,
+      "strReq": 38,
       "tier": 4,
       "fixedStats": {
         "def": 15,
@@ -5495,7 +5558,7 @@
       "name": "Ironbound Archmage's Sigil Cape",
       "type": "equipment",
       "slot": "cape",
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "mdefPercent": 8,
@@ -5540,7 +5603,7 @@
       "slot": "mainHand",
       "weaponType": "sword",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "atk": 63
@@ -5586,7 +5649,7 @@
       "slot": "mainHand",
       "weaponType": "greatsword",
       "twoHanded": true,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "atk": 92
@@ -5627,7 +5690,7 @@
       "slot": "mainHand",
       "weaponType": "dagger",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "atk": 53
@@ -5675,7 +5738,7 @@
       "slot": "mainHand",
       "weaponType": "bow",
       "twoHanded": true,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "atk": 95
@@ -5716,7 +5779,7 @@
       "slot": "mainHand",
       "weaponType": "staff",
       "twoHanded": true,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "matk": 82
@@ -5757,7 +5820,7 @@
       "slot": "mainHand",
       "weaponType": "rod",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "matk": 63
@@ -5803,7 +5866,8 @@
       "slot": "offHand",
       "weaponType": "shield",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
+      "strReq": 90,
       "tier": 4,
       "fixedStats": {
         "def": 48
@@ -5844,7 +5908,7 @@
       "slot": "offHand",
       "weaponType": "rune",
       "twoHanded": false,
-      "levelReq": 22,
+      "levelReq": 50,
       "tier": 4,
       "fixedStats": {
         "def": 12,
@@ -6396,6 +6460,850 @@
         "pt-BR": {
           "name": "Lingote de ferro",
           "description": "Material de fabricação futura. Ainda sem fonte disponível."
+        }
+      }
+    }
+  ],
+  "essences": [
+    {
+      "id": "essence_slime",
+      "name": "Slime Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_slime",
+        "slot": "head",
+        "damageTaken": {
+          "magic": 0.92,
+          "melee": 1.05
+        }
+      },
+      "description": "The essence of a Slime. It is made for headgear and makes you take 8% less magic damage, but 5% more melee damage.",
+      "locales": {
+        "en-US": {
+          "name": "Slime Essence",
+          "description": "The essence of a Slime. It is made for headgear and makes you take 8% less magic damage, but 5% more melee damage."
+        },
+        "pt-BR": {
+          "name": "Slime Essence",
+          "description": "A essência de Slime. É feita para elmos e faz você receber 8% menos dano mágico, mas 5% mais dano corpo a corpo."
+        }
+      }
+    },
+    {
+      "id": "essence_fieldbat",
+      "name": "Field Bat Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_fieldbat",
+        "slot": "shoes",
+        "stats": {
+          "moveSpeed": 6
+        }
+      },
+      "description": "The essence of a Field Bat. It is made for shoes and gives +6 Move Speed.",
+      "locales": {
+        "en-US": {
+          "name": "Field Bat Essence",
+          "description": "The essence of a Field Bat. It is made for shoes and gives +6 Move Speed."
+        },
+        "pt-BR": {
+          "name": "Field Bat Essence",
+          "description": "A essência de Field Bat. É feita para botas e dá +6 de velocidade."
+        }
+      }
+    },
+    {
+      "id": "essence_mutantbee",
+      "name": "Mutant Bee Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_mutantbee",
+        "slot": "weapon",
+        "skill": {
+          "id": "essence_sting",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Mutant Bee. It is made for weapons and grants the Sting skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Mutant Bee Essence",
+          "description": "The essence of a Mutant Bee. It is made for weapons and grants the Sting skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Mutant Bee Essence",
+          "description": "A essência de Mutant Bee. É feita para armas e dá a skill Sting no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_thornsprout",
+      "name": "Thornsprout Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_thornsprout",
+        "slot": "body",
+        "stats": {
+          "moveSpeed": -8
+        },
+        "flags": [
+          "rooted"
+        ]
+      },
+      "description": "The essence of a Thornsprout. It is made for body armor and keeps you from being pushed or pulled, but gives -8 Move Speed.",
+      "locales": {
+        "en-US": {
+          "name": "Thornsprout Essence",
+          "description": "The essence of a Thornsprout. It is made for body armor and keeps you from being pushed or pulled, but gives -8 Move Speed."
+        },
+        "pt-BR": {
+          "name": "Thornsprout Essence",
+          "description": "A essência de Thornsprout. É feita para armaduras e impede que empurrem ou puxem você, mas tira 8 de velocidade."
+        }
+      }
+    },
+    {
+      "id": "essence_mudcrawler",
+      "name": "Mudcrawler Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_mudcrawler",
+        "slot": "shoes",
+        "flags": [
+          "halfSlow"
+        ]
+      },
+      "description": "The essence of a Mudcrawler. It is made for shoes and halves the speed you lose to slows.",
+      "locales": {
+        "en-US": {
+          "name": "Mudcrawler Essence",
+          "description": "The essence of a Mudcrawler. It is made for shoes and halves the speed you lose to slows."
+        },
+        "pt-BR": {
+          "name": "Mudcrawler Essence",
+          "description": "A essência de Mudcrawler. É feita para botas e reduz pela metade a velocidade que você perde com lentidão."
+        }
+      }
+    },
+    {
+      "id": "essence_direwolf",
+      "name": "Dire Wolf Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_direwolf",
+        "slot": "weapon",
+        "skill": {
+          "id": "essence_enraged_strike",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Dire Wolf. It is made for weapons and grants the Enraged Strike skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Dire Wolf Essence",
+          "description": "The essence of a Dire Wolf. It is made for weapons and grants the Enraged Strike skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Dire Wolf Essence",
+          "description": "A essência de Dire Wolf. É feita para armas e dá a skill Enraged Strike no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_gravelhorn",
+      "name": "Gravelhorn Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_gravelhorn",
+        "slot": "shield",
+        "damageTaken": {
+          "melee": 0.92,
+          "ranged": 0.92,
+          "magic": 1.05
+        }
+      },
+      "description": "The essence of a Gravelhorn. It is made for shields and makes you take 8% less melee and ranged damage, but 5% more magic damage.",
+      "locales": {
+        "en-US": {
+          "name": "Gravelhorn Essence",
+          "description": "The essence of a Gravelhorn. It is made for shields and makes you take 8% less melee and ranged damage, but 5% more magic damage."
+        },
+        "pt-BR": {
+          "name": "Gravelhorn Essence",
+          "description": "A essência de Gravelhorn. É feita para escudos e faz você receber 8% menos dano físico, de perto e de longe, mas 5% mais dano mágico."
+        }
+      }
+    },
+    {
+      "id": "essence_mudflatcrocodile",
+      "name": "Mudflat Crocodile Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_mudflatcrocodile",
+        "slot": "weapon",
+        "stats": {
+          "atk": 20,
+          "attackSpeed": -10
+        }
+      },
+      "description": "The essence of a Mudflat Crocodile. It is made for weapons and gives +20 ATK and -10 Attack Speed.",
+      "locales": {
+        "en-US": {
+          "name": "Mudflat Crocodile Essence",
+          "description": "The essence of a Mudflat Crocodile. It is made for weapons and gives +20 ATK and -10 Attack Speed."
+        },
+        "pt-BR": {
+          "name": "Mudflat Crocodile Essence",
+          "description": "A essência de Mudflat Crocodile. É feita para armas e dá +20 de ATK e -10 de velocidade de ataque."
+        }
+      }
+    },
+    {
+      "id": "essence_sandscorpion",
+      "name": "Sand Scorpion Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_sandscorpion",
+        "slot": "body",
+        "stats": {
+          "def": 6
+        }
+      },
+      "description": "The essence of a Sand Scorpion. It is made for body armor and gives +6 DEF.",
+      "locales": {
+        "en-US": {
+          "name": "Sand Scorpion Essence",
+          "description": "The essence of a Sand Scorpion. It is made for body armor and gives +6 DEF."
+        },
+        "pt-BR": {
+          "name": "Sand Scorpion Essence",
+          "description": "A essência de Sand Scorpion. É feita para armaduras e dá +6 de DEF."
+        }
+      }
+    },
+    {
+      "id": "essence_ridgebreaker",
+      "name": "Ridgebreaker Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_ridgebreaker",
+        "slot": "body",
+        "damageTaken": {
+          "melee": 0.94
+        }
+      },
+      "description": "The essence of a Ridgebreaker. It is made for body armor and makes you take 6% less melee damage.",
+      "locales": {
+        "en-US": {
+          "name": "Ridgebreaker Essence",
+          "description": "The essence of a Ridgebreaker. It is made for body armor and makes you take 6% less melee damage."
+        },
+        "pt-BR": {
+          "name": "Ridgebreaker Essence",
+          "description": "A essência de Ridgebreaker. É feita para armaduras e faz você receber 6% menos dano corpo a corpo."
+        }
+      }
+    },
+    {
+      "id": "essence_saltfangcrab",
+      "name": "Saltfang Crab Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_saltfangcrab",
+        "slot": "shield",
+        "stats": {
+          "def": 6
+        },
+        "damageTaken": {
+          "fire": 0.8
+        }
+      },
+      "description": "The essence of a Saltfang Crab. It is made for shields and gives +6 DEF, and you take 20% less Fire damage.",
+      "locales": {
+        "en-US": {
+          "name": "Saltfang Crab Essence",
+          "description": "The essence of a Saltfang Crab. It is made for shields and gives +6 DEF, and you take 20% less Fire damage."
+        },
+        "pt-BR": {
+          "name": "Saltfang Crab Essence",
+          "description": "A essência de Saltfang Crab. É feita para escudos e dá +6 de DEF, e você recebe 20% menos dano de Fogo."
+        }
+      }
+    },
+    {
+      "id": "essence_needlebackstalker",
+      "name": "Needleback Stalker Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_needlebackstalker",
+        "slot": "head",
+        "skill": {
+          "id": "essence_spines",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Needleback Stalker. It is made for headgear and grants the Spines skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Needleback Stalker Essence",
+          "description": "The essence of a Needleback Stalker. It is made for headgear and grants the Spines skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Needleback Stalker Essence",
+          "description": "A essência de Needleback Stalker. É feita para elmos e dá a skill Spines no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_giantspider",
+      "name": "Giant Spider Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_giantspider",
+        "slot": "body",
+        "skill": {
+          "id": "essence_silk_snare",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Giant Spider. It is made for body armor and grants the Silk Snare skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Giant Spider Essence",
+          "description": "The essence of a Giant Spider. It is made for body armor and grants the Silk Snare skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Giant Spider Essence",
+          "description": "A essência de Giant Spider. É feita para armaduras e dá a skill Silk Snare no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_venomviper",
+      "name": "Venom Viper Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_venomviper",
+        "slot": "shield",
+        "skill": {
+          "id": "essence_greater_poison",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Venom Viper. It is made for shields and grants the Greater Poison skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Venom Viper Essence",
+          "description": "The essence of a Venom Viper. It is made for shields and grants the Greater Poison skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Venom Viper Essence",
+          "description": "A essência de Venom Viper. É feita para escudos e dá a skill Greater Poison no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_bandit",
+      "name": "Bandit Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_bandit",
+        "slot": "shoes",
+        "skill": {
+          "id": "essence_pickpocket",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Bandit. It is made for shoes and grants the Pickpocket skill at level 1 of 5.",
+      "locales": {
+        "en-US": {
+          "name": "Bandit Essence",
+          "description": "The essence of a Bandit. It is made for shoes and grants the Pickpocket skill at level 1 of 5."
+        },
+        "pt-BR": {
+          "name": "Bandit Essence",
+          "description": "A essência de Bandit. É feita para botas e dá a skill Pickpocket no nível 1 de 5."
+        }
+      }
+    },
+    {
+      "id": "essence_giantmosquito",
+      "name": "Giant Carapanã Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_giantmosquito",
+        "slot": "weapon",
+        "skill": {
+          "id": "essence_lifesteal",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Giant Carapanã. It is made for weapons and grants the Lifesteal skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Giant Carapanã Essence",
+          "description": "The essence of a Giant Carapanã. It is made for weapons and grants the Lifesteal skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Giant Carapanã Essence",
+          "description": "A essência de Giant Carapanã. É feita para armas e dá a skill Lifesteal no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_rootboundbrute",
+      "name": "Rootbound Brute Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_rootboundbrute",
+        "slot": "head",
+        "skill": {
+          "id": "essence_rage",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Rootbound Brute. It is made for headgear and grants the Rage skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Rootbound Brute Essence",
+          "description": "The essence of a Rootbound Brute. It is made for headgear and grants the Rage skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Rootbound Brute Essence",
+          "description": "A essência de Rootbound Brute. É feita para elmos e dá a skill Rage no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_unicorn",
+      "name": "Unicorn Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_unicorn",
+        "slot": "weapon",
+        "skill": {
+          "id": "essence_channel",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Unicorn. It is made for weapons and grants the Channel skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Unicorn Essence",
+          "description": "The essence of a Unicorn. It is made for weapons and grants the Channel skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Unicorn Essence",
+          "description": "A essência de Unicorn. É feita para armas e dá a skill Channel no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_kwaiouaranger",
+      "name": "Kwaiouá Ranger Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_kwaiouaranger",
+        "slot": "head",
+        "flags": [
+          "rangePlusOne"
+        ]
+      },
+      "description": "The essence of a Kwaiouá Ranger. It is made for headgear and gives your ranged attacks and skills 1 more tile of range.",
+      "locales": {
+        "en-US": {
+          "name": "Kwaiouá Ranger Essence",
+          "description": "The essence of a Kwaiouá Ranger. It is made for headgear and gives your ranged attacks and skills 1 more tile of range."
+        },
+        "pt-BR": {
+          "name": "Kwaiouá Ranger Essence",
+          "description": "A essência de Kwaiouá Ranger. É feita para elmos e dá 1 célula a mais de alcance aos seus ataques e skills à distância."
+        }
+      }
+    },
+    {
+      "id": "essence_giantmantis",
+      "name": "Giant Mantis Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_giantmantis",
+        "slot": "shoes",
+        "stats": {
+          "evasion": 8
+        }
+      },
+      "description": "The essence of a Giant Mantis. It is made for shoes and gives +8 Evasion.",
+      "locales": {
+        "en-US": {
+          "name": "Giant Mantis Essence",
+          "description": "The essence of a Giant Mantis. It is made for shoes and gives +8 Evasion."
+        },
+        "pt-BR": {
+          "name": "Giant Mantis Essence",
+          "description": "A essência de Giant Mantis. É feita para botas e dá +8 de evasão."
+        }
+      }
+    },
+    {
+      "id": "essence_flamingtreant",
+      "name": "Flaming Treant Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_flamingtreant",
+        "slot": "weapon",
+        "skill": {
+          "id": "essence_flaming_pound",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Flaming Treant. It is made for weapons and grants the Flaming Pound skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Flaming Treant Essence",
+          "description": "The essence of a Flaming Treant. It is made for weapons and grants the Flaming Pound skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Flaming Treant Essence",
+          "description": "A essência de Flaming Treant. É feita para armas e dá a skill Flaming Pound no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_moonleafarcanist",
+      "name": "Moonleaf Arcanist Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_moonleafarcanist",
+        "slot": "head",
+        "skill": {
+          "id": "essence_moonhush",
+          "level": 3
+        }
+      },
+      "description": "The essence of a Moonleaf Arcanist. It is made for headgear and grants the Moonhush skill at level 3 of 5.",
+      "locales": {
+        "en-US": {
+          "name": "Moonleaf Arcanist Essence",
+          "description": "The essence of a Moonleaf Arcanist. It is made for headgear and grants the Moonhush skill at level 3 of 5."
+        },
+        "pt-BR": {
+          "name": "Moonleaf Arcanist Essence",
+          "description": "A essência de Moonleaf Arcanist. É feita para elmos e dá a skill Moonhush no nível 3 de 5."
+        }
+      }
+    },
+    {
+      "id": "essence_arcanewisp",
+      "name": "Arcane Wisp Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_arcanewisp",
+        "slot": "rune",
+        "skill": {
+          "id": "essence_magic_reflection",
+          "level": 3
+        }
+      },
+      "description": "The essence of an Arcane Wisp. It is made for runes and grants the Magic Reflection skill at level 3 of 5.",
+      "locales": {
+        "en-US": {
+          "name": "Arcane Wisp Essence",
+          "description": "The essence of an Arcane Wisp. It is made for runes and grants the Magic Reflection skill at level 3 of 5."
+        },
+        "pt-BR": {
+          "name": "Arcane Wisp Essence",
+          "description": "A essência de Arcane Wisp. É feita para runas e dá a skill Magic Reflection no nível 3 de 5."
+        }
+      }
+    },
+    {
+      "id": "essence_sacredforestguardian",
+      "name": "Sacred Forest Guardian Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_sacredforestguardian",
+        "slot": "weapon",
+        "skill": {
+          "id": "essence_opening_spear",
+          "level": 2
+        }
+      },
+      "description": "The essence of a Sacred Forest Guardian. It is made for weapons and grants the Opening Spear skill at level 2 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Sacred Forest Guardian Essence",
+          "description": "The essence of a Sacred Forest Guardian. It is made for weapons and grants the Opening Spear skill at level 2 of 3."
+        },
+        "pt-BR": {
+          "name": "Sacred Forest Guardian Essence",
+          "description": "A essência de Sacred Forest Guardian. É feita para armas e dá a skill Opening Spear no nível 2 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_aramaianwarden",
+      "name": "Aramaian Warden Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_aramaianwarden",
+        "slot": "body",
+        "stats": {
+          "def": 10
+        },
+        "flags": [
+          "revealAdjacent"
+        ]
+      },
+      "description": "The essence of an Aramaian Warden. It is made for body armor and gives +10 DEF and reveals invisible foes right next to you.",
+      "locales": {
+        "en-US": {
+          "name": "Aramaian Warden Essence",
+          "description": "The essence of an Aramaian Warden. It is made for body armor and gives +10 DEF and reveals invisible foes right next to you."
+        },
+        "pt-BR": {
+          "name": "Aramaian Warden Essence",
+          "description": "A essência de Aramaian Warden. É feita para armaduras e dá +10 de DEF e revela inimigos invisíveis colados em você."
+        }
+      }
+    },
+    {
+      "id": "essence_ruinsguardian",
+      "name": "Ruins Guardian Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_ruinsguardian",
+        "slot": "shield",
+        "skill": {
+          "id": "essence_ground_slam",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Ruins Guardian. It is made for shields and grants the Ground Slam skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Ruins Guardian Essence",
+          "description": "The essence of a Ruins Guardian. It is made for shields and grants the Ground Slam skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Ruins Guardian Essence",
+          "description": "A essência de Ruins Guardian. É feita para escudos e dá a skill Ground Slam no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_boneknight",
+      "name": "Bone Knight Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_boneknight",
+        "slot": "body",
+        "skill": {
+          "id": "essence_regenerate",
+          "level": 2
+        }
+      },
+      "description": "The essence of a Bone Knight. It is made for body armor and grants the Regenerate skill at level 2 of 5.",
+      "locales": {
+        "en-US": {
+          "name": "Bone Knight Essence",
+          "description": "The essence of a Bone Knight. It is made for body armor and grants the Regenerate skill at level 2 of 5."
+        },
+        "pt-BR": {
+          "name": "Bone Knight Essence",
+          "description": "A essência de Bone Knight. É feita para armaduras e dá a skill Regenerate no nível 2 de 5."
+        }
+      }
+    },
+    {
+      "id": "essence_brokensentinel",
+      "name": "Broken Sentinel Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_brokensentinel",
+        "slot": "shield",
+        "skill": {
+          "id": "essence_physical_reflection",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Broken Sentinel. It is made for shields and grants the Physical Reflection skill at level 1 of 3.",
+      "locales": {
+        "en-US": {
+          "name": "Broken Sentinel Essence",
+          "description": "The essence of a Broken Sentinel. It is made for shields and grants the Physical Reflection skill at level 1 of 3."
+        },
+        "pt-BR": {
+          "name": "Broken Sentinel Essence",
+          "description": "A essência de Broken Sentinel. É feita para escudos e dá a skill Physical Reflection no nível 1 de 3."
+        }
+      }
+    },
+    {
+      "id": "essence_wraith",
+      "name": "Wailing Wraith Essence",
+      "type": "essence",
+      "rarity": "epic",
+      "stackable": true,
+      "maxStack": 20,
+      "sellPriceToVendor": 1000,
+      "marketBasePrice": 2500,
+      "essence": {
+        "monsterId": "mon_wraith",
+        "slot": "rune",
+        "skill": {
+          "id": "ice_bolt",
+          "level": 1
+        }
+      },
+      "description": "The essence of a Wailing Wraith. It is made for runes and grants the Ice Bolt skill at level 1 of 5.",
+      "locales": {
+        "en-US": {
+          "name": "Wailing Wraith Essence",
+          "description": "The essence of a Wailing Wraith. It is made for runes and grants the Ice Bolt skill at level 1 of 5."
+        },
+        "pt-BR": {
+          "name": "Wailing Wraith Essence",
+          "description": "A essência de Wailing Wraith. É feita para runas e dá a skill Ice Bolt no nível 1 de 5."
         }
       }
     }

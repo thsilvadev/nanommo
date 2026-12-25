@@ -8,25 +8,36 @@ import { ARROW_FLIGHT_SECONDS, BOW_RELEASE_FRACTION, CLIP_SECONDS, DOUBLE_STRIKE
 import { MONSTER_ATTACK_LEAD_MS, MONSTER_IMPACT_FRACTION } from '../../../shared/monster-viewer/monster-animation-state';
 import { damageFeedbackStyle, flashColor, type ArenaFlash, type DamageFeedbackStyle } from '../../../shared/battle-feedback-style';
 import { arenaPositions, type ArenaActorPose } from './arena-positions';
-import { basicAttackLeadMs, vfxAt, type VfxCue } from './vfx/vfx-projection';
+import { basicAttackLeadMs, channelInterrupted, vfxAt, type VfxCue } from './vfx/vfx-projection';
+import { statusVfx, skillVfx } from './vfx/vfx-recipes';
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from './arena.types';
 
 export interface ArenaFeedback { key: string; targetId: string; atMs: number; text: string; style: DamageFeedbackStyle | 'heal' | 'sp' | 'miss'; flash: ArenaFlash | null }
-export interface ArenaCastBar { startedAtMs: number; endsAtMs: number; skillId: string }
+/** `empties`: a skill being held (channel); its bar runs out instead of filling up. */
+export interface ArenaCastBar { startedAtMs: number; endsAtMs: number; skillId: string; empties?: true }
+/** How much of the bar is lit at `now`, 0..1. */
+export function castBarFill(cast: ArenaCastBar, nowMs: number): number {
+  const done = Math.max(0, Math.min(1, (nowMs - cast.startedAtMs) / Math.max(1, cast.endsAtMs - cast.startedAtMs)));
+  return cast.empties ? 1 - done : done;
+}
 export interface ArenaActorFrame extends ArenaActorPose {
   anim: AnimationState;
   cast: ArenaCastBar | null;
-  /** 0..1 while leaving the scene after a battle (set by arena-phase), absent otherwise. */
+  /** Invisible since this instant: a see-through body for its own side, nothing at all (`hidden`) for the player fighting against it. */
+  veil?: { sinceMs: number; hidden: boolean };
+  /** 0..1 while leaving the scene after a battle (set by arena-phase); a servant rising from the ground or sinking into it. Absent otherwise. */
   exit?: number;
   /** Teleporting since this instant: kneeling inside a column of blue light (set by arena-phase). */
   teleport?: { startedAtMs: number };
+  /** Its shield is in the air (Shield Throw): the hand is empty. */
+  shieldAway?: true;
 }
 export interface ArenaFrame { actors: ArenaActorFrame[]; feedback: ArenaFeedback[]; vfx: VfxCue[]; wiped: boolean; ended: boolean }
 
 export const ARENA_FEEDBACK_MS = 1100;
 const SP_NUMBER_DELAY_MS = 350;
 const STRIKES = new Set(['attack', 'use_skill']);
-const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'use_item', 'reflect', 'tournament_lightning', 'tournament_bomb_explode']);
+const DAMAGING = new Set(['attack', 'use_skill', 'splash', 'damage_shared', 'use_item', 'reflect', 'tournament_lightning', 'tournament_bomb_explode']);
 /** Damage the log records as the hit fighter's own event (the stadium's bombs): a flinch all the same. */
 const SELF_HIT = new Set(['tournament_bomb_explode']);
 const DOT = new Set(['status_tick', 'status_damage']);
@@ -72,39 +83,73 @@ export function attackSwingStartMs(battle: ArenaBattle, actorId: string, tick: n
 export function projectArenaBattle(battle: ArenaBattle, nowMs: number): ArenaFrame {
   const index = indexOf(battle);
   const poses = arenaPositions(battle, nowMs);
-  const actors = battle.actors.map((def, i) => frameOf(def, poses[i], nowMs, index));
-  const teamA = actors.filter((a) => battle.actors.find((d) => d.id === a.id)!.team === 'a');
+  const viewerTeam = battle.actors.find((a) => a.id === battle.selfId)?.team;
+  const actors = battle.actors.flatMap((def, i) => (def.servantOf && servantGone(def, poses[i], nowMs) ? [] : [veiled(frameOf(def, poses[i], nowMs, index), viewerTeam !== undefined && viewerTeam !== def.team)]));
+  // What happens to someone the viewer cannot see stays unseen: only the puff it vanished in is drawn.
+  const gone = new Map(actors.flatMap((a) => (a.veil?.hidden ? [[a.id, a.veil.sinceMs] as const] : [])));
+  const unseen = (id: string | null, sinceMs: number) => id !== null && sinceMs > (gone.get(id) ?? Infinity);
+  const teamA = actors.filter((a) => { const def = battle.actors.find((d) => d.id === a.id)!; return def.team === 'a' && !def.servantOf; });
+  const vfx = vfxAt(battle, nowMs);
+  for (const cue of vfx) if (cue.type === 'travel' && cue.travel.held) { const thrower = actors.find((a) => a.id === cue.by); if (thrower) thrower.shieldAway = true; }
   return {
     actors,
-    feedback: feedbackAt(index.feedback, nowMs),
-    vfx: vfxAt(battle, nowMs),
+    feedback: feedbackAt(index.feedback, nowMs).filter((f) => !unseen(f.targetId, f.atMs)),
+    vfx: vfx.filter((c) => !unseen(c.to.actorId, c.startMs) && !unseen(c.from.actorId, c.startMs)),
     wiped: teamA.length > 0 && teamA.every((a) => a.deadAtMs !== null && a.deadAtMs <= nowMs),
     ended: nowMs >= battle.endAtMs || (battle.flee !== null && nowMs >= battle.flee.atMs),
   };
+}
+
+/** A servant raised during the battle comes up out of the ground in this long; a fallen one lies there, then goes back into it. */
+export const SERVANT_RISE_MS = 700;
+const SERVANT_LIES_MS = CLIP_SECONDS.Dead * 1000 + 600, SERVANT_SINK_MS = 900;
+/** How much of a servant is still in the ground, 0..1 (1: nothing of it is there). */
+function servantSunk(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number): number {
+  const rising = def.joinsAtMs === undefined ? 0 : 1 - (nowMs - def.joinsAtMs) / SERVANT_RISE_MS;
+  const sinking = pose.deadAtMs === null ? 0 : (nowMs - pose.deadAtMs - SERVANT_LIES_MS) / SERVANT_SINK_MS;
+  return Math.max(0, Math.min(1, Math.max(rising, sinking)));
+}
+const servantGone = (def: ArenaActorDef, pose: ArenaActorPose, nowMs: number) => servantSunk(def, pose, nowMs) >= 1;
+
+/** Marks a body whose status veils it (vfx-recipes `body: 'veil'`); for a foe's eyes it also loses its auras and cast bar. */
+function veiled(frame: ArenaActorFrame, foeSide: boolean): ArenaActorFrame {
+  const veil = frame.effects?.find((e) => statusVfx(e.id)?.body === 'veil');
+  if (!veil) return frame;
+  return { ...frame, veil: { sinceMs: veil.sinceMs, hidden: foeSide }, ...(foeSide ? { effects: [], cast: null } : {}) };
 }
 
 /** `strikesAtMs`: the hit this swing delivers (its action's `strikesAtMs`). */
 interface Swing { startedAtMs: number; endsAtMs: number; speed: number; strikesAtMs: number; double?: boolean }
 interface ActorActions { actions: Action[]; swings: Swing[] }
 /** `double`: a basic attack that landed two blows (Double Strike, `damageComponents` > 1, the VFX `double_strike` signal). */
-interface Action { startsAtMs: number; strikesAtMs: number; casts: boolean; strikes: boolean; skillId: string; attack: boolean; targetId: string | null; double?: boolean }
+interface Action { startsAtMs: number; strikesAtMs: number; casts: boolean; strikes: boolean; skillId: string; attack: boolean; targetId: string | null; double?: boolean; channel?: true }
 
-/** One actor's attacks and skills in time order: `cast_start` opens a cast resolved by its next use_skill (or cast_fizzle). */
+/** The cast bar of a monster preparing to escape (not a skill: no casting pose). */
+export const FLEE_CAST_ID = 'flee';
+
+/**
+ * One actor's attacks and skills in time order: `cast_start` opens a cast resolved by its next use_skill (or cast_fizzle),
+ * `channel_start` one that lasts until its `channel_end` (it comes right after the use_skill).
+ */
 function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => number): Action[] {
   const out: Action[] = [];
-  let open: { tick: number; skillId: string; resolvesAtTick: number | null } | null = null;
+  let open: { tick: number; skillId: string; resolvesAtTick: number | null; channel?: true } | null = null;
   for (const e of battle.events) {
     if (e.actorId !== id && e.action !== 'tournament_restart') continue;
-    if (e.action === 'cast_fizzle' || e.action === 'cast_interrupted' || e.action === 'ko' || e.action === 'tournament_restart') {
-      if (open && open.tick < e.tick) out.push({ startsAtMs: timeOf(open.tick), strikesAtMs: timeOf(e.tick), casts: true, strikes: false, skillId: open.skillId, attack: false, targetId: null });
+    if (e.action === 'cast_fizzle' || e.action === 'cast_interrupted' || e.action === 'channel_end' || e.action === 'ko' || e.action === 'tournament_restart' || e.action === 'flee_cancel' || e.action === 'flee_fail' || e.action === 'flee_success') {
+      if (open && open.tick < e.tick) out.push({ startsAtMs: timeOf(open.tick), strikesAtMs: timeOf(e.tick), casts: true, strikes: false, skillId: open.skillId, attack: false, targetId: null, channel: open.channel });
       open = null;
       continue;
     }
-    if (e.action === 'cast_start') {
-      open = { tick: e.tick, skillId: String(e.payload['skillId'] ?? ''), resolvesAtTick: Number.isFinite(Number(e.payload['resolvesAtTick'])) ? Number(e.payload['resolvesAtTick']) : null };
+    if (e.action === 'cast_start' || e.action === 'flee_start') {
+      open = { tick: e.tick, skillId: e.action === 'flee_start' ? FLEE_CAST_ID : String(e.payload['skillId'] ?? ''), resolvesAtTick: Number.isFinite(Number(e.payload['resolvesAtTick'])) ? Number(e.payload['resolvesAtTick']) : null };
       continue;
     }
-    if (!STRIKES.has(e.action)) continue;
+    if (e.action === 'channel_start') {
+      open = { tick: e.tick, skillId: String(e.payload['skillId'] ?? ''), resolvesAtTick: Number(e.payload['endsAtTick']), channel: true };
+      continue;
+    }
+    if (!STRIKES.has(e.action) || e.payload['reaction']) continue;
     const castFrom = e.action === 'use_skill' && open && open.tick < e.tick ? open : null;
     open = null;
     out.push({
@@ -114,25 +159,58 @@ function actionsOf(battle: ArenaBattle, id: string, timeOf: (tick: number) => nu
     });
   }
   // A cast still open at the end of the log (or of what is known) resolves at its announced tick.
-  if (open && open.resolvesAtTick !== null) out.push({ startsAtMs: timeOf(open.tick), strikesAtMs: timeOf(open.resolvesAtTick), casts: true, strikes: false, skillId: open.skillId, attack: false, targetId: null });
+  if (open && open.resolvesAtTick !== null) out.push({ startsAtMs: timeOf(open.tick), strikesAtMs: timeOf(open.resolvesAtTick), casts: true, strikes: false, skillId: open.skillId, attack: false, targetId: null, channel: open.channel });
   return out.sort((a, b) => a.strikesAtMs - b.strikesAtMs);
 }
 
 function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index: ActionIndex): ArenaActorFrame {
+  const sunk = def.servantOf ? servantSunk(def, pose, nowMs) : 0;
+  return sunk > 0 ? { ...actingFrame(def, pose, nowMs, index), exit: sunk } : actingFrame(def, pose, nowMs, index);
+}
+
+/** Where in its swing a weapon is held out in front of the body (greatsword-pose.ts), and how long it takes to get there from rest. */
+const HELD_OUT = 0.18, HELD_OUT_MS = 300;
+const SWING_MS = CLIP_SECONDS.Attack * 1000;
+/**
+ * Turns done `sinceMs` into a spin of `turnMs` each (vfx-recipes `spinMs`). It starts from rest, slows down after each blow and is at
+ * full speed on the next, as a turn is complete.
+ */
+export function spinTurns(sinceMs: number, turnMs: number): number {
+  const u = Math.max(0, sinceMs) / turnMs, rush = 0.5;
+  return u < 1 ? (2 - rush) * u * u - (1 - rush) * u * u * u : u + rush * Math.sin(2 * Math.PI * u) / (2 * Math.PI);
+}
+/** The newest held skill that spins its caster: how far it turned, and where in its swing the weapon is. Null when it is over (its follow-through included). */
+function spinAt(actions: Action[], nowMs: number): { rad: number; swing: number } | null {
+  const last = actions.filter((a) => a.startsAtMs <= nowMs).pop();
+  const turnMs = last?.channel ? skillVfx(last.skillId).spinMs : undefined;
+  if (!last || !turnMs) return null;
+  if (nowMs < last.strikesAtMs) return { rad: spinTurns(nowMs - last.startsAtMs, turnMs) * 2 * Math.PI, swing: HELD_OUT * Math.min(1, (nowMs - last.startsAtMs) / HELD_OUT_MS) };
+  // The last blow carries the blade up and back to rest.
+  const swing = HELD_OUT + (nowMs - last.strikesAtMs) / SWING_MS;
+  return swing < 1 ? { rad: 0, swing } : null;
+}
+
+function actingFrame(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index: ActionIndex): ArenaActorFrame {
   const { actions, swings } = index.actions.get(def.id)!;
   const casting = actions.find((a) => a.casts && a.startsAtMs <= nowMs && nowMs < a.strikesAtMs) ?? null;
-  const cast: ArenaCastBar | null = casting && pose.deadAtMs === null ? { startedAtMs: casting.startsAtMs, endsAtMs: casting.strikesAtMs, skillId: casting.skillId } : null;
+  const cast: ArenaCastBar | null = casting && pose.deadAtMs === null ? { startedAtMs: casting.startsAtMs, endsAtMs: casting.strikesAtMs, skillId: casting.skillId, ...(casting.channel ? { empties: true } : {}) } : null;
 
   const base: AnimationState['base'] = pose.fleeing || pose.moving === 'dash' ? 'Sprint' : pose.moving === 'walk' ? 'Walk' : 'CombatIdle';
   if (pose.deadAtMs !== null && nowMs >= pose.deadAtMs) {
     return { ...pose, anim: { base: 'CombatIdle', oneShot: { clip: 'Dead', startedAtMs: pose.deadAtMs, speed: 1 } }, cast: null };
   }
   const anim: AnimationState = { base };
+  // Shut in ice (vfx-recipes `body: 'block'`): standing as it was, nothing moves it.
+  const iced = pose.effects?.find((e) => statusVfx(e.id)?.body === 'block');
+  if (iced) return { ...pose, anim: { base: 'CombatIdle', freezeAtMs: iced.sinceMs }, cast };
+  const spin = spinAt(actions, nowMs);
   const disabled = pose.statusSinceMs.stun ?? pose.statusSinceMs.sleep;
   if (disabled !== undefined) {
     anim.oneShot = { clip: 'Stun', startedAtMs: disabled, speed: 1 };
     anim.freezeAtMs = disabled;
-  } else if (cast) {
+  } else if (spin && (cast || !pose.moving)) {
+    anim.oneShot = { clip: 'Attack', startedAtMs: nowMs - spin.swing * SWING_MS, speed: 1 };
+  } else if (cast && cast.skillId !== FLEE_CAST_ID) {
     anim.cast = { startedAtMs: cast.startedAtMs, endsAtMs: cast.endsAtMs };
   } else if (!pose.fleeing) {
     const swing = currentSwing(swings, nowMs, def.kind === 'monster' && def.attackStyle !== 'bow');
@@ -150,7 +228,7 @@ function frameOf(def: ArenaActorDef, pose: ArenaActorPose, nowMs: number, index:
     const startedAtMs = hit.t;
     if (nowMs < startedAtMs + CLIP_SECONDS[clip] * 1000) anim.hit = { clip, startedAtMs };
   }
-  return { ...pose, anim, cast };
+  return { ...pose, ...(spin?.rad && disabled === undefined ? { headingRad: (pose.headingRad ?? pose.facing * Math.PI / 2) + spin.rad } : {}), anim, cast };
 }
 
 /** Character rules (animation-state.ts): a melee swing starts on its hit, sped up to end before the next action; a bow shot opens early so the arrow lands on the hit. */
@@ -223,27 +301,39 @@ function currentSwing(swings: Swing[], nowMs: number, overlapping: boolean): Swi
   return null;
 }
 
+/** What its target loses to a blow: a guard's part (Guardian Link) has its own number, over the guard. */
+const taken = (p: ArenaEvent['payload']): number => Math.floor(Number(p['damage'])) - Number(p['shared'] ?? 0);
+
 /** Every floating number of the battle, in time order. */
 function allFeedback(battle: ArenaBattle, timeOf: (tick: number) => number): ArenaFeedback[] {
   const team = new Map(battle.actors.map((a) => [a.id, a.team]));
   const out: ArenaFeedback[] = [];
+  const shrugged = new Set<string>();
   battle.events.forEach((e: ArenaEvent, index) => {
     const atMs = timeOf(e.tick);
     const p = e.payload ?? {};
-    const targetId = e.targetIds[0] ?? e.actorId;
+    // Lifesteal names the foe it came from; the life goes to who struck.
+    const targetId = e.action === 'lifesteal' ? e.actorId : e.targetIds[0] ?? e.actorId;
     const own = team.get(targetId) === 'a';
     const key = `${e.tick}:${index}:${targetId}`;
     if (DOT.has(e.action) && Number(p['damage'] ?? 0) > 0) {
       const status = String(p['statusId'] ?? '');
       const style = damageFeedbackStyle({ action: 'status_damage', status });
-      out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament && !['burn','poison'].includes(status) ? 'white' : flashColor({ action: e.action, status }, own) });
-    } else if (e.action === 'cast_interrupted') {
+      out.push({ key, targetId, atMs, text: String(taken(p)), style, flash: battle.tournament && !['burn','poison'].includes(status) ? 'white' : flashColor({ action: e.action, status }, own) });
+    } else if (e.action === 'cast_interrupted' || e.action === 'flee_cancel' || channelInterrupted(e)) {
       out.push({ key, targetId: e.actorId, atMs, text: 'Interrupted!', style: 'miss', flash: null });
+    } else if (e.action === 'immune') {
+      // Once per blow, whatever the number of things it shrugs off.
+      const once = `${e.tick}:${targetId}`;
+      if (!shrugged.has(once)) out.push({ key, targetId, atMs, text: 'Immune', style: 'miss', flash: null });
+      shrugged.add(once);
     } else if (DAMAGING.has(e.action) && p['hit'] === false) {
-      out.push({ key, targetId, atMs, text: 'Miss', style: 'miss', flash: null });
+      out.push({ key, targetId, atMs, text: p['parried'] ? 'Parry!' : p['reason'] === 'too_healthy' ? 'Too healthy!' : 'Miss', style: 'miss', flash: null });
+    } else if (DAMAGING.has(e.action) && p['immune'] === true) {
+      out.push({ key, targetId, atMs, text: 'Immune', style: 'miss', flash: null });
     } else if (DAMAGING.has(e.action) && Number(p['damage'] ?? 0) > 0) {
       const style: DamageFeedbackStyle = battle.tournament ? (p['crit'] === true ? 'critical' : 'monster-damage') : own ? 'character-damage' : p['crit'] === true ? 'critical' : 'monster-damage';
-      out.push({ key, targetId, atMs, text: String(Math.floor(Number(p['damage']))), style, flash: battle.tournament ? 'white' : flashColor({ action: e.action, crit: p['crit'] === true }, own) });
+      out.push({ key, targetId, atMs, text: String(taken(p)), style, flash: battle.tournament ? 'white' : flashColor({ action: e.action, crit: p['crit'] === true }, own) });
     } else if (Number(p['healAmount'] ?? 0) > 0) {
       out.push({ key, targetId, atMs, text: `+${Math.floor(Number(p['healAmount']))}`, style: 'heal', flash: null });
     }

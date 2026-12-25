@@ -1,3 +1,4 @@
+import { EssenceGlowDirective } from '../../../shared/essence-glow.directive';
 import { weaponTypeIcon } from '../../../shared/weapon-type-icon';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
@@ -27,7 +28,7 @@ const slots = [
 ] as const;
 
 @Component({
-  standalone: true, selector: 'app-tournament-unit-card', imports: [CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective, TournamentPadlockComponent],
+  standalone: true, selector: 'app-tournament-unit-card', imports: [EssenceGlowDirective, CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective, TournamentPadlockComponent],
   templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The followed fighter's card in the side panel: icons twice the size, larger text.
@@ -112,6 +113,8 @@ export class TournamentUnitCardComponent {
       const battle = this.battle(), now = this.now(), actorId = this.fighter().id;
       if (!this.focused() || !battle || !now) { this.timers.set([]); return; }
       const startAt = new Date(battle.startAtMs).toISOString();
+      const team = battle.actors.find(actor => actor.id === actorId)?.team;
+      const foes = battle.actors.filter(actor => team && actor.team !== team).map(actor => ({ id: actor.id, name: actor.name }));
       const update = () => {
         const time = now();
         const tick = Math.floor((time - battle.startAtMs) / battle.tickMs);
@@ -122,7 +125,7 @@ export class TournamentUnitCardComponent {
           restart--;
         }
         this.timers.set(projectCombatTimers({
-          startAt, tickDurationMs: battle.tickMs, actorId, snapshot: {},
+          startAt, tickDurationMs: battle.tickMs, actorId, snapshot: {}, foes,
           events: restart < 0 ? battle.events : battle.events.slice(restart + 1),
         }, time));
       };

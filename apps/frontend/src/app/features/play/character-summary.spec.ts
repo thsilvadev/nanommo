@@ -58,5 +58,34 @@ describe('CharacterSummary paper-doll layout', () => {
     expect(state(true, true, false)).toBeFalse();
     expect(state(true, true, true)).toBeTrue();
   });
+
+  it('locks Auto Feed only while it is off and the character never cooked', () => {
+    const locked = (autoFeed: boolean, cookingXp?: number) => {
+      const summary = Object.create(CharacterSummary.prototype) as CharacterSummary;
+      Object.defineProperty(summary, 'character', { value: { character: () => ({ autoFeed, cookingXp }) } });
+      return summary.autoFeedLocked();
+    };
+    expect(locked(false, 0)).toBeTrue();
+    expect(locked(false, undefined)).toBeTrue();
+    expect(locked(false, 5)).toBeFalse();
+    expect(locked(true, 0)).toBeFalse();
+  });
+
+  it('puts the Auto Feed switch back when the server refuses it', async () => {
+    const summary = Object.create(CharacterSummary.prototype) as CharacterSummary;
+    Object.defineProperty(summary, 'character', {
+      value: {
+        character: () => ({ autoFeed: false, cookingXp: 5 }),
+        setAutoFeed: () => Promise.reject({ status: 403, error: { code: 'AUTO_FEED_LOCKED' } }),
+      },
+    });
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = true;
+
+    await summary.toggleAutoFeed({ target: input } as unknown as Event);
+
+    expect(input.checked).toBeFalse();
+  });
 });
 

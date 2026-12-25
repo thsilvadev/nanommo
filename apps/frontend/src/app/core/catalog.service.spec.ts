@@ -128,3 +128,46 @@ describe('Elemental affinity tooltips and replacement comparisons',()=>{
     ]));
   });
 });
+
+describe('Essences in the catalogue',()=>{
+  const essence={id:'essence_slime',name:'Slime Essence',type:'essence',rarity:'epic',stackable:true,maxStack:20,sellPriceToVendor:1000,marketBasePrice:2500,
+    essence:{monsterId:'mon_slime',slot:'head',damageTaken:{magic:0.92,melee:1.05}},description:'The essence of a Slime.',
+    locales:{'en-US':{name:'Slime Essence',description:'The essence of a Slime.'},'pt-BR':{name:'Slime Essence',description:'A essência de Slime.'}}};
+  let catalog:CatalogService,locale:LocaleService;
+  beforeEach(()=>{
+    locale=new LocaleService();locale.setLocale('en-US');catalog=new CatalogService(locale);
+    catalog.items.set([essence,{id:'mat_bliss_stone',name:'Bliss Stone',type:'material',usableFor:['equipment_refinement']},{id:'mat_glue',name:'Glue',type:'material'},{id:'gone',name:'Gone',type:'consumable'}] as any);
+  });
+  afterEach(()=>locale.setLocale('en-US'));
+  const still='/assets/ui/items/svg-noframe/essences/essence_slime.svg',loop='/assets/ui/items/svg-noframe/essences/essence_slime_alpha.png';
+  it('shows an essence still until its loop has downloaded, asked for once, when first shown',async()=>{
+    let arrive!:(image:HTMLImageElement)=>void;
+    const load=spyOn(catalog as any,'loadLoop').and.returnValue(new Promise(done=>arrive=done));
+    expect(catalog.itemPreloadIcon('essence_slime')).toBe(still);
+    catalog.itemIcon('essence_slime',true);
+    expect(load).not.toHaveBeenCalled();
+    expect(catalog.itemIcon('essence_slime')).toBe(still);
+    expect(catalog.itemIcon('essence_slime')).toBe(still);
+    expect(load.calls.allArgs() as any).toEqual([[loop]]);
+    arrive(new Image());await Promise.resolve();await Promise.resolve();
+    expect(catalog.itemIcon('essence_slime')).toBe(loop);
+  });
+  it('keeps the still picture when the loop does not load',async()=>{
+    const load=spyOn(catalog as any,'loadLoop').and.rejectWith(new Error('404'));
+    catalog.itemIcon('essence_slime');await Promise.resolve();await Promise.resolve();
+    expect(catalog.itemIcon('essence_slime')).toBe(still);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+  it('has a looping icon for the refinement gems, and a still framed one for all',()=>{
+    expect(catalog.itemIcon('essence_slime',true)).toBe('/assets/ui/items/svg/essences/essence_slime.svg');
+    expect(catalog.itemIcon('mat_bliss_stone')).toBe('/assets/ui/items/svg-noframe/materials/mat_bliss_stone_alpha.png');
+    expect(catalog.itemIcon('mat_bliss_stone',true)).toBe('/assets/ui/items/svg/materials/mat_bliss_stone.svg');
+    expect(catalog.itemIcon('mat_glue')).toBe('/assets/ui/items/svg-noframe/materials/mat_glue.svg');
+    expect(catalog.itemIcon('gone')).toBe('/assets/ui/items/svg-noframe/consumables/gone.svg');
+  });
+  it('shows its type and description, and no raw catalogue field',()=>{
+    expect(catalog.itemTooltipLines('essence_slime').map((line:any)=>[line.label,line.value])).toEqual([['Type','Essence'],['','The essence of a Slime.'],['Goes in','Headgear, T2 or higher'],['Effect','-8% magic damage taken · +5% melee damage taken']]);
+    locale.setLocale('pt-BR');
+    expect(catalog.itemTooltipLines('essence_slime').map((line:any)=>line.value)).toEqual(['Essência','A essência de Slime.','Elmo, T2 ou superior','-8% de dano mágico recebido · +5% de dano corpo a corpo recebido']);
+  });
+});

@@ -40,6 +40,12 @@ export const ARROW_TIP = 0.76;
 const STEP_MS = 1000 / 12;
 const LOOP_MS = 1100;
 const CELL_M = 2.4;
+/** A standing fire (`blaze`): how fast it grows and dies down, how often it flickers, and its tongues ([across the cell, height]). */
+const BLAZE_RISE_MS = 300, BLAZE_DIE_MS = 400, BLAZE_BEAT_MS = 125;
+const BLAZE_TONGUES: ReadonlyArray<readonly [number, number]> = [[-1, 0.42], [0, 1], [1, 0.5]];
+/** A storm on its cell (`flurry`): how it comes and goes, how long one blast shows, and the ice it raises ([across, depth, height]). */
+const FLURRY_RISE_MS = 300, FLURRY_DIE_MS = 350, FLURRY_BLAST_MS = 420;
+const FLURRY_SPIKES: ReadonlyArray<readonly [number, number, number]> = [[-0.32, 0.1, 0.8], [0.05, -0.25, 1.15], [0.34, 0.2, 0.7]];
 const GROUP_ORDER: Record<StatusVfx['group'], number> = { free: 0, control: 1, dot: 2, buff: 3 };
 /** Tiles that are light rather than matter. */
 const LIGHT: Partial<Record<VfxTile, number>> = { glow: 0.35, spark: 0.5, ember: 0.5, flame: 0.35, wisp: 0.45, ring: 0.45, beam: 0.6, bolt: 0.5, rune: 0.4, fairy: 0.2, star: 0.2, shell: 0.35, slash: 0.3, cell: 0.35 };
@@ -69,8 +75,11 @@ export function shownEffects(effects: readonly ArenaEffect[]): ArenaEffect[] {
   return [...free, ...known.filter((e) => order(e) > 0).sort((a, b) => order(a) - order(b) || a.sinceMs - b.sinceMs).slice(0, VFX_MAX_AURAS)];
 }
 
+/** How long each root takes to climb. */
+const ROOTS_CLIMB_MS = 450;
+
 /** What a piece is played with: how far along it is, and whether it repeats. */
-interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean; /** ms until the cue ends. */ left: number }
+interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean; /** ms since the cue started, and until it ends. */ since: number; left: number }
 
 export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly ArenaActorFrame[]; world: VfxWorld; nowMs: number }): VfxFrame {
   const { cues, actors, world, nowMs } = input;
@@ -107,7 +116,7 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     if (cue.type === 'travel') { if (from) fly(cue, from, to); continue; }
     const t = clamp((nowMs - cue.startMs) / Math.max(1, cue.endMs - cue.startMs));
     const age = (Math.floor((nowMs - cue.startMs) / STEP_MS) * STEP_MS) / Math.max(1, cue.endMs - cue.startMs);
-    play(cue.piece, to, from ?? to, { now: nowMs, t: cue.casting ? t : clamp(age), loop: cue.casting, seed: cue.seed, stacks: 1, color: cue.color, socket: cue.socket, icon: 0, moving: false, left: cue.endMs - nowMs });
+    play(cue.piece, to, from ?? to, { now: nowMs, t: cue.casting ? t : clamp(age), loop: cue.casting, seed: cue.seed, stacks: 1, color: cue.color, socket: cue.socket, icon: 0, moving: false, since: nowMs - cue.startMs, left: cue.endMs - nowMs });
   }
 
   for (const actor of actors) {
@@ -118,7 +127,7 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     for (const effect of shownEffects(actor.effects)) {
       const vfx = statusVfx(effect.id)!;
       for (const [i, piece] of vfx.aura!.entries()) {
-        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, left: Infinity });
+        play(piece, body, body, { now: nowMs, t: 0.5, loop: true, seed: i * 31 + effect.id.length * 7, stacks: effect.stacks, color: (vfx.inElement && effect.element !== undefined && Object.hasOwn(VFX_PALETTE, effect.element) ? effect.element as VfxColor : undefined) ?? piece.color ?? vfx.color, socket: piece.at ?? (piece.kind === 'sprite' ? 'hand' : 'body'), icon, moving: actor.moving !== null, since: Math.max(0, nowMs - effect.sinceMs), left: Infinity });
         if (piece.kind === 'icon') icon++;
       }
     }
@@ -144,6 +153,9 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
     if (cue.miss) { b.y += 0.45; b.z += 0.5; }
     if (travel.path === 'meteor') { const side = Math.sign(to.x - from.x) || from.facing; a.x = to.x - side * 4.5; a.y = to.aim + 9; a.z = to.z - 2; b.y = 0.5; }
     if (travel.path === 'lob') { a.x = from.x; a.y = LOB_FROM_Y; a.z = from.z; b.y = to.feet + travel.size * 0.45; }
+    // Level from one cell to the next; only the first step leaves the archer's hand.
+    const glide = travel.path === 'glide';
+    if (glide && !cue.from.actorId) { a.x = from.x; a.y = from.aim; a.z = from.z; }
     // The further, the higher.
     const lift = travel.path === 'arc' ? Math.min(travel.tile === 'arrow' ? 1 : 1.6, Math.hypot(b.x - a.x, b.z - a.z) * (travel.tile === 'arrow' ? 0.07 : 0.18))
       : travel.path === 'lob' ? 3 + Math.hypot(b.x - a.x, b.z - a.z) * 0.15 : 0;
@@ -164,17 +176,20 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
       const dir = { x: ahead.x - p.x, y: ahead.y - p.y, z: ahead.z - p.z };
       if (travel.trail) {
         for (let j = 5; j >= 1; j--) {
-          const back = at(Math.max(0, fk - j * 0.055)), shrink = 1 - j / 7;
+          const back = at(glide ? fk - j * 0.13 : Math.max(0, fk - j * 0.055)), shrink = 1 - j / 7;
           const wob = (rand(cue.seed, j + Math.floor(nowMs / STEP_MS)) - 0.5) * travel.size * 0.35;
           push({ x: back.x, y: back.y + wob, z: back.z, w: travel.size * shrink * (travel.trail === 'flame' ? 0.9 : 0.5), tile: travel.trail, color: j < 2 ? light : j < 4 ? main : dark, alpha: shrink });
         }
       }
       if (travel.rings) for (let j = 0; j < 3; j++) {
-        const back = at(Math.max(0, fk - 0.08 - j * 0.14));
+        const back = at(glide ? fk - 0.08 - j * 0.14 : Math.max(0, fk - 0.08 - j * 0.14));
         push({ x: back.x, y: back.y, z: back.z, w: 0.25, h: 0.6 + j * 0.35, tile: 'ring', color: main, alpha: 0.75 - j * 0.2, axis: dir });
       }
       if (travel.tile === 'arrow') {
-        arrows.push({ from: a, at: p, ahead, scale: travel.size });
+        // Its point, not its nock, is on the cell the engine says.
+        const back = glide ? (ARROW_SCALE * travel.size * ARROW_TIP) / (Math.hypot(dir.x, dir.y, dir.z) || 1) : 0;
+        const nock = { x: p.x - dir.x * back, y: p.y - dir.y * back, z: p.z - dir.z * back };
+        arrows.push({ from: a, at: nock, ahead: glide ? p : ahead, scale: travel.size });
         if (cue.power > 0) {
           const reach = (ARROW_SCALE * travel.size * ARROW_TIP) / (Math.hypot(dir.x, dir.y, dir.z) || 1);
           push({ x: p.x + dir.x * reach, y: p.y + dir.y * reach, z: p.z + dir.z * reach, w: 0.16 + cue.power * 0.1, tile: 'glow', color: '#ffffff', alpha: 0.45 + cue.power * 0.3, pull: 0.05 });
@@ -241,6 +256,22 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
         }
         break;
       }
+      // Behind the blade: it points where its owner faces, and the body turns towards +yaw.
+      case 'whirl': {
+        const yaw = b.headingRad ?? b.facing * Math.PI / 2, shown = clamp(o.since / 300) * clamp(o.left / 200);
+        for (const [reach, high, wide] of [[piece.radius, 0.1, 1], [piece.radius * 0.66, 0.35, 0.8]] as const) for (let j = 0; j < 13; j++) {
+          const a = yaw - 0.12 - j * 0.19, thin = 1 - j / 13;
+          push({ x: b.x + Math.sin(a) * reach, y: b.aim - 0.25 + high, z: b.z + Math.cos(a) * reach, w: reach * 0.3, h: 0.75 * wide * (0.35 + 0.65 * thin), tile: 'slash', color: j < 3 ? light : main, alpha: shown * thin * 0.9, axis: { x: Math.cos(a), y: 0, z: -Math.sin(a) }, pull: 0 });
+        }
+        // Dust dragged along the ground, and thrown outwards as a blow lands.
+        const blown = o.since < piece.everyMs ? 1 : clamp((o.since % piece.everyMs) / 500), out = blown < 1 ? easeOut(blown) : 0;
+        for (let i = 0; i < 9; i++) {
+          const a = yaw - (i / 9) * Math.PI * 1.6, reach = piece.radius * (0.35 + 0.35 * rand(o.seed, i) + 0.4 * out);
+          push({ x: b.x + Math.sin(a) * reach, y: 0.2 + 0.25 * rand(o.seed, i + 20), z: b.z + Math.cos(a) * reach, w: 0.45 + 0.4 * out, tile: 'puff', color: VFX_PALETTE.smoke[i % 2], alpha: shown * 0.55 * (1 - i / 11), rot: i });
+        }
+        if (blown < 1) push({ x: b.x, y: 0.07, z: b.z, w: 2 * piece.radius * (0.25 + 0.8 * out), tile: 'ring', color: main, alpha: 1 - blown, flat: true, pull: 0 });
+        break;
+      }
       case 'beam': {
         const alpha = clamp(o.t / 0.12) * clamp((1 - o.t) / 0.45), up = { x: 0, y: 1, z: 0 };
         push({ x: s.x, y: 6.5, z: s.z, w: 13, h: piece.width * (1.2 - 0.3 * o.t), tile: 'beam', color: main, alpha: alpha * 0.8, axis: up, pull: 0.3 });
@@ -305,6 +336,15 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
         push({ x: b.x, y: b.head, z: b.z, w: 0.62, tile: piece.tile, color: '#ffffff', alpha: 1, ox: -0.72 - o.icon * 0.6, oy: -0.2 + 0.04 * Math.sin(o.now / 400), pull: 1 });
         break;
       case 'ground':
+        // Roots stand up around the feet, one after the other, and stay.
+        if (piece.tile === 'vine') {
+          for (let i = 0; i < piece.n; i++) {
+            const a = (i / piece.n) * Math.PI * 2 + 0.5, up = o.loop ? easeOut(clamp((o.since - i * 60) / ROOTS_CLIMB_MS)) : 1;
+            const h = Math.max(piece.size, tall * 0.28) * (0.8 + 0.3 * rand(o.seed, i)) * up;
+            if (h > 0) push({ x: b.x + Math.cos(a) * r * 0.75, y: b.feet + h / 2, z: b.z + Math.sin(a) * r * 0.55 + 0.1, w: Math.max(piece.size, r * 1.1), h, tile: 'vine', color: '#ffffff', alpha: 1, rot: 0.05 * Math.sin(o.now / 500 + i * 2), pull: Math.sin(a) > 0 ? 0.7 : 0.1 });
+          }
+          break;
+        }
         for (let i = 0; i < piece.n; i++) {
           const a = (i / piece.n) * Math.PI * 2 + rand(o.seed, i), puff = piece.tile === 'puff', p = frac(step / 800 + i / piece.n);
           const drift = puff || piece.tile === 'rock' ? p : 0;
@@ -323,6 +363,44 @@ export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly Arena
         for (let i = 1; i < joints.length; i++) {
           const p = joints[i - 1], q = joints[i], dir = { x: q.x - p.x, y: q.y - p.y, z: q.z - p.z };
           push({ ...lerp(p, q, 0.5), w: Math.hypot(dir.x, dir.y, dir.z) * 1.15, h: piece.tile === 'web' ? 0.22 : 0.34, tile: 'bolt', color: i % 2 ? light : main, alpha: clamp((1 - o.t) / 0.5), axis: dir });
+        }
+        break;
+      }
+      case 'blaze': {
+        // Tongues of fire standing side by side on the cell, each flickering at its own pace; the ground glows under them.
+        const lit = clamp(o.since / BLAZE_RISE_MS) * clamp(o.left / BLAZE_DIE_MS), beat = Math.floor(o.now / BLAZE_BEAT_MS);
+        // The camera looks along the columns: one row to the left, the next to the right, so that a wall seen end-on is still three fires.
+        const x = b.x + (Math.floor(b.z / CELL_M) % 2 ? 0.2 : -0.2) * CELL_M;
+        push({ x: b.x, y: 0.05, z: b.z, w: CELL_M * 1.25, tile: 'glow', color: main, alpha: 0.6 * lit, flat: true, pull: 0 });
+        for (const [i, [across, tall_]] of BLAZE_TONGUES.entries()) {
+          const flicker = 0.82 + 0.3 * rand(o.seed + beat, i), h = piece.size * tall_ * flicker * lit, w = piece.size * (0.3 + 0.4 * tall_), sway = (rand(o.seed + beat, i + 20) - 0.5) * 0.16;
+          const at = { x: x + across * CELL_M * 0.26 + sway, z: b.z + (i % 2 ? 0.35 : 0) };
+          push({ ...at, y: h / 2, w, h, tile: 'flame', color: dark, alpha: 0.9, pull: 0.1 });
+          push({ ...at, y: h * 0.4, w: w * 0.78, h: h * 0.78, tile: 'flame', color: main, alpha: 0.95, pull: 0.2 });
+          push({ ...at, y: h * 0.27, w: w * 0.45, h: h * 0.48, tile: 'flame', color: light, pull: 0.3 });
+        }
+        for (let i = 0; i < 4; i++) {
+          const p = frac(step / 1300 + i / 4 + rand(o.seed, i) * 0.2);
+          push({ x: b.x + (rand(o.seed, i + 5) - 0.5) * CELL_M * 0.9 + Math.sin(p * 7 + i) * 0.12, y: 0.4 + p * piece.size * 1.15, z: b.z + 0.2, w: 0.17, tile: 'ember', color: i % 2 ? light : main, alpha: fade(p) * lit, pull: 0.4 });
+        }
+        break;
+      }
+      case 'flurry': {
+        const lit = clamp(o.since / FLURRY_RISE_MS) * clamp(o.left / FLURRY_DIE_MS);
+        push({ x: b.x, y: 0.05, z: b.z, w: CELL_M * 1.3, tile: 'glow', color: main, alpha: 0.5 * lit, flat: true, pull: 0 });
+        push({ x: b.x, y: 0.06, z: b.z, w: CELL_M * 0.98, tile: 'cell', color: light, alpha: 0.35 * lit, flat: true, add: 0, pull: 0 });
+        // One wind over the whole storm: every flake drives the same way as it falls.
+        for (let i = 0; i < 8; i++) {
+          const p = frac(step / 800 + i / 8 + rand(o.seed, i) * 0.15);
+          push({ x: b.x + (rand(o.seed, i + 5) - 0.5) * CELL_M + (p - 0.5) * 1.5, y: 0.1 + (1 - p) * 2.6, z: b.z + (rand(o.seed, i + 25) - 0.5) * CELL_M, w: 0.2 + 0.14 * rand(o.seed, i + 60), tile: 'spark', color: '#ffffff', alpha: fade(p) * lit, pull: 0.1 });
+        }
+        // The cloud it falls from, over the heads.
+        for (let i = 0; i < 2; i++) push({ x: b.x + (i - 0.5) * 1.2 + Math.sin(step / 900 + o.seed + i) * 0.12, y: 3.1 + 0.25 * rand(o.seed, i + 70), z: b.z + (rand(o.seed, i + 80) - 0.5) * 1.2, w: 1.7, h: 1.1, tile: 'puff', color: i ? '#dfeaf5' : light, alpha: 0.8 * lit, pull: 0 });
+        const blast = (o.since % piece.everyMs) / FLURRY_BLAST_MS;
+        if (o.since < piece.everyMs || blast >= 1) break;
+        for (const [i, [across, depth, tall_]] of FLURRY_SPIKES.entries()) {
+          const h = tall_ * (0.8 + 0.4 * rand(o.seed, i + 40)) * Math.min(1, blast * 5) * clamp((1 - blast) / 0.4);
+          push({ x: b.x + across * CELL_M, y: h / 2, z: b.z + depth * CELL_M, w: h, h: 0.42, tile: 'shard', color: i % 2 ? main : light, alpha: 0.95, axis: { x: 0, y: 1, z: 0 }, pull: 0.2 });
         }
         break;
       }

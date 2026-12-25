@@ -5,7 +5,7 @@
  * Team-agnostic on purpose (team a vs team b, not "party vs monsters") so
  * PvP can reuse the arena.
  */
-import type { CharacterAppearance, HandWeaponType, Sex, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
+import type { CharacterAppearance, HandWeaponType, Sex, VisibleEquipment, VisibleEssence, VisibleRefinement } from '@nanommo/shared';
 import type { AttackStyle } from '../../../shared/character-animation/animation-state';
 
 export type ArenaTeam = 'a' | 'b';
@@ -14,7 +14,9 @@ export interface ArenaCell { row: number; column: number }
 /** What a character looks like in the arena (the Character Summary portrait inputs). */
 export interface ArenaCharacterLook {
   sex: Sex; heightCm: number; appearance: CharacterAppearance; dominantHand: 'right' | 'left';
-  equipment: VisibleEquipment; refinement: VisibleRefinement | null;
+  equipment: VisibleEquipment; refinement: VisibleRefinement | null; essence?: VisibleEssence | null;
+  /** Souls it holds (Necromastery) between battles; in one, its statuses say. */
+  souls?: number;
   mainHandType: HandWeaponType | null; offHandType: HandWeaponType | null;
 }
 
@@ -29,6 +31,12 @@ export interface ArenaActorDef {
   look: ArenaCharacterLook | null;
   attackStyle: AttackStyle;
   moveSpeed: number | null;
+  /** The part of a slow that reaches it (an essence halves them). Absent: all of it. */
+  slowShare?: number;
+  /** A necromancer's servant: the id of its owner. */
+  servantOf?: string;
+  /** Raised during the battle: not there before this. */
+  joinsAtMs?: number;
   /** Skills in the actor's snapshot (absent when the API does not send them: party battles). */
   passives?: string[];
 }

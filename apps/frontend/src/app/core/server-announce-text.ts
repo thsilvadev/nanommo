@@ -8,8 +8,8 @@ const eventTown = (p: Record<string, unknown>, mapName: (id: string) => string):
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Localized text of a server announcement (`server_announce`) or a Smashing
- * Spree find line (`event_find`). Unknown keys show the server's English text.
+ * Localized text of a server announcement (`server_announce`), a Smashing
+ * Spree find line (`event_find`) or an essence find (`essence_find`). Unknown keys show the server's English text.
  */
 export function formatServerAnnounce(row: AnnounceRow, locale: GameLocale, itemName: (id: string) => string, mapName: (id: string) => string): string {
   const p = row.params ?? {};
@@ -34,6 +34,11 @@ export function formatServerAnnounce(row: AnnounceRow, locale: GameLocale, itemN
       const item = itemName(String(p['itemId'] ?? ''));
       const town = mapName(String(p['mapId'] ?? ''));
       return pt ? `${name} encontrou ${item} em ${town}!` : `${name} found ${item} in ${town}!`;
+    }
+    case 'essence.found': {
+      const name = String(p['name'] ?? '');
+      const item = itemName(String(p['itemId'] ?? ''));
+      return pt ? `${name} encontrou ${item}!` : `${name} found ${item}!`;
     }
     default:
       return row.message;

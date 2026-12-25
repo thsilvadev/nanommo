@@ -18,8 +18,9 @@ assert.deepEqual(item('super_tonic_sapupema_tea').effect, { type: 'revive_ally',
 assert.deepEqual(recipe('sapupema_tea').ingredients, [{ itemId: 'mat_herbs', quantity: 8 }, { itemId: 'mat_sapupema_leaf', quantity: 3 }, { itemId: 'part_unicorn_common', quantity: 1 }]);
 assert.equal(recipe('sapupema_tea').requiredLevel, 7);
 assert.equal(recipe('sapupema_tea').xpReward, 90);
-assert.equal(item('antidote').alchemyCategory, 'potions');
-assert.deepEqual(item('antidote').effect, { type: 'cure_status', status: 'poison' });
+assert.equal(item('antidote').alchemyCategory, 'tonics');
+assert.equal(recipe('antidote').category, 'tonics');
+assert.deepEqual(item('antidote').effect, { type: 'cure_status', status: 'poison', grantStatus: 'antidote_ward', durationSeconds: 180 });
 assert.equal(recipe('antidote').requiredLevel, 1);
 assert.deepEqual(recipe('antidote').ingredients, [{ itemId: 'mat_herbs', quantity: 2 }, {itemId:'part_venomviper_common',quantity:1}]);
 const pool = maps.find(row => row.id === 'map_caete_6').gatheringPool;
@@ -56,7 +57,7 @@ assert.deepEqual(raids.sort(), [
   'map_caete_1: mon_sacredforestguardian + mon_rootboundbrute 5%',
   'map_forest_ruins_3: mon_brokensentinel + mon_arcanewisp 5%',
   'map_kwaioua_forest_7: mon_kwaiouaranger + mon_venomviper 5%',
-  'map_menace_hills_3: mon_direwolf + mon_fieldbat 5%',
+  'map_menace_hills_3: mon_direwolf + mon_direwolf 5%',
   'map_wastelands_2: mon_bandit + mon_direwolf 5%',
   'map_wastelands_2: mon_ridgebreaker + mon_sandscorpion 5%',
 ]);
