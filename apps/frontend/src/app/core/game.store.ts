@@ -155,6 +155,7 @@ export class InventoryStore {
       equipmentInventoryItemId:piece.id,equipmentItemId:piece.itemId,equipmentInstanceData:piece.instanceData??null,clientRequestId}).pipe(timeout(8000)));});
   const status=combatIntentStatus(snapshot as any);
   if(typeof snapshot?.stateVersion==='number')this.applyMutationSnapshot(snapshot);
+  this.audio.playMoment?.('essence_socketed');
   return status;
  }
  beginDrag(itemId:string){this._draggedItemId.set(itemId)}

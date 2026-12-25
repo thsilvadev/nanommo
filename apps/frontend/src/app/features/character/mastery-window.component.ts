@@ -8,6 +8,7 @@ import { MasteryRow, ProgressionStore } from '../../core/progression.store';
 import { skillTooltipModel } from '../../core/skill-tooltip';
 import { SkillTooltipComponent } from '../../shared/skill-tooltip.component';
 import { weaponTypeIcon } from '../../shared/weapon-type-icon';
+import { GameAudioService } from '../../shared/game-audio.service';
 import { TooltipPositionDirective } from '../play/tooltip-position.directive';
 import { MasteryOthersComponent } from './mastery-others.component';
 
@@ -110,6 +111,7 @@ export class MasteryWindowComponent {
   private readonly api = inject(ApiService);
   private readonly catalog = inject(CatalogService);
   private readonly character = inject(CharacterStore);
+  private readonly audio = inject(GameAudioService);
   readonly selectedWeapon = signal<string>(WEAPONS[0][0]);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -219,6 +221,7 @@ export class MasteryWindowComponent {
       const row = await this.api.post<Omit<MasteryRow, 'weaponType'>>('/characters/mastery/apply', { category, targetRanks: this.ranks() }).toPromise();
       if (row) this.progression.applyMasteryRow({ ...row, weaponType: category });
       this.clearDraft(category);
+      this.audio.playMoment?.('mastery_point_spent');
     } catch (e: any) { this.error.set(this.locale.t(e?.error?.message ?? 'Could not apply the points.')); }
     finally { this.saving.set(false); }
   }

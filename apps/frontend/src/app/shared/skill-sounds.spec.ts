@@ -50,6 +50,8 @@ describe('skill sounds as data', () => {
   });
 
   it('a skill whose own sound is not made yet still sounds like the blow it is', () => {
+    const borrowed = [{ sound: 'bash', delayMs: 0, on: 'impact' as const, placeholder: true as const }];
+    audio.sounds = { ...audio.sounds, skills: { execute: borrowed, hunters_mark: borrowed } };
     event({ actor: 'character', action: 'use_skill', skillId: 'execute', target: 'monster', hit: true, damage: 10 });
     event({ actor: 'character', action: 'use_skill', skillId: 'hunters_mark', target: 'monster', hit: true, damage: 0 });
     run(400);

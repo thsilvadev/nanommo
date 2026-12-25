@@ -16,6 +16,7 @@ import { arenaMapFade, nextMapChange, settleMapChange, type ArenaMapChange } fro
 import { arenaRegionOf } from './arena-region';
 import { ARENA_CAMERA_PITCH_DEG, arenaFocusOrder, arenaFocusSlot, clampOrbit } from './arena-camera';
 import { STADIUM_PITCH_DEG } from './stadium/stadium-camera';
+import { GameAudioService } from '../../../shared/game-audio.service';
 import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } from './arena-scene-source';
 import type { ArenaFrameInput, ArenaRuntimeHandle, ArenaRuntimeInit } from './arena-runtime';
 import type { ArenaBattleOptions, ArenaCharacterLook } from './arena.types';
@@ -122,6 +123,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   private get warmup() { return this.injector.get(ArenaMonsterWarmup); }
   private readonly zone = inject(NgZone);
   private runtime: ArenaRuntimeHandle | null = null;
+  private wasActive = false;
   private manifest: Record<string, MonsterManifestEntry> = {};
   private readonly battleOptions: ArenaBattleOptions = {
     monsterStyle: (id) => monsterAttackStyle(this.manifest[monsterManifestKey(id)]),
@@ -355,6 +357,9 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   }
 
   private setActive(active: boolean): void {
+    // The arena closed (another view, or gone): what it was holding stops at once.
+    if (this.wasActive && !active) this.injector.get(GameAudioService).stopLoops();
+    this.wasActive = active;
     const usable = active && !!this.runtime && !this.failed();
     this.runtime?.setActive(usable);
     if (!this.spectator()) this.owner.arenaVisible.set(usable);

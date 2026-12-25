@@ -495,7 +495,7 @@ export class VendorStore {
         {inventoryItemId:row.id,itemId:row.itemId,instanceData:row.instanceData??null,keep,...(essenceId?{essenceId}:{})}).pipe(timeout(8000)));
       if(result?.snapshot) this.inventory.applyMutationSnapshot(result.snapshot);
       else await Promise.allSettled([this.character.load(),this.inventory.load()]);
-      this.audio.play('respec');
+      if(!this.audio.playMoment?.('essence_split')) this.audio.play('respec');
       return null;
     } catch(e:any) {
       // It may have gone through without an answer: the bag is read again either way.
@@ -509,6 +509,7 @@ export class VendorStore {
     this.town.selectCharacter(null);
     this.saleConfirmation.set(null);
     this.selectedNpcId.set(id);
+    if(id==='dona_zefa') this.audio.playMoment?.('zefa_greeting');
     void this.notifications.acknowledge(this.npcDiscoveryKey(id));
     this.stock.set([]);
     this.warehouse.set([]);
