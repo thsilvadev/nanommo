@@ -13,7 +13,7 @@ const soundsDir = path.join(root, 'apps/frontend/public/assets/sounds');
 const read = (name) => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
 
 /** A sound borrowed from another thing (`placeholder: true`) is accepted while the real ones are not made. */
-const ALLOW_PLACEHOLDERS = !process.argv.includes('--no-placeholders');
+const ALLOW_PLACEHOLDERS = false;
 /** What happens in the game and is neither a skill nor a status. */
 const MOMENTS = ['essence_found', 'essence_socketed', 'essence_split', 'zefa_greeting', 'mastery_point_spent', 'soul_captured', 'servant_fell',
   'silk_pull', 'monster_greater_poison', 'bandit_flee', 'riposte_parry', 'execute_fail',

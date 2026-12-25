@@ -49,7 +49,7 @@ describe('GameAudioService battle event routing', () => {
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'fire_ball', target: 'monster', damage: 20 }, entry);
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'fire_blast', target: 'monster', damage: 20 }, entry);
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'light_wisp', target: 'monster', damage: 20 }, entry);
-    expect(audio.play).toHaveBeenCalledWith('fire_hit_1');
+    expect(audio.play).toHaveBeenCalledWith('fire_ball');
     expect(audio.play).toHaveBeenCalledWith('fire_blast_impact');
     expect(audio.play).toHaveBeenCalledWith('light_hit_1');
   });
@@ -190,10 +190,10 @@ describe('GameAudioService battle event routing', () => {
     } finally { jasmine.clock().uninstall(); }
   });
 
-  it('plays the poison sound for Scorpion Sting', () => {
+  it('plays the sting for Scorpion Sting, and its poison with the status', () => {
     const entry = { log: { header: {} } };
     (audio as any).playBattleEvent({ actor: 'character', action: 'use_skill', skillId: 'monster_skill_scorpion_sting', target: 'monster', damage: 60 }, entry);
-    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['poisonApply']]);
+    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['sting']]);
   });
 
   it('plays poison sounds for poison application and damage events', () => {

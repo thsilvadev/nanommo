@@ -403,6 +403,12 @@ export class GameAudioService {
   private fileName(name: SoundName): string {
     const files: Record<SoundName, string> = {
       ...SOUND_FILES,
+      arrow_hit_1: 'arrow_hit_1.wav', bash: 'bash.wav', dagger_hit_1: 'dagger_hit_1.wav', enemy_hit_1: 'enemy_hit_1.wav',
+      enemy_hit_2: 'enemy_hit_2.wav', fire_hit_1: 'fire_hit_1.wav', fire_hit_2: 'fire_hit_2.wav',
+      greatsword_hit_1: 'greatsword_hit_1.wav', hand_hit_1: 'hand_hit_1.wav', light_hit_1: 'light_hit_1.wav',
+      sword_hit_1: 'sword_hit_1.wav', eGem: 'eGem.mp3', npcDialogue: 'npcDialogue.mp3', respec: 'respec.mp3',
+      refineSuccess: 'refineSuccess.mp3', potion_drink: 'potion_drink.mp3', flee: 'flee.mp3', heal: 'new_packs/7/heal.mp3',
+      pot_shatter: 'new_packs/7/potShatter.wav', boughtItemFromNpc: 'new_packs/2/boughtItemFromNpc.mp3',
       eat: 'eat.mp3', fatherMarcelus: 'fatherMarcelus.mp3',
       levelUp: 'levelUp.mp3',
       poisonDamage: 'poisonDamage.mp3', questAccepted: 'questAccepted.mp3',

@@ -5,7 +5,10 @@ import { createArenaRuntime, type ArenaActorVisual, type ArenaRuntimeHandle } fr
 import { arenaScene } from '../../../apps/frontend/src/app/features/play/arena/arena-phase';
 import type { ArenaActorDef, ArenaBattle, ArenaCharacterLook, ArenaEvent } from '../../../apps/frontend/src/app/features/play/arena/arena.types';
 import { BASIC_ATTACK_VFX, ITEM_VFX, SKILL_VFX, STATUS_VFX } from '../../../apps/frontend/src/app/features/play/arena/vfx/vfx-recipes';
+import { GameAudioService } from '../../../apps/frontend/src/app/shared/game-audio.service';
+import { MOMENT_SOUNDS, SKILL_SOUNDS, STATUS_SOUNDS, type SoundLayer } from '../../../apps/frontend/src/app/shared/skill-sounds';
 import monstersJson from '../../../monsters.json';
+import skillTreesJson from '../../../skill_trees.json';
 
 const look = (over: Partial<ArenaCharacterLook>): ArenaCharacterLook => ({ sex: 'male', heightCm: 182, appearance: { ...defaultAppearance(), hair: 1 }, dominantHand: 'right', equipment: {}, refinement: null, mainHandType: null, offHandType: null, ...over });
 const body = { head: 'equip_head_phys_t2', body: 'equip_body_phys_t3', shoes: 'equip_shoes_holy_t4' };
@@ -69,7 +72,7 @@ function skillBench(id: string, landed = true): Bench {
   else if (twin === 'monster_skill_lifesteal') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 200, hit: true } }, { tick: HIT, actorId: me, action: 'lifesteal', targetIds: [other], payload: { type: 'action', skillId: id, healAmount: 10 } });
   else if (twin === 'monster_skill_spines') events.push({ tick: HIT, actorId: other, action: 'attack', targetIds: [me], payload: { type: 'action', damage: 40, hit: true } }, { tick: HIT, actorId: me, action: 'reflect', targetIds: [other], payload: { type: 'action', skillId: id, damage: 9, damageType: 'pure', hit: true } });
   else if (id === 'essence_opening_spear') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 300, hit: true, procSkillId: id } });
-  else if (recipe.proc && !['monster_skill_moonhush', 'power_strike'].includes(id)) events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(twin) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
+  else if (recipe.proc && !['monster_skill_moonhush', 'power_strike'].includes(id === 'power_strike' ? id : twin)) events.push({ tick: HIT, actorId: me, action: 'status_apply', targetIds: [['shield_bash', 'swordsmanship', 'monster_skill_silk_prey', 'monster_skill_sticky_mud', 'monster_skill_greater_poison', 'monster_skill_flaming_pound'].includes(twin) ? other : me], payload: { type: 'status', statusId: 'x', sourceSkillId: id } });
   else if (id === 'arcane_dynamo') events.push({ tick: HIT, actorId: me, action: 'sp_refund', targetIds: [me], payload: { type: 'action', spGain: 10 } });
   else if (id === 'double_strike') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true, damageComponents: [20, 20] } });
   else if (id === 'fearless_focus') events.push({ tick: HIT, actorId: me, action: 'attack', targetIds: [other], payload: { type: 'action', damage: 40, hit: true } });
@@ -381,7 +384,17 @@ for (const id of Object.keys(STATUS_VFX)) benches[`status:${id}`] = () => status
 benches['status:servant'] = () => ({ ...servantBench('mon_slime'), from: (HIT + 9) * TICK, to: (HIT + 16) * TICK });
 for (let i = 0; i < monsters.length; i += 3) benches[`servants:${monsters.slice(i, i + 3).map((m) => m.id.replace('mon_', '')).join('+')}`] = () => servantsBench(monsters.slice(i, i + 3).map((m) => m.id));
 
+/** What only has a sound (an essence found, Dona Zefa): heard over a hero standing still. */
+for (const id of Object.keys(MOMENT_SOUNDS)) benches[`moment:${id}`] = () => ({ battle: make(`moment-${id}`, [hero('sword', 4)], []), from: 0, to: 2200 });
+/** The filters of the page: each weapon, monsters and essences by their skills, and the rest by kind. */
+const trees = skillTreesJson as any;
+const skillGroup = new Map<string, string>([...Object.entries(trees.trees), ['monsters', trees.monsterSkills], ['essences', trees.essenceSkills]].flatMap(([group, list]) => (list as any[]).map((skill): [string, string] => [skill.id, group as string])));
+const groupOf = (name: string): string => { const [kind, id] = name.split(':'); return kind === 'skill' ? skillGroup.get(id) ?? 'other skills' : { status: 'statuses', moment: 'moments', item: 'items', throw: 'items', attack: 'basic attacks' }[kind] ?? 'other'; };
+/** The sounds declared for an effect, as the page shows them. */
+const layersOf = (name: string): SoundLayer[] => { const [kind, id] = name.split(':'); return (({ skill: SKILL_SOUNDS, status: STATUS_SOUNDS, moment: MOMENT_SOUNDS } as Record<string, Record<string, SoundLayer[]>>)[kind] ?? {})[id] ?? []; };
+
 let runtime: ArenaRuntimeHandle | null = null;
+let audio: GameAudioService | null = null;
 let clock = START, current: Bench | null = null, loaded = '', zoom = 0;
 async function show(name: string, region = 'green_grounds'): Promise<Bench> {
   const bench = benches[name]();
@@ -401,11 +414,32 @@ Object.assign(window as any, {
   benchAt: (ms: number) => { clock = START + ms; runtime!.renderOnce(clock); return (runtime as any).vfx.count(); },
   benchTime: (frames: number) => { const b = current!; const t0 = performance.now(); let most = 0; for (let i = 0; i < frames; i++) { runtime!.renderOnce(START + b.from + ((b.to - b.from) * i) / frames); most = Math.max(most, (runtime as any).vfx.count()); } return { ms: (performance.now() - t0) / frames, most }; },
   benchZoom: (z: number) => { zoom = z; },
-  /** Interactive page: loops the chosen effect. */
-  benchPlay: async (name: string, speed: () => number) => {
+  benchVolume: (volume: number) => { audio ??= new GameAudioService(); audio.setVolume(volume); },
+  benchInfo: (name: string) => ({ group: groupOf(name), sounds: layersOf(name).map((layer) => layer.sound) }),
+  /**
+   * Interactive page: loops the chosen effect. With `sound`, the game's own audio service hears the battle's events as they
+   * happen (the tournament's way in, which needs no character), so what plays here is what plays in the game.
+   */
+  benchPlay: async (name: string, speed: () => number, sound: () => boolean = () => false) => {
     await show(name);
-    let at = current!.from, last = performance.now();
-    const loop = () => { if (loaded !== name) return; const n = performance.now(); at += (n - last) * speed(); last = n; if (at > current!.to + 400) at = current!.from; runtime!.renderOnce(START + at); requestAnimationFrame(loop); };
+    const bench = current!, [kind] = name.split(':');
+    audio ??= new GameAudioService();
+    let at = bench.from, last = performance.now(), round = 0, heard = bench.from - 1;
+    const restart = () => { audio!.setTournamentEffectsActive(false); audio!.setTournamentEffectsActive(true); round++; at = bench.from; heard = bench.from - 1; if (sound() && (kind === 'status' || kind === 'moment')) audio!.preview(layersOf(name)); };
+    restart();
+    const loop = () => {
+      if (loaded !== name) return; // The next effect's restart has already silenced this one.
+      const n = performance.now(); at += (n - last) * speed(); last = n;
+      if (sound() && kind !== 'status') {
+        const battle = { ...bench.battle, id: `${bench.battle.id}#${round}` };
+        for (const event of bench.battle.events) if (event.tick * TICK > heard && event.tick * TICK <= at) audio!.playTournamentEvent(event as any, [bench.battle.actors.find((a) => a.id === event.actorId)?.look?.mainHandType ?? ''], battle.id);
+        audio!.syncTournamentLoops(battle as any, START + at);
+      }
+      heard = at;
+      // Only now: on a slow machine one frame may pass over the whole effect.
+      if (at > bench.to + 900) restart();
+      runtime!.renderOnce(START + at); requestAnimationFrame(loop);
+    };
     requestAnimationFrame(loop);
   },
 });

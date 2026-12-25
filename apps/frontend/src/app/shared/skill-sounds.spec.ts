@@ -58,12 +58,12 @@ describe('skill sounds as data', () => {
     expect(heard).toEqual([['sword_hit_1', 0]]);
   });
 
-  it('poison, burn and the silk pull sound as they did', () => {
+  it('poison and burn sound as they did, and the silk pull has its own', () => {
     event({ actor: 'monster', action: 'status_applied', status: 'poison', target: 'character' });
     event({ actor: 'character', action: 'status_applied', status: 'burn', target: 'monster' });
     event({ actor: 'monster', action: 'move', reason: 'pull', target: 'character' });
     event({ actor: 'character', action: 'status_applied', status: 'stun', target: 'monster' });
     run(400);
-    expect(heard.map(([sound]) => sound)).toEqual(['poisonApply', 'burn', 'heavy_swing_whoosh']);
+    expect(heard.map(([sound]) => sound)).toEqual(['poisonApply', 'burn', 'silk_pull']);
   });
 });
