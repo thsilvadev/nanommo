@@ -1,3 +1,13 @@
+## As cinco últimas árvores: projéteis, imunidades num lugar só e dano repartido — 2026-12-24
+
+- **O que um chefe não sofre está em `battle-engine/ranks.ts`.** Quem empurra, puxa, rouba, guarda alma ou aplica status pergunta a `isImmune`, `durationFactor` e `damageFactor`. O monstro só declara `rank`. Hoje nenhum monstro tem um: é a base para os chefes.
+- **Projétil é estado da luta, não um dano agendado.** A flecha da Piercing Shot anda uma casa por tick numa linha fixada no disparo (`gridLine`), acerta quem está na casa quando ela chega e cada inimigo só uma vez. Não depende de o arqueiro ou o alvo continuarem de pé.
+- **"Nenhuma skill tem efeito" é um flag de status (`skillImmune`)**, lido num portão só (`reaches`), por onde passam skill mirada, área, chão, flecha, passiva de resposta e buff de grupo. Não há comparação com o id da Whirlwind.
+- **Toda perda de HP passa por `loseHp`.** É ali que o Guardian Link reparte (depois das defesas, sem reduzir a parte do guardião) e que Last Stand segura em 1 de HP. Um dano novo que mexer em `hp` direto fura as duas.
+- **O mais forte conta (`strongestBy` em `status_effects.json`):** Concentration, Hunter's Mark e o elo não somam. O Gambit pula a linha que não mudaria nada.
+- **Um elemento por arma:** a Infusion é a única fonte de Fire, Water, Earth e Wind em arma. A carga dos catálogos recusa outra.
+- **Zerar a maestria é dado que roda uma vez:** a migration grava `mastery_twenty_reset` em `one_time_changes`, então rodar de novo não muda nada. A API nova não sobe com ela pendente. Ordem do deploy e volta atrás em `docs/deployment/mastery-twenty-cutover.md`.
+
 ## Rod: aura lida na hora e servo como ator da luta — 2026-12-24
 
 - **Aura lida, nunca gravada nos inimigos.** Madness é um status só do conjurador; `strongestFoeAura` (`battle-engine/foe-aura.ts`) é consultada a cada leitura de MDEF. Quem entra depois já é afetado, e a aura acaba num lugar só. As telas usam a mesma função para o ícone.
