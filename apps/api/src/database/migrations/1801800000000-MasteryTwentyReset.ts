@@ -11,6 +11,11 @@ export class MasteryTwentyReset1801800000000 implements MigrationInterface {
   name = 'MasteryTwentyReset1801800000000';
 
   async up(runner: QueryRunner): Promise<void> {
+    // Statement by statement, a failure after the marker would leave the XP on the old curve and block the retry.
+    if (!runner.isTransactionActive) throw new Error('MasteryTwentyReset must run inside a transaction');
+    // Whoever still holds a row (a forgotten API) makes this fail in half a minute instead of hanging the maintenance.
+    await runner.query(`SET LOCAL lock_timeout = '30s'`);
+
     await runner.query(`CREATE TABLE IF NOT EXISTS one_time_changes (
       name varchar(64) PRIMARY KEY,
       applied_at timestamptz NOT NULL DEFAULT now()

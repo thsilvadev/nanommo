@@ -92,6 +92,21 @@ async function theData() {
   const before = await db.query('SELECT id, "characterId", "weaponType", level, xp FROM weapon_proficiencies'), was = await photo(db);
   await db.destroy();
   db = await source(migrations).initialize();
+
+  // Outside a transaction a failure would keep the marker without the rest, so it refuses before touching anything.
+  const runner = db.createQueryRunner();
+  await assert.rejects(new Reset().up(runner), /must run inside a transaction/);
+  assert.deepEqual(await photo(db), was);
+
+  // Failing halfway, after the XP and the letters: nothing stays, and the run below is the retry.
+  await db.query(`CREATE FUNCTION fail_halfway() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+    RAISE EXCEPTION 'halfway: % rows still have ranks, % letters, marker %, lock_timeout %', (SELECT count(*) FROM weapon_proficiencies WHERE "skillRanks" <> '{}'),
+      (SELECT count(*) > 0 FROM mail_messages), (SELECT count(*) FROM one_time_changes), current_setting('lock_timeout'); END $$`);
+  await db.query('CREATE TRIGGER fail_halfway BEFORE DELETE ON battle_queue_entries EXECUTE FUNCTION fail_halfway()');
+  await assert.rejects(db.runMigrations({ transaction: 'each' }), /halfway: 0 rows still have ranks, t letters, marker 1, lock_timeout 30s/);
+  assert.deepEqual(await photo(db), was, 'XP, ranks, letters, fights, marker and migration history are as before');
+  await db.query('DROP FUNCTION fail_halfway() CASCADE');
+
   const applied = await db.runMigrations({ transaction: 'each' });
   assert.deepEqual(applied.map((migration) => migration.name), [NAME], 'the reset is the newest migration and the only one pending');
 
@@ -132,8 +147,11 @@ async function theData() {
   await fight(hero, 5, 300, 310);
   const settled = await photo(db);
   assert.deepEqual(await db.runMigrations({ transaction: 'each' }), []);
-  const runner = db.createQueryRunner();
-  try { await new Reset().up(runner); } finally { await runner.release(); }
+  await runner.startTransaction();
+  await new Reset().up(runner);
+  await runner.commitTransaction();
+  assert.equal((await runner.query('SHOW lock_timeout'))[0].lock_timeout, '0', 'the lock timeout ends with the transaction');
+  await runner.release();
   assert.deepEqual(await photo(db), settled, 'a second run changes nothing');
   await assert.rejects(new Reset().down(), /irreversible/);
 
@@ -146,7 +164,7 @@ async function theData() {
   const plan = await db.query(`EXPLAIN SELECT id FROM battle_queue_entries WHERE "characterId" = $1 AND "mapId" = 'x' ORDER BY "startAt" DESC LIMIT 1`, [hero]);
   assert.match(plan.map((row) => row['QUERY PLAN']).join('\n'), new RegExp(`Index Scan Backward using "${INDEX}"`));
   await db.destroy();
-  console.log(`mastery-twenty migration: ${before.length} masteries, the queue, the letter, the second run and the index passed`);
+  console.log(`mastery-twenty migration: ${before.length} masteries, the queue, the letter, a failure halfway, the second run and the index passed`);
 }
 
 /** The real API or a maintenance command, in its own process and killed like a container. */
@@ -245,7 +263,8 @@ async function theStartup() {
   assert.deepEqual(skills(together), [['brutality', 'heavy_swing'], ['brutality', 'heavy_swing']]);
   assert.deepEqual(skills(next), [[], []]);
   await api.kill();
-  await bull.close(); await redis.flushdb(); await redis.quit(); // it was empty when the test began await db.destroy();
+  await bull.close(); await redis.flushdb(); await redis.quit(); // it was empty when the test began
+  await db.destroy();
   console.log('mastery-twenty migration: the API refuses to start before it and rebuilds every queue after it, passed');
 }
 
