@@ -10,7 +10,7 @@ import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
 import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridLine, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition, wallCells } from './grid';
 import { damageFactor, durationFactor, isImmune } from './ranks';
-import { actionParams, blinkAwayCell, cannotAct, changesNothing, chargeRun, dispellableStatuses, doesNothingTo, foesWithin, hasNothingToSpend, infusedElement, isHeldBack, isImmuneToDamage, isOutdone, isOutOfReach, isSkillImmune, isUndying, isUntargetable, isUntouchableByPush, partyOf, runningRecharges, selectGroupGambit, statusNumbers, takesNone, TargetedGambitChoice, withstands } from './targeting';
+import { actionParams, attackReach, blinkAwayCell, cannotAct, changesNothing, chargeRun, dispellableStatuses, doesNothingTo, foesWithin, hasNothingToSpend, infusedElement, inReach, isHeldBack, isImmuneToDamage, isOutdone, isOutOfReach, isSkillImmune, isUndying, isUntargetable, isUntouchableByPush, partyOf, runningRecharges, selectGroupGambit, skillReach, statusNumbers, takesNone, TargetedGambitChoice, withstands } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { CAPTURE_SOUL } from './item-target';
 import { SERVANT_STATUS, SUMMON_SERVANT, soulToRaise } from './servant';
@@ -127,9 +127,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
    */
   const gained=(unit:BattleActorState,stat:'accuracy'|'evasion'|'attackSpeed'|'castTimeReduction'):number=>{
     const of=stat==='accuracy'||stat==='castTimeReduction'?'dex':'agi';const points=sumStatus(unit,`${of}Bonus`);if(!points)return 0;
-    if(stat==='attackSpeed'||stat==='castTimeReduction')return points*2;
-    const own=Number(unit[of]??0);const more=Math.floor((own+points)/3)-Math.floor(own/3);
-    if(stat==='evasion'||unit.accuracyMultiplier===undefined)return more;
+    const own=Number(unit[of]??0);const more=BattleEngine.FROM_POINTS[stat](own+points)-BattleEngine.FROM_POINTS[stat](own);
+    if(stat!=='accuracy'||unit.accuracyMultiplier===undefined)return more;
     const base=Number(unit.accuracyBeforeWeaponPenalty);return Math.floor((base+more)*unit.accuracyMultiplier)-Math.floor(base*unit.accuracyMultiplier);
   };
   const byRank=<T>(values:T[]|undefined,rank:number):T|undefined=>values?.[Math.min(rank,values.length)-1];
@@ -302,7 +301,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   /** What an essence leaves of a blow that is Fire by this share. */
   const fireTaken=(taken:{fire?:number},share:number)=>1-share*(1-Number(taken.fire??1));
-  const damage=(source:BattleActorState,target:BattleActorState,raw:number,damageType:string,domain:string,variance=true,element:unknown='neutral',elementScale?:number,fireShare=normalizeElement(element)==='fire'?1:0,/** What is left of it on this target (`damageFactor`), and what Overload adds. */share=1):number=>{
+  const damage=(source:BattleActorState,target:BattleActorState,raw:number,damageType:string,domain:string,variance=true,element:unknown='neutral',elementScale?:number,fireShare=normalizeElement(element)==='fire'?1:0,/** What is left of it on this target (`damageFactor`), and what Overload adds. */share=1,/** Damage given back does not grow with Blood Rage. */given=false):number=>{
     if(takesNone(target,damageType,definitions))return 0;
     let final=damageType==='pure'?raw:damageType==='magical'||damageType==='magic'?BattleEngine.calculateMagicDamage(raw,magicDefense(target)):BattleEngine.calculatePhysicalDamage(raw,defense(target));
     const actor=actorById.get(target.id)!;const archetype=damageType==='magical'||damageType==='magic'?'magic':source.basicAttackDamageType==='ranged'?'ranged':'melee';
@@ -310,7 +309,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const weapon=(source.equippedWeaponTypes??[]).find(type=>!['shield','rune'].includes(type));if(weapon)final*=Number(actor.weaponCategoryDamageTakenMultiplier?.[weapon]??1);
     const taken=damageType==='pure'?undefined:target.essence?.damageTaken;if(taken)final*=Number(taken[archetype]??1)*fireTaken(taken,fireShare);
     if(elementalRules&&damageType!=='pure')final*=elementScale??elementalMultiplier(element,target.element);
-    if(damageType!=='pure')final*=markedBy(target)*enraged(source);
+    if(damageType!=='pure')final*=markedBy(target)*(given?1:enraged(source));
     final*=share;
     if(variance)final=BattleEngine.applyDirectDamageVariance(final,stream(source,domain));
     let value=Math.max(0,Math.floor(final));
@@ -494,7 +493,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       const luckSave=e.saveButtLuck===true?Math.min(10,Math.max(0,Number(target.luk??0)))/100:0;
       if(stream(self,`status:${skillId}:${target.id}`).chance(Math.max(0,Number(e.statusChance??1)-luckSave))) {
         const duration=e.statusDurationTicksByRank?.[Math.min(rank,e.statusDurationTicksByRank.length)-1]??e.statusDurationTicks;
-        if(e.applyStatus==='bleed'&&e.durationTicks===undefined&&self.skillDefs?.swordsmanship)applyStatus(self,target,'bleed',undefined,swordBleed(self,skillId));
+        if(e.applyStatus==='bleed'&&e.durationTicks===undefined&&duration===undefined&&self.skillDefs?.swordsmanship)applyStatus(self,target,'bleed',undefined,swordBleed(self,skillId));
         else applyStatus(self,target,e.applyStatus,duration??(e.applyStatus==='poison'?Number(e.durationTicks??50):e.applyStatus==='bleed'?Number(e.durationTicks??40):undefined),{sourceSkillId:skillId,...(e.applyStatus==='poison'?poisonPayload(self,e):{})});
       }
     }
@@ -748,7 +747,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(!stance)return false;
     record(self,[target],'attack',{type:'action',damage:0,damageType:'physical',hit:false,crit:false,parried:true});
     target.statusEffects=target.statusEffects!.filter(s=>s!==stance);statusEnded(target,stance);
-    const returned=damage(target,self,self.atk+sumStatus(self,'atkBonus'),'physical',`riposte:${self.id}`);
+    const returned=damage(target,self,self.atk+sumStatus(self,'atkBonus'),'physical',`riposte:${self.id}`,true,'neutral',undefined,undefined,1,true);
     record(target,[self],'reflect',{type:'action',skillId:'riposte',damage:returned,damageType:'physical',hit:true});
     if(self.hp<=0)death(self,target);
     return true;
@@ -855,7 +854,6 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const from={...self.position};self.position=next;self.movementGauge-=200;
     record(self,[self],'move',{type:'move',from,to:{...next},reason:'retreat'});
   };
-  const inRange=(self:BattleActorState,target:BattleActorState,range:number)=>self.id===target.id||gridDistance(self.position,target.position)-1<=range;
   const silenced=(unit:BattleActorState)=>hasStatus(unit,'silence')||hasStatus(unit,'silenced');
   // Monsters with a `flee` Gambit line: one escape attempt per fight.
   const escapers=new Set(actors.filter(a=>a.kind==='monster'&&activeGambitLines(a.gambits).some((line:any)=>(line.action?.id??line.action?.type)==='flee')).map(a=>a.id));
@@ -891,7 +889,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     });
     return immobile && attacksOnly && (unit.statusEffects??[]).length===0;
   }) && units.every(unit => units.filter(target=>target.team!==unit.team).every(target => {
-    const range=Number(unit.basicAttackRange??(unit.basicAttackDamageType==='ranged'?6:0));
+    const range=attackReach(unit);
     return gridDistance(unit.position,target.position)-1>range;
   }));
   if(!tournament && immobileMeleeOnly)return {version:2,outcome:'loss',events,actorsAfter:states,durationTicks:0,ended:true,termination:'stalemate'};
@@ -1040,7 +1038,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
           // Target identity is frozen at cast start; dead targets cause a deterministic fizzle (for a revive: whoever is already up; for Necromancer: the soul gone; for Dispel: nothing left to take off; for a status only the strongest of which counts: one came that it does not beat; for one its target withstands by now: Bulwark; for Rupture: no Bleed left; for Mana Burn: no SP left; for Blink Strike: roots came; for an ally: no skill has any effect on it now).
           if(original&&!isHeldBack(self,skill?.effect?.type,definitions)&&(skill?.effect?.type!==SUMMON_SERVANT||soulToRaise(self,definitions))&&(skill?.effect?.type!=='dispel'||dispellableStatuses(self,original,definitions).length>0)&&!isOutdone(self,pending.action,original,units,definitions)&&!hasNothingToSpend(skill?.effect,original)&&!changesNothing(self,pending.action,original,definitions)&&!isOutOfReach(self,original,definitions)&&!doesNothingTo(skill?.effect,original,definitions)&&(skill?.effect?.type==='revive_skill'?original.hp<=0:original.hp>0)&&!original.escaped&&(skill?.target!=='foe'||original.team!==self.team))decided(self,pending.lineId,()=>resolveSkill(self,pending.action,original));
           else record(self,original?[original]:[],'cast_fizzle',{type:'action',skillId:String(actionParams(pending.action).skillId)});
-          if(self.kind==='monster'&&self.hp>0&&!self.channel){const next=choose(actor,self,'cast');const nextSkillId=String(next? actionParams(next.action).skillId:'');const nextDef:CombatSkillDefinition=self.skillDefs?.[nextSkillId]??{};const duration=Math.max(0,Number(nextDef.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS));const range=Math.max(0,Number(nextDef.maxRange??(nextDef.ranged?7:1))-1);if(next?.action.id==='use_skill'&&nextSkillId===String(actionParams(pending.action).skillId)&&Number(nextDef.cooldownTicks??0)===0&&duration>0&&inRange(self,next.target,range)){self.pendingCast={action:JSON.parse(JSON.stringify(next.action)),targetId:next.target.id,resolvesAtTick:tick+duration,startedAtTick:tick,...(typeof next.line.id==='string'?{lineId:next.line.id}:{})};decided(self,next.line.id,()=>record(self,[next.target],'cast_start',{type:'cast',skillId:nextSkillId,resolvesAtTick:tick+duration}));}}
+          if(self.kind==='monster'&&self.hp>0&&!self.channel){const next=choose(actor,self,'cast');const nextSkillId=String(next? actionParams(next.action).skillId:'');const nextDef:CombatSkillDefinition=self.skillDefs?.[nextSkillId]??{};const duration=Math.max(0,Number(nextDef.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS));const range=skillReach(nextDef);if(next?.action.id==='use_skill'&&nextSkillId===String(actionParams(pending.action).skillId)&&Number(nextDef.cooldownTicks??0)===0&&duration>0&&inReach(self,next.target,range)){self.pendingCast={action:JSON.parse(JSON.stringify(next.action)),targetId:next.target.id,resolvesAtTick:tick+duration,startedAtTick:tick,...(typeof next.line.id==='string'?{lineId:next.line.id}:{})};decided(self,next.line.id,()=>record(self,[next.target],'cast_start',{type:'cast',skillId:nextSkillId,resolvesAtTick:tick+duration}));}}
         }
         self.attackGauge=0;continue;
       }
@@ -1049,9 +1047,9 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       // Replay old immutable inputs with their passive definition; new encounters use the active Gambit skill.
       if(actor.definitionId==='mon_arcanewisp'&&self.skillDefs?.monster_skill_magic_reflection?.kind==='passive'&&self.sp<Number(self.skillDefs?.monster_skill_arcane_surge?.spCost??60)&&!hasStatus(self,'silence')&&!hasStatus(self,'magic_reflection'))applyStatus(self,self,'magic_reflection',30,{reflectPercent:30,sourceSkillId:'monster_skill_magic_reflection'});
       if(cast?.action.id==='use_skill'&&Number(self.castLockTicks??0)<=0) {
-        const skillId=String(actionParams(cast.action).skillId);const def:CombatSkillDefinition=actionSkillDefinition(self,cast.action)??definitions.skills?.[skillId]??{};const range=Math.max(0,Number(def.maxRange??(def.ranged?7:1))-1);
+        const skillId=String(actionParams(cast.action).skillId);const def:CombatSkillDefinition=actionSkillDefinition(self,cast.action)??definitions.skills?.[skillId]??{};const range=skillReach(def);
         setTarget(self,cast.target);
-        if(!inRange(self,cast.target,range)&&def.effect?.type!=='blinkstrike')decided(self,cast.line.id,()=>approach(self,cast.target,range));
+        if(!inReach(self,cast.target,range)&&def.effect?.type!=='blinkstrike')decided(self,cast.line.id,()=>approach(self,cast.target,range));
         else {const ticks=actor.kind==='monster'?Math.max(0,Number(def.baseCastTicks??BattleEngine.DEFAULT_MONSTER_CAST_TICKS)):effectiveSkillCastTicks(def.baseCastTicks,(Number(self.castTimeReduction??self.dex*2)+gained(self,'castTimeReduction'))*multiplyStatus(self,'castTimeReductionMultiplier')*slowedTo(self,'castTimeReductionMultiplier'));self.attackGauge=0;self.castGauge=0;
           decided(self,cast.line.id,()=>{if(ticks===0)resolveSkill(self,cast.action,cast.target);else {self.pendingCast={action:JSON.parse(JSON.stringify(cast.action)),targetId:cast.target.id,resolvesAtTick:tick+ticks,startedAtTick:tick,...(typeof cast.line.id==='string'?{lineId:cast.line.id}:{})};record(self,[cast.target],'cast_start',{type:'cast',skillId,...(actionParams(cast.action).skillRank!==undefined?{skillRank:Number(actionParams(cast.action).skillRank)}:{}),resolvesAtTick:tick+ticks});}});continue;}
       }
@@ -1062,10 +1060,10 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         self.attackGauge=preparation<=0?1:tick>=Number(self.attackPreparationStartsAtTick??0)?self.attackGauge+1/preparation:self.attackGauge;
         // Out of the fight, the blow is held ready for the moment it comes back; an ambush keeps it ready on the way to its target.
         if(retreating)self.attackGauge=Math.min(1,self.attackGauge);
-        else if(self.attackGauge>=1-1e-12){self.attackGauge=0;const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=Number(self.basicAttackRange??(self.basicAttackDamageType==='ranged'?6:0));if(!inRange(self,attack.target,range)){if(flagged(self,'nextBasicAttackCrit').length)self.attackGauge=1;if(!self.movementIntent)decided(self,attack.line.id,()=>approach(self,attack.target,range));}else decided(self,attack.line.id,()=>resolveAttack(self,attack.target));}}
+        else if(self.attackGauge>=1-1e-12){self.attackGauge=0;const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=attackReach(self);if(!inReach(self,attack.target,range)){if(flagged(self,'nextBasicAttackCrit').length)self.attackGauge=1;if(!self.movementIntent)decided(self,attack.line.id,()=>approach(self,attack.target,range));}else decided(self,attack.line.id,()=>resolveAttack(self,attack.target));}}
         // Keep approaching between gauge fires only while a legal attack asks for it.
         // A retained spell target alone must not pull a caster into melee on cooldown.
-        else if(!self.movementIntent){const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=Number(self.basicAttackRange??(self.basicAttackDamageType==='ranged'?6:0));if(!inRange(self,attack.target,range))decided(self,attack.line.id,()=>approach(self,attack.target,range));}}
+        else if(!self.movementIntent){const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=attackReach(self);if(!inReach(self,attack.target,range))decided(self,attack.line.id,()=>approach(self,attack.target,range));}}
       }
       if(self.hp>0&&Number(self.castLockTicks??0)<=0&&immediateItems&&actor.kind!=='monster'){const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);decided(self,choice.line.id,()=>resolveItem(self,choice.action,choice.target));}}
       else if(self.hp>0&&Number(self.castLockTicks??0)<=0){self.castGauge++;if(self.castGauge>=BattleEngine.castGaugeThreshold(self.dex)){self.castGauge=0;const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);decided(self,choice.line.id,()=>resolveItem(self,choice.action,choice.target));}}}

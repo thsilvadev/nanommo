@@ -101,6 +101,12 @@ test("a skill with a Bleed of its own keeps it, in the hands of a Sword user too
   spear.effect = { ...spear.effect, statusChance: 1 };
   const [left] = fight([caster('c', 5, 1, [spear, blade('swordsmanship', 5)]), monster('m', 5, 2)], { maxTicks: 1 }).actorsAfter.m.statusEffects;
   assert.deepEqual([left.type, left.damagePerTick, left.expiresAtTick, left.sourceSkillId], ['bleed', 5, 40, 'monster_skill_opening_spear']);
+  // However its own time is written: for all ranks, or by rank.
+  for (const lasts of [{ statusDurationTicks: 7 }, { statusDurationTicksByRank: [7, 9] }]) {
+    const cut = { ...now('power_strike'), effect: { ...blade('power_strike').effect, ...lasts } };
+    const [own] = fight([caster('c', 5, 1, [cut, blade('swordsmanship', 5)]), monster('m', 5, 2)], { maxTicks: 1 }).actorsAfter.m.statusEffects;
+    assert.deepEqual([own.type, own.damagePerTick, own.expiresAtTick], ['bleed', 5, 7]);
+  }
 });
 
 test('five Bleeds on a target whoever leaves them: a second Sword user shares the pile, each with its own damage, and nobody goes over', () => {

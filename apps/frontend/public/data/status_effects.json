@@ -331,10 +331,10 @@
       "reapplication": "refresh",
       "strongestBy": "dexBonus",
       "polarity": "buff",
-      "description": "More DEX and AGI: better Accuracy, Evasion and Attack Speed, and shorter casts.",
+      "description": "More DEX and AGI: better Accuracy, Evasion and Attack Speed, and shorter casts. Only the strongest Concentration counts.",
       "locales": {
         "pt-BR": {
-          "description": "Mais DEX e AGI: melhora a Precisão, a Evasão e a Velocidade de Ataque, e encurta as conjurações."
+          "description": "Mais DEX e AGI: melhora a Precisão, a Evasão e a Velocidade de Ataque, e encurta as conjurações. Só a Concentration mais forte conta."
         }
       }
     },
@@ -445,7 +445,7 @@
       "description": "Refuses to fall: HP does not go below 1 until this ends.",
       "locales": {
         "pt-BR": {
-          "description": "Não cai de jeito nenhum: o HP não passa de 1 para baixo enquanto isso durar."
+          "description": "Não cai de jeito nenhum: o HP não desce de 1 enquanto isso durar."
         }
       }
     },

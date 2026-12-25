@@ -179,6 +179,15 @@ test('on a boss Slow, Freeze and Blind last half, rounded up; Burn and Poison la
   assert.equal(natural.actorStates.m.statusEffects[0].expiresAtTick - natural.tick, 20, 'the duration of the catalogue too');
 });
 
+test('ground that keeps a status on whoever stands there says nothing to a boss that shrugs it off, tick after tick', () => {
+  const storm = made('storm', { type: 'channel', matkMultiplier: 1, durationTicks: 8, intervalTicks: 2, areaRadius: 1, areaCenter: 'target', groundStatus: 'root' }, { damageType: 'magical' });
+  const stood = (rank) => fight([hero('h', 5, 3, own(storm), page(line(use('storm')))), monster('m', 5, 6, {}, NONE, rank ? { rank } : {})], { maxTicks: 6 });
+  assert.ok(stood().actorsAfter.m.statusEffects.some((s) => s.type === 'root'));
+  const boss = stood('boss');
+  assert.deepEqual([boss.actorsAfter.m.statusEffects, immunities(boss)], [[], []]);
+  assert.ok(of(boss, 'splash').some((e) => e.payload.damage > 0));
+});
+
 test('nobody pushes or pulls a mini-boss or a boss', () => {
   for (const rank of ['miniboss', 'boss']) {
     const shot = struck(made('blow', { type: 'physical_push', damagePerRank: 10, pushToRowEnd: true, targetDebuffOnSuccessfulPush: 'violent_shot_slow' }), rank);
@@ -257,16 +266,19 @@ test('solo: rooted, the flee has 0% and the System feed says why; without roots 
     const characters = { findOne: async () => character, save: async (x) => x };
     repo.manager = { transaction: async (work) => work({ getRepository: (e) => (e.name === 'Character' ? characters : e.name === 'InventoryItem' ? { find: async () => [] } : repo) }) };
     const service = Object.create(BattleService.prototype), quiet = () => {};
-    Object.assign(service, { characterRepo: characters, battleQueueRepo: repo, getBattleQueue: async () => [battle], getBattleById: async () => battle, withCharacterQueueLock: async (_id, work) => work(),
+    Object.assign(service, { characterRepo: characters, battleQueueRepo: repo, getBattleQueue: async () => [battle], getBattleById: async () => battle, buildAuthoritativeBattleSnapshot: async () => ({}), withCharacterQueueLock: async (_id, work) => work(),
       dataService: { getItems: () => ({}), getMonsterSkills: () => [], getStatusEffects: () => statusList, getMonsterById: () => ({ id: 'mon_slime', moveSpd: 1 }) },
       inventoryService: {}, equipmentService: { applyPendingEquipmentChanges: async () => false }, logger: { log: quiet, debug: quiet, warn: quiet }, bullQueue: { getJob: async () => null, add: async () => {} }, idleJournal });
-    const outcome = await service.attemptFlee('c', 1, 'b').catch(() => 'went on');
+    const outcome = await service.attemptFlee('c', 1, 'b');
     return { outcome, chance: character.travelIntent.fleeLastChancePercent, said };
   }
   const held = await tries([on('root')]);
   assert.deepEqual(held, { outcome: 'failed', chance: 0, said: [['c', 'You are held by roots: there is no way to flee until they let go.']] });
-  assert.notEqual((await tries([])).chance, 0);
-  assert.notEqual((await tries([on('root', 2)])).chance, 0, 'roots that are gone by now hold nobody');
+  // The control: nobody held. It gets away (the fight is cancelled), or fails by the roll, and the feed says nothing of roots.
+  for (const [free, why] of [[await tries([]), 'no roots'], [await tries([on('root', 2)]), 'roots that are gone by now hold nobody']]) {
+    assert.ok(free.outcome === 'cancelled' || (free.outcome === 'failed' && free.chance > 0), `${why}: ${free.outcome} ${free.chance}`);
+    assert.deepEqual(free.said.filter(([, text]) => /roots/.test(text)), [], why);
+  }
 });
 
 test('party: one member held by roots holds the party, whoever the foes are after, and the leader reads who', async () => {

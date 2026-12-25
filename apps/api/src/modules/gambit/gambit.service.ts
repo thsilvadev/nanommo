@@ -259,8 +259,10 @@ export class GambitService {
     }
 
     if (line.action?.id === 'use_skill') {
-      const { skillId, target: asked } = GambitService.readParams(line.action);
+      const { skillId, target: asked, skillRank } = GambitService.readParams(line.action);
       const skill = this.characterSkill(skillId);
+      // Elemental Infusion: its rank is the element.
+      if (skill?.effect?.elementByRank && skillRank === undefined) errors.push({ path: `${path}.action.skillRank`, message: 'Choose which element this skill puts on your weapon.' });
       // Null Rune, Time Rune: the line says on whom, among those the skill takes.
       if (skill?.targets && asked !== undefined && !skill.targets.includes(asked)) errors.push({ path: `${path}.action.target`, message: `use_skill target must be one of ${skill.targets.join(', ')}` });
       const scopes = [...new Set(ids.map(conditionScopeOf))];

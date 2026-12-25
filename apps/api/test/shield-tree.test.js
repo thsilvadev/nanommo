@@ -163,14 +163,38 @@ test('a boss shrugs it off; with nobody around to provoke, nothing is spent', ()
     assert.deepEqual([uses(result, 'provoke').length, result.actorsAfter.c.sp], [0, 1000]);
   }
 });
-test('a provoked foe walks to the caster, and one held far away waits and then goes on fighting', () => {
+test('a provoked foe walks to the caster; one held by Root out of its reach goes back to its own Gambit at once', () => {
   // Provoked beside, then thrown far: it comes back past the bait.
   const result = fight([tank(3), bait(5, 9), monster('m', 5, 8, { atk: 1, ...walks(), statusEffects: [on('provoked', { byActorId: 'c', expiresAtTick: 16 })] }, page(attack), { attackIntervalTicks: 2 })], { maxTicks: 16 });
   assert.ok(moves(result, 'approach').some((e) => e.actorId === 'm' && e.targetIds[0] === 'c'));
   assert.deepEqual(only(aimed(result, 'm', 0, 16)), ['c']);
-  const rooted = fight([hero('c', 5, 2), bait(5, 9), monster('m', 5, 8, { atk: 1, ...walks(), statusEffects: [on('provoked', { byActorId: 'c', expiresAtTick: 16 }), on('root')] }, page(attack), { attackIntervalTicks: 2 })], { maxTicks: 40 });
-  assert.deepEqual(aimed(rooted, 'm', 0, 16), []);
-  assert.deepEqual(only(aimed(rooted, 'm', 16, 40)), ['w']);
+  const taunted = (until = 16) => on('provoked', { byActorId: 'c', expiresAtTick: until });
+  const rooted = (o = {}, lines = [attack], ends = 1000) => fight([hero('c', 5, 2), bait(5, 9), monster('m', 5, 8, { atk: 1, ...walks(), statusEffects: [taunted(30), on('root', { expiresAtTick: ends })], ...o }, page(...lines), { attackIntervalTicks: 2 })], { maxTicks: 30 });
+  assert.deepEqual([only(aimed(rooted(), 'm', 0, 4)), only(aimed(rooted(), 'm', 4, 30))], [['w'], ['w']]);
+  // The roots let go first: it is after the caster again.
+  const freed = rooted({}, [attack], 10);
+  assert.deepEqual([only(aimed(freed, 'm', 0, 10)), only(aimed(freed, 'm', 10, 30))], [['w'], ['c']]);
+  assert.ok(moves(freed, 'approach').every((e) => e.tick >= 10));
+});
+test('held by Root, line by line: what reaches the caster still goes to the caster, the rest does not', () => {
+  const held = [on('provoked', { byActorId: 'c', expiresAtTick: 30 }), on('root')];
+  const bolt = skillOf('bow', 'violent_shot', 1, { baseCastTicks: 0, cooldownTicks: 6, spCost: 0 }), jab = skillOf('sword', 'power_strike', 1, { baseCastTicks: 0, cooldownTicks: 6, spCost: 0 });
+  const near = { id: 'foe_nearest' };
+  const both = (skills, lines, column = 2, o = {}) => fight([hero('c', 5, column), bait(5, 9), monster('m', 5, 8, { atk: 1, ...walks(), ...own(...skills), statusEffects: held, ...o }, page(...lines), { attackIntervalTicks: 2 })], { maxTicks: 20 });
+  const targets = (result, id) => only(uses(result, id).map((e) => e.targetIds[0]));
+  const mixed = both([bolt], [[near, use('violent_shot')], [near, { id: 'attack' }]]);
+  assert.deepEqual([targets(mixed, 'violent_shot'), only(aimed(mixed, 'm', 0, 20))], [['c'], ['w']], 'the shot reaches, the fist does not');
+  assert.deepEqual(targets(both([jab], [[near, use('power_strike')]]), 'power_strike'), ['w'], 'a skill too short goes back to its Gambit');
+  // Reach is counted as when the blow is made: beside it, both obey.
+  const beside = both([jab], [[{ id: 'foe_lowest_hp' }, use('power_strike')], [{ id: 'foe_lowest_hp' }, { id: 'attack' }]], 7);
+  assert.deepEqual([targets(beside, 'power_strike'), only(aimed(beside, 'm', 0, 20))], [['c'], ['c']]);
+  // A bow reaches from where it is held; one cell too far and it does not.
+  const bow = { basicAttackDamageType: 'ranged', basicAttackRange: 5, combatStyle: 'ranged' };
+  assert.deepEqual([only(aimed(both([], [[near, { id: 'attack' }]], 2, bow), 'm', 0, 20)), only(aimed(both([], [[near, { id: 'attack' }]], 1, bow), 'm', 0, 20))], [['c'], ['w']]);
+  // Thrown things reach anywhere, and not every foe that stands still is held.
+  const flask = Object.values(items).find((item) => item.effect?.foeOnly);
+  const thrower = rival('m', 5, 8, { ...walks(), statusEffects: held }, page([near, { id: 'use_item', params: { itemId: flask.id, target: 'foe' } }]), { inventory: { [flask.id]: 1 } });
+  assert.equal(of(fight([hero('c', 5, 2), bait(5, 9), thrower], { maxTicks: 8 }), 'use_item')[0].targetIds[0], 'c');
 });
 test('two provokers: the latest has it', () => {
   const result = fight([tank(3), caster('d', 5, 7, sh('provoke', 1), readyAt(3, sh('provoke'))), monster('m', 5, 6, { atk: 1 }, page(attack), { attackIntervalTicks: 1 })], { maxTicks: 16 });

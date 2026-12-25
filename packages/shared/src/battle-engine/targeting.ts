@@ -39,6 +39,10 @@ export const isUndying=(unit:BattleActorState,definitions:BattleDefinitionsV2):b
 export const withstands=(unit:BattleActorState,effect:string,definitions:BattleDefinitionsV2):boolean=>isImmune(unit,effect)||statusDefinitions(unit,definitions).some(def=>def?.immuneTo?.includes(effect)===true||(def?.blocksDebuffs===true&&definitions.statuses?.[effect]?.polarity==='debuff'));
 /** The skill or item does one thing to its target (steal, keep a soul, give a status) and that one withstands it. A blow that also does it still hits. */
 export const doesNothingTo=(e:CombatEffectDefinition|undefined,target:BattleActorState,definitions:BattleDefinitionsV2):boolean=>{const lone=e?.type==='apply_status'?e.status:e?.type;return !!lone&&withstands(target,lone,definitions);};
+/** How many free cells its basic attack, or this skill, crosses to its target. */
+export const attackReach=(self:BattleActorState):number=>Number(self.basicAttackRange??(self.basicAttackDamageType==='ranged'?6:0));
+export const skillReach=(def:{maxRange?:number;ranged?:boolean}):number=>Math.max(0,Number(def.maxRange??(def.ranged?7:1))-1);
+export const inReach=(self:BattleActorState,target:BattleActorState,reach:number):boolean=>self.id===target.id||gridDistance(self.position,target.position)-1<=reach;
 /** Whom its attacks and its skills for foes must aim at now (status flag `forcesTarget`). */
 export const forcedTarget=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2):BattleActorState|undefined=>{
   const status=(self.statusEffects??[]).find((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.forcesTarget===true);
@@ -74,13 +78,11 @@ export const isOutdone=(self:BattleActorState,action:GroupGambitAction,target:Ba
 export const hasNothingToSpend=(e:CombatEffectDefinition|undefined,target:BattleActorState):boolean=>!!e?.atkMultiplierPerStackByRank&&!(target.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.consumeStatus);
 /** The element a status put on its weapon (`infusesWeapon`). */
 export const infusedElement=(unit:BattleActorState,definitions:BattleDefinitionsV2):string|undefined=>(unit.statusEffects??[]).find((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.infusesWeapon===true)?.element;
-/** A recharge this long is how the monsters' skills say "once per fight". */
-const ONCE_PER_FIGHT_TICKS=1998;
 /** The skill recharges running on it that Time Rune can cut: not its own, nor of what is used once per fight, nor one that only starts when a status ends. */
 export const runningRecharges=(unit:BattleActorState):string[]=>Object.keys(unit.cooldowns??{}).filter(key=>{
   if(!key.startsWith('skill:')||!(Number(unit.cooldowns![key])>0))return false;
   const skill:CombatSkillDefinition|undefined=unit.skillDefs?.[key.slice('skill:'.length)];const e=skill?.effect;
-  return e?.type!=='time_rune'&&!skill?.oncePerBattle&&Number(skill?.cooldownTicks??0)<ONCE_PER_FIGHT_TICKS&&!(e?.cooldownFromEnd===true&&(unit.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.applyStatus));
+  return e?.type!=='time_rune'&&!skill?.oncePerBattle&&!(e?.cooldownFromEnd===true&&(unit.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.applyStatus));
 });
 /** Mana Burn on someone with no SP, Time Rune with nothing to cut, a status still there (`skipWhileOn`), an element the weapon already has: nothing to do. */
 export const changesNothing=(self:BattleActorState,action:GroupGambitAction,target:BattleActorState,definitions:BattleDefinitionsV2):boolean=>{
@@ -102,7 +104,8 @@ function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
 /**
  * All conditions constrain one candidate; selector conditions order the surviving set.
- * Provoked (`forcedTarget`): of the foes, only one is a candidate, and the conditions are asked of it.
+ * Provoked (`forcedTarget`): of the foes, only one is a candidate, and the conditions are asked of it. Held by Root, a line that cannot
+ * reach that one from here is free again: it would only stand and wait.
  * Gauge 'soul': no gauge at all, the moment `fallen` falls. Only a skill that captures souls answers, only then, and only about `fallen`.
  */
 export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee'|'soul',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1,fallen?:BattleActorState,/** A cell the unit cannot run over (a foe's wall). */walled:(unit:BattleActorState,cell:GridPosition)=>boolean=()=>false):TargetedGambitChoice|null {
@@ -120,6 +123,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     distanceCache.set(target.id,distance);return distance;
   };
   const forced=gauge==='soul'?undefined:forcedTarget(self,states,definitions);
+  const held=!!forced&&isRooted(self.statusEffects,definitions.statuses);
   const seen=(s:BattleActorState):boolean=>s.team===self.team||!isUntargetable(s,definitions);
   for(const line of [...lines].sort((a,b)=>(a.priority??999)-(b.priority??999))) {
     const action:GroupGambitAction=line.action;if(gauge==='flee'?action.id!=='flee':gauge==='attack'?action.id!=='attack':gauge==='soul'?action.id!=='use_skill':!['use_skill','use_item'].includes(action.id??''))continue;
@@ -141,7 +145,9 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     // The fallen cast nothing: these must not hide the Fairy line below them.
     if(self.hp<=0&&(skillType==='revive_skill'||skillType==='dispel'))continue;
     let candidates=states.filter(s=>actionScope==='self'?s.id===self.id:actionScope==='ally'?s.team===self.team&&!s.servantOf:s.team!==self.team).filter(s=>gauge==='soul'?s===fallen:(revive||skillType==='revive_skill'?s.hp<=0:s.hp>0)&&seen(s));
-    if(forced&&actionScope==='foe')candidates=candidates.filter(s=>s===forced);
+    // Items are thrown any distance.
+    const obeys=!!forced&&(!held||action.id==='use_item'||inReach(self,forced,action.id==='attack'?attackReach(self):skillReach(actionSkillDefinition(self,action)??skill??{})));
+    if(obeys&&actionScope==='foe')candidates=candidates.filter(s=>s===forced);
     // Dispel: only someone with something to take off. With none the line is skipped.
     if(skillType==='dispel')candidates=candidates.filter(s=>dispellableStatuses(self,s,definitions).length>0);
     if(action.id==='use_skill')candidates=candidates.filter(s=>!hasNothingToSpend(skill?.effect,s)&&!isOutOfReach(self,s,definitions)&&!changesNothing(self,action,s,definitions));

@@ -3,7 +3,7 @@ const {BattleService}=require('../dist/apps/api/src/modules/battle/battle.servic
 const {SharedBattleService}=require('../dist/apps/api/src/modules/party/shared-battle.service');
 const {InventoryItem,GambitPage,MapKillCounter,EquippedItem}=require('../dist/apps/api/src/database/entities');
 
-async function solo(weapon, rangedSkill=false) {
+async function solo(weapon, rangedSkill=false, line={id:'ranged_spell',ranged:true,maxRange:8}, condition='always') {
   const integrated = Object.create(BattleService.prototype);
   const queue = [];
   let serial = 0;
@@ -15,12 +15,12 @@ async function solo(weapon, rangedSkill=false) {
 
   integrated.characterRepo = { findOne: async () => character, save: async value => value };
   integrated.battleQueueRepo = { create: value => value, save: async value => { const saved = { id: `battle-${++serial}`, ...value }; queue.push(saved); return saved; }, findOne: async () => null };
-  integrated.gambitPageRepo = { findOne: async () => ({ lines: [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'attack' } }, ...(rangedSkill ? [{priority:2,conditions:[{id:'always'}],action:{id:'use_skill',params:{skillId:'ranged_spell'}}}] : [])] }) };
+  integrated.gambitPageRepo = { findOne: async () => ({ lines: [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'attack' } }, ...(rangedSkill ? [{priority:2,conditions:[{id:condition}],action:{id:'use_skill',params:{skillId:line.id}}}] : [])] }) };
   integrated.getBattleQueue = async () => [...queue];
   integrated.discardUnresolvedBattles = async (_id, keepId) => { const keep = queue.filter(row => row.id === keepId); queue.splice(0, queue.length, ...keep); };
   integrated.mapPresenceService = { countActiveGrinders: async () => 1 };
   integrated.equipmentService = { getEquipment: async () => [] };
-  integrated.loadCombatantLoadout = async () => ({ weaponTypes: [weapon], equipmentStats: { statBonus: {} }, skillDefs: { ranged_spell: {id:'ranged_spell',ranged:true,maxRange:8} }, skills: {ranged_spell:1} });
+  integrated.loadCombatantLoadout = async () => ({ weaponTypes: [weapon], equipmentStats: { statBonus: {} }, skillDefs: { [line.id]: line }, skills: {[line.id]:1} });
   integrated.buildCharacterSnapshot = async () => structuredClone(actorSnapshot);
   integrated.buildAuthoritativeBattleSnapshot = async () => ({});
   integrated.buildInventoryMap = async () => ({});
@@ -69,6 +69,10 @@ async function shared(weapon) {
     assert.equal(snapshot.basicAttackRange,0,'a ranged skill never extends the basic attack range');
     assert.equal(snapshot.combatStyle,'ranged','available ranged Gambit skills still affect entry style');
   }
+  // SPEC: only what is aimed at a foe from afar. A charge runs up to it; a skill for friends says nothing about reach.
+  const skill=Object.fromEntries(Object.values(require('../../../skill_trees.json').trees).flat().map(s=>[s.id,s]));
+  for(const [id,condition,style] of [['shield_charge','foe_nearest','melee'],['guardian_link','ally_lowest_hp','melee'],['light_of_heaven','self_hp','melee'],['light_of_heaven','foe_nearest','ranged'],['shield_throw','foe_nearest','ranged'],['hunters_mark','foe_nearest','ranged']])
+    assert.equal((await solo('sword',true,skill[id],condition)).combatStyle,style,`${id} on ${condition}`);
   assert.equal(failures.length,0,'all solo/group basic attack profiles must agree');
   console.log('weapon-basic-range: bow 8, staff/rod/sword adjacent, ranged skills independent in solo/group passed');
 })().catch(error=>{console.error(error);process.exitCode=1});

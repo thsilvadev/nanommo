@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // What the Rod's two branches are worth, on the real battle engine and current catalogues.
-//   node scripts/measure-rod.js [solo] [essences] [party] [guard]      (needs `pnpm --filter @nanommo/shared build`; about a minute and a half)
+//   node scripts/measure-rod.js [solo] [essences] [party] [guard] [arcanist]      (needs `pnpm --filter @nanommo/shared build`; about a minute and a half)
 // solo: the full tree against the one before the branches, at 37 and 45. essences: the full set of measure-essences.js.
 // party: three in Forest Ruins 0 at 56, with a healer against a third damage dealer. guard: a Staff behind a Shield that provokes, at 45.
+// arcanist: a Rune user at 45 against nothing but Moonleaf Arcanists, with Null Rune in the page and without (about 50 seconds).
 // SEEDS=8 HOURS=8 narrows the error (± is two standard errors).
 const path = require('node:path');
 const { fork } = require('node:child_process');
@@ -78,7 +79,28 @@ const cell = ({ mean, error }) => (mean >= 100 ? `${Math.round(mean)} ±${Math.r
 const share = (value, base) => `${value >= base ? '+' : ''}${(100 * (value / base - 1)).toFixed(0)}%`;
 const hunt = ({ weapon, level, map, essences, seed }) => m.hunt(weapon, level, HOURS, mastery(20), seed, { map: maps[`map_${map}`], carry: true, antidote: true, essences });
 
+/** Moonleaf Arcanists only, one after another. `line`: the condition of the Null Rune line, or none. */
+function arcanist({ weapon, points, line, seed, hours }) {
+  let fights = 0, silences = 0, runes = 0, arrows = 0;
+  const page = (lines) => lines.flatMap((row) => (row.action.params?.skillId !== 'null_rune' ? [row] : line ? [{ ...row, conditions: line }] : []));
+  const rates = m.hunt(weapon, 45, hours, points ? mastery(points) : m.masteryAt(45, weapon), seed, { map: { monsters: [{ monsterId: 'mon_moonleafarcanist', presenceRate: 1 }] }, carry: true, antidote: true, sp: true, page,
+    onFight: (result) => { fights++; for (const event of result.log.events) {
+      if (event.action === 'status_apply' && event.status === 'silence' && event.actor === 'monster') silences++;
+      if (event.action === 'use_skill' && event.skillId === 'null_rune') runes++;
+      if (event.action === 'attack' && event.actor === 'monster') arrows += Number(event.damage ?? 0);
+    } } });
+  return { ...rates, silences: silences / fights, runes: runes / fights, arrows: arrows / fights };
+}
+
 const SECTIONS = {
+  arcanist: async (run) => {
+    const rows = {}, casting = [{ id: 'foe_casting' }], builds = ['rod:necromancer+rune:null', 'staff:fire+rune:null', 'sword:execute+rune:null', 'dagger:blink+rune:null'].filter((name) => items[`equip_${name.split(':')[0]}_t3`].allowedOffHandTypes?.includes('rune'));
+    await Promise.all(builds.flatMap((weapon) => [["level's Mastery"], ['Mastery 20', 20]].flatMap(([points, full]) => [['without'], ['when it casts', casting], ['always', [{ id: 'always' }]]].map(async ([name, line]) => {
+      const got = await run({ kind: 'arcanist', weapon, points: full, line, hours: Number(process.env.HOURS || 3) });
+      rows[`${weapon}, ${points}, ${name}`] = { 'XP/h': cell(summary(got, 'xp')), 'deaths/h': cell(summary(got, 'deaths')), 'potions/h': cell(summary(got, 'potions')), 'silences a fight': cell(summary(got, 'silences')), 'Null Runes a fight': cell(summary(got, 'runes')), 'damage of its arrows a fight': cell(summary(got, 'arrows')) };
+    }))));
+    console.log('\nMoonleaf Arcanist (41) alone against a Rune user at 45: the line of Null Rune'); console.table(Object.fromEntries(Object.entries(rows).sort()));
+  },
   solo: async (run) => {
     const rows = {};
     await Promise.all(HUNTS.flatMap(([name, level, map]) => ['rod:light', 'rod:necromancer', 'rod:healer'].map(async (weapon) => { const got = await run({ kind: 'hunt', weapon, level, map }); rows[`${name}, ${weapon}`] = Object.fromEntries(['xp', 'deaths', 'potions', 'fights'].map((key) => [`${key}/h`, cell(summary(got, key))])); })));
@@ -104,7 +126,7 @@ const SECTIONS = {
   },
 };
 
-if (process.argv[2] === '--child') process.on('message', (job) => process.send(job.kind === 'party' ? runParty(job) : hunt(job)));
+if (process.argv[2] === '--child') process.on('message', (job) => process.send(job.kind === 'party' ? runParty(job) : job.kind === 'arcanist' ? arcanist(job) : hunt(job)));
 else main().catch((error) => { console.error(error); process.exit(1); });
 
 async function main() {

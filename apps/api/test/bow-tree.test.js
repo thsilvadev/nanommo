@@ -361,6 +361,16 @@ test('it flies on when its target falls, and when its archer does; the hits are 
   assert.deepEqual([when(fallen), hits(fallen).every((e) => e.actorId === 'c'), of(fallen, 'ko', 't')[0].tick, of(fallen, 'projectile_end')[0].tick], [[['t', 4], ['u', 8]], true, 4, 8]);
 });
 
+test('the arrow leaves its owner the soul of a monster it brings down, unless the owner fell first', () => {
+  const keeps = (o = {}) => { const a = archer('c', 5, 1, 1, { ...own({ ...now(skillOf('bow', 'piercing_shot', 1)), cooldownTicks: 500 }, skillOf('rod', 'necromastery', 1)), ...o }); return { ...a, gambits: page([{ id: 'foe_has_status', params: { status: 'ko' } }, use('necromastery')], [furthest, use('piercing_shot')]) }; };
+  const prey = monster('t', 5, 5, { hp: 10 }, NONE, { definitionId: 'mon_t' });
+  const alive = fight([keeps(), prey, monster('u', 7, 3)], { maxTicks: 8 });
+  assert.deepEqual([when(alive, 't'), alive.actorsAfter.c.statusEffects.map((s) => [s.type, s.monsterId])], [[['t', 4]], [['necromastering', 'mon_t']]]);
+  const murder = rival('v', 4, 1, { atk: 1e9 }, page(attack));
+  const fallen = fight([keeps({ hp: 10 }), hero('w', 9, 0), murder, prey], { maxTicks: 8 });
+  assert.deepEqual([of(fallen, 'ko', 'c')[0].tick, of(fallen, 'ko', 't')[0].tick, uses(fallen, 'necromastery').length, held(fallen, 'c')], [0, 4, 0, []]);
+});
+
 test('the numbers are those of the release: what the archer gains or loses afterwards changes nothing', () => {
   const run = (statusEffects) => hits(fight([archer('c', 5, 1, 1, { statusEffects }), rival('t', 5, 9)], { maxTicks: 14 }))[0].payload.damage;
   about(run([on('necromastering', { matkBonus: 1e5, expiresAtTick: 3 })]), run([]) * 2);

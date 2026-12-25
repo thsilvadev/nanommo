@@ -328,9 +328,11 @@ test('a skill that fails spends it too, and overheats: Execute on a healthy foe,
   const execute = overloaded(1, skillOf('sword', 'execute', 1), {}, undefined, { maxTicks: 6 });
   assert.equal(uses(execute, 'execute')[0].payload.reason, 'too_healthy');
   assert.deepEqual(held(execute, 'c'), ['overheated']);
-  const walls = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([row, column], i) => monster(`w${i}`, row, column));
+  // In the corner, with friends of the caster on the three cells around it.
+  const walls = [monster('z', 0, 0), ...[[0, 1], [1, 0], [1, 1]].map(([row, column], i) => hero(`w${i}`, row, column))];
   const cornered = overloaded(1, skillOf('dagger', 'blinkstrike', 1), {}, walls, { maxTicks: 6 });
-  assert.ok(uses(cornered, 'blinkstrike').length);
+  assert.deepEqual(uses(cornered, 'blinkstrike').map((e) => [e.tick, e.payload.reason, e.payload.damage]), [[1, 'blink_blocked', 0]]);
+  assert.deepEqual(held(cornered, 'c'), ['overheated'], 'Overload spent, and the price of it paid');
   const kill = overloaded(4, skillOf('sword', 'execute', 1), {}, [monster('z', 5, 5, { hp: 1.9e6 })], { maxTicks: 6 }), plain = overloaded(0, skillOf('sword', 'execute', 1), {}, [monster('z', 5, 5, { hp: 1.9e6 })], { maxTicks: 6 });
   exactly(uses(kill, 'execute')[0].payload.damage, uses(plain, 'execute')[0].payload.damage, 1.75, 'the trick of the spec');
 });
@@ -426,6 +428,11 @@ test('the server refuses a target the skill does not have', async () => {
     assert.deepEqual([await errors('null_rune', 'foe'), await errors('time_rune', 'everyone')], [['line.action.target'], ['line.action.target']]);
     assert.deepEqual(await errors('time_rune', 'self', [always, { id: 'foe_nearest' }]), ['line.conditions'], 'a selector is about who the action lands on');
     assert.deepEqual(await errors('time_rune', 'foe', [always, { id: 'foe_nearest' }]), []);
+    // The rank of Elemental Infusion is the element: a line without one says nothing to do. Any other skill may leave it out.
+    const line = async (skillId, rank, conditions = [always]) => (await service.validateGambitLine({ priority: 1, conditions, action: { id: 'use_skill', params: { skillId, ...rank } } })).errors.map((e) => [e.path, e.message]);
+    const missing = [['line.action.skillRank', 'Choose which element this skill puts on your weapon.']];
+    assert.deepEqual(await line('elemental_infusion', {}), missing);
+    assert.deepEqual([await line('elemental_infusion', { skillRank: 2 }), await line('overload', {})], [[], []]);
   } finally { process.chdir(cwd); }
 });
 

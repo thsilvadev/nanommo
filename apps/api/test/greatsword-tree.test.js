@@ -190,6 +190,13 @@ test('what a skill had already left goes on hurting; a basic attack hurts, and b
   // Venom Blade's poison comes with the basic attack.
   const venom = fight([spin(), rival('r', 5, 6, { atk: 10, attackSpeed: 700, masteryEquipment: [{ slot: 'mainHand', category: 'dagger', twoHanded: false }], statusEffects: [on('venom_blade', { procChance: 1, poisonDamagePerTick: 10, poisonIntervalTicks: 2, poisonDurationTicks: 20 })] }, page(attack))], { maxTicks: 11 });
   assert.deepEqual(held(venom, 'c'), ['poison', 'whirlwind']);
+  // Sticky Mud, the passive of the Ancient Mudcrawler, is a rider of its basic attack and no skill of its own: it lands. A skill with the same status does not.
+  const mud = read('skill_trees.json').monsterSkills.find((s) => s.id === 'monster_skill_sticky_mud');
+  const crawler = fight([spin(), swings('m', 5, 6, 10, { ...own({ ...mud, reaction: { ...mud.reaction, chance: 1 } }), passiveSkills: [mud.id] })], { maxTicks: 11 });
+  assert.deepEqual(held(crawler, 'c'), ['sticky_mud', 'whirlwind']);
+  const thrown = { id: 'mud', kind: 'active', target: 'foe', ranged: true, maxRange: 9, baseCastTicks: 0, spCost: 0, cooldownTicks: 9, damageType: 'physical', effect: { type: 'physical_damage', atkMultiplier: 1, applyStatus: 'sticky_mud', statusChance: 1 } };
+  const spat = fight([spin(), monster('m', 5, 8, { atk: 10, ...own(thrown) }, page([foeAlive, use('mud')]))], { maxTicks: 11 });
+  assert.deepEqual([uses(spat, 'mud').length > 0, held(spat, 'c'), spat.actorsAfter.c.hp], [true, ['whirlwind'], 1e7]);
 });
 function blade2(id, rank) { return skillOf('sword', id, rank); }
 test('a monster passive that answers the blows, a thrown poison and an aura of MDEF do nothing to it either', () => {
@@ -309,6 +316,10 @@ test('it is counted anew at each blow of a Whirlwind, once', () => {
   for (const blow of blows) about(blow.payload.damage, 8000 * (1 + 0.6 * (1 - blow.actorStates.c.hp / 1e6)), `tick ${blow.tick}`);
   assert.ok(blows[2].payload.damage > blows[0].payload.damage);
 });
+test('nor on the blow a Riposte gives back: it is the ATK of whoever struck', () => {
+  const back = (statusEffects) => of(fight([hero('c', 5, 5, { hp: 1e6, statusEffects: [on('riposte', { sourceSkillId: 'riposte' }), ...statusEffects] }), swings('m', 5, 6, 10000)], { maxTicks: 6 }), 'reflect')[0].payload.damage;
+  assert.equal(back([on('blood_rage', { lowHpDamageBonus: 0.6, damageTakenBonus: 0.15 })]), back([]));
+});
 test('never on pure damage: a Bleed of its own hurts the same, and its owner takes no more from one', () => {
   const raging = on('blood_rage', { lowHpDamageBonus: 0.6, damageTakenBonus: 0.15 });
   const result = fight([hero('c', 5, 5, { hp: 100, maxHp: 1000, statusEffects: [raging, bleed(25, { nextDamageAtTick: 2 })] }), monster('m', 5, 6, { statusEffects: [bleed(25, { nextDamageAtTick: 2 })] })], { maxTicks: 4 });
@@ -357,7 +368,7 @@ test('it goes before the Fairy, which is still there for the next killing blow; 
   assert.equal(falls.length, 2, 'and after the Fairy, no second stand');
   assert.equal(of(result, 'status_apply', 'c').length, 1);
 });
-test('whatever the source: damage over time, a skill, an area twice in a tick, damage given back, a servant, bombs', () => {
+test('whatever the source: damage over time, a skill, an area twice in a tick, damage given back', () => {
   const stands = (result, id = 'c') => { assert.equal(of(result, 'ko', id).length, 0); assert.deepEqual([result.actorsAfter[id].hp, held(result, id).includes('last_stand')], [1, true]); };
   stands(fight([stubborn(1, { statusEffects: [bleed(500, { nextDamageAtTick: 2, damageIntervalTicks: 1 })] }), monster('m', 9, 9)], { maxTicks: 5 }));
   stands(fight([stubborn(1), strikes(monster, 'm', 5, 6, 1, skillOf('greatsword', 'reaper'), { atk: 5000 })], { maxTicks: 4 }));
@@ -369,8 +380,6 @@ test('whatever the source: damage over time, a skill, an area twice in a tick, d
   stands(fight([stubborn(1, { atk: 5000 }, page(attack)), monster('m', 5, 6, { statusEffects: [on('riposte', { sourceSkillId: 'riposte' })] })], { maxTicks: 4 }));
   const quills = { id: 'q', kind: 'passive', reaction: { trigger: 'damaged', returnDefPercent: 100 } };
   stands(fight([stubborn(1, { atk: 5000 }, page(attack)), monster('m', 5, 6, { def: 900, ...own(quills), passiveSkills: ['q'] })], { maxTicks: 4 }));
-  const { TOURNAMENT_BOMB } = require(path.join(root, 'packages/shared/dist'));
-  if (TOURNAMENT_BOMB) assert.ok(TOURNAMENT_BOMB.damage > 0);
 });
 test('the tournament sudden death respects it, and a restart gives it back', () => {
   for (const tournamentRulesVersion of [1, 2]) {

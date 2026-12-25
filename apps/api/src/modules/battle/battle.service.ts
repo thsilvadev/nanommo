@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { basicAttackForWeapons, CAPTURE_SOUL, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines, stolenDrops } from '@nanommo/shared';
+import { basicAttackForWeapons, CAPTURE_SOUL, deathXpLoss, equippedDropMultiplier, lineTargetSide, normalizeLegacyGambitLines, skillTargetOf, stolenDrops } from '@nanommo/shared';
 import { addGrantedSkills, equipmentElementSnapshot, essenceSnapshot, EssenceLoadout, movementEquipment, slowShare } from '@nanommo/shared';
 import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
@@ -1100,14 +1100,17 @@ export class BattleService {
         if (line?.enabled === false || line?.disabled === true) return false;
         const action = line?.action ?? {};
         const id = action.id ?? action.type;
-        const target = action.target ?? action.targetType ?? action.params?.target;
-        if (target && !['foe', 'enemy', 'monster'].includes(String(target).toLowerCase())) return false;
         if (id === 'attack') return hasBow;
         if (id === 'use_skill') {
           const skillId = action.skillId ?? action.params?.skillId;
           const def = loadout.skillDefs[skillId];
-          return !!loadout.skills[skillId] && !!def && def.effect?.type !== CAPTURE_SOUL && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
+          // Aimed at a foe, and from afar: a charge runs up to it.
+          const conditions = line.conditions ?? [];
+          const aimed = lineTargetSide('use_skill', conditions, { skillTarget: skillTargetOf(def, action.params?.target ?? action.target, conditions) ?? 'foe' }) === 'foe';
+          return !!loadout.skills[skillId] && !!def && aimed && ![CAPTURE_SOUL, 'charge'].includes(def.effect?.type) && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
         }
+        const target = action.target ?? action.targetType ?? action.params?.target;
+        if (target && !['foe', 'enemy', 'monster'].includes(String(target).toLowerCase())) return false;
         if (id === 'use_item') {
           const itemId = action.itemId ?? action.params?.itemId;
           const def = itemDefinitions[itemId];

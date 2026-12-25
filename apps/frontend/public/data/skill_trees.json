@@ -727,9 +727,9 @@
           "rank": 3
         },
         "spCost": 50,
-        "description": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Invisible foes right beside you are revealed.",
-        "descriptionPt": "Dá 3/4/5 a mais de DEX e AGI a todo mundo do seu grupo que ainda estiver de pé, você também, por 5 minutos. Inimigos invisíveis logo ao seu lado são descobertos.",
-        "effectDescription": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Invisible foes right beside you are revealed.",
+        "description": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Concentrations do not add up: only the strongest one counts. Invisible foes right beside you are revealed.",
+        "descriptionPt": "Dá 3/4/5 a mais de DEX e AGI a todo mundo do seu grupo que ainda estiver de pé, você também, por 5 minutos. As Concentrations não somam: só a mais forte conta. Inimigos invisíveis logo ao seu lado são descobertos.",
+        "effectDescription": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Concentrations do not add up: only the strongest one counts. Invisible foes right beside you are revealed.",
         "requiresWeaponEquipped": "bow",
         "spCostByRank": [50, 100, 150],
         "baseCastTicks": 4,
@@ -1792,6 +1792,7 @@
       },
       "baseCastTicks": 8,
       "cooldownTicks": 1998,
+      "oncePerBattle": true,
       "spCost": 30,
       "target": "foe",
       "element": "neutral"
@@ -1821,6 +1822,7 @@
       },
       "baseCastTicks": 8,
       "cooldownTicks": 1998,
+      "oncePerBattle": true,
       "spCost": 30,
       "target": "foe",
       "element": "earth"
@@ -2063,6 +2065,7 @@
       "target": "foe",
       "spCost": 0,
       "cooldownTicks": 19998,
+      "oncePerBattle": true,
       "effects": [
         {
           "type": "damage",
