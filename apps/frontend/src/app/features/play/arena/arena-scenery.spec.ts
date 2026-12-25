@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ArenaScenery, arenaHasNearLayer, arenaLight } from './arena-scenery';
+import { ARENA_FOG_CAMERA_M, ArenaScenery, arenaHasNearLayer, arenaLight, fogShift } from './arena-scenery';
 import { ARENA_REGIONS } from './arena-region';
 
 describe('ArenaScenery (live assets)', () => {
@@ -83,3 +83,22 @@ describe('ArenaScenery (live assets)', () => {
   });
 });
 
+describe('haze and camera distance', () => {
+  /** How much of a thing at `metres` from the camera the haze hides, 0 to 1. */
+  const hidden = (region: 'kwaioua_forest' | 'caete', camera: number, metres: number): number => {
+    const haze = arenaLight(region).fog!, back = fogShift(camera);
+    return THREE.MathUtils.smoothstep(metres, haze.near + back, haze.far + back);
+  };
+
+  it('a wide view hides a fighter no more than a close one does', () => {
+    for (const region of ['kwaioua_forest', 'caete'] as const) {
+      const close = hidden(region, ARENA_FOG_CAMERA_M, ARENA_FOG_CAMERA_M);
+      for (const camera of [18, 26, 34]) expect(hidden(region, camera, camera)).withContext(`${region} ${camera} m`).toBeCloseTo(close, 5);
+    }
+  });
+
+  it('a close view keeps the haze as each region tuned it', () => {
+    expect(fogShift(7)).toBe(0);
+    expect(fogShift(ARENA_FOG_CAMERA_M)).toBe(0);
+  });
+});

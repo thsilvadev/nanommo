@@ -37,8 +37,18 @@ the same instant always draws the same picture. Variety comes from `vfxSeed`, ne
    under the catalogue id.
 2. Pick the colour by element, then compose existing pieces. Look at a neighbour of similar strength.
 3. See it: `node tools/arena-assets/preview/vfx-bench.mjs --serve` opens every effect in a loop, with speed and
-   zoom (build `@nanommo/shared` first). `… <out-dir> skill:my_skill` writes a strip of frames instead.
-4. `node scripts/validate-visual-effects.js`.
+   zoom (build `@nanommo/shared` first). `… <out-dir> skill:my_skill` writes a strip of frames instead
+   (`GPU=1` draws on the graphics card, ten times faster; `REGION=caete` chooses the scenery).
+4. Give it its sound in the same change (below). Then `node scripts/validate-visual-effects.js` and `node scripts/validate-skill-sounds.js`:
+   both run before the frontend build.
+
+### Its sound
+
+`apps/frontend/src/app/shared/skill-sounds.ts` says what every skill, status and moment sounds like, in layers: `cast` (it begins), `release`
+(it is let go), `impact` (it lands), `loop` (while a channel or an area lasts), `end`. What is meant to be silent is listed in `SILENT`, with the reason
+beside it. The files come out of `node tools/arena-assets/sounds/build-skill-sounds.mjs`: a recipe over CC0 sources, never a file edited by hand
+(who made each source: `public/assets/sounds/skills/CREDITS.md`). The bench page plays them through the game's own audio service, so what is
+heard there is what is heard in the game: filter by weapon, N and P for the next and the previous, T marks one to be changed.
 
 ```ts
 // A ranged frost skill: gathers in the hand, flies straight with a trail, shatters on the target.
@@ -95,6 +105,7 @@ multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas
   the skill's `proc` on whoever struck. An Execute on someone too healthy shows only its cut (`slash`), in grey.
 - An interrupted cast ends in a puff of smoke; nothing flies and nothing lights up.
 - Items used on oneself are drunk. Items used on someone else are thrown as a bottle of that item's colour.
+- The haze of a region is measured from the fighters, not from the lens (`fogShift`): a wide view or a narrow screen never washes them out.
 
 ## Limits
 

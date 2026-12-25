@@ -69,7 +69,7 @@ else {
   if (!outDir) { console.error('usage: vfx-bench.mjs --serve [port] | [--video] <out-dir> [filter…]'); process.exit(1); }
   fs.mkdirSync(outDir, { recursive: true });
   const { chromium } = createRequire(path.join(repo, 'package.json'))('playwright');
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/snap/bin/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/snap/bin/chromium', args: process.env.GPU ? ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

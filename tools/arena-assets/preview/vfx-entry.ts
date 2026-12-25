@@ -62,7 +62,7 @@ function skillBench(id: string, landed = true): Bench {
   const foe = actor('foe', 'b', 5, far || id === 'blinkstrike' ? 6 : 5, mine ? {} : { monsterId: ownerOf(id) });
   if (id === 'fearless_focus') h.passives = [id];
   const [me, other] = mine ? ['hero', 'foe'] : ['foe', 'hero'];
-  const selfTarget = ['blood_rage', 'shadow_step', 'venom_blade', 'saviors_martyr', 'madness', 'necromancer', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'time_rune', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(id);
+  const selfTarget = ['blood_rage', 'shadow_step', 'venom_blade', 'saviors_martyr', 'madness', 'necromancer', 'monster_skill_reveal', 'war_cry', 'magic_barrier', 'time_rune', 'monster_skill_self_heal', 'monster_skill_rage', 'monster_skill_sting', 'monster_skill_magic_reflection'].includes(mine && !id.startsWith('essence_') ? id : twin);
   const target = selfTarget ? me : other;
   const extra = recipe.area ? (['fire_blast', 'arrow_rain'].includes(id) ? [actor('near', 'b', 4, 7, { monsterId: 'mon_slime' }), actor('out', 'b', 7, 8, { monsterId: 'mon_slime' })] : [actor('ally', 'a', 4, 4, { look: LOOKS['staff'] })]) : id === 'heavy_swing' ? [actor('near', 'b', 6, 4, { monsterId: 'mon_slime' })] : [];
   const actors = [h, foe, ...extra];
@@ -352,7 +352,7 @@ function crowdBench(): Bench {
   const kinds = ['mon_direwolf', 'mon_slime', 'mon_giantspider', 'mon_wraith', 'mon_rootboundbrute', 'mon_duneraider', 'mon_venomviper', 'mon_slime', 'mon_moonleafarcanist', 'mon_direwolf'];
   const actors = [...weapons.map((w, i) => actor(`c${i}`, 'a', 2 + i, i < 2 ? 4 : 2, { look: LOOKS[w], attackStyle: w === 'bow' ? 'bow' : 'melee' })), ...kinds.map((m, i) => actor(`m${i}`, 'b', i % 10, i % 3 === 0 ? 5 : 7, { monsterId: m }))];
   const events: Ev[] = [];
-  const skills = ['power_strike', 'heavy_swing', 'violent_shot', 'fire_blast', 'wisp_flow'];
+  const skills = ['execute', 'earthbreaker', 'arrow_rain', 'fire_blast', 'life_blow'];
   for (let tick = 1; tick < 40; tick++) actors.forEach((a, i) => {
     const foe = a.team === 'a' ? `m${(tick + i) % 10}` : `c${(tick + i) % 5}`;
     if ((tick + i) % 6 === 0) {
@@ -373,7 +373,7 @@ function bombBench(): Bench {
     from: 2 * TICK - 800, to: 8 * TICK + 900,
   };
 }
-const benches: Record<string, () => Bench> = { crowd: crowdBench, 'event:tournament_bomb': bombBench };
+const benches: Record<string, () => Bench> = { crowd: crowdBench, 'crowd-still': () => { const bench = crowdBench(); return { ...bench, battle: make('crowd-still', bench.battle.actors as any, []) }; }, 'event:tournament_bomb': bombBench };
 for (const id of Object.keys(BASIC_ATTACK_VFX)) benches[`attack:${id}`] = () => attackBench(id);
 for (const id of Object.keys(SKILL_VFX)) if (id !== 'brutality' && id !== 'stored_essence') benches[`skill:${id}`] = () => skillBench(id);
 Object.assign(benches, { 'skill:fire_wall': wallBench, 'skill:necromastery': necromasteryBench, 'skill:necromancer': () => servantBench('mon_direwolf'), 'skill:blink': blinkBench, 'skill:piercing_shot': arrowBench, 'skill:concentration': concentrationBench, 'skill:riposte': riposteBench, 'skill:execute:wasted': wastedBench, 'skill:rally': rallyBench, 'skill:frost_heart': frostHeartBench, 'skill:blizzard': stormBench, 'skill:blizzard:cut': () => stormBench(true), 'skill:whirlwind': whirlwindBench, 'skill:whirlwind:cut': () => whirlwindBench(true), 'skill:earthbreaker': earthbreakerBench, 'skill:last_stand': lastStandBench, 'skill:reaper': reaperBench, 'skill:provoke': provokeBench, 'skill:guardian_link': guardianLinkBench, 'skill:bulwark': bulwarkBench, 'skill:shield_charge': chargeBench, 'skill:shield_throw': shieldThrowBench, 'skill:null_rune': nullRuneBench, 'skill:elemental_infusion': infusionBench, 'skill:overload': overloadBench });
