@@ -4,6 +4,9 @@
   min-height: 0;
   background: #17130f;
   overflow: hidden;
+  /* What the gambit select takes: from the hints in the corner of the map, and from the arena's card tooltips. */
+  --map-corner-room: 38px;
+  --gambit-selector-room: 42px;
 }
 /* The canvas fills the page; the selectors and the chat lie over it. */
 .grind-map {
@@ -28,13 +31,21 @@ app-idle-chat.arena-chat {
 }
 /* Texts and gaps too: an item let go on them must not land on "the ground". */
 .active-gambit, .grind-mode-select, .stance-owner { pointer-events: auto; }
+/* As wide as the arena: the select sizes itself by it, as the cards do. */
+.gambit-layer { position: absolute; inset: 0; z-index: 1; container-type: inline-size; pointer-events: none; }
 .active-gambit {
+  position: absolute;
+  left: 12px;
+  bottom: calc(var(--chat-inset, 0px) + 10px);
   display: grid;
   grid-template-columns: 200px auto;
   align-items: center;
   gap: 5px;
 }
-.active-gambit small { grid-column: 1 / -1; }
+/* On top of the cards' row: its slot (arena-scene.component.css, 44px), then its paddings and card height (gambit-card-bar.component.css). */
+.active-gambit.over-cards { bottom: calc(var(--chat-inset, 0px) + 44px + 7px + clamp(28px, 4.4cqi, 46px) * 1.22 + 12px); }
+/* Above the select: a message must not push it off the cards. */
+.active-gambit small { grid-column: 1 / -1; grid-row: 1; }
 .active-gambit select {
   width: 100%;
   box-sizing: border-box;
@@ -72,12 +83,12 @@ app-idle-chat.arena-chat {
   padding: 12px 0 0;
   overflow: hidden;
 }
-/* As wide as the select above. Solid medallions, never dimmed: they must read over any scenery. */
+/* Solid medallions, never dimmed: they must read over any scenery. */
 .grind-mode-select {
   display: flex;
   width: 200px;
   gap: 18px;
-  margin: 10px 0 8px;
+  margin: 4px 0 8px;
 }
 .stance-tooltip-anchor {
   position: relative;
@@ -149,8 +160,11 @@ app-idle-chat.arena-chat {
     gap: 8px;
     padding: 8px;
     overflow: visible;
+    --map-corner-room: 0px;
+    --gambit-selector-room: 0px;
   }
-  .grind-controls {
+  .gambit-layer { display: contents; }
+  .active-gambit, .active-gambit.over-cards, .grind-controls {
     position: static;
     order: -1;
     width: auto;
@@ -172,3 +186,4 @@ app-idle-chat.arena-chat {
 }
 
 .stance-owner { display: block; width: fit-content; margin: 0 auto; padding: 2px 8px; background: #0d0907cc; color: #d7bd97; font-size: .75rem; text-align: center; }
+.stance-error { display: block; width: fit-content; margin-top: 4px; padding: 2px 6px; background: #1a0f0bd9; color: #eda996; font: 16px Arial; pointer-events: auto; }

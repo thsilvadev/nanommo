@@ -19,7 +19,7 @@ import { LocaleService } from '../../core/locale.service';
       z-index: 8;
       width: min(17rem, calc(100% - 9rem));
     }
-    :host(.by-tile) { width: min(14rem, calc(100% - 7rem)); right: auto; left: .75rem; top: auto; bottom: calc(var(--canvas-bottom, 0px) + .75rem); }
+    :host(.by-tile) { width: min(14rem, calc(100% - 7rem)); right: auto; left: .75rem; top: auto; bottom: calc(var(--canvas-bottom, 0px) + .75rem + var(--map-corner-room, 0px)); }
     aside {
       display: grid;
       gap: .35rem;

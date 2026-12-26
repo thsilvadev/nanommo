@@ -1,20 +1,23 @@
-<div class="grind-page">
+<div class="grind-page" [style.--chat-inset.px]="chatInset()">
   <!-- "The ground" for dropped items: whatever lies over it (chat, selectors) stays outside. -->
   <div class="grind-map"><app-map-board [bottomInset]="chatInset()" /></div>
+  <!-- Right above the arena's gambit cards; over the 2D map and the town, which have none, in the corner. -->
+  <div class="gambit-layer">
+  <div class="active-gambit" [class.over-cards]="board()?.viewMode() === 'arena'">
+    <select #gambitSelect
+      title="Active Gambit"
+      [ngModel]="activeGambitId()"
+      [disabled]="loading() || !gambits().length || actions.busy('gambit_activate',{})"
+      (ngModelChange)="selectGambit($event, gambitSelect)"
+      aria-label="Active Gambit">
+      <option value="" disabled>Select Gambit</option>
+      <option *ngFor="let gambit of gambits()" [value]="gambit.id">{{gambit.title || ('Gambit ' + (gambit.slotIndex + 1))}}</option>
+    </select>
+    <app-action-state [state]="activating()" [detail]="activatingName()" />
+    <small *ngIf="error()">{{error()}}</small>
+  </div>
+  </div>
   <div class="grind-controls">
-    <div class="active-gambit">
-      <select #gambitSelect
-        title="Active Gambit"
-        [ngModel]="activeGambitId()"
-        [disabled]="loading() || !gambits().length || actions.busy('gambit_activate',{})"
-        (ngModelChange)="selectGambit($event, gambitSelect)"
-        aria-label="Active Gambit">
-        <option value="" disabled>Select Gambit</option>
-        <option *ngFor="let gambit of gambits()" [value]="gambit.id">{{gambit.title || ('Gambit ' + (gambit.slotIndex + 1))}}</option>
-      </select>
-      <app-action-state [state]="activating()" [detail]="activatingName()" />
-      <small *ngIf="error()">{{error()}}</small>
-    </div>
     <div class="grind-mode-select" role="group" [attr.aria-label]="locale.t('Stance')">
       <span class="stance-tooltip-anchor" tabindex="0">
         <button type="button" class="stance" data-stance="Hunting" [class.active]="shownStance()==='hunting'" [attr.aria-pressed]="shownStance()==='hunting'" [disabled]="loading() || !canControlStance() || !huntMode()" (click)="selectStance('hunting')" [attr.aria-label]="locale.t('Hunting')" aria-describedby="hunting-stance-tooltip">
@@ -37,6 +40,7 @@
       </span>
     </div>
     <small *ngIf="!canControlStance()" class="stance-owner">{{locale.t('The party leader controls your stance and travel.')}}</small>
+    <small *ngIf="stanceError()" class="stance-error" role="alert">{{stanceError()}}</small>
   </div>
   <app-idle-chat [class.arena-chat]="chatInset() > 0" [class.over-map]="chatInset() > 0 && board()?.viewMode() === 'map'" [style.--chat-height.px]="chatInset() || null" [collapsible]="chatInset() > 0" [open]="chatOpen()" (openChange)="setChatOpen($event)" />
 </div>

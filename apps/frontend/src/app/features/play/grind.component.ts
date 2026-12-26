@@ -41,7 +41,9 @@ export class GrindComponent implements OnInit {
   readonly character=inject(CharacterStore);
   readonly gambits=signal<GambitPage[]>([]);
   readonly loading=signal(false);
+  /** Of the Gambit select; the stances have their own, next to them. */
   readonly error=signal<string|null>(null);
+  readonly stanceError=signal<string|null>(null);
   readonly huntMode=computed<'hunting'|'gathering'|null>(()=>{const stance=this.character.character()?.lastGrindStance;return stance==='hunting'||stance==='gathering'?stance:null;});
   
   /** The stance that shows as selected: none in town, and none on a trip, where only Traveling does (the choice is kept for the arrival). */
@@ -64,9 +66,9 @@ export class GrindComponent implements OnInit {
   async selectStance(stance:'hunting'|'gathering'){
     // On a trip even the kept stance is a choice: it ends the trip.
     if(this.loading()||!this.canControlStance()||!this.huntMode()||(this.huntMode()===stance&&!this.character.character()?.travelIntent))return;
-    this.loading.set(true);this.error.set(null);
+    this.loading.set(true);this.stanceError.set(null);
     try{const response=await this.api.post<any>('/maps/stance',{stance}).toPromise();this.character.applyConfirmedStance(stance,response?.character);}
-    catch(e:any){this.error.set(e?.error?.message??'Unable to change stance');}
+    catch(e:any){this.stanceError.set(e?.error?.message??'Unable to change stance');}
     finally{this.loading.set(false);}
   }
 
