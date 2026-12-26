@@ -26,7 +26,10 @@ export class GambitEditorComponent implements OnInit, DoCheck, OnDestroy {
  @Input() tournamentWeapons: string[] = [];
  @Input() tournamentGranted: GrantedSkill[] = [];
  @Output() tournamentSaved = new EventEmitter<void>();
- ngOnInit() { void this.load(); }
+ ngOnInit() { void this.load(); void this.loadOptions(); }
+ /** "+ And", switched by the server (GAMBIT_TWO_CONDITIONS_ENABLED). Hidden until it says yes. */
+ readonly twoConditions=signal(false);
+ private async loadOptions(){try{const options=await this.api.get<{twoConditions:boolean}>('/gambits/options').toPromise();this.twoConditions.set(options?.twoConditions===true);}catch{/* stays hidden */}}
  /** Tournament mode saves itself (no Save Page): edits batch into few PUTs, see AutosaveQueue. */
  readonly autosaveStatus=signal<AutosaveStatus>('idle');
  private autosave:AutosaveQueue|null=null;

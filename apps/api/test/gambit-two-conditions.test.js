@@ -141,6 +141,7 @@ const good = (conditions, action = attack) => ({ priority: 1, enabled: true, con
 const dry = c('self_hp', { comparator: 'lt', unit: 'percent', value: 50 });
 const TOO_MANY = 'A line takes at most 2 conditions.';
 (async () => {
+  process.env.GAMBIT_TWO_CONDITIONS_ENABLED = 'true';
   let saved;
   const repo = { find: async () => [], findOne: async () => null, create: (x) => x, save: async (x) => (saved = x) };
   const characters = { findOne: async () => ({ id: 'hero' }), manager: { query: async () => [{ inventory_extra_slots: 0, warehouse_extra_slots: 0, gambit_extra_pages: 0 }], getRepository: () => ({ findOneBy: async () => null, findOne: async () => null, findBy: async () => [] }) } };
@@ -198,5 +199,26 @@ const TOO_MANY = 'A line takes at most 2 conditions.';
   const tournament = new TournamentGambitService({ findOneBy: async () => ({ characterId: 'hero', lines: [] }), save: async (p) => p, query: async () => [] }, solo);
   assert.equal((await tournament.update('hero', two)).lines[0].conditions.length, 2);
   await assert.rejects(() => tournament.update('hero', [good([])]));
+
+  // Off (the default): one condition on every path. A line that was already saved with two still fights and still saves.
+  const { GambitController } = require('../dist/apps/api/src/modules/gambit/gambit.controller');
+  const options = () => new GambitController(solo, {}, tournament).getGambitOptions();
+  assert.deepEqual(options(), { twoConditions: true });
+  const ONE = 'A line takes 1 condition.';
+  const refusedAsTwo = (e) => e.response.message.join().includes(ONE);
+  for (const value of [undefined, '', 'false', '1']) {
+    if (value === undefined) delete process.env.GAMBIT_TWO_CONDITIONS_ENABLED; else process.env.GAMBIT_TWO_CONDITIONS_ENABLED = value;
+    assert.deepEqual(options(), { twoConditions: false });
+    await assert.rejects(() => solo.createGambitPage('hero', { slotIndex: 0, lines: two }), refusedAsTwo);
+    await assert.rejects(() => tournament.update('hero', two), refusedAsTwo);
+  }
+  await solo.createGambitPage('hero', { slotIndex: 0, lines: [good([frozen])] });
+  // As jsonb gives it back: other key order.
+  const kept = [{ conditions: [{ params: { status: 'freeze' }, id: 'foe_has_status' }, { params: { value: low.params.value, unit: low.params.unit, comparator: low.params.comparator }, id: 'foe_hp' }], action: attack, priority: 3 }];
+  await solo.assertValidGambitPage(two, 'hero', undefined, 'character', kept);
+  await assert.rejects(() => solo.assertValidGambitPage([good([frozen, dry])], 'hero', undefined, 'character', kept), refusedAsTwo);
+  const keptTournament = new TournamentGambitService({ findOneBy: async () => ({ characterId: 'hero', lines: kept.map((l) => ({ ...l, id: 'l1' })) }), save: async (p) => p, query: async () => [] }, solo);
+  assert.equal((await keptTournament.update('hero', two)).lines[0].conditions.length, 2);
+  assert.equal(pick(both, [foe('both', { ...freeze(), hp: 10 }, 9)]), 'both', 'the engine always reads both');
   console.log('gambit two conditions passed');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

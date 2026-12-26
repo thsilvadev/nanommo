@@ -382,6 +382,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "When [Foe] is casting":"Quando um [Inimigo] estiver conjurando",
     "When [Self] cannot attack":"Quando [você] não conseguir atacar",
     "When {value} or more foes are next to [Self]":"Quando {value} ou mais inimigos estiverem colados em [você]",
+    "A line takes 1 condition.":"Cada linha aceita uma condição.",
     "A line takes at most 2 conditions.":"Cada linha aceita até 2 condições.",
     "A line takes only one lowest, highest, nearest or furthest condition.":"Cada linha aceita só uma condição de maior, menor, mais perto ou mais longe.",
     "An attack line cannot use Self: cannot attack.":"Uma linha de ataque não pode usar a condição \"Não consigo atacar\".",

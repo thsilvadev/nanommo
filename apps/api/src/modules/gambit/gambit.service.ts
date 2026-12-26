@@ -1,5 +1,6 @@
 import { getAccountCapacities } from '../character/account-capacity';
 import { essenceSkillDefinition, normalizeElement, normalizeLegacyGambitLines, GAMBIT_ITEM_TARGETS, conditionScopeOf, isSelectorCondition, itemTargetErrorFor, legacyItemTarget, koSkillError, lineTargetSide, skillFitsScopes, skillTargetOf, type GambitItemTarget } from '@nanommo/shared';
+import { gambitTwoConditionsEnabled } from '../../config/gambit-options.config';
 import { Injectable, BadRequestException, NotFoundException, ConflictException, forwardRef, Inject, Logger } from '@nestjs/common';
 import { BattleService } from '../battle/battle.service';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -14,7 +15,7 @@ import { ensureLineIds } from './gambit-line-ids';
 
 /** SPEC §8.4: at most 20 gambit lines per page. */
 const MAX_LINES_PER_PAGE = 20;
-/** A line takes 1 or 2 conditions, joined by AND. */
+/** A line takes 1 or 2 conditions, joined by AND. Two only while `gambitTwoConditionsEnabled()`: see `refuseNewPairs`. */
 const MAX_CONDITIONS_PER_LINE = 2;
 
 export interface GambitValidationError {
@@ -312,6 +313,18 @@ export class GambitService {
     return { valid: errors.length === 0, errors };
   }
 
+  /** With "+ And" off, a pair of conditions the page did not have yet is refused; the ones saved before stay. */
+  private static refuseNewPairs(lines: any, savedLines: any[]): GambitValidationError[] {
+    const pair = (line: any): string | null => Array.isArray(line?.conditions) && line.conditions.length === 2
+      ? JSON.stringify(line.conditions.map((condition: any) => [condition?.id, Object.entries(GambitService.readParams(condition)).sort(([a], [b]) => a.localeCompare(b))]))
+      : null;
+    const saved = new Set((savedLines ?? []).map(pair));
+    return (Array.isArray(lines) ? lines : []).flatMap((line: any, index: number) => {
+      const own = pair(line);
+      return own && !saved.has(own) ? [{ path: `lines[${index}].conditions`, message: 'A line takes 1 condition.' }] : [];
+    });
+  }
+
   /**
    * SPEC §8.4 — "Reject the whole write with a 400 + field-level errors if any
    * line fails validation - never silently drop invalid lines."
@@ -322,6 +335,7 @@ export class GambitService {
    */
   async assertValidGambitPage(lines: any, characterId?: string, manager?: EntityManager, rankSource: 'character' | 'catalog' = 'character', savedLines: any[] = []): Promise<void> {
     const result = await this.validateGambitPage(lines);
+    if (!gambitTwoConditionsEnabled()) result.errors.push(...GambitService.refuseNewPairs(lines, savedLines));
 
     const explicit = Array.isArray(lines) ? lines.map((line: any, index: number) => ({line,index,params:GambitService.readParams(line?.action)})).filter((entry: any) => entry.line?.action?.id === 'use_skill').map((entry: any) => ({ ...entry, skill: this.characterSkill(entry.params.skillId) }))
       .filter((entry: any) => entry.params.skillRank !== undefined || (entry.skill && !entry.skill.category)) : [];

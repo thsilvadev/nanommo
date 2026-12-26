@@ -27,7 +27,7 @@ export class TournamentGambitService {
 
   async update(characterId: string, lines: any[]): Promise<TournamentGambitPage> {
     const page = await this.get(characterId);
-    await this.gambits.assertValidGambitPage(lines, characterId, undefined, 'catalog');
+    await this.gambits.assertValidGambitPage(lines, characterId, undefined, 'catalog', page.lines);
     page.lines = this.gambits.canonicalizeLines(lines);
     return this.pages.save(page);
   }

@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Put, Delete, UseGuards, Request, Body, Param, NotFoundException } from '@nestjs/common';
+import { gambitTwoConditionsEnabled } from '../../config/gambit-options.config';
 import { GambitService } from './gambit.service';
 import { TournamentGambitService } from './tournament-gambit.service';
 import { CharacterService } from '../character/character.service';
@@ -31,6 +32,12 @@ export class GambitController {
   async getGambitPages(@Request() req: any) {
     const character = await this.requireCharacter(req);
     return this.gambitService.getGambitPages(character.id);
+  }
+
+  /** What the editor may offer; switched by the server's .env. */
+  @Get('options')
+  getGambitOptions() {
+    return { twoConditions: gambitTwoConditionsEnabled() };
   }
 
   @Get('tournament')
