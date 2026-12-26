@@ -24,6 +24,8 @@ export async function buildCharacter(doc, id, cfg) {
     for (const n of root.listNodes()) { const base = n.getName().replace(/_\d+$/, ''); if (map[base]) n.setName(map[base]); }
   }
   for (const a of root.listAnimations()) { for (const x of a.listSamplers()) x.dispose(); for (const x of a.listChannels()) x.dispose(); a.dispose(); }
+  // Pieces of the model's diorama (a patch of ground skinned to a foot would follow it).
+  for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) if (cfg.dropMaterials?.includes(p.getMaterial()?.getName())) mesh.removePrimitive(p);
   const result = cfg.method === 'autoskin'
     ? await autoskinStatic(doc, target, cfg.autoskin ?? {})
     : retargetSkinned(doc, target, { scale: cfg.retargetScale ?? {} });

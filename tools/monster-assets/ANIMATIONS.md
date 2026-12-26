@@ -44,7 +44,7 @@ Legenda: ✅ do modelo · 🔧 gerado · ↪ substituto · 🗃 extra guardado (
 | sacredforestguardian (Plant Painted) | ✅ ArmatureAction | 🔧 | 🔧 | 🔧 | ↪ Attack | | — (só tinha 1 clipe) |
 | aramaianwarden (Drugdör) | ✅ Idle | ✅ Attack1 | ✅ Defence2 | ✅ Defence3 | ↪ Attack3 | | Attack2, Defence1, Walk, IdlePieces |
 | ruinsguardian (Drugdör) | ✅ Idle | ✅ Attack1 | ✅ Defence2 | ✅ Defence3 | ↪ Attack3 | | idem |
-| boneknight (Skeleton - low tier enemy) | ✅ Lesha_idle | ✅ Lesha_attack_1 | ✅ Lesha_hitted_2 | 🔧 | ↪ Attack | | Lesha_walk, Lesha_hitted_1 |
+| boneknight (Skeleton - low tier enemy) | ✅ Lesha_idle | ✅ Lesha_attack_1 | ✅ Lesha_hitted_1 | ✅ começo do Lesha_hitted_2 (o personagem é derrubado) | ↪ Attack | | Lesha_walk |
 | brokensentinel (Simple Golem) | ✅ Idle | ✅ Attack | ✅ Damage | ✅ Death | ↪ Attack | | Death_2, Idle_To_Walk, Walk |
 | cindergolem (Magma Golem) | ✅ combatidle | ✅ chpunch | ✅ hit | ✅ death1 (cortado em 1,25 s: afunda na lava) | ✅ sprayl | FireBreath, ThrowMagma | walk, sleep, teleport… |
 | wraith (Viking Spirit: capacete flutuante 0,45 m a 1,35 m do chão) | ✅ Take 01 (flutua) + escorridos azuis pulsando | 🔧 | 🔧 | 🔧 | ↪ Attack | | — |
@@ -55,7 +55,7 @@ Legenda: ✅ do modelo · 🔧 gerado · ↪ substituto · 🗃 extra guardado (
 |---|---|---|
 | kwaiouaranger | female archer (Mixamo) | dourado→verde, pele morena; arma no manifesto: `bow-wooden` (presa em tempo de execução) |
 | flamingtreant | Treeman | 3,2 m; fx `fire` (arena) |
-| moonleafarcanist | Plague Doctor | o clipe Take 001 do modelo foi descartado |
+| moonleafarcanist | Plague Doctor | o clipe Take 001 do modelo foi descartado; o canteiro do diorama (material `09_-_Default`) também, senão ele anda junto com o pé |
 | bandit | — | sem GLB: o próprio personagem (visualizador do personagem) com `equip_body_phys_t1`, `equip_head_phys_t1`, `equip_cape_phys_t1`, `equip_shoes_earth_t2` e `equip_dagger_t1` |
 
 ## Efeitos para a arena (não construídos aqui; `fx` no manifesto)
