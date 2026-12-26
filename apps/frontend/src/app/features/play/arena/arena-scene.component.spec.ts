@@ -62,7 +62,7 @@ describe('ArenaSceneComponent', () => {
         { provide: PartyStore, useValue: { party: signal(null), battle: signal(null), nextEncounterAt: signal(null), members: signal([]) } },
         { provide: CatalogService, useValue: { item: (id: string) => (id === 'equip_bow_t1' ? { weaponType: 'bow' } : undefined) } },
         { provide: ServerClockService, useValue: { now: () => now } },
-        { provide: LocaleService, useValue: { t: (s: string) => s } },
+        { provide: LocaleService, useValue: { t: (s: string) => s, locale: () => 'en-US' } },
         { provide: ArenaMonsterWarmup, useValue: { wanted } },
       ],
     });

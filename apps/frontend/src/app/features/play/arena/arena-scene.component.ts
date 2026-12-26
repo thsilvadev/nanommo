@@ -25,6 +25,7 @@ import { FLEE_CAST_ID, castBarFill } from './arena-actions';
 import { placeNumber, stackHud, NUMBER_HOLD_MS, type PlacedHud, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
+import { GrindSpeech } from './grind-speech';
 import { servantName } from '../../../shared/servants';
 
 export interface ArenaSpectatorSource {
@@ -475,7 +476,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       this.showNumber(key, x, y, ['Miss', 'Interrupted!', 'Immune', 'Parry!', 'Too healthy!'].includes(f.text) ? this.locale.t(f.text) : f.text, f.style, spot.dx, spot.dy, spot.mirror);
     }
     for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
-    this.drawSpeech(spectator?.speech?.(now) ?? [], anchors);
+    this.drawSpeech(spectator ? spectator.speech?.(now) ?? [] : this.huntSpeech(frame, now), anchors);
     this.cards?.paint(frame.battle ?? null, now);
     const white = String(Math.round(arenaMapFade(this.mapChange, now).white * 100) / 100);
     if (this.flash.nativeElement.style.opacity !== white) this.flash.nativeElement.style.opacity = white;
@@ -484,6 +485,16 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   }
 
   private readonly speechViews = new Map<string, HTMLElement>();
+  private readonly grindSpeech = new GrindSpeech();
+
+  /** What the party and the monsters of the battle on screen are saying (none while the battle's HUD is off). */
+  private huntSpeech(frame: ArenaFrameInput, now: number): ArenaSpeechBubble[] {
+    return this.grindSpeech.bubbles(frame.battle ?? null, now).map((b) => {
+      const item = b.item ? this.catalog.item(b.item)?.name : undefined;
+      const text = (this.locale.locale() === 'pt-BR' ? b.line?.pt : b.line?.en) ?? b.text ?? '';
+      return { id: b.id, actorId: b.actorId, kind: b.kind, text: text.replace('{item}', item ? this.locale.t(item) : '') };
+    });
+  }
 
   /** Speech bubbles over their fighters' heads, kept inside the stage; a bubble without a visible fighter is not drawn. */
   private drawSpeech(speech: ReadonlyArray<ArenaSpeechBubble>, anchors: ReadonlyMap<string, { x: number; y: number; visible: boolean }>): void {
