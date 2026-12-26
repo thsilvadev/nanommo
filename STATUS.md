@@ -1,3 +1,7 @@
+### Cor do nível recomendado no mapa — 2026-12-26
+
+Branch `feat/map-level-color`. Na caixinha do mapa, "Recommended level: N" passou de 12 para 15 px, e o N fica verde (personagem no nível do mapa ou acima), amarelo (até 5 níveis abaixo) ou vermelho (mais de 5 abaixo). **Validação:** `map-level-color.spec.ts` 8/8, tipos e build de produção. O `map-board-controls.spec.ts` falha, e já falhava antes da mudança. Não abri o jogo.
+
 ### Rota em zig-zag, nível recomendado e a chave do "+ E" — 2026-12-25
 
 Branch `feat/zigzag-route`. Design: `docs/superpowers/specs/2026-12-25-rota-zigzag-design.md`. **Sem push, deploy nem migration.**
