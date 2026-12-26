@@ -83,7 +83,7 @@ async function testCompletedGatheringCycleGrantsAndRestarts() {
   await service.advanceStationaryActivity(character.id, 1);
   assert.equal(character.gatheringXp, 45, 'inventory-full collection awards no Gathering XP');
   assert.equal(character.gatheringLevel, 1, 'inventory-full collection cannot unlock a level');
-  assert.deepEqual(published, [], 'a discarded material does not publish an award snapshot');
+  assert.deepEqual(published, [[character.id, undefined]], 'a discarded material restarts the bar on the screen, without the Gathering cue');
 }
 
 testCompletedGatheringCycleGrantsAndRestarts().then(() => {

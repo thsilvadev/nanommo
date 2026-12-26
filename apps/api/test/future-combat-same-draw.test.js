@@ -170,6 +170,11 @@ async function main() {
     // Back to Hunting there is a fight at once.
     await w.maps.setStance('c', 'hunting');
     assert.ok((await w.queue()).length > 0);
+    // And back to Gathering while the projection still runs: the screen is told that those fights are gone.
+    const shown = []; w.service.safePublishQueueUpdated = async (_id, entries) => { shown.push(entries.length); };
+    await w.maps.setStance('c', 'gathering');
+    assert.equal((await w.queue()).length, 0);
+    assert.equal(shown.at(-1), 0, 'the empty queue is published');
   }
   { // Stance to Gathering and back: a new search time, the same fights. In Gathering too, a save keeps the draw.
     const w = await start(); await w.finish(); const hunting = await w.draws();

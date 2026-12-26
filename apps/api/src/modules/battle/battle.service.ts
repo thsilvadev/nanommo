@@ -954,7 +954,11 @@ export class BattleService {
     // A gatherer who dodges everything has no row in the queue, but the projection made for it is still running and its
     // messages are scheduled: another one now would only repeat them. The party worker looks at every empty queue.
     if (!currentQueue.length && !options.forcedMonsterId && character.lastGrindStance === 'gathering'
-      && emptyProjectionRuns(character.encounterCycle, mapId, Number(counter.epoch), Date.now())) return currentQueue;
+      && emptyProjectionRuns(character.encounterCycle, mapId, Number(counter.epoch), Date.now())) {
+      // Still told to the screen: coming back from Hunting, it would go on showing fights that were deleted.
+      if (publishQueueEvent) await this.safePublishQueueUpdated(characterId, currentQueue);
+      return currentQueue;
+    }
     const monsters = this.dataService.getMonstersInMap(mapId);
     if (!monsters || monsters.length === 0) {
       throw new Error(`No monsters found in map ${mapId}`);
