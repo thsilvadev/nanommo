@@ -1,7 +1,7 @@
 import { Processor, Process, OnQueueCompleted, OnQueueFailed } from '@nestjs/bull';
 import { Job } from 'bull';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { BattleService } from './battle.service';
+import { BattleService, dodgeMessageStands } from './battle.service';
 import { CharacterService } from '../character/character.service';
 import { BattleQueueGateService } from './battle-queue-gate.service';
 import { IdleJournalService } from '../chat/chat-history.service';
@@ -168,6 +168,7 @@ export class BattleQueueProcessor {
       this.logger.debug(`Discarded stale pre-combat Journal event ${event.key}: Character activity changed`);
       return { success: true, skipped: true };
     }
+    if (event.activityKind !== 'travel' && !dodgeMessageStands(event.key, character.encounterCycle)) return { success: true, skipped: true };
 
     if (event.aggressive) await this.idleJournal.dodged(event.characterId, event.monsterName, event.key);
     else await this.idleJournal.passed(event.characterId, event.monsterName, event.key);

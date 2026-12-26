@@ -551,3 +551,4 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 - **A tall town prop needs `npc-occlusion.spec.ts` (2026-12-26).** The camera looks from +x+z: whatever stands on that diagonal in front of an NPC hides it.
 - **A downloaded model may bring its diorama (2026-12-26).** `dropMaterials` in `monsters.config.mjs` removes it; look at a moving clip, not the idle, to see it.
 - **Angular's build cache is per worktree and passes 10 GB (2026-12-26).** It filled the disk. `CI=1` builds and tests without it.
+- **An empty battle queue is not always a missing one (2026-12-26).** A gatherer who dodges everything has no `battle_queue_entries` row for minutes. Whatever refills empty queues must ask `emptyProjectionRuns` first, or each look schedules ~105 more journal jobs and one more follow-up chain.

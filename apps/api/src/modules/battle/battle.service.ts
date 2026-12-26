@@ -87,6 +87,23 @@ export function calculateNextEncounterBoundaryAt(
   return battleEndAt + calculateEncounterSearchDelayMs(playersOnMap, seed);
 }
 
+/** Whether the last batch of a gatherer, all dodges and no fight, still covers `now`. Its own follow-up job may come a moment early. */
+export function emptyProjectionRuns(cycle: any, mapId: string, epoch: number, now: number): boolean {
+  const last = cycle?.emptyProjection;
+  return !!last && last.mapId === mapId && Number(last.epoch) === epoch && Date.parse(last.until) > now + 1_000;
+}
+
+/**
+ * Whether a dodge message still belongs to the draw in force. Its key ends in the cycle it was drawn in, and a batch
+ * without fights moves the character on to the next one.
+ */
+export function dodgeMessageStands(key: string, cycle: any): boolean {
+  const parts = key.split(':');
+  if (parts.length !== 5 || parts[0] !== 'precombat') return true;
+  const current = Math.max(0, Number(cycle?.preCombatFleeCycle ?? 0));
+  return Number(parts[4]) === current || Number(parts[4]) === current - 1;
+}
+
 /** Independent deterministic stream identity for pre-combat FLEE. Cycle zero preserves the original seed. */
 export function buildPreCombatFleeSeed(characterId: string, mapId: string, epoch: number, killIndex: number, cycle = 0): string {
   const base = `${characterId}:${mapId}:${epoch}:${killIndex}:pre-combat-flee`;
@@ -394,6 +411,12 @@ export class BattleService {
       return;
     }
 
+    const cycle: any = character.encounterCycle;
+    if (cycle?.emptyProjection) {
+      // What the gatherer was going to dodge was drawn with the old loadout. The skipped cycle drops its messages too.
+      character.encounterCycle = { ...cycle, emptyProjection: null, preCombatFleeCycle: Number(cycle.preCombatFleeCycle ?? 0) + 1 };
+      await this.characterRepo.save(character);
+    }
     await this.queueBattles(characterId, this.QUEUE_DEPTH_TARGET, false);
     const rebuiltQueue = await this.getBattleQueue(characterId, 5);
     const snapshot = await this.buildAuthoritativeBattleSnapshot(characterId);
@@ -928,6 +951,10 @@ export class BattleService {
     if (gambitPage) gambitPage.lines = normalizeLegacyGambitLines(gambitPage.lines);
 
     const counter = await this.getOrCreateKillCounter(characterId, mapId);
+    // A gatherer who dodges everything has no row in the queue, but the projection made for it is still running and its
+    // messages are scheduled: another one now would only repeat them. The party worker looks at every empty queue.
+    if (!currentQueue.length && !options.forcedMonsterId && character.lastGrindStance === 'gathering'
+      && emptyProjectionRuns(character.encounterCycle, mapId, Number(counter.epoch), Date.now())) return currentQueue;
     const monsters = this.dataService.getMonstersInMap(mapId);
     if (!monsters || monsters.length === 0) {
       throw new Error(`No monsters found in map ${mapId}`);
@@ -1282,7 +1309,8 @@ export class BattleService {
     // and the queue is actually empty. Ordinary batches that queued fights keep the
     // established mapKillCount-based roster stream and reward determinism unchanged.
     if (liveQueue.length === 0 && performedPreCombatCheck && !blockedByFoodExpiryBeforeNextStart) {
-      character.encounterCycle = { ...(character.encounterCycle ?? {}), preCombatFleeCycle: preCombatFleeCycle + 1 };
+      character.encounterCycle = { ...(character.encounterCycle ?? {}), preCombatFleeCycle: preCombatFleeCycle + 1,
+        emptyProjection: { mapId, epoch: Number(counter.epoch), until: nextStartTime.toISOString() } };
       await this.characterRepo.save(character);
       // A whole projected batch can consist only of passive monsters or successful
       // pre-combat dodges. No resolve-battle job will fire to refill an empty queue,
@@ -1304,6 +1332,12 @@ export class BattleService {
     }
     if (liveQueue.length === 0 && blockedByFoodExpiryBeforeNextStart) {
       const actualFoodExpiresAt = this.latestFoodExpiry(this.getActiveDietFoodBuffs(character, Date.now()));
+      if (performedPreCombatCheck && actualFoodExpiresAt > Date.now()) {
+        // The same wait as above, ended by the food instead of by the length of the batch.
+        character.encounterCycle = { ...(character.encounterCycle ?? {}), preCombatFleeCycle: preCombatFleeCycle + 1,
+          emptyProjection: { mapId, epoch: Number(counter.epoch), until: new Date(actualFoodExpiresAt).toISOString() } };
+        await this.characterRepo.save(character);
+      }
       if (actualFoodExpiresAt > 0) {
         // No battle can legally start before the current buff expires, so there
         // is no battle-resolution job to revisit the boundary. Reuse the
