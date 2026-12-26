@@ -13,7 +13,7 @@ describe('Town Storage drag/drop and double-click handlers', () => {
     const selectedNpc = signal<any>(makeNpc(type));
     const vendor: any = {
       selectedNpc: () => selectedNpc(), selectedNpcId: () => selectedNpc()?.id ?? '',
-      selectedNpcSignal: selectedNpc,
+      selectedNpcSignal: selectedNpc, settledTown: signal(true),
       transferWarehouseRow: jasmine.createSpy('transferWarehouseRow').and.resolveTo(undefined),
       stageSale: jasmine.createSpy('stageSale'),
       isStaged: () => false,
@@ -75,6 +75,16 @@ describe('Town Storage drag/drop and double-click handlers', () => {
     await grid.doubleClick({ id: 'inventory-row-1', itemId: 'potion', quantity: 20 });
     expect(inventory.useConsumable).toHaveBeenCalledOnceWith('potion', 'inventory-row-1');
     expect(vendor.transferWarehouseRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('out of town a double-click uses the item, though Storage was the last NPC selected', async () => {
+    const { grid, vendor, inventory } = setup('storage');
+    vendor.settledTown.set(false);
+    await grid.doubleClick({ id: 'honey-row', itemId: 'potion', quantity: 1 });
+    expect(inventory.useConsumable).toHaveBeenCalledOnceWith('potion', 'honey-row');
+    await grid.doubleClick({ id: 'helmet-row', itemId: 'helmet', quantity: 1 });
+    expect(inventory.equip).toHaveBeenCalledOnceWith('head', 'helmet', 'helmet-row');
+    expect(vendor.transferWarehouseRow).not.toHaveBeenCalled();
   });
 
   it('stages the exact Vendor sale row and does not withdraw from Warehouse when Vendor is selected', async () => {

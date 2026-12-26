@@ -1235,7 +1235,8 @@ export class InventoryGrid implements OnDestroy {
     this.menuItemId.set(null);
     if(this.itemUnavailable(it))return;
     this.sortError.set(null);
-    if (this.vendor.selectedNpc()?.types.includes('storage')) {
+    // The Storage chosen in town stays selected on the road: out there a double-click uses the item.
+    if (this.vendor.settledTown() && this.vendor.selectedNpc()?.types.includes('storage')) {
       try { await this.vendor.transferWarehouseRow(it.id, 'deposit'); }
       catch (error: any) { this.showInventoryError(error?.error?.message ?? 'Unable to transfer item'); }
       return;
