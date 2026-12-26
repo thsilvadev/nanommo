@@ -1,3 +1,13 @@
+### Batalhas no passado ao voltar para um mapa, e quem conjura não anda à toa — 2026-12-26
+
+Branch `fix/stale-encounter`. **Sem push, deploy nem migration.**
+
+- **Bug (em produção): várias batalhas pagas de uma vez.** Sair de um mapa durante a busca apagava a fila, mas a reserva em `encounter_clocks` ficava `searching`. Na volta ao mesmo mapa, a primeira batalha usava o horário vencido e a cadeia inteira nascia no passado, paga na hora. Simulado: 9 min fora = 12 batalhas; 60 min = 89. Agora a reserva vencida mantém o monstro e a busca recomeça na volta (`queueBattlesLocked`). Teste em `future-combat-same-draw.test.js`.
+- **Light Wisp (e Ice Bolt) com a linha "Atacar":** na recarga de 1 s o personagem dava um passo até o alvo e voltava a conjurar. `movementRulesVersion: 2`: um personagem só anda para o golpe normal se ele acertar antes de uma magia de cima, com alvo no alcance e SP, voltar. Monstros não mudam. Batalhas gravadas seguem a versão delas. Escolha do usuário (opção A).
+- **Efeito no equilíbrio:** Ice Bolt + "Atacar" passa a segurar longe um alvo corpo a corpo lento, como já fazia um Gambit sem "Atacar".
+
+**Validação:** suíte da API sem falha nova (`caster-cooldown-movement` falhava antes, por duração antiga da Fire Ball, e agora passa); build de produção do site passou. O bug foi reproduzido com o serviço real e repositórios simulados; os logs do servidor desse momento não foram vistos.
+
 ### Tecla M para o mapa e tooltips nos botões laterais — 2026-12-26
 
 Branch `feat/map-hotkey`. **Sem push, deploy nem migration.**

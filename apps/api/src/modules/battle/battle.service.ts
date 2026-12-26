@@ -816,6 +816,10 @@ export class BattleService {
     const reservedEncounter = currentQueue.length === 0
       ? await this.encounterClocks?.current(characterId, mapId)
       : null;
+    // Left behind by a trip (the queue was discarded, the search was not): the encounter still holds, its time does not.
+    // Kept, it would put a whole chain of fights in the past, all paid at once on the way back in.
+    const reservationOverdue = !!reservedEncounter && !(new Date(reservedEncounter.dueAt).getTime() > queueGenerationStartedAt);
+    if (reservationOverdue) await this.encounterClocks?.cancelPendingSearch(characterId, this.queueAuthority?.getStore()?.manager);
     const battlesToAdd = targetDepth - currentQueue.length;
     const newBattles: BattleQueueEntry[] = [];
 
@@ -984,9 +988,10 @@ export class BattleService {
       const killIndex = projectedMapKillCount;
 
       // Every encounter has its own independently seeded 2–6 second + population search interval.
-      const searchStartTime = reservation ? new Date(reservation.searchStartedAt) : new Date(nextStartTime);
+      const reservedTime = reservation && !reservationOverdue ? reservation : null;
+      const searchStartTime = reservedTime ? new Date(reservedTime.searchStartedAt) : new Date(nextStartTime);
       const encounterSearchMs = options.immediateEncounter && i === 0 ? 0 : calculateEncounterSearchDelayMs(mapPlayers, `${characterId}:${mapId}:${counter.epoch}:${killIndex}:search`);
-      const encounterStartAt = reservation ? new Date(reservation.dueAt).getTime() : nextStartTime.getTime() + encounterSearchMs;
+      const encounterStartAt = reservedTime ? new Date(reservedTime.dueAt).getTime() : nextStartTime.getTime() + encounterSearchMs;
       // Eligibility is evaluated at the actual battle start, after encounter
       // search, not at the beginning of the search gap.
       if (!projectedFoodExpiresAt || projectedFoodExpiresAt <= encounterStartAt) {
