@@ -110,7 +110,8 @@ export class MasteryResetCheatController {
   @Post('reset-skilltree/:characterName')
   @UseGuards(AuthGuard('jwt'))
   async resetSkillTree(@Request() req: ExpressRequest, @Param('characterName') characterName: string) {
-    if (process.env.NODE_ENV === 'production' && (req.user as any).role !== 'admin') throw new ForbiddenException('Skill-tree reset is restricted to development or administrators');
+    // Opt-in: a server that forgot NODE_ENV must not offer it. GMs have /reset-skilltree in chat.
+    if (process.env.NODE_ENV !== 'development') throw new ForbiddenException('Skill-tree reset is restricted to development');
     if (!characterName || characterName.trim() !== characterName) throw new BadRequestException('Provide one exact character name');
     return this.characterService.resetMasteryForCharacterName(characterName);
   }

@@ -4,6 +4,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Request as ExpressRequest } from 'express';
 import { PixConfigView, PixPaymentView } from '@nanommo/shared';
+import { securityLog } from '../../security/security-log';
 import { verifyMercadoPagoSignature } from './mercadopago-signature';
 import { PixDonationService } from './pix-donation.service';
 
@@ -55,6 +56,7 @@ export class PaymentsController {
 
     const secret = this.configService.get<string>('MERCADOPAGO_WEBHOOK_SECRET');
     if (secret && !verifyMercadoPagoSignature({ signatureHeader: signature, requestId, dataId, secret })) {
+      securityLog.record('webhook_refused', { detail: 'mercadopago' });
       throw new UnauthorizedException('Invalid signature');
     }
     await this.pix.handleWebhook(dataId);

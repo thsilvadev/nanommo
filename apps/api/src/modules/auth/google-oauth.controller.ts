@@ -1,5 +1,5 @@
 import { AllowWithoutAppearance } from '../character/appearance-required.interceptor';
-import { Controller, Get, Post, Query, Res } from '@nestjs/common';
+import { Controller, Get, HttpException, Logger, Post, Query, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { GoogleOAuthService } from './google-oauth.service';
@@ -8,6 +8,8 @@ import { AuthTokenDto } from '@nanommo/shared';
 @AllowWithoutAppearance()
 @Controller('auth/google')
 export class GoogleOAuthController {
+  private readonly logger = new Logger(GoogleOAuthController.name);
+
   constructor(private readonly google: GoogleOAuthService) {}
 
   @Get()
@@ -23,7 +25,9 @@ export class GoogleOAuthController {
       const handoff = await this.google.callback(code, state);
       res.redirect(this.google.frontendUrl(handoff));
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Google authentication failed';
+      // Our own refusals as written; anything else (Google's client, Redis) stays in the log.
+      const message = error instanceof HttpException ? error.message : 'Google authentication failed';
+      if (!(error instanceof HttpException)) this.logger.error(`Google callback failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
       const frontend = process.env.GOOGLE_OAUTH_FRONTEND_CALLBACK_URL || '/auth/google/callback';
       const url = new URL(frontend, process.env.GOOGLE_OAUTH_FRONTEND_ORIGIN || 'http://localhost:4200');
       url.searchParams.set('error', message);

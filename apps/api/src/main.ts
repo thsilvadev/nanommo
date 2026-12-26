@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { corsOrigin, securityHeaders } from './security/http-security';
 import { assertRewardDrawSecret } from './config/reward-draw';
 import { installMinuteLogFiles } from './logging/minute-log-files';
 import { installRecentLogBuffer } from './logging/recent-log-buffer';
@@ -19,6 +20,9 @@ async function bootstrap() {
   const expressApp = app.getHttpAdapter().getInstance();
   expressApp.set('trust proxy', 1);
 
+  expressApp.disable('x-powered-by');
+  app.use(securityHeaders);
+
   // Global pipes
   app.useGlobalPipes(
     new ValidationPipe({
@@ -30,7 +34,7 @@ async function bootstrap() {
 
   // Enable CORS
   app.enableCors({
-    origin: process.env.CORS_ORIGIN || '*',
+    origin: corsOrigin(),
     credentials: true,
     exposedHeaders: ['Retry-After'], maxAge: 7200,
   });

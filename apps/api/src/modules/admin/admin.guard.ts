@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { securityLog } from '../../security/security-log';
 import { GmAccessService } from '../gm/gm-access.service';
 
 const JwtGuard = AuthGuard('jwt');
@@ -27,6 +28,7 @@ export class AdminGuard implements CanActivate {
     const path = String(req.originalUrl ?? req.url ?? '').split('?')[0];
     const deny = (who: string, why: string): never => {
       this.logger.warn(`[admin] access denied user ${who} ${path} ip ${req.ip ?? '-'} (${why})`);
+      securityLog.record('admin_denied', { ip: req.ip, userId: who, detail: why });
       // Same body as Nest's 404 for an unknown route: the two can't be told apart.
       throw new NotFoundException({ message: `Cannot ${req.method ?? 'GET'} ${path}`, error: 'Not Found', statusCode: 404 });
     };

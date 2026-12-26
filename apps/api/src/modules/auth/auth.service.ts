@@ -11,6 +11,14 @@ import { Character } from '@/database/entities/character.entity';
 import { RegisterDto, LoginDto, AuthTokenDto, ForgotPasswordDto, ResetPasswordDto } from '@nanommo/shared';
 import { MailerService } from '../mailer/mailer.service';
 import { CharacterService } from '../character/character.service';
+import { jwtSecret } from '@/config/jwt-secret';
+import { securityLog } from '@/security/security-log';
+
+const ARGON2 = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
+/** Checked when there is no account (or no password), so the answer takes as long as for a wrong password. */
+const NOBODY = argon2.hash(crypto.randomBytes(16).toString('hex'), ARGON2);
+/** E-mailed tokens are kept hashed: whoever reads the table cannot use them. */
+const tokenHash = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class AuthService {
@@ -35,7 +43,7 @@ export class AuthService {
     return crypto.randomBytes(32).toString('hex');
   }
 
-  async register(dto: RegisterDto): Promise<AuthTokenDto> {
+  async register(dto: RegisterDto, ip?: string): Promise<AuthTokenDto> {
     if (!dto.email || !dto.password) {
       throw new BadRequestException('Missing required fields');
     }
@@ -57,12 +65,7 @@ export class AuthService {
       throw new ConflictException('Email already registered');
     }
 
-    const passwordHash = await argon2.hash(dto.password, {
-      type: argon2.argon2id,
-      memoryCost: 19456,
-      timeCost: 2,
-      parallelism: 1,
-    });
+    const passwordHash = await argon2.hash(dto.password, ARGON2);
 
     const verificationToken = this.generateVerificationToken();
     const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -70,7 +73,7 @@ export class AuthService {
     const user = this.userRepository.create({
       email: dto.email,
       passwordHash,
-      emailVerificationToken: verificationToken,
+      emailVerificationToken: tokenHash(verificationToken),
       emailVerificationTokenExpiresAt: verificationTokenExpiresAt,
       provider: 'local',
       providerId: null,
@@ -82,12 +85,13 @@ export class AuthService {
     try {
       await this.mailerService.sendVerificationEmail(user.email, verificationToken);
     } catch (error) {
-      this.logger.error(`Failed to send verification email to ${user.email}: ${(error as Error).message}`);
+      this.logger.error(`Failed to send verification email to user ${user.id}: ${(error as Error).message}`);
     }
 
     const sessionId = uuidv4();
     user.activeSessionId = sessionId;
     await this.userRepository.save(user);
+    securityLog.record('registered', { ip, userId: user.id });
 
     return this.generateTokensForUser(user.id, sessionId);
   }
@@ -200,7 +204,7 @@ export class AuthService {
     }
   }
 
-  async login(dto: LoginDto): Promise<AuthTokenDto> {
+  async login(dto: LoginDto, ip?: string): Promise<AuthTokenDto> {
     const { identifier, password } = dto;
 
     let user: User | null = null;
@@ -219,7 +223,10 @@ export class AuthService {
       }
     }
 
-    if (!user) {
+    // A Google account has no password: its character's name must not open it, nor say it exists.
+    if (!user?.passwordHash) {
+      await argon2.verify(await NOBODY, password);
+      securityLog.record('login_failed', { ip, detail: 'no such account' });
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -233,8 +240,10 @@ export class AuthService {
       if (user.failedLoginCount >= 5) {
         user.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
         user.failedLoginCount = 0;
+        securityLog.record('account_locked', { ip, userId: user.id });
       }
       await this.userRepository.save(user);
+      securityLog.record('login_failed', { ip, userId: user.id });
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -246,15 +255,22 @@ export class AuthService {
     user.lastSeenAt = new Date();
     user.lastLoginAt = new Date();
     await this.userRepository.save(user);
+    securityLog.record('login_ok', { ip, userId: user.id });
 
     return this.generateTokensForUser(user.id, sessionId);
   }
 
-  async refresh(refreshToken: string): Promise<AuthTokenDto> {
+  /** Only the session the token belongs to: signing out an old tab leaves a newer login alone. */
+  async logout(userId: string, sessionId: string): Promise<void> {
+    await this.userRepository.createQueryBuilder().update(User).set({ activeSessionId: null as any })
+      .where('id = :userId AND "activeSessionId" = :sessionId', { userId, sessionId }).execute();
+  }
+
+  async refresh(refreshToken: string, ip?: string): Promise<AuthTokenDto> {
     if (!refreshToken) throw new UnauthorizedException('Invalid refresh token');
     try {
       const payload = await this.jwtService.verifyAsync(refreshToken, {
-        secret: process.env.JWT_SECRET || 'dev_secret_key',
+        secret: jwtSecret(),
       });
       if (payload.type !== 'refresh' || !payload.userId || !payload.sessionId) {
         throw new UnauthorizedException('Invalid refresh token');
@@ -266,6 +282,7 @@ export class AuthService {
       return this.generateTokensForUser(user.id, user.activeSessionId);
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;
+      securityLog.record('refresh_refused', { ip });
       throw new UnauthorizedException('Invalid refresh token');
     }
   }
@@ -310,7 +327,7 @@ export class AuthService {
 
   async verifyEmail(token: string): Promise<{ success: boolean; message: string }> {
     const user = await this.userRepository.findOne({
-      where: { emailVerificationToken: token },
+      where: { emailVerificationToken: tokenHash(token) },
     });
 
     if (!user) {
@@ -357,7 +374,7 @@ export class AuthService {
     const verificationToken = this.generateVerificationToken();
     const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    user.emailVerificationToken = verificationToken;
+    user.emailVerificationToken = tokenHash(verificationToken);
     user.emailVerificationTokenExpiresAt = verificationTokenExpiresAt;
     user.lastResendVerificationAt = new Date();
     await this.userRepository.save(user);
@@ -365,18 +382,19 @@ export class AuthService {
     try {
       await this.mailerService.sendVerificationEmail(user.email, verificationToken);
     } catch (error) {
-      this.logger.error(`Failed to send verification email to ${user.email}: ${(error as Error).message}`);
+      this.logger.error(`Failed to send verification email to user ${user.id}: ${(error as Error).message}`);
       throw new BadRequestException('Failed to send verification email');
     }
 
     return { success: true, message: 'Verification email sent' };
   }
 
-  async forgotPassword(dto: ForgotPasswordDto): Promise<{ success: boolean; message: string }> {
+  async forgotPassword(dto: ForgotPasswordDto, ip?: string): Promise<{ success: boolean; message: string }> {
     const user = await this.userRepository.findOne({
       where: { email: dto.email, provider: 'local' },
     });
 
+    securityLog.record('password_reset_requested', { ip, userId: user?.id });
     const genericMessage = 'If the email exists, we sent a password reset link';
 
     if (!user) {
@@ -386,42 +404,39 @@ export class AuthService {
     const resetToken = crypto.randomBytes(32).toString('hex');
     const resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
-    user.passwordResetToken = resetToken;
+    user.passwordResetToken = tokenHash(resetToken);
     user.passwordResetExpiresAt = resetTokenExpiresAt;
     await this.userRepository.save(user);
 
     try {
       await this.mailerService.sendPasswordResetEmail(user.email, resetToken);
     } catch (error) {
-      this.logger.error(`Failed to send password reset email to ${user.email}: ${(error as Error).message}`);
+      this.logger.error(`Failed to send password reset email to user ${user.id}: ${(error as Error).message}`);
     }
 
     return { success: true, message: genericMessage };
   }
 
-  async resetPassword(dto: ResetPasswordDto): Promise<{ success: boolean; message: string }> {
+  async resetPassword(dto: ResetPasswordDto, ip?: string): Promise<{ success: boolean; message: string }> {
     const claimed = await this.userRepository
       .createQueryBuilder()
       .update(User)
       .set({
-        passwordHash: await argon2.hash(dto.newPassword, {
-          type: argon2.argon2id,
-          memoryCost: 19456,
-          timeCost: 2,
-          parallelism: 1,
-        }),
+        passwordHash: await argon2.hash(dto.newPassword, ARGON2),
         passwordResetToken: null,
         passwordResetExpiresAt: null,
         activeSessionId: uuidv4(),
+        failedLoginCount: 0,
+        lockedUntil: null,
       })
-      .where('"passwordResetToken" = :token', { token: dto.token })
+      .where('"passwordResetToken" = :token', { token: tokenHash(dto.token) })
       .andWhere('"passwordResetToken" IS NOT NULL')
       .andWhere('"passwordResetExpiresAt" > :now', { now: new Date() })
       .execute();
 
     if (!claimed.affected) {
       const user = await this.userRepository.findOne({
-        where: { passwordResetToken: dto.token },
+        where: { passwordResetToken: tokenHash(dto.token) },
       });
       if (user) {
         if (user.passwordResetExpiresAt && user.passwordResetExpiresAt < new Date()) {
@@ -432,6 +447,7 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired reset token');
     }
 
+    securityLog.record('password_reset', { ip });
     return { success: true, message: 'Password has been reset successfully' };
   }
 }

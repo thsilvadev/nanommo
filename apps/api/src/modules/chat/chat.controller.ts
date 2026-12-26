@@ -2,6 +2,7 @@ import { Controller, Get, Post, UseGuards, Request, Body, Param, Query, Logger, 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ChatService } from './chat.service';
+import { AdminGuard } from '../admin/admin.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Character } from '../../database/entities/character.entity';
 
@@ -121,24 +122,19 @@ export class ChatController {
     );
   }
 
-  /**
-   * Get chat reports (admin only)
-   */
+  /** Reports name who reported whom: GMs only, 404 for everyone else (AdminGuard). */
   @Get('reports')
+  @UseGuards(AdminGuard)
   async getChatReports(@Query('limit') limit: number = 20) {
-    // TODO: Add admin guard
     return this.chatService.getChatReports(limit);
   }
 
-  /**
-   * Resolve a chat report (admin only)
-   */
   @Post('reports/:reportId/resolve')
+  @UseGuards(AdminGuard)
   async resolveChatReport(
     @Param('reportId') reportId: string,
     @Body() body: { action: string; notes: string },
   ) {
-    // TODO: Add admin guard
     await this.chatService.resolveChatReport(reportId, body.action, body.notes);
     return { success: true };
   }

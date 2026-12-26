@@ -1,8 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth.store';
+import { HumanCheckService } from '../../core/human-check.service';
 import { LoginMusicControlComponent } from '../../shared/login-music-control.component';
 
 @Component({
@@ -58,12 +59,13 @@ import { LoginMusicControlComponent } from '../../shared/login-music-control.com
               }
             </div>
 
+            <div #humanCheck class="auth-human-check"></div>
             <button
               type="submit"
-              [disabled]="isLoading() || forgotForm.invalid"
+              [disabled]="checking() || isLoading() || forgotForm.invalid"
               class="auth-button"
             >
-              @if (isLoading()) {
+              @if (checking() || isLoading()) {
                 <span class="flex items-center justify-center gap-2">
                   <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
@@ -89,6 +91,8 @@ export class ForgotPasswordComponent {
   private readonly authStore = inject(AuthStore);
   private readonly router = inject(Router);
 
+  constructor() { this.human.prepare(); }
+
   form = {
     email: '',
   };
@@ -98,9 +102,18 @@ export class ForgotPasswordComponent {
   success = signal<boolean>(false);
   message = signal<string>('');
 
-  onSubmit(): void {
+  /** Where the anti-bot check shows itself, when it has something to ask. */
+  private readonly humanHost = viewChild<ElementRef<HTMLElement>>('humanCheck');
+  private readonly human = inject(HumanCheckService);
+  readonly checking = signal(false);
+
+  async onSubmit(): Promise<void> {
+    if (this.checking() || this.isLoading()) return;
     const { email } = this.form;
-    this.authStore.forgotPassword(email).subscribe({
+    this.checking.set(true);
+    const host = this.humanHost()?.nativeElement;
+    const humanToken = await (host ? this.human.token(host, 'forgot-password') : Promise.resolve(undefined)).finally(() => this.checking.set(false));
+    this.authStore.forgotPassword(email, humanToken).subscribe({
       next: (response) => {
         this.success.set(true);
         this.message.set(response.message);
