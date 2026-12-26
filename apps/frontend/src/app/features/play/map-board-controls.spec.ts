@@ -63,8 +63,10 @@ describe('MapBoard controls and GM destination access', () => {
         character.update((c) => ({ ...c, unspentAttributePoints: 1 })); fixture.detectChanges();
         expect(viewport.querySelectorAll('app-window-button .dot').length).toBe(1);
         const dotted = viewport.querySelector('app-window-button:has(.dot) button') as HTMLButtonElement;
-        expect(dotted.getAttribute('aria-label')).toBe('Attributes (C). You have points to spend');
-        expect(bag.title).toBe('Inventory (B)');
+        expect(dotted.getAttribute('aria-label')).toBe('Character (C). You have points to spend');
+        expect(bag.getAttribute('aria-label')).toBe('Backpack (B)');
+        expect(Array.from(viewport.querySelectorAll('app-window-button button')).map((button) => button.getAttribute('aria-label')!.replace(/\. .*/, '')))
+          .toEqual(['Backpack (B)', 'Character (C)', 'Mastery (S)', 'Professions (P)', 'Quests (Q)', 'Emblems (E)']);
         expect(bag.getAttribute('aria-pressed')).toBe('true');
         bag.click(); fixture.detectChanges();
         expect(windows.isOpen('inventory')).toBeFalse();

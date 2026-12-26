@@ -14,7 +14,7 @@ import { huntAfter, LessonId, LessonTips, nextLesson } from './lesson-tips';
 const COPY: Record<LessonId, string> = {
   hungry: 'You got hungry and stopped hunting. Eat something from your bag. One wheat makes one bread in the city kitchen.',
   potions: 'Your potions are running out. Sell monster parts in the city and buy more.',
-  aggressive: 'This monster is aggressive and caught you while you gathered. Faster boots help you get away.',
+  aggressive: 'This monster is aggressive and caught you while you gathered. More speed helps you evade unwanted combat while gathering.',
   poison: 'You are poisoned. An Antidote cures it and protects you for 3 minutes. Add it to your Gambit so you drink it on your own.',
 };
 
@@ -33,7 +33,7 @@ const COPY: Record<LessonId, string> = {
       }
     </div>
   `,
-  // Desktop: over the canvas, under the Gambit and stance controls, left of where the inventory opens (game-window-defs:
+  // Desktop: over the canvas, under the stances, left of where the inventory opens (game-window-defs:
   // 260px wide, 110px in from the right edge) and above a window dragged over it (window layer: 900).
   // Narrow screens: a row of its own at the top of the page, so it covers nothing.
   styles: [`
@@ -41,7 +41,7 @@ const COPY: Record<LessonId, string> = {
       grid-column: 2 / 3;
       grid-row: 1;
       position: absolute;
-      top: 220px;
+      top: 165px;
       left: 14px;
       z-index: 901;
       width: min(19rem, calc(100% - 392px));

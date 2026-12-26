@@ -8,6 +8,7 @@ import { GameSocketService } from '../../core/game.socket.service';
 import { GmTeleportStore } from '../../core/gm-teleport.store';
 import { LocaleService } from '../../core/locale.service';
 import { PartyStore } from '../../core/party.store';
+import { GamePreloadService } from './game-preload.service';
 import { TownStore } from '../../core/town.store';
 import { VendorStore } from '../../core/vendor.store';
 import { CharacterFaceService } from './arena/character-face.service';
@@ -51,15 +52,19 @@ function setup(narrow = false, currentMapId = 'field') {
 const rect = (element: Element) => element.getBoundingClientRect();
 
 describe('Play layout', () => {
-  it('fills the centre with the canvas, the chat over its bottom and the selectors under the map name', () => {
+  it('fills the centre with the canvas, the chat over its bottom, the stances under the map name and the gambit select over the chat', () => {
     const { host, el } = setup();
     const page = rect(el('.grind-page')), map = rect(el('.grind-map')), chat = rect(el('app-idle-chat')), controls = rect(el('.grind-controls'));
     expect([map.left, map.top, map.width, map.height]).toEqual([page.left, page.top, page.width, page.height]);
     expect([page.width, page.height]).toEqual([1100, 860]);
     expect([chat.left, chat.width, chat.height, chat.bottom]).toEqual([0, 1100, 198, 860]);
     expect(rect(el('.active-gambit select')).width).toBe(200);
-    expect(controls.top).toBeGreaterThanOrEqual(rect(el('.map-head h1')).bottom);
-    expect(controls.bottom).toBeLessThan(300);
+    expect(rect(el('.grind-mode-select')).top).toBeGreaterThanOrEqual(rect(el('.map-head h1')).bottom);
+    expect(rect(el('.grind-mode-select')).top - rect(el('.map-head h1')).bottom).toBeLessThan(24);
+    expect(controls.bottom).toBeLessThan(200);
+    expect(rect(el('.active-gambit')).bottom).toBeLessThanOrEqual(chat.top);
+    expect(chat.top - rect(el('.active-gambit')).bottom).toBeLessThan(20);
+    expect(el('.active-gambit').closest('.grind-map')).toBeNull();
     // "The ground" for dropped items is the map: neither the chat nor the selectors may count as it.
     expect(el('app-idle-chat').closest('.grind-map')).toBeNull();
     expect(el('.grind-controls').closest('.grind-map')).toBeNull();
@@ -81,13 +86,13 @@ describe('Play layout', () => {
 
   it('never takes the texts and the gaps of the selectors for the ground', () => {
     const { el, fixture } = setup();
-    fixture.componentInstance.error.set('Could not change the gambit'); fixture.detectChanges();
+    fixture.componentInstance.error.set('Could not change the gambit'); fixture.componentInstance.stanceError.set('Unable to change stance'); fixture.detectChanges();
     const party = TestBed.inject(PartyStore) as any;
     party.party.set({ id: 'p', leaderId: 'other', members: [{ characterId: 'me' }, { characterId: 'other' }] }); fixture.detectChanges();
     const buttons = Array.from(el('.grind-mode-select').querySelectorAll('.stance-tooltip-anchor')).map(rect);
     const points: [string, number, number][] = [['gap', (buttons[0].right + buttons[1].left) / 2, buttons[0].top + 20]];
-    for (const text of ['.active-gambit small', '.stance-owner']) { const box = rect(el(text)); points.push([text, box.left + 10, box.top + box.height / 2]); }
-    for (const [what, x, y] of points) expect(document.elementFromPoint(x, y)?.closest('.grind-controls')).withContext(what).toBeTruthy();
+    for (const text of ['.active-gambit small', '.stance-owner', '.stance-error']) { const box = rect(el(text)); points.push([text, box.left + 10, box.top + box.height / 2]); }
+    for (const [what, x, y] of points) expect(document.elementFromPoint(x, y)?.closest('.grind-controls, .active-gambit')).withContext(what).toBeTruthy();
   });
 
   it('leaves the middle of a small canvas to the fight', () => {
@@ -97,6 +102,28 @@ describe('Play layout', () => {
     const last = rect(el('.traveling-stance'));
     expect(last.right).toBeLessThanOrEqual(rect(el('.grind-controls')).right);
     expect(rect(el('.grind-mode-select button')).left).toBeLessThan(20);
+  });
+
+  it('puts the gambit select right above the gambit cards of the arena, and follows the chat', () => {
+    const { el, board, fixture } = setup();
+    const gap = () => rect(el('app-idle-chat')).top - rect(el('.active-gambit')).bottom;
+    board.setArenaMode('arena'); fixture.detectChanges();
+    // The row over the camera button: 44 px up, cards of up to 46 x 1.22 px, 7 px under them; a lit card rises 9 px.
+    const cardsTop = 44 + 7 + 46 * 1.22 + 9;
+    expect(gap()).toBeGreaterThanOrEqual(cardsTop);
+    expect(gap()).toBeLessThan(cardsTop + 12);
+    const open = gap();
+    fixture.componentInstance.setChatOpen(false); fixture.detectChanges();
+    expect(gap()).toBeCloseTo(open, 0);
+    board.setArenaMode('map'); fixture.detectChanges();
+    expect(gap()).withContext('no cards over the map').toBeLessThan(20);
+  });
+
+  it('keeps the map hints above the gambit select', () => {
+    const { el } = setup();
+    const probe = document.createElement('div'); el('.viewport').append(probe);
+    probe.style.cssText = 'position:absolute;bottom:calc(var(--canvas-bottom) + .75rem + var(--map-corner-room));height:10px';
+    expect(rect(probe).bottom).toBeLessThanOrEqual(rect(el('.active-gambit')).top);
   });
 
   it('does not zoom the map with the wheel over the chat', () => {
@@ -119,12 +146,11 @@ describe('Play layout', () => {
 });
 
 describe('Selectors', () => {
-  it('shows every stance at full strength, lined up with the gambit select', () => {
+  it('shows every stance at full strength, under the map name', () => {
     const { el, host } = setup();
-    const select = rect(el('.active-gambit select')), discs = Array.from(host.querySelectorAll('.stance-disc'));
+    const title = rect(el('.map-head h1')), discs = Array.from(host.querySelectorAll('.stance-disc'));
     expect(discs.length).toBe(3);
-    expect(rect(discs[0]).left).toBeCloseTo(select.left, 0);
-    expect(rect(discs[2]).right).toBeCloseTo(select.right, 0);
+    expect(Math.abs(rect(discs[0]).left - title.left)).toBeLessThan(3);
     for (const disc of discs) {
       expect(rect(disc).top).toBe(rect(discs[0]).top);
       for (let node: Element | null = disc; node && node !== host; node = node.parentElement) expect(getComputedStyle(node).opacity).toBe('1');
@@ -152,6 +178,42 @@ describe('Selectors', () => {
     el('.traveling-stance').click();
     expect(board.viewMode()).toBe('map');
     expect(el('#traveling-stance-tooltip').querySelector('span')!.textContent!.trim()).toMatch(/^Click on a region on the map to travel to it\./);
+  });
+});
+
+describe('The M key', () => {
+  const ready = () => { const view = setup(); TestBed.inject(GamePreloadService).ready.set(true); return view; };
+  const press = (target: EventTarget = document.body, extra: KeyboardEventInit = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true, ...extra }));
+
+  it('opens and closes the world map, with Caps Lock too', () => {
+    const { board } = ready();
+    board.setArenaMode('arena');
+    press(); expect(board.viewMode()).toBe('map');
+    press(document.body, { key: 'M' }); expect(board.viewMode()).toBe('arena');
+  });
+
+  it('in a town goes between the map and the town', () => {
+    const { board } = ready();
+    (TestBed.inject(TownStore) as any).isTown = () => true;
+    const store = TestBed.inject(CharacterStore) as any; store.character.update((c: any) => ({ ...c, currentMapId: 'south' })); // the scene itself is not drawn here
+    expect(board.viewMode()).toBe('town');
+    press(); expect(board.viewMode()).toBe('map');
+    press(); expect(board.viewMode()).toBe('town');
+  });
+
+  it('waits for the loading screen', () => {
+    const { board } = setup();
+    board.setArenaMode('arena');
+    press(); expect(board.viewMode()).toBe('arena');
+  });
+
+  it('is a letter while writing, and nothing with Ctrl, held down or behind a dialog', () => {
+    const { host, board } = ready();
+    board.setArenaMode('arena');
+    press(host.querySelector('.chat-compose input')!); press(document.body, { ctrlKey: true }); press(document.body, { repeat: true });
+    const dialog = document.createElement('div'); dialog.setAttribute('aria-modal', 'true'); document.body.append(dialog);
+    press(); dialog.remove();
+    expect(board.viewMode()).toBe('arena');
   });
 });
 

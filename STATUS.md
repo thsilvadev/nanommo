@@ -1,3 +1,38 @@
+### Batalhas no passado ao voltar para um mapa, e quem conjura não anda à toa — 2026-12-26
+
+Branch `fix/stale-encounter`. **Sem push, deploy nem migration.**
+
+- **Bug (em produção): várias batalhas pagas de uma vez.** Sair de um mapa durante a busca apagava a fila, mas a reserva em `encounter_clocks` ficava `searching`. Na volta ao mesmo mapa, a primeira batalha usava o horário vencido e a cadeia inteira nascia no passado, paga na hora. Simulado: 9 min fora = 12 batalhas; 60 min = 89. Agora a reserva vencida mantém o monstro e a busca recomeça na volta (`queueBattlesLocked`). Teste em `future-combat-same-draw.test.js`.
+- **Light Wisp (e Ice Bolt) com a linha "Atacar":** na recarga de 1 s o personagem dava um passo até o alvo e voltava a conjurar. `movementRulesVersion: 2`: um personagem só anda para o golpe normal se ele acertar antes de uma magia de cima, com alvo no alcance e SP, voltar. Monstros não mudam. Batalhas gravadas seguem a versão delas. Escolha do usuário (opção A).
+- **Efeito no equilíbrio:** Ice Bolt + "Atacar" passa a segurar longe um alvo corpo a corpo lento, como já fazia um Gambit sem "Atacar".
+
+**Validação:** suíte da API sem falha nova (`caster-cooldown-movement` falhava antes, por duração antiga da Fire Ball, e agora passa); build de produção do site passou. O bug foi reproduzido com o serviço real e repositórios simulados, e os logs do servidor confirmam o caso (UTC): 08:08:53 fila criada em `map_kwaioua_forest_1` e apagada no mesmo segundo por um pedido de viagem; 08:18:06 volta ao mapa; 29 batalhas resolvidas entre 08:18:08 e 08:18:31. `scripts/fetch-server-logs.sh` não tinha permissão de execução; agora tem.
+
+### Tecla M para o mapa e tooltips nos botões laterais — 2026-12-26
+
+Branch `feat/map-hotkey`. **Sem push, deploy nem migration.**
+
+- **M** faz o mesmo que o botão grande: mapa ↔ arena, ou mapa ↔ cidade. Só na página Play (`MapBoard.onMapKey`). As teclas do jogo passam por `isHotkeyPress` (`shared/typing-target.ts`): não valem digitando, com Ctrl/Alt, segurando a tecla nem com diálogo aberto.
+- **Tooltip dos botões laterais** (`windows/button-tip.directive.ts`): aparece na hora, à esquerda do botão e por cima das janelas, com nome e tecla. Os botões dizem "Backpack (B)" e "Character (C)"; as janelas continuam "Inventory" e "Attributes".
+- Aviso do monstro agressivo na coleta: fala de velocidade, não mais de botas.
+
+**Validação:** testes de tela das partes tocadas, tipos e build de produção passaram; suíte da API sem falha nova. M e tooltips vistos no site compilado com API simulada (arena e mapa); a cidade só nos testes automáticos.
+
+### Tela de caça: Gambit junto das cartas, câmera em um ícone e texto nos status — 2026-12-26
+
+Branch `feat/grind-hud`. **Sem push, deploy nem migration.**
+
+- **Seletor de Gambit logo acima das cartas** na arena; no mapa 2D e na cidade, sem cartas, fica no canto, sobre o chat. As posturas subiram para logo abaixo do nome do mapa. No celular o seletor continua no topo.
+- **Câmera:** o menu virou um botão de 32 px com o ícone da câmera em uso (`assets/ui/camera-auto.png` e `camera-follow.png`, imagens do usuário). Vale também no torneio.
+- **Status sem texto:** a tooltip do Freeze só tinha nome e duração porque 20 status não tinham `description` no catálogo, e 3 não tinham português. Todos têm agora; `status-descriptions.test.js` confere.
+- **Em aberto, decisão do usuário:** quem conjura anda na recarga de 1 s da magia (Light Wisp e também Ice Bolt sozinha), porque a linha de ataque vale nesse intervalo.
+
+**Validação:** suíte da API sem falha nova; 265 testes de tela, tipos e build de produção passaram. Visto no site compilado com API simulada (arena, mapa, cidade, celular), não numa partida real. Os testes de layout exigem janela de 1400 px e WebGL; com a janela padrão de 800 px falham (`map-board-controls` era isso).
+
+### Cor do nível recomendado no mapa — 2026-12-26
+
+Branch `feat/map-level-color`. Na caixinha do mapa, "Recommended level: N" passou de 12 para 15 px, e o N fica verde (personagem no nível do mapa ou acima), amarelo (até 5 níveis abaixo) ou vermelho (mais de 5 abaixo). **Validação:** `map-level-color.spec.ts` 8/8, tipos e build de produção. O `map-board-controls.spec.ts` falha na janela padrão de 800 px do navegador de teste. Não abri o jogo.
+
 ### Rota em zig-zag, nível recomendado e a chave do "+ E" — 2026-12-25
 
 Branch `feat/zigzag-route`. Design: `docs/superpowers/specs/2026-12-25-rota-zigzag-design.md`. **Sem push, deploy nem migration.**

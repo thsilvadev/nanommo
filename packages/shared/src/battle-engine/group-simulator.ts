@@ -5,7 +5,7 @@ import { slowShare, type EssenceReaction } from '../essences';
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
 import { strongestFoeAura } from './foe-aura';
 import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, GridPosition, BattleInputV2, BattleResultV2, CombatEffectDefinition, CombatSkillDefinition, ChannelEndCause, GroundArea, GroupGambitAction, Projectile } from '../types/group-battle';
-import { BattleEngine, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
+import { BattleEngine, GambitEvaluator, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
 import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
 import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridLine, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition, wallCells } from './grid';
@@ -58,7 +58,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   let lightningDamage = 100;
   let nextLightningTeam: 'a' | 'b' = new Mulberry32(input.seed + ':lightning').chance(0.5) ? 'a' : 'b';
   const elementalRules = input.elementalRulesVersion === 1;
-  const cappedMovement = input.movementRulesVersion === 1;
+  const cappedMovement = Number(input.movementRulesVersion ?? 0) >= 1;
+  const waitsForSpells = Number(input.movementRulesVersion ?? 0) >= 2;
   // 1: a character's legal use_item resolves on its next free tick (cooldowns limit it);
   // absent: legacy inputs wait for the Cast gauge, replayed as generated.
   const immediateItems = input.itemRulesVersion === 1;
@@ -872,6 +873,40 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   const escapedActorIds:string[]=[];
   const choose=(actor:BattleActor,self:BattleActorState,gauge:'attack'|'cast')=>selectGroupGambit(actor,self,units,gauge,definitions,()=>stream(self,`target:${gauge}`).next(),elementalRules?1:0,undefined,walled);
+  /** Ticks between two of its basic attacks, slows and boosts included. */
+  const attackPreparation=(actor:BattleActor,self:BattleActorState):number=>{
+    let penalty=0;for(const s of self.statusEffects??[]){const def=definitions.statuses?.[statusId(s)]??{};penalty+=Number(def.attackSpeedPenaltyPerStack??def.attackSpeedPenalty??s.attackSpeedPenalty??0);}
+    return actor.kind==='monster'?Math.max(0,(Number(actor.attackIntervalTicks??12)+penalty*18/800)/(hasStatus(self,'rage')?2:1)/slowedTo(self,'attackSpeedMultiplier')):BattleEngine.attackDurationTicks(Number(self.attackSpeed??100+self.agi*2)+gained(self,'attackSpeed')-penalty)/multiplyStatus(self,'attackSpeedMultiplier')/slowedTo(self,'attackSpeedMultiplier');
+  };
+  /** Ticks until a spell written above this line is back for a foe within its reach. Infinity: none is coming. */
+  const spellBackIn=(actor:BattleActor,self:BattleActorState,attackLine:TargetedGambitChoice['line']):number=>{
+    let soonest=Infinity;
+    for(const line of GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits)).lines) {
+      if(line.action.id!=='use_skill'||(line.priority??999)>=(attackLine.priority??999))continue;
+      const key=`skill:${actionParams(line.action).skillId}`;const wait=Math.max(Number(self.cooldowns?.[key]??0),Number(self.castLockTicks??0));
+      if(wait<=0||wait>=soonest)continue;
+      const then=selectGroupGambit(actor,{...self,cooldowns:{...self.cooldowns,[key]:0}},units,'cast',definitions,()=>0,elementalRules?1:0,undefined,walled);
+      if(then?.action.id!=='use_skill'||`skill:${actionParams(then.action).skillId}`!==key||then.target.team===self.team)continue;
+      if(inReach(self,then.target,skillReach(actionSkillDefinition(self,then.action)??{})))soonest=wait;
+    }
+    return soonest;
+  };
+  /** Would the walk to this basic attack end in a blow before the spell it is waiting for is back? Turning back halfway helps nobody. */
+  const worthWalking=(actor:BattleActor,self:BattleActorState,attack:TargetedGambitChoice):boolean=>{
+    if(!waitsForSpells||actor.kind!=='character')return true;
+    const back=spellBackIn(actor,self,attack.line);if(back===Infinity)return true;
+    let steps=findGridPathToRange(self.position,attack.target.position,blocked(self),attackReach(self)+1)?.length??Infinity;
+    readyToStep(self);const speed=Number(self.moveSpeed??0);let stride=self.movementGauge;
+    const preparation=attackPreparation(actor,self);let ready=self.attackGauge;
+    for(let ahead=0;ahead<back;ahead++) {
+      if(ahead>0){stride=Math.min(stride,200)+speed;ready+=preparation<=0?1:1/preparation;}
+      if(steps<=0&&ready>=1-1e-12)return true;
+      if(steps>0&&stride>=200){stride-=200;steps--;}
+      // A blow that comes up on the way is spent, as below.
+      if(ready>=1-1e-12)ready=0;
+    }
+    return false;
+  };
   // A tie to someone who is not here (another fight's guard) holds nothing.
   for(const unit of units)if(unit.statusEffects?.some(s=>definitions.statuses?.[statusId(s)]?.tiedToSource))unit.statusEffects=unit.statusEffects.filter(s=>!definitions.statuses?.[statusId(s)]?.tiedToSource||units.some(u=>u.id===s.byActorId&&u.hp>0));
   // The servants that were standing when the fight began. One nobody can describe any more is gone.
@@ -1057,15 +1092,14 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       }
       const retreating=flagged(self,'retreat').length>0;if(retreating)retreat(self);
       if(Number(self.attackLockTicks??0)<=0) {
-        let penalty=0;for(const s of self.statusEffects??[]){const def=definitions.statuses?.[statusId(s)]??{};penalty+=Number(def.attackSpeedPenaltyPerStack??def.attackSpeedPenalty??s.attackSpeedPenalty??0);}
-        const preparation=actor.kind==='monster'?Math.max(0,(Number(actor.attackIntervalTicks??12)+penalty*18/800)/(hasStatus(self,'rage')?2:1)/slowedTo(self,'attackSpeedMultiplier')):BattleEngine.attackDurationTicks(Number(self.attackSpeed??100+self.agi*2)+gained(self,'attackSpeed')-penalty)/multiplyStatus(self,'attackSpeedMultiplier')/slowedTo(self,'attackSpeedMultiplier');
+        const preparation=attackPreparation(actor,self);
         self.attackGauge=preparation<=0?1:tick>=Number(self.attackPreparationStartsAtTick??0)?self.attackGauge+1/preparation:self.attackGauge;
         // Out of the fight, the blow is held ready for the moment it comes back; an ambush keeps it ready on the way to its target.
         if(retreating)self.attackGauge=Math.min(1,self.attackGauge);
-        else if(self.attackGauge>=1-1e-12){self.attackGauge=0;const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=attackReach(self);if(!inReach(self,attack.target,range)){if(flagged(self,'nextBasicAttackCrit').length)self.attackGauge=1;if(!self.movementIntent)decided(self,attack.line.id,()=>approach(self,attack.target,range));}else decided(self,attack.line.id,()=>resolveAttack(self,attack.target));}}
+        else if(self.attackGauge>=1-1e-12){self.attackGauge=0;const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=attackReach(self);if(!inReach(self,attack.target,range)){if(flagged(self,'nextBasicAttackCrit').length)self.attackGauge=1;if(!self.movementIntent&&worthWalking(actor,self,attack))decided(self,attack.line.id,()=>approach(self,attack.target,range));}else decided(self,attack.line.id,()=>resolveAttack(self,attack.target));}}
         // Keep approaching between gauge fires only while a legal attack asks for it.
         // A retained spell target alone must not pull a caster into melee on cooldown.
-        else if(!self.movementIntent){const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=attackReach(self);if(!inReach(self,attack.target,range))decided(self,attack.line.id,()=>approach(self,attack.target,range));}}
+        else if(!self.movementIntent){const attack=choose(actor,self,'attack');if(attack){setTarget(self,attack.target);const range=attackReach(self);if(!inReach(self,attack.target,range)&&worthWalking(actor,self,attack))decided(self,attack.line.id,()=>approach(self,attack.target,range));}}
       }
       if(self.hp>0&&Number(self.castLockTicks??0)<=0&&immediateItems&&actor.kind!=='monster'){const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);decided(self,choice.line.id,()=>resolveItem(self,choice.action,choice.target));}}
       else if(self.hp>0&&Number(self.castLockTicks??0)<=0){self.castGauge++;if(self.castGauge>=BattleEngine.castGaugeThreshold(self.dex)){self.castGauge=0;const choice=choose(actor,self,'cast');if(choice?.action.id==='use_item'){setTarget(self,choice.target);decided(self,choice.line.id,()=>resolveItem(self,choice.action,choice.target));}}}

@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GameWindowDef, GameWindowsStore } from '../../../core/game-windows.store';
 import { ProgressionStore } from '../../../core/progression.store';
 import { LocaleService } from '../../../core/locale.service';
+import { ButtonTipDirective } from './button-tip.directive';
 
 /** A small round button beside the map button: opens and closes one window. */
 @Component({
-  selector: 'app-window-button', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-window-button', standalone: true, imports: [ButtonTipDirective], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" [attr.aria-label]="label()" [title]="label()" [attr.aria-pressed]="windows.isOpen(window().id)"
+    <button type="button" [attr.aria-label]="label()" [appButtonTip]="name()" [attr.aria-pressed]="windows.isOpen(window().id)"
       (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation(); windows.toggle(window().id)">
       <img [src]="window().icon" alt="" draggable="false" />
       @if (notice()) { <img class="dot" src="/assets/ui/notification_dot.png" alt="" draggable="false" /> }
@@ -33,5 +34,6 @@ export class WindowButtonComponent {
   private readonly locale = inject(LocaleService);
   private readonly progression = inject(ProgressionStore);
   protected readonly notice = computed(() => !!this.progression.notices()[this.window().id]);
-  protected readonly label = computed(() => `${this.locale.t(this.window().title)} (${this.window().key.toUpperCase()})${this.notice() ? '. ' + this.locale.t('You have points to spend') : ''}`);
+  protected readonly name = computed(() => `${this.locale.t(this.window().button ?? this.window().title)} (${this.window().key.toUpperCase()})`);
+  protected readonly label = computed(() => `${this.name()}${this.notice() ? '. ' + this.locale.t('You have points to spend') : ''}`);
 }

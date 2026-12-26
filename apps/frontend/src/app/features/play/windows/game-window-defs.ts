@@ -13,7 +13,7 @@ const always = () => true;
 /** Every window of the game shell, in the order of its buttons. Nothing else needs to know a window by name to draw, open or place it. */
 export const GAME_WINDOW_DEFS: readonly GameWindowDef[] = [
   {
-    id: 'inventory', title: 'Inventory', key: 'b', icon: '/assets/ui/bag.svg', width: 260, openByDefault: true, keepMounted: true,
+    id: 'inventory', title: 'Inventory', button: 'Backpack', key: 'b', icon: '/assets/ui/bag.svg', width: 260, openByDefault: true, keepMounted: true,
     // Market still embeds its own grid, and two of them (one fixed drop-list id) would break drops.
     availableOn: (path) => path.startsWith('/play/') && path !== '/play/market',
     // Left of the buttons, under "Players in map" and the first-trip hint.
@@ -21,7 +21,7 @@ export const GAME_WINDOW_DEFS: readonly GameWindowDef[] = [
     load: () => import('./inventory-window.component').then((m) => m.InventoryWindowComponent),
   },
   {
-    id: 'character', title: 'Attributes', key: 'c', icon: '/assets/ui/window-character.svg', width: 530, openByDefault: false, keepMounted: false,
+    id: 'character', title: 'Attributes', button: 'Character', key: 'c', icon: '/assets/ui/window-character.svg', width: 530, openByDefault: false, keepMounted: false,
     availableOn: always, defaultPosition: cascade(0),
     load: () => import('../../character/attributes-window.component').then((m) => m.AttributesWindowComponent),
   },

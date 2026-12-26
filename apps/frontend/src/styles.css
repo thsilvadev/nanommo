@@ -544,6 +544,19 @@ app-character-summary .equip-slot > img.mirrored-hand {
   overflow: hidden !important;
   pointer-events: none !important;
 }
+.nm-button-tip {
+  position: fixed;
+  z-index: 2147483647;
+  transform: translateY(-50%);
+  padding: 5px 10px;
+  background: #120d09;
+  border: 1px solid #80613a;
+  box-shadow: 0 4px 14px #000;
+  color: #e1cfad;
+  font: 14px/1.3 Arial, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .nm-floating-tooltip {
   display: none;
   position: fixed;
