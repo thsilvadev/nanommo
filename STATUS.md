@@ -6,7 +6,7 @@ Branch `fix/stale-encounter`. **Sem push, deploy nem migration.**
 - **Light Wisp (e Ice Bolt) com a linha "Atacar":** na recarga de 1 s o personagem dava um passo até o alvo e voltava a conjurar. `movementRulesVersion: 2`: um personagem só anda para o golpe normal se ele acertar antes de uma magia de cima, com alvo no alcance e SP, voltar. Monstros não mudam. Batalhas gravadas seguem a versão delas. Escolha do usuário (opção A).
 - **Efeito no equilíbrio:** Ice Bolt + "Atacar" passa a segurar longe um alvo corpo a corpo lento, como já fazia um Gambit sem "Atacar".
 
-**Validação:** suíte da API sem falha nova (`caster-cooldown-movement` falhava antes, por duração antiga da Fire Ball, e agora passa); build de produção do site passou. O bug foi reproduzido com o serviço real e repositórios simulados; os logs do servidor desse momento não foram vistos.
+**Validação:** suíte da API sem falha nova (`caster-cooldown-movement` falhava antes, por duração antiga da Fire Ball, e agora passa); build de produção do site passou. O bug foi reproduzido com o serviço real e repositórios simulados, e os logs do servidor confirmam o caso (UTC): 08:08:53 fila criada em `map_kwaioua_forest_1` e apagada no mesmo segundo por um pedido de viagem; 08:18:06 volta ao mapa; 29 batalhas resolvidas entre 08:18:08 e 08:18:31. `scripts/fetch-server-logs.sh` não tinha permissão de execução; agora tem.
 
 ### Tecla M para o mapa e tooltips nos botões laterais — 2026-12-26
 
