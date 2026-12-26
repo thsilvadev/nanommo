@@ -163,6 +163,20 @@ async function main() {
     await w.finish(); await move(MAP);
     assert.deepEqual(await w.draws(), before);
   }
+  { // Left while still searching, and back much later: the same first fight, searched for again from now. Nothing is fought in the past.
+    for (const away of [9 * 60_000, 3_600_000]) {
+      const w = await start(); const before = await w.draws();
+      await w.service.cancelPendingBattles('c'); Object.assign(w.character, { status: 'town', currentMapId: 'map_town' });
+      mock.timers.setTime(Date.now() + away); const back = Date.now();
+      Object.assign(w.character, { status: 'grinding', currentMapId: MAP }); await w.service.queueBattles('c', 5);
+      const [first] = await w.queue();
+      assert(Date.parse(first.log.searchStartAt) >= back, 'the search starts on the way back in');
+      assert(+first.startAt > back, 'no fight starts before the player is there');
+      assert.deepEqual(await w.draws(), before, 'leaving does not reroll the fight');
+      await w.save(12); assert.equal(+(await w.queue())[0].startAt, +first.startAt, 'the new time is the reserved one');
+      await w.finish(); assert.equal((await w.clocks.manager.query('SELECT *', ['c']))[0].status, 'consumed', 'and it is spent once fought');
+    }
+  }
   { // A fight that was fled, or lost without dying, is spent: the next one is new.
     const w = await start(); await w.finish(); const before = await w.draws(); const running = await w.during();
     Object.assign(running, { resolved: true, cancellationReason: 'flee', cancelledAt: new Date() });
