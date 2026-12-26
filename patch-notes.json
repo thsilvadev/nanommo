@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.25",
+    "date": "2026-12-26T20:16:50.855Z",
+    "pr": 43,
+    "notes": {
+      "title": {
+        "pt": "Cartas de itens, tooltips e torneio",
+        "en": "Item cards, tooltips and tournament setup"
+      },
+      "body": {
+        "pt": "Os tooltips de itens foram redesenhados para ficar parecidos com os de habilidades:\n\n- Tipo e requisitos aparecem logo abaixo do nome, uma linha por informação.\n- As descrições longas foram removidas, e tudo aparece no seu idioma.\n- Equipamentos com essências agora mostram as cartas das essências juntas, em um só bloco.\n- Corrigido: tooltips altos agora mantêm a posição da rolagem.\n\nOutras mudanças:\n\n- Os ícones de essências têm contorno mais grosso.\n- O painel de missões ficou plano, combinando com os botões do mapa.\n- O botão da câmera não mostra mais o nome.\n- A configuração de batalha do torneio agora mostra seu lutador em 3D, cartas de itens e apenas as habilidades que você possui.",
+        "en": "Item tooltips have been redesigned to match skill tooltips:\n\n- The type and requirements now appear under the name, one line per fact.\n- Long descriptions have been removed, and everything shows in your language.\n- Gear with essences now shows the essence cards together as one block.\n- Fixed: tall tooltips now keep their scroll position.\n\nOther changes:\n\n- Essence icons have a thicker outline.\n- The quest panel is flat, matching the map buttons.\n- The camera button no longer shows its name.\n- Tournament battle setup now shows your fighter in 3D, item cards, and only the skills you own."
+      }
+    }
+  },
+  {
     "version": "0.3.24",
     "date": "2026-12-26T18:52:49.890Z",
     "pr": 42,
