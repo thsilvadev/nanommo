@@ -30,7 +30,7 @@ const run = () => shared.simulateBattleV2Solo(archer, brute, gambits, 'seed-1', 
 
 const fresh = run();
 const input = fresh.log.header.v2Input;
-assert.equal(input.movementRulesVersion, 1, 'new solo inputs use the capped movement gauge');
+assert.equal(input.movementRulesVersion, 2, 'new solo inputs use the capped movement gauge, and wait for their spells');
 
 /** The first push of the brute after it had stood still (in melee) for a while, and its steps after it. */
 function afterPush(events) {
