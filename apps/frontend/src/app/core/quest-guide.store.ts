@@ -16,8 +16,8 @@ export interface TrackedQuest { id: string; questId: string; ready: boolean; que
 /** What is still missing for the first weapon; null once the character owns one. */
 export interface FirstWeaponGoal { gold: number; price: number; partsWorth: number }
 
-/** Past this level the weapon goal is no longer a beginner's (someone fighting bare-handed on purpose). */
-export const FIRST_WEAPON_MAX_LEVEL = 12;
+/** Remembered per character: whoever has owned a weapon and sold it is not looking for the first one. */
+const WEAPON_OWNED_KEY = 'nanommo:first-weapon:';
 const WEAPON_SELLER = 'blacksmith_loren';
 const RELOAD_DELAY_MS = 400;
 
@@ -44,6 +44,13 @@ export function trackQuest(quest: any, bag: readonly InventoryItem[], questOnly:
   return { id: quest.id, questId: quest.questId, quest, objectives, ready: objectives.length > 0 && objectives.every((o: TrackedObjective) => o.done) };
 }
 
+function hadWeapon(characterId: string): boolean {
+  try { return localStorage.getItem(WEAPON_OWNED_KEY + characterId) === '1'; } catch { return false; }
+}
+function rememberWeapon(characterId: string): void {
+  try { localStorage.setItem(WEAPON_OWNED_KEY + characterId, '1'); } catch { /* Storage off: the goal only looks at what is owned now. */ }
+}
+
 @Injectable({ providedIn: 'root' })
 export class QuestGuideStore {
   private readonly character = inject(CharacterStore);
@@ -64,13 +71,17 @@ export class QuestGuideStore {
 
   readonly marks = computed<NpcMarks>(() => npcMarks(this.offered().map(quest => String(quest.giverNpcId)), this.active()));
 
+  private isWeapon(itemId: string) { return (this.catalog.item(itemId) as any)?.slot === 'mainHand'; }
+  private readonly ownsWeapon = computed(() => this.inventory.equipment().some(row => row.slot === 'mainHand')
+    || this.inventory.items().some(row => this.isWeapon(row.itemId)));
+
+  /** At any level, until a weapon reaches the character: bought, traded, mailed or dropped. */
   readonly firstWeapon = computed<FirstWeaponGoal | null>(() => {
     const character = this.character.character();
-    if (!character || character.level > FIRST_WEAPON_MAX_LEVEL || this.inventory.state() !== 'loaded' || !this.catalog.items().length) return null;
-    const isWeapon = (itemId: string) => (this.catalog.item(itemId) as any)?.slot === 'mainHand';
-    if (this.inventory.equipment().some(row => row.slot === 'mainHand') || this.inventory.items().some(row => isWeapon(row.itemId))) return null;
+    if (!character || this.inventory.state() !== 'loaded' || !this.catalog.items().length) return null;
+    if (this.ownsWeapon() || hadWeapon(character.id)) return null;
     const vendor = (this.catalog.npcCatalog().find((npc: any) => npc.id === WEAPON_SELLER) as any)?.vendor;
-    const prices = (vendor?.sellStock ?? []).filter((row: any) => isWeapon(row.itemId)).map((row: any) => Number(row.price)).filter((price: number) => price > 0);
+    const prices = (vendor?.sellStock ?? []).filter((row: any) => this.isWeapon(row.itemId)).map((row: any) => Number(row.price)).filter((price: number) => price > 0);
     if (!prices.length) return null;
     const rate = Number(vendor.buyRatePercent ?? 0) / 100;
     const partsWorth = this.bag().reduce((sum, row) => {
@@ -81,6 +92,10 @@ export class QuestGuideStore {
   });
 
   constructor() {
+    effect(() => {
+      const id = this.character.character()?.id;
+      if (id && this.inventory.state() === 'loaded' && this.ownsWeapon()) rememberWeapon(id);
+    });
     let timer: ReturnType<typeof setTimeout> | undefined;
     let seen = '';
     effect(() => {

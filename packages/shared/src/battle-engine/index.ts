@@ -262,7 +262,8 @@ export class GambitEvaluator {
         if ((self.foodDigestRemainingTicksByItem?.[itemId] ?? 0) > 0) return false;
         const effectType = String(definition.effect?.type ?? '');
         const potion = definition.alchemyCategory === 'potions' || ['heal_hp', 'heal_sp', 'heal_hp_sp'].includes(effectType);
-        const tonic = definition.alchemyCategory === 'tonics' || effectType === 'apply_status';
+        // An explicit category wins, as in `consumableCooldownKey`: Deadly Poison applies a status and is a Super Tonic.
+        const tonic = definition.alchemyCategory === 'tonics' || (!definition.alchemyCategory && effectType === 'apply_status');
         const superTonic = definition.alchemyCategory === 'super_tonics' || effectType === 'revive_full_cleanse' || effectType === 'revive_ally';
         if (superTonic && (cooldowns['item:super_tonic'] ?? 0) > 0) return false;
         if (potion && (cooldowns['item:potion'] ?? 0) > 0) return false;

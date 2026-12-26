@@ -1360,17 +1360,17 @@
       "stackable": true,
       "maxStack": 20,
       "sellPriceToVendor": 50,
-      "cooldownInSeconds": 30,
-      "description": "Throw it at a foe through a Gambit: 10 magic damage every 5 seconds for 30 seconds. Shares the Tonic cooldown.",
-      "alchemyCategory": "tonics",
+      "cooldownInSeconds": 60,
+      "description": "Throw it at a foe through a Gambit: 10 magic damage every 5 seconds for 30 seconds. Shares the Super Tonic cooldown.",
+      "alchemyCategory": "super_tonics",
       "locales": {
         "en-US": {
           "name": "Deadly Poison",
-          "description": "Throw it at a foe through a Gambit: 10 magic damage every 5 seconds for 30 seconds. Shares the Tonic cooldown."
+          "description": "Throw it at a foe through a Gambit: 10 magic damage every 5 seconds for 30 seconds. Shares the Super Tonic cooldown."
         },
         "pt-BR": {
           "name": "Deadly Poison",
-          "description": "Jogue em um inimigo pelo Gambit: 10 de dano mágico a cada 5 segundos, por 30 segundos. Divide o tempo de espera com os outros tônicos."
+          "description": "Jogue em um inimigo pelo Gambit: 10 de dano mágico a cada 5 segundos, por 30 segundos. Divide o tempo de espera com os outros super tônicos."
         }
       }
     },

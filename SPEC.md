@@ -2132,7 +2132,7 @@ New tournament battles (`tournamentRulesVersion: 2`) have 240 s of normal time, 
 
 The Teleporter stands by a magic stone in Caelum, Sierra and Kwaiouá Taba. For 2,500 gold she sends a character at once along two routes, both ways: Caelum ↔ Sierra and Sierra ↔ Kwaiouá. A member of a manual party is refused; an automatic party is left. The destination becomes discovered. Everyone in a town hears an arrival; arrivals within 700 ms make one sound.
 
-Over an NPC's head: a yellow "!" is a quest to take, a grey "!" one under way that cannot be handed in yet, a yellow "?" one ready to hand in. The quest guide left of the round buttons lists the quests under way with live counts. Up to level 12, a character without a main-hand weapon sees the first goal: save for a weapon by selling monster parts. At level 5, a tip sends the player to Cecilia if her quest was not taken.
+Over an NPC's head: a yellow "!" is a quest to take, a grey "!" one under way that cannot be handed in yet, a yellow "?" one ready to hand in. The quest guide left of the round buttons lists the quests under way with live counts. At any level, a character who never owned a main-hand weapon sees the first goal: save for a weapon by selling monster parts. From level 3, a tip sends the player to Cecilia if her quest was not taken.
 
 In a hunt, party members and monsters say short lines at moments of the fight. People talk; beasts, insects, plants and golems make their sounds. Lines never change the battle.
 

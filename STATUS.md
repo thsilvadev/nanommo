@@ -1,3 +1,14 @@
+### Deadly Poison é super tônico, Cecília no nível 3 e a meta da primeira arma — 2026-12-26
+
+Branch `worktree-night-round`, decisões do usuário sobre a rodada da noite. **Sem push, deploy nem migration.**
+
+- **Deadly Poison** passou de tônico para super tônico (item e receita). Pela regra da categoria, a recarga sobe de 30 para 60 s; o veneno continua durando 30 s. No torneio ocupa a vaga de super tônico, onde é o único permitido. Batalhas já geradas seguem os números gravados nelas.
+- **`isActionLegal`:** a categoria escrita no item vale mais que o tipo do efeito. Sem isso, ele esperaria a recarga dos tônicos e a dos super tônicos.
+- **Aviso da Cecília** a partir do nível 3, o mesmo da missão.
+- **Meta da primeira arma** em qualquer nível, até uma arma chegar ao personagem por qualquer caminho. Quem já teve uma e vendeu não a vê de novo (lembrado no navegador).
+
+**Validação:** suíte da API sem falha nova, 162 testes de tela das partes tocadas e build de produção. Não abri o jogo.
+
 ### Rodada da noite: teleporte, MDEF, falas na caça, guia de missões e segurança — 2026-12-26
 
 Branch `worktree-night-round`. **Sem push, deploy nem migration.**

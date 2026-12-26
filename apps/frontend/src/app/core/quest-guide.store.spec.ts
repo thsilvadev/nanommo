@@ -35,6 +35,7 @@ describe('quest guide', () => {
     const items = signal<any[]>([]), equipment = signal<any[]>([]), character = signal<any>({ id: 'c', level: 1, gold: 300 });
     const defs: Record<string, any> = { sword: { slot: 'mainHand' }, shield: { slot: 'offHand' }, gel: { type: 'monster_part', marketBasePrice: 90 }, bread: { type: 'food', marketBasePrice: 50 } };
     beforeEach(() => {
+      for (const id of ['c', 'other']) localStorage.removeItem('nanommo:first-weapon:' + id);
       items.set([]); equipment.set([]); character.set({ id: 'c', level: 1, gold: 300 });
       TestBed.configureTestingModule({ providers: [
         { provide: CharacterStore, useValue: { character } },
@@ -56,9 +57,15 @@ describe('quest guide', () => {
       expect(guide.firstWeapon()).toBeNull();
     });
 
-    it('is a beginner\'s goal', () => {
+    it('is shown at any level, and never again once a weapon was owned', () => {
       character.set({ id: 'c', level: 30, gold: 0 });
-      expect(TestBed.inject(QuestGuideStore).firstWeapon()).toBeNull();
+      const guide = TestBed.inject(QuestGuideStore);
+      expect(guide.firstWeapon()).not.toBeNull();
+      items.set([row('sword', 1)]); TestBed.flushEffects();
+      items.set([]); character.set({ id: 'c', level: 31, gold: 900 });
+      expect(guide.firstWeapon()).toBeNull();
+      character.set({ id: 'other', level: 1, gold: 0 });
+      expect(guide.firstWeapon()).not.toBeNull();
     });
   });
 });

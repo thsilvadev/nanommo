@@ -218,7 +218,7 @@
     {
       "id": "deadly_poison",
       "name": "Deadly Poison",
-      "category": "tonics",
+      "category": "super_tonics",
       "requiredLevel": 1,
       "ingredients": [
         {

@@ -2,8 +2,8 @@ import { Injectable, signal } from '@angular/core';
 
 export type LessonId = 'hungry' | 'potions' | 'aggressive' | 'poison' | 'cecilia';
 
-/** From this level on, a player who has not taken Cecilia's quest is sent to her. */
-export const CECILIA_LEVEL = 5;
+/** From this level on, a player who has not taken Cecilia's quest is sent to her: the quest's own `minLevel`. */
+export const CECILIA_LEVEL = 3;
 export const CECILIA_QUEST = 'cecilia_lucky_ring';
 
 /** The bag counts as running out below this many HP potions. */
