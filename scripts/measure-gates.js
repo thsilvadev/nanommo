@@ -12,8 +12,10 @@ const { hunt, measure, maps, BUILDS } = require('./measure-progression');
 const JUDGED = ['dagger', 'sword', 'greatsword', 'bow'];
 // [map, level, rule on deaths/h, how many of the four weapons must meet it]
 const GATES = [
-  ['gods_bridge', 11, '>=', 8, 4], ['gods_bridge', 14, '<=', 1, 4],
-  ['wastelands_0', 17, '>=', 4, 3], ['wastelands_0', 20, '<=', 1, 4],
+  // The medium potion of level 13 ends the deaths of these four: from there to 18 the passage costs gold.
+  ['gods_bridge', 12, '>=', 4, 4], ['gods_bridge', 18, '<=', 1, 4],
+  ['wastelands_0', 12, '>=', 8, 4], ['wastelands_0', 18, '<=', 1, 4],
+  ['ipora_beach_0', 12, '>=', 4, 3], ['ipora_beach_0', 21, '<=', 1, 4],
   ['kwaioua_forest_0', 17, '>=', 4, 3], ['kwaioua_forest_0', 20, '<=', 2, 4],
   ['kwaioua_forest_2', 17, '>=', 4, 2], ['kwaioua_forest_2', 20, '<=', 2, 4],
   ['caete_4', 30], ['caete_5', 30],

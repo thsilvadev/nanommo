@@ -10,22 +10,22 @@ assert.equal(new Set(root.map(m => m.id)).size, 41, 'unique IDs');
 assert.equal(new Set(root.map(m => `${m.coordinates.x},${m.coordinates.y}`)).size, 41, 'unique coordinates');
 assert.equal(root.filter(m => m.type === 'town').length, 5, 'five Towns');
 assert.equal(root.filter(m => m.type === 'grind').length, 36, '36 grind maps');
-// The route (2026-12-23): map, recommended level and who appears, in percent.
+// The route (2026-12-25): map, recommended level and who appears, in percent.
 const route = {
-  map_gods_bridge: [13, { mudflatcrocodile: 65, bandit: 35 }],
-  map_ipora_beach_0: [14, { sandscorpion: 45, bandit: 35, mudflatcrocodile: 20 }],
-  map_ipora_beach_1: [16, { bandit: 45, saltfangcrab: 35, sandscorpion: 20 }],
-  map_wastelands_0: [20, { giantmosquito: 35, ridgebreaker: 35, needlebackstalker: 30 }],
-  map_wastelands_1: [23, { bandit: 50, giantmosquito: 40, needlebackstalker: 10 }],
-  map_wastelands_2: [26, { rootboundbrute: 35, giantmosquito: 35, bandit: 20, ridgebreaker: 10 }],
-  map_kwaioua_forest_0: [24, { rootboundbrute: 45, venomviper: 20, kwaiouaranger: 20, giantspider: 15 }],
-  map_kwaioua_forest_1: [27, { rootboundbrute: 45, kwaiouaranger: 25, venomviper: 20, giantspider: 10 }],
-  map_kwaioua_forest_2: [24, { rootboundbrute: 55, giantspider: 25, venomviper: 20 }],
+  map_gods_bridge: [18, { mudflatcrocodile: 60, bandit: 40 }],
+  map_ipora_beach_0: [25, { sandscorpion: 35, saltfangcrab: 35, mudflatcrocodile: 30 }],
+  map_ipora_beach_1: [25, { saltfangcrab: 55, mudflatcrocodile: 25, sandscorpion: 20 }],
+  map_wastelands_0: [21, { ridgebreaker: 50, needlebackstalker: 50 }],
+  map_wastelands_1: [25, { needlebackstalker: 40, venomviper: 35, ridgebreaker: 25 }],
+  map_wastelands_2: [25, { venomviper: 55, needlebackstalker: 25, bandit: 20 }],
+  map_kwaioua_forest_0: [27, { giantmosquito: 45, giantspider: 35, venomviper: 20 }],
+  map_kwaioua_forest_1: [33, { rootboundbrute: 40, kwaiouaranger: 25, giantmosquito: 20, venomviper: 15 }],
+  map_kwaioua_forest_2: [29, { rootboundbrute: 40, giantmosquito: 30, giantspider: 30 }],
   map_kwaioua_forest_4: [45, { flamingtreant: 30, arcanewisp: 22.4, kwaiouaranger: 22.4, venomviper: 11.2, rootboundbrute: 14 }],
-  map_kwaioua_forest_6: [33, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
-  map_kwaioua_forest_7: [42, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
-  map_caete_5: [36, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
-  map_caete_3: [39, { moonleafarcanist: 40, flamingtreant: 35, kwaiouaranger: 25 }],
+  map_kwaioua_forest_6: [36, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
+  map_kwaioua_forest_7: [45, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
+  map_caete_5: [38, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
+  map_caete_3: [41, { moonleafarcanist: 40, flamingtreant: 35, kwaiouaranger: 25 }],
 };
 for (const [mapId, [level, roster]] of Object.entries(route)) {
   const map = root.find(m => m.id === mapId);

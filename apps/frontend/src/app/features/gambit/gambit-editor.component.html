@@ -49,7 +49,7 @@
                     </div>
                     <button type="button" class="remove-condition" *ngIf="ci>0" (click)="removeCondition(line,ci)" [attr.aria-label]="locale.t('Remove condition')" [attr.title]="locale.t('Remove condition')">×</button>
                 </div>
-                <button type="button" class="add-condition" *ngIf="line.conditions.length<2&&!isKoCondition(line)" (click)="addCondition(line)">{{locale.t('+ And')}}</button>
+                <button type="button" class="add-condition" *ngIf="twoConditions()&&line.conditions.length<2&&!isKoCondition(line)" (click)="addCondition(line)">{{locale.t('+ And')}}</button>
                 <small class="target-hint" *ngIf="firstConditionPicks(line)">{{locale.t('The first condition picks the target.')}}</small>
                 </div>
                 <div class="node-block action-block"><small aria-label="Action" title="Action">►</small><select [ngModel]="actionKey(line)"

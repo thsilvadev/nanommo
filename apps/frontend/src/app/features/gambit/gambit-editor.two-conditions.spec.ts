@@ -28,13 +28,13 @@ describe('GambitEditorComponent — two conditions per line', () => {
   ];
   beforeAll(async () => { catalog = await fetch('/data/gambit_catalog.json').then(r => r.json()); });
 
-  async function mount(line: any, locale: 'en-US' | 'pt-BR' = 'en-US') {
+  async function mount(line: any, locale: 'en-US' | 'pt-BR' = 'en-US', options: () => Promise<any> = async () => ({ twoConditions: true })) {
     const page = { id: 'p', slotIndex: 0, title: 'Page', lines: [line] };
     const empty = () => [];
     TestBed.configureTestingModule({
       imports: [GambitEditorComponent],
       providers: [
-        { provide: ApiService, useValue: {} },
+        { provide: ApiService, useValue: { get: (path: string) => ({ toPromise: () => path === '/gambits/options' ? options() : Promise.reject(new Error(path)) }) } },
         { provide: CombatActionsStore, useValue: { serverActions: signal([]), feedback: signal([]), busy: () => false, page: () => null, acknowledge: () => undefined } },
         { provide: PartyStore, useValue: { actions: signal([]) } },
         { provide: CharacterStore, useValue: { character: () => ({ level: 9, knownItemIds: items.map(i => i.id), activeGambitPageId: 'p' }) } },
@@ -67,6 +67,17 @@ describe('GambitEditorComponent — two conditions per line', () => {
     expect(el.querySelector('.add-condition')).toBeNull();
     el.querySelector<HTMLButtonElement>('.remove-condition')!.click(); fixture.detectChanges();
     expect(l.conditions).toEqual([hp('foe')]);
+  });
+
+  it('offers "+ And" only when the server allows it; a saved second condition can still be taken off', async () => {
+    for (const options of [async () => ({ twoConditions: false }), async () => null, () => Promise.reject(new Error('offline'))]) {
+      const { fixture, el, line: l } = await mount(line([hp('foe'), hp('self')]), 'en-US', options);
+      expect(blocks(el)).toBe(2);
+      el.querySelector<HTMLButtonElement>('.remove-condition')!.click(); fixture.detectChanges();
+      expect(l.conditions).toEqual([hp('foe')]);
+      expect(el.querySelector('.add-condition')).toBeNull();
+      TestBed.resetTestingModule();
+    }
   });
 
   it('says "+ E" in Portuguese', async () => {

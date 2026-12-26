@@ -94,7 +94,7 @@ for (const item of items.monsterParts) {
 const thorn = byId.get('mon_thornsprout'); assert.equal(thorn.canMove, false); assert.equal(thorn.element, 'earth'); assert.equal(thorn.elementalDamageTakenMultiplier, undefined);
 for (const id of ['fire_ball','fire_blast']) assert.equal(skills.trees.staff.find(skill=>skill.id===id).element, 'fire');
 for (const id of ['wisp_flow','light_of_heaven']) assert.equal(skills.trees.rod.find(skill=>skill.id===id).element, 'holy');
-assert.ok(monsters.some(monster=>monster.id==='mon_bandit' && monster.level===25));
+assert.ok(monsters.some(monster=>monster.id==='mon_bandit' && monster.level===18));
 assert.ok(monsters.some(monster=>monster.id==='mon_mudflatcrocodile' && monster.level===12));
 assert.ok(monsters.some(monster=>monster.id==='mon_kwaiouaranger' && monster.level===33));
 assert.ok(monsters.some(monster=>monster.id==='mon_sacredforestguardian' && monster.level===50));
