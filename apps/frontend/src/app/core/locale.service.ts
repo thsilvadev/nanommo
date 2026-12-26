@@ -66,7 +66,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Skip": "Pular",
     "You got hungry and stopped hunting. Eat something from your bag. One wheat makes one bread in the city kitchen.": "Você ficou com fome e parou de caçar. Coma algo da mochila. Com um trigo você faz um pão na cozinha da cidade.",
     "Your potions are running out. Sell monster parts in the city and buy more.": "Suas poções estão acabando. Venda partes de monstro na cidade e compre mais.",
-    "This monster is aggressive and caught you while you gathered. More speed helps you evade unwanted combat while gathering.": "Este monstro é agressivo e te alcançou durante a coleta. Mais velocidade ajuda a evitar lutas indesejadas enquanto você coleta.",
+    "This monster is aggressive and caught you. More speed helps you evade unwanted combat while gathering.": "Este monstro é agressivo e te alcançou. Mais velocidade ajuda a evitar lutas indesejadas enquanto você coleta.",
     "You are poisoned. An Antidote cures it and protects you for 3 minutes. Add it to your Gambit so you drink it on your own.": "Você está envenenado. O Antídoto cura e protege por 3 minutos. Coloque no Gambit e seu personagem toma na hora certa.",
     "New": "Novo",
     "New option": "Nova opção",
