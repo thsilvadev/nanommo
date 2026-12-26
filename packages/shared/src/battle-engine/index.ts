@@ -2046,6 +2046,7 @@ export * from './ranks';
 export * from './foe-aura';
 export * from './magic-defense';
 export * from './souls';
+export * from './worn-statuses';
 export * from './servant';
 export * from './group-simulator';
 export * from './tournament-bombs';

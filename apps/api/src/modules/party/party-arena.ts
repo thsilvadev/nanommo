@@ -4,7 +4,7 @@
  * changes between battles) and when the party's next encounter is due (party
  * battles are created when due, so the client cannot see them coming).
  */
-import { refinementLevel, soulCount, VISIBLE_EQUIPMENT_SLOTS, type CharacterAppearance, visibleEssence, type VisibleEquipment, type VisibleEssence, type VisibleRefinement } from '@nanommo/shared';
+import { refinementLevel, soulCount, wornStatuses, type WornStatus, VISIBLE_EQUIPMENT_SLOTS, type CharacterAppearance, visibleEssence, type VisibleEquipment, type VisibleEssence, type VisibleRefinement } from '@nanommo/shared';
 
 type Query = (sql: string, params: unknown[]) => Promise<any[]>;
 
@@ -13,6 +13,8 @@ export interface ArenaLook {
   dominantHand: 'right' | 'left'; equipment: VisibleEquipment; refinement: VisibleRefinement | null; essence: VisibleEssence | null;
   /** Souls it holds (Necromastery): skulls circle it. */
   souls: number;
+  /** What is still on it: drawn on the walk between battles. */
+  statuses: WornStatus[];
 }
 
 const VISIBLE_SLOTS_SQL = VISIBLE_EQUIPMENT_SLOTS.map((slot) => `'${slot}'`).join(', ');
@@ -45,6 +47,7 @@ export async function loadArenaLooks(query: Query, characterIds: string[], item:
       sex: row.sex ?? null, heightCm: row.heightCm ?? null, appearance: row.appearance,
       dominantHand: row.dominantHand === 'left' ? 'left' : 'right', equipment, refinement: Object.keys(refinement).length ? refinement : null,
       essence: Object.keys(essence).length ? essence : null, souls: soulCount(row.statusEffects),
+      statuses: wornStatuses(row.statusEffects, Date.now()),
     });
   }
   return looks;

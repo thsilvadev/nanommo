@@ -1,5 +1,5 @@
 @if (ready && state) {
-<section class="setup">
+<section class="setup" [class.fills]="sub === 'gear'">
   <header class="setup-head">
     <div>
       <h3>{{locale.t('Battle Setup')}}</h3>
@@ -85,9 +85,8 @@
         }
       </div>
     </div>
-  </div>
 
-  <div class="courtesy-row" [class.locked]="locked">
+  <div class="courtesy-row">
     <div class="courtesy">
       <h4>{{locale.t('Choose your consumables')}}</h4>
       <p class="keyboard-hint">{{locale.t('A courtesy of the tournament, restocked every battle.')}}</p>
@@ -146,6 +145,7 @@
         </div>
       }
     </div>
+  </div>
   </div>
 
   <ng-template #slotColumn let-slots>

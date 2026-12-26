@@ -96,7 +96,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Attributes by luck": "Atributos na sorte",
     "Every tournament draws 490 points among STR, AGI, DEX, VIT, INT and LUK.": "A cada torneio, 490 pontos são sorteados entre FOR, AGI, DES, VIT, INT e SOR.",
     "Gear tips the draw": "O equipamento puxa o sorteio",
-    "A piece with +20 STR secures 20 of those points in STR. ATK, DEF and refinement do not count here, but essences do.": "Uma peça com +20 FOR garante 20 desses pontos em FOR. ATK, DEF e refino não contam aqui; já as essências, sim.",
+    "A piece's attribute bonus secures points in the draw: +20 STR, 20 points in STR. Refining raises that bonus. Essences also count in the fight; the piece's own ATK and DEF do not.": "O bônus de atributo da peça garante pontos no sorteio: +20 FOR, 20 pontos em FOR. O refino aumenta esse bônus. Essências também valem na luta; ATK e DEF da peça, não.",
     "Your skills, your Gambit": "Suas habilidades, seu Gambit",
     "Your fighter knows the skills you learned in Mastery and fights by the tournament Gambit.": "Seu lutador sabe as habilidades que você aprendeu na Maestria e luta seguindo o Gambit de torneio.",
     "Tournament gear": "Equipamento de torneio",

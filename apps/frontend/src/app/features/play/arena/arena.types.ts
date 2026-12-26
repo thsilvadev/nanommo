@@ -5,7 +5,7 @@
  * Team-agnostic on purpose (team a vs team b, not "party vs monsters") so
  * PvP can reuse the arena.
  */
-import type { CharacterAppearance, HandWeaponType, Sex, VisibleEquipment, VisibleEssence, VisibleRefinement } from '@nanommo/shared';
+import type { CharacterAppearance, HandWeaponType, Sex, VisibleEquipment, VisibleEssence, VisibleRefinement, WornStatus } from '@nanommo/shared';
 import type { AttackStyle } from '../../../shared/character-animation/animation-state';
 
 export type ArenaTeam = 'a' | 'b';
@@ -17,6 +17,8 @@ export interface ArenaCharacterLook {
   equipment: VisibleEquipment; refinement: VisibleRefinement | null; essence?: VisibleEssence | null;
   /** Souls it holds (Necromastery) between battles; in one, its statuses say. */
   souls?: number;
+  /** Statuses on it outside a battle (server). In one, and right after it, the battle says. */
+  statuses?: WornStatus[];
   mainHandType: HandWeaponType | null; offHandType: HandWeaponType | null;
 }
 

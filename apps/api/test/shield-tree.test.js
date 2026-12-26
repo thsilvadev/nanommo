@@ -317,11 +317,11 @@ test('the attacker gets what its whole blow is worth: lifesteal, and the kill', 
 });
 test('on one ally only the strongest link counts; an equal one waits', () => {
   const linker = (id, row, rank, at) => strikes(hero, id, row, 4, at, sh('guardian_link', rank));
-  const up = fight([linker('g', 4, 1, 0), linker('k', 6, 4, 2), hero('w', 5, 5), monster('m', 9, 9)], { maxTicks: 4 });
+  const up = fight([linker('g', 4, 1, 0), linker('k', 6, 4, 2), hero('w', 5, 5, { hp: 2e7, maxHp: 2e7 }), monster('m', 9, 9)], { maxTicks: 4 });
   assert.deepEqual([status(up, 'w', 'guarded').byActorId, status(up, 'w', 'guarded').share], ['k', 0.4]);
   for (const rank of [1, 4]) {
-    // The other tank has nobody weaker to link but its own friend.
-    const down = fight([linker('g', 4, 4, 0), linker('k', 6, rank, 2), hero('w', 5, 5), monster('m', 9, 9)], { maxTicks: 4 });
+    // `w` has the most HP: with no other condition, both links go to it.
+    const down = fight([linker('g', 4, 4, 0), linker('k', 6, rank, 2), hero('w', 5, 5, { hp: 2e7, maxHp: 2e7 }), monster('m', 9, 9)], { maxTicks: 4 });
     assert.equal(status(down, 'w', 'guarded')?.byActorId ?? 'none', 'g', `rank ${rank}`);
   }
 });

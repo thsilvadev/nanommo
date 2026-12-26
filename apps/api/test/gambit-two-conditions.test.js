@@ -64,7 +64,8 @@ for (let seed = 0; seed < 50; seed++) {
 assert.ok(revived > 0, 'the battles exercise the random KO pick');
 const actual = digest.digest('hex');
 if (process.argv.includes('--digest')) { console.log(actual); process.exit(0); }
-assert.equal(actual, '88aa3a5ff32c755bd4698d3daa927e97057be38fa45ff634fa6da35fabe0c857', 'one-condition lines: same events for 50 seeds as before this change');
+assert.equal(actual, // Taken again on 2026-12-26: a tie between allies now goes to the furthest, not the nearest (SPEC 8.3).
+  'c805e883d44b8205b40a948fe911d76e0f7969dc4cf399eacf7bbd640cb5274b', 'one-condition lines: same events for 50 seeds as before this change');
 
 // --- both conditions hold for the same foe -----------------------------------
 const both = { conditions: [frozen, low], action: attack };

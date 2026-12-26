@@ -165,6 +165,9 @@ class PlaceholderPosable implements Posable {
   dispose() { for (const o of this.owned) o.dispose(); }
 }
 
+/** What changes how the model is dressed: its statuses are drawn around it (frame.effects). */
+const lookKey = (look: ArenaCharacterLook | null) => JSON.stringify(look ? { ...look, statuses: undefined } : look);
+
 export class ArenaActorView {
   /** At the actor's feet; the runtime places it on the grid. */
   readonly object3d = new THREE.Group();
@@ -198,7 +201,7 @@ export class ArenaActorView {
     this.object3d.name = `arena:${visual.id}`;
     this.scale = visual.servantOf ? SERVANT_SCALE : 1;
     this.object3d.scale.setScalar(this.scale);
-    this.lookKey = JSON.stringify(visual.look);
+    this.lookKey = lookKey(visual.look);
     this.soulCount = this.lookSouls = visual.look?.souls ?? 0;
     const loads = visual.kind === 'character' ? !!visual.look : !!visual.monsterId;
     this.posable = loads ? new EmptyPosable() : new PlaceholderPosable(visual.team === 'a' ? '#8fa6c8' : '#9a8f86');
@@ -221,7 +224,7 @@ export class ArenaActorView {
 
   /** Gear changes between battles: re-dress the walking character. */
   setLook(look: ArenaCharacterLook | null): void {
-    const key = JSON.stringify(look);
+    const key = lookKey(look);
     if (key === this.lookKey) return;
     this.lookKey = key;
     if (!look) return;

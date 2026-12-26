@@ -107,7 +107,10 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
         }
         if(shouldHydratePartyEvent(event)){const c=await this.characters.getCharacterDtoById(event.characterId);event.payload={...event.payload,hydrate:undefined,stateRevision:c?.stateVersion,characterAfter:c,inventoryAfter:await this.inventory.getInventory(event.characterId)};}await this.redis.publish(`gateway:${event.event}:${event.characterId}`,JSON.stringify(event.payload));await this.db.query('UPDATE party_outbox SET "publishedAt"=clock_timestamp() WHERE id=$1 AND "publishedAt" IS NULL',[event.id]);
         // Town scene: party trips/moves/arrivals change who stands in a town; published events are post-commit.
-        try{await this.townRoster.syncCharacter(event.characterId,event.event==='map:changed'?(event.payload?.previousMapId??null):undefined);}catch(error){this.logger.warn(`Town roster sync failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`);}
+        try{await this.townRoster.syncCharacter(event.characterId,event.event==='map:changed'?(event.payload?.previousMapId??null):undefined);
+          // An action of the party queue may have put a status on it (a tonic), or changed its gear.
+          if(event.event==='party:actionUpdated'&&event.payload?.refresh)await this.townRoster.refresh(event.characterId);
+        }catch(error){this.logger.warn(`Town roster sync failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`);}
       }
     }finally{this.running=false;}
   }

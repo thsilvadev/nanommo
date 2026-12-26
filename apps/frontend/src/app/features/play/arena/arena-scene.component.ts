@@ -1,7 +1,7 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, HostListener, InjectionToken, Injector, NgZone, OnDestroy, ViewChild, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { teleportActivityOf, teleportStartedAtMs } from '../../../core/party-projection';
 import type { VisibleEquipment } from '@nanommo/shared';
-import { soulCount, visibleEssence } from '@nanommo/shared';
+import { soulCount, visibleEssence, wornStatuses } from '@nanommo/shared';
 import { BattleStore, CharacterStore, InventoryStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
 import { LocaleService } from '../../../core/locale.service';
@@ -556,7 +556,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     return {
       sex: c.sex, heightCm: c.heightCm ?? (c.sex === 'female' ? 168 : 178), appearance: c.appearance, dominantHand: c.dominantHand === 'left' ? 'left' : 'right',
       equipment: portraitEquipment(equipment), refinement: portraitRefinement(equipment),
-      essence: visibleEssence(equipment, (id) => this.catalog.item(id) as { tier?: number } | undefined), souls: soulCount(c.statusEffects), mainHandType: hands.main, offHandType: hands.off,
+      essence: visibleEssence(equipment, (id) => this.catalog.item(id) as { tier?: number } | undefined), souls: soulCount(c.statusEffects), statuses: wornStatuses(c.statusEffects, this.clock.now()), mainHandType: hands.main, offHandType: hands.off,
     };
   }
 

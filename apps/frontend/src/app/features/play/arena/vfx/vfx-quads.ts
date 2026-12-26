@@ -28,6 +28,8 @@ export interface VfxArrow { from: V3; at: V3; ahead: V3; scale: number }
 export interface VfxFrame { quads: VfxQuad[]; arrows: VfxArrow[] }
 /** A drawn actor: where it stands and how tall it is (flyers: `feet` is up in the air). `hands`: a person, who casts from them. */
 export interface VfxBody { hands: boolean; x: number; z: number; facing: 1 | -1; headingRad?: number; feet: number; head: number; aim: number }
+/** Whoever carries auras: a fighter, or a walker in town. */
+export type VfxActor = Pick<ArenaActorFrame, 'id' | 'effects' | 'deadAtMs' | 'moving'>;
 export interface VfxWorld { body(id: string): VfxBody | null; cell(cell: ArenaCell): { x: number; z: number } }
 interface V3 { x: number; y: number; z: number }
 
@@ -81,12 +83,12 @@ const ROOTS_CLIMB_MS = 450;
 /** What a piece is played with: how far along it is, and whether it repeats. */
 interface Play { now: number; t: number; loop: boolean; seed: number; stacks: number; color: VfxColor; socket: VfxSocket; icon: number; moving: boolean; /** ms since the cue started, and until it ends. */ since: number; left: number }
 
-export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly ArenaActorFrame[]; world: VfxWorld; nowMs: number }): VfxFrame {
-  const { cues, actors, world, nowMs } = input;
+export function emitVfx(input: { cues: readonly VfxCue[]; actors: readonly VfxActor[]; world: VfxWorld; nowMs: number; maxQuads?: number }): VfxFrame {
+  const { cues, actors, world, nowMs, maxQuads = VFX_MAX_QUADS } = input;
   const quads: VfxQuad[] = [], arrows: VfxArrow[] = [];
   let front = 0.7;
   const push = (q: Partial<VfxQuad> & Pick<VfxQuad, 'x' | 'y' | 'z' | 'w' | 'tile' | 'color'>) => {
-    if (quads.length >= VFX_MAX_QUADS || (q.alpha ?? 1) <= 0.01 || q.w <= 0) return;
+    if (quads.length >= maxQuads || (q.alpha ?? 1) <= 0.01 || q.w <= 0) return;
     quads.push({ h: q.w, alpha: 1, add: LIGHT[q.tile] ?? 0, rot: 0, pull: front, ...q });
   };
   /** The body an effect sits on: an actor, or a bare cell (area skills). A cell with an actor: that actor's size, there. */

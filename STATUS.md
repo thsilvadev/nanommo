@@ -1,3 +1,13 @@
+### Buffs e debuffs fora da luta, nova ordem dos aliados e Preparo de batalha em uma tela — 2026-12-26
+
+Branch `worktree-buffs-off-battle`. **Sem push, deploy nem migration.** API e frontend; a API primeiro (sem ela, a cidade e a caminhada da party ficam como antes).
+
+- **Efeitos fora da luta:** buffs e debuffs aparecem enquanto durarem, na caminhada entre lutas e na cidade, para todo mundo que vê o personagem. A API manda `statuses` (id, quantidade, fim) no roster da cidade e no visual dos membros da party. Até 3 s depois da luta vale o que ela deixou; depois, o servidor. Ficam de fora: Invisible, servo e o que acaba com a luta; congelado e atordoado não têm desenho na cidade. Na cidade, no máximo 40 personagens com efeito (12 no celular).
+- **Qual aliado recebe** (substitui a regra da entrada abaixo): maior HP máximo, depois menor % de HP, depois o mais distante que dá para alcançar. Guia e SPEC 8.3 atualizados. O hash de `gambit-two-conditions.test.js` foi refeito por causa do desempate, e `shield-tree.test.js` agora dá mais HP a quem deve receber o Guardian Link.
+- **Preparo de batalha:** consumíveis e dieta viraram a terceira coluna e tudo cabe em 1866×930 sem rolagem. Itens que sobram rolam dentro do painel. As listas de escolha abrem por cima, sem empurrar a página. O texto do equipamento agora diz que o refino aumenta o bônus de atributo, que conta no sorteio.
+
+**Validação:** `worn-statuses.test.js`, `town-status-auras.spec.ts` e casos novos em `arena-phase.spec.ts` e `rune-tree.test.js`; suítes sem falha nova em relação à base; build de produção; cidade e Preparo conferidos em capturas (WebGL por software). Falta ver a caminhada no jogo.
+
 ### Magic Barrier em aliado, quem recebe a ação, tabela de elementos e contas novas sem ST — 2026-12-26
 
 Branch `worktree-ally-barrier`. **Sem push, deploy nem migration.** API e frontend.

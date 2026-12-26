@@ -695,7 +695,9 @@ Gambit actions are target-aware: the action's catalog params define the valid ta
 
 **A self skill takes any condition (2026-12-26).** A skill that lands on its caster (Blood Rage, Bulwark, Blink) may be used on a Self, Ally or Foe condition, like Use item (Self): `Ally: SP > 500 → Blood Rage`. The Ally conditions count the character too. A foe or ally skill still needs a condition about that side, because the condition is what picks its target.
 
-**Who gets it when several qualify (2026-12-26).** A lowest / highest / nearest / furthest condition decides. Without one: of the foes, the nearest; of the allies, the one with the lowest share of its HP, and on a tie the nearest. This holds for every skill and item on an ally. A revive draws among the fallen. The Guide tells the players.
+**Who gets it when several qualify (2026-12-26).** A lowest / highest / nearest / furthest condition decides. Without one: of the foes, the nearest; of the allies, the one with the most max HP (the tank), then the lowest share of its HP, then the furthest one it can get to. This holds for every skill and item on an ally. A revive draws among the fallen. The Guide tells the players.
+
+**Buffs and debuffs outside a battle (2026-12-26).** Whatever is still on a character is drawn on it for as long as it lasts: on the walk between battles (the party sees it) and in town (everybody sees it). Not shown there: Invisible, the servant, and what ends with the fight. In town, at most 40 characters at once carry them (12 on a phone): one's own, then the nearest.
 
 ### 8.4 Validation (server-side, mandatory — client is not trusted)
 

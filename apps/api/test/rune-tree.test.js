@@ -108,12 +108,12 @@ test('Magic Barrier goes on oneself or on an ally up to 8 cells away', () => {
   assert.deepEqual([held(cast, 'c'), held(cast, 'm')], [[], ['magic_barrier']]);
   assert.equal(of(cast, 'move', 'c').length, 0, 'cast from where it stands');
 });
-test('of several allies, the lowest share of HP goes first, then the nearest, and each gets its own', () => {
+test('of several allies: the most max HP, then the lowest share of it, then the furthest, and each gets its own', () => {
   const missing = { id: 'ally_missing_status', params: { status: 'magic_barrier' } };
   const team = (mates) => [hero('c', 5, 1, own({ ...now('magic_barrier', 1), cooldownTicks: 1 }), page([missing, use('magic_barrier', { target: 'ally' })])), ...mates, monster('z', 1, 9)];
   const order = (mates) => uses(fight(team(mates), { maxTicks: 12 }), 'magic_barrier').map((e) => e.targetIds[0]);
-  assert.deepEqual(order([hero('near', 5, 2, { hp: 900, maxHp: 1000 }), hero('hurt', 5, 6, { hp: 950, maxHp: 4000 }), hero('mid', 5, 4, { hp: 500, maxHp: 1000 })]), ['hurt', 'mid', 'near']);
-  assert.deepEqual(order([hero('a', 5, 6), hero('b', 5, 3)]), ['b', 'a'], 'all whole: the nearest');
+  assert.deepEqual(order([hero('whole', 5, 2, { hp: 1000, maxHp: 1000 }), hero('tank', 5, 6, { hp: 3900, maxHp: 4000 }), hero('hurt', 5, 4, { hp: 100, maxHp: 1000 })]), ['tank', 'hurt', 'whole']);
+  assert.deepEqual(order([hero('a', 5, 3), hero('b', 5, 6)]), ['b', 'a'], 'the same HP: the furthest');
 });
 test('it goes on an ally too, and the line says on whom', () => {
   const team = (target, mate = {}) => [hero('c', 5, 1, own(now('null_rune', 1)), page([always, use('null_rune', target ? { target } : {})])), hero('m', 5, 2, mate), monster('z', 5, 9)];
