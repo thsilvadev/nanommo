@@ -11,6 +11,6 @@
   <!-- The player's gambit cards: an HTML layer in the bottom-left HUD slot, painted by refreshHud(). -->
   <app-gambit-card-bar #cards class="arena-hud-slot arena-hud-slot--bottom-left" [active]="active()" [mapId]="mapId()" [spectating]="!!spectator()" />
   @if (!spectator() && !failed()) {
-    <app-arena-camera-selector class="arena-camera-selector drop-up" />
+    <app-arena-camera-selector class="arena-camera-selector" />
   }
 </div>

@@ -38,7 +38,7 @@ app-arena-scene .arena-flash { position: absolute; inset: 0; background: #fff; p
 
 app-arena-scene .arena-emblem { flex:none; width:14px; height:14px; }
 app-arena-scene .arena-name-text { white-space:nowrap; }
-app-arena-scene .arena-camera-selector { position: absolute; z-index: var(--arena-z-controls); bottom: calc(var(--canvas-bottom, 0px) + 10px); left: 10px; }
+app-arena-scene .arena-camera-selector { position: absolute; z-index: var(--arena-z-controls); bottom: calc(var(--canvas-bottom, 0px) + 8px); left: 12px; }
 
 /*
  * HUD slots: placed inside the arena, never the page. Each edge reads a variable a host page (or a future,

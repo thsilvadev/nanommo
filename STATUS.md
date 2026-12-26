@@ -1,6 +1,17 @@
+### Tela de caça: Gambit junto das cartas, câmera em um ícone e texto nos status — 2026-12-26
+
+Branch `feat/grind-hud`. **Sem push, deploy nem migration.**
+
+- **Seletor de Gambit logo acima das cartas** na arena; no mapa 2D e na cidade, sem cartas, fica no canto, sobre o chat. As posturas subiram para logo abaixo do nome do mapa. No celular o seletor continua no topo.
+- **Câmera:** o menu virou um botão de 32 px com o ícone da câmera em uso (`assets/ui/camera-auto.png` e `camera-follow.png`, imagens do usuário). Vale também no torneio.
+- **Status sem texto:** a tooltip do Freeze só tinha nome e duração porque 20 status não tinham `description` no catálogo, e 3 não tinham português. Todos têm agora; `status-descriptions.test.js` confere.
+- **Em aberto, decisão do usuário:** quem conjura anda na recarga de 1 s da magia (Light Wisp e também Ice Bolt sozinha), porque a linha de ataque vale nesse intervalo.
+
+**Validação:** suíte da API sem falha nova; 265 testes de tela, tipos e build de produção passaram. Visto no site compilado com API simulada (arena, mapa, cidade, celular), não numa partida real. Os testes de layout exigem janela de 1400 px e WebGL; com a janela padrão de 800 px falham (`map-board-controls` era isso).
+
 ### Cor do nível recomendado no mapa — 2026-12-26
 
-Branch `feat/map-level-color`. Na caixinha do mapa, "Recommended level: N" passou de 12 para 15 px, e o N fica verde (personagem no nível do mapa ou acima), amarelo (até 5 níveis abaixo) ou vermelho (mais de 5 abaixo). **Validação:** `map-level-color.spec.ts` 8/8, tipos e build de produção. O `map-board-controls.spec.ts` falha, e já falhava antes da mudança. Não abri o jogo.
+Branch `feat/map-level-color`. Na caixinha do mapa, "Recommended level: N" passou de 12 para 15 px, e o N fica verde (personagem no nível do mapa ou acima), amarelo (até 5 níveis abaixo) ou vermelho (mais de 5 abaixo). **Validação:** `map-level-color.spec.ts` 8/8, tipos e build de produção. O `map-board-controls.spec.ts` falha na janela padrão de 800 px do navegador de teste. Não abri o jogo.
 
 ### Rota em zig-zag, nível recomendado e a chave do "+ E" — 2026-12-25
 

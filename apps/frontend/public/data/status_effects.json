@@ -8,7 +8,9 @@
       "moveSpeedPenaltyPerStack": 25,
       "attackSpeedPenaltyPerStack": 25,
       "maxStacks": 3,
-      "polarity": "debuff"
+      "polarity": "debuff",
+      "description": "Takes 25 Move Speed and 25 Attack Speed per stack, up to 3 stacks.",
+      "locales": { "pt-BR": { "description": "Tira 25 de velocidade e 25 de velocidade de ataque por acúmulo, até 3 acúmulos." } }
     },
     {
       "id": "slow",
@@ -18,7 +20,9 @@
       "moveSpeedPenalty": 50,
       "maxStacks": 1,
       "reapplication": "refresh",
-      "polarity": "debuff"
+      "polarity": "debuff",
+      "description": "Takes 50 Move Speed.",
+      "locales": { "pt-BR": { "description": "Tira 50 de velocidade." } }
     },
     {
       "id": "heavy_slow",
@@ -46,7 +50,9 @@
       "damageIntervalTicks": 10,
       "procChancePerRank": 0.01,
       "damageType": "pure",
-      "polarity": "debuff"
+      "polarity": "debuff",
+      "description": "Loses HP every 5 seconds for each stack, up to 5 stacks. Defense does not reduce it.",
+      "locales": { "pt-BR": { "description": "Perde HP a cada 5 segundos por acúmulo, até 5 acúmulos. A Defesa não reduz esse dano." } }
     },
     {
       "id": "burn",
@@ -59,7 +65,9 @@
       "element": "fire",
       "damageType": "magical",
       "burnDamage": "source_matk_div_5",
-      "damageIntervalTicks": 10
+      "damageIntervalTicks": 10,
+      "description": "Takes Fire damage every 5 seconds. The stronger the magic of who set the fire, the more it hurts.",
+      "locales": { "pt-BR": { "description": "Sofre dano de Fogo a cada 5 segundos. Quanto mais forte a magia de quem botou fogo, mais dói." } }
     },
     {
       "id": "stun",
@@ -68,7 +76,9 @@
       "statusDurationTicks": 10,
       "maxStacks": 1,
       "reapplication": "refresh",
-      "polarity": "debuff"
+      "polarity": "debuff",
+      "description": "Cannot move, attack or use skills. It also interrupts a cast.",
+      "locales": { "pt-BR": { "description": "Não anda, não ataca e não usa skills. Também interrompe a conjuração." } }
     },
     {
       "id": "disarm",
@@ -77,7 +87,9 @@
       "statusDurationTicks": 20,
       "maxStacks": 1,
       "reapplication": "refresh",
-      "polarity": "debuff"
+      "polarity": "debuff",
+      "description": "Cannot make basic attacks. Skills still work.",
+      "locales": { "pt-BR": { "description": "Não consegue dar ataques básicos. As skills continuam funcionando." } }
     },
     {
       "id": "war_cry_def",
@@ -86,7 +98,9 @@
       "statusDurationTicks": 30,
       "maxStacks": 1,
       "reapplication": "refresh",
-      "polarity": "buff"
+      "polarity": "buff",
+      "description": "Raises Defense. The higher the rank of War Cry, the more it gives.",
+      "locales": { "pt-BR": { "description": "Aumenta a Defesa. Quanto maior o rank da War Cry, mais ela dá." } }
     },
     {
       "id": "magic_barrier",
@@ -95,7 +109,9 @@
       "statusDurationTicks": 600,
       "maxStacks": 1,
       "reapplication": "refresh",
-      "polarity": "buff"
+      "polarity": "buff",
+      "description": "Absorbs magic damage until it breaks.",
+      "locales": { "pt-BR": { "description": "Absorve dano mágico até quebrar." } }
     },
     {
       "id": "poison",
@@ -104,7 +120,9 @@
       "statusDurationTicks": 30,
       "maxStacks": 1,
       "polarity": "debuff",
-      "replacedByStronger": true
+      "replacedByStronger": true,
+      "description": "Loses HP every few seconds. Only the strongest poison counts, and an Antidote cures it.",
+      "locales": { "pt-BR": { "description": "Perde HP de tempos em tempos. Só o veneno mais forte conta, e um Antidote cura." } }
     },
     {
       "id": "antidote_ward",
@@ -114,7 +132,9 @@
       "maxStacks": 1,
       "reapplication": "refresh",
       "polarity": "buff",
-      "blocksStatuses": ["poison"]
+      "blocksStatuses": ["poison"],
+      "description": "Cannot be poisoned.",
+      "locales": { "pt-BR": { "description": "Não pode ser envenenado." } }
     },
     {
       "id": "prowess",
@@ -122,7 +142,9 @@
       "stackable": true,
       "statusDurationTicks": 40,
       "maxStacks": 5,
-      "polarity": "buff"
+      "polarity": "buff",
+      "description": "Raises Attack and Defense by 10 per stack, up to 5 stacks.",
+      "locales": { "pt-BR": { "description": "Aumenta o Ataque e a Defesa em 10 por acúmulo, até 5 acúmulos." } }
     },
     {
       "id": "physical_reflection",
@@ -130,7 +152,9 @@
       "stackable": false,
       "statusDurationTicks": 30,
       "maxStacks": 1,
-      "polarity": "buff"
+      "polarity": "buff",
+      "description": "Returns part of the physical damage it takes.",
+      "locales": { "pt-BR": { "description": "Devolve parte do dano físico que recebe." } }
     },
     {
       "id": "magic_reflection",
@@ -138,7 +162,9 @@
       "stackable": false,
       "statusDurationTicks": 30,
       "maxStacks": 1,
-      "polarity": "buff"
+      "polarity": "buff",
+      "description": "Returns part of the magic damage it takes.",
+      "locales": { "pt-BR": { "description": "Devolve parte do dano mágico que recebe." } }
     },
     {
       "id": "rage",
@@ -146,7 +172,9 @@
       "stackable": false,
       "statusDurationTicks": 30,
       "maxStacks": 1,
-      "polarity": "buff"
+      "polarity": "buff",
+      "description": "Raises Attack by 20 and doubles Attack Speed.",
+      "locales": { "pt-BR": { "description": "Aumenta o Ataque em 20 e dobra a velocidade de ataque." } }
     },
     {
       "id": "silence",
@@ -155,7 +183,9 @@
       "statusDurationTicks": 10,
       "maxStacks": 1,
       "reapplication": "refresh",
-      "polarity": "debuff"
+      "polarity": "debuff",
+      "description": "Cannot use skills. It also interrupts a cast.",
+      "locales": { "pt-BR": { "description": "Não consegue usar skills. Também interrompe a conjuração." } }
     },
     {
       "id": "tip_of_pain",
@@ -167,7 +197,9 @@
       "polarity": "buff",
       "nextBasicAttackAtkMultiplier": 2,
       "consumeOnNextBasicAttackAttempt": true,
-      "applyDisarmOnHitTicks": 20
+      "applyDisarmOnHitTicks": 20,
+      "description": "The next basic attack hits with twice the Attack and, if it lands, Disarms the target.",
+      "locales": { "pt-BR": { "description": "O próximo ataque básico usa o dobro do Ataque e, se acertar, desarma o alvo." } }
     },
     {
       "id": "fontoura",
@@ -177,7 +209,9 @@
       "maxStacks": 1,
       "reapplication": "refresh",
       "polarity": "buff",
-      "defBonus": 15
+      "defBonus": 15,
+      "description": "Raises Defense by 15.",
+      "locales": { "pt-BR": { "description": "Aumenta a Defesa em 15." } }
     },
     {
       "id": "kombucha",
@@ -187,7 +221,9 @@
       "maxStacks": 1,
       "reapplication": "refresh",
       "polarity": "buff",
-      "mdefPercentBonus": 15
+      "mdefPercentBonus": 15,
+      "description": "Raises Magic Defense by 15.",
+      "locales": { "pt-BR": { "description": "Aumenta a Defesa Mágica em 15." } }
     },
     {
       "id": "haste_shot",
@@ -197,7 +233,9 @@
       "maxStacks": 1,
       "reapplication": "refresh",
       "polarity": "buff",
-      "attackSpeedMultiplier": 2
+      "attackSpeedMultiplier": 2,
+      "description": "Doubles Attack Speed.",
+      "locales": { "pt-BR": { "description": "Dobra a velocidade de ataque." } }
     },
     {
       "id": "capo",
@@ -207,7 +245,9 @@
       "maxStacks": 1,
       "reapplication": "refresh",
       "polarity": "buff",
-      "castTimeReductionMultiplier": 2
+      "castTimeReductionMultiplier": 2,
+      "description": "Doubles Cast Time Reduction.",
+      "locales": { "pt-BR": { "description": "Dobra a redução do tempo de conjuração." } }
     },
     {
       "id": "web_pack",
@@ -217,7 +257,8 @@
       "attackSpeedPenaltyPerStack": 10,
       "maxStacks": 5,
       "polarity": "debuff",
-      "description": "A sticky web clings to the target, reducing Attack Speed by 10 per stack. Maximum 5 stacks; each stack lasts 10 seconds."
+      "description": "A sticky web clings to the target, reducing Attack Speed by 10 per stack. Maximum 5 stacks; each stack lasts 10 seconds.",
+      "locales": { "pt-BR": { "description": "Uma teia grudenta que tira 10 de velocidade de ataque por acúmulo. No máximo 5 acúmulos, e cada um dura 10 segundos." } }
     },
     {
       "id": "sticky_mud",
@@ -242,7 +283,8 @@
       "maxStacks": 5,
       "polarity": "buff",
       "matkBonusPerStack": 20,
-      "description": "Arcane power builds within the Unicorn, granting +20 MATK per stack. Maximum 5 stacks; each stack lasts 20 seconds."
+      "description": "Arcane power builds within the Unicorn, granting +20 MATK per stack. Maximum 5 stacks; each stack lasts 20 seconds.",
+      "locales": { "pt-BR": { "description": "O poder arcano cresce no Unicorn: +20 de Ataque Mágico por acúmulo. No máximo 5 acúmulos, e cada um dura 20 segundos." } }
     },
     {
       "id": "violent_shot_slow",
@@ -253,7 +295,8 @@
       "reapplication": "refresh",
       "polarity": "debuff",
       "moveSpeedMultiplier": 0.2,
-      "description": "A successful Violent Shot push reduces the target's Move Speed by 80% for 6 seconds."
+      "description": "A successful Violent Shot push reduces the target's Move Speed by 80% for 6 seconds.",
+      "locales": { "pt-BR": { "description": "Um Violent Shot que empurra tira 80% da velocidade do alvo por 6 segundos." } }
     },
     {
       "id": "invisible",
