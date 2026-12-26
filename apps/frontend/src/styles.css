@@ -535,6 +535,13 @@ app-character-summary .equip-slot > img.mirrored-hand {
   text-shadow: 0 1px 2px #000;
   pointer-events: none;
 }
+/* Titles with pomp (tournament). SIL OFL, licence beside the file; fetched only where it is used. */
+@font-face {
+  font-family: Cinzel;
+  src: url("/assets/fonts/Cinzel-Variable.ttf") format("truetype");
+  font-weight: 400 900;
+  font-display: swap;
+}
 .item-tooltip {
   display: none !important;
   position: static !important;

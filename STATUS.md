@@ -1,3 +1,15 @@
+### Preparo de batalha do torneio refeito — 2026-12-26
+
+Branch `worktree-item-tooltips`. **Sem push, deploy nem migration.** Só frontend.
+
+- **Gambit de torneio** oferece só as habilidades da Maestria do jogador (`/characters/weapon-proficiency`). Antes, fora da preparação, a tela tratava todas como aprendidas. Efeito: linhas salvas com habilidade que o jogador não tem passam a mostrar o alerta ⚠️ também fora da preparação.
+- **Equipamento de torneio:** o personagem em 3D com as peças escolhidas, entre os slots do grind. Clicar num slot filtra a lista para o que cabe nele; × esvazia.
+- **Tooltips de item** (`app-item-tooltip`) em peças, consumíveis e comidas. O cartão da comida mostra os valores com ★★★, que são os do torneio.
+- **Textos:** quatro fatos curtos com emoji no lugar da lista; diz que ATK, DEF e refino não contam no torneio e que as essências contam (`tournamentActor`).
+- **Títulos** em Cinzel (SIL OFL, hospedada em `public/assets/fonts/` com a licença ao lado).
+
+**Validação:** `tournament-setup.component.spec.ts` novo; testes de torneio, Gambit e core sem falha nova em relação à base; build de produção; tela conferida em capturas (1900, 1366 e 390 px) com dados simulados. Não abri o jogo inteiro.
+
 ### Tooltips de item refeitas, painel de missões e contorno das essências — 2026-12-26
 
 Branch `worktree-item-tooltips`. **Sem push, deploy nem migration.** Design: `docs/superpowers/specs/2026-12-26-tooltips-de-item-design.md`.

@@ -1,0 +1,19 @@
+/* Consumables and foods given by the tournament: a button per place, and the choices of the one that is open. */
+.courtesy-row { display:grid; grid-template-columns:minmax(0, 4fr) minmax(0, 3fr); gap:16px; }
+.courtesy-slots, .choices { display:flex; flex-wrap:wrap; gap:12px; margin-top:12px; }
+.pick { width:132px; display:grid; justify-items:center; gap:5px; padding:10px 8px 0; border-color:#8a6f45; background:linear-gradient(180deg, #2b352d, #1a221d); transition:border-color .15s, transform .15s, box-shadow .15s; }
+.pick-icon { position:relative; width:72px; height:72px; display:grid; place-items:center; }
+.pick-icon img { width:100%; height:100%; object-fit:contain; }
+.pick-icon b { position:absolute; right:-8px; bottom:-2px; padding:1px 5px; background:#16130fd9; color:#ffdc98; }
+.empty-slot { width:64px; height:64px; display:grid; place-items:center; border:2px dashed #b38c4e; font-size:36px; }
+/* The button inside the button: says out loud that there is something to choose. */
+.pick-call { justify-self:stretch; margin:3px -8px 0; padding:6px 0; border-top:1px solid #8a6f45; background:#3a2c1a; color:#ffdc98; font-style:normal; }
+.pick-call i { font-style:normal; }
+.pick[aria-expanded=true] { border-color:#ffd27a; box-shadow:0 0 14px #e0a04099; }
+.pick[aria-expanded=true] .pick-call { background:#6b4c1e; }
+.choices { padding:12px; border:1px solid #c9a15a; background:#12100c; gap:8px; }
+.choices button { display:flex; align-items:center; gap:8px; padding:6px 12px; }
+.choices button.chosen { border-color:#7fc37b; }
+.choices img { width:44px; height:44px; object-fit:contain; }
+.choices small { color:#b9d7a0; font-size:15px; }
+.stars { color:#f3c74f; letter-spacing:1px; }

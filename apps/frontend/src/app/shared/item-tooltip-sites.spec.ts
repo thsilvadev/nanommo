@@ -3,10 +3,11 @@ import characterSummary from '../features/play/character-summary.html?ngResource
 import essenceSplit from '../features/play/essence-split.component.html?ngResource';
 import inventoryGrid from '../features/play/inventory-grid.html?ngResource';
 import market from '../features/play/market.component.html?ngResource';
+import tournamentSetup from '../features/play/tournament/tournament-setup.component.html?ngResource';
 import unitCard from '../features/play/tournament/tournament-unit-card.component.html?ngResource';
 import vendorPanel from '../features/play/vendor-panel.html?ngResource';
 
-const SITES: Record<string, string> = { characterSummary, essenceSplit, inventoryGrid, market, unitCard, vendorPanel };
+const SITES: Record<string, string> = { characterSummary, essenceSplit, inventoryGrid, market, tournamentSetup, unitCard, vendorPanel };
 // Tooltips that are not about one item.
 const NOT_ITEM = ['stance-tooltip', 'skill-tooltip', 'mastery-tooltip', 'profession-tooltip', 'combatant-details'];
 
