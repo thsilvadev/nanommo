@@ -110,9 +110,10 @@ const splitName = (name) => {
   return { weapon, path: path ?? first(weapon), build: { ...build, off: hand }, offPath: offPath ?? first(hand) };
 };
 const known = (name) => { const { weapon, path, build, offPath } = splitName(name); return !!BUILDS[weapon] && !!PATHS[weapon][path] && (!build.off || (!!PATHS[build.off]?.[offPath] && items[`equip_${weapon}_t3`].allowedOffHandTypes?.includes(build.off) === true)); };
-// The route of 2026-12-23. Passages (Gods Bridge, Wastelands 0, Kwaiouá 0 and 2) are crossed, not hunted: see measure-gates.js.
+// The route of 2026-12-25, by the north. MEASURE_SOUTH=1 hunts Gods Bridge and Iporá from 18 to 26 instead: better for the Bow, whose arrows the Needleback dodges.
 const MAP_BY_LEVEL = [[45, 'kwaioua_forest_4'], [42, 'kwaioua_forest_7'], [39, 'caete_3'], [36, 'caete_5'], [33, 'kwaioua_forest_6'], [30, 'caete_4'],
-  [27, 'kwaioua_forest_1'], [23, 'wastelands_2'], [18, 'wastelands_1'], [16, 'ipora_beach_1'], [13, 'ipora_beach_0'],
+  [27, 'kwaioua_forest_0'],
+  ...(process.env.MEASURE_SOUTH ? [[23, 'ipora_beach_1'], [20, 'ipora_beach_0'], [18, 'gods_bridge']] : [[24, 'wastelands_2'], [21, 'wastelands_1'], [18, 'wastelands_0']]), [13, 'menace_hills_3'],
   [10, 'menace_hills_0'], [8, 'green_grounds_4'], [5, 'green_grounds_1'], [1, 'green_grounds_0']];
 const mapFor = (level) => maps[`map_${MAP_BY_LEVEL.find(([from]) => level >= from)[1]}`];
 // What a player really wears: T1 from the shop, T2 drops from 18 on, T3 from 35 on (level requirements 18 / 35).

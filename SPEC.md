@@ -684,18 +684,18 @@ HP and SP conditions take `params` `{comparator, unit, value}` (for example `sel
 
 Gambit actions are target-aware: the action's catalog params define the valid target selector where applicable (`self`, `foe`, or another legal target). The frontend must expose those params rather than hiding them, and the engine must execute the selected target deterministically. Things like "ticks elapsed", "cooldown ready", "mana sufficient", "potions in stock" are not player-facing conditions — they are legality checks the engine performs automatically.
 
-**Two conditions (2026-12-23).** The editor's "+ And" adds a second condition; no line takes more than two.
+**Two conditions: ready, switched off (2026-12-25).** One line takes one condition, to keep the editor simple. With `GAMBIT_TWO_CONDITIONS_ENABLED=true` in the API's `.env` (restart it), the editor's "+ And" adds a second one; no line takes more than two. `GET /gambits/options` tells the editor. Off, the server refuses a new pair of conditions, and a pair saved before still fights, still saves and can be taken off. The rules of a pair:
 
 - Two conditions about the foe must hold for the **same** foe, and two about an ally for the same ally.
 - With conditions about different sides, the one on the action's side picks the target. For a skill that takes any target, the first condition picks it, and the editor says so.
 - Example: `Foe: Status = Freeze, 3 stacks` and `Foe: HP > 30%` → Blizzard.
-- New conditions: `foe_casting` (preparing or channeling a skill, or a monster preparing to flee), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
+- On or off, a line may also use `foe_casting` (preparing or channeling a skill, or a monster preparing to flee), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
 
 ### 8.4 Validation (server-side, mandatory — client is not trusted)
 
 On every `GambitPage` write:
 - `lines.length <= 20`
-- each line's `conditions.length` is 1 or 2; a `combinator` is refused (conditions are always joined by AND)
+- each line's `conditions.length` is 1, or 2 while `GAMBIT_TWO_CONDITIONS_ENABLED` is on (see 8.3); a `combinator` is refused (conditions are always joined by AND)
 - a line takes at most one lowest / highest / nearest / furthest condition; with two conditions it must be about the side the action targets
 - `self_cannot_attack` cannot be on an `attack` line, and Self: KO takes no second condition
 - every `condition.id` and `action.id` exist in `gambit_catalog.json`
@@ -1060,7 +1060,8 @@ A second monster (the raider), never stronger than the main one, sometimes joins
 | Map | Raid (5% when the main monster appears) |
 |---|---|
 | Menace Hills 3 | Dire Wolf + another Dire Wolf |
-| Wastelands 2 | Bandit + Dire Wolf; Ridgebreaker + Sand Scorpion |
+| Wastelands 1 | Ridgebreaker + Sand Scorpion |
+| Wastelands 2 | Bandit + Dire Wolf |
 | Kwaiouá Forest 7 | Kwaiouá Ranger + Venom Viper |
 | Caetê 0 | Moonleaf Arcanist + Giant Spider |
 | Caetê 1 | Aramaian Warden + Kwaiouá Ranger; Sacred Forest Guardian + Rootbound Brute |
@@ -1071,26 +1072,36 @@ A second monster (the raider), never stronger than the main one, sometimes joins
 - **Gathering and traveling:** the raider is known before the dodge. Every aggressive monster of the pair must be dodged, or the character fights both.
 - The System feed announces it when the battle starts: "A Dire Wolf joins the Bandit!".
 
-### 11.4.2 Route and passages (2026-12-23)
+### 11.4.2 Route and passages (2026-12-25)
 
-`maps.json` owns levels and rosters; `route-gates.test.js` and `validate-world-map.js` pin this table. A **passage** is a map whose strong monster is common enough to stop a character of the level before.
+**The recommended level of a map is the level of its strongest monster**, however rare it is there. Nobody picks the number: `route-gates.test.js` checks it on all 36 grind maps.
+
+The route is a zig-zag between north and south. A **passage** is a map whose strong monster is common enough to turn back a character of the level before, who then finds the other side open:
+
+Menace Hills 3 (14) → God's Bridge (18) → Wastelands 0 (21) → Iporá (25) → Kwaiouá Forest 0 (27), 2 (29) and 1 (33).
+
+`maps.json` owns levels and rosters; `route-gates.test.js` and `validate-world-map.js` pin this table.
 
 | Map | Level | Monsters (%) | |
 |---|---|---|---|
-| God's Bridge | 13 | Mudflat Crocodile 65, Bandit 35 | passage |
-| Iporá Beach 0 | 14 | Sand Scorpion 45, Bandit 35, Mudflat Crocodile 20 | |
-| Iporá Beach 1 | 16 | Bandit 45, Saltfang Crab 35, Sand Scorpion 20 | |
-| Wastelands 0 | 20 | Giant Carapanã 35, Ridgebreaker 35, Needleback Stalker 30 | passage |
-| Wastelands 1 | 23 | Bandit 50, Giant Carapanã 40, Needleback Stalker 10 | |
-| Wastelands 2 | 26 | Rootbound Brute 35, Giant Carapanã 35, Bandit 20, Ridgebreaker 10 | |
-| Kwaiouá Forest 0 | 24 | Rootbound Brute 45, Venom Viper 20, Kwaiouá Ranger 20, Giant Spider 15 | passage |
-| Kwaiouá Forest 2 | 24 | Rootbound Brute 55, Giant Spider 25, Venom Viper 20 | passage |
-| Kwaiouá Forest 1 | 27 | Rootbound Brute 45, Kwaiouá Ranger 25, Venom Viper 20, Giant Spider 10 | |
-| Kwaiouá Forest 6 | 33 | Rootbound Brute 35, Kwaiouá Ranger 35, Giant Mantis 30 | |
-| Caetê 5 | 36 | Flaming Treant 35, Kwaiouá Ranger 35, Rootbound Brute 30 | passage (cost) |
-| Caetê 3 | 39 | Moonleaf Arcanist 40, Flaming Treant 35, Kwaiouá Ranger 25 | |
-| Kwaiouá Forest 7 | 42 | Flaming Treant 35, Arcane Wisp 22.1, Kwaiouá Ranger 16.9, Venom Viper 13, Rootbound Brute 13 | |
-| Kwaiouá Forest 4 | 45 | Flaming Treant 30, Arcane Wisp 22.4, Kwaiouá Ranger 22.4, Rootbound Brute 14, Venom Viper 11.2 | |
+| God's Bridge | 18 | Mudflat Crocodile 60, Bandit 40 | passage |
+| Wastelands 0 | 21 | Ridgebreaker 50, Needleback Stalker 50 | passage |
+| Iporá Beach 0 | 25 | Sand Scorpion 35, Saltfang Crab 35, Mudflat Crocodile 30 | passage |
+| Iporá Beach 1 | 25 | Saltfang Crab 55, Mudflat Crocodile 25, Sand Scorpion 20 |  |
+| Wastelands 1 | 25 | Needleback Stalker 40, Venom Viper 35, Ridgebreaker 25 |  |
+| Wastelands 2 | 25 | Venom Viper 55, Needleback Stalker 25, Bandit 20 |  |
+| Kwaiouá Forest 0 | 27 | Giant Carapanã 45, Giant Spider 35, Venom Viper 20 | passage |
+| Kwaiouá Forest 2 | 29 | Rootbound Brute 40, Giant Carapanã 30, Giant Spider 30 | passage |
+| Kwaiouá Forest 1 | 33 | Rootbound Brute 40, Kwaiouá Ranger 25, Giant Carapanã 20, Venom Viper 15 |  |
+| Kwaiouá Forest 6 | 36 | Rootbound Brute 35, Kwaiouá Ranger 35, Giant Mantis 30 |  |
+| Caetê 5 | 38 | Flaming Treant 35, Kwaiouá Ranger 35, Rootbound Brute 30 | passage (cost) |
+| Caetê 3 | 41 | Moonleaf Arcanist 40, Flaming Treant 35, Kwaiouá Ranger 25 |  |
+| Kwaiouá Forest 7 | 45 | Flaming Treant 35, Arcane Wisp 22.1, Kwaiouá Ranger 16.9, Venom Viper 13, Rootbound Brute 13 |  |
+| Kwaiouá Forest 4 | 45 | Flaming Treant 30, Arcane Wisp 22.4, Kwaiouá Ranger 22.4, Venom Viper 11.2, Rootbound Brute 14 |  |
+
+- The Bandit (18) takes the toll of the bridge, and is also in Wastelands 2. The Saltfang Crab (25) rules the beach and stays peaceful: it never stops who gathers or passes by.
+- The Giant Carapanã lives in the forest, not in the Wastelands; the Venom Viper lives in both.
+- From level 13 the medium potion ends the deaths of most weapons, so from 13 to 18 a passage costs gold instead of lives.
 
 Any change to these maps, to the monsters on them, to gear or to potions reruns `node scripts/measure-gates.js` (does each passage still stop the lower level and let the right one through?) and `node scripts/measure-progression.js` (pace).
 
