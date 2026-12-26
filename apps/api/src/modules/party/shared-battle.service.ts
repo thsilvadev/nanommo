@@ -6,7 +6,7 @@ import { Inject, forwardRef, BadRequestException, HttpException, Injectable, Log
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
-import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, fleeChance, isRooted, isUntargetable, statusMovePenalty, slowedMoveSpeed, gridDistance, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
+import { BattleEngine, Mulberry32, mulberry32Seed, rngForIndex, resolveRewards, persistStatusEffectsAtCheckpoint, masteryLevelForXp, addMasteryXp, calculateMasteryXpAwards, calculateFleeChancePercent, fleeChance, isRooted, isUntargetable, carriedMoveSpeed, slowedMoveSpeed, gridDistance, normalizeLegacyGambitLines, TOWN_MAP_ID, basicAttackForWeapons } from '@nanommo/shared';
 import { GambitService } from '../gambit/gambit.service';
 import * as Shared from '@nanommo/shared';
 import { Character, InventoryItem, GambitPage, MapKillCounter, WeaponProficiency, EquippedItem } from '../../database/entities';
@@ -63,7 +63,7 @@ export class SharedBattleService {
       for(const actor of actors.filter(a=>a.team==='a'))for(const enemy of actors.filter(a=>a.team==='b')){
         const def=this.data.getMonsterById(enemy.definitionId);if(!def?.isAggressive)continue;
         // The snapshot's speed carries no statuses: a slow still running from the last fight counts here.
-        const chance=calculateFleeChancePercent(Number(actor.snapshot.moveSpeed??0)-statusMovePenalty(actor.snapshot.statusEffects,definitions.statuses,Shared.slowShare(actor.snapshot.essence)),Number(def.moveSpd??0),Number(actor.snapshot.luk??5));
+        const chance=calculateFleeChancePercent(carriedMoveSpeed(Number(actor.snapshot.moveSpeed??0),actor.snapshot.statusEffects,definitions.statuses,Shared.slowShare(actor.snapshot.essence)),Number(def.moveSpd??0),Number(actor.snapshot.luk??5));
         if(new Mulberry32(`${clock.seed}:${actor.id}:${enemy.id}:avoid`).nextPercent()>=chance)fight=true;
       }
       if(!fight){await this.advanceCounters(ctx,roster);await ctx.manager.query(`UPDATE encounter_clocks SET status='consumed',roster=$2 WHERE "ownerKind"='party' AND "ownerId"=$1`,[p.id,JSON.stringify(roster)]);return false;}
@@ -317,9 +317,22 @@ export class SharedBattleService {
     if(kind==='discard_stack')payload=await this.inventory.validateQueuedDiscard(id,String(payload.inventoryItemId??''),ctx.manager);
     if(kind==='essence_socket')payload=await validateQueuedEssenceSocket(ctx.manager,this.data,id,payload);
     if(kind==='split_stack')payload=await this.inventory.validateQueuedSplit(id,payload.inventoryItemId,payload.quantity,ctx.manager);
+    if(kind==='gambit_update'&&await this.replaceQueuedGambit(ctx.manager,id,requestId,payload))return;
     const count=Number((await ctx.manager.query(`SELECT count(*) AS n FROM character_action_intents WHERE "characterId"=$1 AND status='pending'`,[id]))[0].n);if(count>=32)throw new BadRequestException({code:'ACTION_QUEUE_FULL',message:'Too many pending actions'});
     const sequence=Number((await ctx.manager.query('SELECT coalesce(max(sequence),0)+1 AS n FROM character_action_intents WHERE "characterId"=$1',[id]))[0].n);
     await ctx.manager.query(`INSERT INTO character_action_intents(id,"characterId","clientRequestId",sequence,kind,payload,status) VALUES($1,$2,$3,$4,$5,$6,'pending')`,[randomUUID(),id,requestId,sequence,kind,JSON.stringify(payload)]);
+  }
+
+  /**
+   * A page already waiting for the battle to end takes the new edit in its place, so the last state of the page is what is
+   * applied and any number of edits is one action. The caller holds the Character lock: nothing drains the queue meanwhile.
+   */
+  private async replaceQueuedGambit(manager:EntityManager,id:string,requestId:string,payload:any):Promise<boolean>{
+    const queued=(await manager.query(`SELECT id,payload FROM character_action_intents WHERE "characterId"=$1 AND status='pending' AND kind='gambit_update'
+      AND payload->>'pageId'=$2 ORDER BY sequence DESC LIMIT 1 FOR UPDATE`,[id,String(payload.pageId??'')]))[0];
+    if(!queued)return false;
+    await manager.query('UPDATE character_action_intents SET payload=$2,"clientRequestId"=$3 WHERE id=$1',[queued.id,JSON.stringify({...queued.payload,...payload}),requestId]);
+    return true;
   }
 
   /** Stack splits preserve combat item totals, so they can settle after payout without rebuilding the next battle. */

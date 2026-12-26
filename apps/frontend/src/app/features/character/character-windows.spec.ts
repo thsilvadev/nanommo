@@ -128,12 +128,36 @@ describe('Character windows', () => {
   describe('Quests and professions', () => {
     const reads = (path: string) => api.get.calls.allArgs().filter(([p]: [string]) => p === path).length;
 
-    it('are read every time they open', async () => {
+    it('professions are read every time they open', async () => {
       for (let i = 1; i <= 2; i++) {
-        const quests = await open(QuestsWindowComponent), professions = await open(ProfessionsWindowComponent);
-        expect([reads('/quests'), reads('/town/npcs/uncle_phillip/cooking')]).toEqual([i, i]);
-        quests.destroy(); professions.destroy();
+        const professions = await open(ProfessionsWindowComponent);
+        expect(reads('/town/npcs/uncle_phillip/cooking')).toBe(i);
+        professions.destroy();
       }
+    });
+
+    it('quests open again on the known list, and ask the server only when something changed', async () => {
+      (await open(QuestsWindowComponent)).destroy();
+      let f = await open(QuestsWindowComponent);
+      expect(reads('/quests')).toBe(1);
+      expect(el(f, '.quest-card').textContent).toContain('Rats');
+      f.destroy();
+      character.character.set({ ...HERO, stateVersion: 9 });
+      const answer = new Subject<any>(); api.get.and.returnValue(answer);
+      f = await open(QuestsWindowComponent);
+      expect(reads('/quests')).toBe(2);
+      expect(f.nativeElement.textContent).withContext('the list stays while the answer comes').not.toContain('Loading');
+      expect(el(f, '.quest-card').textContent).toContain('Rats');
+      answer.next({ active: [], completed: [] }); answer.complete(); await settle(f);
+      expect(el(f, '.quest-card')).toBeNull();
+    });
+
+    it('never show the quests of another character', async () => {
+      (await open(QuestsWindowComponent)).destroy();
+      api.get.and.returnValue(new Subject());
+      character.character.set({ ...HERO, id: 'other' }); TestBed.flushEffects();
+      const f = await open(QuestsWindowComponent);
+      expect(el(f, '.quest-card')).toBeNull();
     });
 
     it('are read again, once, after a burst of changes to the character while open', async () => {
@@ -173,6 +197,7 @@ describe('Character windows', () => {
       expect(api.post).toHaveBeenCalledWith('/quests/q1/turn-in', {});
       expect(character.load).toHaveBeenCalled();
       expect(reads('/quests')).toBe(2);
+      await settle(f);
       api.post.and.returnValue(throwError(() => ({ error: { message: 'Bag full' } })));
       await click(f, el(f, '.abandon'));
       expect(el(f, '.error').textContent).toContain('Bag full');

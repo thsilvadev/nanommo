@@ -363,6 +363,10 @@
 
 /* 3D foe over the portrait's hover area (which keeps the details tooltip) */
 .foe-sprite-wrap { position: relative; padding-top: 3px; }
+/* Opposite the aggression badge (styles.css). */
+.foe-element { position: absolute; top: 2px; left: 2px; z-index: 2; }
+.raider-portrait { position: relative; }
+.raider-element { position: absolute; top: -3px; left: -3px; z-index: 2; --element-size: 16px; }
 .foe-3d { position: absolute; left: 50%; top: 3px; width: 199px; height: 199px; max-width: 100%; transform: translateX(-50%) scaleX(-1); pointer-events: none; z-index: 1; } /* mirrored: the foe faces the character (left) */
 .foe-sprite-wrap:not(.foe-3d-ready) .foe-3d { visibility: hidden; }
 

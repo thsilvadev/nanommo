@@ -13,6 +13,8 @@ export const ARENA_CELL_M = 2.4;
 export const ARENA_CAMERA_PITCH_DEG = 12;
 export const ARENA_CAMERA_FOV_DEG = 40;
 const GRID = 10;
+/** Height the camera looks at. */
+export const ARENA_LOOK_Y_M = 0.9;
 /** Frame at least this many cells (columns × rows): a 1v1 never zooms in too close. */
 const MIN_COLS = 4, MIN_ROWS = 3;
 /** One cell of air around the occupied box. */
@@ -53,6 +55,34 @@ export function frameCells(cells: ArenaCell[], aspect: number, origin = 0, freeF
   return { targetX: centre.x, targetZ: centre.z, distance: Math.max(byWidth, byDepth) };
 }
 
+/** Screen height the name and bars take above a fighter's head, with some air over them. */
+export const ARENA_PLATE_PX = 42;
+/** The wheel's first notch: up to here the camera still promises every head and its bars in the picture. */
+export const ARENA_ZOOM_STEP = 0.2;
+
+/**
+ * How far the camera must stand from the look point for every head (`y`: metres above the ground, the bars' anchor) to
+ * stay in the picture with its name and bars above it. A tall monster face to face needs more than its cells do.
+ * `insetPx`: what the chat covers at the bottom; the picture slides up by half of it, so the top comes that much nearer.
+ */
+export function headroomDistance(heads: ReadonlyArray<{ x: number; y: number; z: number }>, look: { x: number; z: number }, viewHeightPx: number, insetPx: number, yawDeg: number, pitchDeg: number): number {
+  const yaw = (yawDeg * Math.PI) / 180, pitch = (pitchDeg * Math.PI) / 180;
+  const top = Math.tan((ARENA_CAMERA_FOV_DEG * Math.PI) / 360) * Math.max(0.2, 1 - (insetPx + 2 * ARENA_PLATE_PX) / Math.max(1, viewHeightPx));
+  let distance = 0;
+  for (const head of heads) {
+    const up = head.y - ARENA_LOOK_Y_M, near = (head.x - look.x) * Math.sin(yaw) + (head.z - look.z) * Math.cos(yaw);
+    distance = Math.max(distance, (up * Math.cos(pitch) - near * Math.sin(pitch)) / top + up * Math.sin(pitch) + near * Math.cos(pitch));
+  }
+  return distance;
+}
+
+/** The player's zoom gives the headroom up little by little, from its first notch to the close shot. */
+export function withHeadroom<T extends { distance: number }>(want: T, needed: number, playerZoom: number): T {
+  const t = Math.max(0, Math.min(1, (playerZoom - ARENA_ZOOM_STEP) / (1 - ARENA_ZOOM_STEP)));
+  const floor = needed + (Math.min(needed, ARENA_FOCUS_DISTANCE_M) - needed) * t;
+  return floor > want.distance ? { ...want, distance: floor } : want;
+}
+
 /** The player's orbit (click and drag): at most this far round from the front, the painted scenery behind the grid still fills the view. */
 export const ARENA_ORBIT_MAX_YAW_DEG = 70;
 /** Pitch the player may drag to: from almost level to well above. */
@@ -66,15 +96,15 @@ export function clampOrbit(yawDeg: number, pitchDeg: number): { yawDeg: number; 
 }
 
 /**
- * The camera `d` metres from the look point (x, 0.9 m, z), turned `yawDeg` round it (0: from the front,
+ * The camera `d` metres from the look point (x, ARENA_LOOK_Y_M, z), turned `yawDeg` round it (0: from the front,
  * +z; positive: towards +x) and raised `pitchDeg` above it.
  */
 export function orbitCamera(at: { x: number; z: number; d: number }, yawDeg: number, pitchDeg: number): { position: { x: number; y: number; z: number }; lookAt: { x: number; y: number; z: number } } {
   const yaw = (yawDeg * Math.PI) / 180, pitch = (pitchDeg * Math.PI) / 180;
   const flat = at.d * Math.cos(pitch);
   return {
-    position: { x: at.x + flat * Math.sin(yaw), y: at.d * Math.sin(pitch) + 0.9, z: at.z + flat * Math.cos(yaw) },
-    lookAt: { x: at.x, y: 0.9, z: at.z },
+    position: { x: at.x + flat * Math.sin(yaw), y: at.d * Math.sin(pitch) + ARENA_LOOK_Y_M, z: at.z + flat * Math.cos(yaw) },
+    lookAt: { x: at.x, y: ARENA_LOOK_Y_M, z: at.z },
   };
 }
 

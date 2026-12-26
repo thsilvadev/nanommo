@@ -6,6 +6,7 @@ import { Component, ElementRef, HostListener, ViewChild, OnInit, OnDestroy, comp
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { GameWindowsStore } from '../../core/game-windows.store';
+import { QuestsStore } from '../../core/quests.store';
 import { ProgressionStore } from '../../core/progression.store';
 import { WindowLayerComponent } from './windows/window-layer.component';
 import { AuthStore } from '../../core/auth.store';
@@ -57,7 +58,7 @@ export class PlayComponent implements OnInit, OnDestroy {
     private readonly actions=inject(CombatActionsStore);
     readonly party = inject(PartyStore); readonly town = inject(TownStore); readonly auth = inject(AuthStore); readonly vendor = inject(VendorStore); readonly character = inject(CharacterStore); private readonly battle = inject(BattleStore);
     private readonly inventory = inject(InventoryStore); private readonly catalog = inject(CatalogService); private readonly api = inject(ApiService); private readonly socket = inject(GameSocketService); readonly localeService = inject(LocaleService);
-    private readonly router = inject(Router); readonly browserNotifications = inject(BrowserNotificationsService); private readonly gameAudio = inject(GameAudioService); private readonly loginMusic = inject(LoginMusicService); readonly progression = inject(ProgressionStore);
+    private readonly router = inject(Router); readonly browserNotifications = inject(BrowserNotificationsService); private readonly gameAudio = inject(GameAudioService); private readonly loginMusic = inject(LoginMusicService); readonly progression = inject(ProgressionStore); private readonly quests = inject(QuestsStore);
     readonly mailArrivalNotice = signal<any|null>(null);
     readonly hideFutureMailArrivalNotices = signal(this.readMailArrivalPreference());
     private mailArrivalSubscription?: Subscription;
@@ -138,7 +139,7 @@ export class PlayComponent implements OnInit, OnDestroy {
             .map((id) => String((this.catalog.item(id) as { weaponType?: string } | undefined)?.weaponType ?? '')).filter((type) => !!type);
         },
       });
-      void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { void this.progression.loadMastery(); });
+      void Promise.all([this.character.load(), this.inventory.load(), this.battle.load(), this.catalog.load()]).then(() => { void this.progression.loadMastery(); void this.quests.fresh().catch(() => undefined); });
     }
     ngOnDestroy() { this.actions.stop(); this.partyResourceSubscription?.unsubscribe(); this.party.stop(); this.town.stop(); this.battle.unbindEvents(); this.mailArrivalSubscription?.unsubscribe(); this.gameAudio.destroy(); }
     go(path: string) { void this.router.navigateByUrl(path) } is(path: string) { return this.router.url.split('?')[0] === path }

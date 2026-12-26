@@ -32,7 +32,7 @@ async function bootstrap() {
   app.enableCors({
     origin: process.env.CORS_ORIGIN || '*',
     credentials: true,
-    exposedHeaders: ['Retry-After'],
+    exposedHeaders: ['Retry-After'], maxAge: 7200,
   });
 
   const port = parseInt(process.env.PORT || '3000', 10);

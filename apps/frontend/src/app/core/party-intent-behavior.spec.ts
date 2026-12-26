@@ -62,14 +62,14 @@ describe('combat intent responses',()=>{
     api.put.and.returnValue(of({intent:{id:'queued',status:'pending'}}));
     await editor.save();TestBed.flushEffects();expect(editor.pageDirty('page')).toBeFalse();
   });
-  it('does not enqueue a second save for a page while its first save is pending',async()=>{
+  it('a second save of a page whose first save is still queued takes its place',async()=>{
     const editor=TestBed.runInInjectionContext(()=>new GambitEditorComponent());await Promise.resolve();
     editor.pages.set([{id:'page',title:'Initial',lines:[]} as any]);(editor as any).savedStates.set({page:'old'});
     api.put.and.returnValue(of({intent:{id:'queued',status:'pending'}}));
     await editor.save();editor.updateTitle(editor.page()!,'Later draft');await editor.save();
-    expect(api.put).toHaveBeenCalledTimes(1);expect(editor.pagePending('page')).toBeTrue();
+    expect(api.put).toHaveBeenCalledTimes(2);expect(api.put.calls.mostRecent().args[1].title).toBe('Later draft');expect(editor.pagePending('page')).toBeTrue();
     actions.set([{id:'queued',status:'applied'}]);TestBed.flushEffects();
-    expect(editor.pagePending('page')).toBeFalse();expect(editor.pageDirty('page')).toBeTrue();
+    expect(editor.pagePending('page')).toBeFalse();expect(editor.pageDirty('page')).toBeFalse();
   });
   it('keeps cancelled saves dirty and permits retrying them',async()=>{
     const editor=TestBed.runInInjectionContext(()=>new GambitEditorComponent());await Promise.resolve();

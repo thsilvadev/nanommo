@@ -90,12 +90,12 @@ const timed = (type, extra = {}) => ({ type, appliedAtTick: 0, expiresAtTick: 10
   // ---- slow and heavy_slow do not add up; everything else still does ------------------
   const both = [timed('slow', { moveSpeedPenalty: 50 }), timed('heavy_slow', { moveSpeedPenalty: 70 })];
   assert.equal(speedOf(both), 30, 'approach: 70, not 120');
-  assert.equal(speedOf([timed('slow', { moveSpeedPenalty: 50 }), timed('freeze')]), 25, 'approach: freeze still adds');
+  assert.equal(speedOf([timed('slow', { moveSpeedPenalty: 50 }), timed('freeze')]), 45, 'approach: freeze still counts, as 10% of what is left');
   const world = (list) => shared.calculateWorldMoveSpeed({ level: 66 }, [], [], list.map((s) => ({ type: s.type, moveSpeedPenalty: s.moveSpeedPenalty })));
   assert.equal(world(both), 116 - 70);
   assert.equal(world([...both, { type: 'violent_shot_slow', moveSpeedPenalty: 10 }]), 116 - 80);
   assert.equal(shared.statusMovePenalty(both, statuses), 70);
-  assert.equal(shared.statusMovePenalty([{ type: 'slow' }, { type: 'freeze' }, { type: 'freeze' }], statuses), 100, 'the catalogue fills in what the status does not carry');
+  assert.equal(shared.statusMovePenalty([{ type: 'slow' }, { type: 'violent_shot_slow', moveSpeedPenalty: 10 }], statuses), 60, 'the catalogue fills in what the status does not carry');
 
   // ---- it survives the fight, until it expires ----------------------------------------
   {

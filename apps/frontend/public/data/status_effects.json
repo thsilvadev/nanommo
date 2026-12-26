@@ -5,12 +5,12 @@
       "name": "Freeze",
       "stackable": true,
       "statusDurationTicks": 10,
-      "moveSpeedPenaltyPerStack": 25,
-      "attackSpeedPenaltyPerStack": 25,
+      "moveSpeedPercentPerStack": 10,
+      "attackSpeedPercentPerStack": 10,
       "maxStacks": 3,
       "polarity": "debuff",
-      "description": "Takes 25 Move Speed and 25 Attack Speed per stack, up to 3 stacks.",
-      "locales": { "pt-BR": { "description": "Tira 25 de velocidade e 25 de velocidade de ataque por acúmulo, até 3 acúmulos." } }
+      "description": "Takes 10% of Move Speed and 10% of Attack Speed per stack, up to 3 stacks.",
+      "locales": { "pt-BR": { "description": "Tira 10% da velocidade de movimento e 10% da velocidade de ataque por acúmulo, até 3 acúmulos." } }
     },
     {
       "id": "slow",

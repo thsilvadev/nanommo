@@ -4,10 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { combatIntentStatus, CombatIntentResponse } from '../../core/combat-intent';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal, computed, OnInit, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { CharacterStore } from '../../core/game.store';
 import { PartyStore } from '../../core/party.store';
 import { GambitPage } from '../../core/game.models';
+import { ArenaCameraSelectorComponent } from './arena/arena-camera-selector.component';
 import { MapBoard } from './components';
 import { IdleChatComponent } from './idle-chat.component';
 import { TooltipPositionDirective } from './tooltip-position.directive';
@@ -18,7 +20,7 @@ const CHAT_HEIGHT=198;
 const CHAT_CLOSED_HEIGHT=64;
 const CHAT_OPEN_KEY='nanommo.chat.open';
 const readChatOpen=()=>{try{return localStorage.getItem(CHAT_OPEN_KEY)!=='false';}catch{return true;}};
-@Component({selector:'app-grind',standalone:true,imports:[CommonModule,ActionStateComponent,FormsModule,MapBoard,IdleChatComponent,TooltipPositionDirective],templateUrl:'./grind.component.html',styleUrl:'./grind.component.css',styles:[`.nm-floating-tooltip.stance-tooltip{width:min(310px,calc(100vw - 20px));min-width:210px;max-width:calc(100vw - 20px);padding:12px 14px;background:linear-gradient(145deg,#21170f,#100b07);border-color:#a98750;box-shadow:0 8px 24px #000d,inset 0 0 0 1px #4b3521;display:flex;flex-direction:column;gap:7px}.nm-floating-tooltip.stance-tooltip strong{color:#f0d9ac;font:bold 18px/1.15 Georgia,serif;letter-spacing:.3px}.nm-floating-tooltip.stance-tooltip span{color:#d0bea0;font:13px/1.45 Arial,sans-serif}`]})
+@Component({selector:'app-grind',standalone:true,imports:[CommonModule,ActionStateComponent,FormsModule,MapBoard,IdleChatComponent,TooltipPositionDirective,ArenaCameraSelectorComponent],templateUrl:'./grind.component.html',styleUrl:'./grind.component.css',styles:[`.nm-floating-tooltip.stance-tooltip{width:min(310px,calc(100vw - 20px));min-width:210px;max-width:calc(100vw - 20px);padding:12px 14px;background:linear-gradient(145deg,#21170f,#100b07);border-color:#a98750;box-shadow:0 8px 24px #000d,inset 0 0 0 1px #4b3521;display:flex;flex-direction:column;gap:7px}.nm-floating-tooltip.stance-tooltip strong{color:#f0d9ac;font:bold 18px/1.15 Georgia,serif;letter-spacing:.3px}.nm-floating-tooltip.stance-tooltip span{color:#d0bea0;font:13px/1.45 Arial,sans-serif}`]})
 export class GrindComponent implements OnInit {
   /** How much of the canvas's bottom the chat covers: nothing on narrow screens, where it sits below. */
   readonly chatInset=computed(()=>this.narrow()?0:this.chatOpen()?CHAT_HEIGHT:CHAT_CLOSED_HEIGHT);
@@ -37,6 +39,7 @@ export class GrindComponent implements OnInit {
   readonly party=inject(PartyStore);
   readonly canControlStance=computed(()=>!this.party.party() || this.party.party()?.leaderCharacterId===this.character.character()?.id);
   readonly api=inject(ApiService);
+  private readonly router=inject(Router);
   readonly locale=inject(LocaleService);
   readonly character=inject(CharacterStore);
   readonly gambits=signal<GambitPage[]>([]);
@@ -80,6 +83,9 @@ export class GrindComponent implements OnInit {
       this.error.set('Unable to load Gambits');
     }
   }
+
+  /** The page in the selector, open for editing. */
+  editGambit(){void this.router.navigate(['/play/gambits'],{queryParams:{page:this.activeGambitId()}});}
 
   async selectGambit(pageId:string,select?:HTMLSelectElement){
     const previous=this.character.character()?.activeGambitPageId;

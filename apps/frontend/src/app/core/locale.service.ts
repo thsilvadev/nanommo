@@ -98,6 +98,8 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Camera": "Câmera",
     "Automatic camera": "Câmera automática",
     "Follow character": "Seguir personagem",
+    "Element: {name}": "Elemento: {name}",
+    "Edit this gambit": "Editar este gambit",
     "Number keys or a click on a fighter follow that fighter.": "As teclas numéricas ou um clique num lutador seguem esse lutador.",
     "Live tournament": "Torneio ao vivo",
     "Battle Setup": "Preparo de batalha",

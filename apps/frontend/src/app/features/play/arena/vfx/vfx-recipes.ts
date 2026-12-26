@@ -438,7 +438,11 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
     impact: [{ kind: 'flash', size: 1.8, ms: 180 }, { kind: 'burst', tile: 'star', n: 5, size: 0.4, spread: 1.1, rise: 0.4, color: 'crit' }, HIT],
   },
   // Rune
-  arcane_dynamo: { color: 'sp', self: [{ kind: 'burst', tile: 'spark', n: 4, size: 0.25, spread: 0.5, at: 'hand', ms: 350 }, { kind: 'flash', size: 0.7, at: 'hand', ms: 250 }] },
+  // Arcane Dynamo: the blow or the spell feeds the caster, a charge that climbs the body. It plays at every hit: short, and nothing on the foe.
+  arcane_dynamo: {
+    color: 'sp', self: [{ kind: 'ring', from: 1.3, to: 0.3, flat: true, at: 'feet', ms: 380 }, { kind: 'spiral', tile: 'spark', n: 8, size: 0.42, ms: 620 },
+      { kind: 'rise', tile: 'rune', n: 3, size: 0.36, ms: 620 }, { kind: 'flash', size: 1.3, at: 'hand', ms: 260 }],
+  },
   magic_barrier: {
     color: 'sp', cast: [{ kind: 'gather', tile: 'rune', size: 0.7 }, { kind: 'orbit', tile: 'rune', n: 3, size: 0.35 }],
     impact: [{ kind: 'shell', grow: true, ms: 600 }, { kind: 'ring', from: 0.4, to: 1.5, flat: true, at: 'feet', ms: 450 }, { kind: 'rise', tile: 'rune', n: 5, size: 0.3, ms: 600 }],
@@ -617,7 +621,8 @@ export const STATUS_VFX: Record<string, StatusVfx> = {
   guarded: { color: 'holy', group: 'buff', aura: [{ kind: 'orbit', tile: 'shield', n: 1, size: 0.42 }, { kind: 'shell', alpha: 0.12 }], end: [{ kind: 'burst', tile: 'spark', n: 6, size: 0.24, spread: 0.8, ms: 350 }] },
   // Free: whoever tries to stun it or move it has to see why it stays.
   bulwark: { color: 'earth', group: 'free', aura: [{ kind: 'ground', tile: 'rock', n: 7, size: 0.5 }, { kind: 'shell', alpha: 0.16 }], end: [{ kind: 'burst', tile: 'rock', n: 7, size: 0.34, spread: 0.9, at: 'feet', ms: 450 }] },
-  magic_barrier: { color: 'sp', group: 'buff', aura: [{ kind: 'shell', alpha: 0.3 }], end: [{ kind: 'burst', tile: 'bubble', n: 10, size: 0.3, spread: 1.2, ms: 400 }, { kind: 'ring', from: 1.1, to: 1.9, ms: 300 }] },
+  // Free: it lasts for fights on end, and whoever wears it has to see that it still holds.
+  magic_barrier: { color: 'sp', group: 'free', aura: [{ kind: 'shell', alpha: 0.7 }, { kind: 'orbit', tile: 'rune', n: 3, size: 0.4 }], end: [{ kind: 'flash', size: 2.2, ms: 220 }, { kind: 'burst', tile: 'bubble', n: 14, size: 0.42, spread: 1.6, ms: 550 }, { kind: 'burst', tile: 'rune', n: 5, size: 0.36, spread: 1.3, ms: 550 }, { kind: 'ring', from: 0.9, to: 2.2, ms: 380 }] },
   // Free: whoever throws magic at it has to see why nothing happens.
   null_rune: { color: 'moon', group: 'free', aura: [{ kind: 'shell', alpha: 0.2 }, { kind: 'orbit', tile: 'rune', n: 4, size: 0.46 }], end: [{ kind: 'burst', tile: 'rune', n: 7, size: 0.32, spread: 1, ms: 420 }] },
   // On the weapon, in the colour of its element.
@@ -669,7 +674,7 @@ export const PARRY_VFX: readonly VfxPiece[] = [{ kind: 'flash', size: 1.8, ms: 1
 /** The parried blow, back on whoever struck it. Not the `proc` of the recipe: the stance applies a status of its own, which would play it. */
 export const RIPOSTE_VFX: readonly VfxPiece[] = [{ kind: 'slash', size: 2.2, angles: [-30, 30], ms: 280 }, { kind: 'flash', size: 1.8, ms: 200 }, { kind: 'burst', tile: 'spark', n: 10, size: 0.32, spread: 1.2 }];
 /** The barrier taking a hit. */
-export const ABSORB_VFX: readonly VfxPiece[] = [{ kind: 'shell', alpha: 0.75, ms: 300, color: 'sp' }, { kind: 'burst', tile: 'spark', n: 5, size: 0.24, spread: 1, ms: 300, color: 'sp' }];
+export const ABSORB_VFX: readonly VfxPiece[] = [{ kind: 'shell', alpha: 1, ms: 420, color: 'sp' }, { kind: 'ring', from: 0.7, to: 1.6, ms: 380, color: 'sp' }, { kind: 'burst', tile: 'spark', n: 10, size: 0.36, spread: 1.3, ms: 420, color: 'sp' }];
 export const LIGHTNING_VFX: readonly VfxPiece[] = [{ kind: 'beam', width: 0.7, ms: 220, color: 'moon' }, { kind: 'flash', size: 2.6, ms: 180, color: 'moon' }, { kind: 'burst', tile: 'spark', n: 9, size: 0.3, spread: 1.3, color: 'moon' }];
 export const STOLEN_TRAVEL: VfxTravel = { tile: 'pouch', size: 0.5, path: 'arc', color: 'earth' };
 

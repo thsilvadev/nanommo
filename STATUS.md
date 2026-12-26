@@ -1,3 +1,19 @@
+### Janelas sem espera, Freeze em porcentagem, Gambit em um pedido só e a barra do Treant — 2026-12-26
+
+Branch `worktree-ui-polish-freeze-gambit`. **Sem push, deploy nem migration.**
+
+- **Menos requests:** Q abre na hora com a última lista (`QuestsStore`) e só relê se algo mudou ou passou 1 min; voltar à arena não relê gambits nem maestria à toa. O navegador guarda o preflight por 2 h (`maxAge`). Ler missões e a cozinha não trava mais a linha do personagem.
+- **Freeze:** tira 10% da velocidade de movimento e 10% da de ataque por acúmulo (até 3), em vez de 25 pontos. Batalhas já geradas seguem a definição gravada nelas.
+- **Minicards:** com uma mudança na fila, os cliques seguintes eram recusados. Agora cada lote substitui o pedido pendente da mesma página, no mesmo lugar da fila (`replaceQueuedGambit`). Vale também para o editor.
+- **Câmera:** ícones novos do usuário, 52 px, com o nome ao lado, abaixo das posturas; o aviso de dicas desceu para não cobrir o botão. **Lápis** ao lado do seletor abre a edição daquele gambit (`/play/gambits?page=`).
+- **Elemento do monstro** em ícone à esquerda do avatar (`ElementBadgeComponent`, SVGs próprios), também em raid e party.
+- **Barra do Treant fora da tela:** a câmera automática chegava 45% mais perto do dano sem contar a altura do monstro nem o chat. Agora toda cabeça com nome e barras cabe no quadro (`headroomDistance`), até o primeiro passo do zoom; aproximar mais continua livre.
+- **Comer viajando dava "NPC interactions are only available in Town":** o Storage escolhido na cidade continuava selecionado na estrada, e o clique duplo tentava guardar o item. Agora só guarda na cidade; fora dela, usa ou equipa (teste em `vendor-storage.component.spec.ts`, que falhava antes).
+- **Light of Heaven** conjura em 2/2,5/3/3,5/4 s conforme o nível (eram 4 s em todos). **Dispel** recarrega em 20 s no nível 1 e 10 s no nível 2 (eram 10 s); a conjuração continua 3/1 s. Batalhas já geradas seguem os números gravados nelas.
+- **Magic Barrier e Arcane Dynamo:** bolha visível com runas, sons ao absorver e ao quebrar; o Dynamo tem efeito e som, e o golpe normal também avisa o SP devolvido (`sp_refund`).
+
+**Validação:** suíte da API sem falha nova (as 44 que falham já falhavam ou pedem banco); a troca do pedido na fila testada num Postgres 16 descartável (`gambit-queue-replace.integration.test.js`). Testes de tela por pasta, comparados com a base: nenhuma falha nova; `town-runtime.spec.ts` não terminou (estouros de 5 s com WebGL por software; o código da cidade não mudou). Tipos, validadores de efeitos e sons e build de produção passaram. Vistos no site compilado com API simulada: câmera, lápis, elemento e Q; efeitos e Treant na bancada (barra a −20 px antes, 42 px depois). **Não verificado:** partida real, raid/party na tela, e ninguém ouviu os 3 sons novos.
+
 ### Batalhas no passado ao voltar para um mapa, e quem conjura não anda à toa — 2026-12-26
 
 Branch `fix/stale-encounter`. **Sem push, deploy nem migration.**

@@ -38,6 +38,14 @@ function statuses(): ArenaBattle {
   b.events = b.events.map((e) => ({ ...e, actorStates: e.actorStates && Object.fromEntries(Object.entries(e.actorStates).map(([id, s]) => [id, pin[id] && s.hp > 0 ? { ...s, statusEffects: [{ type: pin[id] }] } : s])) }));
   return b;
 }
+function duelTall(): ArenaBattle {
+  const b = solo();
+  const me = b.actors.find((a) => a.team === 'a')!.id, foe = b.actors.find((a) => a.monsterId)!.id;
+  // Blows landing on it all along, so the automatic camera leans in.
+  b.events = Array.from({ length: 8 }, (_, i) => ({ tick: i, actorId: me, action: 'attack', targetIds: [foe], payload: { hit: true, damage: 90 } }) as ArenaEvent);
+  for (const a of b.actors) { a.start = { row: 5, column: a.team === 'a' ? 4 : 5 }; if (a.monsterId) a.monsterId = 'mon_flamingtreant'; }
+  return b;
+}
 const visualsOf = (b: ArenaBattle) => new Map<string, ArenaActorVisual>(b.actors.map((a) => [a.id, { id: a.id, team: a.team, kind: a.kind, name: a.name, look: a.look, monsterId: a.monsterId, servantOf: a.servantOf }]));
 
 interface Shot { battle: () => ArenaBattle; region: ArenaRegionId; at: (b: ArenaBattle) => number; mode: 'battle' | 'walk' | 'intro' | 'outro' | 'chain'; party?: string[]; view?: Omit<ArenaView, 'selfId' | 'focusId'>;
@@ -60,6 +68,11 @@ const SHOTS: Record<string, Shot> = {
   intro: { battle: solo, region: 'green_grounds', mode: 'intro', at: (b) => b.startAtMs - 500 },
   solo_approach: { battle: solo, region: 'kwaioua_forest', mode: 'battle', at: (b) => b.startAtMs + 9 * 500 + 380 },
   solo_close: { battle: solo, region: 'ipora_beach', mode: 'battle', at: (b) => b.startAtMs + 26 * 500 + 420 },
+  // A tall monster face to face from the first instant: its name and bars must be in the picture (SIZE=1083x833, a small window).
+  duel_tall: { battle: () => duelTall(), region: 'kwaioua_forest', mode: 'battle', at: (b) => b.startAtMs + 3000 },
+  duel_tall_auto: { battle: () => duelTall(), region: 'kwaioua_forest', mode: 'battle', at: (b) => b.startAtMs + 3000, view: { zoom: 0, yawDeg: 0, pitchDeg: 12, mode: 'auto' } },
+  duel_tall_follow: { battle: () => duelTall(), region: 'kwaioua_forest', mode: 'battle', at: (b) => b.startAtMs + 3000, view: { zoom: 0.2, yawDeg: 0, pitchDeg: 12 } },
+  duel_tall_close: { battle: () => duelTall(), region: 'kwaioua_forest', mode: 'battle', at: (b) => b.startAtMs + 3000, view: { zoom: 1, yawDeg: 0, pitchDeg: 12 } },
   party_fight: { battle: party, region: 'menace_hills', mode: 'battle', at: (b) => b.startAtMs + 5 * 500 + 30, party: ['char-self', 'char-ally'] },
   party_status: { battle: statuses, region: 'wastelands', mode: 'battle', at: (b) => b.startAtMs + 3 * 500, party: ['char-self', 'char-ally'] },
   bridge_fight: { battle: party, region: 'gods_bridge', mode: 'battle', at: (b) => b.startAtMs + 5 * 500 + 30, party: ['char-self', 'char-ally'] },
@@ -210,6 +223,8 @@ function greatswordProbe(): object {
   const warm = shot.mode === 'chain' ? Math.max(battle.endAtMs - 1500, target - 2000) : shot.mode === 'battle' || shot.mode === 'outro' ? Math.max(target - 1500, battle.startAtMs + 1) : shot.mode === 'walk' ? target - 1500 : Math.max(target - 1500, battle.startAtMs - 1100);
   let clock = warm;
   runtime.setSource((now) => ({ scene: arenaScene(input(now)), visuals, region: shot.region }));
+  // What the chat covers in the game (INSET=198).
+  runtime.setBottomInset?.(Number(new URLSearchParams(location.search).get('inset') ?? 0));
   runtime.setView({ focusId: null, selfId: 'char-self', zoom: 0, yawDeg: 0, pitchDeg: 12, ...shot.view });
   // Let every model load and dress, then replay the last 1.5 s at 60 fps (crossfades, camera ease).
   for (let i = 0; i < 80; i++) { runtime.renderOnce(clock); await new Promise((r) => setTimeout(r, 100)); }

@@ -104,12 +104,24 @@ describe('Play layout', () => {
     expect(rect(el('.grind-mode-select button')).left).toBeLessThan(20);
   });
 
+  it('has the camera toggle under the stances, in the arena only', () => {
+    const { el, board, fixture } = setup();
+    expect(el('app-arena-camera-selector')).withContext('2D map').toBeNull();
+    board.setArenaMode('arena'); fixture.detectChanges();
+    const camera = rect(el('.grind-controls app-arena-camera-selector button')), stances = rect(el('.grind-mode-select'));
+    expect(camera.top).toBeGreaterThan(stances.bottom);
+    expect(camera.top - stances.bottom).toBeLessThan(24);
+    expect(camera.left).toBe(stances.left);
+    expect(document.querySelectorAll('app-arena-camera-selector').length).toBe(1);
+    expect(document.elementFromPoint(camera.left + 20, camera.top + 20)?.closest('app-arena-camera-selector')).toBeTruthy();
+  });
+
   it('puts the gambit select right above the gambit cards of the arena, and follows the chat', () => {
     const { el, board, fixture } = setup();
     const gap = () => rect(el('app-idle-chat')).top - rect(el('.active-gambit')).bottom;
     board.setArenaMode('arena'); fixture.detectChanges();
-    // The row over the camera button: 44 px up, cards of up to 46 x 1.22 px, 7 px under them; a lit card rises 9 px.
-    const cardsTop = 44 + 7 + 46 * 1.22 + 9;
+    // The row in the corner: 12 px up, cards of up to 46 x 1.22 px, 7 px under them; a lit card rises 9 px.
+    const cardsTop = 12 + 7 + 46 * 1.22 + 9;
     expect(gap()).toBeGreaterThanOrEqual(cardsTop);
     expect(gap()).toBeLessThan(cardsTop + 12);
     const open = gap();

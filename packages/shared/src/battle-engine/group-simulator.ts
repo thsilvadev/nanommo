@@ -17,7 +17,7 @@ import { SERVANT_STATUS, SUMMON_SERVANT, soulToRaise } from './servant';
 import { actorEvent } from './events';
 import { secondsToBattleTicks } from './time';
 import { BOMB_PUSH_DIRECTIONS, bombPushTarget, TOURNAMENT_BOMB, TOURNAMENT_SUDDEN_DEATH_SECONDS, tournamentBombGapTicks } from './tournament-bombs';
-import { combineMovePenalties, easedMultiplier, fleeChance, isRooted, slowedMoveSpeed } from '../world-activity';
+import { combineMovePenalties, easedMultiplier, fleeChance, isRooted, slowedMoveSpeed, statusSpeedMultiplier } from '../world-activity';
 
 const statusId=(s:any):string=>String(s.type??s.id??'');
 const hasStatus=(s:BattleActorState,id:string):boolean=>(s.statusEffects??[]).some(x=>statusId(x)===id);
@@ -122,6 +122,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const speedNow=(unit:BattleActorState)=>slowedMoveSpeed(Number(unit.moveSpeedBase??unit.moveSpeed??50),unit.statusEffects,definitions.statuses,slowShare(unit.essence));
   /** Its ATK or MATK for a skill. Only a character's skills count the bonuses of this moment; a monster's own formulas already say when they do. */
   const power=(unit:BattleActorState,stat:'atk'|'matk'):number=>unit[stat]+(unit.kind==='character'?sumStatus(unit,`${stat}Bonus`):0);
+  /** Arcane Dynamo: SP back for a skill used or a basic attack landed. Said only when some came back. */
+  const refundSp=(self:BattleActorState,rank:number):void=>{const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*Math.max(0,rank));if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});};
   /**
    * What the DEX and AGI a status gives add to a stat, by the rules that built it (`calculateDerivedStats`). Worked out each time it is
    * read, so it ends with the status and nothing of it stays on the unit.
@@ -685,7 +687,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(type==='party_heal')for(const ally of units.filter(u=>u.team===self.team&&u.hp>0&&u.id!==target.id&&!u.servantOf&&reaches(self,u))){const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+Math.floor(ally.maxHp*healShare));if(ally.hp>before)record(self,[ally],'splash',{type:'action',skillId,hit:true,healAmount:ally.hp-before});}
     if(stolen)record(self,[target],'steal',{type:'action',skillId,itemId:stolen});
     if(target.team!==self.team&&target.hp>0&&through){selfReact(target,'skill_aimed');const species=actorById.get(target.id)?.definitionId;if(species==='mon_unicorn')applyStatus(target,target,'magic_prowess',40,{matkBonus:20,sourceSkillId:'monster_skill_channel'});if(species==='mon_ruinsguardian')applyStatus(target,target,'prowess',40,{atkBonus:10,defBonus:10,sourceSkillId:'monster_skill_prowess'});}
-    if(dynamoRank>0){const before=self.sp;self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);if(self.sp>before)record(self,[self],'sp_refund',{type:'action',spGain:self.sp-before});}
+    refundSp(self,dynamoRank);
     // The one whose soul was kept had already fallen.
     const lethal=target.hp<=0&&type!==CAPTURE_SOUL;
     if(lethal)death(target,self);
@@ -790,7 +792,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       // Venom Blade: one roll per landed basic attack, with a dagger still in hand.
       const blade=(self.statusEffects??[]).find(s=>statusId(s)==='venom_blade');
       if(blade&&daggerHands>0&&target.hp>0&&stream(self,`venom-blade:${target.id}`).chance(Number(blade.procChance)))applyStatus(self,target,'poison',Number(blade.poisonDurationTicks),{sourceSkillId:'venom_blade',...poisonPayload(self,{damagePerTick:Number(blade.poisonDamagePerTick),damageIntervalTicks:Number(blade.poisonIntervalTicks)})});
-      const dynamoRank=Number(self.skillDefs?.arcane_dynamo?.masteryRank??0);if(dynamoRank>0)self.sp=Math.min(self.maxSp,self.sp+2*dynamoRank);
+      refundSp(self,Number(self.skillDefs?.arcane_dynamo?.masteryRank??0));
       const shieldRank=Number(target.skillDefs?.shield_bash?.masteryRank??0);if(shieldRank>0&&distance===0&&rng.chance(Math.min(1,0.02*shieldRank)))applyStatus(target,self,'stun',10,{sourceSkillId:'shield_bash'});
       if(elementalRules&&target.hp>0&&self.passiveSkills?.includes('monster_skill_flaming_pound')) {
         const effect=self.skillDefs?.monster_skill_flaming_pound?.effects?.[0]??{};
@@ -819,7 +821,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(isRooted(self.statusEffects,definitions.statuses)){self.moveSpeed=0;return false;}
     const share=slowShare(self.essence);const penalty=share*combineMovePenalties(self.statusEffects,s=>{const def=definitions.statuses?.[statusId(s)]??{};return Number(def.moveSpeedPenaltyPerStack??def.moveSpeedPenalty??s.moveSpeedPenalty??0);});
     const multiplier=(self.statusEffects??[]).reduce((n,status)=>n*Math.max(0,Number(status.moveSpeedMultiplier??definitions.statuses?.[statusId(status)]?.moveSpeedMultiplier??1)),1);
-    self.moveSpeed=Math.max(0,(Number(self.moveSpeedBase??self.moveSpeed??50)-penalty)*easedMultiplier(multiplier,share));
+    self.moveSpeed=Math.max(0,(Number(self.moveSpeedBase??self.moveSpeed??50)-penalty)*easedMultiplier(multiplier,share)*statusSpeedMultiplier('move',self.statusEffects,definitions.statuses,share));
     return self.movementGauge>=200;
   };
   /** A step into a barrier ends against it: the step is spent, and it does what it does. */
@@ -876,7 +878,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   /** Ticks between two of its basic attacks, slows and boosts included. */
   const attackPreparation=(actor:BattleActor,self:BattleActorState):number=>{
     let penalty=0;for(const s of self.statusEffects??[]){const def=definitions.statuses?.[statusId(s)]??{};penalty+=Number(def.attackSpeedPenaltyPerStack??def.attackSpeedPenalty??s.attackSpeedPenalty??0);}
-    return actor.kind==='monster'?Math.max(0,(Number(actor.attackIntervalTicks??12)+penalty*18/800)/(hasStatus(self,'rage')?2:1)/slowedTo(self,'attackSpeedMultiplier')):BattleEngine.attackDurationTicks(Number(self.attackSpeed??100+self.agi*2)+gained(self,'attackSpeed')-penalty)/multiplyStatus(self,'attackSpeedMultiplier')/slowedTo(self,'attackSpeedMultiplier');
+    const left=statusSpeedMultiplier('attack',self.statusEffects,definitions.statuses);
+    return actor.kind==='monster'?Math.max(0,(BattleEngine.slowedAttackInterval(Number(actor.attackIntervalTicks??12),left)+penalty*18/800)/(hasStatus(self,'rage')?2:1)/slowedTo(self,'attackSpeedMultiplier')):BattleEngine.attackDurationTicks(BattleEngine.slowedAttackSpeed(Number(self.attackSpeed??100+self.agi*2)+gained(self,'attackSpeed')-penalty,left))/multiplyStatus(self,'attackSpeedMultiplier')/slowedTo(self,'attackSpeedMultiplier');
   };
   /** Ticks until a spell written above this line is back for a foe within its reach. Infinity: none is coming. */
   const spellBackIn=(actor:BattleActor,self:BattleActorState,attackLine:TargetedGambitChoice['line']):number=>{

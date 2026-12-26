@@ -103,10 +103,26 @@ export const easedMultiplier = (multiplier: number, share: number): number => sh
 export const isRooted = (statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}): boolean =>
   (statuses ?? []).some((status) => definitions[String(status?.type ?? status?.id ?? '')]?.rooted === true);
 
+/**
+ * What the statuses that take a percentage of a speed leave of it (Freeze: 10% of each per stack, so 0.7 at three).
+ * The stacks add up. Always read from the catalogue: such a status records no points of its own.
+ */
+export function statusSpeedMultiplier(kind: 'move' | 'attack', statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  const field = kind === 'move' ? 'moveSpeedPercentPerStack' : 'attackSpeedPercentPerStack';
+  let percent = 0;
+  for (const status of statuses ?? []) percent += Math.max(0, Number(definitions[String(status?.type ?? status?.id ?? '')]?.[field] ?? 0) || 0);
+  return easedMultiplier(Math.max(0, 1 - percent / 100), share);
+}
+
+/** Move Speed under the statuses somebody carries: the points they take first, then their percentages. Neither the ground nor a Root counts here. */
+export function carriedMoveSpeed(base: number, statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
+  return Math.max(0, base - statusMovePenalty(statuses, definitions, share)) * statusSpeedMultiplier('move', statuses, definitions, share);
+}
+
 /** Move Speed under every slow of this moment of a fight: what any flee compares, a monster's or a player's. */
 export function slowedMoveSpeed(base: number, statuses: readonly any[] | null | undefined, definitions: Record<string, any> = {}, share = 1): number {
   if (isRooted(statuses, definitions)) return 0;
-  return Math.max(0, base - statusMovePenalty(statuses, definitions, share)) * groundMoveMultiplier(statuses, definitions, share);
+  return carriedMoveSpeed(base, statuses, definitions, share) * groundMoveMultiplier(statuses, definitions, share);
 }
 
 /** World speed is deliberately separate from combat-lane movement speed. */

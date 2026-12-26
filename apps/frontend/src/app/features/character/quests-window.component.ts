@@ -3,6 +3,7 @@ import { ApiService } from '../../core/api.service';
 import { CatalogService } from '../../core/catalog.service';
 import { CharacterStore, InventoryStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
+import { QuestsStore } from '../../core/quests.store';
 import { VendorStore } from '../../core/vendor.store';
 import { reloadOnChange } from './reload-on-change';
 
@@ -63,21 +64,22 @@ export class QuestsWindowComponent {
   private readonly character = inject(CharacterStore);
   private readonly inventory = inject(InventoryStore);
   private readonly vendor = inject(VendorStore);
-  protected readonly state = signal<{ active?: any[]; completed?: any[] } | null>(null);
+  private readonly quests = inject(QuestsStore);
+  protected readonly state = this.quests.state;
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  private readSeq = 0;
 
   constructor() {
-    void this.load();
-    // Battles and crafts change the character; taking or advancing a quest at an NPC changes only the NPC panel.
-    reloadOnChange(() => [this.character.character()?.stateVersion, this.vendor.availableQuestNotifications(), this.vendor.questInteraction()], () => void this.load());
+    void this.read(() => this.quests.fresh());
+    reloadOnChange(() => this.quests.signature(), () => void this.load());
   }
 
-  private async load(): Promise<void> {
-    const seq = ++this.readSeq;
-    try { const state = await this.api.get<any>('/quests').toPromise(); if (seq === this.readSeq) this.state.set(state ?? { active: [], completed: [] }); }
-    catch (e: any) { if (seq === this.readSeq && !this.state()) this.error.set(this.locale.t(e?.error?.message ?? 'Could not load the quests.')); }
+  private load(): Promise<void> { return this.read(() => this.quests.load()); }
+
+  /** A list on screen stays when a read fails; the reason shows only with nothing to show. */
+  private async read(read: () => Promise<void>): Promise<void> {
+    try { await read(); }
+    catch (e: any) { if (!this.state()) this.error.set(this.locale.t(e?.error?.message ?? 'Could not load the quests.')); }
   }
 
   protected async act(quest: any, action: 'turn-in' | 'abandon'): Promise<void> {

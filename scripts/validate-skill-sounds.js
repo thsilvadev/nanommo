@@ -17,7 +17,7 @@ const ALLOW_PLACEHOLDERS = false;
 /** What happens in the game and is neither a skill nor a status. */
 const MOMENTS = ['essence_found', 'essence_socketed', 'essence_split', 'zefa_greeting', 'mastery_point_spent', 'soul_captured', 'servant_fell',
   'silk_pull', 'monster_greater_poison', 'bandit_flee', 'riposte_parry', 'execute_fail',
-  'infusion_fire', 'infusion_water', 'infusion_earth', 'infusion_wind'];
+  'arcane_dynamo', 'barrier_absorb', 'barrier_break', 'infusion_fire', 'infusion_water', 'infusion_earth', 'infusion_wind'];
 /** Folders that hold only skill sounds: a file there that nothing names is left over. */
 const SKILL_SOUND_DIRS = ['skills', 'tournament/skills'];
 /** Older than the credit files. Every other sound named here needs a line in a CREDITS.md above it. */

@@ -609,11 +609,10 @@ export class TownService {
 
   async getCookingState(characterId: string) {
     await this.reconcileCooking(characterId);
-    return this.characterRepo.manager.transaction(async manager => {
-      const character = await manager.getRepository(Character).findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
-      if (!character) throw new NotFoundException('Character not found');
-      return this.cookingState(manager, character);
-    });
+    // A read: it must not wait for a battle being paid, nor hold one back.
+    const character = await this.characterRepo.findOne({ where: { id: characterId } });
+    if (!character) throw new NotFoundException('Character not found');
+    return this.cookingState(this.characterRepo.manager, character);
   }
 
   async startCooking(characterId: string, recipeId: string, quantity = 1) {

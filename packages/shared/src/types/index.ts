@@ -147,6 +147,9 @@ export interface StatusEffectDefinition {
   maxStacks?: number;
   moveSpeedPenalty?: number;
   moveSpeedPenaltyPerStack?: number;
+  /** Percent of Move Speed, or of Attack Speed, that each stack takes. */
+  moveSpeedPercentPerStack?: number;
+  attackSpeedPercentPerStack?: number;
   moveSpeedMultiplier?: number;
   /** Below 1 only: a slow. What a buff multiplies is on the status its item gives. */
   attackSpeedMultiplier?: number;

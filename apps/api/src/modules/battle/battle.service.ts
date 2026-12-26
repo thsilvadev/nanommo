@@ -38,7 +38,7 @@ import {
   statusEffectsAfterKo,
   dismissServant,
 } from '@nanommo/shared';
-import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, isRooted, slowedMoveSpeed, statusMovePenalty, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
+import { effectiveFoodStatValue, raiderName, secondsToBattleTicks, groundMoveMultiplier, isRooted, slowedMoveSpeed, carriedMoveSpeed, TOWN_MAP_ID, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, isInstantTownExitEdge, deterministicIntInclusive } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { ChatService } from '../chat/chat.service';
 import { rollBattleFlee, rollPreCombatDodge } from './raid';
@@ -1818,7 +1818,7 @@ export class BattleService {
       // A slow of the ground (inside a Blizzard) never leaves the fight, so it is not among the persisted ones.
       const characterMoveSpd = groundMoveMultiplier(checkpoint.statusEffects, statusDefs, slowShare(start.snapshot.essence)) * (Array.isArray(start.worldEquipment)
         ? calculateWorldMoveSpeed(start.snapshot, start.worldEquipment, timestampBuffs, checkpointStatuses, timestamp)
-        : Math.max(0, Number(start.worldMoveSpd) - statusMovePenalty(checkpointStatuses, statusDefs)));
+        : carriedMoveSpeed(Number(start.worldMoveSpd), checkpointStatuses, statusDefs));
       const totalLuk = Number(start.snapshot.luk ?? character.luk ?? 5);
       const attemptIndex = Math.max(0, Number(intent.fleeAttemptIndex ?? 0));
       const rooted = isRooted(checkpoint.statusEffects, statusDefs);

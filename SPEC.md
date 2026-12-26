@@ -765,7 +765,7 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 | Frost Heart | 5 | Ice Bolt 5 | 20/25/30/35/40 | none | 60 s | 4/6/8/10/12 s without taking damage or being pushed or pulled; no action, movement or item |
 | Blizzard | 4 | Frost Heart 5 | 500/550/600/650 | none | 60 s | Channeled for 10 s: 3×3 on the ground around the target, one blast per second of 0.6 × MATK + 72 per rank; foes inside lose 25% of Attack Speed, CTR and Move Speed |
 
-- Each Freeze takes 25 Attack Speed and 25 Move Speed. The monsters' own Ice Bolt keeps its 5-second Freeze.
+- Each Freeze takes 10% of Attack Speed and 10% of Move Speed, up to 3 (30%), from characters and monsters alike (2026-12-26; it was 25 points of each). Points lost to other slows come off first. A monster's attack interval is read as the Attack Speed with the same preparation; one of 16 ticks or more has none to lose. The monsters' own Ice Bolt keeps its 5-second Freeze.
 - Fire Wall and Blizzard stay on their cells. A foe that leaves the Blizzard stops taking damage.
 - **A channel is one action, like an attack or a cast:** while it lasts no Gambit line is read, not even a potion line above it. Stun, Silence, a push or a pull, and death end it; the SP is not returned.
 - Cast times are before CTR. The numbers live in `skill_trees.json`; this table follows it.
@@ -774,9 +774,9 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 
 | Skill | Ranks | Needs | SP by rank | Cast | Recharge | Effect |
 |---|---|---|---|---|---|---|
-| Light of Heaven | 5 | | 30 per rank | 4 s | none | Heals 50 per rank, plus 1% of the target's max HP for every 20 MATK |
+| Light of Heaven | 5 | | 30 per rank | 2/2.5/3/3.5/4 s | none | Heals 50 per rank, plus 1% of the target's max HP for every 20 MATK |
 | Light Wisp | 5 | Light of Heaven 1 | 5 per rank | 6 s | 1 s | Holy: 0.5 × MATK + 20 per rank |
-| Dispel | 2 | Light Wisp 3 and Light of Heaven 5 | 40 | 3/1 s | 10 s | Removes every debuff from an ally (or the caster), or every buff from a foe |
+| Dispel | 2 | Light Wisp 3 and Light of Heaven 5 | 40 | 3/1 s | 20/10 s | Removes every debuff from an ally (or the caster), or every buff from a foe |
 | Savior's Martyr | 3 | Dispel 2 | 120/160/200 | 10/8/6 s | 20 s | Heals every living member of the party for 12/16/20% of their own max HP |
 | Life Blow | 5 | Savior's Martyr 2 | 150/175/200/225/250 | 8/7/6/5/4 s | 60 s | A KO ally returns with 20/30/40/50/60% HP |
 | Madness | 5 | Light Wisp 5 and Light of Heaven 5 | 80 | 2 s | 60 s | Aura for 60 s: every living foe has 3/6/9/12/15 less MDEF |
@@ -2097,7 +2097,7 @@ When Violent Shot caster and target occupy the same column on different rows, ne
 
 ### Staff/Rod rebalance — 2026-12-09
 
-Current skill catalogue supersedes earlier Light Wisp formulas: Fire Ball/Fire Blast base casts are 5/8 seconds. Rod starts with Light of Heaven (rank 1 is the prerequisite for Light Wisp since 2026-12-23). Light Wisp deals half Magic Attack plus 20 per rank with a 6-second base cast and no SP-derived damage bonus. Light of Heaven has a 4-second base cast, zero cooldown at every rank, and costs 30 SP per rank. Its healing remains 50 per rank plus 1% of the target maximum HP per complete 20 caster MATK. CTR reduces effective cast duration. The one-time Rod-only allocation reset preserves all mastery levels and XP, refunds spent Rod points, and keeps saved Gambits with a missing-skill warning. Historical snapshots retain their original Light Wisp coefficients. See docs/deployment/2026-12-09-rod-balance.md for the stopped-consumer rollout.
+Current skill catalogue supersedes earlier Light Wisp formulas: Fire Ball/Fire Blast base casts are 5/8 seconds. Rod starts with Light of Heaven (rank 1 is the prerequisite for Light Wisp since 2026-12-23). Light Wisp deals half Magic Attack plus 20 per rank with a 6-second base cast and no SP-derived damage bonus. Light of Heaven has a base cast of 2/2.5/3/3.5/4 seconds by rank (since 2026-12-26), zero cooldown at every rank, and costs 30 SP per rank. Its healing remains 50 per rank plus 1% of the target maximum HP per complete 20 caster MATK. CTR reduces effective cast duration. The one-time Rod-only allocation reset preserves all mastery levels and XP, refunds spent Rod points, and keeps saved Gambits with a missing-skill warning. Historical snapshots retain their original Light Wisp coefficients. See docs/deployment/2026-12-09-rod-balance.md for the stopped-consumer rollout.
 
 ### Comparative tooltips and Gambit skill levels — 2026-12-09
 

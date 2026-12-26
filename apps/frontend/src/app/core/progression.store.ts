@@ -43,6 +43,8 @@ export class ProgressionStore {
   private owner: string | null = null;
   private readSeq = 0;
   private lastReadAt = 0;
+  /** False until the ranks were read once: with none known, nothing may say a skill is not learned. */
+  readonly masteryKnown = signal(false);
 
   constructor() {
     const battle = inject(BattleStore), windows = inject(GameWindowsStore);
@@ -76,8 +78,13 @@ export class ProgressionStore {
     this.lastReadAt = Date.now();
     try {
       const rows = await this.api.get<MasteryRow[]>('/characters/weapon-proficiency').toPromise() ?? [];
-      if (seq === this.readSeq) this.rows.set(Object.fromEntries(rows.map((row) => [row.weaponType, row])));
+      if (seq === this.readSeq) { this.rows.set(Object.fromEntries(rows.map((row) => [row.weaponType, row]))); this.masteryKnown.set(true); }
     } catch { /* keep what is known: the next read corrects it */ }
+  }
+
+  /** Reads the masteries unless they are known and recent. */
+  async freshMastery(): Promise<void> {
+    if (!this.masteryKnown() || Date.now() - this.lastReadAt >= IDLE_READ_MS) await this.loadMastery();
   }
 
   applyMasteryRow(row: MasteryRow): void {
@@ -87,6 +94,7 @@ export class ProgressionStore {
 
   private forget(): void {
     this.readSeq++;
+    this.masteryKnown.set(false);
     this.rows.set({}); this.attributeDraft.set({}); this.masteryDraft.set({});
     if (this.owner) void this.loadMastery();
   }

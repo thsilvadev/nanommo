@@ -260,4 +260,59 @@ describe('GambitCardsStore', () => {
     expect(store.lastError()).toBe('rejected');
     expect(store.lines().map(l => l.enabled)).toEqual([true, true]);
   }));
+
+  describe('with a save waiting for the battle to end', () => {
+    const row = (o: any = {}) => ({ id: 'i1', clientRequestId: 'req-0', kind: 'gambit_update', target: { pageId: 'p1' }, phase: 'queued', local: true, ...o });
+    const saveB = () => {
+      putResponse = { pending: true, intent: { id: 'i1', status: 'pending' } };
+      void store.toggle('b'); flushMicrotasks(); tick(1000); flushMicrotasks();
+      feedback.set([row()]); TestBed.flushEffects(); flushMicrotasks();
+    };
+
+    it('takes more clicks: each batch sends the whole page', fakeAsync(() => {
+      void setup([attack('a', 1), attack('b', 2), attack('c', 3)]); flushMicrotasks();
+      saveB();
+      void store.toggle('c'); flushMicrotasks(); tick(1000); flushMicrotasks();
+      expect(puts.length).toBe(2);
+      expect(puts[1].body.lines.map((l: any) => l.enabled)).toEqual([true, false, false]);
+      expect(store.lastError()).toBeNull();
+      expect(store.lines().map((l) => l.enabled)).toEqual([true, false, false]);
+    }));
+
+    it('a refused extra edit goes back to what is queued, not to the old page', fakeAsync(() => {
+      void setup([attack('a', 1), attack('b', 2), attack('c', 3)]); flushMicrotasks();
+      saveB();
+      putError = { error: { message: 'nope' } };
+      void store.toggle('c'); flushMicrotasks(); tick(1000); flushMicrotasks();
+      feedback.set([row({ id: 'req-1', clientRequestId: 'req-1', phase: 'failed' })]); TestBed.flushEffects(); flushMicrotasks();
+      expect(store.lines().map((l) => l.enabled)).toEqual([true, false, true]);
+    }));
+
+    it('reads the server again once it was applied', fakeAsync(() => {
+      void setup([attack('a', 1), attack('b', 2)]); flushMicrotasks();
+      saveB();
+      const before = getCalls;
+      serverLines = [attack('a', 1), attack('b', 2, false)];
+      feedback.set([]); TestBed.flushEffects(); flushMicrotasks();
+      expect(getCalls).toBe(before + 1);
+      expect(store.lines()[1].enabled).toBe(false);
+    }));
+
+    it('shows and builds on an edit queued elsewhere (the editor, or before a reload)', fakeAsync(() => {
+      void setup([attack('a', 1), attack('b', 2)]); flushMicrotasks();
+      feedback.set([row({ local: false, target: { pageId: 'p1', draft: { title: 'One', lines: [attack('a', 1, false), attack('b', 2)] } } })]);
+      TestBed.flushEffects(); flushMicrotasks();
+      expect(store.lines().map((l) => l.enabled)).toEqual([false, true]);
+    }));
+  });
+
+  it('the arena coming back reads the pages again only when they are old or were edited elsewhere', fakeAsync(() => {
+    void setup([attack('a', 1)]); flushMicrotasks();
+    const reads = () => { const before = getCalls; store.setGrindActive(false); store.setGrindActive(true); flushMicrotasks(); return getCalls - before; };
+    expect(reads()).toBe(0);
+    tick(61_000);
+    expect(reads()).toBe(1);
+    store.setGrindActive(false); store.invalidate(); flushMicrotasks();
+    expect(reads()).toBe(1);
+  }));
 });

@@ -4,7 +4,7 @@ import { Observable, Subject, of } from 'rxjs';
 import { TOWN_MAP_ID } from '@nanommo/shared';
 import { ApiService } from '../../../../core/api.service';
 import { CatalogService } from '../../../../core/catalog.service';
-import { CharacterStore, InventoryStore } from '../../../../core/game.store';
+import { BattleStore, CharacterStore, InventoryStore } from '../../../../core/game.store';
 import { LocaleService } from '../../../../core/locale.service';
 import type { GambitLine } from '../../../../core/game.models';
 import type { ArenaActorDef, ArenaBattle, ArenaEvent } from '../arena.types';
@@ -51,6 +51,7 @@ describe('GambitCardBarComponent', () => {
         } },
         { provide: InventoryStore, useValue: { equipment: signal([]), items: signal([{ itemId: 'big', quantity: 3 }]) } },
         { provide: ApiService, useValue: { get: () => masteryGet() } },
+        { provide: BattleStore, useValue: { lastResolved: signal(null) } },
         { provide: CharacterStore, useValue: { character: signal({ level: 12 }) } },
         { provide: LocaleService, useValue: { t: (s: string) => s, localized: opts.localized ?? ((_r: unknown, _f: string, fallback?: string) => fallback ?? ''), locale: signal('en-US') } },
       ],

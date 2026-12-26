@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { GrindComponent } from './grind.component';
 import { ApiService } from '../../core/api.service';
@@ -61,5 +62,11 @@ describe('Grind Gambit selection',()=>{
     select.value='first';select.dispatchEvent(new Event('change'));
     expect(document.activeElement).not.toBe(select);
     await fixture.whenStable();fixture.destroy();
+  });
+  it('opens the page of the selector in the editor from the pencil',async()=>{
+    const navigate=spyOn(TestBed.inject(Router),'navigate').and.resolveTo(true);
+    const fixture=TestBed.createComponent(GrindComponent);fixture.detectChanges();await fixture.whenStable();fixture.detectChanges();
+    fixture.nativeElement.querySelector('.edit-gambit').click();
+    expect(navigate).toHaveBeenCalledOnceWith(['/play/gambits'],{queryParams:{page:'second'}});
   });
 });

@@ -106,7 +106,7 @@ test('the layout: the two branches mirror each other, a line for every gate', ()
 
 test('numbers of the six new skills, text in both languages, icon', () => {
   const numbers = (id) => Array.from({ length: rod[id].maxRank }, (_, i) => ranked(id, i + 1)).map((s) => [s.spCost, s.baseCastTicks, s.cooldownTicks]);
-  assert.deepEqual(numbers('dispel'), [[40, 6, 20], [40, 2, 20]]);
+  assert.deepEqual(numbers('dispel'), [[40, 6, 40], [40, 2, 20]]);
   assert.deepEqual(numbers('saviors_martyr'), [[120, 20, 40], [160, 16, 40], [200, 12, 40]]);
   assert.deepEqual(numbers('life_blow'), [[150, 16, 120], [175, 14, 120], [200, 12, 120], [225, 10, 120], [250, 8, 120]]);
   assert.deepEqual(numbers('madness'), Array(5).fill([80, 4, 120]));
@@ -164,13 +164,23 @@ test('with nothing to take off the line is skipped, and it picks whoever has som
   assert.deepEqual(uses(second, 'dispel').map((e) => e.targetIds[0]), ['n']);
 });
 
-test('the cast takes 6 or 2 ticks and it recharges in 20', () => {
-  for (const [rank, ticks] of [[1, 6], [2, 2]]) {
+test('the cast takes 6 or 2 ticks and it recharges in 40 or 20', () => {
+  for (const [rank, ticks, recharge] of [[1, 6, 40], [2, 2, 20]]) {
     const caster = hero('c', 5, 1, own(ranked('dispel', rank)), page([foeAlive, use('dispel')]));
     const result = fight([caster, monster('m', 5, 6, { statusEffects: [on('rage')] })], { maxTicks: 10 });
     assert.deepEqual([of(result, 'cast_start')[0].tick, uses(result, 'dispel')[0].tick], [0, ticks]);
-    assert.equal(uses(result, 'dispel')[0].payload.cooldown.durationTicks, 21);
+    assert.equal(uses(result, 'dispel')[0].payload.cooldown.durationTicks, recharge + 1);
   }
+});
+
+test('Light of Heaven takes 2/2.5/3/3.5/4 s, and a lower rank chosen in the Gambit takes its own time', () => {
+  const healed = (learned, skillRank) => {
+    const line = use('light_of_heaven'); if (skillRank) line.params = { ...line.params, skillRank };
+    const result = fight([hero('c', 5, 1, { hp: 10, ...own(ranked('light_of_heaven', learned)) }, page([always, line])), far()], { maxTicks: 12 });
+    return uses(result, 'light_of_heaven')[0].tick - of(result, 'cast_start')[0].tick;
+  };
+  assert.deepEqual([1, 2, 3, 4, 5].map((rank) => healed(rank)), [4, 5, 6, 7, 8]);
+  assert.deepEqual([1, 3].map((rank) => healed(5, rank)), [4, 6]);
 });
 
 // ---- Savior's Martyr -------------------------------------------------------------------
