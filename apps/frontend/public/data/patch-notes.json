@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.22",
+    "date": "2026-12-26T11:15:43.215Z",
+    "pr": 40,
+    "notes": {
+      "title": {
+        "pt": "Janelas mais rápidas, edição de gambits e mais",
+        "en": "Faster windows, gambit editing and more"
+      },
+      "body": {
+        "pt": "- Ao apertar **Q**, a última lista usada abre na hora.\n- **Freeze** agora reduz Velocidade de Movimento e Velocidade de Ataque em 10% por acúmulo.\n- Editar um gambit substitui o que já estava na fila, no mesmo lugar.\n- Use o **lápis** para editar um gambit.\n- O botão de câmera ficou maior, abaixo das posturas.\n- Monstros agora mostram um selo de elemento.\n- A câmera mantém a cabeça e as barras de todos os personagens na tela, com o chat incluído.\n- **Barreira Mágica** e **Dínamo Arcano** agora têm efeitos visuais e sonoros.\n- Corrigido: clicar duas vezes em um item fora da cidade agora o usa, em vez de guardá-lo.\n- **Luz dos Céus** agora tem tempo de conjuração que depende do seu rank.\n- **Dissipar** agora recarrega em 20/10 s.",
+        "en": "- Pressing **Q** opens the last list you used straight away.\n- **Freeze** now reduces Move Speed and Attack Speed by 10% per stack.\n- Editing a gambit replaces the one already queued, in its place.\n- Use the **pencil** to edit a gambit.\n- The camera toggle is bigger, under the stances.\n- Monsters now show an element badge.\n- The camera keeps every character's head and bars in view, chat included.\n- **Magic Barrier** and **Arcane Dynamo** now have visual and sound effects.\n- Fixed: double-clicking an item outside town now uses it instead of storing it.\n- **Light of Heaven** now casts at a speed that depends on its rank.\n- **Dispel** now recharges in 20/10 s."
+      }
+    }
+  },
+  {
     "version": "0.3.21",
     "date": "2026-12-26T08:34:22.442Z",
     "pr": 39,
