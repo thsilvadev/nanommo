@@ -33,9 +33,12 @@ describe('arenaChoiceAfter', () => {
   it('entering a town clears the choice', () => {
     expect(arenaChoiceAfter(at({ traveling: true }), at({ inTown: true, isGrind: false }), 'arena')).toBeNull();
   });
-  it('login or a teleport onto a grind map opens the map', () => {
+  it('stepping out of a town (a hop too quick to be seen as travel) opens the arena, even with the map chosen', () => {
+    expect(arenaChoiceAfter(at({ inTown: true, isGrind: false }), at({}), null)).toBe('arena');
+    expect(arenaChoiceAfter(at({ inTown: true, isGrind: false }), at({ traveling: true }), null)).toBeNull();
+  });
+  it('login on a grind map opens the map', () => {
     expect(arenaChoiceAfter(null, at({}), null)).toBeNull();
-    expect(arenaChoiceAfter(at({ inTown: true, isGrind: false }), at({}), null)).toBeNull();
   });
   it('a choice made while staying on a map sticks', () => {
     expect(arenaChoiceAfter(at({}), at({}), 'arena')).toBe('arena');

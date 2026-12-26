@@ -208,7 +208,7 @@ export class QuestService {
         const completed = objective.type === 'deliver_items'
           ? objective.items.every((req: any) => count(req.itemId) >= Number(req.quantity))
           : progress >= required;
-        return { id: objective.id, type: objective.type, npcId: objective.npcId, description: objective.description, progress: Math.min(required, progress), required, ownedItems, requiredItems, completed, items: requirements };
+        return { id: objective.id, type: objective.type, npcId: objective.npcId, itemId: objective.itemId, description: objective.description, progress: Math.min(required, progress), required, ownedItems, requiredItems, completed, items: requirements };
       }) : [];
       const map: any = this.data.getMapById(character.currentMapId);
       const objectivesReady = objectives.length === quest.objectives.length && objectives.every((objective: any) => objective.completed);

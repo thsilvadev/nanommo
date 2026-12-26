@@ -15,16 +15,17 @@
     </div>
     <!-- Kept mounted while in a town: switching map/town only hides it (and pauses its render loop). -->
     <div *ngIf="inTownScene()" class="town-scene-area" [class.town-scene-area--hidden]="viewMode()!=='town'" [attr.aria-hidden]="viewMode()!=='town' ? 'true' : null">
-      <app-town-scene [bottomInset]="bottomInset()" [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [newOptionNpcIds]="npcOptions()" (npcSelected)="onTownNpcSelected($event)" (characterSelected)="onTownCharacterSelected($event)" />
+      <app-town-scene [bottomInset]="bottomInset()" [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [npcMarks]="guide.marks()" (npcSelected)="onTownNpcSelected($event)" (characterSelected)="onTownCharacterSelected($event)" />
     </div>
     <!-- Battle arena (non-town maps): mounted on first use, then only hidden (it stops rendering). -->
     <app-arena-scene *ngIf="arenaMounted()" [bottomInset]="bottomInset()" [class.arena-hidden]="viewMode()!=='arena'" [attr.aria-hidden]="viewMode()!=='arena' ? 'true' : null" [active]="viewMode()==='arena'" [mapId]="character.character()?.currentMapId ?? null" />
     <!-- From the corner down: the map button, then one small button per window. -->
     <div class="map-buttons">
-      <app-arena-toggle *ngIf="!inTownScene() && character.character()?.currentMapId" class="arena-view-toggle" [available]="webgl" [mode]="viewMode()==='arena' ? 'arena' : 'map'" (modeChange)="setArenaMode($event)" />
-      <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" [highlight]="tripHint() === 'map-button'" (modeChange)="setViewMode($event)" />
+      <app-arena-toggle *ngIf="!inTownScene() && character.character()?.currentMapId" class="arena-view-toggle" [available]="webgl" [mode]="viewMode()==='arena' ? 'arena' : 'map'" [news]="mapHasQuestNews()" (modeChange)="setArenaMode($event)" />
+      <app-town-view-toggle *ngIf="inTownScene()" class="town-view-toggle" [mode]="$any(viewMode())" [highlight]="tripHint() === 'map-button'" [news]="mapHasQuestNews()" (modeChange)="setViewMode($event)" />
       @for (window of windows.available(); track window.id) { <app-window-button [window]="window" /> }
     </div>
+    @if (tripHint() !== 'map-button') { <app-quest-tracker /> }
     <!-- Kept mounted in the town view (only hidden): recreating it re-requested and re-decoded the map art on every switch. -->
     <div #world class="world" [class.world--hidden]="viewMode()!=='map'" [attr.aria-hidden]="viewMode()!=='map' ? 'true' : null" [style.transform]="'translate3d('+(-cameraX()*zoom())+'px,'+(-cameraY()*zoom())+'px,0) scale('+zoom()+')'">
       <div class="map-clouds"></div>

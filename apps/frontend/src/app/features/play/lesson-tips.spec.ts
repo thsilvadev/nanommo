@@ -31,6 +31,12 @@ describe('lesson tips', () => {
     expect(nextLesson(calm, new Set())).toBeNull();
   });
 
+  it('sends the player to Cecilia once nothing more urgent waits, and only once', () => {
+    expect(nextLesson({ ...calm, ceciliaWaits: true }, new Set())).toBe('cecilia');
+    expect(nextLesson({ ...calm, poisoned: true, ceciliaWaits: true }, new Set())).toBe('poison');
+    expect(nextLesson({ ...calm, ceciliaWaits: true }, new Set<LessonId>(['cecilia']))).toBeNull();
+  });
+
   it('warns about potions below ten, not at ten', () => {
     expect(nextLesson({ ...calm, hpPotions: 10 }, new Set())).toBeNull();
     expect(nextLesson({ ...calm, hpPotions: 9 }, new Set())).toBe('potions');

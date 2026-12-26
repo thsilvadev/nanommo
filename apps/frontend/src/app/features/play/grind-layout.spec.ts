@@ -11,6 +11,7 @@ import { PartyStore } from '../../core/party.store';
 import { GamePreloadService } from './game-preload.service';
 import { TownStore } from '../../core/town.store';
 import { VendorStore } from '../../core/vendor.store';
+import { QuestGuideStore } from '../../core/quest-guide.store';
 import { CharacterFaceService } from './arena/character-face.service';
 import { MapBoard } from './components';
 import { FIRST_HUNT_MAP } from './first-trip';
@@ -35,6 +36,7 @@ function setup(narrow = false, currentMapId = 'field') {
     { provide: PartyStore, useValue: { party: signal(null), battle: signal(null) } },
     { provide: TownStore, useValue: { isTown: () => false, selectedCharacter: signal(null) } },
     { provide: VendorStore, useValue: { selectedNpcId: signal(''), availableQuestNotifications: signal([]) } },
+    { provide: QuestGuideStore, useValue: { marks: signal({}), active: signal([]), offered: signal([]), firstWeapon: signal(null) } },
     { provide: GmTeleportStore, useValue: { enabled: signal(false), forCharacter: () => {} } },
     { provide: GameSocketService, useValue: { on: () => EMPTY, onConnectionState: () => EMPTY, emit: () => {}, connect: () => {} } },
     { provide: GAME_WINDOWS, useValue: GAME_WINDOW_DEFS },

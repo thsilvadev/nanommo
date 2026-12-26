@@ -7,6 +7,7 @@ import { BattleStore, CharacterStore } from '../../core/game.store';
 import { PartyStore } from '../../core/party.store';
 import { TownStore } from '../../core/town.store';
 import { VendorStore } from '../../core/vendor.store';
+import { QuestGuideStore } from '../../core/quest-guide.store';
 import { GameSocketService } from '../../core/game.socket.service';
 import { CharacterFaceService } from './arena/character-face.service';
 import { MapBoard } from './components';
@@ -29,6 +30,7 @@ describe('MapBoard controls and GM destination access', () => {
       { provide: PartyStore, useValue: { party: signal({ kind: 'manual', leaderCharacterId: 'other' }), battle: signal(null) } },
       { provide: TownStore, useValue: { isTown: () => false, selectedCharacter: signal(null) } },
       { provide: VendorStore, useValue: { selectedNpcId: signal(''), availableQuestNotifications: signal([]) } },
+      { provide: QuestGuideStore, useValue: { marks: signal({}), active: signal([]), offered: signal([]), firstWeapon: signal(null) } },
       { provide: GmTeleportStore, useValue: { enabled, forCharacter: () => {} } },
       { provide: GameSocketService, useValue: {} },
       { provide: GAME_WINDOWS, useValue: GAME_WINDOW_DEFS },
