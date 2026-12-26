@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.23",
+    "date": "2026-12-26T18:11:30.158Z",
+    "pr": 41,
+    "notes": {
+      "title": {
+        "pt": "Defesa mágica, teletransporte e novidades",
+        "en": "Magic defense overhaul, Teleporter and more"
+      },
+      "body": {
+        "pt": "**Defesa mágica reformulada:** a MDEF agora é um valor absoluto. Com 100 de MDEF, o dano mágico cai pela metade, e ninguém fica imune.\n\n- Equipamentos, monstros, Kombucha, almas e Loucura foram convertidos. Lutas antigas mantêm o valor antigo.\n- Chá de Folha de Sapupema saiu do torneio.\n- Antídoto, Veneno Mortal, chás e Elixires simples ganharam som.\n\n**Teletransporte:** a Teleportadora leva uma pessoa por vez, por 2500 de ouro, entre Caelum e Sierra e entre Sierra e Kwaiouá. As chegadas em cidades tocam um som para todos ali.\n\n**Missões:** novo rastreador de missões e marcas sobre os NPCs. A Cecília dá dicas no começo e indica sua primeira meta de arma.\n\n**Outros:** Veneno Mortal virou Super Tônico, com som próprio. A Pedra da Taba não tapa mais a câmera perto de Dona Zefa. Cavaleiro de Osso recua em vez de cair. Grupo e monstros falam durante caçadas na arena. Habilidades pessoais aceitam condições de Aliado e Inimigo.",
+        "en": "**Magic defense reworked:** MDEF is now an absolute value. At 100 MDEF, magic damage is halved, and no one is immune.\n\n- Gear, monsters, Kombucha, souls and Madness were converted. Older fights keep their old values.\n- Sapupema Leaf Tea has left the tournament.\n- Antidote, Deadly Poison, teas and plain Elixirs now have sounds.\n\n**Teleporter:** the Teleporter takes one person at a time, for 2500 gold, between Caelum and Sierra and between Sierra and Kwaiouá. Arrivals in towns play a sound for everyone there.\n\n**Quests:** new quest tracker and markers over NPCs. Cecilia gives tips early on and points you to your first weapon goal.\n\n**Other:** Deadly Poison is now a Super Tonic, with its own sound. The Taba's Stone no longer blocks the camera near Dona Zefa. Bone Knight flinches instead of falling. Party members and monsters talk during arena hunts. Self skills now accept Ally and Foe conditions."
+      }
+    }
+  },
+  {
     "version": "0.3.22",
     "date": "2026-12-26T11:15:43.215Z",
     "pr": 40,
