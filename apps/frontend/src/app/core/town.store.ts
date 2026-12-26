@@ -4,6 +4,7 @@ import type { TownEmoteKind, TownEventSnapshot, TownEventVase, TownEventVaseBrok
 import { GameSocketService } from './game.socket.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { ServerClockService } from './server-clock.service';
+import { GameAudioService } from '../shared/game-audio.service';
 
 export interface TownRosterSnapshot { mapId: string | null; serverNow: number; entries: TownRosterEntry[]; townEvent?: TownEventSnapshot | null; event?: TownEventSnapshot | null; /** Every town animal's current leg (absent on older servers). */ fauna?: TownFaunaLeg[] }
 type TownAck = { success: boolean; entry?: TownRosterEntry; error?: string };
@@ -22,6 +23,9 @@ export const FAUNA_RESYNC_EVERY_MS = 15_000;
 
 /** Event start; a payload from an older server has none (the music then starts from the top). */
 const eventStart = (e: { startsAt?: number; endsAt: number }): number => (Number.isFinite(e.startsAt) ? Number(e.startsAt) : Date.now());
+
+/** Arrivals closer together than this are heard once. */
+export const ARRIVAL_SOUND_GAP_MS = 700;
 
 /** Client-side mirror of the server rules (the server stays the authority). */
 export const VASE_HIT_RANGE = 1.0;
@@ -43,6 +47,8 @@ export class TownStore {
   private readonly clock = inject(ServerClockService);
   private readonly characters = inject(CharacterStore);
   private readonly injector = inject(Injector);
+  private readonly audio = inject(GameAudioService);
+  private lastArrivalSoundAt = -Infinity;
 
   private readonly _mapId = signal<string | null>(null);
   private readonly _entries = signal<TownRosterEntry[]>([]);
@@ -97,6 +103,7 @@ export class TownStore {
     this.subscriptions.push(
       this.socket.on<TownRosterSnapshot>('town:roster').subscribe(s => this.applySnapshot(s)),
       this.socket.on<{ mapId: string; entry: TownRosterEntry }>('town:join').subscribe(d => {
+        this.playArrival(d);
         // My own join (a trip cancelled in town, an arrival): take the authoritative roster.
         if (d?.entry && d.entry.characterId === this.characters.character()?.id && d.mapId !== this._mapId()) { void this.syncRoster(); return; }
         this.upsert(d);
@@ -362,6 +369,16 @@ export class TownStore {
       }
       return changed ? [...byId.values()] : current;
     });
+  }
+
+  /** Someone appeared in my town (me included): everyone there hears it. A party landing together is one sound. */
+  private playArrival(delta: { mapId: string; entry: TownRosterEntry } | null | undefined): void {
+    if (!delta?.entry) return;
+    if (delta.mapId !== this._mapId() && delta.entry.characterId !== this.characters.character()?.id) return;
+    const now = Date.now();
+    if (now - this.lastArrivalSoundAt < ARRIVAL_SOUND_GAP_MS) return;
+    this.lastArrivalSoundAt = now;
+    this.audio.play('warpArrival');
   }
 
   private upsert(delta: { mapId: string | null; entry: TownRosterEntry } | null | undefined): void {

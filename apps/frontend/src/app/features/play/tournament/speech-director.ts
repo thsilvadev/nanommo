@@ -35,7 +35,19 @@ export const SPEECH_LINES = {
   blink_blocked: [{ en: 'Nowhere to land!', pt: 'Não tem onde pousar!' }],
   win: [{ en: 'We won!', pt: 'Ganhamos!' }, { en: 'Too easy!', pt: 'Fácil demais!' }],
 } satisfies Record<string, ReadonlyArray<SpeechLine>>;
-export type SpeechTrigger = keyof typeof SPEECH_LINES;
+/** `attack`: an ordinary blow; only the monsters of a hunt have something to say about it. */
+export type SpeechTrigger = keyof typeof SPEECH_LINES | 'attack';
+
+/** How a hunt differs from a match (grind-speech.ts): its own lines, less often. The defaults are the tournament's. */
+export interface SpeechOptions {
+  lines?: (actorId: string, trigger: SpeechTrigger) => ReadonlyArray<SpeechLine> | null;
+  /** Chance of each moment being spoken; `skill` and `item` cover all of theirs. */
+  odds?: Partial<Record<SpeechTrigger | 'skill' | 'item', number>>;
+  /** Silence between two lines of the same fighter. */
+  quietMs?: number;
+  /** When each fighter last spoke, shared between directors. */
+  spokeAt?: Map<string, number>;
+}
 
 const ITEM_TRIGGERS: Record<string, SpeechTrigger> = {
   pot_hp_small: 'item:hp', pot_hp_medium: 'item:hp', pot_hp_large: 'item:hp',
@@ -85,13 +97,16 @@ export class SpeechDirector {
   private readonly lowHpSaid = new Set<string>();
   private readonly casting = new Map<string, string>();
   private readonly lastHitBy = new Map<string, string>();
-  private readonly lastSpokeAt = new Map<string, number>();
+  private readonly lastSpokeAt: Map<string, number>;
+  /** Catching up on events already past: tracked, not spoken. */
+  private muted = false;
   private live: SpeechBubble[] = [];
   private serial = 0;
   private started = false;
   private won = false;
 
-  constructor(private readonly battleId: string, fighters: ReadonlyArray<Fighter>) {
+  constructor(private readonly battleId: string, fighters: ReadonlyArray<Fighter>, private readonly options: SpeechOptions = {}) {
+    this.lastSpokeAt = options.spokeAt ?? new Map<string, number>();
     this.fighters = new Map(fighters.map((f) => [f.id, f]));
     for (const f of fighters) this.position.set(f.id, f.position);
   }
@@ -106,8 +121,9 @@ export class SpeechDirector {
     }
   }
 
-  onEvents(events: ReadonlyArray<ArenaEvent>, nowMs: number): void {
+  onEvents(events: ReadonlyArray<ArenaEvent>, nowMs: number, muted = false): void {
     this.started = true;
+    this.muted = muted;
     for (const e of events) {
       const p = e.payload ?? {};
       const seed = `${e.tick}:${e.actorId}:${e.action}`;
@@ -155,8 +171,10 @@ export class SpeechDirector {
         case 'revive': { const back = e.targetIds?.[0] ?? e.actorId; this.dead.delete(back); this.lowHpSaid.delete(back); break; }
         default:
           if (p['crit'] === true && p['hit'] !== false) this.chance(e.actorId, 'crit', seed, nowMs, 0.35);
+          else if (Number(p['damage']) > 0 && target !== e.actorId) this.chance(e.actorId, 'attack', seed, nowMs, 0);
       }
     }
+    this.muted = false;
   }
 
   /** The owner of a fighter wrote in the global chat: the fighter says it, if alive in this match. */
@@ -202,21 +220,31 @@ export class SpeechDirector {
   }
 
   private chance(actorId: string, trigger: SpeechTrigger, seed: string, nowMs: number, odds: number): void {
-    if ((hash(`${this.battleId}:${seed}:odds`) % 1000) / 1000 < odds) this.line(actorId, trigger, seed, nowMs, false);
+    if (this.lucky(this.options.odds?.[trigger] ?? odds, `${seed}:odds`)) this.speak(actorId, trigger, seed, nowMs, false);
   }
 
+  private lucky(odds: number, seed: string): boolean { return (hash(`${this.battleId}:${seed}`) % 1000) / 1000 < odds; }
+
+  /** A line said every time in a match, and by its odds in a hunt. */
   private line(actorId: string, trigger: SpeechTrigger, seed: string, nowMs: number, priority: boolean, item?: string, force = false): void {
-    if (!this.fighters.has(actorId) || this.dead.has(actorId)) return;
+    const group = trigger.startsWith('skill:') ? 'skill' : trigger.startsWith('item:') ? 'item' : trigger;
+    const odds = this.options.odds?.[group];
+    if (odds === undefined || this.lucky(odds, `${seed}:${trigger}:odds`)) this.speak(actorId, trigger, seed, nowMs, priority, item, force);
+  }
+
+  private speak(actorId: string, trigger: SpeechTrigger, seed: string, nowMs: number, priority: boolean, item?: string, force = false): void {
+    if (this.muted || !this.fighters.has(actorId) || this.dead.has(actorId)) return;
+    const pool = this.options.lines ? this.options.lines(actorId, trigger) : trigger === 'attack' ? null : SPEECH_LINES[trigger];
+    if (!pool?.length) return;
     const live = this.bubbles(nowMs);
     if (live.some((b) => b.actorId === actorId && b.kind === 'chat')) return;
-    if (!force && nowMs - (this.lastSpokeAt.get(actorId) ?? -Infinity) < QUIET_MS) return;
+    if (!force && nowMs - (this.lastSpokeAt.get(actorId) ?? -Infinity) < (this.options.quietMs ?? QUIET_MS)) return;
     const lines = live.filter((b) => b.kind === 'line');
     if (lines.length >= MAX_LINES) {
       const quip = (force || priority) ? lines.find((b) => !b.priority) : undefined;
       if (!quip) return;
       this.live = live.filter((b) => b !== quip);
     }
-    const pool: ReadonlyArray<SpeechLine> = SPEECH_LINES[trigger];
     this.live = this.live.filter((b) => b.actorId !== actorId);
     this.live.push({
       id: `line:${++this.serial}`, actorId, kind: 'line', priority, item, untilMs: nowMs + LINE_MS,

@@ -9,6 +9,26 @@ import { environment } from '../../environments/environment';
 import { CharacterStore } from './game.store';
 import { Character } from './game.models';
 
+/** What the auth pages say (they are in Portuguese) for the server's answers. */
+const AUTH_ERRORS: Record<string, string> = {
+  HUMAN_CHECK_FAILED: 'Não deu pra confirmar que você não é um robô. Tente de novo; se continuar, desative bloqueadores de anúncio nesta página.',
+  'Invalid credentials': 'E-mail, nome ou senha incorretos.',
+  'Account temporarily locked': 'Muitas tentativas seguidas. Espere 15 minutos e tente de novo.',
+  'Email already registered': 'Já existe uma conta com este e-mail.',
+  'Invalid email format': 'E-mail inválido.',
+  'Password must be at least 8 characters': 'A senha precisa ter pelo menos 8 caracteres.',
+  'Password must be at most 128 characters': 'A senha pode ter no máximo 128 caracteres.',
+  'Reset token has expired': 'Este link expirou. Peça um novo.',
+  'Invalid or expired reset token': 'Este link não vale mais. Peça um novo.',
+};
+export function authErrorText(err: { status?: number; error?: { message?: string | string[] } }, fallback: string): string {
+  if (err?.status === 429 && err.error?.message !== 'Account temporarily locked') return 'Muitas tentativas seguidas. Espere um minuto e tente de novo.';
+  const message = err?.error?.message;
+  // Body validation answers with a list.
+  const first = Array.isArray(message) ? message[0] : message;
+  return first ? AUTH_ERRORS[first] ?? first : fallback;
+}
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
@@ -108,12 +128,12 @@ export class AuthStore {
     }
   }
 
-  register(email: string, password: string): Observable<AuthTokens> {
+  register(email: string, password: string, humanToken?: string): Observable<AuthTokens> {
     this._isLoading.set(true);
     this._error.set(null);
 
     return new Observable<AuthTokens>((observer) => {
-      this.api.post<AuthTokens>('/auth/register', { email, password }).subscribe({
+      this.api.post<AuthTokens>('/auth/register', { email, password, humanToken }).subscribe({
         next: (tokens) => {
           this._isLoading.set(false);
           observer.next(tokens);
@@ -121,7 +141,7 @@ export class AuthStore {
         },
         error: (err) => {
           this._isLoading.set(false);
-          const message = err.error?.message || 'Registration failed';
+          const message = authErrorText(err, 'Registration failed');
           this._error.set(message);
           observer.error(err);
         },
@@ -147,12 +167,12 @@ export class AuthStore {
     );
   }
 
-  login(identifier: string, password: string): Observable<AuthTokens> {
+  login(identifier: string, password: string, humanToken?: string): Observable<AuthTokens> {
     this._isLoading.set(true);
     this._error.set(null);
 
     return new Observable<AuthTokens>((observer) => {
-      this.api.post<AuthTokens>('/auth/login', { identifier, password }).subscribe({
+      this.api.post<AuthTokens>('/auth/login', { identifier, password, humanToken }).subscribe({
         next: (tokens) => {
           this.setTokens(tokens);
           this._isLoading.set(false);
@@ -161,7 +181,7 @@ export class AuthStore {
         },
         error: (err) => {
           this._isLoading.set(false);
-          const message = err.error?.message || 'Login failed';
+          const message = authErrorText(err, 'Login failed');
           this._error.set(message);
           observer.error(err);
         },
@@ -207,6 +227,8 @@ export class AuthStore {
   }
 
   logout(): void {
+    // The server ends the session too, so a copied token stops working; signing out here never waits for it.
+    if (this._accessToken()) this.api.post('/auth/logout', {}, { context: new HttpContext().set(SKIP_AUTH_REFRESH, true) }).subscribe({ error: () => undefined });
     this.clearTokens();
     this.router.navigate(['/login']);
   }
@@ -252,12 +274,12 @@ export class AuthStore {
     });
   }
 
-  forgotPassword(email: string): Observable<{ success: boolean; message: string }> {
+  forgotPassword(email: string, humanToken?: string): Observable<{ success: boolean; message: string }> {
     this._isLoading.set(true);
     this._error.set(null);
 
     return new Observable<{ success: boolean; message: string }>((observer) => {
-      this.api.post<{ success: boolean; message: string }>('/auth/forgot-password', { email }).subscribe({
+      this.api.post<{ success: boolean; message: string }>('/auth/forgot-password', { email, humanToken }).subscribe({
         next: (response) => {
           this._isLoading.set(false);
           observer.next(response);
@@ -265,7 +287,7 @@ export class AuthStore {
         },
         error: (err) => {
           this._isLoading.set(false);
-          const message = err.error?.message || 'Failed to send reset email';
+          const message = authErrorText(err, 'Failed to send reset email');
           this._error.set(message);
           observer.error(err);
         },
@@ -286,7 +308,7 @@ export class AuthStore {
         },
         error: (err) => {
           this._isLoading.set(false);
-          const message = err.error?.message || 'Failed to reset password';
+          const message = authErrorText(err, 'Failed to reset password');
           this._error.set(message);
           observer.error(err);
         },

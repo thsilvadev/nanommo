@@ -925,7 +925,7 @@ export class InventoryService {
         const statusId = String(effect.status);
         const durationMs = Math.max(1, Number(effect.durationSeconds ?? 0)) * 1000;
         const statusInstance: any = { type: statusId, sourceSkillId: itemId, sourceActor: 'character', expiresAt: new Date(now + durationMs).toISOString() };
-        for (const key of ['defBonus', 'mdefPercentBonus', 'attackSpeedMultiplier', 'castTimeReductionMultiplier']) if (effect[key] !== undefined) statusInstance[key] = Number(effect[key]);
+        for (const key of ['defBonus', 'mdefBonus', 'attackSpeedMultiplier', 'castTimeReductionMultiplier']) if (effect[key] !== undefined) statusInstance[key] = Number(effect[key]);
         character.statusEffects = [...(character.statusEffects ?? []).filter((status: any) => (status.type ?? status.id) !== statusId), statusInstance];
       } else if (effectType === 'cure_status' && effect.status) {
         character.statusEffects = (character.statusEffects ?? []).filter((status: any) => (status.type ?? status.id) !== effect.status);

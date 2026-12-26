@@ -82,8 +82,11 @@ test('zones: church north, bar south-west, garden north-east, bistro south-east,
   assert.deepEqual([well.x, well.z], [36, 36]);
 });
 
-test('Cecília is inside the bar, Storage stands outside on the terrace, Father Marcelus outside the church', () => {
-  assert.equal(def.npcSpots.cecilia.interior, 'bar');
+test('Cecília is out on the square by the way in (user decision 2026-12-26), Storage stands outside on the terrace, Father Marcelus outside the church', () => {
+  assert.equal(def.npcSpots.cecilia.interior, undefined);
+  const c = screen(def.npcSpots.cecilia.x, def.npcSpots.cecilia.z), half = def.ground.square.side / 2;
+  assert.ok(Math.abs(c.sx) < half && Math.abs(c.sy) < half, 'Cecília on the paved square');
+  assert.ok(Math.hypot(def.npcSpots.cecilia.x - def.spawn.x, def.npcSpots.cecilia.z - def.spawn.z) < 6, 'close to where people arrive');
   assert.equal(def.npcSpots.storage.interior, undefined);
   assert.equal(def.npcSpots.father_marcelus.interior, undefined);
   const s = screen(def.npcSpots.storage.x, def.npcSpots.storage.z);

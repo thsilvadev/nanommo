@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { ensureLineIds } from '../gambit/gambit-line-ids';
-import { addEssenceStats, addGrantedSkills, essenceSnapshot, BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, skillGates, basicAttackForWeapons } from '@nanommo/shared';
+import { addEssenceStats, addGrantedSkills, isBannedFromTournament, essenceSnapshot, BattleActor, BattleEngine, Mulberry32, effectiveFoodStatValue, applyAttributeBonuses, calculateWorldMoveSpeed, sumAttributeBonuses, masteryPassiveAttributeBonuses, resolveRankScaledSkill, skillGates, basicAttackForWeapons } from '@nanommo/shared';
 import { DataService } from '../data/data.service';
 import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { reservedAttributePoints, tournamentAttributes, TournamentAttributes } from './tournament-attributes';
@@ -136,7 +136,7 @@ export function courtesyInventory(data: DataService, selections: string[]): Reco
   for (const id of selections) {
     const item = data.getItemById(id);
     const category = item?.alchemyCategory ?? (id.startsWith('pot_') ? 'potions' : undefined);
-    if (item?.type !== 'consumable' || !Object.hasOwn(counts, category ?? '') || /fairy/i.test(id)) {
+    if (item?.type !== 'consumable' || !Object.hasOwn(counts, category ?? '') || isBannedFromTournament(id)) {
       throw new BadRequestException('Consumable unavailable in tournament');
     }
     if (++counts[category] > (category === 'potions' ? 2 : 1)) throw new BadRequestException('Courtesy limit exceeded');
@@ -146,10 +146,12 @@ export function courtesyInventory(data: DataService, selections: string[]): Reco
 }
 
 /**
- * A STORED pick, saved while the Antidote still counted as a potion, may hold two tonics: the Antidote gives way.
+ * What a STORED pick may still hold. An item that left the tournament since then is dropped. One saved while the Antidote still counted as a potion, may hold two tonics:
+ * the Antidote gives way.
  * A choice the player is saving now is never filtered; courtesyInventory refuses it.
  */
 export function storedCourtesy(data: DataService, selections: string[]): string[] {
+  if ((selections ?? []).some(isBannedFromTournament)) selections = selections.filter(id => !isBannedFromTournament(id));
   const tonics = (selections ?? []).filter(id => data.getItemById(id)?.alchemyCategory === 'tonics');
   if (tonics.length <= 1 || !tonics.includes('antidote')) return selections;
   // With another tonic picked the Antidote goes; two Antidotes keep one.

@@ -371,9 +371,9 @@
     ]
   },
   "moonleafarcanist": {
-    "file": "moonleafarcanist.glb",
+    "file": "moonleafarcanist.glb?v=2",
     "rig": "character",
-    "height": 2.52,
+    "height": 2.31,
     "clips": [
       "character"
     ],
@@ -467,7 +467,7 @@
     "fx": []
   },
   "boneknight": {
-    "file": "boneknight.glb",
+    "file": "boneknight.glb?v=2",
     "rig": "native",
     "height": 1.9,
     "clips": [
@@ -478,9 +478,7 @@
       "Dead",
       "Cast"
     ],
-    "generated": [
-      "Dead"
-    ],
+    "generated": [],
     "fx": []
   },
   "brokensentinel": {

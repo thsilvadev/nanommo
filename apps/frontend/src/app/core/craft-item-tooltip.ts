@@ -68,7 +68,7 @@ export function craftItemTooltipLines(item: any, context: CraftTooltipContext = 
     if(e.type==='revive_ally')effects.push(t(`Revives a knocked-out ally with ${e.hpPercent??50}% HP and ${e.spPercent??50}% SP, preserving their other effects.`,`Revive um aliado nocauteado com ${e.hpPercent??50}% de HP e ${e.spPercent??50}% de SP, preservando os demais efeitos.`));
     if(e.type==='apply_status') {
       if(e.defBonus)effects.push(t(`Increases Defense by ${e.defBonus}.`,`Aumenta a Defesa em ${e.defBonus}.`));
-      if(e.mdefPercentBonus)effects.push(t(`Increases Magic Defense by ${e.mdefPercentBonus} percentage points.`,`Aumenta a Defesa Mágica em ${e.mdefPercentBonus} pontos percentuais.`));
+      if(e.mdefBonus)effects.push(t(`Increases Magic Defense by ${e.mdefBonus}.`,`Aumenta a Defesa Mágica em ${e.mdefBonus}.`));
       if(e.attackSpeedMultiplier)effects.push(t(`Multiplies Attack Speed by ${e.attackSpeedMultiplier}.`,`Multiplica a Velocidade de Ataque por ${e.attackSpeedMultiplier}.`));
       if(e.castTimeReductionMultiplier)effects.push(t(`Multiplies Cast Time Reduction by ${e.castTimeReductionMultiplier}.`,`Multiplica a Redução do Tempo de Conjuração por ${e.castTimeReductionMultiplier}.`));
     }

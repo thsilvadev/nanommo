@@ -411,6 +411,9 @@ select:focus-visible,
 .auth-cave-form { grid-area: form; display: flex; flex-direction: column; gap: 0.55em; }
 .auth-cave-field label { display: block; margin-bottom: 0.2em; font-size: 0.85em; }
 .auth-panel .auth-cave-error { margin: 0.15em 0 0; font-size: 0.8em; color: #ffa58c !important; }
+/* The anti-bot check: no room taken until it has something to ask. */
+.auth-human-check { width: 100%; }
+.auth-cave-form .auth-human-check:empty { margin: 0; }
 .auth-cave-loading { display: inline-flex; align-items: center; gap: 0.5em; }
 /* The "or" between the form and Google: a thin rule standing on both sides of the word. */
 .auth-cave-or {

@@ -1,9 +1,10 @@
 /** Shared interpretation of persisted item-instance rolls, refinement and essences. */
 import type { EssenceSlot } from './essences';
 
-const REFINABLE_DIRECT_STATS = new Set(['atk', 'matk', 'def', 'mdefPercent']);
+const REFINABLE_DIRECT_STATS = new Set(['atk', 'matk', 'def', 'mdef']);
 
 export function refinementDirectStatGain(item: any, stat: string): number {
+  if (stat === 'mdef') return 4;
   return item?.slot === 'mainHand' && !!item?.weaponType && (stat === 'atk' || stat === 'matk') ? 5 : 3;
 }
 

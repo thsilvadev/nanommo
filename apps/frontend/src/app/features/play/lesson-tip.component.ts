@@ -9,11 +9,13 @@ import { isSharedBattleCurrent } from '../../core/party-projection';
 import { PartyStore } from '../../core/party.store';
 import { UiClockService } from '../../core/ui-clock.service';
 import { CombatTimersService } from './combat-timers.service';
-import { huntAfter, LessonId, LessonTips, nextLesson } from './lesson-tips';
+import { VendorStore } from '../../core/vendor.store';
+import { CECILIA_LEVEL, CECILIA_QUEST, huntAfter, LessonId, LessonTips, nextLesson } from './lesson-tips';
 
 const COPY: Record<LessonId, string> = {
   hungry: 'You got hungry and stopped hunting. Eat something from your bag. One wheat makes one bread in the city kitchen.',
   potions: 'Your potions are running out. Sell monster parts in the city and buy more.',
+  cecilia: 'Cecilia has a job for you in Sierra! Look for the fortune teller with the ! over her head, near the entrance of the square.',
   aggressive: 'This monster is aggressive and caught you while you gathered. More speed helps you evade unwanted combat while gathering.',
   poison: 'You are poisoned. An Antidote cures it and protects you for 3 minutes. Add it to your Gambit so you drink it on your own.',
 };
@@ -79,6 +81,7 @@ export class LessonTipComponent {
   private readonly party = inject(PartyStore);
   private readonly catalog = inject(CatalogService);
   private readonly timers = inject(CombatTimersService);
+  private readonly vendor = inject(VendorStore);
   private readonly now = inject(UiClockService).now;
   private readonly api = inject(ApiService);
   private confirming = false;
@@ -100,6 +103,7 @@ export class LessonTipComponent {
         .reduce((total, row) => total + row.quantity, 0),
       caughtWhileGathering: happened.has(`${character.id}:aggressive`),
       poisoned: happened.has(`${character.id}:poison`),
+      ceciliaWaits: character.level >= CECILIA_LEVEL && this.vendor.availableQuestNotifications().some((quest: any) => quest.id === CECILIA_QUEST),
     }, this.tips.seen(character.id));
   });
 

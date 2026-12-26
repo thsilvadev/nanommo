@@ -90,7 +90,7 @@ export interface CombatEffectDefinition {
   damagePerTick?: number;
   healPercentMaxHp?: number; healFlat?: number; absorbPerRank?: number; defBonusPerRank?: number;
   matkScaleDenominator?: number; burnChance?: number; burnIntervalTicks?: number; burnDurationTicks?: number;
-  hpRegenPerTenTicks?: number; spRegenPerTenTicks?: number; defBonus?: number; mdefPercentBonus?: number;
+  hpRegenPerTenTicks?: number; spRegenPerTenTicks?: number; defBonus?: number; mdefBonus?: number; /** Only in definitions saved before the absolute MDEF. */ mdefPercentBonus?: number;
   attackSpeedMultiplier?: number; castTimeReductionMultiplier?: number;
   [key: string]: string | number | boolean | number[] | string[] | undefined;
 }

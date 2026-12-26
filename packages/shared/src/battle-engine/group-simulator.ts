@@ -4,6 +4,7 @@ import { elementalMultiplier, basicAttackElementMultiplier, basicAttackElementSh
 import { slowShare, type EssenceReaction } from '../essences';
 import { burnStatusPayload, periodicDamageAmount, periodicDamageProfile } from './elemental-status';
 import { strongestFoeAura } from './foe-aura';
+import { magicDamageTaken } from './magic-defense';
 import type { ActorEvent, ActorEventPayload, BattleActor, BattleActorState, GridPosition, BattleInputV2, BattleResultV2, CombatEffectDefinition, CombatSkillDefinition, ChannelEndCause, GroundArea, GroupGambitAction, Projectile } from '../types/group-battle';
 import { BattleEngine, GambitEvaluator, effectiveFoodStatValue, effectiveSkillCastTicks } from './index';
 import { Mulberry32 } from './prng';
@@ -35,7 +36,8 @@ function assertInput(input:BattleInputV2):void {
     if(!['a','b'].includes(actor.team))throw new Error('Unknown battle team');
     if(!validGridPosition(actor.position))throw new Error('Actor outside 10x10 battle grid');
     const position=gridKey(actor.position);if(actor.snapshot.hp>0&&positions.has(position))throw new Error('Living actors require unique grid positions');if(actor.snapshot.hp>0)positions.add(position);
-    for(const stat of ['hp','sp','maxHp','maxSp','atk','matk','def','mdefPercent','accuracy','evasion','critChance'])if(!Number.isFinite(Number(actor.snapshot[stat as keyof typeof actor.snapshot])))throw new Error(`Invalid actor stat ${stat}`);
+    for(const stat of ['hp','sp','maxHp','maxSp','atk','matk','def','accuracy','evasion','critChance'])if(!Number.isFinite(Number(actor.snapshot[stat as keyof typeof actor.snapshot])))throw new Error(`Invalid actor stat ${stat}`);
+    if(!Number.isFinite(Number(actor.snapshot.mdef??actor.snapshot.mdefPercent)))throw new Error('Invalid actor stat mdef');
   }
   for(const team of ['a','b']) {const count=input.actors.filter(a=>a.team===team).length;if(!count||count>10)throw new Error('Each team requires 1 to 10 actors');}
   if(input.maxTicks!==undefined&&(!Number.isInteger(input.maxTicks)||input.maxTicks<1||input.maxTicks>100000))throw new Error('Invalid battle tick limit');
@@ -265,8 +267,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   };
   /** The points of MDEF the strongest aura of the other side takes from a unit now. */
   const auraMdefPenalty=(target:BattleActorState):number=>isSkillImmune(target,definitions)?0:Number(strongestFoeAura(units.filter(u=>u.team!==target.team),tick)?.status.foesMdefPenalty??0);
-  /** MDEF against a blow of this moment. An aura may take it below zero: the magic then hurts more than its raw damage. */
-  const magicDefense=(target:BattleActorState):number=>Math.min(100,target.mdefPercent+sumStatus(target,'mdefPercentBonus')-auraMdefPenalty(target));
+  /** Share of a magic blow of this moment that gets through. An aura may take the MDEF below zero: it then hurts more than its raw damage. */
+  const magicTaken=(target:BattleActorState):number=>magicDamageTaken(target,auraMdefPenalty(target));
   /** DEF against a blow of this moment, never below zero. */
   const defense=(target:BattleActorState):number=>Math.max(0,target.def+sumStatus(target,'defBonus')-sumStatus(target,'defPenalty'));
   /** What a mark on it makes of any damage that is not pure (`damageTakenBonus`). */
@@ -308,7 +310,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const fireTaken=(taken:{fire?:number},share:number)=>1-share*(1-Number(taken.fire??1));
   const damage=(source:BattleActorState,target:BattleActorState,raw:number,damageType:string,domain:string,variance=true,element:unknown='neutral',elementScale?:number,fireShare=normalizeElement(element)==='fire'?1:0,/** What is left of it on this target (`damageFactor`), and what Overload adds. */share=1,/** Damage given back does not grow with Blood Rage. */given=false):number=>{
     if(takesNone(target,damageType,definitions))return 0;
-    let final=damageType==='pure'?raw:damageType==='magical'||damageType==='magic'?BattleEngine.calculateMagicDamage(raw,magicDefense(target)):BattleEngine.calculatePhysicalDamage(raw,defense(target));
+    let final=damageType==='pure'?raw:damageType==='magical'||damageType==='magic'?raw*magicTaken(target):BattleEngine.calculatePhysicalDamage(raw,defense(target));
     const actor=actorById.get(target.id)!;const archetype=damageType==='magical'||damageType==='magic'?'magic':source.basicAttackDamageType==='ranged'?'ranged':'melee';
     final*=Number(actor.damageTakenMultiplier?.[archetype]??1);
     const weapon=(source.equippedWeaponTypes??[]).find(type=>!['shield','rune'].includes(type));if(weapon)final*=Number(actor.weaponCategoryDamageTakenMultiplier?.[weapon]??1);
@@ -443,7 +445,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     if(type==='cure_status'||type==='heal_status')takeOff(target,s=>statusId(s)===e.status);
     if(type==='cure_status'&&e.grantStatus)applyStatus(self,target,e.grantStatus,secondsToBattleTicks(Number(e.durationSeconds??0)));
     // A thrown poison carries its own hits; other items only their bonuses.
-    if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationSeconds!==undefined?secondsToBattleTicks(e.durationSeconds):undefined,{...(e.status==='poison'&&e.damagePerTick!==undefined?{sourceSkillId:itemId,...poisonPayload(self,e)}:{}),...Object.fromEntries(['defBonus','mdefPercentBonus','attackSpeedMultiplier','castTimeReductionMultiplier'].filter(k=>e[k]!==undefined).map(k=>[k,Number(e[k])]))});
+    if(type==='apply_status'&&e.status)applyStatus(self,target,e.status,e.durationSeconds!==undefined?secondsToBattleTicks(e.durationSeconds):undefined,{...(e.status==='poison'&&e.damagePerTick!==undefined?{sourceSkillId:itemId,...poisonPayload(self,e)}:{}),...Object.fromEntries(['defBonus','mdefBonus','mdefPercentBonus','attackSpeedMultiplier','castTimeReductionMultiplier'].filter(k=>e[k]!==undefined).map(k=>[k,Number(e[k])]))});
     if(type==='food_buff') {
       const ticks=secondsToBattleTicks(Number(e.durationSeconds??0));const old=self.dietLevelByFood??{};const level=Object.prototype.hasOwnProperty.call(old,itemId)?Math.min(3,Number(old[itemId])+1):0;self.dietLevelByFood={...old,[itemId]:level};
       const buff={itemId,hpRegenPerTenTicks:effectiveFoodStatValue(Number(e.hpRegenPerTenTicks??0),level),spRegenPerTenTicks:effectiveFoodStatValue(Number(e.spRegenPerTenTicks??0),level),remainingTicks:ticks};self.foodBuffs=[...(self.foodBuffs??[]).filter(b=>b.itemId!==itemId),buff];self.foodDigestRemainingTicksByItem![itemId]=ticks;
@@ -585,7 +587,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       // One status each, in the order they came. No room: the oldest go.
       const souls=(self.statusEffects??[]).filter(s=>statusId(s)===e.applyStatus);
       for(const oldest of souls.slice(0,Math.max(0,souls.length+1-rank))){self.statusEffects=self.statusEffects!.filter(s=>s!==oldest);statusEnded(self,oldest,{replaced:true});}
-      applyStatus(self,self,e.applyStatus,undefined,{sourceSkillId:skillId,monsterId:String(actorById.get(target.id)!.definitionId??''),monsterLevel:Number(target.level??1),matkBonus:Number(e.matkBonus??0),mdefPercentBonus:Number(e.mdefPercentBonus??0)});
+      applyStatus(self,self,e.applyStatus,undefined,{sourceSkillId:skillId,monsterId:String(actorById.get(target.id)!.definitionId??''),monsterLevel:Number(target.level??1),matkBonus:Number(e.matkBonus??0),...(e.mdefPercentBonus!==undefined?{mdefPercentBonus:Number(e.mdefPercentBonus)}:{mdefBonus:Number(e.mdefBonus??0)})});
     }
     else if(type===SUMMON_SERVANT){
       const soul=soulToRaise(self,definitions);self.statusEffects=self.statusEffects!.filter(s=>s!==soul);statusEnded(self,soul);
@@ -740,7 +742,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const type=['magic','magical'].includes(damageType)?'magic_reflection':'physical_reflection';const status=(target.statusEffects??[]).find(s=>statusId(s)===type);
     if(!status||dealt<=0||source.hp<=0||takesNone(source,damageType,definitions))return;
     const raw=dealt*Number(status.reflectPercent??30)/100;
-    const reflected=Math.floor((type==='magic_reflection'?BattleEngine.calculateMagicDamage(raw,magicDefense(source)):BattleEngine.calculatePhysicalDamage(raw,defense(source)))*markedBy(source));
+    const reflected=Math.floor((type==='magic_reflection'?raw*magicTaken(source):BattleEngine.calculatePhysicalDamage(raw,defense(source)))*markedBy(source));
     loseHp(source,reflected);record(target,[source],'reflect',{type:'action',damage:reflected,damageType,hit:true});if(source.hp<=0)death(source,target);
   };
   /**
@@ -1044,7 +1046,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
           // The essences' cuts follow what the tick is: magic, Fire, or both.
           const taken=self.essence?.damageTaken;const magicTick=['magic','magical'].includes(profile.damageType);
           const reaching=taken&&profile.damageType!=='pure'?raw*(magicTick?Number(taken.magic??1):1)*fireTaken(taken,normalizeElement(profile.element)==='fire'?1:0):raw;
-          let dealt=elementalRules?periodicDamageAmount(profile.damageType==='pure'?reaching:reaching*markedBy(self),s,def,self,magicDefense(self)):s.damageType==='magic'?Math.floor(BattleEngine.calculateMagicDamage(raw,magicDefense(self))):raw;
+          let dealt=elementalRules?periodicDamageAmount(profile.damageType==='pure'?reaching:reaching*markedBy(self),s,def,self,magicTaken(self)):s.damageType==='magic'?Math.floor(raw*magicTaken(self)):raw;
           if(elementalRules&&statusId(s)==='burn'&&magicTick)dealt=absorbMagic(self,dealt);
           loseHp(self,dealt);s.nextDamageAtTick=tick+Math.max(1,interval);
           const sourceId=String(s.sourceActorId??'');

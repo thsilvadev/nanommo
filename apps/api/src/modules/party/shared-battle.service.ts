@@ -216,7 +216,7 @@ export class SharedBattleService {
         id:actor.id,name:actor.name,kind:actor.kind,team:actor.team,position:actor.position,
         ...(actor.kind==='monster'?{definitionId:actor.definitionId}:{}),
         snapshot:{hp:actor.snapshot.hp,sp:actor.snapshot.sp,maxHp:actor.snapshot.maxHp,maxSp:actor.snapshot.maxSp,
-          atk:actor.snapshot.atk,matk:actor.snapshot.matk,def:actor.snapshot.def,mdefPercent:actor.snapshot.mdefPercent,
+          atk:actor.snapshot.atk,matk:actor.snapshot.matk,def:actor.snapshot.def,...(actor.snapshot.mdef===undefined?{mdefPercent:actor.snapshot.mdefPercent}:{mdef:actor.snapshot.mdef}),
           accuracy:actor.snapshot.accuracy,evasion:actor.snapshot.evasion,critChance:actor.snapshot.critChance,
           moveSpeed:actor.snapshot.moveSpeed,...(Shared.slowShare(actor.snapshot.essence)<1?{slowShare:Shared.slowShare(actor.snapshot.essence)}:{}),
           statusEffects:actor.snapshot.statusEffects,cooldowns,

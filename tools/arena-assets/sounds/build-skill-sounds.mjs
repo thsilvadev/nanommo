@@ -152,6 +152,8 @@ const SOUNDS = {
   essence_socketed: { loud: -13, verb: 0.2, layers: [s('rpg/lock_03.ogg', { g: -2 }), s('rpg/item_gem_01.ogg', { at: 0.12, g: -3 }), ...chime([988, 1480], 0.1, { at: 0.2, g: -6, parts: GLASS })] },
   essence_split: { loud: -13, verb: 0.15, layers: [s('breaking/bfh1_glass_hit_01.ogg'), s('breaking/bfh1_glass_falling_01.ogg', { at: 0.08, g: -5 }), s('rpg/item_gem_03.ogg', { at: 0.3, g: -3 }), tone(740, 0.6, { f2: 698, at: 0.1, g: -8, decay: 0.2, parts: GLASS })] },
   zefa_greeting: { loud: -17, verb: 0.08, layers: [s('creature/ooh.ogg', { rate: 0.82 }), s('creature/misc_05.ogg', { at: 0.5, g: -8, rate: 0.85 })] },
+  // The strongest thing in the bag: two gulps, a breath in, and it lands. About twice as loud as the plain tonic.
+  super_tonic: { loud: -9, verb: 0.25, layers: [s('pack/bubble2.wav', { g: -5, rate: 0.85 }), s('pack/bubble2.wav', { at: 0.15, g: -4, rate: 1.05 }), wind(300, 3600, 0.42, { at: 0.12, g: -9, swell: 0.92, q: 1.5 }), s('sfx1/slam_02.ogg', { at: 0.5, g: -1, rate: 0.7 }), tone(72, 0.7, { f2: 38, at: 0.5, g: 0, decay: 0.22 }), tone(196, 1.1, { at: 0.5, g: -6, attack: 0.02, decay: 0.45, parts: HORN }), tone(294, 1.1, { at: 0.5, g: -8, attack: 0.02, decay: 0.45, parts: HORN }), ...chime([784, 1175, 1568], 0.09, { at: 0.56, g: -8, decay: 0.3, len: 1 })] },
   mastery_point: { loud: -14, verb: 0.2, layers: [s('kenney/bookPlace1.ogg', { g: -3 }), ...chime([587, 880], 0.1, { at: 0.08, g: -4 })] },
 };
 

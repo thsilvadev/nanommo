@@ -14,6 +14,7 @@ import { EMBER_EMITTER_MIN_R, TownEmbers } from './town-embers';
 import { BUILDING_BRAZIER_LIGHT, CHURCH_BELL_PIVOT, buildBuilding, buildingFadeMaterials } from './town-buildings';
 import { churchBellAngle } from './church-bell';
 import { buildChristmasTree } from './town-christmas-tree';
+import { buildWaystone } from './town-waystone';
 import { sceneryGeometry } from '../../../shared/scenery/scenery-geometry';
 import { ARENA_TRUNK_HEIGHT_M } from '../arena/arena-prop-layout';
 
@@ -53,7 +54,7 @@ export interface TownWorld {
 const SHADOW_MAP_SIZE = 1024;
 /** Obstacle kinds that dim when they stand between the camera and your character (spec §5.2). */
 /** Tall obstacles: the close-up camera hides one standing in front of the characters (low props stay drawn). */
-export const CLOSE_UP_HIDDEN_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'giant_tree', 'building', 'shed', 'christmas_tree']);
+export const CLOSE_UP_HIDDEN_KINDS: ReadonlySet<string> = new Set(['house', 'hut', 'tower', 'pillar', 'pyramid_wall', 'balcony', 'tree', 'tall_tree', 'giant_tree', 'building', 'shed', 'christmas_tree', 'waystone']);
 /** Obstacles that dither see-through while they hide your character: the tall ones and Sierra's well. */
 const FADEABLE_KINDS: ReadonlySet<string> = new Set([...CLOSE_UP_HIDDEN_KINDS, 'well']);
 /** A shed's roof overhangs its (blocking) footprint by this much at the front: the smith stands under it. */
@@ -390,6 +391,10 @@ function buildObstacle(o: TownObstacle, p: Palette, mat: MatFn, geo: GeoFn, own:
     }
     case 'christmas_tree': {
       g.add(buildChristmasTree(r, o.height ?? 5.2, mat, geo, animators));
+      break;
+    }
+    case 'waystone': {
+      g.add(buildWaystone(r, o.height ?? 3.6, mat, geo, animators));
       break;
     }
     case 'giant_tree': {

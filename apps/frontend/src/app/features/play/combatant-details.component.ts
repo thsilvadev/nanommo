@@ -7,7 +7,7 @@ export interface CombatantDropRow { name: string; percent: number }
 /** Shared snapshot vocabulary for monsters and future player target details. */
 export function combatantStatRows(snapshot: object | null | undefined): CombatantStatRow[] {
   const values = (snapshot ?? {}) as Record<string, unknown>;
-  return [['ATK','atk'],['MATK','matk'],['DEF','def'],['MDEF','mdefPercent'],['ACC','accuracy'],['EVA','evasion'],['CRIT','critChance']].map(([label,key]) => ({
+  return [['ATK','atk'],['MATK','matk'],['DEF','def'],['MDEF', values['mdef'] == null && values['mdefPercent'] != null ? 'mdefPercent' : 'mdef'],['ACC','accuracy'],['EVA','evasion'],['CRIT','critChance']].map(([label,key]) => ({
     label, value: values[key] == null ? '—' : String(values[key]) + (key === 'mdefPercent' || key === 'critChance' ? '%' : ''),
   }));
 }

@@ -105,6 +105,10 @@ for (const [sx, sy, variant] of [
 // Christmas 2026: Santa's tree beside him, on the plaza (remove with his spot and POI after the season).
 circle('christmas_tree', 10.6, 4.6, { r: 1.1, height: 5.2, availableUntil: '2027-01-16T00:00:00-03:00' });
 
+// The Teleporter's magic stone (Sierra), on the plaza's north-east side.
+const WAYSTONE = [7, -7.4];
+circle('waystone', ...WAYSTONE, { r: 1.4, height: 5 });
+
 // NPCs (all outside; only Santa gives a quest).
 const SANTA = [8, 5];
 const SPITZ = [SMITHY.sx, SMITHY.sy + SMITHY.d / 2 + 2.1];
@@ -119,6 +123,7 @@ const npcSpots = {
   whitesmith_spitz: { ...W(...SPITZ), facing: facing(0, 1) },
   oracle: { ...W(...ORACLE), facing: facing(-0.5, 1) },
   santa_claus: { ...W(...SANTA), facing: facing(0, 1) },
+  teleporter: { ...W(WAYSTONE[0], WAYSTONE[1] + 2.3), facing: facing(0, 1) },
 };
 
 // Points of interest.
@@ -144,7 +149,7 @@ const pointsOfInterest = [
   poi('shop_sw', -AX + 0.8, 25, 0.8, 1, [-AX - 3, 25]),
   poi('shop_se', AX - 0.8, 16.5, 0.8, 1, [AX + 3, 16.5]),
   poi('shop_ne', 26, -SY + 0.8, 0.8, 1, [26, -SY - 3]),
-  poi('plaza_ne', 7, -7, 1, 1.4),
+  poi('npc_teleporter', 7.4, -3.4, 2, 1.2, [WAYSTONE[0], WAYSTONE[1] + 2.3]),
   poi('plaza_sw', -7, 7.5, 1, 1.4),
   poi('south_gate', 0, 44, 0.8, 1.2),
 ];

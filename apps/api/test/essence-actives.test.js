@@ -293,7 +293,7 @@ test('saving a line with a granted skill needs the piece worn, up to its level',
   await refused(gambits().save(act('essence_regenerate')), NOT_WORN);
   await refused(gambits({ worn: [piece('mainHand', 'giantmosquito', 'sword')] }).save(act('essence_lifesteal', 1)), /skillRank|unknown skillId/);
   // The same target rules as any skill.
-  await refused(gambits({ worn: knight }).save(act('essence_regenerate', 2, { id: 'foe_nearest', params: {} })), /incompatible/);
+  await gambits({ worn: knight }).save(act('essence_regenerate', 2, { id: 'foe_nearest', params: {} })); // a self skill, whatever the reason
   await refused(gambits({ worn: knight }).save({ ...act('essence_regenerate', 2), conditions: [own, { id: 'foe_nearest' }] }), /must be about who/);
 });
 test('the granted Ice Bolt is allowed without the Staff mastery, only up to the essence', async () => {

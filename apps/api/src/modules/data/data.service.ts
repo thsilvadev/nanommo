@@ -131,6 +131,17 @@ export class DataService implements OnModuleInit {
       if (!npc?.id || npcIds.has(npc.id)) throw new Error(`Duplicate or missing NPC ID: ${npc?.id}`);
       if (npc.availableUntil !== undefined && !isIsoInstant(npc.availableUntil)) throw new Error(`NPC ${npc.id} has an invalid availableUntil`);
       if (npc.types?.includes('essence_split') && ![2, 3, 4].every(tier => Number.isSafeInteger(npc.essenceSplit?.priceByTier?.[tier]) && npc.essenceSplit.priceByTier[tier] > 0)) throw new Error(`NPC ${npc.id} needs a price for each gear tier that holds essences`);
+      if (npc.types?.includes('teleport')) {
+        const teleport = npc.teleport;
+        if (!Number.isSafeInteger(teleport?.price) || teleport.price <= 0 || !Array.isArray(teleport.routes) || !teleport.routes.length) throw new Error(`NPC ${npc.id} needs a teleport price and routes`);
+        for (const route of teleport.routes) {
+          if (!Array.isArray(route) || route.length !== 2 || route[0] === route[1]) throw new Error(`NPC ${npc.id} has an invalid teleport route`);
+          for (const mapId of route) {
+            const town = maps.find((map: any) => map.id === mapId);
+            if (town?.type !== 'town' || !town.npcIds?.includes(npc.id)) throw new Error(`NPC ${npc.id} teleports to ${mapId}, which is not a town with that NPC`);
+          }
+        }
+      }
       npcIds.add(npc.id);
     }
     const vendorId = String(this.npcVendor?.id ?? '');

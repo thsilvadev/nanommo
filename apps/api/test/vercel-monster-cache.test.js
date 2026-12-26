@@ -9,7 +9,8 @@ const rules = (vercel.headers ?? []).map((h) => ({
   re: new RegExp('^' + h.source.replace(/:\w+\(([^)]*)\)/g, '($1)') + '$'),
   cache: (h.headers.find((x) => x.key.toLowerCase() === 'cache-control') ?? {}).value,
 }));
-const match = (url) => rules.find((r) => r.re.test(url));
+// The security headers rule matches every path; only the rules that cache matter here.
+const match = (url) => rules.find((r) => r.cache && r.re.test(url));
 
 const glb = match('/assets/monsters/fieldbat.glb');
 assert.ok(glb, 'a header rule matches monster GLBs');

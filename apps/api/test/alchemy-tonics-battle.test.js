@@ -59,7 +59,7 @@ function testFontouraAppliesThirtySecondDefenseBuffAndPersistsAcrossBattleBounda
 function testAllTonicStatusPayloadsAreApplied() {
   const cases = [
     ['tonic_fontoura', 'fontoura', { defBonus: 15 }],
-    ['tonic_kombucha', 'kombucha', { mdefPercentBonus: 15 }],
+    ['tonic_kombucha', 'kombucha', { mdefBonus: 25 }],
     ['tonic_haste_shot', 'haste_shot', { attackSpeedMultiplier: 2 }],
     ['tonic_capo', 'capo', { castTimeReductionMultiplier: 2 }],
   ];
@@ -88,7 +88,7 @@ function testTonicBuffsModifyCombatStatsAndHasteDoublesAttackFrequency() {
 
   const magicMonster = { ...monster, basicAttackDamageType: 'magic' };
   const magicBase = BattleEngine.simulateBattle(character({ hp: 1000 }), magicMonster, waitPage, 'tonic-mdef-base', { stopAfterTick: 5 });
-  const magicBuffed = BattleEngine.simulateBattle(character({ hp: 1000, statusEffects: [{ type: 'kombucha', mdefPercentBonus: 15 }] }), magicMonster, waitPage, 'tonic-mdef-base', { stopAfterTick: 5 });
+  const magicBuffed = BattleEngine.simulateBattle(character({ hp: 1000, statusEffects: [{ type: 'kombucha', mdefBonus: 25 }] }), magicMonster, waitPage, 'tonic-mdef-base', { stopAfterTick: 5 });
   assert.ok(magicBuffed.log.events.find(event => event.target === 'character' && event.damage > 0).damage < magicBase.log.events.find(event => event.target === 'character' && event.damage > 0).damage, 'Kombucha reduces incoming magic damage');
 
   const attackPage = { lines: [{ priority: 1, conditions: [{ id: 'always' }], action: { id: 'attack' } }] };

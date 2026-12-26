@@ -91,9 +91,13 @@ export function lineTargetSide(actionId: string | undefined, conditions: Readonl
   return side as GambitItemTarget | undefined;
 }
 
-/** A skill's catalogue target against the sides a line's conditions look at: 'any' takes any, 'party' (Savior's Martyr) one's own. */
+/**
+ * A skill's catalogue target against the sides a line's conditions look at: 'any' takes any, 'party' (Savior's Martyr) one's own.
+ * 'self' (Blood Rage) takes any too, like Use item (Self): an ally or a foe may be the reason, and it always lands on the caster.
+ * The other way round stays refused: "Self: HP > 50% -> Fire Ball" does not say which foe.
+ */
 export const skillFitsScopes = (skillTarget: string | undefined, scopes: readonly string[]): boolean =>
-  !skillTarget || skillTarget === 'any' || (skillTarget === 'party' ? scopes.some((scope) => scope !== 'foe') : scopes.includes(skillTarget));
+  !skillTarget || skillTarget === 'any' || skillTarget === 'self' || (skillTarget === 'party' ? scopes.some((scope) => scope !== 'foe') : scopes.includes(skillTarget));
 
 /** Effect type of the skill that keeps the soul of a foe that falls (Necromastery). */
 export const CAPTURE_SOUL = 'capture_soul';
@@ -119,3 +123,7 @@ export function itemTargetErrorFor(target: GambitItemTarget, conditions: Readonl
 }
 
 const label = (t: GambitItemTarget) => (t === 'self' ? 'Self' : t === 'ally' ? 'Ally' : 'Foe');
+
+/** No item brings anyone back in a tournament fight: these are not on offer there. */
+const TOURNAMENT_BANNED_ITEMS = new Set(['fairy_in_a_bottle', 'super_tonic_sapupema_tea']);
+export const isBannedFromTournament = (itemId: string): boolean => TOURNAMENT_BANNED_ITEMS.has(itemId);

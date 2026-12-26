@@ -95,7 +95,7 @@ export class CharacterDto {
   attackSpeed!: number;
   castTimeReduction!: number;
   /** Magic damage reduction in percent (equipment, 0–100). */
-  mdefPercent!: number;
+  mdef!: number;
   evasion!: number;
   accuracy!: number;
   attributeAccuracyModifiers?: { accuracyModifier: number; accuracyMultiplier: number };

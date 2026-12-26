@@ -10,6 +10,7 @@ import { CharacterStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { PartyStore } from '../../../core/party.store';
 import { ServerClockService } from '../../../core/server-clock.service';
+import type { NpcMarks } from '../../../core/quest-guide.store';
 import { TownStore } from '../../../core/town.store';
 import { rankForRender } from './town-render-order';
 import { TOWN_SCENE_ENV, VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle } from './town-scene.types';
@@ -54,7 +55,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   readonly bottomInset = input(0);
   /** Player or NPC wearing the blue selection ring. */
   readonly selection = input<TownPick | null>(null);
-  readonly newOptionNpcIds = input<readonly string[]>([]);
+  readonly npcMarks = input<NpcMarks>({});
   @Output() readonly npcSelected = new EventEmitter<string>();
   @Output() readonly characterSelected = new EventEmitter<{ entry: TownRosterEntry; screen: [number, number] }>();
   @ViewChild('host', { static: true }) private hostRef!: ElementRef<HTMLDivElement>;
@@ -117,8 +118,8 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     });
     effect(() => {
       const runtime = this.runtime();
-      const ids = this.newOptionNpcIds();
-      runtime?.setNewOptionNpcIds?.(ids);
+      const marks = this.npcMarks();
+      runtime?.setNpcMarks?.(marks);
     });
     // Smashing Spree: the live vases follow the store; the store reads where I stand from the scene.
     effect(() => {

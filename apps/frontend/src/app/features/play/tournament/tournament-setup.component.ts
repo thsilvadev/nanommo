@@ -1,7 +1,7 @@
 import { EssenceGlowDirective } from '../../../shared/essence-glow.directive';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
-import { grantedSkills, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, type GrantedSkill } from '@nanommo/shared';
+import { grantedSkills, isBannedFromTournament, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, type GrantedSkill } from '@nanommo/shared';
 import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { CatalogService } from '../../../core/catalog.service';
@@ -130,7 +130,7 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     return item?.alchemyCategory ?? (id.startsWith('pot_') ? 'potions' : '');
   }
   protected choices(category: string) {
-    return this.catalog.items().filter(item => item.type === 'consumable' && !/fairy/i.test(item.id) && this.category(item.id) === category);
+    return this.catalog.items().filter(item => item.type === 'consumable' && !isBannedFromTournament(item.id) && this.category(item.id) === category);
   }
   protected foodChoices(index: number): string[] {
     return (this.state?.foods ?? []).filter(id => id === this.diet[index] || !this.diet.includes(id));

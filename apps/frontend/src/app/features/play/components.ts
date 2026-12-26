@@ -64,6 +64,9 @@ import { GameWindowsStore } from '../../core/game-windows.store';
 import { ScreenDialogDirective } from '../../shared/screen-dialog.directive';
 import { EssenceDialogComponent } from './essence-dialog.component';
 import { EssenceSplitComponent } from './essence-split.component';
+import { TownTeleportComponent } from './town-teleport.component';
+import { QuestTrackerComponent } from './quest-tracker.component';
+import { QuestGuideStore } from '../../core/quest-guide.store';
 import { WindowButtonComponent } from './windows/window-button.component';
 import { ChatNoticeService } from '../../core/chat-notice.service';
 import { CdkDrag, CdkDropList, CdkDropListGroup, CdkDragDrop, CdkDragStart, CdkDragPreview, CdkDragPlaceholder } from '@angular/cdk/drag-drop';
@@ -211,7 +214,7 @@ function recommendedLevelColor(recommended: number, level: number | undefined): 
   return level >= recommended ? '#86c97a' : recommended - level <= 5 ? '#f0c85a' : '#ff7a68';
 }
 
-@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
+@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
   // Here because map-board.css is at its size budget.
   styles: [`
 /* Clouds past the art's edges, which fade into them; again on top, over the ends of the mist. Farther out, the plain colour. */
@@ -274,9 +277,17 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     const id = this.character.character()?.id;
     if (id) this.firstTrip.finish(id);
   }
-  readonly npcOptions = computed(() => this.vendor.availableQuestNotifications()
-    .filter(quest => !this.notifications.hasAcknowledged('quest:' + quest.id))
-    .map(quest => quest.giverNpcId));
+  /** What each NPC wears over its head, and so what the map points at. */
+  protected readonly guide = inject(QuestGuideStore);
+  /** On the button that opens the map: a quest to take or to hand in waits in a town the player is not looking at. */
+  readonly mapHasQuestNews = computed(() => {
+    const c = this.character.character();
+    const here = this.inTownScene() ? c?.currentMapId : null;
+    const known = new Set([TOWN_MAP_ID, c?.currentMapId, ...(c?.discoveredMapIds ?? [])]);
+    const marks = this.guide.marks();
+    return this.viewMode() !== 'map' && this.catalog.maps().some((map: any) => map.type === 'town' && map.id !== here && known.has(map.id)
+      && (map.npcIds ?? []).some((id: string) => marks[id] === 'available' || marks[id] === 'ready'));
+  });
 
   readonly party = inject(PartyStore);
   readonly gmTeleport = inject(GmTeleportStore);
@@ -402,7 +413,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
       if(!c)return;
       this.trackLocationArrival(c);
       untracked(()=>this.worldView.forCharacter(c.id));
-      untracked(()=>this.trackArenaPlace({inTown:this.town.isTown(c.currentMapId),traveling:!!c.travelIntent,isGrind:!this.town.isTown(c.currentMapId)}));
+      untracked(()=>{const inTown=this.town.isTown(c.currentMapId)||this.catalog.maps().find((map:any)=>map.id===c.currentMapId)?.type==='town';this.trackArenaPlace({inTown,traveling:!!c.travelIntent,isGrind:!inTown});});
       this.rebuildDiscovery(c.discoveredMapIds);
       const level=Number(c.level??0);
       if(level!==this.lastQuestNotificationLevel){
@@ -915,8 +926,8 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
     const definition=this.catalog.maps().find((map:any)=>map.id===tile.id);
     const ids:Array<string>=(Array.isArray(definition?.npcIds)?definition.npcIds as string[]:[]).filter(id=>isNpcInSeason(this.catalog.npcCatalog(),id,Date.now()));
     const hasNewNpc=ids.some(id=>!['mailbox','storage'].includes(id)&&!this.notifications.hasAcknowledged('npc:'+id));
-    const hasNewQuest=this.vendor.availableQuestNotifications().some((quest:any)=>ids.includes(String(quest.giverNpcId))&&!this.notifications.hasAcknowledged('quest:'+String(quest.id)));
-    return hasNewNpc||hasNewQuest;
+    const marks=this.guide.marks();
+    return hasNewNpc||ids.some(id=>marks[id]==='available'||marks[id]==='ready');
   }
     destinationPinStyle(map:any){return map.id===this.displayDestinationMapId()}
   private updateViewportSize(){
@@ -1248,7 +1259,7 @@ export class InventoryGrid implements OnDestroy {
   dragData(it: any) { return { source: 'inventory', ...it } }
 }
 
-@Component({ selector: 'app-vendor-panel', standalone: true, imports: [EssenceGlowDirective, EssenceSplitComponent, ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
+@Component({ selector: 'app-vendor-panel', standalone: true, imports: [EssenceGlowDirective, EssenceSplitComponent, TownTeleportComponent, ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
 `/* Refinement workbench: a proper RPG inventory + selected-item forge. */
 .refinement-modal { width:min(900px,94vw); min-width:0; padding:22px; background:radial-gradient(ellipse at top,#292016 0,#17100b 52%,#100b08 100%); border-color:#a47a3d; }
 .refinement-workbench { display:grid; grid-template-columns:minmax(230px, .85fr) minmax(300px, 1.25fr); gap:18px; align-items:start; }

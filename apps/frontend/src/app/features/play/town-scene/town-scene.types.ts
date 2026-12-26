@@ -3,6 +3,7 @@
  * Must not import three.js: the component is eager, the runtime is lazy.
  */
 import { InjectionToken } from '@angular/core';
+import type { NpcMarks } from '../../../core/quest-guide.store';
 import type { FaunaSoundName } from './town-fauna';
 import type { TownEventVase, TownFaunaLeg, TownRosterEntry, TownSceneDef } from '@nanommo/shared';
 import { isWebglAvailable } from '../../../shared/character-viewer/character-viewer.component';
@@ -46,7 +47,7 @@ export interface TownSceneRuntimeHandle {
   /** Local marker for a click-to-move (`y`: the height of the level it lands on). */
   markDestination(x: number, z: number, y?: number): void;
   setSelection(target: TownPick | null): void;
-  setNewOptionNpcIds?(ids: readonly string[]): void;
+  setNpcMarks?(marks: NpcMarks): void;
   /** Smashing Spree vases to show (null fades them out). A subset of the shown set hides the missing ones. */
   setVases(vases: TownEventVase[] | null): void;
   /** Town animals' current legs (server-driven, TownStore.fauna); never pickable. */

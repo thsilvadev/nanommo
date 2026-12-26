@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { elementalResistances } from '@nanommo/shared';
+import { elementalResistances, magicReductionPercent } from '@nanommo/shared';
 import { ELEMENT_NAMES } from '../../core/element-names';
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { CharacterStore } from '../../core/game.store';
@@ -44,7 +44,7 @@ const ATTRIBUTES = [
         <h3>{{ locale.t('Stats') }}</h3>
         <dl>
           @for (stat of statRows(); track stat.key) {
-            <dt>{{ locale.t(stat.label) }}</dt>
+            <dt [attr.title]="stat.hint">{{ locale.t(stat.label) }}</dt>
             <dd>@if (stat.resource !== undefined) {{{ stat.resource }} / }{{ stat.value }}{{ stat.suffix }}
               @if (stat.change; as change) { <strong [class.up]="change.delta > 0">→ {{ change.after | number: '1.0-2' }}{{ stat.suffix }}</strong> }</dd>
           }
@@ -92,7 +92,8 @@ export class AttributesWindowComponent {
       key, label, change: key === 'moveSpeed' ? undefined : preview.get(key),
       value: key === 'moveSpeed' ? this.moveSpeed() : character?.[key],
       resource: key === 'maxHp' ? character?.hpCurrent : key === 'maxSp' ? character?.spCurrent : undefined,
-      suffix: key === 'criticalChance' || key === 'mdefPercent' ? '%' : key.endsWith('PerTenTicks') ? ' / 10 s' : '',
+      suffix: key === 'criticalChance' ? '%' : key.endsWith('PerTenTicks') ? ' / 10 s' : '',
+      hint: key === 'mdef' ? this.locale.t('Reduces magic damage by {n}%').replace('{n}', String(magicReductionPercent(Number(character?.mdef ?? 0)))) : null,
     }));
   });
 

@@ -1,3 +1,6 @@
+import { publicErrorMessage } from '../../security/public-error';
+import { securityLog } from '../../security/security-log';
+import { socketFloodMeter } from '../../security/socket-flood';
 import { UseInterceptors } from '@nestjs/common';
 import { TownEventService, HitVaseResult } from '../town-event/town-event.service';
 import { TownFaunaService } from '../town-fauna/town-fauna.service';
@@ -46,6 +49,8 @@ interface AuthenticatedSocket extends Socket {
 @UseInterceptors(AppearanceRequiredInterceptor)
 @WebSocketGateway({
   namespace: '/game',
+  // The biggest message a client sends is a chat line.
+  maxHttpBufferSize: 64 * 1024,
   cors: {
     origin: process.env.FRONTEND_URL || 'http://localhost:4200',
     credentials: true,
@@ -94,6 +99,9 @@ export class NanommoGateway
       try {
         const payload = this.jwtService.verify(token);
         
+        // Access tokens only: the refresh token (7 days) is for POST /auth/refresh.
+        if (payload.type !== 'access') throw new Error('not an access token');
+
         // Validate sessionId exists in token
         if (!payload.sessionId) {
           return next(new Error('SESSION_INVALIDATED'));
@@ -116,10 +124,19 @@ export class NanommoGateway
         socket.username = character.name;
         socket.sessionId = payload.sessionId;
         socket.characterId = character.id;
+        const flood = socketFloodMeter();
+        // Over the limit an event is dropped, never answered: no handler runs.
+        socket.use((_packet, pass) => {
+          const verdict = flood();
+          if (verdict === 'ok') return pass();
+          if (verdict === 'first-drop') securityLog.record('socket_flood', { ip: socket.handshake.address, userId: socket.userId });
+        });
         next();
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
         this.logger.warn(`Auth failed: ${errorMessage}`);
+        // An expired token is every tab left open; anything else is somebody trying.
+        if (errorMessage !== 'jwt expired') securityLog.record('socket_refused', { ip: socket.handshake.address, detail: errorMessage });
         next(new Error(errorMessage === 'SESSION_INVALIDATED' ? 'SESSION_INVALIDATED' : 'Invalid token'));
       }
     });
@@ -340,7 +357,7 @@ export class NanommoGateway
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.error(`Map enter error: ${errorMessage}`);
-      throw new WsException(errorMessage);
+      throw new WsException(publicErrorMessage(error));
     }
   }
 
@@ -388,7 +405,7 @@ export class NanommoGateway
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.error(`Map leave error: ${errorMessage}`);
-      throw new WsException(errorMessage);
+      throw new WsException(publicErrorMessage(error));
     }
   }
 
@@ -415,7 +432,7 @@ export class NanommoGateway
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.error(`Set active page error: ${errorMessage}`);
-      throw new WsException(errorMessage);
+      throw new WsException(publicErrorMessage(error));
     }
   }
 
@@ -431,7 +448,7 @@ export class NanommoGateway
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Chat send rejected for ${client.characterId}: ${errorMessage}`);
-      return { success: false, error: errorMessage };
+      return { success: false, error: publicErrorMessage(error) };
 
     }
   }
@@ -454,13 +471,13 @@ export class NanommoGateway
     try {
       // TODO: Store report in moderation queue
       this.logger.warn(
-        `Chat report from ${client.characterId}: ${data.messageSnapshot}`,
+        `Chat report from ${client.characterId}: ${JSON.stringify(String(data?.messageSnapshot ?? '').slice(0, 300))}`,
       );
       client.emit('chat:reportAcknowledged', { success: true });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.error(`Chat report error: ${errorMessage}`);
-      throw new WsException(errorMessage);
+      throw new WsException(publicErrorMessage(error));
     }
   }
 
@@ -543,7 +560,7 @@ export class NanommoGateway
     try {
       return { success: true, entry: await this.townRoster.sleep(client.characterId) };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
+      return { success: false, error: publicErrorMessage(error) };
     }
   }
 
@@ -553,7 +570,7 @@ export class NanommoGateway
     try {
       return { success: true, entry: await this.townRoster.wake(client.characterId) };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
+      return { success: false, error: publicErrorMessage(error) };
     }
   }
 
@@ -578,7 +595,7 @@ export class NanommoGateway
           : { x: Number(body?.x), z: Number(body?.z) };
       return { success: true, entry: await this.townRoster.move(client.characterId, target) };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
+      return { success: false, error: publicErrorMessage(error) };
     }
   }
 
@@ -589,7 +606,7 @@ export class NanommoGateway
     try {
       return { success: true, entry: await this.townRoster.emote(client.characterId, body?.kind as TownEmoteKind) };
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
+      return { success: false, error: publicErrorMessage(error) };
     }
   }
 

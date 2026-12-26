@@ -90,29 +90,36 @@ rect('water', STREAM_SX, 8.5, 2.6, 14);
 // Christmas 2026: Santa's tree beside him, south of the well (remove with his spot and POI after the season).
 circle('christmas_tree', -1.6, 6.6, { r: 1.1, height: 5.2, availableUntil: '2027-01-16T00:00:00-03:00' });
 
+// The Teleporter's magic stone (Caelum and Kwaiouá), west of the well.
+const WAYSTONE = [-6.8, -1.6];
+circle('waystone', ...WAYSTONE, { r: 1.4, height: 5 });
+
 // NPCs.
 const npcSpots = {
   father_marcelus: { ...W(-2.4, -14.9), facing: facing(0, 1) },
-  cecilia: { ...W(-21.8, 11.6), facing: facing(0, 1), interior: 'bar' },
+  // On the way in from the spawn: new players look for her at level 5 (she used to be inside the bar, unseen).
+  cecilia: { ...W(-2.4, 11.2), facing: facing(0, 1) },
   storage: { ...W(-13, 11.6), facing: facing(0, 1) },
   oracle: { ...W(8.4, -7.4), facing: facing(-1, 1) },
   uncle_phillip: { ...W(10.6, 11), facing: facing(-1, -1) },
   blacksmith_loren: { ...W(-8, -6.3), facing: facing(0, 1) },
   mailbox: { ...W(-3.6, -6.6), facing: facing(0, 1) },
   santa_claus: { ...W(1, 7), facing: facing(0, 1) },
+  teleporter: { ...W(WAYSTONE[0], WAYSTONE[1] + 2.3), facing: facing(0, 1) },
 };
 
 // Points of interest.
 const poi = (id, sx, sy, weight = 1, radius = 1.4, look = null) => ({ id, ...W(sx, sy), radius, weight, ...(look ? { lookAt: WP(...look) } : {}) });
 const pointsOfInterest = [
   poi('npc_father_marcelus', -2.4, -12.9, 3, 1.4, [-2.4, -14.9]),
-  poi('npc_cecilia', -20.2, 12.2, 2, 1, [-21.8, 11.6]),
+  poi('npc_cecilia', -1.6, 13, 2, 1, [-2.4, 11.2]),
   poi('npc_storage', -11.4, 10.2, 3, 1.2, [-13, 11.6]),
   poi('npc_oracle', 8.0, -5.4, 3, 1.2, [8.4, -7.4]),
   poi('npc_uncle_phillip', 10.8, 8.6, 3, 1.2, [10.6, 11]),
   poi('npc_blacksmith_loren', -8, -4.3, 3, 1.4, [-8, -6.3]),
   poi('npc_mailbox', -3.6, -4.4, 2, 1.2, [-3.6, -6.6]),
   poi('npc_santa_claus', 1, 9, 3, 1.2, [1, 7]),
+  poi('npc_teleporter', -6.8, 2.4, 2, 1, [WAYSTONE[0], WAYSTONE[1] + 2.3]),
   poi('well_n', 0, -2.9, 2, 1, [0, 0]),
   poi('well_e', 2.9, 0, 2, 1, [0, 0]),
   poi('well_s', 0, 2.9, 2, 1, [0, 0]),

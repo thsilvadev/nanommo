@@ -5,7 +5,7 @@ describe('Equipment refinement tooltip breakdown', () => {
   beforeEach(() => {
     catalog = new CatalogService({ t: (key: string) => key, locale: () => 'en-US', localized: (_: any, _key: string, fallback: any) => fallback } as any);
     catalog.items.set([
-      { id: 'body', name: 'Armor', type: 'equipment', tier: 1, slot: 'body', fixedStats: { def: 4, mdefPercent: 2, maxHp: 10 } },
+      { id: 'body', name: 'Armor', type: 'equipment', tier: 1, slot: 'body', fixedStats: { def: 4, mdef: 2, maxHp: 10 } },
       { id: 'weapon', name: 'Sword', type: 'equipment', tier: 2, slot: 'mainHand', weaponType: 'sword', fixedStats: { atk: 21 } },
       { id: 'food', name: 'Food', type: 'food' },
     ] as any);
@@ -15,7 +15,7 @@ describe('Equipment refinement tooltip breakdown', () => {
     const lines = catalog.equipmentStatLines('body', { refinementLevel: 10 });
     expect(lines).toEqual(jasmine.arrayContaining([
       jasmine.objectContaining({ label: 'Defense', value: '+4 (+30)' }),
-      jasmine.objectContaining({ label: 'MDEF', value: '+2% (+30%)' }),
+      jasmine.objectContaining({ label: 'MDEF', value: '+2 (+40)' }),
       jasmine.objectContaining({ label: 'Max HP', value: '+10' }),
     ]));
     expect(lines.some(line => line.label === 'Attack')).toBeFalse();

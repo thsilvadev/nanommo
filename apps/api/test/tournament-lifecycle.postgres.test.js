@@ -29,7 +29,7 @@ async function main() {
     await database.query("UPDATE characters SET selected_emblem='pre_alpha' WHERE id=$1", [ids[0]]);
     await database.transaction(manager => new TournamentAlpha1801200000000().up(manager));
     const { TournamentCourtesy1801400000000 } = require('../dist/apps/api/src/database/migrations/1801400000000-TournamentCourtesy');
-    const chosen = [...DEFAULT_COURTESY, 'tonic_kombucha', 'super_tonic_sapupema_tea'];
+    const chosen = [...DEFAULT_COURTESY, 'tonic_kombucha', 'deadly_poison'];
     const legacyCup = randomUUID();
     await database.query("INSERT INTO tournaments(id,seed,phase,deadline,roster) VALUES($1,$1::uuid::text,'completed',now(),$2)",
       [legacyCup, JSON.stringify([{ id: ids[0], kind: 'player', configured: true, courtesy: chosen }])]);

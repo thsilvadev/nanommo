@@ -9,7 +9,7 @@ export interface DerivedStats {
   atk: number;
   matk: number;
   def: number;
-  mdefPercent: number;
+  mdef: number;
   accuracy: number;
   evasion: number;
   critChance: number;
@@ -44,7 +44,7 @@ export interface EquippedItemSnapshot {
   damageType?: DamageType;
   statBonus?: Record<Attribute, number>;
   def?: number;
-  mdefPercent?: number;
+  mdef?: number;
   instanceData?: { rolledAttribute: Attribute; rolledValue: number };
 }
 
@@ -54,7 +54,7 @@ export interface MonsterSnapshot {
   atk: number;
   matk: number;
   def: number;
-  mdefPercent: number;
+  mdef: number;
   accuracy: number;
   evasion: number;
   critChance: number;
@@ -245,8 +245,12 @@ export interface XpCurveEntry {
   estDaysAtThisLevel: number;
 }
 
-export type NpcCapabilityType = 'vendor' | 'dialogue' | 'storage' | 'cooking' | 'mailbox' | 'alchemy' | 'blacksmith' | 'refinement' | 'respec' | 'essence_split';
-export interface TownNpc { id: string; name: string; location: 'town'; types: NpcCapabilityType[]; greeting?: string; monologue?: string; locales?: Record<string, Record<string, string>>; essenceSplit?: { priceByTier: Record<string, number> }; }
+export type NpcCapabilityType = 'vendor' | 'dialogue' | 'storage' | 'cooking' | 'mailbox' | 'alchemy' | 'blacksmith' | 'refinement' | 'respec' | 'essence_split' | 'teleport';
+export interface TownNpc { id: string; name: string; location: 'town'; types: NpcCapabilityType[]; greeting?: string; monologue?: string; locales?: Record<string, Record<string, string>>; essenceSplit?: { priceByTier: Record<string, number> }; /** Two-way trips between towns, one price. */ teleport?: { price: number; routes: Array<[string, string]> }; }
+/** Where a Teleporter's stone takes someone standing in `mapId`. */
+export function teleportDestinations(npc: Pick<TownNpc, 'teleport'> | null | undefined, mapId: string | null | undefined): string[] {
+  return (npc?.teleport?.routes ?? []).flatMap(([a, b]) => a === mapId ? [b] : b === mapId ? [a] : []);
+}
 export interface VendorNpc extends TownNpc { types: ['vendor']; }
 export interface DialogueNpc extends TownNpc { types: ['dialogue']; }
 

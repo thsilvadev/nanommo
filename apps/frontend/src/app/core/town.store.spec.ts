@@ -5,6 +5,7 @@ import type { TownRosterEntry } from '@nanommo/shared';
 import { GameSocketService } from './game.socket.service';
 import { CharacterStore, InventoryStore } from './game.store';
 import { ServerClockService } from './server-clock.service';
+import { GameAudioService } from '../shared/game-audio.service';
 import { FAUNA_RESYNC_EVERY_MS, FAUNA_RESYNC_FIRST_MS, TownStore } from './town.store';
 
 const entry = (characterId: string, extra: Partial<TownRosterEntry> = {}): TownRosterEntry => ({
@@ -19,6 +20,7 @@ describe('TownStore', () => {
   let clock: jasmine.SpyObj<ServerClockService>;
   let character: ReturnType<typeof signal<any>>;
   let store: TownStore;
+  let audio: jasmine.SpyObj<GameAudioService>;
 
   beforeEach(() => {
     events = new Map();
@@ -42,11 +44,29 @@ describe('TownStore', () => {
       { provide: GameSocketService, useValue: socket },
       { provide: ServerClockService, useValue: clock },
       { provide: CharacterStore, useValue: { character } },
+      { provide: GameAudioService, useValue: audio = jasmine.createSpyObj('GameAudioService', ['play']) },
     ] });
     store = TestBed.inject(TownStore);
     store.start();
   });
   afterEach(() => store.stop());
+
+  it('everyone in the town hears an arrival, a group landing together once, and other towns stay quiet', () => {
+    events.get('town:roster')!.next({ mapId: 'map_town', serverNow: 1, entries: [entry('hero')] });
+    expect(audio.play).not.toHaveBeenCalled(); // opening the game is not an arrival
+    events.get('town:join')!.next({ mapId: 'map_kwaioua_taba', entry: entry('far') });
+    expect(audio.play).not.toHaveBeenCalled();
+    events.get('town:join')!.next({ mapId: 'map_town', entry: entry('a') });
+    events.get('town:join')!.next({ mapId: 'map_town', entry: entry('b') });
+    expect(audio.play.calls.allArgs()).toEqual([['warpArrival']]);
+    events.get('town:update')!.next({ mapId: 'map_town', entry: entry('a') });
+    expect(audio.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('hears its own arrival before the new roster lands', () => {
+    events.get('town:join')!.next({ mapId: 'map_kwaioua_taba', entry: entry('hero') });
+    expect(audio.play).toHaveBeenCalledOnceWith('warpArrival');
+  });
 
   const ids = () => store.entries().map(e => e.characterId);
 

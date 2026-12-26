@@ -28,10 +28,11 @@ export function mapViewMode(inTown: boolean, mapId: string | null | undefined, c
       (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation(); go()">
       <img [src]="target() === 'map' ? '/assets/ui/town-view-map.svg' : '/assets/ui/town-view-house.svg'" alt="" draggable="false" />
       <span>{{locale.t(target() === 'map' ? 'Map' : 'Town')}}</span>
+      @if (news()) { <img class="news" src="/assets/ui/notification_dot.png" [alt]="locale.t('A quest is waiting for you')" draggable="false" /> }
     </button>`,
   styles: [`
     :host { display: inline-flex; }
-    .town-view-button { width: 80px; height: 80px; padding: 4px; display: grid; place-content: center; justify-items: center; border: 0; border-radius: 50%; cursor: pointer;
+    .town-view-button { position: relative; width: 80px; height: 80px; padding: 4px; display: grid; place-content: center; justify-items: center; border: 0; border-radius: 50%; cursor: pointer;
       background: radial-gradient(circle at 50% 38%, #53415f 0%, #33283d 62%, #211a2a 100%);
       box-shadow: 0 0 0 2px #d9a441, inset 0 1px 0 rgba(255, 236, 190, 0.35), 0 3px 8px rgba(0, 0, 0, 0.55);
       transition: transform 120ms, box-shadow 120ms; }
@@ -41,11 +42,14 @@ export function mapViewMode(inTown: boolean, mapId: string | null | undefined, c
     .town-view-button span { color: #ffdf9e; font: 600 .75rem system-ui, sans-serif; }
     .town-view-button.map-highlight { outline: 2px solid #ffdd92; outline-offset: 4px; }
     img { width: 48px; height: 48px; display: block; pointer-events: none; user-select: none; }
+    img.news { position: absolute; right: 2px; top: 2px; width: 18px; height: 18px; border-radius: 0; }
   `],
 })
 export class TownViewToggleComponent {
   readonly mode = input.required<MapViewMode>();
   readonly highlight = input(false);
+  /** A coloured dot: something on the map is worth a look. */
+  readonly news = input(false);
   @Output() readonly modeChange = new EventEmitter<MapViewMode>();
   readonly locale = inject(LocaleService);
   readonly target = computed<MapViewMode>(() => (this.mode() === 'town' ? 'map' : 'town'));

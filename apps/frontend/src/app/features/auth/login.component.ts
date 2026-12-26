@@ -1,8 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth.store';
+import { HumanCheckService } from '../../core/human-check.service';
 import { LoginMusicControlComponent } from '../../shared/login-music-control.component';
 import { LoginMusicService } from '../../shared/login-music.service';
 
@@ -40,8 +41,9 @@ import { LoginMusicService } from '../../shared/login-music.service';
             }
           </div>
 
-          <button type="submit" [disabled]="isLoading() || loginForm.invalid" class="auth-button">
-            @if (isLoading()) {
+          <div #humanCheck class="auth-human-check"></div>
+          <button type="submit" [disabled]="checking() || isLoading() || loginForm.invalid" class="auth-button">
+            @if (checking() || isLoading()) {
               <span class="auth-cave-loading">
                 <svg class="animate-spin auth-spinner" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
@@ -90,15 +92,25 @@ export class LoginComponent {
   returnUrlReason = signal<string | null>(null);
 
   constructor() {
+    this.human.prepare();
     const urlParams = new URLSearchParams(window.location.search);
     this.returnUrlReason.set(urlParams.get('reason'));
   }
 
   loginWithGoogle(): void { this.authStore.loginWithGoogle(); }
 
-  onSubmit(): void {
+  /** Where the anti-bot check shows itself, when it has something to ask. */
+  private readonly humanHost = viewChild<ElementRef<HTMLElement>>('humanCheck');
+  private readonly human = inject(HumanCheckService);
+  readonly checking = signal(false);
+
+  async onSubmit(): Promise<void> {
+    if (this.checking() || this.isLoading()) return;
     const { identifier, password } = this.form;
-    this.authStore.login(identifier, password).subscribe({
+    this.checking.set(true);
+    const host = this.humanHost()?.nativeElement;
+    const humanToken = await (host ? this.human.token(host, 'login') : Promise.resolve(undefined)).finally(() => this.checking.set(false));
+    this.authStore.login(identifier, password, humanToken).subscribe({
       next: async () => {
         await this.music.fadeOut(2000);
         const destination = this.authStore.routeAfterLogin();

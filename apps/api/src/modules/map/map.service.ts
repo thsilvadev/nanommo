@@ -11,6 +11,7 @@ import { BattleService } from '../battle/battle.service';
 import { MapPresenceService } from '../presence/map-presence.service';
 import { TownRosterService } from '../presence/town-roster.service';
 import { secretSeed } from '../../config/reward-draw';
+import { teleportDestinations } from '@nanommo/shared';
 import { TOWN_MAP_ID, dismissServant, movementEquipment, findCardinalRoute, findSavedTownWaypointIndex, isInstantTownExitEdge, calculateWorldMoveSpeed, calculateTravelDurationSeconds, accrueTravelSegmentProgress, deterministicIntInclusive, calculateGatheringDurationSeconds, gatheringLevelForXp, rollRaidMonsterId, Mulberry32 } from '@nanommo/shared';
 import { essenceDefinitions } from '../equipment/worn-essences';
 import { rollPreCombatDodge } from '../battle/raid';
@@ -1025,6 +1026,39 @@ export class MapService {
   }
 
   /** Save the exact Town map the character is settled in as their teleport waypoint. */
+  /**
+   * The Teleporter's stone: from the town she stands in to one of her destinations, for gold. The price and the trips
+   * come from the catalogue; the character pays and arrives in one transaction, so nobody pays without travelling.
+   */
+  async teleportBetweenTowns(characterId: string, destinationMapId: string): Promise<{ currentMapId: string; goldSpent: number }> {
+    const party = this.battleService.partyCoordinator();
+    if (!party) throw new BadRequestException('Party authority unavailable');
+    const { previousMapId, goldSpent } = await party.serialized([characterId], async ctx => {
+      const character = ctx.characters.find(c => c.id === characterId);
+      if (!character) throw new NotFoundException('Character not found');
+      const refuse = (code: string): never => { throw new BadRequestException({ code, message: code }); };
+      const from: any = this.dataService.getMapById(character.currentMapId);
+      if (from?.type !== 'town' || character.status !== 'town' || character.pendingMapTransition != null || character.travelIntent != null) refuse('TELEPORT_PLACE');
+      const npc = (this.dataService.getNpcCatalog()?.npcs ?? []).find((row: any) => row.types?.includes('teleport') && from.npcIds?.includes(row.id));
+      if (!npc) refuse('TELEPORT_PLACE');
+      if (!teleportDestinations(npc, from.id).includes(destinationMapId)) refuse('TELEPORT_ROUTE');
+      const price = Number(npc.teleport.price);
+      if (Number(character.gold) < price) refuse('TELEPORT_GOLD');
+      // She sends one person at a time: whoever is in a party, of either kind, leaves it, and it goes on without them.
+      if (ctx.members.some(member => member.characterId === characterId)) await party.leaveForTrip(ctx, characterId);
+      character.gold = Number(character.gold) - price;
+      character.currentMapId = destinationMapId;
+      character.discoveredMapIds = [...new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), destinationMapId])];
+      character.lastSeenAt = new Date(ctx.now);
+      await ctx.manager.getRepository(Character).save(character);
+      return { previousMapId: from.id as string, goldSpent: price };
+    });
+    // The gold is spent by now: a failed presence update must not look like a refusal.
+    try { await this.mapPresenceService.syncCharacter(characterId, previousMapId); }
+    catch (error) { this.logger.warn(`Map presence sync failed after a town teleport for ${characterId}: ${error instanceof Error ? error.message : String(error)}`); }
+    return { currentMapId: destinationMapId, goldSpent };
+  }
+
   async saveCurrentTown(characterId: string): Promise<{ savedTownMapId: string }> {
     return this.battleService.withCharacterQueueLock(characterId, () => this.characterRepo.manager.transaction(async manager => {
       const repo = manager.getRepository(Character);

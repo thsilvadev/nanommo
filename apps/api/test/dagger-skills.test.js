@@ -52,12 +52,14 @@ test('Blinkstrike: cooldown 60/50/40/30/20 ticks, SP 10/20/30/40/50', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map((r) => [ranked('blinkstrike', r).cooldownTicks, ranked('blinkstrike', r).spCost]), [[60, 10], [50, 20], [40, 30], [30, 40], [20, 50]]);
 });
 
-test('Deadly Poison: recipe, shared tonic cooldown, resale under its ingredients, offered to the Gambit and announced', () => {
+test('Deadly Poison: recipe, shared super tonic cooldown, resale under its ingredients, offered to the Gambit and announced', () => {
   const item = itemDefinitions.deadly_poison;
-  assert.equal(item.alchemyCategory, 'tonics');
-  assert.equal(shared.consumableCooldownKey(item, item.id), 'item:tonic');
+  assert.equal(item.alchemyCategory, 'super_tonics');
+  assert.equal(shared.consumableCooldownKey(item, item.id), 'item:super_tonic');
+  const legal = (cooldowns) => shared.GambitEvaluator.isActionLegal({ id: 'use_item', params: { itemId: item.id } }, { hp: 1, maxHp: 1, sp: 0, cooldowns }, { [item.id]: 1 }, itemDefinitions);
+  assert.deepEqual([legal({}), legal({ 'item:tonic': 5 }), legal({ 'item:super_tonic': 5 })], [true, true, false], 'it waits for the super tonics only');
   const recipe = read('alchemy_recipes.json').recipes.find((r) => r.id === 'deadly_poison');
-  assert.deepEqual([recipe.category, recipe.outputItemId, recipe.outputQuantity, recipe.ingredients], ['tonics', 'deadly_poison', 10, [{ itemId: 'mat_herbs', quantity: 4 }, { itemId: 'part_venomviper_common', quantity: 2 }]]);
+  assert.deepEqual([recipe.category, recipe.outputItemId, recipe.outputQuantity, recipe.ingredients], ['super_tonics', 'deadly_poison', 10, [{ itemId: 'mat_herbs', quantity: 4 }, { itemId: 'part_venomviper_common', quantity: 2 }]]);
   const data = { getItemById: (id) => itemDefinitions[id], getNpcVendor: () => read('npc_vendor.json'), getNpcCatalog: () => read('npc_catalog.json'), getAlchemyRecipes: () => read('alchemy_recipes.json') };
   const origin = shared.craftOriginFor(data, recipe, recipe.ingredients.map((r, slotIndex) => ({ ...r, slotIndex })));
   const ingredients = recipe.ingredients.reduce((n, r) => n + r.quantity * shared.catalogNpcPayment(data, r.itemId), 0);
@@ -79,11 +81,11 @@ test('Venom Blade and Blind: named, described, drawn and offered to Gambit condi
 });
 
 // ---- Deadly Poison ----------------------------------------------------------------
-test('thrown at a foe: 10 every 10 ticks for 60 ticks, on the tonic timer', () => {
-  const result = fight([hero({}, page([foeAlive, throwAt('deadly_poison')]), { deadly_poison: 2 }), monster()], { maxTicks: 61 });
+test('thrown at a foe: 10 every 10 ticks for 60 ticks, on the super tonic timer', () => {
+  const result = fight([hero({}, page([foeAlive, throwAt('deadly_poison')]), { deadly_poison: 2 }), monster()], { maxTicks: 121 });
   const [thrown, ...more] = of(result, 'use_item');
-  assert.deepEqual(more.map((e) => e.tick - thrown.tick), [60], 'one per 30 seconds');
-  assert.deepEqual(thrown.payload.cooldown, { key: 'item:tonic', durationTicks: 60 });
+  assert.deepEqual(more.map((e) => e.tick - thrown.tick), [120], 'one per 60 seconds');
+  assert.deepEqual(thrown.payload.cooldown, { key: 'item:super_tonic', durationTicks: 120 });
   assert.deepEqual(ticksOf(result, 'poison', 'm').map((e) => [e.tick - thrown.tick, e.payload.damage]), [10, 20, 30, 40, 50, 60].map((t) => [t, 10]));
 });
 

@@ -23,11 +23,12 @@ import { ButtonTipDirective } from '../windows/button-tip.directive';
         } @else {
           <img [src]="target() === 'map' ? '/assets/ui/town-view-map.svg' : '/assets/ui/arena-view-head.svg'" alt="" draggable="false" />
         }
+        @if (news()) { <img class="news" src="/assets/ui/notification_dot.png" [alt]="locale.t('A quest is waiting for you')" draggable="false" /> }
       </button>
     }`,
   styles: [`
     :host { display: inline-flex; }
-    .arena-view-button { width: 80px; height: 80px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
+    .arena-view-button { position: relative; width: 80px; height: 80px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
       background: radial-gradient(circle at 50% 38%, #53415f 0%, #33283d 62%, #211a2a 100%);
       box-shadow: 0 0 0 2px #d9a441, inset 0 1px 0 rgba(255, 236, 190, 0.35), 0 3px 8px rgba(0, 0, 0, 0.55);
       transition: transform 120ms, box-shadow 120ms; }
@@ -36,11 +37,14 @@ import { ButtonTipDirective } from '../windows/button-tip.directive';
     .arena-view-button:focus-visible { outline: 2px solid #ffd36a; outline-offset: 3px; }
     img { width: 60px; height: 60px; display: block; pointer-events: none; user-select: none; }
     img.face { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; }
+    img.news { position: absolute; right: 2px; top: 2px; width: 18px; height: 18px; border-radius: 0; }
   `],
 })
 export class ArenaToggleComponent {
   readonly mode = input.required<ArenaChoice>();
   readonly available = input(true);
+  /** A coloured dot: something on the map is worth a look. */
+  readonly news = input(false);
   @Output() readonly modeChange = new EventEmitter<ArenaChoice>();
   readonly locale = inject(LocaleService);
   /** The player's own face (rendered on the loading screen), shown instead of the head icon once known. */

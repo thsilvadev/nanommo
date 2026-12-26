@@ -1,3 +1,4 @@
+import { jwtSecret } from '../../config/jwt-secret';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtModule } from '@nestjs/jwt';
@@ -19,10 +20,8 @@ import { TownFaunaModule } from '../town-fauna/town-fauna.module';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Character, User]),
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'dev_secret_key_change_in_production',
-      signOptions: { expiresIn: '7d' },
-    }),
+    // A factory: this file is read before ConfigModule loads .env.
+    JwtModule.registerAsync({ useFactory: () => ({ secret: jwtSecret() }) }),
     DataModule,
     RedisModule,
     BattleModule,

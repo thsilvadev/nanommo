@@ -54,7 +54,7 @@ describe('TownSceneComponent', () => {
     speech = new Subject();
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['playAt', 'play']);
     init = null;
-    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setNewOptionNpcIds', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf', 'setBottomInset']);
+    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setNpcMarks', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf', 'setBottomInset']);
     moveTo = jasmine.createSpy('moveTo').and.resolveTo();
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
@@ -125,12 +125,12 @@ describe('TownSceneComponent', () => {
 
   it('updates new NPC options on the mounted scene when the player reads them', async () => {
     const fixture = await create();
-    fixture.componentRef.setInput('newOptionNpcIds', ['william']);
+    fixture.componentRef.setInput('npcMarks', { william: 'ready' });
     fixture.detectChanges();
-    expect(runtime.setNewOptionNpcIds).toHaveBeenCalledWith(['william']);
-    fixture.componentRef.setInput('newOptionNpcIds', []);
+    expect(runtime.setNpcMarks).toHaveBeenCalledWith({ william: 'ready' });
+    fixture.componentRef.setInput('npcMarks', {});
     fixture.detectChanges();
-    expect((runtime.setNewOptionNpcIds as jasmine.Spy).calls.mostRecent().args).toEqual([[]]);
+    expect((runtime.setNpcMarks as jasmine.Spy).calls.mostRecent().args).toEqual([{}]);
     expect(runtime.dispose).not.toHaveBeenCalled();
   });
 

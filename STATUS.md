@@ -1,3 +1,39 @@
+### Skills em si mesmo com qualquer condição, Teletransportadora tira da party e som do super tônico — 2026-12-26
+
+Branch `worktree-self-skill-gambit`. **Sem push, deploy nem migration.**
+
+- **Gambit:** skill que cai em quem usa (Blood Rage, Bulwark...) aceita condição de Aliado ou Inimigo, como já fazia "Usar item (Em mim)". Só mudou a regra compartilhada `skillFitsScopes`; o motor já lutava assim. Skill de inimigo com condição Self continua recusada.
+- **Teletransportadora:** leva uma pessoa por vez. Quem está em party, manual ou automática, sai dela ao ir; a tela avisa antes. `TELEPORT_PARTY` deixou de existir.
+- **Super tônico** com som próprio (`skills/super_tonic.webm`, receita em `build-skill-sounds.mjs`), no Deadly Poison e no Sapupema Leaf Tea.
+- **Porta 3010:** `API_PUBLISH_ADDR=127.0.0.1` no `.env` fecha para fora. Sem a variável, nada muda. Só fechar depois de conferir que o Caddy usa `nanommo-backend:3000`.
+
+**Validação:** suíte da API sem falha nova, testes de tela das partes tocadas, validador de sons e build de produção. Não abri o jogo e ninguém ouviu o som novo.
+
+### Deadly Poison é super tônico, Cecília no nível 3 e a meta da primeira arma — 2026-12-26
+
+Branch `worktree-night-round`, decisões do usuário sobre a rodada da noite. **Sem push, deploy nem migration.**
+
+- **Deadly Poison** passou de tônico para super tônico (item e receita). Pela regra da categoria, a recarga sobe de 30 para 60 s; o veneno continua durando 30 s. No torneio ocupa a vaga de super tônico, onde é o único permitido. Batalhas já geradas seguem os números gravados nelas.
+- **`isActionLegal`:** a categoria escrita no item vale mais que o tipo do efeito. Sem isso, ele esperaria a recarga dos tônicos e a dos super tônicos.
+- **Aviso da Cecília** a partir do nível 3, o mesmo da missão.
+- **Meta da primeira arma** em qualquer nível, até uma arma chegar ao personagem por qualquer caminho. Quem já teve uma e vendeu não a vê de novo (lembrado no navegador).
+
+**Validação:** suíte da API sem falha nova, 162 testes de tela das partes tocadas e build de produção. Não abri o jogo.
+
+### Rodada da noite: teleporte, MDEF, falas na caça, guia de missões e segurança — 2026-12-26
+
+Branch `worktree-night-round`. **Sem push, deploy nem migration.**
+
+- **Teletransportadora** ao lado de uma pedra mágica em Caelum, Sierra e Kwaiouá: 2.500 de ouro, só Caelum ↔ Sierra e Sierra ↔ Kwaiouá. Recusa quem está em party manual. **Som de chegada** (`warpArrival`) para todos na cidade.
+- **MDEF é um número**, não mais porcentagem: `dano × 100 / (100 + MDEF)`. Itens, refino, Madness e textos acompanham.
+- **Sons** de tônico e super tônico; **Sapupema Leaf Tea** fora do torneio.
+- **Falas na caça:** o grupo fala como no torneio, com menos frequência; monstro gente fala, os outros rosnam, zumbem, chiam (`arena/grind-speech.ts`; monstro novo precisa de uma voz, o teste cobra).
+- **Bone Knight** só recua ao apanhar (o clipe antigo era o de ser derrubado, que virou a morte). **Moonleaf Arcanist** sem o canteiro preso ao pé.
+- **Guia:** sair da cidade direto para um mapa de caça abre a batalha; missões à esquerda dos botões, com a meta da primeira arma; aviso no nível 5 para falar com a Cecília, que saiu do bar; bolinha no botão do mapa; "!" amarelo (nova), "!" cinza (em andamento), "?" amarelo (pronta) sobre os NPCs.
+- **Segurança:** anti-robô Turnstile (desligado até ter chaves), tokens de e-mail com hash, registro e alertas, denúncias só para GM, banco fechado para fora, bibliotecas corrigidas. Tudo em `docs/security/2026-12-26-review.md`, com o que conferir **antes do deploy**.
+
+**Validação:** suíte da API comparada com a base, sem falha nova; `security-hardening.test.js` e `town-teleport.test.js` novos. Specs de tela das partes tocadas passaram com WebGL por software; `destination-route-preview`, `party-resource-refresh`, `gm-world-teleport` e um de `party-intent-behavior` já falhavam na base. Build de produção passou (TypeScript da raiz e da API foi de 5.9.3 para 5.5.4, o mesmo do site, ao refazer o lockfile). Vistos no site compilado com API simulada: login com o Turnstile real (chaves de teste) e o guia de missões; monstros e cidades em fotos da bancada. **Não verificado:** partida real, falas e marcas na tela, os sons, e nada contra o servidor.
+
 ### Janelas sem espera, Freeze em porcentagem, Gambit em um pedido só e a barra do Treant — 2026-12-26
 
 Branch `worktree-ui-polish-freeze-gambit`. **Sem push, deploy nem migration.**

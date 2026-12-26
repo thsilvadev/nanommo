@@ -9,7 +9,7 @@ for (const status of statusEffects) {
   }
   assert.notEqual(texts[0], texts[1], `${status.id} is translated`);
   // The numbers the text quotes are the ones the engine uses.
-  for (const field of ['moveSpeedPenalty', 'moveSpeedPenaltyPerStack', 'attackSpeedPenaltyPerStack', 'defBonus', 'mdefPercentBonus']) {
+  for (const field of ['moveSpeedPenalty', 'moveSpeedPenaltyPerStack', 'attackSpeedPenaltyPerStack', 'defBonus', 'mdefBonus']) {
     if (status[field]) for (const text of texts) assert.match(text, new RegExp(`\\b${status[field]}\\b`), `${status.id} quotes ${field}`);
   }
 }

@@ -21,11 +21,12 @@ export interface ArenaPlace { inTown: boolean; traveling: boolean; isGrind: bool
 /**
  * The arena choice after the character's place changes. It persists across
  * every non-town map (travel hops included) and is cleared by entering a town.
- * Finishing a trip on a grind map (its destination) opens the arena; a battle
- * on the way never switches the view; login or a teleport opens the map.
+ * Finishing a trip on a grind map (its destination) opens the arena, and so does
+ * stepping out of a town onto the map beside it (that hop takes no time, so it is
+ * never seen as travel); a battle on the way never switches the view; login opens the map.
  */
 export function arenaChoiceAfter(prev: ArenaPlace | null, next: ArenaPlace, choice: ArenaChoice | null): ArenaChoice | null {
   if (next.inTown) return null;
-  if (prev?.traveling && !next.traveling && next.isGrind) return 'arena';
+  if ((prev?.traveling || prev?.inTown) && !next.traveling && next.isGrind) return 'arena';
   return choice;
 }

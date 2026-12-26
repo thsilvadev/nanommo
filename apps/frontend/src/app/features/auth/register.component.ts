@@ -1,8 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth.store';
+import { HumanCheckService } from '../../core/human-check.service';
 import { LoginMusicControlComponent } from '../../shared/login-music-control.component';
 
 @Component({
@@ -36,8 +37,9 @@ import { LoginMusicControlComponent } from '../../shared/login-music-control.com
             }
           </div>
 
-          <button type="submit" [disabled]="isLoading() || registerForm.invalid" class="auth-button">
-            @if (isLoading()) {
+          <div #humanCheck class="auth-human-check"></div>
+          <button type="submit" [disabled]="checking() || isLoading() || registerForm.invalid" class="auth-button">
+            @if (checking() || isLoading()) {
               <span class="auth-cave-loading">
                 <svg class="animate-spin auth-spinner" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
@@ -73,6 +75,8 @@ export class RegisterComponent {
   private readonly authStore = inject(AuthStore);
   private readonly router = inject(Router);
 
+  constructor() { this.human.prepare(); }
+
   form = {
     email: '',
     password: '',
@@ -83,9 +87,18 @@ export class RegisterComponent {
 
   loginWithGoogle(): void { this.authStore.loginWithGoogle(); }
 
-  onSubmit(): void {
+  /** Where the anti-bot check shows itself, when it has something to ask. */
+  private readonly humanHost = viewChild<ElementRef<HTMLElement>>('humanCheck');
+  private readonly human = inject(HumanCheckService);
+  readonly checking = signal(false);
+
+  async onSubmit(): Promise<void> {
+    if (this.checking() || this.isLoading()) return;
     const { email, password } = this.form;
-    this.authStore.register(email, password).subscribe({
+    this.checking.set(true);
+    const host = this.humanHost()?.nativeElement;
+    const humanToken = await (host ? this.human.token(host, 'register') : Promise.resolve(undefined)).finally(() => this.checking.set(false));
+    this.authStore.register(email, password, humanToken).subscribe({
       next: () => {
         this.router.navigate(['/verify-email-pending'], { queryParams: { email } });
       },

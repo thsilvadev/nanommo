@@ -12,3 +12,13 @@ allowBuilds:
   msgpackr-extract: true
   nice-napi: set this to true or false
   nice-napi@1.0.2: true
+# Fixed versions of indirect dependencies with known holes (pnpm audit, 2026-12-26). Remove each once its parent asks for it.
+overrides:
+  body-parser@1: ^1.20.9
+  cross-spawn@7: ^7.1.1
+  engine.io@6: ^6.6.13
+  es-toolkit@1: ^1.53.1
+  multer@2: ^2.5.0
+  qs@6: ^6.16.1
+  semver@7: ^7.8.6
+  ws@8: ^8.23.0

@@ -8,7 +8,7 @@ const weapon = (id, weaponType, o = {}) => ({ id, type: 'equipment', slot: 'main
 const ITEMS = [weapon('rod_a', 'rod', { twoHanded: false, allowedOffHandTypes: ['rune'] }), weapon('rod_b', 'rod', { twoHanded: false, allowedOffHandTypes: ['rune'] }), weapon('staff', 'staff', { twoHanded: true }), weapon('rune', 'rune', { slot: 'offHand' }), { id: 'hat', type: 'equipment', slot: 'head' }];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const matches = (row, where = {}) => Object.entries(where).every(([key, value]) => row[key] === value);
-const soul = (monsterId) => ({ type: 'necromastering', monsterId, matkBonus: 5, mdefPercentBonus: 5 });
+const soul = (monsterId) => ({ type: 'necromastering', monsterId, matkBonus: 5, mdefBonus: 8 });
 const LUGGAGE = [soul('mon_a'), soul('mon_b'), { type: 'servant', monsterId: 'mon_c', hp: 9 }, { type: 'madness' }];
 
 function world({ worn = { mainHand: 'rod_a' }, bag = [], pending = null } = {}) {

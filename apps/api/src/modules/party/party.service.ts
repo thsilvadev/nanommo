@@ -324,6 +324,9 @@ export class PartyService {
     await this.event(ctx.manager, characterId, 'party:actionUpdated', { refresh: true });
   }
 
+  /** Out of the party, of either kind, because the character is moving on alone. */
+  async leaveForTrip(ctx: PartyContext, characterId: string): Promise<void> { await this.remove(ctx, characterId, 'map'); }
+
   async leave(characterId:string,cancel=false,targetId?:string){
     await this.serialized([characterId],async ctx=>{
       if(!ctx.party)return;const id=targetId??characterId;

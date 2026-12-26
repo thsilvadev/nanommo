@@ -147,15 +147,15 @@ export class CatalogService {
    const refine=Math.max(0,Math.min(12,Math.floor(Number(data?.refinementLevel??0))));
    const add=(key:string,value:number)=>{if(Number.isFinite(value)&&value!==0)result[key]=(result[key]??0)+value;};
    const refinedFixed:Record<string,number>={};
-   for(const key of ['atk','matk','def','mdefPercent']){
+   for(const key of ['atk','matk','def','mdef']){
     const base=fixed[key];
     // Match effectiveItemDefinition(): a refinement bonus exists only when the
     // catalogue item actually owns a non-zero base value for that direct stat.
     if(base===undefined||base===null||!Number.isFinite(Number(base))||Number(base)===0)continue;
-    const refinementGain=definition.slot==='mainHand'&&!!definition.weaponType&&(key==='atk'||key==='matk')?5:3;
+    const refinementGain=refinementDirectStatGain(definition,key);
     refinedFixed[key]=Number(base)+refinementGain*refine;
    }
-   for(const key of ['def','mdefPercent','maxHp','maxSp','moveSpeed'])add(key,Number(refinedFixed[key]??fixed[key]??0));
+   for(const key of ['def','mdef','maxHp','maxSp','moveSpeed'])add(key,Number(refinedFixed[key]??fixed[key]??0));
    if(definition.slot==='shoes')for(const [element,value] of Object.entries(elementalResistances(itemAffinity(definition))))add('resistance:'+element,value);
    if(slot==='mainHand'||slot==='offHand'){
     let attack=Number(refinedFixed['atk']??0);
@@ -183,11 +183,11 @@ export class CatalogService {
    return result;
   };
   const candidate=values(item,instanceData,comparisonSlot);const previous=values(current,equipped.instanceData,comparisonSlot);
-  const labels:Record<string,string>={atk:'Attack',matk:'Magic ATK',def:'Defense',mdefPercent:'MDEF',maxHp:'Max HP',maxSp:'Max SP',moveSpeed:'Move Speed',STR:'STR',AGI:'AGI',DEX:'DEX',VIT:'VIT',INT:'INT',LUK:'LUK',accuracy:'Accuracy',evasion:'Evasion',criticalChance:'Critical Chance',attackSpeed:'Attack Speed',castTimeReduction:'Cast Time Reduction'};
+  const labels:Record<string,string>={atk:'Attack',matk:'Magic ATK',def:'Defense',mdef:'MDEF',maxHp:'Max HP',maxSp:'Max SP',moveSpeed:'Move Speed',STR:'STR',AGI:'AGI',DEX:'DEX',VIT:'VIT',INT:'INT',LUK:'LUK',accuracy:'Accuracy',evasion:'Evasion',criticalChance:'Critical Chance',attackSpeed:'Attack Speed',castTimeReduction:'Cast Time Reduction'};
   const keys=[...new Set([...Object.keys(candidate),...Object.keys(previous)])];
   const changes=keys.map(key=>({key,delta:(candidate[key]??0)-(previous[key]??0)})).filter(row=>row.delta!==0);
   if(!changes.length)return [];
-  return [{label:'',value:'Compared with equipped '+(comparisonSlot==='accessoryLeft'||comparisonSlot==='accessoryRight'?'Accessory':comparisonSlot),comparisonHeader:true},...changes.map(({key,delta})=>({label:key.startsWith('resistance:')?this.elementResistanceLabel(key.slice(11)):labels[key]??key,value:`${delta>0?'+':''}${delta}${key.startsWith('resistance:')?' pp':key==='mdefPercent'||key==='criticalChance'?'%':''}`,comparison:true,comparisonPositive:delta>0,comparisonNegative:delta<0}))];
+  return [{label:'',value:'Compared with equipped '+(comparisonSlot==='accessoryLeft'||comparisonSlot==='accessoryRight'?'Accessory':comparisonSlot),comparisonHeader:true},...changes.map(({key,delta})=>({label:key.startsWith('resistance:')?this.elementResistanceLabel(key.slice(11)):labels[key]??key,value:`${delta>0?'+':''}${delta}${key.startsWith('resistance:')?' pp':key==='criticalChance'?'%':''}`,comparison:true,comparisonPositive:delta>0,comparisonNegative:delta<0}))];
  }
 
  equipmentStatLines(itemId:string,instanceData?:any,equippedSlot?:string){
@@ -200,16 +200,15 @@ export class CatalogService {
    const base=savedBase!==undefined&&savedBase!==null&&Number.isFinite(Number(savedBase))?Number(savedBase):total;
    return breakdown(base,total-base,suffix);
   };
-  const labels:Record<string,string>={atk:'Attack',matk:'Magic ATK',def:'Defense',mdefPercent:'MDEF',maxHp:'Max HP',maxSp:'Max SP',moveSpeed:'Move Speed'};
-  for(const key of ['atk','matk','def','mdefPercent','maxHp','maxSp','moveSpeed']){
+  const labels:Record<string,string>={atk:'Attack',matk:'Magic ATK',def:'Defense',mdef:'MDEF',maxHp:'Max HP',maxSp:'Max SP',moveSpeed:'Move Speed'};
+  for(const key of ['atk','matk','def','mdef','maxHp','maxSp','moveSpeed']){
    const base=fixed[key];if(base===undefined||base===null||!Number(base))continue;
-   const bonus=['atk','matk','def','mdefPercent'].includes(key)?refinementDirectStatGain(item,key)*refine:0;
-   const suffix=key==='mdefPercent'?'%':'';
+   const bonus=['atk','matk','def','mdef'].includes(key)?refinementDirectStatGain(item,key)*refine:0;
    if(key==='atk'&&equippedSlot==='offHand'&&item.weaponType&&!['shield','rune'].includes(String(item.weaponType))){
     const effectiveBase=Math.floor(Number(base)/2);const effectiveTotal=Math.floor((Number(base)+bonus)/2);
     lines.push({label:this.locale.t(labels[key]),originalValue:breakdown(Number(base),bonus),value:breakdown(effectiveBase,effectiveTotal-effectiveBase)});
    }
-   else lines.push({label:this.locale.t(labels[key]),value:breakdown(Number(base),bonus,suffix)});
+   else lines.push({label:this.locale.t(labels[key]),value:breakdown(Number(base),bonus)});
   }
   for(const [key,value] of Object.entries(fixed.statBonus??{})){const n=Number(value);if(n)lines.push({label:this.locale.t(key.toLowerCase()),value:`+${n}`});}
   const rolledAttribute=String(instanceData?.rolledAttribute??'');const rolledValue=Number(instanceData?.rolledValue??0);

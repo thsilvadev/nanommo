@@ -66,6 +66,7 @@ export const SOUND_FILES = {
   life_blow: 'skills/life_blow.webm',
   madness: 'skills/madness.webm',
   mana_burn: 'skills/mana_burn.webm',
+  super_tonic: 'skills/super_tonic.webm',
   mastery_point: 'skills/mastery_point.webm',
   monster_blow: 'skills/monster_blow.webm',
   monster_rage: 'skills/monster_rage.webm',
@@ -214,6 +215,7 @@ export const MOMENT_SOUNDS: Record<string, SoundLayer[]> = {
   essence_socketed: [{ sound: 'essence_socketed', delayMs: 0, on: 'impact' }],
   essence_split: [{ sound: 'essence_split', delayMs: 0, on: 'impact' }],
   zefa_greeting: [{ sound: 'zefa_greeting', delayMs: 0, on: 'impact' }],
+  super_tonic: [{ sound: 'super_tonic', delayMs: 0, on: 'impact' }], // played by `consumableSound`
   mastery_point_spent: [{ sound: 'mastery_point', delayMs: 0, on: 'impact' }],
   soul_captured: [{ sound: 'soul', delayMs: 0, on: 'impact' }],
   servant_fell: [{ sound: 'servant_fell', delayMs: 0, on: 'impact' }],

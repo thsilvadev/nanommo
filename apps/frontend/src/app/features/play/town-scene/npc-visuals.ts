@@ -149,6 +149,11 @@ export const NPC_VISUALS: Record<string, NpcVisualDef> = {
     figure: { kind: 'body', sex: 'female', heightCm: 146, stoop: 26, appearance: { skin: 3, hair: 3, hairColor: 4 }, outfit: 'female-peasant', paint: { shirt: '#efe6d2', hands: '#8a5636' }, costume: ['headscarf', 'shawl', 'long-skirt', 'hide-legs', 'herb-sprig'] },
     props: [{ kind: 'stool', x: 0.95, z: -0.6 }, { kind: 'candles', x: -0.9, z: -0.7 }, { kind: 'gourds', x: 0.55, z: -1.15 }],
   },
+  // The Teleporter: a young traveller in teal before her magic stone (the obstacle `waystone`, not a prop: it blocks the way).
+  teleporter: {
+    figure: { kind: 'body', sex: 'female', heightCm: 165, appearance: { skin: 1, hair: 2, hairColor: 6 }, outfit: 'female-ranger', recolor: '#1f9fb5', costume: ['no-hood'] },
+    props: [{ kind: 'bag', x: 0.85, z: -0.35 }],
+  },
   // The post office is just a mailbox.
   mailbox: { figure: { kind: 'none' }, props: [{ kind: 'mailbox', x: 0, z: -0.35 }] },
 };

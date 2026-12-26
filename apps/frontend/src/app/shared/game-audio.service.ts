@@ -1,3 +1,4 @@
+import { consumableSound } from './consumable-sound';
 import { battleTickAt } from './battle-timing';
 import { BattleVoices, LoopSource, VOICE_RANK } from './battle-voices';
 import { MusicController, MusicRegion } from './music-controller';
@@ -54,7 +55,7 @@ type SoundName =
   | 'questCompleted' | 'respec' | 'refineFail' | 'refineSuccess' | 'rod_hit_1'
   | 'staff_hit_1' | 'sword_hit_1' | 'potion_drink' | 'flee' | 'foodCooked' | 'gather'
   | 'boughtItemFromNpc' | 'soldItemToNpc' | 'putInStorage' | 'takeFromStorage' | 'postItemOnMarket'
-  | 'use_fairy_in_a_bottle' | 'use_tonic' | 'mailInbox' | 'saveTown' | 'pot_shatter'
+  | 'use_fairy_in_a_bottle' | 'use_tonic' | 'mailInbox' | 'saveTown' | 'warpArrival' | 'pot_shatter'
   | 'fauna_cluck' | 'fauna_squawk' | 'fauna_bark' | 'fauna_meow' | 'fauna_macaw_scream'
   | 'fauna_monkey_scream' | 'fauna_monkey_hoot' | 'fauna_monkey_chatter'
   | LayerSound | CrowdSoundName | BombSoundName;
@@ -425,7 +426,7 @@ export class GameAudioService {
       use_fairy_in_a_bottle: 'new_packs/3/useFarieInABottle.mp3',
       use_tonic: 'new_packs/3/useTonic.mp3',
       mailInbox: 'new_packs/4/mailInbox.mp3',
-      saveTown: 'new_packs/5/save.mp3',
+      saveTown: 'new_packs/5/save.mp3', warpArrival: 'new_packs/warpArrival.mp3',
       fauna_cluck: 'fauna_cluck.mp3', fauna_squawk: 'fauna_squawk.mp3', fauna_bark: 'fauna_bark.mp3',
       fauna_meow: 'fauna_meow.mp3', fauna_macaw_scream: 'fauna_macaw_scream.mp3', fauna_monkey_scream: 'fauna_monkey_scream.mp3',
       fauna_monkey_hoot: 'fauna_monkey_hoot.mp3', fauna_monkey_chatter: 'fauna_monkey_chatter.mp3',
@@ -955,11 +956,7 @@ export class GameAudioService {
   }
 
   private playConsumedItemSound(itemId: string, battleId = ''): void {
-    let sound: SoundName | null = null;
-    if (itemId.startsWith('food_')) sound = 'eat';
-    else if (itemId === 'fairy_in_a_bottle') sound = 'use_fairy_in_a_bottle';
-    else if (itemId.startsWith('tonic_')) sound = 'use_tonic';
-    else if (itemId.startsWith('pot_') || itemId.startsWith('potion_') || itemId.startsWith('elixir_') || itemId.includes('potion')) sound = 'potion_drink';
+    const sound = consumableSound(itemId);
     if (!sound) return;
     this.play(sound);
     if (battleId) {

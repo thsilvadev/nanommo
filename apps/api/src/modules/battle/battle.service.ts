@@ -1495,7 +1495,7 @@ export class BattleService {
         const attributes = applyAttributeBonuses(character, attributeBonuses);
         const equipment = {
           def: equipmentStats.def,
-          mdefPercent: equipmentStats.mdefPercent,
+          mdef: equipmentStats.mdef,
           weaponFixedAtk: equipmentStats.weaponFixedAtk,
           weaponFixedMatk: equipmentStats.weaponFixedMatk,
         };
