@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, HostListener, Type, afterNextRender
 import { GameWindowDef, GameWindowId, GameWindowsStore, WindowPoint } from '../../../core/game-windows.store';
 import { InventoryStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
-import { isTypingTarget } from '../../../shared/typing-target';
+import { isHotkeyPress } from '../../../shared/typing-target';
 import { clampWindow } from './window-geometry';
 
 /**
@@ -119,10 +119,10 @@ export class WindowLayerComponent {
 
   @HostListener('document:keydown', ['$event'])
   protected onKey(event: KeyboardEvent): void {
-    if (!this.keys() || event.defaultPrevented || event.repeat || event.ctrlKey || event.altKey || event.metaKey || isTypingTarget(event.target)) return;
+    if (!this.keys() || !isHotkeyPress(event)) return;
     const key = event.key?.toLowerCase();
     const def = this.store.available().find((candidate) => candidate.key === key);
-    if (!def || this.inventory.draggedItemId() !== null || document.querySelector('[aria-modal="true"]')) return;
+    if (!def || this.inventory.draggedItemId() !== null) return;
     event.preventDefault();
     this.store.toggle(def.id);
   }

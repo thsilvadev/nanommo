@@ -37,16 +37,19 @@ describe('ArenaToggleComponent', () => {
     expect(button(render('map', false))).toBeNull();
   });
 
-  it('on the map the tooltip names the character view (Character / Personagem), not "Arena"', () => {
+  it('says the M key: opens the map in the arena, closes it on the map', () => {
     const f = render('map');
     const locale = TestBed.inject(LocaleService);
     locale.locale.set('en-US');
     f.detectChanges();
-    expect(button(f)!.getAttribute('title')).toBe('Character');
-    expect(button(f)!.getAttribute('aria-label')).toBe('Character');
+    expect(button(f)!.getAttribute('aria-label')).toBe('Close map (M)');
+    f.componentRef.setInput('mode', 'arena'); f.detectChanges();
+    expect(button(f)!.getAttribute('aria-label')).toBe('Map (M)');
     locale.locale.set('pt-BR');
     f.detectChanges();
-    expect(button(f)!.getAttribute('title')).toBe('Personagem');
+    expect(button(f)!.getAttribute('aria-label')).toBe('Mapa (M)');
+    f.componentRef.setInput('mode', 'map'); f.detectChanges();
+    expect(button(f)!.getAttribute('aria-label')).toBe('Fechar o mapa (M)');
   });
 
   it('shows the player face when it is known', () => {

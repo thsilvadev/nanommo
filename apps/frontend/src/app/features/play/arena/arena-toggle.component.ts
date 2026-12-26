@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Output, computed, inj
 import { LocaleService } from '../../../core/locale.service';
 import type { ArenaChoice } from './arena-view-mode';
 import { CharacterFaceService } from './character-face.service';
+import { ButtonTipDirective } from '../windows/button-tip.directive';
 
 /**
  * Round button at the bottom right of a non-town map. It shows the
@@ -11,10 +12,11 @@ import { CharacterFaceService } from './character-face.service';
 @Component({
   selector: 'app-arena-toggle',
   standalone: true,
+  imports: [ButtonTipDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (available()) {
-      <button type="button" class="arena-view-button" [attr.aria-label]="locale.t(target() === 'map' ? 'Map' : 'Character')" [attr.title]="locale.t(target() === 'map' ? 'Map' : 'Character')"
+      <button type="button" class="arena-view-button" [attr.aria-label]="label()" [appButtonTip]="label()"
         (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation(); go()">
         @if (target() === 'arena' && face.url(); as picture) {
           <img class="face" [src]="picture" alt="" draggable="false" />
@@ -44,6 +46,9 @@ export class ArenaToggleComponent {
   /** The player's own face (rendered on the loading screen), shown instead of the head icon once known. */
   readonly face = inject(CharacterFaceService);
   readonly target = computed<ArenaChoice>(() => (this.mode() === 'arena' ? 'map' : 'arena'));
+
+  /** With the key that does the same (MapBoardComponent). */
+  protected readonly label = computed(() => `${this.locale.t(this.target() === 'map' ? 'Map' : 'Close map')} (M)`);
 
   go(): void {
     this.modeChange.emit(this.target());

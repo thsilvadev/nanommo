@@ -5,6 +5,7 @@ import { FirstTripHintComponent } from './first-trip-hint.component';
 import { HungerHelpComponent } from './hunger-help.component';
 import { FirstTrip, FIRST_HUNT_MAP, confirmedDeparture, firstTripHint } from './first-trip';
 import { GamePreloadService } from './game-preload.service';
+import { isHotkeyPress } from '../../shared/typing-target';
 import { EmblemIconComponent } from '../../shared/emblem-icon.component';
 import { ItemIllustrationComponent } from '../../shared/item-illustration.component';
 import { SkillTooltipComponent } from '../../shared/skill-tooltip.component';
@@ -289,6 +290,15 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   /** Map ↔ arena: an instant switch (the arena stays mounted and warm once shown). */
   setArenaMode(mode: ArenaChoice) { this.worldView.arenaChoice.set(mode); }
   showMap() { if (this.inTownScene()) this.setViewMode('map'); else this.setArenaMode('map'); }
+  /** M: the same as the button at the top right (map ↔ arena, or map ↔ town). */
+  @HostListener('document:keydown', ['$event'])
+  onMapKey(event: KeyboardEvent) {
+    if (event.key?.toLowerCase() !== 'm' || !this.preload.ready() || !isHotkeyPress(event)) return;
+    event.preventDefault();
+    if (this.viewMode() !== 'map') this.showMap();
+    else if (this.inTownScene()) this.setViewMode('town');
+    else if (this.webgl) this.setArenaMode('arena');
+  }
   /** Where the character is now; arriving at a travel destination opens the arena, entering a town forgets it. */
   trackArenaPlace(place: ArenaPlace) {
     const previous = this.worldView.arenaPlace;
