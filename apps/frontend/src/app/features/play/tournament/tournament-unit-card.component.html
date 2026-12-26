@@ -96,18 +96,5 @@
 }
 
 <ng-template #itemTooltip let-item let-slot="slot">
-  <span class="item-tooltip has-illustration" role="tooltip">
-    <app-item-illustration [itemId]="item.itemId" [instanceData]="item.instanceData" />
-    <strong [class]="catalog.itemTitleClass(item.itemId, item.instanceData)">{{catalog.itemName(item.itemId, item.instanceData)}}</strong>
-    @for (line of catalog.itemTooltipLines(item.itemId, item.instanceData, slot); track $index) {
-      <span [class.tooltip-warning]="line.warning" [class.tooltip-rolled-attribute]="line.rolledAttribute"
-        [class.tooltip-rolled-stat]="line.rolledStat">
-        @if (line.originalValue !== undefined) {
-          {{line.label}}: <del>{{line.originalValue}}</del> {{line.value}}
-        } @else {
-          {{line.label ? line.label + ': ' : ''}}{{line.value}}
-        }
-      </span>
-    }
-  </span>
+  <app-item-tooltip class="item-tooltip" [itemId]="item.itemId" [instanceData]="item.instanceData" [slot]="slot" />
 </ng-template>

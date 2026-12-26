@@ -372,6 +372,13 @@ describe('Map framing above the chat', () => {
     }
   });
 
+  it('has the quest panel against the round buttons', () => {
+    const { fixture } = framed(0);
+    const buttons = rect(fixture.nativeElement.querySelector('.map-buttons')), panel = rect(fixture.nativeElement.querySelector('app-quest-tracker'));
+    expect(buttons.left - panel.right).toBeGreaterThanOrEqual(0);
+    expect(buttons.left - panel.right).toBeLessThanOrEqual(8);
+  });
+
   it('keeps what it was showing in the middle when the chat appears or goes', () => {
     const { board, fixture } = framed(0);
     const middle = () => board.cameraY() + board.viewportHeight / 2, before = middle();

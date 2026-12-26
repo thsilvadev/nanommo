@@ -31,7 +31,7 @@ describe('Market shop title and seller filter', () => {
         { provide: ApiService, useValue: api },
         { provide: ActivatedRoute, useValue: { queryParamMap: params } },
         { provide: Router, useValue: { navigate } },
-        { provide: CatalogService, useValue: { load: async () => undefined, item: () => null, itemIcon: () => '', itemName: () => '', itemTooltipLines: () => [], itemTypeLabel: () => '', itemTitleClass: () => '' } },
+        { provide: CatalogService, useValue: { load: async () => undefined, item: () => null, itemIcon: () => '', itemName: () => '', itemTooltipLines: () => [], craftItemName: () => '', itemTypeLabel: () => '', itemTitleClass: () => '' } },
         { provide: CharacterStore, useValue: { character: signal({ id: 'me', gold: 100 }), load: async () => undefined } },
         { provide: InventoryStore, useValue: { items: signal([]), load: async () => undefined } },
         { provide: GameAudioService, useValue: { play: () => undefined } },

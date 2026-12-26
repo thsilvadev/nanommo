@@ -165,9 +165,9 @@ describe('Essences in the catalogue',()=>{
     expect(catalog.itemIcon('mat_glue')).toBe('/assets/ui/items/svg-noframe/materials/mat_glue.svg');
     expect(catalog.itemIcon('gone')).toBe('/assets/ui/items/svg-noframe/consumables/gone.svg');
   });
-  it('shows its type and description, and no raw catalogue field',()=>{
-    expect(catalog.itemTooltipLines('essence_slime').map((line:any)=>[line.label,line.value])).toEqual([['Type','Essence'],['','The essence of a Slime.'],['Goes in','Headgear, T2 or higher'],['Effect','-8% magic damage taken · +5% melee damage taken']]);
+  it('shows its type, its place and its effects, and no raw catalogue field',()=>{
+    expect(catalog.itemTooltipLines('essence_slime').map((line:any)=>[line.label,line.value])).toEqual([['Type','Essence'],['Goes in','Headgear, T2 or higher'],['','-8% magic damage taken'],['','+5% melee damage taken']]);
     locale.setLocale('pt-BR');
-    expect(catalog.itemTooltipLines('essence_slime').map((line:any)=>line.value)).toEqual(['Essência','A essência de Slime.','Elmo, T2 ou superior','-8% de dano mágico recebido · +5% de dano corpo a corpo recebido']);
+    expect(catalog.itemTooltipLines('essence_slime').map((line:any)=>line.value)).toEqual(['Essência','Elmo, T2 ou superior','-8% de dano mágico recebido','+5% de dano corpo a corpo recebido']);
   });
 });

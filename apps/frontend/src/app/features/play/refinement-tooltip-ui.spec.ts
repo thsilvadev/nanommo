@@ -30,10 +30,10 @@ describe('Refined equipment floating tooltip presentation', () => {
       items[0].dispatchEvent(new PointerEvent('pointerenter', { clientX: 100, clientY: 100 }));
       await frame();
       const tooltip = document.querySelector<HTMLElement>('.nm-floating-tooltip')!;
-      expect(tooltip.textContent).toContain('Defense: +4 (+36)');
+      expect(tooltip.textContent).toContain('Defense+4 (+36)');
       const attribute = tooltip.querySelector<HTMLElement>('.tooltip-rolled-attribute')!;
       expect(attribute?.textContent).toContain('+3 (+12)');
-      if (attribute) expect(getComputedStyle(attribute).color).toBe('rgb(220, 227, 235)');
+      if (attribute) expect(getComputedStyle(attribute.querySelector('dd')!).color).toBe('rgb(220, 227, 235)');
       const title = tooltip.querySelector<HTMLElement>('strong')!;
       expect(title.classList.contains('refinement-12')).toBeTrue();
       expect(getComputedStyle(title).color).toBe('rgb(234, 138, 255)');
@@ -44,8 +44,8 @@ describe('Refined equipment floating tooltip presentation', () => {
       await frame();
       const dropTooltip = Array.from(document.querySelectorAll<HTMLElement>('.nm-floating-tooltip')).find(el => el.style.display !== 'none')!;
       const stat = dropTooltip.querySelector<HTMLElement>('.tooltip-rolled-stat')!;
-      expect(stat?.textContent).toContain('Defense: +3 (+16)');
-      if (stat) expect(getComputedStyle(stat).color).toBe('rgb(255, 179, 71)');
+      expect(stat?.textContent).toContain('Defense+3 (+16)');
+      if (stat) expect(getComputedStyle(stat.querySelector('dd')!).color).toBe('rgb(255, 179, 71)');
       expect(getComputedStyle(dropTooltip.querySelector('strong')!).animationName).toBe('none');
     } finally { fixture.destroy(); }
   });

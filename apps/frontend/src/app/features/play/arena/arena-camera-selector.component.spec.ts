@@ -7,7 +7,7 @@ describe('Arena camera toggle', () => {
   beforeEach(() => localStorage.removeItem('nanommo.arenaCamera'));
   afterEach(() => localStorage.removeItem('nanommo.arenaCamera'));
 
-  it('is one button, big enough to tell its icons apart, that swaps between the two cameras, with the icon and the name of the one in use', () => {
+  it('is one button, big enough to tell its icons apart, that swaps between the two cameras, with the icon of the one in use and its name only in the tooltip', () => {
     TestBed.inject(LocaleService).setLocale('en-US');
     const fixture = TestBed.createComponent(ArenaCameraSelectorComponent);
     const host = fixture.nativeElement as HTMLElement;
@@ -20,7 +20,8 @@ describe('Arena camera toggle', () => {
       expect(shown()).toEqual(['/assets/ui/camera-auto.png', 'Camera: Automatic camera']);
       const icon = host.querySelector('img')!.getBoundingClientRect();
       expect([icon.width, icon.height]).toEqual([52, 52]);
-      expect(button.textContent!.trim()).toBe('Automatic camera');
+      expect(button.textContent!.trim()).toBe('');
+      expect(button.title).toContain('Automatic camera');
       button.click(); fixture.detectChanges();
       expect(prefs.mode()).toBe('follow');
       expect(shown()).toEqual(['/assets/ui/camera-follow.png', 'Camera: Follow character']);

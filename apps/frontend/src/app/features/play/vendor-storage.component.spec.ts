@@ -36,7 +36,7 @@ describe('Town Storage drag/drop and double-click handlers', () => {
     const catalog: any = {
       item: (id: string) => id === 'potion' ? { id, type: 'consumable' } : { id, type: 'equipment', slot: 'head' },
       itemIcon: (id: string) => `/assets/ui/items/${id}.svg`,
-      itemTooltipLines: () => [],
+      itemTooltipLines: () => [], craftItemName: () => '', itemTitleClass: () => '',
     };
     const panel: any = Object.create(VendorPanel.prototype);
     Object.assign(panel, { vendor, inventory, catalog, slots: Array.from({ length: 10 }, (_, i) => i), storageDropListIds: ['storage-drop-list'] });

@@ -9,7 +9,7 @@ import { CharacterStore, InventoryStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { VendorStore } from '../../core/vendor.store';
 import { ScreenDialogDirective } from '../../shared/screen-dialog.directive';
-import { ItemIllustrationComponent } from '../../shared/item-illustration.component';
+import { ItemTooltipComponent } from '../../shared/item-tooltip.component';
 import { TooltipPositionDirective } from './tooltip-position.directive';
 
 const sameItem = (a: InventoryItem, b: InventoryItem) => a.id === b.id && a.itemId === b.itemId && JSON.stringify(a.instanceData ?? null) === JSON.stringify(b.instanceData ?? null);
@@ -17,7 +17,7 @@ const sameItem = (a: InventoryItem, b: InventoryItem) => a.id === b.id && a.item
 /** Dona Zefa: pick a piece from the bag, then what to keep. Whatever is not kept is destroyed. */
 @Component({
   selector: 'app-essence-split', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EssenceGlowDirective, NgTemplateOutlet, CdkTrapFocus, ItemIllustrationComponent, ScreenDialogDirective, TooltipPositionDirective],
+  imports: [EssenceGlowDirective, NgTemplateOutlet, CdkTrapFocus, ItemTooltipComponent, ScreenDialogDirective, TooltipPositionDirective],
   templateUrl: './essence-split.component.html', styleUrl: './essence-split.component.css',
 })
 export class EssenceSplitComponent {

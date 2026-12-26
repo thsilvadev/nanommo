@@ -249,7 +249,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     'Quest-only items cannot be sold': 'Itens de missão não podem ser vendidos.',
     'Quest-only items cannot be discarded': 'Itens de missão não podem ser descartados.',
     'Quest-only items cannot be split': 'Itens de missão não podem ser separados.',
-    'essence_socket': 'Usar essência', 'Which piece will take it?': 'Em qual peça?', 'Use essence': 'Usar essência', 'Empty socket': 'Encaixe vazio', 'Pick another piece': 'Escolher outra peça',
+    'essence_socket': 'Usar essência', 'Which piece will take it?': 'Em qual peça?', 'Use essence': 'Usar essência', 'Empty socket': 'Encaixe vazio', 'DEX': 'DES', 'Diet': 'Dieta', ' every 10 seconds': ' a cada 10 segundos', 'Time left': 'Tempo restante', 'Compared with what you wear': 'Comparado com o que você usa', 'Pick another piece': 'Escolher outra peça',
     "No piece in your bag can take this essence. T1 gear can't, and worn gear has to come off first.": 'Nenhuma peça na mochila aceita esta essência. Equipamento T1 não aceita, e o que você está vestindo precisa ser tirado antes.',
     'The essence will be bound to this piece. Later, you can only separate them by losing one of the two.': 'A essência vai ficar presa neste equipamento. Depois, só dá para separar os dois perdendo um deles.',
     'That gear is waiting to take an essence when the battle ends.': 'Essa peça está esperando a batalha acabar para receber uma essência.',

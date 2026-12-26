@@ -4,14 +4,15 @@ import { skillGates } from '@nanommo/shared';
 import { CatalogService } from '../core/catalog.service';
 import { LocaleService } from '../core/locale.service';
 import { skillTooltipModel } from '../core/skill-tooltip';
+import { MetricIconComponent } from './metric-icon.component';
 
-@Component({selector:'app-skill-tooltip',standalone:true,imports:[CommonModule],template:`
+@Component({selector:'app-skill-tooltip',standalone:true,imports:[CommonModule,MetricIconComponent],template:`
   <article class="skill-card" [class.skill-card-pending]="pending">
     <header><strong>{{skill.name}}</strong><small *ngIf="skill.maxRank">{{locale.t('Rank')}} {{rank}} / {{skill.maxRank}}</small></header>
     <p class="skill-card-meta">{{locale.t(skill.kind === 'passive' ? 'Passive' : 'Active')}}<ng-container *ngIf="skill.target"> · {{locale.t(targetLabel())}}</ng-container><ng-container *ngIf="skill.element"> · {{locale.t(elementLabel())}}</ng-container><ng-container *ngIf="skill.damageType"> · {{locale.t(skill.damageType === 'physical' ? 'Physical damage' : 'Magic damage')}}</ng-container></p>
     <p class="skill-card-description">{{model.description}}</p>
     <div class="skill-card-effects"><div *ngFor="let row of model.effects"><span>{{row.label}}</span><div class="skill-rank-values"><ng-container *ngFor="let value of displayValues(row.values);let i=index"><em *ngIf="i" aria-hidden="true"> / </em><b [class.skill-value-selected]="rank === i+1">{{format(value)}}{{row.unit}}</b></ng-container></div></div></div>
-    <div class="skill-card-resources"><div class="skill-card-metrics"><div *ngFor="let row of model.metrics" class="skill-metric"><i class="skill-metric-icon" [class]="'skill-metric-icon metric-'+row.icon" aria-hidden="true"><svg *ngIf="row.icon !== 'mana'" viewBox="0 0 20 20"><path *ngIf="row.icon === 'cooldown'" d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16 M10 5v5l3 2"/><path *ngIf="row.icon === 'cast'" d="M5 2h10 M5 18h10 M6 2c0 5 8 11 8 16 M14 2c0 5-8 11-8 16"/><path *ngIf="row.icon === 'range'" d="M3 17A14 14 0 0 1 17 3 M3 12a9 9 0 0 1 9-9 M3 7a4 4 0 0 1 4-4"/></svg></i><span>{{row.label}}</span><div class="skill-rank-values"><ng-container *ngFor="let value of displayValues(row.values);let i=index"><em *ngIf="i" aria-hidden="true"> / </em><b [class.skill-value-selected]="displayValues(row.values).length>1 && rank === i+1">{{format(value)}}{{row.unit}}</b></ng-container></div></div></div>@if (skill.id && !iconFailed()) {<img class="skill-card-icon" [src]="iconUrl()" alt="" aria-hidden="true" width="72" height="72" (error)="iconFailed.set(true)">}</div>
+    <div class="skill-card-resources"><div class="skill-card-metrics"><div *ngFor="let row of model.metrics" class="skill-metric"><app-metric-icon [icon]="row.icon!" /><span>{{row.label}}</span><div class="skill-rank-values"><ng-container *ngFor="let value of displayValues(row.values);let i=index"><em *ngIf="i" aria-hidden="true"> / </em><b [class.skill-value-selected]="displayValues(row.values).length>1 && rank === i+1">{{format(value)}}{{row.unit}}</b></ng-container></div></div></div>@if (skill.id && !iconFailed()) {<img class="skill-card-icon" [src]="iconUrl()" alt="" aria-hidden="true" width="72" height="72" (error)="iconFailed.set(true)">}</div>
     <p *ngIf="model.note" class="skill-card-note">{{model.note}}</p>
     <footer *ngIf="gates().length"><div *ngFor="let gate of gates()">{{locale.t('Requires')}} {{gateNames[gate.skillId] || gate.skillId}} · {{locale.t('Rank')}} {{gate.rank}}</div></footer>
   </article>`})
