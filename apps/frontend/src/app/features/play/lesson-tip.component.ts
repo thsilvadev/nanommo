@@ -14,7 +14,7 @@ import { huntAfter, LessonId, LessonTips, nextLesson } from './lesson-tips';
 const COPY: Record<LessonId, string> = {
   hungry: 'You got hungry and stopped hunting. Eat something from your bag. One wheat makes one bread in the city kitchen.',
   potions: 'Your potions are running out. Sell monster parts in the city and buy more.',
-  aggressive: 'This monster is aggressive and caught you while you gathered. Faster boots help you get away.',
+  aggressive: 'This monster is aggressive and caught you while you gathered. More speed helps you evade unwanted combat while gathering.',
   poison: 'You are poisoned. An Antidote cures it and protects you for 3 minutes. Add it to your Gambit so you drink it on your own.',
 };
 

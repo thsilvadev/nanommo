@@ -33,7 +33,7 @@ describe('TownViewToggleComponent', () => {
     const all = buttons(fixture);
     expect(all.length).toBe(1);
     expect(all[0].classList).toContain('town-view-button');
-    expect(all[0].getAttribute('aria-label')).toBe('Map');
+    expect(all[0].getAttribute('aria-label')).toBe('Map (M)');
     expect(all[0].hasAttribute('aria-pressed')).toBeFalse();
     const img = all[0].querySelector('img[src$="town-view-map.svg"]');
     expect(img).not.toBeNull();
@@ -48,7 +48,7 @@ describe('TownViewToggleComponent', () => {
     const fixture = render('map');
     const all = buttons(fixture);
     expect(all.length).toBe(1);
-    expect(all[0].getAttribute('aria-label')).toBe('Town');
+    expect(all[0].getAttribute('aria-label')).toBe('Town (M)');
     expect(all[0].querySelector('img[src$="town-view-house.svg"]')).not.toBeNull();
     const chosen: string[] = [];
     fixture.componentInstance.modeChange.subscribe(m => chosen.push(m));

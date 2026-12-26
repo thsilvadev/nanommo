@@ -1,3 +1,13 @@
+### Tecla M para o mapa e tooltips nos botões laterais — 2026-12-26
+
+Branch `feat/map-hotkey`. **Sem push, deploy nem migration.**
+
+- **M** faz o mesmo que o botão grande: mapa ↔ arena, ou mapa ↔ cidade. Só na página Play (`MapBoard.onMapKey`). As teclas do jogo passam por `isHotkeyPress` (`shared/typing-target.ts`): não valem digitando, com Ctrl/Alt, segurando a tecla nem com diálogo aberto.
+- **Tooltip dos botões laterais** (`windows/button-tip.directive.ts`): aparece na hora, à esquerda do botão e por cima das janelas, com nome e tecla. Os botões dizem "Backpack (B)" e "Character (C)"; as janelas continuam "Inventory" e "Attributes".
+- Aviso do monstro agressivo na coleta: fala de velocidade, não mais de botas.
+
+**Validação:** testes de tela das partes tocadas, tipos e build de produção passaram; suíte da API sem falha nova. M e tooltips vistos no site compilado com API simulada (arena e mapa); a cidade só nos testes automáticos.
+
 ### Tela de caça: Gambit junto das cartas, câmera em um ícone e texto nos status — 2026-12-26
 
 Branch `feat/grind-hud`. **Sem push, deploy nem migration.**

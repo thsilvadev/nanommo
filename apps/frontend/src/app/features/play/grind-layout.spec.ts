@@ -8,6 +8,7 @@ import { GameSocketService } from '../../core/game.socket.service';
 import { GmTeleportStore } from '../../core/gm-teleport.store';
 import { LocaleService } from '../../core/locale.service';
 import { PartyStore } from '../../core/party.store';
+import { GamePreloadService } from './game-preload.service';
 import { TownStore } from '../../core/town.store';
 import { VendorStore } from '../../core/vendor.store';
 import { CharacterFaceService } from './arena/character-face.service';
@@ -177,6 +178,42 @@ describe('Selectors', () => {
     el('.traveling-stance').click();
     expect(board.viewMode()).toBe('map');
     expect(el('#traveling-stance-tooltip').querySelector('span')!.textContent!.trim()).toMatch(/^Click on a region on the map to travel to it\./);
+  });
+});
+
+describe('The M key', () => {
+  const ready = () => { const view = setup(); TestBed.inject(GamePreloadService).ready.set(true); return view; };
+  const press = (target: EventTarget = document.body, extra: KeyboardEventInit = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true, ...extra }));
+
+  it('opens and closes the world map, with Caps Lock too', () => {
+    const { board } = ready();
+    board.setArenaMode('arena');
+    press(); expect(board.viewMode()).toBe('map');
+    press(document.body, { key: 'M' }); expect(board.viewMode()).toBe('arena');
+  });
+
+  it('in a town goes between the map and the town', () => {
+    const { board } = ready();
+    (TestBed.inject(TownStore) as any).isTown = () => true;
+    const store = TestBed.inject(CharacterStore) as any; store.character.update((c: any) => ({ ...c, currentMapId: 'south' })); // the scene itself is not drawn here
+    expect(board.viewMode()).toBe('town');
+    press(); expect(board.viewMode()).toBe('map');
+    press(); expect(board.viewMode()).toBe('town');
+  });
+
+  it('waits for the loading screen', () => {
+    const { board } = setup();
+    board.setArenaMode('arena');
+    press(); expect(board.viewMode()).toBe('arena');
+  });
+
+  it('is a letter while writing, and nothing with Ctrl, held down or behind a dialog', () => {
+    const { host, board } = ready();
+    board.setArenaMode('arena');
+    press(host.querySelector('.chat-compose input')!); press(document.body, { ctrlKey: true }); press(document.body, { repeat: true });
+    const dialog = document.createElement('div'); dialog.setAttribute('aria-modal', 'true'); document.body.append(dialog);
+    press(); dialog.remove();
+    expect(board.viewMode()).toBe('arena');
   });
 });
 

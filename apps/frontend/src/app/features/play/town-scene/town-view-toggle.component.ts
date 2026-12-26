@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Output, computed, inject, input } from '@angular/core';
 import { LocaleService } from '../../../core/locale.service';
+import { ButtonTipDirective } from '../windows/button-tip.directive';
 
 export type MapViewMode = 'map' | 'town';
 
@@ -20,9 +21,10 @@ export function mapViewMode(inTown: boolean, mapId: string | null | undefined, c
 @Component({
   selector: 'app-town-view-toggle',
   standalone: true,
+  imports: [ButtonTipDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="town-view-button" [class.map-highlight]="highlight()" [attr.aria-describedby]="highlight() ? 'first-trip-hint' : null" [attr.aria-label]="locale.t(target() === 'map' ? 'Map' : 'Town')" [attr.title]="locale.t(target() === 'map' ? 'Map' : 'Town')"
+    <button type="button" class="town-view-button" [class.map-highlight]="highlight()" [attr.aria-describedby]="highlight() ? 'first-trip-hint' : null" [attr.aria-label]="label()" [appButtonTip]="label()"
       (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation(); go()">
       <img [src]="target() === 'map' ? '/assets/ui/town-view-map.svg' : '/assets/ui/town-view-house.svg'" alt="" draggable="false" />
       <span>{{locale.t(target() === 'map' ? 'Map' : 'Town')}}</span>
@@ -47,6 +49,9 @@ export class TownViewToggleComponent {
   @Output() readonly modeChange = new EventEmitter<MapViewMode>();
   readonly locale = inject(LocaleService);
   readonly target = computed<MapViewMode>(() => (this.mode() === 'town' ? 'map' : 'town'));
+
+  /** With the key that does the same (MapBoardComponent). */
+  protected readonly label = computed(() => `${this.locale.t(this.target() === 'map' ? 'Map' : 'Town')} (M)`);
 
   go(): void {
     this.modeChange.emit(this.target());

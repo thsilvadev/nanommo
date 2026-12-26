@@ -7,6 +7,8 @@ export interface GameWindowDef {
   id: GameWindowId;
   /** A LocaleService key. */
   title: string;
+  /** What its button calls it, when that is not the title (also a LocaleService key). */
+  button?: string;
   /** Lower-case key that opens and closes it. */
   key: string;
   icon: string;
