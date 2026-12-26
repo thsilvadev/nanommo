@@ -1,3 +1,14 @@
+### Skills em si mesmo com qualquer condição, Teletransportadora tira da party e som do super tônico — 2026-12-26
+
+Branch `worktree-self-skill-gambit`. **Sem push, deploy nem migration.**
+
+- **Gambit:** skill que cai em quem usa (Blood Rage, Bulwark...) aceita condição de Aliado ou Inimigo, como já fazia "Usar item (Em mim)". Só mudou a regra compartilhada `skillFitsScopes`; o motor já lutava assim. Skill de inimigo com condição Self continua recusada.
+- **Teletransportadora:** leva uma pessoa por vez. Quem está em party, manual ou automática, sai dela ao ir; a tela avisa antes. `TELEPORT_PARTY` deixou de existir.
+- **Super tônico** com som próprio (`skills/super_tonic.webm`, receita em `build-skill-sounds.mjs`), no Deadly Poison e no Sapupema Leaf Tea.
+- **Porta 3010:** `API_PUBLISH_ADDR=127.0.0.1` no `.env` fecha para fora. Sem a variável, nada muda. Só fechar depois de conferir que o Caddy usa `nanommo-backend:3000`.
+
+**Validação:** suíte da API sem falha nova, testes de tela das partes tocadas, validador de sons e build de produção. Não abri o jogo e ninguém ouviu o som novo.
+
 ### Deadly Poison é super tônico, Cecília no nível 3 e a meta da primeira arma — 2026-12-26
 
 Branch `worktree-night-round`, decisões do usuário sobre a rodada da noite. **Sem push, deploy nem migration.**

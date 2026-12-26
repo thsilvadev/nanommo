@@ -693,6 +693,8 @@ Gambit actions are target-aware: the action's catalog params define the valid ta
 - Example: `Foe: Status = Freeze, 3 stacks` and `Foe: HP > 30%` → Blizzard.
 - On or off, a line may also use `foe_casting` (preparing or channeling a skill, or a monster preparing to flee), `self_cannot_attack` (no attack line of the page can act now) and `self_surrounded` (at least 2 to 8 foes next to the character). `foe_has_status` takes a minimum of `stacks` for a status that stacks.
 
+**A self skill takes any condition (2026-12-26).** A skill that lands on its caster (Blood Rage, Bulwark, Blink) may be used on a Self, Ally or Foe condition, like Use item (Self): `Ally: SP > 500 → Blood Rage`. The Ally conditions count the character too. A foe or ally skill still needs a condition about that side, because the condition is what picks its target.
+
 ### 8.4 Validation (server-side, mandatory — client is not trusted)
 
 On every `GambitPage` write:
@@ -2130,7 +2132,7 @@ New tournament battles (`tournamentRulesVersion: 2`) have 240 s of normal time, 
 
 ## Teleporter, quest guide, hunt speech and account protection — 2026-12-26
 
-The Teleporter stands by a magic stone in Caelum, Sierra and Kwaiouá Taba. For 2,500 gold she sends a character at once along two routes, both ways: Caelum ↔ Sierra and Sierra ↔ Kwaiouá. A member of a manual party is refused; an automatic party is left. The destination becomes discovered. Everyone in a town hears an arrival; arrivals within 700 ms make one sound.
+The Teleporter stands by a magic stone in Caelum, Sierra and Kwaiouá Taba. For 2,500 gold she sends a character at once along two routes, both ways: Caelum ↔ Sierra and Sierra ↔ Kwaiouá. She takes one person at a time: whoever is in a party, manual or automatic, leaves it by going. The destination becomes discovered. Everyone in a town hears an arrival; arrivals within 700 ms make one sound.
 
 Over an NPC's head: a yellow "!" is a quest to take, a grey "!" one under way that cannot be handed in yet, a yellow "?" one ready to hand in. The quest guide left of the round buttons lists the quests under way with live counts. At any level, a character who never owned a main-hand weapon sees the first goal: save for a weapon by selling monster parts. From level 3, a tip sends the player to Cecilia if her quest was not taken.
 

@@ -62,7 +62,9 @@ services:
     volumes:
       - ./logs/api:/app/logs/api
     ports:
-      - "3010:3000"
+      # Caddy reaches the API inside the shared network (nanommo-backend:3000) and does not need this port.
+      # API_PUBLISH_ADDR=127.0.0.1 in .env closes it to the outside.
+      - "${API_PUBLISH_ADDR:-0.0.0.0}:3010:3000"
     networks:
       - rede-compartilhada
 
