@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.20",
+    "date": "2026-12-26T02:44:00.050Z",
+    "pr": 38,
+    "notes": {
+      "title": {
+        "pt": "Novo: rota em zigue-zague e nível recomendado no mapa",
+        "en": "New: zig-zag route and recommended level on maps"
+      },
+      "body": {
+        "pt": "**Rota em zigue-zague**\n\n- Os mapas agora têm uma rota em zigue-zague.\n\n**Nível recomendado**\n\n- Cada mapa mostra o nível recomendado, com base no monstro mais forte dele.\n\n**Gambit**\n\n- Foi adicionada uma segunda condição para o gambit. Ela é controlada pelo servidor e vem desativada por padrão, então você ainda não a verá em ação.",
+        "en": "**Zig-zag route**\n\n- Maps now have a zig-zag route.\n\n**Recommended level**\n\n- Each map shows a recommended level, based on its strongest monster.\n\n**Gambit**\n\n- A second condition was added to gambit. The server controls it and it is off by default, so you won't see it in action yet."
+      }
+    }
+  },
+  {
     "version": "0.3.19",
     "date": "2026-12-25T07:05:37.668Z",
     "pr": 37,
