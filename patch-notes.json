@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.24",
+    "date": "2026-12-26T18:52:49.890Z",
+    "pr": 42,
+    "notes": {
+      "title": {
+        "pt": "Correções em batalhas e coleta",
+        "en": "Battle and gathering fixes"
+      },
+      "body": {
+        "pt": "- **Corrigido:** a fila de coleta era redesenhada a cada 10 segundos quando um coletor esquivava de todos os ataques.\n- **Corrigido:** a tela não avisava quando a fila de coleta esvaziava nem quando uma rodada terminava sem nada.",
+        "en": "- **Fixed:** the gathering queue kept redrawing every 10 seconds when a gatherer dodged every attack.\n- **Fixed:** the screen didn't tell you when the gathering queue emptied or when a round ended with nothing."
+      }
+    }
+  },
+  {
     "version": "0.3.23",
     "date": "2026-12-26T18:11:30.158Z",
     "pr": 41,
