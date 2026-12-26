@@ -4,7 +4,6 @@ import { paidRename } from './account-paid-rename';
 import { paidStylist } from './account-paid-stylist';
 import { TownRosterService } from '../presence/town-roster.service';
 import { purchaseExpansion, type ExpansionKind } from './account-expansions';
-import { grantIntroTokens } from './account-intro-grant';
 import { creditSoulTokens } from './account-wallet';
 import { User } from '@/database/entities/user.entity';
 import { professionLevelForXp } from '@nanommo/shared';
@@ -254,7 +253,6 @@ export class CharacterService {
     });
 
     const savedCharacter = await characterRepository.save(character);
-    await grantIntroTokens(manager, userId);
 
     // Every new character starts with the canonical starter Knife equipped.
     // Dagger is one-handed and uses the semantic mainHand slot regardless of

@@ -1,3 +1,15 @@
+### Magic Barrier em aliado, quem recebe a ação, tabela de elementos e contas novas sem ST — 2026-12-26
+
+Branch `worktree-ally-barrier`. **Sem push, deploy nem migration.** API e frontend.
+
+- **Magic Barrier** vai em si mesmo ou em um aliado (`targets: self, ally`), a até 8 casas. A linha do Gambit pergunta em quem. Uma linha salva com condição de Aliado, sem alvo escolhido, passa a mirar o aliado.
+- **Qual aliado:** sem condição de menor/maior, a ação vai para quem tem a menor porcentagem de HP e, no empate, para o mais perto (antes: só o mais perto). Vale para toda skill e item em aliado, inclusive cura e poção. Inimigos continuam pelo mais perto; reviver continua por sorteio.
+- **Guia:** tópico "Qual aliado recebe a ação?" e tabela de elementos, calculada com `elementalMultiplier`, a regra que a batalha usa.
+- **Contas novas começam com 0 Soul Tokens.** Saiu `grantIntroTokens`. Contas que já receberam não mudam; a coluna `intro_tokens_granted` ficou, sem uso.
+- **No deploy:** uma luta de party em andamento é refeita com a regra nova se alguém fugir naquele momento, e pode divergir do que a tela mostrou. Só naquela luta.
+
+**Validação:** casos novos em `rune-tree.test.js` e `element-chart.component.spec.ts`; suíte da API e testes de tela afetados sem falha nova em relação à base; build de produção; Guia conferido em capturas. Os testes de conta que pedem Postgres não rodaram aqui.
+
 ### Preparo de batalha do torneio refeito — 2026-12-26
 
 Branch `worktree-item-tooltips`. **Sem push, deploy nem migration.** Só frontend.

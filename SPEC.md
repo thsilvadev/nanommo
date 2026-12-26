@@ -695,6 +695,8 @@ Gambit actions are target-aware: the action's catalog params define the valid ta
 
 **A self skill takes any condition (2026-12-26).** A skill that lands on its caster (Blood Rage, Bulwark, Blink) may be used on a Self, Ally or Foe condition, like Use item (Self): `Ally: SP > 500 → Blood Rage`. The Ally conditions count the character too. A foe or ally skill still needs a condition about that side, because the condition is what picks its target.
 
+**Who gets it when several qualify (2026-12-26).** A lowest / highest / nearest / furthest condition decides. Without one: of the foes, the nearest; of the allies, the one with the lowest share of its HP, and on a tie the nearest. This holds for every skill and item on an ally. A revive draws among the fallen. The Guide tells the players.
+
 ### 8.4 Validation (server-side, mandatory — client is not trusted)
 
 On every `GambitPage` write:
@@ -889,7 +891,7 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 | Skill | Ranks | Needs | SP | Cast | Recharge | Effect |
 |---|---|---|---|---|---|---|
 | Arcane Dynamo | 5 | | passive | | | (unchanged) SP back after each successful basic attack or skill |
-| Magic Barrier | 5 | Arcane Dynamo 5 | (unchanged) | | | Absorbs 100 magic damage per rank |
+| Magic Barrier | 5 | Arcane Dynamo 5 | (unchanged) | | | On oneself or an ally: absorbs 100 magic damage per rank. 8 cells |
 | Null Rune | 3 | Magic Barrier 3 | 130 | none | 60 s | On oneself or an ally: takes every debuff off, and for 4/6/8 s no magic damage, Silence or other debuff gets in. 8 cells |
 | Mana Burn | 4 | Null Rune 2 | 52 | 1 s | 20 s | Takes up to 30/60/90/120 SP from a foe and does as much magic damage. 8 cells |
 | Elemental Infusion | 4 | Magic Barrier 3 | 26 | none | 5 s | The caster's weapon is Fire (rank 1), Water (2), Earth (3) or Wind (4) for 60 s |
@@ -902,7 +904,7 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 - **Elemental Infusion** (`infused`, a buff). The line picks the element by its rank, and only learned ranks count. It is the element of the basic attacks, magic ones included and in both hands, in place of what the weapon had; skills keep their own, and so does the body. A line whose element is already on the weapon is skipped. What is left of it goes into the next fight.
 - **Overload** (`overload`, a buff). Only a skill that does damage spends it, and does so even if it misses or fails (Execute on a healthy target). Everything that skill hits carries the bonus: areas, arrows, a Fire Wall, every blow of a held skill. The bonus comes after every defense. The damage over time it leaves does not grow. Then comes `overheated`, which stops skills and nothing else, so the Gambit goes on to attacks and items; for a held skill it starts when the skill ends. It cannot be dispelled. Overload before Execute is the trick of the tree. A soul the killing blow leaves (Necromastery) is still kept: it is a passive answer to that same blow, not another skill, so `overheated` does not stop it.
 - **Time Rune** never touches its own recharge, those of items, skills used once per fight, or a recharge that only starts when an effect ends and that effect is still on. Recharges of passives count. On a foe it brings skills back early, as bait. Bosses do not suffer it. The line says on whom: oneself, an ally or a foe; with nothing to cut, it is skipped.
-- In the lines of Null Rune and Time Rune, "an ally" is somebody else. A line saved without a target follows the side of its conditions.
+- In the lines of Magic Barrier, Null Rune and Time Rune, "an ally" is somebody else. A line saved without a target follows the side of its conditions.
 - What is left of the four statuses goes into the next fight. A fall ends them, the element of the weapon excepted.
 
 ### 9.0.1 Others (2026-12-24)
@@ -1933,7 +1935,7 @@ The live battle view renders floating damage numbers from immutable battle queue
 
 ## Soul Tokens and Oracle respec — 2026-10-29
 
-Soul Tokens belong to the account. Migration `1801300000000-AccountEntitlements` transfers the existing Character balance to its account; a new account receives a one-time 1,000 ST introductory grant on successful first Character creation during pre-alpha/alpha. Recreating a Character does not grant more ST. There is no income, trading, mail, vendor or drop path in this release, with one exception: PIX donations. A player can pay by PIX through the Soul Shop and receive Soul Tokens at R$ 1 = 1,000 ST, with bonuses on the larger fixed packages (R$ 10 → 11,000, R$ 25 → 30,000, R$ 50 → 61,500, R$ 100 → 125,000, R$ 500 → 700,000). The credit is automatic, happens once, and only after the server confirms the payment with Mercado Pago; the feature is off unless the operator configures Mercado Pago credentials. ST are not refundable or exchangeable for money. The topbar shows a glowing blue-violet square-holed token icon next to Gold.
+Soul Tokens belong to the account. Migration `1801300000000-AccountEntitlements` transfers the existing Character balance to its account; a new account starts with 0 ST (since 2026-12-26; before, the first Character brought 1,000). There is no income, trading, mail, vendor or drop path in this release, with one exception: PIX donations. A player can pay by PIX through the Soul Shop and receive Soul Tokens at R$ 1 = 1,000 ST, with bonuses on the larger fixed packages (R$ 10 → 11,000, R$ 25 → 30,000, R$ 50 → 61,500, R$ 100 → 125,000, R$ 500 → 700,000). The credit is automatic, happens once, and only after the server confirms the payment with Mercado Pago; the feature is off unless the operator configures Mercado Pago credentials. ST are not refundable or exchangeable for money. The topbar shows a glowing blue-violet square-holed token icon next to Gold.
 
 The Oracle is declared in `npc_catalog.json` and included in every `type: town` map except Outpost. The API respec endpoint verifies settled Town state and map NPC placement, then uses the BattleService future-combat mutation boundary and a pessimistic Character row lock. It charges 600 Soul Tokens and atomically resets STR/AGI/DEX/VIT/INT/LUK to 5 while refunding the sum of each base attribute above 5 into unspent points. The UI requires confirmation and plays `respec.mp3` only after success. The migration is not run automatically as part of development.
 

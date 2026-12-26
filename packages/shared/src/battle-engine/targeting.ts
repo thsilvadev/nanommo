@@ -103,7 +103,8 @@ export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast||!!un
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
 export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGambitLine; target:BattleActorState }
 /**
- * All conditions constrain one candidate; selector conditions order the surviving set.
+ * All conditions constrain one candidate; selector conditions order the surviving set. With no selector: the nearest foe, or the ally
+ * with the lowest share of its HP (the nearest, on a tie). The Guide says so to the players.
  * Provoked (`forcedTarget`): of the foes, only one is a candidate, and the conditions are asked of it. Held by Root, or one that never walks, a line that cannot
  * reach that one from here is free again: it would only stand and wait.
  * Gauge 'soul': no gauge at all, the moment `fallen` falls. Only a skill that captures souls answers, only then, and only about `fallen`.
@@ -206,14 +207,15 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     // With two conditions, a selector of another side ("ally with lowest DEF" AND a foe condition) does not reorder the targets.
     const selector=conditions.map((c:any)=>String(c.id??'')).find((s:string)=>isSelectorCondition(s)&&(conditions.length<2||conditionScopeOf(s)===actionScope));
     const value=(s:BattleActorState):number=>{
-      if(!selector)return candidateDistance(s);
+      if(!selector)return actionScope==='ally'&&s.maxHp>0?s.hp/s.maxHp:candidateDistance(s);
       if(selector.endsWith('nearest')||selector.endsWith('furthest'))return candidateDistance(s);
       if(selector==='ally_lowest_hp')return s.maxHp>0?s.hp/s.maxHp:0;
       const stat=selector.replace(/^(ally|foe)_(highest|lowest)_/,'');
       return Number((({hp:s.hp,mp:s.sp,max_hp:s.maxHp,max_mp:s.maxSp,matk:s.matk,def:s.def,defense:s.def,mdef:s.mdef??s.mdefPercent??0,speed:s.moveSpeed??0}) as Record<string,number>)[stat]??0);
     };
+    const nearer=(a:BattleActorState,b:BattleActorState):number=>{const ad=candidateDistance(a),bd=candidateDistance(b);return ad===bd?0:ad<bd?-1:1;};
     const descending=selector?.includes('highest')||selector?.endsWith('furthest');
-    candidates.sort((a,b)=>{const av=value(a),bv=value(b);const diff=av===bv?0:(av<bv?-1:1);return (descending?-diff:diff)||(a.id<b.id?-1:1);});
+    candidates.sort((a,b)=>{const av=value(a),bv=value(b);const diff=av===bv?0:(av<bv?-1:1);return (descending?-diff:diff)||(!selector&&actionScope==='ally'?nearer(a,b):0)||(a.id<b.id?-1:1);});
     const randomKo=!selector&&actionScope==='ally'&&conditions.some((c:any)=>String(c.id)==='ally_has_status'&&String(c.params?.status??c.status).toLowerCase()==='ko');
     const target=randomKo?candidates[Math.floor(random()*candidates.length)]:candidates[0];
     return {action,line,target};

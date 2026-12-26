@@ -1631,13 +1631,20 @@
           "rank": 5
         },
         "spCost": 50,
-        "description": "50 SP per rank; absorbs 100 magic damage per rank for 300 seconds.",
-        "effectDescription": "50 SP per rank; absorbs 100 magic damage per rank for 300 seconds.",
+        "description": "A barrier on you or on an ally absorbs 100 magic damage per rank for 300 seconds. Costs 50 SP per rank.",
+        "descriptionPt": "Uma barreira em você ou em um aliado absorve 100 de dano mágico por nível da habilidade, por 300 segundos. Custa 50 SP por nível.",
+        "effectDescription": "A barrier on you or on an ally absorbs 100 magic damage per rank for 300 seconds. Costs 50 SP per rank.",
         "requiresWeaponEquipped": "rune",
         "spCostPerRank": 50,
         "baseCastTicks": 4,
         "cooldownTicks": 60,
-        "target": "self",
+        "target": "any",
+        "targets": [
+          "self",
+          "ally"
+        ],
+        "ranged": true,
+        "maxRange": 8,
         "effect": {
           "type": "magic_barrier",
           "absorbPerRank": 100,

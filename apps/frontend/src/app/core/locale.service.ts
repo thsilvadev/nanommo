@@ -5,6 +5,11 @@ export type GameLocale = 'pt-BR' | 'en-US';
 
 const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
   'pt-BR': {
+    // Guide: the elements
+    "Elements": "Elementos", "Damage by element": "Dano por elemento", "Each one beats the next.": "Cada um vence o seguinte.",
+    "Each one beats the other.": "Um vence o outro.", "Neutral deals and takes normal damage against everything.": "Neutro causa e recebe dano normal contra tudo.",
+    "The element of your body comes from your shoes.": "O elemento do seu corpo vem das botas.",
+    "Your attack takes the element of your weapon, and each skill has its own.": "Seu ataque usa o elemento da arma, e cada habilidade tem o seu.",
     // Character windows
     "Attributes": "Atributos", "Stats": "Estatísticas", "Mastery": "Maestria", "Weapons": "Armas",
     "No points to spend": "Nenhum ponto para gastar", "1 point to spend": "1 ponto para gastar", "{n} points to spend": "{n} pontos para gastar",
