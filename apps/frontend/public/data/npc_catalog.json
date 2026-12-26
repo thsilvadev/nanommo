@@ -488,6 +488,38 @@
           "greeting": "Come closer, child. What got stuck in there, I can pull out. But something always stays with me."
         }
       }
+    },
+    {
+      "id": "teleporter",
+      "name": "Teleporter",
+      "location": "town",
+      "types": [
+        "teleport"
+      ],
+      "teleport": {
+        "price": 2500,
+        "routes": [
+          [
+            "map_emperial_capital_caelum",
+            "map_town"
+          ],
+          [
+            "map_town",
+            "map_kwaioua_taba"
+          ]
+        ]
+      },
+      "greeting": "Do you hear it humming? The stone never sleeps. Tell me where you want to go and hold on to your hat.",
+      "locales": {
+        "pt-BR": {
+          "name": "Teletransportadora",
+          "greeting": "Tá ouvindo esse zumbido? A pedra nunca dorme. Me diz pra onde você quer ir e segura o chapéu."
+        },
+        "en-US": {
+          "name": "Teleporter",
+          "greeting": "Do you hear it humming? The stone never sleeps. Tell me where you want to go and hold on to your hat."
+        }
+      }
     }
   ]
 }

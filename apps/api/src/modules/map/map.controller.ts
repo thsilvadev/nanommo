@@ -1,3 +1,4 @@
+import { TownTeleportDto } from './dto/town-teleport.dto';
 import { Controller, Get, Post, UseGuards, Request, Param, BadRequestException, Body } from '@nestjs/common';
 import { MapService } from './map.service';
 import { CharacterService } from '../character/character.service';
@@ -67,6 +68,16 @@ export class MapController {
     if (body?.stance !== 'hunting' && body?.stance !== 'gathering') throw new BadRequestException('Invalid stance');
     const updated = await this.mapService.setStance(character.id, body.stance);
     return { success: true, character: updated };
+  }
+
+  /** The Teleporter NPC: pay to jump to another town. */
+  @Post('town-teleport')
+  async townTeleport(@Request() req: any, @Body() body: TownTeleportDto) {
+    const character = await this.characterService.getCharacterByUserId(req.user.userId);
+    if (!character) throw new BadRequestException('Character not found');
+    const result = await this.mapService.teleportBetweenTowns(character.id, body.destinationMapId);
+    const updatedCharacter = await this.characterService.getCharacterDtoById(character.id);
+    return { success: true, ...result, character: updatedCharacter };
   }
 
   /** Save the Town currently occupied as the character's future teleport waypoint. */

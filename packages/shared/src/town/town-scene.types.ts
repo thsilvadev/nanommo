@@ -11,6 +11,8 @@ export const TOWN_OBSTACLE_KINDS = [
   'city_wall', 'parapet', 'banner',
   // Seasonal: Santa's lit tree (circle).
   'christmas_tree',
+  // The Teleporter's big magic stone (circle).
+  'waystone',
 ] as const;
 export type ObstacleKind = typeof TOWN_OBSTACLE_KINDS[number];
 

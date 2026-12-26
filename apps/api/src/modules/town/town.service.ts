@@ -361,7 +361,7 @@ export class TownService {
 
   private npcPublic(npc: any) {
     const types = Array.isArray(npc.types) ? npc.types : [];
-    return { id: npc.id, name: npc.name, locales: npc.locales ?? null, location: npc.location, types, greeting: npc.greeting ?? npc.vendor?.greeting, monologue: npc.monologue, greetingLocales: npc.locales ? Object.fromEntries(Object.entries(npc.locales).map(([locale, values]: any) => [locale, values.greeting])) : null, monologueLocales: npc.locales ? Object.fromEntries(Object.entries(npc.locales).map(([locale, values]: any) => [locale, values.monologue])) : null, ...(npc.essenceSplit ? { essenceSplit: npc.essenceSplit } : {}) };
+    return { id: npc.id, name: npc.name, locales: npc.locales ?? null, location: npc.location, types, greeting: npc.greeting ?? npc.vendor?.greeting, monologue: npc.monologue, greetingLocales: npc.locales ? Object.fromEntries(Object.entries(npc.locales).map(([locale, values]: any) => [locale, values.greeting])) : null, monologueLocales: npc.locales ? Object.fromEntries(Object.entries(npc.locales).map(([locale, values]: any) => [locale, values.monologue])) : null, ...(npc.essenceSplit ? { essenceSplit: npc.essenceSplit } : {}), ...(npc.teleport ? { teleport: npc.teleport } : {}) };
   }
 
   async getTownNPCs(characterId: string) {

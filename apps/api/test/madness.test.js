@@ -204,7 +204,7 @@ test('what is left of it goes into the next fight, alone or in a party, with its
   lit.forEach((d, i) => assert.ok(Math.abs(d / plain[i] - magicDamageMultiplier(-18)) < 0.01));
   // The party's fight starts from the same saved statuses and counts for all of it.
   const party = (points) => fight([hero('c', 0, 0, { statusEffects: points ? [carried] : [] }), ...team(0, monster('m', 5, 5)).slice(1)]);
-  all(ratios(party(15), party(0), 'attack', 'm'), AURA);
+  for (const more of ratios(party(15), party(0), 'attack', 'm')) assert.ok(Math.abs(more - magicDamageMultiplier(-18)) < 0.001);
 });
 
 // ---- what the screens read -----------------------------------------------------------

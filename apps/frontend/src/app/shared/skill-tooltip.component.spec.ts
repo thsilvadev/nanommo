@@ -37,9 +37,9 @@ describe('Comparative skill tooltip',()=>{
   });
   it('Necromastery tells how many souls each rank holds and what each one gives',()=>{
     const f=render(1);
-    f.componentInstance.skill={id:'necromastery',name:'Necromastery',kind:'active',maxRank:2,target:'foe',spCost:0,effect:{type:'capture_soul',matkBonus:5,mdefPercentBonus:5}};f.detectChanges();
+    f.componentInstance.skill={id:'necromastery',name:'Necromastery',kind:'active',maxRank:2,target:'foe',spCost:0,effect:{type:'capture_soul',matkBonus:5,mdefBonus:8}};f.detectChanges();
     const rows=Array.from<HTMLElement>(f.nativeElement.querySelectorAll('.skill-card-effects > div')).map(r=>r.textContent);
-    expect(rows).toEqual(['Souls held1 / 2','Magic Attack from each soul+5','Magic Defense from each soul+5']);
+    expect(rows).toEqual(['Souls held1 / 2','Magic Attack from each soul+5','Magic Defense from each soul+8']);
   });
   it('Necromancer tells how long the servant lasts at each rank',()=>{
     const f=render(1);
