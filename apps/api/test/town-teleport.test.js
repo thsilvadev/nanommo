@@ -56,8 +56,8 @@ test('pays and arrives: gold, map, discovery and presence', async () => {
   assert.deepEqual(calls, ['saved', `presence:c:${SIERRA}`]);
 });
 
-test('refuses without charging: no gold, no such trip, on the road, out of town, in a party', async () => {
-  for (const [over, to, expected, members] of [
+test('refuses without charging: no gold, no such trip, on the road, out of town', async () => {
+  for (const [over, to, expected] of [
     [{ gold: 2499 }, CAELUM, 'TELEPORT_GOLD'],
     [{ currentMapId: CAELUM }, TABA, 'TELEPORT_ROUTE'],
     [{}, 'map_green_grounds_0', 'TELEPORT_ROUTE'],
@@ -65,9 +65,8 @@ test('refuses without charging: no gold, no such trip, on the road, out of town,
     [{ currentMapId: 'map_outpost' }, SIERRA, 'TELEPORT_PLACE'],
     [{ travelIntent: { kind: 'route' } }, CAELUM, 'TELEPORT_PLACE'],
     [{ currentMapId: 'map_green_grounds_0', status: 'grinding' }, CAELUM, 'TELEPORT_PLACE'],
-    [{}, CAELUM, 'TELEPORT_PARTY', [{ characterId: 'c' }, { characterId: 'd' }]],
   ]) {
-    const { svc, c, calls } = setup(over, members);
+    const { svc, c, calls } = setup(over);
     const before = { ...c };
     await assert.rejects(svc.teleportBetweenTowns('c', to), code(expected), expected);
     assert.deepEqual(c, before, expected);
@@ -75,8 +74,8 @@ test('refuses without charging: no gold, no such trip, on the road, out of town,
   }
 });
 
-test('an automatic party is simply left behind', async () => {
-  const { svc, c, calls } = setup({}, [{ characterId: 'c' }, { characterId: 'd' }], 'auto');
+for (const kind of ['manual', 'auto']) test(`she takes one person at a time: the ${kind} party is left behind`, async () => {
+  const { svc, c, calls } = setup({}, [{ characterId: 'c' }, { characterId: 'd' }], kind);
   await svc.teleportBetweenTowns('c', TABA);
   assert.equal(c.currentMapId, TABA);
   assert.equal(calls[0], 'left:c');

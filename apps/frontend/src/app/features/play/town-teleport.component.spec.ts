@@ -35,14 +35,16 @@ describe('TownTeleportComponent', () => {
     expect(store.applyPatch).toHaveBeenCalledOnceWith({ currentMapId: 'caelum' } as any);
   });
 
-  it('is off without the gold or in a party, and says why', () => {
+  it('is off without the gold, and warns whoever is in a party that they leave it', () => {
     const poor = make(jasmine.createSpy(), { gold: 100 });
     expect(poor.buttons().every(b => b.disabled)).toBeTrue();
     expect(poor.f.nativeElement.querySelector('.refusal')).not.toBeNull();
     TestBed.resetTestingModule();
-    expect(make(jasmine.createSpy(), { party: { kind: 'manual' } }).buttons().every(b => b.disabled)).toBeTrue();
+    const together = make(jasmine.createSpy(), { party: { kind: 'manual' } });
+    expect(together.buttons().every(b => !b.disabled)).toBeTrue();
+    expect(together.f.nativeElement.querySelector('.warning')).not.toBeNull();
     TestBed.resetTestingModule();
-    expect(make(jasmine.createSpy(), { party: { kind: 'auto' } }).buttons().every(b => !b.disabled)).toBeTrue();
+    expect(make(jasmine.createSpy()).f.nativeElement.querySelector('.warning')).toBeNull();
   });
 
   it('after a lost answer reads where the character is before calling it a failure', async () => {

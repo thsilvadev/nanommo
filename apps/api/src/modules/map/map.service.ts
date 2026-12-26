@@ -1042,13 +1042,10 @@ export class MapService {
       const npc = (this.dataService.getNpcCatalog()?.npcs ?? []).find((row: any) => row.types?.includes('teleport') && from.npcIds?.includes(row.id));
       if (!npc) refuse('TELEPORT_PLACE');
       if (!teleportDestinations(npc, from.id).includes(destinationMapId)) refuse('TELEPORT_ROUTE');
-      // A party moves together: one member cannot be sent away alone, and nobody pays for the others.
-      const inParty = ctx.members.some(member => member.characterId === characterId);
-      if (inParty && ctx.party?.kind !== 'auto') refuse('TELEPORT_PARTY');
       const price = Number(npc.teleport.price);
       if (Number(character.gold) < price) refuse('TELEPORT_GOLD');
-      // An automatic party is left by moving on, as on any other trip.
-      if (inParty) await party.leaveForTrip(ctx, characterId);
+      // She sends one person at a time: whoever is in a party, of either kind, leaves it, and it goes on without them.
+      if (ctx.members.some(member => member.characterId === characterId)) await party.leaveForTrip(ctx, characterId);
       character.gold = Number(character.gold) - price;
       character.currentMapId = destinationMapId;
       character.discoveredMapIds = [...new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), destinationMapId])];

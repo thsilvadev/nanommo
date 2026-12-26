@@ -288,7 +288,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     'Cecilia has a job for you in Sierra! Look for the fortune teller with the ! over her head, near the entrance of the square.': 'A Cecilia tem um trabalho para você em Sierra! Procure a cartomante com um ! em cima da cabeça, perto da entrada da praça.',
     'Teleport': 'Teletransporte',
     '{n} gold': '{n} de ouro',
-    'The stone takes one person at a time. Leave your party first.': 'A pedra leva uma pessoa por vez. Saia da party antes.',
+    'The stone takes one person at a time: if you go, you leave your party.': 'A pedra leva uma pessoa por vez: se você for, sai da party.',
     'You need to be standing in town, by the stone.': 'Você precisa estar parado na cidade, perto da pedra.',
     'The stone does not reach that town.': 'A pedra não alcança essa cidade.',
     'Separate an essence': 'Tirar uma essência',

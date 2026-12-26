@@ -9,7 +9,6 @@ import { PartyStore } from '../../core/party.store';
 
 const REFUSALS: Record<string, string> = {
   TELEPORT_GOLD: 'You do not have enough gold.',
-  TELEPORT_PARTY: 'The stone takes one person at a time. Leave your party first.',
   TELEPORT_PLACE: 'You need to be standing in town, by the stone.',
   TELEPORT_ROUTE: 'The stone does not reach that town.',
 };
@@ -20,12 +19,12 @@ const REFUSALS: Record<string, string> = {
   template: `
     <p class="gold">{{say('You have {n} gold.', { n: locale.formatNumber(gold()) })}}</p>
     @for (town of towns(); track town.id) {
-      <button type="button" class="trip" [disabled]="busy() || !!missing() || inParty()" (click)="go(town.id)">
+      <button type="button" class="trip" [disabled]="busy() || !!missing()" (click)="go(town.id)">
         <strong>{{town.name}}</strong><span>{{say('{n} gold', { n: locale.formatNumber(price()) })}}</span>
       </button>
     }
-    @if (inParty()) { <p class="refusal">{{say('The stone takes one person at a time. Leave your party first.')}}</p> }
-    @else if (missing()) { <p class="refusal">{{say('You are {n} gold short.', { n: locale.formatNumber(missing()) })}}</p> }
+    @if (inParty() && !missing()) { <p class="warning">{{say('The stone takes one person at a time: if you go, you leave your party.')}}</p> }
+    @if (missing()) { <p class="refusal">{{say('You are {n} gold short.', { n: locale.formatNumber(missing()) })}}</p> }
     @if (error()) { <p class="refusal" role="alert">{{error()}}</p> }
   `,
   styles: [`
@@ -36,6 +35,7 @@ const REFUSALS: Record<string, string> = {
     .trip span { color: #f0cf7a; font-size: 15px; white-space: nowrap; }
     .trip:hover:not(:disabled) { border-color: #7fe9ff; box-shadow: 0 0 12px #38c8ff44; }
     .trip:disabled { opacity: .55; cursor: default; }
+    .warning { color: #f0cf7a; }
     .refusal { color: #ff9d83; }
   `],
 })
@@ -52,7 +52,7 @@ export class TownTeleportComponent {
   readonly gold = computed(() => Number(this.character.character()?.gold ?? 0));
   readonly price = computed(() => Number(this.npc().teleport?.price ?? 0));
   readonly missing = computed(() => Math.max(0, this.price() - this.gold()));
-  readonly inParty = computed(() => { const party = this.party.party(); return !!party && party.kind !== 'auto'; });
+  readonly inParty = computed(() => !!this.party.party());
   readonly towns = computed(() => teleportDestinations(this.npc(), this.character.character()?.currentMapId)
     .map(id => { const map = this.catalog.maps().find(row => row.id === id); return { id, name: this.locale.localized(map, 'name', map?.name ?? id) }; }));
 
