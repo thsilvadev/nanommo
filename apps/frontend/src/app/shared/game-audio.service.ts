@@ -22,6 +22,8 @@ interface BattleSoundState {
   /** Skill each caster is casting, whose `cast` layers were already heard. */
   casts: Map<string, string>;
   fled: Set<string>;
+  /** What each fighter's Magic Barrier can still take, and the tick it would end by itself. */
+  barriers: Map<string, { left: number; endsAtTick: number }>;
   /** The foe the player's character is on. */
   targetId?: string;
 }
@@ -336,7 +338,7 @@ export class GameAudioService {
   private stateOf(battleId: string): BattleSoundState {
     let state = this.battleStates.get(battleId);
     if (!state) {
-      state = { statuses: new Set(), casts: new Map(), fled: new Set() };
+      state = { statuses: new Set(), casts: new Map(), fled: new Set(), barriers: new Map() };
       this.battleStates.set(battleId, state);
       // The solo, the party and the tournament fight, and the ones before them.
       if (this.battleStates.size > 6) this.battleStates.delete(this.battleStates.keys().next().value as string);
@@ -772,6 +774,7 @@ export class GameAudioService {
     source: LoopSource,
   ): void {
     const p = event.payload ?? {};
+    this.playBarriers(event as Parameters<GameAudioService['playBarriers']>[0], battleId);
     this.playBattleEvent({
       actor, target, actorId: event.actorId, targetId: event.targetIds?.[0],
       action: event.action === 'status_apply' ? 'status_applied' : event.action === 'status_tick' ? 'status_damage' : event.action,
@@ -779,6 +782,23 @@ export class GameAudioService {
       status: p['statusId'], itemId: p['itemId'], damageComponents: p['damageComponents'], reason: p['reason'], cause: p['cause'],
       projectileId: p['projectileId'], groundId: p['groundId'], parried: p['parried'], infusedElement: p['infusedElement'], reaction: p['reaction'],
     }, { id: battleId, source, log: { header: { characterSnapshot: { equippedWeaponTypes: weaponTypes } } } });
+  }
+
+  /** Magic Barrier has no event of its own: a hit it soaks up lowers what it can still take, and it breaks by ending before its time. */
+  private playBarriers(event: { tick?: number; actorStates?: Record<string, { statusEffects?: any[]; hp?: number }> }, battleId: string): void {
+    if (!event.actorStates) return;
+    const { barriers } = this.stateOf(battleId);
+    for (const [who, unit] of Object.entries(event.actorStates)) {
+      const status = unit.statusEffects?.find((effect) => (effect.type ?? effect.id) === 'magic_barrier'), before = barriers.get(who);
+      if (status) {
+        const left = Number(status.absorbRemaining ?? 0);
+        if (before && left < before.left && this.freshly('barrier_absorb')) this.playMoment('barrier_absorb');
+        barriers.set(who, { left, endsAtTick: Number(status.expiresAtTick ?? Infinity) });
+      } else if (before) {
+        barriers.delete(who);
+        if (Number(event.tick ?? 0) < before.endsAtTick && Number(unit.hp ?? 1) > 0) this.playMoment('barrier_break');
+      }
+    }
   }
 
   /** True when `key` was not heard in the last BURN_REPEAT_MS, and marks it heard. */
@@ -833,6 +853,7 @@ export class GameAudioService {
       if (action === 'cast_fizzle' && skill === 'execute') this.playMoment('execute_fail');
       return;
     }
+    if (action === 'sp_refund') { if (this.freshly('sp_refund')) this.playMoment('arcane_dynamo'); return; }
     if (action === 'flee_start' || action === 'flee_success') {
       if (foe && !state.fled.has(actorKey)) { state.fled.add(actorKey); this.playMoment('bandit_flee'); }
       return;

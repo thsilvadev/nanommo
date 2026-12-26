@@ -36,6 +36,7 @@
             <app-combatant-portrait [name]="monster(b.monsterId)?.name || b.monsterId">
               <app-combatant-details portraitDetails [stats]="monsterStats(b)" [drops]="monsterDrops(b)" />
             </app-combatant-portrait>
+            <app-element-badge class="foe-element" [element]="monster(b.monsterId)?.element" />
             <span *ngIf="monster(b.monsterId)?.isAggressive === true" class="aggression-badge" tabindex="0" role="img"
               aria-label="Aggressive: this monster will try to interrupt your gathering or traveling">
               <span class="aggression-emoji" aria-hidden="true">💢</span>
@@ -56,9 +57,12 @@
 
         @if (raider(b); as r) {
           <div class="raider" [class.raider-dead]="r.hp <= 0" [class.foe-gone]="escaped(b,'raid')">
-            <app-combatant-portrait [src]="r.src" [name]="r.name" [width]="38" [height]="44">
-              <app-combatant-details portraitDetails [stats]="r.stats" [drops]="r.drops" />
-            </app-combatant-portrait>
+            <div class="raider-portrait">
+              <app-combatant-portrait [src]="r.src" [name]="r.name" [width]="38" [height]="44">
+                <app-combatant-details portraitDetails [stats]="r.stats" [drops]="r.drops" />
+              </app-combatant-portrait>
+              <app-element-badge class="raider-element" [element]="r.element" />
+            </div>
             <div class="raider-body">
               <div class="raider-name"><strong>{{r.name}} Lv.{{r.level}}</strong><b>{{escaped(b,'raid') ? locale.t('Got away') : r.hp + ' / ' + r.maxHp}}</b></div>
               <div class="foe-hp"><i [style.width.%]="escaped(b,'raid') ? 0 : percent(r.hp,r.maxHp)"></i></div>

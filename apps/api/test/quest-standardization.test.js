@@ -27,6 +27,7 @@ function repo(rows, entity) {
   return {
     find: async ({ where = {} } = {}) => rows.filter(row => matches(row, where)).sort((a,b) => (a.slotIndex ?? 0) - (b.slotIndex ?? 0)),
     findOne: async ({ where = {} } = {}) => rows.find(row => matches(row, where)) || null,
+    exist: async ({ where: { expiresAt, ...where } }) => rows.some(row => matches(row, where) && row.expiresAt && row.expiresAt.getTime() <= expiresAt.value.getTime()),
     save: async row => { const index = rows.findIndex(old => old === row || (entity === QuestInstance && old.id === row.id) || (entity === InventoryItem && old.id === row.id)); if (index < 0) rows.push(row); else rows[index] = row; return row; },
     remove: async row => { const index = rows.indexOf(row); if (index >= 0) rows.splice(index, 1); return row; },
     create: row => ({ ...row, ...(!row.id && (entity === QuestInstance || entity === InventoryItem) ? { id: `test-generated-${++generatedId}` } : {}) }),

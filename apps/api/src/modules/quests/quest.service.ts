@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
 import { secretSeed } from '../../config/reward-draw';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, LessThanOrEqual, Repository } from 'typeorm';
 import { Character } from '../../database/entities/character.entity';
 import { InventoryItem } from '../../database/entities/inventory-item.entity';
 import { QuestInstance } from '../../database/entities/quest-instance.entity';
@@ -218,7 +218,9 @@ export class QuestService {
     return { active: rows.filter(r => r.status === 'active').map(questView), completed: rows.filter(r => r.status === 'completed').map(r => ({ id: r.id, questId: r.questId, title: this.definition(r.questId).title, titleLocales: this.definition(r.questId).titleLocales ?? null, giverNpcName: this.npcName(this.definition(r.questId).giverNpcId), giverNpcNameLocales: (this.data.getNpcCatalog()?.npcs ?? []).find((n:any)=>n.id===this.definition(r.questId).giverNpcId)?.locales ? Object.fromEntries(Object.entries((this.data.getNpcCatalog()?.npcs ?? []).find((n:any)=>n.id===this.definition(r.questId).giverNpcId).locales).map(([locale,values]:any)=>[locale,values.name])) : null, status: 'completed' })), available: await this.getAvailable(characterId) };
   }
   private npcName(id: string): string { const row = (this.data.getNpcCatalog()?.npcs ?? []).find((n: any) => n.id === id); const vendor = this.data.getNpcVendor(); return row?.name ?? (vendor?.id === id ? vendor.name : id); }
+  /** Drops the quests past their deadline. The Character is locked only when there is one: most calls are reads. */
   private async withExpiry(characterId: string): Promise<void> {
+    if (!await this.instances.exist({ where: { characterId, status: 'active', expiresAt: LessThanOrEqual(new Date()) } })) return;
     await this.instances.manager.transaction(async manager => {
       await manager.getRepository(Character).findOne({ where: { id: characterId }, lock: { mode: 'pessimistic_write' } });
       await this.expire(manager, characterId);

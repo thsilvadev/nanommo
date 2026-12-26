@@ -58,6 +58,21 @@ describe('skill sounds as data', () => {
     expect(heard).toEqual([['sword_hit_1', 0]]);
   });
 
+  it('Magic Barrier is heard soaking a hit up and breaking, not running out or falling with its holder', () => {
+    const at = (tick: number, left: number | null, hp = 100) => (audio as any).playBarriers({ tick, actorStates: { me: { hp, statusEffects: left === null ? [] : [{ type: 'magic_barrier', absorbRemaining: left, expiresAtTick: 50 }] } } }, 'b1');
+    at(1, 100); at(2, 100); expect(heard).toEqual([]);
+    at(3, 60); at(3, 60); at(4, null);
+    expect(heard.map(([sound]) => sound)).toEqual(['barrier_absorb', 'barrier_break']);
+    heard = []; at(10, 100); at(50, null); at(20, 100); at(21, null, 0);
+    expect(heard).toEqual([]);
+  });
+
+  it('Arcane Dynamo is heard when it gives SP back, once for a burst of hits', () => {
+    const refund = () => event({ actor: 'character', action: 'sp_refund', target: 'character' });
+    refund(); refund(); run(10);
+    expect(heard.map(([sound]) => sound)).toEqual(['arcane_dynamo']);
+  });
+
   it('poison and burn sound as they did, and the silk pull has its own', () => {
     event({ actor: 'monster', action: 'status_applied', status: 'poison', target: 'character' });
     event({ actor: 'character', action: 'status_applied', status: 'burn', target: 'monster' });

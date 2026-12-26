@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, ViewChild, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { TOWN_MAP_ID } from '@nanommo/shared';
-import { ApiService } from '../../../../core/api.service';
+import { ProgressionStore } from '../../../../core/progression.store';
 import { CatalogService } from '../../../../core/catalog.service';
 import { CharacterStore, InventoryStore } from '../../../../core/game.store';
 import { LocaleService } from '../../../../core/locale.service';
@@ -53,7 +53,7 @@ export class GambitCardBarComponent {
   private readonly catalog = inject(CatalogService);
   private readonly inventory = inject(InventoryStore);
   private readonly character = inject(CharacterStore);
-  private readonly api = inject(ApiService);
+  private readonly progression = inject(ProgressionStore);
   private readonly zone = inject(NgZone);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
   @ViewChild('row', { static: true }) private row!: ElementRef<HTMLElement>;
@@ -62,7 +62,7 @@ export class GambitCardBarComponent {
   /** Start of the battle on screen (grind): which lines it plays and what is pending for it. */
   private readonly battleStartAtMs = signal<number | null>(null);
   /** Skill ranks, null until read: rank and weapon ⚠️ are skipped while unknown (no false alarm on every activation). */
-  private readonly mastery = signal<GambitWarningContext['mastery'] | null>(null);
+  private readonly mastery = computed<GambitWarningContext['mastery'] | null>(() => this.progression.masteryKnown() ? Object.values(this.progression.masteryRows()) : null);
 
   protected readonly cards = computed<GambitCard[]>(() => {
     const lines = this.store.displayedFor(this.battleStartAtMs());
@@ -156,17 +156,16 @@ export class GambitCardBarComponent {
     });
   }
 
-  /** Reads the skill ranks (each activation refreshes them); a failure keeps what was known and retries while in grind. */
+  /** Reads the skill ranks unless they are recent; after a failure, tries again while in grind. */
   private loadMastery(): void {
     if (this.masteryLoading) return;
     this.masteryLoading = true;
     if (this.masteryTimer) { clearTimeout(this.masteryTimer); this.masteryTimer = null; }
-    void this.api.get<GambitWarningContext['mastery']>('/characters/weapon-proficiency').toPromise()
-      .then((rows) => this.mastery.set(rows ?? []), () => {
-        if (this.destroyed) return;
-        this.masteryTimer = setTimeout(() => { this.masteryTimer = null; if (this.store.mode() === 'grind') this.loadMastery(); }, MASTERY_RETRY_MS);
-      })
-      .finally(() => { this.masteryLoading = false; });
+    void this.progression.freshMastery().finally(() => {
+      this.masteryLoading = false;
+      if (this.progression.masteryKnown() || this.destroyed) return;
+      this.masteryTimer = setTimeout(() => { this.masteryTimer = null; if (this.store.mode() === 'grind') this.loadMastery(); }, MASTERY_RETRY_MS);
+    });
   }
 
   /** The HUD loop (~30 Hz, outside Angular): shows or hides the bar and writes the sweep onto the cards. */

@@ -765,7 +765,7 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 | Frost Heart | 5 | Ice Bolt 5 | 20/25/30/35/40 | none | 60 s | 4/6/8/10/12 s without taking damage or being pushed or pulled; no action, movement or item |
 | Blizzard | 4 | Frost Heart 5 | 500/550/600/650 | none | 60 s | Channeled for 10 s: 3×3 on the ground around the target, one blast per second of 0.6 × MATK + 72 per rank; foes inside lose 25% of Attack Speed, CTR and Move Speed |
 
-- Each Freeze takes 25 Attack Speed and 25 Move Speed. The monsters' own Ice Bolt keeps its 5-second Freeze.
+- Each Freeze takes 10% of Attack Speed and 10% of Move Speed, up to 3 (30%), from characters and monsters alike (2026-12-26; it was 25 points of each). Points lost to other slows come off first. A monster's attack interval is read as the Attack Speed with the same preparation; one of 16 ticks or more has none to lose. The monsters' own Ice Bolt keeps its 5-second Freeze.
 - Fire Wall and Blizzard stay on their cells. A foe that leaves the Blizzard stops taking damage.
 - **A channel is one action, like an attack or a cast:** while it lasts no Gambit line is read, not even a potion line above it. Stun, Silence, a push or a pull, and death end it; the SP is not returned.
 - Cast times are before CTR. The numbers live in `skill_trees.json`; this table follows it.

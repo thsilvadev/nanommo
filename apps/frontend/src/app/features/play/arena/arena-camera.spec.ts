@@ -1,4 +1,5 @@
-import { ArenaDamageHeat, ARENA_CAMERA_PITCH_DEG, ARENA_CELL_M, ARENA_FLYER_FALL_MS, ARENA_FOCUS_DISTANCE_M, ARENA_ORBIT_MAX_YAW_DEG, ARENA_ORBIT_PITCH_RANGE_DEG, clampOrbit, orbitCamera, arenaFocusOrder, arenaFocusSlot, arenaHoverM, cellToWorld, frameCells, monsterScale, zoomedFrame } from './arena-camera';
+import * as THREE from 'three';
+import { ARENA_CAMERA_FOV_DEG, ARENA_PLATE_PX, ArenaDamageHeat, headroomDistance, withHeadroom, ARENA_CAMERA_PITCH_DEG, ARENA_CELL_M, ARENA_FLYER_FALL_MS, ARENA_FOCUS_DISTANCE_M, ARENA_ORBIT_MAX_YAW_DEG, ARENA_ORBIT_PITCH_RANGE_DEG, clampOrbit, orbitCamera, arenaFocusOrder, arenaFocusSlot, arenaHoverM, cellToWorld, frameCells, monsterScale, zoomedFrame } from './arena-camera';
 
 const all = Array.from({ length: 100 }, (_, i) => ({ row: Math.floor(i / 10), column: i % 10 }));
 
@@ -100,6 +101,38 @@ describe('arena camera', () => {
   });
 });
 
+describe('headroom for tall fighters', () => {
+  /** Pixels between the top of the picture and a point, through the real camera. */
+  const fromTop = (p: { x: number; y: number; z: number }, look: { x: number; z: number }, d: number, height: number, yaw: number, pitch: number, inset = 0) => {
+    const camera = new THREE.PerspectiveCamera(ARENA_CAMERA_FOV_DEG, 1.3, 0.1, 500), { position, lookAt } = orbitCamera({ ...look, d }, yaw, pitch);
+    camera.setViewOffset(1.3 * height, height, 0, inset / 2, 1.3 * height, height);
+    camera.position.set(position.x, position.y, position.z); camera.lookAt(lookAt.x, lookAt.y, lookAt.z); camera.updateMatrixWorld();
+    return (0.5 - new THREE.Vector3(p.x, p.y, p.z).project(camera).y / 2) * height;
+  };
+
+  it('a treant face to face keeps its name and bars in the picture, whatever the angle and the window', () => {
+    const cells = [{ row: 5, column: 4 }, { row: 5, column: 5 }];
+    for (const height of [420, 830, 1200]) for (const yaw of [-70, 0, 45, 70]) for (const pitch of [5, ARENA_CAMERA_PITCH_DEG, 35, 60]) for (const tall of [5.2, 9]) for (const inset of [0, 198]) {
+      const frame = frameCells(cells, 1.3), head = { ...cellToWorld(cells[1]), y: tall }, look = { x: frame.targetX, z: frame.targetZ };
+      const want = withHeadroom(frame, headroomDistance([{ ...cellToWorld(cells[0]), y: 2.2 }, head], look, height, inset, yaw, pitch), 0);
+      expect(fromTop(head, look, want.distance, height, yaw, pitch, inset)).withContext(`chat ${inset}, ${height}px ${yaw}/${pitch} ${tall} m`).toBeGreaterThanOrEqual(ARENA_PLATE_PX - 0.01);
+    }
+    const plain = frameCells(cells, 1.3);
+    expect(fromTop({ ...cellToWorld(cells[1]), y: 5.2 }, { x: plain.targetX, z: plain.targetZ }, plain.distance, 830, 0, ARENA_CAMERA_PITCH_DEG, 198)).withContext('what it was').toBeLessThan(0);
+  });
+
+  it('leaves the frame of ordinary fighters alone', () => {
+    const frame = frameCells([{ row: 5, column: 4 }, { row: 5, column: 5 }], 16 / 9);
+    expect(withHeadroom(frame, headroomDistance([{ x: 1.2, y: 2.2, z: 1.2 }], { x: 0, z: 1.2 }, 830, 198, 0, ARENA_CAMERA_PITCH_DEG), 0)).toBe(frame);
+  });
+
+  it('holds through the first notch, then lets the player come all the way in, always closer', () => {
+    const at = (zoom: number) => withHeadroom({ distance: 7 }, 16, zoom).distance;
+    expect([at(0), at(0.2)]).toEqual([16, 16]);
+    expect(at(0.4)).toBeLessThan(at(0.2)); expect(at(0.6)).toBeLessThan(at(0.4));
+    expect(at(1)).toBeCloseTo(ARENA_FOCUS_DISTANCE_M, 6);
+  });
+});
 
 describe('automatic camera heat', () => {
   const hit = (key: string, targetId: string, atMs: number, text: string, style = 'normal') => ({ key, targetId, atMs, text, style });

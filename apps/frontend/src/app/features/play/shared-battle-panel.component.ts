@@ -13,10 +13,11 @@ import { CatalogService } from '../../core/catalog.service';
 import { LocaleService } from '../../core/locale.service';
 import { SharedEvent, sharedActorResources, sharedCurrentTarget, sharedEscapedIds, visibleSharedEvents } from '../../core/party-projection';
 import { UiClockService } from '../../core/ui-clock.service';
+import { ElementBadgeComponent } from '../../shared/element-badge.component';
 import { servantLabel } from '../../shared/servants';
 
 @Component({
-  selector:'app-shared-battle-panel', standalone:true, imports:[CommonModule, CombatTimersComponent, FollowLogDirective, CombatantPortraitComponent, CombatantDetailsComponent],
+  selector:'app-shared-battle-panel', standalone:true, imports:[CommonModule, CombatTimersComponent, FollowLogDirective, CombatantPortraitComponent, CombatantDetailsComponent, ElementBadgeComponent],
   template: `
     <section *ngIf="party.battle() as battle" class="shared-combat">
       <header><strong>{{locale.t('Shared battle')}}</strong><small>{{locale.t(battle.state)}} · {{tick()}}</small><button type="button" *ngIf="canFlee()" [disabled]="party.busy()" (click)="party.flee()">{{locale.t('Flee')}}</button></header>
@@ -28,6 +29,7 @@ import { servantLabel } from '../../shared/servants';
           <app-combatant-portrait [src]="monster.src" [name]="monster.name" [width]="38" [height]="44">
             <app-combatant-details portraitDetails [stats]="monster.stats" [drops]="monster.drops" />
           </app-combatant-portrait>
+          <app-element-badge class="enemy-element" [element]="monster.element" />
           <small *ngIf="monster.gone">{{locale.t('Got away')}}</small>
         </div>
       </div>
@@ -35,7 +37,7 @@ import { servantLabel } from '../../shared/servants';
         <div *ngFor="let event of events()" class="shared-event" [attr.data-tone]="eventTone(event)"><time>{{event.tick*0.5 | number:'1.1-1'}}s</time><span>{{eventText(event)}}</span></div>
       </div>
     </section>`,
-  styles:[`:host{display:flex;flex:1;min-height:0;overflow:hidden}.shared-combat{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px;padding:10px;color:#d7c4a4}.shared-combat header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}.shared-combat button{font:11px Arial;padding:3px 8px;color:#e3cfaa;background:#241a11;border:1px solid #78603f;cursor:pointer}.shared-combat button:disabled{opacity:.5}.enemy-portraits{display:flex;flex-wrap:wrap;gap:8px;flex:0 0 auto}.enemy{display:flex;flex-direction:column;align-items:center}.enemy-gone app-combatant-portrait{opacity:.5}.shared-combat p{margin:0;font:12px/1.4 Arial}.shared-combat small{font:11px Arial}.current-target small{display:block}.shared-feed{flex:1;min-height:90px;max-height:340px;overflow:auto;overscroll-behavior:contain;font:11px/1.3 Arial;border-top:1px solid #4e3e2b}.shared-event{display:flex;gap:5px;padding:2px 0;border-bottom:1px solid #30261c}.shared-event time{color:#a38c68;min-width:32px}.shared-event span{overflow-wrap:anywhere}@media(max-height:700px){.shared-feed{max-height:190px}}`],
+  styles:[`:host{display:flex;flex:1;min-height:0;overflow:hidden}.shared-combat{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px;padding:10px;color:#d7c4a4}.shared-combat header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}.shared-combat button{font:11px Arial;padding:3px 8px;color:#e3cfaa;background:#241a11;border:1px solid #78603f;cursor:pointer}.shared-combat button:disabled{opacity:.5}.enemy-portraits{display:flex;flex-wrap:wrap;gap:8px;flex:0 0 auto}.enemy-element{position:absolute;top:-3px;left:-3px;z-index:2;--element-size:16px}.enemy{position:relative;display:flex;flex-direction:column;align-items:center}.enemy-gone app-combatant-portrait{opacity:.5}.shared-combat p{margin:0;font:12px/1.4 Arial}.shared-combat small{font:11px Arial}.current-target small{display:block}.shared-feed{flex:1;min-height:90px;max-height:340px;overflow:auto;overscroll-behavior:contain;font:11px/1.3 Arial;border-top:1px solid #4e3e2b}.shared-event{display:flex;gap:5px;padding:2px 0;border-bottom:1px solid #30261c}.shared-event time{color:#a38c68;min-width:32px}.shared-event span{overflow-wrap:anywhere}@media(max-height:700px){.shared-feed{max-height:190px}}`],
 })
 export class SharedBattlePanelComponent {
   readonly timers = inject(CombatTimersService);
@@ -62,7 +64,7 @@ export class SharedBattlePanelComponent {
     const battle=this.party.battle(),actors=battle?.snapshot.actors??[],gone=battle?sharedEscapedIds(battle,this.now()):new Set<string>();
     return actors.filter(actor=>actor.team==='b' && actor.kind==='monster' && (actor.monsterId || actor.definitionId)).map(actor=>{
       const definition=this.catalog.monster(actor.monsterId??actor.definitionId??'');
-      return {id:actor.id,gone:gone.has(actor.id),src:this.pictures.url(actor.monsterId??actor.definitionId??''),name:this.actorName(actor.id),stats:combatantStatRows(actor.snapshot),drops:(definition?.drops??[]).map(drop=>({name:this.catalog.itemName(drop.itemId),percent:Number(drop.chance)*100}))};
+      return {id:actor.id,gone:gone.has(actor.id),src:this.pictures.url(actor.monsterId??actor.definitionId??''),name:this.actorName(actor.id),element:definition?.element,stats:combatantStatRows(actor.snapshot),drops:(definition?.drops??[]).map(drop=>({name:this.catalog.itemName(drop.itemId),percent:Number(drop.chance)*100}))};
     });
   }
   trackPortrait(_index: number, monster: {id: string}) { return monster.id; }

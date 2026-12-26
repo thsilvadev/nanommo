@@ -7,7 +7,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { Character, User, BattleQueueEntry, InventoryItem, GambitPage, MapKillCounter, EquippedItem } from '../../database/entities';
-import { Mulberry32, rngForIndex, mulberry32Seed, TOWN_MAP_ID, findCardinalRoute, calculateTravelDurationSeconds, isInstantTownExitEdge, slowShare, statusMovePenalty } from '@nanommo/shared';
+import { Mulberry32, rngForIndex, mulberry32Seed, TOWN_MAP_ID, findCardinalRoute, calculateTravelDurationSeconds, isInstantTownExitEdge, slowShare, carriedMoveSpeed } from '@nanommo/shared';
 import { BattleService, calculateEncounterSearchDelayMs } from '../battle/battle.service';
 import { DataService } from '../data/data.service';
 import { assertPartyJoin, nextPartyLeader, advanceTeleport, townGuardHungry } from './party-policy';
@@ -26,7 +26,7 @@ function pacePieces({moveSpeed,mapLength,statuses,definitions,share}:RoutePace,f
   const timed=statuses.map(status=>({status,until:Date.parse(String(status?.expiresAt))})).filter(x=>x.until>from);
   return {
     expiries:timed.map(x=>x.until).sort((a,b)=>a-b),
-    durationAt:(at:number)=>calculateTravelDurationSeconds(moveSpeed-statusMovePenalty(timed.filter(x=>x.until>at).map(x=>x.status),definitions,share),mapLength)*1000,
+    durationAt:(at:number)=>calculateTravelDurationSeconds(carriedMoveSpeed(moveSpeed,timed.filter(x=>x.until>at).map(x=>x.status),definitions,share),mapLength)*1000,
   };
 }
 

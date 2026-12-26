@@ -14,7 +14,7 @@ import { ArenaFeedbackOwner } from './arena-feedback-owner.service';
 import { ArenaMonsterWarmup } from './arena-monster-warmup.service';
 import { arenaMapFade, nextMapChange, settleMapChange, type ArenaMapChange } from './arena-map-fade';
 import { arenaRegionOf } from './arena-region';
-import { ARENA_CAMERA_PITCH_DEG, arenaFocusOrder, arenaFocusSlot, clampOrbit } from './arena-camera';
+import { ARENA_ZOOM_STEP, ARENA_CAMERA_PITCH_DEG, arenaFocusOrder, arenaFocusSlot, clampOrbit } from './arena-camera';
 import { STADIUM_PITCH_DEG } from './stadium/stadium-camera';
 import { GameAudioService } from '../../../shared/game-audio.service';
 import { ArenaSceneSource, type ArenaResolvedEntry, type ArenaSourceInputs } from './arena-scene-source';
@@ -24,7 +24,6 @@ import { arenaLook } from './arena-battle';
 import { FLEE_CAST_ID, castBarFill } from './arena-actions';
 import { placeNumber, stackHud, NUMBER_HOLD_MS, type PlacedHud, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
-import { ArenaCameraSelectorComponent } from './arena-camera-selector.component';
 import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
 import { servantName } from '../../../shared/servants';
 
@@ -54,7 +53,7 @@ export const ARENA_SCENE_ENV = new InjectionToken<ArenaSceneEnv>('ARENA_SCENE_EN
 /** HUD refresh rate (positions follow the 3D anchors; the canvas itself runs at the display rate). */
 const HUD_MS = 33;
 /** One wheel notch of zoom (0…1), and the zoom a focus key brings at least. */
-const ZOOM_STEP = 0.2;
+const ZOOM_STEP = ARENA_ZOOM_STEP;
 const FOCUS_ZOOM = 0.6;
 /** A press that moves less than this is a click (follow the fighter under it), not an orbit drag. */
 const CLICK_SLOP_PX = 5;
@@ -72,7 +71,7 @@ const typing = (target: EventTarget | null): boolean => target instanceof HTMLEl
  */
 @Component({
   selector: 'app-arena-scene', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ArenaCameraSelectorComponent, GambitCardBarComponent],
+  imports: [GambitCardBarComponent],
   templateUrl: './arena-scene.component.html', styleUrl: './arena-scene.component.css',
   // The HUD is written straight to the DOM (no change detection at 30 Hz), so its styles cannot be
   // emulated-encapsulated: every selector is scoped under `app-arena-scene` instead.

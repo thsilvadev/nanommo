@@ -108,7 +108,7 @@ function run() {
   const oneStackFreezeResult = BattleEngine.simulateBattle(
     baselineCharacter({
       atk: 1, hp: 50000, maxHp: 50000,
-      statusEffects: [{ type: 'freeze', appliedAtTick: 0, expiresAtTick: 100, moveSpeedPenalty: 25, attackSpeedPenalty: 25 }],
+      statusEffects: [{ type: 'freeze', appliedAtTick: 0, expiresAtTick: 100 }],
     }),
     speedTestMonster,
     page,
@@ -118,7 +118,7 @@ function run() {
   const firstUnfrozenAttack = uninflictedSpeedResult.log.events.find((event) => event.actor === 'character' && event.action === 'attack');
   const firstFrozenAttack = oneStackFreezeResult.log.events.find((event) => event.actor === 'character' && event.action === 'attack');
   assert.equal(firstUnfrozenAttack?.tick, 13, 'rating 110 fills a 13.8-tick preparation at the first completed 500 ms boundary');
-  assert.equal(firstFrozenAttack?.tick, 14, 'one Freeze stack slows the first basic attack by one half-second tick at this baseline');
+  assert.equal(firstFrozenAttack?.tick, 14, 'one Freeze stack takes 10% of rating 110: a 14.02-tick preparation');
 
   const castSpeedTestSkill = {
     id: 'test_cast_attack_speed_independence', name: 'Cast Timing Test',
@@ -204,7 +204,7 @@ function run() {
   );
   const firstCharacterMove = frozenMovement.log.events.find((event) => event.actor === 'character' && event.action === 'move');
   assert(firstCharacterMove, 'a frozen melee character still approaches when out of range');
-  assert.equal(firstCharacterMove.moveSpeed, 26, 'one Freeze stack reduces level-1 character Move Speed from 51 to 26');
+  assert.ok(Math.abs(firstCharacterMove.moveSpeed - 45.9) < 1e-9, 'one Freeze stack takes 10% of the 51 Move Speed of level 1');
   const level48Speed = BattleEngine.simulateBattle(
     baselineCharacter({ level: 48, hp: 50000, maxHp: 50000 }),
     { ...rangedMonster, hp: 50000 },
@@ -237,12 +237,12 @@ function run() {
   assert.deepEqual(statusEffectDefs.freeze && {
     stackable: statusEffectDefs.freeze.stackable,
     statusDurationTicks: statusEffectDefs.freeze.statusDurationTicks,
-    moveSpeedPenaltyPerStack: statusEffectDefs.freeze.moveSpeedPenaltyPerStack,
-    attackSpeedPenaltyPerStack: statusEffectDefs.freeze.attackSpeedPenaltyPerStack,
+    moveSpeedPercentPerStack: statusEffectDefs.freeze.moveSpeedPercentPerStack,
+    attackSpeedPercentPerStack: statusEffectDefs.freeze.attackSpeedPercentPerStack,
     maxStacks: statusEffectDefs.freeze.maxStacks,
   }, {
-    stackable: true, statusDurationTicks: 10, moveSpeedPenaltyPerStack: 25,
-    attackSpeedPenaltyPerStack: 25, maxStacks: 3,
+    stackable: true, statusDurationTicks: 10, moveSpeedPercentPerStack: 10,
+    attackSpeedPercentPerStack: 10, maxStacks: 3,
   });
   assert.deepEqual(statusEffectDefs.slow && {
     stackable: statusEffectDefs.slow.stackable,
@@ -269,8 +269,8 @@ function run() {
   for (const event of freezeResult.log.events.filter((item) => item.action === 'freeze_applied')) {
     assert(event.stackCount >= 1 && event.stackCount <= 3);
     assert.equal(event.expiresAtTick, event.tick + 10, 'each Freeze stack keeps its five-second duration with doubled ticks');
-    assert.equal(event.moveSpeedPenalty, 25);
-    assert.equal(event.attackSpeedPenalty, 25, 'each Freeze stack applies its canonical Attack Speed penalty');
+    assert.equal(event.moveSpeedPenalty, 0, 'Freeze takes a percentage, never points');
+    assert.equal(event.attackSpeedPenalty, 0);
   }
   assert(!freezeResult.log.events.some((event) => event.action === 'range_blocked'), 'range blocks are not log events');
 

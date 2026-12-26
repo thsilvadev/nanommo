@@ -12,7 +12,7 @@ import { MonsterModel } from '../../../shared/monster-viewer/monster-model';
 import { TownCharacterFactory } from '../town-scene/town-character';
 import { AdaptiveResolution } from '../adaptive-resolution';
 import { ArenaActorView, type ArenaActorVisual } from './arena-actor-views';
-import { ARENA_AUTO_ZOOM, ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, ArenaDamageHeat, cellToWorld, frameCells, orbitCamera, zoomedFrame } from './arena-camera';
+import { ARENA_AUTO_ZOOM, ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, ArenaDamageHeat, cellToWorld, frameCells, headroomDistance, orbitCamera, withHeadroom, zoomedFrame } from './arena-camera';
 import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
 import type { ArenaBattle } from './arena.types';
@@ -57,6 +57,9 @@ export interface ArenaRuntimeHandle {
 /** yawDeg / pitchDeg: the player's orbit round the look point (0 / ARENA_CAMERA_PITCH_DEG: the broadcast camera). */
 /** `auto`: the camera drifts to where the most damage is dealt; `follow`: it stays on `focusId` (or `selfId`). */
 export type ArenaCameraMode = 'auto' | 'follow';
+/** The name and bars hang this far above the head. */
+const PLATE_ABOVE_HEAD_M = 0.35;
+
 export interface ArenaView { focusId: string | null; selfId: string; zoom: number; yawDeg: number; pitchDeg: number; mode?: ArenaCameraMode }
 
 export interface ArenaRuntimeInit { assetBase: string; catalogUrl?: string; /** The tournament's stadium instead of a region's scenery. */ stadium?: boolean; onContextLost: () => void; now?: () => number }
@@ -345,14 +348,16 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const point = framing ?? hot ?? focused;
     const zoom = framing ? directed!.zoom : hot ? Math.max(ARENA_AUTO_ZOOM, this.view.zoom) : this.view.zoom;
     const zoomed = zoom > 0 && !!point;
-    const want = zoomed ? zoomedFrame(framed, cellToWorld(point!), zoom) : framed;
+    const aimed = zoomed ? zoomedFrame(framed, cellToWorld(point!), zoom) : framed;
+    // Tall fighters (a treant face to face) push the camera back until their bars are in the picture. The stadium frames its own.
+    const want = shot ? aimed : withHeadroom(aimed, headroomDistance(this.heads(living), { x: aimed.targetX, z: aimed.targetZ }, this.host.clientHeight, this.bottomInset, this.view.yawDeg, this.view.pitchDeg), this.view.zoom);
     // Zoomed in, the focused fighter comes to the middle of the picture.
     const lens = (shot?.lens ?? 0) * (1 - (zoomed ? zoom : 0));
     const first = this.cam.key === '';
     if (key !== this.cam.key || !battle || zoomed) {
       // Walking, entering, leaving: follow the ideal frame. A new battle: aim at its frame.
       this.cam.target = { x: want.targetX, z: want.targetZ, d: want.distance, lens };
-    } else if (want.distance > this.cam.target.d * 1.04 || lens < this.cam.target.lens - 0.02) {
+    } else if (want.distance > this.cam.target.d * 1.02 || lens < this.cam.target.lens - 0.02) {
       // Someone left the frame during the battle: open up, never close in.
       this.cam.target = { x: want.targetX, z: want.targetZ, d: want.distance, lens };
     }
@@ -388,6 +393,14 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     if (this.stadium) this.shiftLens(at.lens);
   }
 
+  /** Where the bars of each living fighter hang, as `updateAnchors` places them. */
+  private heads(living: ReadonlyArray<{ id: string }>): Array<{ x: number; y: number; z: number }> {
+    return living.flatMap(({ id }) => {
+      const view = this.views.get(id);
+      return view && !view.hidden ? [{ x: view.object3d.position.x, y: view.headHeight() + PLATE_ABOVE_HEAD_M, z: view.object3d.position.z }] : [];
+    });
+  }
+
   /** Slides the picture down by `shift` of half its height without tilting the camera. */
   private shiftLens(shift: number): void {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
@@ -399,7 +412,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const v = new THREE.Vector3();
     this.anchors.clear();
     for (const [id, view] of this.views) {
-      v.copy(view.object3d.position).setY(view.headHeight() + 0.35).project(this.camera);
+      v.copy(view.object3d.position).setY(view.headHeight() + PLATE_ABOVE_HEAD_M).project(this.camera);
       const visible = !view.hidden && v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
       this.anchors.set(id, { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, visible });
     }

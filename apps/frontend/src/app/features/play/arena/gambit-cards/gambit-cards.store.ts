@@ -15,6 +15,8 @@ export type GambitCardsMode = 'grind' | 'tournament' | 'off';
 const NON_DAMAGE_EFFECTS = ['self_heal', 'defense_buff', 'magic_barrier', 'arcane_dynamo_passive', 'dispel', 'party_heal', 'party_buff', 'revive_skill', 'capture_soul', 'summon_servant'];
 
 const byPriority = (lines: GambitLine[]) => [...lines].sort((a, b) => a.priority - b.priority);
+/** The arena coming back shows the lines it has; older than this, it reads them again. */
+const LINES_FRESH_MS = 60_000;
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 /**
@@ -55,6 +57,10 @@ export class GambitCardsStore {
   private mutation = 0;
   /** A party-pending save is outstanding: the server still shows the old lines, so a GET must not overwrite ours. */
   private pendingIntent = false;
+  /** The waiting save was in the feedback: its absence then means it was applied. */
+  private pendingSeen = false;
+  /** When the lines were last read, and whether something else changed them since (0: read them again). */
+  private readAt = 0;
   private readonly queue = new AutosaveQueue(() => this.send(), status => this.status.set(status));
 
   readonly mode = computed<GambitCardsMode>(() => this.tournamentOwn() ? 'tournament' : this.grindActive() ? 'grind' : 'off');
@@ -70,14 +76,20 @@ export class GambitCardsStore {
       const id = this.character.character()?.activeGambitPageId;
       untracked(() => this.onActivePage(id));
     });
-    // A party-pending save the server then rejected or cancelled (CombatActionsStore marks it 'failed') never
-    // applies: stop holding our lines against GETs and re-read the server's.
+    // A save waiting for the battle to end: once applied it is gone from the feedback, once rejected or cancelled it is
+    // 'failed'. Either way the server's lines are the truth again. A request the server never took still carries its own
+    // id: `send` answers for that one, and the save before it goes on waiting.
     effect(() => {
       this.actions.feedback();
       untracked(() => {
-        if (!this.pendingIntent || !this.pageId || this.actions.page(this.pageId, 'gambit_update')?.phase !== 'failed') return;
-        this.pendingIntent = false;
-        void this.refresh();
+        if (!this.pageId) return;
+        const row = this.actions.page(this.pageId, 'gambit_update');
+        if (this.pendingIntent) {
+          if (row && (row.phase !== 'failed' || row.id === row.clientRequestId)) { this.pendingSeen = true; return; }
+          if (!row && !this.pendingSeen) return;
+          this.pendingIntent = false;
+          void this.refresh();
+        } else if (row && !row.local && row.phase === 'queued') this.showQueued();
       });
     });
   }
@@ -86,11 +98,17 @@ export class GambitCardsStore {
   setGrindActive(active: boolean): void {
     if (this.grindActive() === active) return;
     this.grindActive.set(active);
-    if (active) void this.refresh();
+    if (active && Date.now() - this.readAt >= LINES_FRESH_MS) void this.refresh();
   }
 
   setTournament(own: { actorId: string; lines: GambitLine[] } | null): void {
     this.tournamentOwn.set(own);
+  }
+
+  /** The pages changed elsewhere (the Gambit editor): what is held here is old. */
+  invalidate(): void {
+    this.readAt = 0;
+    if (this.grindActive()) void this.refresh();
   }
 
   /** Loads the active page from the server (after finishing any unsent edits). */
@@ -114,6 +132,20 @@ export class GambitCardsStore {
     this.changedAt.clear();
     this.reorderedAt = 0;
     this.undoSnapshot.set(null);
+    this.readAt = Date.now();
+    this.showQueued();
+  }
+
+  /** An edit already waiting for the battle to end (made in the editor, or before a reload) is what the cards show and build on. */
+  private showQueued(): void {
+    const row = this.pageId ? this.actions.page(this.pageId, 'gambit_update') : null;
+    const lines = row?.phase === 'queued' ? row.target.draft?.lines as GambitLine[] | undefined : undefined;
+    if (!lines || this.queue.busy || JSON.stringify(lines) === JSON.stringify(this.serverLines)) return;
+    this.serverLines = clone(lines);
+    this.grindLines.set(clone(lines));
+    this.pageTitle = row!.target.draft?.title ?? this.pageTitle;
+    this.reorderedAt = this.now();
+    this.pendingIntent = this.pendingSeen = true;
   }
 
   async toggle(lineId: string): Promise<'saved' | 'cancelled'> {
@@ -215,6 +247,7 @@ export class GambitCardsStore {
         id => this.api.put<CombatIntentResponse>('/gambits/' + pageId, { ...payload, clientRequestId: id }).toPromise());
       // 'pending' (party) means saved, applies later: keep our lines and ignore GETs until an applied save or a page switch.
       this.pendingIntent = combatIntentStatus(response) === 'pending';
+      this.pendingSeen = this.pendingIntent && this.actions.page(pageId, 'gambit_update') !== null;
       this.serverLines = clone(payload.lines);
       this.mutation++;
     } catch (e: any) {

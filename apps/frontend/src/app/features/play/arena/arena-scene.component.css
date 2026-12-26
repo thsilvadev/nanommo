@@ -38,12 +38,11 @@ app-arena-scene .arena-flash { position: absolute; inset: 0; background: #fff; p
 
 app-arena-scene .arena-emblem { flex:none; width:14px; height:14px; }
 app-arena-scene .arena-name-text { white-space:nowrap; }
-app-arena-scene .arena-camera-selector { position: absolute; z-index: var(--arena-z-controls); bottom: calc(var(--canvas-bottom, 0px) + 8px); left: 12px; }
 
 /*
  * HUD slots: placed inside the arena, never the page. Each edge reads a variable a host page (or a future,
  * bigger canvas) may set: --arena-hud-inset (all edges), --arena-hud-left / --arena-hud-bottom (this slot).
- * The player's arena keeps the camera picker in the corner, so its bottom-left slot starts above it.
+ * In the player's arena the slot starts above whatever covers the bottom of the canvas (the chat).
  */
 app-arena-scene .arena-hud-slot { position: absolute; }
 app-arena-scene .arena-hud-slot--bottom-left {
@@ -51,7 +50,7 @@ app-arena-scene .arena-hud-slot--bottom-left {
   bottom: var(--arena-hud-bottom, var(--arena-hud-inset, 12px));
   max-width: calc(100% - var(--arena-hud-left, var(--arena-hud-inset, 12px)) - var(--arena-hud-inset, 12px));
 }
-app-arena-scene .arena-scene--controls { --arena-hud-bottom: calc(var(--canvas-bottom, 0px) + var(--arena-hud-inset, 12px) + 32px); }
+app-arena-scene .arena-scene--controls { --arena-hud-bottom: calc(var(--canvas-bottom, 0px) + var(--arena-hud-inset, 12px)); }
 /* Numbers on the right of a crowded fighter arc to the right (see arena-number-layout). */
 app-arena-scene .arena-number--mirror { --damage-x-start: 14px; --damage-x-mid: 32px; --damage-x-late: 46px; --damage-x-end: 64px; }
 

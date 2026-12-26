@@ -38,12 +38,12 @@ app-idle-chat.arena-chat {
   left: 12px;
   bottom: calc(var(--chat-inset, 0px) + 10px);
   display: grid;
-  grid-template-columns: 200px auto;
+  grid-template-columns: 200px 32px auto;
   align-items: center;
   gap: 5px;
 }
-/* On top of the cards' row: its slot (arena-scene.component.css, 44px), then its paddings and card height (gambit-card-bar.component.css). */
-.active-gambit.over-cards { bottom: calc(var(--chat-inset, 0px) + 44px + 7px + clamp(28px, 4.4cqi, 46px) * 1.22 + 12px); }
+/* On top of the cards' row: its slot (arena-scene.component.css, 12px), then its paddings and card height (gambit-card-bar.component.css). */
+.active-gambit.over-cards { bottom: calc(var(--chat-inset, 0px) + 12px + 7px + clamp(28px, 4.4cqi, 46px) * 1.22 + 12px); }
 /* Above the select: a message must not push it off the cards. */
 .active-gambit small { grid-column: 1 / -1; grid-row: 1; }
 .active-gambit select {
@@ -58,6 +58,21 @@ app-idle-chat.arena-chat {
   text-overflow: ellipsis;
   outline: none;
 }
+.edit-gambit {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: #100c09d9;
+  border: 1px solid #6b5030;
+  color: #dfcfb3;
+  cursor: pointer;
+}
+.edit-gambit svg { width: 18px; height: 18px; }
+.edit-gambit:hover:enabled { border-color: #d9a441; color: #ffd36a; }
+.edit-gambit:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.edit-gambit:disabled { opacity: 0.55; cursor: default; }
 .active-gambit select:focus {
   border-color: #8b6a3b;
 }
@@ -90,6 +105,8 @@ app-idle-chat.arena-chat {
   gap: 18px;
   margin: 4px 0 8px;
 }
+/* Under the stances' names. */
+.camera { display: block; width: fit-content; margin: 12px 0 8px; pointer-events: auto; }
 .stance-tooltip-anchor {
   position: relative;
   flex: none;

@@ -87,7 +87,11 @@ export class CombatActionsStore {
   private message(error:any):string {const message=error?.error?.message??error?.message??'Change rejected';return Array.isArray(message)?message.join('\n'):String(message);}
 
   async run<T>(kind:CombatActionKind,target:CombatActionTarget,request:(id:string)=>Promise<T>):Promise<T> {
-    if(this.busy(kind,target))throw new Error('This change is already queued');
+    // A page waiting for the battle to end takes the new edit in its place (the server keeps one action per page).
+    const replaced=kind==='gambit_update'?this.rows().filter(row=>overlaps(row,{kind,target})&&row.phase!=='sending'):[];
+    if(this.rows().some(row=>overlaps(row,{kind,target})&&row.phase!=='failed'&&!replaced.includes(row)))throw new Error('This change is already queued');
+    // What was replaced is never sent again: recovering it would put the old lines back.
+    for(const row of replaced)this.requests.delete(row.clientRequestId);
     const requestId=crypto.randomUUID(),generation=this.generation;
     this.rows.update(rows=>[...rows.filter(row=>!overlaps(row,{kind,target})),{id:requestId,clientRequestId:requestId,kind,target,phase:'sending',local:true}]);
     this.requests.set(requestId,request);
@@ -145,7 +149,7 @@ export class CombatActionsStore {
         if(action.status==='pending'){
           if(this.terminals.has(action.id))continue;
           if(existing){this.update(existing.clientRequestId,{id:action.id,target:action.target??existing.target,phase:this.disconnected?'confirming':'queued'});this.requests.delete(existing.clientRequestId);}
-          else if(action.target)this.rows.update(rows=>[...rows,{id:action.id,clientRequestId:action.clientRequestId??action.id,kind:action.kind,target:action.target!,phase:this.disconnected?'confirming':'queued',local:false}]);
+          else if(action.target&&!this.rows().some(row=>row.phase==='sending'&&action.kind==='gambit_update'&&overlaps(row,{kind:action.kind,target:action.target!})))this.rows.update(rows=>[...rows,{id:action.id,clientRequestId:action.clientRequestId??action.id,kind:action.kind,target:action.target!,phase:this.disconnected?'confirming':'queued',local:false}]);
         }else{
           this.terminals.set(action.id,action);if(action.clientRequestId)this.terminals.set(action.clientRequestId,action);
           if(existing){

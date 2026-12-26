@@ -6,6 +6,7 @@ import { Mulberry32 } from './prng';
 import type { StatusEffectDefinition } from '../types';
 import type { EssenceLoadout } from '../essences';
 import { secondsToBattleTicks } from './time';
+import { statusSpeedMultiplier } from '../world-activity';
 
 export {
   Mulberry32,
@@ -520,6 +521,18 @@ export class BattleEngine {
     return 16 * (BattleEngine.MAX_ATTACK_SPEED - effectiveSpeed) / BattleEngine.MAX_ATTACK_SPEED;
   }
 
+  /** Attack Speed left by a status that takes a percentage of it (`left`: 0.9 with one Freeze). What is above the cap never hides the slow. */
+  static slowedAttackSpeed(attackSpeed: number, left: number): number {
+    return left >= 1 ? attackSpeed : Math.max(0, Math.min(BattleEngine.MAX_ATTACK_SPEED, attackSpeed)) * left;
+  }
+
+  /** The same slow for a monster, which has an interval and no rating: the rating with that preparation loses the percentage. */
+  static slowedAttackInterval(intervalTicks: number, left: number): number {
+    if (left >= 1) return intervalTicks;
+    const rating = Math.max(0, Math.min(BattleEngine.MAX_ATTACK_SPEED, BattleEngine.MAX_ATTACK_SPEED * (1 - intervalTicks / 16)));
+    return intervalTicks + 16 * rating * (1 - left) / BattleEngine.MAX_ATTACK_SPEED;
+  }
+
   /**
    * SPEC §7.2: castGaugeThreshold = 16 - 2 * floor(DEX * 0.05), min 6
    */
@@ -714,13 +727,13 @@ export class BattleEngine {
         ),
       );
       // Temporary Attack Speed multipliers accelerate preparation only.
-      return BattleEngine.attackDurationTicks(effectiveSpeed) / attackSpeedMultiplier;
+      return BattleEngine.attackDurationTicks(BattleEngine.slowedAttackSpeed(effectiveSpeed, statusSpeedMultiplier('attack', self.statusEffects, statusEffectDefs))) / attackSpeedMultiplier;
     };
     // Monsters retain their catalogued atkSpeedTicks baseline; the same point
     // penalty adds the equivalent fractional delay to their basic-attack gauge.
     const monsterAttackDurationTicks = (): number => {
       const rage = (foe.statusEffects ?? []).some((status: any) => statusIdOf(status) === 'rage');
-      return Math.max(BattleEngine.MIN_ATTACK_DURATION_TICKS, (monsterAttackThreshold + statusAttackSpeedPenalty(foe) * 18 / BattleEngine.MAX_ATTACK_SPEED) / (rage ? 2 : 1));
+      return Math.max(BattleEngine.MIN_ATTACK_DURATION_TICKS, (BattleEngine.slowedAttackInterval(monsterAttackThreshold, statusSpeedMultiplier('attack', foe.statusEffects, statusEffectDefs)) + statusAttackSpeedPenalty(foe) * 18 / BattleEngine.MAX_ATTACK_SPEED) / (rage ? 2 : 1));
     };
 
     const damageTakenMultiplier = monsterDefinition?.damageTakenMultiplier ?? {};
@@ -1943,7 +1956,7 @@ export class BattleEngine {
           const statusDef = statusEffectDefs[statusId] ?? {};
           return multiplier * Math.max(0, Number(status.moveSpeedMultiplier ?? statusDef.moveSpeedMultiplier ?? 1));
         }, 1);
-        unit.moveSpeed = Math.max(0, (baseSpeed - statusPenalty) * moveSpeedMultiplier);
+        unit.moveSpeed = Math.max(0, (baseSpeed - statusPenalty) * moveSpeedMultiplier * statusSpeedMultiplier('move', statuses, statusEffectDefs));
       }
       refreshApproachIntent(self, foe, normalizedGambitPage, inventory, itemDefinitions);
       refreshApproachIntent(foe, self, monsterGambitPage, {}, {});

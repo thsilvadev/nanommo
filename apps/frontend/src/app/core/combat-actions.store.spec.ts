@@ -78,4 +78,24 @@ describe('durable combat action feedback',()=>{
     await expectAsync(store.run('gambit_activate',{pageId:'second'},async()=>({}))).toBeRejected();
   });
 
+  it('a gambit page already queued takes the next edit in its place, and the old one is never sent again',async()=>{
+    const draft=(n:number)=>({pageId:'page',draft:{lines:[{n}]}});const sent:number[]=[];
+    await store.run('gambit_update',draft(1),async()=>{sent.push(1);return {intent:{id:'a',status:'pending'}};});
+    await store.run('gambit_update',draft(2),async()=>{sent.push(2);return {intent:{id:'a',status:'pending'}};});
+    expect(store.feedback().map(row=>[row.id,row.phase,row.target.draft!.lines![0].n])).toEqual([['a','queued',2]]);
+    await expectAsync(store.run('gambit_update',draft(3),async()=>{throw {status:0};})).toBeRejected();
+    await store.run('gambit_update',draft(4),async()=>({intent:{id:'a',status:'pending'}}));
+    await store.recover();
+    expect(sent).toEqual([1,2]);expect(store.page('page','gambit_update')?.target.draft!.lines![0].n).toBe(4);
+  });
+  it('still refuses a second gambit save while the first is on its way',async()=>{
+    let respond!:(value:any)=>void;
+    const first=store.run('gambit_update',{pageId:'page'},()=>new Promise(resolve=>respond=resolve));
+    await expectAsync(store.run('gambit_update',{pageId:'page'},async()=>({}))).toBeRejected();
+    api.get.and.returnValue(of([{id:'old',clientRequestId:'before',kind:'gambit_update',status:'pending',target:{pageId:'page'}}]));
+    await store.refresh();
+    expect(store.feedback().length).withContext('the one being replaced is not listed again').toBe(1);
+    respond({intent:{id:'old',status:'pending'}});await first;
+    expect(store.feedback().map(row=>row.id)).toEqual(['old']);
+  });
 });

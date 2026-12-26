@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Development aid: screenshots of the battle arena with the real runtime and battle fixtures.
-//   node tools/arena-assets/preview/shoot-arena.mjs <out-dir> [shot…]      (SIZE=1850x845 for another canvas)
+//   node tools/arena-assets/preview/shoot-arena.mjs <out-dir> [shot…]      (SIZE=1850x845 for another canvas, INSET=198 for the chat)
 // Needs a Chromium (CHROMIUM=/path, default /snap/bin/chromium) and a built @nanommo/shared.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -39,7 +39,7 @@ const page = await browser.newPage({ viewport: { width, height } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(`http://127.0.0.1:${server.address().port}/`);
+await page.goto(`http://127.0.0.1:${server.address().port}/?inset=${process.env.INSET ?? 0}`);
 await page.waitForFunction(() => typeof window.shoot === 'function', null, { timeout: 60000 }).catch((e) => { console.error(errors.join('\n')); throw e; });
 const names = only.length ? only : await page.evaluate(() => window.shots);
 for (const name of names) {

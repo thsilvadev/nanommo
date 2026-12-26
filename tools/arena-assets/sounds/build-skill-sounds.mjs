@@ -117,6 +117,10 @@ const SOUNDS = {
   shield_throw: { loud: -16, layers: [wind(600, 1800, 0.35, { swell: 0.4, q: 2 }), s('pack/metal-ringing.wav', { g: -8, rate: 0.9 })] },
   shield_throw_hit: { loud: -11, layers: [s('sfx1/metal_05.ogg'), s('breaking/bfh1_metal_hit_02.ogg', { g: -4 }), s('pack/metal-ringing.wav', { at: 0.04, g: -12 })] },
   // Rune
+  // Heard at every hit: short and well under the blow itself.
+  arcane_dynamo: { loud: -20, layers: [s('electric/snaploop.wav', { from: 0.6, len: 0.16, g: -7, hp: 900, out: 0.1 }), tone(587, 0.32, { f2: 1175, g: -2, attack: 0.03, decay: 0.12, parts: GLASS })] },
+  barrier_absorb: { loud: -13, verb: 0.2, layers: [tone(330, 0.6, { f2: 294, g: -2, decay: 0.16, parts: GLASS }), wind(900, 300, 0.3, { g: -5, swell: 0.1, q: 1.4 }), s('sfx2/sfx100v2_glass_05.ogg', { g: -8, rate: 0.85 })] },
+  barrier_break: { loud: -11, verb: 0.2, layers: [s('breaking/bfh1_glass_breaking_02.ogg', { g: -2 }), s('breaking/bfh1_glass_falling_01.ogg', { at: 0.1, g: -7 }), tone(880, 0.6, { f2: 330, g: -6, decay: 0.2, parts: GLASS }), s('electric/groundhit.wav', { g: -10 })] },
   null_rune: { loud: -13, verb: 0.3, layers: [tone(523, 1.1, { g: -4, attack: 0.02, decay: 0.4, parts: GLASS }), tone(349, 1.1, { g: -6, attack: 0.1, decay: 0.5, parts: GLASS }), s('sfx2/sfx100v2_glass_05.ogg', { g: -6 })] },
   mana_burn: { loud: -12, layers: [s('electric/snaploop.wav', { from: 0.6, len: 0.5, g: -5, out: 0.2 }), tone(660, 0.5, { f2: 165, g: -5, decay: 0.25, parts: GLASS }), s('breaking/bfh1_glass_breaking_02.ogg', { at: 0.1, g: -8 })] },
   infusion: { loud: -17, verb: 0.2, layers: [tone(784, 0.5, { g: -3, decay: 0.12, parts: GLASS }), tone(1175, 0.5, { at: 0.07, g: -5, decay: 0.12, parts: GLASS })] },

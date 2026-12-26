@@ -80,6 +80,9 @@ Mixed by `tools/arena-assets/sounds/build-skill-sounds.mjs`, which holds the rec
 | `shield_charge` | sfx1/slam_05.ogg, sfx1/metal_04.ogg, sfx1/gong_01.ogg |
 | `shield_throw` | pack/metal-ringing.wav |
 | `shield_throw_hit` | sfx1/metal_05.ogg, breaking/bfh1_metal_hit_02.ogg, pack/metal-ringing.wav |
+| `arcane_dynamo` | electric/snaploop.wav |
+| `barrier_absorb` | sfx2/sfx100v2_glass_05.ogg |
+| `barrier_break` | breaking/bfh1_glass_breaking_02.ogg, breaking/bfh1_glass_falling_01.ogg, electric/groundhit.wav |
 | `null_rune` | sfx2/sfx100v2_glass_05.ogg |
 | `mana_burn` | electric/snaploop.wav, breaking/bfh1_glass_breaking_02.ogg |
 | `infusion` | synthesised |
