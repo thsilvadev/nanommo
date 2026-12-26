@@ -58,8 +58,8 @@ assert.deepEqual(raids.sort(), [
   'map_forest_ruins_3: mon_brokensentinel + mon_arcanewisp 5%',
   'map_kwaioua_forest_7: mon_kwaiouaranger + mon_venomviper 5%',
   'map_menace_hills_3: mon_direwolf + mon_direwolf 5%',
+  'map_wastelands_1: mon_ridgebreaker + mon_sandscorpion 5%',
   'map_wastelands_2: mon_bandit + mon_direwolf 5%',
-  'map_wastelands_2: mon_ridgebreaker + mon_sandscorpion 5%',
 ]);
 for (const chance of [-1, 101, NaN, '10']) assert.throws(() => service(svc => firstRoster(svc).raid = { candidates: [{ monsterId: 'mon_slime', chance }] }).validateCatalogues(), /raid.*chance/i);
 assert.throws(() => service(svc => firstRoster(svc).raid = { candidates: [{ monsterId: 'missing', chance: 0 }] }).validateCatalogues(), /raid.*missing/i);

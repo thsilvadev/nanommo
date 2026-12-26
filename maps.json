@@ -76,7 +76,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 1,
+      "recommendedLevel": 2,
       "mapLength": 20,
       "gatheringPool": [
         {
@@ -165,7 +165,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 5,
+      "recommendedLevel": 6,
       "mapLength": 20,
       "gatheringPool": [
         {
@@ -230,7 +230,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 8,
+      "recommendedLevel": 9,
       "mapLength": 20,
       "gatheringPool": [
         {
@@ -291,7 +291,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 1,
+      "recommendedLevel": 2,
       "mapLength": 20,
       "gatheringPool": [
         {
@@ -489,7 +489,7 @@
       "monsters": [
         {
           "monsterId": "mon_mudflatcrocodile",
-          "presenceRate": 65,
+          "presenceRate": 60,
           "raid": {
             "candidates": [
               {
@@ -505,7 +505,7 @@
         },
         {
           "monsterId": "mon_bandit",
-          "presenceRate": 35,
+          "presenceRate": 40,
           "raid": {
             "candidates": [
               {
@@ -522,7 +522,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 13,
+      "recommendedLevel": 18,
       "mapLength": 25
     },
     {
@@ -540,7 +540,7 @@
       "monsters": [
         {
           "monsterId": "mon_sandscorpion",
-          "presenceRate": 45,
+          "presenceRate": 35,
           "raid": {
             "candidates": [
               {
@@ -548,7 +548,7 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_bandit",
+                "monsterId": "mon_saltfangcrab",
                 "chance": 0
               },
               {
@@ -559,7 +559,7 @@
           }
         },
         {
-          "monsterId": "mon_bandit",
+          "monsterId": "mon_saltfangcrab",
           "presenceRate": 35,
           "raid": {
             "candidates": [
@@ -568,7 +568,7 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_bandit",
+                "monsterId": "mon_saltfangcrab",
                 "chance": 0
               },
               {
@@ -580,7 +580,7 @@
         },
         {
           "monsterId": "mon_mudflatcrocodile",
-          "presenceRate": 20,
+          "presenceRate": 30,
           "raid": {
             "candidates": [
               {
@@ -588,7 +588,7 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_bandit",
+                "monsterId": "mon_saltfangcrab",
                 "chance": 0
               },
               {
@@ -601,7 +601,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 14,
+      "recommendedLevel": 25,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -628,16 +628,16 @@
       "monsters_quantity": 100,
       "monsters": [
         {
-          "monsterId": "mon_bandit",
-          "presenceRate": 45,
+          "monsterId": "mon_saltfangcrab",
+          "presenceRate": 55,
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_bandit",
+                "monsterId": "mon_saltfangcrab",
                 "chance": 0
               },
               {
-                "monsterId": "mon_saltfangcrab",
+                "monsterId": "mon_mudflatcrocodile",
                 "chance": 0
               },
               {
@@ -648,16 +648,16 @@
           }
         },
         {
-          "monsterId": "mon_saltfangcrab",
-          "presenceRate": 35,
+          "monsterId": "mon_mudflatcrocodile",
+          "presenceRate": 25,
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_bandit",
+                "monsterId": "mon_saltfangcrab",
                 "chance": 0
               },
               {
-                "monsterId": "mon_saltfangcrab",
+                "monsterId": "mon_mudflatcrocodile",
                 "chance": 0
               },
               {
@@ -673,11 +673,11 @@
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_bandit",
+                "monsterId": "mon_saltfangcrab",
                 "chance": 0
               },
               {
-                "monsterId": "mon_saltfangcrab",
+                "monsterId": "mon_mudflatcrocodile",
                 "chance": 0
               },
               {
@@ -690,7 +690,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 16,
+      "recommendedLevel": 25,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -717,24 +717,40 @@
       "monsters_quantity": 100,
       "monsters": [
         {
-          "monsterId": "mon_rootboundbrute",
+          "monsterId": "mon_giantmosquito",
           "presenceRate": 45,
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_rootboundbrute",
+                "monsterId": "mon_giantmosquito",
+                "chance": 0
+              },
+              {
+                "monsterId": "mon_giantspider",
                 "chance": 0
               },
               {
                 "monsterId": "mon_venomviper",
                 "chance": 0
-              },
+              }
+            ]
+          }
+        },
+        {
+          "monsterId": "mon_giantspider",
+          "presenceRate": 35,
+          "raid": {
+            "candidates": [
               {
-                "monsterId": "mon_kwaiouaranger",
+                "monsterId": "mon_giantmosquito",
                 "chance": 0
               },
               {
                 "monsterId": "mon_giantspider",
+                "chance": 0
+              },
+              {
+                "monsterId": "mon_venomviper",
                 "chance": 0
               }
             ]
@@ -746,67 +762,15 @@
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_rootboundbrute",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_venomviper",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_kwaiouaranger",
+                "monsterId": "mon_giantmosquito",
                 "chance": 0
               },
               {
                 "monsterId": "mon_giantspider",
                 "chance": 0
-              }
-            ]
-          }
-        },
-        {
-          "monsterId": "mon_kwaiouaranger",
-          "presenceRate": 20,
-          "raid": {
-            "candidates": [
-              {
-                "monsterId": "mon_rootboundbrute",
-                "chance": 0
               },
               {
                 "monsterId": "mon_venomviper",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_kwaiouaranger",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_giantspider",
-                "chance": 0
-              }
-            ]
-          }
-        },
-        {
-          "monsterId": "mon_giantspider",
-          "presenceRate": 15,
-          "raid": {
-            "candidates": [
-              {
-                "monsterId": "mon_rootboundbrute",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_venomviper",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_kwaiouaranger",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_giantspider",
                 "chance": 0
               }
             ]
@@ -815,7 +779,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 24,
+      "recommendedLevel": 27,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -843,7 +807,7 @@
       "monsters": [
         {
           "monsterId": "mon_rootboundbrute",
-          "presenceRate": 45,
+          "presenceRate": 40,
           "raid": {
             "candidates": [
               {
@@ -855,11 +819,11 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_venomviper",
+                "monsterId": "mon_giantmosquito",
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantspider",
+                "monsterId": "mon_venomviper",
                 "chance": 0
               }
             ]
@@ -879,18 +843,18 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_venomviper",
+                "monsterId": "mon_giantmosquito",
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantspider",
+                "monsterId": "mon_venomviper",
                 "chance": 0
               }
             ]
           }
         },
         {
-          "monsterId": "mon_venomviper",
+          "monsterId": "mon_giantmosquito",
           "presenceRate": 20,
           "raid": {
             "candidates": [
@@ -903,19 +867,19 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_venomviper",
+                "monsterId": "mon_giantmosquito",
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantspider",
+                "monsterId": "mon_venomviper",
                 "chance": 0
               }
             ]
           }
         },
         {
-          "monsterId": "mon_giantspider",
-          "presenceRate": 10,
+          "monsterId": "mon_venomviper",
+          "presenceRate": 15,
           "raid": {
             "candidates": [
               {
@@ -927,11 +891,11 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_venomviper",
+                "monsterId": "mon_giantmosquito",
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantspider",
+                "monsterId": "mon_venomviper",
                 "chance": 0
               }
             ]
@@ -940,7 +904,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 27,
+      "recommendedLevel": 33,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -972,7 +936,7 @@
       "monsters": [
         {
           "monsterId": "mon_rootboundbrute",
-          "presenceRate": 55,
+          "presenceRate": 40,
           "raid": {
             "candidates": [
               {
@@ -980,11 +944,31 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantspider",
+                "monsterId": "mon_giantmosquito",
                 "chance": 0
               },
               {
-                "monsterId": "mon_venomviper",
+                "monsterId": "mon_giantspider",
+                "chance": 0
+              }
+            ]
+          }
+        },
+        {
+          "monsterId": "mon_giantmosquito",
+          "presenceRate": 30,
+          "raid": {
+            "candidates": [
+              {
+                "monsterId": "mon_rootboundbrute",
+                "chance": 0
+              },
+              {
+                "monsterId": "mon_giantmosquito",
+                "chance": 0
+              },
+              {
+                "monsterId": "mon_giantspider",
                 "chance": 0
               }
             ]
@@ -992,7 +976,7 @@
         },
         {
           "monsterId": "mon_giantspider",
-          "presenceRate": 25,
+          "presenceRate": 30,
           "raid": {
             "candidates": [
               {
@@ -1000,31 +984,11 @@
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantspider",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_venomviper",
-                "chance": 0
-              }
-            ]
-          }
-        },
-        {
-          "monsterId": "mon_venomviper",
-          "presenceRate": 20,
-          "raid": {
-            "candidates": [
-              {
-                "monsterId": "mon_rootboundbrute",
+                "monsterId": "mon_giantmosquito",
                 "chance": 0
               },
               {
                 "monsterId": "mon_giantspider",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_venomviper",
                 "chance": 0
               }
             ]
@@ -1033,7 +997,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 24,
+      "recommendedLevel": 29,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -1211,7 +1175,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 33,
+      "recommendedLevel": 36,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -1380,7 +1344,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 42,
+      "recommendedLevel": 45,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -2072,7 +2036,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 39,
+      "recommendedLevel": 41,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -2161,7 +2125,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 31,
+      "recommendedLevel": 33,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -2250,7 +2214,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 36,
+      "recommendedLevel": 38,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -2460,7 +2424,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 30,
+      "recommendedLevel": 33,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -2654,7 +2618,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 60,
+      "recommendedLevel": 73,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -2823,7 +2787,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 60,
+      "recommendedLevel": 73,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -2992,7 +2956,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 60,
+      "recommendedLevel": 73,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -3117,7 +3081,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 70,
+      "recommendedLevel": 73,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -3202,7 +3166,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 10,
+      "recommendedLevel": 11,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -3291,7 +3255,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 10,
+      "recommendedLevel": 11,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -3376,7 +3340,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 10,
+      "recommendedLevel": 11,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -3528,34 +3492,10 @@
       "monsters_quantity": 100,
       "monsters": [
         {
-          "monsterId": "mon_giantmosquito",
-          "presenceRate": 35,
-          "raid": {
-            "candidates": [
-              {
-                "monsterId": "mon_giantmosquito",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_ridgebreaker",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_needlebackstalker",
-                "chance": 0
-              }
-            ]
-          }
-        },
-        {
           "monsterId": "mon_ridgebreaker",
-          "presenceRate": 35,
+          "presenceRate": 50,
           "raid": {
             "candidates": [
-              {
-                "monsterId": "mon_giantmosquito",
-                "chance": 0
-              },
               {
                 "monsterId": "mon_ridgebreaker",
                 "chance": 0
@@ -3569,13 +3509,9 @@
         },
         {
           "monsterId": "mon_needlebackstalker",
-          "presenceRate": 30,
+          "presenceRate": 50,
           "raid": {
             "candidates": [
-              {
-                "monsterId": "mon_giantmosquito",
-                "chance": 0
-              },
               {
                 "monsterId": "mon_ridgebreaker",
                 "chance": 0
@@ -3590,7 +3526,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 20,
+      "recommendedLevel": 21,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -3613,61 +3549,65 @@
       "monsters_quantity": 100,
       "monsters": [
         {
-          "monsterId": "mon_bandit",
-          "presenceRate": 50,
-          "raid": {
-            "candidates": [
-              {
-                "monsterId": "mon_bandit",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_giantmosquito",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_needlebackstalker",
-                "chance": 0
-              }
-            ]
-          }
-        },
-        {
-          "monsterId": "mon_giantmosquito",
+          "monsterId": "mon_needlebackstalker",
           "presenceRate": 40,
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_bandit",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_giantmosquito",
-                "chance": 0
-              },
-              {
                 "monsterId": "mon_needlebackstalker",
+                "chance": 0
+              },
+              {
+                "monsterId": "mon_venomviper",
+                "chance": 0
+              },
+              {
+                "monsterId": "mon_ridgebreaker",
                 "chance": 0
               }
             ]
           }
         },
         {
-          "monsterId": "mon_needlebackstalker",
-          "presenceRate": 10,
+          "monsterId": "mon_venomviper",
+          "presenceRate": 35,
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_bandit",
+                "monsterId": "mon_needlebackstalker",
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantmosquito",
+                "monsterId": "mon_venomviper",
                 "chance": 0
               },
+              {
+                "monsterId": "mon_ridgebreaker",
+                "chance": 0
+              }
+            ]
+          }
+        },
+        {
+          "monsterId": "mon_ridgebreaker",
+          "presenceRate": 25,
+          "raid": {
+            "candidates": [
               {
                 "monsterId": "mon_needlebackstalker",
                 "chance": 0
+              },
+              {
+                "monsterId": "mon_venomviper",
+                "chance": 0
+              },
+              {
+                "monsterId": "mon_ridgebreaker",
+                "chance": 0
+              },
+              {
+                "monsterId": "mon_sandscorpion",
+                "chance": 5
               }
             ]
           }
@@ -3675,7 +3615,7 @@
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 23,
+      "recommendedLevel": 25,
       "mapLength": 25,
       "gatheringPool": [
         {
@@ -3702,48 +3642,40 @@
       "monsters_quantity": 100,
       "monsters": [
         {
-          "monsterId": "mon_rootboundbrute",
-          "presenceRate": 35,
+          "monsterId": "mon_venomviper",
+          "presenceRate": 55,
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_rootboundbrute",
+                "monsterId": "mon_venomviper",
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantmosquito",
+                "monsterId": "mon_needlebackstalker",
                 "chance": 0
               },
               {
                 "monsterId": "mon_bandit",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_ridgebreaker",
                 "chance": 0
               }
             ]
           }
         },
         {
-          "monsterId": "mon_giantmosquito",
-          "presenceRate": 35,
+          "monsterId": "mon_needlebackstalker",
+          "presenceRate": 25,
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_rootboundbrute",
+                "monsterId": "mon_venomviper",
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantmosquito",
+                "monsterId": "mon_needlebackstalker",
                 "chance": 0
               },
               {
                 "monsterId": "mon_bandit",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_ridgebreaker",
                 "chance": 0
               }
             ]
@@ -3755,19 +3687,15 @@
           "raid": {
             "candidates": [
               {
-                "monsterId": "mon_rootboundbrute",
+                "monsterId": "mon_venomviper",
                 "chance": 0
               },
               {
-                "monsterId": "mon_giantmosquito",
+                "monsterId": "mon_needlebackstalker",
                 "chance": 0
               },
               {
                 "monsterId": "mon_bandit",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_ridgebreaker",
                 "chance": 0
               },
               {
@@ -3776,39 +3704,11 @@
               }
             ]
           }
-        },
-        {
-          "monsterId": "mon_ridgebreaker",
-          "presenceRate": 10,
-          "raid": {
-            "candidates": [
-              {
-                "monsterId": "mon_rootboundbrute",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_giantmosquito",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_bandit",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_ridgebreaker",
-                "chance": 0
-              },
-              {
-                "monsterId": "mon_sandscorpion",
-                "chance": 5
-              }
-            ]
-          }
         }
       ],
       "unlockLevel": 0,
       "isTown": false,
-      "recommendedLevel": 26,
+      "recommendedLevel": 25,
       "mapLength": 25,
       "gatheringPool": [
         {

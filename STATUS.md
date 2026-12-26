@@ -1,3 +1,16 @@
+### Rota em zig-zag, nível recomendado e a chave do "+ E" — 2026-12-25
+
+Branch `feat/zigzag-route`. Design: `docs/superpowers/specs/2026-12-25-rota-zigzag-design.md`. **Sem push, deploy nem migration.**
+
+- **Nível recomendado = o do monstro mais forte do mapa**, nos 36 mapas (26 mudaram). Um teste confere.
+- **Rota nova em nove mapas:** ponte 18, Wastelands 0 em 21, Iporá 25, Wastelands 1 e 2 em 25, Kwaiouá 0, 2 e 1 em 27, 29 e 33. Carapanã na floresta, Viper também no norte, Bandit só na ponte e em Wastelands 2.
+- **Bandit 18** (HP 1040, ATK 72, DEF 14, XP 375) e **Saltfang Crab 25** (HP 1300, ATK 95, DEF 27, XP 560). Preço das partes não mudou.
+- **"+ E" desligado por padrão:** `GAMBIT_TWO_CONDITIONS_ENABLED=true` no `.env` da API liga, e o editor pergunta em `GET /gambits/options`. Par salvo antes continua lutando, salva e pode ser retirado; par novo é recusado.
+
+**Medido** (sozinho, `measure-gates.js` e `measure-progression.js`): no 12, a ponte mata de 5 a 11 vezes por hora e Wastelands 0 de 13 a 23; no 18, nenhuma morte nas duas. Tempo até o 33 contra a rota anterior: Dagger, Sword, Greatsword e Rod de 6 a 10% mais rápidos; Bow 3% mais lento por Iporá e 18% pelo norte, porque o Needleback desvia de flecha; Staff 31% mais rápido. **Fuga do Bandit:** com armas físicas no 18, ele morre preparando em 58 a 77% das vezes e escapa em 7 a 13% das lutas; os 8 s ficam, porque com 7,5 s o Bow nunca o mata a tempo.
+
+**Validação:** suíte da API sem falha fora das antigas (dois testes liam a lista de raids e o nível antigo do Bandit, ajustados); Gambit e torneio no Karma com 151 de 152, a falha é a antiga do rascunho; carga dos catálogos, tipos e build de produção passaram. `validate-world-map.js` e `validate-monster-catalog.js` seguem parando em conferências antigas de coleta e tamanho de mapa. Não abri o jogo no navegador.
+
 ### Sons, visual e fechamento da fila — 2026-12-25
 
 Branch `feat/progression-skills-essences`. Spec: `docs/superpowers/specs/2026-12-23-rod-armas-e-sons-design.md` (Entrega 7); plano `docs/superpowers/plans/2026-12-23-sons-e-visual.md`. **Sem push nem deploy; nenhuma migration rodou fora de bancos descartáveis.** O merge na `develop` local foi pedido pelo usuário para o fim da fila.

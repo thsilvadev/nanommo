@@ -326,6 +326,8 @@ async function partyRaiderEscapes() {
 }
 
 { // "Foe is casting -> Throatchaser" sees the preparation and stops it, solo and party; without that line nothing changes
+  // The Bandit these fights were recorded with (level 25 until 2026-12-25).
+  const recorded = { ...monsters, mon_bandit: { ...monsters.mon_bandit, level: 25, moveSpd: 78, hp: 1366, atk: 91, matk: 61, def: 16, accuracy: 104, evasion: 115, critChance: 4.6, xpReward: 547 } };
   const { createHash } = require('node:crypto');
   const throatchaser = { ...read('skill_trees.json').trees.dagger.find((skill) => skill.id === 'throatchaser') };
   // Certain Silence: the chance by rank is Throatchaser's own test, not this one's.
@@ -338,9 +340,9 @@ async function partyRaiderEscapes() {
   const weak = (id) => { const maxHp = 1000; return { hp: 10 * fleeLine(id).condition.params.value + 30, maxHp }; };
   const options = { statusEffectDefs: statuses };
   const solo = (id, gambits, seed) => {
-    const fresh = simulateBattleV2Solo(stats({ ...own, canMove: true, characterId: 'hero' }), monsters[id], gambits, seed, { ...options, stopAfterTick: 0 }).v2Input;
+    const fresh = simulateBattleV2Solo(stats({ ...own, canMove: true, characterId: 'hero' }), recorded[id], gambits, seed, { ...options, stopAfterTick: 0 }).v2Input;
     const persistedInput = { ...fresh, actors: fresh.actors.map((actor) => (actor.kind === 'monster' ? { ...actor, snapshot: { ...actor.snapshot, ...weak(id) } } : actor)) };
-    return simulateBattleV2Solo(persistedInput.actors[0].snapshot, monsters[id], gambits, seed, { ...options, persistedInput }).v2Result;
+    return simulateBattleV2Solo(persistedInput.actors[0].snapshot, recorded[id], gambits, seed, { ...options, persistedInput }).v2Result;
   };
   const party = (id, gambits, seed) => simulateBattleV2(input([hero(4, own, gambits), hero(4, {}, idle, 'c2', 4), foe(weak(id), monsters[id].gambit)], seed));
   // Recorded before the condition saw an escape.

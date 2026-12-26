@@ -9,23 +9,22 @@ const maps = JSON.parse(text).maps;
 const byId = new Map(maps.map(map => [map.id, map]));
 assert.equal(read('apps/frontend/public/data/maps.json'), text, 'frontend mirrors maps.json');
 
-// The route with dangerous passages (2026-12-23): map, recommended level and who appears, in percent.
-// Kwaiouá 0 and 2 got more Brutes than the first table: with an Antidote, level 17 walked through (scripts/measure-gates.js).
+// The zig-zag route (2026-12-25): map, recommended level and who appears, in percent.
 const route = {
-  map_gods_bridge: [13, { mudflatcrocodile: 65, bandit: 35 }],
-  map_ipora_beach_0: [14, { sandscorpion: 45, bandit: 35, mudflatcrocodile: 20 }],
-  map_ipora_beach_1: [16, { bandit: 45, saltfangcrab: 35, sandscorpion: 20 }],
-  map_wastelands_0: [20, { giantmosquito: 35, ridgebreaker: 35, needlebackstalker: 30 }],
-  map_wastelands_1: [23, { bandit: 50, giantmosquito: 40, needlebackstalker: 10 }],
-  map_wastelands_2: [26, { rootboundbrute: 35, giantmosquito: 35, bandit: 20, ridgebreaker: 10 }],
-  map_kwaioua_forest_0: [24, { rootboundbrute: 45, venomviper: 20, kwaiouaranger: 20, giantspider: 15 }],
-  map_kwaioua_forest_1: [27, { rootboundbrute: 45, kwaiouaranger: 25, venomviper: 20, giantspider: 10 }],
-  map_kwaioua_forest_2: [24, { rootboundbrute: 55, giantspider: 25, venomviper: 20 }],
+  map_gods_bridge: [18, { mudflatcrocodile: 60, bandit: 40 }],
+  map_ipora_beach_0: [25, { sandscorpion: 35, saltfangcrab: 35, mudflatcrocodile: 30 }],
+  map_ipora_beach_1: [25, { saltfangcrab: 55, mudflatcrocodile: 25, sandscorpion: 20 }],
+  map_wastelands_0: [21, { ridgebreaker: 50, needlebackstalker: 50 }],
+  map_wastelands_1: [25, { needlebackstalker: 40, venomviper: 35, ridgebreaker: 25 }],
+  map_wastelands_2: [25, { venomviper: 55, needlebackstalker: 25, bandit: 20 }],
+  map_kwaioua_forest_0: [27, { giantmosquito: 45, giantspider: 35, venomviper: 20 }],
+  map_kwaioua_forest_1: [33, { rootboundbrute: 40, kwaiouaranger: 25, giantmosquito: 20, venomviper: 15 }],
+  map_kwaioua_forest_2: [29, { rootboundbrute: 40, giantmosquito: 30, giantspider: 30 }],
   map_kwaioua_forest_4: [45, { flamingtreant: 30, arcanewisp: 22.4, kwaiouaranger: 22.4, venomviper: 11.2, rootboundbrute: 14 }],
-  map_kwaioua_forest_6: [33, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
-  map_kwaioua_forest_7: [42, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
-  map_caete_5: [36, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
-  map_caete_3: [39, { moonleafarcanist: 40, flamingtreant: 35, kwaiouaranger: 25 }],
+  map_kwaioua_forest_6: [36, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
+  map_kwaioua_forest_7: [45, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
+  map_caete_5: [38, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
+  map_caete_3: [41, { moonleafarcanist: 40, flamingtreant: 35, kwaiouaranger: 25 }],
 };
 for (const [mapId, [level, roster]] of Object.entries(route)) {
   const map = byId.get(mapId);
@@ -42,6 +41,14 @@ for (const [mapId, [level, roster]] of Object.entries(route)) {
   }
 }
 
+// The recommended level of every map is its strongest monster's: nobody picks the number.
+const levels = new Map(JSON.parse(read('monsters.json')).monsters.map(row => [row.id, row.level]));
+for (const map of maps.filter(map => map.type === 'grind')) assert.equal(map.recommendedLevel, Math.max(...map.monsters.map(entry => levels.get(entry.monsterId))), `${map.id} recommended level is its strongest monster's`);
+// North, south, north: each bounce of the zig-zag is higher than the last.
+const zigzag = ['menace_hills_3', 'gods_bridge', 'wastelands_0', 'ipora_beach_0', 'kwaioua_forest_0', 'kwaioua_forest_2', 'kwaioua_forest_1'].map(id => byId.get(`map_${id}`).recommendedLevel);
+assert.deepEqual(zigzag, [14, 18, 21, 25, 27, 29, 33]);
+assert.deepEqual([levels.get('mon_bandit'), levels.get('mon_saltfangcrab')], [18, 25]);
+
 // The two monsters that got harder on the route pay more than the standard curve, so levels 30 to 45 keep their pace.
 const monster = id => JSON.parse(read('monsters.json')).monsters.find(row => row.id === id);
 assert.equal(monster('mon_rootboundbrute').xpReward, 750);
@@ -57,8 +64,8 @@ assert.deepEqual(raids.sort(), [
   'map_forest_ruins_3: mon_brokensentinel + mon_arcanewisp 5%',
   'map_kwaioua_forest_7: mon_kwaiouaranger + mon_venomviper 5%',
   'map_menace_hills_3: mon_direwolf + mon_direwolf 5%',
+  'map_wastelands_1: mon_ridgebreaker + mon_sandscorpion 5%',
   'map_wastelands_2: mon_bandit + mon_direwolf 5%',
-  'map_wastelands_2: mon_ridgebreaker + mon_sandscorpion 5%',
 ]);
 
 const onSomeMap = new Set(maps.flatMap(map => map.monsters.filter(entry => entry.presenceRate > 0).map(entry => entry.monsterId)));

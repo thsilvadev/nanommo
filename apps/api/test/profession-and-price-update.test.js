@@ -12,7 +12,8 @@ const monsters=require('../../../monsters.json').monsters;
 for(const old of baseline.original_common_part_prices){
  const item=once.monsterParts.find(i=>i.id===old.id);
  if(old.questOnly){assert.equal(item.sellPriceToVendor,undefined);continue;}
- const level=monsters.find(m=>m.id===old.droppedBy[0]).level;
+ // The levels of that update: the Bandit and the Crab changed theirs on 2026-12-25, their prices did not.
+ const level=baseline.original_monster_drop_tables.find(m=>m.id===old.droppedBy[0]).level;
  const payment=Math.floor((old.marketBasePrice??old.sellPriceToVendor)*.4)+2*Math.floor(level/10);
  assert.equal(Math.floor(item.marketBasePrice*.4),payment,old.id);
  assert.equal(item.sellPriceToVendor,payment);
