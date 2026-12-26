@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.21",
+    "date": "2026-12-26T08:34:22.442Z",
+    "pr": 39,
+    "notes": {
+      "title": {
+        "pt": "Níveis no mapa, Gambit e correções de batalha",
+        "en": "Map levels, Gambit and battle fixes"
+      },
+      "body": {
+        "pt": "**Mapa**\n- Os níveis recomendados estão maiores e coloridos conforme o nível do seu personagem.\n- Pressione M para abrir e fechar o mapa.\n- Os botões laterais agora mostram o nome e a tecla de atalho.\n\n**Grind**\n- A seleção de Gambit agora fica acima das cartas.\n- A câmera virou um único ícone.\n- Cada status agora explica o que faz.\n\n**Correções de batalha**\n- Corrigido: depois de uma viagem, uma busca antiga podia parar de iniciar lutas.\n- Corrigido: os ataques básicos dos conjuradores estavam fora de tempo em relação às magias.",
+        "en": "**Map**\n- Recommended levels are bigger and coloured to match your character's level.\n- Press M to open and close the map.\n- Side buttons now show their name and hotkey.\n\n**Grind**\n- The Gambit selection now sits above its cards.\n- The camera is now a single icon.\n- Every status now says what it does.\n\n**Battle fixes**\n- Fixed: after a trip, an old search could stop starting fights.\n- Fixed: casters' basic attacks were timed wrong against their spells."
+      }
+    }
+  },
+  {
     "version": "0.3.20",
     "date": "2026-12-26T02:44:00.050Z",
     "pr": 38,
