@@ -26,7 +26,7 @@ const skillDefs = {
 };
 const definitions = { items, skills: skillDefs };
 const unit = (id, team, row, column, extra = {}) => ({ id, kind: team === 'a' ? 'character' : 'monster', team, position: { row, column }, snapshot: { ...stats, ...(extra.snapshot ?? {}) }, gambits: { lines: extra.lines ?? [] }, inventory: extra.inventory ?? {}, ...(extra.partyLeaderId ? { partyLeaderId: extra.partyLeaderId } : {}) });
-const state = (a) => ({ ...a.snapshot, id: a.id, name: a.id, kind: a.kind, team: a.team, position: a.position, inventory: a.inventory, skills: { bolt: 1, light: 1, slowbolt: 1 }, skillDefs, cooldowns: {}, statusEffects: a.snapshot.statusEffects ?? [], pendingCast: null });
+const state = (a) => ({ ...a.snapshot, id: a.id, name: a.id, kind: a.kind, team: a.team, position: a.position, inventory: a.inventory, skills: { bolt: 1, light: 1, slowbolt: 1, rage: 1 }, skillDefs, cooldowns: {}, statusEffects: a.snapshot.statusEffects ?? [], pendingCast: null });
 /** Who a one-line page picks right now, or null. */
 function pick(line, others, { self = {}, gauge, random = () => 0 } = {}) {
   const me = unit('me', 'a', 5, 2, { lines: [{ priority: 1, ...line }], inventory: { mega_elixir: 5 }, snapshot: self });
@@ -71,6 +71,12 @@ const both = { conditions: [frozen, low], action: attack };
 assert.equal(pick(both, [foe('frozen', freeze()), foe('weak', { hp: 10 }, 7)]), null, 'one frozen, one weak: nobody');
 assert.equal(pick(both, [foe('frozen', freeze()), foe('weak', { hp: 10 }, 7), foe('both', { ...freeze(), hp: 10 }, 9)]), 'both');
 assert.equal(pick({ conditions: [frozen, low], action: useItem('mega_elixir', 'self') }, [foe('frozen', freeze()), foe('weak', { hp: 10 }, 7)]), null, 'same foe also when the action is on self');
+skillDefs.rage = { id: 'rage', target: 'self', spCost: 0, cooldownTicks: 4, baseCastTicks: 0 };
+const richAlly = { conditions: [c('ally_sp', { comparator: 'gt', unit: 'value', value: 500 })], action: useSkill('rage') };
+assert.equal(pick(richAlly, [ally('rich', { sp: 550, maxSp: 600 }), foe('x')]), 'me', 'an ally is the reason, the caster gets it');
+assert.equal(pick(richAlly, [ally('poor'), foe('x')]), null);
+assert.equal(pick({ conditions: [frozen], action: useSkill('rage') }, [foe('x', freeze())]), 'me');
+assert.equal(pick({ conditions: [frozen], action: useSkill('rage') }, [foe('x')]), null);
 assert.equal(pick({ conditions: [c('ally_hp', low.params), c('ally_has_status', { status: 'freeze' })], action: useSkill('light') },
   [ally('hurt', { hp: 10 }), ally('cold', freeze()), foe('x')]), null, 'same for allies');
 assert.equal(pick({ conditions: [c('ally_hp', low.params), c('ally_has_status', { status: 'freeze' })], action: useSkill('light') },
@@ -159,6 +165,8 @@ const TOO_MANY = 'A line takes at most 2 conditions.';
   for (const value of [1, 2.5]) assert.ok((await messages(good([c('self_surrounded', { value })]))).length, `surrounded ${value}`);
   assert.deepEqual(await messages(good([c('self_surrounded', { value: 2 })], useSkill('fire_ball'))), ['Skill target foe is incompatible with condition target self']);
   assert.deepEqual(await messages(good([c('self_surrounded', { value: 2 }), c('foe_nearest')], useSkill('fire_ball'))), []);
+  // A self skill takes any reason, like Use item (Self), and lands on the caster.
+  for (const reason of [c('ally_sp', { comparator: 'gt', unit: 'value', value: 500 }), low, frozen, dry]) assert.deepEqual(await messages(good([reason], useSkill('blood_rage'))), []);
   assert.deepEqual(await messages(good([c('self_cannot_attack'), c('foe_casting')], useSkill('fire_ball'))), []);
   assert.deepEqual(await messages(good([c('self_cannot_attack')])), ['An attack line cannot use Self: cannot attack.']);
   // A selector of the other side than the action's target does nothing: refused with two conditions.

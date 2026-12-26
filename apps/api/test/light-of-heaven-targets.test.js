@@ -77,7 +77,7 @@ const casts = (result) => result.events.filter((e) => e.action === 'use_skill' &
   assert.equal(casts(run([caster(lineFoe), foe('shadow', 9)], 6)).length, 0, 'not 9 cells');
 }
 
-// Server gambit validator: Light of Heaven fits Self, Ally and Foe conditions; another self skill still only Self.
+// Server gambit validator: Light of Heaven fits Self, Ally and Foe conditions; a self skill fits them too (it lands on the caster), a foe skill only Foe.
 (async () => {
   const { GambitService } = require('../dist/apps/api/src/modules/gambit/gambit.service');
   const svc = Object.create(GambitService.prototype);
@@ -91,6 +91,7 @@ const casts = (result) => result.events.filter((e) => e.action === 'use_skill' &
   if (typeof GambitService.prototype.validateGambitLine !== 'function') throw new Error('fixture: GambitService.validateGambitLine not found');
   for (const condition of ['self_hp', 'ally_hp', 'foe_hp']) assert.deepEqual(await errorsOf(condition, 'light_of_heaven'), [], `Light of Heaven allowed for ${condition}`);
   const selfOnly = Object.values(trees.trees).flat().find((s) => s.target === 'self' && s.kind === 'active');
-  assert.equal((await errorsOf('foe_hp', selfOnly.id)).length, 1, `${selfOnly.id} (self) still refused for a foe condition`);
+  for (const condition of ['self_hp', 'ally_hp', 'foe_hp']) assert.deepEqual(await errorsOf(condition, selfOnly.id), [], `${selfOnly.id} (self) allowed for ${condition}`);
+  assert.equal((await errorsOf('self_hp', 'fire_ball')).length, 1, 'which foe? still refused');
   console.log('light-of-heaven-targets: self, ally, foe heal, Shadow burn, range 8 and validator ok');
 })().catch((error) => { console.error(error); process.exitCode = 1; });
