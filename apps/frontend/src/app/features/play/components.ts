@@ -7,7 +7,7 @@ import { FirstTrip, FIRST_HUNT_MAP, confirmedDeparture, firstTripHint } from './
 import { GamePreloadService } from './game-preload.service';
 import { isHotkeyPress } from '../../shared/typing-target';
 import { EmblemIconComponent } from '../../shared/emblem-icon.component';
-import { ItemIllustrationComponent } from '../../shared/item-illustration.component';
+import { ItemTooltipComponent } from '../../shared/item-tooltip.component';
 import { SkillTooltipComponent } from '../../shared/skill-tooltip.component';
 import { ActionStateComponent } from '../../shared/action-state.component';
 import { skillRangeLabel } from '../../core/skill-range';
@@ -81,7 +81,7 @@ function itemActionMessage(error: any, fallback: string): string {
     : error?.error?.message ?? error?.message ?? fallback;
 }
 
-@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
+@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
 export class CharacterSummary implements OnDestroy {
   private readonly windows = inject(GameWindowsStore);
   private readonly notices = inject(ChatNoticeService); readonly locale = inject(LocaleService);
@@ -185,8 +185,6 @@ export class CharacterSummary implements OnDestroy {
   queuedEquipmentName(slot:string) { const target=this.actions.slot(slot)?.target;if(!target?.itemId)return '';const row=this.inventory.items().find(row=>row.id===target.inventoryItemId);return this.catalog.itemName(target.itemId,row?.instanceData); }
   itemName(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemName(e.itemId, e.instanceData) : '' }
   itemDefinition(slot: string) { const e = this.equipped(slot); return e ? this.catalog.item(e.itemId) : null }
-  itemTooltipLines(slot: string) { const e = this.equipped(slot); return e ? this.catalog.itemTooltipLines(e.itemId, e.instanceData, slot, true) : [] }
-  formatItemEffect(effect: any) { if (!effect) return ''; if (effect.status) { const status = String(effect.status).replace(/_/g, ' '); return `Cures ${status}.` } if (effect.type === 'heal_hp') return `Restores ${Number(effect.amount) || 0} HP.`; if (effect.type === 'heal_sp') return `Restores ${Number(effect.amount) || 0} SP.`; if (effect.type === 'food_buff') return `Regenerates HP/SP for ${Math.round((Number(effect.durationSeconds) || 0) / 60)} minutes.`; return String(effect.type ?? '').replace(/_/g, ' ').replace(/^./, x => x.toUpperCase()) + '.' }
   itemTierClass(slot: string) { const tier = Number((this.itemDefinition(slot) as any)?.tier ?? 0); return tier >= 2 && tier <= 5 ? 'tier-' + tier : '' }
   dietEntry(index: number) { return this.character.character()?.diet?.[index] ?? null }
   dietIcon(index: number) { const e = this.dietEntry(index); return e ? this.catalog.itemIcon(e.itemId) : '/assets/ui/character-slots/food.png' }
@@ -198,7 +196,7 @@ export class CharacterSummary implements OnDestroy {
   dietTimerLabel(index: number) { return Math.ceil(this.dietRemainingSeconds(index) / 60) + 'm' }
   formatDuration(seconds: number) { if (!Number.isFinite(seconds)) return 'Until removed'; const s = Math.max(0, seconds); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(sec).padStart(2, '0')}s` }
   trackIndex(index: number) { return index }
-  dietTooltipLines(index: number) { const e = this.dietEntry(index); if (!e) return []; const d: any = this.catalog.item(e.itemId); const effect = d?.effect; if (!effect) return []; const lines: any[] = []; if (effect.type === 'food_buff') { const level = this.dietLevel(index); lines.push({ label: 'HP Regen', value: `+${effectiveFoodStatValue(effect.hpRegenPerTenTicks, level)} / 10 seconds` }); lines.push({ label: 'SP Regen', value: `+${effectiveFoodStatValue(effect.spRegenPerTenTicks, level)} / 10 seconds` }); } lines.push({ label: 'Diet', value: e.dietLevel > 0 ? '★'.repeat(Math.min(3, e.dietLevel)) : '—' }); lines.push({ label: 'Remaining', value: this.formatDuration(this.dietRemainingSeconds(index)) }); return lines }
+  dietTooltipLines(index: number) { const e = this.dietEntry(index); if (!e) return []; const d: any = this.catalog.item(e.itemId); const effect = d?.effect; if (!effect) return []; const lines: any[] = []; if (effect.type === 'food_buff') { const level = this.dietLevel(index), every = this.locale.t(' every 10 seconds'); lines.push({ label: 'HP', value: `+${effectiveFoodStatValue(effect.hpRegenPerTenTicks, level)}${every}` }); lines.push({ label: 'SP', value: `+${effectiveFoodStatValue(effect.spRegenPerTenTicks, level)}${every}` }); } lines.push({ label: this.locale.t('Diet'), value: e.dietLevel > 0 ? '★'.repeat(Math.min(3, e.dietLevel)) : '—' }); lines.push({ label: this.locale.t('Time left'), value: this.formatDuration(this.dietRemainingSeconds(index)) }); return lines }
   autoFeedLocked() { const c = this.character.character(); return !c?.autoFeed && !((c?.cookingXp ?? 0) > 0) }
   async toggleAutoFeed(event: Event) { const c = this.character.character(); if (!c) return; try { await this.character.setAutoFeed(!c.autoFeed) } catch { (event.target as HTMLInputElement).checked = !!this.character.character()?.autoFeed } }
   foodLabel() { const now = this.battleDisplayNow(); const count = (this.character.character()?.diet ?? []).filter(e => { const digestUntil = Date.parse(e.digestUntil); return Number.isFinite(digestUntil) && digestUntil > now }).length; return count <= 0 ? 'HUNGRY' : count === 1 ? 'FED' : count === 2 ? 'SATISFIED' : 'FULL' }
@@ -962,7 +960,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   ngOnDestroy(){this.viewportResizeObserver?.disconnect();this.stopTransitionPoll();this.hideTileTooltip();if(this.fleeNoticeTimeout!==null)clearTimeout(this.fleeNoticeTimeout)}
 }
 
-@Component({ selector: 'app-inventory-grid', standalone: true, imports: [EssenceGlowDirective, EssenceDialogComponent, ItemIllustrationComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
+@Component({ selector: 'app-inventory-grid', standalone: true, imports: [EssenceGlowDirective, EssenceDialogComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, TooltipPositionDirective, ScreenDialogDirective], templateUrl: './inventory-grid.html', styleUrl: './inventory-grid.css', styles: [':host(.market-inventory-grid) .panel{height:auto;min-height:0;padding:0;background:transparent}:host(.market-inventory-grid) .panel-title{font-size:15px;letter-spacing:1px;margin-bottom:5px}:host(.market-inventory-grid) .inventory-sort-button{width:25px;height:23px}:host(.market-inventory-grid) .inv-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:min-content;align-content:start;gap:3px;height:123px;max-height:123px;min-height:123px;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;flex:0 0 240px}:host(.market-inventory-grid) .inv-slot{width:100%;height:auto;min-height:0;aspect-ratio:1/1;align-self:start;box-sizing:border-box}:host(.market-inventory-grid) .item b{font-size:12px;right:2px;bottom:1px}'] })
 export class InventoryGrid implements OnDestroy {
   private readonly dragZone = inject(NgZone);
   readonly actions=inject(CombatActionsStore);
@@ -1001,8 +999,6 @@ export class InventoryGrid implements OnDestroy {
   item(i: number) { return this.itemsBySlot().get(i) }
   itemTitle(i: any) { return this.catalog.itemName(i.itemId, i.instanceData) }
   itemDefinition(i: any) { return this.catalog.item(i.itemId) }
-  itemTooltipLines(i: any) { return this.catalog.itemTooltipLines(i.itemId, i.instanceData) }
-  formatItemEffect(effect: any) { if (!effect) return ''; if (effect.status) { const status = String(effect.status).replace(/_/g, ' '); return `Cures ${status}.` } if (effect.type === 'heal_hp') return `Restores ${Number(effect.amount) || 0} HP.`; if (effect.type === 'heal_sp') return `Restores ${Number(effect.amount) || 0} SP.`; if (effect.type === 'food_buff') return `Regenerates HP/SP for ${Math.round((Number(effect.durationSeconds) || 0) / 60)} minutes.`; return String(effect.type ?? '').replace(/_/g, ' ').replace(/^./, x => x.toUpperCase()) + '.' }
   itemTierClass(i: any) { const tier = Number((this.itemDefinition(i) as any)?.tier ?? 0); return tier >= 2 && tier <= 5 ? 'tier-' + tier : '' }
   glyph(i: any) { return this.catalog.itemIcon(i.itemId) }
   elapsedTick() { const b = this.battle.active(); return b ? (battleTickAt(b, this.now()) ?? -1) : -1 }
@@ -1259,7 +1255,7 @@ export class InventoryGrid implements OnDestroy {
   dragData(it: any) { return { source: 'inventory', ...it } }
 }
 
-@Component({ selector: 'app-vendor-panel', standalone: true, imports: [EssenceGlowDirective, EssenceSplitComponent, TownTeleportComponent, ItemIllustrationComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
+@Component({ selector: 'app-vendor-panel', standalone: true, imports: [EssenceGlowDirective, EssenceSplitComponent, TownTeleportComponent, ItemTooltipComponent, CraftQuantityComponent, TownPlayerCardComponent, NpcPortraitComponent, CommonModule, CdkDropList, CdkDrag, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective], templateUrl: './vendor-panel.html', host: { '[class.has-vendor-trade]': "vendor.selectedNpc()?.types.includes('vendor')" }, styleUrls: ['./vendor-panel.css', './vendor-trade.css'] , styles: [
 `/* Refinement workbench: a proper RPG inventory + selected-item forge. */
 .refinement-modal { width:min(900px,94vw); min-width:0; padding:22px; background:radial-gradient(ellipse at top,#292016 0,#17100b 52%,#100b08 100%); border-color:#a47a3d; }
 .refinement-workbench { display:grid; grid-template-columns:minmax(230px, .85fr) minmax(300px, 1.25fr); gap:18px; align-items:start; }
@@ -1427,7 +1423,6 @@ export class VendorPanel implements OnDestroy {
     const kind = this.vendor.questInteraction()?.kind;
     return !!this.vendor.questSpeechOverride() || (!!kind && kind !== 'select');
   }
-  mailTooltip(mail: any) { return this.catalog.itemTooltipLines(mail.itemId, mail.itemInstanceData).map(line => (line.label ? line.label + ': ' : '') + line.value).join(' · '); }
   ngOnDestroy() { if (this.interactionTypewriter) clearInterval(this.interactionTypewriter); }
   stockAt(slot: number) { return this.vendor.stock().find(x => x.slotIndex === slot); }
   warehouseAt(slot:number) { return this.vendor.warehouse().find(x=>x.slotIndex===slot); }

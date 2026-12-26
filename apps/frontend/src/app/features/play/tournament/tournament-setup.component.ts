@@ -1,13 +1,19 @@
 import { EssenceGlowDirective } from '../../../shared/essence-glow.directive';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild, inject } from '@angular/core';
-import { grantedSkills, isBannedFromTournament, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, type GrantedSkill } from '@nanommo/shared';
+import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild, computed, inject, signal } from '@angular/core';
+import { grantedSkills, isBannedFromTournament, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, visibleEssence, type GrantedSkill } from '@nanommo/shared';
 import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { CatalogService } from '../../../core/catalog.service';
+import type { ItemLine } from '../../../core/item-tooltip-lines';
 import { CharacterStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
+import { CharacterViewerComponent } from '../../../shared/character-viewer/character-viewer.component';
+import type { AnimationSource } from '../../../shared/character-viewer/character-viewer.types';
+import { ItemTooltipComponent } from '../../../shared/item-tooltip.component';
 import { GambitEditorComponent } from '../../gambit/gambit-editor.component';
+import { portraitEquipment, portraitHandTypes, portraitModel, portraitRefinement } from '../character-portrait';
+import { TooltipPositionDirective } from '../tooltip-position.directive';
 import { TournamentPadlockComponent } from './tournament-padlock.component';
 import { AutosaveQueue, autosaveLabel, type AutosaveStatus } from './autosave-queue';
 
@@ -24,11 +30,20 @@ export interface TournamentSetupState {
   preparation: { tournamentId: string; deadline: string; locked: boolean; mastery: SetupMastery[]; alert: boolean } | null;
 }
 
+const SLOT_ART = '/assets/ui/character-slots/';
 export const GEAR_SLOTS = [
-  { id: 'head', label: 'Head' }, { id: 'cape', label: 'Cape' },
-  { id: 'body', label: 'Body' }, { id: 'shoes', label: 'Boots' },
-  { id: 'mainHand', label: 'Main hand' }, { id: 'offHand', label: 'Off hand' },
-  { id: 'accessoryLeft', label: 'Left accessory' }, { id: 'accessoryRight', label: 'Right accessory' },
+  { id: 'head', label: 'Head', icon: SLOT_ART + 'head.png' }, { id: 'cape', label: 'Cape', icon: SLOT_ART + 'cape.png' },
+  { id: 'body', label: 'Body', icon: SLOT_ART + 'body.png' }, { id: 'shoes', label: 'Boots', icon: SLOT_ART + 'boots.png' },
+  { id: 'mainHand', label: 'Main hand', icon: SLOT_ART + 'hand.png' }, { id: 'offHand', label: 'Off hand', icon: SLOT_ART + 'hand.png' },
+  { id: 'accessoryLeft', label: 'Left accessory', icon: SLOT_ART + 'accessory.png' }, { id: 'accessoryRight', label: 'Right accessory', icon: SLOT_ART + 'accessory.png' },
+] as const;
+type GearSlot = (typeof GEAR_SLOTS)[number];
+/** What the player should know about the fighter, one card each: emoji, title, text. */
+const FIGHTER_RULES = [
+  ['🧬', 'A clone at level 99', 'For the tournament your character is cloned and taken to level 99, whatever their current level. Your original character stays as they are, free for any activity.'],
+  ['🎲', 'Attributes by luck', 'Every tournament draws 490 points among STR, AGI, DEX, VIT, INT and LUK.'],
+  ['🛡️', 'Gear tips the draw', 'A piece with +20 STR secures 20 of those points in STR. ATK, DEF and refinement do not count here, but essences do.'],
+  ['⚔️', 'Your skills, your Gambit', 'Your fighter knows the skills you learned in Mastery and fights by the tournament Gambit.'],
 ] as const;
 const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';
 const POLL_MS = 3000;
@@ -40,8 +55,8 @@ const POLL_MS = 3000;
  */
 @Component({
   standalone: true, selector: 'app-tournament-setup',
-  imports: [EssenceGlowDirective, CommonModule, GambitEditorComponent, TournamentPadlockComponent],
-  templateUrl: './tournament-setup.component.html', styleUrl: './tournament-setup.component.css',
+  imports: [EssenceGlowDirective, CommonModule, GambitEditorComponent, TournamentPadlockComponent, CharacterViewerComponent, ItemTooltipComponent, TooltipPositionDirective],
+  templateUrl: './tournament-setup.component.html', styleUrls: ['./tournament-setup.component.css', './tournament-setup-gear.css', './tournament-setup-courtesy.css'],
 })
 export class TournamentSetupComponent implements OnInit, OnDestroy {
   @Output() readonly changed = new EventEmitter<void>();
@@ -64,6 +79,7 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
   protected courtesy = ['', '', '', ''];
   protected diet = ['', '', ''];
   protected readonly gearSlots = GEAR_SLOTS;
+  protected readonly fighterRules = FIGHTER_RULES;
   protected readonly courtesySlots = [
     { category: 'potions', label: 'Potion 1', uses: 4 }, { category: 'potions', label: 'Potion 2', uses: 4 },
     { category: 'tonics', label: 'Tonic', uses: 1 }, { category: 'super_tonics', label: 'Super tonic', uses: 1 },
@@ -71,19 +87,33 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
   protected pickedSlot: string | null = null;
   protected openCourtesySlot: number | null = null;
   protected openDietSlot: number | null = null;
-  /** Gambit skills outside a preparation: every skill counts as learned (the tournament rolls Mastery at the draw). */
-  private fullMastery: SetupMastery[] = [];
+  /** The player's own Mastery: what a clone drawn now would know. During a preparation the server's copy rules. */
+  private ownMastery: SetupMastery[] = [];
+
+  /** The chosen pieces, as the 3D fighter wears them. A signal, so the viewer's inputs change only with the gear. */
+  private readonly worn = signal<Array<{ slot: string; itemId: string; instanceData?: unknown }>>([]);
+  private readonly itemOf = (id: string) => this.catalog.item(id) as { weaponType?: string; tier?: number } | undefined;
+  protected readonly fighter = computed(() => portraitModel(this.character.character()));
+  protected readonly fighterName = computed(() => this.character.character()?.name ?? '');
+  protected readonly wornEquipment = computed(() => portraitEquipment(this.worn()));
+  protected readonly wornRefinement = computed(() => portraitRefinement(this.worn()));
+  protected readonly wornEssence = computed(() => visibleEssence(this.worn(), this.itemOf));
+  protected readonly wornHands = computed(() => portraitHandTypes(this.worn(), this.itemOf));
+  protected readonly stance: AnimationSource = () => ({ base: this.wornHands().main ? 'CombatIdle' : 'Idle' });
+  protected readonly viewerFailed = signal(false);
+  /** As in the grind: the character's physical right hand is on the left of the screen. */
+  protected readonly dollColumns = computed<[GearSlot[], GearSlot[]]>(() => {
+    const slot = (id: GearSlot['id']) => GEAR_SLOTS.find(row => row.id === id)!;
+    const [left, right] = this.rightHanded() ? ['mainHand', 'offHand'] as const : ['offHand', 'mainHand'] as const;
+    return [[slot('head'), slot(left), slot('cape'), slot('accessoryLeft')], [slot('body'), slot(right), slot('shoes'), slot('accessoryRight')]];
+  });
+  private readonly rightHanded = computed(() => this.character.character()?.dominantHand !== 'left');
+  protected mirrored(slot: string): boolean { return slot === (this.rightHanded() ? 'offHand' : 'mainHand'); }
 
   async ngOnInit() {
     try {
       await this.catalog.load();
-      const categories = new Map<string, Record<string, number>>();
-      for (const skill of this.catalog.skills() as Array<{ id: string; category?: string; maxRank?: number }>) {
-        if (!skill.category || ['monster', 'essence'].includes(skill.category)) continue;
-        categories.set(skill.category, { ...(categories.get(skill.category) ?? {}), [skill.id]: Number(skill.maxRank ?? 5) });
-      }
-      this.fullMastery = [...categories].map(([category, ranks]) => ({ category, ranks }));
-      await this.load(true);
+      await Promise.all([this.load(true), this.loadMastery()]);
       // The refresh never overwrites unsent or failed edits.
       this.polling = setInterval(() => { if (!this.autosave.busy && !this.busy && this.saveStatus !== 'error') void this.load(false); }, POLL_MS);
     } catch (error) { this.showError(error); }
@@ -97,6 +127,17 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     this.destroyed$.complete();
   }
 
+  private async loadMastery() {
+    const rows = await firstValueFrom(this.api.get<Array<{ weaponType: string; level?: number; skillRanks?: Record<string, number> }>>('/characters/weapon-proficiency')
+      .pipe(timeout(8000), takeUntil(this.destroyed$)), { defaultValue: [] });
+    this.ownMastery = (rows ?? []).map(row => ({ category: row.weaponType, level: row.level, ranks: row.skillRanks ?? {} }));
+  }
+  /** The Gambit offers what the Mastery holds now: points may have been spent since this screen opened. */
+  protected openGambit() {
+    this.sub = 'gambit';
+    void this.loadMastery().catch(() => undefined);
+  }
+
   private async load(reset: boolean) {
     const sentAt = Date.now();
     const next = await firstValueFrom(this.api.get<TournamentSetupState & { now?: string }>('/tournament/setup').pipe(timeout(8000), takeUntil(this.destroyed$)));
@@ -107,6 +148,7 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     this.state = next;
     this.ready = true;
     if (reset || windowChanged) this.restore();
+    this.dress();
   }
 
   private restore() {
@@ -121,9 +163,16 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     this.openDietSlot = null;
   }
 
+  private dress() {
+    this.worn.set(this.gearSlots.flatMap(({ id }) => {
+      const option = this.equippedOption(id);
+      return option ? [{ slot: id, itemId: option.itemId, instanceData: option.instanceData }] : [];
+    }));
+  }
+
   protected get locked(): boolean { return !!this.state?.preparation?.locked; }
   protected get inPreparation(): boolean { return !!this.state?.preparation; }
-  protected get mastery(): SetupMastery[] { return this.state?.preparation?.mastery ?? this.fullMastery; }
+  protected get mastery(): SetupMastery[] { return this.state?.preparation?.mastery ?? this.ownMastery; }
 
   category(id: string): string {
     const item = this.catalog.item(id) as { alchemyCategory?: string } | undefined;
@@ -135,10 +184,22 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
   protected foodChoices(index: number): string[] {
     return (this.state?.foods ?? []).filter(id => id === this.diet[index] || !this.diet.includes(id));
   }
-  protected foodRegen(id: string): string {
+  /** What the food regenerates here: ★★★ adds +3 to each regeneration it grants. */
+  private foodValues(id: string): [number, number] {
     const effect = (this.catalog.item(id) as { effect?: { hpRegenPerTenTicks?: number; spRegenPerTenTicks?: number } } | undefined)?.effect;
-    // ★★★ adds +3 to each regeneration the food grants.
-    return `+${Number(effect?.hpRegenPerTenTicks ?? 0) + 3} HP · +${Number(effect?.spRegenPerTenTicks ?? 0) + 3} SP / 10 s`;
+    return [Number(effect?.hpRegenPerTenTicks ?? 0) + 3, Number(effect?.spRegenPerTenTicks ?? 0) + 3];
+  }
+  protected foodRegen(id: string): string {
+    const [hp, sp] = this.foodValues(id);
+    return `+${hp} HP · +${sp} SP / 10 s`;
+  }
+  /** The same numbers for the food's card, whose own are for no stars. Kept, so the card's input does not change on every check. */
+  private readonly foodCards = new Map<string, ItemLine[]>();
+  protected foodRows(id: string): ItemLine[] {
+    const key = this.locale.locale() + id, every = this.locale.t(' every 10 seconds');
+    let rows = this.foodCards.get(key);
+    if (!rows) this.foodCards.set(key, rows = this.foodValues(id).map((value, index) => ({ label: index ? 'SP' : 'HP', value: `+${value}${every}` })));
+    return rows;
   }
 
   private eligibility() {
@@ -154,12 +215,21 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
       return slots.length ? [{ option, slots }] : [];
     });
   }
+  /** Pieces for the open slot, or all of them. */
+  protected shownGear(): GearOption[] {
+    const slot = this.pickedSlot;
+    return this.eligibility().filter(row => !slot || row.slots.includes(slot)).map(row => row.option);
+  }
+  protected isWorn(option: GearOption): boolean { return Object.values(this.gear).includes(option.id); }
+  protected slotLabel(id: string): string { return this.locale.t(this.gearSlots.find(slot => slot.id === id)?.label ?? id); }
+  protected pickSlot(id: string): void { if (!this.locked) this.pickedSlot = this.pickedSlot === id ? null : id; }
+
   protected gearGuarantee(option: GearOption): string | null {
     const data = option.instanceData as { rolledAttribute?: string; rolledValue?: number } | undefined;
     const attribute = data?.rolledAttribute?.toUpperCase() ?? '';
     const value = Number(data?.rolledValue ?? 0);
     return ['STR', 'AGI', 'DEX', 'VIT', 'INT', 'LUK'].includes(attribute) && Number.isInteger(value) && value > 0
-      ? '+' + value + ' ' + attribute : null;
+      ? '+' + value + ' ' + this.locale.t(attribute) : null;
   }
 
   protected gearLabel(option: GearOption): string {
@@ -170,9 +240,6 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
 
   protected gearInventory(): GearOption[] { return this.eligibility().map(row => row.option); }
   protected equippedOption(slot: string): GearOption | undefined { return this.state?.options.find(option => option.id === this.gear[slot]); }
-  protected canEquip(option: GearOption, slot: string): boolean {
-    return this.eligibility().find(row => row.option.id === option.id)?.slots.includes(slot) ?? false;
-  }
 
   protected equip(option: GearOption, destination = this.pickedSlot): void {
     if (this.locked) return;
@@ -192,17 +259,22 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     if (errors.length) { this.error = errors.join(' · '); return; }
     this.error = '';
     this.gear = next;
-    this.pickedSlot = slot;
+    this.dress();
     this.autosave.schedule();
   }
-  protected unequip(): void {
-    if (this.pickedSlot && !this.locked) { delete this.gear[this.pickedSlot]; this.autosave.schedule(); }
+  protected unequip(slot: string): void {
+    if (this.locked || !this.gear[slot]) return;
+    delete this.gear[slot];
+    this.dress();
+    this.autosave.schedule();
   }
   protected dragGear(event: DragEvent, option: GearOption): void {
     if (!event.dataTransfer || this.locked) return;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData(GEAR_DRAG_TYPE, option.id);
+    document.dispatchEvent(new Event('nm:drag-start'));
   }
+  protected endDrag(): void { document.dispatchEvent(new Event('nm:drag-end')); }
   protected allowGearDrop(event: DragEvent): void {
     if (!this.locked && event.dataTransfer?.types.includes(GEAR_DRAG_TYPE)) event.preventDefault();
   }
@@ -210,6 +282,14 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
     event.preventDefault();
     const option = this.gearInventory().find(row => row.id === event.dataTransfer?.getData(GEAR_DRAG_TYPE));
     if (option) this.equip(option, slot);
+  }
+  protected toggleCourtesy(index: number): void {
+    if (this.locked) return;
+    this.openCourtesySlot = this.openCourtesySlot === index ? null : index;
+  }
+  protected toggleFood(index: number): void {
+    if (this.locked) return;
+    this.openDietSlot = this.openDietSlot === index ? null : index;
   }
   protected selectCourtesy(index: number, itemId: string): void {
     if (this.locked) return;

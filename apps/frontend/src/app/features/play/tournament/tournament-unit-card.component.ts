@@ -9,7 +9,7 @@ import { CombatTimersComponent } from '../combat-timers.component';
 import type { FaceLook } from '../arena/character-face.service';
 import type { ArenaBattle } from '../arena/arena.types';
 import { SkillTooltipComponent } from '../../../shared/skill-tooltip.component';
-import { ItemIllustrationComponent } from '../../../shared/item-illustration.component';
+import { ItemTooltipComponent } from '../../../shared/item-tooltip.component';
 import { TooltipPositionDirective } from '../tooltip-position.directive';
 import { TournamentPortraits } from './tournament-portraits';
 import { TournamentPadlockComponent } from './tournament-padlock.component';
@@ -28,7 +28,7 @@ const slots = [
 ] as const;
 
 @Component({
-  standalone: true, selector: 'app-tournament-unit-card', imports: [EssenceGlowDirective, CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemIllustrationComponent, TooltipPositionDirective, TournamentPadlockComponent],
+  standalone: true, selector: 'app-tournament-unit-card', imports: [EssenceGlowDirective, CommonModule, CombatTimersComponent, SkillTooltipComponent, ItemTooltipComponent, TooltipPositionDirective, TournamentPadlockComponent],
   templateUrl: './tournament-unit-card.component.html', styleUrl: './tournament-unit-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The followed fighter's card in the side panel: icons twice the size, larger text.

@@ -51,7 +51,7 @@ describe('Vendor trade layout', () => {
         { provide: VendorStore, useValue: sell },
         { provide: InventoryStore, useValue: { items: signal([]), draggedItemId: signal(null) } },
         { provide: CharacterStore, useValue: { character: signal({ gold: 0 }) } },
-        { provide: CatalogService, useValue: { item: () => undefined, itemTooltipLines: () => [], itemIllustration: () => null, itemIcon: () => '/assets/ui/items/svg-noframe/consumables/food_bread.svg' } },
+        { provide: CatalogService, useValue: { item: () => undefined, itemTooltipLines: () => [], craftItemName: () => '', itemTitleClass: () => '', itemIllustration: () => null, itemIcon: () => '/assets/ui/items/svg-noframe/consumables/food_bread.svg' } },
       ],
     });
     const fixture = TestBed.createComponent(VendorPanel);

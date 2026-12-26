@@ -6,7 +6,7 @@ import { CatalogService } from '../core/catalog.service';
 // the unframed item icon until the item has an illustration in the manifest. Loaded on the loading
 // screen (UiImagePreload), so it is drawn with the tooltip: not lazy, decoded in step. Styles live in
 // styles.css (`.item-illustration`) because tooltips are cloned into a floating element by
-// TooltipPositionDirective, and the tooltip carries the `has-illustration` class in its template.
+// TooltipPositionDirective.
 @Component({
   selector: 'app-item-illustration',
   standalone: true,

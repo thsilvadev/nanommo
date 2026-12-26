@@ -133,15 +133,33 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
       if (!this.floating || TooltipPositionDirective.active !== this) return;
-      const el = this.floating, margin = 10, gap = 14;
+      const el = this.floating, margin = 10, gap = 14, scrolled = el.scrollTop;
       if (this.host.classList.contains('tooltip-dock')) { this.dock(el); return; }
       el.style.maxHeight = el.style.overflowY = '';
-      const rect = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+      const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       const x = this.pointer.x, y = this.pointer.y;
+      const beside = (width: number) => x + gap + width <= vw - margin || x - gap - width >= margin;
+      // CSS already cuts its box to the viewport; `scrollWidth` and `scrollHeight` still tell what it holds.
+      const tooTall = () => el.scrollHeight > vh - 2 * margin;
+      el.classList.remove('tip-stack', 'tip-left', 'tip-above', 'tip-scroll');
+      let rect = el.getBoundingClientRect();
+      // Gear and the cards of its essences move as one block. No room for them in a line on either side: one under the other.
+      if (el.classList.contains('item-cards') && el.childElementCount > 1 && !beside(el.scrollWidth)) {
+        const line = rect, fits = el.scrollWidth <= vw - 2 * margin;
+        el.classList.add('tip-stack');
+        rect = el.getBoundingClientRect();
+        if (tooTall() && fits) { el.classList.remove('tip-stack'); rect = line; }
+      }
+      // The scrollbar takes room too.
+      if (tooTall()) { el.classList.add('tip-scroll'); el.scrollTop = scrolled; rect = el.getBoundingClientRect(); }
       const right = x + gap, left = x - rect.width - gap;
       const top = y - rect.height - gap, bottom = y + gap;
-      const nextLeft = right + rect.width <= vw - margin ? right : left >= margin ? left : Math.max(margin, vw - rect.width - margin);
+      const toRight = right + rect.width <= vw - margin, toLeft = !toRight && left >= margin;
+      const nextLeft = toRight ? right : toLeft ? left : Math.max(margin, vw - rect.width - margin);
       const nextTop = top >= margin ? top : bottom + rect.height <= vh - margin ? bottom : Math.max(margin, vh - rect.height - margin);
+      // The gear's own card stays next to the cursor.
+      el.classList.toggle('tip-left', toLeft);
+      el.classList.toggle('tip-above', nextTop === top);
       el.style.left = `${nextLeft}px`;
       el.style.top = `${nextTop}px`;
       el.style.visibility = 'visible';

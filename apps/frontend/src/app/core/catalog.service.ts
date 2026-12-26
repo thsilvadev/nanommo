@@ -1,8 +1,8 @@
 import { unmetEquipmentRequirement, ELEMENTS, essenceCapacity, essenceIds, elementalResistances, isNpcInSeason, itemAffinity, normalizeElement, weaponElement, refinementDirectStatGain, refinementLevel } from '@nanommo/shared';
 
 import { ELEMENT_NAMES } from './element-names';
-import { craftItemTooltipLines, requirementLines } from './craft-item-tooltip';
-import { essenceEffect, essenceLines } from './essence-text';
+import { itemLines, type ItemLine, type Wearer } from './item-tooltip-lines';
+import { essenceEffect } from './essence-text';
 /** Essences and the refinement gems have a looping picture (`<id>_alpha.png`) in the frameless set. */
 const isAnimatedItem=(item:any):boolean=>item?.type==='essence'||(item?.usableFor??[]).includes('equipment_refinement');
 
@@ -65,7 +65,7 @@ export class CatalogService {
  private tooltipMemo=new Map<string,readonly any[]>();
  private tooltipMemoDeps:unknown[]=[];
  private memoTooltip(kind:string,itemId:string,instanceData:any,equippedSlot:string|undefined,build:()=>any[]):any[]{
-  const deps=[this.items(),this.equippedEquipment(),this.monsters(),this.maps(),this.skills(),this.statusEffects(),this.weaponCurve(),this.npcVendor(),this.locale.locale(),this.wearer()?.level,this.wearer()?.str];
+  const deps=[this.items(),this.equippedEquipment(),this.monsters(),this.maps(),this.skills(),this.statusEffects(),this.weaponCurve(),this.npcVendor(),this.npcPriceRecipes(),this.locale.locale(),this.wearer()?.level,this.wearer()?.str];
   if(deps.length!==this.tooltipMemoDeps.length||deps.some((d,i)=>d!==this.tooltipMemoDeps[i])){this.tooltipMemo.clear();this.tooltipMemoDeps=deps;}
   let instanceKey='';
   if(instanceData!=null){try{instanceKey=JSON.stringify(instanceData);}catch{return build();}}
@@ -80,53 +80,37 @@ export class CatalogService {
  }
  itemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string,ownWorn=false):any[]{return this.memoTooltip(ownWorn?'own':'item',itemId,instanceData,equippedSlot,()=>this.computeItemTooltipLines(itemId,instanceData,equippedSlot,ownWorn));}
  craftItemTooltipLines(id:string,instanceData?:any,wearer?:{level:number;str:number}|null):any[]{return this.memoTooltip('craft',id,instanceData,wearer?wearer.level+':'+wearer.str:undefined,()=>this.computeCraftItemTooltipLines(id,instanceData,wearer??undefined));}
- private computeCraftItemTooltipLines(id:string,instanceData?:any,wearer?:{level:number;str:number}){
-  const item:any=this.item(id);
-  return craftItemTooltipLines(item,{wearer,essence:this.essenceLines(item),portuguese:this.locale.locale()==='pt-BR',description:this.locale.localized(item,'description',item?.description),stats:this.equipmentStatLines(id,instanceData),statusName:status=>this.locale.localized(this.statusEffect(status),'name')});
+ private linesOf(item:any,context:{stats?:ItemLine[];wearer?:Wearer;crafting?:boolean}):ItemLine[]{
+  return itemLines(item,{...context,portuguese:this.locale.locale()==='pt-BR',note:item?.showDescription?this.locale.localized(item,'description',item.description):'',skill:this.skillById,professions:this.professionsUsing(item?.id),statusName:status=>this.locale.localized(this.statusEffect(status),'name')});
+ }
+ private professionsUsing(id:string):string[]{
+  return ['cooking','alchemy','blacksmithing'].filter((_,index)=>(this.npcPriceRecipes()[index]?.recipes??[]).some((recipe:any)=>(recipe.ingredients??[]).some((row:any)=>row.itemId===id)));
+ }
+ private computeCraftItemTooltipLines(id:string,instanceData?:any,wearer?:Wearer){
+  const item:any=this.item(id);return this.linesOf(item,{wearer,crafting:!instanceData,stats:[...this.equipmentStatLines(id,instanceData),...this.handNotes(item)]});
+ }
+ private handNotes(item:any):ItemLine[]{
+  const note=(text:string)=>({label:'',value:this.locale.t(text),note:true,warning:true});
+  return [...(item?.weaponType==='bow'?[note('Bows reduce precision by a half')]:[]),
+   ...(item?.slot==='mainHand'&&item.secondaryHand===true?[note('Can also be equipped in the off hand, where its weapon ATK is halved')]:[])];
  }
  private computeItemTooltipLines(itemId:string,instanceData?:any,equippedSlot?:string,ownWorn=false){
   const d:any=this.item(itemId);if(!d)return [];
-  const category={label:this.locale.t('Type'),value:this.itemTypeLabel(d.type)};
-  const description=this.locale.localized(d,'description',d.description);
-  const descriptionLine=description?{label:'',value:description}:null;
   // Requirements are checked to put gear on, so a worn piece is never marked.
-  const requirements=requirementLines(d,{portuguese:this.locale.locale()==='pt-BR',wearer:equippedSlot?undefined:this.wearer()??undefined});
-  if(d.type==='equipment'){
-   const lines=this.equipmentStatLines(itemId,instanceData,equippedSlot);
-   if(String(d.weaponType??'').toLowerCase()==='bow')lines.push({label:'',value:this.locale.t('Bows reduce precision by a half'),warning:true});
-   if(d.slot==='mainHand'&&d.secondaryHand===true)lines.push({label:'',value:this.locale.t('Can also be equipped in the off hand, where its weapon ATK is halved'),warning:true});
-   if(!equippedSlot)lines.push(...this.equipmentComparisonLines(itemId,instanceData));
-   // The player's own worn gear stays on, but once taken off it only goes back when its requirements are met.
-   const wearer=this.wearer();
-   if(ownWorn&&equippedSlot&&wearer&&unmetEquipmentRequirement(d,wearer))lines.push({label:'',value:this.locale.t('If you take this off, you can\'t wear it again yet.'),warning:true});
-   return [category,...(descriptionLine?[descriptionLine]:[]),...requirements,...lines];
-  }
-  const hidden=d.type==='consumable'||d.type==='food'?new Set(['vendorSells','stackable','maxStack','sellPriceToVendor','alchemyCategory','levelReq']):d.type==='monster_part'||d.type==='material'?new Set(['usableFor','sellPriceToVendor','stackable','maxStack','droppedBy']):d.type==='essence'?new Set(['essence','rarity','sellPriceToVendor','marketBasePrice','stackable','maxStack']):new Set<string>();
-  const keys=Object.keys(d);const stop=Math.max(0,keys.indexOf('tier'));const visible=stop>0?keys.slice(0,stop):keys;
-  const details=visible.filter(k=>!['id','name','type','description','locales'].includes(k)&&!hidden.has(k)&&d[k]!==undefined&&d[k]!==null&&d[k]!=='').map(k=>({label:k==='effect'?this.locale.t('Effect'):k.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase()),value:k==='effect'?this.formatItemEffect(d[k]):typeof d[k]==='object'?JSON.stringify(d[k]):String(d[k])}));
-  return [category,...(descriptionLine?[descriptionLine]:[]),...this.essenceLines(d),...requirements,...details];
+  const wearer=this.wearer()??undefined;
+  const stats=[...this.equipmentStatLines(itemId,instanceData,equippedSlot),...this.handNotes(d)];
+  if(d.type==='equipment'&&!equippedSlot)stats.push(...this.equipmentComparisonLines(itemId,instanceData));
+  // The player's own worn gear stays on, but once taken off it only goes back when its requirements are met.
+  if(ownWorn&&equippedSlot&&wearer&&unmetEquipmentRequirement(d,wearer))stats.push({label:'',value:this.locale.t('If you take this off, you can\'t wear it again yet.'),warning:true,note:true});
+  return this.linesOf(d,{stats,wearer:equippedSlot?undefined:wearer});
  }
  private skillById=(id:string):any=>this.skills().find((skill:any)=>skill.id===id);
- private essenceLines(item:any){return essenceLines(item,this.skillById,this.locale.locale()==='pt-BR');}
  essenceEffect(id:string):string{return essenceEffect((this.item(id) as any)?.essence,this.skillById,this.locale.locale()==='pt-BR');}
  /** One line for each essence of a piece, and one for each socket still free. A piece that takes none says nothing. */
- private socketLines(item:any,instanceData:any){
+ private socketLines(item:any,instanceData:any):ItemLine[]{
   const held=essenceIds(instanceData);
-  return [...held.map(id=>({label:this.locale.t('Essence'),value:this.itemName(id).replace(/ Essence$/,'')+' · '+this.essenceEffect(id)})),
-   ...Array.from({length:Math.max(0,essenceCapacity(item)-held.length)},()=>({label:'',value:this.locale.t('Empty socket')}))];
- }
- formatItemEffect(effect:any){if(!effect)return '';if(effect.type==='apply_status'&&effect.status){const status=String(effect.status).replace(/_/g,' ');return `Applies ${status} for ${Number(effect.durationSeconds??0)} seconds.`;}if(effect.type==='revive_full_cleanse')return 'Revives you upon death with full HP/SP and removes all active status effects.';if(effect.type==='cure_status'&&effect.status){const status=String(effect.status).replace(/_/g,' ');return `Cures ${status}.`;}if(effect.type==='heal_hp')return `Restores ${Number(effect.amount)||0} HP.`;if(effect.type==='heal_sp')return `Restores ${Number(effect.amount)||0} SP.`;if(effect.type==='heal_hp_sp')return `Restores ${Number(effect.hpAmount)||0} HP and ${Number(effect.spAmount)||0} SP.`;if(effect.type==='food_buff'){
- const lines:string[]=[];
- const hp=Number(effect.hpRegenPerTenTicks??0);const sp=Number(effect.spRegenPerTenTicks??0);
- if(hp)lines.push('HP Regen: +'+hp+' / 10 seconds');
- if(sp)lines.push('SP Regen: +'+sp+' / 10 ticks');
- const duration=Number(effect.durationSeconds)||0;
- if(duration)lines.push('Duration: '+this.formatDuration(duration));
- return lines.join(' · ');
-}return String(effect.type??'').replace(/_/g,' ').replace(/^./,x=>x.toUpperCase())+'.';}
- formatDuration(seconds:number){
-  const s=Math.max(0,Math.round(seconds));const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);const sec=s%60;
-  return h>0?`${h}h ${String(m).padStart(2,'0')}m`:m>0?`${m}m`:`${sec}s`;
+  return [...held.filter(id=>this.item(id)).map(id=>{const essenceName=this.itemName(id);return {label:this.locale.t('Essence'),value:essenceName.replace(/ Essence$/,'')+' · '+this.essenceEffect(id),essenceId:id,essenceName};}),
+   ...Array.from({length:Math.max(0,essenceCapacity(item)-held.length)},()=>({label:'',value:this.locale.t('Empty socket'),freeSocket:true}))];
  }
  elementName(element:unknown){return this.locale.t(ELEMENT_NAMES[normalizeElement(element)])}
  elementResistanceLabel(element:string){return this.locale.t(`${ELEMENT_NAMES[element]} Resistance`)}
@@ -187,7 +171,7 @@ export class CatalogService {
   const keys=[...new Set([...Object.keys(candidate),...Object.keys(previous)])];
   const changes=keys.map(key=>({key,delta:(candidate[key]??0)-(previous[key]??0)})).filter(row=>row.delta!==0);
   if(!changes.length)return [];
-  return [{label:'',value:'Compared with equipped '+(comparisonSlot==='accessoryLeft'||comparisonSlot==='accessoryRight'?'Accessory':comparisonSlot),comparisonHeader:true},...changes.map(({key,delta})=>({label:key.startsWith('resistance:')?this.elementResistanceLabel(key.slice(11)):labels[key]??key,value:`${delta>0?'+':''}${delta}${key.startsWith('resistance:')?' pp':key==='criticalChance'?'%':''}`,comparison:true,comparisonPositive:delta>0,comparisonNegative:delta<0}))];
+  return [{label:'',value:this.locale.t('Compared with what you wear'),comparisonHeader:true},...changes.map(({key,delta})=>({label:key.startsWith('resistance:')?this.elementResistanceLabel(key.slice(11)):this.locale.t(labels[key]??key),value:`${delta>0?'+':''}${delta}${key.startsWith('resistance:')?' pp':key==='criticalChance'?'%':''}`,comparison:true,comparisonPositive:delta>0,comparisonNegative:delta<0}))];
  }
 
  equipmentStatLines(itemId:string,instanceData?:any,equippedSlot?:string){
@@ -218,7 +202,7 @@ export class CatalogService {
   if(rolledStat&&rolledStatValue)lines.push({label:this.locale.t(statLabels[rolledStat]??rolledStat),value:rollBreakdown(rolledStatValue,instanceData?.refinementBaseRolledStatValue,rolledStat==='criticalPercent'?'%':''),rolledStat:true});
   if(item.slot==='shoes'){
    const affinity=itemAffinity(item);
-   lines.push({label:this.locale.t('Elemental Affinity'),value:this.elementName(affinity)});
+   if(affinity!=='neutral')lines.push({label:this.locale.t('Elemental Affinity'),value:this.elementName(affinity)});
    const resistances=elementalResistances(affinity);
    for(const element of ELEMENTS){const value=resistances[element];if(value)lines.push({label:this.elementResistanceLabel(element),value:`${value>0?'+':''}${value}%`});}
   }

@@ -2345,8 +2345,8 @@
       "baseCastTicks": 8,
       "cooldownTicks": 0,
       "oncePerBattle": true,
-      "description": "One devastating blow. You can only use it once per fight.",
-      "descriptionPt": "Um golpe devastador. Só dá para usar uma vez por luta.",
+      "description": "One devastating blow.",
+      "descriptionPt": "Um golpe devastador.",
       "effect": {
         "type": "physical_damage",
         "atkMultiplierByRank": [

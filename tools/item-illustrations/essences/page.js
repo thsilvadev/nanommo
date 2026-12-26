@@ -125,8 +125,8 @@ function paint(c, face, bright, [light, main, deep], t, moving) {
   c.restore();
   // Glass: a dark outline that reads on any slot, a bright inner one and a highlight on the shoulder.
   dropPath(c);
-  c.lineWidth = 5; c.strokeStyle = '#120c14'; c.stroke();
-  c.lineWidth = 2; c.strokeStyle = light; c.stroke();
+  c.lineWidth = 7.5; c.strokeStyle = '#120c14'; c.stroke();
+  c.lineWidth = 3.5; c.strokeStyle = light; c.stroke();
   c.fillStyle = '#ffffffc0';
   c.beginPath(); c.ellipse(37, 58, 4.5, 11, 0.62, 0, 2 * Math.PI); c.fill();
   c.restore();

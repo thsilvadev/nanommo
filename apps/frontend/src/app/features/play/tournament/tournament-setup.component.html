@@ -22,7 +22,7 @@
   @let alerts = unavailableGambitRows();
   <nav class="sub-tabs" role="tablist" [attr.aria-label]="locale.t('Battle Setup')">
     <button type="button" role="tab" [attr.aria-selected]="sub === 'gear'" (click)="sub = 'gear'">{{locale.t('Gear')}}</button>
-    <button type="button" role="tab" [attr.aria-selected]="sub === 'gambit'" (click)="sub = 'gambit'">Gambit
+    <button type="button" role="tab" [attr.aria-selected]="sub === 'gambit'" (click)="openGambit()">Gambit
       @if (alerts.length) { <span class="alert-dot" aria-hidden="true">⚠️</span> }
     </button>
   </nav>
@@ -35,71 +35,73 @@
   @if (sub === 'gear') {
 
   <aside class="gear-rules">
-    <strong>{{locale.t('How your tournament fighter is built')}}</strong>
+    <h4>{{locale.t('How your tournament fighter is built')}}</h4>
     <ul>
-      <li>{{locale.t('Your character is taken to level 99 for the tournament, whatever their current level.')}}</li>
-      <li>{{locale.t('Attributes are drawn at random for every tournament: 490 points spread over STR, AGI, DEX, VIT, INT and LUK.')}}</li>
-      <li>{{locale.t('Rolled equipment attributes reserve points from the draw. The remaining points are distributed at random. Direct equipment stats such as ATK and DEF do not apply.')}}</li>
-      <li>{{locale.t('Weapon skills come from your Grind Mastery; in battle the fighter follows the tournament Gambit page.')}}</li>
+      @for (rule of fighterRules; track rule[1]) {
+        <li><span class="rule-mark" aria-hidden="true">{{rule[0]}}</span><strong>{{locale.t(rule[1])}}</strong><p>{{locale.t(rule[2])}}</p></li>
+      }
     </ul>
-    <small>{{locale.t('+20 STR reserves 20 points for Strength from the draw pool.')}}</small>
   </aside>
-  <div class="equipment-setup">
+  <div class="equipment-setup" [class.locked]="locked">
     <div class="equipment-board">
-      <h4>{{locale.t('Equipment')}}</h4>
-      <div class="equipment-slots">
-        @for (slot of gearSlots; track slot.id) {
-          <button type="button" class="equipment-slot" [class.picked]="pickedSlot === slot.id" [attr.data-slot]="slot.id"
-            [disabled]="locked" [attr.aria-pressed]="pickedSlot === slot.id" (click)="pickedSlot = pickedSlot === slot.id ? null : slot.id"
-            (dragover)="allowGearDrop($event)" (drop)="dropGear($event, slot.id)">
-            @if (equippedOption(slot.id); as option) {
-              <img [src]="catalog.itemIcon(option.itemId)" [appEssenceGlow]="option.instanceData" [glowItem]="option.itemId" [alt]="catalog.itemName(option.itemId, option.instanceData)"
-                [title]="gearLabel(option)" draggable="true" (dragstart)="dragGear($event, option)">
-            } @else {
-              <span class="empty-slot" aria-hidden="true">+</span>
+      <h4>{{locale.t('Tournament gear')}}</h4>
+      <div class="doll">
+        <ng-container *ngTemplateOutlet="slotColumn; context: {$implicit: dollColumns()[0]}" />
+        <figure class="doll-stage">
+          @if (fighter(); as model) {
+            @if (!viewerFailed()) {
+              <app-character-viewer [sex]="model.sex" [heightCm]="model.heightCm" [appearance]="model.appearance" [dominantHand]="model.dominantHand"
+                [mainHandType]="wornHands().main" [offHandType]="wornHands().off" [equipment]="wornEquipment()" [refinement]="wornRefinement()"
+                [essence]="wornEssence()" framing="portrait" [animation]="stance" [attr.aria-label]="fighterName()" (failed)="viewerFailed.set(true)" />
             }
-            <span>{{locale.t(slot.label)}}</span>
-            @if (equippedOption(slot.id); as equipped) {
-              @if (gearGuarantee(equipped); as guarantee) {
-                <small class="gear-guarantee">{{locale.t('{attribute} reserved in the draw').replace('{attribute}', guarantee)}}</small>
-              }
-            }
-          </button>
-        }
+          }
+          <figcaption>{{locale.t('Clone of {name}').replace('{name}', fighterName())}} <b>{{locale.t('Lv 99')}}</b></figcaption>
+        </figure>
+        <ng-container *ngTemplateOutlet="slotColumn; context: {$implicit: dollColumns()[1]}" />
       </div>
-      <button type="button" *ngIf="pickedSlot && gear[pickedSlot] && !locked" (click)="unequip()">{{locale.t('Clear slot')}}</button>
     </div>
     <div class="gear-inventory">
-      <h4>{{locale.t('Eligible equipment')}}</h4>
-      <p class="keyboard-hint">{{locale.t('Drag an item to a slot, or select the slot and click the item.')}}</p>
+      <h4>{{locale.t('Choose your gear')}}</h4>
+      <div class="gear-filter">
+        @if (pickedSlot; as picked) {
+          <p class="keyboard-hint">{{locale.t('Showing what fits in: {slot}').replace('{slot}', slotLabel(picked))}}</p>
+          <button type="button" class="show-all" (click)="pickedSlot = null">{{locale.t('Show all')}}</button>
+        } @else {
+          <p class="keyboard-hint">👆 {{locale.t('Click an item to wear it, or a slot to see only what fits there. You can also drag.')}}</p>
+        }
+      </div>
       <div class="gear-grid">
-        @for (option of gearInventory(); track option.id) {
-          <button type="button" class="gear-tile" [class.incompatible]="pickedSlot && !canEquip(option, pickedSlot)" [disabled]="locked"
-            [attr.data-gear]="option.id" [title]="gearLabel(option) + ' · ' + option.location"
-            [attr.aria-label]="gearLabel(option) + ' · ' + option.location"
-            draggable="true" (dragstart)="dragGear($event, option)" (click)="equip(option)">
+        @for (option of shownGear(); track option.id) {
+          <button type="button" class="gear-tile" [class.worn]="isWorn(option)" [attr.aria-disabled]="locked" [attr.aria-pressed]="isWorn(option)"
+            [attr.data-gear]="option.id" [attr.aria-label]="gearLabel(option)"
+            [draggable]="!locked" (dragstart)="dragGear($event, option)" (dragend)="endDrag()" (click)="equip(option)">
             <img [src]="catalog.itemIcon(option.itemId)" [appEssenceGlow]="option.instanceData" [glowItem]="option.itemId" alt="" loading="lazy" draggable="false">
             @if (gearGuarantee(option); as guarantee) { <small class="gear-tile-attribute" aria-hidden="true">{{guarantee}}</small> }
+            @if (isWorn(option)) { <i class="worn-mark" aria-hidden="true">✓</i> }
+            <app-item-tooltip class="item-tooltip" [itemId]="option.itemId" [instanceData]="option.instanceData" slot="tournament" />
           </button>
+        } @empty {
+          <p class="keyboard-hint">{{locale.t('You have nothing that fits here.')}}</p>
         }
       </div>
     </div>
   </div>
 
-  <div class="courtesy-row">
+  <div class="courtesy-row" [class.locked]="locked">
     <div class="courtesy">
-      <h4>{{locale.t('Courtesy consumables per battle')}}</h4>
+      <h4>{{locale.t('Choose your consumables')}}</h4>
+      <p class="keyboard-hint">{{locale.t('A courtesy of the tournament, restocked every battle.')}}</p>
       <div class="courtesy-slots">
         @for (slot of courtesySlots; track slot.label; let index = $index) {
-          <button type="button" [attr.data-courtesy]="index" [attr.aria-expanded]="openCourtesySlot === index" [disabled]="locked"
-            (click)="openCourtesySlot = openCourtesySlot === index ? null : index; openDietSlot = null">
-            @if (courtesy[index]) {
-              <img [src]="catalog.itemIcon(courtesy[index])" [alt]="catalog.itemName(courtesy[index])" [title]="catalog.itemName(courtesy[index])">
-            } @else {
-              <span class="empty-slot" aria-hidden="true">+</span>
-            }
-            <span>{{locale.t(slot.label)}}</span>
-            <strong>{{slot.uses}}×</strong>
+          <button type="button" class="pick" [class.filled]="courtesy[index]" [attr.data-courtesy]="index" [attr.aria-expanded]="openCourtesySlot === index" [attr.aria-disabled]="locked"
+            (click)="toggleCourtesy(index)">
+            <span class="pick-icon">
+              @if (courtesy[index]; as id) { <img [src]="catalog.itemIcon(id)" [alt]="catalog.itemName(id)"><b>×{{slot.uses}}</b> }
+              @else { <i class="empty-slot" aria-hidden="true">+</i> }
+            </span>
+            <span class="pick-label">{{locale.t(slot.label)}}</span>
+            <em class="pick-call">{{locale.t(courtesy[index] ? 'Swap' : 'Choose')}} <i aria-hidden="true">▾</i></em>
+            @if (courtesy[index]; as id) { <app-item-tooltip class="item-tooltip" [itemId]="id" /> }
           </button>
         }
       </div>
@@ -107,26 +109,28 @@
         <div class="choices">
           <button type="button" (click)="selectCourtesy(openCourtesySlot, '')">{{locale.t('None')}}</button>
           @for (item of choices(courtesySlots[openCourtesySlot].category); track item.id) {
-            <button type="button" [attr.data-item]="item.id" (click)="selectCourtesy(openCourtesySlot, item.id)">
+            <button type="button" [class.chosen]="courtesy[openCourtesySlot] === item.id" [attr.data-item]="item.id" (click)="selectCourtesy(openCourtesySlot, item.id)">
               <img [src]="catalog.itemIcon(item.id)" alt="">{{catalog.itemName(item.id)}}
+              <app-item-tooltip class="item-tooltip" [itemId]="item.id" />
             </button>
           }
         </div>
       }
     </div>
     <div class="courtesy diet">
-      <h4>{{locale.t('Courtesy Diet')}} <span class="stars" aria-hidden="true">★★★</span></h4>
-      <p class="keyboard-hint">{{locale.t('Three foods, active at three stars for the whole battle.')}}</p>
+      <h4>{{locale.t('Choose your diet')}} <span class="stars" aria-hidden="true">★★★</span></h4>
+      <p class="keyboard-hint">{{locale.t('Also a courtesy: three foods, at three stars for the whole battle.')}}</p>
       <div class="courtesy-slots">
         @for (food of diet; track $index; let index = $index) {
-          <button type="button" [attr.data-food]="index" [attr.aria-expanded]="openDietSlot === index" [disabled]="locked"
-            (click)="openDietSlot = openDietSlot === index ? null : index; openCourtesySlot = null">
-            @if (food) {
-              <img [src]="catalog.itemIcon(food)" [alt]="catalog.itemName(food)" [title]="catalog.itemName(food) + ' · ' + foodRegen(food)">
-            } @else {
-              <span class="empty-slot" aria-hidden="true">+</span>
-            }
-            <span>{{locale.t('Food')}} {{index + 1}}</span>
+          <button type="button" class="pick" [class.filled]="food" [attr.data-food]="index" [attr.aria-expanded]="openDietSlot === index" [attr.aria-disabled]="locked"
+            (click)="toggleFood(index)">
+            <span class="pick-icon">
+              @if (food) { <img [src]="catalog.itemIcon(food)" [alt]="catalog.itemName(food)"> }
+              @else { <i class="empty-slot" aria-hidden="true">+</i> }
+            </span>
+            <span class="pick-label">{{locale.t('Food')}} {{index + 1}}</span>
+            <em class="pick-call">{{locale.t(food ? 'Swap' : 'Choose')}} <i aria-hidden="true">▾</i></em>
+            @if (food) { <app-item-tooltip class="item-tooltip" [itemId]="food" [rows]="foodRows(food)" /> }
           </button>
         }
       </div>
@@ -134,14 +138,40 @@
         <div class="choices">
           <button type="button" (click)="selectFood(openDietSlot, '')">{{locale.t('None')}}</button>
           @for (id of foodChoices(openDietSlot); track id) {
-            <button type="button" [attr.data-item]="id" (click)="selectFood(openDietSlot, id)">
+            <button type="button" [class.chosen]="diet[openDietSlot] === id" [attr.data-item]="id" (click)="selectFood(openDietSlot, id)">
               <img [src]="catalog.itemIcon(id)" alt="">{{catalog.itemName(id)}} <small>{{foodRegen(id)}}</small>
+              <app-item-tooltip class="item-tooltip" [itemId]="id" [rows]="foodRows(id)" />
             </button>
           }
         </div>
       }
     </div>
   </div>
+
+  <ng-template #slotColumn let-slots>
+    <div class="doll-column">
+      @for (slot of $any(slots); track slot.id) {
+        <div class="doll-slot">
+          <button type="button" class="equipment-slot" [class.picked]="pickedSlot === slot.id" [class.filled]="gear[slot.id]" [attr.data-slot]="slot.id"
+            [attr.aria-disabled]="locked" [attr.aria-pressed]="pickedSlot === slot.id" [attr.aria-label]="slotLabel(slot.id)" (click)="pickSlot(slot.id)"
+            (dragover)="allowGearDrop($event)" (drop)="dropGear($event, slot.id)">
+            @if (equippedOption(slot.id); as option) {
+              <img [src]="catalog.itemIcon(option.itemId)" [appEssenceGlow]="option.instanceData" [glowItem]="option.itemId" [alt]="gearLabel(option)"
+                [draggable]="!locked" (dragstart)="dragGear($event, option)" (dragend)="endDrag()">
+              @if (gearGuarantee(option); as guarantee) { <small class="gear-tile-attribute" aria-hidden="true">{{guarantee}}</small> }
+              <app-item-tooltip class="item-tooltip" [itemId]="option.itemId" [instanceData]="option.instanceData" [slot]="slot.id" />
+            } @else {
+              <img class="slot-art" [src]="slot.icon" alt="" [class.mirrored-hand]="mirrored(slot.id)"><i class="slot-plus" aria-hidden="true">+</i>
+            }
+          </button>
+          @if (gear[slot.id] && !locked) {
+            <button type="button" class="slot-clear" [attr.aria-label]="locale.t('Clear slot') + ': ' + slotLabel(slot.id)" [attr.title]="locale.t('Clear slot')" (click)="unequip(slot.id)">×</button>
+          }
+          <span>{{slotLabel(slot.id)}}</span>
+        </div>
+      }
+    </div>
+  </ng-template>
 
   @if (state.preparation; as prep) {
     <div class="mastery">

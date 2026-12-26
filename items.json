@@ -5339,6 +5339,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_head_phys_t3",
@@ -5382,6 +5383,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_head_magic_t3",
@@ -5410,6 +5412,7 @@
       },
       "sellPriceToVendor": 1,
       "marketBasePrice": 1,
+      "showDescription": true,
       "description": "A warm red hat from Santa Claus. Doubles your chance of finding items at the end of each battle until January 15, 2027 (Brasília time). After that, it is purely cosmetic.",
       "locales": {
         "pt-BR": {
@@ -5452,6 +5455,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_body_phys_t3",
@@ -5495,6 +5499,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_body_magic_t3",
@@ -5539,6 +5544,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_cape_phys_t3",
@@ -5582,6 +5588,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_cape_magic_t3",
@@ -5628,6 +5635,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_sword_t3",
@@ -5669,6 +5677,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_greatsword_t3",
@@ -5717,6 +5726,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_dagger_t3",
@@ -5758,6 +5768,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_bow_t3",
@@ -5799,6 +5810,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_staff_t3",
@@ -5845,6 +5857,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_rod_t3",
@@ -5887,6 +5900,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_shield_t3",
@@ -5929,6 +5943,7 @@
           "LUK"
         ]
       },
+      "showDescription": true,
       "description": "Future Ironbound equipment preview. Crafting is unavailable until the iron supply arrives.",
       "availability": "future",
       "previewModelItemId": "equip_rune_t3",
@@ -6451,6 +6466,7 @@
       "maxStack": 20,
       "sellPriceToVendor": 30,
       "marketBasePrice": 75,
+      "showDescription": true,
       "description": "Future crafting material. No source is available yet.",
       "locales": {
         "en-US": {

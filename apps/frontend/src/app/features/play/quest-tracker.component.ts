@@ -13,7 +13,7 @@ const SHOWN = 3;
   selector: 'app-quest-tracker', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (guide.firstWeapon() || guide.active().length) {
-      <section [attr.aria-label]="locale.t('Quests')" (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation()">
+      <section [class.open]="!folded()" [attr.aria-label]="locale.t('Quests')" (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation()">
         <button type="button" class="head" [attr.aria-expanded]="!folded()" (click)="fold()">
           {{locale.t('Quests')}}@if (anyReady()) { <i class="ready-dot" [attr.aria-label]="locale.t('Ready to hand in')"></i> }
           <b aria-hidden="true">{{folded() ? '+' : '–'}}</b>
@@ -54,12 +54,17 @@ const SHOWN = 3;
       </section>
     }`,
   styles: [`
-    :host { position: absolute; right: 112px; top: 86px; z-index: 5; width: min(15rem, calc(100% - 9rem)); pointer-events: none; }
-    section { display: grid; gap: 6px; padding: 6px 8px 8px; border: 1px solid #8d693680; border-radius: 6px; background: #17100bd9; color: #e0cfae; box-shadow: 0 2px 10px #0008; font: .78rem/1.35 system-ui, sans-serif; pointer-events: auto; cursor: default; }
+    /* Against the round buttons (map-board.css, .map-buttons): one column of them, or two in a low window. */
+    :host { position: absolute; right: 98px; top: 86px; z-index: 5; width: min(15rem, calc(100% - 9rem)); pointer-events: none; }
+    section { display: grid; gap: 6px; padding: 6px 8px 8px; color: #e0cfae; font: .78rem/1.35 system-ui, sans-serif; pointer-events: auto; cursor: default; }
+    section.open { background: #17100bd9; }
+    /* No plate behind it: the letters carry their own shadow over the scenery. */
+    section:not(.open) .head { text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 6px #000; }
     button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
     button:focus-visible { outline: 2px solid #ffd36a; outline-offset: 1px; }
-    .head { display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 2px; color: #e4c37c; font: 15px Georgia, serif; }
-    .head b { margin-left: auto; font-weight: 400; }
+    .head { display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 2px; color: #e4c37c; font: bold 15px Georgia, serif; }
+    .head b { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; margin-left: auto; border: 1px solid #c79a55; border-radius: 3px; background: #17100bb3; font: bold 15px/1 system-ui, sans-serif; text-shadow: none; }
+    .head:hover b { border-color: #ffdc79; color: #ffdc79; }
     .ready-dot { width: 8px; height: 8px; border-radius: 50%; background: #ffdc79; box-shadow: 0 0 6px #ffdc79; }
     .goal, .quest { display: grid; gap: 3px; padding: 6px 8px; border-left: 2px solid #a07c48; border-radius: 2px; background: #ffffff0a; }
     .quest:hover { background: #ffffff16; }
@@ -75,6 +80,7 @@ const SHOWN = 3;
     .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#b8862f, #7d5718); }
     .bar span { position: relative; font-size: .7rem; line-height: 16px; color: #fff3d6; text-shadow: 0 1px 1px #000; }
     .more { color: #a99472; padding: 0 8px; }
+    @media (max-height: 710px) { :host { right: 108px; } }
     @media (max-width: 899px) { :host { width: min(12rem, calc(100% - 8rem)); } .goal p { display: none; } .goal p.ready { display: block; } }
   `],
 })
