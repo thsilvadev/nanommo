@@ -112,4 +112,5 @@ Mixed by `tools/arena-assets/sounds/build-skill-sounds.mjs`, which holds the rec
 | `essence_socketed` | rpg/lock_03.ogg, rpg/item_gem_01.ogg |
 | `essence_split` | breaking/bfh1_glass_hit_01.ogg, breaking/bfh1_glass_falling_01.ogg, rpg/item_gem_03.ogg |
 | `zefa_greeting` | creature/ooh.ogg, creature/misc_05.ogg |
+| `super_tonic` | pack/bubble2.wav, sfx1/slam_02.ogg |
 | `mastery_point` | kenney/bookPlace1.ogg |

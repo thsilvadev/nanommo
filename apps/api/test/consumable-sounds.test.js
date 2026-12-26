@@ -9,7 +9,7 @@ new Function('module', 'exports', ts.transpileModule(fs.readFileSync(file, 'utf8
 const { consumableSound } = module_.exports;
 for (const item of require('../../../items.json').consumables) {
   const expected = item.type === 'food' ? 'eat' : item.id === 'fairy_in_a_bottle' ? 'use_fairy_in_a_bottle'
-    : ['tonics', 'super_tonics'].includes(item.alchemyCategory) ? 'use_tonic' : 'potion_drink';
+    : item.alchemyCategory === 'super_tonics' ? 'super_tonic' : item.alchemyCategory === 'tonics' ? 'use_tonic' : 'potion_drink';
   assert.equal(consumableSound(item.id), expected, item.id);
 }
 console.log('consumable-sounds: ok');
