@@ -669,7 +669,7 @@ export class GameAudioService {
     if (mapId.startsWith('map_ipora_beach')) return { id: 'ipora-beach', tracks: ['ipora-beach.mp3', 'ipora-beach_2.mp3'] };
     if (mapId.startsWith('map_kwaioua_taba')) return { id: 'kwaioua-taba', tracks: ['kwaioua-taba.mp3'] };
     if (mapId.startsWith('map_caete')) return { id: 'caete', tracks: ['caete.mp3', 'caete_2.mp3', 'caete_3.mp3'] };
-    if (mapId.startsWith('map_forest_ruins')) return { id: 'forest-ruins', tracks: ['forest-ruins.mp3', 'forest-ruins_2.mp3', 'forest-ruins_3.mp3', 'forest-ruins_4.mp3'] };
+    if (mapId.startsWith('map_forest_ruins')) return { id: 'forest-ruins', tracks: ['forest-ruins.mp3', 'forest-ruins_2.mp3', 'forest-ruins_3.mp3', 'forest-ruins_4.mp3', 'forest-ruins_5.mp3'] };
     if (mapId === 'map_gods_bridge') return { id: 'gods-bridge', tracks: ['gods-bridge.mp3'] };
     if (mapId.startsWith('map_kwaioua_forest')) return { id: 'kwaioua-forest', tracks: ['kwaioua-forest.mp3', 'kwaioua-forest_2.mp3', 'kwaioua-forest_3.mp3'] };
     if (mapId === 'map_outpost') return { id: 'outpost', tracks: ['outpost.mp3'] };
