@@ -37,7 +37,7 @@ assert.equal(effectiveWeaponAttack({ fixedStats: { atk: 120 } }, 'offHand'), 60)
 
 const runeTiers = [1, 2, 3].map((tier) => item(`equip_rune_t${tier}`));
 assert.deepEqual(runeTiers.map((r) => r.fixedStats.def), [2, 5, 10]);
-assert.deepEqual(runeTiers.map((r) => r.fixedStats.mdefPercent), [10, 20, 35]);
+assert.deepEqual(runeTiers.map((r) => r.fixedStats.mdef), [15, 30, 53]);
 assert.ok(runeTiers.every((r) => r.slot === 'offHand'));
 assert.ok(['equip_bow_t1', 'equip_bow_t2', 'equip_bow_t3'].every((id) => !Object.hasOwn(item(id).fixedStats, 'accuracyModifier')),
   'bows no longer carry tier-specific absolute Accuracy penalties');

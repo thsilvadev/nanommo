@@ -31,7 +31,7 @@ const now = (s) => ({ ...s, baseCastTicks: 0, spCost: 0, cooldownTicks: 0 });
 // ---- fixtures ---------------------------------------------------------------------
 const own = (...skills) => { const map = Object.fromEntries(skills.map((s) => [s.id, s])); return { skills: map, skillDefs: map }; };
 const stats = (o = {}) => ({
-  level: 7, hp: 1000, maxHp: 1000, sp: 1000, maxSp: 1000, atk: 0, matk: 0, def: 0, mdefPercent: 0, accuracy: 10000, evasion: 0, critChance: 0, luk: 0,
+  level: 7, hp: 1000, maxHp: 1000, sp: 1000, maxSp: 1000, atk: 0, matk: 0, def: 0, mdef: 0, accuracy: 10000, evasion: 0, critChance: 0, luk: 0,
   agi: 10, dex: 10, vit: 10, int: 10, str: 10, hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, moveSpeed: 0, moveSpeedBase: 0, canMove: false, castTimeReduction: 0,
   basicAttackDamageType: 'melee', basicAttackRange: 9, combatStyle: 'ranged', attackSpeed: 800, statusEffects: [], passiveSkills: [], skills: {}, skillDefs: {},
   masteryEquipment: [{ slot: 'mainHand', category: 'rod', twoHanded: false }], equippedWeaponTypes: ['rod'], ...o,
@@ -48,12 +48,12 @@ const NONE = { lines: [] };
 const unit = (kind, team) => (id, row, column, o = {}, gambits = NONE, extra = {}) => ({ id, kind, team, position: { row, column }, snapshot: stats(o), gambits, inventory: {}, ...(kind === 'monster' ? { attackIntervalTicks: 2, definitionId: `mon_${id}` } : {}), ...extra });
 const hero = unit('character', 'a'), rival = unit('character', 'b'), monster = unit('monster', 'b');
 const def = (id, o = {}) => ({
-  id, name: id.replace('mon_', ''), level: 7, hp: 501, atk: 101, matk: 53, def: 27, mdefPercent: 33, accuracy: 10000, evasion: 12, critChance: 3, atkSpeedTicks: 9, moveSpd: 61, xpReward: 5, drops: [],
+  id, name: id.replace('mon_', ''), level: 7, hp: 501, atk: 101, matk: 53, def: 27, mdef: 33, accuracy: 10000, evasion: 12, critChance: 3, atkSpeedTicks: 9, moveSpd: 61, xpReward: 5, drops: [],
   combatStyle: 'melee', basicAttackDamageType: 'melee', basicAttackRange: 9, canMove: false, gambit: [{ conditions: [{ id: 'always' }], action: { id: 'attack' } }], ...o,
 });
 const bestiary = Object.fromEntries([def('mon_wolf'), def('mon_bear', { hp: 2000 }), def('mon_quiet', { gambit: [] }), def('mon_old', { level: 13 }), def('mon_edge', { level: 12 })].map((d) => [d.id, d]));
 const templates = (...ids) => Object.fromEntries((ids.length ? ids : Object.keys(bestiary)).map((id) => [id, shared.servantTemplate(bestiary[id])]));
-const soul = (monsterId, o = {}) => ({ type: 'necromastering', appliedAtTick: 0, monsterId, monsterLevel: bestiary[monsterId]?.level ?? 7, matkBonus: 5, mdefPercentBonus: 5, ...o });
+const soul = (monsterId, o = {}) => ({ type: 'necromastering', appliedAtTick: 0, monsterId, monsterLevel: bestiary[monsterId]?.level ?? 7, matkBonus: 5, mdefBonus: 8, ...o });
 const bound = (monsterId, o = {}) => ({ type: 'servant', appliedAtTick: 0, monsterId, hp: 200, expiresAtTick: 600, ...o });
 const necro = (id, row, column, { rank = 1, souls = [], extra = [], o = {}, lines = [raiseLine], actor = {} } = {}) =>
   hero(id, row, column, { ...own(skill('rod', 'necromancer', rank), ...extra), statusEffects: souls.map((s) => (typeof s === 'string' ? soul(s) : s)), ...o }, page(...lines), actor);
@@ -89,12 +89,12 @@ test('200 SP, 3 seconds of cast, 30 of recharge; 5, 10 or 15 minutes; the newest
 test('40% of HP, ATK, MATK, DEF and MDEF, rounded down; the rest is the monster as the catalogue has it', () => {
   assert.equal(shared.SERVANT_STAT_SHARE, 0.4);
   const whole = BattleEngine.buildMonsterSnapshot(bestiary.mon_wolf), part = shared.servantSnapshot(bestiary.mon_wolf, shared.SERVANT_STAT_SHARE);
-  assert.deepEqual([part.hp, part.maxHp, part.atk, part.matk, part.def, part.mdefPercent], [200, 200, 40, 21, 10, 13]);
-  const rest = ({ hp, maxHp, atk, matk, def: _d, mdefPercent, ...other }) => other;
+  assert.deepEqual([part.hp, part.maxHp, part.atk, part.matk, part.def, part.mdef], [200, 200, 40, 21, 10, 13]);
+  const rest = ({ hp, maxHp, atk, matk, def: _d, mdef, ...other }) => other;
   assert.deepEqual(rest(part), rest(whole));
   for (const real of monsterList) {
     const a = BattleEngine.buildMonsterSnapshot(real), b = shared.servantSnapshot(real, 0.4);
-    assert.deepEqual([b.maxHp, b.atk, b.matk, b.def, b.mdefPercent], [Math.max(1, Math.floor(a.maxHp * 0.4)), ...['atk', 'matk', 'def', 'mdefPercent'].map((k) => Math.floor(a[k] * 0.4))], real.id);
+    assert.deepEqual([b.maxHp, b.atk, b.matk, b.def, b.mdef], [Math.max(1, Math.floor(a.maxHp * 0.4)), ...['atk', 'matk', 'def', 'mdef'].map((k) => Math.floor(a[k] * 0.4))], real.id);
     assert.deepEqual(rest(b), rest(a), real.id);
   }
   const files = ['packages/shared/src', 'apps/api/src', 'apps/frontend/src'].flatMap((dir) => fs.readdirSync(path.join(root, dir), { recursive: true }).filter((f) => /\.ts$/.test(f)).map((f) => path.join(root, dir, f)));
@@ -213,7 +213,7 @@ test('Madness works for its blows; it neither keeps souls nor raises servants', 
     return of(result, 'attack', servantOf(result)[0].id)[0].payload.damage;
   };
   const [bare, aura] = [run([]), run([{ type: 'madness', appliedAtTick: 0, expiresAtTick: 100, foesMdefPenalty: 15 }])];
-  assert.equal(Math.round(aura / bare * 100), 115);
+  assert.equal(Math.round(aura / bare * 100), 113);
   const greedy = def('mon_wolf', { gambit: [{ conditions: [ko('foe')], action: use('necromastery') }, { conditions: [always], action: use('necromancer') }, { conditions: [{ id: 'foe_lowest_hp' }], action: { id: 'attack' } }] });
   const result = fight([necro('n', 5, 1, { souls: [bound('mon_wolf')], lines: [] }), monster('m', 5, 9, { hp: 1 }), wait()], { maxTicks: 30, defs: Object.fromEntries(['necromastery', 'necromancer'].map((id) => [id, now(skill('rod', id))])), servants: { mon_wolf: shared.servantTemplate(greedy) } });
   assert.deepEqual([of(result, 'ko').map((e) => e.actorId), servantOf(result)[0].statusEffects, joins(result).length], [['m'], [], 1]);
@@ -314,7 +314,7 @@ test('its deadline is a moment on the clock: no fight, however it starts, gives 
 });
 
 const MAP = 'map_field', T0 = 1_800_000_000_000;
-const prey = def('mon_prey', { level: 4, hp: 100, atk: 25, def: 0, mdefPercent: 0, canMove: true, moveSpd: 100, basicAttackRange: 0, gambit: [{ conditions: [{ id: 'foe_lowest_hp' }], action: { id: 'attack' } }] });
+const prey = def('mon_prey', { level: 4, hp: 100, atk: 25, def: 0, mdef: 0, canMove: true, moveSpd: 100, basicAttackRange: 0, gambit: [{ conditions: [{ id: 'foe_lowest_hp' }], action: { id: 'attack' } }] });
 function table(rows, prefix) {
   let serial = 0;
   const matches = (row, where) => Object.entries(where).every(([key, value]) => (value && value._type === 'in' ? value._value.includes(row[key]) : value && value._type === 'lessThan' ? +row[key] < +value._value : row[key] === value));
@@ -435,7 +435,7 @@ test('solo: each fight ahead compares the deadline with its own start', async ()
 });
 
 test('solo: raised in one fight it serves in the next, and the kills pay as always', async () => {
-  const soulOf = { type: 'necromastering', monsterId: 'mon_bear', monsterLevel: 7, matkBonus: 5, mdefPercentBonus: 5 };
+  const soulOf = { type: 'necromastering', monsterId: 'mon_bear', monsterLevel: 7, matkBonus: 5, mdefBonus: 8 };
   const w = await hunting({ statusEffects: [soulOf], monsters: [def('mon_prey', { level: 4, hp: 400, atk: 10, def: 0 })] });
   const [first, second] = await w.queue();
   assert.deepEqual([first.outcome, opening(first).length, opening(second)[0].monsterId, opening(second)[0].hp], ['win', 0, 'mon_bear', bond(first.log.finalCharacterStatusEffects)[0].hp]);
@@ -566,7 +566,7 @@ test('the party history names it and never mistakes it for a foe or a member', (
 
 // ---- the town ------------------------------------------------------------------------------------
 const TOWN = 'map_town';
-const luggage = () => [stands(300, 600), { type: 'necromastering', monsterId: 'mon_wolf', monsterLevel: 7, matkBonus: 5, mdefPercentBonus: 5 }];
+const luggage = () => [stands(300, 600), { type: 'necromastering', monsterId: 'mon_wolf', monsterLevel: 7, matkBonus: 5, mdefBonus: 8 }];
 const kinds = (character) => character.statusEffects.map((s) => s.type);
 const world = { getMapById: (id) => (id ? { id, type: id.includes('town') ? 'town' : 'grind', name: id, coordinates: { x: { map_town: 0, exit: 1, field: 2, far: 3 }[id] ?? 9, y: 0 }, mapLength: 25, isClickable: true } : null), getMaps: () => ['map_town', 'exit', 'field', 'far'].map((id) => world.getMapById(id)), getItems: () => ({}), getItemById: () => null };
 async function travel(character, rows = []) {

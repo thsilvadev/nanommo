@@ -210,7 +210,7 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
       if(selector.endsWith('nearest')||selector.endsWith('furthest'))return candidateDistance(s);
       if(selector==='ally_lowest_hp')return s.maxHp>0?s.hp/s.maxHp:0;
       const stat=selector.replace(/^(ally|foe)_(highest|lowest)_/,'');
-      return Number((({hp:s.hp,mp:s.sp,max_hp:s.maxHp,max_mp:s.maxSp,matk:s.matk,def:s.def,defense:s.def,mdef:s.mdefPercent,speed:s.moveSpeed??0}) as Record<string,number>)[stat]??0);
+      return Number((({hp:s.hp,mp:s.sp,max_hp:s.maxHp,max_mp:s.maxSp,matk:s.matk,def:s.def,defense:s.def,mdef:s.mdef??s.mdefPercent??0,speed:s.moveSpeed??0}) as Record<string,number>)[stat]??0);
     };
     const descending=selector?.includes('highest')||selector?.endsWith('furthest');
     candidates.sort((a,b)=>{const av=value(a),bv=value(b);const diff=av===bv?0:(av<bv?-1:1);return (descending?-diff:diff)||(a.id<b.id?-1:1);});

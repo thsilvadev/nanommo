@@ -19,7 +19,7 @@ import { wornEssences } from './worn-essences';
 
 export interface EquipmentStats {
   def: number;
-  mdefPercent: number;
+  mdef: number;
   maxHp: number;
   maxSp: number;
   weaponFixedAtk: number;
@@ -46,7 +46,7 @@ export interface DerivedStats {
   atk: number;
   matk: number;
   def: number;
-  mdefPercent: number;
+  mdef: number;
   accuracy: number;
   evasion: number;
   critChance: number;
@@ -125,14 +125,14 @@ export class EquipmentService {
   }
 
   /**
-   * Calculate total equipment stats (DEF, MDEF%, attribute bonuses)
+   * Calculate total equipment stats (DEF, MDEF, attribute bonuses)
    * Used in character stats calculation
    */
   async calculateEquipmentStats(characterId: string, manager?: EntityManager): Promise<EquipmentStats> {
     const equipped = await this.getEquipment(characterId, manager);
     const stats: EquipmentStats = {
       def: 0,
-      mdefPercent: 0,
+      mdef: 0,
       maxHp: 0,
       maxSp: 0,
       weaponFixedAtk: 0,
@@ -160,7 +160,7 @@ export class EquipmentService {
 
       // Add fixed stats
       stats.def += Number(itemDef.fixedStats?.def ?? 0);
-      stats.mdefPercent += Number(itemDef.fixedStats?.mdefPercent ?? 0);
+      stats.mdef += Number(itemDef.fixedStats?.mdef ?? 0);
       stats.maxHp += Number(itemDef.fixedStats?.maxHp ?? 0);
       stats.maxSp += Number(itemDef.fixedStats?.maxSp ?? 0);
 
@@ -206,9 +206,6 @@ export class EquipmentService {
 
     addEssenceStats(stats, wornEssences(this.dataService, equipped).stats);
 
-    // Clamp MDEF% to 0-100 range
-    stats.mdefPercent = Math.min(100, Math.max(0, stats.mdefPercent));
-
     return stats;
   }
 
@@ -253,7 +250,7 @@ export class EquipmentService {
       ? 'The Bliss Stone is lost; equipment refinement stays unchanged'
       : level <= 8 ? (useDivineShard ? 'The Bliss Stone and Divine Shard are lost; refinement stays unchanged' : 'The Bliss Stone is lost; refinement decreases by one')
       : (useDivineShard ? 'The Bliss Stone and Divine Shard are lost; refinement decreases by one' : 'The equipment is destroyed');
-    const directStats = ['atk', 'matk', 'def', 'mdefPercent'].filter(key => item.fixedStats?.[key] !== undefined && item.fixedStats?.[key] !== null && Number(item.fixedStats[key]) !== 0)
+    const directStats = ['atk', 'matk', 'def', 'mdef'].filter(key => item.fixedStats?.[key] !== undefined && item.fixedStats?.[key] !== null && Number(item.fixedStats[key]) !== 0)
       .map(key => { const increase = refinementDirectStatGain(item, key); return { stat: key, current: Number(item.fixedStats[key]) + increase * level, increase }; });
     const rolledStat = String(row.instanceData?.rolledStat ?? '');
     const rolledAttribute = String(row.instanceData?.rolledAttribute ?? '');

@@ -405,6 +405,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "Ally: targeted by ally":"Aliado: alvo de outro aliado",
     "Ally: lowest HP":"Aliado: menor HP",
     "Ally: lowest DEF":"Aliado: menor DEF",
+    "Reduces magic damage by {n}%":"Reduz o dano mágico em {n}%",
     "Ally: lowest MDEF":"Aliado: menor MDEF",
     "Foe: in range":"Inimigo: a certa distância",
     "Foe: {element}-weak":"Inimigo: com fraqueza a um elemento",

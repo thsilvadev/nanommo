@@ -85,7 +85,7 @@ export class CharacterService {
   private buildEquipmentStats(equipped: EquippedItem[]) {
     const equipment = {
       def: 0,
-      mdefPercent: 0,
+      mdef: 0,
       maxHp: 0,
       maxSp: 0,
       weaponFixedAtk: 0,
@@ -103,7 +103,7 @@ export class CharacterService {
       if (!baseItem || baseItem.type !== 'equipment') continue;
       const item = effectiveItemDefinition(baseItem, row.instanceData);
       equipment.def += Number(item.fixedStats?.def ?? 0);
-      equipment.mdefPercent += Number(item.fixedStats?.mdefPercent ?? 0);
+      equipment.mdef += Number(item.fixedStats?.mdef ?? 0);
       equipment.maxHp += Number(item.fixedStats?.maxHp ?? 0);
       equipment.maxSp += Number(item.fixedStats?.maxSp ?? 0);
       if (row.slot === 'mainHand' || row.slot === 'offHand') {
@@ -132,7 +132,6 @@ export class CharacterService {
       equipment.castTimeReductionModifier += rolledStatValue(row.instanceData, 'castTimeReduction');
     }
     addEssenceStats(equipment, wornEssences(this.dataService, equipped).stats);
-    equipment.mdefPercent = Math.min(100, Math.max(0, equipment.mdefPercent));
     return equipment;
   }
 
@@ -742,7 +741,7 @@ export class CharacterService {
       attack: derived.atk,
       magicAttack: derived.matk,
       defense: derived.def,
-      mdefPercent: derived.mdefPercent,
+      mdef: derived.mdef,
       elementalAffinity: equipmentAffinity(equipped.map(row => ({ ...row, definition: this.dataService.getItemById(row.itemId) }))),
       elementalResistances: elementalResistances(equipmentAffinity(equipped.map(row => ({ ...row, definition: this.dataService.getItemById(row.itemId) })))),
       grantedSkills: grantedSkills(this.dataService, wornEssences(this.dataService, equipped)),

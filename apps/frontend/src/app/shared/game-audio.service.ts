@@ -1,3 +1,4 @@
+import { consumableSound } from './consumable-sound';
 import { battleTickAt } from './battle-timing';
 import { BattleVoices, LoopSource, VOICE_RANK } from './battle-voices';
 import { MusicController, MusicRegion } from './music-controller';
@@ -955,11 +956,7 @@ export class GameAudioService {
   }
 
   private playConsumedItemSound(itemId: string, battleId = ''): void {
-    let sound: SoundName | null = null;
-    if (itemId.startsWith('food_')) sound = 'eat';
-    else if (itemId === 'fairy_in_a_bottle') sound = 'use_fairy_in_a_bottle';
-    else if (itemId.startsWith('tonic_')) sound = 'use_tonic';
-    else if (itemId.startsWith('pot_') || itemId.startsWith('potion_') || itemId.startsWith('elixir_') || itemId.includes('potion')) sound = 'potion_drink';
+    const sound = consumableSound(itemId);
     if (!sound) return;
     this.play(sound);
     if (battleId) {

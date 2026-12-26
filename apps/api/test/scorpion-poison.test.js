@@ -46,7 +46,7 @@ assert.deepEqual(plain.ticks.map((e) => e.tick - plain.applied), [10, 20, 30, 40
 assert.deepEqual(plain.ticks.map((e) => e.payload.damage), [55, 55, 55, 55, 55, 55]);
 assert.equal(plain.ticks.reduce((sum, e) => sum + e.payload.damage, 0), 330);
 
-const warded = firstPoison('mon_sandscorpion', { mdefPercent: 50 });
+const warded = firstPoison('mon_sandscorpion', { mdef: 100 });
 assert.ok(warded.ticks.length && warded.ticks.every((e) => e.payload.damage === 27), 'magic defence halves each hit');
 
 const viper = firstPoison('mon_venomviper');

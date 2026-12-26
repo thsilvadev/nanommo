@@ -9,7 +9,7 @@ export interface DerivedStats {
   atk: number;
   matk: number;
   def: number;
-  mdefPercent: number;
+  mdef: number;
   accuracy: number;
   evasion: number;
   critChance: number;
@@ -44,7 +44,7 @@ export interface EquippedItemSnapshot {
   damageType?: DamageType;
   statBonus?: Record<Attribute, number>;
   def?: number;
-  mdefPercent?: number;
+  mdef?: number;
   instanceData?: { rolledAttribute: Attribute; rolledValue: number };
 }
 
@@ -54,7 +54,7 @@ export interface MonsterSnapshot {
   atk: number;
   matk: number;
   def: number;
-  mdefPercent: number;
+  mdef: number;
   accuracy: number;
   evasion: number;
   critChance: number;

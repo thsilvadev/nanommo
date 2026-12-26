@@ -26,7 +26,7 @@ const now = (s) => ({ ...s, baseCastTicks: 0, spCost: 0, cooldownTicks: 0 });
 // ---- fixtures ---------------------------------------------------------------------
 const own = (...skills) => { const map = Object.fromEntries(skills.map((s) => [s.id, s])); return { skills: map, skillDefs: map }; };
 const stats = (o = {}) => ({
-  level: 7, hp: 1000, maxHp: 1000, sp: 1000, maxSp: 1000, atk: 0, matk: 0, def: 0, mdefPercent: 0, accuracy: 10000, evasion: 0, critChance: 0, luk: 0,
+  level: 7, hp: 1000, maxHp: 1000, sp: 1000, maxSp: 1000, atk: 0, matk: 0, def: 0, mdef: 0, accuracy: 10000, evasion: 0, critChance: 0, luk: 0,
   agi: 10, dex: 10, vit: 10, int: 10, str: 10, hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, moveSpeed: 0, moveSpeedBase: 0, canMove: false, castTimeReduction: 0,
   basicAttackDamageType: 'melee', basicAttackRange: 9, combatStyle: 'ranged', attackSpeed: 800, statusEffects: [], passiveSkills: [], skills: {}, skillDefs: {},
   masteryEquipment: [{ slot: 'mainHand', category: 'rod', twoHanded: false }], equippedWeaponTypes: ['rod'], ...o,
@@ -52,7 +52,7 @@ const fight = (actors, options) => simulateBattleV2(input(actors, options));
 const of = (result, action, actorId = null) => result.events.filter((e) => e.action === action && (!actorId || e.actorId === actorId));
 const uses = (result, id = null) => of(result, 'use_skill', id).filter((e) => e.payload.skillId === 'necromastery');
 const souls = (result, id) => result.actorsAfter[id].statusEffects.filter((s) => s.type === 'necromastering').map((s) => s.monsterId);
-const soul = (monsterId, o = {}) => ({ type: 'necromastering', appliedAtTick: 0, monsterId, monsterLevel: 7, matkBonus: 5, mdefPercentBonus: 5, ...o });
+const soul = (monsterId, o = {}) => ({ type: 'necromastering', appliedAtTick: 0, monsterId, monsterLevel: 7, matkBonus: 5, mdefBonus: 8, ...o });
 const wait = () => monster('last', 0, 9);
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
@@ -64,7 +64,7 @@ test('the soul of the last monster is kept before the victory is decided, for no
   assert.deepEqual(uses(result).map((e) => [e.tick, e.actorId, e.targetIds[0], e.payload.hit, e.payload.damage, e.payload.spSpent, e.payload.cooldown, e.payload.gambitLineId]), [[3, 'n', 'm', true, 0, 0, undefined, 'l0']]);
   assert.deepEqual([of(result, 'cast_start').length, of(result, 'ko').length], [0, 1], 'nothing dies twice');
   const [status] = result.actorsAfter.n.statusEffects;
-  assert.deepEqual([status.type, status.monsterId, status.monsterLevel, status.matkBonus, status.mdefPercentBonus, 'expiresAtTick' in status], ['necromastering', 'mon_m', 7, 5, 5, false]);
+  assert.deepEqual([status.type, status.monsterId, status.monsterLevel, status.matkBonus, status.mdefBonus, 'expiresAtTick' in status], ['necromastering', 'mon_m', 7, 5, 8, false]);
 });
 
 test('whoever strikes the blow: the necromancer itself, by basic attack or skill, or a friend', () => {
@@ -171,10 +171,10 @@ test('the line does not choose where its owner starts the fight', () => {
 });
 
 // ---- what a soul gives, and how it is lost ------------------------------------------------
-test('each soul gives 5 MATK and 5 MDEF', () => {
+test('each soul gives 5 MATK and 8 MDEF', () => {
   const wisp = { ...now(skill('rod', 'wisp_flow')), maxRange: 10 };
   const hit = (n, mdef = 0) => {
-    const o = { matk: 100, mdefPercent: mdef, statusEffects: Array.from({ length: n }, (_, i) => soul(`mon_${i}`)) };
+    const o = { matk: 100, mdef, statusEffects: Array.from({ length: n }, (_, i) => soul(`mon_${i}`)) };
     const result = fight([hero('n', 5, 1, { ...own(wisp), ...o }, page([foeAlive, use('wisp_flow')])), monster('m', 5, 9, { hp: 1e6, maxHp: 1e6, matk: 1e6, basicAttackDamageType: 'magic', atk: 1e6 }, page(attack))], { maxTicks: 6 });
     return { out: of(result, 'use_skill', 'n')[0].payload.damage, taken: of(result, 'attack', 'm')[0]?.payload.damage };
   };
@@ -182,7 +182,7 @@ test('each soul gives 5 MATK and 5 MDEF', () => {
   assert.deepEqual([hit(1).out, hit(2).out], [raw(105), raw(110)]);
   const [bare, one, two] = [0, 1, 2].map((n) => hit(n).taken);
   assert.ok(bare > 0);
-  assert.deepEqual([one / bare, two / bare].map((x) => Math.round(x * 100)), [95, 90]);
+  assert.deepEqual([one / bare, two / bare].map((x) => Math.round(x * 100)), [93, 86]);
 });
 
 test('Dispel from a foe takes them all; the fall takes them too, and neither the Fairy nor Life Blow brings them back', () => {
@@ -220,7 +220,7 @@ test('the page takes Necromastery only with Foe: KO, alone or with a second cond
 // ---- between fights ---------------------------------------------------------------------
 const MAP = 'map_field';
 const hunted = ['mon_a', 'mon_b'].map((id) => ({
-  id, name: id, level: 4, hp: 30, atk: 1, matk: 0, def: 0, mdefPercent: 0, accuracy: 1000, evasion: 0, critChance: 0, atkSpeedTicks: 20, moveSpd: 10, isAggressive: false, xpReward: 1, drops: [],
+  id, name: id, level: 4, hp: 30, atk: 1, matk: 0, def: 0, mdef: 0, accuracy: 1000, evasion: 0, critChance: 0, atkSpeedTicks: 20, moveSpd: 10, isAggressive: false, xpReward: 1, drops: [],
   combatStyle: 'melee', basicAttackDamageType: 'melee', basicAttackRange: 0, gambit: [{ conditions: [{ id: 'always' }], action: { id: 'attack' } }], weight: 25,
 }));
 function table(rows, prefix) {

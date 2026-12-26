@@ -17,6 +17,11 @@ assert.deepEqual(storedCourtesy(data, old), ['pot_hp_large', 'tonic_capo']);
 for (const kept of [['antidote'], ['pot_hp_large', 'antidote'], ['pot_hp_large', 'tonic_capo'], []]) assert.equal(storedCourtesy(data, kept), kept);
 assert.deepEqual(storedCourtesy(data, ['antidote', 'antidote']), ['antidote'], 'two saved Antidotes keep one');
 
+// The Sapupema Leaf Tea left the tournament: dropped from saved picks, refused in a new one.
+const { courtesyInventory } = require('../dist/apps/api/src/modules/tournament/tournament-loadout');
+assert.deepEqual(storedCourtesy(data, ['pot_hp_large', 'super_tonic_sapupema_tea']), ['pot_hp_large']);
+for (const id of ['super_tonic_sapupema_tea', 'fairy_in_a_bottle']) assert.throws(() => courtesyInventory(data, [id]), /unavailable in tournament/);
+
 /** A service over one preparation cup and one saved setup; no database. */
 function fixture(courtesy, deadline) {
   const fighter = { id: 'hero', name: 'Hero', kind: 'player', team: 'yellow', level: 10, locked: false, configured: true, courtesy: [...courtesy], diet: [], gear: [], mastery: [], gambits: [] };

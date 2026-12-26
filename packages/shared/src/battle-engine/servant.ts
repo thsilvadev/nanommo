@@ -23,7 +23,7 @@ export function servantSnapshot(monster: any, share: number): CombatantSnapshot 
   const whole = BattleEngine.buildMonsterSnapshot(monster);
   const part = (value: number) => Math.floor(value * share);
   const hp = Math.max(1, part(whole.maxHp));
-  return { ...whole, hp, maxHp: hp, atk: part(whole.atk), matk: part(whole.matk), def: part(whole.def), mdefPercent: part(whole.mdefPercent) };
+  return { ...whole, hp, maxHp: hp, atk: part(whole.atk), matk: part(whole.matk), def: part(whole.def), ...(whole.mdef === undefined ? { mdefPercent: part(whole.mdefPercent ?? 0) } : { mdef: part(whole.mdef) }) };
 }
 
 /** Everything a fight needs to put it on the field. Of its Gambit, what it fights with: it neither flees nor uses items. */

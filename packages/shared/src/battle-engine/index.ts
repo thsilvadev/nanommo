@@ -7,6 +7,7 @@ import type { StatusEffectDefinition } from '../types';
 import type { EssenceLoadout } from '../essences';
 import { secondsToBattleTicks } from './time';
 import { statusSpeedMultiplier } from '../world-activity';
+import { magicDamageMultiplier, magicDamageTaken } from './magic-defense';
 
 export {
   Mulberry32,
@@ -48,7 +49,10 @@ export interface CombatantSnapshot {
   atk: number;
   matk: number;
   def: number;
-  mdefPercent: number;
+  /** Absolute Magic Defense (magic-defense.ts). */
+  mdef?: number;
+  /** Only in snapshots saved before `mdef`: a percentage. */
+  mdefPercent?: number;
   accuracy: number;
   /** Only with a weapon that multiplies the Accuracy (a Bow): what it multiplied, and by how much. */
   accuracyBeforeWeaponPenalty?: number;
@@ -412,7 +416,7 @@ export class BattleEngine {
     const atk = Math.floor(str * 2 + Number(equipment?.weaponFixedAtk ?? 0));
     const matk = Math.floor(int * 2 + Number(equipment?.weaponFixedMatk ?? 0));
     const def = Math.floor(Number(equipment?.def ?? 0));
-    const mdefPercent = Math.min(100, Math.max(0, Number(equipment?.mdefPercent ?? 0)));
+    const mdef = Math.max(0, Math.floor(Number(equipment?.mdef ?? 0)));
     const attackSpeed = 100 + BattleEngine.FROM_POINTS.attackSpeed(agi) + Number(equipment?.attackSpeedModifier ?? 0);
     const castTimeReduction = BattleEngine.FROM_POINTS.castTimeReduction(dex) + Number(equipment?.castTimeReductionModifier ?? 0);
     // Canonical Precision/Evasion scale (SPEC §5.2): starting DEX/AGI 5 => 80/100.
@@ -423,7 +427,7 @@ export class BattleEngine {
     const hpRegenPerTenTicks = 1 + Math.floor(vit / 20);
     const spRegenPerTenTicks = 1 + Math.floor(int / 20);
     const critChance = 1 + Math.floor(luk * 0.3 * 10) / 10 + Number(equipment?.criticalChanceModifier ?? 0);
-    return { maxHp, maxSp, atk, matk, def, mdefPercent, accuracy, evasion, critChance,
+    return { maxHp, maxSp, atk, matk, def, mdef, accuracy, evasion, critChance,
       attackSpeed, castTimeReduction, hpRegenPerTenTicks, spRegenPerTenTicks, agi, dex, luk, level: characterLevel,
       // What it takes to work the Accuracy out again when a status gives DEX in the fight.
       ...(accuracyMultiplier !== 1 ? { accuracyBeforeWeaponPenalty, accuracyMultiplier } : {}) };
@@ -445,7 +449,9 @@ export class BattleEngine {
       atk: Number(monsterDefinition?.atk ?? 1),
       matk: Number(monsterDefinition?.matk ?? 1),
       def: Number(monsterDefinition?.def ?? 0),
-      mdefPercent: Number(monsterDefinition?.mdefPercent ?? 0),
+      // A definition frozen before the absolute scale keeps its percentage.
+      ...(monsterDefinition?.mdef === undefined && monsterDefinition?.mdefPercent !== undefined
+        ? { mdefPercent: Number(monsterDefinition.mdefPercent) } : { mdef: Number(monsterDefinition?.mdef ?? 0) }),
       accuracy: Number(monsterDefinition?.accuracy ?? 50),
       evasion: Number(monsterDefinition?.evasion ?? 0),
       critChance: Number(monsterDefinition?.critChance ?? 1),
@@ -483,11 +489,9 @@ export class BattleEngine {
     return Math.max(raw * BattleEngine.MIN_PHYSICAL_DAMAGE_MULTIPLIER, raw - flatReduction - relativeReduction);
   }
 
-  /**
-   * Calculate magic damage after mitigation
-   */
-  static calculateMagicDamage(rawDamage: number, mdefPercent: number): number {
-    return rawDamage * (1 - mdefPercent / 100);
+  /** Magic damage after mitigation by an absolute MDEF. In a fight, `magicDamageTaken` reads the whole unit. */
+  static calculateMagicDamage(rawDamage: number, mdef: number): number {
+    return rawDamage * magicDamageMultiplier(mdef);
   }
 
   /**
@@ -826,10 +830,6 @@ export class BattleEngine {
       return true;
     };
 
-    const effectiveMagicDefensePercent = (unit: CombatantSnapshot): number => Math.max(0, Math.min(100,
-      Number(unit.mdefPercent ?? 0) + (unit.statusEffects ?? []).reduce((total: number, status: any) => total + Number(status.mdefPercentBonus ?? 0), 0),
-    ));
-
     const tryReviveOnDeath = (): boolean => {
       if (self.hp > 0) return false;
       const choice = GambitEvaluator.evaluateGambitPage(normalizedGambitPage, 'cast', self, foe, inventory, itemDefinitions);
@@ -873,7 +873,7 @@ export class BattleEngine {
       if (!status) return;
       const raw = damage * Math.max(0, Number(status.reflectPercent ?? 30)) / 100;
       const mitigated = ['magic', 'magical'].includes(damageType)
-        ? BattleEngine.calculateMagicDamage(raw, effectiveMagicDefensePercent(self))
+        ? raw * magicDamageTaken(self)
         : BattleEngine.calculatePhysicalDamage(raw, effectiveDefense(self));
       const reflected = Math.max(0, Math.floor(mitigated));
       self.hp = Math.max(0, self.hp - reflected);
@@ -921,7 +921,7 @@ export class BattleEngine {
         const rawDamage = Math.max(0, Math.floor(Number(status.damagePerTick)));
         const definition = statusEffectDefs[statusIdOf(status)] ?? {};
         const profile = periodicDamageProfile(status, definition);
-        const amount = elementalRules ? periodicDamageAmount(rawDamage, status, definition, unit, effectiveMagicDefensePercent(unit)) : status.damageType === 'magic' ? Math.floor(BattleEngine.calculateMagicDamage(rawDamage, effectiveMagicDefensePercent(unit))) : rawDamage;
+        const amount = elementalRules ? periodicDamageAmount(rawDamage, status, definition, unit, magicDamageTaken(unit)) : status.damageType === 'magic' ? Math.floor(rawDamage * magicDamageTaken(unit)) : rawDamage;
         const damage = elementalRules && statusIdOf(status) === 'burn' && ['magic', 'magical'].includes(profile.damageType) ? absorbMagicDamage(unit, profile.damageType, amount).damage : amount;
         unit.hp = Math.max(0, unit.hp - damage);
         status.nextDamageAtTick = dueAt + interval;
@@ -1091,7 +1091,7 @@ export class BattleEngine {
                 const damageType = String(def.damageType ?? (effectType.startsWith('magic_') ? 'magical' : 'physical'));
                 const isMagic = damageType === 'magical';
                 const mitigation = damageType === 'pure' ? raw : isMagic
-                  ? BattleEngine.calculateMagicDamage(raw, effectiveMagicDefensePercent(foe))
+                  ? raw * magicDamageTaken(foe)
                   : BattleEngine.calculatePhysicalDamage(raw, effectiveDefense(foe));
                 const archetypeMultiplier = isMagic ? magicMult : def.ranged === true ? rangedMult : meleeMult;
                 const elementMultiplier = elementalRules && damageType === 'pure' ? 1 : elementalDamageMultiplier(def.element);
@@ -1360,7 +1360,7 @@ export class BattleEngine {
             const componentCount = doubleStrikeTriggered ? 2 : 1;
             const damageComponents: number[] = [];
             const mitigation = attackType === 'magic'
-              ? BattleEngine.calculateMagicDamage(baseDamage, effectiveMagicDefensePercent(foe))
+              ? baseDamage * magicDamageTaken(foe)
               : BattleEngine.calculatePhysicalDamage(baseDamage, effectiveDefense(foe));
             const weaponCategory = (self.equippedWeaponTypes ?? []).find((type: string) => !['shield', 'rune'].includes(type));
             const finalDamage = mitigation * (attackType === 'ranged' ? rangedMult : attackType === 'magic' ? magicMult : meleeMult) * weaponCategoryMultiplier(weaponCategory) * (elementalRules ? basicAttackElementMultiplier({...self,atk:self.atk+fearlessAtkBonus}, foe) : 1);
@@ -1531,6 +1531,7 @@ export class BattleEngine {
                   ? secondsToBattleTicks(Number(def.effect.durationSeconds))
                   : Number(statusEffectDefs[statusId]?.statusDurationTicks ?? 0), {
                   ...(def.effect.defBonus !== undefined ? { defBonus: Number(def.effect.defBonus) } : {}),
+                  ...(def.effect.mdefBonus !== undefined ? { mdefBonus: Number(def.effect.mdefBonus) } : {}),
                   ...(def.effect.mdefPercentBonus !== undefined ? { mdefPercentBonus: Number(def.effect.mdefPercentBonus) } : {}),
                   ...(def.effect.attackSpeedMultiplier !== undefined ? { attackSpeedMultiplier: Number(def.effect.attackSpeedMultiplier) } : {}),
                   ...(def.effect.castTimeReductionMultiplier !== undefined ? { castTimeReductionMultiplier: Number(def.effect.castTimeReductionMultiplier) } : {}),
@@ -1665,7 +1666,7 @@ export class BattleEngine {
           const raw = (monsterAttackType === 'magic' ? effectiveMatk(foe) : effectiveAttack(foe))
             * (crit ? BattleEngine.CRIT_MULTIPLIER : 1) * (tipOfPain ? 2 : 1);
           let finalDamage = monsterAttackType === 'magic'
-            ? BattleEngine.calculateMagicDamage(raw, effectiveMagicDefensePercent(self))
+            ? raw * magicDamageTaken(self)
             : BattleEngine.calculatePhysicalDamage(raw, effectiveDefense(self));
           if(elementalRules)finalDamage *= basicAttackElementMultiplier(foe, self);
           const rolledDamage = landed
@@ -1784,7 +1785,7 @@ export class BattleEngine {
               Number(effect.dmgMult ?? 1);
             const monsterSkillDamageType = String(def.damageType ?? 'physical');
             const mitigation = monsterSkillDamageType === 'pure' ? raw : monsterSkillDamageType === 'magical'
-              ? BattleEngine.calculateMagicDamage(raw, effectiveMagicDefensePercent(self))
+              ? raw * magicDamageTaken(self)
               : BattleEngine.calculatePhysicalDamage(raw, effectiveDefense(self));
             const finalDamage = mitigation * (!elementalRules || monsterSkillDamageType === 'pure' ? 1 : elementalMultiplier(def.element, self.element));
             const rolledDamage = landed
@@ -2042,6 +2043,7 @@ export * from './actors';
 export * from './targeting';
 export * from './ranks';
 export * from './foe-aura';
+export * from './magic-defense';
 export * from './souls';
 export * from './servant';
 export * from './group-simulator';

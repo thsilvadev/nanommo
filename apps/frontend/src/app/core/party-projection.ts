@@ -5,7 +5,7 @@ export interface SharedActor {
   position?: { row: number; column: number };
   /** Characters: how they look in the arena (null when the character has no appearance yet). */
   look?: import('../features/play/arena/arena-battle').SharedActorLook | null;
-  snapshot: { atk?: number; matk?: number; def?: number; mdefPercent?: number; accuracy?: number; evasion?: number; critChance?: number; name?: string; hp: number; sp: number; maxHp: number; maxSp: number; cooldowns?:Record<string,number>; cooldownDurations?:Record<string,number>; statusEffects?: Array<{ id?: string; type?: string; stacks?: number; expiresAtTick?:number; expiresAt?:string }> };
+  snapshot: { atk?: number; matk?: number; def?: number; mdef?: number; /** Battles saved before the absolute MDEF. */ mdefPercent?: number; accuracy?: number; evasion?: number; critChance?: number; name?: string; hp: number; sp: number; maxHp: number; maxSp: number; cooldowns?:Record<string,number>; cooldownDurations?:Record<string,number>; statusEffects?: Array<{ id?: string; type?: string; stacks?: number; expiresAtTick?:number; expiresAt?:string }> };
 }
 export interface SharedActorState { hp: number; sp: number; targetId?: string; statusEffects?: Array<{id?:string;type?:string;stacks?:number}> }
 export interface SharedEvent {

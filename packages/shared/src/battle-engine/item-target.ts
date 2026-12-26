@@ -119,3 +119,7 @@ export function itemTargetErrorFor(target: GambitItemTarget, conditions: Readonl
 }
 
 const label = (t: GambitItemTarget) => (t === 'self' ? 'Self' : t === 'ally' ? 'Ally' : 'Foe');
+
+/** No item brings anyone back in a tournament fight: these are not on offer there. */
+const TOURNAMENT_BANNED_ITEMS = new Set(['fairy_in_a_bottle', 'super_tonic_sapupema_tea']);
+export const isBannedFromTournament = (itemId: string): boolean => TOURNAMENT_BANNED_ITEMS.has(itemId);

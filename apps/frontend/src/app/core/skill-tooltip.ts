@@ -114,7 +114,7 @@ export function skillTooltipModel(skill: any, pt = false, groundStatus?: any): S
       if (e.type === 'revive_skill') row(t('HP on returning','HP ao voltar'), r => Number(e.hpPercentByRank[r-1]), '%');
       if (e.type === 'capture_soul') {
         row(t('Souls held','Almas guardadas'), r => r);
-        effects.push({label: t('Magic Attack from each soul', 'Ataque Mágico de cada alma'), values: [`+${Number(e.matkBonus)}`]}, {label: t('Magic Defense from each soul', 'Defesa Mágica de cada alma'), values: [`+${Number(e.mdefPercentBonus)}`]});
+        effects.push({label: t('Magic Attack from each soul', 'Ataque Mágico de cada alma'), values: [`+${Number(e.matkBonus)}`]}, {label: t('Magic Defense from each soul', 'Defesa Mágica de cada alma'), values: [`+${Number(e.mdefBonus)}`]});
       }
       if (e.cooldownFromEnd) note = t('The cooldown starts when the effect ends.', 'A recarga só começa quando o efeito acaba.');
   }

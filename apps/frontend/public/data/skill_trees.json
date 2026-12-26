@@ -1309,9 +1309,9 @@
           }
         ],
         "spCost": 80,
-        "description": "Surrounds you with a dark aura for 1 minute. While it lasts, every foe has 3/6/9/12/15 less Magic Defense. It ends if you fall or if a foe uses Dispel on you.",
-        "descriptionPt": "Envolve você numa aura sombria por 1 minuto. Enquanto ela dura, todo inimigo fica com 3/6/9/12/15 a menos de Defesa Mágica. Ela acaba se você cair ou se um inimigo usar Dispel em você.",
-        "effectDescription": "Surrounds you with a dark aura for 1 minute. While it lasts, every foe has 3/6/9/12/15 less Magic Defense. It ends if you fall or if a foe uses Dispel on you.",
+        "description": "Surrounds you with a dark aura for 1 minute. While it lasts, every foe has 3/7/10/14/18 less Magic Defense. It ends if you fall or if a foe uses Dispel on you.",
+        "descriptionPt": "Envolve você numa aura sombria por 1 minuto. Enquanto ela dura, todo inimigo fica com 3/7/10/14/18 a menos de Defesa Mágica. Ela acaba se você cair ou se um inimigo usar Dispel em você.",
+        "effectDescription": "Surrounds you with a dark aura for 1 minute. While it lasts, every foe has 3/7/10/14/18 less Magic Defense. It ends if you fall or if a foe uses Dispel on you.",
         "requiresWeaponEquipped": "rod",
         "baseCastTicks": 4,
         "cooldownTicks": 120,
@@ -1322,10 +1322,10 @@
           "durationTicks": 120,
           "foesMdefPenaltyByRank": [
             3,
-            6,
-            9,
-            12,
-            15
+            7,
+            10,
+            14,
+            18
           ]
         },
         "element": "shadow"
@@ -1343,9 +1343,9 @@
           "rank": 3
         },
         "spCost": 0,
-        "description": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you take off the Rod, if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
-        "descriptionPt": "Quando um monstro cai, você guarda a alma dele. Cabem até 1/2 almas, e cada uma dá 5 de Ataque Mágico e 5 de Defesa Mágica. Quando não cabe mais, a alma nova toma o lugar da mais antiga. Você perde todas se tirar a Varinha, se cair ou se um inimigo usar Dispel em você. Funciona com a condição Inimigo: com o status Nocaute.",
-        "effectDescription": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 5 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you take off the Rod, if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
+        "description": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 8 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you take off the Rod, if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
+        "descriptionPt": "Quando um monstro cai, você guarda a alma dele. Cabem até 1/2 almas, e cada uma dá 5 de Ataque Mágico e 8 de Defesa Mágica. Quando não cabe mais, a alma nova toma o lugar da mais antiga. Você perde todas se tirar a Varinha, se cair ou se um inimigo usar Dispel em você. Funciona com a condição Inimigo: com o status Nocaute.",
+        "effectDescription": "When a monster falls, you keep its soul. You hold up to 1/2 souls, and each one gives you 5 Magic Attack and 8 Magic Defense. When there is no room, the new soul replaces the oldest one. You lose them all if you take off the Rod, if you fall or if a foe uses Dispel on you. Works with the condition Foe: Status = KO.",
         "requiresWeaponEquipped": "rod",
         "baseCastTicks": 0,
         "cooldownTicks": 0,
@@ -1356,7 +1356,7 @@
           "type": "capture_soul",
           "applyStatus": "necromastering",
           "matkBonus": 5,
-          "mdefPercentBonus": 5
+          "mdefBonus": 8
         },
         "element": "shadow"
       },

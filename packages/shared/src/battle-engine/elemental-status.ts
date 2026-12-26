@@ -12,10 +12,10 @@ export function periodicDamageProfile(status: any, definition: any): { damageTyp
   return { damageType: burn ? 'magical' : String(status.damageType ?? definition?.damageType ?? 'pure'),
     element: burn ? 'fire' : status.element ?? definition?.element ?? 'neutral' };
 }
-export function periodicDamageAmount(raw: number, status: any, definition: any, target: { element?: unknown }, mdefPercent: number): number {
+/** `magicTaken`: the share of a magic blow the target takes now (`magicDamageTaken`). */
+export function periodicDamageAmount(raw: number, status: any, definition: any, target: { element?: unknown }, magicTaken: number): number {
   const profile = periodicDamageProfile(status, definition);
   const magic = ['magic', 'magical'].includes(profile.damageType);
-  // Below zero (Madness) it hurts more, as any other magic damage.
-  const mitigation = magic ? 1 - Math.min(100, mdefPercent) / 100 : 1;
+  const mitigation = magic ? magicTaken : 1;
   return Math.max(0, Math.floor(raw * mitigation * (profile.damageType === 'pure' ? 1 : elementalMultiplier(profile.element, target.element))));
 }

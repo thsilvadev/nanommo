@@ -9,7 +9,7 @@ export const PREVIEW_STATS = [
   ['attack', 'atk', 'Attack'],
   ['magicAttack', 'matk', 'Magic ATK'],
   ['defense', 'def', 'Defense'],
-  ['mdefPercent', 'mdefPercent', 'MDEF'],
+  ['mdef', 'mdef', 'MDEF'],
   ['attackSpeed', 'attackSpeed', 'Attack Speed'],
   ['castTimeReduction', 'castTimeReduction', 'Cast Time Reduction'],
   ['moveSpeed', null, 'Move Speed'],

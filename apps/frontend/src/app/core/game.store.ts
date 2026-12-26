@@ -1,3 +1,4 @@
+import { consumableSound } from '../shared/consumable-sound';
 import { firstValueFrom, Subject, Subscription, takeUntil, timeout } from 'rxjs';
 import { CombatActionsStore } from './combat-actions.store';
 
@@ -74,11 +75,7 @@ export class InventoryStore {
   // Requirement rows in the tooltips compare against whoever is being played.
   this.catalog.bindWearer?.(()=>this.character.character?.());
   effect(()=>{this.pendingConsumableGeneration();for(const action of this.party.actions()){const itemId=this.pendingConsumables.get(action.id);if(!itemId||action.status==='pending')continue;this.pendingConsumables.delete(action.id);if(action.status==='applied')this.playConsumableSound(itemId);}});}
- private playConsumableSound(itemId:string){const itemType=this.catalog.item(itemId)?.type;
-  if(itemType==='food'||itemId.startsWith('food_'))this.audio.play('eat');
-  else if(itemType==='consumable'&&itemId.startsWith('tonic_'))this.audio.play('use_tonic');
-  else if(itemType==='consumable'&&(itemId.startsWith('pot_')||itemId.includes('potion')||itemId.startsWith('elixir_')))this.audio.play('potion_drink');
- }
+ private playConsumableSound(itemId:string){const sound=consumableSound(itemId);if(sound)this.audio.play(sound);}
 
  get confirmedRevision():number{return this.realtimeRevision;}
  async load():Promise<void>{await this.loadSnapshot();}

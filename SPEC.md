@@ -418,11 +418,13 @@ finalPhysicalDamage = max(raw * 0.01, raw - flatReduction - relativeReduction)
 Physical mitigation treats DEF (including buffs) as 10% more effective armor in both terms. Effective armor combines a flat reduction (0.425 damage per effective armor) with a relative reduction (`armor / (armor + 250)`) so DEF remains useful against both small early-game hits and large later-game hits. This scales DEF's contribution, rather than applying a flat 10% damage reduction: zero DEF still provides no mitigation. Physical damage cannot be reduced below 1% of its raw pre-mitigation value. Magical and pure damage are unchanged. These values are NanoMMO balance parameters, not a copied Dota formula; validate against representative equipment tiers and monster attacks before further tuning. Critical-hit scaling, monster damage-type multipliers, and direct-damage variance are applied in their existing order around physical mitigation.
 The combined flat and relative terms have diminishing returns, while the 1% floor ensures that even very high DEF cannot fully negate physical hits. Unlike a purely percentage-based armor curve, the flat term also creates visible value at low DEF values; unlike pure flat reduction, relative mitigation scales against large late-game hits.
 
-**Magic damage mitigation (flat %, per spec §11 of the confirmed answers — MDEF is a percentage from gear only):**
+**Magic damage mitigation (absolute MDEF, 2026-12-26):**
 ```
-finalMagicDamage = rawDamage * (1 - mdefPercent/100)
+mdef = equipment (base + 4 per refinement level) + statuses − the strongest Madness aura of the other side
+finalMagicDamage = rawDamage * 100 / (100 + mdef)          when mdef ≥ 0
+finalMagicDamage = rawDamage * (2 − 100 / (100 − mdef))    when an aura takes it below zero
 ```
-`mdefPercent = 100` means true magic immunity. This is intentionally simpler/harsher than physical mitigation (no soft cap) because MDEF gear is rarer by design (see §10 equipment catalog — only "Arcane" variant armor pieces roll it).
+MDEF is a number like DEF, not a percentage: 25 reduces magic damage by 20%, 50 by 33.3%, 100 by 50%, 200 by 66.7%. Every point is worth 1% more life against magic, there is no cap and nobody is immune. The code is `packages/shared/src/battle-engine/magic-defense.ts` (`MDEF_SCALE = 100`). The catalogue came from the old percentages: gear × 1.5 (which keeps a set worth 10 to 40% within 3 points of what it was), monsters converted exactly (55% → 122, 60% → 150), Kombucha 15 → 25, a soul 5 → 8, Madness 3/6/9/12/15 → 3/7/10/14/18 (the same effect on a foe without MDEF). Snapshots of fights generated before this rule carry `mdefPercent` and are still read as a percentage.
 
 **Hit / evasion resolution:**
 ```
@@ -779,8 +781,8 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 | Dispel | 2 | Light Wisp 3 and Light of Heaven 5 | 40 | 3/1 s | 20/10 s | Removes every debuff from an ally (or the caster), or every buff from a foe |
 | Savior's Martyr | 3 | Dispel 2 | 120/160/200 | 10/8/6 s | 20 s | Heals every living member of the party for 12/16/20% of their own max HP |
 | Life Blow | 5 | Savior's Martyr 2 | 150/175/200/225/250 | 8/7/6/5/4 s | 60 s | A KO ally returns with 20/30/40/50/60% HP |
-| Madness | 5 | Light Wisp 5 and Light of Heaven 5 | 80 | 2 s | 60 s | Aura for 60 s: every living foe has 3/6/9/12/15 less MDEF |
-| Necromastery | 2 | Madness 3 | 0 | none | none | Keeps the soul of a monster that falls, up to 1/2 souls; +5 MATK and +5 MDEF for each |
+| Madness | 5 | Light Wisp 5 and Light of Heaven 5 | 80 | 2 s | 60 s | Aura for 60 s: every living foe has 3/7/10/14/18 less MDEF |
+| Necromastery | 2 | Madness 3 | 0 | none | none | Keeps the soul of a monster that falls, up to 1/2 souls; +5 MATK and +8 MDEF for each |
 | Necromancer | 3 | Necromastery 2 | 200 | 3 s | 30 s | Spends a soul to raise that monster as a servant for 300/600/900 s, with 40% of its HP, ATK, MATK, DEF and MDEF |
 
 - **Dispel** follows `polarity` in `status_effects.json`; a status without it stays, and so do food and essences. With nothing to remove the Gambit line is skipped. If the last one ends during the cast, the cast fizzles: no SP, no recharge.
@@ -1986,7 +1988,7 @@ Canonical potion recipes:
 - Greater Elixir: Alchemy Lv. 2, 4 Herbs, restores 450 HP and 345 SP (`greater_elixir`).
 - Mega Elixir: Alchemy Lv. 3, 6 Herbs, restores 600 HP and 460 SP (`mega_elixir`).
 
-Canonical tonic recipes (all last 30 seconds): Fontoura, Lv. 4, 5 Herbs + 1 Ironshroom, +15 DEF; Kombucha, Lv. 4, 5 Herbs + 1 Ashwagandha, +15 MDEF; Haste Shot, Lv. 5, 8 Herbs + 2 Rushroom, doubles Attack Speed; Çapó, Lv. 5, 8 Herbs + 2 Guaraná, doubles CTR. Fairy in a Bottle is crafted at Alchemy Lv. 6 from 30 Herbs + 1 Mystic Dust and appears in the Tonics category, but has a special Upon Death effect rather than a timed buff. It can only be consumed by a Gambit line whose condition is `upon_death`; it restores full HP/SP, clears every current buff/debuff, and consumes one bottle. It is not usable manually outside battle.
+Canonical tonic recipes (all last 30 seconds): Fontoura, Lv. 4, 5 Herbs + 1 Ironshroom, +15 DEF; Kombucha, Lv. 4, 5 Herbs + 1 Ashwagandha, +25 MDEF; Haste Shot, Lv. 5, 8 Herbs + 2 Rushroom, doubles Attack Speed; Çapó, Lv. 5, 8 Herbs + 2 Guaraná, doubles CTR. Fairy in a Bottle is crafted at Alchemy Lv. 6 from 30 Herbs + 1 Mystic Dust and appears in the Tonics category, but has a special Upon Death effect rather than a timed buff. It can only be consumed by a Gambit line whose condition is `upon_death`; it restores full HP/SP, clears every current buff/debuff, and consumes one bottle. It is not usable manually outside battle.
 
 `gambit_catalog.json` exposes the self condition `upon_death`. The battle simulator checks it immediately after every lethal character damage source, including direct attacks, status damage and reflected damage. The Fairy revival is part of the deterministic battle log/inventory consumption and must not be implemented as a post-battle rescue.
 

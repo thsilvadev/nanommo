@@ -1639,7 +1639,7 @@
         "type": "apply_status",
         "status": "kombucha",
         "durationSeconds": 30,
-        "mdefPercentBonus": 15
+        "mdefBonus": 25
       },
       "alchemyCategory": "tonics",
       "vendorSells": false,
@@ -1649,15 +1649,15 @@
       "sellPriceToVendor": 100,
       "cooldownInSeconds": 30,
       "rarity": "uncommon",
-      "description": "Raises MDEF by 15 for 30 seconds.",
+      "description": "Raises MDEF by 25 for 30 seconds.",
       "locales": {
         "pt-BR": {
           "name": "Kombucha",
-          "description": "Aumenta a Defesa Mágica em 15 por 30 segundos."
+          "description": "Aumenta a Defesa Mágica em 25 por 30 segundos."
         },
         "en-US": {
           "name": "Kombucha",
-          "description": "Raises MDEF by 15 for 30 seconds."
+          "description": "Raises MDEF by 25 for 30 seconds."
         }
       }
     },
@@ -3316,7 +3316,7 @@
       "tier": 1,
       "fixedStats": {
         "def": 2,
-        "mdefPercent": 10
+        "mdef": 15
       },
       "randomRollOnDrop": {
         "enabled": true,
@@ -3364,7 +3364,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level rune for adventurers. Base attributes: +2 Defense, +10 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An entry-level rune for adventurers. Base attributes: +2 Defense, +15 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rune_t2",
@@ -3377,7 +3377,7 @@
       "tier": 2,
       "fixedStats": {
         "def": 5,
-        "mdefPercent": 20
+        "mdef": 30
       },
       "randomRollOnDrop": {
         "enabled": true,
@@ -3425,7 +3425,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced rune for adventurers. Base attributes: +5 Defense, +20 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "A reinforced rune for adventurers. Base attributes: +5 Defense, +30 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_rune_t3",
@@ -3438,7 +3438,7 @@
       "tier": 3,
       "fixedStats": {
         "def": 10,
-        "mdefPercent": 35
+        "mdef": 53
       },
       "randomRollOnDrop": {
         "enabled": true,
@@ -3486,7 +3486,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient rune for adventurers. Base attributes: +10 Defense, +35 Magic Defense. May gain bonus attributes when dropped or crafted."
+      "description": "An ancient rune for adventurers. Base attributes: +10 Defense, +53 Magic Defense. May gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t1",
@@ -3559,7 +3559,7 @@
       "levelReq": 1,
       "tier": 1,
       "fixedStats": {
-        "mdefPercent": 3,
+        "mdef": 5,
         "statBonus": {
           "INT": 1,
           "DEX": 0
@@ -3611,7 +3611,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level head armor for adventurers. Base attributes: +3 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level head armor for adventurers. Base attributes: +5 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t2",
@@ -3684,7 +3684,7 @@
       "levelReq": 18,
       "tier": 2,
       "fixedStats": {
-        "mdefPercent": 6,
+        "mdef": 9,
         "statBonus": {
           "INT": 2,
           "DEX": 1
@@ -3736,7 +3736,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced head armor for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced head armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_head_phys_t3",
@@ -3809,7 +3809,7 @@
       "levelReq": 35,
       "tier": 3,
       "fixedStats": {
-        "mdefPercent": 9,
+        "mdef": 14,
         "statBonus": {
           "INT": 3,
           "DEX": 2
@@ -3861,7 +3861,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient head armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient head armor for adventurers. Base attributes: +14 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t1",
@@ -3934,7 +3934,7 @@
       "levelReq": 1,
       "tier": 1,
       "fixedStats": {
-        "mdefPercent": 6,
+        "mdef": 9,
         "statBonus": {
           "INT": 1,
           "DEX": 0
@@ -3986,7 +3986,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level chest armor for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level chest armor for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t2",
@@ -4059,7 +4059,7 @@
       "levelReq": 18,
       "tier": 2,
       "fixedStats": {
-        "mdefPercent": 12,
+        "mdef": 18,
         "statBonus": {
           "INT": 2,
           "DEX": 1
@@ -4111,7 +4111,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced chest armor for adventurers. Base attributes: +12 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced chest armor for adventurers. Base attributes: +18 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_body_phys_t3",
@@ -4184,7 +4184,7 @@
       "levelReq": 35,
       "tier": 3,
       "fixedStats": {
-        "mdefPercent": 18,
+        "mdef": 27,
         "statBonus": {
           "INT": 3,
           "DEX": 2
@@ -4236,7 +4236,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient chest armor for adventurers. Base attributes: +18 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient chest armor for adventurers. Base attributes: +27 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t1",
@@ -4309,7 +4309,7 @@
       "levelReq": 1,
       "tier": 1,
       "fixedStats": {
-        "mdefPercent": 2,
+        "mdef": 3,
         "statBonus": {
           "INT": 1,
           "DEX": 0
@@ -4361,7 +4361,7 @@
           "LUK"
         ]
       },
-      "description": "An entry-level cape for adventurers. Base attributes: +2 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An entry-level cape for adventurers. Base attributes: +3 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t2",
@@ -4434,7 +4434,7 @@
       "levelReq": 18,
       "tier": 2,
       "fixedStats": {
-        "mdefPercent": 4,
+        "mdef": 6,
         "statBonus": {
           "INT": 2,
           "DEX": 1
@@ -4486,7 +4486,7 @@
           "LUK"
         ]
       },
-      "description": "A reinforced cape for adventurers. Base attributes: +4 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "A reinforced cape for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_cape_phys_t3",
@@ -4559,7 +4559,7 @@
       "levelReq": 35,
       "tier": 3,
       "fixedStats": {
-        "mdefPercent": 6,
+        "mdef": 9,
         "statBonus": {
           "INT": 3,
           "DEX": 2
@@ -4611,7 +4611,7 @@
           "LUK"
         ]
       },
-      "description": "An ancient cape for adventurers. Base attributes: +6 Magic Defense. It may gain bonus attributes when dropped or crafted."
+      "description": "An ancient cape for adventurers. Base attributes: +9 Magic Defense. It may gain bonus attributes when dropped or crafted."
     },
     {
       "id": "equip_accessory_sor_t1",
@@ -4624,7 +4624,7 @@
         "statBonus": {
           "LUK": 5
         },
-        "mdefPercent": 1
+        "mdef": 2
       },
       "randomRollOnDrop": {
         "enabled": true,
@@ -4742,7 +4742,7 @@
         "statBonus": {
           "LUK": 10
         },
-        "mdefPercent": 2
+        "mdef": 3
       },
       "randomRollOnDrop": {
         "enabled": true,
@@ -4864,7 +4864,7 @@
         "statBonus": {
           "LUK": 15
         },
-        "mdefPercent": 3
+        "mdef": 5
       },
       "randomRollOnDrop": {
         "enabled": true,
@@ -5361,7 +5361,7 @@
       "levelReq": 50,
       "tier": 4,
       "fixedStats": {
-        "mdefPercent": 11,
+        "mdef": 17,
         "statBonus": {
           "INT": 4,
           "DEX": 3
@@ -5474,7 +5474,7 @@
       "levelReq": 50,
       "tier": 4,
       "fixedStats": {
-        "mdefPercent": 22,
+        "mdef": 33,
         "statBonus": {
           "INT": 4,
           "DEX": 3
@@ -5561,7 +5561,7 @@
       "levelReq": 50,
       "tier": 4,
       "fixedStats": {
-        "mdefPercent": 8,
+        "mdef": 12,
         "statBonus": {
           "INT": 4,
           "DEX": 3
@@ -5912,7 +5912,7 @@
       "tier": 4,
       "fixedStats": {
         "def": 12,
-        "mdefPercent": 42
+        "mdef": 63
       },
       "sellPriceToVendor": 8640,
       "marketBasePrice": 21600,

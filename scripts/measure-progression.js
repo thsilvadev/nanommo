@@ -138,11 +138,11 @@ function snapshotFor(name, level, mastery, chosenRanks, essences = []) {
   const attributes = { str: 5, agi: 5, dex: 5, vit: 5, int: 5, luk: 5 };
   for (const [key, share] of Object.entries(split)) attributes[key] += Math.floor(5 * (level - 1) * share);
   const gear = [`equip_${weapon}_t${t}`, off && `equip_${off}_t${t}`, ...(level < 3 ? [] : ['head', 'body', 'cape'].map((slot) => `equip_${slot}_${caster ? 'magic' : 'phys'}_t${t}`))];
-  const equipment = { def: 0, mdefPercent: 0, weaponFixedAtk: 0, weaponFixedMatk: 0, accuracyMultiplier: weapon === 'bow' ? 0.5 : 1 };
+  const equipment = { def: 0, mdef: 0, weaponFixedAtk: 0, weaponFixedMatk: 0, accuracyMultiplier: weapon === 'bow' ? 0.5 : 1 };
   gear.forEach((id, index) => {
     if (!id) return;
     const fixed = items[id].fixedStats;
-    equipment.def += fixed.def ?? 0; equipment.mdefPercent += fixed.mdefPercent ?? 0;
+    equipment.def += fixed.def ?? 0; equipment.mdef += fixed.mdef ?? 0;
     equipment.weaponFixedAtk += index === 1 ? Math.floor((fixed.atk ?? 0) / 2) : fixed.atk ?? 0;
     if (index === 0) equipment.weaponFixedMatk += fixed.matk ?? 0;
     for (const [key, value] of Object.entries(fixed.statBonus ?? {})) attributes[key.toLowerCase()] += value;
