@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { mock } = require('node:test');
 const { BattleService } = require('../dist/apps/api/src/modules/battle/battle.service');
+const { BattleQueueProcessor } = require('../dist/apps/api/src/modules/battle/battle-queue.processor');
 const { EncounterClockService } = require('../dist/apps/api/src/modules/battle/encounter-clock.service');
 const { MapService } = require('../dist/apps/api/src/modules/map/map.service');
 const { Character, BattleQueueEntry, MapKillCounter } = require('../dist/apps/api/src/database/entities');
@@ -14,7 +15,7 @@ const mob = (id, aggressive, moveSpd) => ({
   isAggressive: aggressive, xpReward: 1, drops: parts.map(({ id: itemId }) => ({ itemId, chance: 0.3 })), combatStyle: 'melee', basicAttackDamageType: 'melee', basicAttackRange: 0,
   gambit: [{ conditions: [{ id: 'always' }], action: { id: 'attack' } }], damageTakenMultiplier: { melee: 1, ranged: 1, magic: 1 }, weight: 25,
 });
-const monsters = [mob('mon_a', true, 100), mob('mon_b', true, 80), mob('mon_c', false, 50), mob('mon_d', true, 120)];
+const everyMonster = [mob('mon_a', true, 100), mob('mon_b', true, 80), mob('mon_c', false, 50), mob('mon_d', true, 120)];
 const snapshot = {
   level: 1, hp: 1000, sp: 0, maxHp: 1000, maxSp: 0, atk: 20, matk: 0, def: 0, mdefPercent: 0, accuracy: 1000, evasion: 0, critChance: 0, hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0,
   agi: 5, dex: 5, luk: 5, attackSpeed: 200, castTimeReduction: 0, moveSpeed: 120, moveSpeedBase: 120, equippedWeaponTypes: [], skills: {}, skillDefs: {}, statusEffects: [], foodBuffs: [],
@@ -52,7 +53,8 @@ function clockDb() {
   return { manager, transaction: async (fn) => fn(manager) };
 }
 
-function world({ stance = 'hunting' } = {}) {
+function world({ stance = 'hunting', passive = false } = {}) {
+  const monsters = passive ? [mob('mon_c', false, 50)] : everyMonster;
   const rows = [], counters = [], hero = { atk: 20 }, clocks = clockDb();
   const food = { itemId: 'food_bread', hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, expiresAt: '2099-01-01T00:00:00.000Z' };
   const character = {
@@ -68,7 +70,7 @@ function world({ stance = 'hunting' } = {}) {
     getMonstersInMap: () => monsters, getMonsterById: (id) => monsters.find((m) => m.id === id), getMonsterSkills: () => [], getStatusEffects: () => [], getItems: () => ({ monsterParts: parts }),
     getItemById: (id) => parts.find((p) => p.id === id) ?? null, getGlobalItemDrops: () => ({ drops: [] }), getWeaponBaseAttackTicks: () => 6, getXpToNextLevel: () => 1e9,
   };
-  const quiet = async () => {};
+  const quiet = async () => {}, jobs = [];
   /** A service instance keeps nothing between calls: a new one stands for a restarted API. */
   const boot = () => {
     const service = Object.create(BattleService.prototype);
@@ -81,11 +83,11 @@ function world({ stance = 'hunting' } = {}) {
       buildCharacterSnapshot: async () => ({ ...structuredClone(snapshot), ...hero, foodBuffs: [{ itemId: 'food_bread', hpRegenPerTenTicks: 0, spRegenPerTenTicks: 0, remainingTicks: 1e6 }] }),
       buildInventoryMap: async () => ({}), buildAuthoritativeBattleSnapshot: async () => ({}), getActiveDietFoodBuffs: () => [food], tryAutoFeed: async () => [],
       pauseTravelProgressForSpeedMutation: quiet, resumeTravelProgressAfterSpeedMutation: quiet, withCharacterQueueLock: async (_id, fn) => fn(), applyMasteryRewards: quiet,
-      applyResolvedFoodState() {}, advanceResourceRegenCheckpoint() {}, grantBattleDropsBestEffort: async () => null, publishCommittedBattleJournal: quiet, bullQueue: { add: quiet, getJob: async () => null },
+      applyResolvedFoodState() {}, advanceResourceRegenCheckpoint() {}, grantBattleDropsBestEffort: async () => null, publishCommittedBattleJournal: quiet, bullQueue: { add: async (name, data, options) => { jobs.push({ name, data, options }); }, getJob: async () => null },
       safePublishQueueUpdated: quiet, safePublishBattleResolved: quiet, publishQueueUpdated: quiet, removeBattleQueueJobs: quiet, logger: { log() {}, warn() {}, debug() {}, error() {} },
     });
   };
-  const w = { rows, character, hero, clocks, queueRepo, counterRepo, boot, service: boot() };
+  const w = { jobs, rows, character, hero, clocks, queueRepo, counterRepo, boot, service: boot() };
   w.queue = () => w.service.getBattleQueue('c', 100);
   /** Everything that is drawn, and nothing that the loadout decides. */
   w.draws = async () => (await w.queue()).map((row) => ({
@@ -143,6 +145,36 @@ async function main() {
     const w = await start(); await w.finish(); const before = await w.draws();
     await w.during(); await w.save(10); w.service = w.boot(); await w.finish();
     sameDraws(before.slice(1), await w.draws(), 'restart');
+  }
+  { // A gatherer who dodges everything: one projection until it runs out, not a new one (and its messages) at every look.
+    const w = await start({ stance: 'gathering', passive: true });
+    const messages = () => w.jobs.filter((job) => job.name === 'idle-journal-precombat'), again = () => w.jobs.filter((job) => job.name === 'queue-battles');
+    const batch = messages().length, begin = Date.now(), end = begin + again()[0].options.delay;
+    assert.ok(batch > 50 && end - begin > 100_000, 'the projection is long');
+    while (Date.now() + 10_000 < end - 2000) { mock.timers.setTime(Date.now() + 10_000); await w.service.queueBattles('c', 5); }
+    assert.deepEqual([messages().length, again().length], [batch, 1], 'looking again schedules nothing');
+    mock.timers.setTime(end);
+    await w.service.queueBattles('c', 5); await w.service.queueBattles('c', 5);
+    assert.deepEqual([messages().length, again().length], [2 * batch, 2], 'the next one starts when this one ends, once');
+    const seen = [], worker = Object.assign(Object.create(BattleQueueProcessor.prototype), {
+      queueGate: { assertReadyForProcessing: async () => {} }, characterService: { getCharacterById: async () => w.character }, logger: { debug() {} },
+      idleJournal: { passed: async (_id, _name, key) => seen.push(key), dodged: async (_id, _name, key) => seen.push(key) },
+    });
+    const told = async (rows) => { seen.length = 0; for (const row of rows) await worker.publishPreCombatJournal({ data: row.data }); return seen.length; };
+    assert.equal(await told(messages().slice(batch)), batch, 'the messages of the projection in force are told');
+    // A loadout change draws again at once, and what the old projection still had to say is dropped.
+    await w.save(33);
+    assert.equal(messages().length, 3 * batch);
+    assert.equal(await told(messages().slice(0, 2 * batch)), 0);
+    assert.equal(await told(messages().slice(2 * batch)), batch);
+    // Back to Hunting there is a fight at once.
+    await w.maps.setStance('c', 'hunting');
+    assert.ok((await w.queue()).length > 0);
+    // And back to Gathering while the projection still runs: the screen is told that those fights are gone.
+    const shown = []; w.service.safePublishQueueUpdated = async (_id, entries) => { shown.push(entries.length); };
+    await w.maps.setStance('c', 'gathering');
+    assert.equal((await w.queue()).length, 0);
+    assert.equal(shown.at(-1), 0, 'the empty queue is published');
   }
   { // Stance to Gathering and back: a new search time, the same fights. In Gathering too, a save keeps the draw.
     const w = await start(); await w.finish(); const hunting = await w.draws();
@@ -222,5 +254,5 @@ async function main() {
   }
   console.log('future-combat-same-draw passed');
 }
-module.exports = { start, monsters };
+module.exports = { start, monsters: everyMonster };
 if (require.main === module) main().catch((error) => { console.error(error); process.exitCode = 1; });

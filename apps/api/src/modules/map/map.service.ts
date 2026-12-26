@@ -1015,7 +1015,9 @@ export class MapService {
     this.logger.log(`[gathering-job] advance-result characterId=${characterId} kind=updated initialCycleIndex=${result.initialCycleIndex} finalCycleIndex=${result.cycleIndex} completedCycles=${result.completedCycles} expectedCycleIndex=${expectedCycleIndex ?? 'any'} granted=${result.granted} availableSeconds=${result.availableSeconds.toFixed(2)} map=${result.mapId} hasProgress=${result.hasProgress}`);
     if (result.kind === 'updated') {
       await this.scheduleStationaryActivity(characterId, 10_000);
+      // A round that ends with nothing (full bag) starts the bar over too: without this it stays full on the screen.
       if (result.granted > 0) await this.battleService.publishQueueUpdated(characterId, 'gather');
+      else if (result.completedCycles > 0) await this.battleService.publishQueueUpdated(characterId);
       await this.battleService.publishItemsObtained(characterId, result.grantedJournalRows.map((row) => ({ itemId: row.itemId, quantity: 1 })), 'gather');
       const mapName = String(this.dataService.getMapById(result.mapId)?.name ?? result.mapId);
       for (const awarded of result.grantedJournalRows) {

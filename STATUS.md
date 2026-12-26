@@ -1,3 +1,22 @@
+### Tela da coleta parada — 2026-12-26
+
+Branch `worktree-gathering-screen`. **Sem push, deploy nem migration.**
+
+- **Coleta → Caça → Coleta em menos de ~9 min** (defeito de `edeeaf58`): a fila vazia não era publicada, e a tela seguia mostrando lutas já apagadas, com a barra de coleta parada. No servidor a coleta continuava.
+- **Bolsa cheia:** a rodada que termina sem item agora também atualiza a tela; antes a barra ficava cheia.
+
+**Validação:** casos novos em `future-combat-same-draw.test.js` e `gathering-cycle-regression.test.js`; suíte da API sem falha nova.
+
+### Coleta que desvia de tudo refazia a fila sem parar — 2026-12-26
+
+Branch `worktree-gathering-regeneration`. **Sem push, deploy nem migration.** Bug antigo, visto nos logs de produção.
+
+- **O que acontecia:** quem coleta num mapa onde desvia de todos os monstros fica com a fila vazia. O `PartyWorker` via a fila vazia e gerava outra a cada 10 s, com ~105 avisos do Diário cada, e cada geração agendava mais uma para ~520 s depois. As cadeias se somavam: 5.670 avisos em vez de 105 em ~8 min de coleta.
+- **Correção:** a geração sem luta guarda até quando vale (`encounterCycle.emptyProjection`), e a fila só é refeita depois disso ou quando o equipamento, os atributos ou o Gambit mudam. Vale também quando é a comida que encerra a projeção.
+- **Avisos de um sorteio antigo são descartados** (`dodgeMessageStands`), inclusive os que já estiverem no Redis na hora do deploy.
+
+**Validação:** caso novo em `future-combat-same-draw.test.js`, que falhava antes; suíte da API sem falha nova.
+
 ### Skills em si mesmo com qualquer condição, Teletransportadora tira da party e som do super tônico — 2026-12-26
 
 Branch `worktree-self-skill-gambit`. **Sem push, deploy nem migration.**
