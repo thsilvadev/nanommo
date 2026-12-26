@@ -1,12 +1,12 @@
 const assert = require('node:assert/strict');
 const { replayBattleV2, resolveRankScaledSkill } = require('../../../packages/shared/dist');
 const catalog = require('../../../skill_trees.json').trees;
-for (const [id,ticks] of [['fire_ball',10],['fire_blast',16],['wisp_flow',12],['light_of_heaven',8]]) {
+for (const [id,ticks] of [['fire_ball',10],['fire_blast',16],['wisp_flow',12]]) {
   const skill = Object.values(catalog).flat().find(s=>s.id===id);
   assert.equal(skill.baseCastTicks,ticks,id);
 }
 const heaven=catalog.rod.find(s=>s.id==='light_of_heaven');
-for(let rank=1;rank<=5;rank++) { const def=resolveRankScaledSkill(heaven,rank);assert.equal(def.spCost,30*rank);assert.equal(def.cooldownTicks,0); }
+for(let rank=1;rank<=5;rank++) { const def=resolveRankScaledSkill(heaven,rank);assert.equal(def.spCost,30*rank);assert.equal(def.cooldownTicks,0);assert.equal(def.baseCastTicks,3+rank,'2/2.5/3/3.5/4 s'); }
 assert.equal(heaven.node,1);assert.equal(heaven.prerequisite,null);
 assert.deepEqual(catalog.rod.find(s=>s.id==='wisp_flow').prerequisite,{skillId:'light_of_heaven',rank:1});
 function damage(effect,matk=50) {
