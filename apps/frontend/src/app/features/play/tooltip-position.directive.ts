@@ -133,7 +133,7 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
       if (!this.floating || TooltipPositionDirective.active !== this) return;
-      const el = this.floating, margin = 10, gap = 14;
+      const el = this.floating, margin = 10, gap = 14, scrolled = el.scrollTop;
       if (this.host.classList.contains('tooltip-dock')) { this.dock(el); return; }
       el.style.maxHeight = el.style.overflowY = '';
       const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
@@ -151,7 +151,7 @@ export class TooltipPositionDirective implements AfterViewInit, OnDestroy {
         if (tooTall() && fits) { el.classList.remove('tip-stack'); rect = line; }
       }
       // The scrollbar takes room too.
-      if (tooTall()) { el.classList.add('tip-scroll'); rect = el.getBoundingClientRect(); }
+      if (tooTall()) { el.classList.add('tip-scroll'); el.scrollTop = scrolled; rect = el.getBoundingClientRect(); }
       const right = x + gap, left = x - rect.width - gap;
       const top = y - rect.height - gap, bottom = y + gap;
       const toRight = right + rect.width <= vw - margin, toLeft = !toRight && left >= margin;

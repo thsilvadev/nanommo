@@ -1,3 +1,16 @@
+### Tooltips de item refeitas, painel de missões e contorno das essências — 2026-12-26
+
+Branch `worktree-item-tooltips`. **Sem push, deploy nem migration.** Design: `docs/superpowers/specs/2026-12-26-tooltips-de-item-design.md`.
+
+- **Um cartão só** (`app-item-tooltip`) no lugar dos 11 trechos que cada tela tinha, com um gerador de linhas (`core/item-tooltip-lines.ts`). Tipo, tier, nível e FOR sob o nome; um dado por linha; encaixes, avisos e comparação em blocos.
+- **Descrições do catálogo não aparecem mais.** Exceção: itens com `showDescription` em `items.json` (gorro de Natal, prévias de ferro). Um item novo com regra que os números não contam precisa dessa marca.
+- **Essência no equipamento:** o cartão dela abre ao lado do cartão da peça, em um bloco só; à direita da tela o bloco vai para a esquerda, e sem largura os cartões empilham.
+- **Fairy in a Bottle:** o texto dizia SP cheio; o motor dá 0. Corrigido o texto.
+- **Ícones das 29 essências** com contorno mais grosso (`tools/item-illustrations/essences/page.js`).
+- **Painel de missões** sem borda, cantos nem sombra, sem fundo recolhido, encostado nos botões do mapa. **Botão da câmera** só com o ícone.
+
+**Validação:** testes de tela e da API comparados com a base, sem falha nova; build de produção; cartões conferidos em capturas com itens reais. Não abri o jogo inteiro.
+
 ### Tela da coleta parada — 2026-12-26
 
 Branch `worktree-gathering-screen`. **Sem push, deploy nem migration.**
