@@ -54,7 +54,7 @@ const SHOWN = 3;
       </section>
     }`,
   styles: [`
-    :host { position: absolute; right: 112px; top: 54px; z-index: 5; width: min(15rem, calc(100% - 9rem)); pointer-events: none; }
+    :host { position: absolute; right: 112px; top: 86px; z-index: 5; width: min(15rem, calc(100% - 9rem)); pointer-events: none; }
     section { display: grid; gap: 6px; padding: 6px 8px 8px; border: 1px solid #8d693680; border-radius: 6px; background: #17100bd9; color: #e0cfae; box-shadow: 0 2px 10px #0008; font: .78rem/1.35 system-ui, sans-serif; pointer-events: auto; cursor: default; }
     button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
     button:focus-visible { outline: 2px solid #ffd36a; outline-offset: 1px; }

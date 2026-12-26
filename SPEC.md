@@ -2127,3 +2127,13 @@ During preparation, the showcase beside the chat shows every fighter geared. All
 BOTs wear a base Scholar's Tunic (`equip_body_magic_t1`, no rolled attribute) besides their weapon. Each fighter card shows "Gear influence": the rolled equipment attributes the tournament reserves inside the 490-point pool (fixed item bonuses are cleared for tournament clones), under the same visibility rule as the gear.
 
 New tournament battles (`tournamentRulesVersion: 2`) have 240 s of normal time, shown as a countdown on the arena; then "Sudden death" counts the extra time. Light follows the battle clock: noon until 90 s, sunset to 150 s, moonlit night with torches round the ring's edge to 210 s, dawn to 240 s, and daylight through sudden death. In sudden death, bombs thrown from the stands land on seeded random cells: the first 1 s after it starts, the next after 28, 14, 7, 4 and 2 s, then one every second. Each blinks faster and faster for 3 s, then deals 350 pure damage to every living fighter in the 3×3 area around it, allies included, and pushes each of them 2 cells straight away from its centre (a seeded direction for the centre cell), stopping at the grid's edge or another fighter; the push interrupts a cast. A bomb also blows up on an empty area, and none is thrown once the match is over. If one blast knocks out the last fighters of both teams, the tournament's mutual-defeat restart applies, as for any other simultaneous wipe. Version 1 battles keep the former rule: 300 s, then alternating lightning. The ring is exactly the 10×10 battle grid.
+
+## Teleporter, quest guide, hunt speech and account protection — 2026-12-26
+
+The Teleporter stands by a magic stone in Caelum, Sierra and Kwaiouá Taba. For 2,500 gold she sends a character at once along two routes, both ways: Caelum ↔ Sierra and Sierra ↔ Kwaiouá. A member of a manual party is refused; an automatic party is left. The destination becomes discovered. Everyone in a town hears an arrival; arrivals within 700 ms make one sound.
+
+Over an NPC's head: a yellow "!" is a quest to take, a grey "!" one under way that cannot be handed in yet, a yellow "?" one ready to hand in. The quest guide left of the round buttons lists the quests under way with live counts. Up to level 12, a character without a main-hand weapon sees the first goal: save for a weapon by selling monster parts. At level 5, a tip sends the player to Cecilia if her quest was not taken.
+
+In a hunt, party members and monsters say short lines at moments of the fight. People talk; beasts, insects, plants and golems make their sounds. Lines never change the battle.
+
+Sign-up, login and password recovery ask for a Cloudflare Turnstile answer when its keys are configured. Signing out ends the session on the server.

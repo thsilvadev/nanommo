@@ -1,3 +1,12 @@
+## Teleporte, guia de missões, falas da caça e segurança — 2026-12-26
+
+- **O teleporte entre capitais é dado do NPC** (`npc_catalog.json`, `teleport: { price, routes }`); o servidor confere lugar, rota, party e ouro numa transação. Rota nova não pede código.
+- **`QuestGuideStore` é a única fonte das marcas** sobre NPCs, da bolinha e do guia. O progresso de itens é contado na mochila que o cliente já tem; a lista só é relida quando as missões mudam.
+- **As falas da caça usam o `SpeechDirector` do torneio** com outras falas e chances. São só apresentação, sorteadas por hash da batalha: todo membro do grupo vê a mesma.
+- **O anti-robô é configurado só na API** (`GET /auth/human-check`): ligar ou trocar chave não pede build do site. Falha do Cloudflare deixa passar e alerta, porque os limites por IP e a trava de conta continuam.
+- **`securityLog` é um objeto do módulo, não um provider:** guards, gateway e serviços registram sem mudar construtores. As contagens ficam na memória do processo, o que basta com uma API só.
+- **`publicErrorMessage`** é a única saída de erro do socket: passam exceções nossas e códigos `MAIUSCULOS`; o resto vira uma frase genérica.
+
 ## As cinco últimas árvores: projéteis, imunidades num lugar só e dano repartido — 2026-12-24
 
 - **O que um chefe não sofre está em `battle-engine/ranks.ts`.** Quem empurra, puxa, rouba, guarda alma ou aplica status pergunta a `isImmune`, `durationFactor` e `damageFactor`. O monstro só declara `rank`. Hoje nenhum monstro tem um: é a base para os chefes.

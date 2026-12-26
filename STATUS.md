@@ -1,3 +1,17 @@
+### Rodada da noite: teleporte, MDEF, falas na caça, guia de missões e segurança — 2026-12-26
+
+Branch `worktree-night-round`. **Sem push, deploy nem migration.**
+
+- **Teletransportadora** ao lado de uma pedra mágica em Caelum, Sierra e Kwaiouá: 2.500 de ouro, só Caelum ↔ Sierra e Sierra ↔ Kwaiouá. Recusa quem está em party manual. **Som de chegada** (`warpArrival`) para todos na cidade.
+- **MDEF é um número**, não mais porcentagem: `dano × 100 / (100 + MDEF)`. Itens, refino, Madness e textos acompanham.
+- **Sons** de tônico e super tônico; **Sapupema Leaf Tea** fora do torneio.
+- **Falas na caça:** o grupo fala como no torneio, com menos frequência; monstro gente fala, os outros rosnam, zumbem, chiam (`arena/grind-speech.ts`; monstro novo precisa de uma voz, o teste cobra).
+- **Bone Knight** só recua ao apanhar (o clipe antigo era o de ser derrubado, que virou a morte). **Moonleaf Arcanist** sem o canteiro preso ao pé.
+- **Guia:** sair da cidade direto para um mapa de caça abre a batalha; missões à esquerda dos botões, com a meta da primeira arma; aviso no nível 5 para falar com a Cecília, que saiu do bar; bolinha no botão do mapa; "!" amarelo (nova), "!" cinza (em andamento), "?" amarelo (pronta) sobre os NPCs.
+- **Segurança:** anti-robô Turnstile (desligado até ter chaves), tokens de e-mail com hash, registro e alertas, denúncias só para GM, banco fechado para fora, bibliotecas corrigidas. Tudo em `docs/security/2026-12-26-review.md`, com o que conferir **antes do deploy**.
+
+**Validação:** suíte da API comparada com a base, sem falha nova; `security-hardening.test.js` e `town-teleport.test.js` novos. Specs de tela das partes tocadas passaram com WebGL por software; `destination-route-preview`, `party-resource-refresh`, `gm-world-teleport` e um de `party-intent-behavior` já falhavam na base. Build de produção passou (TypeScript da raiz e da API foi de 5.9.3 para 5.5.4, o mesmo do site, ao refazer o lockfile). Vistos no site compilado com API simulada: login com o Turnstile real (chaves de teste) e o guia de missões; monstros e cidades em fotos da bancada. **Não verificado:** partida real, falas e marcas na tela, os sons, e nada contra o servidor.
+
 ### Janelas sem espera, Freeze em porcentagem, Gambit em um pedido só e a barra do Treant — 2026-12-26
 
 Branch `worktree-ui-polish-freeze-gambit`. **Sem push, deploy nem migration.**
