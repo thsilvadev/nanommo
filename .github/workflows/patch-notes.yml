@@ -125,3 +125,14 @@ jobs:
           done
           echo "::error::Could not push the patch notes commit after 3 attempts."
           exit 1
+
+      # Last on purpose: only a note already pushed to main is announced, and a
+      # Discord problem never fails the release. A re-run does not post twice.
+      - name: Post to Discord
+        if: steps.notes.outputs.first == 'true'
+        env:
+          DISCORD_PATCH_NOTES_WEBHOOK: ${{ secrets.DISCORD_PATCH_NOTES_WEBHOOK }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          node scripts/release/discord.js --version "$VERSION" ||
+            echo "::warning::v$VERSION was not posted to Discord. See docs/patch-notes-release.md."

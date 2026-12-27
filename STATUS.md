@@ -1,3 +1,12 @@
+### Patch notes também no Discord — 2026-12-27
+
+Direto em `develop`. **Sem push, deploy nem migration.** Só o workflow de release.
+
+- Depois de gravar o post na `main`, o workflow "Patch Notes" publica o mesmo texto, em português, no canal `#patch-notes` do Discord (`scripts/release/discord.js`). Usa um webhook do canal, no secret `DISCORD_PATCH_NOTES_WEBHOOK`, e não o token do bot.
+- Só posta quando a versão ganha o primeiro post; rodar de novo não duplica. Falha no Discord vira aviso e não derruba o release.
+
+**Validação:** `node --test scripts/release/*.test.js`. Falta ver o workflow rodar no GitHub.
+
 ### Teleporter só leva a cidades já visitadas — 2026-12-26
 
 Branch `worktree-buffs-off-battle`. **Sem push, deploy nem migration.** API e frontend.

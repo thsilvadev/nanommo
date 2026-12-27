@@ -7,7 +7,8 @@
  *   node scripts/release/cli.js version --pr <n> --labels <csv> [--sha <merge sha>] [--tags <csv>] [--at-tags <csv>] [--file <path>]
  *     → prints `version=X.Y.Z` and `existing=true|false` (GITHUB_OUTPUT format)
  *   node scripts/release/cli.js append --version X.Y.Z --pr <n> --ai <path> [--file <path>]
- *     → upserts the entry in patch-notes.json, prints `notes=ok|empty|failed`
+ *     → upserts the entry in patch-notes.json, prints `notes=ok|empty|failed` and
+ *       `first=true|false` (true when this version gets its first player-facing note)
  */
 
 const fs = require('node:fs');
@@ -63,6 +64,7 @@ function main() {
     const entry = { version: opts.version, date: previous?.date ?? new Date().toISOString(), pr, notes: kept };
     fs.writeFileSync(file, JSON.stringify(upsertEntry(entries, entry), null, 2) + '\n');
     process.stdout.write(`notes=${!ok ? 'failed' : notes ? 'ok' : 'empty'}\n`);
+    process.stdout.write(`first=${Boolean(kept && !previous?.notes)}\n`);
     return;
   }
 

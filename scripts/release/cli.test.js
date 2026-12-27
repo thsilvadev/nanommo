@@ -72,3 +72,12 @@ test('version reuses the PR entry and computes next from the given tags', () => 
   assert.match(out, /version=0\.3\.0/);
   assert.match(out, /existing=false/);
 });
+
+test('append reports first=true only when the version gets its first note', () => {
+  const { dir, file } = tmp();
+  const ai = path.join(dir, 'ai.json');
+  assert.match(append(file, path.join(dir, 'missing.json')), /first=false/);
+  fs.writeFileSync(ai, JSON.stringify({ player_facing: true, title: { pt: 'Novo', en: 'New' }, body: { pt: 'a', en: 'b' } }));
+  assert.match(append(file, ai), /first=true/);
+  assert.match(append(file, ai), /first=false/);
+});
