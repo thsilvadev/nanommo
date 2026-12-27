@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.26",
+    "date": "2026-12-27T03:45:49.815Z",
+    "pr": 44,
+    "notes": {
+      "title": {
+        "pt": "Novidades: Barreira Mágica, buffs e mais",
+        "en": "New: Magic Barrier, buffs and more"
+      },
+      "body": {
+        "pt": "A **Barreira Mágica** agora protege seus aliados, e o aliado mais ferido é protegido primeiro.\n\n- Buffs e debuffs agora aparecem também fora da batalha.\n- Os aliados são ordenados com os tanques primeiro.\n- O Guia agora mostra os elementos.\n- Novas contas começam com 0 ST.\n- A configuração do torneio agora cabe em uma tela.\n- Uma nova faixa musical foi adicionada às Ruínas da Floresta.",
+        "en": "**Magic Barrier** now protects your allies, and the most hurt ally is protected first.\n\n- Buffs and debuffs now also show outside of battle.\n- Allies are now ordered with tanks first.\n- The Guide now shows the elements.\n- New accounts start with 0 ST.\n- The tournament setup now fits on one screen.\n- A new music track was added to the Forest Ruins."
+      }
+    }
+  },
+  {
     "version": "0.3.25",
     "date": "2026-12-26T20:16:50.855Z",
     "pr": 43,
