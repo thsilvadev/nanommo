@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Request, UseGuards } from '@nestjs/common';
 import type { AdminAllowlist, AdminAllowlistAdded, AdminOverview } from '@nanommo/shared';
+import { adminPath } from '../../config/admin-path';
 import { AccessAllowlistService } from '../access/access-allowlist.service';
 import { AllowWithoutAppearance } from '../character/appearance-required.interceptor';
 import { AllowlistAddBody, AllowlistRemoveBody } from './admin.dto';
@@ -7,7 +8,7 @@ import { AdminGuard } from './admin.guard';
 import { AdminService } from './admin.service';
 
 /** GM admin panel. Its only writes are the access list; every route answers 404 to anyone but a GM (see AdminGuard). */
-@Controller('admin')
+@Controller(adminPath())
 @UseGuards(AdminGuard)
 @AllowWithoutAppearance()
 export class AdminController {

@@ -1,6 +1,6 @@
 # Lista de acesso ao Alpha
 
-Com `ACCESS_ALLOWLIST_ENABLED=true`, só os e-mails da tabela `access_allowlist` criam conta e entram (senha ou Google). A lista é cuidada em `/admin`, seção "Acesso ao Alpha".
+Com `ACCESS_ALLOWLIST_ENABLED=true`, só os e-mails da tabela `access_allowlist` criam conta e entram (senha ou Google). A lista é cuidada no painel GM (endereço em `ADMIN_PATH`, no `.env` do servidor), seção "Acesso ao Alpha".
 
 ## Publicar (uma vez)
 
@@ -24,7 +24,7 @@ Com `ACCESS_ALLOWLIST_ENABLED=true`, só os e-mails da tabela `access_allowlist`
    docker compose logs --since=2m backend | grep -E 'Application listening|Pending TypeORM'
    ```
    Espere aparecer `Application listening`. A migration põe na lista todas as contas que existem naquele momento.
-5. Abra `/admin`, confira "Quem tem acesso" e tire quem não deveria estar.
+5. Abra o painel GM, confira "Quem tem acesso" e tire quem não deveria estar.
 6. Ligue a trava. No `.env` do servidor, ponha `ACCESS_ALLOWLIST_ENABLED=true` (uma linha só) e rode `docker compose up -d backend`.
 
 ## Desligar
@@ -34,6 +34,6 @@ Com `ACCESS_ALLOWLIST_ENABLED=true`, só os e-mails da tabela `access_allowlist`
 ## Como se comporta
 
 - Quem está fora da lista vê o aviso e o link do formulário (`apps/frontend/src/app/core/alpha-access.ts`).
-- Sessões já abertas de quem não está na lista acabam em até 15 minutos depois de ligar a trava. Remover alguém em `/admin` encerra a sessão na hora; uma tela já aberta pode continuar recebendo atualizações até recarregar.
+- Sessões já abertas de quem não está na lista acabam em até 15 minutos depois de ligar a trava. Remover alguém no painel encerra a sessão na hora; uma tela já aberta pode continuar recebendo atualizações até recarregar.
 - Uma conta GM não pode ser removida da lista.
 - O e-mail precisa ser o mesmo usado no jogo; maiúsculas e espaços não importam.

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -16,7 +16,9 @@ import { LocaleService } from '../../core/locale.service';
   templateUrl: './admin-allowlist.component.html',
   styleUrls: ['./admin.component.css', './admin-allowlist.component.css'],
 })
-export class AdminAllowlistComponent {
+export class AdminAllowlistComponent implements OnInit {
+  /** Address of the GM panel's API routes. */
+  readonly base = input.required<string>();
   readonly locale = inject(LocaleService);
   private readonly api = inject(ApiService);
 
@@ -33,7 +35,7 @@ export class AdminAllowlistComponent {
   readonly selected = computed(() => this.fresh().filter((f) => this.checked().has(f.email)).map((f) => f.email));
   readonly allSelected = computed(() => this.fresh().length > 0 && this.selected().length === this.fresh().length);
 
-  constructor() { void this.run(() => this.load()); }
+  ngOnInit(): void { void this.run(() => this.load()); }
 
   setText(text: string): void {
     this.text.set(text);
@@ -65,7 +67,7 @@ export class AdminAllowlistComponent {
       const total: AdminAllowlistAdded = { added: 0, alreadyListed: 0 };
       try {
         for (let i = 0; i < emails.length; i += ALLOWLIST_BATCH) {
-          const part = await firstValueFrom(this.api.post<AdminAllowlistAdded>('/admin/allowlist', { emails: emails.slice(i, i + ALLOWLIST_BATCH) }));
+          const part = await firstValueFrom(this.api.post<AdminAllowlistAdded>(`${this.base()}/allowlist`, { emails: emails.slice(i, i + ALLOWLIST_BATCH) }));
           total.added += part.added;
           total.alreadyListed += part.alreadyListed;
         }
@@ -80,13 +82,13 @@ export class AdminAllowlistComponent {
   remove(email: string): Promise<void> {
     if (!confirm(`${this.locale.t('Remove from the access list?')}\n${email}`)) return Promise.resolve();
     return this.run(async () => {
-      await firstValueFrom(this.api.post('/admin/allowlist/remove', { email }));
+      await firstValueFrom(this.api.post(`${this.base()}/allowlist/remove`, { email }));
       await this.load();
     });
   }
 
   private async load(): Promise<void> {
-    this.list.set(await firstValueFrom(this.api.get<AdminAllowlist>('/admin/allowlist')));
+    this.list.set(await firstValueFrom(this.api.get<AdminAllowlist>(`${this.base()}/allowlist`)));
   }
 
   private async run(work: () => Promise<void>): Promise<void> {

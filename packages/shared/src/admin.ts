@@ -1,4 +1,4 @@
-/** GM admin panel (/admin): read-only overview of donations, players online and server health. */
+/** GM admin panel: read-only overview of donations, players online and server health. */
 
 /** A section that failed to load carries the error instead of its data; the rest of the page still renders. */
 export type AdminSection<T> = { ok: true; data: T } | { ok: false; error: string };

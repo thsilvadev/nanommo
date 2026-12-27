@@ -8,7 +8,7 @@ import { AdminController } from './admin.controller';
 import { AdminGuard } from './admin.guard';
 import { AdminService, RECENT_LOGS } from './admin.service';
 
-/** GM admin panel (/admin): donations, players online, server health. */
+/** GM admin panel: donations, players online, server health. */
 @Module({
   // Same Bull queue as BattleModule, used here only to read job counts.
   imports: [AccessModule, RedisModule, BullModule.registerQueue({ name: 'battle-queue' })],

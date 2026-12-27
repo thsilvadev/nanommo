@@ -1,6 +1,12 @@
-import { Routes } from '@angular/router';
+import { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 import { characterLinkGuard } from './features/character/character-link.guard';
 import { authGuard, guestGuard, characterGuard, createCharacterGuard } from './core/auth.guard';
+
+export function fourWords(segments: UrlSegment[]): UrlMatchResult | null {
+  const [first] = segments;
+  if (segments.length !== 1 || !/^[a-z0-9]+(?:-[a-z0-9]+){3}$/.test(first.path)) return null;
+  return { consumed: segments, posParams: { panel: first } };
+}
 
 export const routes: Routes = [
   { path: '', redirectTo: '/login', pathMatch: 'full' },
@@ -13,8 +19,6 @@ export const routes: Routes = [
   { path: 'forgot-password', loadComponent: () => import('./features/auth/forgot-password.component').then((m) => m.ForgotPasswordComponent), canActivate: [guestGuard] },
   { path: 'reset-password', loadComponent: () => import('./features/auth/reset-password.component').then((m) => m.ResetPasswordComponent) },
   { path: 'error', loadComponent: () => import('./features/error/error-page.component').then((m) => m.ErrorPageComponent) },
-  // GM only: the API answers 404 to anyone else and the page then leaves for /play.
-  { path: 'admin', loadComponent: () => import('./features/admin/admin.component').then((m) => m.AdminComponent), canActivate: [authGuard] },
   { path: 'tournament', loadComponent: () => import('./features/play/tournament/tournament.component').then(m => m.TournamentComponent), canActivate: [characterGuard] },
   {
     path: 'play', loadComponent: () => import('./features/play/play.component').then((m) => m.PlayComponent), canActivate: [characterGuard],
@@ -33,5 +37,8 @@ export const routes: Routes = [
       { path: 'patch-notes', loadComponent: () => import('./features/play/patch-notes.component').then((m) => m.PatchNotesComponent) },
     ],
   },
+  // GM panel. Its address is only in the API's .env (ADMIN_PATH), never here: this bundle is public. Any four words
+  // open the page, the API answers 404 to a wrong address or to anyone but a GM, and the page then leaves for /play.
+  { matcher: fourWords, loadComponent: () => import('./features/admin/admin.component').then((m) => m.AdminComponent), canActivate: [authGuard] },
   { path: '**', redirectTo: '/login' },
 ];

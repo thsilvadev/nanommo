@@ -1,12 +1,21 @@
+### Endereço do painel GM fora do código e vídeos do YouTube no Discord — 2026-12-27
+
+Direto em `develop`. **Sem push, deploy nem migration.** API e frontend.
+
+- **Painel GM:** `/admin` deixou de existir, no site e na API. O endereço são quatro palavras em `ADMIN_PATH`, só no `.env` do servidor. O site abre a página para qualquer endereço de quatro palavras e a API responde 404 ao errado, então nem o código nem o site publicado revelam o certo. Sem a variável, o painel fica desligado.
+- **Vídeos:** a API lê o feed do canal (`YOUTUBE_CHANNEL_ID`) a cada 5 minutos e posta cada vídeo novo uma vez no Discord (`DISCORD_VIDEO_WEBHOOK`). A primeira leitura só anota o que já existe.
+
+**Validação:** `video-announcer.test.js` novo, `admin-*`, `access-allowlist`, specs do painel e build de produção. Falta ver no servidor.
+
 ### Lista de acesso ao Alpha — 2026-12-27
 
 Direto em `develop`. **Sem push nem deploy. A migration `1801900000000-AccessAllowlist` foi escrita e não executada; a API não sobe sem ela.** Passo a passo: `docs/deployment/alpha-access.md`.
 
 - Com `ACCESS_ALLOWLIST_ENABLED=true`, só os e-mails de `access_allowlist` criam conta, entram (senha e Google) e renovam a sessão. Desligada por padrão. A migration põe na lista as contas existentes.
-- `/admin` ganhou "Acesso ao Alpha": colar as respostas do formulário ou enviar o CSV, marcar quem entra, ver a lista e remover.
+- O painel GM ganhou "Acesso ao Alpha": colar as respostas do formulário ou enviar o CSV, marcar quem entra, ver a lista e remover.
 - Login, cadastro e retorno do Google mostram o aviso com o link do formulário.
 
-**Validação:** `access-allowlist.test.js` e `access-allowlist-db.test.js` (Postgres temporário) novos; `admin-*`, `pix-payments-migration` e os specs de `/admin` passaram; build de produção. Em `security-hardening.test.js`, o caso das rotas abertas falha nesta máquina por um `dev-cheat.controller.js` antigo no `dist`, sem fonte no projeto. Falta ver as telas no navegador. O `lint` não rodou: o projeto não tem configuração do ESLint.
+**Validação:** `access-allowlist.test.js` e `access-allowlist-db.test.js` (Postgres temporário) novos; `admin-*`, `pix-payments-migration` e os specs do painel passaram; build de produção. Em `security-hardening.test.js`, o caso das rotas abertas falha nesta máquina por um `dev-cheat.controller.js` antigo no `dist`, sem fonte no projeto. Falta ver as telas no navegador. O `lint` não rodou: o projeto não tem configuração do ESLint.
 
 ### Patch notes também no Discord — 2026-12-27
 

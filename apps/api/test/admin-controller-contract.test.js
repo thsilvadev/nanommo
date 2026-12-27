@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const src = path.join(__dirname, '../src');
 const controller = fs.readFileSync(path.join(src, 'modules/admin/admin.controller.ts'), 'utf8');
-assert.match(controller, /@Controller\('admin'\)\s*\n\s*@UseGuards\(AdminGuard\)/, 'class-level guard (it runs the JWT check itself, so failures are 404)');
+assert.match(controller, /@Controller\(adminPath\(\)\)\s*\n\s*@UseGuards\(AdminGuard\)/, 'class-level guard (it runs the JWT check itself, so failures are 404)');
 assert.deepEqual(controller.match(/@(Post|Put|Patch|Delete)\([^)]*\)/g), ["@Post('allowlist')", "@Post('allowlist/remove')"], 'the only writes');
 assert.match(controller, /@Get\('overview'\)/);
 const appModule = fs.readFileSync(path.join(src, 'app.module.ts'), 'utf8');
@@ -26,4 +26,9 @@ const tokens = Reflect.getMetadata('self:paramtypes', AdminService) || [];
 params.forEach((type, i) => {
   if (type === Object) assert.ok(tokens.some((t) => t.index === i), `AdminService param ${i} has no injection token`);
 });
+// The address is a secret of the server's .env: never /admin, and an absent or odd value turns the panel off.
+const { adminPath } = require('../dist/apps/api/src/config/admin-path');
+assert.equal(adminPath(' one-two-three-four '), 'one-two-three-four');
+for (const bad of [undefined, '', 'admin', 'one-two-three', 'a/b-c-d-e']) assert.match(adminPath(bad), /^[0-9a-f]{48}$/);
+assert.notEqual(Reflect.getMetadata('path', AdminController), 'admin');
 console.log('admin-controller-contract: ok');

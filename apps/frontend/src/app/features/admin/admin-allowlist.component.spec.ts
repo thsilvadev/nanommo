@@ -20,6 +20,8 @@ describe('AdminAllowlistComponent', () => {
     TestBed.configureTestingModule({ imports: [AdminAllowlistComponent], providers: [{ provide: ApiService, useValue: { get, post } }] });
     TestBed.inject(LocaleService).locale.set('en-US');
     const f = TestBed.createComponent(AdminAllowlistComponent);
+    f.componentRef.setInput('base', '/one-two-three-four');
+    f.detectChanges();
     await f.whenStable();
     f.componentInstance.setText(CSV);
     f.detectChanges();
@@ -31,7 +33,7 @@ describe('AdminAllowlistComponent', () => {
     boxes[0].click(); f.detectChanges();
     button.click();
     await f.whenStable(); f.detectChanges();
-    expect(post).toHaveBeenCalledOnceWith('/admin/allowlist', { emails: ['ana@x.test'] });
+    expect(post).toHaveBeenCalledOnceWith('/one-two-three-four/allowlist', { emails: ['ana@x.test'] });
     expect(el.querySelector('.done')!.textContent).toContain('1');
     expect(el.textContent).toContain('ACCESS_ALLOWLIST_ENABLED');
   });

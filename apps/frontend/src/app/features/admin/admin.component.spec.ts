@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlSegment, convertToParamMap } from '@angular/router';
+import { fourWords } from '../../app.routes';
 import { of, throwError } from 'rxjs';
 import type { AdminOverview } from '@nanommo/shared';
 import { AdminComponent } from './admin.component';
@@ -27,17 +28,17 @@ describe('AdminComponent', () => {
   let get: jasmine.Spy; let navigate: jasmine.Spy;
   function setup() {
     navigate = jasmine.createSpy('navigateByUrl').and.returnValue(Promise.resolve(true));
-    TestBed.configureTestingModule({ imports: [AdminComponent], providers: [{ provide: ApiService, useValue: { get } }, { provide: Router, useValue: { navigateByUrl: navigate } }] });
+    TestBed.configureTestingModule({ imports: [AdminComponent], providers: [{ provide: ApiService, useValue: { get } }, { provide: Router, useValue: { navigateByUrl: navigate } }, { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ panel: 'one-two-three-four' }) } } }] });
     TestBed.inject(LocaleService).locale.set('en-US');
     const f = TestBed.createComponent(AdminComponent);
     return f;
   }
 
   it('shows who is online, the donation alerts and a failed section without breaking the page', async () => {
-    get = jasmine.createSpy('get').and.callFake((url: string) => of(url === '/admin/allowlist' ? { enabled: true, entries: [] } : overview()));
+    get = jasmine.createSpy('get').and.callFake((url: string) => of(url === '/one-two-three-four/allowlist' ? { enabled: true, entries: [] } : overview()));
     const f = setup(); await f.componentInstance.refresh(); f.detectChanges();
     const el: HTMLElement = f.nativeElement;
-    expect(get).toHaveBeenCalledWith('/admin/overview');
+    expect(get).toHaveBeenCalledWith('/one-two-three-four/overview');
     const names = Array.from(el.querySelectorAll('.admin-online tbody tr')).map((r) => r.textContent!);
     expect(names.length).toBe(2);
     expect(names[0]).toContain('Ana'); expect(names[0]).toContain('ana@x.test');
@@ -50,5 +51,11 @@ describe('AdminComponent', () => {
     const f = setup(); await f.componentInstance.refresh();
     expect(navigate).toHaveBeenCalledWith('/play');
     expect(f.componentInstance.overview()).toBeNull();
+  });
+
+  it('answers only to four words', () => {
+    const match = (...paths: string[]) => fourWords(paths.map((p) => new UrlSegment(p, {})));
+    expect(match('one-two-three-four')?.posParams?.['panel'].path).toBe('one-two-three-four');
+    for (const other of [['admin'], ['forgot-password'], ['one-two-three-four', 'x'], ['One-two-three-four']]) expect(match(...other)).toBeNull();
   });
 });

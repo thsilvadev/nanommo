@@ -22,7 +22,7 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "You have points to spend": "Você tem pontos para gastar", "New Gambit options": "Novas opções de Gambit",
     "No active quests.": "Nenhuma missão ativa.", "Given by {name}": "Você recebeu de {name}", "Turn in to {name}": "Entregue para {name}",
     "Could not load the quests.": "Não foi possível carregar as missões.", "Could not turn in the quest.": "Não foi possível entregar a missão.", "Could not abandon the quest.": "Não foi possível abandonar a missão.",
-    // GM admin panel (/admin)
+    // GM admin panel
     "Admin": "Admin",
     "Updated": "Atualizado",
     "Auto-refresh (30 s)": "Atualizar sozinho (30 s)",
