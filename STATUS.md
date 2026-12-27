@@ -1,3 +1,12 @@
+### Teleporter só leva a cidades já visitadas — 2026-12-26
+
+Branch `worktree-buffs-off-battle`. **Sem push, deploy nem migration.** API e frontend.
+
+- O servidor recusa (`TELEPORT_UNVISITED`, sem cobrar) uma cidade fora de `discoveredMapIds`, lista que toda chegada já preenche. No painel, ela aparece bloqueada com a explicação.
+- Quem já chegou a uma cidade pela própria pedra continua com ela liberada.
+
+**Validação:** `town-teleport.test.js`, `town-teleport.component.spec.ts` e build da API e do frontend.
+
 ### Buffs e debuffs fora da luta, nova ordem dos aliados e Preparo de batalha em uma tela — 2026-12-26
 
 Branch `worktree-buffs-off-battle`. **Sem push, deploy nem migration.** API e frontend; a API primeiro (sem ela, a cidade e a caminhada da party ficam como antes).

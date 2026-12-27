@@ -15,7 +15,7 @@ const SIERRA = 'map_town', CAELUM = 'map_emperial_capital_caelum', TABA = 'map_k
 const npc = npcs.find((n) => n.id === 'teleporter');
 
 function setup(over = {}, members = [], kind = 'manual') {
-  const c = { id: 'c', userId: 'u', currentMapId: SIERRA, status: 'town', travelIntent: null, pendingMapTransition: null, gold: 3000, discoveredMapIds: [SIERRA], ...over };
+  const c = { id: 'c', userId: 'u', currentMapId: SIERRA, status: 'town', travelIntent: null, pendingMapTransition: null, gold: 3000, discoveredMapIds: [SIERRA, CAELUM, TABA], ...over };
   const calls = [];
   const ctx = { manager: { getRepository: () => ({ save: async () => calls.push('saved') }) }, characters: [c], now: Date.now(), members, party: members.length ? { kind } : null };
   const party = { serialized: async (_ids, fn) => fn(ctx), leaveForTrip: async (_ctx, id) => calls.push(`left:${id}`) };
@@ -46,13 +46,12 @@ test('the catalogue: 2500 gold and exactly the two trips asked for, both ways', 
   }
 });
 
-test('pays and arrives: gold, map, discovery and presence', async () => {
+test('pays and arrives: gold, map and presence', async () => {
   const { svc, c, calls } = setup();
   assert.deepEqual(await svc.teleportBetweenTowns('c', CAELUM), { currentMapId: CAELUM, goldSpent: 2500 });
   assert.equal(c.gold, 500);
   assert.equal(c.currentMapId, CAELUM);
   assert.equal(c.status, 'town');
-  assert.ok(c.discoveredMapIds.includes(CAELUM));
   assert.deepEqual(calls, ['saved', `presence:c:${SIERRA}`]);
 });
 
@@ -60,6 +59,9 @@ test('refuses without charging: no gold, no such trip, on the road, out of town'
   for (const [over, to, expected] of [
     [{ gold: 2499 }, CAELUM, 'TELEPORT_GOLD'],
     [{ currentMapId: CAELUM }, TABA, 'TELEPORT_ROUTE'],
+    [{ discoveredMapIds: [SIERRA] }, CAELUM, 'TELEPORT_UNVISITED'],
+    [{ discoveredMapIds: [SIERRA, CAELUM] }, TABA, 'TELEPORT_UNVISITED'],
+    [{ discoveredMapIds: null }, CAELUM, 'TELEPORT_UNVISITED'],
     [{}, 'map_green_grounds_0', 'TELEPORT_ROUTE'],
     [{}, SIERRA, 'TELEPORT_ROUTE'],
     [{ currentMapId: 'map_outpost' }, SIERRA, 'TELEPORT_PLACE'],
@@ -72,6 +74,13 @@ test('refuses without charging: no gold, no such trip, on the road, out of town'
     assert.deepEqual(c, before, expected);
     assert.deepEqual(calls, [], expected);
   }
+});
+
+test('a newcomer who walked there once may go back and forth', async () => {
+  const { svc, c } = setup({ currentMapId: CAELUM, discoveredMapIds: [SIERRA, CAELUM], gold: 5000 });
+  await svc.teleportBetweenTowns('c', SIERRA);
+  await svc.teleportBetweenTowns('c', CAELUM);
+  assert.deepEqual([c.currentMapId, c.gold], [CAELUM, 0]);
 });
 
 for (const kind of ['manual', 'auto']) test(`she takes one person at a time: the ${kind} party is left behind`, async () => {
