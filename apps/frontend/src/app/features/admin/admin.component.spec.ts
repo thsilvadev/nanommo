@@ -34,7 +34,7 @@ describe('AdminComponent', () => {
   }
 
   it('shows who is online, the donation alerts and a failed section without breaking the page', async () => {
-    get = jasmine.createSpy('get').and.returnValue(of(overview()));
+    get = jasmine.createSpy('get').and.callFake((url: string) => of(url === '/admin/allowlist' ? { enabled: true, entries: [] } : overview()));
     const f = setup(); await f.componentInstance.refresh(); f.detectChanges();
     const el: HTMLElement = f.nativeElement;
     expect(get).toHaveBeenCalledWith('/admin/overview');

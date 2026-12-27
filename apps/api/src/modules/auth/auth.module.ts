@@ -10,6 +10,7 @@ import { GoogleOAuthController } from './google-oauth.controller';
 import { GoogleOAuthService } from './google-oauth.service';
 import { HumanCheckService } from './human-check.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { AccessModule } from '../access/access.module';
 import { MailerModule } from '../mailer/mailer.module';
 import { RedisModule } from '../../config/redis.module';
 
@@ -17,6 +18,7 @@ import { RedisModule } from '../../config/redis.module';
   imports: [
     TypeOrmModule.forFeature([User, Character]),
     RedisModule,
+    AccessModule,
     JwtModule.registerAsync({
       useFactory: () => ({ secret: jwtSecret() }),
     }),

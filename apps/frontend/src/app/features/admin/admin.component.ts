@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import type { AdminOverview } from '@nanommo/shared';
 import { ApiService } from '../../core/api.service';
 import { LocaleService } from '../../core/locale.service';
+import { AdminAllowlistComponent } from './admin-allowlist.component';
 
 const REFRESH_MS = 30_000;
 
@@ -16,7 +17,7 @@ const REFRESH_MS = 30_000;
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, AdminAllowlistComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',

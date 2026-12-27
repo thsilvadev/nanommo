@@ -1,4 +1,5 @@
-import type { AppearanceInput } from '@nanommo/shared';
+import { ACCESS_REQUIRED, type AppearanceInput } from '@nanommo/shared';
+import { ALPHA_ACCESS_TEXT } from './alpha-access';
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { Observable, defer, shareReplay, tap, catchError, finalize, throwError } from 'rxjs';
 import { ApiService } from './api.service';
@@ -12,6 +13,7 @@ import { Character } from './game.models';
 /** What the auth pages say (they are in Portuguese) for the server's answers. */
 const AUTH_ERRORS: Record<string, string> = {
   HUMAN_CHECK_FAILED: 'Não deu pra confirmar que você não é um robô. Tente de novo; se continuar, desative bloqueadores de anúncio nesta página.',
+  [ACCESS_REQUIRED]: ALPHA_ACCESS_TEXT,
   'Invalid credentials': 'E-mail, nome ou senha incorretos.',
   'Account temporarily locked': 'Muitas tentativas seguidas. Espere 15 minutos e tente de novo.',
   'Email already registered': 'Já existe uma conta com este e-mail.',
@@ -63,6 +65,8 @@ export class AuthStore {
   readonly userPayload = this._userPayload.asReadonly();
   readonly isLoading = this._isLoading.asReadonly();
   readonly error = this._error.asReadonly();
+  /** The last refusal was for being outside the access list: the page shows where to ask for access. */
+  readonly needsAccess = computed(() => this._error() === ALPHA_ACCESS_TEXT);
 
   readonly isAuthenticated = computed(() => !!this._accessToken() && !!this._userPayload());
 
@@ -160,7 +164,7 @@ export class AuthStore {
       tap(tokens => this.setTokens(tokens)),
       finalize(() => this._isLoading.set(false)),
       catchError(err => {
-        const message = err.error?.message || 'Google login failed';
+        const message = authErrorText(err, 'Google login failed');
         this._error.set(message);
         return throwError(() => err);
       }),

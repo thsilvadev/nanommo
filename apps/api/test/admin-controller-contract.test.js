@@ -1,11 +1,11 @@
-// Source contract: every /admin handler is behind JWT + AdminGuard, read-only (GET only), and the module is wired.
+// Source contract: every /admin handler is behind JWT + AdminGuard, the only writes are the access list, and the module is wired.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const src = path.join(__dirname, '../src');
 const controller = fs.readFileSync(path.join(src, 'modules/admin/admin.controller.ts'), 'utf8');
 assert.match(controller, /@Controller\('admin'\)\s*\n\s*@UseGuards\(AdminGuard\)/, 'class-level guard (it runs the JWT check itself, so failures are 404)');
-assert.doesNotMatch(controller, /@(Post|Put|Patch|Delete)\(/, 'read-only in v1');
+assert.deepEqual(controller.match(/@(Post|Put|Patch|Delete)\([^)]*\)/g), ["@Post('allowlist')", "@Post('allowlist/remove')"], 'the only writes');
 assert.match(controller, /@Get\('overview'\)/);
 const appModule = fs.readFileSync(path.join(src, 'app.module.ts'), 'utf8');
 assert.match(appModule, /AdminModule/);

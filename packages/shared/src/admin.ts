@@ -81,3 +81,24 @@ export interface AdminOverview {
   online: AdminSection<AdminOnline>;
   health: AdminSection<AdminHealth>;
 }
+
+/** Error message of the API when an e-mail outside the access list signs up or signs in. */
+export const ACCESS_REQUIRED = 'ALPHA_ACCESS_REQUIRED';
+/** Most e-mails one request may add to the access list. */
+export const ALLOWLIST_BATCH = 500;
+
+export interface AdminAllowlistEntry {
+  email: string;
+  addedAt: string;
+  hasAccount: boolean;
+  /** Character names of the account(s) with this e-mail. */
+  characters: string | null;
+}
+
+export interface AdminAllowlist {
+  /** False while ACCESS_ALLOWLIST_ENABLED is off: the list exists but blocks nobody. */
+  enabled: boolean;
+  entries: AdminAllowlistEntry[];
+}
+
+export interface AdminAllowlistAdded { added: number; alreadyListed: number }

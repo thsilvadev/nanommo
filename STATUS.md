@@ -1,3 +1,13 @@
+### Lista de acesso ao Alpha — 2026-12-27
+
+Direto em `develop`. **Sem push nem deploy. A migration `1801900000000-AccessAllowlist` foi escrita e não executada; a API não sobe sem ela.** Passo a passo: `docs/deployment/alpha-access.md`.
+
+- Com `ACCESS_ALLOWLIST_ENABLED=true`, só os e-mails de `access_allowlist` criam conta, entram (senha e Google) e renovam a sessão. Desligada por padrão. A migration põe na lista as contas existentes.
+- `/admin` ganhou "Acesso ao Alpha": colar as respostas do formulário ou enviar o CSV, marcar quem entra, ver a lista e remover.
+- Login, cadastro e retorno do Google mostram o aviso com o link do formulário.
+
+**Validação:** `access-allowlist.test.js` e `access-allowlist-db.test.js` (Postgres temporário) novos; `admin-*`, `pix-payments-migration` e os specs de `/admin` passaram; build de produção. Em `security-hardening.test.js`, o caso das rotas abertas falha nesta máquina por um `dev-cheat.controller.js` antigo no `dist`, sem fonte no projeto. Falta ver as telas no navegador. O `lint` não rodou: o projeto não tem configuração do ESLint.
+
 ### Patch notes também no Discord — 2026-12-27
 
 Direto em `develop`. **Sem push, deploy nem migration.** Só o workflow de release.

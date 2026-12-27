@@ -5,7 +5,7 @@ export type SecurityEvent =
   | 'login_ok' | 'login_failed' | 'account_locked' | 'registered'
   | 'password_reset_requested' | 'password_reset' | 'refresh_refused'
   | 'bot_refused' | 'human_check_down' | 'rate_limited'
-  | 'admin_denied' | 'socket_refused' | 'socket_flood' | 'webhook_refused';
+  | 'admin_denied' | 'socket_refused' | 'socket_flood' | 'webhook_refused' | 'access_not_listed';
 
 export interface SecurityDetails { ip?: string | null; userId?: string | null; detail?: string }
 

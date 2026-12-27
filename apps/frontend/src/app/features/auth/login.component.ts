@@ -2,6 +2,7 @@ import { Component, ElementRef, inject, signal, viewChild } from '@angular/core'
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { ALPHA_FORM_URL } from '../../core/alpha-access';
 import { AuthStore } from '../../core/auth.store';
 import { HumanCheckService } from '../../core/human-check.service';
 import { LoginMusicControlComponent } from '../../shared/login-music-control.component';
@@ -17,7 +18,7 @@ import { LoginMusicService } from '../../shared/login-music.service';
       <div class="auth-panel auth-cave">
         @if (error() || returnUrlReason() === 'session_expired') {
           <div class="auth-cave-notice" role="alert">
-            {{ error() || 'Sua sessão expirou. Faça login novamente.' }}
+            {{ error() || 'Sua sessão expirou. Faça login novamente.' }} @if (needsAccess()) { <a class="auth-link" [href]="formUrl" target="_blank" rel="noopener">Pedir acesso</a> }
           </div>
         }
 
@@ -88,6 +89,8 @@ export class LoginComponent {
 
   isLoading = this.authStore.isLoading;
   error = this.authStore.error;
+  needsAccess = this.authStore.needsAccess;
+  readonly formUrl = ALPHA_FORM_URL;
 
   returnUrlReason = signal<string | null>(null);
 

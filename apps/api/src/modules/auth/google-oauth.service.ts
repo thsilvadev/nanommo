@@ -10,6 +10,7 @@ import { User } from '@/database/entities';
 import { Character } from '@/database/entities/character.entity';
 import { AuthTokenDto } from '@nanommo/shared';
 import { REDIS_CLIENT } from '../../config/redis.provider';
+import { AccessAllowlistService } from '../access/access-allowlist.service';
 import { AuthService } from './auth.service';
 
 interface OAuthState { state: string; codeVerifier: string; createdAt: number; }
@@ -26,6 +27,7 @@ export class GoogleOAuthService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Character) private readonly characters: Repository<Character>,
     private readonly auth: AuthService,
+    private readonly access: AccessAllowlistService,
   ) {}
 
   private get clientId(): string { return this.config.get<string>('GOOGLE_CLIENT_ID') || ''; }
@@ -78,6 +80,7 @@ export class GoogleOAuthService {
     }
 
     const email = payload.email.toLowerCase();
+    await this.access.assertAllowed(email);
     let user = await this.users.findOne({ where: { provider: 'google', providerId: payload.sub } });
     if (!user) {
       const local = await this.users.findOne({ where: { provider: 'local', email } });
