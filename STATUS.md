@@ -1,3 +1,25 @@
+### Buffs e debuffs fora da luta, nova ordem dos aliados e Preparo de batalha em uma tela — 2026-12-26
+
+Branch `worktree-buffs-off-battle`. **Sem push, deploy nem migration.** API e frontend; a API primeiro (sem ela, a cidade e a caminhada da party ficam como antes).
+
+- **Efeitos fora da luta:** buffs e debuffs aparecem enquanto durarem, na caminhada entre lutas e na cidade, para todo mundo que vê o personagem. A API manda `statuses` (id, quantidade, fim) no roster da cidade e no visual dos membros da party. Até 3 s depois da luta vale o que ela deixou; depois, o servidor. Ficam de fora: Invisible, servo e o que acaba com a luta; congelado e atordoado não têm desenho na cidade. Na cidade, no máximo 40 personagens com efeito (12 no celular).
+- **Qual aliado recebe** (substitui a regra da entrada abaixo): maior HP máximo, depois menor % de HP, depois o mais distante que dá para alcançar. Guia e SPEC 8.3 atualizados. O hash de `gambit-two-conditions.test.js` foi refeito por causa do desempate, e `shield-tree.test.js` agora dá mais HP a quem deve receber o Guardian Link.
+- **Preparo de batalha:** consumíveis e dieta viraram a terceira coluna e tudo cabe em 1866×930 sem rolagem. Itens que sobram rolam dentro do painel. As listas de escolha abrem por cima, sem empurrar a página. O texto do equipamento agora diz que o refino aumenta o bônus de atributo, que conta no sorteio.
+
+**Validação:** `worn-statuses.test.js`, `town-status-auras.spec.ts` e casos novos em `arena-phase.spec.ts` e `rune-tree.test.js`; suítes sem falha nova em relação à base; build de produção; cidade e Preparo conferidos em capturas (WebGL por software). Falta ver a caminhada no jogo.
+
+### Magic Barrier em aliado, quem recebe a ação, tabela de elementos e contas novas sem ST — 2026-12-26
+
+Branch `worktree-ally-barrier`. **Sem push, deploy nem migration.** API e frontend.
+
+- **Magic Barrier** vai em si mesmo ou em um aliado (`targets: self, ally`), a até 8 casas. A linha do Gambit pergunta em quem. Uma linha salva com condição de Aliado, sem alvo escolhido, passa a mirar o aliado.
+- **Qual aliado:** sem condição de menor/maior, a ação vai para quem tem a menor porcentagem de HP e, no empate, para o mais perto (antes: só o mais perto). Vale para toda skill e item em aliado, inclusive cura e poção. Inimigos continuam pelo mais perto; reviver continua por sorteio.
+- **Guia:** tópico "Qual aliado recebe a ação?" e tabela de elementos, calculada com `elementalMultiplier`, a regra que a batalha usa.
+- **Contas novas começam com 0 Soul Tokens.** Saiu `grantIntroTokens`. Contas que já receberam não mudam; a coluna `intro_tokens_granted` ficou, sem uso.
+- **No deploy:** uma luta de party em andamento é refeita com a regra nova se alguém fugir naquele momento, e pode divergir do que a tela mostrou. Só naquela luta.
+
+**Validação:** casos novos em `rune-tree.test.js` e `element-chart.component.spec.ts`; suíte da API e testes de tela afetados sem falha nova em relação à base; build de produção; Guia conferido em capturas. Os testes de conta que pedem Postgres não rodaram aqui.
+
 ### Preparo de batalha do torneio refeito — 2026-12-26
 
 Branch `worktree-item-tooltips`. **Sem push, deploy nem migration.** Só frontend.

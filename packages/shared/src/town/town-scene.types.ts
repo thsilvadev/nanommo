@@ -1,6 +1,7 @@
 import type { TownFaunaDef } from './town-fauna';
 import type { CharacterAppearance, Sex } from '../appearance';
 import { essenceIds } from '../item-instance';
+import type { WornStatus } from '../battle-engine/worn-statuses';
 
 export const TOWN_OBSTACLE_KINDS = [
   'tree', 'tall_tree', 'fountain', 'house', 'hut', 'tent', 'pillar', 'pyramid_wall', 'lamp', 'rock', 'fence',
@@ -298,6 +299,8 @@ export interface TownRosterEntry {
   essence?: VisibleEssence;
   /** Souls it holds (Necromastery): as many skulls circle it. Absent on older servers. */
   souls?: number;
+  /** Buffs and debuffs still on it, drawn around it until each one's `until`. Absent on older servers. */
+  statuses?: WornStatus[];
   /** Player shop bubble: set only with a shop title and an active Market listing; absent on older servers. */
   shop?: TownShop | null;
 }

@@ -2,7 +2,7 @@ import { CENTRAL_DEPLOYMENT_ROWS } from '@nanommo/shared';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
 import { fromSharedBattle, fromSoloEntry } from './arena-battle';
 import { projectArenaBattle } from './arena-actions';
-import { ARENA_GATHER_MS, ARENA_INTRO_MS, ARENA_OUTRO_MS, ARENA_PARTY_RUN_IN_MS, ARENA_RUN_IN_FROM_COLUMN, arenaBattleOffset, arenaScene, arenaWalkColumn, walkFormation, type ArenaTimelineInput } from './arena-phase';
+import { ARENA_GATHER_MS, ARENA_INTRO_MS, ARENA_OUTRO_MS, ARENA_PARTY_RUN_IN_MS, ARENA_RUN_IN_FROM_COLUMN, arenaBattleOffset, arenaScene, arenaWalkColumn, walkFormation, walkingEffects, ARENA_STATUS_SETTLE_MS, type ArenaTimelineInput } from './arena-phase';
 import type { ArenaBattle } from './arena.types';
 import { SOLO_V2_ENTRY } from './fixtures/solo-v2.fixture';
 import { PARTY_V2_VIEW } from './fixtures/party-v2.fixture';
@@ -256,5 +256,39 @@ describe('between battles nobody walks back (arena v2)', () => {
     const end = at(next.startAtMs - 1).frame.actors;
     expect(end.find((a) => a.id === 'char-self')!.column).toBeCloseTo(W + 4, 1);
     expect(end.find((a) => a.id === 'char-ally')!.column).toBeCloseTo(W, 6);
+  });
+});
+
+describe('statuses on the walk', () => {
+  const HOUR = 3_600_000;
+  /** The battle ends with these on the viewer (battle ticks of 500 ms). */
+  const endingWith = (statusEffects: unknown[]): ArenaBattle => {
+    const b = solo(), last = b.events[b.events.length - 1] as any;
+    const state = { ...(last.actorStates?.['char-self'] ?? {}), hp: 50, sp: 5, statusEffects };
+    return { ...b, events: [...b.events, { ...last, tick: last.tick - 1, action: 'status_apply', targetIds: [], payload: {}, actorStates: { 'char-self': state } }] };
+  };
+  const look = (statuses: unknown) => ({ statuses }) as any;
+
+  it('go on as the battle left them, but for what ends with it and what cannot walk', () => {
+    const b = endingWith([{ type: 'magic_barrier', expiresAtTick: 99999 }, { type: 'poison', expiresAtTick: 99999 }, { type: 'whirlwind', thisFight: true, expiresAtTick: 99999 }, { type: 'frost_heart', expiresAtTick: 99999 }, { type: 'invisible', expiresAtTick: 99999 }]);
+    const ids = walkingEffects(b, 'char-self', look([]), b.endAtMs + 1000)?.map((e) => e.id);
+    expect(ids).toEqual(['magic_barrier', 'poison']);
+  });
+
+  it('then the server says, each until its own end; nothing said, nothing assumed', () => {
+    const b = endingWith([{ type: 'poison', expiresAtTick: 99999 }]), later = b.endAtMs + ARENA_STATUS_SETTLE_MS;
+    const told = look([{ id: 'magic_barrier', stacks: 1, until: later + HOUR }]);
+    expect(walkingEffects(b, 'char-self', told, later)?.map((e) => e.id)).toEqual(['magic_barrier']);
+    expect(walkingEffects(null, 'char-self', told, later + HOUR)).toEqual([]);
+    expect(walkingEffects(null, 'char-self', null, later)).toBeUndefined();
+  });
+
+  it('are on the walkers and on those running in to the next battle', () => {
+    const effects = [{ id: 'magic_barrier', stacks: 1, sinceMs: 0, expiresAtMs: null }], b = solo(), next = shift(solo(), b.endAtMs + 3000);
+    for (const dt of [1500, 2500]) {
+      const scene = arenaScene(input({ nowMs: b.endAtMs + dt, previous: b, next, nextStartAtMs: next.startAtMs, party: [{ id: 'char-self', look: null, effects }] }));
+      expect(scene.frame.actors.find((a) => a.id === 'char-self')!.effects).withContext(scene.phase).toEqual(effects);
+      expect(scene.frame.actors.filter((a) => a.id !== 'char-self').every((a) => !a.effects)).toBeTrue();
+    }
   });
 });

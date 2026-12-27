@@ -23,6 +23,7 @@ import { VASE_CONTACT_MS, type TownPick, type TownSceneRuntimeHandle, type TownS
 import { TownVases, buildShards } from './town-vases';
 import { TownFauna } from './town-fauna';
 import { loadBubbleFont } from './town-speech-bubble';
+import { TownStatusAuras, type TownAuraBearer } from './town-status-auras';
 import { TOWN_DRAW_CAP, drawnCharacterIds, townDeviceTier } from './town-draw-cap';
 import { loadTownStress, townStressCount } from './town-stress';
 import { TownPerfMeter, townPerfEnabled } from './town-perf';
@@ -174,6 +175,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private readonly vases: TownVases;
   /** Server-driven town animals (never pick targets). */
   private readonly fauna: TownFauna;
+  private readonly auras: TownStatusAuras;
   private hasVases = false;
   /** False until the first roster is drawn: who is already there when the scene opens gets no aura. */
   private populated = false;
@@ -232,6 +234,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.scene.background = this.world.background;
     this.vases = new TownVases(this.scene);
     const faunaLoader = new GLTFLoader();
+    this.auras = new TownStatusAuras(this.scene, townDeviceTier());
     this.fauna = new TownFauna(
       this.scene,
       init.faunaBase ?? init.assetBase.replace(/character\/?$/, 'fauna/'),
@@ -856,6 +859,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.npcMarkers.clear();
     this.vases.dispose();
     this.fauna.dispose();
+    this.auras.dispose();
     this.characters.clear();
     this.npcs.clear();
     this.factory.dispose();
@@ -954,6 +958,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const lodOf = (pose: TownPose) => townLod(Math.hypot(pose.x - target.x, pose.z - target.z), this.frustum.containsPoint(point.set(pose.x, (pose.y ?? 0) + 1, pose.z)));
     const now = this.init.now();
     const drawn = this.drawnSet(now);
+    const bearers: TownAuraBearer[] = [];
     const around = new THREE.Sphere(new THREE.Vector3(), 1.6); // a character with its weapon
     for (const [id, character] of this.characters) {
       // Over the cap: hidden (no pose, no mixer), kept loaded so it comes back at once.
@@ -963,10 +968,13 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const pose = positionAt(this.init.def, this.nav, character.entry, now);
       const lod = lodOf(pose);
       character.update(pose, dtMs, lod, now, this.walkingByHand(character.entry.move, now));
-      if (!character.hasEssenceAura()) continue;
+      const worn = !!character.entry.statuses?.length && pose.state !== 'stairs';
+      if (!worn && !character.hasEssenceAura()) continue;
       // Everyone on screen glows, however many they are.
       around.center.set(pose.x, (pose.y ?? 0) + 1, pose.z);
-      character.showEssenceAura(this.frustum.intersectsSphere(around));
+      const onScreen = this.frustum.intersectsSphere(around);
+      if (character.hasEssenceAura()) character.showEssenceAura(onScreen);
+      if (worn && onScreen) bearers.push({ entry: character.entry, pose, self: id === this.selfId });
     }
     for (const [id, npc] of this.npcs) {
       const standing = this.npcPoses.get(id);
@@ -974,6 +982,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
         : NPC_VISUALS[id]?.dances && npcDancing(now) ? { ...standing, state: 'dance' as const } : standing;
       npc.update(pose, dtMs, lodOf(pose), now);
     }
+    this.auras.update(bearers, now, camera, target);
     this.fauna.update(now, dtMs, target);
     this.world.update(now);
     this.ringChurchBell(now);

@@ -42,7 +42,7 @@ type GearSlot = (typeof GEAR_SLOTS)[number];
 const FIGHTER_RULES = [
   ['🧬', 'A clone at level 99', 'For the tournament your character is cloned and taken to level 99, whatever their current level. Your original character stays as they are, free for any activity.'],
   ['🎲', 'Attributes by luck', 'Every tournament draws 490 points among STR, AGI, DEX, VIT, INT and LUK.'],
-  ['🛡️', 'Gear tips the draw', 'A piece with +20 STR secures 20 of those points in STR. ATK, DEF and refinement do not count here, but essences do.'],
+  ['🛡️', 'Gear tips the draw', "A piece's attribute bonus secures points in the draw: +20 STR, 20 points in STR. Refining raises that bonus. Essences also count in the fight; the piece's own ATK and DEF do not."],
   ['⚔️', 'Your skills, your Gambit', 'Your fighter knows the skills you learned in Mastery and fights by the tournament Gambit.'],
 ] as const;
 const GEAR_DRAG_TYPE = 'application/x-nanommo-tournament-gear';

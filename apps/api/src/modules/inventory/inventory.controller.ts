@@ -1,8 +1,9 @@
-import { Controller, Get, Post, Put, UseGuards, Request, Body, Param, Query, BadRequestException, Inject, forwardRef } from '@nestjs/common';
+import { Controller, Get, Post, Put, UseGuards, Request, Body, Param, Query, BadRequestException, Inject, Optional, forwardRef } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { CharacterService } from '../character/character.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BattleService } from '../battle/battle.service';
+import { TownRosterService } from '../presence/town-roster.service';
 
 @Controller('inventory')
 @UseGuards(JwtAuthGuard)
@@ -11,6 +12,7 @@ export class InventoryController {
     private readonly inventoryService: InventoryService,
     private readonly characterService: CharacterService,
     @Inject(forwardRef(() => BattleService)) private readonly battleService: BattleService,
+    @Optional() private readonly townRoster?: TownRosterService,
   ) {}
 
   /**
@@ -150,6 +152,8 @@ export class InventoryController {
     await this.battleService.runFutureCombatMutation(character.id, () =>
       this.inventoryService.useConsumable(character.id, body.itemId, undefined, undefined, body.inventoryItemId),
     );
+    // Everyone in town sees the status it gave or cured. Best effort.
+    void this.townRoster?.refresh(character.id).catch(() => undefined);
     const characterAfter = await this.characterService.getCharacterDtoById(character.id);
     if (!characterAfter) throw new BadRequestException('Character not found');
     return {

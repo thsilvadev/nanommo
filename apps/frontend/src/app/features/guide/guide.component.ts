@@ -4,10 +4,12 @@ import { TOWN_MAP_ID } from '@nanommo/shared';
 import { CharacterStore } from '../../core/game.store';
 import { LocaleService } from '../../core/locale.service';
 import { FirstTrip } from '../play/first-trip';
+import { ElementChartComponent } from './element-chart.component';
 import { GUIDE } from './guide-content';
 
 @Component({
   standalone: true,
+  imports: [ElementChartComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article class="guide">
@@ -30,6 +32,7 @@ import { GUIDE } from './guide-content';
           </section>
         }
       </div>
+      <app-element-chart />
     </article>
   `,
   styles: [`

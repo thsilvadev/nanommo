@@ -14,7 +14,7 @@ const db=new DataSource({type:'postgres',host:'/tmp',port:55439,username:process
  const svc=new CharacterService(db.getRepository(entities.Character),db.getRepository(entities.WeaponProficiency),db.getRepository(entities.GambitPage),db.getRepository(entities.EquippedItem),db.getRepository(entities.InventoryItem),data,battle);
  const user=await db.getRepository(entities.User).save({email:'account-test@example.invalid',provider:'local',emailVerified:true});
  const input={sex:'male',heightCm:178,appearance:defaultAppearance()};
- let c=await svc.createCharacter(user.id,'FirstHero','right',input);assert.equal(c.soulTokens,1000);assert.equal(c.inventoryCapacity,50);assert.equal(c.gambitPageCapacity,3);
+ let c=await svc.createCharacter(user.id,'FirstHero','right',input);assert.equal(c.soulTokens,0,'a new account starts with none');assert.equal(c.inventoryCapacity,50);assert.equal(c.gambitPageCapacity,3);
  const town=new TownService(db.getRepository(entities.Character),db.getRepository(entities.InventoryItem),data,{},svc,battle,{});
  await db.query('UPDATE characters SET str=9 WHERE id=$1',[c.id]);await db.query('UPDATE users SET soul_tokens=599 WHERE id=$1',[user.id]);
  await assert.rejects(town.respecAtOracle(c.id),/Not enough Soul Tokens/);assert.equal((await db.getRepository(entities.Character).findOneBy({id:c.id})).str,9);

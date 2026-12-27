@@ -1,41 +1,44 @@
-/* The Gear sub-tab: paper doll, gear to choose. Everything clickable is framed in bronze and lights up. */
-.equipment-setup { display:grid; grid-template-columns:minmax(440px, 5fr) minmax(0, 7fr); gap:16px; }
-.equipment-board, .gear-inventory, .courtesy { border:1px solid #4d5c52; background:#17221e; padding:14px 16px; min-width:0; }
-.doll { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:12px; padding:14px; border:2px solid #1a130d;
+/* The Gear sub-tab: paper doll, gear to choose, courtesy. Everything clickable is framed in bronze and lights up. */
+.equipment-setup { flex:1 0 auto; display:grid; grid-template-columns:minmax(500px, 31fr) minmax(0, 36fr) minmax(470px, 29fr); gap:12px; }
+.equipment-board, .gear-inventory, .courtesy { border:1px solid #4d5c52; background:#17221e; padding:8px 14px; min-width:0; }
+.equipment-board { display:flex; flex-direction:column; }
+.doll { flex:1; display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:4px; padding:8px 4px; border:2px solid #1a130d;
   background:radial-gradient(ellipse at 50% 42%, #202a2f 0, #0b0f11 62%, #050708 100%); box-shadow:inset 0 0 22px #000; }
-.doll-column { display:grid; grid-template-rows:repeat(4, 1fr); gap:10px; }
+.doll-column { display:grid; grid-template-rows:repeat(4, 1fr); gap:4px; }
 /* Room for the attribute badge under the icon. */
-:is(.gear-tile, .equipment-slot):has(.gear-tile-attribute) { padding-bottom:20px; }
-.doll-slot { position:relative; display:grid; align-content:start; justify-items:center; gap:3px; width:112px; color:#d9c9a1; font-size:15px; text-align:center; line-height:1.2; }
-.equipment-slot { position:relative; width:88px; height:88px; display:grid; grid-template-rows:minmax(0, 1fr); place-items:center; padding:8px; border:0;
+:is(.gear-tile, .equipment-slot):has(.gear-tile-attribute) { padding-bottom:17px; }
+.doll-slot { position:relative; display:grid; align-content:start; justify-items:center; gap:1px; width:130px; color:#d9c9a1; font-size:15px; text-align:center; line-height:1.2; }
+.equipment-slot { position:relative; width:62px; height:62px; display:grid; grid-template-rows:minmax(0, 1fr); place-items:center; padding:6px; border:0;
   background:#080a0c url("/assets/ui/character-slots/slot-frame.png") center / 100% 100% no-repeat; transition:filter .15s, transform .15s; }
-.equipment-slot img { width:66px; height:100%; min-height:0; object-fit:contain; filter:drop-shadow(0 2px 2px #000); }
+.equipment-slot img { width:48px; height:100%; min-height:0; object-fit:contain; filter:drop-shadow(0 2px 2px #000); }
 .equipment-slot .slot-art { opacity:.5; }
 .mirrored-hand { transform:scaleX(-1); }
 .slot-plus, .empty-slot { color:#ffdc98; font-style:normal; font-weight:700; line-height:1; text-shadow:0 0 8px #000, 0 0 12px #e0a040; animation:call 2.4s ease-in-out infinite; }
-.slot-plus { position:absolute; right:10px; bottom:8px; font-size:26px; }
+.slot-plus { position:absolute; right:6px; bottom:4px; font-size:24px; }
 .equipment-slot.picked { outline:3px solid #ffd27a; outline-offset:1px; box-shadow:0 0 18px #e0a040; }
-.slot-clear { position:absolute; top:-7px; right:4px; width:26px; height:26px; padding:0; border-radius:50%; border-color:#a8694f; background:#3a1b14; color:#ffc9b5; font-size:18px; line-height:1; }
+.slot-clear { position:absolute; top:-4px; right:22px; width:24px; height:24px; padding:0; border-radius:50%; border-color:#a8694f; background:#3a1b14; color:#ffc9b5; font-size:18px; line-height:1; }
 .slot-clear:hover { background:#7a2c1c; color:#fff; }
-.doll-stage { position:relative; margin:0; min-height:440px; border:3px solid #515c63;
+.doll-stage { position:relative; margin:0; min-height:320px; border:3px solid #515c63;
   background:radial-gradient(ellipse at 50% 36%, #4a3d2c 0, #14130e 58%, #050607); box-shadow:inset 0 0 40px #000, 0 1px 4px #000; }
-.doll-stage app-character-viewer { position:absolute; inset:44px 4px 40px; width:auto; height:auto; }
-.doll-stage figcaption { position:absolute; inset:auto 0 0; padding:8px; background:#0d0a07d9; border-top:1px solid #6d5638; color:#f4e6c8; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.doll-stage app-character-viewer { position:absolute; inset:8px 4px 36px; width:auto; height:auto; }
+.doll-stage figcaption { position:absolute; inset:auto 0 0; padding:5px 8px; background:#0d0a07d9; border-top:1px solid #6d5638; color:#f4e6c8; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .doll-stage b { color:#ffcf6e; }
 .gear-inventory { display:flex; flex-direction:column; }
-.gear-filter { display:flex; align-items:center; gap:14px; min-height:38px; margin-bottom:8px; }
+.gear-filter { display:flex; align-items:center; gap:14px; min-height:34px; margin-bottom:4px; }
 .show-all { padding:5px 14px; }
-.gear-grid { flex:1 1 440px; min-height:0; max-height:520px; overflow:auto; padding:4px; display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:8px; align-content:start; }
-.gear-tile { position:relative; aspect-ratio:1; min-width:0; padding:8px; border-color:#8a6f45; background:linear-gradient(180deg, #2b352d, #1a221d); transition:border-color .15s, transform .15s, box-shadow .15s; }
+/* As tall as the panels beside it; more gear than that scrolls inside. */
+.gear-grid { flex:1 1 0; min-height:180px; overflow:auto; padding:4px; display:grid; grid-template-columns:repeat(auto-fill, minmax(68px, 1fr)); gap:6px; align-content:start; }
+.gear-tile { position:relative; aspect-ratio:1; min-width:0; padding:5px; border-color:#8a6f45; background:linear-gradient(180deg, #2b352d, #1a221d); transition:border-color .15s, transform .15s, box-shadow .15s; }
 .gear-tile img { width:100%; height:100%; object-fit:contain; }
 .gear-tile.worn { border-color:#7fc37b; box-shadow:inset 0 0 0 1px #7fc37b; }
 .worn-mark { position:absolute; top:3px; right:5px; color:#a5eb9f; font-style:normal; font-weight:700; text-shadow:0 0 4px #000, 0 0 4px #000; }
 .gear-tile-attribute { position:absolute; inset:auto 1px 1px; padding:3px 0; background:#16130fd9; color:#ffdc98; font-size:14px; line-height:1; text-align:center; white-space:nowrap; pointer-events:none; }
-.setup :is(.equipment-setup, .courtesy-row):not(.locked) :is(.gear-tile, .pick, .choices button, .show-all):hover { border-color:#ffd27a; transform:translateY(-2px); box-shadow:0 4px 14px #000, 0 0 12px #e0a04080; }
+.setup .equipment-setup:not(.locked) :is(.gear-tile, .pick, .choices button, .show-all):hover { border-color:#ffd27a; transform:translateY(-2px); box-shadow:0 4px 14px #000, 0 0 12px #e0a04080; }
 .equipment-setup:not(.locked) .equipment-slot:hover { filter:brightness(1.35) drop-shadow(0 0 7px #e0a040); transform:scale(1.04); }
 .locked :is(.gear-tile, .pick, .equipment-slot) { cursor:default; opacity:.75; }
 .locked :is(.slot-plus, .empty-slot) { animation:none; }
 @keyframes call { 50% { opacity:.45; } }
-@media (max-width:1100px) { .equipment-setup, .courtesy-row { grid-template-columns:minmax(0, 1fr); } }
-@media (max-width:560px) { .doll { gap:4px; padding:6px; } .doll-slot { width:72px; font-size:13px; } .equipment-slot { width:64px; height:64px; } .equipment-slot img { width:46px; } h4 { font-size:1.25rem; } }
+@media (max-width:1500px) { .equipment-setup { grid-template-columns:minmax(440px, 5fr) minmax(0, 6fr); } .courtesy-row { grid-column:1 / -1; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:none; } }
+@media (max-width:1100px) { .equipment-setup, .courtesy-row { grid-template-columns:minmax(0, 1fr); } .gear-grid { flex:none; max-height:420px; } .doll-stage { min-height:360px; } }
+@media (max-width:560px) { .doll { gap:4px; padding:6px; } .doll-slot { width:72px; font-size:13px; } .equipment-slot { width:60px; height:60px; } .equipment-slot img { width:44px; } .slot-clear { right:-2px; } h4 { font-size:1.25rem; } }
 @media (prefers-reduced-motion:reduce) { .slot-plus, .empty-slot { animation:none; } }

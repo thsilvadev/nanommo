@@ -444,7 +444,7 @@ export const SKILL_VFX: Record<string, VfxRecipe> = {
       { kind: 'rise', tile: 'rune', n: 3, size: 0.36, ms: 620 }, { kind: 'flash', size: 1.3, at: 'hand', ms: 260 }],
   },
   magic_barrier: {
-    color: 'sp', cast: [{ kind: 'gather', tile: 'rune', size: 0.7 }, { kind: 'orbit', tile: 'rune', n: 3, size: 0.35 }],
+    color: 'sp', noTravel: 'the barrier closes around whoever it is for', cast: [{ kind: 'gather', tile: 'rune', size: 0.7 }, { kind: 'orbit', tile: 'rune', n: 3, size: 0.35 }],
     impact: [{ kind: 'shell', grow: true, ms: 600 }, { kind: 'ring', from: 0.4, to: 1.5, flat: true, at: 'feet', ms: 450 }, { kind: 'rise', tile: 'rune', n: 5, size: 0.3, ms: 600 }],
   },
   // Null Rune: the rune drawn under the feet closes on the body, and whatever was on it is wiped away.

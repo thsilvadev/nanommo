@@ -17,7 +17,8 @@
 import { BATTLE_GRID_SIZE, CENTRAL_DEPLOYMENT_ROWS } from '@nanommo/shared';
 import { CLIP_SECONDS } from '../../../shared/character-animation/animation-state';
 import { projectArenaBattle, type ArenaActorFrame, type ArenaFrame } from './arena-actions';
-import { arenaPositions } from './arena-positions';
+import { arenaPositions, type ArenaEffect } from './arena-positions';
+import { statusVfx } from './vfx/vfx-recipes';
 import type { ArenaActorDef, ArenaBattle, ArenaCell, ArenaCharacterLook } from './arena.types';
 
 export const ARENA_OUTRO_MS = 900;
@@ -48,7 +49,7 @@ export interface ArenaTimelineInput {
   /** When the next battle starts (solo: next.startAtMs; party: the encounter clock), if known. */
   nextStartAtMs: number | null;
   /** Team a walking between battles, in formation order (self first), then their servants. */
-  party: Array<{ id: string; look: ArenaCharacterLook | null; servantOf?: string }>;
+  party: Array<{ id: string; look: ArenaCharacterLook | null; servantOf?: string; /** What is still on it (walkingEffects). */ effects?: ArenaEffect[] }>;
   selfId: string;
   /** When the viewing character last completed a gather. */
   gatherAtMs: number | null;
@@ -129,6 +130,27 @@ export function walkingServants(previous: ArenaBattle | null, next: ArenaBattle 
     survivors.set(previous, left);
   }
   return left.filter((x) => x.expiresAtMs > nowMs).map((x) => x.servant);
+}
+
+/** For this long after a battle its own end says what is on whom: the server's word of it may still be on its way. */
+export const ARENA_STATUS_SETTLE_MS = 3000;
+const leftOn = new WeakMap<ArenaBattle, Map<string, ArenaEffect[]>>();
+/**
+ * The buffs and debuffs a member carries on the walk: as the last battle left them, then as the server tells them (its look).
+ * Not those that end with the battle, nor the ones that turn the body into something that does not walk (a block of ice, a veil).
+ */
+export function walkingEffects(previous: ArenaBattle | null, id: string, look: ArenaCharacterLook | null, nowMs: number): ArenaEffect[] | undefined {
+  const walks = (e: ArenaEffect) => !e.battleOnly && !['block', 'veil', 'servant'].includes(statusVfx(e.id)?.body ?? '') && (e.expiresAtMs === null || nowMs < e.expiresAtMs);
+  if (previous && nowMs < sceneEnd(previous) + ARENA_STATUS_SETTLE_MS) {
+    let left = leftOn.get(previous);
+    if (!left) {
+      left = new Map(arenaPositions(previous, Math.max(previous.startAtMs, sceneEnd(previous) - 1)).flatMap((pose) => (pose.effects ? [[pose.id, pose.effects] as const] : [])));
+      leftOn.set(previous, left);
+    }
+    const effects = left.get(id);
+    if (effects) return effects.filter(walks);
+  }
+  return look?.statuses?.map((s): ArenaEffect => ({ id: s.id, stacks: s.stacks, sinceMs: 0, expiresAtMs: s.until, ...(s.element ? { element: s.element } : {}) })).filter(walks);
 }
 
 /**
@@ -218,7 +240,7 @@ function walkers(input: ArenaTimelineInput, walk: Walk, scroll: number): ArenaAc
     const running = catchingUp(walk, member.id, input.nowMs);
     return {
       id: member.id, column: walkColumnOf(walk, member.id, input.nowMs), row: cells[i].row, facing: 1, moving: running || scroll > 0 ? 'walk' : null,
-      hp: 0, sp: 0, statuses: [], statusSinceMs: {}, deadAtMs: null, fleeing: null, cast: null,
+      hp: 0, sp: 0, statuses: [], statusSinceMs: {}, ...(member.effects ? { effects: member.effects } : {}), deadAtMs: null, fleeing: null, cast: null,
       anim: gathering ? { base: 'Walk', oneShot: { clip: 'Gather', startedAtMs: input.gatherAtMs!, speed: ARENA_GATHER_SPEED } } : { base: running ? 'Sprint' : scroll > 0 ? 'Walk' : 'Idle' },
     };
   }).map((frame): ArenaActorFrame => (teleporting(input) ? { ...frame, moving: null, anim: { base: 'Idle', oneShot: { clip: 'Kneel', startedAtMs: input.teleportAtMs!, speed: 1 } }, teleport: { startedAtMs: input.teleportAtMs! } } : frame));
@@ -312,7 +334,7 @@ function introScene(input: ArenaTimelineInput, walk: Walk, next: ArenaBattle | n
       facing = facingTo(fromColumn, to.column, -1);
     }
     return {
-      id: def.id, column, row, facing, moving: base === 'Idle' ? null : 'walk', hp: def.hp, sp: def.sp, statuses: [], statusSinceMs: {},
+      id: def.id, column, row, facing, moving: base === 'Idle' ? null : 'walk', hp: def.hp, sp: def.sp, statuses: [], statusSinceMs: {}, ...(slot >= 0 && input.party[slot].effects ? { effects: input.party[slot].effects } : {}),
       deadAtMs: null, fleeing: null, cast: null, anim: { base },
     };
   });

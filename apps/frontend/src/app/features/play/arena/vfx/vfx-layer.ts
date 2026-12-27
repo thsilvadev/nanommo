@@ -31,16 +31,19 @@ export class VfxLayer {
   private readonly geometry = new THREE.PlaneGeometry(1, 1);
   private readonly material: THREE.ShaderMaterial;
   private readonly mesh: THREE.InstancedMesh;
-  private readonly color = new THREE.InstancedBufferAttribute(new Float32Array(VFX_MAX_QUADS * 4), 4);
-  private readonly tile = new THREE.InstancedBufferAttribute(new Float32Array(VFX_MAX_QUADS * 2), 2);
-  private readonly add = new THREE.InstancedBufferAttribute(new Float32Array(VFX_MAX_QUADS), 1);
+  private readonly color: THREE.InstancedBufferAttribute;
+  private readonly tile: THREE.InstancedBufferAttribute;
+  private readonly add: THREE.InstancedBufferAttribute;
   private readonly arrows: THREE.Object3D[] = [];
   private readonly colors = new Map<string, [number, number, number]>();
   private readonly m = new THREE.Matrix4();
   private readonly right = new THREE.Vector3(); private readonly up = new THREE.Vector3(); private readonly back = new THREE.Vector3();
   private readonly x = new THREE.Vector3(); private readonly y = new THREE.Vector3(); private readonly n = new THREE.Vector3(); private readonly p = new THREE.Vector3();
 
-  constructor() {
+  constructor(private readonly maxQuads = VFX_MAX_QUADS, renderOrder = 18) {
+    this.color = new THREE.InstancedBufferAttribute(new Float32Array(maxQuads * 4), 4);
+    this.tile = new THREE.InstancedBufferAttribute(new Float32Array(maxQuads * 2), 2);
+    this.add = new THREE.InstancedBufferAttribute(new Float32Array(maxQuads), 1);
     this.texture = new THREE.CanvasTexture(drawAtlas());
     this.texture.magFilter = THREE.NearestFilter;
     this.texture.minFilter = THREE.LinearFilter;
@@ -53,10 +56,10 @@ export class VfxLayer {
     });
     for (const a of [this.color, this.tile, this.add]) a.setUsage(THREE.DynamicDrawUsage);
     this.geometry.setAttribute('aColor', this.color); this.geometry.setAttribute('aTile', this.tile); this.geometry.setAttribute('aAdd', this.add);
-    this.mesh = new THREE.InstancedMesh(this.geometry, this.material, VFX_MAX_QUADS);
+    this.mesh = new THREE.InstancedMesh(this.geometry, this.material, maxQuads);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 18;
+    this.mesh.renderOrder = renderOrder;
     this.mesh.count = 0;
     this.mesh.name = 'vfx';
     this.group.add(this.mesh);
@@ -65,7 +68,7 @@ export class VfxLayer {
   update(frame: VfxFrame, camera: THREE.Camera): void {
     camera.updateMatrixWorld();
     camera.matrixWorld.extractBasis(this.right, this.up, this.back);
-    const n = Math.min(frame.quads.length, VFX_MAX_QUADS);
+    const n = Math.min(frame.quads.length, this.maxQuads);
     for (let i = 0; i < n; i++) this.place(i, frame.quads[i]);
     this.mesh.count = n;
     if (n) {

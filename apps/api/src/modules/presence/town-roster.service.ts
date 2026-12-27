@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { randomBytes } from 'crypto';
 import { Redis } from 'ioredis';
 import { mulberry32Seed, positionAt, townMoveStart, TownNav, townStandingPose } from '@nanommo/shared';
-import { refinementLevel, soulCount, visibleEssence, TOWN_EMOTES, VISIBLE_EQUIPMENT_SLOTS } from '@nanommo/shared';
+import { refinementLevel, soulCount, wornStatuses, visibleEssence, TOWN_EMOTES, VISIBLE_EQUIPMENT_SLOTS } from '@nanommo/shared';
 import type { CharacterAppearance, Sex, TownEmote, TownEmoteKind, TownMove, TownRosterEntry, TownSceneDef, TownSleep, TownWakeFrom, VisibleEquipment, VisibleRefinement } from '@nanommo/shared';
 import { Character } from '../../database/entities/character.entity';
 import { REDIS_CLIENT } from '../../config/redis.provider';
@@ -74,7 +74,7 @@ interface RosterRow {
   refinement?: Record<string, unknown> | null;
   /** Visible slot -> the essences in the piece. They never leave the server: only the tier the piece glows in does. */
   essences?: Record<string, unknown> | null;
-  /** Only how many souls it holds (Necromastery) leaves the server. */
+  /** What leaves the server: how many souls it holds (Necromastery), and which statuses are on it until when. */
   statusEffects?: unknown;
   /** Player shop title; only shown with an active listing (`shopUntil`). */
   shopTitle?: string | null;
@@ -247,7 +247,7 @@ export class TownRosterService {
     return entry;
   }
 
-  /** Re-broadcast a town entry after a visible change (hand gear). No-op outside a town. */
+  /** Re-broadcast a town entry after a visible change (gear, a status from an item). No-op outside a town. */
   async refresh(characterId: string): Promise<void> {
     const character = await this.characterRepo.findOne({ where: { id: characterId } });
     const mapId = character ? this.isTownPresent(character) : null;
@@ -489,6 +489,7 @@ export class TownRosterService {
       refinement,
       essence: visibleEssence(Object.entries(equipment).map(([slot, itemId]) => ({ slot, itemId: itemId!, instanceData: { essences: row.essences?.[slot] } })), (id) => this.dataService?.getItemById(id)),
       souls: soulCount(row.statusEffects),
+      statuses: wornStatuses(row.statusEffects, Date.now()),
       shop: row.shopTitle && row.shopUntil && this.ms(row.shopUntil) > 0 ? { title: row.shopTitle, until: this.ms(row.shopUntil) } : null,
     };
   }

@@ -69,7 +69,7 @@ function makeHarness(existing) {
   const account = { id: existing?.userId ?? 'user-1', soulTokens: existing?.soulTokens ?? 0, inventoryExtraSlots: 0, warehouseExtraSlots: 0, gambitExtraPages: 0, emblems: [], introTokensGranted: !!existing };
   const userRepo = { findOne: async () => account, findOneBy: async () => account };
   const repos = { Character:characterRepo, User:userRepo, WeaponProficiency:proficiencies, GambitPage:gambits, EquippedItem:equipped, InventoryItem:inventory };
-  const manager = { getRepository: entity => repos[entity.name], query: async sql => { if (sql.includes('intro_tokens_granted') && !account.introTokensGranted) { account.soulTokens += 1000; account.introTokensGranted = true; } return []; } };
+  const manager = { getRepository: entity => repos[entity.name], query: async sql => { assert.ok(!/soul_tokens/.test(sql), 'nothing here pays Soul Tokens'); return []; } };
   characterRepo.manager = { ...manager, transaction: async callback => callback(manager) };
   const service = new CharacterService(characterRepo, proficiencies, gambits, equipped, inventory, dataService, battleService);
   return { service, rows, stats, row: (id) => rows.get(id) };
