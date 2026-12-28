@@ -49,6 +49,17 @@ describe('fromSoloEntry', () => {
     expect(fromSoloEntry(fled, { id: 'char-self', look, attackStyle: 'melee' })!.flee).toEqual({ atMs: Date.parse('2026-11-24T12:00:04.000Z') });
   });
 
+  it('attacks as the server fought it, whatever weapon the client had on when the entry arrived', () => {
+    // Production: the queue rebuilt without the Bow arrives before the client knows the Bow is off (arrows from empty hands).
+    const styleOf = (damageType: string, attackStyle: 'melee' | 'bow') => {
+      const entry = clone(SOLO_V2_ENTRY);
+      entry.log.header.v2Input.actors.find((a: any) => a.kind === 'character').snapshot.basicAttackDamageType = damageType;
+      return fromSoloEntry(entry, { id: 'char-self', look, attackStyle })!.actors.find((a) => a.kind === 'character')!.attackStyle;
+    };
+    expect(styleOf('melee', 'bow')).toBe('melee');
+    expect(styleOf('ranged', 'melee')).toBe('bow');
+  });
+
   it('asks for the monster attack style', () => {
     const battle = fromSoloEntry(SOLO_V2_ENTRY, { id: 'char-self', look, attackStyle: 'melee' }, { monsterStyle: (id) => (id === 'mon_mutantbee' ? 'bow' : 'melee') })!;
     expect(battle.actors.find((a) => a.kind === 'monster')!.attackStyle).toBe('bow');

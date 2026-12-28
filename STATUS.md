@@ -1,3 +1,11 @@
+### Arena: sem flechas quando o arco já saiu — 2026-12-28
+
+Só frontend. **Sem push, deploy nem migration.**
+
+- Ao tirar o arco, a fila recalculada chegava antes da resposta da troca, e a arena guardava a luta nova com o estilo "arco": flechas saindo de mãos vazias. O estilo agora vem do `basicAttackDamageType` da própria luta (`arena-battle.ts`). O dano já era calculado sem o arco.
+
+**Validação:** teste novo em `arena-battle.spec.ts` (falhava antes), specs da arena e tipos. Falta ver no jogo.
+
 ### Descrição da Opening Spear mais clara — 2026-12-28
 
 Só texto (pt e en), em `skill_trees.json` e no espelho. **Sem push, deploy nem migration.** O efeito não mudou.

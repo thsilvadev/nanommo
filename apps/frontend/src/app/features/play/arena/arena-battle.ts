@@ -12,6 +12,8 @@ import type { ArenaActorDef, ArenaBattle, ArenaBattleOptions, ArenaCell, ArenaCh
 const ms = (value: unknown): number => Date.parse(String(value ?? ''));
 const outcomeOf = (value: unknown): 'win' | 'loss' | null => (value === 'win' || value === 'loss' ? value : null);
 const styleOfLook = (look: ArenaCharacterLook | null): AttackStyle => (look?.mainHandType === 'bow' || look?.offHandType === 'bow' ? 'bow' : 'melee');
+/** How the server fought it. The client's own gear may be older or newer than the battle: a rebuilt queue arrives before the unequip's answer. */
+const foughtStyle = (snapshot: any): AttackStyle | undefined => (snapshot?.basicAttackDamageType ? (snapshot.basicAttackDamageType === 'ranged' ? 'bow' : 'melee') : undefined);
 
 /** The solo entry's own V2 log; null for a legacy (V1) entry or unusable timing. */
 export function fromSoloEntry(
@@ -40,7 +42,7 @@ export function fromSoloEntry(
       id: rename(String(actor.id)),
       look: character ? self.look : null,
       monsterId,
-      attackStyle: character ? self.attackStyle : options.monsterStyle?.(monsterId!) ?? 'melee',
+      attackStyle: character ? foughtStyle(actor.snapshot) ?? self.attackStyle : options.monsterStyle?.(monsterId!) ?? 'melee',
     };
   });
   const selfActor = actors.find((a) => a.kind === 'character');
