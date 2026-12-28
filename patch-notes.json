@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.27",
+    "date": "2026-12-28T01:02:22.053Z",
+    "pr": 45,
+    "notes": {
+      "title": {
+        "pt": "Novidades: Teleporte, acesso Alpha e avisos de atualização",
+        "en": "Teleporter limits, Alpha access and update warnings"
+      },
+      "body": {
+        "pt": "**Teleporte:** agora ele só leva seu personagem às cidades que você já visitou.\n\n**Acesso à Alpha:** somente e-mails aprovados podem criar conta e jogar.\n\n**Avisos de atualização:** quando o servidor for parar para uma atualização, quem estiver online verá um aviso amarelo. Antes de uma atualização do jogo, todos também recebem um aviso com um minuto de antecedência.",
+        "en": "**Teleporter:** it now only takes your character to towns you have already visited.\n\n**Alpha access:** only approved e-mails can sign up and play.\n\n**Update warnings:** when the server is going down for an update, players online will see a yellow warning. Before a game update, everyone also gets a warning one minute ahead."
+      }
+    }
+  },
+  {
     "version": "0.3.26",
     "date": "2026-12-27T03:45:49.815Z",
     "pr": 44,
