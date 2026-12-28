@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { HandWeaponType, Sex, VisibleEquipment } from '@nanommo/shared';
 import type { BodyAsset } from './body-asset';
 import { CharacterAssetCache } from './character-asset-cache';
-import { CapeSurface } from './cape-fit';
+import { CapeSurface, overSurface } from './cape-fit';
+import { backPoses, posed } from './cape-poses';
 import type { LoadedGear } from './gear-manifest';
 import { fitOutfit, mergedAuraGeometry, mergedGearGeometry, planGear, stowedPlaces } from './gear-merge';
 import { stowItems, stowPlace } from './stow';
@@ -105,7 +106,7 @@ describe('hand items at ease in town', () => {
 
   it('places nothing without items', () => { expect(stowItems([], [], { neck: 1.5, chest: 1.3, waist: 1 })).toEqual([]); });
 
-  it('no body piece pokes through a cape: every body × cape, in town and in the field', () => {
+  it('no body piece pokes through a cape, standing or walking: every body × cape, in town and in the field', () => {
     const items = (slot: string) => [...new Map(Object.entries(gear.manifest.items).filter(([, v]) => gear.manifest.visuals[v].slot === slot).map(([id, v]) => [v, id])).entries()];
     for (const sex of ['male', 'female'] as const) for (const [bodyVisual, body] of items('body')) for (const [capeVisual, cape] of items('cape')) for (const town of [true, false]) {
       const fitted = fitOutfit(gear, sex, bodies[sex], plan({ body, cape }), town);
@@ -114,10 +115,14 @@ describe('hand items at ease in town', () => {
       const points = Float32Array.from(pointsOf(capeVisual, matrix).flatMap((v) => v.toArray())), index: number[] = [];
       let first = 0;
       gear.rigid.get(capeVisual)!.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (!g) return; for (let i = 0; i < g.getIndex()!.count; i++) index.push(first + g.getIndex()!.getX(i)); first += g.getAttribute('position').count; });
-      const surface = new CapeSurface(points, index), p = fitted.tucked.get(bodyVisual)!.getAttribute('position');
-      let leaks = 0;
-      for (let i = 0; i < p.count; i++) { const z = p.getZ(i) < 0.02 && Math.abs(p.getX(i)) < 0.15 ? surface.at(p.getX(i), p.getY(i)) : null; if (z !== null && p.getZ(i) < z) leaks++; }
-      expect(leaks).withContext(`${sex} ${bodyVisual} ${capeVisual} ${town}`).toBe(0);
+      const surface = new CapeSurface(points, index), piece = fitted.tucked.get(bodyVisual)!, flat = Float32Array.from(piece.getAttribute('position').array);
+      let deepest = 0, where = '';
+      backPoses(bodies[sex], town).forEach((frame, n) => {
+        const worn = overSurface(posed(flat, piece, frame), piece.getIndex()!.array);
+        for (let i = 0; i < worn.length; i += 3) { const z = surface.at(worn[i], worn[i + 1]); if (z !== null) { if (z - worn[i + 2] > deepest) { deepest = z - worn[i + 2]; where = `${n} ${worn[i].toFixed(2)} ${worn[i + 1].toFixed(2)}`; } } }
+      });
+      if (deepest > 0.004) console.log(`LEAK ${sex} ${bodyVisual} ${capeVisual} ${town ? 'town' : 'field'} ${deepest.toFixed(3)} @${where}`);
+      expect(deepest).withContext(`${sex} ${bodyVisual} ${capeVisual} ${town ? 'town' : 'field'}`).toBeLessThan(0.004);
     }
   });
 

@@ -253,7 +253,7 @@ function walkPose(skeleton, phase) {
   };
   const swing = Math.cos(2 * Math.PI * phase); // 1: right foot in front
   const both = Math.cos(4 * Math.PI * (phase - 0.05)); // 1: both feet on the ground
-  const reach = (s) => { const f = s * swing; return arm(s, { out: 11, front: -3 + 15 * f, elbow: 20 + 8 * f, roll: 22, wrist: 0, curl: 0.35 }); };
+  const reach = (s) => { const f = s * swing; return arm(s, { out: 11, front: 1 + 12 * f, elbow: 22 + 6 * f, roll: 22, wrist: 0, curl: 0.35 }); };
   return {
     pelvis: { move: [-0.012 * Math.sin(2 * Math.PI * phase), -0.018 - 0.012 * both, 0.01], pitch: -1, yaw: 6 * swing, roll: -2.2 * Math.sin(2 * Math.PI * phase) },
     turns: {

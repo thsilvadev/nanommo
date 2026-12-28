@@ -752,7 +752,7 @@ export class CharacterRig implements CharacterRigHandle {
     this.lastBowDrawn = this.poseBowShot(body, this.bow ? progress : null);
     const dt = this.lastAnimatedMs === null ? 0 : nowMs - this.lastAnimatedMs;
     this.lastAnimatedMs = nowMs;
-    poseRuneArm(this.runeState, body.bones, body.root, this.rune, runeHoldWeight(state), nowMs, dt);
+    poseRuneArm(this.runeState, body.bones, body.root, this.rune, runeHoldWeight(state), Math.min(nowMs, state.freezeAtMs ?? nowMs), dt);
     poseGreatsword(this.greatswordState, body.bones, body.root, this.greatsword, progress, greatswordHoldWeight(state), dt);
   }
 

@@ -132,6 +132,7 @@ describe('TownCharacter gear', () => {
     const c = character(asleep(FULL));
     c.update(at('sleep'), 16, 'full', 60_000);
     await settle(c);
+    expect(c.weaponsStowed()).withContext('dressed with the item in hand, never put away first').toBeFalse();
     c.update(at('sleep'), 16, 'full', 60_016);
     expect(c.weaponsStowed()).toBeFalse();
     c.setEntry(asleep({ ...FULL, mainHand: 'equip_sword_t2' }));

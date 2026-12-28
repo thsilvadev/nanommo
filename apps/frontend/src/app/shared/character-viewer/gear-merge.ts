@@ -10,6 +10,7 @@ import { refineGlint, resolveHandAttachments, type HandWeaponType, type RefineGl
 import type { BodyAsset } from './body-asset';
 import type { GearVisual, HideBand, LoadedGear, Region } from './gear-manifest';
 import { gripMatrix } from './grip';
+import { backPoses } from './cape-poses';
 import { CAPE_MAX_LEAN, CAPE_TOWN_LEAN, CapeSurface, capeLean, leanCape, overSurface, tuckUnder } from './cape-fit';
 import { stowItems, type StowPlacement } from './stow';
 import { auraGeometry, auraMaterial, auraShell, paintAura } from './gear-aura';
@@ -105,7 +106,7 @@ function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan,
   const stowed = !!opts.stowed && weapons.length > 0;
   const caped = whole.visuals.some((v) => gear.manifest.visuals[v].slot === 'cape');
   // stowed items and capes are fitted to whatever is worn, so a glow around one of them depends on the whole outfit
-  const key = `${stowed || caped ? `${opts.stowed ? 'town' : 'field'}:${outfitKey(whole)}|` : ''}${aura ? 'aura|' : ''}${sex}|${plan.visuals.map((v, i) => `${v}:${plan.glints[i] ?? 0}`).join(',')}|${weapons.map((w) => `${w.side}:${w.visual}:${w.type}:${w.glint}`).join(',')}`;
+  const key = `${stowed || caped ? `${opts.stowed ? 'town' : 'field'}:${stowed ? outfitKey(whole) : whole.visuals.join(',')}|` : ''}${aura ? 'aura|' : ''}${sex}|${plan.visuals.map((v, i) => `${v}:${plan.glints[i] ?? 0}`).join(',')}|${weapons.map((w) => `${w.side}:${w.visual}:${w.type}:${w.glint}`).join(',')}`;
   let byKey = merged.get(gear);
   if (!byKey) merged.set(gear, (byKey = new Map()));
   if (byKey.has(key)) return byKey.get(key)!;
@@ -269,16 +270,11 @@ function fit(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, town: 
   const lean = leanCape(hanging, surface.top, capeLean(surface, under, CAPE_MAX_LEAN[town ? 'town' : 'field']) + (town ? CAPE_TOWN_LEAN[sex] : 0));
   out.capeLean = lean;
   const settled = pointsOf(cape.source, lean.clone().multiply(cape.matrix)), over = new CapeSurface(settled, index);
-  const shoulder = skeleton.boneInverses[skeleton.bones.findIndex((b) => b.name === 'upperarm_l')].clone().invert().elements;
-  const isArm = skeleton.bones.map((b) => /^(upperarm|lowerarm|hand)_/.test(b.name));
+  const frames = backPoses(body, town);
   for (const { visual, geometry, slot } of skinned) {
     if (slot !== 'body') { out.worn.push(vertices(geometry)); continue; }
     const tucked = geometry.clone(), position = new THREE.Float32BufferAttribute(vertices(geometry), 3);
-    const joints = geometry.getAttribute('skinIndex'), weights = geometry.getAttribute('skinWeight');
-    tuckUnder(over, position, {
-      shoulder: { x: Math.abs(shoulder[12]), y: shoulder[13] },
-      weight: (i) => { let sum = 0; for (let k = 0; k < 4; k++) if (isArm[joints.getComponent(i, k)]) sum += weights.getComponent(i, k); return sum; },
-    });
+    tuckUnder(over, position.array as Float32Array, geometry, frames);
     tucked.setAttribute('position', position);
     out.tucked.set(visual, tucked);
     out.worn.push(surfaceOf(geometry, position.array as Float32Array));

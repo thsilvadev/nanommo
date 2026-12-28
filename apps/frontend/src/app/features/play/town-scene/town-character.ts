@@ -487,13 +487,13 @@ export class TownCharacter {
   private gearBody: { root: THREE.Object3D; template: BodyAsset; sex: Sex } | null = null;
   private dressedKey: string | null = null;
   private essenceAura: THREE.SkinnedMesh | null = null;
-  /** The gear without its shield (Shield Throw), fused the first time it leaves the hand; null: no shield. */
   /** Town: the outfit with its hand items put away or in the hands (see carryWeapons). */
   private carry: { mesh: THREE.SkinnedMesh; stowed: boolean; geometry: (stowed: boolean) => { gear: THREE.BufferGeometry | null; aura: THREE.BufferGeometry | null } } | null = null;
   private asleep = false;
   /** Arena: a rune floating over the open hand. */
   private rune: HeldRune | null = null;
   private readonly runeState = new RuneState();
+  /** The gear without its shield (Shield Throw), fused the first time it leaves the hand; null: no shield. */
   private shieldless: { mesh: THREE.SkinnedMesh; whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null; aura: { whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null } | null } | null = null;
   private dressSeq = 0;
   private gearPending: Promise<void> = Promise.resolve();
@@ -511,6 +511,7 @@ export class TownCharacter {
 
   constructor(private readonly factory: TownCharacterFactory, entry: TownRosterEntry, readonly opts: { npc?: boolean; self?: boolean; visual?: NpcFigure; arena?: boolean; portrait?: boolean } = {}) {
     this.entry = entry;
+    this.asleep = !!entry.sleeping;
     const pick: TownPickInfo = { kind: opts.npc ? 'npc' : 'character', id: entry.characterId };
     this.object3d.name = `${pick.kind}:${pick.id}`;
     hitGeometry ??= new THREE.BoxGeometry(0.9, 1.9, 0.9);
@@ -720,7 +721,7 @@ export class TownCharacter {
     const progress = raw !== null && raw >= 0 && raw < 1 ? raw : null;
     if (this.bow) poseBowShot(this.bowShot, this.skeletonBones, this.gearBody.root, this.bow, progress);
     const dt = this.lastDrivenMs === null ? 0 : nowMs - this.lastDrivenMs;
-    poseRuneArm(this.runeState, this.skeletonBones, this.gearBody.root, this.rune, runeHoldWeight(state), nowMs, dt);
+    poseRuneArm(this.runeState, this.skeletonBones, this.gearBody.root, this.rune, runeHoldWeight(state), Math.min(nowMs, state.freezeAtMs ?? nowMs), dt);
     if (this.greatsword) {
       poseGreatsword(this.greatswordState, this.skeletonBones, this.gearBody.root, this.greatsword, progress, greatswordHoldWeight(state), dt);
     }
@@ -806,9 +807,9 @@ export class TownCharacter {
     }
     this.firstSeenAt ??= nowMs;
     for (const animate of this.costumeAnimators) animate(nowMs);
+    this.asleep = pose.state === 'sleep';
     if (!this.mixer) return;
     this.setStool(pose.state === 'sit' && this.actions.has('Sit'));
-    this.asleep = pose.state === 'sleep';
     this.carryWeapons(!this.asleep);
     if (this.oneShot) {
       const shot = this.actions.get(this.oneShot.clip);
