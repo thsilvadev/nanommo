@@ -109,10 +109,13 @@ multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas
 
 ## Light on equipment
 
-- **Essence: around the piece**, in the essence's own colour (`essence.color` in `items.json`, SPEC 10.3.1). `gear-aura.ts` draws
-  one rim, widened across the screen so that whatever lies right behind the piece cannot swallow it. Icons use the same colour.
-- **Refinement: inside the piece**, from +10, in the colour of its tier (`TIER_LIGHTS` in `gear-glint.ts`). Each step up to +12 only
-  raises `GLINT_POWER`. Orange (tier 6) is already there for its items.
+- **Refinement: the piece's own light**, one per model in `gear-lights.ts` (SPEC 10.3.1): its noblest colour, lifted. +10 reflects
+  (`gear-glint.ts`), +11 adds a thin outline (`gear-aura.ts`), +12 widens it and adds the ember, sparks and stars (`gear-sparks.ts`).
+  `finish` says what the piece is made of: metal takes a polish, cloth keeps its paint, a cape is outlined along its hem.
+- **Essence: inside the piece**, thin currents in the essence's colour (`essence.color` in `items.json`). Icons use the same colour,
+  and with two essences the colours take turns (`essence-glow.directive.ts`).
+- Nothing here may cover the paint: light is screened over it, and dark cloth stays dark. Judge a change next to the piece at +0.
+- The cost of a crowd at +12: `tools/character-assets/preview/gear-stress.mjs 60 60` ("lit"), two draws more per character.
 - Look at both with `tools/character-assets/preview/town-look.mjs`.
 
 ## Limits

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Every skill, battle item, status and long-range basic attack of the catalogues must have a recipe
 // in apps/frontend/src/app/features/play/arena/vfx/vfx-recipes.ts. Guide: VISUAL_EFFECTS.md.
+// Every model of gear must have the light it gives off when refined (gear-lights.ts).
 // Every monster essence must have its icon and its light. Runs before the frontend build: a new skill or essence without a visual does not ship.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,14 +12,14 @@ const ts = createRequire(path.join(root, 'apps/frontend/package.json'))('typescr
 const recipesFile = path.join(root, 'apps/frontend/src/app/features/play/arena/vfx/vfx-recipes.ts');
 const read = (name) => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
 
-function loadRecipes() {
-  const { outputText } = ts.transpileModule(fs.readFileSync(recipesFile, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+function loadModule(file) {
+  const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   const module = { exports: {} };
   new Function('module', 'exports', outputText)(module, module.exports);
   return module.exports;
 }
 
-const vfx = loadRecipes();
+const vfx = loadModule(recipesFile);
 const trees = read('skill_trees.json');
 const skills = [...Object.values(trees.trees).flat(), ...trees.monsterSkills, ...trees.legacySkills, ...trees.essenceSkills];
 const statuses = read('status_effects.json').statusEffects;
@@ -49,6 +50,11 @@ function checkRecipe(where, recipe) {
   for (const beat of ['travel', 'flight']) if (recipe[beat] && recipe[beat].tile !== 'arrow') checkPieces(`${where}.${beat}`, [recipe[beat]]);
 }
 
+// A model of gear ships with its light (SPEC 10.3.1).
+const { GEAR_LIGHTS } = loadModule(path.join(root, 'apps/frontend/src/app/shared/character-viewer/gear-lights.ts'));
+for (const visual of new Set(Object.values(read('apps/frontend/public/assets/character/gear/manifest.json').items))) {
+  if (!/^#[0-9a-f]{6}$/.test(GEAR_LIGHTS[visual]?.[0] ?? '')) bad(`gear model "${visual}": needs its light in gear-lights.ts, the colour it gives off when refined`);
+}
 // An essence ships with its icon and the colour it lights a piece in (SPEC 10.3.1).
 for (const { id, essence } of read('items.json').essences) {
   if (!/^#[0-9a-f]{6}$/.test(essence?.color ?? '')) bad(`essence "${id}": needs "essence.color" (#rrggbb), the light it gives the piece that holds it`);

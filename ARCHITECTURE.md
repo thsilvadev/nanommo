@@ -1,3 +1,12 @@
+## Luz do equipamento: refino na luz de cada peça, essência por dentro — 2026-12-28
+
+Substitui, na decisão abaixo, onde cada luz aparece e a cor do refino por tier.
+
+- **A luz do refino é do modelo, não do tier** (`gear-lights.ts`). Cor de tier brigava com a roupa, sobretudo a dos magos. O build do site falha se um modelo não tiver a sua.
+- **O contorno é do refino (+11 e +12); a essência corre por dentro da peça.** Assim cada uma tem o seu lugar, e cores diferentes no mesmo set não formam um contorno remendado.
+- **A luz nunca troca a pintura**: é somada em modo *screen* e puxa a cor da própria textura.
+- **Fagulhas e estrelas são uma malha só por conjunto**, presa ao esqueleto e animada na placa de vídeo por um relógio comum. Nada roda por quadro no JavaScript. Custo no +12: duas chamadas de desenho a mais por personagem (contorno e fagulhas).
+
 ## Luz do equipamento: a essência dá a cor, o tier dá o refino — 2026-12-28
 
 - **A cor é dado da essência** (`essence.color` em `items.json`), não uma tabela no cliente: monstro novo não pede código. A API recusa essência sem cor ao subir; o build do site também exige o ícone.

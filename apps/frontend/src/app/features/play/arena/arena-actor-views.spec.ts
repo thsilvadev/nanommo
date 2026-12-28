@@ -3,12 +3,13 @@ import { ARENA_VEIL_OPACITY, ArenaActorView, ArenaTint, arenaPulse } from './are
 import type { ArenaActorFrame } from './arena-actions';
 import type { TownCharacterFactory } from '../town-scene/town-character';
 import { gearMaterial } from '../../../shared/character-viewer/gear-merge';
-import { glintLight } from '../../../shared/character-viewer/gear-glint';
+import { glintLight, shimmerOf } from '../../../shared/character-viewer/gear-glint';
 import type { LoadedGear } from '../../../shared/character-viewer/gear-manifest';
 
 describe('ArenaTint (hit flash and exit fade)', () => {
   it('keeps the refinement shimmer through a hit and the following fade', () => {
-    const material = gearMaterial({ atlas: new THREE.Texture() } as LoadedGear, 33);
+    const shimmer = shimmerOf('equip_bow_t3', 'bow-evil', 12, ['#ff2fc0']);
+    const material = gearMaterial({ atlas: new THREE.Texture() } as LoadedGear, shimmer);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
     const tint = new ArenaTint();
     tint.apply(mesh, '#ffffff', 1, 1);
@@ -18,7 +19,8 @@ describe('ArenaTint (hit flash and exit fade)', () => {
     const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <skinning_vertex>', fragmentShader: '#include <common>\n#include <dithering_fragment>' } as unknown as THREE.WebGLProgramParametersWithUniforms;
     copy.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
     expect(shader.fragmentShader).toContain('vGlintLight');
-    expect(shader.uniforms['uGlintLight']?.value).toEqual(glintLight(33));
+    expect(shader.uniforms['uGlintLight']?.value).toEqual(glintLight(shimmer).light);
+    expect(shader.uniforms['uGlintWave']?.value).toEqual(glintLight(shimmer).wave);
     expect(shader.uniforms['uGlintTime']).toBeDefined();
     expect(copy.customProgramCacheKey()).toBe('gear-glint-held');
     expect(copy).not.toBe(material);

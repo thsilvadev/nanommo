@@ -20,7 +20,7 @@ const SETS = [
   { head: 'equip_head_magic_t2', body: 'equip_body_magic_t2', cape: 'equip_cape_magic_t2', shoes: 'equip_shoes_water_t2', mainHand: 'equip_rod_t3', offHand: 'equip_rune_t3' },
 ];
 
-(window as any).run = async ({ count, equipped, frames }: { count: number; equipped: boolean; frames: number }) => {
+(window as any).run = async ({ count, equipped, lit, frames }: { count: number; equipped: boolean; lit?: boolean; frames: number }) => {
   if (!factory) factory = new TownCharacterFactory(cache, await (await fetch('/data/appearance_catalog.json')).json());
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#3a332d');
@@ -34,6 +34,8 @@ const SETS = [
       lastSeenAt: new Date(0).toISOString(), dominantHand: i % 7 ? 'right' : 'left',
       appearance: { v: 1, hair: 1 + (i % 4), hairColor: i % 5, skin: i % 4, face: 0, nose: i % 3, mouth: 0, mouthDetails: 0, chest: 1, facialHair: sex === 'male' ? i % 3 : 0, piercing: 0, tattoo: 0 },
       equipment: equipped ? SETS[i % SETS.length] : {},
+      // everything a piece can show: +12 (outline, ember, sparks, stars) and an essence
+      ...(lit ? { refinement: Object.fromEntries(Object.keys(SETS[i % SETS.length]).map((slot) => [slot, 12])), essence: { mainHand: ['#ffd21c'], body: ['#34d8ff'], head: ['#ff2fc0'] } } : {}),
     } as any;
     const c = new TownCharacter(factory, entry);
     chars.push(c);

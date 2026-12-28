@@ -3,6 +3,7 @@
  * Perf gate for wearable gear: N town characters bare vs fully equipped (real TownCharacter code).
  *   node preview/gear-stress.mjs [count=200] [frames=240]
  * Pass: draw calls per character <= bare + 1, median frame time <= 1.25x bare.
+ * Also measured, all at +12 with essences ("lit"): <= equipped + 2 draws (outline, sparks).
  * Writes preview/screenshots/gear-stress.png (the equipped crowd).
  */
 import fs from 'node:fs';
@@ -37,6 +38,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => typeof window.run === 'function');
 const bare = await page.evaluate((o) => window.run(o), { count, equipped: false, frames });
 const geared = await page.evaluate((o) => window.run(o), { count, equipped: true, frames });
+const lit = await page.evaluate((o) => window.run(o), { count, equipped: true, lit: true, frames });
 await browser.close();
 server.close();
 fs.mkdirSync(path.join(here, 'screenshots'), { recursive: true });
@@ -46,10 +48,11 @@ const result = {
   count, frames,
   bare: { calls: bare.calls, triangles: bare.triangles, medianMs: +bare.medianMs.toFixed(1) },
   equipped: { calls: geared.calls, triangles: geared.triangles, medianMs: +geared.medianMs.toFixed(1) },
+  lit: { calls: lit.calls, triangles: lit.triangles, medianMs: +lit.medianMs.toFixed(1), callsOverEquipped: +((lit.calls - geared.calls) / count).toFixed(2) },
   extraCallsPerCharacter: +perChar.toFixed(2), frameTimeRatio: +ratio.toFixed(3),
 };
 console.log(JSON.stringify(result, null, 2));
 if (errors.length) console.error(errors.join('\n'));
-const pass = perChar <= 1 && ratio <= 1.25;
+const pass = perChar <= 1 && ratio <= 1.25 && result.lit.callsOverEquipped <= 2;
 console.log(pass ? 'PERF GATE: PASS' : 'PERF GATE: FAIL');
 process.exitCode = pass ? 0 : 1;

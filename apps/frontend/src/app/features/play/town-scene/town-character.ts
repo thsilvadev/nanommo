@@ -21,9 +21,8 @@ import type { CharacterAssetCache } from '../../../shared/character-viewer/chara
 import { hexToRgb, tintSkinPixels } from '../../../shared/character-viewer/skin-compositor';
 import { dressCostume, npcOutfitAsset, type NpcAnimator, type NpcFigure, type NpcFigureBody } from './npc-visuals';
 import { boneRegion, visibleBodyGeometry } from '../../../shared/character-viewer/gear-regions';
-import type { EssenceLight } from '../../../shared/character-viewer/gear-aura';
 import type { Shimmer } from '../../../shared/character-viewer/gear-glint';
-import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
+import { auraMesh, gearMesh, lightItem, mergedAuraGeometry, mergedGearGeometry, mergedSparkGeometry, planBands, planGear, sparkMesh } from '../../../shared/character-viewer/gear-merge';
 import { BowShotState, poseBowShot, type HeldBow } from '../../../shared/character-viewer/bow-shot';
 import { GreatswordState, greatswordHoldWeight, itemLength, poseGreatsword, type HeldGreatsword } from '../../../shared/character-viewer/greatsword-pose';
 import { holdRune, poseRuneArm, RuneState, runeHoldWeight, type HeldRune } from '../../../shared/character-viewer/rune-hover';
@@ -488,7 +487,9 @@ export class TownCharacter {
   /** Player gear: the body root it is worn on, the key of what is worn, the latest dressing. */
   private gearBody: { root: THREE.Object3D; template: BodyAsset; sex: Sex } | null = null;
   private dressedKey: string | null = null;
-  private essenceAura: THREE.SkinnedMesh | null = null;
+  /** The outline and the sparks around the gear; one without a geometry for the current outfit is hidden. */
+  private glow: { aura: THREE.SkinnedMesh | null; sparks: THREE.SkinnedMesh | null } = { aura: null, sparks: null };
+  private glowOnScreen = true;
   /** Town: the outfit with its hand items put away or in the hands (see carryWeapons). */
   private carry: { mesh: THREE.SkinnedMesh; stowed: boolean; geometry: (stowed: boolean) => { gear: THREE.BufferGeometry | null; aura: THREE.BufferGeometry | null } } | null = null;
   private asleep = false;
@@ -496,7 +497,7 @@ export class TownCharacter {
   private rune: HeldRune | null = null;
   private readonly runeState = new RuneState();
   /** The gear without its shield (Shield Throw), fused the first time it leaves the hand; null: no shield. */
-  private shieldless: { mesh: THREE.SkinnedMesh; whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null; aura: { whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null } | null } | null = null;
+  private shieldless: { mesh: THREE.SkinnedMesh; whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null; bareAura: () => THREE.BufferGeometry | null; wholeAura: THREE.BufferGeometry | null } | null = null;
   private dressSeq = 0;
   private gearPending: Promise<void> = Promise.resolve();
 
@@ -615,7 +616,7 @@ export class TownCharacter {
       ? visibleBodyGeometry(sex, body, plan.covered, planBands(gear, plan, sex))
       : visibleBodyGeometry(sex, body, new Set(), []);
     // The skeleton's own pair, not the glow a held item carries inside it.
-    for (const name of ['Gear', 'GearAura']) body.parent!.children.find((child) => child.name === name)?.removeFromParent();
+    for (const name of ['Gear', 'GearAura', 'GearSparks']) body.parent!.children.find((child) => child.name === name)?.removeFromParent();
     // Arena: a bow stays out of the fused mesh and is held as its own object (the shot bends its string).
     const bow = this.opts.arena && plan && gear ? plan.weapons.find((w) => w.type === 'bow' && gear.rigid.has(w.visual)) ?? null : null;
     // So does a rune: it floats over the open hand.
@@ -629,8 +630,9 @@ export class TownCharacter {
     const { gear: geometry, aura } = carried(stowed);
     this.shieldless = null;
     this.carry = null;
-    this.essenceAura = aura ? auraMesh(aura, body.skeleton, body.bindMatrix) : null;
-    if (this.essenceAura) body.parent!.add(this.essenceAura);
+    const sparks = mergedSparkGeometry(geometry);
+    this.glow = { aura: aura && auraMesh(aura, body.skeleton, body.bindMatrix), sparks: sparks && sparkMesh(sparks, body.skeleton, body.bindMatrix) };
+    for (const light of [this.glow.aura, this.glow.sparks]) if (light) { light.visible = this.glowOnScreen; body.parent!.add(light); }
     this.holdBow(root, template, bow && gear ? { gear, ...bow } : null);
     this.runeState.restore();
     this.rune?.item.removeFromParent();
@@ -654,7 +656,7 @@ export class TownCharacter {
       const bare = this.opts.arena && fused!.weapons.some((w) => w.type === 'shield') ? { ...fused!, weapons: fused!.weapons.filter((w) => w.type !== 'shield') } : null;
       if (bare) this.shieldless = {
         mesh, whole: geometry, bare: () => mergedGearGeometry(gear, sex, template, bare, { includeWeapons: true }),
-        aura: aura && { whole: aura, bare: () => mergedAuraGeometry(gear, sex, template, bare, { includeWeapons: true }) },
+        wholeAura: aura, bareAura: () => mergedAuraGeometry(gear, sex, template, bare, { includeWeapons: true }),
       };
     }
     root.traverse((o) => {
@@ -672,7 +674,7 @@ export class TownCharacter {
     if (!next.gear) return;
     this.carry.stowed = stowed;
     this.carry.mesh.geometry = next.gear;
-    if (next.aura && this.essenceAura) this.essenceAura.geometry = next.aura;
+    this.relight(next.aura, next.gear);
   }
   /** Whether the hand items are put away (null: nothing in the hands, or not in town). */
   weaponsStowed(): boolean | null { return this.carry?.stowed ?? null; }
@@ -703,7 +705,16 @@ export class TownCharacter {
     const bare = held ? null : swap.bare();
     if (!held && !bare) return;
     swap.mesh.geometry = bare ?? swap.whole;
-    if (swap.aura && this.essenceAura) { const lit = held ? swap.aura.whole : swap.aura.bare(); this.essenceAura.visible = !!lit; if (lit) this.essenceAura.geometry = lit; }
+    this.relight(held ? swap.wholeAura : swap.bareAura(), bare ?? swap.whole);
+  }
+  /** The outline and sparks of the geometry now worn. */
+  private relight(aura: THREE.BufferGeometry | null, gear: THREE.BufferGeometry): void {
+    for (const [light, geometry] of [[this.glow.aura, aura], [this.glow.sparks, mergedSparkGeometry(gear)]] as const) {
+      if (!light) continue;
+      if (geometry) light.geometry = geometry;
+      light.userData['unlit'] = !geometry;
+      light.visible = this.glowOnScreen && !!geometry;
+    }
   }
 
   /** Arena: stand at (x, z) turned `yaw`, posed by `state` at `nowMs`. */
@@ -730,7 +741,7 @@ export class TownCharacter {
     this.lastDrivenMs = nowMs;
   }
 
-  private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: Shimmer; aura: EssenceLight } | null): void {
+  private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: Shimmer } | null): void {
     this.bowShot.restore();
     this.bow?.item.removeFromParent();
     this.bow = null;
@@ -743,14 +754,14 @@ export class TownCharacter {
   }
 
   /** A hand item as its own object on the hand bone, still to be placed on it. */
-  private handItem(root: THREE.Object3D, gear: LoadedGear, held: { side: 'right' | 'left'; visual: string; glint: Shimmer; aura: EssenceLight }): THREE.Object3D | null {
+  private handItem(root: THREE.Object3D, gear: LoadedGear, held: { side: 'right' | 'left'; visual: string; glint: Shimmer }): THREE.Object3D | null {
     const hand = root.getObjectByName(held.side === 'right' ? 'hand_r' : 'hand_l'), source = gear.rigid.get(held.visual);
     if (!hand || !source) return null;
     const item = source.clone(true);
     item.name = `weapon:${held.visual}`;
     item.position.set(0, 0, 0); item.quaternion.identity(); item.scale.set(1, 1, 1);
-    item.traverse((child) => { child.frustumCulled = false; if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).material = gearMaterial(gear, held.glint); });
-    addAura(item, held.aura);
+    item.traverse((child) => { child.frustumCulled = false; });
+    lightItem(item, gear, held.glint);
     hand.add(item);
     return item;
   }
@@ -842,11 +853,14 @@ export class TownCharacter {
     if (this.current === 'Dead' && dead && dead.time >= dead.getClip().duration - 1e-3 && dead.getEffectiveWeight() >= 0.999) this.frozen = true;
   }
 
-  /** Turns the model's shadow on or off (a no-op when unchanged and no mesh was added since). */
-  /** Whether any worn piece glows with an essence. */
-  hasEssenceAura(): boolean { return !!this.essenceAura; }
-  showEssenceAura(on: boolean): void { if (this.essenceAura) this.essenceAura.visible = on; }
+  /** Whether any worn piece has an outline, sparks or stars around it. */
+  hasGearGlow(): boolean { return !!this.glow.aura || !!this.glow.sparks; }
+  showGearGlow(on: boolean): void {
+    this.glowOnScreen = on;
+    for (const light of [this.glow.aura, this.glow.sparks]) if (light) light.visible = on && !light.userData['unlit'];
+  }
 
+  /** Turns the model's shadow on or off (a no-op when unchanged and no mesh was added since). */
   setShadowCast(on: boolean): void {
     const cast = on && TOWN_CHARACTER_SHADOWS;
     if (cast === this.castsShadow && !this.shadowDirty) return;

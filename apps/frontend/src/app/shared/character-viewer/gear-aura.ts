@@ -1,23 +1,23 @@
 /**
- * The light of a piece that holds an essence: a second shell of the same piece, drawn from behind and widened on
- * the screen, so only a rim of light shows around it. Its colour comes from the essence (`essence.color` in
- * items.json); two essences share the piece, one from each end. The refinement shimmer stays inside the piece
- * (gear-glint.ts). Geometries and materials are shared by the whole page: never dispose them.
+ * The outline of a piece refined to +11 or +12, in the piece's own light (gear-lights.ts): a second shell of the
+ * same piece, drawn from behind and widened on the screen, so only a thin rim shows around it. What shines inside
+ * the piece is gear-glint.ts. Geometries and materials are shared by the whole page: never dispose them.
  */
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GEAR_TIME, readShimmer, type Shimmer } from './gear-glint';
 
-/** The colours of the essences in a piece, one or two, joined by a space; '' for none. */
-export type EssenceLight = string;
-export function essenceLight(colors: readonly string[] | null | undefined): EssenceLight {
-  // an older server sends the tier here instead of the colours: no light until both are updated
-  return Array.isArray(colors) ? colors.slice(0, 2).join(' ') : '';
+/** `colour step`, plus ` cape` for one; '' for a piece without an outline. */
+export type OutlineLight = string;
+/** How far the rim reaches at each refinement step, as a share of the distance to the camera: none at +10. */
+export const OUTLINE_WIDTH = [0, 0, 0.0044, 0.0058] as const;
+export function outlineOf(shimmer: Shimmer): OutlineLight {
+  const shine = readShimmer(shimmer);
+  return shine && OUTLINE_WIDTH[shine.step] ? `${shine.light} ${shine.step}${shine.finish === 'cape' ? ' cape' : ''}` : '';
 }
 
-const TIME = { get value(): number { return (performance.now() / 1000) % 3600; } };
-
 let shared: THREE.MeshBasicMaterial | null = null;
-/** One material for every glow: the essence's colour is painted on the vertices, so a character's whole glow is one draw. */
+/** One material for every outline: its colour is painted on the vertices, so a character's whole outline is one draw. */
 export function auraMaterial(): THREE.MeshBasicMaterial {
   if (shared) return shared;
   const material = shared = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false, toneMapped: false });
@@ -26,12 +26,12 @@ export function auraMaterial(): THREE.MeshBasicMaterial {
   material.name = 'GearAura';
   material.customProgramCacheKey = () => 'gear-aura';
   material.onBeforeCompile = (shader) => {
-    shader.uniforms['uAuraTime'] = TIME;
+    shader.uniforms['uAuraTime'] = GEAR_TIME;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 auraSecond;\nvarying vec4 vAuraSecond;\nvarying vec3 vAuraNormal;\nvarying vec3 vAuraView;')
+      .replace('#include <common>', '#include <common>\nattribute vec2 auraRim;\nvarying vec3 vAuraNormal;\nvarying vec3 vAuraView;\nvarying float vAuraAlong;')
       .replace('#include <project_vertex>', `
         #include <project_vertex>
-        vAuraSecond = auraSecond;
+        vAuraAlong = position.y * 4.0 + position.x * 3.0;
         #ifdef USE_SKINNING
           vAuraNormal = normalize(normalMatrix * objectNormal);
         #else
@@ -39,45 +39,49 @@ export function auraMaterial(): THREE.MeshBasicMaterial {
         #endif
         // Widened across the screen only: pushed along its normal, the far side sank into whatever is right behind
         // the piece (a cape) and the light went out there. About as wide in the portrait as from the arena's camera.
-        vec3 eye = normalize(-mvPosition.xyz);
+        float away = length(mvPosition.xyz);
+        vec3 eye = -mvPosition.xyz / away;
         vec3 aside = vAuraNormal - eye * dot(vAuraNormal, eye);
         aside /= max(length(aside), 0.5);
-        mvPosition.xyz += aside * clamp(length(mvPosition.xyz) * 0.0075, 0.017, 0.062);
+        mvPosition.xyz += aside * clamp(away, 2.0, 9.0) * auraRim.x;
+        // A little behind the piece, on the same spot of the screen: around it, never through thin cloth.
+        mvPosition.xyz *= 1.0 + auraRim.y / max(0.5, away);
         gl_Position = projectionMatrix * mvPosition;
         vAuraView = -mvPosition.xyz;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vAuraSecond;\nvarying vec3 vAuraNormal;\nvarying vec3 vAuraView;\nuniform float uAuraTime;')
-      // two essences meet halfway in a short blend: a long one is a muddy grey
-      .replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vColor, vAuraSecond.rgb, smoothstep(0.44, 0.56, vAuraSecond.a));')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAuraNormal;\nvarying vec3 vAuraView;\nvarying float vAuraAlong;\nuniform float uAuraTime;')
       .replace('#include <dithering_fragment>', `
         // Strong right up to the edge, whatever the shape: a flat blade barely turns within the rim, a round hilt turns all the way.
         float rim = mix(0.78, 1.0, smoothstep(0.0, 0.4, abs(dot(normalize(vAuraNormal), normalize(vAuraView)))));
-        float glow = rim * (0.9 + 0.2 * sin(uAuraTime * 2.2));
+        // Alive, not a drawn line: the light thins out and gathers along the edge.
+        float glow = rim * (0.70 + 0.30 * sin(vAuraAlong * 1.7 - uAuraTime * 1.6) * sin(vAuraAlong * 0.6 + uAuraTime * 0.7));
         gl_FragColor.rgb *= glow;
-        gl_FragColor.a = min(1.0, glow);
+        gl_FragColor.a = min(1.0, glow) * opacity;
         #include <dithering_fragment>`);
   };
   return material;
 }
 
-/** Paints a whole geometry in its light: `color`, and in `auraSecond` the other colour and how far along the piece each vertex is. */
-export function paintAura(geometry: THREE.BufferGeometry, light: EssenceLight): THREE.BufferGeometry {
-  const position = geometry.getAttribute('position'), one = new Float32Array(position.count * 3), other = new Float32Array(position.count * 4);
-  const [first, second = first] = light.split(' ').map((c) => new THREE.Color(c)), share = second === first ? () => 0 : along(position);
-  for (let i = 0; i < position.count; i++) { first.toArray(one, i * 3); second.toArray(other, i * 4); other[i * 4 + 3] = share(i); }
-  geometry.setAttribute('color', new THREE.BufferAttribute(one, 3));
-  geometry.setAttribute('auraSecond', new THREE.BufferAttribute(other, 4));
+/** Paints a whole geometry with its outline: `color`, and in `auraRim` how wide it is and how far behind the piece. */
+export function paintAura(geometry: THREE.BufferGeometry, light: OutlineLight): THREE.BufferGeometry {
+  const position = geometry.getAttribute('position'), [ink, step, cape] = light.split(' ');
+  const colour = new THREE.Color(ink), colours = new Float32Array(position.count * 3), rims = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) { colour.toArray(colours, i * 3); rims.set([OUTLINE_WIDTH[Number(step)], cape ? 0.35 : 0.05], i * 2); }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  geometry.setAttribute('auraRim', new THREE.BufferAttribute(rims, 2));
+  if (cape) spreadSheet(geometry);
   return geometry;
 }
 
-/** Where each vertex is along the piece's length, 0..1. */
-function along(position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | THREE.GLBufferAttribute): (i: number) => number {
-  const at = (i: number) => new THREE.Vector3().fromBufferAttribute(position as THREE.BufferAttribute, i);
-  const farthest = (from: THREE.Vector3) => { let best = from; for (let i = 0; i < position.count; i++) { const v = at(i); if (v.distanceToSquared(from) > best.distanceToSquared(from)) best = v; } return best; };
-  const one = farthest(at(0)), other = farthest(one);
-  // the same end first however the piece is turned: the lower one
-  const [start, end] = one.y <= other.y ? [one, other] : [other, one], axis = end.clone().sub(start), length = axis.lengthSq() || 1;
-  return (i) => at(i).sub(start).dot(axis) / length;
+/** A cape is a flat sheet that faces the viewer, so its normals widen nothing: point them from its middle to its hem and sides. */
+function spreadSheet(geometry: THREE.BufferGeometry): void {
+  const position = geometry.getAttribute('position') as THREE.BufferAttribute, box = new THREE.Box3().setFromBufferAttribute(position);
+  const middle = box.getCenter(new THREE.Vector3()), half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5).max(new THREE.Vector3(1e-4, 1e-4, 1e-4));
+  const out = new Float32Array(position.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    v.set(((position.getX(i) - middle.x) / half.x) ** 5, Math.min(0.1, ((position.getY(i) - middle.y) / half.y) ** 5), 1e-3).normalize().toArray(out, i * 3);
+  }
+  geometry.setAttribute('normal', new THREE.BufferAttribute(out, 3));
 }
 
 /** Only the shape of a piece, in buffers of its own: the models come with interleaved ones, which mergeVertices() cannot write. */
@@ -90,9 +94,9 @@ function plain(source: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
-const shells = new WeakMap<THREE.BufferGeometry, Map<EssenceLight, THREE.BufferGeometry>>();
-/** The glow of a piece held as its own object. */
-export function auraGeometry(source: THREE.BufferGeometry, light: EssenceLight): THREE.BufferGeometry {
+const shells = new WeakMap<THREE.BufferGeometry, Map<OutlineLight, THREE.BufferGeometry>>();
+/** The outline of a piece held as its own object. */
+export function auraGeometry(source: THREE.BufferGeometry, light: OutlineLight): THREE.BufferGeometry {
   let byLight = shells.get(source);
   if (!byLight) shells.set(source, (byLight = new Map()));
   let shell = byLight.get(light);

@@ -93,8 +93,8 @@ describe('hand items at ease in town', () => {
     }
   });
 
-  it('put away and in the hand are two cached geometries, and the essence glow follows the item', () => {
-    const p = planGear(gear, FULL, none, 'right', null, { mainHand: ['#ff2fc0'] });
+  it('put away and in the hand are two cached geometries, and the outline follows the item', () => {
+    const p = planGear(gear, FULL, none, 'right', { mainHand: 11 });
     const merge = (stowed: boolean) => mergedGearGeometry(gear, 'male', bodies.male, p, { includeWeapons: true, stowed });
     expect(merge(true)).toBe(merge(true));
     expect(merge(true)).not.toBe(merge(false));

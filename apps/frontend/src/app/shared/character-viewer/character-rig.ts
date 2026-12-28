@@ -19,9 +19,8 @@ import { holdRune, poseRuneArm, RuneState, runeHoldWeight, type HeldRune } from 
 import { BowShotState, poseBowShot } from './bow-shot';
 import { GreatswordState, greatswordBackOfHand, greatswordHilt, greatswordHoldWeight, greatswordTip, itemLength, poseGreatsword, type HeldGreatsword } from './greatsword-pose';
 import { visibleBodyGeometry } from './gear-regions';
-import type { EssenceLight } from './gear-aura';
 import type { Shimmer } from './gear-glint';
-import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear, type GearPlan } from './gear-merge';
+import { auraMesh, gearMesh, lightItem, mergedAuraGeometry, mergedGearGeometry, mergedSparkGeometry, planBands, planGear, sparkMesh, type GearPlan } from './gear-merge';
 import type { LoadedGear } from './gear-manifest';
 
 /** Height of each body as modelled, in cm (assets report, Task 0). */
@@ -232,13 +231,12 @@ export class CharacterRig implements CharacterRigHandle {
     // In the city stance the items are part of the gear mesh, on the back and at the waist.
     const city = config.stance === 'city', stowed = city && !!plan;
     const visualIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.visual ?? null;
-    const glintIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.glint ?? 0;
-    const auraIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.aura ?? '';
+    const glintIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.glint ?? '';
     const [hairObject, beardObject, skinImages, weaponObjects] = await Promise.all([
       hair.asset ? this.loadGlb(hair.asset) : Promise.resolve(null),
       facial.asset?.endsWith('.glb') ? this.loadGlb(facial.asset) : Promise.resolve(null),
       this.loadSkinImages([pick('mouthDetails'), facial, pick('tattoo')]),
-      Promise.all((['right', 'left'] as const).map((side) => (config.hands[side] && !stowed ? this.loadWeapon(config.hands[side]!, gear, visualIn(side), glintIn(side), auraIn(side)) : null))),
+      Promise.all((['right', 'left'] as const).map((side) => (config.hands[side] && !stowed ? this.loadWeapon(config.hands[side]!, gear, visualIn(side), glintIn(side)) : null))),
     ]);
     if (this.disposed) return;
 
@@ -595,17 +593,16 @@ export class CharacterRig implements CharacterRigHandle {
 
   // ---- Hand items ------------------------------------------------------------
 
-  private async loadWeapon(type: HandWeaponType, gear: LoadedGear | null = null, visual: string | null = null, glint: Shimmer = 0, aura: EssenceLight = ''): Promise<THREE.Object3D> {
+  private async loadWeapon(type: HandWeaponType, gear: LoadedGear | null = null, visual: string | null = null, glint: Shimmer = ''): Promise<THREE.Object3D> {
     const source = visual ? gear?.rigid.get(visual) : undefined;
-    const key = source ? `${visual}${glint ? `+${glint}` : ''}${aura ? `*${aura}` : ''}` : type;
+    const key = source ? `${visual}${glint ? `+${glint}` : ''}` : type;
     let weapon = this.weapons.get(key);
     if (weapon) return weapon;
     if (source && gear) {
       // the item's own model, textured by the gear atlas (shared material; geometry shared with the cache)
       weapon = source.clone(true);
       weapon.position.set(0, 0, 0); weapon.quaternion.identity(); weapon.scale.set(1, 1, 1);
-      weapon.traverse((child) => { if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).material = gearMaterial(gear, glint); });
-      addAura(weapon, aura);
+      lightItem(weapon, gear, glint);
     } else if (type === 'staff' || type === 'rod' || type === 'rune') {
       weapon = buildProceduralWeapon(type);
     } else {
@@ -624,7 +621,7 @@ export class CharacterRig implements CharacterRigHandle {
    */
   private wearGear(body: BodyAsset, sex: Sex, gear: LoadedGear | null, plan: GearPlan | null, stowed: boolean): void {
     for (const holder of new Set([this.gearHolder, body])) {
-      for (const name of ['Gear', 'GearAura']) holder?.body.parent?.getObjectByName(name)?.removeFromParent();
+      for (const name of ['Gear', 'GearAura', 'GearSparks']) holder?.body.parent?.getObjectByName(name)?.removeFromParent();
     }
     this.gearHolder = body;
     body.body.geometry = plan && gear
@@ -634,6 +631,8 @@ export class CharacterRig implements CharacterRigHandle {
     const aura = plan && gear ? mergedAuraGeometry(gear, sex, body, plan, { includeWeapons: stowed, stowed }) : null;
     if (aura) body.body.parent!.add(auraMesh(aura, body.body.skeleton, body.body.bindMatrix));
     if (geometry && gear) body.body.parent!.add(gearMesh(geometry, gear, body.body.skeleton, body.body.bindMatrix));
+    const sparks = mergedSparkGeometry(geometry);
+    if (sparks) body.body.parent!.add(sparkMesh(sparks, body.body.skeleton, body.body.bindMatrix));
     const head = body.bones.get('Head')!;
     for (const child of head.children) {
       if (child.name.startsWith('hair:')) child.visible = !plan?.hidesHair;
