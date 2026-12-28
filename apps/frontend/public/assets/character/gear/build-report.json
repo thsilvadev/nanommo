@@ -5,8 +5,8 @@
       "femaleTriangles": 2572
     },
     "body-handpainted-knight": {
-      "maleTriangles": 5858,
-      "femaleTriangles": 5788
+      "maleTriangles": 6405,
+      "femaleTriangles": 6406
     },
     "body-peasant": {
       "maleTriangles": 5697,
@@ -172,12 +172,12 @@
     }
   },
   "files": {
-    "gear-male.glb": 2563828,
-    "gear-female.glb": 2683144,
+    "gear-male.glb": 2585480,
+    "gear-female.glb": 2709196,
     "gear-rigid.glb": 1730484,
-    "gear-atlas.webp": 1533252,
+    "gear-atlas.webp": 1600482,
     "manifest.json": 32538
   },
   "atlas": 2048,
-  "totalBytes": 8543246
+  "totalBytes": 8658180
 }

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -9,16 +8,12 @@ import { addCityClips, lean, readSkeleton } from '../city-poses.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const assets = path.resolve(here, '../../../apps/frontend/public/assets/character');
-const packs = path.join(here, '../source/universal-animation-library');
 const io = new NodeIO();
 const library = await io.read(path.join(assets, 'animations.glb'));
 const bodies = { male: await io.read(path.join(assets, 'body-male.glb')), female: await io.read(path.join(assets, 'body-female.glb')) };
 // the city clips may already be in the shipped file: start from the library's own
 for (const a of library.getRoot().listAnimations()) if (a.getName().startsWith('City')) a.dispose();
-const pack = fs.readdirSync(packs, { withFileTypes: true }).find((e) => e.isDirectory()).name;
-const source = await io.read(path.join(packs, pack, 'Unreal-Godot/UAL1_Standard.glb'));
-const walk = source.getRoot().listAnimations().find((a) => a.getName() === 'Walk_Formal_Loop');
-const clips = new Map(addCityClips(library, bodies, walk).map((c) => [c.name, c]));
+const clips = new Map(addCityClips(library, bodies).map((c) => [c.name, c]));
 const skeletonOf = (name) => readSkeleton(name.endsWith('Female') ? bodies.female : bodies.male);
 
 test('the library gains the three city clips', () => {
@@ -56,4 +51,20 @@ test('women stand with one leg crossed in front of the other; men do not', () =>
   const w = feet('CityIdleFemale'), m = feet('CityIdleMale');
   assert.ok(w.r[0] > w.l[0] && w.r[2] > w.l[2]);
   assert.ok(m.r[0] < m.l[0] - 0.2);
+});
+
+test('the walk is a stroll: one foot always on the ground, none left far behind or kicked up, hands open', () => {
+  const { frames } = clips.get('CityWalk'), skeleton = skeletonOf('CityWalk');
+  const y = (b) => skeleton.byName.get(b).at[1];
+  for (const f of frames) {
+    const low = Math.min(f.at.get('ball_l')[1], f.at.get('ball_r')[1]) - y('ball_r');
+    assert.ok(Math.abs(low) < 0.012, `lowest foot ${low}`);
+    for (const s of ['l', 'r']) {
+      assert.ok(f.at.get(`foot_${s}`)[2] > -0.32, `behind ${f.at.get(`foot_${s}`)[2]}`);
+      assert.ok(f.at.get(`foot_${s}`)[1] < 0.22, `kick ${f.at.get(`foot_${s}`)[1]}`);
+      const finger = `middle_02_${s}`;
+      const bent = 2 * Math.acos(Math.min(1, Math.abs(quat.dot(f.local.get(finger), skeleton.byName.get(finger).r)))) * 180 / Math.PI;
+      assert.ok(bent < 45, `finger ${bent}`);
+    }
+  }
 });

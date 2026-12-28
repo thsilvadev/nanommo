@@ -96,7 +96,7 @@ export function solvePose(skeleton, pose, fist) {
       delta = aim(bindDir(`calf_${side}`), [0, 0, 1], thigh, knee);
     } else if (side && bone.name === `calf_${side}`) delta = aim(bindDir(`foot_${side}`), [0, 0, 1], legs[side].calf, legs[side].front);
     else if (side && bone.name === `foot_${side}`) delta = turn(pose.feet[side]);
-    else if (side && bone.name === `ball_${side}`) delta = turn({ yaw: pose.feet[side].yaw });
+    else if (side && bone.name === `ball_${side}`) delta = turn({ yaw: pose.feet[side].yaw, pitch: pose.feet[side].toes ?? 0 });
 
     let rotation;
     if (delta) rotation = quat.multiply(quat.create(), delta, bone.world);
@@ -161,8 +161,8 @@ function femalePose(skeleton, breath) {
       l: arm(1, { out: 13 + b * 0.5, front: -8, elbow: 20, roll: 28, wrist: 4, wristOut: 14, curl: 0.3 }),
     },
     feet: {
-      r: { at: [0.085, ankle, 0.075], knee: [0.12, 0, 1], yaw: -8 },
-      l: { at: [0.03, ankle, -0.1], knee: [0.12, 0, 1], yaw: 24 },
+      r: { at: [0.085, ankle, 0.1], knee: [0.12, 0, 1], yaw: -8 },
+      l: { at: [0.03, ankle, -0.05], knee: [0.12, 0, 1], yaw: 24 },
     },
   };
 }
@@ -222,55 +222,56 @@ export function lean(skeleton, frame, name) {
   return Math.asin(Math.max(-1, Math.min(1, -vec3.transformQuat(vec3.create(), [0, 0, 1], d)[1]))) / RAD;
 }
 
-/** Forward lean of each bone, averaged over the walk: a straight back and the eyes ahead. */
-const WALK_LEAN = { pelvis: -1, spine_01: 0, spine_02: -2, spine_03: -4, neck_01: 3, Head: -1 };
+/** One full cycle (two steps) of the walk. */
+export const CITY_WALK_SECONDS = 1.1;
+/** The part of the cycle a foot spends on the ground. */
+const STANCE = 0.6;
+const WALK_KEYS = 32;
+const ease = (t) => t * t * (3 - 2 * t);
 
-/** The library's walk `source` with the back and head raised; legs, and the swing of the arms, stay as authored. */
-export function cityWalkClip(source, skeleton) {
-  const channels = source.listChannels().filter((c) => c.getTargetPath() === 'rotation' || (c.getTargetPath() === 'translation' && c.getTargetNode().getName() === 'pelvis'));
-  const duration = Math.max(...channels.map((c) => c.getSampler().getInput().getMax([])[0]));
-  const count = Math.round(duration * 30);
-  const times = Array.from({ length: count + 1 }, (_, i) => (i / count) * duration);
-  const sample = (channel, time) => {
-    const input = channel.getSampler().getInput().getArray(), output = channel.getSampler().getOutput();
-    let i = 0;
-    while (i < input.length - 2 && input[i + 1] < time) i++;
-    if (input.length === 1) return output.getElement(0, []);
-    const f = Math.max(0, Math.min(1, (time - input[i]) / (input[i + 1] - input[i])));
-    const a = output.getElement(i, []), b = output.getElement(i + 1, []);
-    return a.length === 4 ? quat.slerp(quat.create(), a, b, f) : vec3.lerp(vec3.create(), a, b, f);
-  };
-  const authored = times.map((time) => {
-    const own = new Map(); let pelvis = null;
-    for (const c of channels) {
-      if (c.getTargetPath() === 'translation') pelvis = sample(c, time); else own.set(c.getTargetNode().getName(), sample(c, time));
-    }
-    return { own, pelvis };
-  });
-  const forward = (raise) => authored.map(({ own, pelvis }) => {
-    const local = new Map(), world = new Map();
-    for (const bone of skeleton.bones) {
-      const parent = bone.parent ? world.get(bone.parent.name) : { now: bone.base.r, was: bone.base.r };
-      const was = quat.multiply(quat.create(), parent.was, own.get(bone.name) ?? bone.r);
-      let now;
-      if (raise && bone.name in WALK_LEAN) now = quat.multiply(quat.create(), turn({ pitch: raise[bone.name] }), was);
-      // hips and legs, and the hang of the arms, keep the authored direction
-      else if (raise && /^(thigh|upperarm)_/.test(bone.name)) now = was;
-      else now = quat.multiply(quat.create(), parent.now, own.get(bone.name) ?? bone.r);
-      world.set(bone.name, { now, was });
-      local.set(bone.name, quat.normalize(quat.create(), quat.multiply(quat.create(), quat.invert(quat.create(), parent.now), now)));
-    }
-    return { local, pelvis, world: new Map([...world].map(([k, v]) => [k, v.now])) };
-  });
-  const plain = forward(null);
-  const raise = Object.fromEntries(Object.entries(WALK_LEAN).map(([bone, target]) => [bone, target - plain.reduce((sum, f) => sum + lean(skeleton, f, bone), 0) / plain.length]));
-  const frames = forward(raise);
-  frames[count] = frames[0];
-  return { name: 'CityWalk', times, frames };
+/** One foot at `phase` (0 = heel strike): where its ball is, and how the foot and toes tip (pitch > 0: heel up). */
+function step(phase) {
+  const FRONT = 0.3, BACK = -0.18;
+  if (phase < STANCE) {
+    const t = phase / STANCE;
+    const heelUp = 34 * ease(Math.max(0, (t - 0.6) / 0.4));
+    return { z: FRONT + (BACK - FRONT) * t, lift: 0, pitch: t < 0.16 ? -16 * (1 - t / 0.16) : heelUp, toes: t < 0.16 ? -16 * (1 - t / 0.16) : 0 };
+  }
+  const t = (phase - STANCE) / (1 - STANCE), pitch = t < 0.55 ? 34 - 34 * ease(t / 0.55) : -16 * ease((t - 0.55) / 0.45);
+  return { z: BACK + (FRONT - BACK) * ease(t), lift: 0.055 * Math.sin(Math.PI * t), pitch, toes: Math.min(pitch, 8 * (1 - t)) };
 }
 
-/** Adds every city clip to the animation library `document`; `bodies`: the two body documents, `walk`: the library's Walk_Formal_Loop. */
-export function addCityClips(document, bodies, walk) {
+/** A stroll: upright, short steps, open hands, the arms swinging against the legs. `phase` 0..1. */
+function walkPose(skeleton, phase) {
+  const foot = (s) => {
+    const own = step((phase + (s < 0 ? 0 : 0.5)) % 1), side = s < 0 ? 'r' : 'l';
+    const ankle = skeleton.byName.get(`foot_${side}`).at, ball = skeleton.byName.get(`ball_${side}`).at;
+    const turned = vec3.transformQuat(vec3.create(), vec3.subtract(vec3.create(), ankle, ball), turn({ pitch: own.pitch, yaw: s * 6 }));
+    // heel strike: the foot tips about its heel, so the ball rises
+    const rise = own.pitch < 0 ? Math.sin(-own.pitch * RAD) * 0.15 : 0;
+    return { at: vec3.add(vec3.create(), [s * 0.075, ball[1] + own.lift + rise, own.z + 0.04], turned), knee: [s * 0.1, 0, 1], yaw: s * 6, pitch: own.pitch, toes: own.toes };
+  };
+  const swing = Math.cos(2 * Math.PI * phase); // 1: right foot in front
+  const both = Math.cos(4 * Math.PI * (phase - 0.05)); // 1: both feet on the ground
+  const reach = (s) => { const f = s * swing; return arm(s, { out: 11, front: -3 + 15 * f, elbow: 20 + 8 * f, roll: 22, wrist: 0, curl: 0.35 }); };
+  return {
+    pelvis: { move: [-0.012 * Math.sin(2 * Math.PI * phase), -0.018 - 0.012 * both, 0.01], pitch: -1, yaw: 6 * swing, roll: -2.2 * Math.sin(2 * Math.PI * phase) },
+    turns: {
+      spine_01: { yaw: 2 * swing }, spine_02: { pitch: -2, yaw: -2 * swing }, spine_03: { pitch: -4, yaw: -5 * swing },
+      clavicle_r: { yaw: -7 - 4 * swing }, clavicle_l: { yaw: 7 - 4 * swing },
+      neck_01: { pitch: -1, yaw: -2 * swing }, Head: { pitch: -1 },
+    },
+    arms: { r: reach(-1), l: reach(1) }, feet: { r: foot(-1), l: foot(1) },
+  };
+}
+
+export function cityWalkClip(skeleton, fist) {
+  const times = Array.from({ length: WALK_KEYS + 1 }, (_, i) => (i / WALK_KEYS) * CITY_WALK_SECONDS);
+  return { name: 'CityWalk', times, frames: times.map((_, i) => solvePose(skeleton, walkPose(skeleton, (i % WALK_KEYS) / WALK_KEYS), fist)) };
+}
+
+/** Adds every city clip to the animation library `document`; `bodies`: the two body documents. */
+export function addCityClips(document, bodies) {
   const skeletons = { male: readSkeleton(bodies.male), female: readSkeleton(bodies.female) };
   const fist = readFist(document);
   const rest = vec3.length(document.getRoot().listNodes().find((n) => n.getName() === 'pelvis').getTranslation());
@@ -279,8 +280,8 @@ export function addCityClips(document, bodies, walk) {
     const body = clip.name.endsWith('Female') ? skeletons.female : skeletons.male;
     addClip(document, clip, rest / vec3.length(body.byName.get('pelvis').t));
   }
-  // The walk keeps the library's own pelvis heights, and serves both bodies (same bone axes).
-  const stroll = cityWalkClip(walk, skeletons.male);
-  addClip(document, stroll, 1);
-  return [...clips, stroll];
+  // The walk is solved on the male body and serves both (same bone axes; the viewer rescales the pelvis).
+  const walk = cityWalkClip(skeletons.male, fist);
+  addClip(document, walk, rest / vec3.length(skeletons.male.byName.get('pelvis').t));
+  return [...clips, walk];
 }
