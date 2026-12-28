@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.28",
+    "date": "2026-12-28T08:39:48.516Z",
+    "pr": 46,
+    "notes": {
+      "title": {
+        "pt": "Atualização: cidade, arena e itens",
+        "en": "Update: city, arena and items"
+      },
+      "body": {
+        "pt": "**Cidade**\n\n- Os personagens agora ficam mais relaxados na cidade, com poses mais eretas.\n- Armas guardadas ficam nas costas e na cintura.\n- Runas flutuantes e capas se ajustam a qualquer roupa.\n- Runas congeladas agora ficam paradas.\n- As bandeirolas cruzadas foram removidas.\n\n**Arena**\n\n- Corrigido: em batalhas solo, as flechas continuavam aparecendo depois que o Arco era removido.\n\n**Itens**\n\n- A ficha do item agora mostra se a parte de monstro é comum ou rara.\n\n**Correções**\n\n- Corrigido: a descrição da Opening Spear dizia que ela funciona uma vez por inimigo e causa dano puro. O texto agora está correto.",
+        "en": "**City**\n\n- Players now stand more relaxed in town, with upright poses.\n- Stowed weapons rest on your back and at your waist.\n- Floating runes and capes fit over any outfit.\n- Frozen runes now hold still.\n- Crossed bunting has been removed.\n\n**Arena**\n\n- Fixed: in solo battles, arrows kept showing after the Bow was removed.\n\n**Items**\n\n- The item card now shows whether a monster part is common or rare.\n\n**Fixes**\n\n- Fixed: the Opening Spear description said it works once per enemy and deals pure damage. The text is now correct."
+      }
+    }
+  },
+  {
     "version": "0.3.27",
     "date": "2026-12-28T01:02:22.053Z",
     "pr": 45,
