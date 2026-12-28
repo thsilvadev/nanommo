@@ -5,6 +5,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 
 const W = 240, H = 360;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio);
 renderer.setSize(W, H);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.getElementById('host').appendChild(renderer.domElement);
@@ -113,6 +114,7 @@ window.applyConfig = async (c) => {
   }
   const root = cloneSkinned((await load(`/assets/character/body-${c.sex}.glb`)).scene);
   scene.add(root);
+  root.updateMatrixWorld(true);
   const bones = new Map(); root.traverse((o) => { if (o.isBone) bones.set(o.name, o); });
   const body = root.getObjectByName('Body');
   body.material = new THREE.MeshStandardMaterial({ color: '#d9a37a' });
@@ -140,6 +142,13 @@ window.applyConfig = async (c) => {
       const mesh = new THREE.Mesh((piece.isMesh ? piece : piece.children[0]).geometry, material);
       mesh.matrixAutoUpdate = false;
       mesh.matrix.fromArray(info.transform[c.sex]);
+      if (info.slot === 'cape' && c.capeTilt) {
+        // lean the cape back about the line of the shoulders, in the bind pose's model space
+        const bone = bones.get(info.bone), bind = body.skeleton.boneInverses[body.skeleton.bones.indexOf(bone)];
+        const pivot = new THREE.Vector3().setFromMatrixPosition(bones.get('upperarm_r').matrixWorld);
+        const tilt = new THREE.Matrix4().makeTranslation(0, pivot.y, pivot.z - 0.08).multiply(new THREE.Matrix4().makeRotationX((c.capeTilt * Math.PI) / 180)).multiply(new THREE.Matrix4().makeTranslation(0, -pivot.y, 0.08 - pivot.z));
+        mesh.matrix.premultiply(bind.clone().invert()).premultiply(tilt).premultiply(bind);
+      }
       bones.get(info.bone).add(mesh);
       continue;
     }
@@ -150,6 +159,11 @@ window.applyConfig = async (c) => {
     copy.frustumCulled = false;
     body.parent.add(copy);
     copy.bind(new THREE.Skeleton(mesh.skeleton.bones.map((b) => bones.get(b.name)), mesh.skeleton.boneInverses), body.bindMatrix);
+  }
+  if (c.hair) {
+    const hair = (await load(`/assets/character/${c.hair}`)).scene.clone(true);
+    hair.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ map: o.material.map, color: '#6b4a30', side: THREE.DoubleSide }); });
+    bones.get('Head').add(hair);
   }
   const anims = await load('/assets/character/animations.glb');
   const mixer = new THREE.AnimationMixer(root);
