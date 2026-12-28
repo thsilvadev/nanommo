@@ -10,7 +10,7 @@ import { refineGlint, resolveHandAttachments, type HandWeaponType, type RefineGl
 import type { BodyAsset } from './body-asset';
 import type { GearVisual, HideBand, LoadedGear, Region } from './gear-manifest';
 import { gripMatrix } from './grip';
-import { CAPE_MAX_LEAN, CAPE_TOWN_LEAN, CapeSurface, capeLean, leanCape, tuckUnder } from './cape-fit';
+import { CAPE_MAX_LEAN, CAPE_TOWN_LEAN, CapeSurface, capeLean, leanCape, overSurface, tuckUnder } from './cape-fit';
 import { stowItems, type StowPlacement } from './stow';
 import { auraGeometry, auraMaterial, auraShell, paintAura } from './gear-aura';
 
@@ -225,7 +225,7 @@ function trianglesOf(source: THREE.Object3D): number[] {
 }
 
 interface FittedOutfit {
-  /** Vertices of the body and of everything worn, once fitted (bind space). */
+  /** Points over the body and everything worn, once fitted (bind space). */
   worn: Float32Array[];
   /** Body pieces whose back was tucked under the cape. */
   tucked: Map<string, THREE.BufferGeometry>;
@@ -237,8 +237,19 @@ const vertices = (g: THREE.BufferGeometry): Float32Array => {
   return Float32Array.from({ length: p.count * 3 }, (_, i) => p.getComponent(Math.floor(i / 3), i % 3));
 };
 
+const surfaceOf = (g: THREE.BufferGeometry, points: Float32Array) => (g.getIndex() ? overSurface(points, g.getIndex()!.array) : points);
+
+/** The last outfit fitted: its gear and the glow around it are merged one after the other. */
+let lastFit: { gear: LoadedGear; key: string; fitted: FittedOutfit } | null = null;
+
 /** Settles the cape over the rest of the outfit (see cape-fit.ts). `town`: standing upright. */
 export function fitOutfit(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, town: boolean): FittedOutfit {
+  const key = `${sex}|${town}|${plan.visuals.join(',')}`;
+  if (lastFit?.gear !== gear || lastFit.key !== key) lastFit = { gear, key, fitted: fit(gear, sex, body, plan, town) };
+  return lastFit.fitted;
+}
+
+function fit(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, town: boolean): FittedOutfit {
   const skeleton = body.body.skeleton;
   const placed = (visual: string): { source: THREE.Object3D; matrix: THREE.Matrix4 } | null => {
     const def = gear.manifest.visuals[visual], source = gear.rigid.get(visual), bone = skeleton.bones.findIndex((b) => b.name === def.bone);
@@ -252,7 +263,7 @@ export function fitOutfit(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: Gea
   const out: FittedOutfit = { worn: [], tucked: new Map(), capeLean: null };
   const capeVisual = plan.visuals.find((v) => gear.manifest.visuals[v].slot === 'cape'), cape = capeVisual ? placed(capeVisual) : null;
   const under = [body.originalBody, ...skinned.map(({ geometry }) => vertices(geometry))];
-  if (!cape) { out.worn = [...under, ...rigid]; return out; }
+  if (!cape) { out.worn = [body.originalBody, ...skinned.map(({ geometry }) => surfaceOf(geometry, vertices(geometry))), ...rigid]; return out; }
   const hanging = pointsOf(cape.source, cape.matrix), index = trianglesOf(cape.source);
   const surface = new CapeSurface(hanging, index);
   const lean = leanCape(hanging, surface.top, capeLean(surface, under, CAPE_MAX_LEAN[town ? 'town' : 'field']) + (town ? CAPE_TOWN_LEAN[sex] : 0));
@@ -270,9 +281,9 @@ export function fitOutfit(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: Gea
     });
     tucked.setAttribute('position', position);
     out.tucked.set(visual, tucked);
-    out.worn.push(position.array as Float32Array);
+    out.worn.push(surfaceOf(geometry, position.array as Float32Array));
   }
-  out.worn.push(body.originalBody, settled, ...rigid);
+  out.worn.push(body.originalBody, overSurface(settled, index), ...rigid);
   return out;
 }
 

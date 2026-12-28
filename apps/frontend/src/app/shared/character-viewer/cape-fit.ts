@@ -9,7 +9,7 @@ const CELL = 0.02;
 const RAD = Math.PI / 180;
 /** Room between the cape and what it covers. */
 const AIR = 0.014;
-const SLEEVE_AIR = 0.05;
+const SLEEVE_AIR = 0.065;
 const COLLAR = 0.05;
 const NAPE_AIR = 0.028;
 /** The most a cape leans because of the clothes under it (in a fight the torso is already bent forward). */
@@ -66,6 +66,20 @@ export function leanCape(points: Float32Array, top: number, angle: number): THRE
   for (let i = 0; i < points.length; i += 3) if (points[i + 1] > top - 0.08) { z += points[i + 2]; n++; }
   z /= n || 1;
   return new THREE.Matrix4().makeTranslation(0, top, z).multiply(new THREE.Matrix4().makeRotationX(angle)).multiply(new THREE.Matrix4().makeTranslation(0, -top, -z));
+}
+
+/** The vertices plus points over every large triangle, so a sparse mesh is still felt as a surface. */
+export function overSurface(points: Float32Array, index: ArrayLike<number>, step = 0.03): Float32Array {
+  const out = Array.from(points), at = (i: number) => new THREE.Vector3().fromArray(points, i * 3);
+  for (let t = 0; t + 2 < index.length; t += 3) {
+    const a = at(index[t]), b = at(index[t + 1]), c = at(index[t + 2]);
+    const n = Math.min(40, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / step));
+    for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n && n > 1; j++) {
+      const u = i / n, v = j / n, w = 1 - u - v;
+      out.push(a.x * w + b.x * u + c.x * v, a.y * w + b.y * u + c.y * v, a.z * w + b.z * u + c.z * v);
+    }
+  }
+  return Float32Array.from(out);
 }
 
 interface Points { getX(i: number): number; getY(i: number): number; getZ(i: number): number; setZ(i: number, z: number): unknown; count: number }

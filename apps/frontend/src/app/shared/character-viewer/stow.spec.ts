@@ -50,6 +50,19 @@ describe('hand items at ease in town', () => {
     });
   }
 
+  it('no weapon carried on the back goes through any cape, however few vertices the cape has', () => {
+    const of = (slot: RegExp) => [...new Map(Object.entries(gear.manifest.items).filter(([, v]) => slot.test(gear.manifest.visuals[v].slot)).map(([id, v]) => [v, id])).values()];
+    for (const cape of of(/^cape$/)) for (const weapon of of(/^mainHand$/)) {
+      const p = plan({ cape, body: 'equip_body_magic_t3', mainHand: weapon });
+      if (!p.weapons.length || stowPlace(p.weapons[0].type) === 'waist') continue;
+      const fitted = fitOutfit(gear, 'male', bodies.male, p, true), at = new Map<string, number>();
+      // the outermost surface of the cape over each 2 cm cell
+      for (const points of fitted.worn) for (let i = 0; i < points.length; i += 3) { const k = `${Math.round(points[i] / 0.02)},${Math.round(points[i + 1] / 0.02)}`; at.set(k, Math.min(at.get(k) ?? 0, points[i + 2])); }
+      const through = pointsOf(p.weapons[0].visual, stowedPlaces(gear, 'male', bodies.male, p)[0].matrix).filter((v) => { const z = at.get(`${Math.round(v.x / 0.02)},${Math.round(v.y / 0.02)}`); return z !== undefined && v.z > z + 0.01; });
+      expect(through.length).withContext(`${weapon} over ${cape}`).toBe(0);
+    }
+  });
+
   it('puts the hilt over the shoulder of the dominant hand, and waist items on the side of their hand', () => {
     for (const hand of ['right', 'left'] as const) {
       const side = hand === 'right' ? -1 : 1;

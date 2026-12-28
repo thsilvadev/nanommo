@@ -53,6 +53,8 @@ variações no nome das pastas (procura pelo prefixo).
   fotografa a pose de `characterAnimationState` em `startAt + tick × tickDurationMs + offsetMs`
   (tick negativo = antes do início), reproduzindo o segundo anterior para os crossfades ficarem
   onde estariam na tela. Exemplo: `node preview/shoot.mjs preview/screenshots/animation preview/animation-configs.json`.
+- `SCALE=1 node preview/town-look.mjs <saida.png> <linhas.json> <fotos.json>`: folha de contato com o
+  personagem real da cidade (roupa por linha; estado, instante e ângulo por foto).
 - `node preview/make-example-battle.mjs` regera `preview/example-battle.json` com o motor real
   (`packages/shared` compilado): cast de Fire Ball, ataques, dano recebido e morte num só log.
 
