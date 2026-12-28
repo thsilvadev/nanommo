@@ -5,7 +5,7 @@ export type SecurityEvent =
   | 'login_ok' | 'login_failed' | 'account_locked' | 'registered'
   | 'password_reset_requested' | 'password_reset' | 'refresh_refused'
   | 'bot_refused' | 'human_check_down' | 'rate_limited'
-  | 'admin_denied' | 'socket_refused' | 'socket_flood' | 'webhook_refused';
+  | 'admin_denied' | 'socket_refused' | 'socket_flood' | 'webhook_refused' | 'access_not_listed';
 
 export interface SecurityDetails { ip?: string | null; userId?: string | null; detail?: string }
 
@@ -31,7 +31,7 @@ const MAX_KEYS = 10_000;
 type Send = (text: string) => Promise<unknown>;
 
 /**
- * Security events: one `[security]` line each, and a `[security-alert]` ERROR line (seen in /admin's recent errors, and
+ * Security events: one `[security]` line each, and a `[security-alert]` ERROR line (seen in the GM panel's recent errors, and
  * posted to SECURITY_ALERT_WEBHOOK_URL when set) when too many of a kind come together. No password, token or e-mail
  * is ever written. The counts live in this process: a restart starts them again.
  */

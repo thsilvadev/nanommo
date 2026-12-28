@@ -9,7 +9,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /**
  * Localized text of a server announcement (`server_announce`), a Smashing
- * Spree find line (`event_find`) or an essence find (`essence_find`). Unknown keys show the server's English text.
+ * Spree find line (`event_find`), the update warning or an essence find (`essence_find`). Unknown keys show the server's English text.
  */
 export function formatServerAnnounce(row: AnnounceRow, locale: GameLocale, itemName: (id: string) => string, mapName: (id: string) => string): string {
   const p = row.params ?? {};
@@ -39,6 +39,14 @@ export function formatServerAnnounce(row: AnnounceRow, locale: GameLocale, itemN
       const name = String(p['name'] ?? '');
       const item = itemName(String(p['itemId'] ?? ''));
       return pt ? `${name} encontrou ${item}!` : `${name} found ${item}!`;
+    }
+    case 'server.update': {
+      const n = Number(p['minutes']);
+      const back = Number(p['returnMinutes']);
+      if (!Number.isFinite(n) || !Number.isFinite(back)) return row.message;
+      return pt
+        ? `Atualização a caminho: o servidor será desligado em ${plural(n, 'minuto', 'minutos')} e deve voltar em até ${plural(back, 'minuto', 'minutos')}. Agradecemos a paciência!`
+        : `Update on the way: the server goes down in ${plural(n, 'minute', 'minutes')} and should be back within ${plural(back, 'minute', 'minutes')}. Thank you for your patience!`;
     }
     default:
       return row.message;

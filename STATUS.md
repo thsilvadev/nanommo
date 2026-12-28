@@ -1,3 +1,58 @@
+### O deploy avisa os jogadores 1 minuto antes de trocar a API — 2026-12-27
+
+Direto em `develop`. **Sem push, deploy nem migration.** Só o workflow de deploy.
+
+- "Deploy Backend" agora constrói a imagem com o jogo no ar, manda o aviso amarelo (`scripts/release/announce-update.sh`, chave `server.update`), espera 1 minuto e só então troca a API. O aviso sai pelo Redis e funciona com qualquer versão da API no ar.
+- Não avisa nem espera se a API está parada ou se a imagem não mudou. Falha no aviso não derruba o deploy. O limite de tempo do passo SSH subiu para 20 minutos.
+
+**Validação:** `node --test scripts/release/*.test.js`, com `docker` simulado, e `character-3d-cutover.test.js`. Falta ver um deploy de verdade.
+
+### GM: `/server-update` avisa que o servidor vai cair — 2026-12-27
+
+Direto em `develop`. **Sem push, deploy nem migration.** API e frontend.
+
+- `/server-update [minutos até desligar] [minutos até voltar]` (padrão 1 e 10) manda o aviso global amarelo, na tela e no canal System, em pt e en (chave `server.update`). Só avisa: não desliga nada.
+- `announceServerMessage` agora diz se conseguiu enviar, para o GM não ler "enviado" quando falhou.
+
+**Validação:** `gm-commands`, `town-event-service`, specs de `server-announce-text` e `notification-messages`, builds da API e do frontend. Falta ver no jogo.
+
+### Endereço do painel GM fora do código e vídeos do YouTube no Discord — 2026-12-27
+
+Direto em `develop`. **Sem push, deploy nem migration.** API e frontend.
+
+- **Painel GM:** `/admin` deixou de existir, no site e na API. O endereço são quatro palavras em `ADMIN_PATH`, só no `.env` do servidor. O site abre a página para qualquer endereço de quatro palavras e a API responde 404 ao errado, então nem o código nem o site publicado revelam o certo. Sem a variável, o painel fica desligado.
+- **Vídeos:** a API lê o feed do canal (`YOUTUBE_CHANNEL_ID`) a cada 5 minutos e posta cada vídeo novo uma vez no Discord (`DISCORD_VIDEO_WEBHOOK`). A primeira leitura só anota o que já existe.
+
+**Validação:** `video-announcer.test.js` novo, `admin-*`, `access-allowlist`, specs do painel e build de produção. Falta ver no servidor.
+
+### Lista de acesso ao Alpha — 2026-12-27
+
+Direto em `develop`. **Sem push nem deploy. A migration `1801900000000-AccessAllowlist` foi escrita e não executada; a API não sobe sem ela.** Passo a passo: `docs/deployment/alpha-access.md`.
+
+- Com `ACCESS_ALLOWLIST_ENABLED=true`, só os e-mails de `access_allowlist` criam conta, entram (senha e Google) e renovam a sessão. Desligada por padrão. A migration põe na lista as contas existentes.
+- O painel GM ganhou "Acesso ao Alpha": colar as respostas do formulário ou enviar o CSV, marcar quem entra, ver a lista e remover.
+- Login, cadastro e retorno do Google mostram o aviso com o link do formulário.
+
+**Validação:** `access-allowlist.test.js` e `access-allowlist-db.test.js` (Postgres temporário) novos; `admin-*`, `pix-payments-migration` e os specs do painel passaram; build de produção. Em `security-hardening.test.js`, o caso das rotas abertas falha nesta máquina por um `dev-cheat.controller.js` antigo no `dist`, sem fonte no projeto. Falta ver as telas no navegador. O `lint` não rodou: o projeto não tem configuração do ESLint.
+
+### Patch notes também no Discord — 2026-12-27
+
+Direto em `develop`. **Sem push, deploy nem migration.** Só o workflow de release.
+
+- Depois de gravar o post na `main`, o workflow "Patch Notes" publica o mesmo texto, em português, no canal `#patch-notes` do Discord (`scripts/release/discord.js`). Usa um webhook do canal, no secret `DISCORD_PATCH_NOTES_WEBHOOK`, e não o token do bot.
+- Só posta quando a versão ganha o primeiro post; rodar de novo não duplica. Falha no Discord vira aviso e não derruba o release.
+
+**Validação:** `node --test scripts/release/*.test.js`. Falta ver o workflow rodar no GitHub.
+
+### Teleporter só leva a cidades já visitadas — 2026-12-26
+
+Branch `worktree-buffs-off-battle`. **Sem push, deploy nem migration.** API e frontend.
+
+- O servidor recusa (`TELEPORT_UNVISITED`, sem cobrar) uma cidade fora de `discoveredMapIds`, lista que toda chegada já preenche. No painel, ela aparece bloqueada com a explicação.
+- Quem já chegou a uma cidade pela própria pedra continua com ela liberada.
+
+**Validação:** `town-teleport.test.js`, `town-teleport.component.spec.ts` e build da API e do frontend.
+
 ### Buffs e debuffs fora da luta, nova ordem dos aliados e Preparo de batalha em uma tela — 2026-12-26
 
 Branch `worktree-buffs-off-battle`. **Sem push, deploy nem migration.** API e frontend; a API primeiro (sem ela, a cidade e a caminhada da party ficam como antes).

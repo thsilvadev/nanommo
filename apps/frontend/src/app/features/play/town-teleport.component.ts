@@ -10,6 +10,7 @@ import { PartyStore } from '../../core/party.store';
 const REFUSALS: Record<string, string> = {
   TELEPORT_GOLD: 'You do not have enough gold.',
   TELEPORT_PLACE: 'You need to be standing in town, by the stone.',
+  TELEPORT_UNVISITED: 'You have not been to that town yet. The first time, you have to walk there.',
   TELEPORT_ROUTE: 'The stone does not reach that town.',
 };
 
@@ -19,12 +20,13 @@ const REFUSALS: Record<string, string> = {
   template: `
     <p class="gold">{{say('You have {n} gold.', { n: locale.formatNumber(gold()) })}}</p>
     @for (town of towns(); track town.id) {
-      <button type="button" class="trip" [disabled]="busy() || !!missing()" (click)="go(town.id)">
-        <strong>{{town.name}}</strong><span>{{say('{n} gold', { n: locale.formatNumber(price()) })}}</span>
+      <button type="button" class="trip" [disabled]="busy() || !!missing() || !town.visited" (click)="go(town.id)">
+        <strong>{{town.name}}</strong><span>{{town.visited ? say('{n} gold', { n: locale.formatNumber(price()) }) : say('🔒 Not visited yet')}}</span>
       </button>
     }
-    @if (inParty() && !missing()) { <p class="warning">{{say('The stone takes one person at a time: if you go, you leave your party.')}}</p> }
-    @if (missing()) { <p class="refusal">{{say('You are {n} gold short.', { n: locale.formatNumber(missing()) })}}</p> }
+    @if (locked()) { <p class="hint">{{say('The stone only takes you to towns you have been to. The first time, you have to walk there.')}}</p> }
+    @if (inParty() && !missing() && canGo()) { <p class="warning">{{say('The stone takes one person at a time: if you go, you leave your party.')}}</p> }
+    @if (missing() && canGo()) { <p class="refusal">{{say('You are {n} gold short.', { n: locale.formatNumber(missing()) })}}</p> }
     @if (error()) { <p class="refusal" role="alert">{{error()}}</p> }
   `,
   styles: [`
@@ -35,6 +37,7 @@ const REFUSALS: Record<string, string> = {
     .trip span { color: #f0cf7a; font-size: 15px; white-space: nowrap; }
     .trip:hover:not(:disabled) { border-color: #7fe9ff; box-shadow: 0 0 12px #38c8ff44; }
     .trip:disabled { opacity: .55; cursor: default; }
+    .hint { color: #b9dbe4; }
     .warning { color: #f0cf7a; }
     .refusal { color: #ff9d83; }
   `],
@@ -53,8 +56,11 @@ export class TownTeleportComponent {
   readonly price = computed(() => Number(this.npc().teleport?.price ?? 0));
   readonly missing = computed(() => Math.max(0, this.price() - this.gold()));
   readonly inParty = computed(() => !!this.party.party());
+  /** Where it may go: a town already reached (the server refuses the others). */
   readonly towns = computed(() => teleportDestinations(this.npc(), this.character.character()?.currentMapId)
-    .map(id => { const map = this.catalog.maps().find(row => row.id === id); return { id, name: this.locale.localized(map, 'name', map?.name ?? id) }; }));
+    .map(id => { const map = this.catalog.maps().find(row => row.id === id); return { id, name: this.locale.localized(map, 'name', map?.name ?? id), visited: !!this.character.character()?.discoveredMapIds?.includes(id) }; }));
+  readonly locked = computed(() => this.towns().some(town => !town.visited));
+  readonly canGo = computed(() => this.towns().some(town => town.visited));
 
   say(text: string, values: Record<string, string | number> = {}): string {
     return this.locale.t(text).replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));

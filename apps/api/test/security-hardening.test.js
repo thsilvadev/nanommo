@@ -43,7 +43,7 @@ function service(user) {
   };
   const jwt = { sign: () => 'token', verifyAsync: async () => { throw new Error('bad'); } };
   const mailer = { sendPasswordResetEmail: async (_to, token) => mails.push(token), sendVerificationEmail: async (_to, token) => mails.push(token) };
-  return { auth: new AuthService(users, { findOne: async () => null }, {}, jwt, mailer, {}), saved, updates, mails };
+  return { auth: new AuthService(users, { findOne: async () => null }, {}, jwt, mailer, {}, { assertAllowed: async () => {}, allowed: async () => true }), saved, updates, mails };
 }
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 

@@ -1,22 +1,23 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { AdminOverview } from '@nanommo/shared';
 import { ApiService } from '../../core/api.service';
 import { LocaleService } from '../../core/locale.service';
+import { AdminAllowlistComponent } from './admin-allowlist.component';
 
 const REFRESH_MS = 30_000;
 
 /**
- * GM admin panel. The server decides access (GET /admin/overview answers 404 to anyone but a GM); this page holds no
+ * GM admin panel. The server decides access (its API answers 404 to anyone but a GM); this page holds no
  * secret and only leaves for /play on 404.
  */
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, AdminAllowlistComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.css',
@@ -25,6 +26,8 @@ export class AdminComponent {
   readonly locale = inject(LocaleService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  /** The page and its API routes share the same secret address. */
+  readonly base = `/${inject(ActivatedRoute).snapshot.paramMap.get('panel')}`;
 
   readonly overview = signal<AdminOverview | null>(null);
   readonly loading = signal(false);
@@ -42,7 +45,7 @@ export class AdminComponent {
     if (this.loading()) return;
     this.loading.set(true);
     try {
-      const next = await firstValueFrom(this.api.get<AdminOverview>('/admin/overview'));
+      const next = await firstValueFrom(this.api.get<AdminOverview>(`${this.base}/overview`));
       if (this.gone) return;
       this.overview.set(next);
       this.error.set(null);

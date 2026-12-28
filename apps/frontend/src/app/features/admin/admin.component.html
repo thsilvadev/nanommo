@@ -28,6 +28,8 @@
       } @else { <h2>{{locale.t('Online now')}}</h2><p class="banner bad">{{o.online.error}}</p> }
     </section>
 
+    <app-admin-allowlist [base]="base" />
+
     <!-- Donations -->
     <section class="card admin-donations">
       <h2>{{locale.t('Donations (PIX)')}}</h2>

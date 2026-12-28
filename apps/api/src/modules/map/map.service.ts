@@ -1044,13 +1044,14 @@ export class MapService {
       const npc = (this.dataService.getNpcCatalog()?.npcs ?? []).find((row: any) => row.types?.includes('teleport') && from.npcIds?.includes(row.id));
       if (!npc) refuse('TELEPORT_PLACE');
       if (!teleportDestinations(npc, from.id).includes(destinationMapId)) refuse('TELEPORT_ROUTE');
+      // Only back to where the character has already been, on foot the first time.
+      if (!(character.discoveredMapIds ?? [TOWN_MAP_ID]).includes(destinationMapId)) refuse('TELEPORT_UNVISITED');
       const price = Number(npc.teleport.price);
       if (Number(character.gold) < price) refuse('TELEPORT_GOLD');
       // She sends one person at a time: whoever is in a party, of either kind, leaves it, and it goes on without them.
       if (ctx.members.some(member => member.characterId === characterId)) await party.leaveForTrip(ctx, characterId);
       character.gold = Number(character.gold) - price;
       character.currentMapId = destinationMapId;
-      character.discoveredMapIds = [...new Set([...(character.discoveredMapIds ?? [TOWN_MAP_ID]), destinationMapId])];
       character.lastSeenAt = new Date(ctx.now);
       await ctx.manager.getRepository(Character).save(character);
       return { previousMapId: from.id as string, goldSpent: price };

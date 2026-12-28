@@ -2,6 +2,7 @@ import { Component, ElementRef, inject, signal, viewChild } from '@angular/core'
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { ALPHA_FORM_URL } from '../../core/alpha-access';
 import { AuthStore } from '../../core/auth.store';
 import { HumanCheckService } from '../../core/human-check.service';
 import { LoginMusicControlComponent } from '../../shared/login-music-control.component';
@@ -15,7 +16,7 @@ import { LoginMusicControlComponent } from '../../shared/login-music-control.com
       <!-- Sits inside the stone arch of the background, in the picture's own coordinates (styles.css .auth-cave). -->
       <div class="auth-panel auth-cave">
         @if (error()) {
-          <div class="auth-cave-notice" role="alert">{{ error() }}</div>
+          <div class="auth-cave-notice" role="alert">{{ error() }} @if (needsAccess()) { <a class="auth-link" [href]="formUrl" target="_blank" rel="noopener">Pedir acesso</a> }</div>
         }
 
         <form (ngSubmit)="onSubmit()" #registerForm="ngForm" class="auth-cave-form">
@@ -84,6 +85,8 @@ export class RegisterComponent {
 
   isLoading = this.authStore.isLoading;
   error = this.authStore.error;
+  needsAccess = this.authStore.needsAccess;
+  readonly formUrl = ALPHA_FORM_URL;
 
   loginWithGoogle(): void { this.authStore.loginWithGoogle(); }
 

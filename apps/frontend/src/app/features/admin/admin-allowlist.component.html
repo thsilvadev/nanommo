@@ -1,0 +1,50 @@
+<section class="card admin-allowlist">
+  <h2>{{locale.t('Alpha access')}} @if (list(); as l) { <span class="pill">{{l.entries.length}}</span> }</h2>
+  @if (list(); as l) {
+    @if (l.enabled) { <p class="muted">{{locale.t('Only the e-mails on this list can create an account and play.')}}</p> }
+    @else { <p class="banner off">{{locale.t('The list is off: anyone can create an account. To turn it on, set ACCESS_ALLOWLIST_ENABLED=true on the server.')}}</p> }
+  }
+  @if (error(); as e) { <p class="banner bad" role="alert">{{e}}</p> }
+
+  <h3>{{locale.t('Add people')}}</h3>
+  <label class="paste">
+    <span class="muted">{{locale.t('Paste the form answers here, or choose the CSV file.')}}</span>
+    <textarea rows="5" [value]="text()" (input)="setText(area.value)" #area></textarea>
+  </label>
+  <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" [attr.aria-label]="locale.t('Choose the CSV file')" #file (change)="readFile(file)">
+
+  @if (found().length) {
+    <table class="found">
+      <thead><tr>
+        <th><input type="checkbox" [checked]="allSelected()" [disabled]="!fresh().length" (change)="toggleAll()" [attr.aria-label]="locale.t('Select all')"></th>
+        <th>{{locale.t('E-mail')}}</th><th>{{locale.t('Answer')}}</th>
+      </tr></thead>
+      <tbody>
+        @for (f of found(); track f.email) {
+          <tr [class.listed]="f.listed">
+            <td><input type="checkbox" [checked]="f.listed || checked().has(f.email)" [disabled]="f.listed" (change)="toggle(f.email)" [attr.aria-label]="f.email"></td>
+            <td>{{f.email}} @if (f.listed) { <span class="status" data-status="credited">{{locale.t('already on the list')}}</span> }</td>
+            <td class="muted">{{f.line}}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <button type="button" class="add" (click)="add()" [disabled]="busy() || !list() || !selected().length">{{locale.t('Add selected')}} ({{selected().length}})</button>
+  } @else if (text().trim()) { <p class="muted">{{locale.t('No e-mail found in this text.')}}</p> }
+  @if (result(); as r) { <p class="done" role="status">{{locale.t('E-mails added:')}} {{r.added}}</p> }
+
+  @if (list(); as l) {
+    <details>
+      <summary>{{locale.t('Who has access')}} ({{l.entries.length}})</summary>
+      <table>
+        <thead><tr><th>{{locale.t('E-mail')}}</th><th>{{locale.t('Character')}}</th><th>{{locale.t('Added')}}</th><th></th></tr></thead>
+        <tbody>
+          @for (e of l.entries; track e.email) {
+            <tr><td>{{e.email}}</td><td>{{e.characters ?? (e.hasAccount ? locale.t('no character yet') : locale.t('no account yet'))}}</td><td>{{e.addedAt | date:'dd/MM HH:mm'}}</td>
+              <td><button type="button" (click)="remove(e.email)" [disabled]="busy()">{{locale.t('Remove')}}</button></td></tr>
+          }
+        </tbody>
+      </table>
+    </details>
+  }
+</section>

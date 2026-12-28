@@ -2136,7 +2136,7 @@ New tournament battles (`tournamentRulesVersion: 2`) have 240 s of normal time, 
 
 ## Teleporter, quest guide, hunt speech and account protection — 2026-12-26
 
-The Teleporter stands by a magic stone in Caelum, Sierra and Kwaiouá Taba. For 2,500 gold she sends a character at once along two routes, both ways: Caelum ↔ Sierra and Sierra ↔ Kwaiouá. She takes one person at a time: whoever is in a party, manual or automatic, leaves it by going. The destination becomes discovered. Everyone in a town hears an arrival; arrivals within 700 ms make one sound.
+The Teleporter stands by a magic stone in Caelum, Sierra and Kwaiouá Taba. For 2,500 gold she sends a character at once along two routes, both ways: Caelum ↔ Sierra and Sierra ↔ Kwaiouá. She takes one person at a time: whoever is in a party, manual or automatic, leaves it by going. She only sends a character to a town it has already been to (`discoveredMapIds`): the first time is on foot. The panel shows the others locked. Everyone in a town hears an arrival; arrivals within 700 ms make one sound.
 
 Over an NPC's head: a yellow "!" is a quest to take, a grey "!" one under way that cannot be handed in yet, a yellow "?" one ready to hand in. The quest guide left of the round buttons lists the quests under way with live counts. At any level, a character who never owned a main-hand weapon sees the first goal: save for a weapon by selling monster parts. From level 3, a tip sends the player to Cecilia if her quest was not taken.
 

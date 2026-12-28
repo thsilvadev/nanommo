@@ -39,6 +39,13 @@ describe('formatServerAnnounce', () => {
     expect(formatServerAnnounce(row, 'pt-BR', item, map)).toBe('Hero encontrou Divine Shard!');
   });
 
+  it('update warning in both languages, singular and plural', () => {
+    const row = (minutes: number, returnMinutes: number) => ({ key: 'server.update', params: { minutes, returnMinutes }, message: 'fallback' });
+    expect(formatServerAnnounce(row(1, 10), 'pt-BR', item, map)).toBe('Atualização a caminho: o servidor será desligado em 1 minuto e deve voltar em até 10 minutos. Agradecemos a paciência!');
+    expect(formatServerAnnounce(row(5, 1), 'en-US', item, map)).toBe('Update on the way: the server goes down in 5 minutes and should be back within 1 minute. Thank you for your patience!');
+    expect(formatServerAnnounce({ key: 'server.update', message: 'fallback' }, 'pt-BR', item, map)).toBe('fallback');
+  });
+
   it('unknown or missing key falls back to the server message', () => {
     expect(formatServerAnnounce({ key: 'nope', message: 'Server restart at 10:00' }, 'pt-BR', item, map)).toBe('Server restart at 10:00');
     expect(formatServerAnnounce({ message: 'Plain' }, 'en-US', item, map)).toBe('Plain');

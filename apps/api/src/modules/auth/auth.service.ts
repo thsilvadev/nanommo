@@ -8,8 +8,9 @@ import * as crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { User } from '@/database/entities';
 import { Character } from '@/database/entities/character.entity';
-import { RegisterDto, LoginDto, AuthTokenDto, ForgotPasswordDto, ResetPasswordDto } from '@nanommo/shared';
+import { ACCESS_REQUIRED, RegisterDto, LoginDto, AuthTokenDto, ForgotPasswordDto, ResetPasswordDto } from '@nanommo/shared';
 import { MailerService } from '../mailer/mailer.service';
+import { AccessAllowlistService } from '../access/access-allowlist.service';
 import { CharacterService } from '../character/character.service';
 import { jwtSecret } from '@/config/jwt-secret';
 import { securityLog } from '@/security/security-log';
@@ -37,6 +38,7 @@ export class AuthService {
     private mailerService: MailerService,
     @Inject(forwardRef(() => CharacterService))
     private characterService: CharacterService,
+    private access: AccessAllowlistService,
   ) {}
 
   private generateVerificationToken(): string {
@@ -56,6 +58,8 @@ export class AuthService {
     if (dto.password.length < 8) {
       throw new BadRequestException('Password must be at least 8 characters');
     }
+
+    await this.access.assertAllowed(dto.email, ip);
 
     const existingUser = await this.userRepository.findOne({
       where: { email: dto.email, provider: 'local' },
@@ -247,6 +251,9 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    // After the password, so the answer tells nothing about someone else's account.
+    await this.access.assertAllowed(user.email, ip);
+
     user.failedLoginCount = 0;
     user.lockedUntil = null;
 
@@ -279,6 +286,8 @@ export class AuthService {
       if (!user || user.activeSessionId !== payload.sessionId) {
         throw new UnauthorizedException('SESSION_INVALIDATED');
       }
+      // Sessions opened before the list was turned on end here, at most 15 minutes later.
+      if (!(await this.access.allowed(user.email))) throw new UnauthorizedException(ACCESS_REQUIRED);
       return this.generateTokensForUser(user.id, user.activeSessionId);
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;
