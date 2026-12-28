@@ -1,3 +1,12 @@
+### Brilho das essências: cor fechada e mais forte — 2026-12-28
+
+Só frontend. **Sem push, deploy nem migration.**
+
+- O brilho 3D das peças com essência ganhou cores mais fechadas e saturadas por tier (verde, azul, roxo e âmbar) e ficou 20% mais forte, com uma segunda camada larga e suave em volta. A cor não passa mais pela curva de tons da cena, que a puxava para o branco (`gear-aura.ts`). Os ícones da mochila não mudaram.
+- **Correção:** arma com essência segurada como objeto próprio (arco em combate, armas nos retratos) derrubava a montagem do personagem.
+
+**Validação:** teste novo com todos os itens de mão (falhava antes), specs de `character-viewer`, cidade, arena e torneio, build de produção e comparação visual dos quatro tiers. Falta ver no jogo.
+
 ### Cidade: jogadores à vontade, armas guardadas, capas sem furos e runa flutuante — 2026-12-28
 
 Só frontend e arte. **Sem push, deploy nem migration.** Desenho em `docs/superpowers/specs/2026-12-28-pose-de-cidade-design.md`; change `town-city-pose`.

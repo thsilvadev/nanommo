@@ -2,8 +2,8 @@
 /**
  * Contact sheet of whole outfits worn by the game's own TownCharacter (rows: outfit × sex).
  *   node preview/town-look.mjs <out.png> <rows.json> <shots.json>
- * rows: [{ label, equipment: { slot: itemId }, hand?, sexes?: ['male'] }]
- * shots: [{ state: 'idle' | 'walk' | 'sit' | 'dance' | 'sleep', t: seconds, yaw: degrees, camera?, arena?: AnimationState }]
+ * rows: [{ label, equipment: { slot: itemId }, hand?, sexes?: ['male'], entry?: more roster fields }]
+ * shots: [{ state: 'idle' | 'walk' | 'sit' | 'dance' | 'sleep', t: seconds, yaw: degrees, camera?, background?, arena?: AnimationState }]
  * $SCALE (default 1.5) is the pixel ratio. Needs packages/shared built and a Chromium (CHROMIUM=/path).
  */
 import fs from 'node:fs';
@@ -38,7 +38,7 @@ await page.waitForFunction(() => typeof window.shoot === 'function');
 const tiles = [];
 for (const [r, row] of rows.entries()) {
   for (const [c, shot] of shots.entries()) {
-    const url = await page.evaluate(([a, b]) => window.shoot(a, b), [{ sex: row.sex, hand: row.hand, equipment: row.equipment }, shot]);
+    const url = await page.evaluate(([a, b]) => window.shoot(a, b), [{ sex: row.sex, hand: row.hand, equipment: row.equipment, entry: row.entry }, shot]);
     tiles.push({ input: await sharp(Buffer.from(url.split(',')[1], 'base64')).resize(W, H).toBuffer(), left: LEFT + c * W, top: r * H });
   }
   tiles.push({ input: Buffer.from(`<svg width="${LEFT}" height="60"><text x="6" y="22" font-size="13" font-family="sans-serif" fill="#fff">${row.label}</text><text x="6" y="42" font-size="12" font-family="sans-serif" fill="#bbb">${row.sex}${row.hand === 'left' ? ' (left)' : ''}</text></svg>`), left: 0, top: r * H + 20 });

@@ -7,6 +7,7 @@ import { TownCharacter, TownCharacterFactory } from '../../../apps/frontend/src/
 
 const W = 220, H = 330;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; // as in the town and the arena
 renderer.setPixelRatio(window.devicePixelRatio);
 renderer.setSize(W, H);
 document.getElementById('host')!.appendChild(renderer.domElement);
@@ -14,19 +15,19 @@ const loader = new GLTFLoader();
 const cache = new CharacterAssetCache((url) => loader.loadAsync(url), '/assets/character/');
 const factory = fetch('/data/appearance_catalog.json').then((r) => r.json()).then((c) => new TownCharacterFactory(cache, c));
 
-interface Shot { state: string; t: number; yaw: number; arena?: any; camera?: { y: number; dist: number; eyeY?: number } }
+interface Shot { background?: string; state: string; t: number; yaw: number; arena?: any; camera?: { y: number; dist: number; eyeY?: number } }
 const made = new Map<string, Promise<TownCharacter>>();
-(window as any).shoot = async (row: { sex: 'male' | 'female'; hand?: 'left' | 'right'; equipment: Record<string, string> }, shot: Shot) => {
+(window as any).shoot = async (row: { sex: 'male' | 'female'; hand?: 'left' | 'right'; equipment: Record<string, string>; [extra: string]: unknown }, shot: Shot) => {
   const key = JSON.stringify([row, !!shot.arena, shot.state === 'sleep']);
   if (!made.has(key)) made.set(key, (async () => {
-    const entry: any = { characterId: key, name: 'x', level: 1, sex: row.sex, heightCm: row.sex === 'male' ? 181 : 177, seed: 1, online: true, appearance: { ...defaultAppearance(), hair: 2 }, sleeping: shot.state === 'sleep' ? { at: -60000 } : null, wakeFrom: null, lastSeenAt: new Date(0).toISOString(), dominantHand: row.hand ?? 'right', equipment: row.equipment };
+    const entry: any = { characterId: key, name: 'x', level: 1, sex: row.sex, heightCm: row.sex === 'male' ? 181 : 177, seed: 1, online: true, appearance: { ...defaultAppearance(), hair: 2 }, sleeping: shot.state === 'sleep' ? { at: -60000 } : null, wakeFrom: null, lastSeenAt: new Date(0).toISOString(), dominantHand: row.hand ?? 'right', equipment: row.equipment, ...(row['entry'] as object | undefined) };
     const c = new TownCharacter(await factory, entry, { arena: !!shot.arena });
     await c.ready; await c.gearReady();
     return c;
   })());
   const c = await made.get(key)!;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#4a423b');
+  scene.background = new THREE.Color(shot.background ?? '#4a423b');
   scene.add(new THREE.HemisphereLight('#ffffff', '#554433', 2.2));
   const sun = new THREE.DirectionalLight('#ffffff', 2.2); sun.position.set(2, 4, 3); scene.add(sun);
   scene.add(c.object3d);
