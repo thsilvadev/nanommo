@@ -1,3 +1,11 @@
+### Card do item: raridade das partes de monstro — 2026-12-28
+
+Só frontend. **Sem push, deploy nem migration.**
+
+- O card dizia só "Parte de monstro". Agora diz "Parte de monstro: comum" ou "Parte de monstro: rara" ("Monster part: common/rare") nas 65 partes, a partir do `rarity` do catálogo (`item-tooltip-lines.ts`).
+
+**Validação:** teste novo em `item-tooltip-lines.spec.ts` e tipos. Nas specs de `core`, `shared` e `play`, as mesmas 60 falham com e sem a mudança (3D, mapa, party). Falta ver no jogo.
+
 ### Arena: sem flechas quando o arco já saiu — 2026-12-28
 
 Só frontend. **Sem push, deploy nem migration.**
