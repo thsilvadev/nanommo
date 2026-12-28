@@ -1,3 +1,40 @@
+### Cidade: jogadores à vontade, armas guardadas, capas sem furos e runa flutuante — 2026-12-28
+
+Só frontend e arte. **Sem push, deploy nem migration.** Desenho em `docs/superpowers/specs/2026-12-28-pose-de-cidade-design.md`; change `town-city-pose`.
+
+- **Pose de cidade.** Jogadores ficam eretos (mulheres com uma perna cruzada à frente) e andam com as mãos abertas e passos mais curtos, na mesma velocidade. NPCs não mudam. O card do jogador na cidade usa a mesma pose.
+- **Armas guardadas.** Espada, espadão, cajado, arco e escudo vão nas costas, por cima da capa; adaga, varinha e runa, na cintura. Quem dorme fica com a arma na mão. O vaso agora se quebra com um soco.
+- **Capas.** As roupas não atravessam mais a capa, na cidade, em combate e nos retratos. O ajuste é medido nos clipes reais de ficar parado e andar, sem números por par de peças, e custa de 14 a 57 ms uma vez por conjunto.
+- **Runa.** Flutua sobre a palma aberta, com o braço estendido, em combate e nos retratos.
+- **Armadura física T3/T4** refeita sobre os nossos corpos, sem a peça do pescoço, com ícones e ilustrações novos. As duas ilustrações agora são iguais, porque o modelo é o mesmo.
+- **Sierra.** Saíram os quatro cordões de bandeirinhas que cruzavam a praça; ficaram o de cima e o de baixo.
+
+**Validação:** specs de `character-viewer`, `character-animation`, `town-scene`, arena, torneio e monstros com WebGL por software; `poses:test` 6/6; `gear:test` 41 de 42 (a dos itens de mão já falhava antes); validadores de cidade, efeitos e sons; build de produção; `gear-stress` com 60 personagens (com 200 o navegador sem placa de vídeo fecha). As specs restantes do frontend que falham (mapa, grupo, vendedor, um rascunho de gambit e o saco do teleporte em Kwaioua) falham igual sem a mudança; `map-board-controls` falha conforme a ordem sorteada (idioma deixado por outra spec) e passa sozinha. Falta ver no jogo.
+
+### Card do item: raridade das partes de monstro — 2026-12-28
+
+Só frontend. **Sem push, deploy nem migration.**
+
+- O card dizia só "Parte de monstro". Agora diz "Parte de monstro: comum" ou "Parte de monstro: rara" ("Monster part: common/rare") nas 65 partes, a partir do `rarity` do catálogo (`item-tooltip-lines.ts`).
+
+**Validação:** teste novo em `item-tooltip-lines.spec.ts` e tipos. Nas specs de `core`, `shared` e `play`, as mesmas 60 falham com e sem a mudança (3D, mapa, party). Falta ver no jogo.
+
+### Arena: sem flechas quando o arco já saiu — 2026-12-28
+
+Só frontend. **Sem push, deploy nem migration.**
+
+- Ao tirar o arco, a fila recalculada chegava antes da resposta da troca, e a arena guardava a luta nova com o estilo "arco": flechas saindo de mãos vazias. O estilo agora vem do `basicAttackDamageType` da própria luta (`arena-battle.ts`). O dano já era calculado sem o arco.
+
+**Validação:** teste novo em `arena-battle.spec.ts` (falhava antes), specs da arena e tipos. Falta ver no jogo.
+
+### Descrição da Opening Spear mais clara — 2026-12-28
+
+Só texto (pt e en), em `skill_trees.json` e no espelho. **Sem push, deploy nem migration.** O efeito não mudou.
+
+- O texto antigo parecia um golpe em área usado uma vez por luta. Agora diz que vale uma vez por inimigo e que o Bleed é dano puro. A lista de níveis saiu: a linha "Bleeds" do card já mostra o valor.
+
+**Validação:** `essence-catalog`, `essence-passives` e paridade do espelho. Falta ver no jogo.
+
 ### O deploy avisa os jogadores 1 minuto antes de trocar a API — 2026-12-27
 
 Direto em `develop`. **Sem push, deploy nem migration.** Só o workflow de deploy.

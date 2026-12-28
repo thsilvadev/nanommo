@@ -128,7 +128,7 @@ describe('CharacterViewerComponent', () => {
     fixture = created.fixture;
     await settle(fixture, created.events);
     const rig = fixture.componentInstance.rig()!;
-    expect(rig.clipNames().sort()).toEqual(['Attack', 'AttackOff', 'CastLoop', 'CastStart', 'CombatIdle', 'Damage', 'Damage2', 'Dance', 'Dead', 'Gather', 'Idle', 'Sprint', 'Walk']);
+    expect(rig.clipNames().sort()).toEqual(['Attack', 'AttackOff', 'CastLoop', 'CastStart', 'CityIdleFemale', 'CityIdleMale', 'CombatIdle', 'Damage', 'Damage2', 'Dance', 'Dead', 'Gather', 'Idle', 'Sprint', 'Walk']);
     expect(rig.playingClip()).toBe('Idle');
   });
 
@@ -464,6 +464,22 @@ describe('CharacterViewerComponent', () => {
       fixture.componentRef.setInput('equipment', { mainHand: 'equip_unknown' });
       await settle(fixture, created.events, { loaded: 2 });
       expect(weaponNames(fixture, 'hand_l')).toEqual(['weapon:sword']);
+    });
+
+    it('city stance: the town pose of its sex with the hand items put away; every other portrait keeps Idle and the item in hand', async () => {
+      const worn = { mainHand: 'equip_sword_t3', offHand: 'equip_shield_t2' };
+      const created = await create({}, { mainHandType: 'sword', offHandType: 'shield', equipment: worn, stance: 'city' });
+      fixture = created.fixture;
+      await settle(fixture, created.events);
+      const rig = fixture.componentInstance.rig()!;
+      rig.renderNow();
+      expect(rig.playingClip()).toMatch(/^CityIdle(Male|Female)$/);
+      expect([...weaponNames(fixture, 'hand_r'), ...weaponNames(fixture, 'hand_l')]).toEqual([]);
+      expect(rig.gearVertexCount()).toBeGreaterThan(0);
+      fixture.componentRef.setInput('stance', null);
+      await settle(fixture, created.events, { loaded: 2 });
+      expect(weaponNames(fixture, 'hand_r')).toEqual(['weapon:sword-golden']);
+      expect(rig.gearVertexCount()).toBe(0);
     });
 
     it('draws the string of an item bow', async () => {

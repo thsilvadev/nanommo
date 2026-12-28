@@ -76,6 +76,8 @@ export class CharacterViewerComponent implements OnDestroy {
   readonly refinement = input<VisibleRefinement | null>(null);
   /** Tier of the visible pieces that hold an essence: they glow in its colour. */
   readonly essence = input<VisibleEssence | null>(null);
+  /** `city`: the town's pose, hand items put away. */
+  readonly stance = input<'city' | null>(null);
   /** Drag to rotate (creator). */
   readonly interactive = input(false);
   readonly framing = input<ViewerFraming>('full');
@@ -106,6 +108,7 @@ export class CharacterViewerComponent implements OnDestroy {
     equipment: this.equipment(),
     refinement: this.refinement(),
     essence: this.essence(),
+    stance: this.stance(),
   }), { equal: sameConfig });
 
   private instance: Rig | null = null;

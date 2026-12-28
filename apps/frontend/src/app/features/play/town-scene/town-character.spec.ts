@@ -91,6 +91,74 @@ describe('TownCharacter gear', () => {
     expect(gears(c).length).toBe(1);
   });
 
+  const clipOf = (c: TownCharacter, name: string): string => (c as unknown as { actions: Map<string, THREE.AnimationAction> }).actions.get(name)!.getClip().name;
+  const at = (state: string) => ({ x: 0, z: 0, facing: 0, state }) as never;
+
+  it('players stand and walk in the city poses of their sex; NPCs and the arena keep theirs', async () => {
+    const man = character(entry('city-m')), woman = character({ ...entry('city-f'), sex: 'female', heightCm: 177 }), npc = character(entry('city-npc'), { npc: true });
+    await Promise.all([settle(man), settle(woman), npc.ready]);
+    expect([clipOf(man, 'Idle'), clipOf(man, 'Walk')]).toEqual(['CityIdleMale', 'CityWalk']);
+    expect(clipOf(woman, 'Idle')).toBe('CityIdleFemale');
+    expect([clipOf(npc, 'Idle'), clipOf(npc, 'Walk')]).toEqual(['Idle', 'Walk']);
+  });
+
+  it('an animation file without the city clips falls back to Idle, Walk and the melee swing', async () => {
+    const template = await factory.template('male'), clips = template.clips;
+    template.clips = clips.filter((c) => !/^City|^Punch$/.test(c.name));
+    const c = character(entry('city-old'));
+    await settle(c);
+    template.clips = clips;
+    expect([clipOf(c, 'Idle'), clipOf(c, 'Walk')]).toEqual(['Idle', 'Walk']);
+    c.update(at('idle'), 16, 'full', 0);
+    c.punch([1, 1]);
+    expect(c.animation()).toBe('Attack');
+  });
+
+  it('carries the weapons put away, takes them in hand to sleep and puts them away on waking', async () => {
+    const c = character(entry('city-sleeper', FULL));
+    await settle(c);
+    c.update(at('idle'), 16, 'full', 0);
+    const [mesh] = gears(c), away = mesh.geometry;
+    expect(c.weaponsStowed()).toBeTrue();
+    c.update(at('sleep'), 16, 'full', 16);
+    expect(c.weaponsStowed()).toBeFalse();
+    expect(mesh.geometry).not.toBe(away);
+    for (const [i, state] of ['idle', 'walk', 'sit', 'dance'].entries()) { c.update(at(state), 16, 'full', 32 + i * 16); expect(mesh.geometry).toBe(away); }
+    expect(gears(c).length).toBe(1);
+  });
+
+  it('someone found asleep has the weapon in hand, also after changing gear in their sleep', async () => {
+    const asleep = (equipment: VisibleEquipment) => ({ ...entry('city-asleep', equipment), sleeping: { at: 0 } }) as unknown as TownRosterEntry;
+    const c = character(asleep(FULL));
+    c.update(at('sleep'), 16, 'full', 60_000);
+    await settle(c);
+    expect(c.weaponsStowed()).withContext('dressed with the item in hand, never put away first').toBeFalse();
+    c.update(at('sleep'), 16, 'full', 60_016);
+    expect(c.weaponsStowed()).toBeFalse();
+    c.setEntry(asleep({ ...FULL, mainHand: 'equip_sword_t2' }));
+    await c.gearReady();
+    expect(c.weaponsStowed()).toBeFalse();
+  });
+
+  it('new gear put on while standing in town goes to the back at once', async () => {
+    const c = character(entry('city-change', { mainHand: 'equip_sword_t2' }));
+    await settle(c);
+    c.update(at('idle'), 16, 'full', 0);
+    c.setEntry(entry('city-change', { mainHand: 'equip_greatsword_t3' }));
+    await c.gearReady();
+    expect(c.weaponsStowed()).toBeTrue();
+    expect(gears(c).length).toBe(1);
+  });
+
+  it('breaks a vase with a bare fist, the weapon still on the back', async () => {
+    const c = character(entry('city-punch', FULL));
+    await settle(c);
+    c.update(at('idle'), 16, 'full', 0);
+    c.punch([1, 1]);
+    expect(c.animation()).toBe('Punch');
+    expect(c.weaponsStowed()).toBeTrue();
+  });
+
   it('arena characters load the battle clips and drive a pose from an AnimationState', async () => {
     const c = character(entry('arena-a', FULL), { arena: true });
     await settle(c);

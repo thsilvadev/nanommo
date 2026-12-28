@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "gear:test": "node --test gear/test/*.test.mjs"
+    "gear:test": "node --test gear/test/*.test.mjs",
+    "poses:test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.1.1",

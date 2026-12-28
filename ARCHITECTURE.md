@@ -1,3 +1,10 @@
+## Personagem na cidade: poses próprias e ajuste medido — 2026-12-28
+
+- **As poses de cidade são geradas por nós** (`tools/character-assets/city-poses.mjs`, cinemática inversa sobre os nossos esqueletos) e entram em `animations.glb`. Sem esses clipes, o jogo volta para `Idle` e `Walk`.
+- **Arma guardada entra na mesma malha `Gear`**, presa a `spine_03` ou `pelvis`: nenhuma chamada de desenho a mais por personagem. Guardada e na mão são duas geometrias em cache.
+- **Capa e arma guardada são medidas, não posicionadas à mão** (`cape-fit.ts`, `stow.ts`), com a roupa posada nos clipes reais (`cape-poses.ts`): peça, capa ou arma nova não pede números por combinação.
+- **A runa é um objeto à parte** em combate e nos retratos, como o arco, porque balança. O braço é posado por cima da animação e cede quando o braço tem outra coisa a fazer (`rune-hover.ts`).
+
 ## Teleporte, guia de missões, falas da caça e segurança — 2026-12-26
 
 - **O teleporte entre capitais é dado do NPC** (`npc_catalog.json`, `teleport: { price, routes }`); o servidor confere lugar, rota, party e ouro numa transação. Rota nova não pede código.

@@ -102,7 +102,8 @@ export function itemLines(item: any, context: ItemLinesContext = {}): ItemLine[]
     potions: [t('Potion', 'Poção'), t('all Potions', 'todas as Poções')],
     tonics: [t('Tonic', 'Tônico'), t('all Tonics', 'todos os Tônicos')],
   } as Record<string, [string, string]>)[category] ?? [];
-  meta(type, item.type === 'food' ? t('Food', 'Comida') : kind ?? (item.type === 'monster_part' ? t('Monster part', 'Parte de monstro') : t('Material', 'Material')));
+  const rarity = ({ common: t('common', 'comum'), rare: t('rare', 'rara') } as Record<string, string>)[item.rarity];
+  meta(type, item.type === 'food' ? t('Food', 'Comida') : kind ?? (item.type === 'monster_part' ? t('Monster part', 'Parte de monstro') + (rarity ? ': ' + rarity : '') : t('Material', 'Material')));
   lines.push(...requirementLines(item, context));
   sentence(context.note ?? '');
 

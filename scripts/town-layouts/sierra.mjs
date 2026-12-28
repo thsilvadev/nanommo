@@ -173,8 +173,7 @@ const props = [
     { kind: 'water', ...W(STREAM_SX, sy), rot: ROT },
     { kind: 'water', ...W(STREAM_SX, -sy), rot: ROT },
   ]),
-  // Bunting: from the pinwheel's stick above the well (its top at 4.4 m) to the four corner lamps, and across the north and south sides.
-  ...[[-HALF, -HALF], [HALF, -HALF], [HALF, HALF], [-HALF, HALF]].map(([sx, sy]) => ({ kind: 'bunting', x: 36, z: 36, to: WP(sx, sy), heights: [3.9, 3.4] })),
+  // Bunting along the north and south sides only: nothing crosses over the square (user, 2026-12-28).
   { kind: 'bunting', ...W(-HALF, -HALF), to: WP(HALF, -HALF), heights: [3.4, 3.4] },
   { kind: 'bunting', ...W(-HALF, HALF), to: WP(HALF, HALF), heights: [3.4, 3.4] },
   // Clotheslines between back-row houses.

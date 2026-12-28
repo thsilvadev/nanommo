@@ -15,6 +15,7 @@ import { Document, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { dedup, prune, resample, transformMesh } from '@gltf-transform/functions';
 import { mat4 } from 'gl-matrix';
 import sharp from 'sharp';
+import { addCityClips } from './city-poses.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SOURCE = path.join(here, 'source');
@@ -175,12 +176,15 @@ const CLIPS = {
   Dance_Loop: 'Dance', Sitting_Enter: 'SitDown', Sitting_Idle_Loop: 'Sit',
   // Battle arena: kneel to gather, sprint to dash / flee. (Stun holds a frame of Damage2.)
   Fixing_Kneeling: 'Gather', Sprint_Loop: 'Sprint',
+  // Town: a vase is broken with a bare fist, the weapon stays on the back.
+  Punch_Cross: 'Punch',
 };
 
 /**
  * Animations: the clips in CLIPS, shared by both bodies (identical bone names).
  * Rotation tracks only, plus the pelvis translation: bone lengths must come
  * from each body, not from the library's mannequin. The mannequin mesh is dropped.
+ * The city clips (city-poses.mjs) are ours; they are solved on the built bodies, so those come first.
  */
 async function buildAnimations() {
   const document = await io.read(path.join(UAL, 'Unreal-Godot/UAL1_Standard.glb'));
@@ -207,6 +211,8 @@ async function buildAnimations() {
   for (const node of root.listNodes()) node.setMesh(null).setSkin(null);
   for (const skin of root.listSkins()) skin.dispose();
   await document.transform(resample());
+  const body = (sex) => io.read(path.join(OUT, `body-${sex}.glb`));
+  addCityClips(document, { male: await body('male'), female: await body('female') });
   return write(document, 'animations.glb');
 }
 

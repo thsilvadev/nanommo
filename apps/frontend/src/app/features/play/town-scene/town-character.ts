@@ -6,6 +6,8 @@
  * geometry (no per-face deformation, invisible from the town camera), with its
  * own material, a small skin texture shared per skin tone, hair, and an
  * AnimationMixer playing Idle / Walk / Dead and the emotes (Dance, SitDown → Sit).
+ * Players are at ease in town: the city poses stand in for Idle and Walk, and hand items are
+ * carried on the back and at the waist (back in the hand only while asleep, lying down).
  */
 import * as THREE from 'three';
 import { SpeechBubble } from './town-speech-bubble';
@@ -14,7 +16,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { Mulberry32, mulberry32Seed } from '@nanommo/shared';
 import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, EssenceGlow, RefineGlint, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
 import { APPEARANCE_TRAITS } from '@nanommo/shared';
-import { MIRRORED_CLIPS, type BodyAsset } from '../../../shared/character-viewer/body-asset';
+import { cityIdleClip, MIRRORED_CLIPS, type BodyAsset } from '../../../shared/character-viewer/body-asset';
 import type { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { hexToRgb, tintSkinPixels } from '../../../shared/character-viewer/skin-compositor';
 import { dressCostume, npcOutfitAsset, type NpcAnimator, type NpcFigure, type NpcFigureBody } from './npc-visuals';
@@ -22,6 +24,7 @@ import { boneRegion, visibleBodyGeometry } from '../../../shared/character-viewe
 import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
 import { BowShotState, poseBowShot, type HeldBow } from '../../../shared/character-viewer/bow-shot';
 import { GreatswordState, greatswordHoldWeight, itemLength, poseGreatsword, type HeldGreatsword } from '../../../shared/character-viewer/greatsword-pose';
+import { holdRune, poseRuneArm, RuneState, runeHoldWeight, type HeldRune } from '../../../shared/character-viewer/rune-hover';
 import { showSouls } from '../../../shared/character-viewer/soul-skulls';
 import { gripMatrix } from '../../../shared/character-viewer/grip';
 import type { LoadedGear } from '../../../shared/character-viewer/gear-manifest';
@@ -33,7 +36,7 @@ import { applyAnimationState, type AnimatedBody } from '../../../shared/characte
 export const TOWN_CHARACTER_SHADOWS = true;
 export const TOWN_SKIN_SIZE = 256;
 const NATIVE_HEIGHT_CM: Record<Sex, number> = { male: 181, female: 177 };
-const CLIPS = ['Idle', 'Walk', 'Dead', 'Dance', 'SitDown', 'Sit', 'Attack'] as const;
+const CLIPS = ['Idle', 'Walk', 'Dead', 'Dance', 'SitDown', 'Sit', 'Attack', 'Punch'] as const;
 /** Battle-arena characters: posed by applyAnimationState (Stun holds a frame of Damage2). */
 const ARENA_CLIPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Attack', 'Dead', 'Gather', 'CastStart', 'CastLoop', 'Damage', 'Damage2'] as const;
 const ARENA_LOOPS: readonly string[] = ['Idle', 'Walk', 'CombatIdle', 'Sprint'];
@@ -484,6 +487,12 @@ export class TownCharacter {
   private gearBody: { root: THREE.Object3D; template: BodyAsset; sex: Sex } | null = null;
   private dressedKey: string | null = null;
   private essenceAura: THREE.SkinnedMesh | null = null;
+  /** Town: the outfit with its hand items put away or in the hands (see carryWeapons). */
+  private carry: { mesh: THREE.SkinnedMesh; stowed: boolean; geometry: (stowed: boolean) => { gear: THREE.BufferGeometry | null; aura: THREE.BufferGeometry | null } } | null = null;
+  private asleep = false;
+  /** Arena: a rune floating over the open hand. */
+  private rune: HeldRune | null = null;
+  private readonly runeState = new RuneState();
   /** The gear without its shield (Shield Throw), fused the first time it leaves the hand; null: no shield. */
   private shieldless: { mesh: THREE.SkinnedMesh; whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null; aura: { whole: THREE.BufferGeometry; bare: () => THREE.BufferGeometry | null } | null } | null = null;
   private dressSeq = 0;
@@ -502,6 +511,7 @@ export class TownCharacter {
 
   constructor(private readonly factory: TownCharacterFactory, entry: TownRosterEntry, readonly opts: { npc?: boolean; self?: boolean; visual?: NpcFigure; arena?: boolean; portrait?: boolean } = {}) {
     this.entry = entry;
+    this.asleep = !!entry.sleeping;
     const pick: TownPickInfo = { kind: opts.npc ? 'npc' : 'character', id: entry.characterId };
     this.object3d.name = `${pick.kind}:${pick.id}`;
     hitGeometry ??= new THREE.BoxGeometry(0.9, 1.9, 0.9);
@@ -606,15 +616,27 @@ export class TownCharacter {
     for (const name of ['Gear', 'GearAura']) body.parent!.children.find((child) => child.name === name)?.removeFromParent();
     // Arena: a bow stays out of the fused mesh and is held as its own object (the shot bends its string).
     const bow = this.opts.arena && plan && gear ? plan.weapons.find((w) => w.type === 'bow' && gear.rigid.has(w.visual)) ?? null : null;
-    const fused = bow && plan ? { ...plan, weapons: plan.weapons.filter((w) => w !== bow) } : plan;
-    const geometry = fused && gear ? mergedGearGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
-    const aura = fused && gear ? mergedAuraGeometry(gear, sex, template, fused, { includeWeapons: true }) : null;
+    // So does a rune: it floats over the open hand.
+    const rune = this.opts.arena && plan && gear ? plan.weapons.find((w) => w.type === 'rune' && gear.rigid.has(w.visual)) ?? null : null;
+    const fused = (bow || rune) && plan ? { ...plan, weapons: plan.weapons.filter((w) => w !== bow && w !== rune) } : plan;
+    const carried = (stowed: boolean) => (fused && gear ? {
+      gear: mergedGearGeometry(gear, sex, template, fused, { includeWeapons: true, stowed }),
+      aura: mergedAuraGeometry(gear, sex, template, fused, { includeWeapons: true, stowed }),
+    } : { gear: null, aura: null });
+    const stowed = !this.opts.arena && !this.asleep;
+    const { gear: geometry, aura } = carried(stowed);
     this.shieldless = null;
+    this.carry = null;
     this.essenceAura = aura ? auraMesh(aura, body.skeleton, body.bindMatrix) : null;
     if (this.essenceAura) body.parent!.add(this.essenceAura);
     this.holdBow(root, template, bow && gear ? { gear, ...bow } : null);
+    this.runeState.restore();
+    this.rune?.item.removeFromParent();
+    const floating = rune && gear ? this.handItem(root, gear, rune) : null;
+    this.rune = floating && holdRune(template, rune!.side, floating);
     this.greatswordState.restore();
-    const greatsword = plan && gear ? plan.weapons.find((w) => w.type === 'greatsword' && gear.rigid.has(w.visual)) ?? null : null;
+    // Only a fight takes a greatsword in both hands: in town it is on the back.
+    const greatsword = this.opts.arena && plan && gear ? plan.weapons.find((w) => w.type === 'greatsword' && gear.rigid.has(w.visual)) ?? null : null;
     this.greatsword = greatsword && gear ? {
       side: greatsword.side,
       grip: gripMatrix(template.fists[greatsword.side], 'greatsword'),
@@ -626,6 +648,7 @@ export class TownCharacter {
       const mesh = gearMesh(geometry, gear, body.skeleton, body.bindMatrix);
       mesh.castShadow = TOWN_CHARACTER_SHADOWS;
       body.parent!.add(mesh);
+      if (!this.opts.arena && plan!.weapons.length) this.carry = { mesh, stowed, geometry: carried };
       const bare = this.opts.arena && fused!.weapons.some((w) => w.type === 'shield') ? { ...fused!, weapons: fused!.weapons.filter((w) => w.type !== 'shield') } : null;
       if (bare) this.shieldless = {
         mesh, whole: geometry, bare: () => mergedGearGeometry(gear, sex, template, bare, { includeWeapons: true }),
@@ -640,11 +663,24 @@ export class TownCharacter {
     this.shadowDirty = true;
   }
 
+  /** Town: hand items on the back and at the waist, or in the hands of someone lying asleep. */
+  private carryWeapons(stowed: boolean): void {
+    if (!this.carry || this.carry.stowed === stowed) return;
+    const next = this.carry.geometry(stowed);
+    if (!next.gear) return;
+    this.carry.stowed = stowed;
+    this.carry.mesh.geometry = next.gear;
+    if (next.aura && this.essenceAura) this.essenceAura.geometry = next.aura;
+  }
+  /** Whether the hand items are put away (null: nothing in the hands, or not in town). */
+  weaponsStowed(): boolean | null { return this.carry?.stowed ?? null; }
+
   /**
-   * Plays `clip` once, facing (x, z), then returns to whatever the pose says.
-   * The town swing is always the melee Attack, whatever the character holds.
+   * Plays a bare-handed punch once, facing (x, z), then returns to whatever the pose says
+   * (the weapon stays on the back; an older animation file has only the melee Attack).
    */
-  playOnce(clip: 'Attack', face: [number, number]): void {
+  punch(face: [number, number]): void {
+    const clip = this.actions.has('Punch') ? 'Punch' : 'Attack';
     const action = this.actions.get(clip);
     if (!action || !this.mixer) return;
     this.oneShot = { clip, face };
@@ -675,6 +711,7 @@ export class TownCharacter {
     for (const animate of this.costumeAnimators) animate(nowMs);
     if (!this.animated) return;
     this.bowShot.restore();
+    this.runeState.restore();
     this.greatswordState.restore();
     // With a bow or a greatsword, Attack keeps the combat guard underneath and the arms are posed procedurally (as in the portrait).
     const shot = (this.bow || this.greatsword) && state.oneShot?.clip === 'Attack' ? state.oneShot : null;
@@ -683,8 +720,9 @@ export class TownCharacter {
     const raw = shot ? (((nowMs - shot.startedAtMs) / 1000) * shot.speed) / CLIP_SECONDS.Attack : null;
     const progress = raw !== null && raw >= 0 && raw < 1 ? raw : null;
     if (this.bow) poseBowShot(this.bowShot, this.skeletonBones, this.gearBody.root, this.bow, progress);
+    const dt = this.lastDrivenMs === null ? 0 : nowMs - this.lastDrivenMs;
+    poseRuneArm(this.runeState, this.skeletonBones, this.gearBody.root, this.rune, runeHoldWeight(state), Math.min(nowMs, state.freezeAtMs ?? nowMs), dt);
     if (this.greatsword) {
-      const dt = this.lastDrivenMs === null ? 0 : nowMs - this.lastDrivenMs;
       poseGreatsword(this.greatswordState, this.skeletonBones, this.gearBody.root, this.greatsword, progress, greatswordHoldWeight(state), dt);
     }
     this.lastDrivenMs = nowMs;
@@ -696,17 +734,23 @@ export class TownCharacter {
     this.bow = null;
     this.bowShot.parts = null;
     if (!bow) return;
-    const hand = root.getObjectByName(bow.side === 'right' ? 'hand_r' : 'hand_l');
-    const source = bow.gear.rigid.get(bow.visual);
-    if (!hand || !source) return;
-    const item = source.clone(true);
-    item.name = `weapon:${bow.visual}`;
-    item.position.set(0, 0, 0); item.quaternion.identity(); item.scale.set(1, 1, 1);
-    item.traverse((child) => { child.frustumCulled = false; if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).material = gearMaterial(bow.gear, bow.glint); });
-    addAura(item, bow.aura);
+    const item = this.handItem(root, bow.gear, bow);
+    if (!item) return;
     gripMatrix(template.fists[bow.side], 'bow').decompose(item.position, item.quaternion, item.scale);
-    hand.add(item);
     this.bow = { side: bow.side, item };
+  }
+
+  /** A hand item as its own object on the hand bone, still to be placed on it. */
+  private handItem(root: THREE.Object3D, gear: LoadedGear, held: { side: 'right' | 'left'; visual: string; glint: RefineGlint; aura: EssenceGlow | 0 }): THREE.Object3D | null {
+    const hand = root.getObjectByName(held.side === 'right' ? 'hand_r' : 'hand_l'), source = gear.rigid.get(held.visual);
+    if (!hand || !source) return null;
+    const item = source.clone(true);
+    item.name = `weapon:${held.visual}`;
+    item.position.set(0, 0, 0); item.quaternion.identity(); item.scale.set(1, 1, 1);
+    item.traverse((child) => { child.frustumCulled = false; if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).material = gearMaterial(gear, held.glint); });
+    addAura(item, held.aura);
+    hand.add(item);
+    return item;
   }
 
   private buildArenaActions(root: THREE.Object3D, template: BodyAsset): void {
@@ -763,8 +807,10 @@ export class TownCharacter {
     }
     this.firstSeenAt ??= nowMs;
     for (const animate of this.costumeAnimators) animate(nowMs);
+    this.asleep = pose.state === 'sleep';
     if (!this.mixer) return;
     this.setStool(pose.state === 'sit' && this.actions.has('Sit'));
+    this.carryWeapons(!this.asleep);
     if (this.oneShot) {
       const shot = this.actions.get(this.oneShot.clip);
       if (!shot || shot.time >= shot.getClip().duration - 1e-3) this.oneShot = null;
@@ -788,16 +834,7 @@ export class TownCharacter {
       step = this.lowAccumMs;
     }
     this.lowAccumMs = 0;
-    this.greatswordState.restore();
     this.mixer.update(step / 1000);
-    if (this.greatsword && this.gearBody) {
-      // Town: the swing clip plays underneath; the arms hold or slash with the greatsword.
-      const attack = this.current === 'Attack' ? this.actions.get('Attack') : undefined;
-      const slash = attack ? attack.time / Math.max(0.001, attack.getClip().duration) : null;
-      const hold = pose.state === 'idle' || pose.state === 'walk' || !!attack ? 1 : 0;
-      this.skeletonBones ??= this.collectBones(this.gearBody.root);
-      poseGreatsword(this.greatswordState, this.skeletonBones, this.gearBody.root, this.greatsword, slash !== null && slash < 1 ? slash : null, hold, step);
-    }
     // Asleep: once the fall has played, hold the last frame with the mixer stopped.
     const dead = this.actions.get('Dead');
     if (this.current === 'Dead' && dead && dead.time >= dead.getClip().duration - 1e-3 && dead.getEffectiveWeight() >= 0.999) this.frozen = true;
@@ -975,10 +1012,12 @@ export class TownCharacter {
     this.mixer = new THREE.AnimationMixer(root);
     if (this.opts.arena) { this.buildArenaActions(root, template); return; }
     for (const name of CLIPS) {
-      const clip = template.clips.find(c => c.name === name);
+      // Players stand and walk at ease; without the city clips (an older animation file) as before.
+      const city = this.opts.npc ? null : name === 'Idle' ? cityIdleClip(sex) : name === 'Walk' ? 'CityWalk' : null;
+      const clip = template.clips.find((c) => c.name === city) ?? template.clips.find((c) => c.name === name);
       if (!clip) continue;
       const action = this.mixer.clipAction(figure?.stoop ? stooped(clip, root, figure.stoop) : clip);
-      if (name === 'Dead' || name === 'SitDown') { action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; }
+      if (name === 'Dead' || name === 'SitDown' || name === 'Attack' || name === 'Punch') { action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; }
       action.setEffectiveWeight(0);
       this.actions.set(name, action);
     }

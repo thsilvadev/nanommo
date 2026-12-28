@@ -5,6 +5,7 @@
  * Methods:
  *   parts    — Quaternius Modular Outfits pieces (already on a 65-bone UE rig), per sex.
  *   retarget — a rigged humanoid (Mixamo, Biped, Rigify…) moved onto our skeleton.
+ *   knight   — modelled in lib/knight.mjs over our own body.
  *   autoskin — a static humanoid mesh skinned from our body (armDeg for A-poses).
  *   rigid    — a node pinned to one of our bones (Task 4+).
  * Filters (all optional): keepHead, keepFeet, keepRegions + maxY (shoes), minY (drop
@@ -31,15 +32,9 @@ export const VISUALS = {
     scale: { thigh: '1.08p' }, dropRegions: ['calves'], size: 256, maxTris: 6600,
     liner: { color: '#2b2b2d', knee: true, minY: 0.22, offset: 0.002 },
     covers: ['torso', 'upperarms', 'forearms', 'hands', 'thighs'] },
-  'body-handpainted-knight': { ...BODY, method: 'retarget', source: 'sketchfab:42b1d37bce974d48bca12a3f9a7d1136',
-    // silhouette (user, 2026-11-23): V torso (chest wider), flatter belly, fuller thighs
-    drop: /Handle|Bone\./, scale: { hand: '0.55', clavicle: '0.5', upperarm: '0.75p', spine_03: [1.25, 1, 1], spine_01: [0.86, 1, 0.82], thigh: '1.25p' },
-    // metal thigh plates: 15% smaller, on the front of the thighs, close to them (user, 2026-11-23)
-    tassets: { yRange: [0.55, 1.05], maxVerts: 400, scale: 0.85, frontDeg: 30, gap: 0.015 }, dropRegions: ['calves'], size: 256, sizes: { 'Material.015': 1024 }, maxTris: 6600,
-    // a bit fuller under the knee (user, 2026-11-23), still body-hugging (< 4 mm: build.test.mjs)
-    liner: { color: '#3a2a22', knee: true, minY: 0.22, offset: 0.0035 },
-    // open at the collar: from above (town camera) the inside shows instead of the ground (user, 2026-11-23)
-    doubleSided: true, dropNeckBack: true,
+  // T3/T4: modelled on our bodies (lib/knight.mjs, user 2026-12-28). The hand painted knight it replaces was a
+  // caricature in a fighting pose: thin shirt, huge arms, pauldrons in front of the shoulders.
+  'body-handpainted-knight': { ...BODY, method: 'knight', source: 'nanommo:knight', size: 256, sizes: { 'knight:suit': 512, 'knight:breastplate': 512 }, maxTris: 6600,
     covers: ['torso', 'upperarms', 'forearms', 'hands', 'thighs'] },
   'body-peasant': { ...BODY, method: 'parts', source: 'quaternius', files: qParts('Peasant', ['Body', 'Legs', 'Arms']),
     removeMaterials: QUATERNIUS_SKIN, size: 512, covers: ['torso', 'upperarms', 'thighs'] },
@@ -189,6 +184,7 @@ export const ITEMS = {
 
 /** Non-Sketchfab sources (Sketchfab credits come from source/sketchfab/<uid>/meta.json, written by fetch-sources). */
 export const SOURCES = {
+  'nanommo:knight': { title: 'Plate armour', author: 'NanoMMO (gear/lib/knight.mjs)', license: 'CC0 1.0', url: 'made for the game' },
   'nanommo:santa-hat': { title: 'Santa hat', author: 'NanoMMO (gear/lib/santa-hat.mjs)', license: 'CC0 1.0', url: 'made for the game' },
   quaternius: { title: 'Modular Character Outfits – Fantasy (Standard)', author: 'Quaternius', license: 'CC0 1.0',
     url: 'https://quaternius.itch.io/modular-character-outfits-fantasy' },

@@ -12,9 +12,10 @@ import type { AnimationSource, CharacterRigHandle, CharacterRigOptions, ViewerCo
 import { CLIP_SECONDS, type AnimationState } from '../character-animation/animation-state';
 import { applyAnimationState } from '../character-animation/apply-animation-state';
 import { bakeDecal, hexToRgb, sampleColor, tintSkinPixels, type Decal, type Vec3 } from './skin-compositor';
-import { MIRRORED_CLIPS, SKIN_TEXTURE_SIZE, type BodyAsset } from './body-asset';
+import { cityIdleClip, MIRRORED_CLIPS, SKIN_TEXTURE_SIZE, type BodyAsset } from './body-asset';
 import { CharacterAssetCache } from './character-asset-cache';
 import { gripMatrix } from './grip';
+import { holdRune, poseRuneArm, RuneState, runeHoldWeight, type HeldRune } from './rune-hover';
 import { BowShotState, poseBowShot } from './bow-shot';
 import { GreatswordState, greatswordBackOfHand, greatswordHilt, greatswordHoldWeight, greatswordTip, itemLength, poseGreatsword, type HeldGreatsword } from './greatsword-pose';
 import { visibleBodyGeometry } from './gear-regions';
@@ -82,6 +83,11 @@ export class CharacterRig implements CharacterRigHandle {
   /** A greatsword in hand: held in both hands at the waist, the Attack a procedural rising slash. */
   private greatsword: HeldGreatsword | null = null;
   private readonly greatswordState = new GreatswordState();
+  /** A rune floating over the open hand. */
+  private rune: HeldRune | null = null;
+  private readonly runeState = new RuneState();
+  /** At ease as in town: the city pose, hand items put away. */
+  private city = false;
   private lastAnimatedMs: number | null = null;
   private animation: AnimationSource = { base: 'Idle' };
   private animationClock: () => number = Date.now;
@@ -221,6 +227,8 @@ export class CharacterRig implements CharacterRigHandle {
     // Gear failing to load leaves the character bare (with type models in hand), never broken.
     const gear: LoadedGear | null = config.equipment ? await this.assets.gear().catch(() => null) : null;
     const plan = gear && config.equipment ? planGear(gear, config.equipment, () => undefined, config.dominantHand, config.refinement, config.essence) : null;
+    // In the city stance the items are part of the gear mesh, on the back and at the waist.
+    const city = config.stance === 'city', stowed = city && !!plan;
     const visualIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.visual ?? null;
     const glintIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.glint ?? 0;
     const auraIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.aura ?? 0;
@@ -228,7 +236,7 @@ export class CharacterRig implements CharacterRigHandle {
       hair.asset ? this.loadGlb(hair.asset) : Promise.resolve(null),
       facial.asset?.endsWith('.glb') ? this.loadGlb(facial.asset) : Promise.resolve(null),
       this.loadSkinImages([pick('mouthDetails'), facial, pick('tattoo')]),
-      Promise.all((['right', 'left'] as const).map((side) => (config.hands[side] ? this.loadWeapon(config.hands[side]!, gear, visualIn(side), glintIn(side), auraIn(side)) : null))),
+      Promise.all((['right', 'left'] as const).map((side) => (config.hands[side] && !stowed ? this.loadWeapon(config.hands[side]!, gear, visualIn(side), glintIn(side), auraIn(side)) : null))),
     ]);
     if (this.disposed) return;
 
@@ -249,8 +257,9 @@ export class CharacterRig implements CharacterRigHandle {
     this.attachHead(body, 'hair', hairObject, hairColor);
     this.attachHead(body, 'beard', beardObject, hairColor);
     this.attachPiercing(body, pick('piercing'));
+    this.city = city;
     this.attachHands(body, config.hands, weaponObjects);
-    this.wearGear(body, config.sex, gear, plan);
+    this.wearGear(body, config.sex, gear, plan, stowed);
 
     this.useHandedness(body, config.dominantHand === 'left');
     this.model.scale.setScalar(config.heightCm / NATIVE_HEIGHT_CM[config.sex]);
@@ -611,7 +620,7 @@ export class CharacterRig implements CharacterRigHandle {
    * Gear mesh on this body's skeleton (shared geometry/material: never disposed here), hair and
    * beard hide under helmets and hoods. No plan: the bare body.
    */
-  private wearGear(body: BodyAsset, sex: Sex, gear: LoadedGear | null, plan: GearPlan | null): void {
+  private wearGear(body: BodyAsset, sex: Sex, gear: LoadedGear | null, plan: GearPlan | null, stowed: boolean): void {
     for (const holder of new Set([this.gearHolder, body])) {
       for (const name of ['Gear', 'GearAura']) holder?.body.parent?.getObjectByName(name)?.removeFromParent();
     }
@@ -619,8 +628,8 @@ export class CharacterRig implements CharacterRigHandle {
     body.body.geometry = plan && gear
       ? visibleBodyGeometry(sex, body.body, plan.covered, planBands(gear, plan, sex))
       : visibleBodyGeometry(sex, body.body, new Set(), []);
-    const geometry = plan && gear ? mergedGearGeometry(gear, sex, body, plan, { includeWeapons: false }) : null;
-    const aura = plan && gear ? mergedAuraGeometry(gear, sex, body, plan, { includeWeapons: false }) : null;
+    const geometry = plan && gear ? mergedGearGeometry(gear, sex, body, plan, { includeWeapons: stowed, stowed }) : null;
+    const aura = plan && gear ? mergedAuraGeometry(gear, sex, body, plan, { includeWeapons: stowed, stowed }) : null;
     if (aura) body.body.parent!.add(auraMesh(aura, body.body.skeleton, body.body.bindMatrix));
     if (geometry && gear) body.body.parent!.add(gearMesh(geometry, gear, body.body.skeleton, body.body.bindMatrix));
     const head = body.bones.get('Head')!;
@@ -642,6 +651,8 @@ export class CharacterRig implements CharacterRigHandle {
     this.handHolder = body;
     this.bow = null;
     this.greatsword = null;
+    this.runeState.restore();
+    this.rune = null;
     (['right', 'left'] as const).forEach((side, i) => {
       const type = hands[side];
       const source = loaded[i];
@@ -650,6 +661,7 @@ export class CharacterRig implements CharacterRigHandle {
       const item = source.parent ? Object.assign(source.clone(true), { name: source.name }) : source;
       body.bones.get(HAND_BONES[side])!.add(item);
       gripMatrix(body.fists[side], type).decompose(item.position, item.quaternion, item.scale);
+      if (type === 'rune') this.rune = holdRune(body, side, item);
       if (type === 'bow') this.bow = { side, item };
       if (type === 'greatsword') {
         item.updateMatrix();
@@ -727,7 +739,9 @@ export class CharacterRig implements CharacterRigHandle {
    * frames (the body's first frame snaps to the targets).
    */
   private animate(body: BodyAsset, nowMs: number): void {
-    const state: AnimationState = typeof this.animation === 'function' ? this.animation(nowMs) : this.animation;
+    const asked: AnimationState = typeof this.animation === 'function' ? this.animation(nowMs) : this.animation;
+    const state: AnimationState = this.city && asked.base === 'Idle' ? { ...asked, base: cityIdleClip(body.sex) } : asked;
+    this.runeState.restore();
     this.bowShot.restore();
     this.greatswordState.restore();
     // With a bow or a greatsword, Attack keeps the combat guard underneath and the arms are posed procedurally.
@@ -738,6 +752,7 @@ export class CharacterRig implements CharacterRigHandle {
     this.lastBowDrawn = this.poseBowShot(body, this.bow ? progress : null);
     const dt = this.lastAnimatedMs === null ? 0 : nowMs - this.lastAnimatedMs;
     this.lastAnimatedMs = nowMs;
+    poseRuneArm(this.runeState, body.bones, body.root, this.rune, runeHoldWeight(state), Math.min(nowMs, state.freezeAtMs ?? nowMs), dt);
     poseGreatsword(this.greatswordState, body.bones, body.root, this.greatsword, progress, greatswordHoldWeight(state), dt);
   }
 

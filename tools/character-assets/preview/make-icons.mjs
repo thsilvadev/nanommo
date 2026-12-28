@@ -94,9 +94,15 @@ for (const item of items) {
   };
   const frame = (item.weaponType === 'rune' ? null : frameOf(item.id)) ?? frameOf(`equip_sword_t${Math.min(3, item.tier)}`);
   const head = frame.head.replace(/aria-label="[^"]*"/, `aria-label="${item.name}"`).replace(/<title>[^<]*<\/title>/, title);
-  fs.writeFileSync(path.join(OUT, 'svg/equipment', `${item.id}.svg`), head + art + frame.tail);
+  // the corner marks of a reinforced (T4) item stay when the frame was borrowed from another tier
+  const kept = (dir, svg) => {
+    const file = path.join(ICONS, dir, `${item.id}.svg`), mark = fs.existsSync(file) && fs.readFileSync(file, 'utf8').match(/<path d="M8 8h12M8 8v12[^>]*>/)?.[0];
+    return mark && !svg.includes(mark) ? svg.replace(/<\/svg>\s*$/, `${mark}</svg>`) : svg;
+  };
+  const framedSvg = kept('svg/equipment', head + art + frame.tail), plainSvg = kept('svg-noframe/equipment', `${open}${title}${art}</svg>`);
+  fs.writeFileSync(path.join(OUT, 'svg/equipment', `${item.id}.svg`), framedSvg);
   // last: frameOf reads the previous art from here to find where the frame ends
-  fs.writeFileSync(path.join(OUT, 'svg-noframe/equipment', `${item.id}.svg`), `${open}${title}${art}</svg>`);
+  fs.writeFileSync(path.join(OUT, 'svg-noframe/equipment', `${item.id}.svg`), plainSvg);
 }
 await browser.close();
 server.close();

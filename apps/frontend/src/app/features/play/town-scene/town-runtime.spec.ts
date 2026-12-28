@@ -607,7 +607,7 @@ describe('TownRuntime (real WebGL)', () => {
     const before = rt.effectCount();
       expect(rt.breakVase('v000', 'hero', true)).toEqual([placed[0].x, placed[0].z]);
       expect(rt.effectCount()).toBe(before + 1);
-      expect(rt.animationOf('hero')).toBe('Attack');
+      expect(rt.animationOf('hero')).toBe('Punch');
       expect(rt.pick(140, 294)?.kind).not.toBe('vase');
       expect(rt.breakVase('v000', 'hero', false)).toBeNull();
       const started = performance.now();
@@ -665,7 +665,7 @@ describe('Sierra well pinwheel and church bell', () => {
     return { def: all.towns.find((t: TownSceneDef) => t.mapId === 'map_town') as TownSceneDef, world: buildTownWorld(all.towns.find((t: TownSceneDef) => t.mapId === 'map_town')) };
   };
 
-  it('the well carries a spinning four-colour pinwheel above its roof, no bell; the bunting leaves from its stick', async () => {
+  it('the well carries a spinning four-colour pinwheel above its roof, no bell; the bunting only runs along the north and south sides', async () => {
     const { def, world } = await sierra();
     expect(world.group.getObjectByName('well-bell')).toBeUndefined();
     const wheel = world.group.getObjectByName('well-pinwheel')!;
@@ -678,10 +678,9 @@ describe('Sierra well pinwheel and church bell', () => {
     const turns: number[] = [];
     for (let t = 0; t <= 10_000; t += 500) { world.update(Date.UTC(2026, 10, 21, 3, 20) + t); turns.push(wheel.rotation.z); }
     expect(Math.abs(turns.at(-1)! - turns[0])).toBeGreaterThan(Math.PI * 2);
-    const fromWell = (def.decor?.props ?? []).filter(p => p.kind === 'bunting' && p.x === 36 && p.z === 36);
-    expect(fromWell.length).toBe(4);
-    for (const p of fromWell) expect(p.heights![0]).toBeLessThan(WELL_PINWHEEL_HEIGHT_M);
-    for (const p of fromWell) expect(p.heights![0]).toBeGreaterThan(WELL_PINWHEEL_HEIGHT_M - 0.8);
+    const bunting = (def.decor?.props ?? []).filter(p => p.kind === 'bunting');
+    expect(bunting.length).toBe(2);
+    for (const p of bunting) expect(Math.hypot((p.x + p.to![0]) / 2 - 36, (p.z + p.to![1]) / 2 - 36)).toBeGreaterThan(8);
     world.dispose();
   });
 

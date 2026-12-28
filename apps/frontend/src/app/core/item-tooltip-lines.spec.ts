@@ -6,6 +6,13 @@ describe('equipment requirements in the craft tooltip', () => {
   const armor = { type: 'equipment', slot: 'body', levelReq: 18, strReq: 30, tier: 2 };
   const row = (lines: ReturnType<typeof itemLines>, label: string) => lines.find(line => line.label === label);
 
+  it('says how rare a monster part is, in both languages', () => {
+    const type = (rarity: string | undefined, portuguese: boolean) => itemLines({ type: 'monster_part', rarity }, { portuguese }).find(line => line.meta)!.value;
+    expect([type('common', false), type('rare', false)]).toEqual(['Monster part: common', 'Monster part: rare']);
+    expect([type('common', true), type('rare', true)]).toEqual(['Parte de monstro: comum', 'Parte de monstro: rara']);
+    expect(type(undefined, false)).toBe('Monster part');
+  });
+
   it('shows the required STR and marks only what the wearer is missing', () => {
     const lines = itemLines(armor, { wearer: { level: 18, str: 29 } });
     expect(row(lines, 'Required STR')).toEqual(jasmine.objectContaining({ value: '30', short: 'STR 30', meta: true, requirement: true, warning: true }));

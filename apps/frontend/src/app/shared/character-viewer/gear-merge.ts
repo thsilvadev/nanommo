@@ -10,6 +10,9 @@ import { refineGlint, resolveHandAttachments, type HandWeaponType, type RefineGl
 import type { BodyAsset } from './body-asset';
 import type { GearVisual, HideBand, LoadedGear, Region } from './gear-manifest';
 import { gripMatrix } from './grip';
+import { backPoses } from './cape-poses';
+import { CAPE_MAX_LEAN, CAPE_TOWN_LEAN, CapeSurface, capeLean, leanCape, overSurface, tuckUnder } from './cape-fit';
+import { stowItems, type StowPlacement } from './stow';
 import { auraGeometry, auraMaterial, auraShell, paintAura } from './gear-aura';
 
 export interface GearPlan {
@@ -77,30 +80,40 @@ export function planBands(gear: LoadedGear, plan: GearPlan, sex: Sex): HideBand[
 const merged = new WeakMap<LoadedGear, Map<string, THREE.BufferGeometry | null>>();
 const ATTRIBUTES = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'] as const;
 
+export interface GearMergeOptions {
+  includeWeapons: boolean;
+  /** At ease in town: hand items on the back and at the waist instead of in the hands. */
+  stowed?: boolean;
+}
+
 /** The worn pieces that hold an essence, as one shell to draw around them (see gear-aura.ts); null when none does. */
-export function mergedAuraGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, opts: { includeWeapons: boolean }): THREE.BufferGeometry | null {
+export function mergedAuraGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, opts: GearMergeOptions): THREE.BufferGeometry | null {
   const lit = plan.auras.flatMap((aura, i) => (aura ? [i] : [])), weapons = opts.includeWeapons ? plan.weapons.filter((w) => w.aura) : [];
   if (!lit.length && !weapons.length) return null;
   const only = { ...plan, visuals: lit.map((i) => plan.visuals[i]), glints: lit.map((i) => plan.auras[i]), weapons: weapons.map((w) => ({ ...w, glint: w.aura })) };
-  return mergeGear(gear, sex, body, only, opts.includeWeapons, true);
+  return mergeGear(gear, sex, body, only, opts, true, plan);
 }
 
-export function mergedGearGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, opts: { includeWeapons: boolean }): THREE.BufferGeometry | null {
-  return mergeGear(gear, sex, body, plan, opts.includeWeapons, false);
+export function mergedGearGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, opts: GearMergeOptions): THREE.BufferGeometry | null {
+  return mergeGear(gear, sex, body, plan, opts, false, plan);
 }
 
 /** What the merge reads of a plan; each part's `glint` is its material slot, or the tier it glows in. */
 interface MergePlan { visuals: string[]; glints: number[]; weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: number }[] }
 
-function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan, includeWeapons: boolean, aura: boolean): THREE.BufferGeometry | null {
-  const weapons = includeWeapons ? plan.weapons : [];
-  const key = `${aura ? 'aura|' : ''}${sex}|${plan.visuals.map((v, i) => `${v}:${plan.glints[i] ?? 0}`).join(',')}|${weapons.map((w) => `${w.side}:${w.visual}:${w.type}:${w.glint}`).join(',')}`;
+function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan, opts: GearMergeOptions, aura: boolean, whole: GearPlan): THREE.BufferGeometry | null {
+  const weapons = opts.includeWeapons ? plan.weapons : [];
+  const stowed = !!opts.stowed && weapons.length > 0;
+  const caped = whole.visuals.some((v) => gear.manifest.visuals[v].slot === 'cape');
+  // stowed items and capes are fitted to whatever is worn, so a glow around one of them depends on the whole outfit
+  const key = `${stowed || caped ? `${opts.stowed ? 'town' : 'field'}:${stowed ? outfitKey(whole) : whole.visuals.join(',')}|` : ''}${aura ? 'aura|' : ''}${sex}|${plan.visuals.map((v, i) => `${v}:${plan.glints[i] ?? 0}`).join(',')}|${weapons.map((w) => `${w.side}:${w.visual}:${w.type}:${w.glint}`).join(',')}`;
   let byKey = merged.get(gear);
   if (!byKey) merged.set(gear, (byKey = new Map()));
   if (byKey.has(key)) return byKey.get(key)!;
 
   const skeleton = body.body.skeleton;
   const boneIndex = (name: string) => skeleton.bones.findIndex((b) => b.name === name);
+  const outfit = stowed || caped ? fitOutfit(gear, sex, body, whole, !!opts.stowed) : null;
   const parts: THREE.BufferGeometry[] = [];
   /** Refinement shimmer of each part (its material slot in gearMaterials()). */
   const partGlints: number[] = [];
@@ -125,15 +138,23 @@ function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan,
     const glint = plan.glints[i] ?? 0;
     if (def.kind === 'skinned') {
       const mesh = gear.skinned[sex].get(visual);
-      if (mesh) { parts.push(mesh.geometry.clone()); partGlints.push(glint); }
+      if (mesh) { parts.push(outfit?.tucked.get(visual)?.clone() ?? mesh.geometry.clone()); partGlints.push(glint); }
     } else {
       const source = gear.rigid.get(visual), bone = boneIndex(def.bone ?? '');
-      if (source && bone >= 0 && def.transform) rigid(source, bone, new THREE.Matrix4().fromArray(def.transform[sex]), glint);
+      if (source && bone >= 0 && def.transform) {
+        const local = new THREE.Matrix4().fromArray(def.transform[sex]);
+        // the fit is in bind space: bring it to the bone
+        const lean = def.slot === 'cape' ? outfit?.capeLean : null;
+        rigid(source, bone, lean ? skeleton.boneInverses[bone].clone().multiply(lean).multiply(skeleton.boneInverses[bone].clone().invert()).multiply(local) : local, glint);
+      }
     }
   });
+  const places = stowed ? stowedPlaces(gear, sex, body, whole, outfit!.worn) : null;
   for (const w of weapons) {
-    const source = gear.rigid.get(w.visual), bone = boneIndex(w.side === 'right' ? 'hand_r' : 'hand_l');
-    if (source && bone >= 0) rigid(source, bone, gripMatrix(body.fists[w.side], w.type), w.glint);
+    const place = places?.find((p) => p.side === w.side);
+    const source = gear.rigid.get(w.visual), bone = boneIndex(place?.bone ?? (w.side === 'right' ? 'hand_r' : 'hand_l'));
+    if (source && place && bone >= 0) rigid(source, bone, skeleton.boneInverses[bone].clone().multiply(place.matrix), w.glint);
+    else if (source && bone >= 0) rigid(source, bone, gripMatrix(body.fists[w.side], w.type), w.glint);
   }
   let result: THREE.BufferGeometry | null = null;
   if (parts.length) {
@@ -148,7 +169,7 @@ function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan,
       for (const name of ['normal', 'uv'] as const) if (!g.getAttribute(name)) g.setAttribute(name, new THREE.Float32BufferAttribute(new Array(g.getAttribute('position').count * (name === 'uv' ? 2 : 3)).fill(0), name === 'uv' ? 2 : 3));
       for (const name of ['position', 'normal', 'uv'] as const) {
         const a = g.getAttribute(name);
-        if (!(a.array instanceof Float32Array) || (a as THREE.BufferAttribute).normalized) g.setAttribute(name, new THREE.Float32BufferAttribute(Array.from({ length: a.count * a.itemSize }, (_, i) => a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize)), a.itemSize));
+        if ((a as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || (a as THREE.BufferAttribute).normalized) g.setAttribute(name, new THREE.Float32BufferAttribute(Array.from({ length: a.count * a.itemSize }, (_, i) => a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize)), a.itemSize));
       }
     }
     // Refined pieces: one group per part, its material slot = its shimmer (0 plain, 1 silver, 2 gold).
@@ -172,6 +193,101 @@ function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan,
   }
   byKey.set(key, result);
   return result;
+}
+
+const outfitKey = (plan: GearPlan) => `${plan.visuals.join(',')};${plan.weapons.map((w) => `${w.side}:${w.visual}:${w.type}`).join(',')}`;
+
+/** Every vertex of an object, in its own root's space. */
+function pointsOf(source: THREE.Object3D, placed?: THREE.Matrix4): Float32Array {
+  source.updateWorldMatrix(true, true);
+  const toRoot = source.matrixWorld.clone().invert(), all: number[] = [], v = new THREE.Vector3();
+  source.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const position = mesh.geometry.getAttribute('position'), matrix = toRoot.clone().multiply(mesh.matrixWorld);
+    if (placed) matrix.premultiply(placed);
+    for (let i = 0; i < position.count; i++) { v.fromBufferAttribute(position, i).applyMatrix4(matrix); all.push(v.x, v.y, v.z); }
+  });
+  return Float32Array.from(all);
+}
+
+/** Triangles over the vertices of pointsOf(), in the same order. */
+function trianglesOf(source: THREE.Object3D): number[] {
+  const out: number[] = [];
+  let first = 0;
+  source.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const index = mesh.geometry.getIndex(), count = mesh.geometry.getAttribute('position').count;
+    for (let i = 0; i < (index?.count ?? count); i++) out.push(first + (index ? index.getX(i) : i));
+    first += count;
+  });
+  return out;
+}
+
+interface FittedOutfit {
+  /** Points over the body and everything worn, once fitted (bind space). */
+  worn: Float32Array[];
+  /** Body pieces whose back was tucked under the cape. */
+  tucked: Map<string, THREE.BufferGeometry>;
+  /** The cape's extra lean, in bind space; null without a cape. */
+  capeLean: THREE.Matrix4 | null;
+}
+const vertices = (g: THREE.BufferGeometry): Float32Array => {
+  const p = g.getAttribute('position');
+  return Float32Array.from({ length: p.count * 3 }, (_, i) => p.getComponent(Math.floor(i / 3), i % 3));
+};
+
+const surfaceOf = (g: THREE.BufferGeometry, points: Float32Array) => (g.getIndex() ? overSurface(points, g.getIndex()!.array) : points);
+
+/** The last outfit fitted: its gear and the glow around it are merged one after the other. */
+let lastFit: { gear: LoadedGear; key: string; fitted: FittedOutfit } | null = null;
+
+/** Settles the cape over the rest of the outfit (see cape-fit.ts). `town`: standing upright. */
+export function fitOutfit(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, town: boolean): FittedOutfit {
+  const key = `${sex}|${town}|${plan.visuals.join(',')}`;
+  if (lastFit?.gear !== gear || lastFit.key !== key) lastFit = { gear, key, fitted: fit(gear, sex, body, plan, town) };
+  return lastFit.fitted;
+}
+
+function fit(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, town: boolean): FittedOutfit {
+  const skeleton = body.body.skeleton;
+  const placed = (visual: string): { source: THREE.Object3D; matrix: THREE.Matrix4 } | null => {
+    const def = gear.manifest.visuals[visual], source = gear.rigid.get(visual), bone = skeleton.bones.findIndex((b) => b.name === def.bone);
+    return source && def.transform && bone >= 0 ? { source, matrix: skeleton.boneInverses[bone].clone().invert().multiply(new THREE.Matrix4().fromArray(def.transform[sex])) } : null;
+  };
+  const skinned = plan.visuals.flatMap((visual) => {
+    const geometry = gear.manifest.visuals[visual].kind === 'skinned' ? gear.skinned[sex].get(visual)?.geometry : undefined;
+    return geometry ? [{ visual, geometry, slot: gear.manifest.visuals[visual].slot }] : [];
+  });
+  const rigid = plan.visuals.filter((v) => gear.manifest.visuals[v].kind !== 'skinned' && gear.manifest.visuals[v].slot !== 'cape').flatMap((v) => { const p = placed(v); return p ? [pointsOf(p.source, p.matrix)] : []; });
+  const out: FittedOutfit = { worn: [], tucked: new Map(), capeLean: null };
+  const capeVisual = plan.visuals.find((v) => gear.manifest.visuals[v].slot === 'cape'), cape = capeVisual ? placed(capeVisual) : null;
+  const under = [body.originalBody, ...skinned.map(({ geometry }) => vertices(geometry))];
+  if (!cape) { out.worn = [body.originalBody, ...skinned.map(({ geometry }) => surfaceOf(geometry, vertices(geometry))), ...rigid]; return out; }
+  const hanging = pointsOf(cape.source, cape.matrix), index = trianglesOf(cape.source);
+  const surface = new CapeSurface(hanging, index);
+  const lean = leanCape(hanging, surface.top, capeLean(surface, under, CAPE_MAX_LEAN[town ? 'town' : 'field']) + (town ? CAPE_TOWN_LEAN[sex] : 0));
+  out.capeLean = lean;
+  const settled = pointsOf(cape.source, lean.clone().multiply(cape.matrix)), over = new CapeSurface(settled, index);
+  const frames = backPoses(body, town);
+  for (const { visual, geometry, slot } of skinned) {
+    if (slot !== 'body') { out.worn.push(vertices(geometry)); continue; }
+    const tucked = geometry.clone(), position = new THREE.Float32BufferAttribute(vertices(geometry), 3);
+    tuckUnder(over, position.array as Float32Array, geometry, frames);
+    tucked.setAttribute('position', position);
+    out.tucked.set(visual, tucked);
+    out.worn.push(surfaceOf(geometry, position.array as Float32Array));
+  }
+  out.worn.push(body.originalBody, overSurface(settled, index), ...rigid);
+  return out;
+}
+
+/** Where each hand item of the outfit is carried in town, in bind space (see stow.ts). */
+export function stowedPlaces(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: GearPlan, worn = fitOutfit(gear, sex, body, plan, true).worn): StowPlacement[] {
+  const height = (name: string) => body.body.skeleton.boneInverses[body.body.skeleton.bones.findIndex((b) => b.name === name)].clone().invert().elements[13];
+  const items = plan.weapons.filter((w) => gear.rigid.has(w.visual)).map((w) => ({ side: w.side, type: w.type, points: pointsOf(gear.rigid.get(w.visual)!) }));
+  return stowItems(items, worn, { neck: height('neck_01'), chest: height('spine_03'), waist: height('spine_01') });
 }
 
 const materials = new WeakMap<LoadedGear, [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial, THREE.MeshStandardMaterial]>();
