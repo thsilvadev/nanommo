@@ -1,3 +1,12 @@
+### O deploy avisa os jogadores 1 minuto antes de trocar a API — 2026-12-27
+
+Direto em `develop`. **Sem push, deploy nem migration.** Só o workflow de deploy.
+
+- "Deploy Backend" agora constrói a imagem com o jogo no ar, manda o aviso amarelo (`scripts/release/announce-update.sh`, chave `server.update`), espera 1 minuto e só então troca a API. O aviso sai pelo Redis e funciona com qualquer versão da API no ar.
+- Não avisa nem espera se a API está parada ou se a imagem não mudou. Falha no aviso não derruba o deploy. O limite de tempo do passo SSH subiu para 20 minutos.
+
+**Validação:** `node --test scripts/release/*.test.js`, com `docker` simulado, e `character-3d-cutover.test.js`. Falta ver um deploy de verdade.
+
 ### GM: `/server-update` avisa que o servidor vai cair — 2026-12-27
 
 Direto em `develop`. **Sem push, deploy nem migration.** API e frontend.
