@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { BattleService } from '../../battle/battle.service';
 import { DataService } from '../../data/data.service';
 import { InventoryService } from '../../inventory/inventory.service';
 import { GmCommandError, intArg, targetName, type GmCommand, type GmContext } from '../gm.types';
@@ -20,6 +21,24 @@ export class GrantEquipCommand implements GmCommand {
     const level = refine === undefined ? 0 : intArg(refine, 'refineLevel', 0, 12);
     const result = await this.inventory.grantEquipmentCheat(ids, level, name);
     return `Gave ${result.name} ${result.granted.map((g) => `${g.itemId}${level ? ` +${level}` : ''}`).join(', ')}.`;
+  }
+}
+
+@Injectable()
+export class GrantItemCommand implements GmCommand {
+  readonly name = 'grant-item';
+  readonly usage = '<charName> <itemId>';
+  readonly summary = 'Puts one of any item in a character\'s inventory; the open game updates at once (refined equipment: /grant-equip)';
+  private readonly logger = new Logger(GrantItemCommand.name);
+  constructor(private readonly inventory: InventoryService, private readonly battle: BattleService) {}
+
+  async run(args: string[], _ctx: GmContext): Promise<string> {
+    const [character, itemId] = args.map((arg) => arg.trim());
+    if (args.length !== 2 || !character || !itemId) throw new GmCommandError('Pass a character name and an item id ("quotes" around a name with spaces)');
+    const { characterId, name, itemName } = await this.inventory.grantItemCheat(itemId, character);
+    try { await this.battle.publishQueueUpdated(characterId); }
+    catch (error) { this.logger.warn(`Granted item not pushed to ${characterId}: ${error instanceof Error ? error.message : String(error)}`); }
+    return `Gave ${name} 1× ${itemName} (${itemId}).`;
   }
 }
 

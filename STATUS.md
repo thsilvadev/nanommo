@@ -1,3 +1,11 @@
+### Comando GM `/grant-item` — 2026-12-28
+
+Só API. **Sem push, deploy nem migration.**
+
+- `/grant-item <charName> <itemId>` põe 1 unidade de qualquer item do catálogo na bolsa do personagem, e o jogo aberto dele atualiza na hora. Os dois argumentos são obrigatórios; nome com espaço vai entre aspas. Equipamento chega sem refino: para isso, `/grant-equip`.
+
+**Validação:** build da API, `gm-commands.test.js` e conferência do grafo de módulos do Nest (nenhum import indefinido). Não foi testado com a API no ar (Docker desligado).
+
 ### Essência brilha na sua cor, refino na cor do tier — 2026-12-28
 
 API, frontend e catálogo. **Sem push, deploy nem migration.** Change `equipment-light-colours`; regra no SPEC 10.3.1.
