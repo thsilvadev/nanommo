@@ -11,7 +11,7 @@
  * without WebGL. The rig turns an AnimationState into clip weights and times.
  */
 
-export type BaseClip = 'Idle' | 'Walk' | 'CombatIdle' | 'Sprint' | 'Dance';
+export type BaseClip = 'Idle' | 'Walk' | 'CombatIdle' | 'Sprint' | 'Dance' | 'CityIdleMale' | 'CityIdleFemale';
 /** Stun holds one frame of the Damage2 (Hit_Head) take: see apply-animation-state.ts. */
 /** Kneel (teleport) kneels down on the Gather take and holds there: see apply-animation-state.ts. */
 export type OneShotClip = 'Attack' | 'Dead' | 'Gather' | 'Stun' | 'Kneel';

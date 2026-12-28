@@ -223,15 +223,15 @@ export function lean(skeleton, frame, name) {
 }
 
 /** One full cycle (two steps) of the walk. */
-export const CITY_WALK_SECONDS = 1.1;
+export const CITY_WALK_SECONDS = 0.96;
 /** The part of the cycle a foot spends on the ground. */
-const STANCE = 0.6;
+const STANCE = 0.58;
 const WALK_KEYS = 32;
 const ease = (t) => t * t * (3 - 2 * t);
 
 /** One foot at `phase` (0 = heel strike): where its ball is, and how the foot and toes tip (pitch > 0: heel up). */
 function step(phase) {
-  const FRONT = 0.3, BACK = -0.18;
+  const FRONT = 0.33, BACK = -0.25;
   if (phase < STANCE) {
     const t = phase / STANCE;
     const heelUp = 34 * ease(Math.max(0, (t - 0.6) / 0.4));

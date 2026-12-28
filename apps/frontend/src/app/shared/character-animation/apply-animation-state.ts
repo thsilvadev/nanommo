@@ -22,7 +22,7 @@ export interface AnimatedBody {
 }
 
 /** Background loops, phased by the absolute clock. */
-const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Dance'] as const;
+const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Dance', 'CityIdleMale', 'CityIdleFemale'] as const;
 /** Full-body layers that take over from the loop. `Stun` is played on the Damage2 action. */
 const OVERLAYS = ['Attack', 'Dead', 'Gather', 'CastStart', 'CastLoop', 'Stun', 'Kneel'] as const;
 const HITS = ['Damage', 'Damage2'] as const;

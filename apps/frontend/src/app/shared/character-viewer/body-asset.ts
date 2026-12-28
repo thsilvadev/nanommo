@@ -16,11 +16,14 @@ export const OVERLAY_CLIPS = ['Attack', 'Dead', 'CastStart', 'CastLoop'] as cons
 export const HIT_CLIPS = ['Damage', 'Damage2'] as const;
 export const CLIP_NAMES: string[] = [...BASE_CLIPS, ...OVERLAY_CLIPS, ...HIT_CLIPS];
 /** Sitting emotes used only by the town scene. */
-export const TOWN_CLIPS = ['SitDown', 'Sit'] as const;
+export const TOWN_CLIPS = ['SitDown', 'Sit', 'Punch'] as const;
+/** Players at ease in town: upright, hands empty. Optional: an older animation file lacks them (then Idle/Walk play). */
+export const CITY_CLIPS = ['CityIdleMale', 'CityIdleFemale', 'CityWalk'] as const;
+export const cityIdleClip = (sex: Sex): 'CityIdleMale' | 'CityIdleFemale' => (sex === 'female' ? 'CityIdleFemale' : 'CityIdleMale');
 /** Battle-arena clips: optional (older animation files lack them); bodies get actions when present. */
 export const ARENA_CLIPS = ['Sprint', 'Gather'] as const;
-export const ANIMATED_CLIPS: string[] = [...CLIP_NAMES, ...ARENA_CLIPS, 'Dance'];
-export const LIBRARY_CLIPS: string[] = [...ANIMATED_CLIPS, ...TOWN_CLIPS];
+export const ANIMATED_CLIPS: string[] = [...CLIP_NAMES, ...ARENA_CLIPS, 'Dance', 'CityIdleMale', 'CityIdleFemale'];
+export const LIBRARY_CLIPS: string[] = [...new Set([...ANIMATED_CLIPS, ...TOWN_CLIPS, ...CITY_CLIPS])];
 /** Clips authored right-handed (sword arm, casting arm), mirrored for left-handed characters. */
 export const MIRRORED_CLIPS = ['Attack', 'CombatIdle', 'CastStart', 'CastLoop'];
 export const MIRROR_SAMPLES_PER_SECOND = 30;
@@ -200,7 +203,7 @@ export function prepareBody(sex: Sex, root: THREE.Object3D, sourceClips: THREE.A
   // clock and decides its weight, so the mixer never advances anything by itself.
   const makeAction = (clip: THREE.AnimationClip) => {
     const action = mixer.clipAction(clip);
-    if (!(BASE_CLIPS as readonly string[]).includes(clip.name) && clip.name !== 'Sprint' && clip.name !== 'Dance') {
+    if (!(BASE_CLIPS as readonly string[]).includes(clip.name) && clip.name !== 'Sprint' && clip.name !== 'Dance' && !clip.name.startsWith('City')) {
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true; // Dead (and every one-shot) holds its last frame
     }

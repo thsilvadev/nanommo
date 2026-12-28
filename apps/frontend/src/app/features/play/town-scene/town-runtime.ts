@@ -603,7 +603,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     const at = this.vases.positionOf(vaseId);
     if (!at) return null;
     this.vases.hide(vaseId);
-    this.characters.get(byCharacterId)?.playOnce('Attack', at);
+    this.characters.get(byCharacterId)?.punch(at);
     this.shatter(vaseId, at, prize);
     return at;
   }

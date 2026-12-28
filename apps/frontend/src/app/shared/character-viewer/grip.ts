@@ -37,7 +37,8 @@ export function gripMatrix(fist: Fist, type: HandWeaponType): THREE.Matrix4 {
         .setPosition(centre.clone().addScaledVector(along, -0.15).addScaledVector(palm, -0.038));
       break;
     case 'rune':
-      matrix = basis(along.clone().negate(), lateral).setPosition(centre.clone().addScaledVector(along, 0.085));
+      // Not gripped: it floats over the open palm (see rune-hover.ts).
+      matrix = basis(palm, lateral).setPosition(centre.clone().addScaledVector(palm, 0.055).addScaledVector(along, 0.015));
       break;
     default: // dagger, sword, rod
       matrix = basis(through(0.5, 0.15), palm).setPosition(centre);

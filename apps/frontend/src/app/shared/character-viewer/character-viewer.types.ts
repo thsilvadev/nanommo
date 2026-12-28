@@ -24,6 +24,8 @@ export interface ViewerConfig {
   dominantHand: 'right' | 'left';
   interactive: boolean;
   framing: ViewerFraming;
+  /** `city`: at ease as in town, in the city pose with the hand items on the back and at the waist. Default: items in hand. */
+  stance?: 'city' | null;
   /** Equipped item per visible slot: worn as 3D gear (absent/null: bare body, type models in hand — the creator). */
   equipment?: VisibleEquipment | null;
   /** Refinement per visible slot: +10/+11 gear shimmers silver, +12 gold. */
