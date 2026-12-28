@@ -29,6 +29,8 @@ const BACK: Partial<Record<HandWeaponType, { tilt: number; middle: number; down:
   bow: { tilt: 26, middle: 0.35, down: false, scale: 1.1 },
 };
 const AIR = 0.012;
+/** A blade, a staff or a bow hangs clear of the cape, so it neither brushes it nor loses its glow in it. */
+const CLEAR = 0.04;
 const BIN = 0.03;
 const STRAPS = 0.045;
 /** What hangs at the waist presses the skirt in. */
@@ -122,6 +124,7 @@ export function stowItems(items: StowItem[], worn: Float32Array[], at: StowLandm
       }
       const turned = transformed(item.points, own);
       matrix = restOnBack(turned, around, direction, middle).multiply(own);
+      if (item.type !== 'shield') matrix.premultiply(new THREE.Matrix4().makeTranslation(0, 0, AIR - CLEAR));
       // a shield's straps sink between it and what it covers
       if (item.type === 'shield') matrix.premultiply(new THREE.Matrix4().makeTranslation(0, 0, STRAPS));
     }

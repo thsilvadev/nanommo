@@ -1,7 +1,7 @@
 import { EssenceGlowDirective } from '../../../shared/essence-glow.directive';
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, OnDestroy, OnInit, Output, ViewChild, computed, inject, signal } from '@angular/core';
-import { grantedSkills, isBannedFromTournament, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, visibleEssence, type GrantedSkill } from '@nanommo/shared';
+import { grantedSkills, isBannedFromTournament, resolveEssences, unmetEquipmentRequirement, validateHandLoadout, visibleEssence, type EssenceItem, type GrantedSkill } from '@nanommo/shared';
 import { Subject, firstValueFrom, takeUntil, timeout } from 'rxjs';
 import { ApiService } from '../../../core/api.service';
 import { CatalogService } from '../../../core/catalog.service';
@@ -92,7 +92,7 @@ export class TournamentSetupComponent implements OnInit, OnDestroy {
 
   /** The chosen pieces, as the 3D fighter wears them. A signal, so the viewer's inputs change only with the gear. */
   private readonly worn = signal<Array<{ slot: string; itemId: string; instanceData?: unknown }>>([]);
-  private readonly itemOf = (id: string) => this.catalog.item(id) as { weaponType?: string; tier?: number } | undefined;
+  private readonly itemOf = (id: string) => this.catalog.item(id) as { weaponType?: string; tier?: number } & EssenceItem | undefined;
   protected readonly fighter = computed(() => portraitModel(this.character.character()));
   protected readonly fighterName = computed(() => this.character.character()?.name ?? '');
   protected readonly wornEquipment = computed(() => portraitEquipment(this.worn()));

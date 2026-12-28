@@ -1,10 +1,10 @@
 import { Directive, ElementRef, OnDestroy, effect, inject, input } from '@angular/core';
-import { essenceGlow } from '@nanommo/shared';
+import { essenceColors, type EssenceItem } from '@nanommo/shared';
 import { CatalogService } from '../core/catalog.service';
 
 /**
  * `<img [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId">`: the icon of a piece that holds an essence gets a
- * pulsing outline and sparkles in its tier's colour. They are one more layer over the image, laid on its box; only
+ * pulsing outline and sparkles in the essence's colour (two essences: both). They are one more layer over the image, laid on its box; only
  * `transform` and `opacity` move (styles.css, `.essence-glow`). Without an essence nothing is added.
  */
 @Directive({ selector: 'img[appEssenceGlow]', standalone: true })
@@ -18,15 +18,16 @@ export class EssenceGlowDirective implements OnDestroy {
 
   constructor() {
     effect(() => {
-      const tier = essenceGlow(this.catalog.item(this.glowItem()) as { tier?: number } | undefined, this.appEssenceGlow());
-      if (tier) this.show(tier, this.catalog.itemIcon(this.glowItem(), false)); else this.clear();
+      const colors = essenceColors(this.appEssenceGlow(), (id) => this.catalog.item(id) as EssenceItem | undefined);
+      if (colors.length) this.show(colors, this.catalog.itemIcon(this.glowItem(), false)); else this.clear();
     });
   }
   ngOnDestroy(): void { this.clear(); }
 
-  private show(tier: number, icon: string): void {
+  private show([first, second = first]: string[], icon: string): void {
     if (!this.layer) {
       this.layer = document.createElement('essence-glow');
+      this.layer.className = 'essence-glow';
       this.layer.setAttribute('aria-hidden', 'true');
       this.layer.append(document.createElement('i'), document.createElement('i'));
       this.image.after(this.layer);
@@ -34,7 +35,8 @@ export class EssenceGlowDirective implements OnDestroy {
       this.observer = new ResizeObserver(() => this.place());
       this.observer.observe(this.image);
     }
-    this.layer.className = `essence-glow glow-${tier}`;
+    this.layer.style.setProperty('--glow', first);
+    this.layer.style.setProperty('--glow-2', second);
     (this.layer.firstElementChild as HTMLElement).style.backgroundImage = `url("${icon}")`;
     this.place();
   }

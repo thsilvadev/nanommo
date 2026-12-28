@@ -1,5 +1,5 @@
 import { crowdSwells, swellLevel } from '../arena/stadium/stadium-crowd-cues';
-import { visibleEssence } from '@nanommo/shared';
+import { visibleEssence, type EssenceItem } from '@nanommo/shared';
 import { portraitEquipment, portraitHandTypes, portraitRefinement } from '../character-portrait';
 import { projectArenaBattle } from '../arena/arena-actions';
 import { tournamentBombs } from '../arena/vfx/vfx-projection';
@@ -46,7 +46,7 @@ export const TEAM_HEX: Record<string, string> = {
 export function tournamentArena(
   match: TournamentArenaMatch,
   fighters: FighterLook[],
-  item: (id: string) => { weaponType?: string; tier?: number } | undefined,
+  item: (id: string) => { weaponType?: string } & EssenceItem | undefined,
 ): TournamentArena {
   const fighterById = new Map(fighters.map(fighter => [fighter.id, fighter]));
   const weapons = new Map<string, string[]>();

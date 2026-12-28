@@ -386,7 +386,7 @@ describe('TownRuntime (real WebGL)', () => {
   });
 
   it('draws the essence aura of everyone on screen, however many they are', async () => {
-    const gear = { equipment: { body: 'equip_body_phys_t3' }, essence: { body: 3 as const } };
+    const gear = { equipment: { body: 'equip_body_phys_t3' }, essence: { body: ['#ff2fc0'] } };
     const rt = await start([entry('hero', gear), ...Array.from({ length: 59 }, (_, i) => entry(`p${i}`, gear)), entry('plain')], 'hero');
     const all = [...(rt as any).characters.values()] as TownCharacter[];
     await Promise.all(all.map((c) => c.gearReady()));

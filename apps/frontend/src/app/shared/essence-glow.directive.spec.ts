@@ -10,23 +10,30 @@ class Host { readonly data = signal<unknown>(null); }
 
 describe('EssenceGlowDirective', () => {
   function make() {
-    TestBed.configureTestingModule({ providers: [{ provide: CatalogService, useValue: { item: () => ({ tier: 3 }), itemIcon: () => '/x.png', itemIllustration: () => null } }] });
+    TestBed.configureTestingModule({ providers: [{ provide: CatalogService, useValue: { item: (id: string) => (({ slime_essence: { essence: { color: '#ff2fc0' } }, wolf_essence: { essence: { color: '#5fa4ff' } } }) as Record<string, unknown>)[id] ?? { tier: 3 }, itemIcon: () => '/x.png', itemIllustration: () => null } }] });
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     return { fixture, layer: () => host.querySelector('.essence-glow') as HTMLElement | null, frame: () => host.querySelector('app-item-illustration')! };
   }
 
-  it('lights the icon and the tooltip picture in the tier colour only while there is an essence', () => {
+  it("lights the icon and the tooltip picture in the essence's colour only while there is an essence", () => {
     const { fixture, layer, frame } = make();
     expect(layer()).toBeNull();
     expect(frame().className).toBe('item-illustration');
     fixture.componentInstance.data.set({ essences: ['slime_essence'] });
     fixture.detectChanges();
-    expect(layer()!.className).toBe('essence-glow glow-3');
+    expect(layer()!.className).toBe('essence-glow');
+    const lights = (el: Element) => ['--glow', '--glow-2'].map((name) => (el as HTMLElement).style.getPropertyValue(name));
+    expect(lights(layer()!)).toEqual(['#ff2fc0', '#ff2fc0']);
+    expect(lights(frame())).toEqual(['#ff2fc0', '#ff2fc0']);
     expect(layer()!.style.width).toBe('40px');
     expect(layer()!.getAttribute('aria-hidden')).toBe('true');
-    expect(frame().className).toMatch(/^item-illustration (glows glow-3|glow-3 glows)$/);
+    expect(frame().className).toBe('item-illustration glows');
+    fixture.componentInstance.data.set({ essences: ['slime_essence', 'wolf_essence'] });
+    fixture.detectChanges();
+    expect(lights(layer()!)).toEqual(['#ff2fc0', '#5fa4ff']);
+    expect(lights(frame())).toEqual(['#ff2fc0', '#5fa4ff']);
     fixture.componentInstance.data.set({ essences: [] });
     fixture.detectChanges();
     expect(layer()).toBeNull();

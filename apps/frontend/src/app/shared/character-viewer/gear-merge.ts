@@ -6,26 +6,27 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { refineGlint, resolveHandAttachments, type HandWeaponType, type RefineGlint, type Sex, type EssenceGlow, type VisibleEquipment, type VisibleEssence, type VisibleRefinement } from '@nanommo/shared';
+import { resolveHandAttachments, type HandWeaponType, type Sex, type VisibleEquipment, type VisibleEssence, type VisibleRefinement } from '@nanommo/shared';
 import type { BodyAsset } from './body-asset';
 import type { GearVisual, HideBand, LoadedGear, Region } from './gear-manifest';
 import { gripMatrix } from './grip';
 import { backPoses } from './cape-poses';
 import { CAPE_MAX_LEAN, CAPE_TOWN_LEAN, CapeSurface, capeLean, leanCape, overSurface, tuckUnder } from './cape-fit';
 import { stowItems, type StowPlacement } from './stow';
-import { auraGeometry, auraMaterial, auraShell, paintAura } from './gear-aura';
+import { auraGeometry, auraMaterial, auraShell, essenceLight, paintAura, type EssenceLight } from './gear-aura';
+import { glintMaterial, paintGlint, shimmerOf, type Shimmer } from './gear-glint';
 
 export interface GearPlan {
   /** Head/body/cape/shoes visuals, in slot order. */
   visuals: string[];
   /** Refinement shimmer of each visual (same order as `visuals`). */
-  glints: RefineGlint[];
-  /** Tier each visual glows in because of its essence, 0 for none (same order as `visuals`). */
-  auras: (EssenceGlow | 0)[];
+  glints: Shimmer[];
+  /** The light of the essences in each visual, '' for none (same order as `visuals`). */
+  auras: EssenceLight[];
   covered: Set<Region>;
   hidesHair: boolean;
   hidesBeard: boolean;
-  weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: RefineGlint; aura: EssenceGlow | 0 }[];
+  weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: Shimmer; aura: EssenceLight }[];
 }
 
 const WORN_SLOTS = ['body', 'shoes', 'head', 'cape'] as const;
@@ -50,8 +51,8 @@ export function planGear(
     if (!hit) continue;
     const [visual, def] = hit;
     plan.visuals.push(visual);
-    plan.glints.push(refineGlint(refinement?.[slot]));
-    plan.auras.push(essence?.[slot] ?? 0);
+    plan.glints.push(shimmerOf(equipment[slot], refinement?.[slot]));
+    plan.auras.push(essenceLight(essence?.[slot]));
     for (const r of def.covers ?? []) plan.covered.add(r);
     plan.hidesHair ||= !!def.hidesHair;
     plan.hidesBeard ||= !!def.hidesBeard;
@@ -60,7 +61,7 @@ export function planGear(
     const hit = visualOf(equipment[slot]);
     if (!hit) return null;
     const type = (item(equipment[slot]!)?.weaponType ?? hit[1].weaponType) as HandWeaponType | undefined;
-    return type ? { visual: hit[0], type, glint: refineGlint(refinement?.[slot]), aura: essence?.[slot] ?? 0 } as const : null;
+    return type ? { visual: hit[0], type, glint: shimmerOf(equipment[slot], refinement?.[slot]), aura: essenceLight(essence?.[slot]) } as const : null;
   };
   const main = hand('mainHand'), off = hand('offHand');
   const sides = resolveHandAttachments(dominantHand, main?.type ?? null, off?.type ?? null);
@@ -98,8 +99,8 @@ export function mergedGearGeometry(gear: LoadedGear, sex: Sex, body: BodyAsset, 
   return mergeGear(gear, sex, body, plan, opts, false, plan);
 }
 
-/** What the merge reads of a plan; each part's `glint` is its material slot, or the tier it glows in. */
-interface MergePlan { visuals: string[]; glints: number[]; weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: number }[] }
+/** What the merge reads of a plan; each part's `glint` is its shimmer or, around it, the light of its essences. */
+interface MergePlan { visuals: string[]; glints: (Shimmer | EssenceLight)[]; weapons: { side: 'right' | 'left'; visual: string; type: HandWeaponType; glint: Shimmer | EssenceLight }[] }
 
 function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan, opts: GearMergeOptions, aura: boolean, whole: GearPlan): THREE.BufferGeometry | null {
   const weapons = opts.includeWeapons ? plan.weapons : [];
@@ -115,9 +116,8 @@ function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan,
   const boneIndex = (name: string) => skeleton.bones.findIndex((b) => b.name === name);
   const outfit = stowed || caped ? fitOutfit(gear, sex, body, whole, !!opts.stowed) : null;
   const parts: THREE.BufferGeometry[] = [];
-  /** Refinement shimmer of each part (its material slot in gearMaterials()). */
-  const partGlints: number[] = [];
-  const rigid = (source: THREE.Object3D, bone: number, local: THREE.Matrix4, glint: number) => {
+  const partGlints: (Shimmer | EssenceLight)[] = [];
+  const rigid = (source: THREE.Object3D, bone: number, local: THREE.Matrix4, glint: Shimmer | EssenceLight) => {
     // bind space = the bone's bind frame (inverse of its bone inverse) x its placement on the bone
     const toBind = skeleton.boneInverses[bone].clone().invert().multiply(local);
     source.updateWorldMatrix(true, true);
@@ -172,12 +172,13 @@ function mergeGear(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: MergePlan,
         if ((a as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || (a as THREE.BufferAttribute).normalized) g.setAttribute(name, new THREE.Float32BufferAttribute(Array.from({ length: a.count * a.itemSize }, (_, i) => a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize)), a.itemSize));
       }
     }
-    // Refined pieces: one group per part, its material slot = its shimmer (0 plain, 1 silver, 2 gold).
-    if (aura) parts.forEach((part, i) => paintAura(part, partGlints[i] as EssenceGlow));
-    const glinting = !aura && partGlints.some((g) => g > 0);
+    if (aura) parts.forEach((part, i) => paintAura(part, partGlints[i] as EssenceLight));
+    // Refined pieces: one group per part, material slot 1, with the light of each painted on it.
+    const glinting = !aura && partGlints.some((g) => !!g);
+    if (glinting) parts.forEach((part, i) => paintGlint(part, partGlints[i] as Shimmer));
     result = mergeGeometries(parts, glinting);
     if (glinting) {
-      result.groups.forEach((group, i) => { group.materialIndex = partGlints[i] ?? 0; });
+      result.groups.forEach((group, i) => { group.materialIndex = partGlints[i] ? 1 : 0; });
       // neighbouring parts with the same material draw as one
       const groups = result.groups.reduce<THREE.BufferGeometry['groups']>((out, g) => {
         const last = out[out.length - 1];
@@ -290,78 +291,31 @@ export function stowedPlaces(gear: LoadedGear, sex: Sex, body: BodyAsset, plan: 
   return stowItems(items, worn, { neck: height('neck_01'), chest: height('spine_03'), waist: height('spine_01') });
 }
 
-const materials = new WeakMap<LoadedGear, [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial, THREE.MeshStandardMaterial]>();
+const materials = new WeakMap<LoadedGear, { worn: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial]; held: Map<Shimmer, THREE.MeshStandardMaterial> }>();
 
-/** Shared clock of the shimmer: read by three.js on every uniform upload, so nothing has to tick it. */
-const GLINT_TIME = { get value(): number { return (performance.now() / 1000) % 3600; } };
-/** Tint of the shimmer per level: silver-blue chrome (+10, +11), gold (+12). */
-const GLINT_TINTS: Record<1 | 2, THREE.Color> = { 1: new THREE.Color(0.72, 0.84, 1.0), 2: new THREE.Color(1.0, 0.72, 0.26) };
-
-/**
- * The atlas material plus an animated "chrome" shimmer for refined gear (MU-style): the piece is
- * tinted, a sheen follows the surface normal and curvy veins of energy flow over it.
- */
-function glintMaterial(atlas: THREE.Texture, glint: 1 | 2): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.45, metalness: 0.35 });
-  material.name = glint === 2 ? 'GearGlintGold' : 'GearGlintSilver';
-  material.customProgramCacheKey = () => `gear-glint-${glint}`;
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms['uGlintTime'] = GLINT_TIME;
-    shader.uniforms['uGlintTint'] = { value: GLINT_TINTS[glint] };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGlintPos;')
-      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvGlintPos = transformed;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGlintPos;\nuniform float uGlintTime;\nuniform vec3 uGlintTint;')
-      .replace('#include <dithering_fragment>', `
-        {
-          vec3 n = normalize(normal);
-          // chrome: a slowly drifting sheen that depends on where the surface faces
-          float sheen = 0.5 + 0.5 * sin(n.y * 5.0 + n.x * 3.0 + uGlintTime * 1.6);
-          // energy: a slowly flowing, domain-warped field; bright curvy veins where it crosses zero
-          float t = uGlintTime;
-          vec3 p = vGlintPos * 7.0;
-          vec3 warp = vec3(sin(p.y * 1.3 + t * 0.9) + sin(p.z * 1.7 - t * 0.6),
-                           sin(p.z * 1.1 - t * 0.7) + sin(p.x * 1.9 + t * 0.8),
-                           sin(p.x * 1.4 + t * 0.5) + sin(p.y * 1.6 - t * 1.1));
-          vec3 r = p + warp * 0.85;
-          float field = sin(r.x * 0.9 + r.y * 1.2 - t * 1.4) * sin(r.y * 0.7 - r.z * 1.1 + t * 1.0);
-          float vein = 1.0 - smoothstep(0.0, 0.1, abs(field));
-          float halo = (1.0 - smoothstep(0.0, 0.45, abs(field))) * 0.35;
-          // veins come and go in patches, so the piece is never covered evenly
-          float patches = smoothstep(-0.2, 0.8, sin(dot(p, vec3(0.45, 0.6, 0.35)) - t * 0.6) + 0.35 * sin(p.x * 0.8 - p.y * 0.5 + t * 0.9));
-          float energy = (vein + halo) * patches;
-          // a wide highlight that runs from feet to head every few seconds
-          float sweep = smoothstep(0.3, 0.0, abs(fract(vGlintPos.y * 0.45 - t * 0.35) - 0.5));
-          vec3 base = gl_FragColor.rgb;
-          float luma = dot(base, vec3(0.299, 0.587, 0.114));
-          // keep the piece's own colours, pulled towards the metal
-          vec3 tinted = mix(base, uGlintTint * (0.25 + luma * 1.5), 0.28);
-          gl_FragColor.rgb = tinted + uGlintTint * (sheen * 0.09 + energy * 0.5 + sweep * 0.15);
-        }
-        #include <dithering_fragment>`);
-  };
-  return material;
-}
-
+/** Slot 0: the plain atlas. Slot 1: the shimmer, in the light painted on each refined piece. */
 function gearMaterials(gear: LoadedGear) {
   let set = materials.get(gear);
   if (!set) {
-    set = [new THREE.MeshStandardMaterial({ map: gear.atlas, roughness: 0.9, metalness: 0 }), glintMaterial(gear.atlas, 1), glintMaterial(gear.atlas, 2)];
+    set = { worn: [new THREE.MeshStandardMaterial({ map: gear.atlas, roughness: 0.9, metalness: 0 }), glintMaterial(gear.atlas)], held: new Map() };
     materials.set(gear, set);
   }
   return set;
 }
 
-/** The material of all gear (the atlas), page-wide per loaded gear; `glint` picks the refined shimmer. */
-export function gearMaterial(gear: LoadedGear, glint: RefineGlint = 0): THREE.MeshStandardMaterial {
-  return gearMaterials(gear)[glint];
+/** The material of an item held as its own object (the atlas), page-wide per loaded gear; `shimmer`: how it is refined. */
+export function gearMaterial(gear: LoadedGear, shimmer: Shimmer = 0): THREE.MeshStandardMaterial {
+  const { worn, held } = gearMaterials(gear);
+  if (!shimmer) return worn[0];
+  let material = held.get(shimmer);
+  if (!material) held.set(shimmer, (material = glintMaterial(gear.atlas, shimmer)));
+  return material;
 }
 
 /** The gear mesh of one character: shared geometry and material, bound to that character's skeleton. */
 export function gearMesh(geometry: THREE.BufferGeometry, gear: LoadedGear, skeleton: THREE.Skeleton, bindMatrix: THREE.Matrix4): THREE.SkinnedMesh {
   // geometry groups exist only when some piece is refined: then each group picks its material slot
-  const mesh = new THREE.SkinnedMesh(geometry, geometry.groups.length ? gearMaterials(gear) : gearMaterial(gear));
+  const mesh = new THREE.SkinnedMesh(geometry, geometry.groups.length ? gearMaterials(gear).worn : gearMaterial(gear));
   mesh.name = 'Gear';
   mesh.frustumCulled = false;
   mesh.bind(skeleton, bindMatrix);
@@ -378,12 +332,12 @@ export function auraMesh(geometry: THREE.BufferGeometry, skeleton: THREE.Skeleto
 }
 
 /** The same glow around an item held as its own object (portrait weapons, the arena's bow). */
-export function addAura(item: THREE.Object3D, tier: EssenceGlow | 0): void {
-  if (!tier) return;
+export function addAura(item: THREE.Object3D, light: EssenceLight): void {
+  if (!light) return;
   const meshes: THREE.Mesh[] = [];
   item.traverse((o) => { if ((o as THREE.Mesh).isMesh && !isBowString(o)) meshes.push(o as THREE.Mesh); });
   for (const mesh of meshes) {
-    const aura = new THREE.Mesh(auraGeometry(mesh.geometry, tier), auraMaterial());
+    const aura = new THREE.Mesh(auraGeometry(mesh.geometry, light), auraMaterial());
     aura.name = 'GearAura';
     aura.frustumCulled = false;
     mesh.add(aura);

@@ -1,4 +1,4 @@
-import { visibleEssence } from '@nanommo/shared';
+import { visibleEssence, type EssenceItem } from '@nanommo/shared';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { LocaleService } from '../../../core/locale.service';
 import { CatalogService } from '../../../core/catalog.service';
@@ -63,7 +63,7 @@ export class TournamentVictoryComponent {
   protected readonly lineup = computed(() => this.champion().fighters.map((fighter, index) => {
     const gear = fighter.gear ?? [];
     return { ...fighter, hands: portraitHandTypes(gear, id => this.catalog.item(id)),
-      equipment: portraitEquipment(gear), refinement: portraitRefinement(gear), essence: visibleEssence(gear, id => this.catalog.item(id) as { tier?: number } | undefined),
+      equipment: portraitEquipment(gear), refinement: portraitRefinement(gear), essence: visibleEssence(gear, id => this.catalog.item(id) as EssenceItem | undefined),
       animation: { base: 'Dance' as const, loopOffsetMs: index * 713 } };
   }));
   protected readonly confetti = Array.from({ length: 55 }, (_, index) => ({

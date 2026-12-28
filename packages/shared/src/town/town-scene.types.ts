@@ -242,27 +242,31 @@ export type VisibleEquipmentSlot = typeof VISIBLE_EQUIPMENT_SLOTS[number];
 export type VisibleEquipment = Partial<Record<VisibleEquipmentSlot, string>>;
 /** Refinement level per visible slot (absent = +0). */
 export type VisibleRefinement = Partial<Record<VisibleEquipmentSlot, number>>;
-export type EssenceGlow = 2 | 3 | 4 | 5;
-/** The tier of each visible piece that holds an essence (absent = none). Which essence it is stays private. */
-export type VisibleEssence = Partial<Record<VisibleEquipmentSlot, EssenceGlow>>;
-/** The tier a piece glows in, or null without an essence. */
-export function essenceGlow(item: { tier?: number } | null | undefined, instanceData: unknown): EssenceGlow | null {
-  const tier = Number(item?.tier);
-  return tier >= 2 && tier <= 5 && essenceIds(instanceData).length > 0 ? tier as EssenceGlow : null;
+/** The colours a visible piece shines in: one per essence it holds, two at most (absent = none). Which essence it is stays private. */
+export type VisibleEssence = Partial<Record<VisibleEquipmentSlot, string[]>>;
+/** What is read of an essence's item: its colour. */
+export interface EssenceItem { essence?: { color?: string } }
+type EssenceColorSource = (id: string) => EssenceItem | null | undefined;
+/** The colour of each essence in a piece (`essence.color` in items.json), in the order they went in; empty without one. */
+export function essenceColors(instanceData: unknown, item: EssenceColorSource): string[] {
+  return essenceIds(instanceData).flatMap((id) => { const color = item(id)?.essence?.color; return color ? [color] : []; });
 }
-export function visibleEssence(worn: ReadonlyArray<{ slot: string; itemId: string; instanceData?: unknown }>, item: (id: string) => { tier?: number } | null | undefined): VisibleEssence {
+export function visibleEssence(worn: ReadonlyArray<{ slot: string; itemId: string; instanceData?: unknown }>, item: EssenceColorSource): VisibleEssence {
   const out: VisibleEssence = {};
   for (const slot of VISIBLE_EQUIPMENT_SLOTS) {
-    const row = worn.find((piece) => piece.slot === slot), glow = row && essenceGlow(item(row.itemId), row.instanceData);
-    if (glow) out[slot] = glow;
+    const row = worn.find((piece) => piece.slot === slot), colors = row ? essenceColors(row.instanceData, item) : [];
+    if (colors.length) out[slot] = colors;
   }
   return out;
 }
-/** Shimmer drawn over a refined 3D piece: 0 none, 1 silver (+10, +11), 2 gold (+12). */
-export type RefineGlint = 0 | 1 | 2;
+/** Shimmer drawn over a refined 3D piece, stronger at each step: 0 none, 1 (+10), 2 (+11), 3 (+12). Its colour is the piece's tier. */
+export type RefineGlint = 0 | 1 | 2 | 3;
 export function refineGlint(level: number | null | undefined): RefineGlint {
-  const n = Number(level) || 0;
-  return n >= 12 ? 2 : n >= 10 ? 1 : 0;
+  return Math.max(0, Math.min(3, Math.floor(Number(level) || 0) - 9)) as RefineGlint;
+}
+/** The tier of an equipment item from its id (`..._t3`); the few without that ending are tier 1. */
+export function equipmentTierOf(itemId: string | null | undefined): number {
+  return Number(/_t(\d+)$/.exec(itemId ?? '')?.[1] ?? 1);
 }
 
 export interface TownRosterEntry {

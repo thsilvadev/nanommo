@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Every skill, battle item, status and long-range basic attack of the catalogues must have a recipe
 // in apps/frontend/src/app/features/play/arena/vfx/vfx-recipes.ts. Guide: VISUAL_EFFECTS.md.
-// Runs before the frontend build: a new skill without a visual does not ship.
+// Every monster essence must have its icon and its light. Runs before the frontend build: a new skill or essence without a visual does not ship.
 const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
@@ -47,6 +47,12 @@ function checkRecipe(where, recipe) {
   for (const beat of ['cast', 'impact', 'self', 'proc', 'splash', 'ground', 'run']) checkPieces(`${where}.${beat}`, recipe[beat]);
   checkPieces(`${where}.area`, recipe.area?.pieces);
   for (const beat of ['travel', 'flight']) if (recipe[beat] && recipe[beat].tile !== 'arrow') checkPieces(`${where}.${beat}`, [recipe[beat]]);
+}
+
+// An essence ships with its icon and the colour it lights a piece in (SPEC 10.3.1).
+for (const { id, essence } of read('items.json').essences) {
+  if (!/^#[0-9a-f]{6}$/.test(essence?.color ?? '')) bad(`essence "${id}": needs "essence.color" (#rrggbb), the light it gives the piece that holds it`);
+  for (const file of [`svg/essences/${id}.svg`, `svg-noframe/essences/${id}.svg`, `svg-noframe/essences/${id}_alpha.png`]) if (!fs.existsSync(path.join(root, 'apps/frontend/assets/ui/items', file))) bad(`essence "${id}": icon ${file} is missing (tools/item-illustrations/build-essences.mjs)`);
 }
 
 sameIds('skill', skills.map((s) => s.id), vfx.SKILL_VFX);

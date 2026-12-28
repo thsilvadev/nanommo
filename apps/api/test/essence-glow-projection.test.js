@@ -1,4 +1,4 @@
-// The essence glow leaves the server as a tier per visible slot, never as the essence's id.
+// The essence glow leaves the server as colours per visible slot, never as the essence's id.
 // Run: pnpm --filter @nanommo/shared build && pnpm --filter @nanommo/api build && node apps/api/test/essence-glow-projection.test.js
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -13,17 +13,19 @@ const essence = [...items.keys()].find((id) => /essence/.test(id));
 assert.ok(essence, 'an essence in the catalogue');
 assert.equal(item('equip_body_phys_t3').tier, 3);
 
-// The shared rule: only a socketed T2+ piece in a visible slot glows.
-assert.equal(shared.essenceGlow({ tier: 3 }, { essences: [essence] }), 3);
-assert.equal(shared.essenceGlow({ tier: 3 }, { essences: [] }), null);
-assert.equal(shared.essenceGlow({ tier: 3 }, { refinementLevel: 12 }), null);
-assert.equal(shared.essenceGlow({ tier: 3 }, null), null);
-assert.equal(shared.essenceGlow(undefined, { essences: [essence] }), null);
-assert.equal(shared.essenceGlow({ tier: 1 }, { essences: [essence] }), null);
+// The shared rule: the colour of each essence in a visible piece, in the order they went in.
+const color = item(essence).essence.color, other = [...items.values()].find((row) => row.essence && row.essence.color !== color);
+assert.match(color, /^#[0-9a-f]{6}$/);
+assert.deepEqual(shared.essenceColors({ essences: [essence] }, item), [color]);
+assert.deepEqual(shared.essenceColors({ essences: [other.id, essence] }, item), [other.essence.color, color]);
+for (const none of [{ essences: [] }, { refinementLevel: 12 }, null, { essences: ['essence_unknown'] }]) assert.deepEqual(shared.essenceColors(none, item), []);
+// The shimmer: three steps from +10; its tier is in the id of every piece.
+assert.deepEqual([undefined, 9, 10, 11, 12, 15].map((level) => shared.refineGlint(level)), [0, 0, 1, 2, 3, 3]);
+for (const row of items.values()) if (row.type === 'equipment') assert.equal(shared.equipmentTierOf(row.id), row.tier, row.id);
 
 const worn = { mainHand: 'equip_bow_t2', body: 'equip_body_phys_t3', head: 'equip_body_phys_t3' };
 const held = { mainHand: [essence], body: [essence], ring: [essence] };
-const expected = { body: 3, mainHand: 2 };
+const expected = { body: [color], mainHand: [color] };
 const appearance = { v: 1 };
 
 (async () => {
@@ -53,6 +55,6 @@ const appearance = { v: 1 };
 
   // rowOf(): the live entry after a gear change reads the essences too.
   town.characterRepo = { query: async (text) => (/FROM equipped_items/.test(text) ? (assert.match(text, /"instanceData"->'essences' AS "essences"/), [{ slot: 'body', itemId: worn.body, essences: [essence] }]) : []) };
-  assert.deepEqual(town.toEntry(await town.rowOf(base), null, true).essence, { body: 3 });
+  assert.deepEqual(town.toEntry(await town.rowOf(base), null, true).essence, { body: [color] });
   console.log('essence glow projection passed');
 })().catch((error) => { console.error(error); process.exit(1); });
