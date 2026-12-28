@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.30",
+    "date": "2026-12-28T12:37:48.668Z",
+    "pr": 48,
+    "notes": {
+      "title": {
+        "pt": "Essências agora brilham na própria cor",
+        "en": "Essences now glow in their own colour"
+      },
+      "body": {
+        "pt": "Essências agora iluminam suas peças na própria cor.\n\n- Cada essência tem sua cor e ilumina a peça com ela.\n- O contorno ficou mais forte e nítido, inclusive em lâminas retas.\n- Duas essências agora iluminam cada uma uma ponta da peça.\n- Peças de +10 a +12 ganham um brilho na cor do seu tier, que só fica mais forte.\n- Armas carregadas nas costas agora ficam afastadas da capa.",
+        "en": "Essences now light up your pieces in their own colour.\n\n- Each essence has its own colour and lights the piece with it.\n- The outline is stronger and clearer, including on flat blades.\n- Two essences now each light one end of the piece.\n- Pieces at +10 to +12 shimmer in the colour of their tier, and the shimmer only grows stronger.\n- Weapons carried on your back now hang clear of your cape."
+      }
+    }
+  },
+  {
     "version": "0.3.29",
     "date": "2026-12-28T09:13:24.931Z",
     "pr": 47,
