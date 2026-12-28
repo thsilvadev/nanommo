@@ -1,3 +1,11 @@
+### Descrição da Opening Spear mais clara — 2026-12-28
+
+Só texto (pt e en), em `skill_trees.json` e no espelho. **Sem push, deploy nem migration.** O efeito não mudou.
+
+- O texto antigo parecia um golpe em área usado uma vez por luta. Agora diz que vale uma vez por inimigo e que o Bleed é dano puro. A lista de níveis saiu: a linha "Bleeds" do card já mostra o valor.
+
+**Validação:** `essence-catalog`, `essence-passives` e paridade do espelho. Falta ver no jogo.
+
 ### O deploy avisa os jogadores 1 minuto antes de trocar a API — 2026-12-27
 
 Direto em `develop`. **Sem push, deploy nem migration.** Só o workflow de deploy.

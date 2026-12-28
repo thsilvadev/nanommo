@@ -2578,8 +2578,8 @@
       "maxRank": 3,
       "target": "foe",
       "element": "neutral",
-      "description": "Your first basic attack that hits each enemy leaves it bleeding: 1 Bleed at level 1, 3 at level 2 and 5 at level 3. Each Bleed takes 10 HP every 5 seconds for 30 seconds.",
-      "descriptionPt": "Seu primeiro ataque básico que acerta cada inimigo faz ele sangrar: 1 Bleed no nível 1, 3 no nível 2 e 5 no nível 3. Cada Bleed tira 10 de HP a cada 5 segundos, por 30 segundos.",
+      "description": "The first time you hit an enemy with a basic attack, it starts bleeding. Each Bleed deals 10 pure damage every 5 seconds for 30 seconds. Works once per enemy in each battle.",
+      "descriptionPt": "Na primeira vez que você acerta um inimigo com um ataque básico, ele começa a sangrar. Cada Bleed causa 10 de dano puro a cada 5 segundos, por 30 segundos. Funciona uma vez por inimigo em cada luta.",
       "reaction": {
         "trigger": "opening",
         "applyStatus": "bleed",
