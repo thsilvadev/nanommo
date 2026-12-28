@@ -1,6 +1,6 @@
 # Pose de cidade, armas guardadas, capas sobre mantos e runa flutuante
 
-Data: 2026-12-28 · Branch: `feat/city-pose` (a partir do `develop` local) · Estado: aguardando aprovação
+Data: 2026-12-28 · Branch: `feat/city-pose` (a partir do `develop` local) · Estado: aprovado em 2026-12-28
 
 ## Intenção
 
