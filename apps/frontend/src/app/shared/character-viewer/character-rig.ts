@@ -7,7 +7,7 @@
  * initial bundle.
  */
 import * as THREE from 'three';
-import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, EssenceGlow, HandWeaponType, RefineGlint, Sex } from '@nanommo/shared';
+import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, HandWeaponType, Sex } from '@nanommo/shared';
 import type { AnimationSource, CharacterRigHandle, CharacterRigOptions, ViewerConfig, ViewerFraming } from './character-viewer.types';
 import { CLIP_SECONDS, type AnimationState } from '../character-animation/animation-state';
 import { applyAnimationState } from '../character-animation/apply-animation-state';
@@ -19,6 +19,8 @@ import { holdRune, poseRuneArm, RuneState, runeHoldWeight, type HeldRune } from 
 import { BowShotState, poseBowShot } from './bow-shot';
 import { GreatswordState, greatswordBackOfHand, greatswordHilt, greatswordHoldWeight, greatswordTip, itemLength, poseGreatsword, type HeldGreatsword } from './greatsword-pose';
 import { visibleBodyGeometry } from './gear-regions';
+import type { EssenceLight } from './gear-aura';
+import type { Shimmer } from './gear-glint';
 import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear, type GearPlan } from './gear-merge';
 import type { LoadedGear } from './gear-manifest';
 
@@ -231,7 +233,7 @@ export class CharacterRig implements CharacterRigHandle {
     const city = config.stance === 'city', stowed = city && !!plan;
     const visualIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.visual ?? null;
     const glintIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.glint ?? 0;
-    const auraIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.aura ?? 0;
+    const auraIn = (side: 'right' | 'left') => plan?.weapons.find((w) => w.side === side)?.aura ?? '';
     const [hairObject, beardObject, skinImages, weaponObjects] = await Promise.all([
       hair.asset ? this.loadGlb(hair.asset) : Promise.resolve(null),
       facial.asset?.endsWith('.glb') ? this.loadGlb(facial.asset) : Promise.resolve(null),
@@ -593,7 +595,7 @@ export class CharacterRig implements CharacterRigHandle {
 
   // ---- Hand items ------------------------------------------------------------
 
-  private async loadWeapon(type: HandWeaponType, gear: LoadedGear | null = null, visual: string | null = null, glint: RefineGlint = 0, aura: EssenceGlow | 0 = 0): Promise<THREE.Object3D> {
+  private async loadWeapon(type: HandWeaponType, gear: LoadedGear | null = null, visual: string | null = null, glint: Shimmer = 0, aura: EssenceLight = ''): Promise<THREE.Object3D> {
     const source = visual ? gear?.rigid.get(visual) : undefined;
     const key = source ? `${visual}${glint ? `+${glint}` : ''}${aura ? `*${aura}` : ''}` : type;
     let weapon = this.weapons.get(key);

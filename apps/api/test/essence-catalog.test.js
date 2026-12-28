@@ -71,7 +71,8 @@ test('29 essences, with the slots, values and levels of the spec', () => {
   for (const [key, [slot, monsterName, effect]] of Object.entries(TABLE)) {
     const item = byId[`essence_${key}`];
     assert.equal(item.type, 'essence', key);
-    assert.deepEqual(item.essence, { monsterId: `mon_${key}`, slot, ...effect }, key);
+    const { color, ...rest } = item.essence;
+    assert.deepEqual(rest, { monsterId: `mon_${key}`, slot, ...effect }, key);
     assert.equal(item.name, `${monsterName} Essence`, key);
     assert.equal(monsters.find((m) => m.id === `mon_${key}`).name, monsterName);
   }
@@ -133,6 +134,26 @@ test('icons: a looping picture of at most 80 KB, a still one that stands in for 
     const animated = fs.readFileSync(path.join(root, `apps/frontend/assets/ui/items/svg-noframe/essences/${item.id}_alpha.png`));
     assert.ok(animated.includes('acTL') && animated.length <= 80 * 1024, `${item.id}: ${animated.length} bytes`);
     for (const set of ['svg', 'svg-noframe']) assert.ok(fs.readFileSync(path.join(root, `apps/frontend/assets/ui/items/${set}/essences/${item.id}.svg`), 'utf8').includes(`<title>${item.name}</title>`), `${set} ${item.id}`);
+  }
+});
+
+test('light: every essence has its own colour, bright enough to shine and in the hue of its icon', async () => {
+  const { ESSENCES } = await import(require('node:url').pathToFileURL(path.join(root, 'tools/item-illustrations/essences/config.mjs')).href);
+  const hsv = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), span = max - Math.min(r, g, b);
+    return { h: !span ? 0 : 60 * (max === r ? ((g - b) / span + 6) % 6 : max === g ? (b - r) / span + 2 : (r - g) / span + 4), s: max ? span / max : 0, v: max };
+  };
+  assert.equal(new Set(essences.map((item) => item.essence.color)).size, essences.length, 'no two alike');
+  for (const item of essences) {
+    const light = hsv(item.essence.color), icon = hsv(ESSENCES[item.id.slice('essence_'.length)].drop[1]);
+    assert.ok(light.v >= 0.65, `${item.id}: too dark to shine`);
+    const apart = Math.abs(light.h - icon.h);
+    assert.ok(Math.min(apart, 360 - apart) <= 20, `${item.id}: ${item.essence.color} is not the colour of its icon`);
+  }
+  const broken = structuredClone(items);
+  for (const wrong of [undefined, 'red', '#FFF']) {
+    broken.essences[0].essence.color = wrong;
+    assert.match(validateEssences(broken, monsters, skillTrees).join(), /needs a color/, `${wrong}`);
   }
 });
 

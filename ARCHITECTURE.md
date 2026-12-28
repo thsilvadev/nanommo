@@ -1,3 +1,10 @@
+## Luz do equipamento: a essência dá a cor, o tier dá o refino — 2026-12-28
+
+- **A cor é dado da essência** (`essence.color` em `items.json`), não uma tabela no cliente: monstro novo não pede código. A API recusa essência sem cor ao subir; o build do site também exige o ícone.
+- **Quem olha recebe cores, não o id.** Troca a decisão 3 das essências (só o tier): `visibleEssence` manda até duas cores por peça. Pela cor dá para deduzir a essência, como já dava para ver a cor no jogo; o id e os efeitos continuam de fora. Durante o deploy, um servidor antigo que mande o tier só deixa a peça sem luz.
+- **O contorno é alargado na tela, não ao longo da normal.** Empurrado pela normal, o lado de trás entrava na capa e a luz sumia ali.
+- **A luz do refino vai pintada nos vértices** (`glintLight`), então qualquer mistura de tiers e níveis usa um material só.
+
 ## Personagem na cidade: poses próprias e ajuste medido — 2026-12-28
 
 - **As poses de cidade são geradas por nós** (`tools/character-assets/city-poses.mjs`, cinemática inversa sobre os nossos esqueletos) e entram em `animations.glb`. Sem esses clipes, o jogo volta para `Idle` e `Walk`.

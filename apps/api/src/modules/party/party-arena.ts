@@ -4,7 +4,7 @@
  * changes between battles) and when the party's next encounter is due (party
  * battles are created when due, so the client cannot see them coming).
  */
-import { refinementLevel, soulCount, wornStatuses, type WornStatus, VISIBLE_EQUIPMENT_SLOTS, type CharacterAppearance, visibleEssence, type VisibleEquipment, type VisibleEssence, type VisibleRefinement } from '@nanommo/shared';
+import { refinementLevel, soulCount, wornStatuses, type WornStatus, VISIBLE_EQUIPMENT_SLOTS, type CharacterAppearance, type EssenceItem, visibleEssence, type VisibleEquipment, type VisibleEssence, type VisibleRefinement } from '@nanommo/shared';
 
 type Query = (sql: string, params: unknown[]) => Promise<any[]>;
 
@@ -20,7 +20,7 @@ export interface ArenaLook {
 const VISIBLE_SLOTS_SQL = VISIBLE_EQUIPMENT_SLOTS.map((slot) => `'${slot}'`).join(', ');
 
 /** One query for every character id; a character without an appearance has no look (null). */
-export async function loadArenaLooks(query: Query, characterIds: string[], item: (id: string) => { tier?: number } | null | undefined): Promise<Map<string, ArenaLook | null>> {
+export async function loadArenaLooks(query: Query, characterIds: string[], item: (id: string) => EssenceItem | null | undefined): Promise<Map<string, ArenaLook | null>> {
   const looks = new Map<string, ArenaLook | null>();
   if (!characterIds.length) return looks;
   const rows = await query(

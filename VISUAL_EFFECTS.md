@@ -107,6 +107,14 @@ multiplies by the stacks. Need a new shape? Add a tile (`VFX_TILES` + `vfx-atlas
 - Items used on oneself are drunk. Items used on someone else are thrown as a bottle of that item's colour.
 - The haze of a region is measured from the fighters, not from the lens (`fogShift`): a wide view or a narrow screen never washes them out.
 
+## Light on equipment
+
+- **Essence: around the piece**, in the essence's own colour (`essence.color` in `items.json`, SPEC 10.3.1). `gear-aura.ts` draws
+  one rim, widened across the screen so that whatever lies right behind the piece cannot swallow it. Icons use the same colour.
+- **Refinement: inside the piece**, from +10, in the colour of its tier (`TIER_LIGHTS` in `gear-glint.ts`). Each step up to +12 only
+  raises `GLINT_POWER`. Orange (tier 6) is already there for its items.
+- Look at both with `tools/character-assets/preview/town-look.mjs`.
+
 ## Limits
 
 - Two looping auras per body: control first, then damage over time, then buffs. Statuses in group `free`

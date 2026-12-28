@@ -97,7 +97,7 @@ function deckOver(x: number, z: number) {
   if (opts.essence) walkers = walkers.map((w, i) => {
     const kind = i % 2 ? 'magic' : 'phys', t = 2 + (i % 2);
     const equipment = { head: `equip_head_${kind}_t${t}`, body: `equip_body_${kind}_t${t}`, cape: `equip_cape_${kind}_t${t}`, shoes: 'equip_shoes_fire_t3', mainHand: i % 2 ? 'equip_staff_t3' : 'equip_greatsword_t2' };
-    return { ...w, equipment, essence: { head: t, body: t, cape: t, shoes: 3, mainHand: i % 2 ? 3 : 2 } as TownRosterEntry['essence'] };
+    return { ...w, equipment, essence: Object.fromEntries(Object.keys(equipment).map((slot, n) => [slot, [items.essences[(i + n) % items.essences.length].essence.color]])) as TownRosterEntry['essence'] };
   });
   clan = !!opts.clan;
   def = (scenes.towns as TownSceneDef[]).find((t) => t.mapId === opts.mapId) ?? null;

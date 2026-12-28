@@ -7,6 +7,8 @@ export const ESSENCE_STATS = ['atk', 'def', 'evasion', 'attackSpeed', 'moveSpeed
 export const ESSENCE_DAMAGE_KINDS = ['melee', 'ranged', 'magic', 'fire'] as const;
 export const ESSENCE_FLAGS = ['rooted', 'halfSlow', 'revealAdjacent', 'rangePlusOne'] as const;
 
+export const ESSENCE_COLOR = /^#[0-9a-f]{6}$/;
+
 export type EssenceSlot = (typeof ESSENCE_SLOTS)[number];
 export type EssenceStat = (typeof ESSENCE_STATS)[number];
 export type EssenceDamageKind = (typeof ESSENCE_DAMAGE_KINDS)[number];
@@ -14,6 +16,8 @@ export type EssenceFlag = (typeof ESSENCE_FLAGS)[number];
 
 export interface EssenceDefinition {
   monsterId: string;
+  /** The light it gives the piece that holds it (`#rrggbb`), taken from its icon and its monster. */
+  color: string;
   slot: EssenceSlot;
   stats?: Partial<Record<EssenceStat, number>>;
   /** Multiplier of the damage taken: 0.92 = -8%. */
@@ -140,6 +144,7 @@ export function validateEssences(items: any, monsters: any[], skillTrees: any): 
     if (!monsterIds.has(essence.monsterId)) fail(`unknown monster ${essence.monsterId}`);
     if (owners.has(essence.monsterId)) fail(`${essence.monsterId} already has an essence`);
     owners.add(essence.monsterId);
+    if (!ESSENCE_COLOR.test(essence.color)) fail(`needs a color (#rrggbb), got ${essence.color}`);
     if (!ESSENCE_SLOTS.includes(essence.slot)) fail(`unknown slot ${essence.slot}`);
     if (essence.stats !== undefined && !numbersOf(essence.stats, ESSENCE_STATS, (value) => value !== 0)) fail('invalid stats');
     if (essence.damageTaken !== undefined && !numbersOf(essence.damageTaken, ESSENCE_DAMAGE_KINDS, (value) => value >= 0)) fail('invalid damageTaken');

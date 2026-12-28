@@ -3,11 +3,12 @@ import { ARENA_VEIL_OPACITY, ArenaActorView, ArenaTint, arenaPulse } from './are
 import type { ArenaActorFrame } from './arena-actions';
 import type { TownCharacterFactory } from '../town-scene/town-character';
 import { gearMaterial } from '../../../shared/character-viewer/gear-merge';
+import { glintLight } from '../../../shared/character-viewer/gear-glint';
 import type { LoadedGear } from '../../../shared/character-viewer/gear-manifest';
 
 describe('ArenaTint (hit flash and exit fade)', () => {
-  it('keeps the gold refinement shader through a hit and the following fade', () => {
-    const material = gearMaterial({ atlas: new THREE.Texture() } as LoadedGear, 2);
+  it('keeps the refinement shimmer through a hit and the following fade', () => {
+    const material = gearMaterial({ atlas: new THREE.Texture() } as LoadedGear, 33);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
     const tint = new ArenaTint();
     tint.apply(mesh, '#ffffff', 1, 1);
@@ -16,10 +17,10 @@ describe('ArenaTint (hit flash and exit fade)', () => {
     const copy = mesh.material as THREE.MeshStandardMaterial;
     const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <skinning_vertex>', fragmentShader: '#include <common>\n#include <dithering_fragment>' } as unknown as THREE.WebGLProgramParametersWithUniforms;
     copy.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
-    expect(shader.fragmentShader).toContain('uGlintTint');
-    expect(shader.uniforms['uGlintTint']?.value).toEqual(new THREE.Color(1, 0.72, 0.26));
+    expect(shader.fragmentShader).toContain('vGlintLight');
+    expect(shader.uniforms['uGlintLight']?.value).toEqual(glintLight(33));
     expect(shader.uniforms['uGlintTime']).toBeDefined();
-    expect(copy.customProgramCacheKey()).toBe('gear-glint-2');
+    expect(copy.customProgramCacheKey()).toBe('gear-glint-held');
     expect(copy).not.toBe(material);
     expect(material.opacity).toBe(1);
     tint.dispose();

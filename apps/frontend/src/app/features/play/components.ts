@@ -37,7 +37,7 @@ import { installFogStyles } from './fog-sprites';
 import { VendorStore } from '../../core/vendor.store';
 import { BrowserNotificationsService } from '../../core/browser-notifications.service';
 import { ElementBadgeComponent } from '../../shared/element-badge.component';
-import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline, raiderName, visibleEssence } from '@nanommo/shared';
+import { isNpcInSeason, VendorStockItem, VENDOR_TRADE_SLOTS, effectiveFoodStatValue, TOWN_MAP_ID, projectStatusTimeline, raiderName, visibleEssence, type EssenceItem } from '@nanommo/shared';
 import { GameSocketService } from '../../core/game.socket.service';
 import { ApiService } from '../../core/api.service';
 import { TooltipPositionDirective } from './tooltip-position.directive';
@@ -138,7 +138,7 @@ export class CharacterSummary implements OnDestroy {
   readonly portrait = computed(() => portraitModel(this.character.character()));
   readonly portraitEquipment = computed(() => portraitEquipment(this.inventory.equipment()));
   readonly portraitRefinement = computed(() => portraitRefinement(this.inventory.equipment()));
-  readonly portraitEssence = computed(() => visibleEssence(this.inventory.equipment(), (id) => this.catalog.item(id) as { tier?: number } | undefined));
+  readonly portraitEssence = computed(() => visibleEssence(this.inventory.equipment(), (id) => this.catalog.item(id) as EssenceItem | undefined));
   readonly portraitHands = computed(() => portraitHandTypes(this.inventory.equipment(), (id) => this.catalog.item(id) as { weaponType?: string } | undefined));
   /** Pose of the portrait: a pure function of the stores and the clock, evaluated by the rig every frame. */
   readonly portraitAnimation = portraitAnimationSource(() => this.character.character(), () => this.battle.active(), () => this.portraitHands(), () => teleportStartedAtMs(teleportActivityOf(this.party.party(), this.character.character())));

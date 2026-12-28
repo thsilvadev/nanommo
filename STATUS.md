@@ -1,3 +1,15 @@
+### Essência brilha na sua cor, refino na cor do tier — 2026-12-28
+
+API, frontend e catálogo. **Sem push, deploy nem migration.** Change `equipment-light-colours`; regra no SPEC 10.3.1.
+
+- **Contorno da essência.** Saiu a camada larga e esmaecida; ficou só a borda forte, agora cheia também em lâminas retas. A cor vem da essência (`essence.color`, 29 cores tiradas dos ícones), nas peças e nos ícones da mochila. Arma de duas mãos com duas essências mostra as duas, uma em cada ponta.
+- **Monstro novo.** A API não sobe com essência sem cor, e o build do site falha sem a cor ou o ícone.
+- **Refino.** De +10 a +12 a peça brilha por dentro na cor do tier (creme, verde, azul, roxo, amarelo, laranja), só mais forte a cada nível. Antes era prata e ouro.
+- **Armas nas costas** ficam 4 cm afastadas da capa (era 1,2 cm), e a borda aparece dos dois lados da lâmina.
+- A API manda as cores em vez do tier: publicar API e site juntos. Com um deles antigo, nada quebra; o contorno some ou sai branco até o outro chegar.
+
+**Validação:** specs do visual do personagem e dos ícones (285), da cidade, da arena e do torneio (401); testes `essence-*` da API (o de integração pede um banco e foi pulado); `validate-visual-effects`; build de produção; imagens das 29 essências e dos tiers 1 a 4 de +9 a +12. O teste de 60 personagens com brilho estoura os 5 s do Jasmine nesta máquina sem placa de vídeo; com limite maior passa, e leva o mesmo tempo que antes da mudança. A spec do saco do teleporte em Kwaioua já falhava. `validate-monster-catalog` e `validate-world-map` falham em regras de mapa, que não mudaram. Falta ver no jogo.
+
 ### Brilho das essências: cor fechada e mais forte — 2026-12-28
 
 Só frontend. **Sem push, deploy nem migration.**

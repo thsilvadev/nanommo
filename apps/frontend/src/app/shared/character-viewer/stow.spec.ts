@@ -47,11 +47,11 @@ describe('hand items at ease in town', () => {
       const mean = (list: THREE.Vector3[]) => list.reduce((a, v) => a + v.z, 0) / list.length;
       expect(mean(shield)).toBeLessThan(mean(sword));
       for (const points of fitted.worn) for (let i = 0; i < points.length; i += 3) if (points[i + 1] > 1.1 && points[i + 1] < 1.35 && Math.abs(points[i]) < 0.1) back.expandByPoint(new THREE.Vector3(points[i], points[i + 1], points[i + 2]));
-      for (const v of sword) if (v.y > 1.12 && v.y < 1.33 && Math.abs(v.x) < 0.08) expect(v.z).toBeLessThan(back.min.z + 0.05);
+      for (const v of sword) if (v.y > 1.12 && v.y < 1.33 && Math.abs(v.x) < 0.08) expect(v.z).toBeLessThan(back.min.z + 0.02);
     });
   }
 
-  it('no weapon carried on the back goes through any cape, however few vertices the cape has', () => {
+  it('no weapon carried on the back touches any cape: there is room for its glow on both sides', () => {
     const of = (slot: RegExp) => [...new Map(Object.entries(gear.manifest.items).filter(([, v]) => slot.test(gear.manifest.visuals[v].slot)).map(([id, v]) => [v, id])).values()];
     for (const cape of of(/^cape$/)) for (const weapon of of(/^mainHand$/)) {
       const p = plan({ cape, body: 'equip_body_magic_t3', mainHand: weapon });
@@ -59,7 +59,7 @@ describe('hand items at ease in town', () => {
       const fitted = fitOutfit(gear, 'male', bodies.male, p, true), at = new Map<string, number>();
       // the outermost surface of the cape over each 2 cm cell
       for (const points of fitted.worn) for (let i = 0; i < points.length; i += 3) { const k = `${Math.round(points[i] / 0.02)},${Math.round(points[i + 1] / 0.02)}`; at.set(k, Math.min(at.get(k) ?? 0, points[i + 2])); }
-      const through = pointsOf(p.weapons[0].visual, stowedPlaces(gear, 'male', bodies.male, p)[0].matrix).filter((v) => { const z = at.get(`${Math.round(v.x / 0.02)},${Math.round(v.y / 0.02)}`); return z !== undefined && v.z > z + 0.01; });
+      const through = pointsOf(p.weapons[0].visual, stowedPlaces(gear, 'male', bodies.male, p)[0].matrix).filter((v) => { const z = at.get(`${Math.round(v.x / 0.02)},${Math.round(v.y / 0.02)}`); return z !== undefined && v.z > z - 0.02; });
       expect(through.length).withContext(`${weapon} over ${cape}`).toBe(0);
     }
   });
@@ -94,7 +94,7 @@ describe('hand items at ease in town', () => {
   });
 
   it('put away and in the hand are two cached geometries, and the essence glow follows the item', () => {
-    const p = planGear(gear, FULL, none, 'right', null, { mainHand: 2 } as never);
+    const p = planGear(gear, FULL, none, 'right', null, { mainHand: ['#ff2fc0'] });
     const merge = (stowed: boolean) => mergedGearGeometry(gear, 'male', bodies.male, p, { includeWeapons: true, stowed });
     expect(merge(true)).toBe(merge(true));
     expect(merge(true)).not.toBe(merge(false));

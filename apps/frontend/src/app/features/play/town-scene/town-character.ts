@@ -14,13 +14,15 @@ import { SpeechBubble } from './town-speech-bubble';
 import { ShopBubble } from './town-shop-bubble';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Mulberry32, mulberry32Seed } from '@nanommo/shared';
-import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, EssenceGlow, RefineGlint, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
+import type { AppearanceCatalog, AppearanceOption, AppearanceTrait, CharacterAppearance, Sex, TownPose, TownRosterEntry } from '@nanommo/shared';
 import { APPEARANCE_TRAITS } from '@nanommo/shared';
 import { cityIdleClip, MIRRORED_CLIPS, type BodyAsset } from '../../../shared/character-viewer/body-asset';
 import type { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { hexToRgb, tintSkinPixels } from '../../../shared/character-viewer/skin-compositor';
 import { dressCostume, npcOutfitAsset, type NpcAnimator, type NpcFigure, type NpcFigureBody } from './npc-visuals';
 import { boneRegion, visibleBodyGeometry } from '../../../shared/character-viewer/gear-regions';
+import type { EssenceLight } from '../../../shared/character-viewer/gear-aura';
+import type { Shimmer } from '../../../shared/character-viewer/gear-glint';
 import { addAura, auraMesh, gearMaterial, gearMesh, mergedAuraGeometry, mergedGearGeometry, planBands, planGear } from '../../../shared/character-viewer/gear-merge';
 import { BowShotState, poseBowShot, type HeldBow } from '../../../shared/character-viewer/bow-shot';
 import { GreatswordState, greatswordHoldWeight, itemLength, poseGreatsword, type HeldGreatsword } from '../../../shared/character-viewer/greatsword-pose';
@@ -728,7 +730,7 @@ export class TownCharacter {
     this.lastDrivenMs = nowMs;
   }
 
-  private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: RefineGlint; aura: EssenceGlow | 0 } | null): void {
+  private holdBow(root: THREE.Object3D, template: BodyAsset, bow: { gear: LoadedGear; side: 'right' | 'left'; visual: string; glint: Shimmer; aura: EssenceLight } | null): void {
     this.bowShot.restore();
     this.bow?.item.removeFromParent();
     this.bow = null;
@@ -741,7 +743,7 @@ export class TownCharacter {
   }
 
   /** A hand item as its own object on the hand bone, still to be placed on it. */
-  private handItem(root: THREE.Object3D, gear: LoadedGear, held: { side: 'right' | 'left'; visual: string; glint: RefineGlint; aura: EssenceGlow | 0 }): THREE.Object3D | null {
+  private handItem(root: THREE.Object3D, gear: LoadedGear, held: { side: 'right' | 'left'; visual: string; glint: Shimmer; aura: EssenceLight }): THREE.Object3D | null {
     const hand = root.getObjectByName(held.side === 'right' ? 'hand_r' : 'hand_l'), source = gear.rigid.get(held.visual);
     if (!hand || !source) return null;
     const item = source.clone(true);
