@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.29",
+    "date": "2026-12-28T09:13:24.931Z",
+    "pr": 47,
+    "notes": {
+      "title": {
+        "pt": "Brilho de essência mais forte e correção de travamento",
+        "en": "Stronger essence glow and crash fix"
+      },
+      "body": {
+        "pt": "O brilho das essências ficou mais intenso, com cores mais profundas e saturadas para cada tier e um halo suave ao redor.\n\n- **Corrigido:** o jogo travava ao usar armas de essência.",
+        "en": "Essence glow is now stronger, with deeper, more saturated colours for each tier and a soft halo around it.\n\n- **Fixed:** the game crashed when you used essence weapons."
+      }
+    }
+  },
+  {
     "version": "0.3.28",
     "date": "2026-12-28T08:39:48.516Z",
     "pr": 46,
