@@ -15,6 +15,7 @@ const { GmService } = require(`${dist}/modules/gm/gm.service`);
 const { GmAccessService } = require(`${dist}/modules/gm/gm-access.service`);
 const { GmCommandError, tokenizeGmLine } = require(`${dist}/modules/gm/gm.types`);
 const { StartEventCommand } = require(`${dist}/modules/gm/commands/start-event.command`);
+const { ServerUpdateCommand } = require(`${dist}/modules/gm/commands/server-update.command`);
 const { GrantEquipCommand, GrantFoodsCommand, ResetDietCommand, UpgradeDietCommand } = require(`${dist}/modules/gm/commands/inventory-cheat.commands`);
 const { ResetSkillTreeCommand } = require(`${dist}/modules/gm/commands/reset-skilltree.command`);
 const { GiveSoulTokensCommand } = require(`${dist}/modules/gm/commands/give-soul-tokens.command`);
@@ -164,6 +165,24 @@ const silence = (svc) => { svc.logger = { log() {}, warn() {}, error() {} }; ret
     assert.match(msg, /countdown at 15 min, 5 min, 1 min/);
     await assert.rejects(cmd.run(['party', '5']), (e) => e instanceof GmCommandError && /Events: smashing-spree/.test(e.message));
     for (const bad of [undefined, '-1', '2.5', 'soon', '1441']) await assert.rejects(cmd.run(['smashing-spree', bad]), GmCommandError);
+  }
+
+  // /server-update: the yellow warning, with defaults, and an honest answer when it was not sent.
+  {
+    const sent = [];
+    let ok = true;
+    const cmd = new ServerUpdateCommand({ announceServerMessage: async (...args) => { sent.push(args); return ok; } });
+    assert.match(await cmd.run([]), /down in 1 minute, back within 10 minutes.*NOT stopped/);
+    assert.equal(sent[0][2], 'server.update');
+    assert.deepEqual(sent[0][3], { minutes: 1, returnMinutes: 10 });
+    await cmd.run(['5', '20']);
+    assert.deepEqual(sent[1][3], { minutes: 5, returnMinutes: 20 });
+    for (const bad of [['0'], ['x'], ['1', '0'], ['121']]) await assert.rejects(cmd.run(bad), GmCommandError);
+    assert.equal(sent.length, 2, 'bad arguments send nothing');
+    ok = false;
+    await assert.rejects(cmd.run([]), GmCommandError);
+    const { GmModule } = require(`${dist}/modules/gm/gm.module`);
+    assert.ok(Reflect.getMetadata('providers', GmModule).includes(ServerUpdateCommand), 'registered');
   }
 
   // The GM event end to end on the real TownEventService: queued phases, then run in order.

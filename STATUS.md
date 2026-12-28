@@ -1,3 +1,12 @@
+### GM: `/server-update` avisa que o servidor vai cair — 2026-12-27
+
+Direto em `develop`. **Sem push, deploy nem migration.** API e frontend.
+
+- `/server-update [minutos até desligar] [minutos até voltar]` (padrão 1 e 10) manda o aviso global amarelo, na tela e no canal System, em pt e en (chave `server.update`). Só avisa: não desliga nada.
+- `announceServerMessage` agora diz se conseguiu enviar, para o GM não ler "enviado" quando falhou.
+
+**Validação:** `gm-commands`, `town-event-service`, specs de `server-announce-text` e `notification-messages`, builds da API e do frontend. Falta ver no jogo.
+
 ### Endereço do painel GM fora do código e vídeos do YouTube no Discord — 2026-12-27
 
 Direto em `develop`. **Sem push, deploy nem migration.** API e frontend.

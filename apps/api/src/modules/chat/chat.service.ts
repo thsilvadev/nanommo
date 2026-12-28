@@ -123,11 +123,11 @@ export class ChatService {
     }
   }
 
-  /** Yellow server announcement (chat System channel + on-screen band). `key`/`params` let clients localize; `message` is the English fallback. */
-  async announceServerMessage(message: string, id: string, key?: string, params?: Record<string, unknown>): Promise<void> {
+  /** Yellow server announcement (chat System channel + on-screen band). `key`/`params` let clients localize; `message` is the English fallback. False when it could not be sent. */
+  async announceServerMessage(message: string, id: string, key?: string, params?: Record<string, unknown>): Promise<boolean> {
     const row = { id: `server:${id}`, channel: 'journal', type: 'server_announce', message, ...(key ? { key, params: params ?? {} } : {}), sentAt: new Date().toISOString() };
-    try { const serialized = JSON.stringify(row); await this.redis.multi().lpush('chat:server-announces', serialized).ltrim('chat:server-announces', 0, 39).exec(); await this.redis.publish('gateway:chat:global', serialized); }
-    catch (error) { this.logger.error(`Server message fan-out failed: ${error instanceof Error ? error.message : String(error)}`); }
+    try { const serialized = JSON.stringify(row); await this.redis.multi().lpush('chat:server-announces', serialized).ltrim('chat:server-announces', 0, 39).exec(); await this.redis.publish('gateway:chat:global', serialized); return true; }
+    catch (error) { this.logger.error(`Server message fan-out failed: ${error instanceof Error ? error.message : String(error)}`); return false; }
   }
 
   /** Chat-only line (no on-screen popup) when a Smashing Spree vase held a gem. */
