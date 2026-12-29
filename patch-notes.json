@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.32",
+    "date": "2026-12-29T06:03:31.957Z",
+    "pr": 50,
+    "notes": {
+      "title": {
+        "pt": "Contorno do personagem ajustado em +11 e +12",
+        "en": "Character outline adjusted at +11 and +12"
+      },
+      "body": {
+        "pt": "- O contorno do personagem no nível +11 agora tem metade da largura.\n- O nível +12 agora mostra o contorno que o +11 tinha antes.",
+        "en": "- The character outline at +11 is now half as wide.\n- The +12 level now shows the outline that +11 used to have."
+      }
+    }
+  },
+  {
     "version": "0.3.31",
     "date": "2026-12-29T05:22:23.103Z",
     "pr": 49,
