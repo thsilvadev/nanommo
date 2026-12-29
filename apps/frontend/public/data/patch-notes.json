@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.31",
+    "date": "2026-12-29T05:22:23.103Z",
+    "pr": 49,
+    "notes": {
+      "title": {
+        "pt": "Novos brilhos para equipamentos refinados",
+        "en": "New glows for refined gear"
+      },
+      "body": {
+        "pt": "Equipamentos refinados ganharam novos efeitos visuais. O brilho agora depende do nível de refino da peça:\n\n- **+10:** reflexo de luz.\n- **+11:** contorno fino ao redor da peça.\n- **+12:** contorno mais largo, com brasas, faíscas e estrelas.\n\nAs essências saem do contorno e sobem por dentro da peça em linhas finas de energia. Os ícones agora alternam entre duas essências.",
+        "en": "Refined gear has new visual effects. The glow now depends on the piece's refine level:\n\n- **+10:** a light reflection.\n- **+11:** a thin outline around the piece.\n- **+12:** a wider outline with embers, sparks and stars.\n\nEssences now leave the outline and climb inside the piece as thin currents of energy. The icons alternate between two essences."
+      }
+    }
+  },
+  {
     "version": "0.3.30",
     "date": "2026-12-28T12:37:48.668Z",
     "pr": 48,
