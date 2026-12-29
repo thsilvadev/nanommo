@@ -1005,6 +1005,23 @@ export class InventoryService {
     return { characterId: character.id, quantity, foods: granted };
   }
 
+  /** GM `/grant-item`: one of any catalogue item in the bag of the character with that exact name. */
+  async grantItemCheat(itemId: string, characterName: string): Promise<{ characterId: string; name: string; itemName: string }> {
+    const item = this.dataService.getItemById(itemId);
+    if (!item) throw new NotFoundException(`Item ${itemId} not found`);
+    const matches = await this.characterRepo.find({ where: { name: characterName }, take: 2 });
+    if (!matches.length) throw new NotFoundException(`Character ${characterName} not found`);
+    if (matches.length > 1) throw new BadRequestException('Character name is ambiguous; no data was changed');
+    const [character] = matches;
+    await this.characterRepo.manager.transaction(async (manager) => {
+      await this.addItem(character.id, itemId, 1, 'inventory', undefined, manager);
+      await this.rememberKnownItem(character.id, itemId, manager);
+      // The open game ignores a snapshot that is not newer than its own.
+      await manager.query('UPDATE characters SET "stateVersion" = "stateVersion" + 1 WHERE id = $1', [character.id]);
+    });
+    return { characterId: character.id, name: character.name, itemName: item.name };
+  }
+
   /**
    * TEMP DEV CHEAT — puts equipment at a refinement level in the inventory, to test the 3D
    * refinement shimmer (+10/+11 silver, +12 gold). Target: the character with that exact name

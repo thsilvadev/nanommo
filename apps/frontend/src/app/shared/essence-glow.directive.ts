@@ -4,7 +4,7 @@ import { CatalogService } from '../core/catalog.service';
 
 /**
  * `<img [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId">`: the icon of a piece that holds an essence gets a
- * pulsing outline and sparkles in the essence's colour (two essences: both). They are one more layer over the image, laid on its box; only
+ * pulsing outline and sparkles in the essence's colour; two essences take turns, one fading into the other. They are one more layer over the image, laid on its box; only
  * `transform` and `opacity` move (styles.css, `.essence-glow`). Without an essence nothing is added.
  */
 @Directive({ selector: 'img[appEssenceGlow]', standalone: true })
@@ -29,15 +29,16 @@ export class EssenceGlowDirective implements OnDestroy {
       this.layer = document.createElement('essence-glow');
       this.layer.className = 'essence-glow';
       this.layer.setAttribute('aria-hidden', 'true');
-      this.layer.append(document.createElement('i'), document.createElement('i'));
+      this.layer.append(...['glow', 'glow second', 'sparkles'].map((name) => { const part = document.createElement('i'); part.className = name; return part; }));
       this.image.after(this.layer);
       // Also tells when an image that was hidden (a tooltip) gets its size.
       this.observer = new ResizeObserver(() => this.place());
       this.observer.observe(this.image);
     }
+    this.layer.classList.toggle('two', second !== first);
     this.layer.style.setProperty('--glow', first);
     this.layer.style.setProperty('--glow-2', second);
-    (this.layer.firstElementChild as HTMLElement).style.backgroundImage = `url("${icon}")`;
+    this.layer.querySelectorAll<HTMLElement>('.glow').forEach((part) => { part.style.backgroundImage = `url("${icon}")`; });
     this.place();
   }
   private place(): void {

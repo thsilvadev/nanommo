@@ -1,12 +1,14 @@
 ## Why
 
-The essence outline and the refinement shimmer said the same thing (the tier, or silver and gold) and the outline had a faint outer layer that nobody wanted. Players should recognise the monster's essence by its colour, and the tier by the shimmer.
+Refinement in the tier's colour covered the piece: the golden shield lost its gold, magic robes looked worse at +12 than at +0, and +11 looked like +12. The solid outline in the essence's colour made a set with four essences look stitched together. Refinement must impress more at each step without hiding what is beautiful in the gear.
 
 ## What Changes
 
-- The essence outline takes the colour of the essence; only its strong rim stays.
-- Every essence ships with its icon and its colour, enforced at API startup and before the frontend build.
-- The refinement shimmer takes the colour of the piece's tier and only grows stronger from +10 to +12.
+- Each model of gear shines in a light of its own that harmonises with it.
+- +10 reflects; +11 adds a thin outline; +12 a wider one, an inner glow, sparks and stars. Tier 3 and up also has a rare star at +11.
+- Essences leave the outline: thin currents in their colour climb inside the piece.
+- Icons of essenced gear glow in the essence's colour; two essences take turns.
+- Every essence ships with its icon and its colour, and every model of gear with its light, enforced before the frontend build (the colour also at API startup).
 - Items on the back hang clear of the cape, so the outline shows on both sides.
 
 ## Capabilities
@@ -16,4 +18,4 @@ The essence outline and the refinement shimmer said the same thing (the tier, or
 
 ## Impact
 
-`items.json` (`essence.color`), `packages/shared` (`visibleEssence`, `refineGlint`, `validateEssences`), town and arena looks, `gear-aura.ts`, `gear-glint.ts`, `stow.ts`, icons. No migration. API and frontend should be released together.
+`items.json` (`essence.color`), `packages/shared` (`visibleEssence`, `refineGlint`, `validateEssences`), town and arena looks, `gear-lights.ts`, `gear-glint.ts`, `gear-aura.ts`, `gear-sparks.ts`, `stow.ts`, icons. No migration. API and frontend should be released together.

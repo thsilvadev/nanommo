@@ -16,7 +16,7 @@ const { GmAccessService } = require(`${dist}/modules/gm/gm-access.service`);
 const { GmCommandError, tokenizeGmLine } = require(`${dist}/modules/gm/gm.types`);
 const { StartEventCommand } = require(`${dist}/modules/gm/commands/start-event.command`);
 const { ServerUpdateCommand } = require(`${dist}/modules/gm/commands/server-update.command`);
-const { GrantEquipCommand, GrantFoodsCommand, ResetDietCommand, UpgradeDietCommand } = require(`${dist}/modules/gm/commands/inventory-cheat.commands`);
+const { GrantEquipCommand, GrantFoodsCommand, GrantItemCommand, ResetDietCommand, UpgradeDietCommand } = require(`${dist}/modules/gm/commands/inventory-cheat.commands`);
 const { ResetSkillTreeCommand } = require(`${dist}/modules/gm/commands/reset-skilltree.command`);
 const { GiveSoulTokensCommand } = require(`${dist}/modules/gm/commands/give-soul-tokens.command`);
 const { creditSoulTokens } = require(`${dist}/modules/character/account-wallet`);
@@ -121,6 +121,46 @@ const silence = (svc) => { svc.logger = { log() {}, warn() {}, error() {} }; ret
       ['upgrade', 'Ana'],
     ]);
     assert.deepEqual(resets, ['thiagosauro']);
+  }
+
+  // /grant-item <charName> <itemId>: one of any catalogue item; the open game of that character is told at once.
+  {
+    const ctx = { userId: 'user-gm', characterId: 'char-gm', characterName: 'thiagosauro' };
+    const calls = [];
+    let pushFails = false;
+    const inventory = { grantItemCheat: async (itemId, name) => { calls.push([itemId, name]); return { characterId: 'char-ana', name, itemName: 'Slime Essence' }; } };
+    const battle = { publishQueueUpdated: async (id) => { calls.push(['push', id]); if (pushFails) throw new Error('socket down'); } };
+    const grant = silence(new GrantItemCommand(inventory, battle));
+    assert.equal(await grant.run(['Ana Maria', 'essence_slime'], ctx), 'Gave Ana Maria 1× Slime Essence (essence_slime).');
+    assert.deepEqual(calls, [['essence_slime', 'Ana Maria'], ['push', 'char-ana']]);
+    pushFails = true;
+    assert.match(await grant.run(['Ana', 'essence_slime'], ctx), /^Gave Ana/, 'the item is already in the bag: a failed push is not a failed command');
+    calls.length = 0;
+    // An unquoted name with a space arrives as three arguments: refuse it instead of giving to someone else.
+    for (const bad of [[], ['Ana'], ['', 'essence_slime'], ['Ana', 'Maria', 'essence_slime']]) await assert.rejects(grant.run(bad, ctx), GmCommandError);
+    assert.deepEqual(calls, []);
+    const { GmModule } = require(`${dist}/modules/gm/gm.module`);
+    assert.ok(Reflect.getMetadata('providers', GmModule).includes(GrantItemCommand), 'registered');
+
+    // The grant itself: the item, the Gambit list and the state version in one transaction.
+    const { InventoryService } = require(`${dist}/modules/inventory/inventory.service`);
+    const queries = [], added = [];
+    const manager = { query: async (sql, params) => { queries.push([sql, params]); } };
+    let found = [{ id: 'char-ana', name: 'Ana' }];
+    const characterRepo = { find: async () => found, manager: { transaction: async (work) => work(manager) } };
+    const data = { getItemById: (id) => (id === 'essence_slime' ? { id, name: 'Slime Essence' } : null) };
+    const service = silence(new InventoryService({}, characterRepo, data));
+    service.addItem = async (...args) => { added.push(args); };
+    assert.deepEqual(await service.grantItemCheat('essence_slime', 'Ana'), { characterId: 'char-ana', name: 'Ana', itemName: 'Slime Essence' });
+    assert.deepEqual(added, [['char-ana', 'essence_slime', 1, 'inventory', undefined, manager]]);
+    assert.match(queries[0][0], /"knownItemIds"/);
+    assert.match(queries[1][0], /"stateVersion"\s*=\s*"stateVersion"\s*\+\s*1 WHERE id\s*=\s*\$1/);
+    await assert.rejects(service.grantItemCheat('nope', 'Ana'), /Item nope not found/);
+    found = [];
+    await assert.rejects(service.grantItemCheat('essence_slime', 'Bia'), /Character Bia not found/);
+    found = [{ id: '1' }, { id: '2' }];
+    await assert.rejects(service.grantItemCheat('essence_slime', 'Ana'), /ambiguous/);
+    assert.equal(added.length, 1, 'a refused grant adds nothing');
   }
 
   // /give-st <amount> [charName]: amount required, the GM's own character by default; one atomic UPDATE credits it.

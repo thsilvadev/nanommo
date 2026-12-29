@@ -17,7 +17,7 @@ describe('EssenceGlowDirective', () => {
     return { fixture, layer: () => host.querySelector('.essence-glow') as HTMLElement | null, frame: () => host.querySelector('app-item-illustration')! };
   }
 
-  it("lights the icon and the tooltip picture in the essence's colour only while there is an essence", () => {
+  it("lights the icon and the tooltip picture in the essence's colour only while there is an essence; two take turns", () => {
     const { fixture, layer, frame } = make();
     expect(layer()).toBeNull();
     expect(frame().className).toBe('item-illustration');
@@ -32,6 +32,8 @@ describe('EssenceGlowDirective', () => {
     expect(frame().className).toBe('item-illustration glows');
     fixture.componentInstance.data.set({ essences: ['slime_essence', 'wolf_essence'] });
     fixture.detectChanges();
+    expect(layer()!.className).toBe('essence-glow two');
+    expect(frame().className).toBe('item-illustration glows two');
     expect(lights(layer()!)).toEqual(['#ff2fc0', '#5fa4ff']);
     expect(lights(frame())).toEqual(['#ff2fc0', '#5fa4ff']);
     fixture.componentInstance.data.set({ essences: [] });

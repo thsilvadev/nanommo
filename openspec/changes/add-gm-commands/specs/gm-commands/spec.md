@@ -64,3 +64,15 @@ The server SHALL recheck the account's current GM role and enabled mode for ever
 #### Scenario: Cancelled invitations refresh other players
 - WHEN teleport cancels offered or accepted invitations involving the GM
 - THEN every affected inviter and candidate receives a post-commit refresh notification.
+
+### Requirement: Grant one item
+
+`/grant-item <charName> <itemId>` SHALL put one of any catalogue item in the inventory of the character with exactly that name, make it known for Gambits, and update that character's open game without a relog. Both arguments SHALL be required, with quotes around a name that has spaces. An unknown item, an unknown or ambiguous name, or a full inventory SHALL be refused with nothing changed. Equipment SHALL arrive without refinement; `/grant-equip` sets the level.
+
+#### Scenario: Grant to another player
+- WHEN a GM sends `/grant-item "Ana Maria" essence_slime`
+- THEN Ana Maria receives one Slime Essence and sees it at once.
+
+#### Scenario: Unquoted name with a space
+- WHEN a GM sends `/grant-item Ana Maria essence_slime`
+- THEN the command is refused with its usage and nobody receives anything.

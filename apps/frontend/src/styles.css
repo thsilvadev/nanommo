@@ -1070,11 +1070,20 @@ app-map-board .world.fog-baked .fog-cell::after {
 /* A piece with an essence (EssenceGlowDirective, tooltips): outline and sparkles in the essence's colour (--glow, and --glow-2 for a second one). Only opacity and transform move. */
 .essence-glow { position: absolute; pointer-events: none; }
 .essence-glow > i { position: absolute; inset: 0; background: center / contain no-repeat; }
-.essence-glow > i:first-child { filter: drop-shadow(0 0 1px var(--glow)) drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 4px var(--glow-2)); animation: essence-pulse 2.6s ease-in-out infinite alternate; }
-.essence-glow > i:last-child, .item-illustration.glows::before { background: color-mix(in srgb, var(--glow) 55%, #fff); -webkit-mask: url('/assets/ui/essence-sparkles.svg') center / contain no-repeat; mask: url('/assets/ui/essence-sparkles.svg') center / contain no-repeat; opacity: 0; animation: essence-sparkle 3.2s linear infinite; }
+.essence-glow > .glow { filter: drop-shadow(0 0 1px var(--glow)) drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 4px var(--glow)); animation: essence-pulse 2.6s ease-in-out infinite alternate; }
+.essence-glow > .second { display: none; filter: drop-shadow(0 0 1px var(--glow-2)) drop-shadow(0 0 2px var(--glow-2)) drop-shadow(0 0 4px var(--glow-2)); }
+/* Two essences: one colour fades out while the other fades in. */
+.essence-glow.two > .glow { animation-name: essence-turn; }
+.essence-glow.two > .second { display: block; animation-direction: alternate-reverse; }
+.essence-glow > .sparkles, .item-illustration.glows::before { background: color-mix(in srgb, var(--glow) 55%, #fff); -webkit-mask: url('/assets/ui/essence-sparkles.svg') center / contain no-repeat; mask: url('/assets/ui/essence-sparkles.svg') center / contain no-repeat; opacity: 0; animation: essence-sparkle 3.2s linear infinite; }
+.essence-glow.two > .sparkles, .item-illustration.glows.two::before { animation: essence-sparkle 3.2s linear infinite, essence-turn-sparkles 6.4s step-end infinite; }
 .item-illustration.glows { position: relative; overflow: hidden; }
 .item-illustration.glows::before { content: ''; position: absolute; inset: 0; z-index: 1; }
-.item-illustration.glows::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--glow), inset 0 0 14px var(--glow-2); animation: essence-pulse 2.6s ease-in-out infinite alternate; }
+.item-illustration.glows::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--glow), inset 0 0 14px var(--glow); animation: essence-pulse 2.6s ease-in-out infinite alternate; }
+.item-illustration.glows.two::after { animation-name: essence-turn-frame; }
 @keyframes essence-pulse { from { opacity: .35; } to { opacity: 1; } }
+@keyframes essence-turn { 0%, 15% { opacity: 1; } 85%, 100% { opacity: 0; } }
+@keyframes essence-turn-sparkles { 50% { background-color: color-mix(in srgb, var(--glow-2) 55%, #fff); } }
+@keyframes essence-turn-frame { 0%, 15% { box-shadow: inset 0 0 0 1px var(--glow), inset 0 0 14px var(--glow); } 85%, 100% { box-shadow: inset 0 0 0 1px var(--glow-2), inset 0 0 14px var(--glow-2); } }
 @keyframes essence-sparkle { 0% { opacity: 0; transform: translate(-16%, 14%); } 30%, 60% { opacity: .95; } 90%, 100% { opacity: 0; transform: translate(16%, -14%); } }
-@media (prefers-reduced-motion: reduce) { .essence-glow > i, .item-illustration.glows::before, .item-illustration.glows::after { animation: none; } .essence-glow > i:first-child { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .essence-glow > i, .item-illustration.glows::before, .item-illustration.glows::after { animation: none; } .essence-glow > .glow { opacity: .85; } .essence-glow.two > .second { opacity: .5; } }

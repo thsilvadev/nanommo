@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CharacterAssetCache } from './character-asset-cache';
 import type { BodyAsset } from './body-asset';
 import type { GearManifest, LoadedGear } from './gear-manifest';
-import { GLINT_POWER, glintLight, shimmerOf, TIER_LIGHTS } from './gear-glint';
+import { glintLight, readShimmer, shimmerOf } from './gear-glint';
+import { GEAR_LIGHTS } from './gear-lights';
 import { bowString, gearMesh, mergedGearGeometry, planGear } from './gear-merge';
 
 describe('gear merge', () => {
@@ -55,7 +56,7 @@ describe('gear merge', () => {
 
   it('puts the main-hand weapon in the dominant (left) hand', () => {
     const plan = planGear(fakeGear(), { mainHand: 'sword_item' }, item, 'left');
-    expect(plan.weapons).toEqual([{ side: 'left', visual: 'fake-sword', type: 'sword', glint: 0, aura: '' }]);
+    expect(plan.weapons).toEqual([{ side: 'left', visual: 'fake-sword', type: 'sword', glint: '' }]);
   });
 
   it('fuses skinned + rigid pieces into one geometry on the body skeleton; rigid vertices follow their bone', () => {
@@ -90,15 +91,16 @@ describe('gear merge', () => {
     expect(m1.material).toBe(m2.material);
   });
 
-  it('refined pieces shimmer from +10 in the light of their own tier, all with one material', () => {
+  it('refined pieces shine from +10 in their own light, all with one material', () => {
     const gear = fakeGear();
     const plan = planGear(gear, { body: 'body_item', head: 'hat_item', mainHand: 'sword_item' }, item, 'right', { body: 12, head: 9, mainHand: 10 });
-    expect(plan.glints).toEqual([13, 0]);
-    expect(plan.weapons[0].glint).toBe(11);
+    expect(plan.glints.map((g) => readShimmer(g)?.step)).toEqual([3, undefined]);
+    expect(readShimmer(plan.weapons[0].glint)!.step).toBe(1);
+    const [suit, hat, sword] = [...plan.glints, plan.weapons[0].glint];
     const geometry = mergedGearGeometry(gear, 'male', body, plan, { includeWeapons: true })!;
     expect(geometry.groups.map((g) => g.materialIndex)).toEqual([1, 0, 1]);
     const light = geometry.getAttribute('glintLight') as THREE.BufferAttribute, start = geometry.groups.map((g) => geometry.getIndex()!.getX(g.start));
-    start.forEach((v, i) => expect(new THREE.Vector4().fromBufferAttribute(light, v).sub(glintLight([13, 0, 11][i])).length()).withContext(`part ${i}`).toBeLessThan(1e-5));
+    start.forEach((v, i) => expect(new THREE.Vector4().fromBufferAttribute(light, v).sub(glintLight([suit, hat, sword][i]).light).length()).withContext(`part ${i}`).toBeLessThan(0.01));
     const mesh = gearMesh(geometry, gear, body.body.skeleton, body.body.bindMatrix);
     expect(Array.isArray(mesh.material)).toBeTrue();
     // unrefined gear keeps the single shared material and its own cached geometry
@@ -108,22 +110,23 @@ describe('gear merge', () => {
     expect(Array.isArray(gearMesh(plain, gear, body.body.skeleton, body.body.bindMatrix).material)).toBeFalse();
   });
 
-  it('the shimmer takes the colour of the tier and only grows from +10 to +12', () => {
-    expect([undefined, 0, 9].map((level) => shimmerOf('equip_sword_t3', level))).toEqual([0, 0, 0]);
-    expect([10, 11, 12].map((level) => shimmerOf('equip_sword_t3', level))).toEqual([31, 32, 33]);
-    expect(shimmerOf('equip_knife', 12)).toBe(13);
-    const hue = (tier: number) => new THREE.Color(TIER_LIGHTS[tier]).getHSL({ h: 0, s: 0, l: 0 }).h * 360;
-    expect(Math.abs(hue(2) - 130)).toBeLessThan(20); // green
-    expect(Math.abs(hue(3) - 220)).toBeLessThan(20); // blue
-    expect(Math.abs(hue(4) - 272)).toBeLessThan(20); // purple
-    expect(Math.abs(hue(5) - 48)).toBeLessThan(15); // yellow
-    expect(Math.abs(hue(6) - 22)).toBeLessThan(15); // orange
-    for (const tier of [1, 2, 3, 4, 5, 6]) {
-      const [a, b, c] = [1, 2, 3].map((step) => glintLight(tier * 10 + step));
-      expect([b.x, b.y, b.z]).toEqual([a.x, a.y, a.z]);
-      expect(a.w).toBeLessThan(b.w); expect(b.w).toBeLessThan(c.w);
-    }
-    expect(GLINT_POWER[0]).toBe(0);
+  it('a piece shines in the light of its model, whatever its tier or refinement', () => {
+    const steps = [undefined, 0, 9, 10, 11, 12].map((level) => readShimmer(shimmerOf('equip_sword_t3', 'sword-golden', level)));
+    expect(steps.map((s) => s?.step)).toEqual([undefined, undefined, undefined, 1, 2, 3]);
+    expect(new Set(steps.slice(3).map((s) => s!.light))).toEqual(new Set([GEAR_LIGHTS['sword-golden'][0]]));
+    expect(readShimmer(shimmerOf('equip_sword_t4', 'sword-golden', 12))!.light).toBe(GEAR_LIGHTS['sword-golden'][0]);
+    expect(readShimmer(shimmerOf('equip_body_magic_t3', 'body-purple-mage', 12))).toEqual({ step: 3, light: '#c39bff', finish: 'cloth', tier: 3, essences: [] });
+  });
+
+  it('essences run through the piece in their own colours, refined or not', () => {
+    const both = shimmerOf('equip_bow_t2', 'bow-golden', 0, ['#ff2fc0', '#10bd86']), { light, wave, wave2 } = glintLight(both);
+    expect(readShimmer(both)).toEqual(jasmine.objectContaining({ step: 0, essences: ['#ff2fc0', '#10bd86'] }));
+    expect(light.w).toBe(0);
+    const hex = (v: THREE.Vector4) => '#' + [v.x, v.y, v.z].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+    expect([hex(wave), hex(wave2)]).toEqual(['#ff2fc0', '#10bd86']);
+    expect(glintLight(shimmerOf('equip_bow_t2', 'bow-golden', 12)).wave.w).toBe(0);
+    // a server from before the colours sends a tier: no waves, and nothing breaks
+    expect(shimmerOf('equip_bow_t2', 'bow-golden', 0, 3 as never)).toBe('');
   });
 
   it('loads the real gear: every manifest visual resolves to a mesh', async () => {
@@ -132,6 +135,7 @@ describe('gear merge', () => {
       if (v.kind === 'skinned') { expect(gear.skinned.male.get(id)).withContext(id).toBeTruthy(); expect(gear.skinned.female.get(id)).withContext(id).toBeTruthy(); }
       else expect(gear.rigid.get(id)).withContext(id).toBeTruthy();
     }
+    for (const visual of Object.values(gear.manifest.items)) expect(GEAR_LIGHTS[visual]).withContext(visual).toBeDefined();
     for (const bow of ['bow-wooden', 'bow-golden', 'bow-evil']) expect(bowString(gear.rigid.get(bow)!)).withContext(bow).toBeTruthy();
   });
 });

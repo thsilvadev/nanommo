@@ -259,7 +259,7 @@ export function visibleEssence(worn: ReadonlyArray<{ slot: string; itemId: strin
   }
   return out;
 }
-/** Shimmer drawn over a refined 3D piece, stronger at each step: 0 none, 1 (+10), 2 (+11), 3 (+12). Its colour is the piece's tier. */
+/** How a refined 3D piece shines: 0 not at all, 1 (+10) reflects, 2 (+11) also has an outline, 3 (+12) also glows, with sparks and stars. */
 export type RefineGlint = 0 | 1 | 2 | 3;
 export function refineGlint(level: number | null | undefined): RefineGlint {
   return Math.max(0, Math.min(3, Math.floor(Number(level) || 0) - 9)) as RefineGlint;

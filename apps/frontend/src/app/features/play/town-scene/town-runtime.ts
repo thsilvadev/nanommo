@@ -969,11 +969,11 @@ export class TownRuntime implements TownSceneRuntimeHandle {
       const lod = lodOf(pose);
       character.update(pose, dtMs, lod, now, this.walkingByHand(character.entry.move, now));
       const worn = !!character.entry.statuses?.length && pose.state !== 'stairs';
-      if (!worn && !character.hasEssenceAura()) continue;
+      if (!worn && !character.hasGearGlow()) continue;
       // Everyone on screen glows, however many they are.
       around.center.set(pose.x, (pose.y ?? 0) + 1, pose.z);
       const onScreen = this.frustum.intersectsSphere(around);
-      if (character.hasEssenceAura()) character.showEssenceAura(onScreen);
+      if (character.hasGearGlow()) character.showGearGlow(onScreen);
       if (worn && onScreen) bearers.push({ entry: character.entry, pose, self: id === this.selfId });
     }
     for (const [id, npc] of this.npcs) {

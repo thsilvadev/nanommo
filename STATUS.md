@@ -1,3 +1,24 @@
+### Refino na luz de cada peça, essência por dentro — 2026-12-28
+
+Só frontend. **Sem push, deploy nem migration.** Desenho em `docs/superpowers/specs/2026-12-28-luz-do-equipamento-design.md`; change `equipment-light-colours`; regra no SPEC 10.3.1. Substitui a cor por tier e o contorno por essência da entrada "Essência brilha na sua cor" abaixo.
+
+- **Refino.** Cada modelo de equipamento brilha numa luz própria, que combina com ele (`gear-lights.ts`). +10: só o reflexo. +11: entra o contorno fino. +12: contorno um pouco mais grosso, brasa, fagulhas e estrelas.
+- **Estrelas.** Cada peça +12 tem a sua, cada vez numa ponta diferente. T3 ou mais tem uma segunda e, já no +11, uma rara.
+- **Essência.** O contorno colorido saiu. Correntes finas na cor da essência sobem por dentro da peça, e a pintura continua à mostra.
+- **Ícones.** Contorno e centelhas na cor da essência; com duas, as cores se alternam, também na imagem do tooltip.
+- **Modelo novo.** O build do site falha se um equipamento não tiver a sua luz.
+- **Correção:** o contorno agora some junto com o personagem quando ele fica transparente na arena.
+
+**Validação:** specs de `character-viewer`, `character-animation`, monstros, ícones, arena e cidade; as únicas falhas são as que já existiam (saco do teleporte em Kwaioua, cinco de party e um rascunho de gambit). `validate-visual-effects`, reprovando também um modelo sem luz; `validate-skill-sounds`; `openspec validate --strict`; build de produção. Imagens e animações com o código do jogo, sets T1 a T4 de +0 a +12. Com 60 personagens no +12 com essências, um quadro foi de cerca de 7 a 8,6 ms para 9 a 9,5 ms nesta máquina sem placa de vídeo, com uma chamada de desenho a mais por personagem. Falta ver no jogo.
+
+### Comando GM `/grant-item` — 2026-12-28
+
+Só API. **Sem push, deploy nem migration.**
+
+- `/grant-item <charName> <itemId>` põe 1 unidade de qualquer item do catálogo na bolsa do personagem, e o jogo aberto dele atualiza na hora. Os dois argumentos são obrigatórios; nome com espaço vai entre aspas. Equipamento chega sem refino: para isso, `/grant-equip`.
+
+**Validação:** build da API, `gm-commands.test.js` e conferência do grafo de módulos do Nest (nenhum import indefinido). Não foi testado com a API no ar (Docker desligado).
+
 ### Essência brilha na sua cor, refino na cor do tier — 2026-12-28
 
 API, frontend e catálogo. **Sem push, deploy nem migration.** Change `equipment-light-colours`; regra no SPEC 10.3.1.

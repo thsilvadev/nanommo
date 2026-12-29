@@ -385,15 +385,15 @@ describe('TownRuntime (real WebGL)', () => {
     expect(rt.effectCount()).toBe(before + 1); // only the delayed removal, no aura (with it: +2)
   });
 
-  it('draws the essence aura of everyone on screen, however many they are', async () => {
-    const gear = { equipment: { body: 'equip_body_phys_t3' }, essence: { body: ['#ff2fc0'] } };
+  it('draws the outline and sparks of everyone on screen, however many they are', async () => {
+    const gear = { equipment: { body: 'equip_body_phys_t3' }, refinement: { body: 12 } };
     const rt = await start([entry('hero', gear), ...Array.from({ length: 59 }, (_, i) => entry(`p${i}`, gear)), entry('plain')], 'hero');
     const all = [...(rt as any).characters.values()] as TownCharacter[];
     await Promise.all(all.map((c) => c.gearReady()));
-    const lit = () => all.filter((c) => (c as any).essenceAura?.visible).length;
+    const lit = () => all.filter((c) => (c as any).glow.aura?.visible && (c as any).glow.sparks?.visible).length;
     const lod = spyOn<any>((rt as any).frustum, 'intersectsSphere').and.returnValue(true);
     (rt as any).tick(16);
-    expect(all.filter((c) => c.hasEssenceAura()).length).toBe(60);
+    expect(all.filter((c) => c.hasGearGlow()).length).toBe(60);
     expect(lit()).toBe(60);
     lod.and.returnValue(false);
     (rt as any).tick(16);
