@@ -10,7 +10,7 @@ import { GEAR_TIME, readShimmer, type Shimmer } from './gear-glint';
 /** `colour step`, plus ` cape` for one; '' for a piece without an outline. */
 export type OutlineLight = string;
 /** How far the rim reaches at each refinement step, as a share of the distance to the camera: none at +10. */
-export const OUTLINE_WIDTH = [0, 0, 0.0044, 0.0058] as const;
+export const OUTLINE_WIDTH = [0, 0, 0.0022, 0.0044] as const;
 export function outlineOf(shimmer: Shimmer): OutlineLight {
   const shine = readShimmer(shimmer);
   return shine && OUTLINE_WIDTH[shine.step] ? `${shine.light} ${shine.step}${shine.finish === 'cape' ? ' cape' : ''}` : '';

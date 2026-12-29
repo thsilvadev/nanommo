@@ -12,7 +12,7 @@ Quanto maior o refino, mais impressionante a peça, sem suprimir o que ela tem d
 |---|---|
 | +10 | só o reflexo que cruza a peça |
 | +11 | reflexo e contorno fino |
-| +12 | contorno um pouco mais grosso, brasa, fagulhas e estrelas nas pontas |
+| +12 | contorno com o dobro da largura, brasa, fagulhas e estrelas nas pontas |
 | Essência | correntes finas na cor dela, subindo por dentro da peça |
 | Ícone com essência | contorno e centelhas na cor dela; com duas, as cores se alternam |
 
