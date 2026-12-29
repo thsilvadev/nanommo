@@ -2,7 +2,7 @@
 
 Só frontend. **Sem push, deploy nem migration.** Desenho em `docs/superpowers/specs/2026-12-28-luz-do-equipamento-design.md`; change `equipment-light-colours`; regra no SPEC 10.3.1. Substitui a cor por tier e o contorno por essência da entrada "Essência brilha na sua cor" abaixo.
 
-- **Refino.** Cada modelo de equipamento brilha numa luz própria, que combina com ele (`gear-lights.ts`). +10: só o reflexo. +11: entra o contorno fino. +12: contorno um pouco mais grosso, brasa, fagulhas e estrelas.
+- **Refino.** Cada modelo de equipamento brilha numa luz própria, que combina com ele (`gear-lights.ts`). +10: só o reflexo. +11: entra o contorno fino. +12: contorno com o dobro da largura, brasa, fagulhas e estrelas.
 - **Estrelas.** Cada peça +12 tem a sua, cada vez numa ponta diferente. T3 ou mais tem uma segunda e, já no +11, uma rara.
 - **Essência.** O contorno colorido saiu. Correntes finas na cor da essência sobem por dentro da peça, e a pintura continua à mostra.
 - **Ícones.** Contorno e centelhas na cor da essência; com duas, as cores se alternam, também na imagem do tooltip.
