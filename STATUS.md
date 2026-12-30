@@ -11,7 +11,7 @@ Motor, catálogos e frontend. **Sem push, deploy nem migration.**
 - **Dica nova** na primeira luta: passar o mouse no retrato do monstro mostra atributos e drops.
 - **Guia:** saiu "Um truque para cada arma"; esses segredos são para descobrir jogando.
 
-**Validação:** `violent-shot-interrupts.test.js` (novo): Ranger e Bandit têm a fuga cancelada em 80 de 80 lutas (antes, Ranger 0 de 400). 319 testes da API: as 43 falhas são as mesmas da `develop`; `town-wander` passa dos 50 s de limite e, com mais tempo, tem 1 falha em 30, sem comparação com a `develop`. 132 specs do frontend tocadas; `map-board-controls` já falhava. Tipos, `validate-visual-effects`, `validate-skill-sounds` e build de produção. Falta ver no jogo.
+**Validação:** `violent-shot-interrupts.test.js` (novo): Ranger e Bandit têm a fuga cancelada em 80 de 80 lutas (antes, Ranger 0 de 400). 319 testes da API: as 43 falhas são as mesmas da `develop`, e a de `town-wander` também. 132 specs do frontend tocadas; `map-board-controls` já falhava. Tipos, `validate-visual-effects`, `validate-skill-sounds` e build de produção. Falta ver no jogo.
 
 ### Refino na luz de cada peça, essência por dentro — 2026-12-28
 
