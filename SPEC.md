@@ -1895,7 +1895,7 @@ Successful battle resolution updates configured kill objectives and makes an ind
 
 ### Other players in the arena — 2026-12-30
 
-- Somebody who is on the same map runs by behind the fight, with their body, gear and name; a group runs together, up to 3 (1 on a machine that already lowered its resolution). Offline characters too. At most one pass every 20 to 40 s, and the same character (or group) only comes back after six minutes or so: with few people on the map, most of the time nobody passes.
+- Somebody who is on the same map runs by behind the fight, with their body, gear and name; a group runs together, up to 3 (1 on a machine that already lowered its resolution). Offline characters too. At most one pass every 20 to 40 s, and the same character (or group) only comes back after two minutes or so: with very few people on the map, some turns pass empty.
 - Not quite half of them stop on the way, inside the picture, for 10 to 22 s: each one kneels to gather or, less often, sits on a stool; then they run on. Which one, where and for how long also come from the map and the clock.
 - Who, when and from which side come from the map and the clock: two players on the same map see the same person. My own group and whoever I blocked never pass.
 - Clicking somebody online opens the card (private message, group, friend, block); a fighter in front of them takes the click. Offline: nothing.

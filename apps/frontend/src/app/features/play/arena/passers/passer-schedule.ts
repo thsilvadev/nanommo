@@ -3,8 +3,8 @@ import { Mulberry32 } from '@nanommo/shared';
 /** One pass begins in every slot, up to a third of it late: 20 to 40 s between two of them. */
 export const PASS_EVERY_MS = 30_000;
 export const PASS_JITTER_MS = 10_000;
-/** Nobody, and no group, comes back before this many slots (six minutes). */
-export const PASS_AGAIN_SLOTS = 12;
+/** Nobody, and no group, comes back before this many slots (two minutes). */
+export const PASS_AGAIN_SLOTS = 4;
 export const PASSER_SPEED_M_S = 5.5;
 /** People of a group run this far behind one another. */
 export const PASSER_GAP_M = 1.2;

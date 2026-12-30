@@ -42,8 +42,8 @@ describe('Who runs by behind the fight', () => {
     expect(passingRun('m', crowd, 1, 0)).toBeNull();
   });
 
-  it('the same face only comes back after many minutes, however few or many are on the map', () => {
-    expect(PASS_AGAIN_SLOTS * PASS_EVERY_MS).toBeGreaterThanOrEqual(6 * 60_000);
+  it('the same face only comes back after two minutes, however few or many are on the map', () => {
+    expect(PASS_AGAIN_SLOTS * PASS_EVERY_MS).toBe(2 * 60_000);
     for (const people of [[alone('only')], crowd, Array.from({ length: 90 }, (_, i) => alone(`n${i}`))]) {
       const last = new Map<string, number>();
       let runs = 0;
