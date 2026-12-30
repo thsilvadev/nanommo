@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { COLS, ROOT, ROWS, SOURCE, blockBox, blockNames, boxPixels, cells } from '../cells.mjs';
 import { maskSvg, night, outOfFocus, promptOf, stamp } from '../cut.mjs';
 import { blend, fit, softMask } from '../fit.mjs';
-import { CEILING, ask, bodyOf } from '../paint.mjs';
+import { CEILING, ask, bodyOf, flagsOf, nextTry } from '../paint.mjs';
 
 const maps = JSON.parse(readFileSync(path.join(ROOT, 'maps.json'), 'utf8')).maps;
 const at = (x, y) => cells.find((cell) => cell.x === x && cell.y === y);
@@ -100,6 +100,12 @@ test('a crisp picture over soft art keeps its colours; one that drifted gets the
   assert.ok(Math.abs(back.mean - want.mean) < 3 && Math.abs(back.contrast / want.contrast - 1) < 0.05, `drifted: ${JSON.stringify(back)} of ${JSON.stringify(want)}`);
 });
 
+test('no margin to compare colours with: the picture keeps its own', async () => {
+  const width = 80, height = 80, base = { width, height, data: Buffer.alloc(width * height * 3, 100) }, image = { width, height, data: Buffer.alloc(width * height * 3, 140) };
+  const mask = Buffer.alloc(width * height, 255); for (let x = 20; x < 60; x++) mask[30 * width + x] = 0;
+  assert.equal((await blend(base, image, mask)).data[0], 140);
+});
+
 test('another place or another proportion is refused, with the reason', async () => {
   const { base, mask } = await block(), noise = Buffer.alloc(base.data.length);
   for (let i = 0; i < noise.length; i++) noise[i] = (i * 7919) % 251;
@@ -180,3 +186,44 @@ test('busy: waits and tries again, three times at most; refused: says why, witho
 test('an answer without a picture counts as paid', () => generator([[200, { status: 'completed', steps: [] }]], async (url) => {
   const file = spendFile(0); await assert.rejects(ask(body, { key: 'k', spendFile: file, url }), /no image/); assert.ok(JSON.parse(readFileSync(file, 'utf8')).total > 0.05);
 }));
+
+test('a size without a price, or a ledger that does not add up, sends nothing and leaves the ledger alone', () => generator([good], async (url, seen) => {
+  for (const size of ['8K', '4k']) {
+    const file = spendFile(CEILING - 0.01), before = readFileSync(file, 'utf8');
+    await assert.rejects(ask({ ...body, response_format: { ...body.response_format, image_size: size } }, { key: 'k', spendFile: file, url }), /size/);
+    assert.equal(readFileSync(file, 'utf8'), before);
+  }
+  await assert.rejects(ask(body, { key: 'k', spendFile: spendFile(null), url }), /ledger/);
+  assert.equal(seen.length, 0);
+}));
+
+test('a key file with more than the key in it is refused without showing it', () => generator([good], async (url, seen) => {
+  await assert.rejects(ask(body, { key: 'SECRET-KEY\nanother line', spendFile: spendFile(), url }), (error) => /key/.test(error.message) && !error.message.includes('SECRET'));
+  assert.equal(seen.length, 0);
+}));
+
+test('the money is set aside before asking: two at once do not pass the ceiling, a lost answer stays counted, a refusal does not', async () => {
+  await generator([good, good], async (url, seen) => {
+    const file = spendFile(CEILING - 0.2), both = await Promise.allSettled([1, 2].map(() => ask(body, { key: 'k', spendFile: file, url })));
+    assert.deepEqual(both.map((one) => one.status).sort(), ['fulfilled', 'rejected']); assert.equal(seen.length, 1);
+  });
+  const lost = spendFile(0); await assert.rejects(ask(body, { key: 'k', spendFile: lost, url: 'http://127.0.0.1:1/' })); assert.ok(JSON.parse(readFileSync(lost, 'utf8')).total > 0.1);
+  await generator([[400, { error: { message: 'no' } }]], async (url) => { const file = spendFile(0); await assert.rejects(ask(body, { key: 'k', spendFile: file, url })); const after = JSON.parse(readFileSync(file, 'utf8')); assert.equal(after.total, 0); assert.equal(after.tries.length, 0); });
+});
+
+test('a mistyped option is refused; a new try never takes the place of another', () => {
+  assert.throws(() => flagsOf(['--dry-run']), /--dry-run/); assert.throws(() => flagsOf(['--note']), /--note/);
+  assert.deepEqual(flagsOf(['--dry', '--ref', 'a', '--ref', 'b']), { dry: true, ref: ['a', 'b'] });
+  assert.equal(nextTry(['base.png', 'try-2.jpg', 'try-10.jpg']), 11); assert.equal(nextTry([]), 1);
+});
+
+test('two programs paying at the same moment both stay in the ledger', async () => {
+  const { spawn } = await import('node:child_process'), file = spendFile(0), slow = http.createServer((request, response) => { request.resume(); request.on('end', () => setTimeout(() => { response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(good[1])); }, 30)); });
+  await new Promise((done) => slow.listen(0, '127.0.0.1', done));
+  const code = `import { ask, bodyOf } from ${JSON.stringify(new URL('../paint.mjs', import.meta.url).href)};
+    const body = bodyOf({ text: 'x', base: Buffer.from('a'), mask: Buffer.from('b'), refs: [], ratio: '1:1' });
+    while (Date.now() < ${Date.now() + 1500}); for (let i = 0; i < 3; i++) await ask(body, { key: 'k', spendFile: ${JSON.stringify(file)}, url: 'http://127.0.0.1:${slow.address().port}/' });`;
+  const codes = await Promise.all([1, 2, 3, 4].map(() => new Promise((done) => spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: 'ignore' }).on('exit', done))));
+  slow.close(); const spent = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual(codes, [0, 0, 0, 0]); assert.equal(spent.tries.length, 12); assert.ok(Math.abs(spent.total - spent.tries.reduce((sum, one) => sum + one.cost, 0)) < 1e-3);
+});

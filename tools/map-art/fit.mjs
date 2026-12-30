@@ -55,6 +55,7 @@ export async function blend(base, image, mask) {
   const middle = [0, 1, 2].map((c) => patches.map((one) => one[c] - one[c + 3]).sort((a, b) => a - b)[patches.length >> 1]);
   const same = patches.filter((one) => middle.every((value, c) => Math.abs(one[c] - one[c + 3] - value) < 28));
   const gain = [0, 1, 2].map((c) => {
+    if (!same.length) return { k: 1, add: 0 };
     let sa = 0, sb = 0, sbb = 0, sab = 0; const n = same.length;
     for (const one of same) { const a = one[c], b = one[c + 3]; sa += a; sb += b; sbb += b * b; sab += a * b; }
     const variance = sbb / n - (sb / n) ** 2, k = variance > 1 ? Math.max(0.85, Math.min(1.2, (sab / n - sa * sb / n / n) / variance)) : 1;
