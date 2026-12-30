@@ -245,6 +245,18 @@ describe('GameAudioService skills, loops and voices', () => {
     expect(heard()).toEqual(['light_hit_1', 'enemy_hit_2', 'sword_hit_1', 'hand_hit_1', 'fire_hit_2', 'flee', 'eGem']);
   });
 
+  it('adds the critical hit to the sound of the weapon, and gives a miss its own, once for an area', () => {
+    audio.sounds = { ...TABLE, moments: { ...TABLE.moments, critical_hit: [layer('respec', 'impact')], attack_missed: [layer('heal', 'impact')] } };
+    const blow = (tick: number, target: string, extra: object) => ev(tick, 'me', 'attack', [target], { damage: 9, hit: true, ...extra });
+    share([blow(1, 'foe', { crit: true }), blow(3, 'foe', { hit: false, damage: 0 }), blow(5, 'foe', { hit: false, damage: 0 }), blow(5, 'foe2', { hit: false, damage: 0 }), blow(7, 'foe', { immune: true, hit: false, damage: 0 })]);
+    at(0); at(1);
+    expect(heard()).toEqual(['respec', 'sword_hit_1']);
+    at(3);
+    expect(heard().slice(2)).toEqual(['heal']);
+    at(5); at(7);
+    expect(heard().slice(3)).toEqual(['heal']);
+  });
+
   it('plays a moment on request only once its sound is made', () => {
     expect(audio.playMoment('essence_split')).toBeFalse();
     expect(audio.playMoment('essence_found')).toBeTrue();

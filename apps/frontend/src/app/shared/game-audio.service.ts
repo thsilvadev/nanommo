@@ -5,6 +5,9 @@ import { MusicController, MusicRegion } from './music-controller';
 import { LayerSound, MOMENT_SOUNDS, SKILL_SOUNDS, SOUND_FILES, STATUS_SOUNDS, SoundLayer } from './skill-sounds';
 import { Injectable, NgZone, computed, inject, signal } from '@angular/core';
 
+/** What can land a critical hit or miss. */
+const BLOW_ACTIONS = ['attack', 'use_skill', 'splash'];
+
 /** Between the hit sounds of a Double Strike's two blows. */
 export const DOUBLE_HIT_GAP_MS = 150;
 
@@ -781,7 +784,7 @@ export class GameAudioService {
       action: event.action === 'status_apply' ? 'status_applied' : event.action === 'status_tick' ? 'status_damage' : event.action,
       damage: p['damage'], hit: p['hit'], damageType: p['damageType'], skillId: p['skillId'] ?? p['sourceSkillId'],
       status: p['statusId'], itemId: p['itemId'], damageComponents: p['damageComponents'], reason: p['reason'], cause: p['cause'],
-      projectileId: p['projectileId'], groundId: p['groundId'], parried: p['parried'], infusedElement: p['infusedElement'], reaction: p['reaction'],
+      projectileId: p['projectileId'], groundId: p['groundId'], parried: p['parried'], crit: p['crit'], immune: p['immune'], infusedElement: p['infusedElement'], reaction: p['reaction'],
     }, { id: battleId, source, log: { header: { characterSnapshot: { equippedWeaponTypes: weaponTypes } } } });
   }
 
@@ -887,6 +890,11 @@ export class GameAudioService {
     // Until its own is made, the borrowed whoosh it has always sounded like.
     if (action === 'move' && event?.reason === 'pull') { if (!this.playMoment('silk_pull')) this.play('heavy_swing_whoosh'); return; }
     if (action === 'attack' && event?.parried && this.playMoment('riposte_parry')) return;
+    if (BLOW_ACTIONS.includes(action)) {
+      // On top of the weapon or skill, never instead of it; an area that hits several at once says it a single time.
+      if (event?.hit === false) { if (!event?.reason && !event?.immune && this.freshly('attack_missed')) this.playMoment('attack_missed'); }
+      else if (event?.crit === true && Number(event?.damage ?? 0) > 0 && this.freshly('critical_hit')) this.playMoment('critical_hit');
+    }
 
     const all = this.sounds.skills[skill] ?? [];
     // A placeholder is not played: until its own sound exists, the skill sounds as the rules below say.
