@@ -2436,7 +2436,7 @@ export class BattleService {
   private async safePublishQueueUpdated(
     characterId: string,
     entries: BattleQueueEntry[],
-    state?: { stateRevision: number; characterAfter: any; inventoryAfter: any[]; audioCue?: 'gather' },
+    state?: { stateRevision: number; characterAfter: any; inventoryAfter: any[]; equipmentAfter: any[]; audioCue?: 'gather' },
   ): Promise<void> {
     try {
       await this.gatewayService.publishBattleQueueUpdated(characterId, entries, state);
@@ -2449,6 +2449,7 @@ export class BattleService {
     stateRevision: number;
     characterAfter: any;
     inventoryAfter: any[];
+    equipmentAfter: any[];
   } | undefined> {
     const characterRow = await this.characterRepo.findOne({ where: { id: characterId } });
     const characterAfter = await this.characterService.getCharacterDtoById(characterId);
@@ -2460,6 +2461,7 @@ export class BattleService {
       stateRevision: characterRow.stateVersion,
       characterAfter,
       inventoryAfter: await this.inventoryService.getInventory(characterId),
+      equipmentAfter: await this.equipmentService.getEquipment(characterId),
     };
   }
 

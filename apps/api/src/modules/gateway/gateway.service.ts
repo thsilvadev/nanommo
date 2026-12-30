@@ -19,6 +19,8 @@ export interface BattleResolvedPayload {
   stateRevision: number;
   characterAfter: any;
   inventoryAfter: any[];
+  /** Worn gear at the same revision: a bag without it would leave a slot showing what is no longer there. */
+  equipmentAfter: any[];
 }
 
 export interface CharacterLeveledUpPayload {
@@ -35,6 +37,7 @@ export interface BattleQueueUpdatedPayload {
   stateRevision?: number;
   characterAfter?: any;
   inventoryAfter?: any[];
+  equipmentAfter?: any[];
   audioCue?: 'gather';
 }
 
@@ -117,7 +120,7 @@ export class GatewayService {
   async publishBattleQueueUpdated(
     characterId: string,
     entries: BattleQueueEntry[],
-    state?: Pick<BattleQueueUpdatedPayload, 'stateRevision' | 'characterAfter' | 'inventoryAfter' | 'audioCue'>,
+    state?: Pick<BattleQueueUpdatedPayload, 'stateRevision' | 'characterAfter' | 'inventoryAfter' | 'equipmentAfter' | 'audioCue'>,
   ): Promise<void> {
     const channel = `gateway:battle:queueUpdated:${characterId}`;
     const payload: BattleQueueUpdatedPayload = { entries: entries.map(publicQueueEntry), ...state };

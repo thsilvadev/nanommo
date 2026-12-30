@@ -111,7 +111,7 @@ export class PlayComponent implements OnInit, OnDestroy {
           const need = partyEventReads(payload);
           if (need.snapshot) {
             this.character.applyRealtimeSnapshot(payload.characterAfter, payload.stateRevision);
-            this.inventory.applyRealtimeSnapshot(payload.inventoryAfter, payload.stateRevision);
+            this.inventory.applyRealtimeSnapshot(payload.inventoryAfter, payload.stateRevision, payload.equipmentAfter);
           }
           this.pendingPartyStateRead ||= need.state; this.pendingPartyQueueRead ||= need.queue;
         }),

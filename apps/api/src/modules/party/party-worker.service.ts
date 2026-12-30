@@ -6,6 +6,7 @@ import { REDIS_CLIENT } from '../../config/redis.provider';
 import { BattleQueueGateService } from '../battle/battle-queue-gate.service';
 import { CharacterService } from '../character/character.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { EquipmentService } from '../equipment/equipment.service';
 import { BattleService } from '../battle/battle.service';
 import { PartyService } from './party.service';
 import { SharedBattleService } from './shared-battle.service';
@@ -35,7 +36,7 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
   /** Characters whose last solo queue recovery added nothing, and when to try them again. */
   private readonly emptyQueueBackoff=new Map<string,number>();
   private readonly logger=new Logger(PartyWorkerService.name);
-  constructor(@InjectDataSource()private readonly db:DataSource,private readonly party:PartyService,private readonly gate:BattleQueueGateService,@Inject(REDIS_CLIENT)private readonly redis:Redis,private readonly characters:CharacterService,private readonly inventory:InventoryService,private readonly battle:BattleService,private readonly townRoster:TownRosterService,@Optional() private readonly shared?:SharedBattleService){}
+  constructor(@InjectDataSource()private readonly db:DataSource,private readonly party:PartyService,private readonly gate:BattleQueueGateService,@Inject(REDIS_CLIENT)private readonly redis:Redis,private readonly characters:CharacterService,private readonly inventory:InventoryService,private readonly battle:BattleService,private readonly townRoster:TownRosterService,@Optional() private readonly shared?:SharedBattleService,@Optional() private readonly equipment?:EquipmentService){}
   onApplicationBootstrap(){
     if(process.env.BATTLE_QUEUE_MAINTENANCE_ONLY==='true')return;
     this.timer=setInterval(()=>{void this.pulse().catch(e=>this.logger.error('Party recovery pulse failed',e?.stack??String(e)));},500);this.timer.unref();
@@ -108,7 +109,7 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
             .catch(error=>this.logger.warn(`Essence announcement failed for ${event.characterId}: ${error instanceof Error?error.message:String(error)}`));
           delete event.payload.essences;
         }
-        if(shouldHydratePartyEvent(event)){const c=await this.characters.getCharacterDtoById(event.characterId);event.payload={...event.payload,hydrate:undefined,stateRevision:c?.stateVersion,characterAfter:c,inventoryAfter:await this.inventory.getInventory(event.characterId)};}await this.redis.publish(`gateway:${event.event}:${event.characterId}`,JSON.stringify(event.payload));await this.db.query('UPDATE party_outbox SET "publishedAt"=clock_timestamp() WHERE id=$1 AND "publishedAt" IS NULL',[event.id]);
+        if(shouldHydratePartyEvent(event)){const c=await this.characters.getCharacterDtoById(event.characterId);event.payload={...event.payload,hydrate:undefined,stateRevision:c?.stateVersion,characterAfter:c,inventoryAfter:await this.inventory.getInventory(event.characterId),equipmentAfter:await this.equipment?.getEquipment(event.characterId)};}await this.redis.publish(`gateway:${event.event}:${event.characterId}`,JSON.stringify(event.payload));await this.db.query('UPDATE party_outbox SET "publishedAt"=clock_timestamp() WHERE id=$1 AND "publishedAt" IS NULL',[event.id]);
         // Town scene: party trips/moves/arrivals change who stands in a town; published events are post-commit.
         try{await this.townRoster.syncCharacter(event.characterId,event.event==='map:changed'?(event.payload?.previousMapId??null):undefined);
           // An action of the party queue may have put a status on it (a tonic), or changed its gear.
