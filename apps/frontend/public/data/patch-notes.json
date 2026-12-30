@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.33",
+    "date": "2026-12-30T07:31:19.590Z",
+    "pr": 51,
+    "notes": {
+      "title": {
+        "pt": "Iporá Beach, amigos, chat privado e mais",
+        "en": "Iporá Beach, friends, private chat and more"
+      },
+      "body": {
+        "pt": "O Iporá Beach chegou! Três mapas da costa agora são Iporá Beach 2, 3 e 4, e Floresta de Kwaiouá 3, Caetê 5 e Caetê 7 foram para lá.\n\n- **Amigos:** nova janela de Amigos, e você pode bloquear jogadores.\n- **Chat:** mensagens privadas, chat do grupo e itens no chat com Ctrl+clique. Shift+clique divide uma pilha. /pm e /r funcionam com nomes.\n- **Grupo:** veja quem está no seu mapa e peça para entrar com o líder.\n- **Mapa-múndi:** jogadores aparecem como pinos e depois como pontinhos andando com rosto. Mais nítido de perto e redesenhado em 4K.\n- **Arena:** outros jogadores correm atrás da luta. Clique em um para abrir um cartão e conversar.\n- **NPCs:** a fala aparece em uma caixa acima do chat. Clicar no chão encerra a conversa. Missões só são entregues conversando com o NPC.\n- **Balanceamento:** Violent Shot sempre interrompe, com recarga nova. Deadly Poison libera no nível 7 e dá 90 XP.\n- Contagens regressivas de torneios maiores.\n\n**Corrigido:** o chat não rola mais enquanto você lê.",
+        "en": "Iporá Beach is open! Three coast maps are now Iporá Beach 2, 3 and 4, and Kwaiouá Forest 3, Caetê 5 and Caetê 7 have moved there.\n\n- **Friends:** a new Friends window, and you can block players.\n- **Chat:** private messages, party chat, and items in the chat with Ctrl+click. Shift+click splits a stack. /pm and /r work with names.\n- **Party:** see who is on your map and ask the leader to join.\n- **World map:** players appear as pins, then as walking dots with faces. It's sharper up close and repainted in 4K.\n- **Arena:** other players run around the fight. Click one to open a card and talk.\n- **NPCs:** dialogue appears in a box above the chat. Clicking the ground ends the talk. Quests are turned in only by talking to the NPC.\n- **Balance:** Violent Shot always interrupts, with a new cooldown. Deadly Poison unlocks at level 7 and gives 90 XP.\n- Tournament countdowns are bigger.\n\n**Fixed:** the chat no longer scrolls while you read it."
+      }
+    }
+  },
+  {
     "version": "0.3.32",
     "date": "2026-12-29T06:03:31.957Z",
     "pr": 50,
