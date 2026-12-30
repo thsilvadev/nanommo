@@ -21,7 +21,7 @@ node ../../scripts/validate-world-map.js
 
 - The key is `~/.gemini_api_key` (permission 600). It travels only in the request's header. Only pieces of the map, pictures of the scenery and text about the landscape are sent.
 - The model (`gemini-nano-banana-3`) has no free images: the key's project needs billing on (<https://aistudio.google.com/rate-limit>). Without it the answer is `429 … limit: 0 requests per day on Free Tier`, and nothing is charged.
-- A 2K image is US$ 0.0504 plus the input, about US$ 0.07 a try. `spend.json` adds it up and the script stops at US$ 3.50. Compare the first one with Google's own billing page.
+- 4K is the default: about US$ 0.125 a try (`--size 2K`: about US$ 0.07). In 4K the generator refuses a mask of its own ("not supported for masked editing"): the mask goes as an ordinary picture explained by the text, and `fit.mjs` drops whatever changed outside it. `spend.json` adds it up and the script stops at US$ 3.50. Compare the first one with Google's own billing page.
 
 ## Third parties
 

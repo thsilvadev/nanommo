@@ -1,0 +1,36 @@
+{
+ "total": 0.12504,
+ "tries": [
+  {
+   "at": "2026-12-30T04:53:19.516Z",
+   "label": "menace-hills",
+   "size": "4K",
+   "cost": 0.12504,
+   "usage": {
+    "total_tokens": 8358,
+    "total_input_tokens": 3783,
+    "input_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3360
+     },
+     {
+      "modality": "text",
+      "tokens": 423
+     }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 3780,
+    "output_tokens_by_modality": [
+     {
+      "modality": "image",
+      "tokens": 3780
+     }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 795,
+    "initial_input_tokens": 3783
+   }
+  }
+ ]
+}

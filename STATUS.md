@@ -5,7 +5,7 @@ Frontend e ferramentas (`tools/map-art`). Sem migration. **Sem push nem deploy.*
 - No zoom perto, cada quadrado visível e já descoberto troca para um pedaço 4 vezes maior (612 px), ampliado nesta máquina com Real-ESRGAN: 195 pedaços, 4,4 MB ao todo, o maior com 68 KB. A imagem geral passa a sair do mesmo mapa (1,15 MB).
 - A nitidez melhora bem em Caelum e pouco em Sierra Village e na mata: a arte de origem não tem mais detalhe (`docs/superpowers/specs/mockups/2026-12-30-mapa-nitidez-zoom-perto.png`, antes e depois).
 - `cells.json` descreve os 195 quadrados. Ferramentas prontas para recortar, pedir ao Google, encaixar e cortar, com teto de US$ 3,50.
-- **Pendente: repintar os 9 blocos.** O Google recusou o primeiro pedido porque a chave está na faixa gratuita, que não gera imagem nesse modelo. Gasto até agora: US$ 0.
+- **Amostra de Menace Hills gerada em 4K na primeira tentativa** (`docs/superpowers/specs/mockups/2026-12-30-menace-hills-amostra-geral.jpg` e `-perto.jpg`), por US$ 0,125. Aguarda aprovação; ainda não entrou nos arquivos do jogo. Faltam 8 blocos.
 
 **Validação:** `tools/map-art` 11/11, com servidor falso no lugar do Google. Specs `world-tiles` 3/3, `grind-layout`, `map-board-controls` e `world-players` 45/45. `validate-world-map.js` aprova os 195 pedaços e depois para na falha antiga da lista de coleta (35 × 27), que já existia. **Falta:** ver no jogo.
 

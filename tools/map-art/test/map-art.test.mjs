@@ -113,7 +113,14 @@ test('the key goes in the header only, and what it cost adds up', () => generato
   const file = spendFile(1), done = await ask(body, { key: 'SECRET-KEY', spendFile: file, url });
   assert.equal(done.image.toString(), 'picture'); assert.equal(seen[0].headers['x-goog-api-key'], 'SECRET-KEY');
   assert.ok(!seen[0].url.includes('SECRET') && !seen[0].body.includes('SECRET')); assert.ok(!readFileSync(file, 'utf8').includes('SECRET'));
-  assert.ok(Math.abs(JSON.parse(readFileSync(file, 'utf8')).total - (1 + 0.0504 + 0.0036 + 0.00075)) < 1e-4);
+  assert.ok(Math.abs(JSON.parse(readFileSync(file, 'utf8')).total - (1 + 0.1134 + 0.0036 + 0.00075)) < 1e-4);
+}));
+
+test('a 2K image costs less, and says so', () => generator([good], async (url, seen) => {
+  const done = await ask(bodyOf({ text: 'hills', base: Buffer.from('a'), mask: Buffer.from('b'), refs: [], ratio: '1:1', size: '2K' }), { key: 'k', spendFile: spendFile(), url });
+  assert.equal(JSON.parse(seen[0].body).response_format.image_size, '2K'); assert.ok(done.cost < 0.06);
+  assert.equal(JSON.parse(seen[0].body).input[1].annotations[0].reference_type, 'mask');
+  assert.ok(body.input.every((part) => !part.annotations), 'in 4K the generator refuses a mask of its own');
 }));
 
 test('at the ceiling nothing is asked', () => generator([good], async (url, seen) => {
