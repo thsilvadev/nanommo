@@ -685,8 +685,8 @@
           "rank": 5
         },
         "spCost": 20,
-        "description": "20–100 SP; 25 damage per rank; pushes the target to the farthest reachable end of its row (up to 8 empty spaces from the attacker) and reduces its Move Speed by 80% for 6 seconds.",
-        "effectDescription": "20–100 SP; 25 damage per rank; pushes the target to the farthest reachable end of its row (up to 8 empty spaces from the attacker) and reduces its Move Speed by 80% for 6 seconds.",
+        "description": "20–100 SP; 25 damage per rank; pushes the target to the farthest reachable end of its row (up to 8 empty spaces from the attacker) and reduces its Move Speed by 80% for 6 seconds. Stuns for half a second, which interrupts a cast or an escape.",
+        "effectDescription": "20–100 SP; 25 damage per rank; pushes the target to the farthest reachable end of its row (up to 8 empty spaces from the attacker) and reduces its Move Speed by 80% for 6 seconds. Stuns for half a second, which interrupts a cast or an escape.",
         "requiresWeaponEquipped": "bow",
         "spCostByRank": [
           20,
@@ -707,6 +707,7 @@
           "targetDistance": 8,
           "pushToRowEnd": true,
           "sameColumnPushToNearestEdge": true,
+          "miniStunTicks": 1,
           "targetDebuffOnSuccessfulPush": "violent_shot_slow",
           "targetDebuffDurationTicks": 12,
           "targetMoveSpeedMultiplier": 0.2

@@ -16,6 +16,7 @@ const COPY: Record<LessonId, string> = {
   hungry: 'You got hungry and stopped hunting. Eat something from your bag. One wheat makes one bread in the city kitchen.',
   potions: 'Your potions are running out. Sell monster parts in the city and buy more.',
   cecilia: 'Cecilia has a job for you in Sierra! Look for the fortune teller with the ! over her head, near the entrance of the square.',
+  inspect: 'Point at a monster\'s portrait during a battle to see its stats and drops.',
   aggressive: 'This monster is aggressive and caught you while you gathered. More speed helps you evade unwanted combat while gathering.',
   poison: 'You are poisoned. An Antidote cures it and protects you for 3 minutes. Add it to your Gambit so you drink it on your own.',
 };
@@ -103,6 +104,7 @@ export class LessonTipComponent {
         .reduce((total, row) => total + row.quantity, 0),
       caughtWhileGathering: happened.has(`${character.id}:aggressive`),
       poisoned: happened.has(`${character.id}:poison`),
+      fought: happened.has(`${character.id}:inspect`),
       ceciliaWaits: character.level >= CECILIA_LEVEL && this.vendor.availableQuestNotifications().some((quest: any) => quest.id === CECILIA_QUEST),
     }, this.tips.seen(character.id));
   });
@@ -118,6 +120,10 @@ export class LessonTipComponent {
     effect(() => {
       const id = this.character.character()?.id;
       if (id && this.timers.own().some(timer => timer.kind === 'status' && timer.id === 'poison')) this.remember(`${id}:poison`);
+    }, { allowSignalWrites: true });
+    effect(() => {
+      const id = this.character.character()?.id;
+      if (id && this.fightingNow()) this.remember(`${id}:inspect`);
     }, { allowSignalWrites: true });
     effect(() => {
       const id = this.character.character()?.id;
@@ -149,6 +155,11 @@ export class LessonTipComponent {
 
   private remember(key: string) {
     this.happened.update(previous => previous.has(key) ? previous : new Set(previous).add(key));
+  }
+
+  private fightingNow(): boolean {
+    const now = this.now(), entry = this.battle.active();
+    return isSharedBattleCurrent(this.party.battle(), now) || (!!entry && now >= Date.parse(entry.startAt) && now < Date.parse(entry.endAt));
   }
 
   /** While gathering only an aggressive monster that noticed the character starts a fight. */

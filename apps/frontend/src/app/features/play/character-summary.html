@@ -71,8 +71,12 @@
     <app-combat-timers [timers]="timers.own()" />
   </div>
   <div class="diet-block">
-    <div class="diet-title"><span>DIET</span><label class="auto-feed" [attr.title]="locale.t(autoFeedLocked() ? 'Cook a bread to unlock Auto Feed.' : 'Uses eligible food from your inventory when it finishes digesting.')"><span>Auto Feed</span><input type="checkbox"
-          [checked]="character.character()?.autoFeed" [disabled]="autoFeedLocked()" (change)="toggleAutoFeed($event)"><i></i></label></div>
+    <div class="diet-title"><span>DIET</span><label class="auto-feed" [class.locked]="autoFeedLocked()" [attr.tabindex]="autoFeedLocked() ? 0 : null" aria-describedby="auto-feed-tip"><span>Auto Feed</span><input type="checkbox"
+          [checked]="character.character()?.autoFeed" [disabled]="autoFeedLocked()" (change)="toggleAutoFeed($event)"><i></i></label>
+      <p id="auto-feed-tip" class="auto-feed-tip" role="tooltip">
+        @if (autoFeedLocked()) { <strong>{{locale.t('Auto Feed is locked')}}</strong>{{locale.t('To unlock it, cook your first food. Talk to Uncle Phillip in Sierra Village: one wheat makes one bread.')}} }
+        @else { {{locale.t('Uses eligible food from your inventory when it finishes digesting.')}} }
+      </p></div>
     <div class="diet-slots">
       <div class="diet-slot" *ngFor="let index of dietSlots" [class.diet-mastered]="dietLevel(index)>0"
         [style.--diet-rain-alpha]="dietRainAlpha(index)"><ng-container

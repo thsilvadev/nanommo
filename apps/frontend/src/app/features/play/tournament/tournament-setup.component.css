@@ -11,7 +11,7 @@ h4::after { content:''; flex:1; min-width:24px; height:2px; background:linear-gr
 .setup-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
 .notice { margin-top:4px; color:#e9c77d; }
 .lock-area { display:flex; align-items:center; gap:10px; }
-.phase-clock, .keyboard-hint { color:#d4c09d; }
+.keyboard-hint { color:#d4c09d; }
 .padlock { width:42px; height:42px; display:grid; place-items:center; font-size:24px; color:#8a8378; border-color:#5d5547; background:#24201b; }
 .padlock.ready { color:#f0cf87; border-color:#c9a15a; background:#33261a; }
 .padlock.ready:hover { color:#fff0c8; }

@@ -1,0 +1,34 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Maquete: diálogo do NPC</title>
+<style>
+@font-face{font-family:Cinzel;src:url("../../../../apps/frontend/public/assets/fonts/Cinzel-Variable.ttf");font-weight:400 900}
+@font-face{font-family:Fell;src:url("IMFell-IMFeENrm28P.ttf")}
+*{box-sizing:border-box}body{margin:0;height:100vh;min-height:640px;display:grid;grid-template-columns:1fr 330px;background:#0f0b08;color:#e6d3ac;font-family:Arial}
+.canvas{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#7d8d5a,#4c5d3b 55%,#28331f)}
+.menu{position:absolute;right:18px;top:18px;display:grid;gap:10px}.menu i{width:40px;height:40px;border:1px solid #c49a50;border-radius:50%;background:#1b130d}.menu i:first-child{width:80px;height:80px}
+.chat{position:absolute;left:0;right:0;bottom:0;height:150px;padding:10px 14px;background:linear-gradient(90deg,#100d0be0,#100d0b88);font-size:13px;color:#cdb98f}
+.talk{position:absolute;left:50%;bottom:172px;transform:translateX(-50%);width:min(860px,calc(100% - 150px));display:grid;grid-template-columns:1fr 250px;gap:16px;align-items:end}
+.box{position:relative;min-height:150px;padding:34px 38px 26px;border:1px solid #d8b364;border-radius:4px;background:radial-gradient(ellipse at 20% 0,#3b2b1c 0,#1c130df5 60%,#120c08f7);
+ box-shadow:0 0 0 4px #120c08,0 0 0 5px #7a5b2c,0 0 46px #e8b85a40,0 18px 40px #000a}
+.box:before,.box:after{content:"";position:absolute;inset:7px;border:1px solid #7a5b2c80;pointer-events:none}
+.corner{position:absolute;width:18px;height:18px;background:#120c08;border:1px solid #d8b364;transform:rotate(45deg);box-shadow:inset 0 0 0 3px #120c08,inset 0 0 0 9px #b98b3d}
+.c1{left:-10px;top:-10px}.c2{right:-10px;top:-10px}.c3{left:-10px;bottom:-10px}.c4{right:-10px;bottom:-10px}
+.name{position:absolute;left:34px;top:-19px;padding:6px 24px 5px;background:linear-gradient(#4a3418,#2a1c0e);border:1px solid #d8b364;color:#ffe2a0;font:600 19px Cinzel;letter-spacing:.06em;text-shadow:0 1px 3px #000}
+.speech{margin:0;font:24px/1.38 Fell,serif;color:#f3e5c4;text-shadow:0 1px 2px #000}.speech em{font-style:normal;color:#ffc861}
+.more{position:absolute;right:22px;bottom:14px;color:#ffd36a;animation:b 1s infinite}@keyframes b{50%{transform:translateY(4px)}}
+.answers{display:grid;gap:8px}.answers button{position:relative;text-align:left;padding:10px 16px 9px 22px;border:1px solid #7a5b2c;border-radius:3px;background:linear-gradient(90deg,#2a1c10f5,#160f0af2);color:#e9d6ac;font:18px/1.2 Fell,serif;cursor:pointer}
+.answers button.on,.answers button:hover{border-color:#ffd98a;background:linear-gradient(90deg,#5b4120,#2a1c10);color:#fff3cf;box-shadow:0 0 16px #e8b85a55}
+.answers button.on:before{content:"❖";position:absolute;left:-13px;top:8px;color:#ffd36a;text-shadow:0 0 8px #ffb52e}
+.typing .answers button{opacity:.42;pointer-events:none;box-shadow:none}.typing .answers button.on:before,.typing .more{display:none}
+.panel{border-left:1px solid #493521;background:#15100c;padding:16px;display:flex;flex-direction:column;gap:12px}.panel h2{margin:0;font:32px Georgia;text-align:center}.av{height:190px;background:radial-gradient(circle at 50% 60%,#33261a,#15100c 70%)}
+.slot{border:1px solid #574124;padding:12px;color:#c7a970;font-size:14px}.go{border:1px solid #4f8a5c;background:#193324;padding:12px;font-weight:bold;font-size:13px}
+</style><body class="typing"><div class="canvas"><div class="menu"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="talk"><div class="box"><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span><div class="name">Pajé Piatã</div><p class="speech"></p><span class="more">▼</span></div>
+<div class="answers"><button class="on">Sobre as lágrimas dos ancestrais…</button><button>Quem é você?</button><button>Até logo, Pajé.</button></div></div>
+<div class="chat"><b>GLOBAL</b> | GRUPO<br><br>chat do jogo</div></div>
+<div class="panel"><div class="av"></div><h2>Pajé Piatã</h2><div class="slot">À venda pelo mercador</div><div class="slot">Itens para vender</div><div class="go">Quero preparar uma poção.</div></div>
+<script>
+const parts=[['Aruandê, viajante. O que traz você a '],['Kwaiouá-Taba',1],['? A floresta anda inquieta… e as '],['lágrimas dos ancestrais',1],[' voltaram a cair.']];
+const p=document.querySelector('.speech');let n=0,total=parts.reduce((s,x)=>s+x[0].length,0),t;
+function draw(){let left=n;p.replaceChildren(...parts.map(([s,k])=>{const e=document.createElement(k?'em':'span');e.textContent=s.slice(0,Math.max(0,left));left-=s.length;return e}));if(n>=total){clearInterval(t);document.body.classList.remove('typing')}}
+t=setInterval(()=>{n++;draw()},28);document.querySelector('.box').onclick=()=>{n=total;draw()};if(location.hash==='#fim'){n=total}draw();
+</script></body></html>

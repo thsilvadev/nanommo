@@ -1,0 +1,27 @@
+/* Apart from character-summary.css, which is at its size budget. */
+.auto-feed.locked { cursor: help; }
+.auto-feed:focus-visible { outline: 2px solid #d5b76e; outline-offset: 3px; }
+.diet-title { position: relative; }
+.auto-feed-tip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  width: min(100%, 19rem);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #a98750;
+  background: linear-gradient(145deg, #21170f, #100b07);
+  box-shadow: 0 6px 22px #000c;
+  color: #e6d3ac;
+  font: 15px/1.4 system-ui, sans-serif;
+  letter-spacing: 0;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.auto-feed-tip strong { display: block; margin-bottom: 3px; color: #ffd36a; }
+.auto-feed:hover + .auto-feed-tip,
+.auto-feed:focus-within + .auto-feed-tip,
+.auto-feed:focus + .auto-feed-tip { visibility: visible; opacity: 1; }

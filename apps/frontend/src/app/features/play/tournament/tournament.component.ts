@@ -36,6 +36,7 @@ import { TournamentPadlockComponent } from './tournament-padlock.component';
 import { ArenaCameraSelectorComponent } from '../arena/arena-camera-selector.component';
 import { ArenaCameraPreference } from '../arena/arena-camera-preference.service';
 
+import { TournamentCountdownComponent } from './tournament-countdown.component';
 import { TournamentMatchClockComponent } from './tournament-match-clock.component';
 import { NowPlayingService } from './now-playing.service';
 import { NowPlayingTickerComponent } from './now-playing-ticker.component';
@@ -54,7 +55,7 @@ interface MatchOwn { actorId: string; lines: GambitLine[]; decisions: OwnDecisio
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, IdleChatComponent, ArenaSceneComponent, TournamentUnitCardComponent, TournamentLedgerComponent, TournamentTabsComponent,
     TournamentVictoryComponent, TournamentBattleIntroComponent, GameSettingsComponent, TournamentSetupComponent,
-    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent, TournamentMatchClockComponent, NowPlayingTickerComponent],
+    TournamentRankingsComponent, TournamentPadlockComponent, ArenaCameraSelectorComponent, TournamentShowcaseComponent, TournamentMatchClockComponent, TournamentCountdownComponent, NowPlayingTickerComponent],
   providers: [TournamentMusicService, NowPlayingService],
   templateUrl: './tournament.component.html',
   styleUrls: ['./tournament.component.css', './tournament-bracket.css', './tournament-wagers.css'],
