@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { basicAttackForWeapons, CAPTURE_SOUL, deathXpLoss, equippedDropMultiplier, lineTargetSide, normalizeLegacyGambitLines, skillTargetOf, stolenDrops } from '@nanommo/shared';
+import { basicAttackForWeapons, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines, stolenDrops } from '@nanommo/shared';
 import { addGrantedSkills, equipmentElementSnapshot, essenceSnapshot, EssenceLoadout, movementEquipment, slowShare } from '@nanommo/shared';
 import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
@@ -1127,35 +1127,10 @@ export class BattleService {
       // `seed` names the fight and can be guessed; what is drawn comes from these.
       const rewardSeed = secretSeed('reward', seed);
 
-      // Freeze the entry combat style into this immutable battle snapshot. Bow basic
-      // attacks and any enabled, available ranged Foe skill/item make the player ranged.
-      const gambitLines = Array.isArray((gambitPage as any)?.lines) ? (gambitPage as any).lines : [];
+      // The basic attack alone: where the fight starts from is up to the first line aimed at a foe (`firstHostileStyle`).
       const normalizedWeaponTypes = loadout.weaponTypes.map((type) => String(type).toLowerCase());
-      const hasBow = normalizedWeaponTypes.includes('bow');
-      const hasRangedGambitAction = gambitLines.some((line: any) => {
-        if (line?.enabled === false || line?.disabled === true) return false;
-        const action = line?.action ?? {};
-        const id = action.id ?? action.type;
-        if (id === 'attack') return hasBow;
-        if (id === 'use_skill') {
-          const skillId = action.skillId ?? action.params?.skillId;
-          const def = loadout.skillDefs[skillId];
-          // Aimed at a foe, and from afar: a charge runs up to it.
-          const conditions = line.conditions ?? [];
-          const aimed = lineTargetSide('use_skill', conditions, { skillTarget: skillTargetOf(def, action.params?.target ?? action.target, conditions) ?? 'foe' }) === 'foe';
-          return !!loadout.skills[skillId] && !!def && aimed && ![CAPTURE_SOUL, 'charge'].includes(def.effect?.type) && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
-        }
-        const target = action.target ?? action.targetType ?? action.params?.target;
-        if (target && !['foe', 'enemy', 'monster'].includes(String(target).toLowerCase())) return false;
-        if (id === 'use_item') {
-          const itemId = action.itemId ?? action.params?.itemId;
-          const def = itemDefinitions[itemId];
-          return !!itemId && (workingInventory[itemId] ?? 0) > 0 && !!def && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
-        }
-        return false;
-      });
-      snapshot.combatStyle = hasRangedGambitAction ? 'ranged' : 'melee';
       Object.assign(snapshot, basicAttackForWeapons(normalizedWeaponTypes));
+      snapshot.combatStyle = snapshot.basicAttackDamageType === 'ranged' ? 'ranged' : 'melee';
 
       // ---- Gambit is evaluated INSIDE the engine, per gauge fire (SPEC §7.3)
       const regenTickOffset = Math.max(0, Math.floor((nextStartTime.getTime() - regenAnchor) / MS_PER_TICK));

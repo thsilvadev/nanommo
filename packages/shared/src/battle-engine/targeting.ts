@@ -11,11 +11,19 @@ import { normalizeElement } from '../elements';
 import type { GridPosition } from '../types/group-battle';
 import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField, gridKey, gridLine } from './grid';
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
+/** It takes up its cell: it stands, or its body lies there (`body`, movementRulesVersion 3). */
+export const holdsCell=(unit:BattleActorState):boolean=>unit.hp>0||unit.body===true;
+/** The way up to `range` cells from `goal`, around everyone. With no way around the bodies, it steps over them: they delay, they never wall in. */
+export function walkTo(self:BattleActorState,goal:GridPosition,states:BattleActorState[],range=1):GridPosition[]|null {
+  const others=states.filter(s=>s.id!==self.id&&holdsCell(s));
+  const around=findGridPathToRange(self.position,goal,others.map(s=>s.position),range);
+  return around||!others.some(s=>s.hp<=0)?around:findGridPathToRange(self.position,goal,others.filter(s=>s.hp>0).map(s=>s.position),range);
+}
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
   if(self.id===target.id) return 0;
   const ranged=self.combatStyle==='ranged'||self.basicAttackDamageType==='ranged'||Number(self.basicAttackRange??0)>0;
   if(ranged) return Math.max(0,gridDistance(self.position,target.position)-1);
-  const path=findGridPathToRange(self.position,target.position,states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position),1);
+  const path=walkTo(self,target.position,states);
   return path?.length??Infinity;
 }
 const statusDefinitions=(unit:BattleActorState,definitions:BattleDefinitionsV2)=>(unit.statusEffects??[]).map((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]);
@@ -54,7 +62,7 @@ export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefini
 export const isHeldBack=(self:BattleActorState,effectType:string|undefined,definitions:BattleDefinitionsV2):boolean=>(effectType==='blinkstrike'||effectType==='charge')&&isRooted(self.statusEffects,definitions.statuses);
 /** The cells a charge runs over, in a straight line up to beside its target. Null: someone, or what `walled` says bars it, is in the way. */
 export const chargeRun=(self:BattleActorState,target:BattleActorState,states:BattleActorState[],walled:(unit:BattleActorState,cell:GridPosition)=>boolean):GridPosition[]|null=>{
-  const run=gridLine(self.position,target.position).slice(0,Math.max(0,gridDistance(self.position,target.position)-1));const taken=new Set(states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>gridKey(s.position)));
+  const run=gridLine(self.position,target.position).slice(0,Math.max(0,gridDistance(self.position,target.position)-1));const taken=new Set(states.filter(s=>holdsCell(s)&&s.id!==self.id).map(s=>gridKey(s.position)));
   return run.some(cell=>taken.has(gridKey(cell))||walled(self,cell))?null:run;
 };
 /** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). Nothing from someone no skill has any effect on. */
@@ -97,7 +105,7 @@ export const changesNothing=(self:BattleActorState,action:GroupGambitAction,targ
   return e.skipWhileOn===true&&(target.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.applyStatus);
 };
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
-export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
+export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>holdsCell(s)&&s.id!==self.id).map(s=>s.position));
 /** `foe_casting`: preparing a skill or an escape, or holding a skill, right now. */
 export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast||!!unit.channel||!!unit.fleeing;
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
@@ -111,15 +119,23 @@ export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGamb
  */
 export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee'|'soul',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1,fallen?:BattleActorState,/** A cell the unit cannot run over (a foe's wall). */walled:(unit:BattleActorState,cell:GridPosition)=>boolean=()=>false):TargetedGambitChoice|null {
   const lines=GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits)).lines;
-  let rangedForChoice=false;let field:Map<string,number>|undefined;const distanceCache=new Map<string,number>();
+  let rangedForChoice=false;let field:Map<string,number>|undefined;let overBodies:Map<string,number>|undefined;const distanceCache=new Map<string,number>();
   const candidateDistance=(target:BattleActorState):number=>{
     if(target.id===self.id)return 0;
     const cached=distanceCache.get(target.id);if(cached!==undefined)return cached;
     let distance=Infinity;
     if(rangedForChoice)distance=Math.max(0,gridDistance(self.position,target.position)-1);
     else {
-      field??=gridDistanceField(self.position,states.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position));
-      for(let row=Math.max(0,target.position.row-1);row<=Math.min(9,target.position.row+1);row++)for(let column=Math.max(0,target.position.column-1);column<=Math.min(9,target.position.column+1);column++)distance=Math.min(distance,field.get(gridKey({row,column}))??Infinity);
+      const others=states.filter(s=>s.id!==self.id&&holdsCell(s));
+      const nearest=(cells:Map<string,number>):number=>{
+        let best=Infinity;
+        for(let row=Math.max(0,target.position.row-1);row<=Math.min(9,target.position.row+1);row++)for(let column=Math.max(0,target.position.column-1);column<=Math.min(9,target.position.column+1);column++)best=Math.min(best,cells.get(gridKey({row,column}))??Infinity);
+        return best;
+      };
+      field??=gridDistanceField(self.position,others.map(s=>s.position));
+      distance=nearest(field);
+      // The same rule as `walkTo`: over the bodies only when there is no way around.
+      if(distance===Infinity&&others.some(s=>s.hp<=0)){overBodies??=gridDistanceField(self.position,others.filter(s=>s.hp>0).map(s=>s.position));distance=nearest(overBodies);}
     }
     distanceCache.set(target.id,distance);return distance;
   };

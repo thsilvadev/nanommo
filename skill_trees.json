@@ -732,7 +732,7 @@
         "descriptionPt": "Dá 3/4/5 a mais de DEX e AGI a todo mundo do seu grupo que ainda estiver de pé, você também, por 5 minutos. As Concentrations não somam: só a mais forte conta. Inimigos invisíveis logo ao seu lado são descobertos.",
         "effectDescription": "Gives everyone in your party who is still standing, you included, 3/4/5 more DEX and AGI for 5 minutes. Concentrations do not add up: only the strongest one counts. Invisible foes right beside you are revealed.",
         "requiresWeaponEquipped": "bow",
-        "spCostByRank": [50, 100, 150],
+        "spCostByRank": [50, 65, 80],
         "baseCastTicks": 4,
         "cooldownTicks": 120,
         "target": "party",

@@ -11,7 +11,7 @@ import { Mulberry32 } from './prng';
 import { createActorStates } from './actors';
 import { BATTLE_GRID_SIZE, blinkLandingOrder, findGridPathToRange, gridDistance, gridKey, gridLine, gridNeighbors, nearestFreeAdjacentPosition, nearestFreeGridPosition, validGridPosition, wallCells } from './grid';
 import { damageFactor, durationFactor, isImmune } from './ranks';
-import { actionParams, attackReach, blinkAwayCell, cannotAct, changesNothing, chargeRun, dispellableStatuses, doesNothingTo, foesWithin, hasNothingToSpend, infusedElement, inReach, isHeldBack, isImmuneToDamage, isOutdone, isOutOfReach, isSkillImmune, isUndying, isUntargetable, isUntouchableByPush, partyOf, runningRecharges, selectGroupGambit, skillReach, statusNumbers, takesNone, TargetedGambitChoice, withstands } from './targeting';
+import { actionParams, attackReach, blinkAwayCell, cannotAct, changesNothing, chargeRun, dispellableStatuses, doesNothingTo, foesWithin, hasNothingToSpend, holdsCell, infusedElement, inReach, isHeldBack, isImmuneToDamage, isOutdone, isOutOfReach, isSkillImmune, isUndying, isUntargetable, isUntouchableByPush, partyOf, runningRecharges, selectGroupGambit, skillReach, statusNumbers, takesNone, TargetedGambitChoice, withstands, walkTo } from './targeting';
 import { activeGambitLines } from './active-gambits';
 import { CAPTURE_SOUL } from './item-target';
 import { SERVANT_STATUS, SUMMON_SERVANT, soulToRaise } from './servant';
@@ -62,6 +62,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const elementalRules = input.elementalRulesVersion === 1;
   const cappedMovement = Number(input.movementRulesVersion ?? 0) >= 1;
   const waitsForSpells = Number(input.movementRulesVersion ?? 0) >= 2;
+  // The fallen may be brought back, so their bodies keep the cell.
+  const bodiesStay = Number(input.movementRulesVersion ?? 0) >= 3;
   // 1: a character's legal use_item resolves on its next free tick (cooldowns limit it);
   // absent: legacy inputs wait for the Cast gauge, replayed as generated.
   const immediateItems = input.itemRulesVersion === 1;
@@ -106,7 +108,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const push=(self:BattleActorState,targets:BattleActorState[],action:string,payload:ActorEventPayload)=>events.push({...actorEvent(tick,self,targets,action,stamp(self,action,payload)),actorStates:Object.fromEntries(units.map(s=>[s.id,{hp:s.hp,sp:s.sp,position:{...s.position},statusEffects:JSON.parse(JSON.stringify(s.statusEffects??[])),...(s.targetId?{targetId:s.targetId}:{})}]))});
   /** Whoever keeps a team in the fight: servants do not. */
   const living=(team:string)=>units.filter(s=>s.team===team&&s.hp>0&&!s.servantOf);
-  const blocked=(self:BattleActorState)=>units.filter(s=>s.hp>0&&s.id!==self.id).map(s=>s.position);
+  const blocked=(self:BattleActorState)=>units.filter(s=>holdsCell(s)&&s.id!==self.id).map(s=>s.position);
   const setTarget=(self:BattleActorState,target:BattleActorState)=>{if(self.targetId!==target.id){const previousTargetId=self.targetId;self.targetId=target.id;record(self,[target],'target',{type:'target',...(previousTargetId?{previousTargetId}:{})});}};
   // skillRules: a pending cast is cancelled (nothing spent — SP and cooldown are charged on resolution) when its caster is
   // stunned, silenced or moved by someone else; the caster's Gambit may start it again on its next free tick.
@@ -202,7 +204,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   /** It comes in on the nearest free cell to its owner, with the HP the status says. */
   const bringServant=(owner:BattleActorState,status:any)=>{
     const id=`servant:${owner.id}:${String(status.monsterId)}:${servantCount++}`;
-    const actor:BattleActor={...definitions.servants![String(status.monsterId)],id,kind:'monster',team:owner.team,servantOf:owner.id,inventory:{},position:nearestFreeGridPosition(owner.position,units.filter(u=>u.hp>0).map(u=>u.position))};
+    const actor:BattleActor={...definitions.servants![String(status.monsterId)],id,kind:'monster',team:owner.team,servantOf:owner.id,inventory:{},position:nearestFreeGridPosition(owner.position,units.filter(holdsCell).map(u=>u.position))};
     const state=createActorStates([actor])[id];state.servantOf=owner.id;state.hp=Math.min(state.maxHp,Number(status.hp));
     states[id]=state;actorById.set(id,actor);enlist(state);units.push(state);actors.push(actor);servants.set(owner.id,state);
     record(state,[owner],'servant_join',{type:'servant',monsterId:String(actor.definitionId),name:state.name,maxHp:state.maxHp,maxSp:state.maxSp,moveSpeed:Number(state.moveSpeedBase)});
@@ -222,7 +224,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     const position=nearestFreeGridPosition(target.position,blocked(target));
     if(gridKey(position)!==gridKey(target.position)){const from={...target.position};target.position=position;record(self,[target],'move',{type:'move',from,to:{...position},reason:'revive'});}
     target.hp=Math.max(1,Math.floor(target.maxHp*hpPercent/100));if(spPercent!==null)target.sp=Math.floor(target.maxSp*spPercent/100);if(cleanse)target.statusEffects=[];
-    target.pendingCast=null;target.attackGauge=0;target.castGauge=0;
+    delete target.body;target.pendingCast=null;target.attackGauge=0;target.castGauge=0;
     record(self,[target],'revive',{type:'lifecycle',reason:'revive'});
   };
   /** `killer`: whose damage brought it down, when it was somebody's. */
@@ -236,6 +238,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
       if(status){owner.statusEffects=owner.statusEffects!.filter(s=>s!==status);statusEnded(owner,status);}
       return;
     }
+    if(bodiesStay)self.body=true;
     // A fallen body is there for all to see.
     reveal(self,false);
     for(const status of (self.statusEffects??[]).filter(s=>definitions.statuses?.[statusId(s)]?.endsOnKo===true)){self.statusEffects=self.statusEffects!.filter(s=>s!==status);statusEnded(self,status);}
@@ -839,7 +842,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const approach=(self:BattleActorState,target:BattleActorState,range:number)=>{
     self.movementIntent=true;self.movementIntentRange=range;
     if(!readyToStep(self))return;
-    const path=findGridPathToRange(self.position,target.position,blocked(self),range+1);if(!path?.length){self.movementGauge=Math.min(self.movementGauge,200);return;}
+    const path=walkTo(self,target.position,units,range+1);if(!path?.length){self.movementGauge=Math.min(self.movementGauge,200);return;}
     if(barred(self,path[0]))return;
     const from={...self.position};self.position={...path[0]};self.movementGauge-=200;
     record(self,[target],'move',{type:'move',from,to:{...self.position},reason:'approach'});
@@ -902,7 +905,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
   const worthWalking=(actor:BattleActor,self:BattleActorState,attack:TargetedGambitChoice):boolean=>{
     if(!waitsForSpells||actor.kind!=='character')return true;
     const back=spellBackIn(actor,self,attack.line);if(back===Infinity)return true;
-    let steps=findGridPathToRange(self.position,attack.target.position,blocked(self),attackReach(self)+1)?.length??Infinity;
+    let steps=walkTo(self,attack.target.position,units,attackReach(self)+1)?.length??Infinity;
     readyToStep(self);const speed=Number(self.moveSpeed??0);let stride=self.movementGauge;
     const preparation=attackPreparation(actor,self);let ready=self.attackGauge;
     for(let ahead=0;ahead<back;ahead++) {
@@ -943,6 +946,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
     for (const unit of units) {
       const actor = actorById.get(unit.id)!;
       unit.position = { ...actor.position };
+      delete unit.body;
       unit.hp = unit.maxHp;
       unit.sp = unit.maxSp;
       unit.cooldowns = {};
@@ -981,7 +985,7 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         .sort((x, y) => gridDistance(y.unit.position, bomb.cell) - gridDistance(x.unit.position, bomb.cell) || x.order - y.order)
         .map(({ unit }) => unit);
       for (const unit of pushed) {
-        const occupied = new Set(units.filter(other => other.hp > 0 && other.id !== unit.id).map(other => gridKey(other.position)));
+        const occupied = new Set(units.filter(other => holdsCell(other) && other.id !== unit.id).map(other => gridKey(other.position)));
         const from = { ...unit.position };
         const to = bombPushTarget(bomb.cell, from, occupied,
           () => [...new Mulberry32(`${input.seed}:bomb:${bomb.id}:push:${unit.id}`).pick([...BOMB_PUSH_DIRECTIONS])] as [number, number],
