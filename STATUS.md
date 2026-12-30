@@ -3,7 +3,7 @@
 Motor, catálogos e frontend. **Sem push, deploy nem migration.**
 
 - **Violent Shot interrompe sempre.** Atordoa por 1 tick quem ele acerta, empurrado ou não (`miniStunTicks`). Antes só interrompia se o alvo saísse do lugar, e o Kwaiouá Ranger, que já fica no fim da fileira, fugia. Lutas já geradas não mudam.
-- **Deadly Poison:** nível 7 de Alquimia e 1 por receita (era nível 1 e 10), com os mesmos ingredientes. O XP continua 8.
+- **Deadly Poison:** nível 7 de Alquimia e 1 por receita (era nível 1 e 10), com os mesmos ingredientes. O XP passa de 8 para 90, como a outra receita de super tônico do nível 7 (Sapupema Tea).
 - **Alquimia e Blacksmith** listam as receitas por nível.
 - **Gathering e viagem** mostram "Pausado durante a batalha" na barra.
 - **Auto Feed travado:** o aviso aparece na hora, legível, e manda falar com o Tio Phillip, em Sierra Village.
