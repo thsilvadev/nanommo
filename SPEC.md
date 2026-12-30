@@ -1143,7 +1143,7 @@ A `vendor` capability owns the existing vendor inventory and BUY/SELL behavior. 
 
 NPC dialogue choices are client intents only. The backend re-evaluates character/inventory conditions and applies inventory/character effects atomically in Town. Effects may add/remove inventory items or apply a transient consumable effect immediately without persisting a temporary item. Town-only NPC endpoints and interactions require the canonical physical location boundary `currentMapId = map_town` with `pendingMapTransition = null`; stale `status = town` alone is insufficient. If a Town return is still pending, NPC access remains rejected until Town is finalized.
 
-The Town right Info Panel uses one generic NPC selector. Capability renderers are stacked in deterministic order: vendor/inventory first, dialogue/quest actions below it. This allows a future NPC to expose multiple capabilities without creating another UI or service architecture.
+The Town right Info Panel uses one generic NPC selector. Capability renderers (shop, sale, crafting, services) are stacked in deterministic order, in place from the moment the NPC is chosen. What the NPC says and the answers are not in the panel: see "NPC conversation box" below. Choosing an NPC in the selector walks the Character up to them, as clicking them does. This allows a future NPC to expose multiple capabilities without creating another UI or service architecture.
 
 ### 12.1.2 Father Marcelus
 
@@ -1885,7 +1885,18 @@ Quest turn-in verifies the configured Town NPC, expiry, objectives, delivered or
 
 Successful battle resolution updates configured kill objectives and makes an independent deterministic quest-drop roll inside its existing transaction. Each authoritative Gathering cycle similarly evaluates independent configured quest bonuses before the ordinary pool is processed; it does not alter normal Gathering output. These generic objective handlers are available for future data-authored quests, but no Gathering-bonus or quest-monster-drop objective is currently enabled in `quests.json`. Current live content is Cecilia's non-repeatable 20 Slime Gel + 20 Bat Wings + 10 Thorn Barks quest. The Quests window (Q) shows them, and the existing Town NPC panel displays individual offer/action/turn-in buttons. No database migration, live data mutation, or deployment was performed during the apply.
 
+### NPC conversation box — 2026-12-29
+
+- **Where:** over the town, centred at the bottom, above the chat (open or closed). The answers are a column to its right, or below it when the canvas is narrow. A long line scrolls inside the box.
+- **Line:** the quest's, else the dialogue's, else the greeting. One letter every 24 ms, starting over for each NPC chosen. Item and place names are highlighted.
+- **Answers:** quest actions first, then the dialogue's choices. They show dimmed while the NPC speaks and work once the line ends. Brewing, crafting, cooking and the shop stay in the side panel.
+- **Keys:** a click or Space completes the line; arrows and Enter choose; Esc ends. No key acts while the player is writing. With nothing to answer, Enter goes to the chat.
+- **Ending:** clicking the ground also ends it and returns the selector to "Choose NPC to interact". Dragging the camera does not.
+- **Turning in:** only by talking to the NPC. The Quests window says "Take the items to {name}." or "Go talk to {name}.". With no room in the bag the reason shows in the box and the quest stays active.
+
 ### Quest dialogue readability and NPC action flow — 2026-10-24
+
+Where the text and the buttons are drawn was replaced by the box above (2026-12-29).
 
 The Town NPC panel now uses one compact dialogue/action surface for quests instead of showing quest title, description, level and objective cards inside the NPC panel. Cecilia's offer is two steps: the opening line with `What can you do?`, then the requirements line with `I’ll take the job.`; that final button accepts the quest. Acceptance immediately displays the active-quest dialogue and a single `Ok I'll be back` button, changing to `[Handle items]` when the server confirms every delivery requirement is present. `Ok I'll be back` returns to Cecilia's default greeting; reopening her resumes the active-quest line. Successful turn-in displays a brief completion line and acknowledgement action. Quest details/progress/rewards stay on the Character → Quests tab.
 

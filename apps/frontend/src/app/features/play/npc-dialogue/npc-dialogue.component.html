@@ -1,0 +1,21 @@
+@if (npc() && (speech.text() || speech.error() || speech.answers().length)) {
+  <section class="talk" [class.typing]="speech.typing()" [attr.aria-label]="name()">
+    <div class="box" (click)="speech.reveal()">
+      <i class="corner"></i><i class="corner"></i><i class="corner"></i><i class="corner"></i>
+      <h2>{{ name() }}</h2>
+      <p class="speech" #line aria-hidden="true">@for (part of parts(); track $index) {<span class="said" [class.name]="part.name">{{ part.text }}</span><span class="unsaid">{{ part.hidden }}</span>}</p>
+      <p class="whole" role="status">{{ speech.text() }}</p>
+      @if (speech.error(); as error) { <p class="error" role="alert">{{ locale.t(error) }}</p> }
+      <span class="more" aria-hidden="true">▼</span>
+    </div>
+    @if (speech.answers().length) {
+      <div class="answers">
+        @for (answer of speech.answers(); track answer.id; let index = $index) {
+          <button type="button" [class.current]="index === current()" [class.primary]="answer.primary" [disabled]="speech.typing() || speech.busy()" (focus)="current.set(index)" (pointerenter)="current.set(index)" (click)="choose(answer)">
+            {{ answer.label }}@if (answer.news) {&ngsp;<small>{{ locale.t('New') }}</small> }
+          </button>
+        }
+      </div>
+    }
+  </section>
+}

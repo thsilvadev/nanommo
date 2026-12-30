@@ -48,7 +48,7 @@ describe('Town NPC selection state', () => {
     store.dialogue = signal<any>(null);
     store.questInteraction = signal<any>(null);
     store.questSpeechOverride = signal<any>(null);
-    store.questBusy = signal(false);
+    store.questBusy = signal(false); store.talkFailure = signal(null);
     store.questInteractionResolved = signal(false);
     store.questInteractionLoading = signal(false);
     store.questInteractionRequestSequence = 0;
@@ -242,7 +242,7 @@ describe('Quest turn-in with a full bag', () => {
     store.api = { post: jasmine.createSpy('post').and.returnValue({ toPromise: () => Promise.reject(full) }) };
     store.notices = { error: jasmine.createSpy('error') };
     store.locale = { t: (text: string) => `t(${text})` };
-    store.questBusy = signal(false); store.error = signal<string | null>(null); store.notifications = { acknowledge: async () => undefined };
+    store.questBusy = signal(false); store.talkFailure = signal(null); store.error = signal<string | null>(null); store.notifications = { acknowledge: async () => undefined };
     store.questSpeechOverride = signal(null); store.questInteraction = signal(null);
     return store;
   }

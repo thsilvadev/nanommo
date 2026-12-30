@@ -1,3 +1,16 @@
+### Conversa com o NPC em caixa própria — 2026-12-29
+
+Só frontend; a API não mudou. **Sem push nem deploy.** Regra no SPEC, "NPC conversation box".
+
+- **Caixa de fala** no centro, acima do chat, com o nome do NPC numa placa e nomes de itens e lugares em destaque. As respostas ficam ao lado; em tela estreita, embaixo.
+- **Teclado:** Espaço completa a fala, setas e Enter escolhem, Esc encerra. Escrevendo no chat, nenhuma dessas teclas mexe na conversa.
+- **Painel direito:** loja, venda, craft e serviços aparecem desde o início e não são mais empurrados pela fala.
+- **Clicar no chão** encerra a conversa. **Escolher no seletor** faz o personagem andar até o NPC, inclusive o William, que passeia.
+- **Janela Quests:** saiu "Entregar"; com tudo pronto ela diz a quem levar os itens ou com quem falar.
+- **Correções da revisão independente da lista de jogadores:** um pedido aceito para um grupo que se desfez no fim da luta parava o jogo em grupo do servidor inteiro, e agora é cancelado; uma linha com erro não segura mais as outras; se o grupo enche antes da resposta, o pedido some e quem pediu é avisado; com duas abas abertas, cada aviso chega uma vez em cada uma; `/r` sozinho vira o nome de quem recebe.
+
+**Validação:** specs novas da caixa, do destaque de nomes e da janela Quests; cidade, painel do vendedor, mochila, chat, layout e Play: 0 falhas, menos 2 em `gm-world-teleport.spec.ts`, em linha que esta entrega não tocou. `quest-standardization`, `party-join-request` e `town-roster` passam. Build de produção sem erro. A caixa foi vista em imagem com dados de exemplo (`docs/superpowers/specs/mockups/2026-12-29-dialogo-npc-no-jogo.png`). **Falta:** ver no jogo, na cidade.
+
 ### Jogadores no mapa e pedido para entrar no grupo — 2026-12-29
 
 API e frontend, sem migration nova (usa a `1802000000000`). **Sem push nem deploy.** Regra no SPEC 12.3.

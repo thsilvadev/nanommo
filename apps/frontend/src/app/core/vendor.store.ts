@@ -38,6 +38,10 @@ export class VendorStore {
   readonly questInteraction=signal<any|null>(null);
   /** Temporary speech override for an active quest fallback; the quest action list remains intact. */
   readonly questSpeechOverride=signal<any|null>(null);
+  private readonly talkFailure=signal<string|null>(null);
+  /** The error on the screen when it came from the conversation, and not from the shop. */
+  readonly talkError=computed(()=>this.error()!==null&&this.error()===this.talkFailure()?this.error():null);
+  private talkFailed(message:string){this.talkFailure.set(message);this.error.set(message);}
   /** True only after /interaction successfully establishes whether this NPC has quest dialogue. */
   readonly questInteractionResolved=signal(false);
   readonly questInteractionLoading=signal(false);
@@ -260,7 +264,7 @@ export class VendorStore {
         this.questInteractionResolved.set(true);
       }
     }catch(e:any){
-      if(requestSequence===this.questInteractionRequestSequence&&this.selectedNpcId()===npcId)this.error.set(e?.error?.message??'Unable to load quest dialogue');
+      if(requestSequence===this.questInteractionRequestSequence&&this.selectedNpcId()===npcId)this.talkFailed(e?.error?.message??'Unable to load quest dialogue');
     }finally{
       if(requestSequence===this.questInteractionRequestSequence&&this.selectedNpcId()===npcId)this.questInteractionLoading.set(false);
     }
@@ -268,7 +272,7 @@ export class VendorStore {
   async startQuestOffer(questId:string){
     if(this.questBusy())return;this.questBusy.set(true);this.error.set(null);
     try{this.questSpeechOverride.set(null);const offer=await this.api.get<any>('/quests/'+encodeURIComponent(questId)+'/offer').toPromise();this.questInteraction.set(offer??null);}
-    catch(e:any){this.error.set(e?.error?.message??'Unable to open quest offer');}
+    catch(e:any){this.talkFailed(e?.error?.message??'Unable to open quest offer');}
     finally{this.questBusy.set(false);}
   }
   async chooseQuestInteraction(action?:any){
@@ -351,14 +355,14 @@ export class VendorStore {
   async performQuestAction(quest:any,objective:any){
     if(this.questBusy())return;this.questBusy.set(true);this.error.set(null);
     try{await this.api.post('/quests/'+quest.id+'/action',{npcId:this.selectedNpcId(),objectiveId:objective.id}).toPromise();await this.loadQuestActions();}
-    catch(e:any){this.error.set(e?.error?.message??'Quest action rejected');}
+    catch(e:any){this.talkFailed(e?.error?.message??'Quest action rejected');}
     finally{this.questBusy.set(false);}
   }
   /** A rejected quest step: a full bag is a red System notice (chat and screen); anything else stays in the dialogue. */
   private questError(e:any,fallback:string){
     const code=String(e?.error?.code??'');
-    if(code==='QUEST_REWARD_NO_SPACE'){const text=this.locale.t(code);this.error.set(text);this.notices.error(text);return;}
-    this.error.set(e?.error?.message??fallback);
+    if(code==='QUEST_REWARD_NO_SPACE'){const text=this.locale.t(code);this.talkFailed(text);this.notices.error(text);return;}
+    this.talkFailed(e?.error?.message??fallback);
   }
   async turnInQuest(instanceId:string){
     if(this.questBusy())return;this.questBusy.set(true);this.error.set(null);
@@ -471,7 +475,7 @@ export class VendorStore {
     try{
       const dialogue=await this.api.get<NpcDialogueState>('/town/npcs/'+id+'/dialogue').toPromise()??null;
       if(this.selectedNpcId()===id) this.dialogue.set(dialogue);
-    }catch(e:any){if(this.selectedNpcId()===id)this.error.set(e?.error?.message??'Unable to load NPC dialogue');}
+    }catch(e:any){if(this.selectedNpcId()===id)this.talkFailed(e?.error?.message??'Unable to load NPC dialogue');}
   }
   /** Worn pieces the reset sends to the bag: at 5 STR nothing heavy can be worn. */
   respecUnequips():string[]{return this.inventory.equipment().filter(row=>Number((this.catalog.item(row.itemId) as {strReq?:number}|undefined)?.strReq??0)>5).map(row=>this.catalog.itemName(row.itemId,row.instanceData));}
@@ -535,7 +539,7 @@ export class VendorStore {
       await Promise.all([this.character.load(),this.inventory.load()]);
       if(choiceId==='hungry_response' || choiceId==='fine_response') this.audio.play('heal');
       else if(choiceId==='eat_bread') this.audio.play('eat');
-    }catch(e:any){this.error.set(e?.error?.message??'NPC interaction rejected');}
+    }catch(e:any){this.talkFailed(e?.error?.message??'NPC interaction rejected');}
     finally{this.busy.set(false);}
   }
   private applyCookingState(state:CookingState|null){

@@ -72,6 +72,10 @@ export class TownStore {
     return id ? this._entries().find(e => e.characterId === id) ?? null : null;
   });
 
+  /** An NPC chosen outside the scene: the scene walks up to them, as when they are clicked. */
+  readonly npcToApproach = signal<string | null>(null);
+  approachNpc(npcId: string): void { this.npcToApproach.set(npcId); }
+
   selectCharacter(characterId: string | null): void {
     this._selectedCharacterId.set(characterId && characterId !== this.characters.character()?.id ? characterId : null);
   }

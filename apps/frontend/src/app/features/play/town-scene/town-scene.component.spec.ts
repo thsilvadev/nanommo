@@ -43,6 +43,7 @@ describe('TownSceneComponent', () => {
   let vaseEvent: ReturnType<typeof signal<any>>;
   let vaseBreaks: Subject<any>;
   let speech: Subject<any>;
+  let npcToApproach: ReturnType<typeof signal<string | null>>;
   let audio: jasmine.SpyObj<GameAudioService>;
 
   beforeEach(() => {
@@ -52,6 +53,7 @@ describe('TownSceneComponent', () => {
     vaseEvent = signal<any>(null);
     vaseBreaks = new Subject();
     speech = new Subject();
+    npcToApproach = signal<string | null>(null);
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['playAt', 'play']);
     init = null;
     runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setNpcMarks', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf', 'setBottomInset']);
@@ -73,7 +75,7 @@ describe('TownSceneComponent', () => {
           loadScene: async () => def,
           createRuntime: async (_host: HTMLElement, i: TownSceneRuntimeInit) => { init = i; return runtime; },
         } },
-        { provide: TownStore, useValue: { entries, mapId: signal('map_town'), moveTo, breakVase, clickFauna, setSelfPosition, vaseEvent, vaseBreaks, speech } },
+        { provide: TownStore, useValue: { entries, mapId: signal('map_town'), moveTo, breakVase, clickFauna, setSelfPosition, vaseEvent, vaseBreaks, speech, npcToApproach } },
         { provide: GameAudioService, useValue: audio },
         { provide: Router, useValue: { navigate } },
         { provide: CharacterStore, useValue: { character: signal({ id: 'hero' }) } },
@@ -142,6 +144,29 @@ describe('TownSceneComponent', () => {
     expect(rendered.length).toBe(100);
     expect(rendered[0].characterId).toBe('hero');
     expect(selfId).toBe('hero');
+  });
+
+  it('an NPC chosen in the selector is walked to as if clicked, also the one who walks', async () => {
+    const fixture = await create();
+    npcToApproach.set('blacksmith_loren'); fixture.detectChanges();
+    expect(moveTo).toHaveBeenCalledOnceWith({ npcId: 'blacksmith_loren' });
+    expect(npcToApproach()).toBeNull();
+    runtime.worldPositionOf.and.returnValue([10, 0] as any); runtime.selfPosition.and.returnValue([0, 0]); runtime.levelOf.and.returnValue(undefined as any);
+    npcToApproach.set('william'); fixture.detectChanges();
+    expect(moveTo.calls.mostRecent().args[0].npcId).toBeUndefined();
+    expect(moveTo.calls.mostRecent().args[0].x).toBeCloseTo(8.4, 1);
+  });
+
+  it('tells when the ground is clicked, never when the camera is dragged', async () => {
+    const fixture = await create();
+    let clicks = 0; fixture.componentInstance.groundClicked.subscribe(() => clicks++);
+    runtime.pick.and.returnValue(null); runtime.walkPoint.and.returnValue({ x: 1, z: 2, y: 0 } as any);
+    const point = (type: string, x: number) => new PointerEvent(type, { clientX: x, clientY: 40, pointerId: 3, pointerType: 'mouse', button: 0 });
+    const scene = fixture.componentInstance as any;
+    scene.onPointerDown(point('pointerdown', 40)); scene.onPointerMove(point('pointermove', 140)); scene.onPointerUp(point('pointerup', 140));
+    expect(clicks).toBe(0);
+    scene.onPointerDown(point('pointerdown', 40)); scene.onPointerUp(point('pointerup', 40));
+    expect(clicks).toBe(1);
   });
 
   it('a click on an NPC emits npcSelected', async () => {
