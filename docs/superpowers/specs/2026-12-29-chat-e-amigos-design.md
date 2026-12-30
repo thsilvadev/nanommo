@@ -5,7 +5,7 @@
 **Fora:** PM para quem está offline, canais de cidade ou guilda, denúncia.
 
 ## O que o jogador vê
-- **PM:** `/pm Nome mensagem`. Assim que o nome e um espaço são digitados, o campo fica rosa. Nome com espaço vai entre aspas; os botões de PM já preenchem certo. As linhas são rosa: "Para Fulano:" e "De Fulano:". Offline: aviso no System, nada é guardado para entrega.
+- **PM:** `/pm Nome mensagem`. Assim que o nome e um espaço são digitados, o campo fica rosa. Os botões de PM já preenchem o nome. As linhas são rosa: "Para Fulano:" e "De Fulano:". Offline: aviso no System, nada é guardado para entrega.
 - **`/r mensagem`** responde a quem mandou o último PM.
 - **Grupo:** ao entrar em um grupo (AutoParty também), aparece ao lado do campo a escolha **Global | Grupo**. Ao sair, some e volta para Global.
 - **Item no chat:** CTRL+clique ou "Mostrar no chat" no menu põe `[Nome do item]` no texto em escrita, sem enviar. Vale para mochila e itens vestidos. Até 3 por mensagem. Quem lê passa o mouse e vê o card real (refino, essências, atributos sorteados).
