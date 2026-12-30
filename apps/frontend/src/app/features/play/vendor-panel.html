@@ -138,8 +138,8 @@
           *ngFor="let mail of (vendor.mailboxMode()==='inbox'?vendor.mailboxInbox():vendor.mailboxSent())"
           class="mailbox-message" [class.unread]="vendor.mailboxMode()==='inbox'&&!mail.isRead"
           (click)="openMail(mail)">
-          <span class="mailbox-message-counterpart">{{vendor.mailboxMode()==='inbox'?locale.t(mail.senderName):locale.fill('To {name}', {name: mail.recipientName})}}</span>
-          <strong class="mailbox-message-subject">{{locale.t(mail.subject)}} <img *ngIf="vendor.mailboxMode()==='inbox'&&vendor.mailNeedsAttention(mail)" class="notification-dot" src="/assets/ui/notification_dot.png" [alt]="locale.t('Unread or unclaimed')"></strong>
+          <span class="mailbox-message-counterpart">{{vendor.mailboxMode()==='inbox'?letterText(mail,mail.senderName):locale.fill('To {name}', {name: mail.recipientName})}}</span>
+          <strong class="mailbox-message-subject">{{letterText(mail,mail.subject)}} <img *ngIf="vendor.mailboxMode()==='inbox'&&vendor.mailNeedsAttention(mail)" class="notification-dot" src="/assets/ui/notification_dot.png" [alt]="locale.t('Unread or unclaimed')"></strong>
           <span class="mailbox-message-item" *ngIf="mail.itemId"><span class="mailbox-item-icon">
               <img [src]="vendor.catalog.itemIcon(mail.itemId)" [appEssenceGlow]="mail.itemInstanceData" [glowItem]="mail.itemId" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)">
               <b *ngIf="mail.quantity>1">{{mail.quantity}}</b>
@@ -154,14 +154,14 @@
           (click)="$event.stopPropagation()">
           <header class="mailbox-modal-header">
             <div><small>{{locale.t(vendor.mailboxMode()==='inbox'?'INBOX MESSAGE':'SENT MESSAGE')}}</small>
-              <h2 id="mailbox-modal-subject">{{locale.t(mail.subject)}}</h2>
+              <h2 id="mailbox-modal-subject">{{letterText(mail,mail.subject)}}</h2>
             </div><button type="button" class="mailbox-modal-close" [attr.aria-label]="locale.t('Close message')"
               (click)="closeMail()">×</button>
           </header>
           <p class="mailbox-modal-meta"><strong>{{locale.t(vendor.mailboxMode()==='inbox'?'From:':'To:')}}</strong>
-            {{vendor.mailboxMode()==='inbox'?locale.t(mail.senderName):mail.recipientName}}<br><strong>{{ locale.t('Sent:') }}</strong>
+            {{vendor.mailboxMode()==='inbox'?letterText(mail,mail.senderName):mail.recipientName}}<br><strong>{{ locale.t('Sent:') }}</strong>
             {{mail.createdAt | date:'medium'}}<br><strong>{{ locale.t('Expires:') }}</strong> {{mail.expiresAt | date:'medium'}}</p>
-          <div class="mailbox-modal-body">{{locale.t(mail.body)}}</div>
+          <div class="mailbox-modal-body">{{letterText(mail,mail.body)}}</div>
           <div class="mailbox-modal-attachments" *ngIf="mail.itemId||mail.attachedGold">
             <div class="mailbox-modal-attachment" *ngIf="mail.itemId"><span class="mailbox-item-icon"><img
                   [src]="vendor.catalog.itemIcon(mail.itemId)" [appEssenceGlow]="mail.itemInstanceData" [glowItem]="mail.itemId" [alt]="vendor.itemName(mail.itemId,mail.itemInstanceData)"><b

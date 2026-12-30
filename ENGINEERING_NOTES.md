@@ -574,3 +574,5 @@ Phase guards (`ss:phase:<eventKey>:<kind>[:<minutes>]`) must stay unique per `ev
 - **Worn gear has its own revision (2026-12-30).** Snapshots carry `equipmentAfter` with `equipmentRevision`; an older one must not overwrite a newer one, and the bag's revision says nothing about it.
 - **An observer that touches the DOM runs outside Angular (2026-12-30).** The battle log's `MutationObserver` asked for a change detection that changed the DOM again; in development, where checks run twice, the page froze.
 - **`ng test` fills `apps/frontend/.angular/cache` with gigabytes (2026-12-30):** 17 GB in one afternoon. It is safe to delete with nothing building.
+- **Never put what a player wrote through `locale.t` (2026-12-30).** Names, letters, chat and shop titles are shown as they are: a player called "Reaper" became "Ceifador". Letters use `letterText`, battle logs translate only the monsters' side.
+- **Signing out does not empty the stores (2026-12-30, not fixed).** Signing in with another account in the same tab keeps the character, bag and gear of the first one while its `stateVersion` is higher; a reload clears it.

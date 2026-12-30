@@ -143,7 +143,7 @@ const ESSENCE_NUMBERS: Array<[key: string, en: string, br: string, unit: string,
   ['healPercentMaxHp', 'HP restored', 'HP recuperado', '%', 100], ['healPercent', 'Damage turned into HP', 'Dano que vira HP', '%', 1],
   ['reflectPercent', 'Damage returned', 'Dano devolvido', '%', 1], ['returnDefPercent', 'DEF returned', 'DEF devolvida', '%', 1],
   ['matkBonus', 'MATK for each skill', 'MATK por skill', '', 1], ['chance', 'Chance', 'Chance', '%', 100], ['statusChance', 'Chance', 'Chance', '%', 100],
-  ['stacks', 'Bleeds', 'Bleeds', '', 1], ['disarmTicks', 'Disarm duration', 'Duração do Desarme', ' s', 0.5],
+  ['stacks', 'Bleeds', 'Sangramentos', '', 1], ['disarmTicks', 'Disarm duration', 'Duração do Desarme', ' s', 0.5],
   ['statusDurationTicks', 'Duration', 'Duração', ' s', 0.5], ['durationTicks', 'Duration', 'Duração', ' s', 0.5],
 ];
 function essenceRows(skill: any, t: (en: string, br: string) => string): SkillTooltipRow[] {

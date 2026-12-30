@@ -304,7 +304,7 @@
       "retreat": true,
       "statusOnEnd": "ambush",
       "description": "No foe can target someone invisible. They cannot attack or use skills, and they walk away from their foes. Area damage and Reveal end the effect.",
-      "locales": { "pt-BR": { "name": "Invisível", "description": "Nenhum inimigo consegue mirar em quem está invisível. Não dá para atacar nem usar skills, e o personagem se afasta dos inimigos. Dano em área e Reveal acabam com o efeito." } }
+      "locales": { "pt-BR": { "name": "Invisível", "description": "Nenhum inimigo consegue mirar em quem está invisível. Não dá para atacar nem usar skills, e o personagem se afasta dos inimigos. Dano em área e Revelar acabam com o efeito." } }
     },
     {
       "id": "ambush",

@@ -2219,7 +2219,7 @@ Sign-up, login and password recovery ask for a Cloudflare Turnstile answer when 
 - Seasons (planned): new monsters come with a season, and a finished season Bestiary will give an emblem.
 
 ### Battle history
-- 30 finished battles per character, solo and party. Older ones are deleted after a battle ends.
+- 30 finished battles per character, solo and party. Older ones are deleted after a battle ends. Battles the character fled from are not listed and do not take a place.
 
 ### Language
 - The whole game is in pt-BR and en-US, names included: items, monsters, maps, skills, statuses, quests, NPCs. Attribute abbreviations (ATK, MDEF…), Slime, Gambit, Soul Tokens and people's names stay. Every monster has a line of lore in both.

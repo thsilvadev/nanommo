@@ -15,7 +15,7 @@ API e frontend. **Uma migration nova (`1802100000000-Bestiary`), não executada 
 - **Em 1280 px:** a barra do topo e o histórico de batalhas saíam da tela; agora cabem.
 - **Congelamento só em desenvolvimento:** o registro da luta pedia uma verificação do Angular atrás da outra; corrigido.
 
-**Validação:** VALIDACAO
+**Validação:** testes da API sem falha nova em relação ao ponto de partida; specs do frontend, só as falhas que já existiam; build de produção sem erros; validadores de efeitos, sons, culinária e cidades. Telas vistas em imagem em 1920 e 1280 px, em português e inglês, com luta de verdade num banco descartável.
 **Falta:** ver no jogo e ouvir os sons.
 
 ### Guia do jogo: tempo de conjuração, atributos e textos formatados — 2026-12-30

@@ -8,9 +8,13 @@ describe('LocaleService number formatting', () => {
   it('says in Portuguese that a numbered raider joined', () => {
     locale.locale.set('pt-BR');
     expect(locale.journalText('Dire Wolf 2 joins the fight!')).toBe('Dire Wolf 2 entrou na luta!');
-    expect(locale.journalText('A Bandit joins the Bandit!')).toBe('Bandit se juntou a Bandit!');
+    expect(locale.journalText('A Bandit joins the Bandit!')).toBe('Bandit entrou na luta ao lado de Bandit!');
     locale.locale.set('en-US');
     expect(locale.journalText('Dire Wolf 2 joins the fight!')).toBe('Dire Wolf 2 joins the fight!');
+  });
+
+  it('leaves a word nobody translated as it is, even one JavaScript knows', () => {
+    for (const language of ['pt-BR', 'en-US'] as const) { locale.locale.set(language); expect(locale.t('constructor')).toBe('constructor'); }
   });
 
   it('says a theft and the foe-only refusals in Portuguese', () => {

@@ -16,7 +16,7 @@ const { Bestiary1802100000000 } = require(src + 'database/migrations/18021000000
   try {
     await db.query(`CREATE SCHEMA ${schema}`); await db.query(`SET search_path TO ${schema}`);
     await db.query(`CREATE TABLE characters (id uuid PRIMARY KEY, "userId" uuid);
-      CREATE TABLE battle_queue_entries (id uuid PRIMARY KEY, "characterId" uuid, "monsterId" varchar, "startAt" timestamptz, "endAt" timestamptz, resolved boolean, outcome varchar, "cancellationReason" varchar, log jsonb);
+      CREATE TABLE battle_queue_entries (id uuid PRIMARY KEY, "characterId" uuid, "monsterId" varchar, "startAt" timestamptz, "endAt" timestamptz, resolved boolean, outcome varchar, "cancellationReason" varchar, log jsonb, "cancelledAt" timestamptz);
       CREATE TABLE shared_battles (id uuid PRIMARY KEY, state varchar, "startAt" timestamptz, "endAt" timestamptz, snapshot jsonb, log jsonb);
       CREATE TABLE shared_battle_participants ("battleId" uuid REFERENCES shared_battles(id) ON DELETE CASCADE, "characterId" uuid)`);
     const [ana, bia, user] = [randomUUID(), randomUUID(), randomUUID()];
@@ -61,13 +61,21 @@ const { Bestiary1802100000000 } = require(src + 'database/migrations/18021000000
     for (let i = 0; i < 35; i++) await party(100 + i, 'win');
     await trimBattleHistory(manager, ana);
     const count = async (sql, args = []) => Number((await db.query(sql, args)).rows[0].count);
-    assert.equal(await count('SELECT count(*) FROM battle_queue_entries WHERE resolved'), 30);
+    assert.equal(await count('SELECT count(*) FROM battle_queue_entries WHERE resolved AND "cancellationReason" IS NULL'), 30);
+    assert.equal(await count('SELECT count(*) FROM battle_queue_entries WHERE resolved'), 31, 'and the one fled from');
     assert.equal(await count('SELECT count(*) FROM battle_queue_entries WHERE NOT resolved'), 1, 'the queue is not history');
     assert.equal(await count('SELECT count(*) FROM shared_battle_participants WHERE "characterId"=$1', [ana]), 30);
     assert.equal(await count('SELECT count(*) FROM shared_battles'), 36, 'kept for the other participant');
     await trimBattleHistory(manager, bia); assert.equal(await count('SELECT count(*) FROM shared_battles'), 30);
     for (let i = 0; i < 40; i++) await solo(bia, 'mon_slime', 10);
     await trimBattleHistory(manager, bia); assert.equal(await count('SELECT count(*) FROM battle_queue_entries WHERE "characterId"=$1', [bia]), 40, 'recent fights stay for gathering and regeneration');
+    // Fled battles are not on the list: they take nobody's place there, and have their own limit.
+    await db.query('DELETE FROM battle_queue_entries');
+    for (let i = 0; i < 35; i++) { await solo(ana, 'mon_bee', 100 + i, 'loss', {}, 'flee'); await solo(ana, 'mon_slime', 300 + i); }
+    await db.query(`UPDATE battle_queue_entries SET "cancelledAt"="endAt" WHERE "cancellationReason"='flee'`);
+    await trimBattleHistory(manager, ana);
+    assert.equal(await count(`SELECT count(*) FROM battle_queue_entries WHERE "cancelledAt" IS NULL`), 30);
+    assert.equal(await count(`SELECT count(*) FROM battle_queue_entries WHERE "cancelledAt" IS NOT NULL`), 30);
     console.log('bestiary: ok');
   } finally { await db.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await db.end(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

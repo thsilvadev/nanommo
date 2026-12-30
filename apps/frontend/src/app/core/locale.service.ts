@@ -772,10 +772,12 @@ export class LocaleService {
 
   t(text: string | null | undefined): string {
     if (!text) return '';
-    const exact = TRANSLATIONS[this.locale()]?.[text];
+    // Own keys only: "constructor" is a word a player can write.
+    const own = (texts: Record<string, string> | undefined): string | undefined => (texts && Object.hasOwn(texts, text) ? texts[text] : undefined);
+    const exact = own(TRANSLATIONS[this.locale()]);
     if (exact !== undefined) return exact;
     if (this.locale() !== 'pt-BR') return text;
-    const fixed = SCREEN_PT[text] ?? SERVER_PT[text];
+    const fixed = own(SCREEN_PT) ?? own(SERVER_PT);
     if (fixed !== undefined) return fixed;
     for (const [pattern, translate] of SENTENCES_PT) {
       const match = pattern.exec(text);

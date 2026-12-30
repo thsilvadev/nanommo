@@ -39,8 +39,8 @@ export function battleEventText(event: any, actor: string, target: string, name:
       return locale === 'pt-BR' ? `${actor} não conseguiu fugir.` : `${actor} failed to get away.`;
     case 'flee_success': return locale === 'pt-BR' ? `${actor} escapou.` : `${actor} got away.`;
     case 'cast_start': return pt ? `${actor} começou a conjurar ${skill}.` : `${actor} begins casting ${skill}.`;
-    case 'cast_cancel': case 'cast_cancelled': return pt ? `${skill} de ${actor} foi interrompida.` : `${actor}'s ${skill} was interrupted.`;
-    case 'status_apply': case 'status_applied': case 'status_refreshed': case 'status_stack_applied': return pt ? (actor === target ? `${actor} ficou com ${status}.` : `${actor} aplicou ${status} em ${target}.`) : `${actor} applies ${status} to ${target}.`;
+    case 'cast_cancel': case 'cast_cancelled': return pt ? `A conjuração de ${skill} de ${actor} foi interrompida.` : `${actor}'s ${skill} was interrupted.`;
+    case 'status_apply': case 'status_applied': case 'status_refreshed': case 'status_stack_applied': return pt ? (actor === target ? `${actor} recebeu o efeito ${status}.` : `${actor} aplicou ${status} em ${target}.`) : `${actor} applies ${status} to ${target}.`;
     case 'status_expire': case 'status_expired': case 'status_ended':
       if (e.revealed) return locale === 'pt-BR' ? `${target} foi descoberto.` : `${target} is revealed!`;
       return pt ? `${status} de ${target} acabou.` : `${target}'s ${status} expires.`;
@@ -56,7 +56,7 @@ export function battleEventText(event: any, actor: string, target: string, name:
       if (e.reaction) return pt ? `${actor} guardou a alma de ${target} com ${skill}.` : `${actor} keeps the soul of ${target} with ${skill}.`;
       // Execute on someone with too much HP left.
       if (e.reason === 'too_healthy') return pt ? `${target} ainda tem vida demais: ${skill} de ${actor} não fez nada.` : `${target} is too healthy: ${actor}'s ${skill} does nothing.`;
-      if (pt) return `${actor} usou ${skill}${target === actor ? '' : ` em ${target}`}${Number(e.damage) > 0 ? ` e causou ${e.damage} de dano` : ''}${Number(e.healAmount) > 0 ? ` e recuperou ${e.healAmount} de HP` : ''}.`;
+      if (pt) return `${actor} usou ${skill}${target === actor ? '' : ` em ${target}`}${Number(e.damage) > 0 ? ` e causou ${e.damage} de dano` : ''}${Number(e.healAmount) > 0 ? ` e ${target === actor || Number(e.damage) > 0 ? 'recuperou' : 'curou'} ${e.healAmount} de HP` : ''}.`;
       return `${actor} uses ${skill} on ${target}${Number(e.damage) > 0 ? ` for ${e.damage} damage` : ''}${Number(e.healAmount) > 0 ? ` and restores ${e.healAmount} HP` : ''}.`;
     // A monster of its own kind or a worn essence: life drawn from the blow, DEF or damage given back.
     case 'lifesteal': return pt ? `${actor} recuperou ${e.healAmount} de HP com ${skill}.` : `${actor} gets ${e.healAmount} HP back with ${skill}.`;

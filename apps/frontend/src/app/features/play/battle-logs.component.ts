@@ -36,8 +36,8 @@ export class BattleLogsComponent {
     const log:any=this.selected()?.log;
     const player=String(log?.header?.characterSnapshot?.characterName??this.character.character()?.name??'Character');
     const names={character:player,monster:this.localName(String(this.selected()?.monsterName??this.locale.t('Enemy'))),raid:this.selected()?.raidMonsterName&&this.localName(this.selected()!.raidMonsterName!)};
-    // Party battles name every actor themselves (allies, numbered foes).
-    const nameOf=(name:string|undefined,servantOf:string|undefined,side:string,id:string|undefined)=>name!==undefined?(servantOf!==undefined?servantName(this.localName(name),servantOf,this.locale):this.localName(name))
+    // Party battles name every actor themselves (allies, numbered foes). A player may be called like a monster.
+    const nameOf=(name:string|undefined,servantOf:string|undefined,side:string,id:string|undefined)=>name!==undefined?(servantOf!==undefined?servantName(this.localName(name),servantOf,this.locale):side==='monster'||side==='raid'?this.localName(name):name)
       :battleSideName(side,{...names,servant:servantLabel(log?.events,id,()=>player,this.catalog,this.locale)});
     const actor=nameOf(event.actorName,event.actorServantOf,event.actor,event.actorId), target=nameOf(event.targetName,event.targetServantOf,event.target,event.targetIds?.[0]);
     return battleEventText(event,actor,target,
