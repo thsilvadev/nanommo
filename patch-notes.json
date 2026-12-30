@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.34",
+    "date": "2026-12-30T10:04:30.479Z",
+    "pr": 52,
+    "notes": {
+      "title": {
+        "pt": "Conversas com NPCs mais suaves",
+        "en": "Smoother NPC conversations"
+      },
+      "body": {
+        "pt": "Conversar com NPCs ficou mais agradável:\n\n- Ao escolher um NPC, a câmera vai até ele e volta para onde você estava.\n- A caixa de diálogo ficou 20% menor, semitransparente e azul-noite. Sem respostas, um clique completa o texto e o próximo fecha a caixa.\n- Os cliques no cartão do jogador no mapa do mundo agora funcionam no cartão, e não no mapa atrás dele.\n- A caixa de correio não fala mais.\n- Os passantes voltam após dois minutos, e alguns param para coletar algo ou sentar.",
+        "en": "Talking to NPCs feels better:\n\n- Choosing an NPC now glides the camera to them, then back to where you were.\n- The dialogue box is 20% smaller, see-through, and night blue. Without answers, one click completes the text and the next closes the box.\n- Clicks on the player card on the world map now work on the card, not on the map behind it.\n- The mailbox no longer speaks.\n- Passers-by return after two minutes, and some stop to gather or sit."
+      }
+    }
+  },
+  {
     "version": "0.3.33",
     "date": "2026-12-30T07:31:19.590Z",
     "pr": 51,
