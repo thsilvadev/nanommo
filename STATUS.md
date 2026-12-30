@@ -1,13 +1,15 @@
-### Arte do mapa-múndi: ferramentas e zoom perto — 2026-12-30
+### Arte do mapa-múndi redesenhada — 2026-12-30
 
-Frontend e ferramentas (`tools/map-art`). Sem migration. **Sem push nem deploy.**
+Frontend e ferramentas (`tools/map-art`). Sem migration. **Sem push nem deploy.** Regra no SPEC, "World map art".
 
-- No zoom perto, cada quadrado visível e já descoberto troca para um pedaço 4 vezes maior (612 px), ampliado nesta máquina com Real-ESRGAN: 195 pedaços, 4,4 MB ao todo, o maior com 68 KB. A imagem geral passa a sair do mesmo mapa (1,15 MB).
-- A nitidez melhora bem em Caelum e pouco em Sierra Village e na mata: a arte de origem não tem mais detalhe (`docs/superpowers/specs/mockups/2026-12-30-mapa-nitidez-zoom-perto.png`, antes e depois).
-- `cells.json` descreve os 195 quadrados. Ferramentas prontas para recortar, pedir ao Google, encaixar e cortar, com teto de US$ 3,50.
-- **Amostra de Menace Hills gerada em 4K na primeira tentativa** (`docs/superpowers/specs/mockups/2026-12-30-menace-hills-amostra-geral.jpg` e `-perto.jpg`), por US$ 0,125. Aguarda aprovação; ainda não entrou nos arquivos do jogo. Faltam 8 blocos.
+- O mapa inteiro foi redesenhado como uma só pintura digital, em 4K, quadrado por quadrado conforme `cells.json`; só as nuvens do leste continuam as antigas. Gerador do Google: 34 tentativas, US$ 4,31 pela tabela de preços (teto de US$ 8).
+- Mudou de lugar ou de cara: Menace Hills de terra vermelha; Wastelands com terra rachada, barracas e feira; Forest Ruins como clareira azul no meio da mata; Caetê noturna com a pirâmide de Aramaia; rio contínuo da baía até a ponte, separado do mar por uma faixa de terra; Iporá com praias; Green Grounds 4 em campo aberto; montanhas nos quadrados sem passagem; arco de pedra na passagem para a Sierra; pistas de coleta nos quadrados.
+- No zoom perto, cada quadrado visível e já descoberto troca para um pedaço de 918 px (6 vezes a arte antiga). São 195 pedaços, 12,2 MB ao todo, o maior com 191 KB, baixados só quando aparecem. A imagem geral ficou mais leve: 0,96 MB.
+- As 19 imagens escolhidas (`chosen.json`) não estão no repositório; `node build.mjs` remonta o mapa a partir delas em 30 s.
 
-**Validação:** `tools/map-art` 11/11, com servidor falso no lugar do Google. Specs `world-tiles` 3/3, `grind-layout`, `map-board-controls` e `world-players` 45/45. `validate-world-map.js` aprova os 195 pedaços e depois para na falha antiga da lista de coleta (35 × 27), que já existia. **Falta:** ver no jogo.
+Imagens: `docs/superpowers/specs/mockups/2026-12-30-mapa-redesenhado.jpg` e `-perto.jpg`.
+
+**Validação:** `tools/map-art` 15/15, com servidor falso no lugar do Google. Specs `world-tiles`, `dot-walk` e `world-players` 12/12; `grind-layout`, `map-board-controls`, `destination-route-preview` e `gm-world-teleport` 52/58, com as 6 falhas antigas de `departureNeedsFood`. Compilação de produção sem erros. `validate-world-map.js` aprova a arte e depois para na falha antiga da lista de coleta (35 × 27), que já existia. Conferido quadrado por quadrado com a grade por cima. **Falta:** ver no jogo.
 
 ### Figurantes na arena — 2026-12-30
 

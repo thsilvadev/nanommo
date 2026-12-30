@@ -15,8 +15,8 @@ const tileFolder = path.join(__dirname, '../apps/frontend/public/assets/maps/til
 assert.equal(fs.readdirSync(tileFolder).length, 15 * 13, 'one picture per square of the map, and nothing else');
 for (let col = 0; col < 15; col++) for (let row = 0; row < 13; row++) {
   const [width, height, bytes] = webpSize(path.join(tileFolder, `${col}-${row}.webp`));
-  assert.deepEqual([width, height], [612, 612], `tile ${col}-${row} is 612×612`);
-  assert.ok(bytes <= 90_000, `tile ${col}-${row} stays under 90 KB`);
+  assert.deepEqual([width, height], [918, 918], `tile ${col}-${row} is 918×918`);
+  assert.ok(bytes <= 200_000, `tile ${col}-${row} stays under 200 KB`);
 }
 const root = JSON.parse(fs.readFileSync(path.join(__dirname, '../maps.json'), 'utf8')).maps;
 const frontPath = path.join(__dirname, '../apps/frontend/public/data/maps.json');

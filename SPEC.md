@@ -1887,8 +1887,9 @@ Successful battle resolution updates configured kill objectives and makes an ind
 
 ### World map art — 2026-12-30
 
-- One square is one place: `tools/map-art/cells.json` says what each of the 195 is and whether one can pass. The art follows it block by block; the repainting itself is pending.
-- Close up (the same zoom that shows the people), each square on the screen that I have already found gets a picture four times sharper. The whole map stays underneath until it loads, and if it fails.
+- One square is one place: `tools/map-art/cells.json` says what each of the 195 is and whether one can pass. The whole art was repainted from it, block by block, as one digital painting (the clouds in the east are still the old ones). Squares nobody can enter are plain barriers: rock, sea or the wall. Night places are blue on the map too: Forest Ruins is a magic clearing in the wood, Caetê a moonlit forest. What is gathered in a square shows as a small detail (wheat, sugar cane, beehives, berries).
+- One river runs from the western bay to God's Bridge, and a strip of land keeps the bay apart from the open sea.
+- Close up (the same zoom that shows the people), each square on the screen that I have already found gets a picture six times sharper (918 px). The whole map stays underneath until it loads, and if it fails.
 
 ### Other players in the arena — 2026-12-30
 

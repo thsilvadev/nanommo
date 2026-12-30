@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
 import { COLS, ROOT, ROWS, SOURCE, blockBox, blockNames, boxPixels, cells } from '../cells.mjs';
-import { maskSvg, promptOf } from '../cut.mjs';
+import { maskSvg, night, outOfFocus, promptOf, stamp } from '../cut.mjs';
 import { blend, fit, softMask } from '../fit.mjs';
 import { CEILING, ask, bodyOf } from '../paint.mjs';
 
@@ -27,12 +27,15 @@ test('the design says which cells change', () => {
   const list = (text) => text.split(' ').sort();
   const of = (block) => cells.filter((cell) => cell.repaint === block).map((cell) => `${cell.x},${cell.y}`).sort();
   assert.deepEqual(of('menace-hills'), list('-2,2 -3,2 -4,2 -4,3 -2,1'));
-  assert.deepEqual(of('wastelands'), list('-5,5 -5,4 -5,3'));
+  assert.deepEqual(cells.filter((cell) => cell.terrain === 'wasteland').map((cell) => `${cell.x},${cell.y}`).sort(), list('-5,5 -5,4 -5,3'));
   assert.deepEqual(of('ipora'), list('-3,-3 -2,-4 -2,-5 -3,-6 -2,-6'));
-  assert.deepEqual(of('caete'), list('-6,-5 -5,-6 -5,-5 -4,-5 -3,-5 -4,-6'));
+  assert.deepEqual(of('caete'), list('-6,-5 -5,-6 -5,-5 -4,-5 -3,-5 -4,-6 -6,-6'));
   assert.deepEqual(of('west-river'), list('-7,4 -7,3 -7,2 -7,1 -7,0 -6,4 -6,3 -6,2 -6,1 -6,0'));
-  assert.deepEqual(of('river-and-ruins'), list('-5,0 -4,0 -4,-1 -3,-2 -6,-1 -5,-1 -6,-2 -5,-2'));
-  for (const [x, y] of [[-6, 5], [0, 0], [-2, -2], [-5, -4], [-6, -6], [4, 0], [-2, 5]]) assert.equal(at(x, y).repaint, null, `${x},${y} stays`);
+  assert.deepEqual(of('river'), list('-5,0 -4,0 -4,-1 -3,-2 -2,-2 -2,-3'));
+  assert.deepEqual(of('ruins'), list('-6,-1 -5,-1 -6,-2 -5,-2'));
+  // The whole map is repainted, except the clouds of the east.
+  for (const cell of cells) assert.equal(!!cell.repaint, cell.x < 2 || !!cell.scene, `${cell.x},${cell.y}`);
+  for (const cell of cells) if (!cell.repaint) assert.equal(cell.terrain, 'cloud', `${cell.x},${cell.y}`);
 });
 
 test('each block fits inside the map with margin, and its text names no place of the game', () => {
@@ -80,6 +83,23 @@ test('outside the mask nothing changes, inside it does, and the join has no step
   for (let y = 0; y < base.height; y++) for (let x = 1; x < base.width; x++) assert.ok(Math.abs(mask[y * base.width + x] - mask[y * base.width + x - 1]) < 80);
 });
 
+test('a crisp picture over soft art keeps its colours; one that drifted gets them back', async () => {
+  const { base: crisp } = await block(), { width, height } = crisp, of = (data) => sharp(data, { raw: { width, height, channels: 3 } });
+  for (let i = 0; i < crisp.data.length; i += 3) if ((i / 3) % 7 < 3) for (let c = 0; c < 3; c++) crisp.data[i + c] = Math.min(255, crisp.data[i + c] + 60);
+  const old = { width, height, data: await of(crisp.data).blur(3).raw().toBuffer() };
+  const mask = await softMask(blockBox('menace-hills'), width, height, 8);
+  const inside = (data) => { let n = 0, sum = 0, square = 0; mask.forEach((m, i) => { if (m < 255) return; for (let c = 0; c < 3; c++) { const v = data[i * 3 + c]; n++; sum += v; square += v * v; } }); return { mean: sum / n, contrast: Math.sqrt(square / n - (sum / n) ** 2) }; };
+  const want = inside(crisp.data), kept = inside((await blend(old, crisp, mask)).data);
+  assert.ok(Math.abs(kept.contrast / want.contrast - 1) < 0.03, `contrast ${kept.contrast} of ${want.contrast}`);
+  // A neighbour repainted since (night where the picture still has the day) says nothing about the picture's colours.
+  const night = { ...old, data: Buffer.from(old.data) };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width / 8; x++) for (let c = 0; c < 3; c++) night.data[(y * width + x) * 3 + c] *= 0.5;
+  const beside = inside((await blend(night, crisp, mask)).data);
+  assert.ok(Math.abs(beside.contrast / want.contrast - 1) < 0.05 && Math.abs(beside.mean - want.mean) < 4, `beside the night: ${JSON.stringify(beside)} of ${JSON.stringify(want)}`);
+  const back = inside((await blend(old, { width, height, data: Buffer.from(crisp.data.map((v) => v * 0.9 + 10)) }, mask)).data);
+  assert.ok(Math.abs(back.mean - want.mean) < 3 && Math.abs(back.contrast / want.contrast - 1) < 0.05, `drifted: ${JSON.stringify(back)} of ${JSON.stringify(want)}`);
+});
+
 test('another place or another proportion is refused, with the reason', async () => {
   const { base, mask } = await block(), noise = Buffer.alloc(base.data.length);
   for (let i = 0; i < noise.length; i++) noise[i] = (i * 7919) % 251;
@@ -92,6 +112,29 @@ test('another place or another proportion is refused, with the reason', async ()
 test('the mask the generator gets is the size of the picture, white only over the block', async () => {
   const { box } = await block(), { data, info } = await sharp(Buffer.from(maskSvg(box, 400, 400))).extractChannel(0).raw().toBuffer({ resolveWithObject: true });
   assert.deepEqual([info.width, info.height], [400, 400]); assert.equal(data[0], 0); assert.equal(data[200 * 400 + 100], 255);
+});
+
+test('a draft: night only where it is drawn, a piece of the map only where it is laid', async () => {
+  const day = await sharp({ create: { width: 200, height: 100, channels: 3, background: '#80a040' } }).png().toBuffer();
+  const left = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="80" height="100" fill="#fff"/></svg>');
+  const at = async (image, x, y) => { const { data, info } = await sharp(image).removeAlpha().raw().toBuffer({ resolveWithObject: true }); const i = (y * info.width + x) * 3; return [...data.subarray(i, i + 3)]; };
+  const dark = await night(day, left, 200, 100, 40), [r, g, b] = await at(dark, 20, 50);
+  assert.ok(b > g && g > r, `blue on the left: ${[r, g, b]}`);
+  assert.deepEqual(await at(dark, 190, 50), [128, 160, 64], 'day on the right');
+  const map = path.join(mkdtempSync(path.join(tmpdir(), 'map-art-')), 'map.png');
+  await sharp({ create: { width: 100, height: 100, channels: 3, background: '#ff0000' } }).png().toFile(map);
+  const laid = await stamp(day, map, 100, [{ from: [0, 0, 0.5, 0.5], to: [1.25, 0.25], scale: 1 }], { left: 0, top: 0 }, 100);
+  assert.ok((await at(laid, 150, 50))[0] > 240, 'the piece in its place');
+  assert.deepEqual(await at(laid, 60, 50), [128, 160, 64], 'nothing elsewhere');
+});
+
+test('only what is to be painted goes out of focus: the margin stays sharp', async () => {
+  const { box, base } = await block(), { width, height } = base, png = await sharp(base.data, { raw: { width, height, channels: 3 } }).png().toBuffer();
+  const mask = await sharp(Buffer.from(maskSvg(box, width, height))).removeAlpha().threshold(128).png().toBuffer(), area = await sharp(mask).extractChannel(0).raw().toBuffer();
+  const out = await sharp(await outOfFocus(png, mask, box, width, height, 20)).removeAlpha().raw().toBuffer();
+  let inside = 0;
+  for (let i = 0; i < area.length; i++) { const d = Math.abs(out[i * 3] - base.data[i * 3]); if (area[i] > 127) inside += d; else assert.equal(d, 0); }
+  assert.ok(inside / area.length > 2);
 });
 
 /** A generator that answers what it is told, and remembers what it was asked. */

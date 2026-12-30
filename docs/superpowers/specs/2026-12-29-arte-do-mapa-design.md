@@ -46,6 +46,8 @@ Um ou dois detalhes por quadrado, na escala das casas, sem ícone nem texto. Sae
 **Gerador:** Nano Banana 3, do Google (`gemini-nano-banana-3`): edita a partir de imagens de referência, aceita máscara e sai em 2K por cerca de US$ 0,05 (4K custaria US$ 0,11). Em 2K, um bloco de 4 quadrados mais a margem dá uns 410 px por quadrado, contra 153 de hoje; a ampliação local, sem custo, leva a 612. A máscara eu li num resumo da documentação: confirmo na amostra. Orçamento do usuário: US$ 4. Previsão: 9 blocos, média de 6 tentativas, por volta de US$ 3,10 com as imagens de referência. O script para em US$ 3,50. As imagens trazem a marca invisível SynthID.
 
 ## Entrega no jogo
+> **Como ficou (2026-12-30).** Com a cobrança ativada, tudo saiu em 4K e o mapa inteiro foi redesenhado, não só os quadrados desta lista: 34 tentativas, US$ 4,31, teto de US$ 8. Cada quadrado ficou com 918 px e até 200 KB. A ampliação local por IA saiu, porque derretia as casas.
+
 - Imagem geral de 2295×1989 (peso de hoje) para os zooms longe e médio.
 - Um pedaço de 612×612 por quadrado (4×), baixado só no zoom perto, só para quadrados revelados na tela.
 - Os níveis do seu desenho ficam só neste documento e no guia: não entram em `maps.json` nem aparecem para o jogador.

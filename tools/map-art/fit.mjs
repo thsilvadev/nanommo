@@ -1,14 +1,13 @@
 /**
- * node fit.mjs <block> <image>: lays a generated block over the art, in the art's own scale (out/map.png, made from
- * the source the first time). Only what is under the mask changes: the rest stays today's art, pixel by pixel.
+ * node fit.mjs <block> <image>: lays a generated block over the art, in the art's own scale (out/map.png, begun by
+ * start.mjs). Only what is under the mask changes: the rest stays today's art, pixel by pixel.
  */
-import { existsSync, mkdirSync, renameSync } from 'node:fs';
-import path from 'node:path';
+import { existsSync, renameSync } from 'node:fs';
 import sharp from 'sharp';
-import { COLS, CURRENT, FINAL_CELL, SOURCE, blockBox, boxPixels } from './cells.mjs';
+import { COLS, CURRENT, blockBox, boxPixels } from './cells.mjs';
 import { maskSvg } from './cut.mjs';
 
-const FEATHER = 24, SEARCH = 24;
+const FEATHER = 36, SEARCH = 24, PATCHES = 30;
 /** Above this the margin is not the same place any more (0 … 255, after matching the colours). */
 const MAX_MARGIN_ERROR = 40;
 const raw = async (image) => { const { data, info } = await image.removeAlpha().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true }); return { data, width: info.width, height: info.height }; };
@@ -40,14 +39,25 @@ export async function blend(base, image, mask) {
   const { width, height } = base, shift = await findShift(base, image, mask);
   if (shift.error > MAX_MARGIN_ERROR) throw new Error(`the margin does not match the art (error ${shift.error.toFixed(0)}, limit ${MAX_MARGIN_ERROR}): another try`);
   const dx = Math.round(shift.dx), dy = Math.round(shift.dy), at = (x, y) => (Math.min(height - 1, Math.max(0, y + dy)) * width + Math.min(width - 1, Math.max(0, x + dx))) * 3;
-  // The generator may drift in colour: what both share says by how much.
-  const gain = [0, 1, 2].map((c) => {
-    let n = 0, sa = 0, sb = 0, sbb = 0, sab = 0;
-    for (let y = 0; y < height; y += 3) for (let x = 0; x < width; x += 3) {
+  // The generator may drift in colour: what both share says by how much. In patches, not pixels: a crisp picture over
+  // soft art differs in every pixel, and comparing those would wash its colours out.
+  const patch = Math.max(4, Math.round(width / PATCHES)), step = Math.max(1, Math.floor(patch / 8)), patches = [];
+  for (let top = 0; top + patch <= height; top += patch) for (let left = 0; left + patch <= width; left += patch) {
+    const sum = [0, 0, 0, 0, 0, 0]; let n = 0;
+    for (let y = top; y < top + patch; y += step) for (let x = left; x < left + patch; x += step) {
       if (mask[y * width + x] > 8) continue;
-      const a = base.data[(y * width + x) * 3 + c], b = image.data[at(x, y) + c]; n++; sa += a; sb += b; sbb += b * b; sab += a * b;
+      const a = (y * width + x) * 3, b = at(x, y); n++;
+      for (let c = 0; c < 3; c++) { sum[c] += base.data[a + c]; sum[c + 3] += image.data[b + c]; }
     }
-    const variance = sbb / n - (sb / n) ** 2, k = variance > 1 ? Math.max(0.7, Math.min(1.4, (sab / n - sa * sb / n / n) / variance)) : 1;
+    if (n * step * step > patch * patch * 0.8) patches.push(sum.map((value) => value / n));
+  }
+  // Where the neighbour was repainted since that picture was made, the two are not the same place: those patches say nothing.
+  const middle = [0, 1, 2].map((c) => patches.map((one) => one[c] - one[c + 3]).sort((a, b) => a - b)[patches.length >> 1]);
+  const same = patches.filter((one) => middle.every((value, c) => Math.abs(one[c] - one[c + 3] - value) < 28));
+  const gain = [0, 1, 2].map((c) => {
+    let sa = 0, sb = 0, sbb = 0, sab = 0; const n = same.length;
+    for (const one of same) { const a = one[c], b = one[c + 3]; sa += a; sb += b; sbb += b * b; sab += a * b; }
+    const variance = sbb / n - (sb / n) ** 2, k = variance > 1 ? Math.max(0.85, Math.min(1.2, (sab / n - sa * sb / n / n) / variance)) : 1;
     return { k, add: sa / n - k * sb / n };
   });
   const out = Buffer.from(base.data);
@@ -56,7 +66,7 @@ export async function blend(base, image, mask) {
     const from = at(x, y), to = (y * width + x) * 3, w = m / 255;
     for (let c = 0; c < 3; c++) out[to + c] = Math.max(0, Math.min(255, Math.round(base.data[to + c] * (1 - w) + (image.data[from + c] * gain[c].k + gain[c].add) * w)));
   }
-  return { data: out, width, height, shift };
+  return { data: out, width, height, shift, gain };
 }
 
 /** The block's mask with a soft edge that never leaves it. */
@@ -72,13 +82,12 @@ export async function fit(name, file, map) {
   if (Math.abs(made.width / made.height - area.width / area.height) > 0.03) throw new Error(`wrong proportion: ${made.width}x${made.height}, the block is ${box.ratio}`);
   const base = await raw(sharp(map).extract(area)), image = await raw(sharp(file).resize(area.width, area.height, { fit: 'fill', kernel: 'lanczos3' }));
   const done = await blend(base, image, await softMask(box, area.width, area.height));
-  return { ...done, area, png: await sharp(map).composite([{ input: done.data, raw: { width: done.width, height: done.height, channels: 3 }, left: area.left, top: area.top }]).png().toBuffer() };
+  return { ...done, area, png: await sharp(map).composite([{ input: done.data, raw: { width: done.width, height: done.height, channels: 3 }, left: area.left, top: area.top }]).png({ compressionLevel: 3 }).toBuffer() };
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const [, , name, file] = process.argv, map = CURRENT;
-  mkdirSync(path.dirname(map), { recursive: true });
-  if (!existsSync(map)) await sharp(SOURCE).removeAlpha().resize({ width: COLS * FINAL_CELL, kernel: 'lanczos3' }).png().toFile(map);
+  if (!existsSync(map)) throw new Error('no out/map.png: run start.mjs first');
   const { png, shift } = await fit(name, file, map);
   await sharp(png).toFile(map + '.new.png');
   renameSync(map + '.new.png', map);

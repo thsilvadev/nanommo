@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { CELL, COLS, CURRENT, FINAL_CELL, ROOT, ROWS } from './cells.mjs';
 
 export const TILES = path.join(ROOT, 'apps/frontend/public/assets/maps/tiles');
-export const TILE_BYTES = 90_000, WHOLE_BYTES = 1_200_000;
+export const TILE_BYTES = 200_000, WHOLE_BYTES = 1_200_000;
 
 /** The best quality under the limit. */
 export async function webpUnder(image, limit, from = 84) {
@@ -20,7 +20,7 @@ export async function webpUnder(image, limit, from = 84) {
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  if (!existsSync(CURRENT)) throw new Error('no out/map.png: run enlarge.mjs first');
+  if (!existsSync(CURRENT)) throw new Error('no out/map.png: run start.mjs first');
   mkdirSync(TILES, { recursive: true });
   const { data, info } = await sharp(CURRENT).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const map = () => sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } });
