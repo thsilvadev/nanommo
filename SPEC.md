@@ -1906,8 +1906,8 @@ Successful battle resolution updates configured kill objectives and makes an ind
 
 | Zoom | What shows | Click |
 |---|---|---|
-| Up to 0.8 | the map | travels |
-| Up to 2 | on each map with people, a pin with up to 3 online faces and "+N" for everybody else; only offline people: small dots and the number | a pin comes closer; the ground travels |
+| All the way out (0.5) | the clean map | travels |
+| From the first step in, up to 2 | on each map with people, just under its middle so that my marker stays in sight, a pin with up to 3 online faces (2 below 0.7, where a map is narrower) and "+N" for everybody else; only offline people: small dots and the number | a pin comes closer; the ground travels |
 | Above 2 (a small canvas, which zooms less: from 85% of its limit) | a white dot per character, strolling, groups together; online ones with their face | a face opens the card (private message, friend, block); the ground travels |
 
 - The map opens at zoom 1 and goes from 0.5 until one map almost fills the canvas (wheel, or two fingers).

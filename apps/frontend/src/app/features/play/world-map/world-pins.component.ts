@@ -5,7 +5,12 @@ import { PartyFaceService } from '../arena/party-face.service';
 import { TILE } from './world-zoom';
 import type { MapCamera, MapSpot } from './world-players.component';
 
-/** From mid distance: on each map with people a pin with up to three faces and how many more there are. A click goes closer. */
+/** Under the middle of the map, at zoom 1: clear of the big markers there (the player's own, the destination, the saved town). They shrink with the map, not grow. */
+const UNDER_MARKER = 27;
+/** Below this zoom three faces and a number are wider than a map. */
+const THREE_FACES_ZOOM = 0.7;
+
+/** From the first step in: on each map with people a pin with up to three faces and how many more there are. A click goes closer. */
 @Component({
   selector: 'app-world-pins', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -35,19 +40,17 @@ export class WorldPinsComponent {
   readonly maps = input.required<readonly WorldMapPlayers[]>();
   readonly spots = input.required<ReadonlyMap<string, MapSpot>>();
   readonly camera = input.required<MapCamera>();
-  /** Maps with a big marker in the middle, the player's own or the destination: the pin keeps under it. */
-  readonly marked = input<readonly (string | null | undefined)[]>([]);
   readonly approach = output<string>();
   private readonly locale = inject(LocaleService);
   protected readonly faces = inject(PartyFaceService);
 
   protected readonly pins = computed(() => {
-    const { x, y, zoom } = this.camera(), marked = this.marked();
+    const { x, y, zoom } = this.camera(), most = zoom < THREE_FACES_ZOOM ? 2 : 3;
     return this.maps().filter((map) => this.spots().has(map.mapId)).map((map) => {
-      const spot = this.spots().get(map.mapId)!, faces = map.online.slice(0, 3);
-      const left = Math.round(((spot.col + 0.5) * TILE - x) * zoom), top = Math.round(((spot.row + 1) * TILE - y) * zoom) + (marked.includes(map.mapId) ? 12 : -5);
+      const spot = this.spots().get(map.mapId)!, faces = map.online.slice(0, most);
+      const left = Math.round(((spot.col + 0.5) * TILE - x) * zoom), top = Math.round(((spot.row + 0.5) * TILE - y) * zoom + UNDER_MARKER * Math.min(1, zoom));
       return {
-        mapId: map.mapId, faces, more: map.total - faces.length, at: `translate(${left}px, ${top}px) translate(-50%, -100%)`,
+        mapId: map.mapId, faces, more: map.total - faces.length, at: `translate(${left}px, ${top}px) translateX(-50%)`,
         label: this.locale.t(map.total === 1 ? '{map}: 1 player. See them up close' : '{map}: {count} players. See them up close').replace('{map}', spot.name).replace('{count}', String(map.total)),
       };
     });

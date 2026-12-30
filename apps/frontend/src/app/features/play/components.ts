@@ -808,8 +808,6 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   readonly showWorldPlayers=computed(()=>this.viewMode()==='map'&&this.mapSize().width>0&&zoomBand(this.zoom(),this.mapSize().width,this.mapSize().height)!=='far');
   private spotsOf:any[]|null=null; private spots:ReadonlyMap<string,MapSpot>=new Map();
   mapSpots(){if(this.spotsOf!==this.maps){this.spotsOf=this.maps;this.spots=new Map(this.maps.map(m=>[m.id,{col:this.gridColumn(m),row:this.gridRow(m),name:m.name}]))}return this.spots}
-  private marked:string[]=[];
-  markedMaps(){const next=[this.character.character()?.currentMapId??'',this.displayDestinationMapId()??''];if(next.join()!==this.marked.join())this.marked=next;return this.marked}
   showTileTooltip(tile:any,e:PointerEvent|FocusEvent){this.hoveredMap.set(tile);if(e instanceof PointerEvent)this.tooltipPointer={x:e.clientX,y:e.clientY};else{const r=(e.target as HTMLElement).getBoundingClientRect();this.tooltipPointer={x:r.left+r.width/2,y:r.top+r.height/2}}this.renderTileTooltip()}
   moveTileTooltip(e:PointerEvent){this.tooltipPointer={x:e.clientX,y:e.clientY};this.positionTileTooltip()}
   hideTileTooltip(){this.hoveredMap.set(null);this.tooltipEl?.remove();this.tooltipEl=null}

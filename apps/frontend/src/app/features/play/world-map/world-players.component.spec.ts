@@ -61,17 +61,23 @@ describe('Players on the world map', () => {
     expect(el.querySelector('app-player-popover')!.contains(document.elementFromPoint(card.left + 6, card.top + 6))).withContext('between the buttons').toBeTrue();
   });
 
-  it('a pin goes closer; on my map and on the destination it keeps under the marker', () => {
+  it('a pin goes closer; it sits near the middle of its map, just under the marker', () => {
     const gone: string[] = []; fixture.componentInstance.approach.subscribe((id) => gone.push(id));
-    fixture.componentRef.setInput('marked', ['a', 'b']);
-    for (const zoom of [0.81, 1, 2]) {
+    for (const zoom of [0.55, 1, 2]) {
       look(zoom);
-      // The marker is 88 px, smaller when the map is.
-      const under = (76.5 * zoom) + 44 * Math.min(1, zoom);
-      expect(all('.pin')[0].getBoundingClientRect().top).withContext(String(zoom)).toBeGreaterThanOrEqual(under - 1);
+      const pin = all('.pin')[0].getBoundingClientRect(), middle = 76.5 * zoom;
+      // The marker is 88 px, smaller when the map is; its tip is 21 px under the middle.
+      expect(pin.top).withContext(`under the marker, ${zoom}`).toBeGreaterThanOrEqual(middle + 21 * Math.min(1, zoom));
+      expect(pin.top).withContext(`near the middle, ${zoom}`).toBeLessThanOrEqual(middle + 30);
     }
     all('.pin')[1].click();
     expect(gone).toEqual(['b']);
+  });
+
+  it('far away, where the maps are small, a pin has two faces and still counts everybody', () => {
+    look(0.55);
+    expect([all('.pin')[0].querySelectorAll('.face').length, all('.pin b')[0].textContent]).toEqual([2, '+7']);
+    expect(all('.pin')[0].getBoundingClientRect().width).toBeLessThanOrEqual(153 * 0.55);
   });
 
   it('up close: a dot each, a face only for who is online, and only the maps on the screen', () => {

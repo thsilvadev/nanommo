@@ -1,3 +1,13 @@
+### Mapa-múndi: retratos desde o primeiro zoom e nitidez no Chrome — 2026-12-30
+
+Só frontend. Sem migration. **Sem push nem deploy.** Regra no SPEC, "Players on the world map".
+
+- **Retratos:** aparecem já no primeiro passo de aproximação; o mapa limpo fica só no zoom todo afastado. Abaixo de 0,7 são 2 rostos em vez de 3, para não cobrir o mapa vizinho; o "+N" conta todos.
+- **Posição:** logo abaixo do centro do quadrado, em todos os mapas, sem tapar o marcador do jogador.
+- **Borrão no Chrome:** `will-change: transform` em `.world` fazia o Chrome guardar o desenho do primeiro zoom e esticá-lo. O Firefox redesenha. A linha saiu.
+
+**Validação:** borrão reproduzido no Chromium 159 com e sem a linha, na arte real; sem ela fica nítido. Specs do mapa 67/73, com as 6 falhas antigas de `departureNeedsFood`; os testes novos falham sem as correções. Compilação de produção sem erros. Posição conferida em imagem, numa página de teste com rostos de exemplo. **Falta:** ver no jogo.
+
 ### Conversa de frente com o NPC, cartão do mapa e paradas na arena — 2026-12-30
 
 Só frontend. Sem migration. **Sem push nem deploy.** Regras no SPEC, "NPC conversation box" e "Other players in the arena".

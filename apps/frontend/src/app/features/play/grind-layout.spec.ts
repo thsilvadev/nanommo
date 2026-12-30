@@ -419,6 +419,10 @@ describe('Map framing above the chat', () => {
       expect(board.zoom()).toBe(0.5);
     });
 
+    it('lets Chrome draw the map again at each zoom: will-change would keep the first drawing and stretch it, blurred', () => {
+      expect(getComputedStyle(setup().el('.world')).willChange).toBe('auto');
+    });
+
     it('a smaller canvas brings the zoom back inside its limit', () => {
       const { board, host, fixture } = setup();
       board.zoom.set(maxZoom(1100, 660));
@@ -472,7 +476,10 @@ describe('Map framing above the chat', () => {
     it('shows people from mid distance on, and travelling still works up close', async () => {
       const { board, fixture, host, el } = setup();
       expect(host.querySelector('app-world-players')).toBeTruthy();
-      board.zoom.set(0.8); fixture.detectChanges(); expect(host.querySelector('app-world-players')).toBeNull();
+      const view = rect(el('.viewport')), step = (deltaY: number) => { wheel(el('.viewport'), deltaY, view.left + 500, view.top + 300); fixture.detectChanges(); };
+      for (let i = 0; i < 20; i++) step(100);
+      expect(host.querySelector('app-world-players')).withContext('all the way out: the clean map').toBeNull();
+      step(-100); expect(host.querySelector('app-world-pins')).withContext('one step in').toBeTruthy();
       board.zoom.set(3); fixture.detectChanges(); expect(host.querySelector('app-world-dots')).toBeTruthy();
       const travel = spyOn(board, 'enter'); (el(`[data-map-id="${FIRST_HUNT_MAP}"]`) as HTMLButtonElement).click();
       expect(travel).toHaveBeenCalledOnceWith(FIRST_HUNT_MAP);

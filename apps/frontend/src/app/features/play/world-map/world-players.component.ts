@@ -10,13 +10,13 @@ import { zoomBand } from './world-zoom';
 export interface MapCamera { x: number; y: number; zoom: number; width: number; height: number }
 export interface MapSpot { col: number; row: number; name: string }
 
-/** The players on the world map. Exists only while the map is on the screen and not far away: that is when they are read. */
+/** The players on the world map. Exists only while the map is on the screen and not all the way out: that is when they are read. */
 @Component({
   selector: 'app-world-players', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [WorldPinsComponent, WorldDotsComponent, PlayerPopoverComponent],
   template: `
     @if (near()) { <app-world-dots [maps]="store.maps()" [spots]="spots()" [camera]="camera()" (pick)="picked.set($event)" /> }
-    @else { <app-world-pins [maps]="store.maps()" [spots]="spots()" [camera]="camera()" [marked]="marked()" (approach)="approach.emit($event)" /> }
+    @else { <app-world-pins [maps]="store.maps()" [spots]="spots()" [camera]="camera()" (approach)="approach.emit($event)" /> }
     @if (picked(); as one) { <app-player-popover [player]="one.player" [anchor]="one.button" (closed)="picked.set(null)" /> }`,
   styles: [':host { position: absolute; inset: 0; z-index: 3; overflow: clip; pointer-events: none; }'],
 })
@@ -24,7 +24,6 @@ export class WorldPlayersComponent {
   readonly characterId = input.required<string>();
   readonly spots = input.required<ReadonlyMap<string, MapSpot>>();
   readonly camera = input.required<MapCamera>();
-  readonly marked = input<readonly (string | null | undefined)[]>([]);
   readonly approach = output<string>();
   protected readonly store = inject(WorldPlayersStore);
   protected readonly near = computed(() => zoomBand(this.camera().zoom, this.camera().width, this.camera().height) === 'near');
