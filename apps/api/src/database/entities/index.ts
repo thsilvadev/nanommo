@@ -16,3 +16,4 @@ export * from './push-subscription.entity';
 export * from './party.entity';
 export * from './pix-payment.entity';
 export * from './social.entity';
+export * from './bestiary-entry.entity';

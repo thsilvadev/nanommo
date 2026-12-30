@@ -158,6 +158,7 @@ export class AuthService {
           'weapon_proficiencies',
           'gambit_pages',
           'map_kill_counters',
+          'bestiary_entries',
           'battle_queue_entries',
           'market_orders',
           'mail_messages',

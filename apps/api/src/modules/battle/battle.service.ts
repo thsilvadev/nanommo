@@ -10,7 +10,7 @@ import { randomUUID } from 'crypto';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import { BattleQueueEntry, Character, MapKillCounter, GambitPage, InventoryItem, WeaponProficiency } from '@/database/entities';
 import {
   BattleEngine,
@@ -56,6 +56,8 @@ import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 import { secretSeed } from '../../config/reward-draw';
 import { getBattleRuntimeConfig } from '../../config/battle-runtime.config';
 import { QuestService } from '../quests/quest.service';
+import { BestiaryService } from '../bestiary/bestiary.service';
+import { BATTLE_HISTORY_LIMIT, trimBattleHistory } from './battle-history-trim';
 import { NotificationsService } from '../notifications/notifications.service';
 export { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 
@@ -171,6 +173,7 @@ export class BattleService {
     private readonly moduleRef: ModuleRef,
     @Optional() private readonly encounterClocks?: EncounterClockService,
     @Optional() private readonly chat?: ChatService,
+    @Optional() private readonly bestiary?: BestiaryService,
   ) {}
 
   partyCoordinator(): PartyService | null {
@@ -423,10 +426,31 @@ export class BattleService {
     await this.safePublishQueueUpdated(characterId, rebuiltQueue, snapshot);
   }
 
-  async getResolvedBattleHistory(characterId: string, limit = 100): Promise<any[]> {
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 100));
+  /** Who a finished battle showed, and who fell in it when it was won. A monster that got away was only seen. */
+  private async recordBestiary(battle: BattleQueueEntry, manager: EntityManager, won: boolean): Promise<void> {
+    const escaped: string[] = battle.log?.header?.escaped ?? [];
+    const raidMonsterId = battle.log?.header?.raidMonsterId;
+    await this.bestiary?.record(manager, battle.characterId, [
+      { monsterId: battle.monsterId, killed: won && !escaped.includes('monster') },
+      ...(raidMonsterId ? [{ monsterId: String(raidMonsterId), killed: won && !escaped.includes('raid') }] : []),
+    ]);
+  }
+
+  private readonly historyTrimmedAt = new Map<string, number>();
+  /** After a settlement has committed: keeps the stored history to what Battle Logs lists. At most every ten minutes, and never in the way of the battle. */
+  async trimHistory(characterId: string): Promise<void> {
+    const now = Date.now();
+    if (now - (this.historyTrimmedAt.get(characterId) ?? 0) < 600_000) return;
+    if (this.historyTrimmedAt.size > 10_000) this.historyTrimmedAt.clear();
+    this.historyTrimmedAt.set(characterId, now);
+    try { await trimBattleHistory(this.battleQueueRepo.manager, characterId); }
+    catch (error) { this.logger.warn(`Battle history of ${characterId} not trimmed: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+
+  async getResolvedBattleHistory(characterId: string, limit = BATTLE_HISTORY_LIMIT): Promise<any[]> {
+    const safeLimit = Math.max(1, Math.min(BATTLE_HISTORY_LIMIT, Number(limit) || BATTLE_HISTORY_LIMIT));
     const rows = await this.battleQueueRepo.find({
-      where: { characterId, resolved: true }, order: { startAt: 'DESC' }, take: safeLimit,
+      where: { characterId, resolved: true, cancelledAt: IsNull(), cancellationReason: IsNull() }, order: { startAt: 'DESC' }, take: safeLimit,
     });
     const solo = rows.filter((battle) => !battle.cancelledAt && !battle.cancellationReason).map((battle) => {
       const monster = this.dataService.getMonsterById(battle.monsterId);
@@ -1400,6 +1424,8 @@ export class BattleService {
         return { alreadyResolved: true as const, staleLocation: true as const };
       }
 
+      await this.recordBestiary(battle, manager, battle.outcome === 'win' && battle.hpAfter > 0);
+
       // Rewards are derived from the immutable precomputed snapshot and events,
       // then committed under this battle's existing exactly-once transaction.
       await this.applyMasteryRewards(battle, manager);
@@ -1678,6 +1704,8 @@ export class BattleService {
       }
     }
 
+    await this.trimHistory(result.character.id);
+
     if (result.previousMapId) {
       try {
         await this.mapPresenceService.syncCharacter(result.character.id, result.previousMapId);
@@ -1901,6 +1929,7 @@ export class BattleService {
         };
       } else character.activeFoodBuff = null;
 
+      await this.recordBestiary(battle, manager, false);
       // This is an audit marker, not a rewrite of the original precomputed outcome/log/rewards.
       battle.resolved = true;
       battle.cancellationReason = 'flee';

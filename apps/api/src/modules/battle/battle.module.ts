@@ -21,6 +21,7 @@ import { RedisModule } from '../../config/redis.module';
 import { GatewayService } from '../gateway/gateway.service';
 import { PresenceModule } from '../presence/presence.module';
 import { ChatModule } from '../chat/chat.module';
+import { BestiaryModule } from '../bestiary/bestiary.module';
 import { QuestModule } from '../quests/quest.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
@@ -52,6 +53,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     PresenceModule,
     ChatModule,
     QuestModule,
+    BestiaryModule,
     NotificationsModule,
   ],
   controllers: [BattleController],

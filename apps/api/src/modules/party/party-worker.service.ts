@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Redis } from 'ioredis';
@@ -8,6 +8,7 @@ import { CharacterService } from '../character/character.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { BattleService } from '../battle/battle.service';
 import { PartyService } from './party.service';
+import { SharedBattleService } from './shared-battle.service';
 import { TownRosterService } from '../presence/town-roster.service';
 
 /** How long a solo queue recovery that added no battle waits before trying that character again. */
@@ -34,7 +35,7 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
   /** Characters whose last solo queue recovery added nothing, and when to try them again. */
   private readonly emptyQueueBackoff=new Map<string,number>();
   private readonly logger=new Logger(PartyWorkerService.name);
-  constructor(@InjectDataSource()private readonly db:DataSource,private readonly party:PartyService,private readonly gate:BattleQueueGateService,@Inject(REDIS_CLIENT)private readonly redis:Redis,private readonly characters:CharacterService,private readonly inventory:InventoryService,private readonly battle:BattleService,private readonly townRoster:TownRosterService){}
+  constructor(@InjectDataSource()private readonly db:DataSource,private readonly party:PartyService,private readonly gate:BattleQueueGateService,@Inject(REDIS_CLIENT)private readonly redis:Redis,private readonly characters:CharacterService,private readonly inventory:InventoryService,private readonly battle:BattleService,private readonly townRoster:TownRosterService,@Optional() private readonly shared?:SharedBattleService){}
   onApplicationBootstrap(){
     if(process.env.BATTLE_QUEUE_MAINTENANCE_ONLY==='true')return;
     this.timer=setInterval(()=>{void this.pulse().catch(e=>this.logger.error('Party recovery pulse failed',e?.stack??String(e)));},500);this.timer.unref();
@@ -59,6 +60,8 @@ export class PartyWorkerService implements OnApplicationBootstrap,OnModuleDestro
           if(!state?.due)break;
         }
       }catch(error){this.logger.error(`Party ${p.id} recovery failed`,error instanceof Error?error.stack:String(error));}
+      const settled=[...this.shared?.settled??[]];this.shared?.settled.clear();
+      for(const id of settled)await this.battle.trimHistory(id);
       await this.party.tryAccepted();await this.party.matchmake();
       // Solo commands queued while a legacy battle was active also survive restart.
       const solo=await this.db.query(`SELECT DISTINCT i."characterId" FROM character_action_intents i LEFT JOIN party_members m ON m."characterId"=i."characterId" WHERE i.status='pending' AND m."characterId" IS NULL`);

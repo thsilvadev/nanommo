@@ -2,7 +2,7 @@ import { getAccountCapacities } from '../character/account-capacity';
 import { stripGambitLineIds } from '../battle/gambit-line-privacy';
 import legacyRewards from './legacy-rewards.json';
 import { guardEncounterDeadline } from './party-deadline';
-import { Inject, forwardRef, BadRequestException, HttpException, Injectable, Logger } from '@nestjs/common';
+import { Inject, forwardRef, BadRequestException, HttpException, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { randomUUID, createHash } from 'crypto';
@@ -15,6 +15,7 @@ import { DataService } from '../data/data.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { applyQueuedEssenceSocket, validateQueuedEssenceSocket } from '../equipment/essence-socket';
 import { QuestService } from '../quests/quest.service';
+import { BestiaryService } from '../bestiary/bestiary.service';
 import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 import { secretSeed } from '../../config/reward-draw';
 import type { PartyContext } from './party.service';
@@ -25,7 +26,9 @@ import { cancelStaleEncounterClocks } from './encounter-clock-reconciliation';
 @Injectable()
 export class SharedBattleService {
   private readonly logger = new Logger(SharedBattleService.name);
-  constructor(@InjectDataSource() private readonly db:DataSource, @Inject(forwardRef(() => BattleService)) private readonly battle:BattleService,private readonly data:DataService,private readonly inventory:InventoryService,private readonly quests:QuestService, private readonly gambits:GambitService){}
+  constructor(@InjectDataSource() private readonly db:DataSource, @Inject(forwardRef(() => BattleService)) private readonly battle:BattleService,private readonly data:DataService,private readonly inventory:InventoryService,private readonly quests:QuestService, private readonly gambits:GambitService,@Optional() private readonly bestiary?:BestiaryService){}
+  /** Whose battle has just ended: the worker trims their history once the settlement has committed. */
+  readonly settled=new Set<string>();
   private async event(manager:EntityManager,id:string,event:string,payload:any){await manager.query('INSERT INTO party_outbox(id,"characterId",event,payload) VALUES($1,$2,$3,$4)',[randomUUID(),id,event,JSON.stringify(payload)]);}
   private async inventoryMap(manager:EntityManager,id:string){const result:Record<string,number>={};for(const row of await manager.getRepository(InventoryItem).findBy({characterId:id,location:'inventory'}))result[row.itemId]=(result[row.itemId]??0)+Number(row.quantity);return result;}
   async start(ctx:PartyContext,clock:any){
@@ -138,6 +141,9 @@ export class SharedBattleService {
       }
       alive.forEach((id,index)=>awards[id].xp=Math.floor(totalXp/alive.length)+(index<totalXp%alive.length?1:0));
     }
+    // Everybody who was there knows them now, those who fell on the way to the victory included.
+    const faced=input.actors.filter((a:any)=>a.kind==='monster').map((a:any)=>({monsterId:String(a.definitionId),killed:win&&!escaped.has(a.id)}));
+    for(const actor of participants){await this.bestiary?.record(ctx.manager,actor.id,faced);this.settled?.add(actor.id);}
     for(const actor of participants){
       const c=ctx.characters.find(c=>c.id===actor.id)!,after=result.actorsAfter[actor.id];
       const at=fled?ctx.now:new Date(locked.endAt).getTime();

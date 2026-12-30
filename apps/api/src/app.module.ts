@@ -24,6 +24,7 @@ import { MailModule } from './modules/mail/mail.module';
 import { MailerModule } from './modules/mailer/mailer.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { SocialModule } from './modules/social/social.module';
+import { BestiaryModule } from './modules/bestiary/bestiary.module';
 import { DataModule } from './modules/data/data.module';
 import { QuestModule } from './modules/quests/quest.module';
 import { GatewayModule } from './modules/gateway/gateway.module';
@@ -102,6 +103,7 @@ import { getBattleRuntimeConfig } from './config/battle-runtime.config';
     MailerModule,
     ChatModule,
     SocialModule,
+    BestiaryModule,
     DataModule,
     QuestModule,
     GatewayModule,
