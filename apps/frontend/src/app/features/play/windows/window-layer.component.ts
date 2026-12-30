@@ -1,7 +1,7 @@
 import { NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, HostListener, Type, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { GameWindowDef, GameWindowId, GameWindowsStore, WindowPoint } from '../../../core/game-windows.store';
-import { InventoryStore } from '../../../core/game.store';
+import { CharacterStore, InventoryStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { isHotkeyPress } from '../../../shared/typing-target';
 import { clampWindow } from './window-geometry';
@@ -56,6 +56,7 @@ export class WindowLayerComponent {
   protected readonly store = inject(GameWindowsStore);
   protected readonly locale = inject(LocaleService);
   private readonly inventory = inject(InventoryStore);
+  private readonly character = inject(CharacterStore);
 
   /** The browser's size; null until the page around the layer is laid out. */
   private readonly view = signal<{ w: number; h: number } | null>(null);
@@ -67,7 +68,7 @@ export class WindowLayerComponent {
   protected readonly places = computed(() => {
     const view = this.view(), moving = this.moving(), places: Partial<Record<GameWindowId, WindowPoint>> = {};
     if (view) for (const def of this.shown()) {
-      const wanted = moving?.id === def.id ? moving.at : this.store.position(def.id) ?? def.defaultPosition(this.canvas()(), def.width);
+      const wanted = moving?.id === def.id ? moving.at : this.store.position(def.id) ?? def.defaultPosition(this.canvas()(), this.widthOf(def), view.h);
       const at = clampWindow(wanted, this.widthOf(def), view);
       places[def.id] = this.fills(def) ? { x: 0, y: at.y } : at;
     }
@@ -75,7 +76,10 @@ export class WindowLayerComponent {
   });
 
   private fills(def: GameWindowDef): boolean { return !!def.fillsPhone && (this.view()?.w ?? 600) < 600; }
-  protected widthOf(def: GameWindowDef): number { return this.fills(def) ? this.view()!.w : def.width; }
+  protected widthOf(def: GameWindowDef): number { 
+    if (this.fills(def)) return this.view()!.w;
+    return def.widthFor?.({ inventory: this.character.character()?.inventoryCapacity ?? 50 }) ?? def.width;
+  }
 
   constructor() {
     afterNextRender(() => this.measure());

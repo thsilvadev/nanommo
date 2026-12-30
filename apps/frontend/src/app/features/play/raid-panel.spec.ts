@@ -31,7 +31,7 @@ function battle(raider?: any, self = hero): any {
 }
 
 describe('a raid in the solo panels', () => {
-  const catalog: any = { monster: (id: string) => [bandit, wolf].find((m) => m.id === id) ?? null, statusEffect: () => null, statusEffects: () => [], skills: () => [], item: () => null, items: () => [], itemName: (id: string) => id, itemIcon: () => '', maps: () => [], monsters: () => [bandit, wolf] };
+  const catalog: any = { monster: (id: string) => [bandit, wolf].find((m) => m.id === id) ?? null, localName: (name: string) => name, statusEffect: () => null, statusEffects: () => [], skills: () => [], item: () => null, items: () => [], itemName: (id: string) => id, itemIcon: () => '', maps: () => [], monsters: () => [bandit, wolf] };
   const now = signal(START);
   function panel(entry: any) {
     const character: any = { id: 'c', name: 'Hero', status: 'grinding', currentMapId: 'map', level: 10, lastGrindStance: 'hunting', diet: [] };
@@ -53,7 +53,7 @@ describe('a raid in the solo panels', () => {
     now.set(START + 10_000);
     const { fixture, el } = panel(entry);
     const row = el.querySelector('.raider')!;
-    expect(row.querySelector('.raider-name strong')?.textContent).toBe('Dire Wolf Lv.9');
+    expect(row.querySelector('.raider-name strong')?.textContent).toBe('Dire Wolf Lv. 9');
     const at = entry.log.events.filter((e: any) => e.tick <= 20).at(-1).hpRemaining;
     expect(row.querySelector('.raider-name b')?.textContent).toBe(`${at.raid} / 300`);
     expect(el.querySelector('.foe strong')?.textContent).toContain('Bandit');
@@ -110,6 +110,9 @@ describe('a raid in the solo panels', () => {
     const blow = entry.log.events.find((e: any) => e.actor === 'servant' && e.action === 'attack' && e.damage > 0);
     expect(logs.eventText(blow)).toBe(`Dire Wolf of Hero hits Bandit for ${blow.damage} damage.`);
     // A party battle's page names both sides itself.
+    catalog.localName = (name: string) => name.replace('Bandit', 'Bandido');
+    expect(logs.eventText({ actor: 'ally', actorName: 'Bandit', target: 'monster', targetName: 'Bandit 2', action: 'attack', damage: 7, hit: true })).withContext('a player called like a monster keeps the name').toContain('Bandit hits Bandido 2');
+    catalog.localName = (name: string) => name;
     expect(logs.eventText({ actor: 'character', actorName: 'Dire Wolf', actorServantOf: 'Bia', target: 'monster', targetName: 'Bandit', action: 'attack', damage: 7, hit: true })).toBe('Dire Wolf of Bia hits Bandit for 7 damage.');
     const arena = fromSoloEntry(entry, { id: 'c', look: null, attackStyle: 'melee' })!;
     const servant = arena.actors.find((a) => a.servantOf)!;

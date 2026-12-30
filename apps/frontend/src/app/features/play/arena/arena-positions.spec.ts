@@ -141,6 +141,17 @@ describe('arenaPositions', () => {
     expect(pose(b, 'b', at(b, 4) + 1000).column).toBe(4);
   });
 
+  it('bodies: whoever crosses one walks over it in one step, and one shoved aside slides', () => {
+    const b = tiny([
+      { tick: 4, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 5, column: 2 }, reason: 'approach' } },
+      { tick: 8, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: 3 }, to: { row: 5, column: 2 }, reason: 'shove' } },
+    ]);
+    b.actors[1].start = { row: 5, column: 3 };
+    expect(pose(b, 'a', at(b, 4)).column).toBe(2);
+    expect(pose(b, 'b', at(b, 8) + 100).moving).toBe('slide');
+    expect([pose(b, 'a', at(b, 8) + 1000).column, pose(b, 'b', at(b, 8) + 1000).column]).toEqual([2, 2]);
+  });
+
   it('a charge is a run that arrives as its blow lands, however far, and waits for the end of the step before it', () => {
     const move = (tick: number, from: number, to: number, reason: string) => ({ tick, actorId: 'a', targetIds: ['b'], action: 'move', payload: { type: 'move', from: { row: 5, column: from }, to: { row: 5, column: to }, reason } });
     const b = tiny([move(4, 0, 6, 'charge')]);

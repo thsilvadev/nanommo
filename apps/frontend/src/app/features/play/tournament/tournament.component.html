@@ -34,7 +34,7 @@
       @if (headerBalance() !== undefined) {
         <span class="resource soul-token" [title]="locale.t('Soul Tokens')"><img src="/assets/ui/soul-token.svg" alt="Soul Tokens"> {{headerBalance() | number}}</span>
       }
-      <a routerLink="/play/grind">← Grind</a>
+      <a routerLink="/play/grind">{{ locale.t('← Grind') }}</a>
       <app-game-settings />
     </div>
   </header>
@@ -43,7 +43,7 @@
       <app-tournament-unit-card [fighter]="fighter" [readOnly]="readOnly" [large]="!!large" />
     }
   </ng-template>
-  <p class="error" *ngIf="error" role="alert">{{error}}</p>
+  <p class="error" *ngIf="error" role="alert">{{locale.t(error)}}</p>
   @if (tab === 'setup') {
     <div class="tab-page"><app-tournament-setup (changed)="refresh()" /></div>
   } @else if (tab === 'rankings') {

@@ -11,8 +11,8 @@ const renamed = {
   map_kwaioua_forest_4: 'map_kwaioua_forest_3', map_kwaioua_forest_5: 'map_kwaioua_forest_4',
   map_kwaioua_forest_6: 'map_kwaioua_forest_5', map_kwaioua_forest_7: 'map_kwaioua_forest_6', map_caete_6: 'map_caete_5',
 };
-// Everything but id, name and gathering pool.
-const photo = ({ id, name, gatheringPool, ...rest }) => createHash('sha256').update(JSON.stringify(rest)).digest('hex').slice(0, 16);
+// Everything but id, name (in any language) and gathering pool.
+const photo = ({ id, name, locales, gatheringPool, ...rest }) => createHash('sha256').update(JSON.stringify(rest)).digest('hex').slice(0, 16);
 const before = {
   map_town: '42529701307a6813',
   map_green_grounds_0: '3cf323823bf2c900',

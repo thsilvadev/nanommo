@@ -54,7 +54,7 @@ describe('party resource notification reconciliation',()=>{
       const {play,events,character,inventory,battle}=setup();
       events.get('party:actionUpdated')!.next(hydrated);events.get('battle:sharedUpdated')!.next(hydrated);tick(100);flushMicrotasks();
       expect(character.applyRealtimeSnapshot).toHaveBeenCalledWith(hydrated.characterAfter,9);
-      expect(inventory.applyRealtimeSnapshot).toHaveBeenCalledWith(hydrated.inventoryAfter,9);
+      expect(inventory.applyRealtimeSnapshot).toHaveBeenCalledWith(hydrated.inventoryAfter,9,undefined);
       expect(character.load).not.toHaveBeenCalled();expect(inventory.load).not.toHaveBeenCalled();
       expect(battle.load).toHaveBeenCalledTimes(1);
       play.ngOnDestroy();

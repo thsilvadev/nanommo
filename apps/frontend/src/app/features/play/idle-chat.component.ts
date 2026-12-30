@@ -416,14 +416,16 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
       ? this.locale.t('To {name}:').replace('{name}', row.targetName || '?')
       : this.locale.t('From {name}:').replace('{name}', name);
   }
+  /** Who a click on the name writes to: the other person of the line. My own name writes to nobody. */
+  writeTo(row: ChatRow): string | null { return (row.senderCharacterId !== this.me() ? row.username : row.channel === 'whisper' ? row.targetName : null) || null; }
   /** Somebody wrote it: the name comes before the text. */
   hasAuthor(row: ChatRow): boolean { return (row.channel === 'global' || row.channel === 'whisper' || row.channel === 'party') && !this.isAnnounce(row); }
 
   isAnnounce(row: ChatRow): boolean { return row.type === 'server_announce' || row.type === 'event_find' || row.type === 'essence_find'; }
 
-  /** Server announcements are localized from their key; everything else shows as sent. */
+  /** Server announcements are localized from their key, the lines only the server writes from their sentence; what a player said shows as sent. */
   rowText(row: ChatRow): string {
-    if (!row.key) return row.channel === 'journal' ? this.locale.journalText(row.message) : row.message;
+    if (!row.key) return ['journal', 'crafts', 'market'].includes(row.channel) ? this.locale.journalText(row.message) : row.message;
     const mapName = (id: string) => this.catalog.mapList()?.find((m: any) => m?.id === id)?.name ?? id;
     return formatServerAnnounce(row, this.locale.locale(), (id) => this.catalog.itemName(id), mapName);
   }

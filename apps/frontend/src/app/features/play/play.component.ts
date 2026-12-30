@@ -2,7 +2,7 @@ import { EmblemIconComponent } from '../../shared/emblem-icon.component';
 import { SoulTokenPillComponent } from './soul-token-pill.component';
 import { CombatActionsStore } from '../../core/combat-actions.store';
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostListener, ViewChild, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, OnInit, OnDestroy, computed, inject, signal, effect, untracked } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { GameWindowsStore } from '../../core/game-windows.store';
@@ -28,6 +28,7 @@ import { PartyPanelComponent } from './party-panel.component';
 import { SocialPopupComponent } from '../social/social-popup.component';
 import { SocialStore } from '../../core/social.store';
 import { PartyStore } from '../../core/party.store';
+import { LevelUpStore } from '../../core/level-up.store';
 import { TownStore } from '../../core/town.store';
 import { TOWN_SCENE_ENV } from './town-scene/town-scene.types';
 import { GamePreloadService, combinePreloads, type PreloadProgress } from './game-preload.service';
@@ -78,6 +79,11 @@ export class PlayComponent implements OnInit, OnDestroy {
     /** Where the game canvas is on screen: the windows open over it. */
     readonly canvas = () => this.centre.nativeElement.getBoundingClientRect();
     constructor() {
+        const levels = inject(LevelUpStore);
+        effect(() => {
+            const me = this.character.character(), rows = [...(me ? [{ characterId: me.id, level: me.level }] : []), ...this.party.members(), ...this.town.entries()];
+            untracked(() => levels.observe(rows));
+        });
       const windows = inject(GameWindowsStore);
       windows.setPath(this.router.url);
       this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed())
@@ -111,7 +117,7 @@ export class PlayComponent implements OnInit, OnDestroy {
           const need = partyEventReads(payload);
           if (need.snapshot) {
             this.character.applyRealtimeSnapshot(payload.characterAfter, payload.stateRevision);
-            this.inventory.applyRealtimeSnapshot(payload.inventoryAfter, payload.stateRevision);
+            this.inventory.applyRealtimeSnapshot(payload.inventoryAfter, payload.stateRevision, payload.equipmentAfter);
           }
           this.pendingPartyStateRead ||= need.state; this.pendingPartyQueueRead ||= need.queue;
         }),

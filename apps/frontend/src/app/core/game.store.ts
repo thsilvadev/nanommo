@@ -69,7 +69,7 @@ export class CharacterStore {
 export class InventoryStore {
  readonly actions=inject(CombatActionsStore);
  private readonly api=inject(ApiService); private readonly character=inject(CharacterStore); private readonly catalog=inject(CatalogService); private readonly audio=inject(GameAudioService);private readonly _items=signal<InventoryItem[]>([]);private readonly _equipment=signal<EquippedItem[]>([]);private readonly _state=signal<LoadState>('idle');private readonly _draggedItemId=signal<string|null>(null);
- readonly items=this._items.asReadonly();readonly equipment=this._equipment.asReadonly();readonly state=this._state.asReadonly();readonly draggedItemId=this._draggedItemId.asReadonly();private loadSeq=0;private realtimeGeneration=0;private realtimeRevision=0;
+ readonly items=this._items.asReadonly();readonly equipment=this._equipment.asReadonly();readonly state=this._state.asReadonly();readonly draggedItemId=this._draggedItemId.asReadonly();private loadSeq=0;private realtimeGeneration=0;private realtimeRevision=0;/** Of the worn gear, which not every snapshot brings: counted apart, so a bag that arrives first never hides it. */private equipmentRevision=0;
  private readonly party=inject(PartyStore);private readonly pendingConsumables=new Map<string,string>();private readonly pendingConsumableGeneration=signal(0);
  constructor(){
   // Requirement rows in the tooltips compare against whoever is being played.
@@ -81,24 +81,29 @@ export class InventoryStore {
  async load():Promise<void>{await this.loadSnapshot();}
  loadForConfirmation():Promise<number|undefined>{return this.loadSnapshot();}
  private async loadSnapshot():Promise<number|undefined>{
-  const seq=++this.loadSeq,generation=this.realtimeGeneration;this._state.set('loading');
+  const seq=++this.loadSeq,generation=this.realtimeGeneration,wornRevision=this.equipmentRevision;this._state.set('loading');
   try{
    const [inventory,equipment]=await Promise.all([this.api.get<{items:InventoryItem[];stateVersion:number}>('/inventory').toPromise(),this.api.get<EquippedItem[]>('/equipment').toPromise()]);
+   if(seq===this.loadSeq&&wornRevision===this.equipmentRevision&&equipment)this.wear(equipment,inventory?.stateVersion??0);
    if(seq!==this.loadSeq||generation!==this.realtimeGeneration)return inventory?.stateVersion;
    if((inventory?.stateVersion??0)<this.realtimeRevision)return inventory?.stateVersion;
    this.realtimeRevision=Math.max(this.realtimeRevision,inventory?.stateVersion??0);
-   this._items.set(inventory?.items??[]);this._equipment.set(equipment??[]);this.catalog.setEquippedEquipment(equipment??[]);this._state.set('loaded');return inventory?.stateVersion;
+   this._items.set(inventory?.items??[]);this._state.set('loaded');return inventory?.stateVersion;
   }catch{if(seq===this.loadSeq&&generation===this.realtimeGeneration)this._state.set('error');return undefined;}
  }
 
- applyRealtimeSnapshot(items:InventoryItem[],revision:number){if(revision<=this.realtimeRevision)return;this.realtimeRevision=revision;this.realtimeGeneration++;this._items.set(items);this._state.set('loaded');}
+ /** The worn gear as of this revision, unless a newer one is already on screen. */
+ private wear(equipment:EquippedItem[],revision:number){
+  if(revision<this.equipmentRevision)return;
+  this.equipmentRevision=revision;this._equipment.set(equipment);this.catalog.setEquippedEquipment(equipment);
+ }
+ applyRealtimeSnapshot(items:InventoryItem[],revision:number,equipment?:EquippedItem[]){if(equipment)this.wear(equipment,revision);if(revision<=this.realtimeRevision)return;this.realtimeRevision=revision;this.realtimeGeneration++;this._items.set(items);this._state.set('loaded');}
  applyMutationSnapshot(snapshot:EquipmentMutationResponse){
+  if(snapshot.equipment)this.wear(snapshot.equipment,snapshot.stateVersion);
   if(snapshot.stateVersion<=this.realtimeRevision)return;
   this.realtimeRevision=snapshot.stateVersion;
   this.realtimeGeneration++;
   this._items.set(snapshot.inventory??[]);
-  this._equipment.set(snapshot.equipment??[]);
-  this.catalog.setEquippedEquipment(snapshot.equipment??[]);
   this._state.set('loaded');
   this.character.applyRealtimeSnapshot(snapshot.character,snapshot.stateVersion);
  }
@@ -247,7 +252,7 @@ private reconcileMissingBattleQueue(){const character=this.recoveryCharacter?.ch
     const subscriptions = this.battleSubscriptions = new Subscription();
     this.routeEnded = new Subject<void>();
     this.recoveryCharacter=character;this.queueRecoveryTimer=setInterval(()=>this.queueRecoveryTick(),3000);
-    subscriptions.add(this.socket.on<BattleQueueUpdated>('battle:queueUpdated').subscribe(v=>{this.realtimeGeneration++;if(v.audioCue==='gather')this.audio.play('gather');if(v.characterAfter&&v.inventoryAfter&&v.stateRevision!==undefined){character.applyRealtimeSnapshot(v.characterAfter,v.stateRevision);inventory.applyRealtimeSnapshot(v.inventoryAfter,v.stateRevision)}const entries=(v.entries??[]).filter(entry=>!this.resolvedEntryIds.has(entry.id));this._queue.set(entries);this._state.set('loaded');if(!entries.length)void this.load()}));
+    subscriptions.add(this.socket.on<BattleQueueUpdated>('battle:queueUpdated').subscribe(v=>{this.realtimeGeneration++;if(v.audioCue==='gather')this.audio.play('gather');if(v.characterAfter&&v.inventoryAfter&&v.stateRevision!==undefined){character.applyRealtimeSnapshot(v.characterAfter,v.stateRevision);inventory.applyRealtimeSnapshot(v.inventoryAfter,v.stateRevision,v.equipmentAfter)}const entries=(v.entries??[]).filter(entry=>!this.resolvedEntryIds.has(entry.id));this._queue.set(entries);this._state.set('loaded');if(!entries.length)void this.load()}));
     subscriptions.add(this.socket.on<MapPresence>('map:presence').subscribe(v=>this._mapPresence.set(v)));
     subscriptions.add(this.socket.on<BattleResolved>('battle:resolved').subscribe(event => {
       this.recordSessionLoot(event);
@@ -260,7 +265,7 @@ private reconcileMissingBattleQueue(){const character=this.recoveryCharacter?.ch
       }
       this._lastResolved.set(event);
       character.applyRealtimeSnapshot(event.characterAfter, event.stateRevision);
-      inventory.applyRealtimeSnapshot(event.inventoryAfter, event.stateRevision);
+      inventory.applyRealtimeSnapshot(event.inventoryAfter, event.stateRevision, event.equipmentAfter);
     }));
     subscriptions.add(this.socket.on<CharacterLeveledUp>('character:leveledUp').subscribe(v=>character.applyPatch({level:v.newLevel,unspentAttributePoints:v.unspentAttributePoints})));
     subscriptions.add(this.socket.on<CharacterDied>('character:died').subscribe(v=>{this._death.set(v);void this.resync(character,inventory)}));

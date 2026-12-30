@@ -35,8 +35,7 @@ export const apiInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, nex
       if (error.status !== 401) return throwError(() => error);
       const errorCode = error.error?.code || error.error?.message;
       const finalUnauthorized = () => {
-        authStore.clearTokens();
-        void router.navigate(['/login'], { queryParams: { reason: 'session_expired' } });
+        authStore.leave('session_expired');
       };
       if (errorCode === 'SESSION_INVALIDATED' || req.context.get(AUTH_RETRY) || !authStore.refreshToken()) {
         finalUnauthorized();

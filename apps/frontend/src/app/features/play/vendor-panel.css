@@ -36,6 +36,10 @@
   min-height: 0;
 }
 .npc-3d { position: absolute; inset: 0; }
+/* The mailbox needs the height for its messages. */
+.npc-profile.compact { width: 96px; height: 112px; margin-bottom: 4px; }
+.vendor-title.compact { padding-bottom: 5px; }
+.vendor-title.compact strong { font-size: 26px; }
 .vendor-title {
   display: flex;
   justify-content: space-between;
@@ -135,6 +139,11 @@
 }
 
 .storage-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.storage-bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; color:#9c8462; font:12px Arial; }
+.storage-sort { display:grid; place-items:center; width:28px; height:26px; padding:0; border:1px solid #493521; background:#100c09; color:#b99759; cursor:pointer; }
+.storage-sort:hover:not(:disabled) { border-color:#b99759; color:#e0c28a; }
+.storage-sort:disabled { opacity:.5; cursor:default; }
+.storage-sort svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .storage-hint { display:block; margin-top:7px; color:#6f5d49; font:12px Arial; }
 
 .cooking-overlay { position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center; padding:20px; background:#000b; }

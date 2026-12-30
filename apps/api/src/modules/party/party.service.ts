@@ -13,6 +13,7 @@ import { DataService } from '../data/data.service';
 import { assertPartyJoin, nextPartyLeader, advanceTeleport, townGuardHungry } from './party-policy';
 import { SharedBattleService } from './shared-battle.service';
 import { PopupLockService } from '../social/popup-lock.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { SocialService } from '../social/social.service';
 import { cancelStaleEncounterClocks } from './encounter-clock-reconciliation';
 
@@ -58,10 +59,11 @@ function walkedShare(pace:RoutePace,from:number,to:number):number{
   return share;
 }
 
+interface InviteNotice{from:string;mode:'manual'|'request';expiresAt:number}
 @Injectable()
 export class PartyService {
   private readonly logger = new Logger(PartyService.name);
-  constructor(@InjectDataSource() private readonly db: DataSource, @Inject(forwardRef(() => BattleService)) private readonly battle: BattleService, private readonly data: DataService, private readonly shared: SharedBattleService, private readonly popups: PopupLockService, private readonly social: SocialService) {}
+  constructor(@InjectDataSource() private readonly db: DataSource, @Inject(forwardRef(() => BattleService)) private readonly battle: BattleService, private readonly data: DataService, private readonly shared: SharedBattleService, private readonly popups: PopupLockService, private readonly social: SocialService, private readonly notifications?: NotificationsService) {}
 
   async member(characterId: string, manager: EntityManager = this.db.manager): Promise<PartyMemberRow|null> {
     return (await manager.query('SELECT * FROM party_members WHERE "characterId"=$1',[characterId]))[0] ?? null;
@@ -189,7 +191,7 @@ export class PartyService {
   async invite(inviterId:string,candidateId:string|undefined,candidateName:string|undefined,requestId:string,mode:'manual'|'auto'='manual'){
     if(!candidateId){const c=await this.db.getRepository(Character).findOneBy({name:candidateName??''});if(!c)throw new NotFoundException('Character not found');candidateId=c.id;}
     const candidate=candidateId,id=randomUUID();
-    let onScreen=false;
+    let onScreen=false,notice=null as InviteNotice|null;
     try{await this.serialized([inviterId,candidate],async ctx=>{
       const existing=await ctx.manager.query('SELECT id FROM party_invites WHERE "inviterId"=$1 AND "clientRequestId"=$2',[inviterId,requestId]);if(existing.length)return;
       if(candidate===inviterId)this.error('CANNOT_INVITE_SELF');
@@ -209,7 +211,9 @@ export class PartyService {
       }
       await ctx.manager.query(`INSERT INTO party_invites(id,"inviterId","candidateId","partyId",mode,status,"expiresAt","clientRequestId") VALUES($1,$2,$3,$4,$5,$6,to_timestamp($7/1000.0),$8)`,[id,inviterId,candidate,ctx.party?.id??null,mode,mode==='auto'?'accepted':'offered',ctx.now+60000,requestId]);
       await this.event(ctx.manager,candidate,'party:invite',{id,inviterId,candidateId:candidate,inviterName:inviter.name,status:mode==='auto'?'accepted':'offered',expiresAt:new Date(ctx.now+60000).toISOString()});
+      if(mode==='manual')notice={from:inviter.name,mode,expiresAt:ctx.now+60000};
     });}catch(e){if(onScreen)await this.popups.release(candidate,id);throw e;}
+    if(notice)this.pushInvite(candidate,id,notice);
     await this.tryAccepted();return this.get(inviterId);
   }
   /**
@@ -220,7 +224,7 @@ export class PartyService {
     const wanted=(await this.db.query('SELECT p.id,p."leaderCharacterId" FROM party_members m JOIN parties p ON p.id=m."partyId" WHERE m."characterId"=$1',[memberId]))[0];
     if(!wanted)this.error('PARTY_CHANGED');
     const leaderId:string=wanted.leaderCharacterId,id=randomUUID();
-    let onScreen=false;
+    let onScreen=false,notice=null as InviteNotice|null;
     try{await this.serialized([leaderId,requesterId],async ctx=>{
       const existing=await ctx.manager.query('SELECT id FROM party_invites WHERE "inviterId"=$1 AND "candidateId"=$2 AND "clientRequestId"=$3',[leaderId,requesterId,requestId]);if(existing.length)return;
       if(await this.member(requesterId,ctx.manager))this.error('ALREADY_IN_PARTY');
@@ -234,8 +238,17 @@ export class PartyService {
       onScreen=await this.popups.claim(leaderId,id);if(!onScreen)this.error('TARGET_BUSY');
       await ctx.manager.query(`INSERT INTO party_invites(id,"inviterId","candidateId","partyId",mode,status,"expiresAt","clientRequestId") VALUES($1,$2,$3,$4,'request','offered',to_timestamp($5/1000.0),$6)`,[id,leaderId,requesterId,wanted.id,ctx.now+60000,requestId]);
       await this.event(ctx.manager,leaderId,'party:invite',{id,mode:'request',inviterId:leaderId,candidateId:requesterId,candidateName:requester.name,status:'offered',expiresAt:new Date(ctx.now+60000).toISOString()});
+      notice={from:requester.name,mode:'request',expiresAt:ctx.now+60000};
     });}catch(e){if(onScreen)await this.popups.release(leaderId,id);throw e;}
+    if(notice)this.pushInvite(leaderId,id,notice);
     return this.get(requesterId);
+  }
+  /** The same popup, for whoever has the game in another tab. */
+  private pushInvite(to:string,id:string,notice:InviteNotice){
+    const request=notice.mode==='request';
+    void this.notifications?.notify(to,{kind:'party_invite',target:'play',
+      title:{'pt-BR':request?'Pedido para entrar no grupo':'Convite de grupo','en-US':request?'Request to join your group':'Group invitation'},
+      body:{'pt-BR':request?`${notice.from} quer entrar no seu grupo.`:`${notice.from} chamou você para o grupo.`,'en-US':request?`${notice.from} wants to join your group.`:`${notice.from} invited you to a group.`}},{id,expiresAt:notice.expiresAt});
   }
   /** Tells whoever asked that it came to nothing: the candidate said no to the inviter, or the leader to the one who asked. */
   private async turnedDown(manager:EntityManager,i:{id:string;inviterId:string;candidateId:string;mode:string},reason:'declined'|'expired'|'cancelled'){

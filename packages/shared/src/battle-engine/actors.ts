@@ -3,17 +3,24 @@ import { CONSUMABLE_POOL_SENTINEL } from './rewards';
 import { GambitEvaluator } from './index';
 import { activeGambitLines } from './active-gambits';
 import { gridKey } from './grid';
-import { CAPTURE_SOUL } from './item-target';
+import { CAPTURE_SOUL, lineScopeOf, skillTargetOf } from './item-target';
 export const stableActorOrder = (a:{id:string;orderIndex?:number},b:{id:string;orderIndex?:number}):number => (a.orderIndex??0)-(b.orderIndex??0) || (a.id<b.id?-1:a.id>b.id?1:0);
+/** Where it takes its place when the fight starts: the reach of its first legal line, by priority, that is aimed at a foe. */
 export function firstHostileStyle(actor:BattleActor):'melee'|'ranged' {
   const snapshot={...actor.snapshot};
   const page=GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits));
   for(const line of [...page.lines].sort((a,b)=>(a.priority??0)-(b.priority??0))) {
     if(!GambitEvaluator.isActionLegal(line.action,snapshot,actor.inventory)) continue;
     if(line.action.id==='attack') return snapshot.basicAttackDamageType==='ranged'||Number(snapshot.basicAttackRange??0)>0||snapshot.combatStyle==='ranged'?'ranged':'melee';
+    // Items are thrown any distance.
+    if(line.action.id==='use_item'&&(line.action.params?.target??line.action.target)==='foe') return 'ranged';
     const skill:CombatSkillDefinition=snapshot.skillDefs?.[line.action.params?.skillId??line.action.skillId];
     // A soul is kept from wherever its owner stands: that line says nothing about reach.
-    if(line.action.id==='use_skill'&&skill&&skill.effect?.type!==CAPTURE_SOUL&&(!skill.target||skill.target==='foe')) return skill.ranged?'ranged':'melee';
+    if(line.action.id!=='use_skill'||!skill||skill.effect?.type===CAPTURE_SOUL) continue;
+    const conditions=line.conditions??[];
+    const side=skill.targets?skillTargetOf(skill,line.action.params?.target,conditions):skill.target==='any'?lineScopeOf(conditions):skill.target??'foe';
+    // A charge runs up to its target.
+    if(side==='foe') return skill.ranged&&skill.effect?.type!=='charge'?'ranged':'melee';
   }
   return 'ranged';
 }

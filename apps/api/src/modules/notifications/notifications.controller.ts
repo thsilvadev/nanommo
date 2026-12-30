@@ -1,5 +1,5 @@
 import { AllowWithoutAppearance } from '../character/appearance-required.interceptor';
-import { Body, Controller, Delete, Get, Post, Request, UseGuards, BadRequestException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, Put, Request, UseGuards, BadRequestException } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Character } from '../../database/entities/character.entity';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -23,6 +23,9 @@ export class NotificationsController {
   @Post('acknowledge')
   @UseGuards(JwtAuthGuard)
   async acknowledge(@Request() req: any, @Body() body: { keys: string[] }) { return this.notifications.acknowledge(await this.characterId(req), body?.keys); }
+  @Put('preferences')
+  @UseGuards(JwtAuthGuard)
+  async preferences(@Request() req: any, @Body() body: { muted: string[] }) { return this.notifications.setMuted(await this.characterId(req), body?.muted); }
   @Post('push/subscribe')
   @UseGuards(JwtAuthGuard)
   async subscribe(@Request() req: any, @Body() body: { subscription: any; locale: string }) {

@@ -16,7 +16,7 @@ const options = { id: 'ss-123:started', expiresAt: now + 120000 };
   const service = Object.create(NotificationsService.prototype);
   Object.assign(service, { vapidReady: true, logger: { warn: msg => warnings.push(msg) },
     dataSource: { transaction: () => { throw Error('must preserve pending character pushes'); } },
-    characters: { findOne: () => { throw Error('must query subscribed endpoints only'); } },
+    characters: { find: async () => [], findOne: () => { throw Error('must query subscribed endpoints only'); } },
     subscriptions: { find: async ({ where, take }) => rows.filter(row => !where.id || row.id > where.id.value).slice(0, take), delete: async row => { deleted.push(row); const index = rows.findIndex(item => item.id === row.id); if (index >= 0) rows.splice(index, 1); } } });
   webpush.sendNotification = async (subscription, payload, config) => {
     sent.push({ subscription, payload: JSON.parse(payload), config });

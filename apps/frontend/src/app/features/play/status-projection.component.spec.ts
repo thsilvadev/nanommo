@@ -27,12 +27,13 @@ describe('shared status timeline in Character Summary and Grind STATUS', () => {
       bleed: { id: 'bleed', name: 'Bleed', maxStacks: 5 },
     };
     const catalog: any = { statusEffect: (id: string) => statuses[id] ?? null, monster: () => ({ id: 'monster-1' }), skills: () => [] };
+    const locale = { t: (text: string) => text, fill: (text: string, slots: any) => text.replace(/\{(\w+)\}/g, (_, key) => String(slots[key])) };
     const now = signal(startMs);
     const active = signal<any>(entry);
     const characterSummary: any = Object.create(CharacterSummary.prototype);
-    Object.assign(characterSummary, { party:{battle:()=>null}, character:{character:()=>null}, battle: { active: () => active() }, battleDisplayNow: now, catalog });
+    Object.assign(characterSummary, { party:{battle:()=>null}, character:{character:()=>null}, battle: { active: () => active() }, battleDisplayNow: now, catalog, locale });
     const grindInfo: any = Object.create(GrindInfo.prototype);
-    Object.assign(grindInfo, { now, catalog });
+    Object.assign(grindInfo, { now, catalog, locale });
     return { entry, now, active, characterSummary, grindInfo, startMs };
   }
 

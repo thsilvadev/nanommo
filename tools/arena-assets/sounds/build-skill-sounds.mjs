@@ -145,7 +145,10 @@ const SOUNDS = {
   sticky_mud: { loud: -14, layers: [s('mud/mud_04.ogg', { rate: 0.85 }), s('mud/mud_18.ogg', { g: -3 }), s('mud/mud_13.ogg', { at: 0.18, g: -6 })] },
   silk_pull: { loud: -14, layers: [tone(420, 0.25, { f2: 620, decay: 0.07, parts: [[1, 1], [2, 0.6], [3.1, 0.5], [5.2, 0.3]] }), wind(1500, 3600, 0.22, { g: -3, swell: 0.6, q: 2 }), s('kenney/cloth4.ogg', { at: 0.06, g: -4, rate: 1.3 })] },
   greater_poison: { loud: -15, layers: [s('sfx2/sfx100v2_air_02.ogg', { len: 0.55, g: -3, rate: 0.85, out: 0.2 }), s('creature/bug_03.ogg', { at: 0.05, g: -8, rate: 0.8 }), s('mud/mud_10.ogg', { at: 0.3, g: -6, rate: 1.2 })] },
-  bandit_flee: { loud: -15, layers: [...run(['kenney/footstep05.ogg', 'kenney/footstep08.ogg', 'kenney/footstep05.ogg', 'kenney/footstep08.ogg', 'kenney/footstep05.ogg', 'kenney/footstep08.ogg'], 0.125, { rate: 1.25, fade: -2.2 }), s('kenney/clothBelt2.ogg', { g: -14, rate: 1.2 })] },
+  // Over the sound of the weapon: a bright bite for a critical hit, only air for a miss.
+  critical_hit: { loud: -10, verb: 0.08, layers: [s('sfx1/slam_02.ogg', { g: -3, rate: 1.25 }), s('swords/sword_clash.8.ogg', { at: 0.01, g: -8, rate: 1.45 }), tone(1320, 0.4, { f2: 1240, at: 0.02, g: -9, decay: 0.09, parts: BELL }), tone(85, 0.22, { f2: 48, g: -2, decay: 0.08 })] },
+  attack_missed: { loud: -17, layers: [wind(700, 3000, 0.26, { swell: 0.55, q: 1.6 }), wind(1800, 900, 0.2, { at: 0.12, g: -7, swell: 0.2, q: 2 })] },
+  bandit_flee: { loud: -10, layers: [...run(['kenney/footstep05.ogg', 'kenney/footstep08.ogg', 'kenney/footstep05.ogg', 'kenney/footstep08.ogg', 'kenney/footstep05.ogg', 'kenney/footstep08.ogg'], 0.125, { rate: 1.25, fade: -2.2 }), s('kenney/clothBelt2.ogg', { g: -14, rate: 1.2 })] },
   antidote_ward: { loud: -16, verb: 0.15, layers: [s('pack/bubble2.wav', { g: -4 }), ...chime([784, 988], 0.1, { at: 0.12, g: -5 })] },
   // Moments
   essence_found: { loud: -11, verb: 0.35, layers: [...chime([784, 988, 1175, 1568, 1976], 0.085, { g: -4, decay: 0.3, len: 1.1, parts: GLASS }), wind(1600, 6000, 0.6, { g: -14, swell: 0.7 }), tone(196, 1.2, { g: -9, attack: 0.1, decay: 0.5, parts: HORN })] },

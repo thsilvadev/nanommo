@@ -1,5 +1,5 @@
 import { getAccountCapacities } from '../character/account-capacity';
-import { basicAttackForWeapons, CAPTURE_SOUL, deathXpLoss, equippedDropMultiplier, lineTargetSide, normalizeLegacyGambitLines, skillTargetOf, stolenDrops } from '@nanommo/shared';
+import { basicAttackForWeapons, deathXpLoss, equippedDropMultiplier, normalizeLegacyGambitLines, stolenDrops } from '@nanommo/shared';
 import { addGrantedSkills, equipmentElementSnapshot, essenceSnapshot, EssenceLoadout, movementEquipment, slowShare } from '@nanommo/shared';
 import { essenceDefinitions, wornEssences } from '../equipment/worn-essences';
 import { forwardRef, Inject, Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
@@ -10,7 +10,7 @@ import { randomUUID } from 'crypto';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import { BattleQueueEntry, Character, MapKillCounter, GambitPage, InventoryItem, WeaponProficiency } from '@/database/entities';
 import {
   BattleEngine,
@@ -56,6 +56,8 @@ import { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 import { secretSeed } from '../../config/reward-draw';
 import { getBattleRuntimeConfig } from '../../config/battle-runtime.config';
 import { QuestService } from '../quests/quest.service';
+import { BestiaryService } from '../bestiary/bestiary.service';
+import { BATTLE_HISTORY_LIMIT, trimBattleHistory } from './battle-history-trim';
 import { NotificationsService } from '../notifications/notifications.service';
 export { getMasteryXpPolicy } from '../../config/mastery-xp-policy';
 
@@ -136,6 +138,9 @@ function everyFoeEscaped({ outcome, log }: { outcome?: string; log?: any }): boo
   return outcome === 'win' && escaped.includes('monster') && (!log.header.raidMonsterId || escaped.includes('raid'));
 }
 
+/** When each character's history was last trimmed. */
+const historyTrimmedAt = new Map<string, number>();
+
 @Injectable()
 export class BattleService {
   private readonly logger = new Logger(BattleService.name);
@@ -171,6 +176,7 @@ export class BattleService {
     private readonly moduleRef: ModuleRef,
     @Optional() private readonly encounterClocks?: EncounterClockService,
     @Optional() private readonly chat?: ChatService,
+    @Optional() private readonly bestiary?: BestiaryService,
   ) {}
 
   partyCoordinator(): PartyService | null {
@@ -423,10 +429,30 @@ export class BattleService {
     await this.safePublishQueueUpdated(characterId, rebuiltQueue, snapshot);
   }
 
-  async getResolvedBattleHistory(characterId: string, limit = 100): Promise<any[]> {
-    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 100));
+  /** Who a finished battle showed, and who fell in it when it was won. A monster that got away was only seen. */
+  private async recordBestiary(battle: BattleQueueEntry, manager: EntityManager, won: boolean): Promise<void> {
+    const escaped: string[] = battle.log?.header?.escaped ?? [];
+    const raidMonsterId = battle.log?.header?.raidMonsterId;
+    await this.bestiary?.record(manager, battle.characterId, [
+      { monsterId: battle.monsterId, killed: won && !escaped.includes('monster') },
+      ...(raidMonsterId ? [{ monsterId: String(raidMonsterId), killed: won && !escaped.includes('raid') }] : []),
+    ]);
+  }
+
+  /** After a settlement has committed: keeps the stored history to what Battle Logs lists. At most every ten minutes, and never in the way of the battle. */
+  async trimHistory(characterId: string): Promise<void> {
+    const now = Date.now();
+    if (now - (historyTrimmedAt.get(characterId) ?? 0) < 600_000) return;
+    if (historyTrimmedAt.size > 10_000) historyTrimmedAt.clear();
+    historyTrimmedAt.set(characterId, now);
+    try { await trimBattleHistory(this.battleQueueRepo.manager, characterId); }
+    catch (error) { this.logger.warn(`Battle history of ${characterId} not trimmed: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+
+  async getResolvedBattleHistory(characterId: string, limit = BATTLE_HISTORY_LIMIT): Promise<any[]> {
+    const safeLimit = Math.max(1, Math.min(BATTLE_HISTORY_LIMIT, Number(limit) || BATTLE_HISTORY_LIMIT));
     const rows = await this.battleQueueRepo.find({
-      where: { characterId, resolved: true }, order: { startAt: 'DESC' }, take: safeLimit,
+      where: { characterId, resolved: true, cancelledAt: IsNull(), cancellationReason: IsNull() }, order: { startAt: 'DESC' }, take: safeLimit,
     });
     const solo = rows.filter((battle) => !battle.cancelledAt && !battle.cancellationReason).map((battle) => {
       const monster = this.dataService.getMonsterById(battle.monsterId);
@@ -1127,35 +1153,10 @@ export class BattleService {
       // `seed` names the fight and can be guessed; what is drawn comes from these.
       const rewardSeed = secretSeed('reward', seed);
 
-      // Freeze the entry combat style into this immutable battle snapshot. Bow basic
-      // attacks and any enabled, available ranged Foe skill/item make the player ranged.
-      const gambitLines = Array.isArray((gambitPage as any)?.lines) ? (gambitPage as any).lines : [];
+      // The basic attack alone: where the fight starts from is up to the first line aimed at a foe (`firstHostileStyle`).
       const normalizedWeaponTypes = loadout.weaponTypes.map((type) => String(type).toLowerCase());
-      const hasBow = normalizedWeaponTypes.includes('bow');
-      const hasRangedGambitAction = gambitLines.some((line: any) => {
-        if (line?.enabled === false || line?.disabled === true) return false;
-        const action = line?.action ?? {};
-        const id = action.id ?? action.type;
-        if (id === 'attack') return hasBow;
-        if (id === 'use_skill') {
-          const skillId = action.skillId ?? action.params?.skillId;
-          const def = loadout.skillDefs[skillId];
-          // Aimed at a foe, and from afar: a charge runs up to it.
-          const conditions = line.conditions ?? [];
-          const aimed = lineTargetSide('use_skill', conditions, { skillTarget: skillTargetOf(def, action.params?.target ?? action.target, conditions) ?? 'foe' }) === 'foe';
-          return !!loadout.skills[skillId] && !!def && aimed && ![CAPTURE_SOUL, 'charge'].includes(def.effect?.type) && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
-        }
-        const target = action.target ?? action.targetType ?? action.params?.target;
-        if (target && !['foe', 'enemy', 'monster'].includes(String(target).toLowerCase())) return false;
-        if (id === 'use_item') {
-          const itemId = action.itemId ?? action.params?.itemId;
-          const def = itemDefinitions[itemId];
-          return !!itemId && (workingInventory[itemId] ?? 0) > 0 && !!def && (def.ranged === true || Number(def.maxRange ?? 0) > 0);
-        }
-        return false;
-      });
-      snapshot.combatStyle = hasRangedGambitAction ? 'ranged' : 'melee';
       Object.assign(snapshot, basicAttackForWeapons(normalizedWeaponTypes));
+      snapshot.combatStyle = snapshot.basicAttackDamageType === 'ranged' ? 'ranged' : 'melee';
 
       // ---- Gambit is evaluated INSIDE the engine, per gauge fire (SPEC §7.3)
       const regenTickOffset = Math.max(0, Math.floor((nextStartTime.getTime() - regenAnchor) / MS_PER_TICK));
@@ -1424,6 +1425,8 @@ export class BattleService {
         await battleRepo.delete({ id: battle.id, resolved: false });
         return { alreadyResolved: true as const, staleLocation: true as const };
       }
+
+      await this.recordBestiary(battle, manager, battle.outcome === 'win' && battle.hpAfter > 0);
 
       // Rewards are derived from the immutable precomputed snapshot and events,
       // then committed under this battle's existing exactly-once transaction.
@@ -1703,6 +1706,8 @@ export class BattleService {
       }
     }
 
+    await this.trimHistory(result.character.id);
+
     if (result.previousMapId) {
       try {
         await this.mapPresenceService.syncCharacter(result.character.id, result.previousMapId);
@@ -1926,6 +1931,7 @@ export class BattleService {
         };
       } else character.activeFoodBuff = null;
 
+      await this.recordBestiary(battle, manager, false);
       // This is an audit marker, not a rewrite of the original precomputed outcome/log/rewards.
       battle.resolved = true;
       battle.cancellationReason = 'flee';
@@ -2020,11 +2026,11 @@ export class BattleService {
         body: { 'pt-BR': 'Seu inventário acabou de ficar cheio.', 'en-US': 'Your inventory just became full.' },
       });
       for (const itemId of state.discardedRareDrops) {
-        const name = String(this.dataService.getItemById(itemId)?.name ?? itemId);
+        const item = this.dataService.getItemById(itemId), name = String(item?.name ?? itemId);
         await this.notifications.publish(characterId, {
           kind: 'rare_drop_discarded', target: 'inventory',
           title: { 'pt-BR': 'Item descartado!', 'en-US': 'Item discarded!' },
-          body: { 'pt-BR': `Você dropou ${name}, mas o inventário estava cheio!`, 'en-US': `You dropped ${name}, but your inventory was full!` },
+          body: { 'pt-BR': `Você dropou ${item?.locales?.['pt-BR']?.name ?? name}, mas o inventário estava cheio!`, 'en-US': `You dropped ${name}, but your inventory was full!` },
           data: { itemId },
         });
       }
@@ -2432,7 +2438,7 @@ export class BattleService {
   private async safePublishQueueUpdated(
     characterId: string,
     entries: BattleQueueEntry[],
-    state?: { stateRevision: number; characterAfter: any; inventoryAfter: any[]; audioCue?: 'gather' },
+    state?: { stateRevision: number; characterAfter: any; inventoryAfter: any[]; equipmentAfter: any[]; audioCue?: 'gather' },
   ): Promise<void> {
     try {
       await this.gatewayService.publishBattleQueueUpdated(characterId, entries, state);
@@ -2445,6 +2451,7 @@ export class BattleService {
     stateRevision: number;
     characterAfter: any;
     inventoryAfter: any[];
+    equipmentAfter: any[];
   } | undefined> {
     const characterRow = await this.characterRepo.findOne({ where: { id: characterId } });
     const characterAfter = await this.characterService.getCharacterDtoById(characterId);
@@ -2456,6 +2463,7 @@ export class BattleService {
       stateRevision: characterRow.stateVersion,
       characterAfter,
       inventoryAfter: await this.inventoryService.getInventory(characterId),
+      equipmentAfter: await this.equipmentService.getEquipment(characterId),
     };
   }
 

@@ -19,11 +19,11 @@ describe('Rune text', () => {
   it('Mana Burn says the SP that went, with or without damage', () => {
     const burn = { skillId: 'mana_burn', skillRank: 2, spBurned: 60, damage: 48 }, none = { ...burn, damage: 0, immune: true };
     expect([say(burn, 'Mana Burn'), say(none, 'Mana Burn')]).toEqual(["Ana's Mana Burn lv 2 burns 60 SP of Bia for 48 damage.", "Ana's Mana Burn lv 2 burns 60 SP of Bia, but it does no damage at all."]);
-    expect([say(burn, 'Mana Burn', 'pt-BR'), say(none, 'Mana Burn', 'pt-BR')]).toEqual(['Mana Burn lv 2 de Ana queimou 60 de SP de Bia e causou 48 de dano.', 'Mana Burn lv 2 de Ana queimou 60 de SP de Bia, mas não causou dano nenhum.']);
+    expect([say(burn, 'Mana Burn', 'pt-BR'), say(none, 'Mana Burn', 'pt-BR')]).toEqual(['Mana Burn nv. 2 de Ana queimou 60 de SP de Bia e causou 48 de dano.', 'Mana Burn nv. 2 de Ana queimou 60 de SP de Bia, mas não causou dano nenhum.']);
   });
   it('Time Rune says whose cooldowns are shorter', () => {
     const cut = { skillId: 'time_rune', skillRank: 1, cooldownsCut: { 'skill:heal': 4 } };
-    expect([say(cut, 'Time Rune'), say(cut, 'Time Rune', 'pt-BR')]).toEqual(["Ana's Time Rune lv 1 shortens the cooldowns of Bia.", 'Time Rune lv 1 de Ana encurtou as recargas de Bia.']);
+    expect([say(cut, 'Time Rune'), say(cut, 'Time Rune', 'pt-BR')]).toEqual(["Ana's Time Rune lv 1 shortens the cooldowns of Bia.", 'Time Rune nv. 1 de Ana encurtou as recargas de Bia.']);
   });
 });
 
@@ -67,6 +67,11 @@ describe('battle movement text', () => {
   it('uses the actual displacement direction and singular for one space', () => {
     expect(text({ action: 'move', payload: { from: { column: 5 }, to: { column: 4 }, reason: 'push' } }))
       .toBe('thiagoarcher pushes Bandit for ( 1 ) space <--.');
+  });
+
+  it('a body moved aside', () => {
+    const shove = { action: 'move', payload: { type: 'move', from: { row: 8, column: 9 }, to: { row: 7, column: 9 }, reason: 'shove' } };
+    expect([battleEventText(shove, 'Slime', 'Hero', () => ''), battleEventText(shove, 'Slime', 'Hero', () => '', 'pt-BR')]).toEqual(["Slime moves Hero's body out of the way.", 'Slime tirou o corpo de Hero do caminho.']);
   });
 
   it('names the skill that pulled and whom it pulled', () => {

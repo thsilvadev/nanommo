@@ -9,12 +9,11 @@
         </div>
     </header>
     <div class="page-tabs"><button *ngFor="let p of pages();let i=index" [class.active]="i===active()"
-            (click)="active.set(i)">{{displayTitle(p)}}<app-action-state *ngIf="i!==active()" [state]="actions.page(p.id)" /><span *ngIf="pageUnsubmitted(p.id)" class="page-dirty-indicator" aria-label="Unsaved changes"> ●</span></button></div>
+            (click)="active.set(i)">{{displayTitle(p)}}<app-action-state *ngIf="i!==active()" [state]="actions.page(p.id)" /><span *ngIf="pageUnsubmitted(p.id)" class="page-dirty-indicator" [attr.aria-label]="locale.t('Unsaved changes')"> ●</span></button></div>
     <div *ngIf="page() as p;else empty" class="page-meta"><input *ngIf="!tournament" class="page-title-input" [ngModel]="displayTitle(p)" (ngModelChange)="updateTitle(p,$event)"
-            aria-label="Gambit page title" placeholder="Gambit name"><span>{{lines().length}} / 20 lines</span>
-        <div class="page-actions"><button (click)="addLine()" [disabled]="!page()||lines().length>=20">+ Add
-                line</button><span *ngIf="tournament" class="autosave-status" role="status" [attr.data-status]="autosaveStatus()">{{locale.t(autosaveLabel())}}</span><button *ngIf="!tournament" class="save-page" [class.dirty]="pageUnsubmitted(p.id)" (click)="save()" [disabled]="saving()||!pageUnsubmitted(p.id)" [attr.aria-label]="pageUnsubmitted(p.id)?'Save page — unsaved changes':'Page saved'">Save Page <app-action-state [state]="actions.page(p.id,'gambit_update')" /></button><button *ngIf="!tournament" class="activate-page" (click)="activate()"
-                [disabled]="!page()||character.character()?.activeGambitPageId===page().id||actions.busy('gambit_activate',{pageId:p.id})">Activate <app-action-state [state]="actions.page(p.id,'gambit_activate')" /></button></div>
+            [attr.aria-label]="locale.t('Gambit page title')" [placeholder]="locale.t('Gambit name')"><span>{{locale.fill('{n} / 20 lines', {n: lines().length})}}</span>
+        <div class="page-actions"><button (click)="addLine()" [disabled]="!page()||lines().length>=20">{{ locale.t('+ Add line') }}</button><span *ngIf="tournament" class="autosave-status" role="status" [attr.data-status]="autosaveStatus()">{{locale.t(autosaveLabel())}}</span><button *ngIf="!tournament" class="save-page" [class.dirty]="pageUnsubmitted(p.id)" (click)="save()" [disabled]="saving()||!pageUnsubmitted(p.id)" [attr.aria-label]="locale.t(pageUnsubmitted(p.id)?'Save page — unsaved changes':'Page saved')">{{ locale.t('Save Page') }} <app-action-state [state]="actions.page(p.id,'gambit_update')" /></button><button *ngIf="!tournament" class="activate-page" (click)="activate()"
+                [disabled]="!page()||character.character()?.activeGambitPageId===page().id||actions.busy('gambit_activate',{pageId:p.id})">{{ locale.t('Activate') }} <app-action-state [state]="actions.page(p.id,'gambit_activate')" /></button></div>
     </div>
     <div *ngIf="page() as p" cdkDropList class="line-list" (cdkDropListDropped)="reorder($event)">
         <article *ngFor="let line of p.lines;let i=index" cdkDrag class="gambit-line"
@@ -52,7 +51,7 @@
                 <button type="button" class="add-condition" *ngIf="twoConditions()&&line.conditions.length<2&&!isKoCondition(line)" (click)="addCondition(line)">{{locale.t('+ And')}}</button>
                 <small class="target-hint" *ngIf="firstConditionPicks(line)">{{locale.t('The first condition picks the target.')}}</small>
                 </div>
-                <div class="node-block action-block"><small aria-label="Action" title="Action">►</small><select [ngModel]="actionKey(line)"
+                <div class="node-block action-block"><small [attr.aria-label]="locale.t('Action')" [title]="locale.t('Action')">►</small><select [ngModel]="actionKey(line)"
                         (ngModelChange)="changeAction(line,$event)">
                         <option *ngFor="let a of actionChoicesForLine(line); trackBy: actionChoiceKey" [value]="a.key">{{a.label}}</option>
                     </select>
@@ -84,16 +83,16 @@
                 </div>
             </div>
             <div class="line-tools"><span *ngIf="lineWarning(line) as warning" class="gambit-warning" [attr.title]="warning" [attr.aria-label]="'Gambit ' + (i + 1) + ' · ' + warning">⚠️</span><button class="remove" (click)="remove(i)">×</button><label class="switch"
-                    title="Enable Gambit line"><input type="checkbox" [checked]="line.enabled!==false"
+                    [title]="locale.t('Enable Gambit line')"><input type="checkbox" [checked]="line.enabled!==false"
                         (change)="setEnabled(line,$any($event.target).checked)"><span aria-hidden="true"></span></label>
             </div>
         </article>
     </div>
     <ng-template #empty>
-        <div class="empty">No Gambit pages found.</div>
+        <div class="empty">{{ locale.t('No Gambit pages found.') }}</div>
     </ng-template>
-    <p *ngIf="error()" class="error">{{error()}}</p>
-    <div *ngIf="validation().length" class="validation"><b>Server validation</b>
+    <p *ngIf="error()" class="error">{{locale.t(error())}}</p>
+    <div *ngIf="validation().length" class="validation"><b>{{ locale.t('Server validation') }}</b>
         <div *ngFor="let e of validation()">{{e.path}} — {{locale.t(e.message)}}</div>
     </div>
 </section>

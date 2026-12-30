@@ -92,6 +92,9 @@ function assertDrinkingLevel(item: { type?: string; levelReq?: number }, level: 
   }
 }
 
+/** The largest bag an account can have: a longer order is not a real one. */
+const MAX_SORTED_ROWS = 80;
+
 @Injectable()
 export class InventoryService {
   private readonly logger = new Logger(InventoryService.name);
@@ -152,6 +155,7 @@ export class InventoryService {
     characterId: string,
     inventoryItemId: string,
     targetSlotIndex: number,
+    location: 'inventory' | 'warehouse' = 'inventory',
   ): Promise<{ items: InventoryItem[]; stateVersion: number; lastSeenAt: Date }> {
     if (!Number.isInteger(targetSlotIndex) || targetSlotIndex < 0) {
       throw new BadRequestException('Invalid target slot');
@@ -164,12 +168,12 @@ export class InventoryService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!character) throw new NotFoundException('Character not found');
-      const maxSlots = (await getAccountCapacities(manager, characterId)).inventory;
+      const maxSlots = (await getAccountCapacities(manager, characterId))[location];
       if (targetSlotIndex >= maxSlots) throw new BadRequestException(`Target slot must be between 0 and ${maxSlots - 1}`);
 
       const repo = manager.getRepository(InventoryItem);
       const rows = await repo.find({
-        where: { characterId, location: 'inventory' },
+        where: { characterId, location },
         order: { slotIndex: 'ASC' },
         lock: { mode: 'pessimistic_write' },
       });
@@ -206,7 +210,7 @@ export class InventoryService {
                   if (row.id === source.id) return { ...row, quantity: row.quantity - transfer };
                   return row;
                 }).filter(row => row.quantity > 0);
-                if (!pendingCraftsFit(this.dataService, projected, character, maxSlots)) {
+                if (location === 'inventory' && !pendingCraftsFit(this.dataService, projected, character, maxSlots)) {
                   throw new BadRequestException('Inventory space is reserved for your active crafting session');
                 }
                 target.instanceData = mergedData;
@@ -219,7 +223,7 @@ export class InventoryService {
             }
           } else {
             // Use a guaranteed-free transient index to respect the unique slot constraint.
-            source.slotIndex = Math.max(50, ...rows.map((row) => row.slotIndex + 1));
+            source.slotIndex = Math.max(maxSlots, ...rows.map((row) => row.slotIndex + 1));
             await repo.save(source);
             target.slotIndex = sourceSlotIndex;
             await repo.save(target);
@@ -235,7 +239,7 @@ export class InventoryService {
 
       return {
         items: await repo.find({
-          where: { characterId, location: 'inventory' },
+          where: { characterId, location },
           order: { slotIndex: 'ASC' },
         }),
         stateVersion: character.stateVersion,
@@ -361,13 +365,14 @@ export class InventoryService {
   /**
    * Persist the complete inventory order supplied by the client. The submitted IDs
    * must exactly match the current inventory to prevent stale requests from losing rows.
-   * Slots are staged above the 0–49 range before compact indexes are assigned.
+   * Slots are staged above the last one before compact indexes are assigned.
    */
   async sortInventory(
     characterId: string,
     orderedItemIds: string[],
+    location: 'inventory' | 'warehouse' = 'inventory',
   ): Promise<{ items: InventoryItem[]; stateVersion: number; lastSeenAt: Date }> {
-    if (!Array.isArray(orderedItemIds) || orderedItemIds.length > 75
+    if (!Array.isArray(orderedItemIds) || orderedItemIds.length > MAX_SORTED_ROWS
       || orderedItemIds.some((id) => typeof id !== 'string' || !id)
       || new Set(orderedItemIds).size !== orderedItemIds.length) {
       throw new BadRequestException('Invalid inventory order');
@@ -383,11 +388,11 @@ export class InventoryService {
 
       const repo = manager.getRepository(InventoryItem);
       const rows = await repo.find({
-        where: { characterId, location: 'inventory' },
+        where: { characterId, location },
         order: { slotIndex: 'ASC' },
         lock: { mode: 'pessimistic_write' },
       });
-      const capacity = (await getAccountCapacities(manager, characterId)).inventory;
+      const capacity = (await getAccountCapacities(manager, characterId))[location];
       if (orderedItemIds.length > capacity) throw new BadRequestException('Invalid inventory order');
       const rowById = new Map(rows.map((row) => [row.id, row]));
       if (orderedItemIds.length !== rows.length || rows.some((row) => !orderedItemIds.includes(row.id))
@@ -419,7 +424,7 @@ export class InventoryService {
 
       return {
         items: await repo.find({
-          where: { characterId, location: 'inventory' },
+          where: { characterId, location },
           order: { slotIndex: 'ASC' },
         }),
         stateVersion: character.stateVersion,

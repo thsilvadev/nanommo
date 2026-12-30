@@ -61,6 +61,8 @@ export interface TownSceneRuntimeHandle {
   setHoveredVase(vaseId: string | null): void;
   /** Chat line said by a character in this town: a speech bubble over its head. */
   say(characterId: string, text: string): void;
+  /** The light of a character of this town who went up a level (`text`: the level, in the player's language). */
+  levelUp?(characterId: string, text: string): void;
   /** World (x, z) of the local character now (from positionAt), or null. */
   selfPosition(): [number, number] | null;
   /** Hidden scene (map view): stop the render loop; showing it again resumes it. */

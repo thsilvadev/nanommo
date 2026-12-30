@@ -495,7 +495,7 @@ select:focus-visible,
     opacity: 0.15;
   }
   100% {
-    transform: translateY(-52px);
+    transform: translateY(-36px);
     opacity: 0;
   }
 }
@@ -527,13 +527,15 @@ app-character-summary .diet-slot > img {
 app-character-summary .equip-slot > img.mirrored-hand {
   transform: translate(-50%, -50%) scaleX(-1) !important;
 }
+/* A notice in the middle of the screen would cover the bar of the item being made. */
+body:has(.cooking-modal) .notification-messages { top: auto; bottom: 1vh; }
 .diet-timer {
   position: absolute;
-  right: 8px;
-  bottom: 7px;
+  right: 4px;
+  bottom: 4px;
   z-index: 3;
-  color: #8b7659;
-  font: 20px Arial;
+  color: #c9b28d;
+  font: 700 11px Arial;
   line-height: 1;
   text-shadow: 0 1px 2px #000;
   pointer-events: none;

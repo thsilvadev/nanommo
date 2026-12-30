@@ -463,6 +463,22 @@ export class VendorStore {
       if(sequence === this.warehouseLoadSequence && this.selectedNpcId()===id) this.warehouse.set(rows);
     }catch(e:any){if(sequence === this.warehouseLoadSequence && this.selectedNpcId()===id)this.error.set(e?.error?.message??'Unable to load Storage');}
   }
+  moveWarehouseRow(itemId: string, targetSlotIndex: number) { return this.arrangeWarehouse('/town/warehouse/slot', { itemId, targetSlotIndex }); }
+  sortWarehouse(itemIds: string[]) { return this.arrangeWarehouse('/town/warehouse/sort', { itemIds }); }
+  /** Rows only change place inside Storage: the bag is not touched, so only Storage is read again. */
+  private async arrangeWarehouse(path: string, body: object) {
+    if (this.busy()) return;
+    this.busy.set(true); this.error.set(null);
+    try {
+      const rows = await firstValueFrom(this.api.put<import('./game.models').InventoryItem[]>(path, body).pipe(timeout(8000)));
+      this.warehouseLoadSequence++;
+      this.warehouse.set(rows);
+    } catch (e: any) {
+      this.notices.error(this.t(e instanceof TimeoutError || e?.status === 0 || e?.status >= 500
+        ? 'Could not complete the operation due to a connection error.' : e?.error?.message ?? 'Could not arrange Storage'));
+      void this.loadWarehouse();
+    } finally { this.busy.set(false); }
+  }
   async transferWarehouseRow(rowId:string, direction:'deposit'|'withdraw'){
     if(this.busy()) return; this.busy.set(true); this.error.set(null);
     try { await firstValueFrom(this.api.post('/town/warehouse/transfer',{rowId,direction}).pipe(timeout(8000))); this.audio.play(direction==='deposit'?'putInStorage':'takeFromStorage'); void Promise.allSettled([this.inventory.load(),this.loadWarehouse(),this.character.load()]); }

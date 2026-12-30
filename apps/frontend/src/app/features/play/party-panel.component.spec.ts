@@ -23,7 +23,7 @@ describe('PartyPanelComponent', () => {
     await TestBed.configureTestingModule({ imports: [PartyPanelComponent], providers: [
       { provide: PartyStore, useValue: store }, { provide: ApiService, useValue: {} },
       { provide: CharacterStore, useValue: { character: () => ({ id: 'hero', name: 'Hero' }) } },
-      { provide: LocaleService, useValue: { t: (value: string) => value } },
+      { provide: LocaleService, useValue: { t: (value: string) => value, fill: (text: string, slots: any) => text.replace(/\{(\w+)\}/g, (_, key) => String(slots[key])), decimal: (value: unknown) => String(value) } },
       { provide: UiClockService, useValue: { now: signal(Date.now()) } },
       { provide: CombatTimersService, useValue: { member: () => [], own: () => [] } },
       { provide: CharacterFaceService, useValue: { url: () => 'data:image/png;base64,ME' } },
@@ -68,7 +68,7 @@ describe('PartyPanelComponent', () => {
     setParty('manual');
     const fixture = TestBed.createComponent(PartyPanelComponent); fixture.detectChanges();
     const titles = [...fixture.nativeElement.querySelectorAll('.member-title')] as HTMLElement[];
-    expect(titles[0].querySelector('.member-level')?.textContent?.trim()).toBe('Lv 47');
+    expect(titles[0].querySelector('.member-level')?.textContent?.trim()).toBe('Lv. 47');
     expect(titles[1].querySelector('.member-level')).toBeNull();
   });
 

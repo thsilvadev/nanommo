@@ -15,7 +15,7 @@ import { EmblemIconComponent } from '../../shared/emblem-icon.component';
         <button type="button" class="emblem-choice" [class.selected]="character.character()?.selectedEmblem === 'pre_alpha'" [attr.aria-pressed]="character.character()?.selectedEmblem === 'pre_alpha'" [disabled]="saving()" [title]="locale.t('Idle Lords Pre-Alpha')" (click)="select('pre_alpha')"><app-emblem-icon emblem="pre_alpha" /><small>{{ locale.t('Pre-Alpha Troop') }}</small></button>
       }
     </div>
-    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }`,
+    @if (error()) { <p class="error" role="alert">{{locale.t(error())}}</p> }`,
   styleUrl: './window-content.css',
   styles: [`
     .list { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px; }

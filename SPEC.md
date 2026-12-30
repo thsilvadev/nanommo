@@ -243,7 +243,7 @@ Unique index on `(characterId, weaponType)`. Character creation and the migratio
 |---|---|---|
 | id | uuid, PK | |
 | characterId | uuid, FK | |
-| location | enum('inventory','warehouse') | inventory = 50–75 slots, warehouse = 15–40 slots |
+| location | enum('inventory','warehouse') | inventory = 50–80 slots, warehouse = 15–40 slots |
 | slotIndex | int | position, enforced unique per `(characterId, location, slotIndex)` |
 | itemId | varchar | references static `items.json` id |
 | quantity | int, default 1 | stackables up to 50; equipment always 1 |
@@ -768,7 +768,7 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 | Fire Ball | 5 | | 10 per rank | 5 s | 1 s | 0.8 × MATK + 20 per rank, 5% Burn; +10% for each Freeze on the target, and all of them are gone |
 | Fire Blast | 5 | Fire Ball 5 | 100 per rank | 8 s | 25 s | MATK + 50 per rank in 3×3, 50% Burn |
 | Blink | 2 | Fire Blast 5 | 30 | none | 30/20 s | Moves to the free cell farthest from the foes |
-| Fire Wall | 4 | Fire Blast 5 | 40/50/60/70 | 3 s | 40 s | A 1×3 wall for 8/9/10/11 s: 0.2 × MATK + 10 per rank to whoever touches it, pushed back 2 cells |
+| Fire Wall | 4 | Fire Blast 5 | 40/50/60/70 | 3 s | 40 s | A 1×3 wall for 8/9/10/11 s: 0.2 × MATK + 10 per rank to whoever touches it, pushed back 2 cells. A full barrier (see Barriers) |
 | Ice Bolt | 5 | Fire Blast 1 | 10 per rank | 4 s | 1 s | Water: 0.6 × MATK + 15 per rank, and 1 Freeze for 15 s (up to 3) |
 | Frost Heart | 5 | Ice Bolt 5 | 20/25/30/35/40 | none | 60 s | 4/6/8/10/12 s without taking damage or being pushed or pulled; no action, movement or item |
 | Blizzard | 4 | Frost Heart 5 | 500/550/600/650 | none | 60 s | Channeled for 10 s: 3×3 on the ground around the target, one blast per second of 0.6 × MATK + 72 per rank; foes inside lose 25% of Attack Speed, CTR and Move Speed |
@@ -810,7 +810,7 @@ Mastery rank allocation is staged, not saved per icon click. Clicking a skill ic
 |---|---|---|---|---|---|---|
 | Fearless Focus | 5 | | passive | | | Basic attacks with the Bow: 5 per rank to Accuracy and ATK, and 5 more for each empty space to the target |
 | Violent Shot | 5 | Fearless Focus 5 | 20 per rank | 2 s | 18 s | 25 damage per rank, pushes the target to the end of its row and slows it |
-| Concentration | 3 | Violent Shot 3 | 50/100/150 | 2 s | 60 s | +3/4/5 DEX and AGI for the whole party for 5 min; reveals the invisible foes within 1 cell |
+| Concentration | 3 | Violent Shot 3 | 50/65/80 | 2 s | 60 s | +3/4/5 DEX and AGI for the whole party for 5 min; reveals the invisible foes within 1 cell |
 | Arrow Rain | 5 | Concentration 2 | 33 | 2 s | 15 s | 0.8/0.9/1/1.1/1.2 × ATK on the target and every foe around it (3×3) |
 | Pinning Shot | 4 | Violent Shot 3 | 20 | 1 s | 15 s | 0.6/0.7/0.8/0.9 × ATK and Root for 2/3/4/5 s; never interrupts a cast |
 | Hunter's Mark | 3 | Pinning Shot 3 | 26 | none | 30 s | The target takes 8/12/16% more damage from everyone for 30 s |
@@ -928,7 +928,7 @@ Full catalog in `items.json` (§21): 30 monster parts, 15 consumables, 51 equipm
 
 ### 10.1 Inventory & Warehouse
 
-- Inventory: **50 initial slots**, expandable to 75. Stackable items (consumables, monster parts) stack to **20 per slot**; equipment never stacks (1 per slot). Inventory quantity/count/removal APIs are scoped strictly to `location = inventory` and aggregate all inventory stacks for an item; warehouse stock is never available to combat, Auto Feed, manual use, selling, or other inventory-only operations.
+- Inventory: **50 initial slots**, expandable to 80. Stackable items (consumables, monster parts) stack to **20 per slot**; equipment never stacks (1 per slot). Inventory quantity/count/removal APIs are scoped strictly to `location = inventory` and aggregate all inventory stacks for an item; warehouse stock is never available to combat, Auto Feed, manual use, selling, or other inventory-only operations.
 - Warehouse (town only): **15 initial slots**, expandable to 40, same stacking rules. Moving an item between inventory ⇄ warehouse is instant and free, blocked only if the destination has no room (no partial-stack splitting required for MVP — moving a full stack moves the whole stack; if the target stack has room, merge instead of consuming a new slot).
 - Gold cap: **1,000,000,000,000** (`numeric(15,0)` column, application-level clamp).
 
@@ -1172,12 +1172,13 @@ Not-hungry branch: "I'm fine, prayer. Came to get blessed for battle." → "The 
 ### 12.3 Chat, friends and blocked players
 
 - Players write in three channels: **Global**, **private** (`/pm Name message`, `/r message` to answer the last one: it turns into `/pm Name` while typing, so whoever writes meanwhile does not take the answer) and **group** (Global | Group beside the field, only while in a party, AutoParty included). After a private message the next lines go to the same person: the field stays pink with "To Name:" before it. Backspace on the empty field, a click on that name or on a channel leaves, back to the channel in use before. Leaving the party goes back to Global, and a line already written for the group waits for a second Enter. Town and guild channels do not exist.
+- A click on the name of whoever wrote a line puts `/pm Name ` in the field; what was already written becomes the message. On a private line of the player's own, it is the name of who got it.
 - Private messages reach the two players and need the other one online: nothing is kept for later delivery. Private and group lines live only in Redis (40 lines, 7 days, `chat:whisper:<characterId>` and `chat:party:<partyId>`); a member reads the group's lines sent since they joined. One line a second in each, by account; Global keeps its own limit.
 - **An item in a line:** Ctrl+click (bag or worn) or "Show in chat" puts `[Name]` in the text, up to 3. The client sends marks (`[[0]]`) and row ids; the server checks that the rows belong to the writer and stores a copy (`itemId`, `instanceData`) with the line, which later sales or refining do not change. Shift+click splits a stack.
 - **Reading:** scrolled up, nothing moves the list, System errors included; "new messages ↓" shows instead, and up to 200 lines per channel stay while reading (40 otherwise).
 - **Friends** (window F): up to 100, by request and acceptance; level, main weapon, map and online state. **Blocked:** up to 200, by `/block`, the window or the player's card in town. Whoever blocks no longer receives or reads what the other writes, in any channel or history; the friendship and any open invitation between the two end; AutoParty never pairs them. The blocked one is not told: invitations answer "busy", private messages "offline". Craft, essence and Market announcements are not filtered.
 - **One invitation at a time on a player's screen:** group invites and friend requests share a 60 s lock (`popup:<characterId>`), freed by the answer. Anyone else reads that the player is busy. AutoParty shows no popup and does not use it.
-- **Players on this map:** the button beside the map button shows how many are on the map, the player included; alone, it is off. It opens the list (`GET /maps/current/players`: the character's own map only, up to 100, without whoever the player blocked), online first and a group side by side, with level, weapon, a private message and an invitation. It reads again when the map's count changes and every 10 s while open. Nobody can watch another player's battle.
+- **Players on this map:** the button beside the map button shows how many are on the map, the player included; alone, it is off. Whoever is online and is not a friend yet also has a friend request button there, off after it is sent. It opens the list (`GET /maps/current/players`: the character's own map only, up to 100, without whoever the player blocked), online first and a group side by side, with level, weapon, a private message and an invitation. It reads again when the map's count changes and every 10 s while open. Nobody can watch another player's battle.
 - **Asking to join a group:** the invitation button on somebody already in a group asks its **leader**, who has 60 s to answer (`POST /party/requests`, a `party_invites` row with `mode = 'request'`: the leader is the inviter and is who answers). Same map, leader online, at most five. If the leader changes or leaves the map, or whoever asked joins another group, the request is cancelled and they are told.
 - The old floating drawer is retired; the combined Global/Idle Journal view lives below the Grind map.
 - Global messages are durable in PostgreSQL (`global_chat_messages`) with a stable UUID, nullable sender-character relation (`ON DELETE SET NULL`), sender-name snapshot, plain-text message (maximum 200 characters), and server timestamp. Sending is accepted only after persistence and retention trimming; Redis pub/sub fans the accepted DTO out to all API instances. A fan-out failure is logged and history can be reloaded from PostgreSQL.
@@ -1704,7 +1705,16 @@ The current solo battle is one character versus one monster, or two in a raid (�
 
 The current simulator remains one character versus one monster, but each battle uses an eight-space lane indexed 0–7. Distance is the number of empty spaces between units: `max(0, abs(positionA - positionB) - 1)`, so adjacent means distance 0 and the endpoints mean distance 6. Melee-vs-melee starts at positions 3/4; if either unit is RANGED, they start at 0/7. Positions are local to the immutable precomputed battle and do not represent map movement or frontend-authoritative state.
 
-A character's entry style is frozen from valid enabled Foe Gambit actions: Bow basic Attack or an available ranged skill/item makes it RANGED; Ally/self support does not. Monsters explicitly declare `combatStyle`, `basicAttackDamageType`, `basicAttackRange`, and level-1 `moveSpeedBase` in both monster catalog copies. Character base world Move Speed is 50 + level; Character → Stats displays the server-derived effective world speed after equipment, active movement buffs and persistent status penalties. Monster effective speed is catalog base + monster level - 1. Monster Evasion has been reduced by 10% from the previously calibrated values, rounded to the nearest integer. The movement gauge starts at 0 at T0 and accrues effective Move Speed every 500 ms tick regardless of approach intent. It is not itself a movement command: each 200 banked points enables at most one adjacent space per tick only while a legal selected out-of-range action requires approach. Exactly 200 points are consumed per successful movement opportunity and all excess remains banked for later ticks; even a gauge containing several 200-point units never causes ordinary movement to skip a lane slot or move more than one space in a single tick. With Move Speed 98, the gauge is 98 at T1, 196 at T2 and crosses 200 at T3; with Move Speed 100 it crosses at T2; with >=200 and valid approach intent, movement can occur at T1 and then at most once on each subsequent tick while the intent remains valid. Explicit skill/effect movement such as Blinkstrike and Violent Shot push is separate and may move multiple spaces in its own resolution. A successful Violent Shot push also applies the monster-only `violent_shot_slow` status to the monster for 12 ticks: effective lane Move Speed is multiplied by 0.2 (80% reduction) for six seconds, with refresh-on-reapplication. It affects the target monster only. Movement resolves after actions, so current-tick range checks use positions from tick start. An out-of-range action sets movement intent but does not emit a `range_blocked` log event and does not spend SP/items or start cooldowns; it also blocks lower-priority fallback on that gauge fire. Combat-lane movement uses this same effective Move Speed; battle-local status penalties are applied separately by the battle engine.
+**Where a fight starts from (2026-12-30).** The first legal line of the Gambit page, by priority, that is aimed at a foe decides: a basic Attack without a bow, or a charge, starts beside the front line; a ranged skill, a thrown item or a bow starts at the back. Lines below it, and lines for oneself or an ally, say nothing.
+
+**Barriers (2026-12-30).** What keeps a combatant off a cell comes in two kinds.
+
+- **Half barrier: a body.** Whoever falls, player or monster, keeps the cell, because they may be brought back. Walkers go around, and pushes and charges stop there. Only when no way around is left does a walker cross: in one go, over every body in the row, to the free cell behind them. Each cell costs a step, so the next step takes longer to come. Nobody ever stands on a body. When there is no free cell to fight from (a target in a corner sealed by three bodies), the walker trades places with the body in front of it. A servant that falls and a monster that got away leave nothing.
+- **Full barrier: a foe's wall** (`ground_wall`; today, Fire Wall). Its foes do not get past it on foot, thrown or pulled: they stop against it. Fire Wall is walked into, burns and throws back the way they came. A wall with neither damage nor push in its data (a future Magic Wall) is solid: foes walk around it, or wait when there is no way. Its own side passes. Blink and Blink Strike are teleports and cross nothing, so a wall does not stop them.
+
+Battles stored before this rule (`movementRulesVersion` below 3) replay with the old one.
+
+Monsters explicitly declare `combatStyle`, `basicAttackDamageType`, `basicAttackRange`, and level-1 `moveSpeedBase` in both monster catalog copies. Character base world Move Speed is 50 + level; Character → Stats displays the server-derived effective world speed after equipment, active movement buffs and persistent status penalties. Monster effective speed is catalog base + monster level - 1. Monster Evasion has been reduced by 10% from the previously calibrated values, rounded to the nearest integer. The movement gauge starts at 0 at T0 and accrues effective Move Speed every 500 ms tick regardless of approach intent. It is not itself a movement command: each 200 banked points enables at most one adjacent space per tick only while a legal selected out-of-range action requires approach. Exactly 200 points are consumed per successful movement opportunity and all excess remains banked for later ticks; even a gauge containing several 200-point units never causes ordinary movement to skip a lane slot or move more than one space in a single tick. With Move Speed 98, the gauge is 98 at T1, 196 at T2 and crosses 200 at T3; with Move Speed 100 it crosses at T2; with >=200 and valid approach intent, movement can occur at T1 and then at most once on each subsequent tick while the intent remains valid. Explicit skill/effect movement such as Blinkstrike and Violent Shot push is separate and may move multiple spaces in its own resolution. A successful Violent Shot push also applies the monster-only `violent_shot_slow` status to the monster for 12 ticks: effective lane Move Speed is multiplied by 0.2 (80% reduction) for six seconds, with refresh-on-reapplication. It affects the target monster only. Movement resolves after actions, so current-tick range checks use positions from tick start. An out-of-range action sets movement intent but does not emit a `range_blocked` log event and does not spend SP/items or start cooldowns; it also blocks lower-priority fallback on that gauge fire. Combat-lane movement uses this same effective Move Speed; battle-local status penalties are applied separately by the battle engine.
 
 Slow remains a reusable canonical status effect: -50 Move Speed for 20 seconds; reapplication refreshes that one status. Ice Bolt is distinct: Wailing Wraith has a melee basic attack usable only at distance 0, but stays stationary while its ranged magical Ice Bolt is legal. Ice Bolt costs 10 SP, has `baseCastTicks: 2`, `cooldownTicks: 1`, and `maxRange: 7` in `skill_trees.json`; that range includes the target's occupied position, so it reaches six empty spaces between positions 0 and 7. The canonical Wraith Gambit preserves `silence → attack` as the conditional first line and Ice Bolt as the otherwise/default monster Cast action. The engine filters each gauge's eligible action type and still validates condition, cooldown, SP and range; do not force Ice Bolt to be the first array entry. The frontend monster catalogue mirrors this Wraith Gambit order without overwriting unrelated catalogue differences. The Wraith cannot make basic attacks while Ice Bolt is legal; if silenced, the fallback approaches only while the player is not adjacent.
 
@@ -2177,7 +2187,7 @@ Tooltip follow-up (2026-12-09): opening a new floating tooltip immediately close
 
 ## Account Cash Shop, emblems and town polish — 2026-12-11
 
-The Cash Shop is available from the play navigation on every map. Account-owned permanent expansions cost 5,000 ST per +5 Inventory slots (50 to 75), 5,000 ST per +5 Warehouse slots (15 to 40), or 2,000 ST per +1 Gambit page (3 to 25). Name changes cost 25,000 ST and obey creation validation and the language filter; hair and hair-colour changes cost 10,000 ST and cannot modify other appearance fields. Failed, invalid, unchanged or duplicate-retried requests do not charge. Purchases are immediately effective, server-authoritative, idempotent and atomic with their debit. The Oracle still costs 600 ST from this same account wallet.
+The Cash Shop is available from the play navigation on every map. Account-owned permanent expansions cost 5,000 ST per +5 Inventory slots (50 to 80), 5,000 ST per +5 Warehouse slots (15 to 40), or 2,000 ST per +1 Gambit page (3 to 25). Name changes cost 25,000 ST and obey creation validation and the language filter; hair and hair-colour changes cost 10,000 ST and cannot modify other appearance fields. Failed, invalid, unchanged or duplicate-retried requests do not charge. Purchases are immediately effective, server-authoritative, idempotent and atomic with their debit. The Oracle still costs 600 ST from this same account wallet.
 
 Accounts with an existing Character at migration receive the Pre-Alpha Troop emblem; that Character has it selected. Owned emblems survive Character deletion, and each Character can select an owned emblem or none. The emblem appears beside names in town and grind, with localized origin tooltips in the Character Emblems tab and selected-player card.
 
@@ -2202,3 +2212,30 @@ Over an NPC's head: a yellow "!" is a quest to take, a grey "!" one under way th
 In a hunt, party members and monsters say short lines at moments of the fight. People talk; beasts, insects, plants and golems make their sounds. Lines never change the battle.
 
 Sign-up, login and password recovery ask for a Cloudflare Turnstile answer when its keys are configured. Signing out ends the session on the server.
+
+## Bestiary, battle history and language — 2026-12-30
+
+### Bestiary
+- Page `/play/bestiary` (`/bestiary` goes there), side panels in place. It lists the monsters the character has fought, weakest first, and says how many there are to find: those that live on some map.
+- Kills are counted per character and monster and stop at five. In a party every member of the winning side gets the kill; the second monster of a raid counts for itself; a monster that got away only counts as met.
+- What each kill tells: **met** name, level and lore; **1** where it lives; **2** what it drops; **3** element and temper; **4** every attribute and its skills; **5** the chances to appear and to drop. The rest reads `????` with how many kills are missing.
+- One search field, without accents or capitals: by the monster's name, or by an item of a monster whose drops are already known. A single result opens its page.
+- A battle that ends updates the open page.
+- Seasons (planned): new monsters come with a season, and a finished season Bestiary will give an emblem.
+
+### Battle history
+- 30 finished battles per character, solo and party. Older ones are deleted after a battle ends. Battles the character fled from are not listed and do not take a place.
+
+### Language
+- The whole game is in pt-BR and en-US, names included: items, monsters, maps, skills, statuses, quests, NPCs. Attribute abbreviations (ATK, MDEF…), Slime, Gambit, Soul Tokens and people's names stay. Every monster has a line of lore in both.
+- The Market search accepts the name in either language.
+
+### Windows, bag and Storage
+- Game windows show only on Play (`/play/grind`) and come back where they were.
+- The bag: 50/60/70/80 slots in 5/6/7/8 columns of ten; 55/65/75 in five columns, scrolling when the screen is short. Storage items can be dragged to another slot and sorted.
+
+### Notifications by type
+- Each kind of push has its switch. A new kind starts on. Party invitations and friend requests also push, only to who is online with the game out of sight, and only while the invitation is open.
+
+### Sound and light
+- A critical hit and a miss have a sound of their own. Going up a level lights a golden pillar with the new level on the portrait, in the arena and in town, for whoever is near.

@@ -72,9 +72,9 @@ describe('ArenaSceneComponent', () => {
         { provide: InventoryStore, useValue: { equipment: signal([{ slot: 'mainHand', itemId: 'equip_bow_t1' }]) } },
         { provide: BattleStore, useValue: { queue: signal([SOLO_V2_ENTRY]), lastResolved: signal(null), recentResolved: signal([]) } },
         { provide: PartyStore, useValue: { party: signal(null), battle: signal(null), nextEncounterAt: signal(null), members: signal([]) } },
-        { provide: CatalogService, useValue: { item: (id: string) => (id === 'equip_bow_t1' ? { weaponType: 'bow' } : undefined) } },
+        { provide: CatalogService, useValue: { localName: (name: string) => name, item: (id: string) => (id === 'equip_bow_t1' ? { weaponType: 'bow' } : undefined) } },
         { provide: ServerClockService, useValue: { now: () => now } },
-        { provide: LocaleService, useValue: { t: (s: string) => s, locale: () => 'en-US' } },
+        { provide: LocaleService, useValue: { t: (s: string) => s, fill: (text: string, slots: any) => text.replace(/\{(\w+)\}/g, (_, key) => String(slots[key])), decimal: (value: unknown) => String(value), locale: () => 'en-US' } },
         { provide: ArenaMonsterWarmup, useValue: { wanted } },
       ],
     });

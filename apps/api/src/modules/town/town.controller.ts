@@ -1,4 +1,4 @@
-import { Controller, Get, Post, UseGuards, Request, Body, Param, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Put, UseGuards, Request, Body, Param, NotFoundException, BadRequestException } from '@nestjs/common';
 import { TownService } from './town.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CharacterService } from '../character/character.service';
@@ -58,6 +58,12 @@ export class TownController {
     if (!body?.rowId || !['deposit', 'withdraw'].includes(body.direction)) throw new BadRequestException('A source row and valid transfer direction are required');
     return this.townService.transferWarehouseRow(await this.characterId(req), body.rowId, body.direction);
   }
+
+  /** Same as the bag: moves a row to a slot, joining equal stacks and swapping otherwise. */
+  @Put('warehouse/slot')
+  async moveWarehouseRow(@Request() req: any, @Body() body: { itemId: string; targetSlotIndex: number }) { return this.townService.moveWarehouseRow(await this.characterId(req), body?.itemId, Number(body?.targetSlotIndex)); }
+  @Put('warehouse/sort')
+  async sortWarehouse(@Request() req: any, @Body() body: { itemIds: string[] }) { return this.townService.sortWarehouse(await this.characterId(req), body?.itemIds); }
 
   @Get('npcs')
   async getTownNPCs(@Request() req: any) { return this.townService.getTownNPCs(await this.characterId(req)); }

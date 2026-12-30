@@ -1,25 +1,27 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { LocaleService } from '../../core/locale.service';
 
 @Component({
   selector: 'app-craft-quantity', standalone: true,
   template: `
     <span class="quantity-label"></span>
     <button type="button" class="quantity-max" [disabled]="disabled"
-      [title]="'Max: ' + maximum" [attr.aria-label]="'Set maximum quantity: ' + maximum"
-      (click)="set(maximum)">Max</button>
+      [title]="locale.fill('Set maximum quantity: {n}', {n: maximum})" [attr.aria-label]="locale.fill('Set maximum quantity: {n}', {n: maximum})"
+      (click)="set(maximum)">{{ locale.t('Max') }}</button>
     <div class="quantity-stepper">
       <input type="number" min="1" [max]="maximum" [value]="value" [disabled]="disabled"
-        [attr.aria-label]="label" (input)="onInput($event)">
+        [attr.aria-label]="locale.t(label)" (input)="onInput($event)">
       <div class="quantity-arrows">
-        <button type="button" class="quantity-up" aria-label="Increase quantity"
+        <button type="button" class="quantity-up" [attr.aria-label]="locale.t('Increase quantity')"
           [disabled]="disabled || value >= maximum" (click)="set(value + 1)"><i></i></button>
-        <button type="button" class="quantity-down" aria-label="Decrease quantity"
+        <button type="button" class="quantity-down" [attr.aria-label]="locale.t('Decrease quantity')"
           [disabled]="disabled || value <= 1" (click)="set(value - 1)"><i></i></button>
       </div>
     </div>`,
   styleUrl: './craft-quantity.component.css',
 })
 export class CraftQuantityComponent {
+  protected readonly locale = inject(LocaleService);
   @Input() max = 1;
   @Input() value = 1;
   @Input() label = 'Quantity';

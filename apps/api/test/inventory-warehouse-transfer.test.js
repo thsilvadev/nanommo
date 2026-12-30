@@ -161,6 +161,18 @@ async function run(){
   assert.equal(h.rows[0].quantity,6,'the same source can receive battle loot before applying');
   assert.deepEqual(h.rows.find(x=>x.slotIndex===1).instanceData,{origin:'original'});
 
+  // Storage arranges itself like the bag, and one never touches the rows of the other.
+  h=harness([row('w1','warehouse',0,'potion',15),row('w2','warehouse',3,'potion',9),row('w3','warehouse',5,'sword',1),row('bag','inventory',0,'potion',2)]);
+  await h.service.moveItemToSlot('c1','w2',0,'warehouse');
+  assert.deepEqual([h.rows.find(x=>x.id==='w1').quantity,h.rows.find(x=>x.id==='w2').quantity],[20,4],'equal stacks join up to the limit');
+  await h.service.moveItemToSlot('c1','w3',0,'warehouse');
+  assert.deepEqual([h.rows.find(x=>x.id==='w3').slotIndex,h.rows.find(x=>x.id==='w1').slotIndex],[0,5],'different items change places');
+  await assert.rejects(()=>h.service.moveItemToSlot('c1','w3',15,'warehouse'),'the 16th slot was not bought');
+  await assert.rejects(()=>h.service.moveItemToSlot('c1','bag',1,'warehouse'),'a row of the bag is not in Storage');
+  await h.service.sortInventory('c1',['w1','w2','w3'],'warehouse');
+  assert.deepEqual(['w1','w2','w3'].map(id=>h.rows.find(x=>x.id===id).slotIndex),[0,1,2]);
+  assert.equal(h.rows.find(x=>x.id==='bag').slotIndex,0);
+
   const capacity = async (rows, quantity, itemId='potion') => h.service.canFitInventoryDrop('c1',itemId,quantity,{query:async()=>[{inventory_extra_slots:0,warehouse_extra_slots:0,gambit_extra_pages:0}],getRepository:()=>({find:async({where})=>rows.filter(row=>Object.entries(where??{}).every(([key,value])=>row[key]===value))})});
   assert.equal(await capacity([row('merge','inventory',0,'potion',15)],5),true,'compatible stack can take the entire drop');
   assert.equal(await capacity([row('partial','inventory',0,'potion',18),...Array.from({length:48},(_,i)=>row('f'+i,'inventory',i+1,'sword',1))],5),true,'insufficient merge space uses one free slot for the whole drop');

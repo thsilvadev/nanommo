@@ -131,7 +131,7 @@
           "start": {
             "npcText": {
               "locales": {
-                "pt-BR": "Infelizmente, jovem, Rangers Kwaiouá avistaram humanos queimar nossa floresta. É isso que eles quer fazer, acha que nós não vê. Nós vê. Nós ouve a floresta chorar. Os uirros dos nossos ancestrais. Aqui na Taba, minha filha Jandira está com tosse, sofre com a fumaça preta.",
+                "pt-BR": "Infelizmente, jovem, Patrulheiros Kwaiouá avistaram humanos queimar nossa floresta. É isso que eles quer fazer, acha que nós não vê. Nós vê. Nós ouve a floresta chorar. Os uirros dos nossos ancestrais. Aqui na Taba, minha filha Jandira está com tosse, sofre com a fumaça preta.",
                 "en-US": "Unfortunately, young one, the Kwaiouá Rangers have spotted humans burning our forest. This is what they want to do, thinking we do not see. We see. We hear the forest crying. The wails of our ancestors. Here in the Taba, my daughter Jandira has a cough, suffering from the black smoke."
               }
             },
@@ -161,7 +161,7 @@
           "explanation": {
             "npcText": {
               "locales": {
-                "pt-BR": "Tu! Tu vai ajudar. Nossos rangers estão na floresta, livrando os sagrados Treants de seu sofrimento. Livra o sofrimento deles! Traga-me 5 lágrimas de ancião da floresta. Lágrima de ancião vai trazer peso e dor pro inimigo. Floresta vai ficar de pé. Lágrima pesa. Poupe fôlego para carregá-las. Vai! Apague o sofrimento dos ancestrais!",
+                "pt-BR": "Tu! Tu vai ajudar. Nossos patrulheiros estão na floresta, livrando os sagrados Treants de seu sofrimento. Livra o sofrimento deles! Traga-me 5 lágrimas de ancião da floresta. Lágrima de ancião vai trazer peso e dor pro inimigo. Floresta vai ficar de pé. Lágrima pesa. Poupe fôlego para carregá-las. Vai! Apague o sofrimento dos ancestrais!",
                 "en-US": "You! You will help. Our rangers are in the forest, freeing the sacred Treants from their suffering. Free their suffering! Bring me 5 Forest Ancient’s Tears. The Ancient’s Tear will bring weight and pain to the enemy. The forest will stand. The tear is heavy. Save your breath to carry them. Go! Erase the suffering of the ancestors!"
               }
             },
@@ -261,7 +261,7 @@
       },
       "description": {
         "locales": {
-          "pt-BR": "Ajude o Papai Noel a salvar o Natal: traga uma cenoura para o alce, madeira para o trenó, Silkthread para a sacola de brinquedos, mel para os elfos e leite para o bom velhinho.",
+          "pt-BR": "Ajude o Papai Noel a salvar o Natal: traga uma cenoura para o alce, madeira para o trenó, um fio de seda para a sacola de brinquedos, mel para os elfos e leite para o bom velhinho.",
           "en-US": "Help Santa save Christmas: bring a carrot for the moose, wood for the sleigh, Silkthread for the toy sack, honey for the elves and milk for the jolly old man himself."
         }
       },
@@ -305,7 +305,7 @@
         {
           "npcText": {
             "locales": {
-              "pt-BR": "Anote aí, é uma listinha, e de lista eu entendo: 1 cenoura para o alce fazer as pazes comigo, 1 madeira para consertar o trenó, 1 Silkthread para costurar a sacola de brinquedos, 1 mel para adoçar os elfos… e 1 garrafa de leite. O leite é para mim mesmo. Eu adoro! Traga tudo e lhe darei um presente quentinho.",
+              "pt-BR": "Anote aí, é uma listinha, e de lista eu entendo: 1 cenoura para o alce fazer as pazes comigo, 1 madeira para consertar o trenó, 1 fio de seda para costurar a sacola de brinquedos, 1 mel para adoçar os elfos… e 1 garrafa de leite. O leite é para mim mesmo. Eu adoro! Traga tudo e lhe darei um presente quentinho.",
               "en-US": "Write this down, it’s a little list, and I know my lists: 1 carrot so the moose forgives me, 1 wood to mend the sleigh, 1 Silkthread to sew up the toy sack, 1 honey to sweeten the elves… and 1 bottle of milk. The milk is just for me. I love it! Bring it all and I’ll give you a nice warm present."
             }
           },
@@ -360,7 +360,7 @@
       "activeDialogue": {
         "npcText": {
           "locales": {
-            "pt-BR": "E então, achou tudo? 1 cenoura, 1 madeira, 1 Silkthread, 1 mel e 1 garrafa de leite. Sem pressa! Quer dizer… com um pouquinho de pressa. O alce está me olhando torto de novo.",
+            "pt-BR": "E então, achou tudo? 1 cenoura, 1 madeira, 1 fio de seda, 1 mel e 1 garrafa de leite. Sem pressa! Quer dizer… com um pouquinho de pressa. O alce está me olhando torto de novo.",
             "en-US": "So, did you find everything? 1 carrot, 1 wood, 1 Silkthread, 1 honey and 1 bottle of milk. No rush! Well… a tiny bit of a rush. The moose is giving me that look again."
           }
         },

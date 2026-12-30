@@ -57,7 +57,7 @@ export const GUIDE: readonly { id: string; title: Copy; topics: readonly Topic[]
       ]],
       [['Which ally does the action go to?', 'Qual aliado recebe a ação?'], [
         'Only allies who meet the conditions of the line count. If there is more than one, it goes to:\n1. the one with the most max HP, usually the tank\n2. on a tie, the one with the lowest HP percentage\n3. on another tie, the furthest\n**To choose another way**, use a condition that already picks someone, such as Ally: lowest HP.\n**To cover everyone**, use Ally: Status NOT Magic Barrier, for example: each ally gets their own, one after the other.\n**Among foes**, the action goes to the nearest.',
-        'Só contam os aliados que cumprem as condições da linha. Se sobrar mais de um, recebe:\n1. quem tem o maior HP máximo, que costuma ser o tank\n2. no empate, quem está com a menor porcentagem de HP\n3. em outro empate, o mais distante\n**Para escolher de outro jeito**, use uma condição que já aponta alguém, como Aliado: menor HP.\n**Para atender todo mundo**, use Aliado: sem o status Magic Barrier, por exemplo: cada aliado ganha a sua, um depois do outro.\n**Entre inimigos**, a ação vai no mais perto.',
+        'Só contam os aliados que cumprem as condições da linha. Se sobrar mais de um, recebe:\n1. quem tem o maior HP máximo, que costuma ser o tank\n2. no empate, quem está com a menor porcentagem de HP\n3. em outro empate, o mais distante\n**Para escolher de outro jeito**, use uma condição que já aponta alguém, como Aliado: menor HP.\n**Para atender todo mundo**, use Aliado: sem o status Barreira Mágica, por exemplo: cada aliado ganha a sua, um depois do outro.\n**Entre inimigos**, a ação vai no mais perto.',
       ]],
       [['Using potions', 'Como usar poções'], [
         '**During a fight** | Choose an item action in your Gambit\n**Outside a fight** | Use it from your inventory\nStock and cooldown apply in both cases.',
@@ -67,7 +67,7 @@ export const GUIDE: readonly { id: string; title: Copy; topics: readonly Topic[]
         'A fight ends with the setup it started with. Changes to equipment, attributes and Gambits can take effect **from the next fight**.',
         'A luta termina com a configuração com que começou. Mudanças de equipamento, atributos e Gambit podem valer **a partir da próxima luta**.',
       ]],
-      [['Diet and Auto Feed', 'Dieta e Alimentação automática (Auto Feed)'], [
+      [['Diet and Auto Feed', 'Dieta e Alimentação automática'], [
         '- The Diet holds up to **three foods**, and each digests on its own.\n- Repeating a food that is still in the Diet can raise its stars.\n- **Auto Feed** eats from your inventory as digestion ends. The first food you cook unlocks it.',
         '- A Dieta guarda até **três comidas**, e cada uma tem a própria digestão.\n- Repetir uma comida que ainda está na Dieta pode aumentar as estrelas dela.\n- A **Alimentação automática** come do seu inventário quando a digestão termina. A primeira comida que você cozinhar destrava ela.',
       ]],

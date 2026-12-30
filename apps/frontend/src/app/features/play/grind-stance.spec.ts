@@ -18,7 +18,7 @@ describe('Stance while traveling', () => {
       { provide: ApiService, useValue: { get: () => of([]), post } },
       { provide: CharacterStore, useValue: { character: current, applyConfirmedStance: (stance: string, response: any) => current.update((c: any) => ({ ...c, ...response, lastGrindStance: stance })) } },
       { provide: PartyStore, useValue: { party: () => null } },
-      { provide: LocaleService, useValue: { t: (value: string) => value } },
+      { provide: LocaleService, useValue: { t: (value: string) => value, fill: (text: string, slots: any) => text.replace(/\{(\w+)\}/g, (_, key) => String(slots[key])), decimal: (value: unknown) => String(value) } },
     ] });
     TestBed.overrideComponent(GrindComponent, { set: { imports: [CommonModule, FormsModule], schemas: [NO_ERRORS_SCHEMA] } });
     const fixture = TestBed.createComponent(GrindComponent);

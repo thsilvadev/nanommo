@@ -9,8 +9,8 @@ export interface BattleHistoryEntry { /** Every monster got away: nothing was ki
 export interface BattleLogDetail extends BattleHistoryEntry { drops:unknown[]; itemsConsumed:Array<{itemId:string;quantity:number}>; hpAfter:number; spAfter:number; seedUsed:string; log:any; }
 /** A battle not over yet. What it will pay stays on the server until `battle:resolved`. */
 export interface BattleQueueEntry { id:string; characterId:string; sequenceIndex:number; tickDurationMs:number; cancelledAt?:string|null; cancellationReason?:string|null; mapId:string; monsterId:string; startAt:string; endAt:string; outcome:'win'|'loss'; log?:unknown; hpAfter:number; spAfter:number; resolved:false; }
-export interface BattleQueueUpdated { entries:BattleQueueEntry[]; stateRevision?:number; characterAfter?:Character; inventoryAfter?:InventoryItem[]; audioCue?:'gather'; }
-export interface BattleResolved { entryId:string; startAt?:string; endAt?:string; tickDurationMs:number; cancelledAt?:string|null; outcome:'win'|'loss'; xpGain:number; goldGain:number; drops:unknown[]; cancelled?:boolean; cancellationReason?:string; stateRevision:number; characterAfter:Character; inventoryAfter:InventoryItem[]; }
+export interface BattleQueueUpdated { entries:BattleQueueEntry[]; stateRevision?:number; characterAfter?:Character; inventoryAfter?:InventoryItem[]; equipmentAfter?:EquippedItem[]; audioCue?:'gather'; }
+export interface BattleResolved { entryId:string; startAt?:string; endAt?:string; tickDurationMs:number; cancelledAt?:string|null; outcome:'win'|'loss'; xpGain:number; goldGain:number; drops:unknown[]; cancelled?:boolean; cancellationReason?:string; stateRevision:number; characterAfter:Character; inventoryAfter:InventoryItem[]; equipmentAfter?:EquippedItem[]; }
 export interface MapPresence { mapId:string; playersOnMap:number; }
 export interface CharacterLeveledUp { newLevel:number; unspentAttributePoints:number; }
 export interface CharacterDied { deathLog:{monsterId?:string;mapId:string;timestamp:string;log?:unknown;xpLoss?:number;respawnTownId?:string}; }
@@ -21,7 +21,7 @@ export interface GambitPage { id:string; characterId:string; slotIndex:number; t
 export interface MapInfo { id:string; name:string; unlockLevel:number; }
 export interface GambitCatalog { meta:any; conditions:any[]; actions:any[]; }
 export interface ItemDefinition { id:string; name:string; type:string; rarity?:string; stackable?:boolean; maxStack?:number; weaponType?:string; slot?:string; fixedStats?:any; questOnly?:boolean; }
-export interface MonsterDefinition { drops?: { itemId: string; chance: number }[]; id:string; name:string; map:string; level:number; hp:number; isAggressive?: boolean; element?: string; }
+export interface MonsterDefinition { drops?: { itemId: string; chance: number }[]; id:string; name:string; map:string; level:number; hp:number; isAggressive?: boolean; element?: string; lore?: string; }
 export interface WeaponCurve { weaponLevel:number; xpToNext:number; cumulativeXp:number; }
 export type WeaponType = 'sword'|'greatsword'|'dagger'|'bow'|'staff'|'rod'|'shield';
 export type EquipmentSlot = 'head'|'body'|'mainHand'|'offHand'|'shoes'|'cape'|'accessoryLeft'|'accessoryRight';

@@ -106,6 +106,8 @@ Mixed by `tools/arena-assets/sounds/build-skill-sounds.mjs`, which holds the rec
 | `sticky_mud` | mud/mud_04.ogg, mud/mud_18.ogg, mud/mud_13.ogg |
 | `silk_pull` | kenney/cloth4.ogg |
 | `greater_poison` | sfx2/sfx100v2_air_02.ogg, creature/bug_03.ogg, mud/mud_10.ogg |
+| `critical_hit` | sfx1/slam_02.ogg, swords/sword_clash.8.ogg |
+| `attack_missed` | synthesised |
 | `bandit_flee` | kenney/footstep05.ogg, kenney/footstep08.ogg, kenney/clothBelt2.ogg |
 | `antidote_ward` | pack/bubble2.wav |
 | `essence_found` | synthesised |

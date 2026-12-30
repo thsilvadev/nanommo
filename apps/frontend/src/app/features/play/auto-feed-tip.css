@@ -4,10 +4,10 @@
 .diet-title { position: relative; }
 .auto-feed-tip {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: calc(100% + 6px);
   z-index: 20;
-  width: min(100%, 19rem);
+  width: 17rem;
   box-sizing: border-box;
   margin: 0;
   padding: 10px 12px;

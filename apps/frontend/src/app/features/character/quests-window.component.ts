@@ -12,7 +12,7 @@ const PROFESSIONS: Record<string, string> = { gathering: 'Gathering', cooking: '
 @Component({
   selector: 'app-quests-window', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (error()) { <p class="error" role="alert">{{locale.t(error())}}</p> }
     @if (state(); as state) {
       <h3>{{ locale.t('Active Quests') }}</h3>
       @for (quest of state.active ?? []; track quest.id) {

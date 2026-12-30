@@ -66,7 +66,7 @@ test('the tree sums 30, with the gates of the spec; the two old skills are as th
 test('numbers, text in both languages and icons of the five new skills', () => {
   const numbers = (id) => { const s = Array.from({ length: bow[id].maxRank }, (_, i) => skillOf('bow', id, i + 1)); return [s.map((x) => x.spCost), s[0].baseCastTicks, s[0].cooldownTicks]; };
   assert.deepEqual(Object.fromEntries(NEW.map((id) => [id, numbers(id)])), {
-    concentration: [[50, 100, 150], 4, 120], arrow_rain: [Array(5).fill(33), 4, 30], pinning_shot: [Array(4).fill(20), 2, 30],
+    concentration: [[50, 65, 80], 4, 120], arrow_rain: [Array(5).fill(33), 4, 30], pinning_shot: [Array(4).fill(20), 2, 30],
     hunters_mark: [Array(3).fill(26), 0, 60], piercing_shot: [Array(5).fill(33), 6, 24],
   });
   for (const id of NEW) {
@@ -88,7 +88,7 @@ const focus = (rank = 1, id = 'c', row = 5, column = 1, extra = [], conditions =
 test('Concentration: 3/4/5 DEX and AGI on everyone standing in the party for 600 ticks', () => {
   [3, 4, 5].forEach((points, i) => {
     const result = fight([hero('c', 5, 1, own(skillOf('bow', 'concentration', i + 1)), page([always, use('concentration')])), hero('w', 9, 1), hero('down', 8, 1, { hp: 0 }), monster('m', 5, 9)], { maxTicks: 10 });
-    assert.deepEqual([of(result, 'cast_start')[0].tick, uses(result, 'concentration').map((e) => [e.tick, e.targetIds[0], e.payload.spSpent, e.payload.cooldown.durationTicks])], [0, [[4, 'c', 50 * (i + 1), 121]]]);
+    assert.deepEqual([of(result, 'cast_start')[0].tick, uses(result, 'concentration').map((e) => [e.tick, e.targetIds[0], e.payload.spSpent, e.payload.cooldown.durationTicks])], [0, [[4, 'c', [50, 65, 80][i], 121]]]);
     for (const id of ['c', 'w']) { const s = status(result, id, 'concentrated'); assert.deepEqual([s.dexBonus, s.agiBonus, s.expiresAtTick], [points, points, 604], id); }
     assert.deepEqual([held(result, 'down'), held(result, 'm')], [[], []]);
   });

@@ -6,13 +6,27 @@ import { essenceEffect } from './essence-text';
 /** Essences and the refinement gems have a looping picture (`<id>_alpha.png`) in the frameless set. */
 const isAnimatedItem=(item:any):boolean=>item?.type==='essence'||(item?.usableFor??[]).includes('equipment_refinement');
 
-import { Injectable, signal } from '@angular/core';
+import { Injectable, Signal, WritableSignal, computed, signal } from '@angular/core';
 import { GambitCatalog, ItemDefinition, MonsterDefinition, WeaponCurve } from './game.models';
 import { LocaleService } from './locale.service';
+/** In the monsters' drops: the server only turns it into an item when it falls. */
+export const RANDOM_CONSUMABLE = 'item_consumable_random_map_tier';
+
 @Injectable({providedIn:'root'})
 export class CatalogService {
- constructor(private readonly locale: LocaleService){}
- readonly items=signal<ItemDefinition[]>([]);readonly equippedEquipment=signal<any[]>([]);readonly monsters=signal<MonsterDefinition[]>([]);readonly maps=signal<any[]>([]);readonly gambits=signal<GambitCatalog>({meta:{},conditions:[],actions:[]});readonly weaponCurve=signal<WeaponCurve[]>([]);readonly skills=signal<any[]>([]);readonly statusEffects=signal<any[]>([]);readonly npcCatalog=signal<any[]>([]);readonly npcVendor=signal<any|null>(null);private loadPromise:Promise<void>|null=null;
+ constructor(private readonly locale: LocaleService){locale.bindNames?.(english=>this.localName(english));}
+ /** English name -> name in the player's language, for the sentences the server writes. */
+ private readonly rawRows:Signal<any[]>[]=[];
+ private readonly names=computed(()=>{const names=new Map<string,string>(),locale=this.locale.locale();for(const rows of this.rawRows)for(const row of rows()){const own=row.locales?.[locale]?.name;if(own&&row.name&&!names.has(row.name))names.set(row.name,own);}return names;});
+ /** `english` as this player reads it: an item, monster, map, skill or status, or foes in a row ("Slime ×2, Toxic Bee 3"). */
+ localName(english:string):string{return this.names().get(english)??english.split(', ').map(one=>{const [,own,number]=/^(.*?)( [×#]?\d+)?$/.exec(one)!;return (this.names().get(own)??own)+(number??'');}).join(', ');}
+ /** Catalogue rows in the player's language: every screen reads `name`, `description`… as they come, without asking which language it is. */
+ private translated<T extends object>():WritableSignal<T[]>{
+  const rows=signal<T[]>([]);this.rawRows.push(rows);
+  const view=computed(()=>{const locale=this.locale.locale();return rows().map((row:any)=>({...row,...(locale==='pt-BR'&&row.descriptionPt?{description:row.descriptionPt}:{}),...row.locales?.[locale]}) as T);});
+  return Object.assign(view,{set:(value:T[])=>rows.set(value),update:(change:(value:T[])=>T[])=>rows.update(change),asReadonly:()=>view}) as unknown as WritableSignal<T[]>;
+ }
+ readonly items=this.translated<ItemDefinition>();readonly equippedEquipment=signal<any[]>([]);readonly monsters=this.translated<MonsterDefinition>();readonly maps=this.translated<any>();readonly gambits=signal<GambitCatalog>({meta:{},conditions:[],actions:[]});readonly weaponCurve=signal<WeaponCurve[]>([]);readonly skills=this.translated<any>();readonly statusEffects=this.translated<any>();readonly npcCatalog=signal<any[]>([]);readonly npcVendor=signal<any|null>(null);private loadPromise:Promise<void>|null=null;
  private readonly npcPriceRecipes = signal<any[]>([]);
  // Item illustrations (cidades vivas §11): id -> file, from a manifest fetched once on first use.
  // A missing or broken manifest means no illustrations; tooltips then show the item icon.
@@ -48,7 +62,7 @@ export class CatalogService {
   const tier=Number(item.tier??1);const level=refinementLevel(instanceData);
   return ['equipment-title',Number.isInteger(tier)&&tier>=1&&tier<=5?'tier-'+tier:'',level>=10?'refinement-'+level:''].filter(Boolean).join(' ');
  }
- itemName(id:string,instanceData?:any){const item:any=this.item(id);if(!item)return id;const name=this.locale.localized(item,'name',item.name)||id;const level=Math.max(0,Math.min(12,Math.floor(Number(instanceData?.refinementLevel??0))));return level?name+' +'+level:name;}
+ itemName(id:string,instanceData?:any){if(id===RANDOM_CONSUMABLE)return this.locale.t('Random consumable');const item:any=this.item(id);if(!item)return id;const name=this.locale.localized(item,'name',item.name)||id;const level=Math.max(0,Math.min(12,Math.floor(Number(instanceData?.refinementLevel??0))));return level?name+' +'+level:name;}
  itemTypeLabel(idOrType:string){
   const item:any=this.item(idOrType);const type=String(item?.type??idOrType??'');
   const labels:Record<string,string>={equipment:'Equipment',monster_part:'Monster Part',material:'Material',essence:'Essence',consumable:'Consumable',food:'Consumable'};
@@ -109,7 +123,7 @@ export class CatalogService {
  /** One line for each essence of a piece, and one for each socket still free. A piece that takes none says nothing. */
  private socketLines(item:any,instanceData:any):ItemLine[]{
   const held=essenceIds(instanceData);
-  return [...held.filter(id=>this.item(id)).map(id=>{const essenceName=this.itemName(id);return {label:this.locale.t('Essence'),value:essenceName.replace(/ Essence$/,'')+' · '+this.essenceEffect(id),essenceId:id,essenceName};}),
+  return [...held.filter(id=>this.item(id)).map(id=>{const essenceName=this.itemName(id);return {label:this.locale.t('Essence'),value:essenceName.replace(/ Essence$|^Essência d[ao] /,'')+' · '+this.essenceEffect(id),essenceId:id,essenceName};}),
    ...Array.from({length:Math.max(0,essenceCapacity(item)-held.length)},()=>({label:'',value:this.locale.t('Empty socket'),freeSocket:true}))];
  }
  elementName(element:unknown){return this.locale.t(ELEMENT_NAMES[normalizeElement(element)])}

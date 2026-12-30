@@ -272,6 +272,20 @@ describe('IdleChatComponent private messages, group and reading', () => {
   });
   afterEach(() => { TestBed.inject(ChatDraftStore).clear(); el.remove(); });
 
+  it('a click on a name writes /pm to that person; mine and the System lines have nobody to write to', async () => {
+    await receive(line('global', 'oi, gente'));
+    await receive(line('global', 'oi', me));
+    await receive(line('journal', 'You found a Slime.', {}));
+    const names = Array.from(el.querySelectorAll<HTMLButtonElement>('.author'));
+    expect(names.map((name) => name.textContent)).toEqual(['Ana']);
+    type('tudo bem?'); names[0].click(); fixture.detectChanges();
+    expect(field().value).withContext('what was written becomes the message').toBe('/pm Ana tudo bem?');
+    expect(sent).toEqual([]);
+    await receive(line('whisper', 'segredo', { ...me, targetName: 'Bob' }));
+    type(''); Array.from(el.querySelectorAll<HTMLButtonElement>('.author')).at(-1)!.click(); fixture.detectChanges();
+    expect(field().value).withContext('mine to Bob: writes to Bob again').toBe('/pm Bob ');
+  });
+
   it('turns pink with /pm, the name and a space, and shows both sides of the talk', async () => {
     type('/pm Ana'); expect(field().classList).not.toContain('to-one');
     type('/pm Ana '); expect(field().classList).toContain('to-one');

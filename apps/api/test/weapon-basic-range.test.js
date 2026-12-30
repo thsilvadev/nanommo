@@ -67,12 +67,16 @@ async function shared(weapon) {
   for(const weapon of ['staff','rod']){
     const snapshot=await solo(weapon,true);
     assert.equal(snapshot.basicAttackRange,0,'a ranged skill never extends the basic attack range');
-    assert.equal(snapshot.combatStyle,'ranged','available ranged Gambit skills still affect entry style');
+    assert.equal(snapshot.combatStyle,'melee','a ranged skill below Attack does not send its owner to the back');
   }
-  // SPEC: only what is aimed at a foe from afar. A charge runs up to it; a skill for friends says nothing about reach.
-  const skill=Object.fromEntries(Object.values(require('../../../skill_trees.json').trees).flat().map(s=>[s.id,s]));
-  for(const [id,condition,style] of [['shield_charge','foe_nearest','melee'],['guardian_link','ally_lowest_hp','melee'],['light_of_heaven','self_hp','melee'],['light_of_heaven','foe_nearest','ranged'],['shield_throw','foe_nearest','ranged'],['hunters_mark','foe_nearest','ranged']])
-    assert.equal((await solo('sword',true,skill[id],condition)).combatStyle,style,`${id} on ${condition}`);
+  // SPEC: the first legal line aimed at a foe says where the fight starts from. A charge runs up to it; a skill for friends says nothing about reach.
+  const {firstHostileStyle}=require('../../../packages/shared/dist');
+  const skill=Object.fromEntries(Object.values(require('../../../skill_trees.json').trees).flat().map(s=>[s.id,{...s,masteryRank:1}]));
+  const base=await solo('sword');
+  for(const [id,condition,style] of [['shield_charge','foe_nearest','melee'],['guardian_link','ally_lowest_hp','melee'],['light_of_heaven','self_hp','melee'],['light_of_heaven','foe_nearest','ranged'],['shield_throw','foe_nearest','ranged'],['hunters_mark','foe_nearest','ranged']]){
+    const gambits=[{priority:1,conditions:[{id:condition}],action:{id:'use_skill',params:{skillId:id}}},{priority:2,conditions:[{id:'always'}],action:{id:'attack'}}];
+    assert.equal(firstHostileStyle({snapshot:{...base,skillDefs:skill,skills:skill},gambits,inventory:{}}),style,`${id} on ${condition}`);
+  }
   assert.equal(failures.length,0,'all solo/group basic attack profiles must agree');
-  console.log('weapon-basic-range: bow 8, staff/rod/sword adjacent, ranged skills independent in solo/group passed');
+  console.log('weapon-basic-range: bow 8, staff/rod/sword adjacent, first foe line sets the reach in solo/group passed');
 })().catch(error=>{console.error(error);process.exitCode=1});

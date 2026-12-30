@@ -131,6 +131,14 @@ export class PasserLayer {
     }
   }
 
+  /** Where somebody running by stands now, if they are on the scene. */
+  bodyOf(characterId: string): { x: number; y: number; z: number; head: number } | null {
+    const runner = this.pass?.from ? this.pass.runners.find((one) => one.player.characterId === characterId) : null;
+    if (!runner) return null;
+    const { x, y, z } = runner.body.object3d.position;
+    return { x, y, z, head: y + runner.player.look.heightCm / 100 };
+  }
+
   anchors(camera: THREE.Camera, width: number, height: number): PasserAnchor[] {
     if (!this.pass?.from) return [];
     const at = (body: PasserBody, up: number) => {

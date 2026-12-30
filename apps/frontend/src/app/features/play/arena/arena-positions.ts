@@ -220,10 +220,10 @@ function effectiveMoveSpeed(base: number | null, statuses: Array<Record<string, 
   return Math.max(1, (speed - penalty * slowShare) * easedMultiplier(multiplier, slowShare));
 }
 
-/** Who a move event moves: a push, a pull, a throw back or a revive is the caster's event, the cells are its target's. */
+/** Who a move event moves: a push, a pull, a throw back, a body shoved aside or a revive is the caster's event, the cells are its target's. */
 function movedActorId(e: ArenaEvent): string {
   const reason = (e.payload as { reason?: string }).reason;
-  return (reason === 'push' || reason === 'pull' || reason === 'knockback' || reason === 'revive') && e.targetIds[0] ? e.targetIds[0] : e.actorId;
+  return (reason === 'push' || reason === 'pull' || reason === 'knockback' || reason === 'shove' || reason === 'revive') && e.targetIds[0] ? e.targetIds[0] : e.actorId;
 }
 
 /** The engine's recorded moves for one actor as on-screen windows. */
@@ -251,7 +251,7 @@ function movementSteps(battle: ArenaBattle, id: string, moveSpeed: number | null
       const startMs = Math.min(t, Math.max(t - Math.max(ARENA_DASH_MS, cells * ARENA_CHARGE_CELL_MS), previousEnd));
       steps.push({ from: payload.from, to: payload.to, startMs, endMs: Math.max(t, startMs + ARENA_DASH_MS), kind: 'dash', strikesAtMs: t });
     }
-    else if (payload.reason === 'push' || payload.reason === 'pull' || payload.reason === 'knockback') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_SLIDE_MS, kind: 'slide' });
+    else if (payload.reason === 'push' || payload.reason === 'pull' || payload.reason === 'knockback' || payload.reason === 'shove') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t + ARENA_SLIDE_MS, kind: 'slide' });
     else if (payload.reason === 'revive' || payload.reason === 'blink') steps.push({ from: payload.from, to: payload.to, startMs: t, endMs: t, kind: 'snap' });
     else {
       // Approach: arrive on the tick, starting no earlier than the previous step ended. A step that

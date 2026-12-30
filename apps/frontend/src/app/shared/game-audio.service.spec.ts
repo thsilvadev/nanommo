@@ -342,7 +342,7 @@ describe('GameAudioService party battles', () => {
     ]);
     (audio as any).updateSharedBattleAudio(1_000_000);
     (audio as any).updateSharedBattleAudio(1_000_000 + 2000);
-    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['enemy_hit_1'], ['enemy_hit_2']]);
+    expect((audio.play as jasmine.Spy).calls.allArgs()).toEqual([['enemy_hit_1'], ['enemy_hit_2'], ['attack_missed']]);
   });
 
   it("plays an ally's blows with the ally's own weapon and the hits allies take, like the tournament", () => {

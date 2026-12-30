@@ -1,8 +1,8 @@
 <section class="market-page">
   <header class="market-heading">
-    <div><small>PLAYER ECONOMY</small>
-      <h1>Market</h1>
-      <p>Sell listings only · Gold transactions · Mail delivery</p>
+    <div><small>{{ locale.t('PLAYER ECONOMY') }}</small>
+      <h1>{{ locale.t('Market') }}</h1>
+      <p>{{ locale.t('Sell listings only · Gold transactions · Mail delivery') }}</p>
     </div>
     <form class="market-shop-title" (submit)="$event.preventDefault();saveShopTitle()">
       <label>{{locale.t('Your shop title')}}
@@ -16,16 +16,16 @@
       <div class="market-shop-plate" *ngIf="shopTitlePreview() as preview" aria-hidden="true"><i>$</i><span>{{preview}}</span></div>
       <small id="market-shop-title-hint">{{shopTitleMessage() || locale.t('Shown over your head in town while you have an active listing.')}}</small>
     </form>
-    <div class="market-wallet"><img src="/assets/ui/coin.svg" alt=""> {{character.character()?.gold | number}} gold
+    <div class="market-wallet"><img src="/assets/ui/coin.svg" alt=""> {{locale.fill('{n} gold', {n: locale.formatNumber(character.character()?.gold ?? 0)})}}
     </div>
   </header>
-  <nav class="market-tabs"><button [class.active]="tab()==='browse'" (click)="setTab('browse')">Browse</button><button
-      [class.active]="tab()==='orders'" (click)="setTab('orders')">My Orders</button><button
-      [class.active]="tab()==='deals'" (click)="setTab('deals')">My Deals</button></nav>
-  <div class="market-error" *ngIf="error()">{{error()}}</div>
+  <nav class="market-tabs"><button [class.active]="tab()==='browse'" (click)="setTab('browse')">{{ locale.t('Browse') }}</button><button
+      [class.active]="tab()==='orders'" (click)="setTab('orders')">{{ locale.t('My Orders') }}</button><button
+      [class.active]="tab()==='deals'" (click)="setTab('deals')">{{ locale.t('My Deals') }}</button></nav>
+  <div class="market-error" *ngIf="error()">{{locale.t(error())}}</div>
   <div class="market-workspace" *ngIf="tab()==='browse'">
     <aside class="market-sell-panel">
-      <h2>Sell from Inventory</h2>
+      <h2>{{ locale.t('Sell from Inventory') }}</h2>
       <app-inventory-grid class="market-inventory-grid"></app-inventory-grid>
       <div class="market-drop-row">
         <div class="market-drop-target-column">
@@ -33,67 +33,61 @@
             cdkDropListSortingDisabled (cdkDropListEntered)="marketDropHovered.set(true)"
             (cdkDropListExited)="marketDropHovered.set(false)" (cdkDropListDropped)="dropInventoryStack($event)"
             class="market-sell-drop" [class.has-item]="!!selectedInventory()"
-            [class.drop-hover]="marketDropHovered()" aria-label="Drop item to sell">
+            [class.drop-hover]="marketDropHovered()" [attr.aria-label]="locale.t('Drop item to sell')">
             <ng-container *ngIf="selectedInventory() as row"><div class="market-slot-item">
               <img [src]="itemIcon(row.itemId)" [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId" [alt]="catalog.itemName(row.itemId,row.instanceData)">
               <b *ngIf="row.quantity>1">{{row.quantity}}</b>
               <app-item-tooltip class="item-tooltip" [itemId]="row.itemId" [instanceData]="row.instanceData" />
-            </div><button type="button" aria-label="Remove selected item" title="Remove selected item"
+            </div><button type="button" [attr.aria-label]="locale.t('Remove selected item')" [title]="locale.t('Remove selected item')"
               (click)="changeInventory('')">×</button></ng-container>
           </div>
         </div>
-        <button class="market-primary market-listing-confirm" [disabled]="loading()||!selectedInventory()||listingGross()<=0||listingGross()>maxGold" (click)="createListing()">Confirm Listing</button>
+        <button class="market-primary market-listing-confirm" [disabled]="loading()||!selectedInventory()||listingGross()<=0||listingGross()>maxGold" (click)="createListing()">{{ locale.t('Confirm Listing') }}</button>
       </div>
       <div class="market-selected-item" *ngIf="selectedInventory() as row">
-        <div><strong>{{catalog.itemName(row.itemId,row.instanceData)}}</strong><small>{{row.quantity}} in selected
-            stack</small><small>{{tooltip(row.itemId,row.instanceData,false)}}</small><small class="market-requirement" *ngFor="let line of requirements(row.itemId,row.instanceData)" [class.unmet]="line.warning">{{line.label}}: {{line.value}}</small></div>
+        <div><strong>{{catalog.itemName(row.itemId,row.instanceData)}}</strong><small>{{locale.fill('{n} in selected stack', {n: row.quantity})}}</small><small>{{tooltip(row.itemId,row.instanceData,false)}}</small><small class="market-requirement" *ngFor="let line of requirements(row.itemId,row.instanceData)" [class.unmet]="line.warning">{{line.label}}: {{line.value}}</small></div>
       </div>
-      <label>Unit price (gold)<input type="number" min="1" max="999999999" [value]="unitPrice()"
+      <label>{{ locale.t('Unit price (gold)') }}<input type="number" min="1" max="999999999" [value]="unitPrice()"
           (input)="unitPrice.set($any($event.target).value)"></label>
-      <div class="market-suggestion" *ngIf="suggestion() as suggestion"><strong>Price suggestion</strong><span
-          *ngIf="suggestion.suggestedUnitPrice">{{suggestion.suggestedUnitPrice | number}} G / item</span><small
-          *ngIf="suggestion.reason==='undercut_lowest_other_player_offer'&&suggestion.suggestedUnitPrice">One gold below
-          the lowest other player's active offer.</small><small *ngIf="suggestion.reason==='undercut_latest_deal'">One
-          gold below the latest completed unit price.</small><small
-          *ngIf="suggestion.reason==='no_price_history'||!suggestion.suggestedUnitPrice">No usable price history; enter
-          a price manually.</small>
+      <div class="market-suggestion" *ngIf="suggestion() as suggestion"><strong>{{ locale.t('Price suggestion') }}</strong><span
+          *ngIf="suggestion.suggestedUnitPrice">{{locale.fill('{n} G / item', {n: locale.formatNumber(suggestion.suggestedUnitPrice ?? 0)})}}</span><small
+          *ngIf="suggestion.reason==='undercut_lowest_other_player_offer'&&suggestion.suggestedUnitPrice">{{ locale.t('One gold below the lowest other player\'s active offer.') }}</small><small *ngIf="suggestion.reason==='undercut_latest_deal'">{{ locale.t('One gold below the latest completed unit price.') }}</small><small
+          *ngIf="suggestion.reason==='no_price_history'||!suggestion.suggestedUnitPrice">{{ locale.t('No usable price history; enter a price manually.') }}</small>
         <div class="market-competing-offers" *ngIf="suggestion.offers?.length">
-          <div *ngFor="let offer of suggestion.offers"><span>{{offer.isOwn?'Your offer':'Other
-              player'}}</span><b>{{offer.pricePerUnit | number}} G</b><small>Qty {{offer.quantity}}</small><small
+          <div *ngFor="let offer of suggestion.offers"><span>{{locale.t(offer.isOwn?'Your offer':'Other player')}}</span><b>{{offer.pricePerUnit | number}} G</b><small>{{locale.fill('Qty {n}', {n: offer.quantity})}}</small><small
               *ngIf="offer.itemInstanceData">{{tooltip(selectedInventory()?.itemId ??
               '',offer.itemInstanceData,false)}}</small></div>
         </div>
       </div>
-      <div class="market-fee-preview" *ngIf="listingGross()"><span>Gross value</span><b>{{listingGross() | number}}
-          G</b><span>Prepaid listing fee (1%, min. 1)</span><b>−{{listingFee() | number}} G</b><span>Expected net if
-          fully sold</span><b>{{listingGross()-listingFee() | number}} G</b></div>
-      <p class="market-warning">Fee is non-refundable on cancellation/expiry. Maximum listing value: 999,999,999 gold.
+      <div class="market-fee-preview" *ngIf="listingGross()"><span>{{ locale.t('Gross value') }}</span><b>{{listingGross() | number}}
+          G</b><span>{{ locale.t('Prepaid listing fee (1%, min. 1)') }}</span><b>−{{listingFee() | number}} G</b><span>{{ locale.t('Expected net if fully sold') }}</span><b>{{listingGross()-listingFee() | number}} G</b></div>
+      <p class="market-warning">{{ locale.t('Fee is non-refundable on cancellation/expiry. Maximum listing value: 999,999,999 gold.') }}
       </p>
     </aside>
     <div class="market-browse-panel">
       <div class="market-filters">
-        <label>Item name<input [value]="query()" (input)="query.set($any($event.target).value)" (keyup.enter)="search()"
-            placeholder="Search items…"></label>
-        <label>Category<select [value]="type()" (change)="type.set($any($event.target).value);search()">
-            <option value="">All categories</option>
-            <option value="material">Materials</option>
-            <option value="monster_part">Monster parts</option>
-            <option value="essence">Essences</option>
-            <option value="equipment">Equipment</option>
-            <option value="consumable">Consumables</option>
-            <option value="food">Food</option>
+        <label>{{ locale.t('Item name') }}<input [value]="query()" (input)="query.set($any($event.target).value)" (keyup.enter)="search()"
+            [placeholder]="locale.t('Search items…')"></label>
+        <label>{{ locale.t('Category') }}<select [value]="type()" (change)="type.set($any($event.target).value);search()">
+            <option value="">{{ locale.t('All categories') }}</option>
+            <option value="material">{{ locale.t('Materials') }}</option>
+            <option value="monster_part">{{ locale.t('Monster parts') }}</option>
+            <option value="essence">{{ locale.t('Essences') }}</option>
+            <option value="equipment">{{ locale.t('Equipment') }}</option>
+            <option value="consumable">{{ locale.t('Consumables') }}</option>
+            <option value="food">{{ locale.t('Food') }}</option>
           </select></label>
-        <label>Tier<select [value]="tier()" (change)="tier.set($any($event.target).value);search()">
-            <option value="">All tiers</option>
-            <option *ngFor="let t of [1,2,3,4,5]" [value]="t">Tier {{t}}</option>
+        <label>{{ locale.t('Tier') }}<select [value]="tier()" (change)="tier.set($any($event.target).value);search()">
+            <option value="">{{ locale.t('All tiers') }}</option>
+            <option *ngFor="let t of [1,2,3,4,5]" [value]="t">{{locale.fill('Tier {n}', {n: t})}}</option>
           </select></label>
-        <label>Min price<input type="number" min="0" [value]="minPrice()"
-            (input)="minPrice.set($any($event.target).value)"></label><label>Max price<input type="number" min="0"
+        <label>{{ locale.t('Min price') }}<input type="number" min="0" [value]="minPrice()"
+            (input)="minPrice.set($any($event.target).value)"></label><label>{{ locale.t('Max price') }}<input type="number" min="0"
             [value]="maxPrice()" (input)="maxPrice.set($any($event.target).value)" (keyup.enter)="search()"></label>
-        <label>Sort<select [value]="sort()" (change)="sort.set($any($event.target).value);search()">
-            <option value="lowest">Lowest price first</option>
-            <option value="highest">Highest price first</option>
-          </select></label><button type="button" (click)="search()">Search</button>
+        <label>{{ locale.t('Sort') }}<select [value]="sort()" (change)="sort.set($any($event.target).value);search()">
+            <option value="lowest">{{ locale.t('Lowest price first') }}</option>
+            <option value="highest">{{ locale.t('Highest price first') }}</option>
+          </select></label><button type="button" (click)="search()">{{ locale.t('Search') }}</button>
       </div>
       <div class="market-seller-filter" *ngIf="sellerId()">
         <span class="market-seller-chip">{{sellerChipText()}}<button type="button" (click)="clearSeller()"
@@ -105,57 +99,54 @@
               [src]="itemIcon(row.itemId)" [appEssenceGlow]="row.itemInstanceData" [glowItem]="row.itemId" [alt]="catalog.itemName(row.itemId,row.itemInstanceData)"><app-item-tooltip class="item-tooltip" [itemId]="row.itemId" [instanceData]="row.itemInstanceData" /></div>
           <div class="market-listing-info"><strong>{{catalog.itemName(row.itemId,row.itemInstanceData)}}</strong><small>{{catalog.itemTypeLabel(row.itemId)}}</small><small>Expires
               {{row.expiresAt | date:'short'}}</small></div>
-          <div class="market-listing-price"><b>{{row.pricePerUnit | number}} G</b><small>per item</small><span
-              *ngIf="own(row)">Your listing</span><button *ngIf="!own(row)" [disabled]="busyId()===row.id"
-              (click)="purchase(row)">Purchase</button></div>
+          <div class="market-listing-price"><b>{{row.pricePerUnit | number}} G</b><small>{{ locale.t('per item') }}</small><span
+              *ngIf="own(row)">{{ locale.t('Your listing') }}</span><button *ngIf="!own(row)" [disabled]="busyId()===row.id"
+              (click)="purchase(row)">{{ locale.t('Purchase') }}</button></div>
         </article>
-        <p class="market-empty" *ngIf="!loading()&&!listings().length">No offers match your search.</p>
+        <p class="market-empty" *ngIf="!loading()&&!listings().length">{{ locale.t('No offers match your search.') }}</p>
       </div>
-      <footer class="market-pagination"><span>{{total() | number}} listings</span><button [disabled]="page()<=1"
-          (click)="changePage(-1)">Previous</button><span>Page {{page()}} / {{pages()}}</span><button
-          [disabled]="page()>=pages()" (click)="changePage(1)">Next</button></footer>
+      <footer class="market-pagination"><span>{{locale.fill('{n} listings', {n: locale.formatNumber(total())})}}</span><button [disabled]="page()<=1"
+          (click)="changePage(-1)">{{ locale.t('Previous') }}</button><span>{{locale.fill('Page {n} / {total}', {n: page(), total: pages()})}}</span><button
+          [disabled]="page()>=pages()" (click)="changePage(1)">{{ locale.t('Next') }}</button></footer>
     </div>
   </div>
   <section class="market-table-wrap" *ngIf="tab()==='orders'">
-    <h2>My active listings</h2>
+    <h2>{{ locale.t('My active listings') }}</h2>
     <article class="market-order-row" *ngFor="let row of orders()"><img [src]="itemIcon(row.itemId)" [appEssenceGlow]="row.itemInstanceData" [glowItem]="row.itemId"
         [alt]="catalog.itemName(row.itemId,row.itemInstanceData)">
-      <div><strong>{{catalog.itemName(row.itemId,row.itemInstanceData)}}</strong><small>{{row.escrowedItemQuantity}} remaining
-          of {{row.quantity}} · {{row.pricePerUnit | number}} G each</small><small>Fee paid: {{row.listingFeeGold |
-          number}} G · Expires {{row.expiresAt | date:'short'}}</small></div><button [disabled]="busyId()===row.id"
-        (click)="cancel(row)">Cancel</button>
+      <div><strong>{{catalog.itemName(row.itemId,row.itemInstanceData)}}</strong><small>{{locale.fill('{n} remaining of {total} · {price} G each', {n: row.escrowedItemQuantity, total: row.quantity, price: locale.formatNumber(row.pricePerUnit)})}}</small><small>{{locale.fill('Fee paid: {n} G', {n: locale.formatNumber(row.listingFeeGold)})}} · {{locale.fill('Expires {when}', {when: (row.expiresAt | date:'short')})}}</small></div><button [disabled]="busyId()===row.id"
+        (click)="cancel(row)">{{ locale.t('Cancel') }}</button>
     </article>
-    <p *ngIf="!orders().length">You have no active listings.</p>
+    <p *ngIf="!orders().length">{{ locale.t('You have no active listings.') }}</p>
   </section>
   <section class="market-table-wrap" *ngIf="tab()==='deals'">
-    <h2>Recent deals</h2>
+    <h2>{{ locale.t('Recent deals') }}</h2>
     <article class="market-order-row" *ngFor="let row of deals()"><img [src]="itemIcon(row.itemId)" [appEssenceGlow]="row.itemInstanceData" [glowItem]="row.itemId"
         [alt]="catalog.itemName(row.itemId,row.itemInstanceData)">
       <div><strong>{{catalog.itemName(row.itemId,row.itemInstanceData)}}</strong><small>{{row.quantity}} × {{row.pricePerUnit |
-          number}} G · {{row.buyerCharacterId===character.character()?.id?'Bought':'Sold'}}</small><small>{{row.dealAt |
+          number}} G · {{locale.t(row.buyerCharacterId===character.character()?.id?'Bought':'Sold')}}</small><small>{{row.dealAt |
           date:'short'}}</small></div><b>{{row.quantity*row.pricePerUnit | number}} G</b>
     </article>
-    <p *ngIf="!deals().length">No completed deals yet.</p>
+    <p *ngIf="!deals().length">{{ locale.t('No completed deals yet.') }}</p>
   </section>
-  <div class="market-note">Purchased items, sale proceeds, and returned listings are delivered to Mail. Collect
-    attachments while settled in Town.</div>
+  <div class="market-note">{{ locale.t('Purchased items, sale proceeds, and returned listings are delivered to Mail. Collect attachments while settled in Town.') }}</div>
 
   <div class="market-modal-backdrop" *ngIf="listingConfirmation()" (click)="listingConfirmation.set(false)">
     <section class="market-modal" role="dialog" aria-modal="true" aria-labelledby="market-listing-modal-title" (click)="$event.stopPropagation()">
-      <header><div><small>PLAYER MARKET</small><h2 id="market-listing-modal-title">Confirm listing</h2></div><button class="market-modal-close" type="button" aria-label="Close" (click)="listingConfirmation.set(false)">×</button></header>
-      <div class="market-modal-item" *ngIf="selectedInventory() as row"><img [src]="itemIcon(row.itemId)" [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId" [alt]="catalog.itemName(row.itemId,row.instanceData)"><div><strong>{{catalog.itemName(row.itemId,row.instanceData)}}</strong><small>Stack quantity: {{row.quantity}}</small><small>{{tooltip(row.itemId,row.instanceData,false)}}</small><small class="market-requirement" *ngFor="let line of requirements(row.itemId,row.instanceData)" [class.unmet]="line.warning">{{line.label}}: {{line.value}}</small></div></div>
-      <div class="market-modal-summary"><span>Unit price</span><b>{{unitPrice() | number}} G</b><span>Gross listing value</span><b>{{listingGross() | number}} G</b><span>Non-refundable 1% fee (minimum 1 G)</span><b>−{{listingFee() | number}} G</b><span>Expected net if fully sold</span><b>{{listingGross()-listingFee() | number}} G</b></div>
-      <p class="market-modal-note">The full stack will be escrowed. The listing fee is charged when the listing is created and is not refunded if cancelled or expired.</p>
-      <footer class="market-modal-actions"><button type="button" (click)="listingConfirmation.set(false)">Cancel</button><button type="button" class="primary" [disabled]="loading()" (click)="createListing(true)">Confirm Listing</button></footer>
+      <header><div><small>{{ locale.t('PLAYER MARKET') }}</small><h2 id="market-listing-modal-title">{{ locale.t('Confirm listing') }}</h2></div><button class="market-modal-close" type="button" [attr.aria-label]="locale.t('Close')" (click)="listingConfirmation.set(false)">×</button></header>
+      <div class="market-modal-item" *ngIf="selectedInventory() as row"><img [src]="itemIcon(row.itemId)" [appEssenceGlow]="row.instanceData" [glowItem]="row.itemId" [alt]="catalog.itemName(row.itemId,row.instanceData)"><div><strong>{{catalog.itemName(row.itemId,row.instanceData)}}</strong><small>{{locale.fill('Stack quantity: {n}', {n: row.quantity})}}</small><small>{{tooltip(row.itemId,row.instanceData,false)}}</small><small class="market-requirement" *ngFor="let line of requirements(row.itemId,row.instanceData)" [class.unmet]="line.warning">{{line.label}}: {{line.value}}</small></div></div>
+      <div class="market-modal-summary"><span>{{ locale.t('Unit price') }}</span><b>{{unitPrice() | number}} G</b><span>{{ locale.t('Gross listing value') }}</span><b>{{listingGross() | number}} G</b><span>{{ locale.t('Non-refundable 1% fee (minimum 1 G)') }}</span><b>−{{listingFee() | number}} G</b><span>{{ locale.t('Expected net if fully sold') }}</span><b>{{listingGross()-listingFee() | number}} G</b></div>
+      <p class="market-modal-note">{{ locale.t('The full stack will be escrowed. The listing fee is charged when the listing is created and is not refunded if cancelled or expired.') }}</p>
+      <footer class="market-modal-actions"><button type="button" (click)="listingConfirmation.set(false)">{{ locale.t('Cancel') }}</button><button type="button" class="primary" [disabled]="loading()" (click)="createListing(true)">{{ locale.t('Confirm Listing') }}</button></footer>
     </section>
   </div>
   <div class="market-modal-backdrop" *ngIf="purchaseStep() as purchaseState" (click)="closePurchase()">
     <section class="market-modal" role="dialog" aria-modal="true" aria-labelledby="market-purchase-modal-title" (click)="$event.stopPropagation()">
-      <header><div><small>PLAYER MARKET</small><h2 id="market-purchase-modal-title">{{purchaseState==='quantity'?'Purchase quantity':'Confirm purchase'}}</h2></div><button class="market-modal-close" type="button" aria-label="Close" (click)="closePurchase()">×</button></header>
-      <div class="market-modal-item" *ngIf="purchaseListing() as row"><img [src]="itemIcon(row.itemId)" [appEssenceGlow]="row.itemInstanceData" [glowItem]="row.itemId" [alt]="catalog.itemName(row.itemId,row.itemInstanceData)"><div><strong>{{catalog.itemName(row.itemId,row.itemInstanceData)}}</strong><small>{{catalog.itemTypeLabel(row.itemId)}} · Tier {{row.tier}}</small><small>{{tooltip(row.itemId,row.itemInstanceData,false)}}</small><small class="market-requirement" *ngFor="let line of requirements(row.itemId,row.itemInstanceData)" [class.unmet]="line.warning">{{line.label}}: {{line.value}}</small><small>{{row.pricePerUnit | number}} G per item · {{purchaseRemaining()}} available</small></div></div>
-      <div *ngIf="purchaseState==='quantity'"><label>Quantity to purchase<input type="number" min="1" [max]="purchaseRemaining()" step="1" [value]="purchaseQuantity()" (input)="purchaseQuantity.set($any($event.target).value)"></label><div class="market-modal-summary"><span>Unit price</span><b>{{purchaseListing()?.pricePerUnit | number}} G</b><span>Purchase total</span><b>{{purchaseGross() | number}} G</b></div><footer class="market-modal-actions"><button type="button" (click)="closePurchase()">Cancel</button><button type="button" class="primary" (click)="continuePurchase()">Review Purchase</button></footer></div>
-      <div *ngIf="purchaseState==='confirm'"><div class="market-modal-summary"><span>Quantity</span><b>{{purchaseQuantity()}}</b><span>Unit price</span><b>{{purchaseListing()?.pricePerUnit | number}} G</b><span>Total due</span><b>{{purchaseGross() | number}} G</b></div><p class="market-modal-note">Purchased items will be delivered to your Mailbox. Confirm the quantity and total before proceeding.</p><footer class="market-modal-actions"><button type="button" (click)="purchaseStep.set('quantity')">Back</button><button type="button" class="primary" [disabled]="busyId()===purchaseListing()?.id" (click)="confirmPurchase()">Confirm Purchase</button></footer></div>
-      <p class="market-modal-note" *ngIf="error()">{{error()}}</p>
+      <header><div><small>{{ locale.t('PLAYER MARKET') }}</small><h2 id="market-purchase-modal-title">{{locale.t(purchaseState==='quantity'?'Purchase quantity':'Confirm purchase')}}</h2></div><button class="market-modal-close" type="button" [attr.aria-label]="locale.t('Close')" (click)="closePurchase()">×</button></header>
+      <div class="market-modal-item" *ngIf="purchaseListing() as row"><img [src]="itemIcon(row.itemId)" [appEssenceGlow]="row.itemInstanceData" [glowItem]="row.itemId" [alt]="catalog.itemName(row.itemId,row.itemInstanceData)"><div><strong>{{catalog.itemName(row.itemId,row.itemInstanceData)}}</strong><small>{{catalog.itemTypeLabel(row.itemId)}} · {{locale.fill('Tier {n}', {n: row.tier})}}</small><small>{{tooltip(row.itemId,row.itemInstanceData,false)}}</small><small class="market-requirement" *ngFor="let line of requirements(row.itemId,row.itemInstanceData)" [class.unmet]="line.warning">{{line.label}}: {{line.value}}</small><small>{{locale.fill('{price} G per item · {n} available', {price: locale.formatNumber(row.pricePerUnit), n: purchaseRemaining()})}}</small></div></div>
+      <div *ngIf="purchaseState==='quantity'"><label>{{ locale.t('Quantity to purchase') }}<input type="number" min="1" [max]="purchaseRemaining()" step="1" [value]="purchaseQuantity()" (input)="purchaseQuantity.set($any($event.target).value)"></label><div class="market-modal-summary"><span>{{ locale.t('Unit price') }}</span><b>{{purchaseListing()?.pricePerUnit | number}} G</b><span>{{ locale.t('Purchase total') }}</span><b>{{purchaseGross() | number}} G</b></div><footer class="market-modal-actions"><button type="button" (click)="closePurchase()">{{ locale.t('Cancel') }}</button><button type="button" class="primary" (click)="continuePurchase()">{{ locale.t('Review Purchase') }}</button></footer></div>
+      <div *ngIf="purchaseState==='confirm'"><div class="market-modal-summary"><span>{{ locale.t('Quantity') }}</span><b>{{purchaseQuantity()}}</b><span>{{ locale.t('Unit price') }}</span><b>{{purchaseListing()?.pricePerUnit | number}} G</b><span>{{ locale.t('Total due') }}</span><b>{{purchaseGross() | number}} G</b></div><p class="market-modal-note">{{ locale.t('Purchased items will be delivered to your Mailbox. Confirm the quantity and total before proceeding.') }}</p><footer class="market-modal-actions"><button type="button" (click)="purchaseStep.set('quantity')">{{ locale.t('Back') }}</button><button type="button" class="primary" [disabled]="busyId()===purchaseListing()?.id" (click)="confirmPurchase()">{{ locale.t('Confirm Purchase') }}</button></footer></div>
+      <p class="market-modal-note" *ngIf="error()">{{locale.t(error())}}</p>
     </section>
   </div>
 </section>

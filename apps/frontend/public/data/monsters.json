@@ -97,7 +97,14 @@
         "staff": 0.8,
         "rod": 0.8
       },
-      "isAggressive": false
+      "isAggressive": false,
+      "locales": {
+        "pt-BR": {
+          "name": "Slime",
+          "lore": "Ninguém sabe se ele come o que encontra pelo caminho ou se só esquece de desviar. Quem já dormiu ao lado de um acordou sem as botas."
+        }
+      },
+      "lore": "Nobody knows whether it eats what it finds on its way or just forgets to go around. People who slept next to one woke up without their boots."
     },
     {
       "id": "mon_fieldbat",
@@ -189,7 +196,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": false
+      "isAggressive": false,
+      "locales": {
+        "pt-BR": {
+          "name": "Morcego do Campo",
+          "lore": "Voa como se tivesse esquecido alguma coisa e voltasse para buscar. Acertar um deles com a espada é mais sorte do que treino."
+        }
+      },
+      "lore": "It flies as if it had forgotten something and turned back to fetch it. Hitting one with a sword is more luck than training."
     },
     {
       "id": "mon_mutantbee",
@@ -292,7 +306,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": false
+      "isAggressive": false,
+      "locales": {
+        "pt-BR": {
+          "name": "Abelha Mutante",
+          "lore": "O mel desta colmeia não é doce. Os lavradores dos Campos Verdes aprenderam a ouvir o zumbido grave antes de ver o ferrão."
+        }
+      },
+      "lore": "The honey of this hive is not sweet. The farmers of Green Grounds learned to hear the low hum before they see the stinger."
     },
     {
       "id": "mon_thornsprout",
@@ -385,7 +406,14 @@
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
       "canMove": false,
-      "isAggressive": false
+      "isAggressive": false,
+      "locales": {
+        "pt-BR": {
+          "name": "Broto Espinhento",
+          "lore": "Parece uma muda qualquer até você pisar perto. As raízes dela sentem passos melhor do que os cães sentem cheiro."
+        }
+      },
+      "lore": "It looks like any other sapling until you step close. Its roots feel footsteps better than dogs catch a scent."
     },
     {
       "id": "mon_mudcrawler",
@@ -480,7 +508,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Rastejador da Lama",
+          "lore": "A lama seca nas costas dele e vira armadura; a que ainda está molhada fecha as feridas. Quem bate e descansa começa tudo de novo."
+        }
+      },
+      "lore": "The mud dries on its back and turns into armor; the mud still wet closes its wounds. Strike and rest, and you start all over again."
     },
     {
       "id": "mon_direwolf",
@@ -591,7 +626,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Lobo Atroz",
+          "lore": "A alcateia só uiva quando já escolheu quem vai comer. Se você ouviu o uivo, conte aos seus companheiros."
+        }
+      },
+      "lore": "The pack only howls once it has chosen who to eat. If you heard the howl, tell your companions."
     },
     {
       "id": "mon_gravelhorn",
@@ -683,7 +725,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Chifre de Pedra",
+          "lore": "Afia o chifre nas pedras da estrada, e é por isso que as estradas das Colinas da Ameaça têm tantos buracos. Ele não aceita dividir o caminho."
+        }
+      },
+      "lore": "It sharpens its horn on the stones of the road, which is why the roads of Menace Hills have so many holes. It will not share the way."
     },
     {
       "id": "mon_mudflatcrocodile",
@@ -779,7 +828,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Crocodilo do Mangue",
+          "lore": "Passa a manhã fingindo ser um tronco e a tarde fingindo ser outro. Os pescadores do mangue só amarram a canoa em árvore que tenha folha."
+        }
+      },
+      "lore": "It spends the morning pretending to be a log and the afternoon pretending to be another. Fishers of the mudflats only tie their canoes to trees with leaves."
     },
     {
       "id": "mon_sandscorpion",
@@ -892,7 +948,14 @@
         "staff": 1.2,
         "rod": 1.2
       },
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Escorpião da Areia",
+          "lore": "Enterrado na areia, só a ponta do ferrão fica de fora, e ela parece uma flor. É a única flor que cresce por ali."
+        }
+      },
+      "lore": "Buried in the sand, only the tip of its stinger shows, and it looks like a flower. It is the only flower that grows there."
     },
     {
       "id": "mon_ridgebreaker",
@@ -1028,7 +1091,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Quebra-Serras",
+          "lore": "Os mapas das Terras Devastadas envelhecem rápido. A culpa é dele: onde ontem havia um morro, hoje há uma passagem."
+        }
+      },
+      "lore": "Maps of the Wastelands grow old fast. It is to blame: where a ridge stood yesterday, there is a passage today."
     },
     {
       "id": "mon_saltfangcrab",
@@ -1164,7 +1234,14 @@
       "basicAttackRange": 0,
       "maxSp": 80,
       "spRegenPerTenTicks": 2,
-      "isAggressive": false
+      "isAggressive": false,
+      "locales": {
+        "pt-BR": {
+          "name": "Caranguejo Presa de Sal",
+          "lore": "Anda de lado, mas nunca recua. A maré traz de volta as armas de quem duvidou disso."
+        }
+      },
+      "lore": "It walks sideways, but never back. The tide returns the weapons of those who doubted it."
     },
     {
       "id": "mon_needlebackstalker",
@@ -1307,7 +1384,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Espreitador Espinhento",
+          "lore": "Ele segue você durante horas sem fazer barulho. O barulho vem depois, quando você tenta agarrá-lo."
+        }
+      },
+      "lore": "It follows you for hours without a sound. The sound comes later, when you try to grab it."
     },
     {
       "id": "mon_giantspider",
@@ -1446,7 +1530,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Aranha Gigante",
+          "lore": "Quem atira de longe acha que está seguro. O fio de seda pensa diferente, e puxa com força."
+        }
+      },
+      "lore": "Those who shoot from afar think they are safe. The silk thread disagrees, and it pulls hard."
     },
     {
       "id": "mon_duneraider",
@@ -1578,7 +1669,14 @@
       "basicAttackRange": 6,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Saqueador das Dunas",
+          "lore": "Aprendeu a lutar desviando da areia que o vento joga. Flechas são só um pouco mais rápidas."
+        }
+      },
+      "lore": "They learned to fight by dodging the sand the wind throws. Arrows are only a little faster."
     },
     {
       "id": "mon_venomviper",
@@ -1716,7 +1814,14 @@
       "basicAttackRange": 0,
       "maxSp": 80,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Víbora Venenosa",
+          "lore": "A pele mata tanto quanto a mordida. As cobras menores saem do caminho; os aventureiros, nem sempre."
+        }
+      },
+      "lore": "Its skin kills as surely as its bite. Smaller snakes get out of the way; adventurers, not always."
     },
     {
       "id": "mon_bandit",
@@ -1882,7 +1987,14 @@
       "basicAttackRange": 0,
       "maxSp": 80,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Bandido",
+          "lore": "Diz que só cobra pedágio. O preço é tudo o que você tem, e o recibo é um corte."
+        }
+      },
+      "lore": "He says he only collects a toll. The price is all you have, and the receipt is a cut."
     },
     {
       "id": "mon_giantmosquito",
@@ -2021,7 +2133,14 @@
       "basicAttackRange": 6,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Carapanã Gigante",
+          "lore": "À noite, na Praia de Iporá, o povo apaga as luzes e prende a respiração. O carapanã não precisa de luz. Ele escuta o coração."
+        }
+      },
+      "lore": "At night, on Iporá Beach, people put out the lights and hold their breath. The carapanã needs no light. It listens for the heart."
     },
     {
       "id": "mon_rootboundbrute",
@@ -2167,7 +2286,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Brutamontes de Raízes",
+          "lore": "Dormiu no mesmo lugar por tanto tempo que as raízes fizeram dele parte do chão. Quando alguém o acordou, o chão se levantou junto."
+        }
+      },
+      "lore": "It slept in the same place for so long that the roots made it part of the ground. When someone woke it, the ground got up too."
     },
     {
       "id": "mon_unicorn",
@@ -2329,7 +2455,14 @@
       "basicAttackRange": 0,
       "maxSp": 120,
       "spRegenPerTenTicks": 2,
-      "isAggressive": false
+      "isAggressive": false,
+      "locales": {
+        "pt-BR": {
+          "name": "Unicórnio",
+          "lore": "Ele não foge de quem chega em paz. Quem chega lançando feitiço recebe o feitiço de volta, e maior."
+        }
+      },
+      "lore": "It does not run from those who come in peace. Those who come casting spells get the spell back, and larger."
     },
     {
       "id": "mon_kwaiouaranger",
@@ -2488,7 +2621,14 @@
       "basicAttackRange": 8,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Patrulheiro Kwaiouá",
+          "lore": "“Eu estava lá quando queimaram as árvores. Minha missão é proteger a floresta com todo o meu espírito!”"
+        }
+      },
+      "lore": "“I was there when they burned the trees. My mission is to protect the forest with all my spirit!”"
     },
     {
       "id": "mon_giantmantis",
@@ -2632,7 +2772,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": false
+      "isAggressive": false,
+      "locales": {
+        "pt-BR": {
+          "name": "Louva-a-Deus Gigante",
+          "lore": "Fica imóvel por dias. Os pássaros pousam nela, e ela deixa. A paciência é a arma; as lâminas são só o fim da história."
+        }
+      },
+      "lore": "It stays still for days. Birds land on it, and it lets them. Patience is the weapon; the blades are only the end of the story."
     },
     {
       "id": "mon_flamingtreant",
@@ -2779,7 +2926,14 @@
       "isAggressive": true,
       "passiveSkills": [
         "monster_skill_flaming_pound"
-      ]
+      ],
+      "locales": {
+        "pt-BR": {
+          "name": "Treant Flamejante",
+          "lore": "Foi a árvore mais velha da mata. O fogo não a matou: ficou morando nela, e os dois nunca mais se separaram."
+        }
+      },
+      "lore": "It was the oldest tree in the woods. The fire did not kill it: it moved in, and the two have never parted since."
     },
     {
       "id": "mon_moonleafarcanist",
@@ -2934,7 +3088,14 @@
       "basicAttackRange": 6,
       "maxSp": 80,
       "spRegenPerTenTicks": 2,
-      "isAggressive": false
+      "isAggressive": false,
+      "locales": {
+        "pt-BR": {
+          "name": "Arcanista Folha da Lua",
+          "lore": "Só fala nas noites de lua cheia, e bem baixinho. Quem chega perto para ouvir descobre que perdeu a própria voz."
+        }
+      },
+      "lore": "It only speaks on nights of the full moon, and very softly. Those who lean in to listen find they have lost their own voice."
     },
     {
       "id": "mon_mirageStalker",
@@ -3074,7 +3235,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Espreitador das Miragens",
+          "lore": "Você vê água no horizonte e corre até ela. O que você não vê é quem já estava esperando ao lado."
+        }
+      },
+      "lore": "You see water on the horizon and run to it. What you do not see is who was already waiting beside it."
     },
     {
       "id": "mon_arcanewisp",
@@ -3246,7 +3414,14 @@
         "staff": 0.7,
         "rod": 0.7
       },
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Fogo-Fátuo Arcano",
+          "lore": "É o que sobra de um feitiço que ninguém terminou. Ele segue os viajantes à procura do resto da frase."
+        }
+      },
+      "lore": "It is what remains of a spell nobody finished. It follows travelers in search of the rest of the sentence."
     },
     {
       "id": "mon_sacredforestguardian",
@@ -3400,7 +3575,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Guardião da Floresta Sagrada",
+          "lore": "Os mais velhos deixam frutas aos pés dele antes de entrar na mata. Os que se esqueceram das frutas não contaram como foi."
+        }
+      },
+      "lore": "The elders leave fruit at its feet before entering the woods. Those who forgot the fruit never told how it went."
     },
     {
       "id": "mon_aramaianwarden",
@@ -3554,7 +3736,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Vigia de Aramaia",
+          "lore": "Aramaia caiu há séculos, mas ninguém dispensou o vigia. Ele ainda cumpre o turno, e nada passa escondido."
+        }
+      },
+      "lore": "Aramaia fell centuries ago, but nobody dismissed the warden. It still keeps its watch, and nothing slips by unseen."
     },
     {
       "id": "mon_ruinsguardian",
@@ -3708,7 +3897,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Guardião das Ruínas",
+          "lore": "Foi construído para guardar uma porta. A porta virou pó, a parede também, e ele continua exatamente onde mandaram."
+        }
+      },
+      "lore": "It was built to guard a door. The door turned to dust, the wall as well, and it still stands exactly where it was told."
     },
     {
       "id": "mon_boneknight",
@@ -3867,7 +4063,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Cavaleiro de Ossos",
+          "lore": "Jurou servir até a morte. Alguém achou que era pouco e emendou o juramento."
+        }
+      },
+      "lore": "He swore to serve until death. Someone thought that was not enough and amended the oath."
     },
     {
       "id": "mon_brokensentinel",
@@ -4022,7 +4225,14 @@
         "staff": 1.3,
         "rod": 1.25
       },
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Sentinela Partida",
+          "lore": "A runa do peito rachou, e com ela a ordem que recebeu. Hoje ela protege as ruínas de todos, até de quem veio consertá-la."
+        }
+      },
+      "lore": "The rune on its chest cracked, and with it the order it was given. Now it protects the ruins from everyone, even from those who came to fix it."
     },
     {
       "id": "mon_cindergolem",
@@ -4162,7 +4372,14 @@
       "basicAttackRange": 0,
       "maxSp": 60,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Golem de Cinzas",
+          "lore": "Por fora, pedra e cinza. Pela rachadura do peito dá para ver que o fogo ainda não terminou o que começou."
+        }
+      },
+      "lore": "Outside, stone and ash. Through the crack in its chest you can see that the fire has not finished what it started."
     },
     {
       "id": "mon_wraith",
@@ -4317,7 +4534,14 @@
       "basicAttackRange": 0,
       "maxSp": 80,
       "spRegenPerTenTicks": 2,
-      "isAggressive": true
+      "isAggressive": true,
+      "locales": {
+        "pt-BR": {
+          "name": "Espectro Lamentoso",
+          "lore": "O lamento parece vir de longe, até você notar que ele diz o seu nome."
+        }
+      },
+      "lore": "The wail seems to come from far away, until you notice it is saying your name."
     }
   ]
 }

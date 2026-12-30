@@ -21,7 +21,7 @@ import { UiClockService } from '../../core/ui-clock.service';
       } @else {
         <button type="button" (click)="openInventory()">{{ locale.t('Open inventory') }}</button>
       }
-      @if (error()) { <small role="alert">{{ error() }}</small> }
+      @if (error()) { <small role="alert">{{locale.t(error())}}</small> }
     </section>
   `,
   styles: [`

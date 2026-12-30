@@ -46,6 +46,39 @@ describe('realtime resource synchronization', () => {
     ]});
   });
 
+  // The shield that was worn and showed an empty slot until a reload.
+  describe('worn gear', () => {
+    const shield: any = { slot: 'offHand', itemId: 'equip_shield_t2' };
+    const slots = (store: InventoryStore) => store.equipment().map(row => row.slot);
+    const answer = (stateVersion: number, equipment: any[]): any => ({ character: character(70, 35), equipment, inventory: [], stateVersion });
+
+    it('keeps the answer of an equip when a bag of the same or a later revision arrived first', () => {
+      const store = TestBed.inject(InventoryStore);
+      store.applyRealtimeSnapshot([], 11);
+      store.applyMutationSnapshot(answer(10, [shield]));
+      expect(slots(store)).toEqual(['offHand']);
+    });
+
+    it('takes the gear that comes with a snapshot, and never goes back to an older one', () => {
+      const store = TestBed.inject(InventoryStore);
+      store.applyRealtimeSnapshot([item(1)], 12, [shield]);
+      store.applyMutationSnapshot(answer(11, []));
+      expect(slots(store)).toEqual(['offHand']);
+      expect(store.items().length).toBe(1);
+    });
+
+    it('fills the gear of a first load that a snapshot without gear overtook', async () => {
+      const worn = new Subject<any>();
+      api.get.and.callFake(((path: string) => path === '/equipment' ? worn.asObservable() : of({ items: [], stateVersion: 3 })) as any);
+      const store = TestBed.inject(InventoryStore);
+      const load = store.load();
+      store.applyRealtimeSnapshot([item(2)], 4);
+      worn.next([shield]); worn.complete(); await load;
+      expect(slots(store)).toEqual(['offHand']);
+      expect(store.items()[0].quantity).toBe(2);
+    });
+  });
+
   it('discards an old Character HTTP response after a newer realtime snapshot', async () => {
     const response = new Subject<Character | null>();
     api.get.and.returnValue(response.asObservable() as any);

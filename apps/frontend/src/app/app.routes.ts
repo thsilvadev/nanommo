@@ -20,6 +20,7 @@ export const routes: Routes = [
   { path: 'reset-password', loadComponent: () => import('./features/auth/reset-password.component').then((m) => m.ResetPasswordComponent) },
   { path: 'error', loadComponent: () => import('./features/error/error-page.component').then((m) => m.ErrorPageComponent) },
   { path: 'tournament', loadComponent: () => import('./features/play/tournament/tournament.component').then(m => m.TournamentComponent), canActivate: [characterGuard] },
+  { path: 'bestiary', redirectTo: '/play/bestiary', pathMatch: 'full' },
   {
     path: 'play', loadComponent: () => import('./features/play/play.component').then((m) => m.PlayComponent), canActivate: [characterGuard],
     children: [
@@ -34,6 +35,7 @@ export const routes: Routes = [
       { path: 'character', canActivate: [characterLinkGuard], children: [] },
       { path: 'gambits', loadComponent: () => import('./features/gambit/gambits-page.component').then((m) => m.GambitsPageComponent) },
       { path: 'battle-logs', loadComponent: () => import('./features/play/battle-logs.component').then((m) => m.BattleLogsComponent) },
+      { path: 'bestiary', loadComponent: () => import('./features/bestiary/bestiary.component').then((m) => m.BestiaryComponent) },
       { path: 'patch-notes', loadComponent: () => import('./features/play/patch-notes.component').then((m) => m.PatchNotesComponent) },
     ],
   },

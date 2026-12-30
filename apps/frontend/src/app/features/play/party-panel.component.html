@@ -10,7 +10,7 @@
       <img class="member-portrait" *ngIf="portrait(member) as picture; else noPortrait" [src]="picture" alt="" draggable="false" />
       <ng-template #noPortrait><span class="member-portrait empty" aria-hidden="true"></span></ng-template>
       <div class="member-head-text">
-        <div class="member-title"><span class="member-name"><strong>{{member.name}}</strong><small class="member-level" *ngIf="member.level">Lv {{member.level}}</small></span><span class="leader" *ngIf="member.characterId===party.party()?.leaderCharacterId">{{locale.t('Leader')}}</span></div>
+        <div class="member-title"><span class="member-name"><strong>{{member.name}}</strong><small class="member-level" *ngIf="member.level">{{locale.fill('Lv. {level}', {level: member.level})}}</small></span><span class="leader" *ngIf="member.characterId===party.party()?.leaderCharacterId">{{locale.t('Leader')}}</span></div>
         <small class="leaving-notice" *ngIf="member.pendingLeave" role="status"><i class="spinner" aria-hidden="true"></i>{{locale.t('Leaving group after this battle')}}</small>
       </div>
     </div>
@@ -32,7 +32,7 @@
 <section class="party-panel party-controls" [attr.aria-label]="locale.t('Group controls')">
   <label class="auto-party">
     <input type="checkbox" [checked]="party.autoPartyEnabled()" [disabled]="party.busy()" (change)="party.setAuto($any($event.target).checked)">
-    <span>AutoParty</span>
+    <span>{{ locale.t('AutoParty') }}</span>
   </label>
   <small class="auto-party-paused" *ngIf="party.autoPartyEnabled() && (character.character()?.status==='town' || character.character()?.travelIntent || character.character()?.pendingMapTransition)">{{locale.t('AutoParty is paused until you reach a grind map.')}}</small>
 </section>
@@ -45,7 +45,7 @@
       <button type="button" [disabled]="party.busy()" (click)="party.cancelInvite(invite.id)">{{locale.t(invite.mode!=='request' && invite.candidateId===character.character()?.id?'Decline':'Cancel')}}</button>
     </div>
   </article>
-  <p class="party-error" role="alert" *ngIf="party.error()">{{partyError()}} <button type="button" (click)="party.refresh()">{{locale.t('Retry')}}</button></p>
+  <p class="party-error" role="alert" *ngIf="party.error()">{{locale.t(partyError())}} <button type="button" (click)="party.refresh()">{{locale.t('Retry')}}</button></p>
 </section>
 
 <ng-template #kindBadge>

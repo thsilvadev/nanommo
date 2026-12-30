@@ -25,7 +25,8 @@
   border: 1px solid #57442e;
   box-shadow: 0 8px 24px #000a;
   padding: 10px;
-
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
 }
 .settings-menu button {
   width: 100%;
@@ -71,6 +72,7 @@
 }
 .settings-switch-row.on .settings-switch { background: #8a6326; border-color: #e0bd70; }
 .settings-switch-row.on .settings-switch span { transform: translateX(14px); background: #ffe6a8; }
+.settings-kinds { margin-left: 8px; border-left: 1px solid #57442e; }
 .settings-note { display: block; padding: 0 8px; font: 10px/1.4 Arial; color: #a99780; }
 .settings-note.warn { color: #f0a878; }
 .account-modal-backdrop {

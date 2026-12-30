@@ -1,8 +1,9 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, untracked } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { MapPlayer } from '@nanommo/shared';
 import { LocaleService } from '../../../core/locale.service';
 import { MapPlayersStore } from '../../../core/map-players.store';
 import { PartyStore } from '../../../core/party.store';
+import { SocialStore } from '../../../core/social.store';
 import { weaponTypeIcon } from '../../../shared/weapon-type-icon';
 import { ChatDraftStore } from '../chat/chat-draft.store';
 import type { InviteState } from './invite-state';
@@ -26,6 +27,11 @@ const REFRESH_MS = 10_000;
             <img [src]="weaponIcon(row.player.weaponType)" alt="" width="28" height="28">
             <div><strong>{{ row.player.name }}</strong><small>{{ locale.t('Lv') }} {{ row.player.level }} · {{ locale.t(row.player.partyId ? 'In a group' : 'Solo') }}{{ row.player.online ? '' : ' · ' + locale.t('offline') }}</small></div>
             @if (row.player.online) {
+              @if (row.stranger) {
+                <button type="button" class="befriend" [disabled]="social.busy() || asked().has(row.player.characterId)" [attr.aria-label]="friendLabel(row.player)" [title]="friendLabel(row.player)" (click)="befriend(row.player)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.500" cy="8" r="3.600"/><path d="M3 20c0-4 2.800-6.200 6.500-6.200S16 16 16 20M18.500 8v6M15.500 11h6"/></svg>
+                </button>
+              }
               <button type="button" class="whisper" [attr.aria-label]="named('Send {name} a private message', row.player)" [title]="named('Send {name} a private message', row.player)" (click)="whisper(row.player)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500h16v10.500h-8.500L7 20v-4H4z"/><path d="M8 9.300h8M8 12.300h5"/></svg>
               </button>
@@ -38,7 +44,7 @@ const REFRESH_MS = 10_000;
       </ul>
     </section>`,
   styles: [`
-    :host { position: fixed; inset: auto; width: min(330px, calc(100vw - 24px)); margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; cursor: default; }
+    :host { position: fixed; inset: auto; width: min(372px, calc(100vw - 24px)); margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; cursor: default; }
     section { display: flex; flex-direction: column; max-height: min(430px, calc(100vh - 260px)); border: 1px solid #b99653; border-radius: 6px; background: #17110df5; box-shadow: 0 8px 26px #000b; }
     h2 { margin: 0; padding: 9px 12px 7px; border-bottom: 1px solid #3d2b1b; color: #f1d69a; font: 17px Georgia; }
     ul { margin: 0; padding: 2px 10px 6px; list-style: none; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #76552d transparent; }
@@ -56,6 +62,7 @@ const REFRESH_MS = 10_000;
     button:focus-visible { outline: 2px solid #ffd36a; outline-offset: 1px; }
     button.off, button:disabled { opacity: .38; cursor: default; }
     svg { width: 23px; height: 23px; fill: none; stroke: #f29ad2; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+    .befriend svg { stroke: #9fd58a; }
     .empty { color: #a8926f; font: 14px system-ui, sans-serif; }
   `],
   host: { popover: 'manual', '(window:resize)': 'place()', '(document:keydown.escape)': 'list.close()', '(pointerdown)': '$event.stopPropagation()', '(wheel)': '$event.stopPropagation()' },
@@ -66,6 +73,9 @@ export class PlayersPanelComponent implements AfterViewInit {
   protected readonly locale = inject(LocaleService);
   protected readonly list = inject(MapPlayersStore);
   protected readonly party = inject(PartyStore);
+  protected readonly social = inject(SocialStore);
+  /** Asked since the list opened: one request is enough. */
+  protected readonly asked = signal<ReadonlySet<string>>(new Set());
   private readonly invites = inject(PartyInvites);
   private readonly draft = inject(ChatDraftStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -74,7 +84,7 @@ export class PlayersPanelComponent implements AfterViewInit {
   protected readonly rows = computed(() => {
     const players = this.list.players() ?? [];
     return players.map((player, index) => ({
-      player, invite: this.invites.state(player),
+      player, invite: this.invites.state(player), stranger: !this.social.isFriend(player.characterId) && !this.social.isBlocked(player.characterId),
       withPrevious: !!player.partyId && players[index - 1]?.partyId === player.partyId && players[index - 1].online === player.online,
     }));
   });
@@ -111,6 +121,12 @@ export class PlayersPanelComponent implements AfterViewInit {
   protected named(text: string, player: MapPlayer): string { return this.locale.t(text).replace('{name}', player.name); }
 
   protected inviteLabel({ player, invite }: { player: MapPlayer; invite: InviteState }): string { return this.invites.label(player, invite); }
+
+  protected friendLabel(player: MapPlayer): string { return this.named(this.asked().has(player.characterId) ? 'Friend request sent to {name}.' : 'Ask {name} to be your friend', player); }
+
+  protected async befriend(player: MapPlayer): Promise<void> {
+    if (await this.social.addFriend(player.name)) this.asked.update((asked) => new Set([...asked, player.characterId]));
+  }
 
   protected whisper(player: MapPlayer): void { this.draft.whisperTo(player.name); this.list.close(); }
 

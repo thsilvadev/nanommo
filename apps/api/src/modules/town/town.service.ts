@@ -932,5 +932,7 @@ export class TownService {
     await this.assertTown(characterId);
     return this.inventoryService.transferInventoryRow(characterId, rowId, direction === 'deposit' ? 'inventory' : 'warehouse', direction === 'deposit' ? 'warehouse' : 'inventory');
   }
+  async moveWarehouseRow(characterId: string, rowId: string, targetSlotIndex: number): Promise<InventoryItem[]> { await this.assertTown(characterId); return (await this.inventoryService.moveItemToSlot(characterId, rowId, targetSlotIndex, 'warehouse')).items; }
+  async sortWarehouse(characterId: string, rowIds: string[]): Promise<InventoryItem[]> { await this.assertTown(characterId); return (await this.inventoryService.sortInventory(characterId, rowIds, 'warehouse')).items; }
   async getTownNews() { return []; }
 }
