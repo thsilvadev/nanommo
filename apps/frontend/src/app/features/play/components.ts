@@ -757,7 +757,8 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   onPointerDown(e:PointerEvent){if(this.viewMode()!=='map')return;if(e.button!==0&&e.pointerType==='mouse')return;this.hideTileTooltip();this.stopApproach();if(e.pointerType==='touch'){this.fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(this.fingers.size===2){this.drag=null;return}}this.drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,cameraX:this.cameraX(),cameraY:this.cameraY(),moved:false}}
   onPointerMove(e:PointerEvent){if(this.viewMode()!=='map')return;if(this.fingers.size===2&&this.fingers.has(e.pointerId)){this.pinch(e);return}const d=this.drag;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.startX,dy=e.clientY-d.startY;if(Math.abs(dx)+Math.abs(dy)>5)d.moved=true;if(!d.moved)return;const viewport=e.currentTarget as HTMLElement;if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId);const z=this.zoom();const p=this.clampCamera(d.cameraX-dx/z,d.cameraY-dy/z,z);this.cameraX.set(p.x);this.cameraY.set(p.y)}
   onPointerUp(e:PointerEvent){if(this.fingers.size===2)this.suppressClickUntil=Date.now()+250;this.fingers.delete(e.pointerId);if(this.viewMode()!=='map')return;const d=this.drag;if(!d||d.id!==e.pointerId)return;if(d.moved)this.suppressClickUntil=Date.now()+250;this.drag=null}
-  onPointerCancel(e:PointerEvent){this.fingers.delete(e.pointerId);if(this.viewMode()!=='map')return;if(this.drag?.id===e.pointerId)this.drag=null}
+  /** Capturing a touch takes it from the tile under the finger, whose own loss bubbles up here: the drag goes on. */
+  onPointerCancel(e:PointerEvent){if(e.type==='lostpointercapture'&&e.target!==e.currentTarget)return;this.fingers.delete(e.pointerId);if(this.viewMode()!=='map')return;if(this.drag?.id===e.pointerId)this.drag=null}
   onViewportClick(e:MouseEvent){if(this.viewMode()!=='map')return;if(Date.now()<this.suppressClickUntil){e.preventDefault();e.stopPropagation();return}const target=e.target as HTMLElement;const button=target.closest?.('.map-tile') as HTMLButtonElement|null;if(!button||button.disabled)return;const tile=this.maps.find(m=>m.id===button.getAttribute('data-map-id'));if(tile)this.onTileClick(e,tile)}
   onTileClick(e:MouseEvent,tile:any){if(Date.now()<this.suppressClickUntil){e.preventDefault();e.stopPropagation();return}if(tile.isClickable===false||(!this.gmTeleport.enabled()&&!this.isRevealed(tile.coordinates.x,tile.coordinates.y)))return;this.selected.set(tile.id);this.enter(tile.id)}
   onWheel(e:WheelEvent){
@@ -799,7 +800,7 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   }
   readonly mapSize=signal({width:0,height:0});
   readonly mapCamera=computed(()=>({x:this.cameraX(),y:this.cameraY(),zoom:this.zoom(),...this.mapSize()}));
-  readonly showWorldPlayers=computed(()=>this.viewMode()==='map'&&zoomBand(this.zoom())!=='far'&&this.mapSize().width>0);
+  readonly showWorldPlayers=computed(()=>this.viewMode()==='map'&&this.mapSize().width>0&&zoomBand(this.zoom(),this.mapSize().width,this.mapSize().height)!=='far');
   private spotsOf:any[]|null=null; private spots:ReadonlyMap<string,MapSpot>=new Map();
   mapSpots(){if(this.spotsOf!==this.maps){this.spotsOf=this.maps;this.spots=new Map(this.maps.map(m=>[m.id,{col:this.gridColumn(m),row:this.gridRow(m),name:m.name}]))}return this.spots}
   private marked:string[]=[];
@@ -1433,9 +1434,7 @@ export class VendorPanel {
     this.town.approachNpc(id);
     // They speak over the town, whatever page or view this panel is beside.
     this.worldView.townChoice.set({ mapId, mode: 'town' });
-    void this.router.navigateByUrl('/play/grind').then(() => {
-      if (matchMedia('(max-width: 899px)').matches) document.querySelector('.grind-map')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    });
+    void this.router.navigateByUrl('/play/grind');
   }
   stockAt(slot: number) { return this.vendor.stock().find(x => x.slotIndex === slot); }
   warehouseAt(slot:number) { return this.vendor.warehouse().find(x=>x.slotIndex===slot); }

@@ -25,7 +25,7 @@ const FACE = 34;
       </button>
     }`,
   styles: [`
-    :host { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    :host { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
     canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
     .face { position: absolute; left: 0; top: 0; display: grid; place-items: center; box-sizing: border-box; width: ${FACE}px; height: ${FACE}px; padding: 0; border: 2px solid #d8b364; border-radius: 50%; background: #3a2a1a; box-shadow: 0 2px 6px #000b; color: #ffe7ae; font: 700 14px/1 system-ui, sans-serif; overflow: hidden; cursor: pointer; pointer-events: auto; will-change: transform; }
     .face:hover, .face:focus-visible { border-color: #fff; z-index: 1; }

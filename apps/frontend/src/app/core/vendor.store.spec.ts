@@ -276,6 +276,19 @@ describe('An answer that arrives after leaving the NPC', () => {
     answer({ npcId: 'marcelus', npcText: 'Bless you.' }); await asked;
     expect(store.dialogue()).toBeNull();
   });
+
+  it('nor is its error', async () => {
+    let refuse: (value: unknown) => void = () => {};
+    const store: any = Object.create(VendorStore.prototype);
+    store.selections = 0;
+    store.api = { get: () => ({ toPromise: () => new Promise((_, reject) => { refuse = reject; }) }) };
+    store.questBusy = signal(false);
+    for (const name of ['talkFailure', 'error', 'questSpeechOverride', 'questInteraction']) store[name] = signal(null);
+    const asked = store.startQuestOffer('q');
+    store.selections++;
+    refuse({ error: { message: 'Too far.' } }); await asked;
+    expect([store.talkFailure(), store.error()]).toEqual([null, null]);
+  });
 });
 
 describe('Whole-stack Vendor sales', () => {

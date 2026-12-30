@@ -18,7 +18,7 @@ import type { MapCamera, MapSpot } from './world-players.component';
       </button>
     }`,
   styles: [`
-    :host { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    :host { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
     .pin { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 30px; box-sizing: border-box; padding: 1px 3px; border: 1px solid #d8b364; border-radius: 15px; background: #17110dee; box-shadow: 0 2px 7px #000c; color: #ffe7ae; font: 700 13px/1 system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
     .pin:hover { border-color: #fff0c4; background: #35250f; }
     .pin:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }

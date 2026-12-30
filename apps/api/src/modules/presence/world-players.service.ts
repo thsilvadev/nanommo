@@ -25,16 +25,18 @@ export class WorldPlayersService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
-  /** Without the player and without whoever they blocked, who are not counted either. A map with nobody else is left out. */
+  /** Whoever blocked the player is offline to them, as in a private message. Without the player and without whoever they blocked, who are not counted either. A map with nobody else is left out. */
   async view(characterId: string): Promise<WorldPlayersView> {
-    const [me] = await this.db.query(`SELECT "discoveredMapIds" AS maps, ARRAY(SELECT "blockedId" FROM character_blocks WHERE "blockerId" = $1) AS blocked FROM characters WHERE id = $1`, [characterId]);
+    const [me] = await this.db.query(`SELECT "discoveredMapIds" AS maps, ARRAY(SELECT "blockedId" FROM character_blocks WHERE "blockerId" = $1) AS blocked,
+      ARRAY(SELECT "blockerId" FROM character_blocks WHERE "blockedId" = $1) AS "blockedBy" FROM characters WHERE id = $1`, [characterId]);
     if (!me) return { maps: [] };
     const hidden = new Set<string>([characterId, ...me.blocked]), seen = (id: string) => !hidden.has(id);
+    const away = new Set<string>(me.blockedBy), here = (id: string) => seen(id) && !away.has(id);
     const mapIds: string[] = [...new Set<string>(me.maps ?? [TOWN_MAP_ID])];
     const crowds = await this.crowds(mapIds);
     const maps: WorldMapPlayers[] = mapIds.map((mapId, index) => {
-      const crowd = crowds[index], offline = crowd.offlineIds.filter(seen).length;
-      return { mapId, total: offline + crowd.onlineIds.filter(seen).length, offline, online: crowd.online.filter(player => seen(player.characterId)) };
+      const crowd = crowds[index], total = crowd.offlineIds.filter(seen).length + crowd.onlineIds.filter(seen).length;
+      return { mapId, total, offline: total - crowd.onlineIds.filter(here).length, online: crowd.online.filter(player => here(player.characterId)) };
     });
     return { maps: maps.filter(map => map.total) };
   }

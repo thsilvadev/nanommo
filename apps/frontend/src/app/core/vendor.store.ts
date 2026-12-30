@@ -45,7 +45,7 @@ export class VendorStore {
   readonly talkOnScreen=signal(false);
   /** One more each time an NPC is chosen or left: an answer that comes after that is not for who is here now. */
   private selections=0;
-  private talkFailed(message:string){this.talkFailure.set(message);this.error.set(message);}
+  private talkFailed(message:string,talk=this.selections){if(talk!==this.selections)return;this.talkFailure.set(message);this.error.set(message);}
   /** True only after /interaction successfully establishes whether this NPC has quest dialogue. */
   readonly questInteractionResolved=signal(false);
   readonly questInteractionLoading=signal(false);
@@ -276,7 +276,7 @@ export class VendorStore {
   async startQuestOffer(questId:string){
     if(this.questBusy())return;const talk=this.selections;this.questBusy.set(true);this.error.set(null);
     try{this.questSpeechOverride.set(null);const offer=await this.api.get<any>('/quests/'+encodeURIComponent(questId)+'/offer').toPromise();if(talk===this.selections)this.questInteraction.set(offer??null);}
-    catch(e:any){this.talkFailed(e?.error?.message??'Unable to open quest offer');}
+    catch(e:any){this.talkFailed(e?.error?.message??'Unable to open quest offer',talk);}
     finally{this.questBusy.set(false);}
   }
   async chooseQuestInteraction(action?:any){
@@ -329,15 +329,13 @@ export class VendorStore {
         const payload=interaction.choices?.length && action?.id ? {choiceId:action.id} : {};
         const result=await this.api.post<any>('/quests/'+encodeURIComponent(interaction.questId)+'/offer',payload).toPromise();
         if(result?.closed) {
-          this.questInteraction.set(null);
-          this.questSpeechOverride.set(null);
+          if(talk===this.selections){this.questInteraction.set(null);this.questSpeechOverride.set(null);}
         } else if(result?.accepted) {
           this.audio.play('questAccepted');
           // Acceptance starts the quest; it should return to the shared NPC panel
           // with the readiness-sensitive quest action, rather than jumping straight
           // into the active fallback dialogue.
-          this.questInteraction.set(null);
-          this.questSpeechOverride.set(null);
+          if(talk===this.selections){this.questInteraction.set(null);this.questSpeechOverride.set(null);}
           await Promise.all([this.character.load(),this.inventory.load()]);
         } else if(talk===this.selections) { this.questSpeechOverride.set(null); this.questInteraction.set(result??null); if(result?.kind && result.kind !== 'select') this.audio.play('npcDialogue'); }
       }else if(interaction.kind==='active'&&interaction.action==='turn_in'){
@@ -347,7 +345,7 @@ export class VendorStore {
         await Promise.all([this.character.load(),this.inventory.load()]);
       }
       await Promise.all([this.loadQuestStateOnly(),this.refreshAvailableQuestNotifications()]);
-    }catch(e:any){this.questError(e,'Quest interaction rejected');}
+    }catch(e:any){this.questError(e,'Quest interaction rejected',talk);}
     finally{this.questBusy.set(false);}
   }
   async loadQuestStateOnly(){
@@ -363,10 +361,10 @@ export class VendorStore {
     finally{this.questBusy.set(false);}
   }
   /** A rejected quest step: a full bag is a red System notice (chat and screen); anything else stays in the dialogue. */
-  private questError(e:any,fallback:string){
+  private questError(e:any,fallback:string,talk:number){
     const code=String(e?.error?.code??'');
-    if(code==='QUEST_REWARD_NO_SPACE'){const text=this.locale.t(code);this.talkFailed(text);this.notices.error(text);return;}
-    this.talkFailed(e?.error?.message??fallback);
+    if(code==='QUEST_REWARD_NO_SPACE'){const text=this.locale.t(code);this.talkFailed(text,talk);this.notices.error(text);return;}
+    this.talkFailed(e?.error?.message??fallback,talk);
   }
   async turnInQuest(instanceId:string){
     if(this.questBusy())return;const talk=this.selections;this.questBusy.set(true);this.error.set(null);
@@ -380,7 +378,7 @@ export class VendorStore {
       await Promise.all([this.inventory.load(),this.character.load(),this.refreshAvailableQuestNotifications()]);
       if(!result?.interaction) await this.loadQuestActions();
     }
-    catch(e:any){this.questError(e,'Quest turn-in rejected');}
+    catch(e:any){this.questError(e,'Quest turn-in rejected',talk);}
     finally{this.questBusy.set(false);}
   }
 
@@ -546,7 +544,7 @@ export class VendorStore {
       await Promise.all([this.character.load(),this.inventory.load()]);
       if(choiceId==='hungry_response' || choiceId==='fine_response') this.audio.play('heal');
       else if(choiceId==='eat_bread') this.audio.play('eat');
-    }catch(e:any){this.talkFailed(e?.error?.message??'NPC interaction rejected');}
+    }catch(e:any){this.talkFailed(e?.error?.message??'NPC interaction rejected',talk);}
     finally{this.busy.set(false);}
   }
   private applyCookingState(state:CookingState|null){

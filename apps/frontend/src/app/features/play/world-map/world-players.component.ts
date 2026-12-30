@@ -18,7 +18,7 @@ export interface MapSpot { col: number; row: number; name: string }
     @if (near()) { <app-world-dots [maps]="store.maps()" [spots]="spots()" [camera]="camera()" (pick)="picked.set($event)" /> }
     @else { <app-world-pins [maps]="store.maps()" [spots]="spots()" [camera]="camera()" [marked]="marked()" (approach)="approach.emit($event)" /> }
     @if (picked(); as one) { <app-player-popover [player]="one.player" [anchor]="one.button" (closed)="picked.set(null)" /> }`,
-  styles: [':host { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }'],
+  styles: [':host { position: absolute; inset: 0; z-index: 3; overflow: clip; pointer-events: none; }'],
 })
 export class WorldPlayersComponent {
   readonly characterId = input.required<string>();
@@ -27,7 +27,7 @@ export class WorldPlayersComponent {
   readonly marked = input<readonly (string | null | undefined)[]>([]);
   readonly approach = output<string>();
   protected readonly store = inject(WorldPlayersStore);
-  protected readonly near = computed(() => zoomBand(this.camera().zoom) === 'near');
+  protected readonly near = computed(() => zoomBand(this.camera().zoom, this.camera().width, this.camera().height) === 'near');
   protected readonly picked = signal<{ player: WorldPlayer; button: HTMLElement } | null>(null);
 
   constructor() {

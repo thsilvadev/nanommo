@@ -426,6 +426,26 @@ describe('Map framing above the chat', () => {
       expect(board.zoom()).toBeCloseTo(maxZoom(1098, 360), 1);
     });
 
+    it('on a low laptop with the chat open, going up to a map still shows its people', async () => {
+      const { board, host, fixture } = setup();
+      host.style.height = '528px'; fixture.detectChanges(); board.onWindowResize();
+      expect(board.mapSize().height).toBeLessThan(335);
+      board.zoomToTile('field'); await new Promise((r) => setTimeout(r, 420)); fixture.detectChanges();
+      expect(host.querySelector('app-world-dots')).toBeTruthy();
+    });
+
+    it('one finger drags the map, though the browser takes the touch from the tile under it', () => {
+      const { board, el } = setup(), view = rect(el('.viewport')), tile = el('.map-tile'), viewport = el('.viewport');
+      const finger = (type: string, target: HTMLElement, x: number, id = 1) => target.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: view.top + 300, bubbles: true }));
+      spyOn(viewport, 'setPointerCapture').and.callFake(() => { finger('lostpointercapture', tile, 500); });
+      board.zoom.set(2.5);
+      finger('pointerdown', tile, 500); finger('pointermove', tile, 490);
+      const from = board.cameraX(); finger('pointermove', viewport, 400);
+      expect(board.cameraX() - from).toBeCloseTo(90 / 2.5, 0);
+      finger('lostpointercapture', viewport, 400); const stopped = board.cameraX(); finger('pointermove', viewport, 300);
+      expect(board.cameraX()).toBe(stopped);
+    });
+
     it('goes up to a map, but not when a drag ends over its pin', async () => {
       const { board, el } = setup(), view = rect(el('.viewport'));
       const pointer = (type: string, x: number) => el('.viewport').dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: view.top + 300, bubbles: true }));

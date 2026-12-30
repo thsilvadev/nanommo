@@ -37,6 +37,11 @@ const { WorldPlayersService, MAX_WORLD_FACES } = require('../dist/apps/api/src/m
     await db.query('UPDATE characters SET "discoveredMapIds" = $2 WHERE id = $1', [ana.id, known]);
     assert.deepEqual(brief(await world.view(ana.id)).map_town, [3, 1, ['Bia', 'Me']]);
 
+    // Who blocked me is offline to me, as when I write to them.
+    const mine = brief(await world.view(duda.id)).map_town;
+    await social.block(ana.id, 'Duda');
+    assert.deepEqual(brief(await world.view(duda.id)).map_town, [mine[0], mine[1] + 1, mine[2].filter(name => name !== 'Ana')]);
+
     // Forty people looking at once, then during ten seconds: each map is read once.
     queries.length = 0; now += 11_000;
     await Promise.all(Array.from({ length: 40 }, () => world.view(me.id)));
