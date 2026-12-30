@@ -24,7 +24,7 @@ export class BattleLogsComponent {
   async load(){this.loading.set(true);this.error.set(null);try{this.battles.set(await this.api.get<BattleHistoryEntry[]>('/battles/history').toPromise()??[]);}catch{this.error.set('Unable to load battle logs.');}finally{this.loading.set(false);}}
   async openBattle(battle:BattleHistoryEntry){this.selected.set(null);this.detailError.set(null);this.detailLoading.set(true);try{this.selected.set(await this.api.get<BattleLogDetail>('/battles/'+battle.id).toPromise()??null);}catch{this.detailError.set('Unable to load this battle log.');}finally{this.detailLoading.set(false);}}
   close(){this.selected.set(null);this.detailError.set(null);}
-  formatDate(value:string){return new Date(value).toLocaleString(this.locale.locale(), {dateStyle:'medium',timeStyle:'short'});}
+  formatDate(value:string){return new Date(value).toLocaleString(this.locale.locale(), {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});}
   formatDuration(start:string,end:string){const seconds=Math.max(0,Math.round((Date.parse(end)-Date.parse(start))/1000));return seconds<60?seconds+'s':Math.floor(seconds/60)+'m '+seconds%60+'s';}
   /** A fight that ended with the monsters gone is neither a victory nor a defeat. */
   resultLabel(battle:BattleHistoryEntry){return battle.cancellationReason==='flee'?'FLED':battle.escaped&&battle.outcome==='win'?this.locale.t('GOT AWAY'):battle.outcome==='win'?'VICTORY':'DEFEAT';}

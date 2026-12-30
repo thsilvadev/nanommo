@@ -14,7 +14,7 @@
       <app-npc-portrait #npc3d class="npc-3d" [npcId]="npc.id" [style.visibility]="npc3d.ready() ? 'visible' : 'hidden'"
         role="img" [attr.aria-label]="vendor.localized(npc, 'name', npc.name)" />
     </div>
-    <div class="vendor-title" [class.compact]="npc.types.includes('mailbox')"><strong>{{vendor.localized(npc, 'name', npc.name)}}</strong><span>{{(npc.types.includes('essence_split') ? vendor.t('Essences') : npc.types.includes('teleport') ? vendor.t('Teleport') : npc.types.join(' / ')) | uppercase}}</span></div>
+    <div class="vendor-title" [class.compact]="npc.types.includes('mailbox')"><strong>{{vendor.localized(npc, 'name', npc.name)}}</strong><span>{{(npc.types.includes('essence_split') ? vendor.t('Essences') : npc.types.includes('teleport') ? vendor.t('Teleport') : npcTrades(npc.types)) | uppercase}}</span></div>
 
     <ng-container *ngIf="npc.types.includes('respec')">
       <div class="oracle-respec">

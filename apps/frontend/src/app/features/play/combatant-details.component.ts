@@ -26,7 +26,7 @@ export function combatantStatRows(snapshot: object | null | undefined): Combatan
     <div class="portrait-detail-row" *ngFor="let stat of stats"><span>{{stat.sentence ? locale.t(stat.label) : stat.label}}</span><b>{{locale.decimal(stat.value)}}</b></div>
     <ng-container *ngIf="drops !== null">
       <small class="portrait-section-label portrait-drops-heading">{{ locale.t('DROPS') }}</small>
-      <div class="portrait-detail-row" *ngFor="let drop of drops"><span>{{drop.name}}</span><b>{{drop.percent | number:'1.0-3'}}%</b></div>
+      <div class="portrait-detail-row" *ngFor="let drop of drops"><span>{{drop.name}}</span><b>{{locale.decimal((drop.percent | number:'1.0-3') + '%')}}</b></div>
       <small *ngIf="!drops?.length">{{ locale.t('No listed drops.') }}</small>
     </ng-container>`,
 })

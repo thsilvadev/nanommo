@@ -10,20 +10,17 @@ export interface BestiaryDrop { itemId: string; name: string; percent: number }
 export interface BestiaryPlace { mapId: string; name: string; percent: number }
 export interface BestiaryMonster { id: string; name: string; level: number; kills: number; monster: any; places: BestiaryPlace[]; drops: BestiaryDrop[] }
 
-/** A drop the server only turns into an item when it falls. */
-export const RANDOM_CONSUMABLE = 'item_consumable_random_map_tier';
-
 /** Lower case, without accents: "bestia" finds "Béstia". */
 export const plain = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** The monsters this character has fought, weakest first. */
-export function knownMonsters(rows: BestiaryRow[], monsters: any[], maps: any[], itemName: (id: string) => string, randomConsumable: string): BestiaryMonster[] {
+export function knownMonsters(rows: BestiaryRow[], monsters: any[], maps: any[], itemName: (id: string) => string): BestiaryMonster[] {
   const kills = new Map(rows.map(row => [row.monsterId, Math.min(LAST_KILL, Number(row.kills))]));
   return monsters.filter(monster => kills.has(monster.id)).map(monster => ({
     id: monster.id, name: monster.name, level: Number(monster.level), kills: kills.get(monster.id)!, monster,
     places: maps.flatMap(map => (map.monsters ?? []).filter((m: any) => m.monsterId === monster.id && Number(m.presenceRate) > 0)
       .map((m: any) => ({ mapId: map.id, name: map.name, percent: Number(m.presenceRate) }))).sort((a, b) => b.percent - a.percent),
-    drops: (monster.drops ?? []).map((drop: any) => ({ itemId: drop.itemId, name: drop.itemId === RANDOM_CONSUMABLE ? randomConsumable : itemName(drop.itemId), percent: Number(drop.chance) * 100 }))
+    drops: (monster.drops ?? []).map((drop: any) => ({ itemId: drop.itemId, name: itemName(drop.itemId), percent: Number(drop.chance) * 100 }))
       .sort((a: BestiaryDrop, b: BestiaryDrop) => b.percent - a.percent),
   })).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 }

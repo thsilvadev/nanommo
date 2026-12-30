@@ -9,6 +9,9 @@ const isAnimatedItem=(item:any):boolean=>item?.type==='essence'||(item?.usableFo
 import { Injectable, Signal, WritableSignal, computed, signal } from '@angular/core';
 import { GambitCatalog, ItemDefinition, MonsterDefinition, WeaponCurve } from './game.models';
 import { LocaleService } from './locale.service';
+/** In the monsters' drops: the server only turns it into an item when it falls. */
+export const RANDOM_CONSUMABLE = 'item_consumable_random_map_tier';
+
 @Injectable({providedIn:'root'})
 export class CatalogService {
  constructor(private readonly locale: LocaleService){locale.bindNames?.(english=>this.localName(english));}
@@ -59,7 +62,7 @@ export class CatalogService {
   const tier=Number(item.tier??1);const level=refinementLevel(instanceData);
   return ['equipment-title',Number.isInteger(tier)&&tier>=1&&tier<=5?'tier-'+tier:'',level>=10?'refinement-'+level:''].filter(Boolean).join(' ');
  }
- itemName(id:string,instanceData?:any){const item:any=this.item(id);if(!item)return id;const name=this.locale.localized(item,'name',item.name)||id;const level=Math.max(0,Math.min(12,Math.floor(Number(instanceData?.refinementLevel??0))));return level?name+' +'+level:name;}
+ itemName(id:string,instanceData?:any){if(id===RANDOM_CONSUMABLE)return this.locale.t('Random consumable');const item:any=this.item(id);if(!item)return id;const name=this.locale.localized(item,'name',item.name)||id;const level=Math.max(0,Math.min(12,Math.floor(Number(instanceData?.refinementLevel??0))));return level?name+' +'+level:name;}
  itemTypeLabel(idOrType:string){
   const item:any=this.item(idOrType);const type=String(item?.type??idOrType??'');
   const labels:Record<string,string>={equipment:'Equipment',monster_part:'Monster Part',material:'Material',essence:'Essence',consumable:'Consumable',food:'Consumable'};

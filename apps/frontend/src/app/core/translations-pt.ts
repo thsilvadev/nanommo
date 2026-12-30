@@ -2,6 +2,8 @@
 export const SCREEN_PT: Record<string, string> = {
   // Top bar and shared
   'Play': 'Jogar', 'Battle Logs': 'Batalhas', 'Market': 'Mercado', 'Bestiary': 'Bestiário', 'Game navigation': 'Navegação do jogo',
+  // What an NPC does, under its name
+  dialogue: 'Conversa', vendor: 'Loja', storage: 'Depósito', cooking: 'Cozinha', mailbox: 'Correio', alchemy: 'Alquimia', blacksmith: 'Ferraria', refinement: 'Refino', respec: 'Redistribuição de pontos',
   'Lv. {level}': 'Nv. {level}', 'Lv': 'Nv', 'Loading...': 'Carregando...', 'Back': 'Voltar', 'Go back': 'Voltar', 'Save': 'Salvar', 'Delete': 'Apagar', 'Search': 'Buscar', 'Send': 'Enviar', 'Sending…': 'Enviando…', 'Max': 'Máx.', '{name}': '{name}',
   'Action failed': 'Não deu certo. Tente de novo.', 'Unable to load character': 'Não deu para carregar o personagem.',
   // Bestiary

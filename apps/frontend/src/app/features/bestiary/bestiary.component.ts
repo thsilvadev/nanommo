@@ -3,7 +3,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { CatalogService } from '../../core/catalog.service';
+import { CatalogService, RANDOM_CONSUMABLE } from '../../core/catalog.service';
 import { elementName } from '../../core/element-names';
 import { GameSocketService } from '../../core/game.socket.service';
 import { LocaleService } from '../../core/locale.service';
@@ -15,7 +15,7 @@ import { MonsterViewerComponent, loadMonsterManifest, monsterManifestKey, type M
 import { arenaRegionAssets, arenaRegionOf } from '../play/arena/arena-region';
 import { combatantStatRows, type CombatantStatRow } from '../play/combatant-details.component';
 import { MonsterPictureService } from '../play/monster-picture.service';
-import { LAST_KILL, RANDOM_CONSUMABLE, UNLOCKS, countToFind, findMonsters, knownMonsters, monsterSkillIds, type BestiaryMonster, type BestiaryRow } from './bestiary-model';
+import { LAST_KILL, UNLOCKS, countToFind, findMonsters, knownMonsters, monsterSkillIds, type BestiaryMonster, type BestiaryRow } from './bestiary-model';
 
 /** Every monster this character has fought. Each of the first five kills tells more about it. `?m=<monster id>` opens a page. */
 @Component({
@@ -40,7 +40,7 @@ export class BestiaryComponent {
   private readonly manifest = signal<Record<string, MonsterManifestEntry> | null>(null);
   protected readonly manifestReady = computed(() => this.manifest() !== null);
 
-  protected readonly known = computed(() => knownMonsters(this.rows(), this.catalog.monsters(), this.catalog.maps(), id => this.catalog.itemName(id), this.locale.t('Random consumable')));
+  protected readonly known = computed(() => knownMonsters(this.rows(), this.catalog.monsters(), this.catalog.maps(), id => this.catalog.itemName(id)));
   protected readonly total = computed(() => countToFind(this.rows(), this.catalog.maps()));
   protected readonly found = computed(() => findMonsters(this.known(), this.term()));
   /** The page that was asked for, or the only monster the search leaves. */

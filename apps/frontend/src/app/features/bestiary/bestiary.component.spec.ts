@@ -3,12 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { CatalogService } from '../../core/catalog.service';
+import { CatalogService, RANDOM_CONSUMABLE } from '../../core/catalog.service';
 import { GameSocketService } from '../../core/game.socket.service';
 import { LocaleService } from '../../core/locale.service';
 import { MonsterPictureService } from '../play/monster-picture.service';
 import { BestiaryComponent } from './bestiary.component';
-import { RANDOM_CONSUMABLE, countToFind, findMonsters, knownMonsters, monsterSkillIds, type BestiaryRow } from './bestiary-model';
+import { countToFind, findMonsters, knownMonsters, monsterSkillIds, type BestiaryRow } from './bestiary-model';
 
 const monster = (id: string, name: string, level: number, extra: any = {}) => ({ id, name, level, hp: 32, atk: 9, atkSpeedTicks: 14, moveSpd: 40, element: 'fire', isAggressive: true, lore: `About ${name}.`, drops: [], gambit: [], ...extra });
 const MONSTERS = [
@@ -20,8 +20,8 @@ const MAPS = [
   { id: 'map_a', name: 'Campo', monsters: [{ monsterId: 'mon_slime', presenceRate: 20 }, { monsterId: 'mon_bee', presenceRate: 0 }] },
   { id: 'map_b', name: 'Bosque', monsters: [{ monsterId: 'mon_slime', presenceRate: 62.5 }, { monsterId: 'mon_beast', presenceRate: 100 }] },
 ];
-const ITEMS: Record<string, string> = { mat_glue: 'Cola', essence_beast: 'Essência da Béstia' };
-const known = (rows: BestiaryRow[]) => knownMonsters(rows, MONSTERS, MAPS, id => ITEMS[id], 'Consumível aleatório');
+const ITEMS: Record<string, string> = { mat_glue: 'Cola', essence_beast: 'Essência da Béstia', [RANDOM_CONSUMABLE]: 'Consumível aleatório' };
+const known = (rows: BestiaryRow[]) => knownMonsters(rows, MONSTERS, MAPS, id => ITEMS[id]);
 
 describe('bestiary model', () => {
   it('keeps only the fought ones, weakest first, places and drops by chance, kills up to five', () => {
