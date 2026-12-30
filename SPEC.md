@@ -1885,6 +1885,11 @@ Quest turn-in verifies the configured Town NPC, expiry, objectives, delivered or
 
 Successful battle resolution updates configured kill objectives and makes an independent deterministic quest-drop roll inside its existing transaction. Each authoritative Gathering cycle similarly evaluates independent configured quest bonuses before the ordinary pool is processed; it does not alter normal Gathering output. These generic objective handlers are available for future data-authored quests, but no Gathering-bonus or quest-monster-drop objective is currently enabled in `quests.json`. Current live content is Cecilia's non-repeatable 20 Slime Gel + 20 Bat Wings + 10 Thorn Barks quest. The Quests window (Q) shows them, and the existing Town NPC panel displays individual offer/action/turn-in buttons. No database migration, live data mutation, or deployment was performed during the apply.
 
+### World map art — 2026-12-30
+
+- One square is one place: `tools/map-art/cells.json` says what each of the 195 is and whether one can pass. The art follows it block by block; the repainting itself is pending.
+- Close up (the same zoom that shows the people), each square on the screen that I have already found gets a picture four times sharper. The whole map stays underneath until it loads, and if it fails.
+
 ### Other players in the arena — 2026-12-30
 
 - Every 20 to 40 s somebody who is on the same map runs by behind the fight, with their body, gear and name; a group runs together, up to 3 (1 on a machine that already lowered its resolution). Offline characters too.

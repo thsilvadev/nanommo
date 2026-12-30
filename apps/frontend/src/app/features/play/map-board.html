@@ -32,6 +32,7 @@
     <div #world class="world" [class.world--hidden]="viewMode()!=='map'" [attr.aria-hidden]="viewMode()!=='map' ? 'true' : null" [style.--pin-scale]="zoom()>1?1/zoom():1" [style.transform]="'translate3d('+(-cameraX()*zoom())+'px,'+(-cameraY()*zoom())+'px,0) scale('+zoom()+')'">
       <div class="map-clouds"></div>
       <img class="world-art" [src]="mapArtUrl" alt="" draggable="false" decoding="async">
+      @if (showWorldPlayers()) { <app-world-tiles [camera]="mapCamera()" [revealed]="revealedSquares()" /> }
       <ng-container *ngFor="let cell of fogCells; trackBy: trackCell">
         <div class="fog-cell" *ngIf="!gmTeleport.enabled() && !isRevealed(cell.x,cell.y)" [style.left.px]="cell.col*153" [style.top.px]="cell.row*153" aria-hidden="true"></div>
       </ng-container>

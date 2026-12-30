@@ -68,6 +68,7 @@ import { TownTeleportComponent } from './town-teleport.component';
 import { QuestTrackerComponent } from './quest-tracker.component';
 import { MapPlayersStore } from '../../core/map-players.store';
 import { MapSpot, WorldPlayersComponent } from './world-map/world-players.component';
+import { WorldTilesComponent } from './world-map/world-tiles.component';
 import { TILE, clampZoom, maxZoom, zoomBand } from './world-map/world-zoom';
 import { NpcDialogueComponent } from './npc-dialogue/npc-dialogue.component';
 import { PlayersButtonComponent } from './players/players-button.component';
@@ -222,7 +223,7 @@ function recommendedLevelColor(recommended: number, level: number | undefined): 
   return level >= recommended ? '#86c97a' : recommended - level <= 5 ? '#f0c85a' : '#ff7a68';
 }
 
-@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent, WorldPlayersComponent, NpcDialogueComponent, PlayersButtonComponent, PlayersPanelComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
+@Component({ selector: 'app-map-board', standalone: true, imports: [FirstTripHintComponent, QuestTrackerComponent, HungerHelpComponent, CommonModule, TownSceneComponent, TownViewToggleComponent, ArenaToggleComponent, ArenaSceneComponent, WindowButtonComponent, WorldPlayersComponent, WorldTilesComponent, NpcDialogueComponent, PlayersButtonComponent, PlayersPanelComponent], templateUrl: './map-board.html', styleUrl: './map-board.css', 
   // Here because map-board.css is at its size budget.
   styles: [`
 /* Clouds past the art's edges, which fade into them; again on top, over the ends of the mist. Farther out, the plain colour. */
@@ -745,6 +746,8 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
    * computed once per (maps, discovered) pair instead of scanning every map per cell.
    */
   isRevealed(x:number,y:number){if(!this.discovered.size)return x===0&&y===0;const grid=this.revealedGrid();const key=x+','+y;return grid.cells.has(key)?grid.revealed.has(key):this.revealedSlow(x,y)}
+  /** For the sharp squares of the art; null: a GM sees everything. */
+  revealedSquares(){return this.gmTeleport.enabled()?null:this.revealedGrid().revealed}
   private revealedCache:{maps:any[];discovered:Set<string>;cells:Set<string>;revealed:Set<string>}|null=null;
   private revealedGrid(){const c=this.revealedCache;if(c&&c.maps===this.maps&&c.discovered===this.discovered)return c;const cells=new Set<string>(),revealed=new Set<string>();for(const cell of this.cells){const key=cell.x+','+cell.y;cells.add(key);if(this.revealedSlow(cell.x,cell.y))revealed.add(key)}return this.revealedCache={maps:this.maps,discovered:this.discovered,cells,revealed}}
   private revealedSlow(x:number,y:number){for(const id of this.discovered){const m=this.maps.find(v=>v.id===id);if(!m)continue;const dx=Math.abs(Number(m.coordinates.x)-x),dy=Math.abs(Number(m.coordinates.y)-y);if(dx+dy<=1)return true;}return false}

@@ -1,6 +1,23 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+// The map view loads the whole map and, up close, one picture per square: tools/map-art/tiles.mjs makes both.
+const mapArt = fs.readFileSync(path.join(__dirname, '../apps/frontend/assets/maps/map-background.webp'));
+assert.ok(mapArt.subarray(0, 4).toString() === 'RIFF' && mapArt.subarray(8, 12).toString() === 'WEBP', 'map-background.webp is a WebP');
+assert.ok(mapArt.length <= 1_200_000, 'map-background.webp stays under 1.2 MB');
+const webpSize = (file) => {
+  const data = fs.readFileSync(file), kind = data.subarray(12, 16).toString();
+  if (kind === 'VP8 ') return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff, data.length];
+  if (kind === 'VP8X') return [data.readUIntLE(24, 3) + 1, data.readUIntLE(27, 3) + 1, data.length];
+  return [0, 0, data.length];
+};
+const tileFolder = path.join(__dirname, '../apps/frontend/public/assets/maps/tiles');
+assert.equal(fs.readdirSync(tileFolder).length, 15 * 13, 'one picture per square of the map, and nothing else');
+for (let col = 0; col < 15; col++) for (let row = 0; row < 13; row++) {
+  const [width, height, bytes] = webpSize(path.join(tileFolder, `${col}-${row}.webp`));
+  assert.deepEqual([width, height], [612, 612], `tile ${col}-${row} is 612×612`);
+  assert.ok(bytes <= 90_000, `tile ${col}-${row} stays under 90 KB`);
+}
 const root = JSON.parse(fs.readFileSync(path.join(__dirname, '../maps.json'), 'utf8')).maps;
 const frontPath = path.join(__dirname, '../apps/frontend/public/data/maps.json');
 assert.deepEqual(JSON.parse(fs.readFileSync(frontPath, 'utf8')).maps, root, 'frontend map catalogue mirrors canonical root');
@@ -61,9 +78,4 @@ for (const m of root) {
   for (const entry of m.monsters) assert.ok(monsters.has(entry.monsterId), `${m.id} references ${entry.monsterId}`);
 }
 assert.deepEqual(fs.readFileSync(path.join(__dirname, '../project/pinpoint.png')), fs.readFileSync(path.join(__dirname, '../apps/frontend/assets/maps/pinpoint.png')), 'pinpoint.png asset mirror');
-// The map view loads the WebP built from assets/maps/map-background.png by
-// tools/character-assets/build-map-art.mjs (the PNG is ~9 MB; project/ holds an older version).
-const mapArt = fs.readFileSync(path.join(__dirname, '../apps/frontend/assets/maps/map-background.webp'));
-assert.ok(mapArt.subarray(0, 4).toString() === 'RIFF' && mapArt.subarray(8, 12).toString() === 'WEBP', 'map-background.webp is a WebP');
-assert.ok(mapArt.length < 2_000_000, 'map-background.webp stays under 2 MB');
 console.log(`Validated ${root.length} world locations, zero level gates, 5 Towns, 36 grind rosters, ${gatherableByMap.size} assigned gathering pools (empty pools allowed), coordinate bounds, catalogue parity and art asset integrity.`);
