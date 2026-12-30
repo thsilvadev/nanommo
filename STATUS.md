@@ -1,3 +1,14 @@
+### Iporá Beach 2, 3 e 4 e nova numeração — 2026-12-29
+
+Catálogos, textos e migration. **Sem push nem deploy. A migration `1801950000000-IporaBeachRenames` foi escrita e não foi executada; sem ela a API não sobe** (`docs/deployment/2026-12-29-ipora-beach.md`).
+
+- **Iporá Beach:** Kwaiouá Forest 3, Caetê 5 e Caetê 7 viraram Iporá Beach 2, 3 e 4, com cenário e música da praia. Entrou Cooking Oil a 25% na coleta; o resto manteve a proporção.
+- **Numeração:** Kwaiouá Forest 4 a 7 viraram 3 a 6; Caetê 6 virou Caetê 5. As entradas antigas deste arquivo usam os números de antes.
+- **O que não mudou:** coordenadas, monstros, raids, níveis, tamanho dos mapas e drops.
+- **Personagens salvos:** a migration troca os ids onde o personagem está, na rota, nos mapas descobertos, no grupo, nas lutas e nos contadores. Ninguém sai do lugar nem perde o tempo de mapa.
+
+**Validação:** `map-renames.test.js` (novo) compara os 41 mapas com o catálogo antigo. `map-renames.postgres.test.js` (novo) roda a migration no esquema real, em um PostgreSQL descartável, e reprova a troca direta de ids. Mais 7 testes da API que citam mapas: só `grind-monster-expansion-chat-journal` falha, como antes; `validate-world-map` e `validate-monster-catalog` também já falhavam, com o mesmo erro. 65 specs de música e região da arena. Falta ver no jogo.
+
 ### Correções do quadro "Em andamento" — 2026-12-29
 
 Motor, catálogos e frontend. **Sem push, deploy nem migration.**
