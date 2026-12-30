@@ -1,5 +1,7 @@
 import { Attribute, WeaponType, DamageType, EquipmentSlot } from '../enums';
 
+import type { CharacterAppearance } from '../appearance';
+
 export * from '../enums';
 
 // Derived Stats
@@ -278,3 +280,13 @@ export interface MapPlayer {
   partyId: string | null; partyLeaderId: string | null; partySize: number;
 }
 export interface MapPlayersView { mapId: string | null; players: MapPlayer[] }
+
+/** An online player on the world map: the most there are of them per map is 50. */
+export interface WorldPlayer {
+  characterId: string; name: string; level: number; partyId: string | null;
+  /** Enough for a face. */
+  look: { sex: string | null; heightCm: number | null; appearance: CharacterAppearance; dominantHand: 'right' | 'left' } | null;
+}
+/** `total` counts everybody, also those online past the 50; `offline` are only a number. */
+export interface WorldMapPlayers { mapId: string; total: number; offline: number; online: WorldPlayer[] }
+export interface WorldPlayersView { maps: WorldMapPlayers[] }

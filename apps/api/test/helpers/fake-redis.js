@@ -18,6 +18,8 @@ function createFakeRedis(now = () => Date.now()) {
       return 'OK';
     },
     async get(key) { await tick(); alive(key); return strings.get(key) ?? null; },
+    async setex(key, seconds, value) { return redis.set(key, value, 'EX', seconds); },
+    async mget(...keys) { await tick(); return keys.flat().map((key) => { alive(key); return strings.get(key) ?? null; }); },
     async del(...keys) { await tick(); let n = 0; for (const k of keys.flat()) { n += strings.delete(k) || hashes.delete(k) || lists.delete(k) ? 1 : 0; } return n; },
     async expire(key, seconds) { await tick(); expiries.set(key, now() + seconds * 1000); return 1; },
     async incrby(key, by) { await tick(); alive(key); const v = Number(strings.get(key) ?? 0) + Number(by); strings.set(key, String(v)); return v; },
