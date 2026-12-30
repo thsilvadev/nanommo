@@ -1890,7 +1890,7 @@ Successful battle resolution updates configured kill objectives and makes an ind
 - Every 20 to 40 s somebody who is on the same map runs by behind the fight, with their body, gear and name; a group runs together, up to 3 (1 on a machine that already lowered its resolution). Offline characters too.
 - Who, when and from which side come from the map and the clock: two players on the same map see the same person. My own group and whoever I blocked never pass.
 - Clicking somebody online opens the card (private message, group, friend, block); a fighter in front of them takes the click. Offline: nothing.
-- They are scenery: always behind the fighters, no shadow, names under the fighters' bars, never in the tournament. If the fight stays under 30 frames a second for 3 s, nobody new comes for a minute.
+- They are scenery: always behind the fighters, no shadow, names under the fighters' bars, never in the tournament. If the fight stays under 26 frames a second for 3 s, nobody new comes for a minute. With the camera turned so far along the strip that it has no near edge, nobody runs: they never appear or vanish inside the picture. Whoever I block disappears at once.
 - Settings, "Other players in the arena": on by default, kept in the browser. Off, nothing is read.
 
 ### Players on the world map — 2026-12-30

@@ -24,7 +24,7 @@ export class SocialStore {
   readonly blocks = signal<PlayerRef[]>([]);
   readonly request = signal<FriendRequest | null>(null);
   readonly busy = signal(false);
-  private readonly blockedIds = computed(() => new Set(this.blocks().map((row) => row.characterId)));
+  readonly blockedIds = computed(() => new Set(this.blocks().map((row) => row.characterId)));
   private subscriptions: Subscription[] = [];
   private reads = 0;
 

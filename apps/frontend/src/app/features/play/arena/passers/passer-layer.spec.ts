@@ -67,6 +67,55 @@ describe('Other players running by behind the fight', () => {
     expect(layer.group.children.length).toBe(0);
   });
 
+  /** Ten minutes of passes; says how many ran and which bodies came or went inside the picture. */
+  async function watch(yaw: number, aspect: number) {
+    const angle = yaw * Math.PI / 180, inPicture = (x: number, z: number) => { const v = new THREE.Vector3(x, 1, z).project(camera); return v.z < 1 && Math.abs(v.x) <= 0.98; };
+    camera.aspect = aspect; camera.updateProjectionMatrix();
+    camera.position.set(4 + Math.sin(angle) * 22, 6, Math.cos(angle) * 22); camera.lookAt(4, 0.9, 0); camera.updateMatrixWorld();
+    let popped = 0, shown = 0;
+    const watched = new Set<Body>(), gone = new Set<Body>(), until = now + 600_000;
+    while (now < until) {
+      frame(100); if (bodies.length > watched.size + gone.size) await settle();
+      for (const body of bodies) {
+        if (gone.has(body) || !body.driven.length) { if (body.disposed) gone.add(body); continue; }
+        const last = body.driven.at(-1)!;
+        if (!watched.has(body)) { watched.add(body); if (inPicture(last.x, last.z)) popped++; }
+        if (!body.disposed) { if (inPicture(last.x, last.z)) shown++; continue; }
+        gone.add(body); watched.delete(body); if (inPicture(last.x, last.z)) popped++;
+      }
+    }
+    return { popped, shown };
+  }
+
+  for (const [yaw, aspect] of [[0, 16 / 9], [30, 16 / 9], [-30, 16 / 9], [38, 16 / 9], [25, 1.4], [30, 0.6], [45, 0.6]] as const) {
+    it(`with the camera turned ${yaw}° (${aspect.toFixed(1)} wide) they cross the picture, and nobody comes or goes inside it`, async () => {
+      const { popped, shown } = await watch(yaw, aspect);
+      expect(popped).toBe(0); expect(shown).toBeGreaterThan(0);
+    });
+  }
+
+  it('looking along the strip there is no edge to come from: nobody runs, rather than appearing in the distance', async () => {
+    const { popped, shown } = await watch(70, 16 / 9);
+    expect(popped).toBe(0); expect(shown).toBe(0);
+  });
+
+  it('whoever I block is gone at once, and the others keep their places', async () => {
+    await untilRunning();
+    for (let i = 0; i < 100; i++) frame();
+    const [first, second] = [bodies[0].object3d.position.x, bodies[1].object3d.position.x];
+    layer.setPlayers('m', group.slice(1), (id) => id === 'a'); frame(0);
+    expect(bodies[0].disposed).toBeTrue(); expect(bodies[1].disposed).toBeFalse();
+    expect(bodies[1].object3d.position.x).toBeCloseTo(second, 5); expect(first).not.toBeCloseTo(second, 1);
+    layer.setPlayers('m', [], () => true);
+    expect(bodies.every((body) => body.disposed)).toBeTrue(); expect(layer.group.children.length).toBe(0);
+  });
+
+  it('a screen that shows 30 frames a second is not a slow fight', async () => {
+    for (let i = 0; i < 300; i++) frame(i % 2 ? 34 : 33.5);
+    await untilRunning();
+    expect(bodies.length).toBeGreaterThanOrEqual(3); expect(layer.running).toBeTrue();
+  });
+
   it('stands on the ground, which slides back while the party walks', async () => {
     region = 'menace_hills'; frame();
     await untilRunning();

@@ -76,11 +76,12 @@ export class ArenaPassersComponent {
         timer = setInterval(() => { if (!document.hidden) void this.refresh(mapId); }, PASSERS_EVERY_MS);
       });
     }, { allowSignalWrites: true });
-    // My own group fights beside me; whoever I block stops coming at once.
+    // My own group fights beside me; whoever I block is gone at once, even in the middle of a run.
     effect(() => {
       const mapId = this.wanted(), read = this.read(), mine = this.party.party()?.id;
-      const players = read && read.mapId === mapId ? read.players.filter((player) => !(mine && player.partyId === mine) && !this.social.isBlocked(player.characterId)) : [];
-      this.runtime()?.setPassers?.(mapId, players);
+      const players = read && read.mapId === mapId ? read.players.filter((player) => !(mine && player.partyId === mine) && !this.social.blockedIds().has(player.characterId)) : [];
+      const blocked = this.social.blockedIds();
+      this.runtime()?.setPassers?.(mapId, players, (characterId) => blocked.has(characterId));
     });
     inject(DestroyRef).onDestroy(stop);
   }

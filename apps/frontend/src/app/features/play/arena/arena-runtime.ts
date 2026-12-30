@@ -52,7 +52,7 @@ export interface ArenaRuntimeHandle {
    */
   warmMonsters(ids: string[]): Promise<void>;
   /** Other players of this map, who now and then run by behind the fight (none in the stadium; null: nobody). */
-  setPassers?(mapId: string | null, players: readonly PasserPlayer[]): void;
+  setPassers?(mapId: string | null, players: readonly PasserPlayer[], gone?: (characterId: string) => boolean): void;
   /** Those on screen now, as `screenAnchors` places the fighters. */
   passerAnchors?(): readonly PasserAnchor[];
   resize(): void;
@@ -168,7 +168,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   }
 
   setSource(source: ArenaFrameSource | null): void { this.source = source; }
-  setPassers(mapId: string | null, players: readonly PasserPlayer[]): void { this.passers?.setPlayers(mapId, players); }
+  setPassers(mapId: string | null, players: readonly PasserPlayer[], gone?: (characterId: string) => boolean): void { this.passers?.setPlayers(mapId, players, gone); }
   passerAnchors(): readonly PasserAnchor[] { return this.passers?.anchors(this.camera, this.host.clientWidth, this.host.clientHeight) ?? []; }
 
   async warmMonsters(ids: string[]): Promise<void> {
@@ -270,7 +270,8 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private startLoop(): void {
     if (this.frame !== null || this.disposed) return;
     const loop = (frameAt: number) => {
-      const ratio = this.resolution?.frame(frameAt) ?? null;
+      // Somebody running by must not cost the fight its sharpness for good: those frames do not count.
+      const ratio = this.passers?.running ? null : this.resolution?.frame(frameAt) ?? null;
       if (ratio !== null) {
         this.renderer.setPixelRatio(ratio);
         if (this.passers) this.passers.reduced = ratio < Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);

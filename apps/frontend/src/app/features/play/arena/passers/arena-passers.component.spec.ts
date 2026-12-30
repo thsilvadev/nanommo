@@ -14,6 +14,7 @@ import { PasserPreference } from './passer-preference.service';
 
 describe('Who runs by: list, names and card', () => {
   const row = (name: string, over = {}) => ({ characterId: name, name, level: 7, weaponType: null, online: true, partyId: null, partyLeaderId: null, partySize: 0, look: { sex: 'male', heightCm: null, appearance: { v: 1 }, dominantHand: 'right', equipment: {}, refinement: null, essence: null, souls: 0 }, ...over });
+  let hides: (id: string) => boolean;
   let asked: string[], sent: Array<[string | null, string[]]>, invited: unknown[], anchors: PasserAnchor[], blocked: ReturnType<typeof signal<string[]>>, party: ReturnType<typeof signal<any>>;
 
   function mount() {
@@ -26,11 +27,11 @@ describe('Who runs by: list, names and card', () => {
       { provide: LocaleService, useValue: { t: (s: string) => s } },
       { provide: ChatNoticeService, useValue: { info: () => {}, error: () => {} } },
       { provide: ChatDraftStore, useValue: { whisperTo: () => {} } },
-      { provide: SocialStore, useValue: { isBlocked: (id: string) => blocked().includes(id), isFriend: () => false, busy: signal(false) } },
+      { provide: SocialStore, useValue: { blockedIds: () => new Set(blocked()), isBlocked: (id: string) => blocked().includes(id), isFriend: () => false, busy: signal(false) } },
       { provide: PartyStore, useValue: { party, busy: signal(false), lastErrorCode: signal(null), invite: async (to: unknown) => { invited.push(to); return true; }, requestJoin: async (id: string) => { invited.push(id); return true; } } },
     ] });
     const fixture = TestBed.createComponent(ArenaPassersComponent);
-    fixture.componentRef.setInput('runtime', { setPassers: (mapId: string | null, list: PasserPlayer[]) => sent.push([mapId, list.map((one) => one.name)]), passerAnchors: () => anchors });
+    fixture.componentRef.setInput('runtime', { setPassers: (mapId: string | null, list: PasserPlayer[], gone: (id: string) => boolean) => { hides = gone; sent.push([mapId, list.map((one) => one.name)]); }, passerAnchors: () => anchors });
     fixture.componentRef.setInput('active', true); fixture.componentRef.setInput('mapId', 'm');
     fixture.detectChanges(); tick(); fixture.detectChanges();
     return fixture;
@@ -43,6 +44,7 @@ describe('Who runs by: list, names and card', () => {
     expect(sent.at(-1)).toEqual(['m', ['Ana', 'Bia', 'Mate', 'Caio']]);
     party.set({ id: 'mine', leaderCharacterId: 'me', members: [1, 2] }); blocked.set(['Ana']); fixture.detectChanges();
     expect(sent.at(-1)).toEqual(['m', ['Bia', 'Caio']]);
+    expect(hides('Ana')).withContext('blocked while running').toBeTrue(); expect(hides('Bia')).toBeFalse();
     tick(PASSERS_EVERY_MS); expect(asked.length).toBe(2);
     fixture.componentRef.setInput('active', false); fixture.detectChanges();
     expect(sent.at(-1)).toEqual([null, []]);
