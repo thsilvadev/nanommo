@@ -696,7 +696,7 @@
           100
         ],
         "baseCastTicks": 4,
-        "cooldownTicks": 36,
+        "cooldownTicks": 46,
         "target": "foe",
         "ranged": true,
         "maxRange": 9,
