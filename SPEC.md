@@ -1172,12 +1172,13 @@ Not-hungry branch: "I'm fine, prayer. Came to get blessed for battle." → "The 
 ### 12.3 Chat, friends and blocked players
 
 - Players write in three channels: **Global**, **private** (`/pm Name message`, `/r message` to answer the last one: it turns into `/pm Name` while typing, so whoever writes meanwhile does not take the answer) and **group** (Global | Group beside the field, only while in a party, AutoParty included). After a private message the next lines go to the same person: the field stays pink with "To Name:" before it. Backspace on the empty field, a click on that name or on a channel leaves, back to the channel in use before. Leaving the party goes back to Global, and a line already written for the group waits for a second Enter. Town and guild channels do not exist.
+- A click on the name of whoever wrote a line puts `/pm Name ` in the field; what was already written becomes the message. On a private line of the player's own, it is the name of who got it.
 - Private messages reach the two players and need the other one online: nothing is kept for later delivery. Private and group lines live only in Redis (40 lines, 7 days, `chat:whisper:<characterId>` and `chat:party:<partyId>`); a member reads the group's lines sent since they joined. One line a second in each, by account; Global keeps its own limit.
 - **An item in a line:** Ctrl+click (bag or worn) or "Show in chat" puts `[Name]` in the text, up to 3. The client sends marks (`[[0]]`) and row ids; the server checks that the rows belong to the writer and stores a copy (`itemId`, `instanceData`) with the line, which later sales or refining do not change. Shift+click splits a stack.
 - **Reading:** scrolled up, nothing moves the list, System errors included; "new messages ↓" shows instead, and up to 200 lines per channel stay while reading (40 otherwise).
 - **Friends** (window F): up to 100, by request and acceptance; level, main weapon, map and online state. **Blocked:** up to 200, by `/block`, the window or the player's card in town. Whoever blocks no longer receives or reads what the other writes, in any channel or history; the friendship and any open invitation between the two end; AutoParty never pairs them. The blocked one is not told: invitations answer "busy", private messages "offline". Craft, essence and Market announcements are not filtered.
 - **One invitation at a time on a player's screen:** group invites and friend requests share a 60 s lock (`popup:<characterId>`), freed by the answer. Anyone else reads that the player is busy. AutoParty shows no popup and does not use it.
-- **Players on this map:** the button beside the map button shows how many are on the map, the player included; alone, it is off. It opens the list (`GET /maps/current/players`: the character's own map only, up to 100, without whoever the player blocked), online first and a group side by side, with level, weapon, a private message and an invitation. It reads again when the map's count changes and every 10 s while open. Nobody can watch another player's battle.
+- **Players on this map:** the button beside the map button shows how many are on the map, the player included; alone, it is off. Whoever is online and is not a friend yet also has a friend request button there, off after it is sent. It opens the list (`GET /maps/current/players`: the character's own map only, up to 100, without whoever the player blocked), online first and a group side by side, with level, weapon, a private message and an invitation. It reads again when the map's count changes and every 10 s while open. Nobody can watch another player's battle.
 - **Asking to join a group:** the invitation button on somebody already in a group asks its **leader**, who has 60 s to answer (`POST /party/requests`, a `party_invites` row with `mode = 'request'`: the leader is the inviter and is who answers). Same map, leader online, at most five. If the leader changes or leaves the map, or whoever asked joins another group, the request is cancelled and they are told.
 - The old floating drawer is retired; the combined Global/Idle Journal view lives below the Grind map.
 - Global messages are durable in PostgreSQL (`global_chat_messages`) with a stable UUID, nullable sender-character relation (`ON DELETE SET NULL`), sender-name snapshot, plain-text message (maximum 200 characters), and server timestamp. Sending is accepted only after persistence and retention trimming; Redis pub/sub fans the accepted DTO out to all API instances. A fan-out failure is logged and history can be reloaded from PostgreSQL.
@@ -2206,3 +2207,30 @@ Over an NPC's head: a yellow "!" is a quest to take, a grey "!" one under way th
 In a hunt, party members and monsters say short lines at moments of the fight. People talk; beasts, insects, plants and golems make their sounds. Lines never change the battle.
 
 Sign-up, login and password recovery ask for a Cloudflare Turnstile answer when its keys are configured. Signing out ends the session on the server.
+
+## Bestiary, battle history and language — 2026-12-30
+
+### Bestiary
+- Page `/play/bestiary` (`/bestiary` goes there), side panels in place. It lists the monsters the character has fought, weakest first, and says how many there are to find: those that live on some map.
+- Kills are counted per character and monster and stop at five. In a party every member of the winning side gets the kill; the second monster of a raid counts for itself; a monster that got away only counts as met.
+- What each kill tells: **met** name, level and lore; **1** where it lives; **2** what it drops; **3** element and temper; **4** every attribute and its skills; **5** the chances to appear and to drop. The rest reads `????` with how many kills are missing.
+- One search field, without accents or capitals: by the monster's name, or by an item of a monster whose drops are already known. A single result opens its page.
+- A battle that ends updates the open page.
+- Seasons (planned): new monsters come with a season, and a finished season Bestiary will give an emblem.
+
+### Battle history
+- 30 finished battles per character, solo and party. Older ones are deleted after a battle ends.
+
+### Language
+- The whole game is in pt-BR and en-US, names included: items, monsters, maps, skills, statuses, quests, NPCs. Attribute abbreviations (ATK, MDEF…), Slime, Gambit, Soul Tokens and people's names stay. Every monster has a line of lore in both.
+- The Market search accepts the name in either language.
+
+### Windows, bag and Storage
+- Game windows show only on Play (`/play/grind`) and come back where they were.
+- The bag: 50/60/70/80 slots in 5/6/7/8 columns of ten; 55/65/75 in five columns, scrolling when the screen is short. Storage items can be dragged to another slot and sorted.
+
+### Notifications by type
+- Each kind of push has its switch. A new kind starts on. Party invitations and friend requests also push, only to who is online with the game out of sight, and only while the invitation is open.
+
+### Sound and light
+- A critical hit and a miss have a sound of their own. Going up a level lights a golden pillar with the new level on the portrait, in the arena and in town, for whoever is near.

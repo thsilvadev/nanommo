@@ -1,3 +1,23 @@
+### Bestiário, jogo todo em português e a rodada do quadro — 2026-12-30
+
+API e frontend. **Uma migration nova (`1802100000000-Bestiary`), não executada em nenhum banco real.** Sem push nem deploy. Regras no SPEC, "Bestiary, battle history and language".
+
+- **Bestiário** (`/play/bestiary`): todo monstro enfrentado, com o que as cinco primeiras mortes revelam. Contador próprio, que para em cinco e não lê o histórico. Um campo só busca monstro ou item.
+- **Histórico de batalhas:** ficam as 30 últimas. A limpeza do que já existe é opcional: `pnpm --filter @nanommo/api trim:battle-history` só conta; com `CONFIRM_TRIM_BATTLE_HISTORY=1` ele apaga (faça backup antes).
+- **Português:** itens, monstros, mapas, skills, status, missões, NPCs, telas, avisos do servidor e registros de batalha. A busca do Mercado acha pelos dois idiomas, sem depender de acento.
+- **Arena:** quem cai guarda a casa; a primeira linha do Gambit contra um inimigo decide a distância inicial; Concentration custa 50/65/80.
+- **Equipamento:** os avisos do servidor levam o que está vestido, então a tela não fica mais com a peça antiga.
+- **Janelas:** só na tela Jogar. Mochila de até 80 espaços, sem rolagem em HD. O Depósito aceita arrastar para arrumar e tem botão de ordenar. Slots de equipamento maiores e de comida menores.
+- **Tooltip do monstro na batalha:** não fecha sozinho e mostra todos os atributos.
+- **Push por tipo**, com dois novos: convite de grupo e pedido de amizade.
+- **Som e luz:** acerto crítico e erro têm som; subir de nível acende uma luz no retrato, na arena e na cidade.
+- **Chat e amigos:** clicar no nome de alguém no chat escreve `/pm` para a pessoa; "Jogadores neste mapa" tem um botão de pedir amizade para quem ainda não é amigo.
+- **Em 1280 px:** a barra do topo e o histórico de batalhas saíam da tela; agora cabem.
+- **Congelamento só em desenvolvimento:** o registro da luta pedia uma verificação do Angular atrás da outra; corrigido.
+
+**Validação:** VALIDACAO
+**Falta:** ver no jogo e ouvir os sons.
+
 ### Guia do jogo: tempo de conjuração, atributos e textos formatados — 2026-12-30
 
 Só frontend. Sem migration. **Sem push nem deploy.**

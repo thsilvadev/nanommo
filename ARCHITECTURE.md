@@ -1,3 +1,11 @@
+## Bestiário, histórico curto e nomes traduzidos — 2026-12-30
+
+- **O Bestiário tem tabela própria** (`bestiary_entries`, uma linha por personagem e monstro, mortes até 5) e nunca lê o histórico de batalhas. Numa coluna de `characters`, a lista viajaria em todo aviso do personagem.
+- **Depois da quinta morte não há consulta nenhuma:** o servidor guarda em memória os pares completos. Ao reiniciar, cada par custa uma consulta e volta para a memória. A contagem é feita dentro da transação que fecha a batalha, então uma entrega repetida não conta duas vezes.
+- **A migration semeia uma única vez** a partir das batalhas que ainda existem. É a última chance: dali em diante o histórico é cortado em 30, no máximo a cada dez minutos por personagem e fora da transação.
+- **O servidor continua falando inglês** e o cliente traduz. Nomes vêm de `locales["pt-BR"]` nos catálogos; frases, de `core/translations-pt.ts`: `SCREEN_PT` (telas), `SERVER_PT` (recusas) e `SENTENCES_PT` (frases com nome ou número). Só o push é escrito nos dois idiomas pelo servidor, porque chega com o jogo fechado.
+- **Corpos guardam a casa, mas não fecham a passagem.** Três corpos lacram um canto da arena e a luta iria até o limite de tempo; por isso quem não tem outro caminho passa por cima. Batalhas já na fila repetem a regra antiga.
+
 ## Luz do equipamento: refino na luz de cada peça, essência por dentro — 2026-12-28
 
 Substitui, na decisão abaixo, onde cada luz aparece e a cor do refino por tier.
