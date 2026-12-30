@@ -1,0 +1,6 @@
+[
+  { "note": "red earth over the last snow", "from": [3.98, 4.42, 0.68, 0.44], "to": [2.8, 3.7], "scale": 1.1 },
+  { "note": "red earth over the last snow", "from": [3.98, 4.42, 0.68, 0.44], "to": [2.86, 3.92], "scale": 1.05, "flip": true },
+  { "note": "trees at its edge", "from": [2.86, 4.3, 0.34, 0.42], "to": [2.72, 3.82], "scale": 0.95 },
+  { "note": "trees at its edge", "from": [2.86, 4.3, 0.34, 0.42], "to": [2.84, 4.06], "scale": 0.95, "flip": true }
+]

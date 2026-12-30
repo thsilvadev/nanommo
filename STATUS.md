@@ -2,14 +2,18 @@
 
 Frontend e ferramentas (`tools/map-art`). Sem migration. **Sem push nem deploy.** Regra no SPEC, "World map art".
 
-- O mapa inteiro foi redesenhado como uma só pintura digital, em 4K, quadrado por quadrado conforme `cells.json`; só as nuvens do leste continuam as antigas. Gerador do Google: 34 tentativas, US$ 4,31 pela tabela de preços (teto de US$ 8).
-- Mudou de lugar ou de cara: Menace Hills de terra vermelha; Wastelands com terra rachada, barracas e feira; Forest Ruins como clareira azul no meio da mata; Caetê noturna com a pirâmide de Aramaia; rio contínuo da baía até a ponte, separado do mar por uma faixa de terra; Iporá com praias; Green Grounds 4 em campo aberto; montanhas nos quadrados sem passagem; arco de pedra na passagem para a Sierra; pistas de coleta nos quadrados.
-- No zoom perto, cada quadrado visível e já descoberto troca para um pedaço de 918 px (6 vezes a arte antiga). São 195 pedaços, 12,2 MB ao todo, o maior com 191 KB, baixados só quando aparecem. A imagem geral ficou mais leve: 0,96 MB.
-- As 19 imagens escolhidas (`chosen.json`) não estão no repositório; `node build.mjs` remonta o mapa a partir delas em 30 s.
+- O mapa inteiro foi desenhado do zero, numa imagem só (as posições vêm da grade), e depois detalhado em 12 regiões 4K que partem dela, mais 8 retoques. A primeira tentativa, repintar a arte antiga por blocos, foi recusada: manchas azuis, emendas e proporções tortas. Gerador do Google: 66 imagens ao todo, US$ 8,85 pela tabela de preços (teto de US$ 12).
+- **Caelum** steampunk, com catedral de cobre, engrenagens, vapor e bandeira; o rio nasce na montanha de neve ao lado, cruza a cidade e sai por um canal sob a muralha, separado do mar por uma faixa de terra. O portão dá para Wastelands 2.
+- **Forest Ruins e Caetê** de dia, com mata fechada, escura e névoa. Um riacho sai do rio, passa pela Kwaiouá Taba e chega à pirâmide de Aramaia, azul e dourada.
+- **Lugares novos, só no desenho:** caverna em boca de serpente (-4,0), ilha pirata (0,-5), templo do deus do mar (1,-6), círculo de pedras com escadaria no chão (0,3), num vale sem entrada. Sem portal ao norte de Sierra.
+- Green Grounds 4 e 5 com canavial, coqueiros e colmeias, e pedregulhos na beira do mar.
+- Revisão independente feita antes do redesenho (código e primeira versão da arte). Corrigido: Wastelands 0 tinha uma montanha nevada; emendas na enseada de Caelum e no rio; a ferramenta deixava passar do teto com um tamanho sem preço, podia mostrar a chave se o arquivo dela tivesse duas linhas e podia gravar por cima de uma imagem escolhida. Depois, uma trava no controle de gastos: dois pedidos ao mesmo tempo perdiam uma cobrança.
+- No zoom perto, cada quadrado visível e já descoberto troca para um pedaço de 918 px (6 vezes a arte antiga). São 195 pedaços, 11,6 MB ao todo, o maior com 188 KB, baixados só quando aparecem. A imagem geral ficou mais leve: 0,99 MB.
+- Os originais 4K não estão no repositório; o passo a passo está em `tools/map-art/README.md`.
 
-Imagens: `docs/superpowers/specs/mockups/2026-12-30-mapa-redesenhado.jpg` e `-perto.jpg`.
+Imagens: `docs/superpowers/specs/mockups/2026-12-30-mapa-redesenhado.jpg` e `-caelum.jpg`.
 
-**Validação:** `tools/map-art` 15/15, com servidor falso no lugar do Google. Specs `world-tiles`, `dot-walk` e `world-players` 12/12; `grind-layout`, `map-board-controls`, `destination-route-preview` e `gm-world-teleport` 52/58, com as 6 falhas antigas de `departureNeedsFood`. Compilação de produção sem erros. `validate-world-map.js` aprova a arte e depois para na falha antiga da lista de coleta (35 × 27), que já existia. Conferido quadrado por quadrado com a grade por cima. **Falta:** ver no jogo.
+**Validação:** `tools/map-art` 21/21, com servidor falso no lugar do Google. Specs `world-tiles`, `dot-walk` e `world-players` 12/12; `grind-layout`, `map-board-controls`, `destination-route-preview` e `gm-world-teleport` 52/58, com as 6 falhas antigas de `departureNeedsFood`. Compilação de produção sem erros. `validate-world-map.js` aprova a arte e depois para na falha antiga da lista de coleta (35 × 27), que já existia. Conferido quadrado por quadrado com a grade por cima. **Falta:** ver no jogo.
 
 ### Figurantes na arena — 2026-12-30
 

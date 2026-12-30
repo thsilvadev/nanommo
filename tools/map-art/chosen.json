@@ -18,5 +18,10 @@
   ["gate-shore", 1],
   ["bridge-water", 1],
   ["fields", 1],
-  ["sierra-houses", 1]
+  ["sierra-houses", 1],
+  ["dry-ground", 1],
+  ["cove", 1],
+  ["river-bank", 1],
+  ["red-edge", 1],
+  ["red-edge", 3]
 ]

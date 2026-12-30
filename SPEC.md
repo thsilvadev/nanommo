@@ -1887,8 +1887,10 @@ Successful battle resolution updates configured kill objectives and makes an ind
 
 ### World map art — 2026-12-30
 
-- One square is one place: `tools/map-art/cells.json` says what each of the 195 is and whether one can pass. The whole art was repainted from it, block by block, as one digital painting (the clouds in the east are still the old ones). Squares nobody can enter are plain barriers: rock, sea or the wall. Night places are blue on the map too: Forest Ruins is a magic clearing in the wood, Caetê a moonlit forest. What is gathered in a square shows as a small detail (wheat, sugar cane, beehives, berries).
-- One river runs from the western bay to God's Bridge, and a strip of land keeps the bay apart from the open sea.
+- One square is one place: `tools/map-art/cells.json` says what each of the 195 is and whether one can pass. The whole art was drawn from scratch over those positions, as one digital painting under one daylight. Squares nobody can enter are plain barriers: rock, sea or the wall. No region is a patch of another colour: Forest Ruins and Caetê are in daylight too, only denser, darker green and misty. What is gathered in a square shows as a small detail (wheat, sugar cane, beehives, berries).
+- One river: it is born on the snowy mountain beside Caelum, crosses the city, leaves by a canal under the south wall and runs to God's Bridge. A strip of land keeps it apart from the open sea. A thin brook leaves it and passes by Kwaiouá Taba to Ancient Aramaia City.
+- Caelum is a steampunk capital (copper domes, cogwheels, steam, a waving banner); its gate opens onto Wastelands 2.
+- Drawn, not yet in the game: a cave shaped as a serpent's mouth (-4,0) and a sea god's temple (1,-6), both dungeons; a pirate island, fit to trade in but not to trust (0,-5); a stone circle with a stairway out of the ground (0,3), in a valley closed on every side, for whoever can walk through walls.
 - Close up (the same zoom that shows the people), each square on the screen that I have already found gets a picture six times sharper (918 px). The whole map stays underneath until it loads, and if it fails.
 
 ### Other players in the arena — 2026-12-30

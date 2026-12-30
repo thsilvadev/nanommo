@@ -1,0 +1,7 @@
+[
+  { "note": "dry earth", "from": [2.5, 2.36, 0.95, 0.64], "to": [2.05, 2.92], "scale": 1.05, "flip": true },
+  { "note": "dry earth", "from": [2.5, 2.36, 0.95, 0.64], "to": [2.12, 3.38], "scale": 1 },
+  { "note": "red earth", "from": [3.95, 4.42, 0.72, 0.46], "to": [2.96, 3.18], "scale": 0.9 },
+  { "note": "red earth", "from": [3.95, 4.42, 0.72, 0.46], "to": [2.96, 3.6], "scale": 0.9, "flip": true },
+  { "note": "the ridge of the square to the south", "from": [6.26, 5.08, 0.72, 0.94], "to": [2.22, 3.86], "scale": 0.75 }
+]

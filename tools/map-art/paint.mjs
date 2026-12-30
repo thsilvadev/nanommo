@@ -14,7 +14,7 @@ export const MODEL = 'gemini-nano-banana-3';
 const URL_ = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 /** Dollars (Google's price list, 2026-12-30): an image of each size, and a million tokens in and of thinking. */
 export const PRICE = { image: { '2K': 0.0504, '4K': 0.1134 }, input: 1.5, thinking: 7.5 };
-export const CEILING = 8;
+export const CEILING = 12;
 const TOKENS_PER_IMAGE = 1120, TRIES = 3;
 
 /** Dollars of one answer: by its own count when it says, by the price list otherwise. */
