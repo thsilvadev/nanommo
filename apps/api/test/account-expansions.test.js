@@ -22,7 +22,7 @@ assert.equal(typeof purchase,'function','account expansion purchase must exist')
   let row=(await db.query('SELECT * FROM users')).rows[0];assert.equal(row.soul_tokens,15000);assert.equal(row.inventory_extra_slots,5);assert.equal(row.warehouse_extra_slots,5);assert.equal(row.gambit_extra_pages,1);
   assert.equal((await db.query('SELECT "stateVersion" FROM characters')).rows[0].stateVersion,4,'each successful purchase increments the snapshot revision, retries do not');
   assert.equal((await db.query(`SELECT count(*)::int AS n FROM gambit_pages WHERE "slotIndex"=3`)).rows[0].n,1);
-  await db.query('UPDATE users SET inventory_extra_slots=25');await db.query('BEGIN');await assert.rejects(purchase(m,cid,'inventory','00000000-0000-4000-8000-000000000013'));await db.query('ROLLBACK');
+  await db.query('UPDATE users SET inventory_extra_slots=30');await db.query('BEGIN');await assert.rejects(purchase(m,cid,'inventory','00000000-0000-4000-8000-000000000013'));await db.query('ROLLBACK');
   row=(await db.query('SELECT * FROM users')).rows[0];assert.equal(row.soul_tokens,15000);
   await db.query('BEGIN');await purchase(m,cid,'gambit','00000000-0000-4000-8000-000000000016');await db.query('ROLLBACK');row=(await db.query('SELECT * FROM users')).rows[0];assert.equal(row.soul_tokens,15000);assert.equal(row.gambit_extra_pages,1);
   await db.query('UPDATE users SET soul_tokens=5000, inventory_extra_slots=0, warehouse_extra_slots=0');

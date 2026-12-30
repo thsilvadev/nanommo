@@ -9,7 +9,7 @@
     <small *ngIf="sortError()" class="inventory-error">{{sortError()}}</small>
     <div id="inventory-drop-list" cdkDropList cdkDropListSortingDisabled
         [cdkDropListConnectedTo]="characterSlotIds.concat(vendorDropListIds)"
-        (cdkDropListDropped)="dropInventory($event)" class="inv-grid">
+        (cdkDropListDropped)="dropInventory($event)" class="inv-grid" [style.--columns]="columns()">
         <div *ngFor="let i of slots" class="inv-slot" [attr.data-slot-index]="i"
             [class.drop-target]="highlightedSlot() === i">
             <div *ngIf="item(i) as it" cdkDrag [cdkDragDisabled]="itemUnavailable(it)" [cdkDragData]="dragData(it)" (cdkDragStarted)="onDragStart($event)"

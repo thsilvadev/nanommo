@@ -5,7 +5,7 @@ import { debitSoulTokens } from './account-wallet';
 
 export type ExpansionKind = 'inventory' | 'warehouse' | 'gambit';
 const EXPANSIONS: Record<ExpansionKind, { column: string; increment: number; max: number; price: number }> = {
-  inventory: { column: 'inventory_extra_slots', increment: 5, max: 25, price: 5000 },
+  inventory: { column: 'inventory_extra_slots', increment: 5, max: 30, price: 5000 },
   warehouse: { column: 'warehouse_extra_slots', increment: 5, max: 25, price: 5000 },
   gambit: { column: 'gambit_extra_pages', increment: 1, max: 22, price: 2000 },
 };

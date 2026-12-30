@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GAME_WINDOWS, GameWindowDef, GameWindowId, GameWindowsStore } from '../../../core/game-windows.store';
-import { InventoryStore } from '../../../core/game.store';
+import { CharacterStore, InventoryStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { WindowLayerComponent } from './window-layer.component';
 
@@ -37,6 +37,7 @@ describe('WindowLayerComponent', () => {
     TestBed.configureTestingModule({ imports: [WindowLayerComponent], providers: [
       { provide: GAME_WINDOWS, useValue: [def(BAG, {}), def(NOTES, { key: 'n', keepMounted: false, openByDefault: false })] },
       { provide: InventoryStore, useValue: { draggedItemId: dragged } },
+      { provide: CharacterStore, useValue: { character: signal({ inventoryCapacity: 80 }) } },
       { provide: LocaleService, useValue: { t: (text: string) => text } },
     ] });
     store = TestBed.inject(GameWindowsStore);
@@ -55,6 +56,11 @@ describe('WindowLayerComponent', () => {
     expect(place(BAG)).toEqual({ x: 40, y: 60 });
     store.move(BAG, { x: 99999, y: 99999 }); fixture.detectChanges();
     expect(place(BAG)).toEqual({ x: window.innerWidth - 80, y: window.innerHeight - 40 });
+  });
+
+  it('gives a window whose size follows the account the width of its slots', () => {
+    store.defs[0].widthFor = (slots) => slots.inventory * 4; store.setPath('/play'); store.setPath('/play/grind'); fixture.detectChanges();
+    expect(win(BAG)!.style.width).toBe('320px');
   });
 
   it('keeps a keepMounted window in the DOM, hidden, while closed; drops the others', async () => {

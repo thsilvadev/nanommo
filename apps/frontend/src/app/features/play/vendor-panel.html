@@ -10,11 +10,11 @@
   <div class="vendor-error" *ngIf="vendor.error() && !vendor.selectedNpc()">{{vendor.error()}}</div>
   <app-town-player-card *ngIf="!vendor.selectedNpc() && town.selectedCharacter() as player" [entry]="player" />
   <ng-container *ngIf="vendor.selectedNpc() as npc">
-    <div class="npc-profile">
+    <div class="npc-profile" [class.compact]="npc.types.includes('mailbox')">
       <app-npc-portrait #npc3d class="npc-3d" [npcId]="npc.id" [style.visibility]="npc3d.ready() ? 'visible' : 'hidden'"
         role="img" [attr.aria-label]="vendor.localized(npc, 'name', npc.name)" />
     </div>
-    <div class="vendor-title"><strong>{{vendor.localized(npc, 'name', npc.name)}}</strong><span>{{(npc.types.includes('essence_split') ? vendor.t('Essences') : npc.types.includes('teleport') ? vendor.t('Teleport') : npc.types.join(' / ')) | uppercase}}</span></div>
+    <div class="vendor-title" [class.compact]="npc.types.includes('mailbox')"><strong>{{vendor.localized(npc, 'name', npc.name)}}</strong><span>{{(npc.types.includes('essence_split') ? vendor.t('Essences') : npc.types.includes('teleport') ? vendor.t('Teleport') : npc.types.join(' / ')) | uppercase}}</span></div>
 
     <ng-container *ngIf="npc.types.includes('respec')">
       <div class="oracle-respec">
@@ -27,10 +27,14 @@
     </ng-container>
 
     <ng-container *ngIf="npc.types.includes('storage')">
+      <div class="storage-bar"><span>{{storageSlots.length}} {{vendor.t("slots")}}</span>
+        <button type="button" class="storage-sort" [attr.aria-label]="vendor.t('Sort Storage by type and name')" [title]="vendor.t('Sort Storage')" [disabled]="vendor.busy() || vendor.warehouse().length < 2" (click)="sortWarehouse()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 11h7M4 16h4M18 4v15m-4-4 4 4 4-4" /></svg>
+        </button></div>
       <div id="storage-drop-list" cdkDropList [cdkDropListConnectedTo]="['inventory-drop-list']"
         cdkDropListSortingDisabled (cdkDropListDropped)="drop($event)" class="vendor-grid storage-grid"
         [class.drop-target-active]="shouldHighlightDropTarget()">
-        <div *ngFor="let slot of storageSlots" class="vendor-slot" [class.filled]="warehouseAt(slot)">
+        <div *ngFor="let slot of storageSlots" class="vendor-slot" [attr.data-storage-slot]="slot" [class.filled]="warehouseAt(slot)">
           <div *ngIf="warehouseAt(slot) as item" cdkDrag [cdkDragData]="warehouseDragData(item)"
             (cdkDragStarted)="onVendorDragStart(item)" (cdkDragEnded)="onVendorDragEnd()"
             (dblclick)="doubleClickWarehouse(item)" class="vendor-item">
@@ -43,7 +47,7 @@
           </div>
         </div>
       </div>
-      <small class="storage-hint">{{storageSlots.length}} {{vendor.t("slots")}} · {{vendor.t("Double-click to withdraw · Drag to Inventory to withdraw")}}</small>
+      <small class="storage-hint">{{vendor.t("Double-click or drag to your bag to withdraw. Drag inside Storage to rearrange.")}}</small>
     </ng-container>
 
     <ng-container *ngIf="npc.types.includes('vendor')">

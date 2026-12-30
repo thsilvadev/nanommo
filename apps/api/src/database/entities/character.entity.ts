@@ -43,7 +43,7 @@ export class Character {
 
   /** Durable notification acknowledgements and the single latest undelivered browser push. */
   @Column({ name: 'notification_state', type: 'jsonb', default: () => `'{"acknowledged":[],"pendingPush":null}'::jsonb` })
-  notificationState!: { acknowledged: string[]; pendingPush: any | null };
+  notificationState!: { acknowledged: string[]; pendingPush: any | null; muted?: string[] };
 
   @Column({ type: 'boolean', default: false })
   autoPartyEnabled!: boolean;

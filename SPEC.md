@@ -243,7 +243,7 @@ Unique index on `(characterId, weaponType)`. Character creation and the migratio
 |---|---|---|
 | id | uuid, PK | |
 | characterId | uuid, FK | |
-| location | enum('inventory','warehouse') | inventory = 50–75 slots, warehouse = 15–40 slots |
+| location | enum('inventory','warehouse') | inventory = 50–80 slots, warehouse = 15–40 slots |
 | slotIndex | int | position, enforced unique per `(characterId, location, slotIndex)` |
 | itemId | varchar | references static `items.json` id |
 | quantity | int, default 1 | stackables up to 50; equipment always 1 |
@@ -928,7 +928,7 @@ Full catalog in `items.json` (§21): 30 monster parts, 15 consumables, 51 equipm
 
 ### 10.1 Inventory & Warehouse
 
-- Inventory: **50 initial slots**, expandable to 75. Stackable items (consumables, monster parts) stack to **20 per slot**; equipment never stacks (1 per slot). Inventory quantity/count/removal APIs are scoped strictly to `location = inventory` and aggregate all inventory stacks for an item; warehouse stock is never available to combat, Auto Feed, manual use, selling, or other inventory-only operations.
+- Inventory: **50 initial slots**, expandable to 80. Stackable items (consumables, monster parts) stack to **20 per slot**; equipment never stacks (1 per slot). Inventory quantity/count/removal APIs are scoped strictly to `location = inventory` and aggregate all inventory stacks for an item; warehouse stock is never available to combat, Auto Feed, manual use, selling, or other inventory-only operations.
 - Warehouse (town only): **15 initial slots**, expandable to 40, same stacking rules. Moving an item between inventory ⇄ warehouse is instant and free, blocked only if the destination has no room (no partial-stack splitting required for MVP — moving a full stack moves the whole stack; if the target stack has room, merge instead of consuming a new slot).
 - Gold cap: **1,000,000,000,000** (`numeric(15,0)` column, application-level clamp).
 
@@ -2181,7 +2181,7 @@ Tooltip follow-up (2026-12-09): opening a new floating tooltip immediately close
 
 ## Account Cash Shop, emblems and town polish — 2026-12-11
 
-The Cash Shop is available from the play navigation on every map. Account-owned permanent expansions cost 5,000 ST per +5 Inventory slots (50 to 75), 5,000 ST per +5 Warehouse slots (15 to 40), or 2,000 ST per +1 Gambit page (3 to 25). Name changes cost 25,000 ST and obey creation validation and the language filter; hair and hair-colour changes cost 10,000 ST and cannot modify other appearance fields. Failed, invalid, unchanged or duplicate-retried requests do not charge. Purchases are immediately effective, server-authoritative, idempotent and atomic with their debit. The Oracle still costs 600 ST from this same account wallet.
+The Cash Shop is available from the play navigation on every map. Account-owned permanent expansions cost 5,000 ST per +5 Inventory slots (50 to 80), 5,000 ST per +5 Warehouse slots (15 to 40), or 2,000 ST per +1 Gambit page (3 to 25). Name changes cost 25,000 ST and obey creation validation and the language filter; hair and hair-colour changes cost 10,000 ST and cannot modify other appearance fields. Failed, invalid, unchanged or duplicate-retried requests do not charge. Purchases are immediately effective, server-authoritative, idempotent and atomic with their debit. The Oracle still costs 600 ST from this same account wallet.
 
 Accounts with an existing Character at migration receive the Pre-Alpha Troop emblem; that Character has it selected. Owned emblems survive Character deletion, and each Character can select an owned emblem or none. The emblem appears beside names in town and grind, with localized origin tooltips in the Character Emblems tab and selected-player card.
 

@@ -13,6 +13,8 @@ export interface GameWindowDef {
   key: string;
   icon: string;
   width: number;
+  /** Instead of `width`, when the size depends on the account (the bag grows with its slots). */
+  widthFor?(slots: { inventory: number }): number;
   /** Below 600 px of screen it takes the whole width, at the left edge. */
   fillsPhone?: boolean;
   openByDefault: boolean;
@@ -20,7 +22,7 @@ export interface GameWindowDef {
   keepMounted: boolean;
   /** Router path, without query. */
   availableOn(path: string): boolean;
-  defaultPosition(canvas: DOMRect, width: number): WindowPoint;
+  defaultPosition(canvas: DOMRect, width: number, viewHeight: number): WindowPoint;
   load(): Promise<Type<unknown>>;
 }
 export const GAME_WINDOWS = new InjectionToken<readonly GameWindowDef[]>('GAME_WINDOWS', { providedIn: 'root', factory: () => [] });

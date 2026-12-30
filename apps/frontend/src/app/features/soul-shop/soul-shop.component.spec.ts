@@ -13,9 +13,9 @@ describe('SoulShopComponent', () => {
     const post = jasmine.createSpy('post').and.returnValue(of({ ...current(), soulTokens:0, inventoryCapacity:55, stateVersion:2 }));
     TestBed.configureTestingModule({imports:[SoulShopComponent],providers:[{provide:CharacterStore,useValue:{character:current,applyRealtimeSnapshot:apply}},{provide:ApiService,useValue:{post,get:()=>of({enabled:false,packages:[]})}}]});
     const fixture=TestBed.createComponent(SoulShopComponent);fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('50 / 75');
+    expect(fixture.nativeElement.textContent).toContain('50 / 80');
     await fixture.componentInstance.open('inventory');fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('50 → 55 / 75');
+    expect(fixture.nativeElement.textContent).toContain('50 → 55 / 80');
     await fixture.componentInstance.confirm();
     expect(post).toHaveBeenCalledWith('/characters/shop/expansions',jasmine.objectContaining({kind:'inventory',requestId:jasmine.any(String)}));
     expect(apply).toHaveBeenCalledWith(jasmine.objectContaining({inventoryCapacity:55}),2);
@@ -38,7 +38,7 @@ describe('SoulShopComponent', () => {
   }
 
   function mount(extra: any = {}, lang: 'pt-BR' | 'en-US' = 'en-US') {
-    const current=signal<any>({name:'Hero',soulTokens:7000,inventoryCapacity:75,warehouseCapacity:15,gambitPageCapacity:3,...extra});
+    const current=signal<any>({name:'Hero',soulTokens:7000,inventoryCapacity:80,warehouseCapacity:15,gambitPageCapacity:3,...extra});
     TestBed.configureTestingModule({imports:[SoulShopComponent],providers:[{provide:CharacterStore,useValue:{character:current}},{provide:ApiService,useValue:{post:jasmine.createSpy('post'),get:()=>of({enabled:true,packages:[]})}}]});
     TestBed.inject(LocaleService).locale.set(lang);
     const fixture=TestBed.createComponent(SoulShopComponent);fixture.detectChanges();return fixture;

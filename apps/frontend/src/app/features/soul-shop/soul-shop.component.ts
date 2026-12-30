@@ -13,7 +13,7 @@ type Product = 'inventory' | 'warehouse' | 'gambit' | 'rename' | 'stylist';
 const COSTS: Record<Product, number> = { inventory: 5000, warehouse: 5000, gambit: 2000, rename: 25000, stylist: 10000 };
 interface ShopItem { id: Product; title: string; text: string; max?: number; unit?: string; current?: (c: Character) => number; }
 const UPGRADES: readonly ShopItem[] = [
-  { id: 'inventory', title: 'Inventory expansion', text: 'Add 5 inventory slots to your account.', max: 75, unit: 'slots', current: (c) => c.inventoryCapacity ?? 50 },
+  { id: 'inventory', title: 'Inventory expansion', text: 'Add 5 inventory slots to your account.', max: 80, unit: 'slots', current: (c) => c.inventoryCapacity ?? 50 },
   { id: 'warehouse', title: 'Warehouse expansion', text: 'Add 5 warehouse slots to your account.', max: 40, unit: 'slots', current: (c) => c.warehouseCapacity ?? 15 },
   { id: 'gambit', title: 'Gambit page', text: 'Add one Gambit page to your account.', max: 25, unit: 'pages', current: (c) => c.gambitPageCapacity ?? 3 },
 ];
@@ -35,7 +35,7 @@ export class SoulShopComponent {
   constructor() { this.api.get<PixConfigView>('/payments/pix/config').subscribe({ next: (config) => this.donation.set(config), error: () => this.donation.set(null) }); }
   readonly appearance = computed<CharacterAppearance | null>(() => { const base = this.character.character()?.appearance; return base ? { ...base, hair: this.hair(), hairColor: this.hairColor() } : null; });
   readonly current = computed(() => { const c = this.character.character(); const p = this.product(); return p === 'inventory' ? c?.inventoryCapacity ?? 50 : p === 'warehouse' ? c?.warehouseCapacity ?? 15 : p === 'gambit' ? c?.gambitPageCapacity ?? 3 : 0; });
-  readonly maximum = computed(() => this.product() === 'inventory' ? 75 : this.product() === 'warehouse' ? 40 : this.product() === 'gambit' ? 25 : 0);
+  readonly maximum = computed(() => this.product() === 'inventory' ? 80 : this.product() === 'warehouse' ? 40 : this.product() === 'gambit' ? 25 : 0);
   readonly cost = computed(() => COSTS[this.product() ?? 'inventory']);
   price(p: Product) { return `${this.locale.formatNumber(COSTS[p])} ST`; }
   count(item: ShopItem, c: Character) { return item.current?.(c) ?? 0; }

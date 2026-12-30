@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { DataService } from '../data/data.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { OnlinePresenceService } from '../presence/online-presence.service';
 import { DirectMessenger } from './direct-messenger';
 import { POPUP_SECONDS, PopupLockService } from './popup-lock.service';
@@ -32,6 +33,7 @@ export class SocialService {
     private readonly messenger: DirectMessenger,
     private readonly online: OnlinePresenceService,
     private readonly data: DataService,
+    private readonly notifications?: NotificationsService,
   ) {}
 
   async characterOf(userId: string): Promise<string | null> {
@@ -163,7 +165,13 @@ export class SocialService {
       if (outcome.accepted) {
         await this.popups.release(me, outcome.accepted);
         await this.messenger.send([me, them], 'social:changed', {});
-      } else await this.messenger.send([them], 'social:friendRequest', outcome.request!);
+      } else {
+        const request = outcome.request!;
+        await this.messenger.send([them], 'social:friendRequest', request);
+        void this.notifications?.notify(them, { kind: 'friend_request', target: 'play',
+          title: { 'pt-BR': 'Pedido de amizade', 'en-US': 'Friend request' },
+          body: { 'pt-BR': `${request.name} quer adicionar você à lista de amigos.`, 'en-US': `${request.name} wants to be your friend.` } }, { id, expiresAt: Date.parse(request.expiresAt) });
+      }
     } catch (error) {
       if (claimed) await this.popups.release(them, id);
       throw error;

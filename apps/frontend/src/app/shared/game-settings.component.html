@@ -21,9 +21,15 @@
       (click)="toggleBrowserNotifications()">
       <span>{{localeService.t('Browser notifications')}}</span><span class="settings-switch" aria-hidden="true"><span></span></span>
     </button>
+    <div class="settings-kinds" *ngIf="browserNotifications.status()==='enabled'" role="group" [attr.aria-label]="localeService.t('Which notifications to receive')">
+      <button type="button" class="settings-switch-row" role="switch" *ngFor="let row of pushSwitches" [attr.aria-checked]="browserNotifications.isOn(row)"
+        [class.on]="browserNotifications.isOn(row)" [disabled]="browserNotifications.busy()" (click)="browserNotifications.toggleKind(row)">
+        <span>{{localeService.t(row.label)}}</span><span class="settings-switch" aria-hidden="true"><span></span></span>
+      </button>
+    </div>
     <small class="settings-note warn" *ngIf="browserNotifications.status()==='denied'">{{localeService.t('Notifications are blocked for this site: allow them in the browser (padlock in the address bar), then try again.')}}</small>
     <small class="settings-note warn" *ngIf="browserNotifications.status()==='unavailable'">{{localeService.t('Browser notifications are not configured on this server.')}}</small>
-    <small class="settings-note warn" *ngIf="browserNotifications.status()==='failed'">{{localeService.t('Could not change browser notifications. Try again.')}}</small>
+    <small class="settings-note warn" *ngIf="browserNotifications.status()==='failed' || browserNotifications.kindFailed()">{{localeService.t('Could not change browser notifications. Try again.')}}</small>
     <small class="settings-note" *ngIf="browserNotifications.status()==='unsupported'">{{localeService.t('This browser does not support push notifications.')}}</small>
     <div class="settings-divider"></div>
     <button type="button" class="exit-setting" (click)="logout()">{{localeService.t('Exit')}}</button>

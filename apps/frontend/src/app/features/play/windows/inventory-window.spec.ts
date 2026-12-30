@@ -13,6 +13,7 @@ import { CharacterSummary, InventoryGrid, VendorPanel } from '../components';
 import { HungerHelpComponent } from '../hunger-help.component';
 import { dragTo } from './drag-testing';
 import { GAME_WINDOW_DEFS } from './game-window-defs';
+import { inventoryWidth } from './inventory-shape';
 import { WindowLayerComponent } from './window-layer.component';
 
 /** The play page around the bag: the canvas ("the ground"), an equipment slot and the window layer. */
@@ -69,8 +70,8 @@ describe('Inventory window', () => {
 
   it('starts open over the canvas with the whole grid, and sorts from its title bar', () => {
     expect(windows.isOpen('inventory')).toBeTrue();
-    expect(bag().getBoundingClientRect().left).toBe(900 - 260 - 110);
-    expect(bag().getBoundingClientRect().top).toBe(116);
+    expect(bag().getBoundingClientRect().left).toBe(900 - inventoryWidth(50) - 110);
+    expect(bag().getBoundingClientRect().bottom).withContext('every row in sight').toBeLessThanOrEqual(Math.max(window.innerHeight, 580));
     expect(bag().querySelectorAll('.inv-slot').length).toBe(50);
     const slots = Array.from(bag().querySelectorAll('.inv-slot')).map((slot) => slot.getBoundingClientRect());
     expect(slots[4].top).toBe(slots[0].top);
@@ -134,6 +135,7 @@ describe('Inventory window', () => {
   });
 
   it('puts an item let go on the round buttons back, without asking to throw it away', async () => {
+    windows.move('inventory', { x: 200, y: 116 }); refresh();
     await dragTo(item(), { x: 590, y: 50 }, refresh);
     expect(document.querySelector('.discard-modal')).toBeNull();
     expect(inventory.moveItemToSlot).not.toHaveBeenCalled();
