@@ -5,7 +5,8 @@
   <header class="tournament-header">
     <div class="tournament-title">
       <h2>{{locale.t('Tournament')}}</h2>
-      @if (state?.phase === 'preparation') {
+      <!-- The other tabs show the big countdown. -->
+      @if (state?.phase === 'preparation' && tab === 'rankings') {
         <span class="phase-clock">{{locale.t('Preparation')}} · {{seconds(state.deadline)}} s</span>
       }
     </div>
@@ -77,6 +78,9 @@
       }
       @if (preBattle(match)) {
         <section class="bracket-view" [attr.aria-label]="locale.t('Bracket')">
+          @if (match.phase === 'betting' && match.deadline) {
+            <app-tournament-countdown [label]="locale.t('Betting closes in')" [deadline]="match.deadline" [clock]="serverClock" />
+          }
           <h3>{{locale.t('Bracket')}}</h3>
           <p class="next-match">{{locale.t('Next match')}} · {{teamName(match.sideA)}} × {{teamName(match.sideB)}}</p>
           <div class="bracket-grid" tabindex="0">
@@ -144,7 +148,6 @@
           <button class="bet-button" [attr.data-team]="match.sideB" [disabled]="busy || seconds(match.deadline) === 0" (click)="bet('b')">{{locale.t('Bet on')}} {{teamName(match.sideB)}}</button>
         </div>
         <p *ngIf="match.phase === 'betting' && !match.wager">{{locale.t('A wager is placed when you pick a team. Payout depends on the final stakes on both teams.')}}</p>
-        <p *ngIf="match.phase === 'betting'">{{locale.t('Betting closes in')}} {{seconds(match.deadline)}} s</p>
         <p *ngIf="match.phase === 'simulating'">{{locale.t('Preparing the battle…')}}</p>
         <p *ngIf="match.wager as wager">{{locale.t('Your wager')}}: {{wager.amount}} {{locale.t('on team')}} {{teamName(wager.side === 'a' ? match.sideA : match.sideB)}}<span *ngIf="wager.payout !== null && !resultPending"> · {{locale.t('Payout')}}: {{wager.payout}}</span></p>
         <p *ngIf="match.winner && !resultPending">{{locale.t('Winner')}}: {{teamName(match.winner === 'a' ? match.sideA : match.sideB)}}</p>
@@ -167,6 +170,9 @@
       </aside>
     }
     <div class="lobby" *ngIf="!state?.match">
+      @if (state?.phase === 'preparation' && state.deadline) {
+        <app-tournament-countdown style="margin:0 auto 10px" [label]="locale.t('Preparation')" [deadline]="state.deadline" [clock]="serverClock" />
+      }
       <p *ngIf="state?.enabled === false">{{locale.t('Tournament unavailable.')}}</p>
       <p *ngIf="state?.enabled && !state.id">{{locale.t('Waiting for the next draw…')}}</p>
       @if (state?.phase === 'preparation' && state.viewerRole === 'defender') {

@@ -197,6 +197,9 @@
 .activity-gauge.gathering .activity-gauge-fill {
   background: #c57724;
 }
+.activity-gauge.paused { width: 256px; }
+.activity-gauge.paused .activity-gauge-fill { opacity: 0.5; }
+.activity-gauge.paused strong { font-size: 12px; white-space: nowrap; }
 .activity-gauge strong {
   position: absolute;
   inset: 0;

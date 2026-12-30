@@ -1,3 +1,18 @@
+### Correções do quadro "Em andamento" — 2026-12-29
+
+Motor, catálogos e frontend. **Sem push, deploy nem migration.**
+
+- **Violent Shot interrompe sempre.** Atordoa por 1 tick quem ele acerta, empurrado ou não (`miniStunTicks`). Antes só interrompia se o alvo saísse do lugar, e o Kwaiouá Ranger, que já fica no fim da fileira, fugia. Lutas já geradas não mudam.
+- **Deadly Poison:** nível 7 de Alquimia e 1 por receita (era nível 1 e 10), com os mesmos ingredientes. O XP continua 8.
+- **Alquimia e Blacksmith** listam as receitas por nível.
+- **Gathering e viagem** mostram "Pausado durante a batalha" na barra.
+- **Auto Feed travado:** o aviso aparece na hora, legível, e manda falar com o Tio Phillip, em Sierra Village.
+- **Torneio:** contador grande na preparação, nas apostas e no preparo de batalha; fica vermelho nos 10 s finais.
+- **Dica nova** na primeira luta: passar o mouse no retrato do monstro mostra atributos e drops.
+- **Guia:** saiu "Um truque para cada arma"; esses segredos são para descobrir jogando.
+
+**Validação:** `violent-shot-interrupts.test.js` (novo): Ranger e Bandit têm a fuga cancelada em 80 de 80 lutas (antes, Ranger 0 de 400). 319 testes da API: as 43 falhas são as mesmas da `develop`; `town-wander` passa dos 50 s de limite e, com mais tempo, tem 1 falha em 30, sem comparação com a `develop`. 132 specs do frontend tocadas; `map-board-controls` já falhava. Tipos, `validate-visual-effects`, `validate-skill-sounds` e build de produção. Falta ver no jogo.
+
 ### Refino na luz de cada peça, essência por dentro — 2026-12-28
 
 Só frontend. **Sem push, deploy nem migration.** Desenho em `docs/superpowers/specs/2026-12-28-luz-do-equipamento-design.md`; change `equipment-light-colours`; regra no SPEC 10.3.1. Substitui a cor por tier e o contorno por essência da entrada "Essência brilha na sua cor" abaixo.

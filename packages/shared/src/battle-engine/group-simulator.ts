@@ -683,6 +683,8 @@ function execute(input:BattleInputV2,throughTick=Infinity):BattleResultV2 {
         while(e.pushToRowEnd===true||gridDistance(self.position,target.position)-1<Number(e.targetDistance??6)) {const next={row:target.position.row,column:target.position.column+direction};if(!validGridPosition(next)||occupied.has(gridKey(next))||!thrownTo(target,next))break;}
         if(gridKey(from)!==gridKey(target.position)){record(self,[target],'move',{type:'move',from,to:{...target.position},reason:'push'});interruptCast(target,'displaced');if(e.targetDebuffOnSuccessfulPush)applyStatus(self,target,String(e.targetDebuffOnSuccessfulPush),Number(e.targetDebuffDurationTicks??12),{sourceSkillId:skillId,moveSpeedMultiplier:Number(e.targetMoveSpeedMultiplier??0.2)});}
       }
+      // Whoever takes the hit loses its cast or escape even with nowhere to be pushed. A longer stun already on it stays.
+      if(e.miniStunTicks&&through&&target.hp>0&&!hasStatus(target,'stun'))applyStatus(self,target,'stun',e.miniStunTicks,{sourceSkillId:skillId});
     }
     record(self,[target],'use_skill',{type:'action',skillId,...rankEvent,...(Number(self.cooldowns![`skill:${skillId}`])>0?{cooldown:{key:`skill:${skillId}`,durationTicks:self.cooldowns![`skill:${skillId}`]}}:{}),damage:dealt,damageType:holyBurn?'pure':def.damageType??(type.startsWith('magic_')?'magical':'physical'),hit:true,crit:false,...(type===CAPTURE_SOUL?{reaction:true as const}:{}),...(!through&&!elsewhere?NO_EFFECT:splashRaw!==null?immune(target,splashType):{}),...extra,spSpent:spCost,healAmount:Math.max(0,target.hp-hpBefore)});
     // The caster is the target; everyone else standing gets the same share of their own max HP. Splashes: one use of the skill.

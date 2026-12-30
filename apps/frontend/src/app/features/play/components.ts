@@ -81,7 +81,7 @@ function itemActionMessage(error: any, fallback: string): string {
     : error?.error?.message ?? error?.message ?? fallback;
 }
 
-@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrl: './character-summary.css' })
+@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrls: ['./character-summary.css', './auto-feed-tip.css'] })
 export class CharacterSummary implements OnDestroy {
   private readonly windows = inject(GameWindowsStore);
   private readonly notices = inject(ChatNoticeService); readonly locale = inject(LocaleService);
@@ -617,7 +617,9 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   }
   activityKind():'traveling'|'gathering'|null{const c=this.character.character();if(!c)return null;if(c.travelIntent)return 'traveling';return c.status==='grinding'&&this.currentMap()?.type==='grind'?'gathering':null;}
   activityGaugeVisible(){return this.activityKind()!==null;}
-  activityLabel(){return this.activityKind()==='traveling'?'Traveling…':'Gathering…';}
+  /** A fight stops the walk and the gathering (`activityProgress`), and the bar says so. */
+  activityPaused(){const c=this.character.character();if(!c)return false;if(this.activeBattleAt(this.activityNow()))return true;const route=this.party?.party?.()?.routeActivity;return !!c.travelIntent&&(c.travelIntent.waitingForBattle===true||(!!c.travelIntent.partyId&&route?.kind==='route'&&route.paused===true));}
+  activityLabel(){return this.locale.t(this.activityKind()==='traveling'?'Traveling…':'Gathering…')+(this.activityPaused()?' · '+this.locale.t('Paused during battle'):'');}
   activityProgress(){
     const c:any=this.character.character();const now=this.activityNow();if(!c)return 0;
     const activeBattle=this.activeBattleAt(now);let progress=0;let duration=300;

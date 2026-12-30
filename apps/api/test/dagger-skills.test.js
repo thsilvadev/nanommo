@@ -59,7 +59,7 @@ test('Deadly Poison: recipe, shared super tonic cooldown, resale under its ingre
   const legal = (cooldowns) => shared.GambitEvaluator.isActionLegal({ id: 'use_item', params: { itemId: item.id } }, { hp: 1, maxHp: 1, sp: 0, cooldowns }, { [item.id]: 1 }, itemDefinitions);
   assert.deepEqual([legal({}), legal({ 'item:tonic': 5 }), legal({ 'item:super_tonic': 5 })], [true, true, false], 'it waits for the super tonics only');
   const recipe = read('alchemy_recipes.json').recipes.find((r) => r.id === 'deadly_poison');
-  assert.deepEqual([recipe.category, recipe.outputItemId, recipe.outputQuantity, recipe.ingredients], ['super_tonics', 'deadly_poison', 10, [{ itemId: 'mat_herbs', quantity: 4 }, { itemId: 'part_venomviper_common', quantity: 2 }]]);
+  assert.deepEqual([recipe.category, recipe.requiredLevel, recipe.outputItemId, recipe.outputQuantity ?? 1, recipe.ingredients], ['super_tonics', 7, 'deadly_poison', 1, [{ itemId: 'mat_herbs', quantity: 4 }, { itemId: 'part_venomviper_common', quantity: 2 }]]);
   const data = { getItemById: (id) => itemDefinitions[id], getNpcVendor: () => read('npc_vendor.json'), getNpcCatalog: () => read('npc_catalog.json'), getAlchemyRecipes: () => read('alchemy_recipes.json') };
   const origin = shared.craftOriginFor(data, recipe, recipe.ingredients.map((r, slotIndex) => ({ ...r, slotIndex })));
   const ingredients = recipe.ingredients.reduce((n, r) => n + r.quantity * shared.catalogNpcPayment(data, r.itemId), 0);

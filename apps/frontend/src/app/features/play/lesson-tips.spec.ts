@@ -13,7 +13,7 @@ import { LessonId, LessonTips, nextLesson } from './lesson-tips';
 
 const IDS: LessonId[] = ['poison', 'aggressive', 'hungry', 'potions'];
 const clear = (...characters: string[]) => {
-  characters.forEach(c => [...IDS.map(id => `nanommo:lesson:${c}:${id}`), `nanommo:hunt:${c}`].forEach(key => localStorage.removeItem(key)));
+  characters.forEach(c => [...[...IDS, 'inspect'].map(id => `nanommo:lesson:${c}:${id}`), `nanommo:hunt:${c}`].forEach(key => localStorage.removeItem(key)));
   sessionStorage.removeItem('nanommo:lesson:elsewhere');
 };
 
@@ -35,6 +35,12 @@ describe('lesson tips', () => {
     expect(nextLesson({ ...calm, ceciliaWaits: true }, new Set())).toBe('cecilia');
     expect(nextLesson({ ...calm, poisoned: true, ceciliaWaits: true }, new Set())).toBe('poison');
     expect(nextLesson({ ...calm, ceciliaWaits: true }, new Set<LessonId>(['cecilia']))).toBeNull();
+  });
+
+  it('explains the monster portrait from the first fight on, once', () => {
+    expect(nextLesson({ ...calm, fought: true }, new Set())).toBe('inspect');
+    expect(nextLesson({ ...calm, poisoned: true, fought: true }, new Set())).toBe('poison');
+    expect(nextLesson({ ...calm, fought: true }, new Set<LessonId>(['inspect']))).toBeNull();
   });
 
   it('warns about potions below ten, not at ten', () => {
@@ -89,6 +95,8 @@ describe('lesson tip card', () => {
   });
 
   function configure() {
+    // The portrait tip shows in any first fight: these stories come after it.
+    localStorage.setItem('nanommo:lesson:a:inspect', 'done');
     character.set(null); inventoryState.set('idle'); items.set([]); entry.set(null); shared.set(null); timers.set([]); now.set(start + 1000);
     TestBed.configureTestingModule({
       imports: [LessonTipComponent],
@@ -126,6 +134,20 @@ describe('lesson tip card', () => {
     expect(text()).toContain('Your potions are running out.');
     inventoryState.set('loading');
     expect(text()).toContain('Your potions are running out.');
+  });
+
+  it('explains the monster portrait in the first fight, until it is closed', () => {
+    localStorage.removeItem('nanommo:lesson:a:inspect');
+    const { text, close } = render();
+    loaded(hunting);
+    expect(text()).toBe('');
+    entry.set(fight('1', 'calm'));
+    expect(text()).toContain("Point at a monster's portrait");
+    entry.set(null);
+    expect(text()).toContain("Point at a monster's portrait");
+    close();
+    entry.set(fight('2', 'calm'));
+    expect(text()).toBe('');
   });
 
   it('counts every potion that restores HP and ignores the SP ones', () => {

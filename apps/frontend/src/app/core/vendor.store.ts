@@ -593,7 +593,7 @@ export class VendorStore {
   }
   openProfession(profession:'alchemy'|'blacksmith'){this.professionType.set(profession);if(profession==='alchemy')this.alchemyCategory.set('potions');this.professionModal.set(true);void this.loadProfession(profession);}
   setAlchemyCategory(category:'potions'|'tonics'|'super_tonics'){this.alchemyCategory.set(category);}
-  professionRecipes(){const recipes=this.professionState()?.recipes??[];return this.professionType()==='alchemy'?recipes.filter((recipe:any)=>(recipe.category??'potions')===this.alchemyCategory()):recipes;}
+  professionRecipes(){const recipes=[...(this.professionState()?.recipes??[])].sort((a:any,b:any)=>Number(a.requiredLevel??1)-Number(b.requiredLevel??1));return this.professionType()==='alchemy'?recipes.filter((recipe:any)=>(recipe.category??'potions')===this.alchemyCategory()):recipes;}
   professionRemaining(){const session=this.professionState()?.session;if(!session)return 0;return Math.max(0,Math.ceil((Date.parse(session.completesAt)-this.professionNow())/1000));}
   professionPercent(){const session=this.professionState()?.session;if(!session)return 0;return Math.max(0,Math.min(100,(this.professionNow()-Date.parse(session.startedAt))/Math.max(1,Date.parse(session.completesAt)-Date.parse(session.startedAt))*100));}
   setProfessionCraftQuantity(recipe:any,value:any){const max=Math.max(1,Number(recipe?.maxCraftQuantity??1));const quantity=Math.max(1,Math.min(max,Math.floor(Number(value)||1)));this.professionCraftQuantity.update(current=>({...current,[recipe.id]:quantity}));}
