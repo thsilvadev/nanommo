@@ -4,34 +4,46 @@
 
 **Regra central:** 1 quadrado = 1 lugar. Quem olha um quadrado sabe que terreno há ali e se dá para passar.
 
-**Guia:** `mockups/2026-12-29-mapa-grade.jpg` traz a arte atual com a grade, os mapas de hoje e a faixa de nível que você desenhou. Coluna = x + 7; linha = 6 − y.
+**Guias:** `mockups/2026-12-29-mapa-grade.jpg` (arte de hoje com a grade e seus níveis) e `mockups/2026-12-29-mapa-alvo.jpg` (o que cada quadrado deve ser). Coluna = x + 7; linha = 6 − y. Nomes já com a numeração do plano `2026-12-29-ipora-e-numeracao.md`.
 
 ## O que fica igual
-Continente, oceano, montanhas de neve ao norte, ilha ao sul, muralha a leste, nuvens além dela, estilo e luz. Não invento nome, cidade nem construção nos quadrados sem mapa.
-
-## O que já casa
-Sierra Village (0,0), Green Grounds, Outpost, God's Bridge, Kwaiouá Taba, Aramaia e a mata de Kwaiouá.
+Continente, neve ao norte, ilha ao sul, muralha a leste e nuvens além dela, Caelum, o porto do oeste, estilo e luz. Não invento nome nem cidade em quadrado sem mapa.
 
 ## O que muda
-| Lugar | Quadrados (x,y) | Hoje mostra | Passa a mostrar |
-|---|---|---|---|
-| Wastelands | (-5,3) (-5,4) (-5,5) | neve, praia, pedreira e mercado de Caelum | terra seca e rachada, pedra e ossos, com a estrada até Caelum |
-| Caelum | (-6,5) | cidade espalhada por uns 6 quadrados | a capital inteira no seu quadrado, sobre o penhasco |
-| Menace Hills | (-2,2) (-3,2) (-4,2) (-4,3) | mata fechada | colinas abertas com a estrada |
-| Iporá Beach | (-3,-3) (-2,-4) | mata e rio | areia e mar raso nas duas margens |
-| Forest Ruins | (-5,-1) (-6,-1) (-5,-2) (-6,-2) | ruínas só na praia | ruínas tomadas pela mata nos quatro |
-| Caetê | os 8 quadrados | igual a Kwaiouá | mata noturna, azulada, com brilhos (o cenário da luta lá) |
-| Rio | (-4,0) (-4,-1) (-3,-2) | trecho interrompido pela mata | rio contínuo e navegável do litoral até a God's Bridge |
-| Green Grounds 4 | (0,-2) | floresta fechada | campo aberto, como os outros Green Grounds |
-| Passagem | (0,1) | penhasco com uma torre | penhasco com um arco por onde se passa |
-| Barreiras | cinza-escuro do seu desenho | parte é mata aberta | paredão, muralha ou mata impenetrável: parece "não passa" |
+| Lugar | Quadrados (x,y) | Passa a mostrar |
+|---|---|---|
+| Wastelands | (-5,5) (-5,4) (-5,3) | as barracas e os casebres do lado de fora de Caelum **ficam**; o chão seco desce até (-5,3), no lugar da montanha de neve |
+| Menace Hills | (-2,2) (-3,2) (-4,2) (-4,3) | como no 3D: terra vermelha, colinas nuas, agulhas de pedra, árvores secas. O verde de Green Grounds acaba em (-2,1) e vai ficando terra na divisa |
+| Green Grounds 4 | (0,-2) | campo aberto |
+| Forest Ruins | (-5,-1) (-6,-1) (-5,-2) (-6,-2) | como no 3D: clareiras mágicas no meio da floresta, em luz azul de noite, com arcos e colunas quebrados e pó brilhante. Sem praia |
+| Iporá Beach 0 a 4 | (-3,-3) (-2,-4) (-2,-5) (-3,-6) (-2,-6) | areia, coqueiros e mar raso, um litoral contínuo ao sul |
+| Caetê 0 a 5 | (-6,-5) (-5,-6) (-5,-5) (-4,-5) (-3,-5) (-4,-6) | mata noturna, azulada, com brilhos |
+| Rio do oeste | (-6,4) até (-6,0) | rio largo e navegável |
+| Faixa de terra | (-7,4) até (-7,0) | terra estreita entre o rio e o mar aberto |
+| Rio até a ponte | (-5,0) (-4,0) (-4,-1) (-3,-2) | o mesmo rio, contínuo até a God's Bridge |
+| Passagem | (0,1) | penhasco com um arco por onde se passa |
+| Barreiras | os cinza-escuros do seu desenho | montanha, paredão ou muralha: intransponível à primeira vista |
 
-**Água:** rasa e clara onde o barco navega cedo; funda onde é nível 60+; mar aberto e escuro nas bordas 999+.
+**Água:** clara onde é nível 10+, funda onde é 60+, mar aberto e escuro onde é 999+.
+
+## O que se coleta, em detalhes pequenos
+Um ou dois detalhes por quadrado, na escala das casas, sem ícone nem texto. Saem do `gatheringPool`:
+
+| Região | Detalhe |
+|---|---|
+| Green Grounds | 0 trigo e vacas; 1 horta e colmeias; 2 arbustos de mirtilo e colmeias; 3 trigal; 4 canavial e colmeias; 5 canavial e coqueiros de óleo |
+| Menace Hills, Wastelands | veios de bronze; carvão onde há |
+| Iporá Beach | coqueiros de óleo; canavial em 0 e 1; ervas em 2, 3 e 4 |
+| Kwaiouá Forest | ervas; cogumelos cinza ou roxos, guaraná e raízes conforme o mapa |
+| Caetê | sapopemas de folhas largas e ervas |
+| Forest Ruins | pó místico cintilando |
 
 ## Como produzir
-1. **Repintar só os quadrados da tabela, por recortes, e ampliar tudo.** **Recomendada.** Preserva o que você já gosta. O gerador de imagem é o que você usou nas ilustrações dos itens: nesta máquina não cabe um bom (6 GB de vídeo, 7 GB livres no disco). Eu preparo recorte, máscara e texto; depois encaixo, corrijo as emendas e amplio.
-2. Gerar o mapa inteiro de novo: visual mais uniforme, mas geradores não respeitam a grade e mudariam o que está bom.
-3. Montar em 3D com os modelos do jogo: grade exata e fácil de refazer, porém perde o estilo pintado.
+1. **Eu gero por API, repintando por blocos.** **Recomendada.** Ninguém precisa explicar o jogo a outra IA. Para cada bloco eu monto um rascunho com cada coisa no quadrado certo (recortes da arte atual e imagens dos cenários 3D do jogo), mando com uma máscara, confiro contra a grade e refaço até acertar.
+2. Você gera à mão, com o rascunho e o texto que eu entrego: funciona, mas cada correção passa por você.
+3. Montar em 3D com os modelos do jogo: grade exata, porém perde o estilo pintado. É a saída se a amostra falhar.
+
+**Gerador:** Nano Banana 3, do Google (`gemini-nano-banana-3`): edita a partir de imagens de referência, aceita máscara e sai em 4K por cerca de US$ 0,11. A máscara eu li num resumo da documentação: confirmo na amostra. Previsão: 9 blocos, até 8 tentativas cada, por volta de US$ 8. O script para em US$ 15. As imagens trazem a marca invisível SynthID.
 
 ## Entrega no jogo
 - Imagem geral de 2295×1989 (peso de hoje) para os zooms longe e médio.
