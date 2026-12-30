@@ -4,7 +4,8 @@
 - **Depois da quinta morte não há consulta nenhuma:** o servidor guarda em memória os pares completos. Ao reiniciar, cada par custa uma consulta e volta para a memória. A contagem é feita dentro da transação que fecha a batalha, então uma entrega repetida não conta duas vezes.
 - **A migration semeia uma única vez** a partir das batalhas que ainda existem. É a última chance: dali em diante o histórico é cortado em 30, no máximo a cada dez minutos por personagem e fora da transação.
 - **O servidor continua falando inglês** e o cliente traduz. Nomes vêm de `locales["pt-BR"]` nos catálogos; frases, de `core/translations-pt.ts`: `SCREEN_PT` (telas), `SERVER_PT` (recusas) e `SENTENCES_PT` (frases com nome ou número). Só o push é escrito nos dois idiomas pelo servidor, porque chega com o jogo fechado.
-- **Corpos guardam a casa, mas não fecham a passagem.** Três corpos lacram um canto da arena e a luta iria até o limite de tempo; por isso quem não tem outro caminho passa por cima. Batalhas já na fila repetem a regra antiga.
+- **Corpos guardam a casa, mas não fecham a passagem.** O corpo é meia barreira: sem outro caminho, quem anda o atravessa de uma vez até a casa livre atrás dele e nunca para em cima. Três corpos lacram um canto e a luta iria até o limite de tempo; ali, sem casa livre, quem anda troca de lugar com o corpo da frente. Batalhas já na fila repetem a regra antiga.
+- **Parede inimiga é barreira completa** (`Barriers` em `targeting.ts`). Ninguém passa por ela andando, arremessado ou puxado. A Fire Wall reage ao toque, então o inimigo anda até ela e volta; uma parede sem dano nem empurrão nos dados é sólida e o caminho dá a volta. Uma Magic Wall futura é só dado de skill. Teleporte não atravessa casas e fica de fora.
 
 ## Luz do equipamento: refino na luz de cada peça, essência por dentro — 2026-12-28
 

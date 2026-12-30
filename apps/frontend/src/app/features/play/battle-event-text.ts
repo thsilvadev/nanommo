@@ -114,6 +114,7 @@ export function battleEventText(event: any, actor: string, target: string, name:
       const casas = `( ${spaces} ) ${spaces === 1 ? 'casa' : 'casas'}`, away = `( ${spaces} ) ${spaces === 1 ? 'space' : 'spaces'}`;
       if (e.reason === 'charge') return pt ? `${actor} correu ${casas} para cima de ${target}.` : `${actor} charges ${away} at ${target}.`;
       if (e.reason === 'blink') return pt ? `${actor} se teleportou para ${casas} de distância.` : `${actor} blinks ${away} away.`;
+      if (e.reason === 'shove') return pt ? `${actor} tirou o corpo de ${target} do caminho.` : `${actor} moves ${target}'s body out of the way.`;
       if (e.reason === 'knockback') {
         const thrownBy = e.sourceSkillId ? name(String(e.sourceSkillId), 'skill') : '';
         if (pt) return thrownBy ? `${thrownBy} de ${actor} jogou ${target} ${casas} para trás.` : `${actor} jogou ${target} ${casas} para trás.`;

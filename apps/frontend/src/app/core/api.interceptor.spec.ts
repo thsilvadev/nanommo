@@ -18,7 +18,7 @@ describe('apiInterceptor: APPEARANCE_REQUIRED', () => {
         provideHttpClient(withInterceptors([apiInterceptor])),
         provideHttpClientTesting(),
         { provide: Router, useValue: router },
-        { provide: AuthStore, useValue: { accessToken: () => 'token', refreshToken: () => null, clearTokens: () => undefined } },
+        { provide: AuthStore, useValue: { accessToken: () => 'token', refreshToken: () => null, leave: () => undefined } },
       ],
     });
     http = TestBed.inject(HttpClient);

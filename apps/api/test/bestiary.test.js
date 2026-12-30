@@ -7,6 +7,7 @@ const { Client } = require('pg');
 const src = '../dist/apps/api/src/';
 const { BestiaryService } = require(src + 'modules/bestiary/bestiary.service');
 const { trimBattleHistory } = require(src + 'modules/battle/battle-history-trim');
+const { TrimBattleHistory1802200000000 } = require(src + 'database/migrations/1802200000000-TrimBattleHistory');
 const { Bestiary1802100000000 } = require(src + 'database/migrations/1802100000000-Bestiary');
 
 (async () => {
@@ -76,6 +77,14 @@ const { Bestiary1802100000000 } = require(src + 'database/migrations/18021000000
     await trimBattleHistory(manager, ana);
     assert.equal(await count(`SELECT count(*) FROM battle_queue_entries WHERE "cancelledAt" IS NULL`), 30);
     assert.equal(await count(`SELECT count(*) FROM battle_queue_entries WHERE "cancelledAt" IS NOT NULL`), 30);
+    // The migration does to everyone what the API does to whoever fights.
+    const left = async () => JSON.stringify([(await db.query('SELECT id FROM battle_queue_entries ORDER BY id')).rows, (await db.query('SELECT "battleId", "characterId" FROM shared_battle_participants ORDER BY 1, 2')).rows, (await db.query('SELECT id FROM shared_battles ORDER BY id')).rows]);
+    await db.query('DELETE FROM battle_queue_entries; DELETE FROM shared_battles');
+    for (let i = 0; i < 45; i++) { await solo(ana, 'mon_slime', 70 + i); await solo(bia, 'mon_bee', 40 + i, 'loss', {}, i % 3 ? null : 'flee'); await party(20 + i * 3, 'win', [], i % 4 ? 'resolved' : 'fled'); }
+    await solo(ana, 'mon_future', 0, 'win', {}, null, false); await party(0, null, [], 'active');
+    await db.query('BEGIN'); for (const who of [ana, bia]) await trimBattleHistory(manager, who); const byApi = await left(); await db.query('ROLLBACK');
+    const all = await left(); await new TrimBattleHistory1802200000000().up(manager);
+    assert.notEqual(byApi, all); assert.equal(await left(), byApi);
     console.log('bestiary: ok');
   } finally { await db.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await db.end(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

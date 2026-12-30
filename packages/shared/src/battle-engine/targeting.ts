@@ -13,11 +13,19 @@ import { farthestFreeCell, findGridPathToRange, gridDistance, gridDistanceField,
 export const actionParams=(action:GroupGambitAction):Record<string,string|number|undefined>=>({...action,...action.params}) as Record<string,string|number|undefined>;
 /** It takes up its cell: it stands, or its body lies there (`body`, movementRulesVersion 3). */
 export const holdsCell=(unit:BattleActorState):boolean=>unit.hp>0||unit.body===true;
-/** The way up to `range` cells from `goal`, around everyone. With no way around the bodies, it steps over them: they delay, they never wall in. */
-export function walkTo(self:BattleActorState,goal:GridPosition,states:BattleActorState[],range=1):GridPosition[]|null {
-  const others=states.filter(s=>s.id!==self.id&&holdsCell(s));
-  const around=findGridPathToRange(self.position,goal,others.map(s=>s.position),range);
-  return around||!others.some(s=>s.hp<=0)?around:findGridPathToRange(self.position,goal,others.filter(s=>s.hp>0).map(s=>s.position),range);
+/**
+ * What keeps a unit off a cell (movementRulesVersion 3).
+ * - Half barrier: a body. With no way around it is crossed, in one go, and never stood on: bodies delay, they never wall in.
+ * - Full barrier: a foe's wall (`ground_wall`). Nobody gets past it on foot, thrown or pulled. One that does something to whoever touches it
+ *   (Fire Wall) is walked into; one that does nothing (`solid`) is a cell taken, so the way goes around it.
+ */
+export interface Barriers { /** A full barrier for this unit. */ full:(unit:BattleActorState,cell:GridPosition)=>boolean; /** The cells of the full barriers it goes around. */ solid:(unit:BattleActorState)=>GridPosition[] }
+const NO_BARRIERS:Barriers={full:()=>false,solid:()=>[]};
+/** The way up to `range` cells from `goal`: around everyone; or else over the bodies to a free cell; or else, with none that near, to the cell of a body. */
+export function walkTo(self:BattleActorState,goal:GridPosition,states:BattleActorState[],range=1,solid:GridPosition[]=[]):GridPosition[]|null {
+  const others=states.filter(s=>s.id!==self.id&&holdsCell(s));const bodies=others.filter(s=>s.hp<=0).map(s=>s.position);
+  const closed=[...others.filter(s=>s.hp>0).map(s=>s.position),...solid];const way=(blocked:GridPosition[],crossOnly?:GridPosition[])=>findGridPathToRange(self.position,goal,blocked,range,crossOnly);
+  return way([...closed,...bodies])??(bodies.length?way(closed,bodies)??way(closed):null);
 }
 export function actorDistance(self:BattleActorState,target:BattleActorState,states:BattleActorState[]):number {
   if(self.id===target.id) return 0;
@@ -60,10 +68,10 @@ export const forcedTarget=(self:BattleActorState,states:BattleActorState[],defin
 export const isUntouchableByPush=(unit:BattleActorState,definitions:BattleDefinitionsV2,how:'push'|'pull'='push'):boolean=>withstands(unit,how,definitions)||unit.essence?.flags.includes('rooted')===true||statusDefinitions(unit,definitions).some(def=>def?.untouchableByPush===true);
 /** The skill carries its caster to its target, so roots hold it back. Blink does not: it takes its caster away, and through anything. */
 export const isHeldBack=(self:BattleActorState,effectType:string|undefined,definitions:BattleDefinitionsV2):boolean=>(effectType==='blinkstrike'||effectType==='charge')&&isRooted(self.statusEffects,definitions.statuses);
-/** The cells a charge runs over, in a straight line up to beside its target. Null: someone, or what `walled` says bars it, is in the way. */
-export const chargeRun=(self:BattleActorState,target:BattleActorState,states:BattleActorState[],walled:(unit:BattleActorState,cell:GridPosition)=>boolean):GridPosition[]|null=>{
+/** The cells a charge runs over, in a straight line up to beside its target. Null: someone, or a full barrier, is in the way. */
+export const chargeRun=(self:BattleActorState,target:BattleActorState,states:BattleActorState[],barriers:Barriers):GridPosition[]|null=>{
   const run=gridLine(self.position,target.position).slice(0,Math.max(0,gridDistance(self.position,target.position)-1));const taken=new Set(states.filter(s=>holdsCell(s)&&s.id!==self.id).map(s=>gridKey(s.position)));
-  return run.some(cell=>taken.has(gridKey(cell))||walled(self,cell))?null:run;
+  return run.some(cell=>taken.has(gridKey(cell))||barriers.full(self,cell))?null:run;
 };
 /** What Dispel takes off: the debuffs of someone on its own side, the buffs of a foe (`polarity` in the status catalogue). Nothing from someone no skill has any effect on. */
 export const dispellableStatuses=(self:BattleActorState,target:BattleActorState,definitions:BattleDefinitionsV2):any[]=>self.id!==target.id&&isSkillImmune(target,definitions)?[]:(target.statusEffects??[]).filter((s:any)=>definitions.statuses?.[String(s.type??s.id??'')]?.polarity===(target.team===self.team?'debuff':'buff'));
@@ -105,7 +113,7 @@ export const changesNothing=(self:BattleActorState,action:GroupGambitAction,targ
   return e.skipWhileOn===true&&(target.statusEffects??[]).some((s:any)=>String(s.type??s.id??'')===e.applyStatus);
 };
 /** Where Blink takes it: away from the foes it can see. Null: nowhere better than here. */
-export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2)=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),states.filter(s=>holdsCell(s)&&s.id!==self.id).map(s=>s.position));
+export const blinkAwayCell=(self:BattleActorState,states:BattleActorState[],definitions:BattleDefinitionsV2,solid:GridPosition[]=[])=>farthestFreeCell(self.position,states.filter(s=>s.team!==self.team&&s.hp>0&&!isUntargetable(s,definitions)).map(s=>s.position),[...states.filter(s=>holdsCell(s)&&s.id!==self.id).map(s=>s.position),...solid]);
 /** `foe_casting`: preparing a skill or an escape, or holding a skill, right now. */
 export const isCasting=(unit:BattleActorState):boolean=>!!unit.pendingCast||!!unit.channel||!!unit.fleeing;
 function snapshot(s:BattleActorState):CombatantSnapshot {return {...s,position:s.position.column,characterId:s.id};}
@@ -117,7 +125,7 @@ export interface TargetedGambitChoice { action:GroupGambitAction; line:GroupGamb
  * reach that one from here is free again: it would only stand and wait.
  * Gauge 'soul': no gauge at all, the moment `fallen` falls. Only a skill that captures souls answers, only then, and only about `fallen`.
  */
-export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee'|'soul',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1,fallen?:BattleActorState,/** A cell the unit cannot run over (a foe's wall). */walled:(unit:BattleActorState,cell:GridPosition)=>boolean=()=>false):TargetedGambitChoice|null {
+export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states:BattleActorState[],gauge:GambitGaugeType|'flee'|'soul',definitions:BattleDefinitionsV2,random:()=>number,elementalRulesVersion:0|1=1,fallen?:BattleActorState,barriers:Barriers=NO_BARRIERS):TargetedGambitChoice|null {
   const lines=GambitEvaluator.normalizeGambitPage(activeGambitLines(actor.gambits)).lines;
   let rangedForChoice=false;let field:Map<string,number>|undefined;let overBodies:Map<string,number>|undefined;const distanceCache=new Map<string,number>();
   const candidateDistance=(target:BattleActorState):number=>{
@@ -126,16 +134,16 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     let distance=Infinity;
     if(rangedForChoice)distance=Math.max(0,gridDistance(self.position,target.position)-1);
     else {
-      const others=states.filter(s=>s.id!==self.id&&holdsCell(s));
+      const others=states.filter(s=>s.id!==self.id&&holdsCell(s));const solid=barriers.solid(self);
       const nearest=(cells:Map<string,number>):number=>{
         let best=Infinity;
         for(let row=Math.max(0,target.position.row-1);row<=Math.min(9,target.position.row+1);row++)for(let column=Math.max(0,target.position.column-1);column<=Math.min(9,target.position.column+1);column++)best=Math.min(best,cells.get(gridKey({row,column}))??Infinity);
         return best;
       };
-      field??=gridDistanceField(self.position,others.map(s=>s.position));
+      field??=gridDistanceField(self.position,[...others.map(s=>s.position),...solid]);
       distance=nearest(field);
       // The same rule as `walkTo`: over the bodies only when there is no way around.
-      if(distance===Infinity&&others.some(s=>s.hp<=0)){overBodies??=gridDistanceField(self.position,others.filter(s=>s.hp>0).map(s=>s.position));distance=nearest(overBodies);}
+      if(distance===Infinity&&others.some(s=>s.hp<=0)){overBodies??=gridDistanceField(self.position,[...others.filter(s=>s.hp>0).map(s=>s.position),...solid]);distance=nearest(overBodies);}
     }
     distanceCache.set(target.id,distance);return distance;
   };
@@ -182,13 +190,13 @@ export function selectGroupGambit(actor:BattleActor,self:BattleActorState,states
     if(skillType===SUMMON_SERVANT&&!soulToRaise(self,definitions))continue;
     if(isHeldBack(self,skillType,definitions))continue;
     // Shield Charge: from here, only whoever it can run up to. Someone farther than that is walked up to first.
-    if(skillType==='charge')candidates=candidates.filter(s=>gridDistance(self.position,s.position)>Number(skill!.maxRange??1)||!!chargeRun(self,s,states,walled));
+    if(skillType==='charge')candidates=candidates.filter(s=>gridDistance(self.position,s.position)>Number(skill!.maxRange??1)||!!chargeRun(self,s,states,barriers));
     // Provoke: nobody around to provoke, or nobody can aim at its caster anyway.
     if(skillType==='provoke'&&(isUntargetable(self,definitions)||!foesWithin(self,states,Number(skill!.effect!.areaRadius??1)).some(s=>seen(s)&&!withstands(s,String(skill!.effect!.status),definitions))))continue;
     // Only the strongest counts, and it is not this one.
     if(action.id==='use_skill')candidates=candidates.filter(s=>!isOutdone(self,action,s,states,definitions));
     // Blink: already as far as it gets, the line is skipped.
-    if(action.id==='use_skill'&&skill?.effect?.type==='blink_away'&&!blinkAwayCell(self,states,definitions))continue;
+    if(action.id==='use_skill'&&skill?.effect?.type==='blink_away'&&!blinkAwayCell(self,states,definitions,barriers.solid(self)))continue;
     const grouped={self:[] as any[],ally:[] as any[],foe:[] as any[]};
     for(const condition of conditions){const id=String(condition.id??'');const scope=id.startsWith('ally_')?'ally':id.startsWith('foe_')?'foe':'self';grouped[scope].push(condition);}
     const matches=(condition:any,subject:BattleActorState):boolean=>{

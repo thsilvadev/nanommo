@@ -1,10 +1,10 @@
 import { ACCESS_REQUIRED, type AppearanceInput } from '@nanommo/shared';
 import { ALPHA_ACCESS_TEXT } from './alpha-access';
 import { Injectable, signal, computed, inject } from '@angular/core';
-import { Observable, defer, shareReplay, tap, catchError, finalize, throwError } from 'rxjs';
+import { EMPTY, Observable, defer, shareReplay, tap, catchError, finalize, throwError, timeout } from 'rxjs';
 import { ApiService } from './api.service';
 import { SKIP_AUTH_REFRESH } from './api.service';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { CharacterStore } from './game.store';
@@ -45,6 +45,9 @@ export interface UserPayload {
   type: 'access' | 'refresh';
 }
 
+/** How long signing out waits for the server. */
+const LOGOUT_WAIT_MS = 1500;
+
 @Injectable({
   providedIn: 'root',
 })
@@ -59,6 +62,9 @@ export class AuthStore {
   private readonly _isLoading = signal<boolean>(false);
   private readonly _error = signal<string | null>(null);
   private refreshInFlight$: Observable<AuthTokens> | null = null;
+  /** Somebody was signed in on this page, so its stores hold their data. */
+  private hadSession = false;
+  private leaving = false;
 
   readonly accessToken = this._accessToken.asReadonly();
   readonly refreshToken = this._refreshToken.asReadonly();
@@ -83,6 +89,7 @@ export class AuthStore {
       const payload = this.parseJwt(storedAccessToken);
       if (payload) {
         this._userPayload.set(payload);
+        this.hadSession = true;
       }
     } else if (storedRefreshToken) {
       this._refreshToken.set(storedRefreshToken);
@@ -104,6 +111,7 @@ export class AuthStore {
     const payload = this.parseJwt(tokens.accessToken);
     if (payload) {
       this._userPayload.set(payload);
+      this.hadSession = true;
     }
     window.dispatchEvent(new CustomEvent('nanommo:auth-refreshed'));
   }
@@ -231,11 +239,29 @@ export class AuthStore {
   }
 
   logout(): void {
-    // The server ends the session too, so a copied token stops working; signing out here never waits for it.
-    if (this._accessToken()) this.api.post('/auth/logout', {}, { context: new HttpContext().set(SKIP_AUTH_REFRESH, true) }).subscribe({ error: () => undefined });
+    if (this.leaving) return;
+    const signedIn = !!this._accessToken();
+    this.leaving = signedIn;
+    const leave = () => { this.leaving = false; this.leave(); };
+    // The server ends the session too, so a copied token stops working. The page waits a moment for it: loading another would cancel the request.
+    if (signedIn) this.api.post('/auth/logout', {}, { headers: new HttpHeaders({ Authorization: `Bearer ${this._accessToken()}` }), context: new HttpContext().set(SKIP_AUTH_REFRESH, true) }).pipe(timeout(LOGOUT_WAIT_MS), catchError(() => EMPTY), finalize(leave)).subscribe();
     this.clearTokens();
-    this.router.navigate(['/login']);
+    if (!signedIn) leave();
   }
+
+  /**
+   * To the login page. After a session it is a full page load: nothing of that account (character, bag, chat, socket) is left for the next one.
+   * With nobody signed in (a wrong password also answers 401) the page stays, with what it says.
+   */
+  leave(reason?: 'session_expired'): void {
+    if (this.leaving) return;
+    this.clearTokens();
+    if (!this.hadSession) { void this.router.navigate(['/login'], { queryParams: reason ? { reason } : {} }); return; }
+    this.leaving = true;
+    this.loadPage(reason ? `/login?reason=${reason}` : '/login');
+  }
+
+  protected loadPage(url: string): void { window.location.assign(url); }
 
   refreshAccessToken(): Observable<AuthTokens> {
     if (this.refreshInFlight$) return this.refreshInFlight$;

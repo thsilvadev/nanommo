@@ -69,6 +69,11 @@ describe('battle movement text', () => {
       .toBe('thiagoarcher pushes Bandit for ( 1 ) space <--.');
   });
 
+  it('a body moved aside', () => {
+    const shove = { action: 'move', payload: { type: 'move', from: { row: 8, column: 9 }, to: { row: 7, column: 9 }, reason: 'shove' } };
+    expect([battleEventText(shove, 'Slime', 'Hero', () => ''), battleEventText(shove, 'Slime', 'Hero', () => '', 'pt-BR')]).toEqual(["Slime moves Hero's body out of the way.", 'Slime tirou o corpo de Hero do caminho.']);
+  });
+
   it('names the skill that pulled and whom it pulled', () => {
     const pull = { action: 'move', payload: { type: 'move', from: { row: 5, column: 0 }, to: { row: 5, column: 8 }, reason: 'pull', sourceSkillId: 'monster_skill_silk_snare' } };
     expect(battleEventText(pull, 'Giant Spider', 'Hero', () => 'Silk Snare')).toBe("Giant Spider's Silk Snare pulls Hero for ( 8 ) spaces.");

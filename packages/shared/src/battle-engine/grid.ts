@@ -11,13 +11,14 @@ export const gridDistance = (a: GridPosition,b: GridPosition): number => Math.ma
 export function findGridPath(from:GridPosition,to:GridPosition,blocked:GridPosition[]):GridPosition[]|null {
   return findGridPathToRange(from,to,blocked,0);
 }
-export function findGridPathToRange(from:GridPosition,to:GridPosition,blocked:GridPosition[],range=1):GridPosition[]|null {
+/** `crossOnly`: cells it may go over and never end on. */
+export function findGridPathToRange(from:GridPosition,to:GridPosition,blocked:GridPosition[],range=1,crossOnly:GridPosition[]=[]):GridPosition[]|null {
   if(!validGridPosition(from)||!validGridPosition(to)) return null;
-  const occupied=new Set(blocked.map(gridKey)); occupied.delete(gridKey(from));
+  const occupied=new Set(blocked.map(gridKey)); occupied.delete(gridKey(from));const noStop=new Set(crossOnly.map(gridKey));
   const queue:Array<{p:GridPosition;path:GridPosition[]}>= [{p:from,path:[]}]; const seen=new Set([gridKey(from)]);
   for(let i=0;i<queue.length;i++) {
     const {p,path}=queue[i];
-    if(gridDistance(p,to)<=range && (!occupied.has(gridKey(p)) || gridKey(p)===gridKey(from))) return path;
+    if(gridDistance(p,to)<=range && !noStop.has(gridKey(p)) && (!occupied.has(gridKey(p)) || gridKey(p)===gridKey(from))) return path;
     for(const next of gridNeighbors(p)) { const key=gridKey(next); if(seen.has(key)||occupied.has(key)) continue; seen.add(key); queue.push({p:next,path:[...path,next]}); }
   }
   return null;

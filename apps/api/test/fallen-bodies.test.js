@@ -1,5 +1,5 @@
-// movementRulesVersion 3: the body of the fallen keeps its cell. Walkers go around it, and step over it only when
-// there is no other way, so nobody is ever walled in. Also: where a fight starts from follows the first line aimed at a foe.
+// movementRulesVersion 3: the body of the fallen keeps its cell. Walkers go around it, and cross it only when
+// there is no other way, so nobody is ever walled in (how: battle-barriers.test.js). Also: where a fight starts from follows the first line aimed at a foe.
 // Run: pnpm --filter @nanommo/shared build && node apps/api/test/fallen-bodies.test.js
 const assert = require('node:assert/strict');
 const shared = require('../../../packages/shared/dist');
