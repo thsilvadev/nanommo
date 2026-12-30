@@ -279,7 +279,7 @@ export class NanommoGateway
       }
 
       // Setup Redis subscribers for this character's events
-      this.setupRedisSubscribers(character.id, client);
+      this.setupRedisSubscribers(character.id);
 
       this.logger.log(
         `Character connected: ${character.name} (${character.id}) from IP ${client.handshake.address}`,
@@ -310,16 +310,14 @@ export class NanommoGateway
         // grinding must continue counting in playersInMap even while offline.
         this.connectedSockets.delete(client.characterId);
 
-        // Cleanup Redis subscribers for this character
-        this.cleanupRedisSubscribers(client.characterId);
-
-        // The game still open in another tab: the character stays online, and that tab takes the events over.
+        // The game still open in another tab: the character stays online, and its events keep coming.
         const [open] = await this.openSockets(client);
         if (open && !this.connectedSockets.has(client.characterId)) {
           this.connectedSockets.set(client.characterId, open.id);
-          this.setupRedisSubscribers(client.characterId, open);
         }
         if (this.connectedSockets.has(client.characterId)) return;
+
+        this.cleanupRedisSubscribers(client.characterId);
 
         // Remove from online set
         await this.onlinePresenceService.setOffline(client.characterId);
@@ -660,9 +658,10 @@ export class NanommoGateway
 
   /**
    * Setup Redis subscribers for a character's events
-   * Listens to Redis publish channels and forwards to Socket.IO
+   * Listens to Redis publish channels and forwards to Socket.IO: one set per character, for every tab it has open
    */
-  private setupRedisSubscribers(characterId: string, socket: Socket): void {
+  private setupRedisSubscribers(characterId: string): void {
+    this.cleanupRedisSubscribers(characterId);
     const channels = [
       `gateway:party:updated:${characterId}`,
       `gateway:party:invite:${characterId}`,
@@ -685,7 +684,7 @@ export class NanommoGateway
       subscriber.on('message', (_, message) => {
         const payload = JSON.parse(message);
         const eventName = channel.split(':').slice(1, -1).join(':');
-        socket.emit(eventName, payload);
+        this.server.to(`char:${characterId}`).emit(eventName, payload);
         this.logger.debug(`Forwarded ${eventName} to ${characterId}`);
       });
 

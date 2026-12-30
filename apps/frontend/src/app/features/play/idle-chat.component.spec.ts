@@ -299,6 +299,9 @@ describe('IdleChatComponent private messages, group and reading', () => {
     await receive(line('whisper', 'olá', { senderCharacterId: 'bob', username: 'Bob', targetName: 'Hero' }));
     await send();
     expect([sent.length, field().value]).toEqual([1, '/pm Bob oi']);
+    TestBed.inject(ChatDraftStore).clear();
+    await send('/r');
+    expect([sent.length, field().value]).toEqual([1, '/pm Bob ']);
   });
 
   it('a line for the group asks before going to the Global, even in another group or after another page', async () => {

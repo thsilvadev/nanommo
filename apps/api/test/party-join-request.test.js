@@ -102,8 +102,30 @@ const refused = (promise, expected) => assert.rejects(promise, error => { assert
     await ask('Sol', 'Lia'); const waiting = (await row('Sol')).id;
     await invite('Lia', 'Tom'); await party.accept(id('Tom'), (await row('Tom')).id);
     await refused(party.accept(id('Lia'), waiting), 'PARTY_FULL');
-    await party.cancelInvite(id('Lia'), waiting);
+    assert.deepEqual([(await row('Sol')).status, (await told('Sol')).at(-1), await screen('Lia')], ['cancelled', 'request:Lia:cancelled', null], 'no question left without an answer');
     await refused(ask('Sol', 'Lia'), 'PARTY_FULL');
+
+    // Accepted during a battle, and the party broke up at its end: nobody is moved, and nobody else has to wait for it.
+    await db.query('DELETE FROM parties');
+    await invite('Lia', 'Max'); await party.accept(id('Max'), (await row('Max')).id);
+    await ask('Nina', 'Lia');
+    const busy = party.isBusy; party.isBusy = async () => true;
+    await party.accept(id('Lia'), (await row('Nina')).id);
+    assert.equal((await row('Nina')).status, 'accepted');
+    party.isBusy = busy;
+    await party.leave(id('Max'));
+    await party.tryAccepted();
+    assert.deepEqual([(await row('Nina')).status, (await told('Nina')).at(-1), await members()], ['cancelled', 'request:Lia:cancelled', []]);
+
+    // One acceptance that fails does not hold the others.
+    party.isBusy = async () => true;
+    await invite('Lia', 'Max'); await party.accept(id('Max'), (await row('Max')).id);
+    await invite('Rui', 'Tom'); await party.accept(id('Tom'), (await row('Tom')).id);
+    party.isBusy = async (ctx, ids) => { if (ids.includes(id('Lia'))) throw new Error('broken row'); return false; };
+    const logged = []; party.logger = { error: text => logged.push(text) };
+    await party.tryAccepted();
+    party.isBusy = busy;
+    assert.deepEqual([await members(), logged.length], [['Rui', 'Tom'], 1]);
     console.log('party-join-request: OK');
   } finally { await db.destroy(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -2,7 +2,7 @@ import { publicCombatAction } from './combat-action-view';
 import { combatCooldownDurations, dismissServant, replayBattleV2 } from '@nanommo/shared';
 import { guardEncounterDeadline, PARTY_DEADLINE_REACHED } from './party-deadline';
 import { loadArenaLooks, nextPartyEncounterAt } from './party-arena';
-import { Inject, forwardRef, BadRequestException, Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Inject, forwardRef, BadRequestException, Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { randomUUID } from 'crypto';
@@ -60,6 +60,7 @@ function walkedShare(pace:RoutePace,from:number,to:number):number{
 
 @Injectable()
 export class PartyService {
+  private readonly logger = new Logger(PartyService.name);
   constructor(@InjectDataSource() private readonly db: DataSource, @Inject(forwardRef(() => BattleService)) private readonly battle: BattleService, private readonly data: DataService, private readonly shared: SharedBattleService, private readonly popups: PopupLockService, private readonly social: SocialService) {}
 
   async member(characterId: string, manager: EntityManager = this.db.manager): Promise<PartyMemberRow|null> {
@@ -244,17 +245,21 @@ export class PartyService {
   }
   async accept(characterId:string,id:string){
     const inv=(await this.db.query(`SELECT * FROM party_invites WHERE id=$1 AND CASE WHEN mode='request' THEN "inviterId" ELSE "candidateId" END=$2`,[id,characterId]))[0];if(!inv)throw new NotFoundException('Invite not found');
+    let full=false;
     await this.serialized([inv.inviterId,inv.candidateId],async ctx=>{
       const i=(await ctx.manager.query('SELECT * FROM party_invites WHERE id=$1 FOR UPDATE',[id]))[0];
       if(['accepted','joined'].includes(i.status))return;
       if(i.status!=='offered'||new Date(i.expiresAt).getTime()<=ctx.now)this.error('INVITE_EXPIRED');
       if(i.mode==='request'){
         if(ctx.party?.id!==i.partyId||ctx.party?.leaderCharacterId!==characterId)this.error('INVITE_EXPIRED');
-        if(ctx.members.length>=5)this.error('PARTY_FULL');
+        // Kept as an answer, or the question would stay on the leader's screen with nothing to do about it.
+        full=ctx.members.length>=5;
       }
-      await ctx.manager.query(`UPDATE party_invites SET status='accepted',revision=revision+1 WHERE id=$1`,[id]);
+      await ctx.manager.query(`UPDATE party_invites SET status=$2,revision=revision+1 WHERE id=$1`,[id,full?'cancelled':'accepted']);
+      if(full)await this.turnedDown(ctx.manager,i,'cancelled');
       for (const participant of [i.candidateId, i.inviterId]) await this.event(ctx.manager,participant,'party:updated',{refresh:true});
     }).finally(()=>this.popups.release(characterId,id));
+    if(full)this.error('PARTY_FULL');
     await this.tryAccepted();return this.get(characterId);
   }
   async cancelInvite(characterId:string,id:string){
@@ -285,13 +290,20 @@ export class PartyService {
       const offers=await this.db.query(`SELECT *, "createdAt"::text AS "cursorCreatedAt" FROM party_invites WHERE status='accepted' AND ($1::timestamptz IS NULL OR ("createdAt",id) > ($1::timestamptz,$2::uuid)) ORDER BY "createdAt",id LIMIT 100`,[cursor?.createdAt??null,cursor?.id??null]);
       if (!offers.length) break;
       cursor={createdAt:offers[offers.length-1].cursorCreatedAt,id:offers[offers.length-1].id};
-      for(const inv of offers)await this.serialized([inv.inviterId,inv.candidateId],async ctx=>{
+      // One that fails must not hold the others, nor the worker that calls this.
+      for(const inv of offers)await this.joinAccepted(inv).catch(e=>this.logger.error(`Accepted invite ${inv.id} failed`,e instanceof Error?e.stack:String(e)));
+      if (offers.length < 100) break;
+    }
+  }
+  private async joinAccepted(inv:{id:string;inviterId:string;candidateId:string}){
+    await this.serialized([inv.inviterId,inv.candidateId],async ctx=>{
       const i=(await ctx.manager.query('SELECT * FROM party_invites WHERE id=$1 FOR UPDATE',[inv.id]))[0];if(i.status!=='accepted')return;
       const a=ctx.characters.find(c=>c.id===i.inviterId)!,b=ctx.characters.find(c=>c.id===i.candidateId)!;
       const targetMember=await this.member(b.id,ctx.manager);
+      // A request is for one party: `partyId` goes null when that party is gone (ON DELETE SET NULL).
       // AutoParty answers for the whole party; an invitation only for the two who made it.
       const blocked=await this.social.blockedPairs([b.id,a.id,...(i.mode==='auto'?ctx.members.map(m=>m.characterId):[])],ctx.manager);
-      if(targetMember || [...blocked].some(pair=>pair.startsWith(`${b.id}|`)) || a.currentMapId!==b.currentMapId || !a.appearance || !b.appearance || (i.partyId&&ctx.party?.id!==i.partyId) || (ctx.party&&ctx.party.leaderCharacterId!==a.id) || ctx.members.length>=5 || (i.mode==='auto'&&(!a.autoPartyEnabled||!b.autoPartyEnabled||!this.canUseAutoParty(a)||!this.canUseAutoParty(b)))){
+      if(targetMember || [...blocked].some(pair=>pair.startsWith(`${b.id}|`)) || a.currentMapId!==b.currentMapId || !a.appearance || !b.appearance || ((i.partyId||i.mode==='request')&&ctx.party?.id!==i.partyId) || (ctx.party&&ctx.party.leaderCharacterId!==a.id) || ctx.members.length>=5 || (i.mode==='auto'&&(!a.autoPartyEnabled||!b.autoPartyEnabled||!this.canUseAutoParty(a)||!this.canUseAutoParty(b)))){
         await ctx.manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE id=$1`,[i.id]);
         if(i.mode==='request')await this.turnedDown(ctx.manager,i,'cancelled');
         return;
@@ -316,8 +328,6 @@ export class PartyService {
       ctx.members.push({partyId:ctx.party.id,characterId:b.id,orderIndex:ctx.members.length,pendingLeave:false});
       await this.changed(ctx);
     });
-      if (offers.length < 100) break;
-    }
   }
   async reserveClock(ctx:PartyContext,dueAt?:Date|string,seed?:string){
     if(!ctx.party||this.data.getMapById(ctx.party.mapId)?.type!=='grind')return;

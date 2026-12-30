@@ -298,7 +298,7 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
       const target = this.replyTo();
       if (!target) { this.notices.error(this.locale.t('Nobody sent you a private message yet.')); return; }
       // Whoever wrote after `/r` was typed: the player sees the name before anything goes.
-      this.draft.addressReply(target);
+      if (!this.draft.addressReply(target)) { this.draft.set('/r '); this.draft.addressReply(target); }
       this.notices.info(this.locale.t('Your answer goes to {name}. Press Enter again to send it.').replace('{name}', target));
       return;
     }
