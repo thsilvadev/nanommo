@@ -20,3 +20,17 @@ function socialOn(db, now) {
   return { redis, online, popups, messenger, social, sent };
 }
 module.exports = { socialOn, code };
+
+/** The chat over the same database and Redis. */
+function chatOn(db, now) {
+  const base = socialOn(db, now);
+  const { ChatService } = require(`${src}/chat/chat.service`);
+  const { PrivateChatService } = require(`${src}/chat/private-chat.service`);
+  const { GlobalChatHistoryService, TransientChatHistoryService } = require(`${src}/chat/chat-history.service`);
+  const entities = require('../../dist/apps/api/src/database/entities');
+  const privateChat = new PrivateChatService(db, base.redis, base.social, base.messenger, base.online);
+  const chat = new ChatService(db.getRepository(entities.ChatReport), db.getRepository(entities.Character), {},
+    new GlobalChatHistoryService(db, db.getRepository(entities.GlobalChatMessage)), new TransientChatHistoryService(base.redis), base.redis, base.social, privateChat, db);
+  return { ...base, chat };
+}
+module.exports.chatOn = chatOn;

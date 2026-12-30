@@ -5,6 +5,7 @@ import { DataSource, Repository } from 'typeorm';
 import { Inject } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '../../config/redis.provider';
+import { ChatItem } from './chat-items';
 import { GlobalChatMessage } from '../../database/entities/global-chat-message.entity';
 
 export function chatRetentionLimit(raw = process.env.CHAT_HISTORY_RETENTION_LIMIT): number {
@@ -24,12 +25,12 @@ export class GlobalChatHistoryService {
     @InjectRepository(GlobalChatMessage) private readonly messages: Repository<GlobalChatMessage>,
   ) {}
 
-  async append(characterId: string, senderName: string, message: string): Promise<GlobalChatMessage> {
+  async append(characterId: string, senderName: string, message: string, items: ChatItem[] = []): Promise<GlobalChatMessage> {
     return this.dataSource.transaction(async manager => {
       // Serialize inserts and trimming across replicas so concurrent sends cannot exceed retention.
       await manager.query('SELECT pg_advisory_xact_lock($1)', [1977132601]);
       const repo = manager.getRepository(GlobalChatMessage);
-      const row = repo.create({ senderCharacterId: characterId, senderNameSnapshot: senderName, message });
+      const row = repo.create({ senderCharacterId: characterId, senderNameSnapshot: senderName, message, items: items.length ? items : null });
       const saved = await repo.save(row);
       await manager.query(
         'DELETE FROM "global_chat_messages" WHERE "id" IN (SELECT "id" FROM "global_chat_messages" ORDER BY "sent_at" DESC, "id" DESC OFFSET $1)',

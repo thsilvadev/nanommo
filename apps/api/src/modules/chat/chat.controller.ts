@@ -61,11 +61,11 @@ export class ChatController {
   @Post('send')
   async sendChatMessage(
     @Request() req: any,
-    @Body() body: { channel: string; message: string },
+    @Body() body: { channel: string; message: string; target?: string; items?: string[] },
   ) {
     try {
       const characterId = await this.resolveCharacterId(req);
-      return { success: true, message: await this.chatService.sendChatMessage(characterId, body.channel, body.message) };
+      return { success: true, message: await this.chatService.sendChatMessage(characterId, body.channel, body.message, body) };
     } catch (error) {
       this.logger.warn(`REST chat send rejected: ${this.describeError(error)}`);
       throw error;

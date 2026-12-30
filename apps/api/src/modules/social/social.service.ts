@@ -34,6 +34,10 @@ export class SocialService {
     private readonly data: DataService,
   ) {}
 
+  async characterOf(userId: string): Promise<string | null> {
+    return (await this.db.query('SELECT id FROM characters WHERE "userId" = $1', [userId]))[0]?.id ?? null;
+  }
+
   /** By name, in any case. Two names may differ only in case: the one written exactly wins. */
   async findByName(name: string): Promise<PlayerRef> {
     const wanted = String(name ?? '').trim();

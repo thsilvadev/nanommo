@@ -167,7 +167,9 @@ export class NanommoGateway
           }
         }
         if (channel === 'gateway:chat:global' && payload?.message) {
-          this.server.to('chat:global').emit('chat:message', payload);
+          const { exceptCharacterIds, ...row } = payload;
+          const readers = this.server.to('chat:global');
+          (exceptCharacterIds?.length ? readers.except(exceptCharacterIds.map((id: string) => `char:${id}`)) : readers).emit('chat:message', row);
         }
         if (channel === DIRECT_CHANNEL && Array.isArray(payload?.characterIds) && payload.characterIds.length && typeof payload.event === 'string') {
           this.server.to(payload.characterIds.map((id: string) => `char:${id}`)).emit(payload.event, payload.payload);
@@ -440,15 +442,15 @@ export class NanommoGateway
     }
   }
 
-  /** Authenticated, validated and durable Global chat intent. */
+  /** A line for the Global, a player (`target`) or the party. `items`: the writer's rows behind the marks in the text. */
   @SubscribeMessage('chat:send')
   async handleChatSend(
     @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() data: { channel: string; message: string },
+    @MessageBody() data: { channel: string; message: string; target?: string; items?: string[] },
   ) {
     try {
       if (!client.characterId) throw new WsException('Character not found');
-      return await this.chatService.sendChatMessage(client.characterId, data?.channel, data?.message);
+      return await this.chatService.sendChatMessage(client.characterId, data?.channel, data?.message, { target: data?.target, items: data?.items });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Chat send rejected for ${client.characterId}: ${errorMessage}`);

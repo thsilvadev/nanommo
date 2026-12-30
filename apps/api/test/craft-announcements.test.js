@@ -10,6 +10,6 @@ const {ChatService}=require('../dist/apps/api/src/modules/chat/chat.service');
  await svc.announceCraft('c','Hero','ingot','unit1');await svc.announceCraft('c','Hero','ingot','unit1');await svc.announceCraft('c','Hero','common','unit2');
  assert.equal(rows.length,1);assert.equal(published.length,1);assert.equal(published[0].channel,'crafts');assert.equal(published[0].message,'Hero crafted Bronze Ingot.');
  assert.equal((await svc.getChatHistory('crafts'))[0].id,'craft:unit1');
- await assert.rejects(()=>svc.sendChatMessage('c','crafts','fake'),/Only the Global/);
+ await assert.rejects(()=>svc.sendChatMessage('c','crafts','fake'),/Only the Global, private and party/);
  console.log('craft-announcements passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

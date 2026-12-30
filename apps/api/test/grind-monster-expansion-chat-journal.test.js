@@ -212,7 +212,7 @@ function testChatServices() {
     list: async limit => { order.push(['global-list', limit]); return []; },
   };
   const transientHistory = { listJournal: async id => { order.push(['journal-list', id]); return [{ id: 'private-1', channel: 'journal', message: 'private row', sentAt: '2026-10-21T12:00:01Z' }]; } };
-  const service = new ChatService({ create: value => value, save: async value => value, find: async () => [] }, characterRepo, {}, globalHistory, transientHistory, redis);
+  const service = new ChatService({ create: value => value, save: async value => value, find: async () => [] }, characterRepo, {}, globalHistory, transientHistory, redis, { blockersOf: async () => [], blockedBy: async () => new Set() }, {}, {});
   const returned = service.sendChatMessage('character-a', 'global', ' hello ').then(value => {
     assert.equal(value.message, 'hello');
     assert.equal(value.username, 'ChatTester');
