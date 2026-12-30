@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.3.35",
+    "date": "2026-12-30T19:12:38.766Z",
+    "pr": 53,
+    "notes": {
+      "title": {
+        "pt": "Novidades: mapa, conversas com NPCs e guia",
+        "en": "Updates: map, NPC conversations and guide"
+      },
+      "body": {
+        "pt": "- **Mapa:** as faces agora aparecem desde o primeiro zoom e mais perto do centro de cada mapa.\n- **Mapa no Chrome:** o mapa ficou mais nítido.\n- **Conversas com NPCs:** a câmera fica focada no NPC durante a conversa. Para fechar o diálogo, clique no X ou fora dele.\n- **Chat:** o chat permanece na conversa privada.\n- **Guia:** agora inclui tabelas de tempo de conjuração e de atributos, e as respostas são organizadas em passos, listas e pontos-chave.",
+        "en": "- **Map:** faces now appear from the first zoom level and closer to the center of each map.\n- **Map in Chrome:** the map is sharper.\n- **NPC conversations:** the camera stays focused on the NPC during the conversation. To close the dialog, click the X or click outside it.\n- **Chat:** the chat stays in the private conversation.\n- **Guide:** now includes cast time and attribute tables, and answers are laid out in steps, lists and key points."
+      }
+    }
+  },
+  {
     "version": "0.3.34",
     "date": "2026-12-30T10:04:30.479Z",
     "pr": 52,
