@@ -12,8 +12,8 @@
 - **Dividir pilha** passa para SHIFT+clique e continua no menu.
 - **Leitura tranquila:** com o chat rolado para cima, nada o desce sozinho, nem erro do System nem a saída de linhas antigas; aparece "novas mensagens ↓".
 - **Janela Friends [F]:** nível, arma, online/offline, mapa atual e PM. Aba **Block**: nomes bloqueados, campo para bloquear e botão para desbloquear.
-- **Amizade:** precisa ser aceita. O pedido usa o mesmo popup do convite de grupo, com barra de 15 s.
-- **Bloquear:** `/block Nome`, pela janela ou pelo card do jogador na cidade. Você não vê o que a pessoa escreve em nenhum canal; ela não manda PM, amizade nem convite. Bloquear desfaz a amizade. Ela não é avisada: recebe a mesma mensagem de "ocupado".
+- **Amizade:** precisa ser aceita. O pedido usa o mesmo popup do convite de grupo. Os dois convites valem 60 s, sem barra de tempo (decisão de 2026-12-29).
+- **Bloquear:** `/block Nome`, pela janela ou pelo card do jogador na cidade. Você não vê o que a pessoa escreve em nenhum canal; ela não manda PM, amizade nem convite. Bloquear desfaz a amizade. Ela não é avisada: num convite recebe a mensagem de "ocupado"; num PM, a de offline.
 - **Guia:** tópico "Atalhos" em Primeiros passos, com as teclas das janelas, CTRL/SHIFT+clique, Enter, `/pm`, `/r` e `/block`.
 
 ## Como funciona
@@ -21,7 +21,7 @@
 - **Entrega:** PM na sala `char:<id>` dos dois; grupo para os membros atuais. O bloqueio filtra no servidor, também no histórico.
 - **Histórico:** Redis, 40 linhas por personagem (PM) e por grupo, 7 dias. Nada no PostgreSQL.
 - **Limites:** o Global continua em 1 a cada 5 s; PM e Grupo, 1 por segundo. Filtro de linguagem em todos.
-- **Um popup por vez:** trava Redis de 15 s por destinatário, única para grupo, amizade e pedido de entrada. Ocupado: "Fulano está ocupado. Tente de novo em instantes." O convite de grupo cai de 60 s para 15 s. O AutoParty não usa popup e não muda.
+- **Um popup por vez:** trava Redis de 60 s por destinatário, solta na resposta, única para grupo, amizade e pedido de entrada. Ocupado: "Fulano está ocupado. Tente de novo em instantes." O AutoParty não usa popup e não muda.
 - **Tabelas novas** `friendships` e `character_blocks`: migration escrita, não executada. Limites: 100 amigos e 200 bloqueados.
 
 ## Abordagens

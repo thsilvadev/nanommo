@@ -7,7 +7,7 @@
 |---|---|---|
 | Longe | só o mapa, como hoje | viaja |
 | Médio | por mapa, um pino com até 3 retratos sobrepostos e "+N" | no pino: aproxima até o mapa; no resto: viaja |
-| Perto (o quadrado quase enche o canvas) | um ponto branco por personagem, andando ao acaso; grupos juntos; online com retrato sobre o ponto | no retrato: nome, nível, PM |
+| Perto (o quadrado quase enche o canvas) | um ponto branco por personagem, andando ao acaso; grupos juntos; online com retrato sobre o ponto | no retrato: nome, nível, PM; no chão: viaja |
 
 - Só mapas que você já explorou. Offline é só o ponto, sem clique. No pino, os retratos são de quem está online, e "+N" conta todo mundo que sobrou. Só offline: pino com pontinhos e o número.
 - Convite não aparece aqui: continua exigindo o mesmo mapa.
@@ -23,6 +23,6 @@
 2. Mapa 3D visto de cima com lutas: muito mais caro, e as lutas ficam para as streams.
 3. Refazer o mapa antes: a arte pode ser trocada depois sem mexer nesta camada.
 
-## Em aberto
-1. **Arte:** são 153 px por quadrado; perto, ela amplia cerca de 5 vezes e borra. Proposta: versão ampliada por IA, em pedaços baixados só no zoom perto, com amostra para aprovar.
-2. **Viajar no zoom perto:** proposta de botão "Viajar para cá", já que o clique no chão seria acidental.
+## Decidido em 2026-12-29
+- Clicar no chão viaja em qualquer zoom; não há botão de viagem.
+- A arte será refeita e ampliada: `2026-12-29-arte-do-mapa-design.md`. Esta camada funciona com a arte atual até lá.

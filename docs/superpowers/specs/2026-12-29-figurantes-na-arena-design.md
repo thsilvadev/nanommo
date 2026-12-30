@@ -15,10 +15,10 @@
 - O corpo é o mesmo da cidade (`TownCharacter`), criado fora do quadro e reaproveitado. A luta tem prioridade: se o quadro cair abaixo de 30 fps, eles deixam de aparecer.
 
 ## Abordagens
-1. **Só passam correndo.** **Recomendada para a primeira versão.**
+1. **Só passam correndo.** **Escolhida.**
 2. Param no fundo e enfrentam um monstro do mapa, em luta de mentira: mais vivo, porém dobra modelos e efeitos e pode confundir com a sua luta. Fica fácil de somar depois.
 3. Pintar silhuetas no fundo: barato, mas não é "gente de verdade".
 
-## Em aberto
-1. Só correr na primeira versão, ou já com lutas no fundo?
-2. Quem está offline também passa? Proposta: sim, sem clique, para o mapa não parecer vazio.
+## Decidido em 2026-12-29
+- Só passam correndo.
+- Offline também passa, sem clique.
