@@ -43,7 +43,7 @@ Um ou dois detalhes por quadrado, na escala das casas, sem ícone nem texto. Sae
 2. Você gera à mão, com o rascunho e o texto que eu entrego: funciona, mas cada correção passa por você.
 3. Montar em 3D com os modelos do jogo: grade exata, porém perde o estilo pintado. É a saída se a amostra falhar.
 
-**Gerador:** Nano Banana 3, do Google (`gemini-nano-banana-3`): edita a partir de imagens de referência, aceita máscara e sai em 4K por cerca de US$ 0,11. A máscara eu li num resumo da documentação: confirmo na amostra. Previsão: 9 blocos, até 8 tentativas cada, por volta de US$ 8. O script para em US$ 15. As imagens trazem a marca invisível SynthID.
+**Gerador:** Nano Banana 3, do Google (`gemini-nano-banana-3`): edita a partir de imagens de referência, aceita máscara e sai em 2K por cerca de US$ 0,05 (4K custaria US$ 0,11). Em 2K, um bloco de 4 quadrados mais a margem dá uns 410 px por quadrado, contra 153 de hoje; a ampliação local, sem custo, leva a 612. A máscara eu li num resumo da documentação: confirmo na amostra. Orçamento do usuário: US$ 4. Previsão: 9 blocos, média de 6 tentativas, por volta de US$ 3,10 com as imagens de referência. O script para em US$ 3,50. As imagens trazem a marca invisível SynthID.
 
 ## Entrega no jogo
 - Imagem geral de 2295×1989 (peso de hoje) para os zooms longe e médio.

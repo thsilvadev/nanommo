@@ -17,7 +17,7 @@
 - Arte final 9180×7956 (612 px por quadrado) e geral de 2295×1989, até 1,2 MB. Pedaço em WebP, até 90 KB.
 - Quadrados fora da tabela não são repintados. Nada de lugar novo sem nome no jogo.
 - Chave em `~/.gemini_api_key` (permissão 600): nunca em log, commit, URL ou conversa. Só vão ao Google recortes do mapa, imagens de cenário e texto sobre a paisagem; nenhum dado de jogador, do usuário ou nome do projeto.
-- Teto de US$ 15, somado em `tools/map-art/spend.json`: ao chegar, o script para e eu pergunto.
+- Imagens em 2K, nunca 4K. Orçamento de US$ 4, com teto de US$ 3,50 no script, somado em `tools/map-art/spend.json`: ao chegar, o script para e eu pergunto.
 - Todo mapa de `maps.json` mostra um detalhe do que se coleta nele, sem ícone nem texto.
 - Licença do modelo de ampliação em `tools/map-art/README.md`.
 - pt-BR e inglês em `core/locale.service.ts`, uma frase inteira por chave. Nomes de skill em inglês.
@@ -49,11 +49,12 @@
 
 - [ ] O usuário cria a chave (passo a passo no README) e a salva com `!`, fora da conversa.
 - [ ] Gerar Menace Hills com a divisa de Green Grounds 2: é o bloco que mais muda e testa a transição. Confirmar que a máscara funciona.
-- [ ] Encaixar, ampliar 4× e mostrar antes/depois: geral e no zoom perto. **Aprovação do usuário** do estilo e da nitidez. Se 8 tentativas não bastarem, parar e propor a saída 3 do design.
+- [ ] Encaixar, ampliar 4× e mostrar antes/depois: geral e no zoom perto. **Aprovação do usuário** do estilo e da nitidez. Conferir o custo real da primeira imagem no painel do Google antes da segunda. Se 8 tentativas (US$ 0,50) não bastarem, parar e propor a saída 3 do design.
 
 ## Etapa 3: os outros blocos
 
-- [ ] Um por vez, com aprovação: Wastelands; rio do oeste e faixa de terra; rio até a ponte e Forest Ruins; Iporá 0 a 4; Caetê; Green Grounds e seus cultivos; Kwaiouá Forest (só os detalhes de coleta); barreiras e passagem.
+- [ ] Um por vez, com aprovação, nesta ordem, para o dinheiro cobrir primeiro o que está errado: rio do oeste e faixa de terra; rio até a ponte e Forest Ruins; Iporá 0 a 4; Wastelands; barreiras e passagem; Green Grounds 4 e cultivos; Caetê; Kwaiouá Forest (só os detalhes de coleta).
+- [ ] Se o teto chegar antes do fim: os blocos que faltam ficam com a arte atual ampliada, e os detalhes de coleta são montados com recortes e modelos do jogo, sem custo.
 - [ ] Imagem final com a grade por cima, conferida quadrado a quadrado contra `cells.json`. Commit da fonte.
 
 ## Etapa 4: no jogo
