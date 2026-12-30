@@ -191,13 +191,8 @@ describe('Character windows', () => {
       expect(vendor.loadQuestStateOnly).toHaveBeenCalled();
     });
 
-    it('turns a quest in and refreshes what it changed; the reason stays when it fails', async () => {
+    it('keep the list when abandoning fails, and say why', async () => {
       const f = await open(QuestsWindowComponent);
-      await click(f, el(f, '.turn-in'));
-      expect(api.post).toHaveBeenCalledWith('/quests/q1/turn-in', {});
-      expect(character.load).toHaveBeenCalled();
-      expect(reads('/quests')).toBe(2);
-      await settle(f);
       api.post.and.returnValue(throwError(() => ({ error: { message: 'Bag full' } })));
       await click(f, el(f, '.abandon'));
       expect(el(f, '.error').textContent).toContain('Bag full');

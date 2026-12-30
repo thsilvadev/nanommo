@@ -111,8 +111,10 @@ export class TownSceneComponent implements OnInit, OnDestroy {
       if (runtime) this.zone.runOutsideAngular(() => runtime.setActive(active));
     });
     effect(() => {
-      const asked = this.town.npcToApproach();
-      if (asked) untracked(() => { this.town.npcToApproach.set(null); this.walkToNpc(asked); });
+      const asked = this.town.npcToApproach(), selection = this.selection();
+      // Chosen on another page: the scene is still loading.
+      if (!asked || !this.runtime()) return;
+      untracked(() => { this.town.npcToApproach.set(null); if (selection?.kind === 'npc' && selection.id === asked) this.walkToNpc(asked); });
     }, { allowSignalWrites: true });
     effect(() => {
       const inset = this.bottomInset();

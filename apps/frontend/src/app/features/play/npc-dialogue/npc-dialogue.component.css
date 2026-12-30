@@ -1,6 +1,6 @@
-/* Above the chat and the gambit selector; the buttons on the right stay free. */
+/* Above the chat and the gambit selector, under the stances; the buttons on the right stay free. */
 :host {
-  position: absolute; left: 20px; right: 84px; top: 0; bottom: calc(var(--dialogue-bottom, 0px) + 62px); z-index: 6;
+  position: absolute; left: 20px; right: 84px; top: 132px; bottom: calc(var(--dialogue-bottom, 0px) + 62px); z-index: 6;
   display: grid; place-items: end center; pointer-events: none; cursor: default; user-select: none; container-type: size;
 }
 .talk { display: grid; grid-template-columns: minmax(0, 1fr) clamp(176px, 31cqi, 250px); gap: 20px; align-items: end; width: min(860px, 100%); }
@@ -17,7 +17,7 @@
 .corner:nth-of-type(3) { left: -10px; bottom: -10px; } .corner:nth-of-type(4) { right: -10px; bottom: -10px; }
 h2 { position: absolute; left: 32px; top: -19px; max-width: calc(100% - 64px); margin: 0; padding: 5px 22px; border: 1px solid #d8b364; background: linear-gradient(#4a3418, #2a1c0e); color: #ffe2a0; font: 600 18px/1.25 Cinzel, Georgia, serif; letter-spacing: .06em; text-shadow: 0 1px 3px #000; }
 p { margin: 0; }
-.speech { max-height: max(64px, min(260px, 100cqb - 140px)); overflow: auto; scrollbar-width: thin; scrollbar-color: #7a5b2c transparent; color: #f3e5c4; font: 23px/1.38 'IM Fell English', Georgia, serif; text-shadow: 0 1px 2px #000; white-space: pre-wrap; overflow-wrap: anywhere; }
+.speech { max-height: max(62px, min(260px, 100cqb - 82px)); overflow: auto; scrollbar-width: thin; scrollbar-color: #7a5b2c transparent; color: #f3e5c4; font: 23px/1.38 'IM Fell English', Georgia, serif; text-shadow: 0 1px 2px #000; white-space: pre-wrap; overflow-wrap: anywhere; }
 .speech .name { color: #ffc861; }
 .unsaid { visibility: hidden; }
 .whole { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -33,11 +33,17 @@ p { margin: 0; }
 .answers button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .answers button:disabled { opacity: .42; cursor: default; }
 .answers small { margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #a63d2b; color: #fff; font: 700 10px/1.5 system-ui, sans-serif; vertical-align: 2px; }
+/* A low canvas, the chat open. */
+@container (max-height: 260px) {
+  .box { min-height: 0; padding: 26px 30px 16px; }
+  .speech { font-size: 19px; }
+  .answers button { min-height: 36px; padding-block: 5px; font-size: 16px; }
+}
 /* A narrow canvas: the box takes it whole and the answers go below. */
 @container (max-width: 540px) {
   .talk { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .box { min-height: 0; padding: 26px 22px 18px; }
-  .speech { font-size: 20px; max-height: max(56px, min(200px, 100cqb - 270px)); }
+  .speech { font-size: 20px; max-height: max(56px, min(200px, 100cqb - 190px)); }
   .answers { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
 /* The buttons on the right take two columns (map-board.css). */

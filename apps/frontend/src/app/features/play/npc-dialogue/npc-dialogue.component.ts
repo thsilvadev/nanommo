@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { CatalogService } from '../../../core/catalog.service';
 import { LocaleService } from '../../../core/locale.service';
 import { VendorStore } from '../../../core/vendor.store';
@@ -26,7 +26,7 @@ export class NpcDialogueComponent {
   protected readonly name = computed(() => String(this.vendor.localized(this.npc(), 'name', this.npc()?.name)));
   private readonly names = computed(() => {
     this.locale.locale();
-    return namesPattern([...this.catalog.mapList().map((map: any) => String(map.name ?? '')), ...this.catalog.items().map((item) => this.catalog.itemName(item.id))]);
+    return namesPattern([...this.catalog.mapList().map((map: any) => String(map.name ?? '')), ...this.catalog.items().flatMap((item) => [item.name, this.catalog.itemName(item.id)])]);
   });
   protected readonly parts = computed(() => speechParts(this.speech.text(), this.speech.shown(), this.names()));
   /** The answer Enter picks. */
@@ -38,19 +38,24 @@ export class NpcDialogueComponent {
   constructor() {
     const ids = computed(() => this.speech.answers().map((answer) => answer.id).join(' '));
     effect(() => { ids(); untracked(() => this.current.set(0)); }, { allowSignalWrites: true });
-    // A long line on a low screen scrolls along with the letters.
-    effect(() => {
-      this.speech.shown();
-      const line = this.line()?.nativeElement;
-      if (!line || line.scrollHeight <= line.clientHeight) return;
-      const said = Array.from(line.querySelectorAll<HTMLElement>('.said')).filter((part) => part.textContent).at(-1);
-      const end = said?.getClientRects();
-      if (end?.length) line.scrollTop += Math.max(0, end[end.length - 1].bottom - line.getBoundingClientRect().bottom);
-    });
+    const injector = inject(Injector);
+    // Once the letters are on the page.
+    effect(() => { this.speech.text(); this.speech.shown(); afterNextRender(() => this.follow(), { injector }); });
+    this.vendor.talkOnScreen.set(true);
     // Before the chat, which takes Enter for its own field.
     const key = (event: KeyboardEvent) => this.onKey(event), pointer = () => { this.focusByPointer = true; };
     document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', pointer, true);
-    inject(DestroyRef).onDestroy(() => { document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', pointer, true); });
+    inject(DestroyRef).onDestroy(() => { this.vendor.talkOnScreen.set(false); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', pointer, true); });
+  }
+
+  /** A long line on a low screen scrolls along with the letters; completed at once, it stays where the player was reading. */
+  private follow(): void {
+    const line = this.line()?.nativeElement;
+    if (!line) return;
+    if (!this.speech.shown()) line.scrollTop = 0;
+    if (!this.speech.typing() || line.scrollHeight <= line.clientHeight) return;
+    const said = Array.from(line.querySelectorAll<HTMLElement>('.said')).filter((part) => part.textContent).at(-1), end = said?.getClientRects();
+    if (end?.length) line.scrollTop += Math.max(0, end[end.length - 1].bottom - line.getBoundingClientRect().bottom);
   }
 
   protected choose(answer: DialogueAnswer | undefined): void {
@@ -65,8 +70,9 @@ export class NpcDialogueComponent {
   }
 
   private handles(event: KeyboardEvent): boolean {
-    // Not taken from the menus that also close with it; an open list closes first, alone.
-    if (event.key === 'Escape') { if (!document.querySelector(':popover-open')) this.speech.end(); return false; }
+    if (!this.npc() || (event.target instanceof Element && event.target.closest('input, summary, .game-window, [popover]'))) return false;
+    // Not taken from the menus that also close with it; an open list or menu closes first, alone.
+    if (event.key === 'Escape') { if (!document.querySelector(':popover-open, .settings-menu, .item-action-menu')) this.speech.end(); return false; }
     const answers = this.speech.answers(), step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step) {
       if (!answers.length) return false;

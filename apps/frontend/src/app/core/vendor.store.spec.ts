@@ -261,6 +261,23 @@ describe('Quest turn-in with a full bag', () => {
 });
 
 
+describe('An answer that arrives after leaving the NPC', () => {
+  it('is not said by the next one', async () => {
+    let answer: (value: unknown) => void = () => {};
+    const store: any = Object.create(VendorStore.prototype);
+    store.selections = 0;
+    store.api = { post: () => ({ toPromise: () => new Promise((resolve) => { answer = resolve; }) }) };
+    store.character = store.inventory = { load: async () => {} };
+    for (const name of ['questBusy', 'busy']) store[name] = signal(false);
+    for (const name of ['talkFailure', 'error', 'questSpeechOverride']) store[name] = signal(null);
+    store.dialogue = signal<any>({ npcId: 'marcelus', nodeId: 'n' }); store.questInteraction = signal<any>(null);
+    const asked = store.chooseDialogue('hi');
+    store.selections++; store.dialogue.set(null);
+    answer({ npcId: 'marcelus', npcText: 'Bless you.' }); await asked;
+    expect(store.dialogue()).toBeNull();
+  });
+});
+
 describe('Whole-stack Vendor sales', () => {
   const potion = { id: 'pot_hp_small', type: 'consumable', stackable: true, marketBasePrice: 5 };
   const william = { id: 'william', types: ['vendor'], buysAnyItem: true, buyRatePercent: 40 };

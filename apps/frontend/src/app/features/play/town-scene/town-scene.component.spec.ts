@@ -148,13 +148,16 @@ describe('TownSceneComponent', () => {
 
   it('an NPC chosen in the selector is walked to as if clicked, also the one who walks', async () => {
     const fixture = await create();
-    npcToApproach.set('blacksmith_loren'); fixture.detectChanges();
+    const choose = (id: string) => { fixture.componentRef.setInput('selection', { kind: 'npc', id }); npcToApproach.set(id); fixture.detectChanges(); };
+    choose('blacksmith_loren');
     expect(moveTo).toHaveBeenCalledOnceWith({ npcId: 'blacksmith_loren' });
     expect(npcToApproach()).toBeNull();
     runtime.worldPositionOf.and.returnValue([10, 0] as any); runtime.selfPosition.and.returnValue([0, 0]); runtime.levelOf.and.returnValue(undefined as any);
-    npcToApproach.set('william'); fixture.detectChanges();
+    choose('william');
     expect(moveTo.calls.mostRecent().args[0].npcId).toBeUndefined();
     expect(moveTo.calls.mostRecent().args[0].x).toBeCloseTo(8.4, 1);
+    moveTo.calls.reset(); fixture.componentRef.setInput('selection', null); npcToApproach.set('blacksmith_loren'); fixture.detectChanges();
+    expect(moveTo).withContext('no longer the one chosen').not.toHaveBeenCalled();
   });
 
   it('tells when the ground is clicked, never when the camera is dragged', async () => {

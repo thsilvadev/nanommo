@@ -41,6 +41,10 @@ export class VendorStore {
   private readonly talkFailure=signal<string|null>(null);
   /** The error on the screen when it came from the conversation, and not from the shop. */
   readonly talkError=computed(()=>this.error()!==null&&this.error()===this.talkFailure()?this.error():null);
+  /** The conversation has a place on the screen now; without it the panel shows its errors. */
+  readonly talkOnScreen=signal(false);
+  /** One more each time an NPC is chosen or left: an answer that comes after that is not for who is here now. */
+  private selections=0;
   private talkFailed(message:string){this.talkFailure.set(message);this.error.set(message);}
   /** True only after /interaction successfully establishes whether this NPC has quest dialogue. */
   readonly questInteractionResolved=signal(false);
@@ -137,7 +141,7 @@ export class VendorStore {
   /** Reset transient Town interaction state whenever the Town panel is entered. */
   resetForTownEntry(clearNpcCatalogue = true){
     // Invalidate any NPC catalogue request started for the previous Town.
-    this.npcLoadSequence++;
+    this.npcLoadSequence++;this.selections++;
     if(clearNpcCatalogue) { this.npcs.set([]); this.sales.set({}); }
     this.saleConfirmation.set(null);
     this.selectedNpcId.set('');
@@ -270,13 +274,13 @@ export class VendorStore {
     }
   }
   async startQuestOffer(questId:string){
-    if(this.questBusy())return;this.questBusy.set(true);this.error.set(null);
-    try{this.questSpeechOverride.set(null);const offer=await this.api.get<any>('/quests/'+encodeURIComponent(questId)+'/offer').toPromise();this.questInteraction.set(offer??null);}
+    if(this.questBusy())return;const talk=this.selections;this.questBusy.set(true);this.error.set(null);
+    try{this.questSpeechOverride.set(null);const offer=await this.api.get<any>('/quests/'+encodeURIComponent(questId)+'/offer').toPromise();if(talk===this.selections)this.questInteraction.set(offer??null);}
     catch(e:any){this.talkFailed(e?.error?.message??'Unable to open quest offer');}
     finally{this.questBusy.set(false);}
   }
   async chooseQuestInteraction(action?:any){
-    const interaction=this.questInteraction();if(!interaction||this.questBusy())return;
+    const interaction=this.questInteraction(),talk=this.selections;if(!interaction||this.questBusy())return;
     if(interaction.kind==='select'){
       if(!action)return;
       if(action.questId) void this.notifications.acknowledge(this.questDiscoveryKey(String(action.questId)));
@@ -335,10 +339,10 @@ export class VendorStore {
           this.questInteraction.set(null);
           this.questSpeechOverride.set(null);
           await Promise.all([this.character.load(),this.inventory.load()]);
-        } else { this.questSpeechOverride.set(null); this.questInteraction.set(result??null); if(result?.kind && result.kind !== 'select') this.audio.play('npcDialogue'); }
+        } else if(talk===this.selections) { this.questSpeechOverride.set(null); this.questInteraction.set(result??null); if(result?.kind && result.kind !== 'select') this.audio.play('npcDialogue'); }
       }else if(interaction.kind==='active'&&interaction.action==='turn_in'){
         const result=await this.api.post<any>('/quests/'+encodeURIComponent(interaction.instanceId)+'/turn-in',{}).toPromise();
-        this.questInteraction.set(result?.interaction??null);
+        if(talk===this.selections)this.questInteraction.set(result?.interaction??null);
         if(result?.interaction?.kind==='completed' || result?.completed) this.audio.play('questCompleted');
         await Promise.all([this.character.load(),this.inventory.load()]);
       }
@@ -365,14 +369,14 @@ export class VendorStore {
     this.talkFailed(e?.error?.message??fallback);
   }
   async turnInQuest(instanceId:string){
-    if(this.questBusy())return;this.questBusy.set(true);this.error.set(null);
+    if(this.questBusy())return;const talk=this.selections;this.questBusy.set(true);this.error.set(null);
     try{
       this.questSpeechOverride.set(null);
       const result=await this.api.post<any>('/quests/'+encodeURIComponent(instanceId)+'/turn-in',{}).toPromise();
       if(result?.interaction?.kind==='completed' || result?.completed) this.audio.play('questCompleted');
       // The server commits item consumption, rewards, XP and completion atomically.
       // Keep the returned closing dialogue visible even though the quest is now complete.
-      this.questInteraction.set(result?.interaction??null);
+      if(talk===this.selections)this.questInteraction.set(result?.interaction??null);
       await Promise.all([this.inventory.load(),this.character.load(),this.refreshAvailableQuestNotifications()]);
       if(!result?.interaction) await this.loadQuestActions();
     }
@@ -512,6 +516,7 @@ export class VendorStore {
     // Choosing an NPC replaces a selected player (one blue ring at a time).
     this.town.selectCharacter(null);
     this.saleConfirmation.set(null);
+    this.selections++;
     this.selectedNpcId.set(id);
     if(id==='dona_zefa') this.audio.playMoment?.('zefa_greeting');
     void this.notifications.acknowledge(this.npcDiscoveryKey(id));
@@ -529,9 +534,11 @@ export class VendorStore {
     const d=this.dialogue();
     if(!d||this.busy())return;
     this.questSpeechOverride.set(null);
+    const talk=this.selections;
     this.busy.set(true);this.error.set(null);
     try{
       const next=await this.api.post<NpcDialogueState & {consumedItemId?:string;openProfession?:'alchemy'|'blacksmith'}>('/town/npcs/'+d.npcId+'/dialogue',{nodeId:d.nodeId,choiceId}).toPromise();
+      if(talk!==this.selections){await Promise.all([this.character.load(),this.inventory.load()]);return;}
       this.dialogue.set(next??null);
       if(next?.openProfession==='alchemy' || next?.openProfession==='blacksmith'){
         this.openProfession(next.openProfession);

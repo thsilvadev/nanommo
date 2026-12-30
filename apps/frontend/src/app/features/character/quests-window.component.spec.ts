@@ -9,14 +9,14 @@ import { VendorStore } from '../../core/vendor.store';
 import { QuestsWindowComponent } from './quests-window.component';
 
 describe('Quests window', () => {
-  it('says who to take a finished quest to, and turns nothing in itself', async () => {
+  it('says who to take a finished quest to, wherever I am, and turns nothing in itself', async () => {
     const quest = (id: string, canTurnIn: boolean, objective: object) => ({ id, title: id, description: '', giverNpcName: 'Ana', turnInNpcName: 'Uncle Phillip', canTurnIn, objectives: [{ id: 'o', type: 'kill', progress: 1, required: 1, ...objective }] });
     const posts: string[] = [];
     TestBed.configureTestingModule({ imports: [QuestsWindowComponent], providers: [
       { provide: ApiService, useValue: { post: (path: string) => { posts.push(path); return of({}); } } },
       { provide: CatalogService, useValue: { itemName: (id: string) => id } },
       { provide: VendorStore, useValue: { refreshAvailableQuestNotifications: async () => {}, loadQuestStateOnly: async () => {} } },
-      { provide: QuestsStore, useValue: { state: signal({ active: [quest('carry', true, { type: 'deliver_items', items: [] }), quest('hunt', true, {}), quest('going', false, {})], completed: [] }), fresh: async () => {}, load: async () => {}, signature: signal('') } },
+      { provide: QuestsStore, useValue: { state: signal({ active: [quest('carry', true, { type: 'deliver_items', items: [] }), quest('hunt', false, { completed: true }), quest('going', false, {})], completed: [] }), fresh: async () => {}, load: async () => {}, signature: signal('') } },
     ] });
     TestBed.inject(LocaleService).setLocale('en-US');
     const fixture = TestBed.createComponent(QuestsWindowComponent); fixture.detectChanges(); await fixture.whenStable();

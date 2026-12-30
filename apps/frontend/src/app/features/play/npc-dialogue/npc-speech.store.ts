@@ -69,6 +69,7 @@ export class NpcSpeechStore {
     this.stop();
     this.shown.set(0);
     if (!this.text()) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { this.reveal(); return; }
     this.timer = setInterval(() => {
       this.shown.update((count) => count + 1);
       if (!this.typing()) this.stop();

@@ -25,7 +25,7 @@ const PROFESSIONS: Record<string, string> = { gathering: 'Gathering', cooking: '
           }
           @if (rewards(quest); as text) { <p class="rewards"><b>{{ locale.t('Rewards') }}:</b> {{ text }}</p> }
           <footer>
-            @if (quest.canTurnIn) { <p class="ready">{{ person(bringsItems(quest) ? 'Take the items to {name}.' : 'Go talk to {name}.', quest, 'turnInNpcName') }}</p> }
+            @if (finished(quest)) { <p class="ready">{{ person(bringsItems(quest) ? 'Take the items to {name}.' : 'Go talk to {name}.', quest, 'turnInNpcName') }}</p> }
             <button type="button" class="abandon" [disabled]="saving()" (click)="abandon(quest)">{{ locale.t('Abandon') }}</button>
           </footer>
         </article>
@@ -89,6 +89,8 @@ export class QuestsWindowComponent {
     finally { this.saving.set(false); }
   }
 
+  /** `canTurnIn` is only true in the NPC's town: here it is said wherever the player is. */
+  protected finished(quest: any): boolean { return quest.canTurnIn || (!!quest.objectives?.length && quest.objectives.every((objective: any) => objective.completed)); }
   protected bringsItems(quest: any): boolean { return (quest.objectives ?? []).some((objective: any) => objective.type === 'deliver_items' || objective.ownedItems !== undefined); }
   protected person(text: string, quest: any, field: string): string { return this.locale.t(text).replace('{name}', this.locale.localized(quest, field, quest[field])); }
   protected deadline(value: unknown): string { const at = Date.parse(String(value ?? '')); return Number.isFinite(at) ? new Date(at).toLocaleString(this.locale.locale()) : ''; }

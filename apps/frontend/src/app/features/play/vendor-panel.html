@@ -398,6 +398,6 @@
       </section>
     </div>
 
-    <div class="vendor-error" *ngIf="vendor.error() && !vendor.talkError()">{{vendor.error()}}</div>
+    <div class="vendor-error" *ngIf="vendor.error() && !(vendor.talkOnScreen() && vendor.talkError())">{{vendor.error()}}</div>
   </ng-container>
 </section>

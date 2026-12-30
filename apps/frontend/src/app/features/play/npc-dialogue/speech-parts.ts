@@ -1,10 +1,10 @@
 export interface SpeechPart { text: string; hidden: string; name: boolean }
 
-/** A test for the names worth a highlight (items, places), the longest first so "Green Grounds 2" is not cut at "Green Grounds". */
+/** A test for the names worth a highlight (items, places), the longest first so "Green Grounds 2" is not cut at "Green Grounds". As people say them: in any case, more than one, with a hyphen or not. */
 export function namesPattern(names: Iterable<string>): RegExp | null {
   const all = [...new Set(names)].filter((name) => name?.length > 2).sort((a, b) => b.length - a.length);
   if (!all.length) return null;
-  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${all.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${all.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ -]/g, '[ -]')).join('|')})s?(?![\\p{L}\\p{N}])`, 'giu');
 }
 
 /** The line in pieces: its names apart, and in each piece the letters already said and those still to come. */

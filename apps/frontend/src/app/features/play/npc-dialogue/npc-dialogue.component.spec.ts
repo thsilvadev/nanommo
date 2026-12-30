@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { ApplicationRef, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CatalogService } from '../../../core/catalog.service';
 import { LocaleService } from '../../../core/locale.service';
@@ -19,7 +19,7 @@ describe('The conversation with an NPC', () => {
   const $ = <T extends HTMLElement>(selector: string) => el.querySelector<T>(selector);
   const said = () => Array.from(el.querySelectorAll('.said')).map((part) => part.textContent).join('');
   const answers = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.answers button'));
-  const letters = (count: number) => { fixture.detectChanges(); jasmine.clock().tick(24 * count); fixture.detectChanges(); };
+  const letters = (count: number) => { fixture.detectChanges(); jasmine.clock().tick(24 * count); fixture.detectChanges(); TestBed.inject(ApplicationRef).tick(); };
   const talk = (id: string) => { vendor.selectedNpcId.set(id); fixture.detectChanges(); };
   const key = (name: string, target: EventTarget = document.body) => { const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }); target.dispatchEvent(event); fixture.detectChanges(); return event; };
 
@@ -29,7 +29,7 @@ describe('The conversation with an NPC', () => {
     const selectedNpcId = signal('');
     vendor = {
       selectedNpcId, selectedNpc: computed(() => NPCS[selectedNpcId()] ?? null), questSpeechOverride: signal(null), questInteraction: signal(null), dialogue: signal(null),
-      busy: signal(false), questBusy: signal(false), talkError: signal(null), selectNpc: (id: string) => { calls.push(['npc', id]); selectedNpcId.set(id); },
+      talkOnScreen: signal(false), busy: signal(false), questBusy: signal(false), talkError: signal(null), selectNpc: (id: string) => { calls.push(['npc', id]); selectedNpcId.set(id); },
       localized: (row: any, field: string, fallback?: string) => row?.[field] ?? fallback ?? '', localizedInteraction: (row: any, field: string) => row?.[field],
       questActionHasNotification: (action: any) => action.questId === 'new',
       chooseQuestInteraction: async (action?: any) => { calls.push(['quest', action]); }, chooseDialogue: async (id: string) => { calls.push(['dialogue', id]); },
@@ -55,6 +55,8 @@ describe('The conversation with an NPC', () => {
     talk('storage'); expect(speech.text()).toBe('Safe here.');
     talk('mute'); expect($('.talk')).toBeNull();
     talk(''); expect($('.talk')).toBeNull();
+    key('Escape'); expect(calls).withContext('nobody to say goodbye to').toEqual([]);
+    expect(vendor.talkOnScreen()).toBeTrue();
   });
 
   it('speaks letter by letter and starts over with another NPC, even one who says the same', () => {
@@ -111,6 +113,14 @@ describe('The conversation with an NPC', () => {
     for (const name of [' ', 'Enter', 'ArrowDown', 'Escape']) expect(key(name, field).defaultPrevented).withContext(name).toBeFalse();
     expect([calls, speech.typing()]).toEqual([[], true]);
     field.remove();
+    const other = document.createElement('div'); document.body.append(other);
+    other.innerHTML = '<input type="range"><input type="checkbox"><div class="game-window"><button>x</button></div>';
+    speech.reveal(); fixture.detectChanges();
+    for (const target of Array.from(other.querySelectorAll('input, button'))) for (const name of ['ArrowDown', 'Enter', 'Escape']) expect(key(name, target).defaultPrevented).withContext(`${name} on ${target.outerHTML}`).toBeFalse();
+    expect(calls).toEqual([]);
+    other.innerHTML = '<div class="settings-menu"></div>'; key('Escape');
+    expect(calls).withContext('the open menu closes first').toEqual([]);
+    other.remove();
     vendor.dialogue.set(null); talk('loren'); letters(60);
     expect(key('Enter').defaultPrevented).toBeFalse();
   });
@@ -133,13 +143,22 @@ describe('The conversation with an NPC', () => {
     talk('piata'); vendor.dialogue.set({ npcText: 'A line that goes on. '.repeat(80), choices: [{ id: 'a', text: 'I see.' }] });
     fixture.detectChanges(); speech.reveal();
     for (const inset of [198, 64]) {
-      const { box, options, line } = layout(706, 640, inset);
-      expect(box.bottom).toBeLessThanOrEqual(640 - inset);
+      const { box, options, line } = layout(706, 570, inset);
+      expect(box.bottom).toBeLessThanOrEqual(570 - inset);
       expect(options.right).toBeLessThanOrEqual(706 - 76);
       expect(options.left).toBeGreaterThan(box.right);
-      expect(box.top).withContext('the name plate stays on the screen').toBeGreaterThan(20);
+      expect(box.top).withContext('the name plate stays on the screen').toBeGreaterThanOrEqual(130);
       expect(line.scrollHeight).toBeGreaterThan(line.clientHeight);
     }
+    // The next line starts at its beginning.
+    layout(706, 570, 198);
+    const line = $('.speech')!; line.scrollTop = 999;
+    vendor.dialogue.set({ npcText: 'Another one that goes on. '.repeat(60), choices: [] }); letters(3);
+    expect(line.scrollTop).toBe(0);
+    letters(600); expect(line.scrollTop).withContext('follows the letters').toBeGreaterThan(0);
+    line.scrollTop = 0; speech.reveal(); fixture.detectChanges();
+    expect(line.scrollTop).withContext('completing keeps the place').toBe(0);
+    vendor.dialogue.update((d: any) => ({ ...d, choices: [{ id: 'a', text: 'I see.' }] })); fixture.detectChanges();
     const narrow = layout(520, 700, 0);
     expect(narrow.options.top).toBeGreaterThan(narrow.box.bottom);
     page.remove();
