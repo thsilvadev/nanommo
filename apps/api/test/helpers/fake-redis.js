@@ -36,6 +36,8 @@ function createFakeRedis(now = () => Date.now()) {
     async smembers(key) { await tick(); return [...(sets.get(key) ?? [])]; },
     async pexpire(key, ms) { await tick(); expiries.set(key, now() + Number(ms)); return 1; },
     async sismember(key, member) { await tick(); return sets.get(key)?.has(String(member)) ? 1 : 0; },
+    /** Only the compare-and-delete script of PopupLockService. */
+    async eval(script, _keys, key, value) { await tick(); if (!/GET.*DEL/s.test(script)) throw new Error('unknown script'); alive(key); if (strings.get(key) !== value) return 0; strings.delete(key); expiries.delete(key); return 1; },
     async publish(channel, message) { await tick(); published.push({ channel, payload: JSON.parse(message) }); return 1; },
     multi() {
       const ops = [];

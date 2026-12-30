@@ -32,7 +32,7 @@ export class PartyMember {
 @Entity('party_invites')
 @Index('party_invites_pending', ['candidateId', 'status'])
 @Unique(['inviterId', 'clientRequestId'])
-@Check(`mode IN ('manual','auto')`)
+@Check(`mode IN ('manual','auto','request')`)
 @Check(`status IN ('offered','accepted','cancelled','expired','joined')`)
 @Check(`"inviterId"<>"candidateId"`)
 export class PartyInvite {
@@ -40,7 +40,7 @@ export class PartyInvite {
   @Column('uuid') inviterId!: string;
   @Column('uuid') candidateId!: string;
   @Column({ type: 'uuid', nullable: true }) partyId!: string | null;
-  @Column('varchar') mode!: 'manual' | 'auto';
+  @Column('varchar') mode!: 'manual' | 'auto' | 'request';
   @Column('varchar') status!: 'offered' | 'accepted' | 'cancelled' | 'expired' | 'joined';
   @Column('timestamptz') expiresAt!: Date;
   @Column({ type: 'timestamptz', default: () => 'clock_timestamp()' }) createdAt!: Date;

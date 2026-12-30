@@ -27,6 +27,8 @@ function service({ party = null, members = [], pendingInvite = false }) {
   svc.event = async (_m, characterId, event) => { events.push([characterId, event]); };
   svc.changed = async () => { events.push(['*', 'changed']); };
   svc.tryAccepted = async () => {};
+  svc.popups = { claim: async () => true, release: async () => {} };
+  svc.social = { assertCanReach: async () => {} };
   svc.get = async () => ({ ok: true });
   return { svc, sql, events, ctx };
 }

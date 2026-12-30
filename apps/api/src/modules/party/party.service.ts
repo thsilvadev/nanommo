@@ -12,6 +12,8 @@ import { BattleService, calculateEncounterSearchDelayMs } from '../battle/battle
 import { DataService } from '../data/data.service';
 import { assertPartyJoin, nextPartyLeader, advanceTeleport, townGuardHungry } from './party-policy';
 import { SharedBattleService } from './shared-battle.service';
+import { PopupLockService } from '../social/popup-lock.service';
+import { SocialService } from '../social/social.service';
 import { cancelStaleEncounterClocks } from './encounter-clock-reconciliation';
 
 export interface PartyRow { id: string; kind: 'manual'|'auto'; leaderCharacterId: string; mapId: string; revision: string|number; activity: any }
@@ -58,7 +60,7 @@ function walkedShare(pace:RoutePace,from:number,to:number):number{
 
 @Injectable()
 export class PartyService {
-  constructor(@InjectDataSource() private readonly db: DataSource, @Inject(forwardRef(() => BattleService)) private readonly battle: BattleService, private readonly data: DataService, private readonly shared: SharedBattleService) {}
+  constructor(@InjectDataSource() private readonly db: DataSource, @Inject(forwardRef(() => BattleService)) private readonly battle: BattleService, private readonly data: DataService, private readonly shared: SharedBattleService, private readonly popups: PopupLockService, private readonly social: SocialService) {}
 
   async member(characterId: string, manager: EntityManager = this.db.manager): Promise<PartyMemberRow|null> {
     return (await manager.query('SELECT * FROM party_members WHERE "characterId"=$1',[characterId]))[0] ?? null;
@@ -185,8 +187,9 @@ export class PartyService {
   }
   async invite(inviterId:string,candidateId:string|undefined,candidateName:string|undefined,requestId:string,mode:'manual'|'auto'='manual'){
     if(!candidateId){const c=await this.db.getRepository(Character).findOneBy({name:candidateName??''});if(!c)throw new NotFoundException('Character not found');candidateId=c.id;}
-    const candidate=candidateId;
-    await this.serialized([inviterId,candidate],async ctx=>{
+    const candidate=candidateId,id=randomUUID();
+    let onScreen=false;
+    try{await this.serialized([inviterId,candidate],async ctx=>{
       const existing=await ctx.manager.query('SELECT id FROM party_invites WHERE "inviterId"=$1 AND "clientRequestId"=$2',[inviterId,requestId]);if(existing.length)return;
       if(candidate===inviterId)this.error('CANNOT_INVITE_SELF');
       const inviter=ctx.characters.find(c=>c.id===inviterId)!,target=ctx.characters.find(c=>c.id===candidate)!;
@@ -198,10 +201,14 @@ export class PartyService {
       const pending=await ctx.manager.query(`SELECT 1 FROM party_invites WHERE "inviterId"=$1 AND "candidateId"=$2 AND status IN ('offered','accepted') AND "expiresAt">to_timestamp($3/1000.0) LIMIT 1`,[inviterId,candidate,ctx.now]);
       if(pending.length)this.error('INVITE_ALREADY_PENDING');
       if(ctx.party){try{assertPartyJoin({memberIds:ctx.members.map(m=>m.characterId),candidateId:candidate,mapId:ctx.party.mapId,candidateMapId:target.currentMapId,leaderId:ctx.party.leaderCharacterId,requesterId:inviterId});}catch(e){this.error(e.message);}}
-      const id=randomUUID();
+      // Last, so a refused invite never holds the candidate's screen. AutoParty asks nobody and shows nothing.
+      if(mode==='manual'){
+        await this.social.assertCanReach(inviterId,candidate,ctx.manager);
+        onScreen=await this.popups.claim(candidate,id);if(!onScreen)this.error('TARGET_BUSY');
+      }
       await ctx.manager.query(`INSERT INTO party_invites(id,"inviterId","candidateId","partyId",mode,status,"expiresAt","clientRequestId") VALUES($1,$2,$3,$4,$5,$6,to_timestamp($7/1000.0),$8)`,[id,inviterId,candidate,ctx.party?.id??null,mode,mode==='auto'?'accepted':'offered',ctx.now+60000,requestId]);
       await this.event(ctx.manager,candidate,'party:invite',{id,inviterId,candidateId:candidate,inviterName:inviter.name,status:mode==='auto'?'accepted':'offered',expiresAt:new Date(ctx.now+60000).toISOString()});
-    });
+    });}catch(e){if(onScreen)await this.popups.release(candidate,id);throw e;}
     await this.tryAccepted();return this.get(inviterId);
   }
   async accept(characterId:string,id:string){
@@ -212,11 +219,11 @@ export class PartyService {
       if(i.status!=='offered'||new Date(i.expiresAt).getTime()<=ctx.now)this.error('INVITE_EXPIRED');
       await ctx.manager.query(`UPDATE party_invites SET status='accepted',revision=revision+1 WHERE id=$1`,[id]);
       for (const participant of [characterId, i.inviterId]) await this.event(ctx.manager,participant,'party:updated',{refresh:true});
-    });
+    }).finally(()=>this.popups.release(characterId,id));
     await this.tryAccepted();return this.get(characterId);
   }
   async cancelInvite(characterId:string,id:string){
-    await this.db.transaction(async manager=>{
+    const candidate=await this.db.transaction(async manager=>{
       const i=(await manager.query('SELECT * FROM party_invites WHERE id=$1 AND ("candidateId"=$2 OR "inviterId"=$2) FOR UPDATE',[id,characterId]))[0];if(!i)throw new NotFoundException('Invite not found');
       if(['offered','accepted'].includes(i.status))await manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE id=$1`,[id]);
       // The candidate turning down a pending offer is a decline: tell the inviter (status stays 'cancelled').
@@ -225,7 +232,8 @@ export class PartyService {
         await this.event(manager,i.inviterId,'party:inviteDeclined',{inviteId:i.id,candidateId:i.candidateId,candidateName,reason:'declined'});
       }
       for(const cid of [i.candidateId,i.inviterId])await this.event(manager,cid,'party:updated',{refresh:true});
-    });return this.get(characterId);
+      return i.candidateId as string;
+    });await this.popups.release(candidate,id);return this.get(characterId);
   }
   async tryAccepted(){
     await this.db.transaction(async manager=>{
@@ -393,9 +401,27 @@ export class PartyService {
     const available=new Map<string,string[]>();for(const c of candidates){if(!this.canUseAutoParty(c))continue;const group=available.get(c.currentMapId)??[];group.push(c.id);available.set(c.currentMapId,group);}
     for(const [mapId,ids]of available){
       const auto=await this.db.query(`SELECT p."leaderCharacterId" AS id FROM parties p WHERE p.kind='auto' AND p."mapId"=$1 AND p.activity IS NULL AND (SELECT count(*) FROM party_members m WHERE m."partyId"=p.id)<5 ORDER BY p."createdAt",p.id`,[mapId]);
-      let leader=auto[0]?.id??ids.shift();if(!leader)continue;
-      for(const id of ids.slice(0,4)){const prior=await this.db.query(`SELECT id FROM party_invites WHERE mode='auto' AND status IN ('offered','accepted') AND ("candidateId"=$1 OR "inviterId"=$1)`,[id]);if(prior.length)continue;try{await this.invite(leader,id,undefined,`auto:${randomUUID()}`,'auto');}catch(e){if(!(e instanceof BadRequestException))throw e;}}
+      const joining=await this.autoPartyGroup(auto[0]?.id??null,ids);if(!joining)continue;
+      const {leader}=joining;
+      for(const id of joining.ids){const prior=await this.db.query(`SELECT id FROM party_invites WHERE mode='auto' AND status IN ('offered','accepted') AND ("candidateId"=$1 OR "inviterId"=$1)`,[id]);if(prior.length)continue;try{await this.invite(leader,id,undefined,`auto:${randomUUID()}`,'auto');}catch(e){if(!(e instanceof BadRequestException))throw e;}}
     }
+  }
+  /**
+   * Who AutoParty calls together on a map: the oldest open party, or else the longest waiting player, with the next four.
+   * Players who blocked each other are never put together, and one that nobody can join does not hold the others back.
+   */
+  private async autoPartyGroup(openLeader:string|null,ids:string[]):Promise<{leader:string;ids:string[]}|null>{
+    if(!ids.length||(!openLeader&&ids.length<2))return null;
+    const members:string[]=openLeader?(await this.db.query('SELECT "characterId" FROM party_members WHERE "partyId"=(SELECT "partyId" FROM party_members WHERE "characterId"=$1)',[openLeader])).map((m:PartyMemberRow)=>m.characterId):[];
+    const blocked=await this.social.blockedPairs([...members,...ids]);
+    const joinable=(group:string[],waiting:string[])=>{
+      const chosen:string[]=[];
+      for(const id of waiting){if(chosen.length===4)break;if([...group,...chosen].every(other=>!blocked.has(`${id}|${other}`)))chosen.push(id);}
+      return chosen;
+    };
+    if(openLeader){const chosen=joinable([...members],ids);if(chosen.length)return{leader:openLeader,ids:chosen};}
+    for(const [index,leader] of ids.entries()){const chosen=joinable([leader],ids.slice(index+1));if(chosen.length)return{leader,ids:chosen};}
+    return null;
   }
   async actions(characterId: string) {
     // Pending work must remain recoverable even after many later cancellations.

@@ -33,6 +33,12 @@ export class OnlinePresenceService {
     return this.redis.scard('players:online');
   }
 
+  /** Which of these characters have the game open. */
+  async onlineAmong(characterIds: string[]): Promise<Set<string>> {
+    const flags = await Promise.all(characterIds.map(id => this.redis.sismember('players:online', id)));
+    return new Set(characterIds.filter((_, index) => Number(flags[index]) === 1));
+  }
+
   /** Future heartbeat hook: refresh online TTL without changing gameplay state. */
   async touch(characterId: string, location = 'unknown'): Promise<void> {
     await this.updateLocation(characterId, location);

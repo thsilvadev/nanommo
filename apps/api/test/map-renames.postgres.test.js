@@ -1,44 +1,11 @@
-// Saved map ids after IporaBeachRenames, on the real schema: needs an isolated, throwaway PostgreSQL 16
-// (TEST_PG_SOCKET, TEST_PG_PORT) and psql on the PATH. It creates a database of its own there and leaves it.
+// Saved map ids after IporaBeachRenames, on the real schema. Needs a throwaway PostgreSQL: helpers/disposable-db.js.
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
-const { randomUUID } = require('node:crypto');
-const path = require('node:path');
-const { DataSource } = require('typeorm');
+const { disposableDb, insert, LONG_AGO } = require('./helpers/disposable-db');
 const { IporaBeachRenames1801950000000: Renames, RENAMED_MAP_IDS: ids } = require('../dist/apps/api/src/database/migrations/1801950000000-IporaBeachRenames');
-const { TEST_PG_SOCKET: host, TEST_PG_PORT: port } = process.env;
-assert.ok(host && port, 'Supply an isolated PostgreSQL socket and port');
-const name = 'map_renames_' + randomUUID().replace(/-/g, '');
-const options = { type: 'postgres', host, port: Number(port), username: 'postgres' };
 const olds = Object.keys(ids), news = olds.map(id => ids[id]);
-const LONG_AGO = '2026-12-01T00:00:00.000Z';
-
-/** A neutral value for the columns the table insists on and the test does not care about. */
-function neutral(type) {
-  if (type === 'uuid') return randomUUID();
-  if (type === 'jsonb') return '{}';
-  if (type.startsWith('timestamp')) return LONG_AGO;
-  if (/int|numeric|double|real/.test(type)) return 1;
-  if (type === 'boolean') return false;
-  return randomUUID().slice(0, 16);
-}
-
-async function insert(db, table, values) {
-  const required = await db.query(`SELECT column_name AS n, data_type AS t FROM information_schema.columns
-    WHERE table_name=$1 AND table_schema='public' AND is_nullable='NO' AND column_default IS NULL AND is_identity='NO' AND is_generated='NEVER'`, [table]);
-  const row = Object.fromEntries(required.map(({ n, t }) => [n, neutral(t)]));
-  for (const [key, value] of Object.entries(values)) row[key] = value !== null && typeof value === 'object' ? JSON.stringify(value) : value;
-  const keys = Object.keys(row);
-  const [saved] = await db.query(`INSERT INTO "${table}" (${keys.map(key => `"${key}"`).join(',')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(',')}) RETURNING *`, keys.map(key => row[key]));
-  return saved;
-}
 
 async function main() {
-  const admin = await new DataSource({ ...options, database: 'postgres' }).initialize();
-  await admin.query(`CREATE DATABASE ${name}`);
-  await admin.destroy();
-  execFileSync('psql', ['-h', host, '-p', port, '-U', 'postgres', '-d', name, '-q', '-v', 'ON_ERROR_STOP=1', '-f', path.resolve(__dirname, '../src/database/dev-schema.sql')], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const db = await new DataSource({ ...options, database: name, migrations: [Renames] }).initialize();
+  const db = await disposableDb('map_renames', { migrations: [Renames] });
   try {
     const characters = [];
     for (const id of olds) {

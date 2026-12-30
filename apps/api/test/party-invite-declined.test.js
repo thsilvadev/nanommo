@@ -26,6 +26,7 @@ function fakeService({ invite, expired = [] }) {
   service.db = { query: run, manager, transaction: async fn => fn(manager) };
   service.event = async (_manager, characterId, event, payload) => { events.push({ characterId, event, payload }); };
   service.get = async () => ({});
+  service.popups = { release: async () => {} };
   return { service, events, sql };
 }
 

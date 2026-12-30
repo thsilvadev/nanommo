@@ -24,7 +24,7 @@ const db=new DataSource({type:'postgres',host:'127.0.0.1',port:55439,username:'p
  const inventory=new InventoryService(db.getRepository(entities.InventoryItem),db.getRepository(entities.Character),data);
  const quests=new QuestService(db.getRepository(entities.Character),db.getRepository(entities.InventoryItem),db.getRepository(entities.QuestInstance),data,{get:()=>undefined});
  const shared=new SharedBattleService(db,battle,data,inventory,quests, {assertValidGambitPage:async()=>{},canonicalizeLines:x=>x});
- const party=new PartyService(db,battle,data,shared),chars=[];
+ const party=new PartyService(db,battle,data,shared,{claim:async()=>true,release:async()=>{}},{assertCanReach:async()=>{},blockedPairs:async()=>new Set()}),chars=[];
  for(let n=0;n<8;n++){const user=await db.getRepository(entities.User).save({email:`p${n}@test.invalid`,emailVerified:true,provider:'local'});chars.push(await db.getRepository(entities.Character).save({userId:user.id,name:`Party${n}`,hpCurrent:100,spCurrent:50,lastSeenAt:new Date(),appearance:{test:true},currentMapId:'map_town'}));}
  // Map arrival, not AutoParty opt-in time, decides the initial leader.
  const [longest, newest]=chars;

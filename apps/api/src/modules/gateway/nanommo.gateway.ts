@@ -34,6 +34,7 @@ import type { TownEmoteKind } from '@nanommo/shared';
 import { REDIS_CLIENT } from '../../config/redis.provider';
 import { Redis } from 'ioredis';
 import { randomUUID } from 'crypto';
+import { DIRECT_CHANNEL } from '../social/direct-messenger';
 import { TOURNAMENT_LIVE_CHANNEL } from '../tournament/tournament-live';
 import { PartyService } from '../party/party.service';
 import { ChatService } from '../chat/chat.service';
@@ -168,6 +169,9 @@ export class NanommoGateway
         if (channel === 'gateway:chat:global' && payload?.message) {
           this.server.to('chat:global').emit('chat:message', payload);
         }
+        if (channel === DIRECT_CHANNEL && Array.isArray(payload?.characterIds) && payload.characterIds.length && typeof payload.event === 'string') {
+          this.server.to(payload.characterIds.map((id: string) => `char:${id}`)).emit(payload.event, payload.payload);
+        }
         if (channel === 'gateway:map:transition' && payload?.characterId) {
           void this.moveToMapRoom(payload.characterId, payload.nextMapId ?? null).catch(error => {
             this.logger.warn(`Map room move failed for ${payload.characterId}: ${error instanceof Error ? error.message : String(error)}`);
@@ -179,7 +183,7 @@ export class NanommoGateway
         this.logger.warn(`Gateway pub/sub message on ${channel} failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     });
-    this.mapPresenceSubscriber.subscribe('gateway:map:presence', 'gateway:map:transition', 'gateway:chat:global', TOURNAMENT_LIVE_CHANNEL);
+    this.mapPresenceSubscriber.subscribe('gateway:map:presence', 'gateway:map:transition', 'gateway:chat:global', TOURNAMENT_LIVE_CHANNEL, DIRECT_CHANNEL);
 
     this.logger.log(
       `Gateway initialized on namespace ${process.env.WEBSOCKET_NAMESPACE || '/game'}`,
