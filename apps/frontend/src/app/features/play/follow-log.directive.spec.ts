@@ -1,4 +1,4 @@
-import { ElementRef } from '@angular/core';
+import { ElementRef, NgZone } from '@angular/core';
 import { FollowLogDirective } from './follow-log.directive';
 
 describe('battle log following', () => {
@@ -10,7 +10,7 @@ describe('battle log following', () => {
     el.style.cssText = 'height:100px;overflow:auto;overflow-anchor:none';
     document.body.append(el);
     for (let i=0; i<20; i++) { const row=document.createElement('div');row.style.height='20px';el.append(row); }
-    directive=new FollowLogDirective(new ElementRef(el));
+    directive=new FollowLogDirective(new ElementRef(el), new NgZone({}));
     el.addEventListener('scroll',()=>directive.onScroll());
     directive.ngAfterViewInit();
   });

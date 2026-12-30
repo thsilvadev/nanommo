@@ -4,6 +4,7 @@ import type { VisibleEquipment } from '@nanommo/shared';
 import { soulCount, visibleEssence, type EssenceItem, wornStatuses } from '@nanommo/shared';
 import { BattleStore, CharacterStore, InventoryStore } from '../../../core/game.store';
 import { CatalogService } from '../../../core/catalog.service';
+import { LevelUpStore } from '../../../core/level-up.store';
 import { LocaleService } from '../../../core/locale.service';
 import { PartyStore } from '../../../core/party.store';
 import { ServerClockService } from '../../../core/server-clock.service';
@@ -103,6 +104,9 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   /** Start spots of the numbers that just appeared, so the next ones do not overlap them. */
   private placedNumbers: PlacedNumber[] = [];
   readonly locale = inject(LocaleService);
+  private readonly levelUps = inject(LevelUpStore).happened$.subscribe(({ characterId, level }) => {
+    if (!this.spectator()) this.runtime?.levelUp?.(characterId, this.locale.t('Level {n}').replace('{n}', String(level)));
+  });
 
   /** The player's camera: zoom 0 (automatic frame) … 1 (close shot), on `focusId` (null: their own character). */
   private zoom = 0;
@@ -357,6 +361,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.levelUps.unsubscribe();
     this.setActive(false);
     this.runtime?.dispose();
     this.clearNumbers();

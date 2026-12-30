@@ -1,4 +1,5 @@
 import type { InventoryItem } from '../../core/game.models';
+import { LevelUpGlowComponent } from './level-up-glow.component';
 import { inventoryColumns } from './windows/inventory-shape';
 import { servantLabel } from '../../shared/servants';
 import { EssenceGlowDirective } from '../../shared/essence-glow.directive';
@@ -99,7 +100,7 @@ function itemActionMessage(error: any, fallback: string): string {
     : error?.error?.message ?? error?.message ?? fallback;
 }
 
-@Component({ selector: 'app-character-summary', standalone: true, imports: [EssenceGlowDirective, EmblemIconComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrls: ['./character-summary.css', './auto-feed-tip.css'] })
+@Component({ selector: 'app-character-summary', standalone: true, imports: [LevelUpGlowComponent, EssenceGlowDirective, EmblemIconComponent, ItemTooltipComponent, CommonModule, ActionStateComponent, CombatTimersComponent, CdkDrag, CdkDropList, CdkDragPreview, CdkDragPlaceholder, TooltipPositionDirective, BattleHitFeedbackDirective, CharacterViewerComponent], templateUrl: './character-summary.html', styleUrls: ['./character-summary.css', './auto-feed-tip.css'] })
 export class CharacterSummary implements OnDestroy {
   private readonly windows = inject(GameWindowsStore);
   private readonly notices = inject(ChatNoticeService); readonly locale = inject(LocaleService);

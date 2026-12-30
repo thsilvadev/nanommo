@@ -21,6 +21,7 @@ import { insideStadium, stadiumFrame } from './stadium/stadium-camera';
 import { StadiumDirector } from './stadium/stadium-director';
 import { STADIUM_BACKGROUND, TournamentStadium, type StadiumCrowdFrame } from './stadium/tournament-stadium';
 import { PasserLayer, type PasserAnchor, type PasserPlayer } from './passers/passer-layer';
+import { LevelUpLayer } from '../../../shared/character-viewer/level-up-layer';
 import { VfxLayer } from './vfx/vfx-layer';
 import { emitVfx, type VfxBody } from './vfx/vfx-quads';
 
@@ -51,6 +52,8 @@ export interface ArenaRuntimeHandle {
    * so none stalls the frame it first appears on. A newer call supersedes an unfinished one. Never throws.
    */
   warmMonsters(ids: string[]): Promise<void>;
+  /** The light of someone who went up a level, on their body (`text`: the level, in the player's language). */
+  levelUp?(id: string, text: string): void;
   /** Other players of this map, who now and then run by behind the fight (none in the stadium; null: nobody). */
   setPassers?(mapId: string | null, players: readonly PasserPlayer[], gone?: (characterId: string) => boolean): void;
   /** Those on screen now, as `screenAnchors` places the fighters. */
@@ -97,6 +100,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private litRegion: ArenaRegionId | null = null;
   private readonly views = new Map<string, ArenaActorView>();
   private readonly vfx = new VfxLayer();
+  private readonly levelUps = new LevelUpLayer();
   private readonly passers: PasserLayer | null = null;
   private readonly anchors = new Map<string, ArenaAnchor>();
   private readonly cleanups: Array<() => void> = [];
@@ -156,7 +160,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       this.passers.reduced = (this.resolution?.ratio ?? ratio) < ratio;
       this.scene.add(this.passers.group);
     }
-    this.scene.add(this.vfx.group);
+    this.scene.add(this.vfx.group, this.levelUps.group);
 
     const resize = new ResizeObserver(() => this.resize());
     resize.observe(host);
@@ -168,6 +172,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   }
 
   setSource(source: ArenaFrameSource | null): void { this.source = source; }
+  levelUp(id: string, text: string): void { this.levelUps.play(id, text); }
   setPassers(mapId: string | null, players: readonly PasserPlayer[], gone?: (characterId: string) => boolean): void { this.passers?.setPlayers(mapId, players, gone); }
   passerAnchors(): readonly PasserAnchor[] { return this.passers?.anchors(this.camera, this.host.clientWidth, this.host.clientHeight) ?? []; }
 
@@ -247,6 +252,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       this.camera.updateMatrixWorld();
       this.passers?.update(nowMs, frameAt, input.region, this.scenery!.walkedM, this.camera);
     }
+    this.levelUps.update(frameAt, this.camera, this.host.clientHeight, (id) => {
+      const view = this.views.get(id);
+      if (view) return view.hidden ? null : { x: view.object3d.position.x, y: 0, z: view.object3d.position.z, head: view.headHeight() };
+      return this.passers?.bodyOf(id) ?? null;
+    });
     this.renderer.render(this.scene, this.camera);
     this.updateAnchors();
   }
@@ -258,6 +268,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     for (const view of this.views.values()) view.dispose();
     this.views.clear();
     this.vfx.dispose();
+    this.levelUps.dispose();
     this.passers?.dispose();
     this.scenery?.dispose();
     this.stadium?.dispose();

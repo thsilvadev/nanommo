@@ -8,6 +8,7 @@ import { GameAudioService } from '../../../shared/game-audio.service';
 import { CatalogService } from '../../../core/catalog.service';
 import { chatPlainText } from '../../../core/chat-items';
 import { CharacterStore } from '../../../core/game.store';
+import { LevelUpStore } from '../../../core/level-up.store';
 import { LocaleService } from '../../../core/locale.service';
 import { PartyStore } from '../../../core/party.store';
 import { ServerClockService } from '../../../core/server-clock.service';
@@ -82,6 +83,9 @@ export class TownSceneComponent implements OnInit, OnDestroy {
   private speechSubscription: Subscription | null = null;
   private readonly soundTimers = new Set<ReturnType<typeof setTimeout>>();
   readonly locale = inject(LocaleService);
+  private readonly levelUps = inject(LevelUpStore).happened$.subscribe(({ characterId, level }) => {
+    if (this.active()) this.runtime()?.levelUp?.(characterId, this.locale.t('Level {n}').replace('{n}', String(level)));
+  });
 
   readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
   /** The pointer is over another player or an NPC: show a pointer cursor. */
@@ -195,6 +199,7 @@ export class TownSceneComponent implements OnInit, OnDestroy {
     for (const remove of this.listeners.splice(0)) remove();
     this.breakSubscription?.unsubscribe();
     this.speechSubscription?.unsubscribe();
+    this.levelUps.unsubscribe();
     for (const timer of this.soundTimers) clearTimeout(timer);
     this.soundTimers.clear();
     this.town.setSelfPosition(null);

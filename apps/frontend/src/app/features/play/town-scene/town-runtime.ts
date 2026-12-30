@@ -5,6 +5,7 @@
  * the initial bundle).
  */
 import * as THREE from 'three';
+import { LevelUpLayer } from '../../../shared/character-viewer/level-up-layer';
 import type { NpcMark, NpcMarks } from '../../../core/quest-guide.store';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { isSeasonallyAvailable, TOWN_MOVE_RESUME_MS, TOWN_WANDERER_NPC_IDS, TownNav, mulberry32Seed, positionAt, townMoveArrival, type TownDeck, type TownMove, type TownEventVase, type TownPose, type TownRosterEntry, type TownFaunaLeg } from '@nanommo/shared';
@@ -172,6 +173,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
   private obstacleBounds: Array<{ object: THREE.Object3D; box: THREE.Box3; tall: boolean }> | null = null;
   private readonly cleanups: Array<() => void> = [];
   private readonly effects: TownEffect[] = [];
+  private readonly levelUps = new LevelUpLayer();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly vases: TownVases;
   /** Server-driven town animals (never pick targets). */
@@ -582,6 +584,11 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.addEffect(new THREE.Group(), VASE_FADE_MS, (t) => this.vases.setOpacity(1 - t), () => { if (!this.hasVases) this.vases.set(null); });
   }
 
+  levelUp(characterId: string, text: string): void {
+    if (!this.levelUps.group.parent) this.scene.add(this.levelUps.group);
+    this.levelUps.play(characterId, text);
+  }
+
   setHoveredVase(vaseId: string | null): void { this.vases.setHovered(vaseId); }
 
   say(characterId: string, text: string): void {
@@ -873,6 +880,7 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.stopLoop();
     for (const cleanup of this.cleanups.splice(0)) cleanup();
     for (const effect of this.effects.splice(0)) { effect.object.removeFromParent(); effect.done?.(); }
+    this.levelUps.dispose();
     for (const character of [...this.characters.values(), ...this.npcs.values()]) character.dispose();
     for (const material of this.npcMarkMaterials.values()) { material.map?.dispose(); material.dispose(); }
     this.npcMarkMaterials.clear();
@@ -1009,6 +1017,10 @@ export class TownRuntime implements TownSceneRuntimeHandle {
     this.world.update(now);
     this.ringChurchBell(now);
     this.updateEffects();
+    this.levelUps.update(performance.now(), camera, this.host.clientHeight, (id) => {
+      const body = this.characters.get(id)?.object3d;
+      return body?.visible ? { x: body.position.x, y: body.position.y, z: body.position.z, head: body.position.y + 1.9 } : null;
+    });
     this.renderNow();
   }
 

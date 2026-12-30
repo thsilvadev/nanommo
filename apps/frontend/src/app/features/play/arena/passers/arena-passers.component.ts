@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import type { MapPlayersView } from '@nanommo/shared';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../../../core/api.service';
+import { LevelUpStore } from '../../../../core/level-up.store';
 import { LocaleService } from '../../../../core/locale.service';
 import { PartyStore } from '../../../../core/party.store';
 import { SocialStore } from '../../../../core/social.store';
@@ -56,6 +57,7 @@ export class ArenaPassersComponent {
   protected readonly picked = signal<{ player: PasserPlayer; name: HTMLElement } | null>(null);
   private readonly api = inject(ApiService);
   private readonly social = inject(SocialStore);
+  private readonly levels = inject(LevelUpStore);
   private readonly preference = inject(PasserPreference);
   private readonly names = viewChild.required<ElementRef<HTMLElement>>('names');
   private readonly shown = new Map<string, HTMLElement>();
@@ -130,6 +132,7 @@ export class ArenaPassersComponent {
     try {
       const view = await firstValueFrom(this.api.get<MapPlayersView>('/maps/current/players?looks=1'));
       if (read !== this.reads || view?.mapId !== mapId) return;
+      this.levels.observe(view.players);
       this.read.set({ mapId, players: view.players.flatMap(({ look, ...player }) => {
         const body = look && arenaLook({ ...look, sex: look.sex === 'female' ? 'female' : 'male', heightCm: look.heightCm ?? 175 } as SharedActorLook, {});
         return body ? [{ characterId: player.characterId, name: player.name, level: player.level, online: player.online, partyId: player.partyId, partyLeaderId: player.partyLeaderId, look: body }] : [];
