@@ -1,3 +1,15 @@
+### Guia do jogo: tempo de conjuração, atributos e textos formatados — 2026-12-30
+
+Só frontend. Sem migration. **Sem push nem deploy.**
+
+- **Tempo de conjuração (novo):** cada 100 de CTR corta meio segundo. Tabela com três habilidades de exemplo, a faixa do próprio jogador marcada e quanto falta para a próxima.
+- **Atributos (novo):** para que serve cada um e o que 20 pontos dão.
+- As duas tabelas são calculadas pelas funções da batalha, como a de elementos.
+- **Textos:** respostas em passos, listas, tabelas e teclas em vez de um parágrafo só; seções em quadros e botões no topo que levam a cada parte. Notação em `guide-text.ts`.
+- **SPEC 5.2:** regeneração corrigida para `VIT / 20` e `INT / 20` (o código mudou em 09/12, `1e131309`) e crítico com o 1% de base.
+
+**Validação:** specs do Guia 5/5; compilação de produção sem erros; página vista em imagem, em português e inglês, larga e estreita, com um personagem de exemplo. **Falta:** ver no jogo.
+
 ### Chat fica no PM e ajustes na conversa com o NPC — 2026-12-30
 
 Só frontend. Sem migration. **Sem push nem deploy.** Regras no SPEC, "NPC conversation box" e canais do chat.

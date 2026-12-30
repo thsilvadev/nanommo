@@ -390,18 +390,18 @@ attackSpeed = 100 + floor(AGI * 2)
 castTimeReduction = floor(DEX * 2)
 evasion = 99 + floor(AGI / 3)
 accuracy = 79 + floor(DEX / 3) + equipmentAccuracyModifier + passiveAccuracyModifier
-hpRegenPerTenTicks = 1 + floor(VIT / 2)
-spRegenPerTenTicks = 1 + floor(INT / 2)
-critChance% = floor(LUK * 0.3 * 10) / 10
+hpRegenPerTenTicks = 1 + floor(VIT / 20)
+spRegenPerTenTicks = 1 + floor(INT / 20)
+critChance% = 1 + floor(LUK * 0.3 * 10) / 10
 
-Attack Speed is displayed as a rating where higher is faster. Attack Speed affects only the character's basic Attack gauge: active status penalties are subtracted from the rating, then the effective value is clamped to 0–800 and converted to the preparation curve in §7.2 (16 ticks at AS 0 down to zero at AS 800, plus a fixed two-tick lock). Cast Time Reduction is derived as floor(DEX × 2), with no +100 baseline; 100 CTR removes one tick from a character skill's base cast duration. Battle regeneration is recovered every 20 ticks (10 seconds); off-battle regeneration remains on globally aligned 10-second wall-clock boundaries.
+Attack Speed is displayed as a rating where higher is faster. Attack Speed affects only the character's basic Attack gauge: active status penalties are subtracted from the rating, then the effective value is clamped to 0–800 and converted to the preparation curve in §7.2 (16 ticks at AS 0 down to zero at AS 800, plus a fixed two-tick lock). Cast Time Reduction is derived as floor(DEX × 2), with no +100 baseline; 100 CTR removes one tick from a character skill's base cast duration. Players read this in the Game guide (tables of attributes, cast time and elements, each computed by the battle's own functions). Battle regeneration is recovered every 20 ticks (10 seconds); off-battle regeneration remains on globally aligned 10-second wall-clock boundaries.
 
 At level 1 with all six attributes at 5 and the starter Knife's +11 ATK:
 
 ATK 21 | MATK 10 | DEF 0 | Max HP 140 | Max SP 60
 Attack Speed 110 | Cast Time Reduction 10
 Evasion 100 | Precision 80
-HP Regen 3 / 10 seconds | SP Regen 3 / 10 seconds
+HP Regen 1 / 10 seconds | SP Regen 1 / 10 seconds
 Critical 2.5%
 
 Equipment stat bonuses are added to the corresponding attributes before these formulas. Flat equipment Max HP/Max SP and weapon ATK are added directly. Character base Move Speed is 50 + level, so each character level already contributes exactly +1 Move Speed (level 1 starts at 51).
