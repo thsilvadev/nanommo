@@ -47,7 +47,7 @@ You see `BACKUP OK`, a size in megabytes, `FILE OK` and `-- PostgreSQL database 
 docker compose run --rm --no-deps --entrypoint node backend src/maintenance/show-migrations.js
 ```
 
-The pending list has `IporaBeachRenames1801950000000`. If it has other names, step 5 runs those too: find out what they do before going on.
+The pending list has `IporaBeachRenames1801950000000` and `SocialGraph1802000000000` (new tables and columns for friends, blocks, chat items and group requests, shipped in the same round; it changes no existing data). If it has other names, step 5 runs those too: find out what they do before going on.
 
 ## 5. Run the migration
 
@@ -58,7 +58,7 @@ docker compose run --rm --no-deps \
   --entrypoint node backend src/maintenance/run-migrations.js
 ```
 
-You see `Applied ... IporaBeachRenames1801950000000`. It rewrites the fights that name these maps, so it can take from seconds to a few minutes. Do not interrupt it. If you see `FAILED CLOSED`, nothing of this migration was kept: read the error, with the backend still stopped.
+You see both names as applied. The first one rewrites the fights that name these maps, so it can take from seconds to a few minutes. Do not interrupt it. If you see `FAILED CLOSED`, the migration that failed kept nothing: read the error, with the backend still stopped.
 
 ## 6. Check, before starting
 
