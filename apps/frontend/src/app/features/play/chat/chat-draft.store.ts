@@ -20,6 +20,8 @@ export class ChatDraftStore {
   readonly items = signal<readonly DraftItem[]>([]);
   /** Where a line without a command goes. */
   readonly channel = signal<'global' | 'party'>('global');
+  /** After a private message the next lines go to the same person, until the player leaves. Over `channel`. */
+  readonly to = signal<string | null>(null);
   /** Left the group with a line for it half written: the next Enter only says where the line would go now. */
   readonly askBeforeGlobal = signal(false);
   /** Whose line this is. */
@@ -32,18 +34,18 @@ export class ChatDraftStore {
   clear(): void { this.set(''); this.askBeforeGlobal.set(false); }
 
   /** The player chose where the line goes. */
-  setChannel(channel: 'global' | 'party'): void { this.channel.set(channel); this.askBeforeGlobal.set(false); }
+  setChannel(channel: 'global' | 'party'): void { this.channel.set(channel); this.to.set(null); this.askBeforeGlobal.set(false); }
 
   /** The group is gone: what was being written for it is not for everybody. */
   leaveParty(): void {
     if (this.channel() !== 'party') return;
     this.channel.set('global');
-    this.askBeforeGlobal.set(!!this.text().trim() && !this.text().trimStart().startsWith('/'));
+    this.askBeforeGlobal.set(!this.to() && !!this.text().trim() && !this.text().trimStart().startsWith('/'));
   }
 
   /** The line is of one character: the next one to log in here does not find it. */
   writtenBy(characterId: string): void {
-    if (this.owner && this.owner !== characterId) { this.clear(); this.channel.set('global'); }
+    if (this.owner && this.owner !== characterId) { this.clear(); this.setChannel('global'); }
     this.owner = characterId;
   }
 

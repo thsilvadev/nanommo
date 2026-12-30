@@ -49,7 +49,7 @@ export interface TownSceneRuntimeHandle {
   setSelection(target: TownPick | null): void;
   /** The camera goes to stand in front of this NPC; null brings it back to where it was. */
   talkTo?(npcId: string | null): void;
-  /** It is there (dragging or the wheel gives the view back to the player). */
+  /** It is there, or on its way; dragging and the wheel do nothing meanwhile. */
   talking?(): boolean;
   setNpcMarks?(marks: NpcMarks): void;
   /** Smashing Spree vases to show (null fades them out). A subset of the shown set hides the missing ones. */

@@ -1,3 +1,14 @@
+### Chat fica no PM e ajustes na conversa com o NPC — 2026-12-30
+
+Só frontend. Sem migration. **Sem push nem deploy.** Regras no SPEC, "NPC conversation box" e canais do chat.
+
+- **PM:** depois de enviar, o campo continua rosa e para a mesma pessoa, com "Para Fulano:" antes dele. Backspace com o campo vazio, um clique no nome ou num canal sai, de volta ao canal de antes.
+- **Câmera da conversa:** roda, pinça e arrastar não fazem nada até a caixa fechar. Um zoom ainda em movimento quando a conversa começava podia tirar a vista do lugar; corrigido.
+- **Fechar:** só pelo ×, Esc ou clique na cena fora da caixa. O NPC continua no painel. Clicar na caixa só completa a fala.
+- **Última fala:** quadradinho parado. A seta fica para quando houver uma fala seguinte; nenhum NPC tem hoje.
+
+**Validação:** chat, diálogo, mapa, câmera, cena e loja 171/171. Cena 3D da cidade 59/59 em WebGL por software. Compilação de produção sem erros. Caixa e campo do chat vistos em imagem, com o CSS real. **Falta:** ver no jogo.
+
 ### Mapa-múndi: retratos desde o primeiro zoom e nitidez no Chrome — 2026-12-30
 
 Só frontend. Sem migration. **Sem push nem deploy.** Regra no SPEC, "Players on the world map".

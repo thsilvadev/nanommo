@@ -378,8 +378,9 @@ export class MapBoard implements OnChanges, OnDestroy, AfterViewInit {
   onTownNpcSelected(npcId: string) {
     this.vendor.selectNpc(npcId);
   }
-  /** The character walks away: the conversation ends and the selector goes back to "Choose NPC". */
+  /** Beside the box: it closes and the camera goes back; the NPC stays in the panel. With no box, the character walks away from them. */
   onTownGroundClicked() {
+    if (this.speech.talkingTo()) { this.speech.close(); return; }
     if (this.vendor.selectedNpcId()) this.vendor.selectNpc('');
   }
   /** Clicking another player selects it (shown under the NPC selector, which goes back to "Choose NPC"). */

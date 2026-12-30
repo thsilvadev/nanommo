@@ -182,10 +182,20 @@ describe('TownSceneComponent', () => {
     click(); expect([clicks, moveTo.calls.count()]).toEqual([1, 0]);
     fixture.componentRef.setInput('talkingTo', ''); fixture.detectChanges();
     expect(runtime.talkTo!).toHaveBeenCalledWith(null);
-    // The camera was dragged away, then the same one is clicked again.
-    fixture.componentRef.setInput('talkingTo', 'blacksmith_loren'); fixture.detectChanges(); (runtime.talkTo as jasmine.Spy).calls.reset();
-    runtime.pick.and.returnValue({ kind: 'npc', id: 'blacksmith_loren' }); click();
-    expect(runtime.talkTo!).toHaveBeenCalledOnceWith('blacksmith_loren');
+  });
+
+  it('in a conversation another NPC is chosen, and a click on anybody or anything else, the one who talks too, only closes it', async () => {
+    const fixture = await create(), scene = fixture.componentInstance as any;
+    fixture.componentRef.setInput('talkingTo', 'blacksmith_loren'); fixture.detectChanges();
+    (runtime.talking as jasmine.Spy).and.returnValue(true);
+    let closes = 0; const chosen: string[] = [], people: unknown[] = [];
+    scene.groundClicked.subscribe(() => closes++); scene.npcSelected.subscribe((id: string) => chosen.push(id)); scene.characterSelected.subscribe((one: unknown) => people.push(one));
+    const click = (kind: string, id: string) => { runtime.pick.and.returnValue({ kind, id } as any); for (const type of ['onPointerDown', 'onPointerUp']) scene[type](new PointerEvent('pointerdown', { clientX: 40, clientY: 40, pointerId: 3, button: 0 })); };
+    click('npc', 'blacksmith_loren'); expect(closes).withContext('a double click').toBe(0);
+    scene.talkingSince = -Infinity;
+    for (const [kind, id] of [['npc', 'blacksmith_loren'], ['character', 'p1'], ['shop', 'p1'], ['fauna', 'monkey'], ['vase', 'v']]) click(kind, id);
+    expect([closes, chosen, people, moveTo.calls.count()]).toEqual([5, [], [], 0]);
+    click('npc', 'william'); expect([closes, chosen]).toEqual([5, ['william']]);
   });
 
   it('a click on an NPC emits npcSelected', async () => {

@@ -191,13 +191,24 @@ describe('TownCamera', () => {
       expect(Math.abs(seen.x)).toBeLessThan(0.35);
     });
 
-    it('dragging or the wheel gives the view back to the player', () => {
-      for (const use of [(cam: TownCamera) => cam.pan(30, 0), (cam: TownCamera) => cam.zoomBy(1.3)]) {
-        const cam = new TownCamera(1100, 860, def);
-        cam.focusOn(() => ({ x: 50, y: 0, z: 40, facing: 0 })); glide(cam); expect(cam.focused).toBeTrue();
-        use(cam); expect(cam.focused).toBeFalse(); glide(cam);
-        expect(cam.pitchDeg).toBeCloseTo(55, 3);
-      }
+    it('takes no wheel and no dragging meanwhile, and nothing of them shows once back', () => {
+      const cam = new TownCamera(1100, 860, def); cam.zoomBy(0.7); cam.step(Infinity);
+      const before = snapshot(cam);
+      cam.focusOn(() => ({ x: 50, y: 0, z: 40, facing: 0 })); glide(cam);
+      const close = snapshot(cam);
+      for (let i = 0; i < 20; i++) { cam.zoomBy(1.3, [900, 100]); cam.zoomBy(0.5); cam.pan(30, 40); }
+      glide(cam); expect(cam.focused).toBeTrue(); expect(snapshot(cam)).toEqual(close);
+      cam.focusOn(null); glide(cam);
+      expect(snapshot(cam)).toEqual(before);
+    });
+
+    it('a zoom at the cursor still gliding when the talk begins does not drag the view away', () => {
+      const cam = new TownCamera(1100, 860, def); cam.centerOn(36, 36);
+      cam.zoomBy(0.7, [560, 420]);
+      const target = cam.target.clone();
+      cam.focusOn(() => ({ x: 5, y: 0, z: 5, facing: 2 })); glide(cam);
+      cam.focusOn(null); glide(cam);
+      expect(cam.target.distanceTo(target)).toBeLessThan(0.01);
     });
   });
 });

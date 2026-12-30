@@ -2,11 +2,12 @@
 <p class="whole" role="status">{{ speech.text() }}</p>
 @if (npc() && !speech.closed() && (speech.text() || speech.error() || speech.answers().length)) {
   <section class="talk" [class.typing]="speech.typing()" [attr.aria-label]="name()">
-    <div class="box" (click)="speech.advance()">
+    <div class="box" (click)="speech.reveal()">
       <h2>{{ name() }}</h2>
       <p class="speech" #line aria-hidden="true">@for (part of parts(); track $index) {<span class="said" [class.name]="part.name">{{ part.text }}</span><span class="unsaid">{{ part.hidden }}</span>}</p>
       @if (speech.error(); as error) { <p class="error" role="alert">{{ locale.t(error) }}</p> }
-      @if (!speech.answers().length) { <span class="more" aria-hidden="true">▼</span> }
+      @if (!speech.answers().length) { <span class="more" [class.last]="!speech.hasNext()" aria-hidden="true">{{ speech.hasNext() ? '▼' : '■' }}</span> }
+      <button type="button" class="close" [attr.aria-label]="locale.t('Close the conversation')" [title]="locale.t('Close')" (click)="$event.stopPropagation(); speech.close()">×</button>
     </div>
     @if (speech.answers().length) {
       <div class="answers">

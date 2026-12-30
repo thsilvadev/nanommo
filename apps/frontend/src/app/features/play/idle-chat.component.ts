@@ -61,6 +61,7 @@ type ChatRow = {
     .chat-compose .chat-channel button.party-channel[aria-pressed=true] { background:#12302b; border-color:#4fa596; color:#8fe3d2; }
     .chat-compose input.to-party { border-color:#4fa596 !important; color:#a9efe0; }
     .chat-compose input.to-one { border-color:#d86aa9 !important; background:#2d1022 !important; color:#ffc4e4; }
+    .chat-compose .to-name { flex:none; min-width:0; max-width:45%; padding:0 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:#2d1022; border-color:#d86aa9; color:#ff9ed2; }
     .chat-row.whisper-row b, .chat-row.whisper-row span { color:#ff9ed2; }
     .chat-row.party-row b, .chat-row.party-row span { color:#8fe3d2; }
     /* The world map is bright: text alone would not read there. */
@@ -93,8 +94,9 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly inParty = computed(() => this.party.party()?.id ?? null);
   /** Who sent me the last private message: `/r` answers them. */
   readonly replyTo = computed(() => this.messages().filter(row => row.channel === 'whisper' && !!row.senderCharacterId && row.senderCharacterId !== this.me() && !this.social.isBlocked(row.senderCharacterId)).at(-1)?.username ?? null);
-  readonly whisperTarget = computed(() => whisperTargetWhileTyping(this.draft.text()));
-  readonly placeholder = computed(() => this.locale.t(this.draft.channel() === 'party' ? 'Message the group…' : 'Message Global…'));
+  readonly typedTarget = computed(() => whisperTargetWhileTyping(this.draft.text()));
+  readonly whisperTarget = computed(() => this.typedTarget() ?? this.draft.to());
+  readonly placeholder = computed(() => this.draft.to() ? this.locale.t('Message {name}…').replace('{name}', this.draft.to()!) : this.locale.t(this.draft.channel() === 'party' ? 'Message the group…' : 'Message Global…'));
   /** Scrolled up to read. */
   private readonly reading = signal(false);
   /** Something arrived below what is being read. */
@@ -285,6 +287,16 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     this.open.set(true);
   }
 
+  /** Backspace with nothing written leaves the private talk. Held down to erase a line, it stops there: a new press leaves. */
+  protected onBackspace(event: Event): void {
+    if (!this.draft.to() || (event.target as HTMLInputElement).value || (event as KeyboardEvent).repeat) return;
+    event.preventDefault();
+    this.draft.to.set(null);
+  }
+
+  /** The same, by the name before the field: phones do not always tell of a backspace with nothing to erase. */
+  protected leaveWhisper(): void { this.draft.to.set(null); this.field?.nativeElement.focus(); }
+
   async send(): Promise<void> {
     const wire = this.draft.wire();
     const text = wire.message.trim();
@@ -304,11 +316,15 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     if (command?.kind === 'block') {
       if (!command.name) { this.notices.error(this.locale.t('Write /block and the name.')); return; }
-      if (await this.social.block(command.name)) this.draft.clear();
+      if (!await this.social.block(command.name)) return;
+      this.draft.clear();
+      if (this.draft.to()?.toLowerCase() === command.name.toLowerCase()) this.draft.to.set(null);
       return;
     }
     // Any other slash command is a local intent: it never reaches a channel.
     if (text.startsWith('/')) { this.draft.clear(); await this.runCommand(text); return; }
+    const to = this.draft.to();
+    if (to) return this.sendLine('whisper', text, wire.items, to);
     if (this.draft.askBeforeGlobal() && this.draft.channel() === 'global') {
       this.draft.askBeforeGlobal.set(false);
       this.notices.error(this.locale.t('You left the group, so this line would go to the Global chat. Press Enter again to send it.'));
@@ -331,6 +347,7 @@ export class IdleChatComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       this.append(accepted);
       this.draft.clear();
+      if (target) this.draft.to.set(target);
       this.scrollToBottom();
     } catch (error: any) {
       if (error?.message === 'PROHIBITED_CHAT_MESSAGE') {
