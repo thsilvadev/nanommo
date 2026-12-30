@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { currentDb, insert, player } = require('./helpers/disposable-db');
 const { socialOn } = require('./helpers/social');
-const { MapPlayersService, MAX_MAP_PLAYERS } = require('../dist/apps/api/src/modules/presence/map-players.service');
+const { MapPlayersService, MAX_MAP_PLAYERS, MAX_MAP_LOOKS } = require('../dist/apps/api/src/modules/presence/map-players.service');
 
 (async () => {
   const db = await currentDb('map_players');
@@ -26,9 +26,18 @@ const { MapPlayersService, MAX_MAP_PLAYERS } = require('../dist/apps/api/src/mod
     assert.deepEqual(view.players[1], { characterId: ana.id, name: 'Ana', level: 5, weaponType: 'bow', online: true, partyId: party.id, partyLeaderId: ana.id, partySize: 3 });
     assert.deepEqual([view.players[2].partyId, view.players[2].partySize, view.players[2].weaponType, view.players[4].online], [null, 0, null, false]);
 
+    // The arena's passers ask for the bodies too.
+    await db.query(`UPDATE characters SET appearance = '{"v":1,"hair":2}', sex = 'female', "heightCm" = 170, "statusEffects" = '[]' WHERE id = $1`, [ana.id]);
+    await db.query('UPDATE characters SET appearance = NULL WHERE id = $1', [away.id]);
+    const looks = (await around.around(me.id, true)).players;
+    assert.deepEqual(looks.map(row => row.name), view.players.map(row => row.name));
+    assert.deepEqual(looks[1].look, { sex: 'female', heightCm: 170, appearance: { v: 1, hair: 2 }, dominantHand: 'right', equipment: { mainHand: 'equip_bow_t2', body: 'equip_other' }, refinement: null, essence: null, souls: 0 });
+    assert.equal(looks[4].look, null, 'no appearance yet');
+    assert.ok(!('look' in view.players[1]), 'only when asked for');
+
     await social.block(me.id, 'Bia');
     assert.deepEqual(await names(me), ['Caio', 'Duda', 'Ana', 'Away'], 'not who I blocked');
-    assert.ok((await names(bia)).includes('Me'), 'and she is not told');
+    assert.equal((await around.around(bia.id)).players.find(row => row.name === 'Me').online, false, 'and to her I am offline, as when she writes to me');
 
     await db.query(`UPDATE characters SET "pendingMapTransition" = '{"mapId":"x"}' WHERE id = $1`, [me.id]);
     assert.deepEqual(await around.around(me.id), { mapId: null, players: [] }, 'between two maps');
@@ -40,6 +49,7 @@ const { MapPlayersService, MAX_MAP_PLAYERS } = require('../dist/apps/api/src/mod
     const crowd = await names(me);
     assert.equal(crowd.length, MAX_MAP_PLAYERS);
     assert.deepEqual(crowd.slice(0, 3), ['Caio', 'Duda', 'Ana']);
+    assert.equal((await around.around(me.id, true)).players.length, MAX_MAP_LOOKS);
     console.log('map-players: OK');
   } finally { await db.destroy(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

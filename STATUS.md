@@ -1,3 +1,15 @@
+### Figurantes na arena — 2026-12-30
+
+API (`GET /maps/current/players?looks=1`, até 40 pessoas com corpo e equipamento) e frontend. Sem migration nova. **Sem push nem deploy.** Regra no SPEC, "Other players in the arena".
+
+- A cada 20 a 40 segundos, alguém que está no mesmo mapa passa correndo atrás da sua luta, com corpo, equipamento e nome. Grupo passa junto, até 3.
+- Dois jogadores no mesmo mapa veem a mesma pessoa. Quem está offline também passa, mas sem clique.
+- Clicar em quem está online abre o cartão: mensagem, grupo, amizade e bloqueio.
+- Opção "Outros jogadores na arena" nas configurações, ligada por padrão.
+- **Correções da revisão independente do mapa-múndi:** em tela baixa (notebook com o chat aberto) dava para aproximar, mas as pessoas nunca apareciam; no celular o mapa não arrastava com um dedo; os pinos saíam do lugar ao navegar com Tab; o erro atrasado de um NPC não aparece mais em outro. Quem me bloqueou agora aparece offline para mim, no mapa-múndi e na lista do mapa, como já era na mensagem privada.
+
+**Validação:** `map-players` e `world-players` rodam o serviço real em um PostgreSQL 16 descartável. Specs novas do sorteio, da corrida, dos nomes, do cartão e da opção. Custo por quadro na placa integrada desta máquina, numa luta 1×1: 22 a 25 ms com 3 figurantes, 21 a 24 ms sem eles, dentro da oscilação da medida; a luta 5×5 do plano não foi medida. Build de produção sem erro. Vistos nas 8 regiões em imagem com dados de exemplo (`docs/superpowers/specs/mockups/2026-12-30-figurantes-nas-8-regioes.png`). **Falta:** ver no jogo com outras contas, e o mapa num celular de verdade.
+
 ### Jogadores no mapa-múndi — 2026-12-30
 
 API e frontend, sem migration nova (usa a `1802000000000`). **Sem push nem deploy.** Regra no SPEC, "Players on the world map".

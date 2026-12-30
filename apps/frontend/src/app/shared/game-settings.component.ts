@@ -4,6 +4,7 @@ import { finalize } from 'rxjs';
 import { AuthStore } from '../core/auth.store';
 import { BrowserNotificationsService } from '../core/browser-notifications.service';
 import { LocaleService } from '../core/locale.service';
+import { PasserPreference } from '../features/play/arena/passers/passer-preference.service';
 import { LoginMusicControlComponent } from './login-music-control.component';
 
 @Component({
@@ -19,6 +20,7 @@ export class GameSettingsComponent {
   protected readonly localeService = inject(LocaleService);
   protected logout(): void { this.settingsOpen.set(false); this.auth.logout(); }
   protected readonly browserNotifications = inject(BrowserNotificationsService);
+  protected readonly passers = inject(PasserPreference);
   protected readonly settingsOpen = signal(false);
   protected readonly deleteAccountOpen = signal(false);
   protected readonly deleteConfirm = signal('');

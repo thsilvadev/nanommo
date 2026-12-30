@@ -69,6 +69,8 @@ const TRANSLATIONS: Record<GameLocale, Record<string, string>> = {
     "In a group": "Em grupo",
     "Nobody else to show here.": "Ninguém mais para mostrar aqui.",
     "Could not load the players. Trying again.": "Não deu para carregar os jogadores. Tentando de novo.",
+    "Ask to join their group": "Pedir para entrar no grupo",
+    "Other players in the arena": "Outros jogadores na arena",
     "Invite {name} to your group": "Convidar {name} para o seu grupo",
     "Ask to join the group of {name}": "Pedir para entrar no grupo de {name}",
     "Group invitation sent to {name}.": "Convite de grupo enviado para {name}.",

@@ -1,5 +1,5 @@
 import { TownTeleportDto } from './dto/town-teleport.dto';
-import { Controller, Get, Post, UseGuards, Request, Param, BadRequestException, Body } from '@nestjs/common';
+import { Controller, Get, Post, UseGuards, Request, Param, BadRequestException, Query, Body } from '@nestjs/common';
 import { MapService } from './map.service';
 import { CharacterService } from '../character/character.service';
 import { MapPlayersService } from '../presence/map-players.service';
@@ -32,12 +32,12 @@ export class MapController {
     return this.mapService.getRecommendedMaps(character.id);
   }
 
-  /** The other players on my map. */
+  /** The other players on my map; `looks=1`: fewer, with their body and gear (the arena's passers). */
   @Get('current/players')
-  async players(@Request() req: any) {
+  async players(@Request() req: any, @Query('looks') looks?: string) {
     const character = await this.characterService.getCharacterByUserId(req.user.userId);
     if (!character) throw new BadRequestException('Character not found');
-    return this.mapPlayers.around(character.id);
+    return this.mapPlayers.around(character.id, looks === '1');
   }
 
   @Get('gm-teleport-mode')

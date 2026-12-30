@@ -3,6 +3,7 @@
   @if (failed()) {
     <p class="arena-failed">{{ locale.t('The arena needs WebGL, which this browser cannot provide.') }}</p>
   }
+  @if (!spectator()) { <app-arena-passers [runtime]="passersRuntime()" [active]="active()" [mapId]="mapId()" /> }
   <!-- Names, bars and floating numbers: written by refreshHud() straight to the DOM. -->
   <div #hudLayer class="arena-hud-layer" aria-hidden="true"></div>
   <div #wipe class="arena-wipe" style="opacity:0"></div>

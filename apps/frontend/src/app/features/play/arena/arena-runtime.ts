@@ -9,9 +9,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CharacterAssetCache } from '../../../shared/character-viewer/character-asset-cache';
 import { loadAppearanceCatalog } from '../../../shared/character-viewer/appearance-catalog';
 import { MonsterModel } from '../../../shared/monster-viewer/monster-model';
-import { TownCharacterFactory } from '../town-scene/town-character';
+import { TownCharacter, TownCharacterFactory } from '../town-scene/town-character';
 import { AdaptiveResolution } from '../adaptive-resolution';
-import { ArenaActorView, type ArenaActorVisual } from './arena-actor-views';
+import { ArenaActorView, rosterEntry, type ArenaActorVisual } from './arena-actor-views';
 import { ARENA_AUTO_ZOOM, ARENA_CAMERA_FOV_DEG, ARENA_CAMERA_PITCH_DEG, ArenaDamageHeat, cellToWorld, frameCells, headroomDistance, orbitCamera, withHeadroom, zoomedFrame } from './arena-camera';
 import type { ArenaSceneFrame } from './arena-phase';
 import type { ArenaRegionId } from './arena-region';
@@ -20,6 +20,7 @@ import { ArenaScenery, arenaLight, fogShift } from './arena-scenery';
 import { insideStadium, stadiumFrame } from './stadium/stadium-camera';
 import { StadiumDirector } from './stadium/stadium-director';
 import { STADIUM_BACKGROUND, TournamentStadium, type StadiumCrowdFrame } from './stadium/tournament-stadium';
+import { PasserLayer, type PasserAnchor, type PasserPlayer } from './passers/passer-layer';
 import { VfxLayer } from './vfx/vfx-layer';
 import { emitVfx, type VfxBody } from './vfx/vfx-quads';
 
@@ -50,6 +51,10 @@ export interface ArenaRuntimeHandle {
    * so none stalls the frame it first appears on. A newer call supersedes an unfinished one. Never throws.
    */
   warmMonsters(ids: string[]): Promise<void>;
+  /** Other players of this map, who now and then run by behind the fight (none in the stadium; null: nobody). */
+  setPassers?(mapId: string | null, players: readonly PasserPlayer[]): void;
+  /** Those on screen now, as `screenAnchors` places the fighters. */
+  passerAnchors?(): readonly PasserAnchor[];
   resize(): void;
   dispose(): void;
 }
@@ -92,6 +97,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   private litRegion: ArenaRegionId | null = null;
   private readonly views = new Map<string, ArenaActorView>();
   private readonly vfx = new VfxLayer();
+  private readonly passers: PasserLayer | null = null;
   private readonly anchors = new Map<string, ArenaAnchor>();
   private readonly cleanups: Array<() => void> = [];
   private source: ArenaFrameSource | null = null;
@@ -146,6 +152,9 @@ class ArenaRuntime implements ArenaRuntimeHandle {
       this.scene.add(this.hemi, this.sun);
       this.scenery = new ArenaScenery(this.renderer.capabilities.getMaxAnisotropy());
       this.scene.add(this.scenery.group);
+      this.passers = new PasserLayer((player) => new TownCharacter(factory, rosterEntry(player.characterId, player.name, player.look), { arena: true }));
+      this.passers.reduced = (this.resolution?.ratio ?? ratio) < ratio;
+      this.scene.add(this.passers.group);
     }
     this.scene.add(this.vfx.group);
 
@@ -159,6 +168,8 @@ class ArenaRuntime implements ArenaRuntimeHandle {
   }
 
   setSource(source: ArenaFrameSource | null): void { this.source = source; }
+  setPassers(mapId: string | null, players: readonly PasserPlayer[]): void { this.passers?.setPlayers(mapId, players); }
+  passerAnchors(): readonly PasserAnchor[] { return this.passers?.anchors(this.camera, this.host.clientWidth, this.host.clientHeight) ?? []; }
 
   async warmMonsters(ids: string[]): Promise<void> {
     const run = ++this.warmRun;
@@ -231,7 +242,11 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     const input = this.source?.(nowMs);
     const dt = this.lastMs === null ? 0 : Math.min(250, Math.max(0, frameAt - this.lastMs));
     this.lastMs = frameAt;
-    if (input) this.apply(input, nowMs, dt);
+    if (input) {
+      this.apply(input, nowMs, dt);
+      this.camera.updateMatrixWorld();
+      this.passers?.update(nowMs, frameAt, input.region, this.scenery!.walkedM, this.camera);
+    }
     this.renderer.render(this.scene, this.camera);
     this.updateAnchors();
   }
@@ -243,6 +258,7 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     for (const view of this.views.values()) view.dispose();
     this.views.clear();
     this.vfx.dispose();
+    this.passers?.dispose();
     this.scenery?.dispose();
     this.stadium?.dispose();
     for (const c of this.cleanups) c();
@@ -255,7 +271,10 @@ class ArenaRuntime implements ArenaRuntimeHandle {
     if (this.frame !== null || this.disposed) return;
     const loop = (frameAt: number) => {
       const ratio = this.resolution?.frame(frameAt) ?? null;
-      if (ratio !== null) this.renderer.setPixelRatio(ratio);
+      if (ratio !== null) {
+        this.renderer.setPixelRatio(ratio);
+        if (this.passers) this.passers.reduced = ratio < Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+      }
       this.renderOnce(this.now(), frameAt);
       this.frame = requestAnimationFrame(loop);
     };

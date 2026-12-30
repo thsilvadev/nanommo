@@ -1,14 +1,12 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, untracked } from '@angular/core';
 import type { MapPlayer } from '@nanommo/shared';
-import { ChatNoticeService } from '../../../core/chat-notice.service';
-import { CharacterStore } from '../../../core/game.store';
 import { LocaleService } from '../../../core/locale.service';
 import { MapPlayersStore } from '../../../core/map-players.store';
 import { PartyStore } from '../../../core/party.store';
-import { socialText } from '../../../core/social-text';
 import { weaponTypeIcon } from '../../../shared/weapon-type-icon';
 import { ChatDraftStore } from '../chat/chat-draft.store';
-import { InviteState, inviteState } from './invite-state';
+import type { InviteState } from './invite-state';
+import { PartyInvites } from './party-invites.service';
 
 /** While the list is open: who went offline, who joined a group. */
 const REFRESH_MS = 10_000;
@@ -68,18 +66,15 @@ export class PlayersPanelComponent implements AfterViewInit {
   protected readonly locale = inject(LocaleService);
   protected readonly list = inject(MapPlayersStore);
   protected readonly party = inject(PartyStore);
-  private readonly me = inject(CharacterStore);
+  private readonly invites = inject(PartyInvites);
   private readonly draft = inject(ChatDraftStore);
-  private readonly notices = inject(ChatNoticeService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly weaponIcon = weaponTypeIcon;
 
   protected readonly rows = computed(() => {
-    const party = this.party.party();
-    const mine = { partyId: party?.id ?? null, leader: party?.leaderCharacterId === this.me.character()?.id, size: party?.members.length ?? 0 };
     const players = this.list.players() ?? [];
     return players.map((player, index) => ({
-      player, invite: inviteState(player, mine),
+      player, invite: this.invites.state(player),
       withPrevious: !!player.partyId && players[index - 1]?.partyId === player.partyId && players[index - 1].online === player.online,
     }));
   });
@@ -115,27 +110,12 @@ export class PlayersPanelComponent implements AfterViewInit {
 
   protected named(text: string, player: MapPlayer): string { return this.locale.t(text).replace('{name}', player.name); }
 
-  protected inviteLabel({ player, invite }: { player: MapPlayer; invite: InviteState }): string {
-    if (invite.kind === 'disabled') return this.locale.t(invite.reason);
-    return this.named(invite.kind === 'invite' ? 'Invite {name} to your group' : 'Ask to join the group of {name}', player);
-  }
+  protected inviteLabel({ player, invite }: { player: MapPlayer; invite: InviteState }): string { return this.invites.label(player, invite); }
 
   protected whisper(player: MapPlayer): void { this.draft.whisperTo(player.name); this.list.close(); }
 
-  protected async invite({ player, invite }: { player: MapPlayer; invite: InviteState }): Promise<void> {
-    if (invite.kind === 'disabled') { this.notices.error(this.locale.t(invite.reason)); return; }
+  protected async invite({ player }: { player: MapPlayer }): Promise<void> {
     const mapId = this.mapId();
-    if (invite.kind === 'request') {
-      // Who answers, and may be busy, is the leader.
-      const leader = this.list.players()?.find((row) => row.characterId === player.partyLeaderId)?.name;
-      if (await this.party.requestJoin(player.characterId)) this.notices.info(this.named('You asked to join the group of {name}. Its leader has a minute to answer.', player));
-      else this.refused(leader);
-    } else if (await this.party.invite({ candidateId: player.characterId })) this.notices.info(this.named('Group invitation sent to {name}.', player));
-    else this.refused(player.name);
-    if (this.list.open()) void this.list.refresh(mapId);
-  }
-
-  private refused(name: string | undefined): void {
-    this.notices.error(socialText(this.locale, this.party.lastErrorCode(), name) ?? this.locale.t('Could not do that. Try again.'));
+    if (await this.invites.send(player, this.list.players()?.find((row) => row.characterId === player.partyLeaderId)?.name) && this.list.open()) void this.list.refresh(mapId);
   }
 }

@@ -1,6 +1,7 @@
 import { Attribute, WeaponType, DamageType, EquipmentSlot } from '../enums';
 
 import type { CharacterAppearance } from '../appearance';
+import type { VisibleEquipment, VisibleEssence, VisibleRefinement } from '../town/town-scene.types';
 
 export * from '../enums';
 
@@ -278,6 +279,12 @@ export interface MapPlayer {
   characterId: string; name: string; level: number; weaponType: string | null; online: boolean;
   /** Null when playing alone. */
   partyId: string | null; partyLeaderId: string | null; partySize: number;
+  /** Body and visible gear, only when asked for (the arena's passers); null without an appearance. */
+  look?: MapPlayerLook | null;
+}
+export interface MapPlayerLook {
+  sex: string | null; heightCm: number | null; appearance: CharacterAppearance; dominantHand: 'right' | 'left';
+  equipment: VisibleEquipment; refinement: VisibleRefinement | null; essence: VisibleEssence | null; souls: number;
 }
 export interface MapPlayersView { mapId: string | null; players: MapPlayer[] }
 

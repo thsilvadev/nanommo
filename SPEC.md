@@ -1885,16 +1885,24 @@ Quest turn-in verifies the configured Town NPC, expiry, objectives, delivered or
 
 Successful battle resolution updates configured kill objectives and makes an independent deterministic quest-drop roll inside its existing transaction. Each authoritative Gathering cycle similarly evaluates independent configured quest bonuses before the ordinary pool is processed; it does not alter normal Gathering output. These generic objective handlers are available for future data-authored quests, but no Gathering-bonus or quest-monster-drop objective is currently enabled in `quests.json`. Current live content is Cecilia's non-repeatable 20 Slime Gel + 20 Bat Wings + 10 Thorn Barks quest. The Quests window (Q) shows them, and the existing Town NPC panel displays individual offer/action/turn-in buttons. No database migration, live data mutation, or deployment was performed during the apply.
 
+### Other players in the arena — 2026-12-30
+
+- Every 20 to 40 s somebody who is on the same map runs by behind the fight, with their body, gear and name; a group runs together, up to 3 (1 on a machine that already lowered its resolution). Offline characters too.
+- Who, when and from which side come from the map and the clock: two players on the same map see the same person. My own group and whoever I blocked never pass.
+- Clicking somebody online opens the card (private message, group, friend, block); a fighter in front of them takes the click. Offline: nothing.
+- They are scenery: always behind the fighters, no shadow, names under the fighters' bars, never in the tournament. If the fight stays under 30 frames a second for 3 s, nobody new comes for a minute.
+- Settings, "Other players in the arena": on by default, kept in the browser. Off, nothing is read.
+
 ### Players on the world map — 2026-12-30
 
 | Zoom | What shows | Click |
 |---|---|---|
 | Up to 0.8 | the map | travels |
 | Up to 2 | on each map with people, a pin with up to 3 online faces and "+N" for everybody else; only offline people: small dots and the number | a pin comes closer; the ground travels |
-| Above 2 | a white dot per character, strolling, groups together; online ones with their face | a face opens the card (private message, friend, block); the ground travels |
+| Above 2 (a small canvas, which zooms less: from 85% of its limit) | a white dot per character, strolling, groups together; online ones with their face | a face opens the card (private message, friend, block); the ground travels |
 
 - The map opens at zoom 1 and goes from 0.5 until one map almost fills the canvas (wheel, or two fingers).
-- Only explored maps, decided by the server (`GET /world/players`). Players I blocked are neither shown nor counted; I am not on my own list.
+- Only explored maps, decided by the server (`GET /world/players`). Players I blocked are neither shown nor counted; I am not on my own list. Whoever blocked me is offline to me, here and in the list of my map, as in a private message.
 - Per map at most 50 faces and 150 dots; the total is always real. Offline characters are a number, without a name.
 - Read on opening the map and every 15 s, only while people are showing. The server reads each map once every 10 s for everybody.
 - Dot positions are decoration. No invitation here: a group still asks for the same map.

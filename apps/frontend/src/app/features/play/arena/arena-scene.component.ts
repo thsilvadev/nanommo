@@ -25,6 +25,7 @@ import { FLEE_CAST_ID, castBarFill } from './arena-actions';
 import { placeNumber, stackHud, NUMBER_HOLD_MS, type PlacedHud, type PlacedNumber } from './arena-number-layout';
 import { ArenaCameraPreference } from './arena-camera-preference.service';
 import { GambitCardBarComponent } from './gambit-cards/gambit-card-bar.component';
+import { ArenaPassersComponent } from './passers/arena-passers.component';
 import { GrindSpeech } from './grind-speech';
 import { servantName } from '../../../shared/servants';
 
@@ -72,7 +73,7 @@ const typing = (target: EventTarget | null): boolean => target instanceof HTMLEl
  */
 @Component({
   selector: 'app-arena-scene', standalone: true, changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GambitCardBarComponent],
+  imports: [GambitCardBarComponent, ArenaPassersComponent],
   templateUrl: './arena-scene.component.html', styleUrl: './arena-scene.component.css',
   // The HUD is written straight to the DOM (no change detection at 30 Hz), so its styles cannot be
   // emulated-encapsulated: every selector is scoped under `app-arena-scene` instead.
@@ -90,6 +91,8 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
   @ViewChild('wipe', { static: true }) wipe!: ElementRef<HTMLElement>;
   @ViewChild('flash', { static: true }) flash!: ElementRef<HTMLElement>;
   /** The player's gambit cards (HUD slot, bottom left): painted with the HUD. */
+  @ViewChild(ArenaPassersComponent) passers?: Pick<ArenaPassersComponent, 'paint' | 'pick'>;
+  protected readonly passersRuntime = signal<ArenaRuntimeHandle | null>(null);
   @ViewChild('cards', { static: true }) cards?: Pick<GambitCardBarComponent, 'paint'>;
 
   readonly failed = signal(false);
@@ -225,6 +228,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
       }));
       if (this.destroyed) { runtime.dispose(); return; }
       this.runtime = runtime;
+      this.passersRuntime.set(runtime);
       runtime.setBottomInset?.(untracked(this.bottomInset));
       runtime.setSource(now => {
         this.latestAtMs = now;
@@ -281,10 +285,12 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     const drag = this.orbitDrag;
     if (drag?.id !== event.pointerId) return;
     this.orbitDrag = null;
-    // A click (no drag) on a fighter follows that fighter.
+    // A click (no drag) on a fighter follows that fighter; on somebody running by behind them, opens their card.
     if (event.type !== 'pointerup' || Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > CLICK_SLOP_PX) return;
     const id = this.fighterAt(event.clientX, event.clientY);
-    if (id) this.follow(id);
+    if (id) { this.follow(id); return; }
+    const stage = this.stage.nativeElement.getBoundingClientRect();
+    this.passers?.pick(event.clientX - stage.left, event.clientY - stage.top);
   }
 
   /** The fighter drawn under a point of the stage (by the head anchors the HUD uses), if any. */
@@ -478,6 +484,7 @@ export class ArenaSceneComponent implements AfterViewInit, OnDestroy {
     for (const key of this.announcedNumbers) if (!feedbackKeys.has(key)) this.announcedNumbers.delete(key);
     this.drawSpeech(spectator ? spectator.speech?.(now) ?? [] : this.huntSpeech(frame, now), anchors);
     this.cards?.paint(frame.battle ?? null, now);
+    this.passers?.paint();
     const white = String(Math.round(arenaMapFade(this.mapChange, now).white * 100) / 100);
     if (this.flash.nativeElement.style.opacity !== white) this.flash.nativeElement.style.opacity = white;
     const fade = String(scene.fade);
