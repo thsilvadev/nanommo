@@ -3,6 +3,7 @@ import { defaultAppearance } from '@nanommo/shared';
 import type { ArenaRegionId } from '../arena-region';
 import { ARENA_RELIEF } from '../arena-scenery';
 import { arenaShore, terrainHeight } from '../arena-terrain';
+import type { AnimationState } from '../../../../shared/character-animation/animation-state';
 import { PasserLayer, type PasserBody, type PasserPlayer } from './passer-layer';
 import { PASSER_GAP_M, passingRun, slotAt } from './passer-schedule';
 
@@ -15,26 +16,33 @@ describe('Other players running by behind the fight', () => {
   const group = ['a', 'b', 'c', 'd'].map((id) => player(id, 'p'));
 
   class Body implements PasserBody {
-    readonly object3d = new THREE.Group(); elevation = 0; disposed = false; shadow = true; driven: Array<{ base: string; x: number; z: number; yaw: number }> = [];
+    readonly object3d = new THREE.Group(); elevation = 0; disposed = false; shadow = true; driven: Array<{ base: string; clip?: string; clipMs?: number; x: number; z: number; yaw: number }> = [];
     done!: () => void;
     readonly ready = new Promise<void>((resolve) => { this.done = resolve; });
     gearReady() { return Promise.resolve(); }
-    drive(state: { base: string }, _: number, x: number, z: number, yaw: number) { this.driven.push({ base: state.base, x, z, yaw }); this.object3d.position.set(x, this.elevation, z); }
+    drive(state: AnimationState, now: number, x: number, z: number, yaw: number) { this.driven.push({ base: state.base, clip: state.oneShot?.clip, clipMs: state.oneShot && now - state.oneShot.startedAtMs, x, z, yaw }); this.object3d.position.set(x, this.elevation, z); }
     setShadowCast(on: boolean) { this.shadow = on; }
     dispose() { this.disposed = true; }
   }
 
   let bodies: Body[], layer: PasserLayer, camera: THREE.PerspectiveCamera, now: number, at: number, walked: number, region: ArenaRegionId;
   let autoReady = true;
-  const settle = async () => { await new Promise((done) => setTimeout(done)); };
+  const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
   const frame = (ms = 16) => { now += ms; at += ms; layer.update(now, at, region, walked, camera); };
   /** The clock moves on without the frames in between. */
   const jump = (to: number) => { now = to; at += 16; layer.update(now, at, region, walked, camera); };
   const seen = (x: number, z: number) => Math.abs(new THREE.Vector3(x, 1, z).project(camera).x) <= 1;
-  const next = (players = group) => { let slot = slotAt(now) + 1, run = passingRun('m', players, slot, 3)!; while (run.startMs < now + 9_000) run = passingRun('m', players, ++slot, 3)!; return run; };
+  type Stops = 'gather' | 'sit' | 'none' | 'any';
+  /** The next pass that stops like this (nobody by default). */
+  const next = (players = group, stops: Stops = 'none') => {
+    for (let slot = slotAt(now) + 1; ; slot++) {
+      const run = passingRun('m', players, slot, 3);
+      if (run && run.startMs >= now + 9_000 && (stops === 'any' || (stops === 'none' ? !run.stop : run.stop?.kinds.includes(stops)))) return run;
+    }
+  };
   /** Up to the first frame of the next pass. */
-  async function untilRunning(players = group) {
-    const run = next(players); jump(run.startMs - 7_100); jump(run.startMs - 7_000); await settle();
+  async function untilRunning(players = group, stops: Stops = 'none') {
+    const run = next(players, stops); jump(run.startMs - 7_100); jump(run.startMs - 7_000); await settle();
     jump(run.startMs);
     return run;
   }
@@ -67,15 +75,38 @@ describe('Other players running by behind the fight', () => {
     expect(layer.group.children.length).toBe(0);
   });
 
-  /** Ten minutes of passes; says how many ran and which bodies came or went inside the picture. */
+  for (const kind of ['gather', 'sit'] as const) it(`some stop inside the picture to ${kind}, on the ground that slides by, and then run on and leave`, async () => {
+    const run = await untilRunning(group, kind), who = run.stop!.kinds.indexOf(kind), body = bodies.slice(-3)[who];
+    let still: Array<Body['driven'][number]> = [];
+    for (let i = 0; i < 4000 && !body.disposed; i++) { frame(); }
+    expect(body.disposed).toBeTrue();
+    const clip = kind === 'gather' ? 'Gather' : 'SitDown';
+    still = body.driven.filter((d) => d.clip === clip || d.base === 'Sit');
+    expect(still.length * 16).toBeGreaterThan(8_000);
+    expect(Math.max(...still.map((d) => d.x)) - Math.min(...still.map((d) => d.x))).toBeLessThan(0.01);
+    expect(seen(still[0].x, still[0].z)).withContext('where it can be seen').toBeTrue();
+    // The clip never jumps: down once, a while there, up once.
+    const times = still.filter((d) => d.clip === clip).map((d) => d.clipMs!);
+    const jumps = still.map((d, i) => (i && d.clip === clip && still[i - 1].clip === clip ? Math.abs(d.clipMs! - still[i - 1].clipMs!) : 0));
+    expect(Math.max(...jumps)).toBeLessThan(40);
+    expect(times[0]).toBeLessThan(40);
+    if (kind === 'sit') expect(still.some((d) => d.base === 'Sit' && !d.clip)).toBeTrue();
+    const turns = body.driven.map((d, i) => (i ? Math.abs(d.yaw - body.driven[i - 1].yaw) : 0));
+    expect(Math.max(...turns)).withContext('turns, never flips').toBeLessThan(0.15);
+    expect(body.driven.at(-1)!.base).toBe('Sprint');
+    expect(seen(body.driven.at(-1)!.x, still[0].z)).toBeFalse();
+  });
+
+  /** Ten minutes of passes on a full map; says how many ran and which bodies came or went inside the picture. */
   async function watch(yaw: number, aspect: number) {
     const angle = yaw * Math.PI / 180, inPicture = (x: number, z: number) => { const v = new THREE.Vector3(x, 1, z).project(camera); return v.z < 1 && Math.abs(v.x) <= 0.98; };
     camera.aspect = aspect; camera.updateProjectionMatrix();
     camera.position.set(4 + Math.sin(angle) * 22, 6, Math.cos(angle) * 22); camera.lookAt(4, 0.9, 0); camera.updateMatrixWorld();
     let popped = 0, shown = 0;
     const watched = new Set<Body>(), gone = new Set<Body>(), until = now + 600_000;
+    layer.setPlayers('m', [...group, ...Array.from({ length: 40 }, (_, i) => player(`n${i}`))]);
     while (now < until) {
-      frame(100); if (bodies.length > watched.size + gone.size) await settle();
+      frame(33); if (bodies.length > watched.size + gone.size) await settle();
       for (const body of bodies) {
         if (gone.has(body) || !body.driven.length) { if (body.disposed) gone.add(body); continue; }
         const last = body.driven.at(-1)!;
@@ -168,7 +199,7 @@ describe('Other players running by behind the fight', () => {
     layer.reduced = true;
     await untilRunning();
     expect(bodies.length).toBe(1);
-    layer.setPlayers('x', []); layer.setPlayers('m', group);
+    layer.setPlayers('x', []); layer.setPlayers('m', Array.from({ length: 60 }, (_, i) => player(`n${i}`)));
     for (let i = 0; i < 80; i++) frame(40);
     const count = bodies.length, from = now;
     while (now < from + 58_000) { frame(20); }

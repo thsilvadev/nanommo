@@ -22,9 +22,9 @@ export interface AnimatedBody {
 }
 
 /** Background loops, phased by the absolute clock. */
-const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Dance', 'CityIdleMale', 'CityIdleFemale'] as const;
+const LOOPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Dance', 'CityIdleMale', 'CityIdleFemale', 'Sit'] as const;
 /** Full-body layers that take over from the loop. `Stun` is played on the Damage2 action. */
-const OVERLAYS = ['Attack', 'Dead', 'Gather', 'CastStart', 'CastLoop', 'Stun', 'Kneel'] as const;
+const OVERLAYS = ['Attack', 'Dead', 'Gather', 'CastStart', 'CastLoop', 'Stun', 'Kneel', 'SitDown'] as const;
 const HITS = ['Damage', 'Damage2'] as const;
 const OVERLAY_ACTION: Record<string, string> = { Stun: 'Damage2', Kneel: 'Gather' };
 /** Loops absent from an older animation file fall back to these. */

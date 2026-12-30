@@ -16,7 +16,7 @@
     @if (players.open() && playersInMap() > 1) { <app-players-panel [count]="playersInMap()" [mapId]="character.character()!.currentMapId!" /> }
     <!-- Kept mounted while in a town: switching map/town only hides it (and pauses its render loop). -->
     <div *ngIf="inTownScene()" class="town-scene-area" [class.town-scene-area--hidden]="viewMode()!=='town'" [attr.aria-hidden]="viewMode()!=='town' ? 'true' : null">
-      <app-town-scene [bottomInset]="bottomInset()" [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [npcMarks]="guide.marks()" (npcSelected)="onTownNpcSelected($event)" (groundClicked)="onTownGroundClicked()" (characterSelected)="onTownCharacterSelected($event)" />
+      <app-town-scene [bottomInset]="bottomInset()" [mapId]="character.character()!.currentMapId" [active]="viewMode()==='town'" [selection]="townSelection()" [talkingTo]="speech.talkingTo()" [npcMarks]="guide.marks()" (npcSelected)="onTownNpcSelected($event)" (groundClicked)="onTownGroundClicked()" (characterSelected)="onTownCharacterSelected($event)" />
     </div>
     <!-- Battle arena (non-town maps): mounted on first use, then only hidden (it stops rendering). -->
     <app-arena-scene *ngIf="arenaMounted()" [bottomInset]="bottomInset()" [class.arena-hidden]="viewMode()!=='arena'" [attr.aria-hidden]="viewMode()!=='arena' ? 'true' : null" [active]="viewMode()==='arena'" [mapId]="character.character()?.currentMapId ?? null" />

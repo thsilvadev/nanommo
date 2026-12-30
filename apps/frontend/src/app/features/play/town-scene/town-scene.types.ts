@@ -47,6 +47,10 @@ export interface TownSceneRuntimeHandle {
   /** Local marker for a click-to-move (`y`: the height of the level it lands on). */
   markDestination(x: number, z: number, y?: number): void;
   setSelection(target: TownPick | null): void;
+  /** The camera goes to stand in front of this NPC; null brings it back to where it was. */
+  talkTo?(npcId: string | null): void;
+  /** It is there (dragging or the wheel gives the view back to the player). */
+  talking?(): boolean;
   setNpcMarks?(marks: NpcMarks): void;
   /** Smashing Spree vases to show (null fades them out). A subset of the shown set hides the missing ones. */
   setVases(vases: TownEventVase[] | null): void;

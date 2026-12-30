@@ -73,6 +73,7 @@ export class NpcDialogueComponent {
     if (!this.npc() || (event.target instanceof Element && event.target.closest('input, summary, .game-window, [popover]'))) return false;
     // Not taken from the menus that also close with it; an open list or menu closes first, alone.
     if (event.key === 'Escape') { if (!document.querySelector(':popover-open, .settings-menu, .item-action-menu')) this.speech.end(); return false; }
+    if (this.speech.closed()) return false;
     const answers = this.speech.answers(), step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step) {
       if (!answers.length) return false;

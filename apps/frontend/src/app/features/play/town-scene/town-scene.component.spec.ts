@@ -56,7 +56,7 @@ describe('TownSceneComponent', () => {
     npcToApproach = signal<string | null>(null);
     audio = jasmine.createSpyObj<GameAudioService>('audio', ['playAt', 'play']);
     init = null;
-    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setNpcMarks', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf', 'setBottomInset']);
+    runtime = jasmine.createSpyObj<TownSceneRuntimeHandle>('runtime', ['setCharacters', 'setSelection', 'setNpcMarks', 'setActive', 'pick', 'walkPoint', 'markDestination', 'pan', 'zoom', 'resize', 'dispose', 'screenPositionOf', 'setVases', 'breakVase', 'selfPosition', 'setHoveredVase', 'say', 'worldPositionOf', 'levelOf', 'setBottomInset', 'talkTo', 'talking']);
     moveTo = jasmine.createSpy('moveTo').and.resolveTo();
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     entries = signal<TownRosterEntry[]>([]);
@@ -170,6 +170,22 @@ describe('TownSceneComponent', () => {
     expect(clicks).toBe(0);
     scene.onPointerDown(point('pointerdown', 40)); scene.onPointerUp(point('pointerup', 40));
     expect(clicks).toBe(1);
+  });
+
+  it('while somebody talks up close, a click beside them only says goodbye: nobody walks off, not even on the sky', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('talkingTo', 'blacksmith_loren'); fixture.detectChanges();
+    expect(runtime.talkTo!).toHaveBeenCalledWith('blacksmith_loren');
+    let clicks = 0; fixture.componentInstance.groundClicked.subscribe(() => clicks++);
+    (runtime.talking as jasmine.Spy).and.returnValue(true); runtime.pick.and.returnValue(null); runtime.walkPoint.and.returnValue(null);
+    const click = () => { const scene = fixture.componentInstance as any; for (const type of ['onPointerDown', 'onPointerUp']) scene[type](new PointerEvent('pointerdown', { clientX: 40, clientY: 40, pointerId: 3, button: 0 })); };
+    click(); expect([clicks, moveTo.calls.count()]).toEqual([1, 0]);
+    fixture.componentRef.setInput('talkingTo', ''); fixture.detectChanges();
+    expect(runtime.talkTo!).toHaveBeenCalledWith(null);
+    // The camera was dragged away, then the same one is clicked again.
+    fixture.componentRef.setInput('talkingTo', 'blacksmith_loren'); fixture.detectChanges(); (runtime.talkTo as jasmine.Spy).calls.reset();
+    runtime.pick.and.returnValue({ kind: 'npc', id: 'blacksmith_loren' }); click();
+    expect(runtime.talkTo!).toHaveBeenCalledOnceWith('blacksmith_loren');
   });
 
   it('a click on an NPC emits npcSelected', async () => {

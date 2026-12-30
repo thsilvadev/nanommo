@@ -39,8 +39,8 @@ export const TOWN_SKIN_SIZE = 256;
 const NATIVE_HEIGHT_CM: Record<Sex, number> = { male: 181, female: 177 };
 const CLIPS = ['Idle', 'Walk', 'Dead', 'Dance', 'SitDown', 'Sit', 'Attack', 'Punch'] as const;
 /** Battle-arena characters: posed by applyAnimationState (Stun holds a frame of Damage2). */
-const ARENA_CLIPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Attack', 'Dead', 'Gather', 'CastStart', 'CastLoop', 'Damage', 'Damage2'] as const;
-const ARENA_LOOPS: readonly string[] = ['Idle', 'Walk', 'CombatIdle', 'Sprint'];
+const ARENA_CLIPS = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Attack', 'Dead', 'Gather', 'CastStart', 'CastLoop', 'Damage', 'Damage2', 'SitDown', 'Sit'] as const;
+const ARENA_LOOPS: readonly string[] = ['Idle', 'Walk', 'CombatIdle', 'Sprint', 'Sit'];
 type TownClip = typeof CLIPS[number];
 const FADE_SECONDS = 0.25;
 const LOW_LOD_STEP_MS = 100; // 10 Hz
@@ -723,6 +723,7 @@ export class TownCharacter {
     this.model.rotation.y = yaw;
     for (const animate of this.costumeAnimators) animate(nowMs);
     if (!this.animated) return;
+    this.setStool(state.base === 'Sit' || state.oneShot?.clip === 'SitDown');
     this.bowShot.restore();
     this.runeState.restore();
     this.greatswordState.restore();

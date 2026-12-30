@@ -16,7 +16,8 @@ import { ChatDraftStore } from '../chat/chat-draft.store';
       <button type="button" class="block" [disabled]="social.busy()" (click)="block()">{{ locale.t('Block') }}</button>
     </section>`,
   styles: [`
-    :host { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; cursor: default; }
+    /* The layers it opens from let clicks through; the card takes its own. */
+    :host { pointer-events: auto; position: fixed; inset: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; cursor: default; }
     section { display: grid; gap: 6px; box-sizing: border-box; width: 210px; padding: 10px 12px; border: 1px solid #b99653; border-radius: 6px; background: #17110df5; box-shadow: 0 8px 26px #000b; text-align: center; }
     strong { overflow: hidden; color: #f1d69a; font: 21px/1.2 Georgia, serif; text-overflow: ellipsis; }
     small { margin-top: -5px; color: #a8926f; font: 13px/1.3 system-ui, sans-serif; }
