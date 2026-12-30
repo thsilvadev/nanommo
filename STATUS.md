@@ -7,7 +7,7 @@ Catálogos, textos e migration. **Sem push nem deploy. A migration `180195000000
 - **O que não mudou:** coordenadas, monstros, raids, níveis, tamanho dos mapas e drops.
 - **Personagens salvos:** a migration troca os ids onde o personagem está, na rota, nos mapas descobertos, no grupo, nas lutas e nos contadores. Ninguém sai do lugar nem perde o tempo de mapa.
 
-**Validação:** `map-renames.test.js` (novo) compara os 41 mapas com o catálogo antigo. `map-renames.postgres.test.js` (novo) roda a migration no esquema real, em um PostgreSQL descartável, e reprova a troca direta de ids. Mais 7 testes da API que citam mapas: só `grind-monster-expansion-chat-journal` falha, como antes; `validate-world-map` e `validate-monster-catalog` também já falhavam, com o mesmo erro. 65 specs de música e região da arena. Falta ver no jogo.
+**Validação:** `map-renames.test.js` (novo) compara os 41 mapas com o catálogo antigo. `map-renames.postgres.test.js` (novo) roda a migration no esquema real, em um PostgreSQL descartável, e reprova a troca direta de ids e a falta de qualquer coluna. Uma revisão independente não achou erro nos mapas nem na migration; o guia de deploy foi corrigido por ela. Mais 7 testes da API que citam mapas: só `grind-monster-expansion-chat-journal` falha, como antes; `validate-world-map` e `validate-monster-catalog` também já falhavam, com o mesmo erro. 65 specs de música e região da arena. Falta ver no jogo.
 
 ### Correções do quadro "Em andamento" — 2026-12-29
 

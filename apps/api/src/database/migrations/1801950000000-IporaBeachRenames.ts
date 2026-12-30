@@ -17,7 +17,10 @@ const ID_COLUMNS = [
   ['battle_queue_entries', 'mapId'], ['shared_battles', 'mapId'], ['map_kill_counters', 'mapId'],
 ];
 
-/** Shared battles carry the frozen drop pools of their items, which name maps too. */
+/**
+ * Shared battles carry the frozen drop pools of their items, which name maps too. characters.encounterCycle is left
+ * out on purpose: its messages in Redis keep the old id and are dropped, and the startup draws a new projection.
+ */
 const JSON_COLUMNS = [
   ['characters', 'discoveredMapIds'], ['characters', 'travelIntent'], ['characters', 'pendingMapTransition'],
   ['characters', 'gatheringCycle'], ['characters', 'lastDeathLog'],

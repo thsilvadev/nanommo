@@ -46,13 +46,16 @@ async function main() {
       const row = await insert(db, 'characters', {
         userId: user.id, currentMapId: id, mapEnteredAt: LONG_AGO, discoveredMapIds: ['map_town', ...olds],
         travelIntent: { kind: 'route', destinationMapId: id, nextMapId: olds[0], routeMapIds: olds, segmentProgress: 0.5 },
-        pendingMapTransition: { mapId: id }, lastDeathLog: { mapId: id, monsterId: 'mon_slime', log: { note: `died in ${id}` } },
+        pendingMapTransition: { mapId: id }, gatheringCycle: { mapId: id }, lastDeathLog: { mapId: id, monsterId: 'mon_slime', log: { note: `died in ${id}` } },
       });
       characters.push(row.id);
       await insert(db, 'battle_queue_entries', { characterId: row.id, mapId: id, outcome: 'win', log: { header: { mapId: id } }, startingSnapshot: { mapId: id } });
-      await insert(db, 'encounter_clocks', { ownerKind: 'character', ownerId: row.id, mapId: id, status: 'searching' });
+      await insert(db, 'encounter_clocks', { ownerKind: 'character', ownerId: row.id, mapId: id, status: 'searching', roster: [{ mapId: id }] });
       const party = await insert(db, 'parties', { kind: 'manual', leaderCharacterId: row.id, mapId: id, activity: { kind: 'route', routeMapIds: olds, segmentIndex: 0 } });
-      await insert(db, 'shared_battles', { state: 'started', partyId: party.id, mapId: id, snapshot: { mapId: id, rewardSnapshot: { items: { equipment: [{ dropPool: olds.slice(5, 7) }] } } } });
+      const fight = await insert(db, 'shared_battles', { state: 'started', partyId: party.id, mapId: id, log: { mapId: id }, result: { mapId: id }, snapshot: { mapId: id, rewardSnapshot: { items: { equipment: [{ dropPool: olds.slice(5, 7) }] } } } });
+      await insert(db, 'shared_battle_participants', { battleId: fight.id, characterId: row.id, snapshot: { mapId: id }, result: { mapId: id } });
+      await insert(db, 'character_action_intents', { characterId: row.id, status: 'pending', payload: { mapId: id } });
+      await insert(db, 'party_outbox', { characterId: row.id, payload: { mapId: id } });
     }
     // One character that hunted on every one of them: the ids cross inside the unique (characterId, mapId).
     // Written last to first, so that a direct swap would meet an id still in use.
@@ -78,9 +81,17 @@ async function main() {
         const [party] = await db.query('SELECT "mapId",activity FROM parties WHERE "leaderCharacterId"=$1', [id]);
         assert.deepEqual([party.mapId, party.activity.routeMapIds], [news[index], news]);
       }
-      const shared = await db.query('SELECT "mapId",snapshot FROM shared_battles');
+      for (const [table, column, owner, read] of [
+        ['characters', 'gatheringCycle', 'id', value => value.mapId], ['encounter_clocks', 'roster', 'ownerId', value => value[0].mapId],
+        ['shared_battle_participants', 'snapshot', 'characterId', value => value.mapId], ['shared_battle_participants', 'result', 'characterId', value => value.mapId],
+        ['character_action_intents', 'payload', 'characterId', value => value.mapId], ['party_outbox', 'payload', 'characterId', value => value.mapId],
+      ]) for (const [index, id] of characters.entries()) {
+        const [row] = await db.query(`SELECT "${column}" AS value FROM "${table}" WHERE "${owner}"=$1`, [id]);
+        assert.equal(read(row.value), news[index], `${table}.${column}`);
+      }
+      const shared = await db.query('SELECT "mapId",snapshot,log,result FROM shared_battles');
       assert.deepEqual(shared.map(row => row.mapId).sort(), [...news].sort());
-      for (const { mapId, snapshot } of shared) assert.deepEqual([snapshot.mapId, snapshot.rewardSnapshot.items.equipment[0].dropPool], [mapId, news.slice(5, 7)]);
+      for (const { mapId, snapshot, log, result } of shared) assert.deepEqual([log.mapId, result.mapId, snapshot.mapId, snapshot.rewardSnapshot.items.equipment[0].dropPool], [mapId, mapId, mapId, news.slice(5, 7)]);
       const kills = await db.query('SELECT "mapId","perMonsterKillCount" AS k FROM map_kill_counters');
       assert.deepEqual(Object.fromEntries(kills.map(row => [row.mapId, row.k.mon_slime])), Object.fromEntries(news.map((id, index) => [id, index + 1])));
       const [untouched] = await db.query('SELECT "currentMapId","discoveredMapIds" FROM characters WHERE id=$1', [other.id]);

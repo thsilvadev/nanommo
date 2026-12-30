@@ -48,21 +48,21 @@ Ids: `map_ipora_beach_2..4`, `map_kwaioua_forest_3..6`, `map_caete_5`.
 
 **Arquivos:** `maps.json`, `items.json` (`dropPool` das duas peças; "gathered in Caetê 6" vira Caetê 5, em inglês e português), `apps/api/src/modules/data/data.service.ts:281-298`, `scripts/{validate-world-map,validate-monster-catalog,measure-mastery,measure-essences,measure-progression,measure-gates,measure-rod}.js`, `SPEC.md` (12.1, tabelas de raid e de rota, coleta), testes e specs que citam os ids (`route-gates`, `dona-zefa`, `party-alchemy-catalog`, `quest-standardization`, `grind-monster-expansion-chat-journal`, `world-travel-gathering-flee`, `potion-immediate-intent`, arena e `game-audio`). Criar `apps/api/test/map-renames.test.js`.
 
-- [ ] Teste: os 41 mapas mantêm coordenada, monstros, raids e nível, comparados com uma foto do catálogo antigo; numeração contínua em cada região; pools da tabela; todo `dropPool` aponta para mapa existente.
-- [ ] Trocar com um script único de mapeamento simultâneo, rodar `sync-frontend-data.js` e procurar de novo por nomes e ids antigos no projeto. Listar o que sobrou e por quê.
-- [ ] Guia, quests, falas de NPC e patch notes: hoje nenhum cita esses mapas por número. Confirmar na busca final.
-- [ ] Rodar os testes citados e os validadores; comparar as falhas antigas conhecidas. Commit.
+- [x] Teste: os 41 mapas mantêm coordenada, monstros, raids e nível, comparados com uma foto do catálogo antigo; numeração contínua em cada região; pools da tabela; todo `dropPool` aponta para mapa existente.
+- [x] Trocar com um script único de mapeamento simultâneo, rodar `sync-frontend-data.js` e procurar de novo por nomes e ids antigos no projeto. Listar o que sobrou e por quê.
+- [x] Guia, quests, falas de NPC e patch notes: hoje nenhum cita esses mapas por número. Confirmar na busca final.
+- [x] Rodar os testes citados e os validadores; comparar as falhas antigas conhecidas. Commit.
 
 ## Etapa 2: personagens salvos
 
 **Arquivos:** criar `apps/api/src/database/migrations/1801950000000-IporaBeachRenames.ts`, `apps/api/test/map-renames.postgres.test.js`, `docs/deployment/2026-12-29-ipora-beach.md`; modificar a checagem de início da API.
 **Troca em:** `characters` (`currentMapId`, `discoveredMapIds`, `travelIntent`, `pendingMapTransition`), `parties` (`mapId`, `activity`), `encounter_clocks`, `battle_queue_entries`, `shared_battles`, `map_kill_counters`. As colunas JSON trocam só textos iguais a um id, por função SQL temporária que percorre o JSON.
 
-- [ ] Teste (Postgres local do `dev:local`, banco descartável): cada coluna com os 8 ids; `map_kill_counters` não viola o único `(characterId, mapId)`; `character_map_arrival` não reinicia `mapEnteredAt`; `down` lança erro.
-- [ ] Teste: sem a migration registrada, a API recusa subir com mensagem que diz o que rodar.
-- [ ] Documento de deploy: parar a API, backup, migration, subir. Fazer push antes da migration deixa a API parada até ela rodar.
-- [ ] STATUS, ENGINEERING_NOTES. Commit.
+- [x] Teste (Postgres local do `dev:local`, banco descartável): cada coluna com os 8 ids; `map_kill_counters` não viola o único `(characterId, mapId)`; `character_map_arrival` não reinicia `mapEnteredAt`; `down` lança erro.
+- [x] Teste: sem a migration registrada, a API recusa subir com mensagem que diz o que rodar.
+- [x] Documento de deploy: parar a API, backup, migration, subir. Fazer push antes da migration deixa a API parada até ela rodar.
+- [x] STATUS, ENGINEERING_NOTES. Commit.
 
 ## Etapa 3: conferir no jogo
 
-- [ ] `pnpm dev:local` com GM: os três mapas novos têm areia, mar e música de Iporá; Kwaiouá e Caetê mantêm os seus. Imagens dos três para o usuário.
+- [ ] (visto só na página de teste da arena; Docker desligado) `pnpm dev:local` com GM: os três mapas novos têm areia, mar e música de Iporá; Kwaiouá e Caetê mantêm os seus. Imagens dos três para o usuário.
