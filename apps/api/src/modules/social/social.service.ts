@@ -38,6 +38,10 @@ export class SocialService {
     return (await this.db.query('SELECT id FROM characters WHERE "userId" = $1', [userId]))[0]?.id ?? null;
   }
 
+  async isOnline(id: string): Promise<boolean> {
+    return (await this.online.onlineAmong([id])).has(id);
+  }
+
   /** By name, in any case. Two names may differ only in case: the one written exactly wins. */
   async findByName(name: string): Promise<PlayerRef> {
     const wanted = String(name ?? '').trim();

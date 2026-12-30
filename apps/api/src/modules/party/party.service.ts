@@ -211,35 +211,75 @@ export class PartyService {
     });}catch(e){if(onScreen)await this.popups.release(candidate,id);throw e;}
     await this.tryAccepted();return this.get(inviterId);
   }
+  /**
+   * Asks the leader of `memberId`'s party for a place in it. Kept as the leader's invitation to whoever asks (mode 'request'),
+   * so joining follows the same rules; only who answers changes.
+   */
+  async requestJoin(requesterId:string,memberId:string,requestId:string){
+    const wanted=(await this.db.query('SELECT p.id,p."leaderCharacterId" FROM party_members m JOIN parties p ON p.id=m."partyId" WHERE m."characterId"=$1',[memberId]))[0];
+    if(!wanted)this.error('PARTY_CHANGED');
+    const leaderId:string=wanted.leaderCharacterId,id=randomUUID();
+    let onScreen=false;
+    try{await this.serialized([leaderId,requesterId],async ctx=>{
+      const existing=await ctx.manager.query('SELECT id FROM party_invites WHERE "inviterId"=$1 AND "candidateId"=$2 AND "clientRequestId"=$3',[leaderId,requesterId,requestId]);if(existing.length)return;
+      if(await this.member(requesterId,ctx.manager))this.error('ALREADY_IN_PARTY');
+      if(ctx.party?.id!==wanted.id||ctx.party?.leaderCharacterId!==leaderId)this.error('PARTY_CHANGED');
+      const leader=ctx.characters.find(c=>c.id===leaderId)!,requester=ctx.characters.find(c=>c.id===requesterId)!;
+      if(!requester.appearance)this.error('APPEARANCE_REQUIRED');
+      if(leader.currentMapId!==requester.currentMapId)this.error('PARTY_SAME_MAP_REQUIRED');
+      if(ctx.members.length>=5)this.error('PARTY_FULL');
+      if(!await this.social.isOnline(leaderId))this.error('PARTY_LEADER_OFFLINE');
+      await this.social.assertCanReach(requesterId,leaderId,ctx.manager);
+      onScreen=await this.popups.claim(leaderId,id);if(!onScreen)this.error('TARGET_BUSY');
+      await ctx.manager.query(`INSERT INTO party_invites(id,"inviterId","candidateId","partyId",mode,status,"expiresAt","clientRequestId") VALUES($1,$2,$3,$4,'request','offered',to_timestamp($5/1000.0),$6)`,[id,leaderId,requesterId,wanted.id,ctx.now+60000,requestId]);
+      await this.event(ctx.manager,leaderId,'party:invite',{id,mode:'request',inviterId:leaderId,candidateId:requesterId,candidateName:requester.name,status:'offered',expiresAt:new Date(ctx.now+60000).toISOString()});
+    });}catch(e){if(onScreen)await this.popups.release(leaderId,id);throw e;}
+    return this.get(requesterId);
+  }
+  /** Tells whoever asked that it came to nothing: the candidate said no to the inviter, or the leader to the one who asked. */
+  private async turnedDown(manager:EntityManager,i:{id:string;inviterId:string;candidateId:string;mode:string},reason:'declined'|'expired'|'cancelled'){
+    const request=i.mode==='request',asked=request?i.inviterId:i.candidateId;
+    const name=(await manager.query('SELECT name FROM characters WHERE id=$1',[asked]))[0]?.name??null;
+    await this.event(manager,request?i.candidateId:i.inviterId,'party:inviteDeclined',{inviteId:i.id,mode:i.mode,candidateId:i.candidateId,candidateName:name,reason});
+  }
   async accept(characterId:string,id:string){
-    const inv=(await this.db.query('SELECT * FROM party_invites WHERE id=$1 AND "candidateId"=$2',[id,characterId]))[0];if(!inv)throw new NotFoundException('Invite not found');
-    await this.serialized([inv.inviterId,characterId],async ctx=>{
+    const inv=(await this.db.query(`SELECT * FROM party_invites WHERE id=$1 AND CASE WHEN mode='request' THEN "inviterId" ELSE "candidateId" END=$2`,[id,characterId]))[0];if(!inv)throw new NotFoundException('Invite not found');
+    await this.serialized([inv.inviterId,inv.candidateId],async ctx=>{
       const i=(await ctx.manager.query('SELECT * FROM party_invites WHERE id=$1 FOR UPDATE',[id]))[0];
       if(['accepted','joined'].includes(i.status))return;
       if(i.status!=='offered'||new Date(i.expiresAt).getTime()<=ctx.now)this.error('INVITE_EXPIRED');
+      if(i.mode==='request'){
+        if(ctx.party?.id!==i.partyId||ctx.party?.leaderCharacterId!==characterId)this.error('INVITE_EXPIRED');
+        if(ctx.members.length>=5)this.error('PARTY_FULL');
+      }
       await ctx.manager.query(`UPDATE party_invites SET status='accepted',revision=revision+1 WHERE id=$1`,[id]);
-      for (const participant of [characterId, i.inviterId]) await this.event(ctx.manager,participant,'party:updated',{refresh:true});
+      for (const participant of [i.candidateId, i.inviterId]) await this.event(ctx.manager,participant,'party:updated',{refresh:true});
     }).finally(()=>this.popups.release(characterId,id));
     await this.tryAccepted();return this.get(characterId);
   }
   async cancelInvite(characterId:string,id:string){
-    const candidate=await this.db.transaction(async manager=>{
+    const asked=await this.db.transaction(async manager=>{
       const i=(await manager.query('SELECT * FROM party_invites WHERE id=$1 AND ("candidateId"=$2 OR "inviterId"=$2) FOR UPDATE',[id,characterId]))[0];if(!i)throw new NotFoundException('Invite not found');
       if(['offered','accepted'].includes(i.status))await manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE id=$1`,[id]);
-      // The candidate turning down a pending offer is a decline: tell the inviter (status stays 'cancelled').
-      if(i.status==='offered'&&characterId===i.candidateId){
-        const candidateName=(await manager.query('SELECT name FROM characters WHERE id=$1',[i.candidateId]))[0]?.name??null;
-        await this.event(manager,i.inviterId,'party:inviteDeclined',{inviteId:i.id,candidateId:i.candidateId,candidateName,reason:'declined'});
-      }
+      const asked:string=i.mode==='request'?i.inviterId:i.candidateId;
+      // Whoever was asked turning down a pending offer is a decline: tell the other one (status stays 'cancelled').
+      if(i.status==='offered'&&characterId===asked)await this.turnedDown(manager,i,'declined');
       for(const cid of [i.candidateId,i.inviterId])await this.event(manager,cid,'party:updated',{refresh:true});
-      return i.candidateId as string;
-    });await this.popups.release(candidate,id);return this.get(characterId);
+      return asked;
+    });await this.popups.release(asked,id);return this.get(characterId);
   }
   async tryAccepted(){
-    await this.db.transaction(async manager=>{
-      const expired=await manager.query(`WITH e AS (UPDATE party_invites SET status='expired',revision=revision+1 WHERE status='offered' AND "expiresAt"<=clock_timestamp() RETURNING id,"inviterId","candidateId") SELECT e.id,e."inviterId",e."candidateId",c.name AS "candidateName" FROM e JOIN characters c ON c.id=e."candidateId"`);
-      for(const x of expired)await this.event(manager,x.inviterId,'party:inviteDeclined',{inviteId:x.id,candidateId:x.candidateId,candidateName:x.candidateName,reason:'expired'});
+    const moot=await this.db.transaction(async manager=>{
+      const expired=await manager.query(`WITH e AS (UPDATE party_invites SET status='expired',revision=revision+1 WHERE status='offered' AND "expiresAt"<=clock_timestamp() RETURNING id,"inviterId","candidateId",mode) SELECT * FROM e`);
+      for(const x of expired)await this.turnedDown(manager,x,'expired');
+      // The leader handed the party over or left the map, or whoever asked found another party: the question means nothing now.
+      const moot=await manager.query(`WITH e AS (UPDATE party_invites i SET status='cancelled',revision=revision+1 WHERE i.mode='request' AND i.status='offered' AND NOT EXISTS (
+          SELECT 1 FROM parties p JOIN characters l ON l.id=p."leaderCharacterId" JOIN characters c ON c.id=i."candidateId" WHERE p.id=i."partyId" AND l.id=i."inviterId" AND l."currentMapId"=c."currentMapId"
+            AND NOT EXISTS (SELECT 1 FROM party_members m WHERE m."characterId"=c.id)) RETURNING id,"inviterId","candidateId",mode) SELECT * FROM e`);
+      for(const x of moot){await this.turnedDown(manager,x,'cancelled');await this.event(manager,x.inviterId,'party:updated',{refresh:true});}
+      return moot as Array<{id:string;inviterId:string}>;
     });
+    for(const x of moot)await this.popups.release(x.inviterId,x.id);
     let cursor: {createdAt: string; id: string} | null = null;
     for (;;) {
       const offers=await this.db.query(`SELECT *, "createdAt"::text AS "cursorCreatedAt" FROM party_invites WHERE status='accepted' AND ($1::timestamptz IS NULL OR ("createdAt",id) > ($1::timestamptz,$2::uuid)) ORDER BY "createdAt",id LIMIT 100`,[cursor?.createdAt??null,cursor?.id??null]);
@@ -250,7 +290,9 @@ export class PartyService {
       const a=ctx.characters.find(c=>c.id===i.inviterId)!,b=ctx.characters.find(c=>c.id===i.candidateId)!;
       const targetMember=await this.member(b.id,ctx.manager);
       if(targetMember || a.currentMapId!==b.currentMapId || !a.appearance || !b.appearance || (i.partyId&&ctx.party?.id!==i.partyId) || (ctx.party&&ctx.party.leaderCharacterId!==a.id) || ctx.members.length>=5 || (i.mode==='auto'&&(!a.autoPartyEnabled||!b.autoPartyEnabled||!this.canUseAutoParty(a)||!this.canUseAutoParty(b)))){
-        await ctx.manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE id=$1`,[i.id]);return;
+        await ctx.manager.query(`UPDATE party_invites SET status='cancelled',revision=revision+1 WHERE id=$1`,[i.id]);
+        if(i.mode==='request')await this.turnedDown(ctx.manager,i,'cancelled');
+        return;
       }
       if(ctx.party?.activity||a.travelIntent||b.travelIntent||await this.isBusy(ctx,ctx.characters.map(c=>c.id)))return;
       await guardEncounterDeadline(ctx.manager, ctx.characters.map(c => c.id), ctx.party?.id ?? null);

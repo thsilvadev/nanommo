@@ -2,6 +2,7 @@ import { TownTeleportDto } from './dto/town-teleport.dto';
 import { Controller, Get, Post, UseGuards, Request, Param, BadRequestException, Body } from '@nestjs/common';
 import { MapService } from './map.service';
 import { CharacterService } from '../character/character.service';
+import { MapPlayersService } from '../presence/map-players.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('maps')
@@ -10,6 +11,7 @@ export class MapController {
   constructor(
     private readonly mapService: MapService,
     private readonly characterService: CharacterService,
+    private readonly mapPlayers: MapPlayersService,
   ) {}
 
   /**
@@ -28,6 +30,14 @@ export class MapController {
     const character = await this.characterService.getCharacterByUserId(req.user.userId);
     if (!character) throw new BadRequestException('Character not found');
     return this.mapService.getRecommendedMaps(character.id);
+  }
+
+  /** The other players on my map. */
+  @Get('current/players')
+  async players(@Request() req: any) {
+    const character = await this.characterService.getCharacterByUserId(req.user.userId);
+    if (!character) throw new BadRequestException('Character not found');
+    return this.mapPlayers.around(character.id);
   }
 
   @Get('gm-teleport-mode')

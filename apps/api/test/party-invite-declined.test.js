@@ -17,7 +17,7 @@ function fakeService({ invite, expired = [] }) {
     if (text.includes('FROM party_invites WHERE id=$1 AND ("candidateId"=$2 OR "inviterId"=$2) FOR UPDATE')) {
       return invite && (invite.candidateId === args[1] || invite.inviterId === args[1]) ? [{ ...invite }] : [];
     }
-    if (text.includes('SELECT name FROM characters WHERE id=$1')) return [{ name: 'Candy' }];
+    if (text.includes('SELECT name FROM characters WHERE id=$1')) return [{ name: args[0] === CANDIDATE ? 'Candy' : 'Ivy' }];
     if (text.includes("SET status='expired'")) return expired;
     if (text.includes("WHERE status='accepted'")) return []; // no accepted offers to join
     return [];
@@ -35,16 +35,16 @@ const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
 test('candidate declining an offered invite notifies the inviter', async () => {
-  const { service, events } = fakeService({ invite: { id: 'inv-1', inviterId: INVITER, candidateId: CANDIDATE, status: 'offered' } });
+  const { service, events } = fakeService({ invite: { id: 'inv-1', inviterId: INVITER, candidateId: CANDIDATE, mode: 'manual', status: 'offered' } });
   await service.cancelInvite(CANDIDATE, 'inv-1');
   const [notice] = declined(events);
   assert.ok(notice, 'no party:inviteDeclined emitted');
   assert.equal(notice.characterId, INVITER);
-  assert.deepStrictEqual(notice.payload, { inviteId: 'inv-1', candidateId: CANDIDATE, candidateName: 'Candy', reason: 'declined' });
+  assert.deepStrictEqual(notice.payload, { inviteId: 'inv-1', mode: 'manual', candidateId: CANDIDATE, candidateName: 'Candy', reason: 'declined' });
 });
 
 test('inviter withdrawing the invite does not emit a decline', async () => {
-  const { service, events } = fakeService({ invite: { id: 'inv-1', inviterId: INVITER, candidateId: CANDIDATE, status: 'offered' } });
+  const { service, events } = fakeService({ invite: { id: 'inv-1', inviterId: INVITER, candidateId: CANDIDATE, mode: 'manual', status: 'offered' } });
   await service.cancelInvite(INVITER, 'inv-1');
   assert.equal(declined(events).length, 0);
 });
@@ -58,15 +58,15 @@ test('cancelling an invite that is no longer offered does not emit a decline', a
 test('expiry notifies every inviter with reason expired', async () => {
   const { service, events, sql } = fakeService({
     expired: [
-      { id: 'inv-1', inviterId: INVITER, candidateId: CANDIDATE, candidateName: 'Candy' },
-      { id: 'inv-2', inviterId: CANDIDATE, candidateId: INVITER, candidateName: 'Ivy' },
+      { id: 'inv-1', inviterId: INVITER, candidateId: CANDIDATE, mode: 'manual' },
+      { id: 'inv-2', inviterId: CANDIDATE, candidateId: INVITER, mode: 'auto' },
     ],
   });
   await service.tryAccepted();
   assert.ok(sql.some(s => s.includes("SET status='expired'") && s.includes('RETURNING')), 'expiry UPDATE uses RETURNING');
   assert.deepStrictEqual(declined(events).map(e => [e.characterId, e.payload]), [
-    [INVITER, { inviteId: 'inv-1', candidateId: CANDIDATE, candidateName: 'Candy', reason: 'expired' }],
-    [CANDIDATE, { inviteId: 'inv-2', candidateId: INVITER, candidateName: 'Ivy', reason: 'expired' }],
+    [INVITER, { inviteId: 'inv-1', mode: 'manual', candidateId: CANDIDATE, candidateName: 'Candy', reason: 'expired' }],
+    [CANDIDATE, { inviteId: 'inv-2', mode: 'auto', candidateId: INVITER, candidateName: 'Ivy', reason: 'expired' }],
   ]);
 });
 

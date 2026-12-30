@@ -270,3 +270,11 @@ export interface VendorQuote { vendorId: string; itemId: string; buyPrice: numbe
 export interface VendorTransactionResponse { itemId: string; quantity: number; unitPrice: number; goldSpent?: number; goldReceived?: number; }
 
 export * from './group-battle';
+
+/** Another player on my map, as the "Players in map" list shows them. */
+export interface MapPlayer {
+  characterId: string; name: string; level: number; weaponType: string | null; online: boolean;
+  /** Null when playing alone. */
+  partyId: string | null; partyLeaderId: string | null; partySize: number;
+}
+export interface MapPlayersView { mapId: string | null; players: MapPlayer[] }
