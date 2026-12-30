@@ -5174,8 +5174,8 @@
       "sellPriceToVendor": 6720,
       "marketBasePrice": 16800,
       "dropPool": [
-        "map_kwaioua_forest_6",
-        "map_kwaioua_forest_7"
+        "map_kwaioua_forest_5",
+        "map_kwaioua_forest_6"
       ],
       "randomRollOnCraft": {
         "enabled": true,
@@ -5219,8 +5219,8 @@
       "sellPriceToVendor": 6720,
       "marketBasePrice": 16800,
       "dropPool": [
-        "map_kwaioua_forest_6",
-        "map_kwaioua_forest_7"
+        "map_kwaioua_forest_5",
+        "map_kwaioua_forest_6"
       ],
       "randomRollOnCraft": {
         "enabled": true,
@@ -6346,15 +6346,15 @@
       "usableFor": [
         "alchemy"
       ],
-      "description": "A broad, veined leaf gathered in Caetê 6 and brewed into a restorative tea.",
+      "description": "A broad, veined leaf gathered in Caetê 5 and brewed into a restorative tea.",
       "locales": {
         "en-US": {
           "name": "Sapupema Leaf",
-          "description": "A broad, veined leaf gathered in Caetê 6 and brewed into a restorative tea."
+          "description": "A broad, veined leaf gathered in Caetê 5 and brewed into a restorative tea."
         },
         "pt-BR": {
           "name": "Folha de Sapupema",
-          "description": "Uma folha larga de nervuras marcadas, coletada em Caetê 6 para preparar um chá revigorante."
+          "description": "Uma folha larga de nervuras marcadas, coletada em Caetê 5 para preparar um chá revigorante."
         }
       }
     },

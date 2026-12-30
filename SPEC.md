@@ -1073,7 +1073,7 @@ A second monster (the raider), never stronger than the main one, sometimes joins
 | Menace Hills 3 | Dire Wolf + another Dire Wolf |
 | Wastelands 1 | Ridgebreaker + Sand Scorpion |
 | Wastelands 2 | Bandit + Dire Wolf |
-| Kwaiouá Forest 7 | Kwaiouá Ranger + Venom Viper |
+| Kwaiouá Forest 6 | Kwaiouá Ranger + Venom Viper |
 | Caetê 0 | Moonleaf Arcanist + Giant Spider |
 | Caetê 1 | Aramaian Warden + Kwaiouá Ranger; Sacred Forest Guardian + Rootbound Brute |
 | Forest Ruins 3 | Broken Sentinel + Arcane Wisp |
@@ -1104,11 +1104,11 @@ Menace Hills 3 (14) → God's Bridge (18) → Wastelands 0 (21) → Iporá (25) 
 | Kwaiouá Forest 0 | 27 | Giant Carapanã 45, Giant Spider 35, Venom Viper 20 | passage |
 | Kwaiouá Forest 2 | 29 | Rootbound Brute 40, Giant Carapanã 30, Giant Spider 30 | passage |
 | Kwaiouá Forest 1 | 33 | Rootbound Brute 40, Kwaiouá Ranger 25, Giant Carapanã 20, Venom Viper 15 |  |
-| Kwaiouá Forest 6 | 36 | Rootbound Brute 35, Kwaiouá Ranger 35, Giant Mantis 30 |  |
-| Caetê 5 | 38 | Flaming Treant 35, Kwaiouá Ranger 35, Rootbound Brute 30 | passage (cost) |
+| Kwaiouá Forest 5 | 36 | Rootbound Brute 35, Kwaiouá Ranger 35, Giant Mantis 30 |  |
+| Iporá Beach 3 | 38 | Flaming Treant 35, Kwaiouá Ranger 35, Rootbound Brute 30 | passage (cost) |
 | Caetê 3 | 41 | Moonleaf Arcanist 40, Flaming Treant 35, Kwaiouá Ranger 25 |  |
-| Kwaiouá Forest 7 | 45 | Flaming Treant 35, Arcane Wisp 22.1, Kwaiouá Ranger 16.9, Venom Viper 13, Rootbound Brute 13 |  |
-| Kwaiouá Forest 4 | 45 | Flaming Treant 30, Arcane Wisp 22.4, Kwaiouá Ranger 22.4, Venom Viper 11.2, Rootbound Brute 14 |  |
+| Kwaiouá Forest 6 | 45 | Flaming Treant 35, Arcane Wisp 22.1, Kwaiouá Ranger 16.9, Venom Viper 13, Rootbound Brute 13 |  |
+| Kwaiouá Forest 3 | 45 | Flaming Treant 30, Arcane Wisp 22.4, Kwaiouá Ranger 22.4, Venom Viper 11.2, Rootbound Brute 14 |  |
 
 - The Bandit (18) takes the toll of the bridge, and is also in Wastelands 2. The Saltfang Crab (25) rules the beach and stays peaceful: it never stops who gathers or passes by.
 - The Giant Carapanã lives in the forest, not in the Wastelands; the Venom Viper lives in both.
@@ -1859,7 +1859,7 @@ During Gathering, each aggressive candidate uses the deterministic pre-combat FL
 
 Mutant Bee's `monster_skill_sting` costs 30 SP, has a 4-tick (two-second) cast and 30-tick (15-second) cooldown, and applies Tip of Pain to itself. The next physical basic-attack attempt doubles raw ATK before normal hit resolution and mitigation, consumes the buff even on a miss, and applies 20-tick (10-second) Disarm only on a successful hit. The shared simulator records the status application, empowerment and consumption in the event timeline.
 
-Regional Gathering pools follow the current Green Grounds numbering: Green Grounds 0 (Wheat/Milk 50/50), 1 (Cabbage/Carrot/Honeycomb 40/40/20), 2 (Cabbage/Carrot 50/50; formerly Green Grounds 3), 3 (Wheat 100; formerly Green Grounds 4), 4 (Sugar/Honeycomb 80/20; formerly Green Grounds 5), and 5 (Sugar 100; formerly Green Grounds 6); Menace Hills 0, 1 and 3 (Wild Blueberries 100 each), Menace Hills 2 and Wastelands 0, 1 and 2 (Bronze Ore 100 each); Iporá Beach 0 and 1 (Cooking Oil 100 each); and every Kwaiouá Forest, Forest Ruins and Caetê map (Herbs 100 each). Maps without an approved material assignment omit `gatheringPool`; a completed cycle without a pool still advances/resets but awards nothing and does not emit a gathered-item journal line. Meat is never gathered, and Honeycomb appears only on Green Grounds 1 and 4.
+Regional Gathering pools follow the current Green Grounds numbering: Green Grounds 0 (Wheat/Milk 50/50), 1 (Cabbage/Carrot/Honeycomb 40/40/20), 2 (Cabbage/Carrot 50/50; formerly Green Grounds 3), 3 (Wheat 100; formerly Green Grounds 4), 4 (Sugar/Honeycomb 80/20; formerly Green Grounds 5), and 5 (Sugar 100; formerly Green Grounds 6); Menace Hills 0, 1 and 3 (Wild Blueberries 100 each), Menace Hills 2 and Wastelands 0, 1 and 2 (Bronze Ore 100 each); Iporá Beach 0 and 1 (Cooking Oil 100 each); Iporá Beach 2 (Herbs 64, Ironshroom 11, Cooking Oil 25), 3 (Herbs 75, Cooking Oil 25) and 4 (Herbs 67, Sapupema Leaf 8, Cooking Oil 25), which were Kwaiouá Forest 3, Caetê 5 and Caetê 7 until 2026-12-29; and every Kwaiouá Forest, Forest Ruins and Caetê map (Herbs 100 each). Maps without an approved material assignment omit `gatheringPool`; a completed cycle without a pool still advances/resets but awards nothing and does not emit a gathered-item journal line. Meat is never gathered, and Honeycomb appears only on Green Grounds 1 and 4.
 
 ## Cooking and Character Professions — 2026-10-22
 
@@ -2001,7 +2001,7 @@ Canonical tonic recipes (all last 30 seconds): Fontoura, Lv. 4, 5 Herbs + 1 Iron
 
 `gambit_catalog.json` exposes the self condition `upon_death`. The battle simulator checks it immediately after every lethal character damage source, including direct attacks, status damage and reflected damage. The Fairy revival is part of the deterministic battle log/inventory consumption and must not be implemented as a post-battle rescue.
 
-New gathering materials and exact locations: Rushroom on Kwaiouá Forest 5–6; Ironshroom on 2–4; Guaraná on 5 and 7; Ashwagandha on 0, 1 and 4; Mystic Dust on Caetê 0, 1, 2 and 6. These materials are added to the relevant map gathering pools alongside Herbs; pool weights must total 100 and map coordinates/monster rosters remain untouched.
+New gathering materials and exact locations: Rushroom on Kwaiouá Forest 4 and 5; Ironshroom on Kwaiouá Forest 2 and 3 and Iporá Beach 2; Guaraná on Kwaiouá Forest 4 and 6; Ashwagandha on Kwaiouá Forest 0, 1 and 3; Mystic Dust on every Forest Ruins map; Sapupema Leaf on Kwaiouá Forest 1, Iporá Beach 4 and every Caetê map. These materials are added to the relevant map gathering pools alongside Herbs; pool weights must total 100 and map coordinates/monster rosters remain untouched.
 
 Item art is stored in both framed and no-frame SVG folders and registered in `assets/ui/items/manifest.json`. The frontend Alchemy panel filters recipes by the Potions/Tonics category; recipe unlocks, ingredient reservations, crafting completion and inventory capacity remain server-authoritative.
 

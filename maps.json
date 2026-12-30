@@ -1012,8 +1012,8 @@
       ]
     },
     {
-      "id": "map_kwaioua_forest_3",
-      "name": "Kwaiouá Forest 3",
+      "id": "map_ipora_beach_2",
+      "name": "Iporá Beach 2",
       "coordinates": {
         "x": -2,
         "y": -5
@@ -1092,17 +1092,21 @@
       "gatheringPool": [
         {
           "itemId": "mat_herbs",
-          "weight": 85
+          "weight": 64
         },
         {
           "itemId": "mat_ironshroom",
-          "weight": 15
+          "weight": 11
+        },
+        {
+          "itemId": "mat_cooking_oil",
+          "weight": 25
         }
       ]
     },
     {
-      "id": "map_kwaioua_forest_6",
-      "name": "Kwaiouá Forest 6",
+      "id": "map_kwaioua_forest_5",
+      "name": "Kwaiouá Forest 5",
       "coordinates": {
         "x": -5,
         "y": -3
@@ -1190,8 +1194,8 @@
       ]
     },
     {
-      "id": "map_kwaioua_forest_7",
-      "name": "Kwaiouá Forest 7",
+      "id": "map_kwaioua_forest_6",
+      "name": "Kwaiouá Forest 6",
       "coordinates": {
         "x": -4,
         "y": -2
@@ -1359,8 +1363,8 @@
       ]
     },
     {
-      "id": "map_kwaioua_forest_4",
-      "name": "Kwaiouá Forest 4",
+      "id": "map_kwaioua_forest_3",
+      "name": "Kwaiouá Forest 3",
       "coordinates": {
         "x": -6,
         "y": -3
@@ -1532,8 +1536,8 @@
       ]
     },
     {
-      "id": "map_kwaioua_forest_5",
-      "name": "Kwaiouá Forest 5",
+      "id": "map_kwaioua_forest_4",
+      "name": "Kwaiouá Forest 4",
       "coordinates": {
         "x": -6,
         "y": -4
@@ -2141,8 +2145,8 @@
       ]
     },
     {
-      "id": "map_caete_5",
-      "name": "Caetê 5",
+      "id": "map_ipora_beach_3",
+      "name": "Iporá Beach 3",
       "coordinates": {
         "x": -3,
         "y": -6
@@ -2221,13 +2225,17 @@
       "gatheringPool": [
         {
           "itemId": "mat_herbs",
-          "weight": 100
+          "weight": 75
+        },
+        {
+          "itemId": "mat_cooking_oil",
+          "weight": 25
         }
       ]
     },
     {
-      "id": "map_caete_6",
-      "name": "Caetê 6",
+      "id": "map_caete_5",
+      "name": "Caetê 5",
       "coordinates": {
         "x": -4,
         "y": -6
@@ -2315,8 +2323,8 @@
       ]
     },
     {
-      "id": "map_caete_7",
-      "name": "Caetê 7",
+      "id": "map_ipora_beach_4",
+      "name": "Iporá Beach 4",
       "coordinates": {
         "x": -2,
         "y": -6
@@ -2431,11 +2439,15 @@
       "gatheringPool": [
         {
           "itemId": "mat_herbs",
-          "weight": 90
+          "weight": 67
         },
         {
           "itemId": "mat_sapupema_leaf",
-          "weight": 10
+          "weight": 8
+        },
+        {
+          "itemId": "mat_cooking_oil",
+          "weight": 25
         }
       ]
     },

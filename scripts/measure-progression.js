@@ -111,7 +111,7 @@ const splitName = (name) => {
 };
 const known = (name) => { const { weapon, path, build, offPath } = splitName(name); return !!BUILDS[weapon] && !!PATHS[weapon][path] && (!build.off || (!!PATHS[build.off]?.[offPath] && items[`equip_${weapon}_t3`].allowedOffHandTypes?.includes(build.off) === true)); };
 // The route of 2026-12-25, by the north. MEASURE_SOUTH=1 hunts Gods Bridge and Iporá from 18 to 26 instead: better for the Bow, whose arrows the Needleback dodges.
-const MAP_BY_LEVEL = [[45, 'kwaioua_forest_4'], [42, 'kwaioua_forest_7'], [39, 'caete_3'], [36, 'caete_5'], [33, 'kwaioua_forest_6'], [30, 'caete_4'],
+const MAP_BY_LEVEL = [[45, 'kwaioua_forest_3'], [42, 'kwaioua_forest_6'], [39, 'caete_3'], [36, 'ipora_beach_3'], [33, 'kwaioua_forest_5'], [30, 'caete_4'],
   [27, 'kwaioua_forest_0'],
   ...(process.env.MEASURE_SOUTH ? [[23, 'ipora_beach_1'], [20, 'ipora_beach_0'], [18, 'gods_bridge']] : [[24, 'wastelands_2'], [21, 'wastelands_1'], [18, 'wastelands_0']]), [13, 'menace_hills_3'],
   [10, 'menace_hills_0'], [8, 'green_grounds_4'], [5, 'green_grounds_1'], [1, 'green_grounds_0']];
@@ -313,7 +313,7 @@ const MASTERY_AT = {
 };
 const ALL = ['dagger:assassin', 'dagger:blink', 'dagger:thief', 'dagger:blink+shield:attack', 'dagger:blink+rune:overload', 'sword:before+shield:before', 'sword:before+shield:attack', 'sword:execute+shield:before', 'sword:rupture+shield:before', 'sword:execute+shield:attack', 'sword:rupture+shield:attack', 'sword:execute+rune:overload',
   'greatsword:before', 'greatsword:whirlwind', 'greatsword:earthbreaker', 'greatsword:reaper', 'bow:before', 'bow:rain', 'bow:piercing', 'staff:ice', 'staff:fire', 'rod:healer', 'rod:necromancer', 'rod:necromancer+rune:overload', 'rod:necromancer+shield:attack'];
-/** What the design of 2026-12-23 measured: 45, Kwaiouá 7, full tree, SP potions. */
+/** What the design of 2026-12-23 measured: 45, Kwaiouá 6, full tree, SP potions. */
 const DESIGN = { 'bow:rain': 25000, 'bow:piercing': 31000, 'sword:before+shield:before': 38000, 'sword:rupture+shield:before': 45000, 'sword:execute+shield:before': 46000, 'sword:before+shield:attack': 48000, 'greatsword:before': 31000, 'greatsword:whirlwind': 42000, 'greatsword:reaper': 45000, 'rod:necromancer': 14000 };
 const SEEDS = Number(process.env.SEEDS || 6), HOURS = Number(process.env.HOURS || 3);
 /** Mastery XP of a build at a level, or `points` in both hands. */
@@ -344,7 +344,7 @@ async function huntAll(cases) {
 const bestOf = (rows) => { const best = {}; for (const row of rows) { const { weapon } = splitName(row.name), xp = summary(row.rates, 'xp').mean; if (!(best[weapon]?.xp >= xp)) best[weapon] = { xp, name: row.name }; } return best; };
 async function reportAt(level, names, points) {
   if (!LEVELS.includes(level)) throw new Error(`--at knows the Mastery at ${LEVELS.join(', ')}`);
-  const map = level === 45 ? 'kwaioua_forest_7' : undefined;
+  const map = level === 45 ? 'kwaioua_forest_6' : undefined;
   const rows = await huntAll(names.map((name) => ({ name, level, map, points, sp: true })));
   const best = bestOf(rows), middle = median(Object.values(best).map((row) => row.xp));
   console.log(`Level ${level}, ${(map ? maps[`map_${map}`] : mapFor(level)).name}, alone, SP potions, attributes ${process.env.MEASURE_DAMAGE ? '80% damage, 20% VIT' : 'mixed (see BUILDS)'}, statuses carried between fights, ${SEEDS} seeds of ${HOURS} h (± two standard errors).`);

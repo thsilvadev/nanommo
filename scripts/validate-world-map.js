@@ -21,10 +21,10 @@ const route = {
   map_kwaioua_forest_0: [27, { giantmosquito: 45, giantspider: 35, venomviper: 20 }],
   map_kwaioua_forest_1: [33, { rootboundbrute: 40, kwaiouaranger: 25, giantmosquito: 20, venomviper: 15 }],
   map_kwaioua_forest_2: [29, { rootboundbrute: 40, giantmosquito: 30, giantspider: 30 }],
-  map_kwaioua_forest_4: [45, { flamingtreant: 30, arcanewisp: 22.4, kwaiouaranger: 22.4, venomviper: 11.2, rootboundbrute: 14 }],
-  map_kwaioua_forest_6: [36, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
-  map_kwaioua_forest_7: [45, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
-  map_caete_5: [38, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
+  map_kwaioua_forest_3: [45, { flamingtreant: 30, arcanewisp: 22.4, kwaiouaranger: 22.4, venomviper: 11.2, rootboundbrute: 14 }],
+  map_kwaioua_forest_5: [36, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
+  map_kwaioua_forest_6: [45, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
+  map_ipora_beach_3: [38, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
   map_caete_3: [41, { moonleafarcanist: 40, flamingtreant: 35, kwaiouaranger: 25 }],
 };
 for (const [mapId, [level, roster]] of Object.entries(route)) {

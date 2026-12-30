@@ -20,10 +20,10 @@ const route = {
   map_kwaioua_forest_0: [27, { giantmosquito: 45, giantspider: 35, venomviper: 20 }],
   map_kwaioua_forest_1: [33, { rootboundbrute: 40, kwaiouaranger: 25, giantmosquito: 20, venomviper: 15 }],
   map_kwaioua_forest_2: [29, { rootboundbrute: 40, giantmosquito: 30, giantspider: 30 }],
-  map_kwaioua_forest_4: [45, { flamingtreant: 30, arcanewisp: 22.4, kwaiouaranger: 22.4, venomviper: 11.2, rootboundbrute: 14 }],
-  map_kwaioua_forest_6: [36, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
-  map_kwaioua_forest_7: [45, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
-  map_caete_5: [38, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
+  map_kwaioua_forest_3: [45, { flamingtreant: 30, arcanewisp: 22.4, kwaiouaranger: 22.4, venomviper: 11.2, rootboundbrute: 14 }],
+  map_kwaioua_forest_5: [36, { rootboundbrute: 35, kwaiouaranger: 35, giantmantis: 30 }],
+  map_kwaioua_forest_6: [45, { flamingtreant: 35, arcanewisp: 22.1, kwaiouaranger: 16.9, venomviper: 13, rootboundbrute: 13 }],
+  map_ipora_beach_3: [38, { flamingtreant: 35, kwaiouaranger: 35, rootboundbrute: 30 }],
   map_caete_3: [41, { moonleafarcanist: 40, flamingtreant: 35, kwaiouaranger: 25 }],
 };
 for (const [mapId, [level, roster]] of Object.entries(route)) {
@@ -62,7 +62,7 @@ assert.deepEqual(raids.sort(), [
   'map_caete_1: mon_aramaianwarden + mon_kwaiouaranger 5%',
   'map_caete_1: mon_sacredforestguardian + mon_rootboundbrute 5%',
   'map_forest_ruins_3: mon_brokensentinel + mon_arcanewisp 5%',
-  'map_kwaioua_forest_7: mon_kwaiouaranger + mon_venomviper 5%',
+  'map_kwaioua_forest_6: mon_kwaiouaranger + mon_venomviper 5%',
   'map_menace_hills_3: mon_direwolf + mon_direwolf 5%',
   'map_wastelands_1: mon_ridgebreaker + mon_sandscorpion 5%',
   'map_wastelands_2: mon_bandit + mon_direwolf 5%',
@@ -73,7 +73,8 @@ const missing = JSON.parse(read('monsters.json')).monsters.map(monster => monste
 // Cinder Golem, Dune Raider and Mirage Stalker had no map before this change either.
 assert.deepEqual(missing.sort(), ['mon_cindergolem', 'mon_duneraider', 'mon_mirageStalker'], 'no monster lost its last map');
 
-// Gathering is untouched: each block is byte for byte what it was at f353aa62.
+// Gathering is untouched: each block is byte for byte what it was at f353aa62, but for the Cooking Oil that
+// Iporá Beach 2, 3 and 4 got on 2026-12-29 (map-renames.test.js).
 const gathering = {
   map_green_grounds_0: 'f856ec820da67eb5',
   map_green_grounds_1: '92ee2c0e9cc4afc6',
@@ -86,19 +87,19 @@ const gathering = {
   map_kwaioua_forest_0: 'ef06c49f07507e62',
   map_kwaioua_forest_1: 'c953211c98eab031',
   map_kwaioua_forest_2: 'fe1a319ed40039ee',
-  map_kwaioua_forest_3: 'bee18bce69017cdc',
-  map_kwaioua_forest_6: 'cfe33e64dd7cab6f',
-  map_kwaioua_forest_7: 'b92971550886d205',
-  map_kwaioua_forest_4: '3ecde6dccd4b9a20',
-  map_kwaioua_forest_5: '706711850d7ed838',
+  map_ipora_beach_2: '195bc413c86f9281',
+  map_kwaioua_forest_5: 'cfe33e64dd7cab6f',
+  map_kwaioua_forest_6: 'b92971550886d205',
+  map_kwaioua_forest_3: '3ecde6dccd4b9a20',
+  map_kwaioua_forest_4: '706711850d7ed838',
   map_caete_0: '5cce1fe3f9932140',
   map_caete_1: '19bba37456bd6dfa',
   map_caete_2: '75a6c6ae67c5e3fc',
   map_caete_3: 'c24733dcf2f40c10',
   map_caete_4: '0db4388922f92b8e',
-  map_caete_5: 'db5023e8a7198ebd',
-  map_caete_6: '13f07f1d17eef9ce',
-  map_caete_7: '0db4388922f92b8e',
+  map_ipora_beach_3: 'cf31773bdfb04a7b',
+  map_caete_5: '13f07f1d17eef9ce',
+  map_ipora_beach_4: '796768370079f0a5',
   map_forest_ruins_0: 'ea405772f042a9a7',
   map_forest_ruins_1: 'c1f6b7859a89b744',
   map_forest_ruins_2: '754a3f25017c30d9',
